@@ -47,6 +47,7 @@ impl InitialWorld {
             self.settle_day(boundary, managed_population)?;
         }
         self.clock = target;
+        self.refresh_administrative_markets();
         Ok(())
     }
 

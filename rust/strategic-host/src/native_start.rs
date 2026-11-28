@@ -452,7 +452,7 @@ impl NativeSession {
                 }
                 result
             }
-            "depart" => page.depart_passenger(world),
+            "depart" | "report_for_work" => page.depart_passenger(world, verb == "report_for_work"),
             "stop" => world.stop_player(),
             "commute" => world.set_commute(world.commute_base().is_none()),
             "lot" => {
@@ -475,7 +475,7 @@ impl NativeSession {
             }
             _ => return,
         };
-        let started = result.is_ok() && verb == "depart";
+        let started = result.is_ok() && matches!(verb, "depart" | "report_for_work");
         page.passenger_feedback = result.err().map_or_else(String::new, |error| error.to_string());
         if started && self.control.paused {
             self.control.set_speed(1);
@@ -645,6 +645,10 @@ impl NativeSession {
         }).collect();
         let mut character = serde_json::to_value(world.character_for_player())?;
         character["settled_day"] = json!(clock.current_day());
+        character["location"] = json!(world.character_location(&world.player().id).map(|location| {
+            character_location_label(world, &location)
+        }));
+        character["in_transit"] = json!(world.passenger_in_transit());
         if !world.can_read_opening_language() {
             character["oral_contacts"] = json!(world.player_referral_contacts());
             let office = world.organizations().find(|org| Some(org.place.as_str()) == place
@@ -759,7 +763,8 @@ impl NativeSession {
             format!("在途 · {} → {} · 预计 {} 到达", place_label(world, &plan.route().from),
                 place_label(world, &plan.route().to), minute_text(plan.arrival_minute()))
         } else {
-            current.map_or_else(|| "无活动地点".into(), |place| format!("当前 · {}", place_label(world, place)))
+            world.character_location(&world.player().id).map_or_else(|| "无活动地点".into(),
+                |place| format!("当前 · {}", character_location_label(world, &place)))
         };
         work.push(json!({"label":"所在地与常住地", "details":[location, format!("常住 · {home}")],
             "actions":if world.can_move_player_home() {
@@ -865,6 +870,14 @@ fn place_label<'a>(world: &'a InitialWorld, place: &'a str) -> &'a str {
     world.place_name(place)
 }
 
+fn character_location_label(
+    world: &InitialWorld, location: &wwo_map_lab::formal_bootstrap::CharacterLocation<'_>,
+) -> String {
+    let place = place_label(world, location.place);
+    let polity = location.polity_id.and_then(|id| world.sources().polities().get(id));
+    polity.map_or_else(|| place.into(), |polity| format!("{place} · {}", polity.name_zh))
+}
+
 fn market_unit_for_view<'a>(world: &'a InitialWorld, id: &'a str) -> Option<&'a str> {
     let unit = id.strip_prefix("state:")?;
     let unit = world.sources().polity_population_bindings().get(unit).map_or(unit, String::as_str);
@@ -949,7 +962,7 @@ impl TransportPage {
         }
     }
 
-    fn depart_passenger(&mut self, world: &mut InitialWorld) -> io::Result<()> {
+    fn depart_passenger(&mut self, world: &mut InitialWorld, report_for_work: bool) -> io::Result<()> {
         let mut plan = self.passenger_quote.take()
             .ok_or_else(|| io::Error::other("请选择目的地并查询路线。"))?;
         if plan.departure_minute() < world.clock().snapshot().total_minutes {
@@ -960,7 +973,7 @@ impl TransportPage {
             }
             plan = updated;
         }
-        world.depart_player(plan)
+        if report_for_work { world.report_for_work(plan) } else { world.depart_player(plan) }
     }
 
     fn act_on_freight(&mut self, world: &mut InitialWorld, verb: &str) -> io::Result<String> {
@@ -1081,6 +1094,7 @@ impl TransportPage {
             "destinations":destinations, "destination":self.destination,
             "destination_label": if self.destination.is_empty() { "" } else { world.place_name(&self.destination) },
             "cargo": self.cargo, "location":world.place_name(world.last_station()),
+            "station_location": character_location_label(world, &world.character_location_at(world.last_station())),
             "can_plan_work_trip":world.employment().is_some_and(|(job, _, _)| world.player_current_place()
                 .is_some_and(|place| place != job.place)),
             "can_move_home":world.can_move_player_home(),
@@ -1088,6 +1102,7 @@ impl TransportPage {
             "active":world.passenger_in_transit(), "passenger_lines":passenger_lines,
             "passenger_notice":if self.passenger_feedback.is_empty() {world.travel_notice()}else{&self.passenger_feedback},
             "travel_confirm":preview.is_some() && !world.passenger_in_transit(),
+            "report_for_work":preview.is_some_and(|plan| world.can_report_for_work(&plan.route().to)),
             "freight_can_plan":lot.is_some_and(|lot| matches!(lot.state,
                 FreightState::Purchased | FreightState::Interrupted { .. } | FreightState::Delivered { .. })),
             "lots":lots, "freight_lines":freight_lines, "freight_notice":self.freight_feedback,

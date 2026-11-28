@@ -93,6 +93,37 @@ pub struct MacroEconomy {
     last_arrivals: Vec<Shipment>,
     last_settlement_hour: i64,
     next_shipment: u64,
+    stock_revision: u64,
+}
+
+pub(crate) struct DistrictCommodity<'a> {
+    pub id: &'a str,
+    pub unit: &'a str,
+    pub base_price_centimes: i64,
+    pub basket_weight: f64,
+    pub demand_per_resident: f64,
+    pub production: f64,
+    pub stock: f64,
+    target_stock_days: f64,
+}
+
+impl DistrictCommodity<'_> {
+    pub fn price(&self, demand: f64, production: f64, stock: f64) -> (i64, f64) {
+        let remaining = stock + production - demand;
+        let unmet = (-remaining).max(0.0);
+        let multiplier = if demand > 0.0 {
+            let target = demand * self.target_stock_days;
+            let available = remaining.max(0.0);
+            // Keep differences between well-stocked nodes instead of mapping them all
+            // to the same discount once the stock is twice the target.
+            let pressure = if target + available > 0.0 {
+                (target - available) / (target + available)
+            } else { 0.0 };
+            1.0 + 0.55 * unmet / demand + 0.35 * pressure
+        } else { 1.0 };
+        let price = ((self.base_price_centimes as f64 * multiplier).round() as i64).max(1);
+        (price, unmet)
+    }
 }
 
 pub struct Market {
@@ -199,11 +230,34 @@ impl MacroEconomy {
                 supply_baseline: None,
             });
         }
-        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1 }
+        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0 }
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
         &self.markets
+    }
+
+    pub(crate) fn stock_revision(&self) -> u64 { self.stock_revision }
+
+    pub(crate) fn district_commodities<'a>(&'a self, unit: &'a str, residents: u64) -> impl Iterator<Item = DistrictCommodity<'a>> {
+        let country = &self.inputs.countries[unit];
+        let market = &self.markets[unit];
+        self.inputs.commodities.iter().filter_map(move |item| {
+            if item.category == "local_service" || item.unit_name_zh.is_empty() { return None; }
+            let row = &market.commodities[&item.commodity_id];
+            let production = if self.last_settlement_hour == 0 {
+                item.daily_demand(market.supply_baseline.unwrap_or(residents), country.income)
+                    * country.production_factor(item)
+            } else {
+                row.produced
+            };
+            Some(DistrictCommodity {
+                id: &item.commodity_id, unit: &item.unit_name_zh, base_price_centimes: item.base_price_centimes,
+                basket_weight: item.base_daily_units_per_million,
+                demand_per_resident: item.daily_demand(1, country.income),
+                production, stock: row.inventory, target_stock_days: item.target_stock_days,
+            })
+        })
     }
 
     /// Unadjusted catalogue calibration in market units per person/day.
@@ -349,6 +403,7 @@ impl MacroEconomy {
         let amount = state.quote(quantity_milli)?;
         let paid = pay(amount)?;
         state.inventory -= quantity_milli as f64 / 1000.0;
+        self.stock_revision += 1;
         Ok((amount, paid))
     }
 
@@ -393,6 +448,7 @@ impl MacroEconomy {
             ledger.pay_market_bid(market, seller, reference, amount, now)
         })?;
         market.commodities.get_mut(good).unwrap().inventory = inventory;
+        self.stock_revision += 1;
         Ok(amount)
     }
 
@@ -412,6 +468,7 @@ impl MacroEconomy {
             return Err(invalid("saved macro economy does not match its formal clock"));
         }
         let mut economy = Self::initialize(inputs, population);
+        economy.stock_revision = 1;
         economy.last_settlement_hour = last_day.max(0) * HOURS_PER_DAY;
         let markets = map(field(state, "market_states")?)?;
         if markets.len() != economy.markets.len() {
@@ -550,6 +607,7 @@ impl MacroEconomy {
         }
         self.dispatch_shortages(hour, transport, ledger)?;
         self.last_settlement_hour = hour;
+        self.stock_revision += 1;
         Ok(())
     }
 
@@ -566,6 +624,7 @@ impl MacroEconomy {
         market.trade_balance_centimes -= shipment.value_centimes;
         self.markets.get_mut(&shipment.origin).unwrap().trade_balance_centimes += shipment.value_centimes;
         self.last_arrivals.push(shipment);
+        self.stock_revision += 1;
     }
 
     pub(crate) fn reservation_ids(&self) -> impl Iterator<Item = u64> + '_ {

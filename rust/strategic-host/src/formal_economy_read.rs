@@ -6,6 +6,8 @@ use crate::{
     transport::operations::{ActiveVehicle, ReservedLeg, Traffic},
 };
 use std::collections::BTreeSet;
+use crate::administrative::{AdminId, DistrictMarketQuote};
+pub use super::administration::MarketPopulation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShipmentStatus {
@@ -87,6 +89,28 @@ pub struct FirmMaterialOrder<'a> {
 }
 
 impl InitialWorld {
+    pub fn administrative_price_index(&self, id: AdminId) -> Option<i64> {
+        self.administrative_market_population(id)?;
+        self.administration().get(id)?.price_index_bp
+    }
+
+    /// Population of the district's market catchment, counting each resident once.
+    pub fn administrative_market_population(&self, id: AdminId) -> Option<&MarketPopulation> {
+        let book = self.administrative_market_book()?;
+        let (market_id, _) = book.districts.get(&id)?;
+        let node = &book.nodes[market_id];
+        self.can_read_polity_record(&node.unit).then_some(&node.population)
+    }
+
+    pub fn administrative_market_quote(&self, id: AdminId, good: &str) -> Option<&DistrictMarketQuote> {
+        let book = self.administrative_market_book()?;
+        let (market_id, _) = book.districts.get(&id)?;
+        let node = &book.nodes[market_id];
+        if !self.can_read_polity_record(&node.unit) { return None; }
+        let quote = node.quotes.get(good)?;
+        quote.valid_at(self.clock().snapshot().total_minutes).then_some(quote)
+    }
+
     pub fn market_opportunities<'a>(&'a self, good: &str) -> Vec<MarketOpportunity<'a>> {
         let economy = &self.macro_economy;
         if good == "grain" && economy.commodity_info(good).is_none() {

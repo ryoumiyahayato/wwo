@@ -195,6 +195,7 @@ impl WorldBootstrap {
 
     pub(super) fn finish_opening(mut world: InitialWorld) -> io::Result<InitialWorld> {
         world.initialize_organization_members()?;
+        world.initialize_historical_offices()?;
         world.plan_household_orders()?;
         world.settle_organization_employment()?;
         Ok(world)
@@ -302,6 +303,7 @@ impl WorldBootstrap {
             administrative_opening: Arc::clone(&self.administrative_opening),
             administrative_state: Arc::clone(&self.administrative_opening.initial),
             administrative_markets: None,
+            administrative_market_book: None,
             organization_directory: Arc::clone(&self.organization_directory),
             organization_members: OrganizationMembers::default(),
             activity: OrganizationActivity::default(),
