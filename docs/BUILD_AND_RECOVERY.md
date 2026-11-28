@@ -43,6 +43,14 @@ cargo build --release --locked --manifest-path rust/strategic-host/Cargo.toml --
 3. 将旧近景材质 `terrain-detail-v1.qdt` 放到 `data/worldcrs84quad-15s-v2-hydrology/`。普通入口自动读取。缺失时地貌回退，F10 报资源缺失。[QDT 原件](https://github.com/ryoumiyahayato/wwo/releases/assets/757980970)
 4. 用 #297 对应的 `wwo-map-lab.exe --play --data <运行目录>` 启动，指向装好资源的 `data/`。
 
+### #298 第七批城市资源
+
+本批使用 `1900-opening-v1` 冻结名录的第七批 38 城。R9 程序页共有 8,818 个 WCB 分片和 5,899,150 条建筑放置记录。恢复沿用 #297 R8 的区域底座、地貌和水文资源。
+
+1. 按 [#297 R8 地图候选](#297-r8-地图候选) 将基础资源恢复到独立 `data/`。
+2. 将 `issue298-batch7-city-runtime-delta.zip`（74,800,911 字节）解到同一 `data/`。覆盖 `city-models/catalogue.json`，保留底包中其余文件。增量含全部目录条目、本批生成和旧城交接所需的 WCB 与规划文件。`legacy_source` 继续指向底包中的旧城原件，供后续重建使用。[第七批运行增量](https://github.com/ryoumiyahayato/wwo/releases/assets/805506108)
+3. 用 #298 对应的 `wwo-map-lab.exe --play --data <已恢复的 data 目录>` 启动。
+
 ## 恢复 R68 源码
 
 在现有仓库旁恢复归档工作树。
