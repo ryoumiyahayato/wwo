@@ -198,13 +198,11 @@ impl Host {
             self.dirty=true;return;
         }
         if self.hud.menu.modal() && !matches!(&key,Key::Named(NamedKey::Escape)){return;}
-        if key==Key::Named(NamedKey::Enter) && self.military_grid_active() && self.visible_military_selection().is_some(){
-            self.enter_selected_battle();return;
-        }
-        if key==Key::Named(NamedKey::Escape) && self.battle_enter_requested.take().is_some(){
-            self.feedback.clear();
-            self.dirty=true;
-            return;
+        if key == Key::Named(NamedKey::Enter) && self.military_grid_active() {
+            if let Some(selection) = self.visible_military_selection() {
+                self.show_military_selection(selection);
+                return;
+            }
         }
         if matches!(&key, Key::Character(value) if value == "]")
             && self.debug && self.hud.page == HudPage::Map && self.hud.menu == HudMenu::None && self.country.is_none()
@@ -329,15 +327,8 @@ impl Host {
             self.transport_scene = None;
             self.select_transport(None);
             self.military_cell=None;
-            self.battle_enter_requested=None;
-            self.battle_terrain_wanted=None;
-            if let Some(region)=self.written_world().filter(|world|world.land_battle_in_progress()).and_then(|world|world.land_battle_region()) {
-                if let Err(error)=self.request_battle_terrain(region){self.feedback=error.to_string();}
-            } else {
-                self.battle_terrain = None;
-                self.battle_terrain_timing = None;
-                if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
-            }
+            self.battle_terrain = None;
+            if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
             if connected && self.lobby_page == lobby::Page::Prologue {
                 self.opening_nav.arrival_cloud = self.opening_nav.departure_cloud.take().map(|_| now);
             } else if connected {
@@ -447,19 +438,10 @@ impl Host {
         }
         #[cfg(windows)]
         if let Some(native)=&mut self.config.native {
-            let terrain=self.battle_terrain.as_ref().map(|(cell,terrain)|(*cell,terrain));
-            let controls=self.battle_view.as_ref().map(battle_view::View::controls).unwrap_or_default();
-            let before=self.battle_view.as_ref().and_then(|_|native.active_world()?.land_battle())
-                .map(|battle|(battle.elapsed_steps(),battle.selected_ammunition()));
-            let result=native.tick(now,terrain,controls).and_then(|changed| {
+            let result=native.tick(now,None,Default::default()).and_then(|changed| {
                 if changed {native.update_after_tick(&mut self.state)?;}
                 Ok(changed)
             });
-            if let (Some((steps,ammunition)),Some(view),Some((_,terrain)),Some(battle))=(before,&mut self.battle_view,terrain,
-                native.active_world().and_then(|world|world.land_battle()))
-            {
-                if steps!=battle.elapsed_steps() {view.after_step(battle,terrain,ammunition);}
-            }
             match result {
                 Ok(changed)=>self.dirty|=changed,
                 Err(error)=>{
@@ -568,10 +550,6 @@ impl ApplicationHandler<HostEvent> for Host {
     fn user_event(&mut self,event_loop:&ActiveEventLoop,event:HostEvent) {
         let event=match event {
             HostEvent::Map(event)=>event,
-            HostEvent::BattleTerrain(region,result)=>{
-                self.battle_terrain_ready(region,result);
-                return;
-            }
             HostEvent::Model(revision,key,mesh)=>{
                 if let Some(renderer)=&mut self.renderer {
                     if let Err(error)=renderer.model_ready(revision,key,mesh) {

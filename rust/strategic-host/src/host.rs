@@ -4,7 +4,7 @@ mod map;
 mod menus;
 mod observe;
 
-use self::{config::Config, observe::{BattleOpeningTiming, Observation, Trial}};
+use self::{config::Config, observe::{Observation, Trial}};
 use crate::{
     battle_view, camera::{self, Camera}, compact::{self, Raster},
     formal_ui::{self, Command as HudCommand, Hud, Menu as HudMenu, Page as HudPage, Skin},
@@ -32,7 +32,6 @@ pub(crate) enum HostEvent {
     Rivers(io::Result<hydrology::Rivers>),
     Model(u64,landmarks::ModelKey, io::Result<landmarks::ModelMesh>),
     CityTile(u64,usize,io::Result<crate::city_models::CityPage>),
-    BattleTerrain(MilitaryCell, io::Result<PreparedBattleTerrain>),
 }
 
 const CACHE_BUDGET:usize=112*1024*1024;
@@ -59,11 +58,6 @@ impl SelectedMilitaryCell {
         self.cell.band?;
         MilitaryCell::at(self.coordinates, 1)
     }
-}
-pub(crate) struct PreparedBattleTerrain {
-    terrain: BattlefieldTerrain,
-    pages: Vec<[u32; 3]>,
-    worker_ms: f64,
 }
 struct Focus {start:Instant, camera:Camera, target:[f64;2], mpp:f64}
 struct CountryClick {polity:usize,point:[f64;2],deadline:Instant}
@@ -101,10 +95,6 @@ struct Host {
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_cell:Option<SelectedMilitaryCell>,
     battle_terrain:Option<(MilitaryCell,BattlefieldTerrain)>,
-    battle_terrain_timing:Option<(Vec<[u32;3]>,f64)>,
-    battle_terrain_wanted:Option<MilitaryCell>,
-    battle_terrain_loading:Option<MilitaryCell>,
-    battle_enter_requested:Option<Instant>,
     battle_view:Option<battle_view::View>,
 }
 pub(super) fn font(path:&Path)->io::Result<Raster> {
@@ -214,8 +204,7 @@ impl Host {
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
-            military_cell:None,battle_terrain:None,battle_terrain_timing:None,battle_view:None,
-            battle_terrain_wanted:None,battle_terrain_loading:None,battle_enter_requested:None})
+            military_cell:None,battle_terrain:None,battle_view:None})
     }
     fn emit(&mut self,request:Request<'_>) {
         #[cfg(windows)]
@@ -526,117 +515,6 @@ impl Host {
         None
     }
 
-    fn battle_root(&self) -> PathBuf {
-        self.config.battlefield_data.clone().unwrap_or_else(|| self.config.root.join("battlefield"))
-    }
-
-    fn request_battle_terrain(&mut self, region:MilitaryCell) -> io::Result<bool> {
-        self.battle_terrain_wanted = Some(region);
-        if self.battle_terrain.as_ref().is_some_and(|(loaded,_)| *loaded == region) {
-            return Ok(true);
-        }
-        if self.battle_terrain_loading.is_none() {
-            let (root,packed) = self.config.terrain_root();
-            if !packed {return Err(io::Error::other("Compact terrain data is required"));}
-            let events = self.events.clone();
-            std::thread::Builder::new().name("battle-terrain".into()).spawn(move || {
-                let started = Instant::now();
-                let result = terrain::battlefield(&root,region).map(|(terrain,pages)| PreparedBattleTerrain {
-                    terrain, pages, worker_ms:ms(started),
-                });
-                let _ = events.send_event(HostEvent::BattleTerrain(region,result));
-            })?;
-            self.battle_terrain_loading = Some(region);
-        }
-        Ok(false)
-    }
-
-    fn battle_terrain_ready(&mut self, region:MilitaryCell, result:io::Result<PreparedBattleTerrain>) {
-        self.battle_terrain_loading = None;
-        let Some(wanted) = self.battle_terrain_wanted else {return;};
-        if wanted != region {
-            if let Err(error) = self.request_battle_terrain(wanted) {
-                self.battle_enter_requested = None;
-                self.feedback = error.to_string();
-                self.dirty = true;
-            }
-            return;
-        }
-        let entry = self.battle_enter_requested.take().zip(self.visible_military_selection())
-            .filter(|(_,selection)| self.military_grid_active() && selection.cell.size_km >= 25
-                && selection.cell.region() == region);
-        match result {
-            Ok(prepared) => {
-                if let Some(renderer) = &mut self.renderer {renderer.clear_battle();}
-                self.battle_terrain = Some((region,prepared.terrain));
-                self.battle_terrain_timing = Some((prepared.pages,prepared.worker_ms));
-                if let Some((requested,selection)) = entry {
-                    if let Err(error) = self.open_battle(selection,ms(requested)) {
-                        self.feedback = error.to_string();
-                    }
-                }
-            }
-            Err(error) if entry.is_some() => self.feedback = error.to_string(),
-            Err(_) => {}
-        }
-        self.dirty = true;
-    }
-
-    fn open_battle(&mut self, selection:SelectedMilitaryCell, terrain_wait_ms:f64) -> io::Result<()> {
-        if selection.cell.size_km < 25 {return Err(io::Error::other(self.small_military_cell_message()));}
-        let Some(world)=self.written_world() else{return Ok(());};
-        let timing=self.trial.timing_frame(false).map(|frame|(frame,Instant::now()));
-        let region=selection.cell.region();
-        let create=world.needs_land_deployment(selection.cell);
-        if let Some(message)=self.battle_location_message(region){return Err(io::Error::other(message));}
-        let Some((_,terrain))=self.battle_terrain.as_ref().filter(|(loaded,_)|*loaded==region) else {
-            return Err(io::Error::other("Battlefield terrain is not ready"));
-        };
-        let terrain_done=timing.map(|_|Instant::now());
-        let root = self.battle_root();
-        let center=region.local_at(selection.coordinates).ok_or_else(||io::Error::other("Position outside battlefield"))?;
-        let deployment=create.then(||wwo_map_lab::land_battle::LandBattle::new(center));
-        if deployment.as_ref().is_some_and(|battle|battle.units.iter().any(|unit|{
-            let [x,z]=unit.position.map(f64::from);
-            !terrain.ground_is_land(x,z)
-        })) {
-            return Err(io::Error::other(self.skin.choose("该位置没有足够的陆地部署编队，请选择方格内陆位置。", "Select a position farther inland to deploy both formations.")));
-        }
-        let renderer=self.renderer.as_mut().ok_or_else(|| io::Error::other("Vulkan surface is not ready"))?;
-        let scene_started=timing.map(|_|Instant::now());
-        renderer.prepare_battle(terrain, &root)?;
-        let scene_done=timing.map(|_|Instant::now());
-        let original_vehicle_model=renderer.battle_uses_original_model();
-        #[cfg(windows)]
-        if let Some(native)=&mut self.config.native {
-            if let (Some(world), Some(battle))=(native.active_world_mut(), deployment) {
-                world.start_land_battle(selection.cell,battle)?;
-                native.reset_world_tick();
-            }
-            self.battle_view=Some(battle_view::View::new(terrain,selection.cell,center));
-            self.drag = None;
-            self.focus = None;
-            self.velocity = [0.; 2];
-            self.feedback.clear();
-            self.last_present = Instant::now();
-            self.reset_battle_fps();
-        }
-        let terrain_timing=self.battle_terrain_timing.take();
-        if let (Some((frame,started)),Some(terrain_done),Some(scene_started),Some(scene_done))=
-            (timing,terrain_done,scene_started,scene_done) {
-            let millis=|start:Instant,end:Instant| end.duration_since(start).as_secs_f64()*1000.;
-            let done=Instant::now();
-            let (terrain_pages,terrain_worker_ms)=terrain_timing
-                .map(|(pages,worker_ms)|(pages,Some(worker_ms))).unwrap_or_default();
-            self.trial.battle_openings.push(BattleOpeningTiming {
-                frame, terrain_cpu_ms:millis(started,terrain_done), terrain_pages, terrain_worker_ms, terrain_wait_ms,
-                scene_cpu_ms:millis(scene_started,scene_done), original_vehicle_model,
-                deployment_cpu_ms:millis(scene_done,done), total_cpu_ms:millis(started,done),
-            });
-        }
-        Ok(())
-    }
-
     fn military_grid_active(&self)->bool {
         self.mode==Mode::Military && self.hud.military_grid && self.hud.page==HudPage::Map
             && self.hud.menu==HudMenu::None && self.camera.mpp<5000. && self.written_world().is_some()
@@ -667,14 +545,33 @@ impl Host {
         MilitaryCell::at(coordinates,size_km)
     }
 
-    fn small_military_cell_message(&self)->&str {
-        self.skin.choose("已选择 5 公里格 · 当前可进入 25 或 50 公里战场",
-            "5 km cell selected · Battlefield entry is available at 25 or 50 km")
+    fn battlefield_wait_message(&self) -> &str {
+        self.skin.choose("等待正式战场接口", "Awaiting the game battlefield interface")
     }
 
-    fn small_military_cell_feedback(&self, selection: SelectedMilitaryCell) -> String {
-        let cell = selection.tactical_cell().unwrap_or(selection.cell);
-        format!("{}  {}", cell.id(), self.small_military_cell_message())
+    fn show_military_selection(&mut self, selection: SelectedMilitaryCell) {
+        let cell = if selection.cell.size_km == 5 {
+            selection.tactical_cell().unwrap_or(selection.cell)
+        } else {
+            selection.cell
+        };
+        self.feedback = format!("{}  {}", cell.id(), self.battlefield_wait_message());
+        self.dirty = true;
+    }
+
+    fn suspended_battle(&self) -> Option<MilitaryCell> {
+        self.written_world()
+            .filter(|world| world.land_battle_in_progress())?
+            .land_battle_region()
+    }
+
+    fn saved_battle_feedback(&self) -> Option<String> {
+        if !self.feedback.is_empty() {
+            return None;
+        }
+        let region = self.suspended_battle()?;
+        let label = self.skin.choose("存档中的交战位于", "Saved battle at");
+        Some(format!("{label} {}  {}", region.id(), self.battlefield_wait_message()))
     }
 
     fn click_military_cell(&mut self,coordinates:[f64;2])->bool {
@@ -682,81 +579,16 @@ impl Host {
         let selection=Self::map_military_cell(coordinates,self.military_grid_size(),self.legacy_military_region())
             .map(|cell|SelectedMilitaryCell{cell,coordinates});
         if let Some(selection)=selection {
-            let cell=selection.cell;
-            let already_selected=self.military_cell.is_some_and(|old|old.cell==cell);
             self.military_cell=Some(selection);
             self.country_click=None;
-            if already_selected {self.enter_selected_battle();}
-            else {
-                self.battle_enter_requested=None;
-                self.battle_terrain_wanted=None;
-                if cell.size_km < 25 {
-                    self.feedback=self.small_military_cell_feedback(selection);
-                } else if let Some(message)=self.battle_location_message(cell.region()) {
-                    self.feedback=message;
-                } else {
-                    let world=self.written_world().unwrap();
-                    let instruction=if world.needs_land_deployment(cell) {
-                        self.skin.choose("回车开始测试交战", "Enter to start training exercise")
-                    } else if world.land_battle_in_progress() {
-                        self.skin.choose("回车返回战场", "Enter to resume battle")
-                    } else { self.skin.choose("回车查看战果", "Enter for battle results") };
-                    self.feedback=format!("{}  {}",cell.id(),instruction);
-                    if let Err(error)=self.request_battle_terrain(cell.region()) {
-                        self.feedback=error.to_string();
-                    }
-                }
-            }
-            self.dirty=true;
+            self.show_military_selection(selection);
             return true;
         }
         if self.military_cell.take().is_some(){
-            self.battle_enter_requested=None;
-            self.battle_terrain_wanted=None;
             self.feedback.clear();
             self.dirty=true;
         }
         false
-    }
-
-    fn enter_selected_battle(&mut self) {
-        if let Some(selection)=self.visible_military_selection() {
-            if selection.cell.size_km < 25 {
-                self.feedback=self.small_military_cell_feedback(selection);
-                self.dirty=true;
-                return;
-            }
-            let region=selection.cell.region();
-            if let Some(message)=self.battle_location_message(region) {
-                self.feedback=message;
-            } else {
-                match self.request_battle_terrain(region) {
-                    Ok(true) => {
-                        self.battle_enter_requested=None;
-                        if let Err(error)=self.open_battle(selection,0.){self.feedback=error.to_string();}
-                    }
-                    Ok(false) => {
-                        self.battle_enter_requested.get_or_insert_with(Instant::now);
-                        self.feedback=self.skin.choose("正在加载战场地貌", "Loading battlefield terrain").into();
-                    }
-                    Err(error) => self.feedback=error.to_string(),
-                }
-            }
-            self.dirty=true;
-        }
-    }
-
-    fn battle_location_message(&self,region:MilitaryCell)->Option<String> {
-        let world=self.written_world()?;
-        if !world.land_battle_in_progress() {return None;}
-        let saved=world.land_battle_region().filter(|saved|*saved!=region)?;
-        Some(format!("{} {}",self.skin.choose("此存档中的陆战位于", "This world's battle is in"),saved.id()))
-    }
-
-    fn reset_battle_fps(&mut self) {
-        self.perf_at = Instant::now();
-        self.perf_frames = 0;
-        self.perf.rate = 0.;
     }
 
     fn battle_command(&mut self, command: battle_view::Command) {
@@ -929,8 +761,10 @@ impl Host {
                 self.transport_detail=transport_ui::Detail::build(&context,selected).map(|detail|(minute,detail));
             }
         }
+        let battle_feedback = self.saved_battle_feedback();
+        let feedback = battle_feedback.as_deref().unwrap_or(self.feedback.as_str());
         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,session:self.state.session.as_ref(),date:self.state.date,country,
-            camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback:&self.feedback,labels:self.labels,managed:self.config.managed,
+            camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             written_world, modern_terrain:view.map_style[1]>0.,
             surveyed_terrain:view.close_sample[0]>0. && view.close_sample[2]>0.5,
             sea_relation_visible: transport_world.is_some() && self.transport_scene.as_ref()

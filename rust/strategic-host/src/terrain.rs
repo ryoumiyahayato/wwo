@@ -3,7 +3,6 @@ use flate2::read::ZlibDecoder;
 use serde::Deserialize;
 use std::{collections::{HashMap,HashSet},fs,io::{self,Read,Seek,SeekFrom},path::{Path,PathBuf},sync::{mpsc,Arc},time::{Duration,Instant}};
 use winit::event_loop::EventLoopProxy;
-use wwo_map_lab::{battlefield_terrain::{BattlefieldTerrain, REGION_BOUNDS}, military_grid::MilitaryCell};
 
 pub const VERSION: &str = "worldcrs84quad-z4-v3";
 pub const PACK_VERSION: &str = "worldcrs84quad-15s-v1";
@@ -178,7 +177,7 @@ fn interpolate_elevation(heights: &[i16], [u, v]: [f64; 2]) -> f64 {
     north + (south - north) * v.fract()
 }
 
-/// Interpolate signed Z7 source elevation at the given point.
+/// Interpolate signed Z7 source elevation for map diagnostics.
 pub fn global_point_elevation(root: &Path, candidate: Option<(u32, &Path)>, lon_lat: [f64; 2]) -> io::Result<(Key, f64)> {
     let [lon, lat] = lon_lat;
     if !(-180.0..=180.0).contains(&lon) || !(-90.0..=90.0).contains(&lat) {
@@ -188,53 +187,6 @@ pub fn global_point_elevation(root: &Path, candidate: Option<(u32, &Path)>, lon_
     let replacement = candidate.filter(|(level, _)| *level == MAX_LEVEL).map(|(_, path)| path);
     let heights = open_global_elevation(root, replacement)?.heights(key)?;
     Ok((key, interpolate_elevation(&heights, uv)))
-}
-
-/// Read the actual map elevations for the selected cell's 50 km parent and project
-/// them into the shared battlefield coordinate system. The lattice interpolates Z7
-/// samples, whose latitude spacing is about 610 m.
-pub fn battlefield(root: &Path, cell: MilitaryCell) -> io::Result<(BattlefieldTerrain, Vec<[u32; 3]>)> {
-    const SPACING_M: u32 = 250;
-    if !cell.is_valid() {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "军事格需要有效的 Z7 全球高程资源"));
-    }
-    let mut pack = open_global_elevation(root, None)?;
-    let mut land_cover = CoverPack::FILE_NAMES.iter().map(|name| root.join(name))
-        .find(|path| path.is_file()).map(|path| CoverPack::open(&path, PAGE_SIZE)).transpose()?;
-    let mut pages = HashMap::new();
-    let region = cell.region();
-    let [min_x, min_z, max_x, max_z] = REGION_BOUNDS;
-    let spacing = f64::from(SPACING_M);
-    let columns = ((max_x - min_x) / spacing) as usize + 1;
-    let rows = ((max_z - min_z) / spacing) as usize + 1;
-    let mut heights = Vec::with_capacity(columns * rows);
-    let mut cover = Vec::with_capacity(columns * rows);
-    for row in 0..rows {
-        for col in 0..columns {
-            let lon_lat = region.local_to_lon_lat([min_x + col as f64 * spacing, min_z + row as f64 * spacing]);
-            let (key, [u, v]) = elevation_location(lon_lat);
-            let page = match pages.entry(key) {
-                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
-                std::collections::hash_map::Entry::Vacant(entry) => {
-                    let elevations = pack.heights(key)?;
-                    let cover = land_cover.as_mut().map(|pack| {
-                        pack.read(key.0, key.1, key.2, (PAGE_SIZE * PAGE_SIZE) as usize)
-                    }).transpose()?;
-                    entry.insert((elevations, cover))
-                }
-            };
-            let elevation = interpolate_elevation(&page.0, [u, v]);
-            let nearest = v.round() as usize * PAGE_SIZE as usize + u.round() as usize;
-            let class = page.1.as_ref().map_or(0, |classes| classes[nearest]);
-            let class = if class == 0 && elevation < 0. { 8 } else { class };
-            let elevation = if class == 8 { elevation.max(0.) } else { elevation };
-            heights.push(elevation as f32);
-            cover.push(class);
-        }
-    }
-    let mut keys: Vec<_> = pages.keys().map(|key| [key.0, key.1, key.2]).collect();
-    keys.sort_unstable();
-    Ok((BattlefieldTerrain::from_geographic_heights(SPACING_M, heights, cover)?, keys))
 }
 
 impl Catalogue {

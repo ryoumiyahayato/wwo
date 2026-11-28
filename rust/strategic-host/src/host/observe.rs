@@ -184,7 +184,7 @@ impl Host {
         }
         self.dirty=true;
     }
-    fn selected_military_terrain_sample(&self) -> Option<serde_json::Value> {
+    fn selected_military_map_sample(&self) -> Option<serde_json::Value> {
         if !self.military_grid_active() {
             return None;
         }
@@ -251,6 +251,7 @@ impl Host {
                 "outcome":battle.outcome,"selected_unit":battle.selected_unit(),"friendly":report(LandTeam::Friendly),"opposing":report(LandTeam::Opposing),
                 "view":self.battle_view.as_ref().map(|view|view.camera.span),"fps":self.debug.then_some(self.perf.rate)}))
         });
+        let battle_feedback = self.saved_battle_feedback();
         serde_json::json!({
             "level":match self.camera.level{Level::World=>"WORLD",Level::Region=>"REGION",Level::Local=>"LOCAL"},
             "mode":self.mode.key(),"center":self.camera.coordinates(),"mpp":self.camera.mpp,"orientation":self.camera.axes,
@@ -265,15 +266,15 @@ impl Host {
             "base_bytes":self.base.as_ref().map_or(0,|p|p.bytes),"resident":self.cached.len(),
             "wanted":self.visible.len(),"ready":self.visible.iter().filter(|i|self.cached.contains_key(i)).count(),
             "inflight":self.reader.inflight.is_some(),"first_frame_ms":self.trial.first,
-            "gpu":self.renderer.as_ref().map(|r|&r.gpu),"feedback":self.feedback,
+            "gpu":self.renderer.as_ref().map(|r|&r.gpu),
+            "feedback":battle_feedback.as_deref().unwrap_or(self.feedback.as_str()),
             "terrain":self.renderer.as_ref().and_then(Renderer::terrain_status),
             "terrain_detail":self.renderer.as_ref().and_then(Renderer::close_terrain_status),
             "workspace":format!("{:?}",self.hud.page),"menu":format!("{:?}",self.hud.menu),"messages":self.hud.messages,
             "session":session,"lobby":lobby,
             "military_grid":{"active":self.military_grid_active(),"step_m":u32::from(self.military_grid_size())*1000,"selected":self.visible_military_selection().map(|selection|selection.cell),
                 "selected_tactical":self.visible_military_selection().and_then(SelectedMilitaryCell::tactical_cell),
-                "terrain_ready":self.visible_military_selection().zip(self.battle_terrain.as_ref()).is_some_and(|(selected,(loaded,_))|selected.cell.size_km>=25&&selected.cell.region()==*loaded),
-                "enter_pending":self.battle_enter_requested.is_some()},
+                "terrain_ready":false,"enter_pending":false},
             "land_battle":land_battle,
             "window":{"background":self.config.background,"offscreen":self.config.terrain_review,"focused":self.window.as_ref().is_some_and(|w|w.has_focus()),"visible":self.window.as_ref().and_then(|w|w.is_visible())}
         })
@@ -343,7 +344,7 @@ impl Host {
             "terrain-samples"=>{
                 extra=self.renderer.as_ref().and_then(|r|r.terrain_frame_samples(&self.camera,self.size))
                     .unwrap_or(serde_json::Value::Null);
-                if let Some(point)=self.selected_military_terrain_sample() {
+                if let Some(point)=self.selected_military_map_sample() {
                     extra["military_grid_point"]=point;
                 }
             }
