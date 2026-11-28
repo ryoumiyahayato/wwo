@@ -1,3 +1,4 @@
+use crate::{administrative::AdminId, formal_clock::ClockSnapshot};
 use serde::{Deserialize, Serialize};
 use std::{fs, io::{self, Read}, path::Path};
 
@@ -17,6 +18,29 @@ pub struct BattlefieldTerrain {
     region: HeightGrid,
     ridgevale: Option<HeightGrid>,
     game_parcels: Option<Vec<GameParcel>>,
+    world_sites: Option<Box<dyn Fn([f64; 2]) -> BattleWorldSite + Send + Sync>>,
+}
+
+/// The city plan's stable city and parcel identifiers.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CityParcelId {
+    pub city_id: String,
+    pub parcel_id: [i32; 2],
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CityParcelBattleEvent {
+    pub parcel: CityParcelId,
+    pub at: ClockSnapshot,
+    pub building: BuildingState,
+}
+
+#[derive(Default)]
+pub struct BattleWorldSite {
+    pub admin_id: Option<AdminId>,
+    pub building_parcel: Option<CityParcelId>,
 }
 
 /// Saved gameplay properties of a generated local cell. Its address is relative to the game board.
@@ -72,7 +96,7 @@ impl BattlefieldTerrain {
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error),
         };
-        Ok(Self { region, ridgevale, game_parcels: None })
+        Ok(Self { region, ridgevale, game_parcels: None, world_sites: None })
     }
 
     /// Build the local board from the game world's generated parcels, including their current buildings.
@@ -90,8 +114,24 @@ impl BattlefieldTerrain {
             region: HeightGrid { width, origin_m: REGION_BOUNDS[0], spacing_m, heights },
             ridgevale: None,
             game_parcels: Some(parcels),
+            world_sites: None,
         })
     }
+
+    /// Bind the official land and city plan indexes for this board. The
+    /// lookup takes WGS84 coordinates and returns IDs for the land at that point.
+    pub fn with_world_sites(
+        mut self, lookup: impl Fn([f64; 2]) -> BattleWorldSite + Send + Sync + 'static,
+    ) -> Self {
+        self.world_sites = Some(Box::new(lookup));
+        self
+    }
+
+    pub(crate) fn world_site_at(&self, lon_lat: [f64; 2]) -> Option<BattleWorldSite> {
+        Some(self.world_sites.as_ref()?(lon_lat))
+    }
+
+    pub(crate) fn has_world_sites(&self) -> bool { self.world_sites.is_some() }
 
     pub fn game_parcels(&self) -> Option<(u32, &[GameParcel])> {
         self.game_parcels.as_deref().map(|parcels| (self.region.width as u32, parcels))
