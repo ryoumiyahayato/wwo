@@ -30,10 +30,10 @@ RESIDENTIAL_DEPTH_SHARE = {7: 1.0, 8: 0.75, 9: 0.5}
 
 
 def apply_residential_density(rows, anchor_latitude, density):
-    nominal_batch = density["nominal_batch"]
-    if nominal_batch == 7:
+    density_tier = density.get("simulation_batch", density["nominal_batch"])
+    if density_tier == 7:
         return
-    shares = [RESIDENTIAL_DEPTH_SHARE[tier] for tier in range(8, nominal_batch + 1)]
+    shares = [RESIDENTIAL_DEPTH_SHARE[tier] for tier in range(8, density_tier + 1)]
     min_depth = math.ceil(density["kit_min_depth_m"] * 10)
     metres_per_tick = [scale / 1_000_000 for scale in wcb_metre_scales(anchor_latitude)]
     # WCB headings for the four street-facing sides, with the direction toward the street.
@@ -672,18 +672,25 @@ def build_city(city, terrain, transport_data):
     }
     if civilian_access:
         transport["civilian_ports"] = civilian_access
+    nominal_batch = city["nominal_batch"]
+    density_tier = nominal_batch if nominal_batch is not None else city["batch"]
     metadata = {
         "city_id": city["city_id"], "name": city["name"], "origin": city["point"],
         "population": city["selected_observation"], "kit": kit["id"], "transport": transport,
         "residential_density": {
-            "nominal_batch": city["nominal_batch"],
+            "nominal_batch": nominal_batch,
             "kit_min_depth_m": kit["depth_m"][0],
-            "extra_depth_share": RESIDENTIAL_DEPTH_SHARE[city["nominal_batch"]],
+            "extra_depth_share": RESIDENTIAL_DEPTH_SHARE[density_tier],
             "basis": "Simulation parameter derived from the frozen adopted population tier.",
         },
         "reserves": reserve_metadata, "adjacent_city": binding.get("peer"),
         "method": "Simulated circa-1900 layout. Land comes from QWG. Grades use coarse QPK elevation.",
     }
+    if nominal_batch is None:
+        metadata["residential_density"].update(
+            simulation_batch=density_tier,
+            basis="Simulation parameter from the frozen construction batch; no nominal population tier.",
+        )
     if guards:
         metadata["protected_place_ids"] = list(guards)
     return {"type": "FeatureCollection", "wwo": metadata, "features": features}, placements()
