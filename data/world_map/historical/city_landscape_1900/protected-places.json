@@ -66,6 +66,33 @@
         {"shard": "london_westminster_1900.json", "id": "landmark:westminster_clock_tower_1900", "square_model_base": true},
         {"shard": "london_westminster_1900.json", "id": "transport_reference:westminster_bridge"}
       ]
+    },
+    "reba:chandler:996": {
+      "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:statue_of_liberty_1900"}]
+    },
+    "reba:chandler:952": {
+      "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:ivan_bell_tower_1900"}]
+    },
+    "reba:chandler:1219": {
+      "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:winter_palace_south_front_1900"}]
+    },
+    "reba:chandler:623": {
+      "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:hagia_sophia_1900"}]
+    },
+    "reba:chandler:1282": {
+      "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:longhua_pagoda_1900"}]
+    },
+    "reba:chandler:1429": {
+      "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:fujimi_yagura_1900"}]
+    },
+    "raj_bombay_bombay_city": {
+      "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:victoria_terminus_1900"}]
+    },
+    "reba:chandler:246": {
+      "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:muhammad_ali_mosque_1900"}]
+    },
+    "reba:chandler:1194": {
+      "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:candelaria_church_1900"}]
     }
   }
 }
