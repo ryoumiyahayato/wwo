@@ -127,7 +127,6 @@ impl WorldBootstrap {
             NativePopulation::Legacy(_) => None,
         };
         let mut world = self.base_opening_version_at(&saved.opening, saved.opening_place.as_deref(), None, None, version)?;
-        world.commit_administrative_records(saved.admin_state)?;
         if let Some(members) = &saved.organization_members {
             world.restore_organization_jobs(members)?;
         }
@@ -222,6 +221,8 @@ impl WorldBootstrap {
         world.migration = saved.migration;
         let migrate_organizations = saved.organization_members.is_none();
         world.organization_members = saved.organization_members.unwrap_or_default();
+        world.restore_territory(saved.admin_state, saved.land_battle_history.iter()
+            .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change))?;
         world.homes = saved.homes;
         world.validate_freight()?;
         world.macro_economy.validate_transport(&world.transport, &world.ledger)?;
@@ -270,6 +271,7 @@ impl WorldBootstrap {
         if migrate_organizations { world.initialize_organization_members()?; }
         world.validate_organization_members()?;
         world.validate_organization_activity()?;
+        world.validate_enterprise_construction()?;
         world.validate_counters()?;
         world.refresh_administrative_markets();
         Ok(world)

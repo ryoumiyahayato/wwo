@@ -1,11 +1,13 @@
-use crate::{formal_ledger::Ledger, formal_save::invalid, formal_wages::WageClaims};
+use crate::{formal_bootstrap::ConstructionBook, formal_ledger::Ledger, formal_save::invalid, formal_wages::WageClaims};
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, io};
+use std::{collections::BTreeMap, io, path::PathBuf};
 mod material;
 pub(crate) use material::MaterialOrder;
 
 #[derive(Default, Deserialize)]
 pub(crate) struct EnterpriseOpening {
+    #[serde(skip)]
+    pub(crate) city_models: PathBuf,
     production_enabled: bool,
     firms: Vec<Firm>,
     retail_sites: Vec<Retail>,
@@ -59,6 +61,8 @@ pub(crate) struct Enterprises {
     interrupted_supply: BTreeMap<String, i64>,
     #[serde(default)]
     contested_sales: BTreeMap<String, BTreeMap<String, ContestedSale>>,
+    #[serde(default, skip_serializing_if = "ConstructionBook::is_empty")]
+    pub(crate) construction: ConstructionBook,
 }
 
 #[derive(Deserialize, Serialize)]

@@ -1,4 +1,4 @@
-use super::{InitialWorld, MarketInputs, WorldSources, OPENINGS};
+use super::{local_id, InitialWorld, MarketInputs, WorldSources, OPENINGS};
 use crate::formal_save::invalid;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
@@ -10,6 +10,12 @@ pub(crate) use directory::OrganizationDirectory;
 mod historical_offices;
 pub(super) use historical_offices::opening_office_for;
 use historical_offices::{OpeningOffice, OPENING_OFFICES};
+#[path = "formal_organization_registration/territory.rs"]
+mod territory;
+pub use territory::{
+    InitialController, PoliticalOrganization, PoliticalOrganizationKind, PoliticalOrganizationSeed,
+    TerritorialChange, TerritorialDelta, TerritorialEvent, TerritorialOrder,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrganizationKind { Enterprise, MutualAid, Government }
@@ -87,6 +93,10 @@ pub(crate) struct OrganizationMembers {
     volunteers: BTreeMap<String, BTreeSet<String>>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     visited_cities: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "territory::TerritorialHistory::is_empty")]
+    territory: territory::TerritorialHistory,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    territorial_schedule: BTreeMap<i64, Vec<TerritorialOrder>>,
 }
 
 impl OrganizationMembers {

@@ -1,9 +1,9 @@
 use super::InitialWorld;
 use crate::administrative::{
-    AdminStateRecord, AdminStateTable, CommodityState, MarketObservation, MarketQuote,
+    AdminStateTable, CommodityState, MarketObservation, MarketQuote,
     MarketStatus, MarketTerms,
 };
-use std::{collections::BTreeMap, io, sync::Arc};
+use std::{collections::BTreeMap, sync::Arc};
 
 mod markets;
 pub(in crate::formal_bootstrap) use markets::MarketBook;
@@ -12,21 +12,6 @@ pub use markets::MarketPopulation;
 impl InitialWorld {
     pub fn administration(&self) -> &Arc<AdminStateTable> {
         &self.administrative_state
-    }
-
-    pub fn commit_administrative_records(
-        &mut self,
-        records: Vec<AdminStateRecord>,
-    ) -> io::Result<()> {
-        if !records.is_empty() {
-            let merged = self
-                .administrative_opening
-                .merge(&self.administrative_state, records)?;
-            self.administrative_state = Arc::new(merged);
-            self.administrative_markets = None;
-            self.administrative_market_book = None;
-        }
-        Ok(())
     }
 
     pub fn select_administrative_commodity(&mut self, commodity: &str) {
