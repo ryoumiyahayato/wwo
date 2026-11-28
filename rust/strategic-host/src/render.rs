@@ -460,19 +460,71 @@ struct CityBatchUniform {
     padding: [u32;24],
 }
 
+struct DrawBufferRows<T> {
+    rows: Vec<T>,
+    active: usize,
+    dirty: bool,
+}
+
+impl<T: Pod> DrawBufferRows<T> {
+    fn new() -> Self {
+        Self { rows: Vec::new(), active: 0, dirty: false }
+    }
+
+    fn begin_frame(&mut self) {
+        // The inactive tail remains in the GPU buffer after a shorter draw.
+        self.active = 0;
+        self.dirty = false;
+    }
+
+    fn push(&mut self, row: T) {
+        if let Some(previous) = self.rows.get_mut(self.active) {
+            if self.dirty || bytemuck::bytes_of(previous) != bytemuck::bytes_of(&row) {
+                *previous = row;
+                self.dirty = true;
+            }
+        } else {
+            self.rows.push(row);
+            self.dirty = true;
+        }
+        self.active += 1;
+    }
+
+    fn visible(&self) -> &[T] {
+        &self.rows[..self.active]
+    }
+}
+
 struct CityBatchDraw {
     page: ModelKey,
     kit: ModelKey,
     module: usize,
-    instances: std::ops::Range<u32>,
+    instances: [std::ops::Range<u32>; city_models::MAX_INSTANCE_RUNS],
+    depth_pixels: [f32; city_models::MAX_INSTANCE_RUNS],
+    opaque: bool,
 }
+
+impl CityBatchDraw {
+    fn indices(&self, kit: &ResidentModel, run: usize) -> std::ops::Range<u32> {
+        match kit.facade_lod {
+            Some(lod) if self.depth_pixels[run] * lod.relief_metres <= 0.25 => lod.start..kit.count,
+            Some(lod) => 0..lod.start,
+            None => 0..kit.count,
+        }
+    }
+}
+
+// First and last ranks of the 4×4 Bayer coverage test in landmark.wgsl.
+const MIN_MODEL_RANK: f32 = 0.5 / 16.0;
+const MAX_MODEL_RANK: f32 = 15.5 / 16.0;
 
 struct ResidentModel {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     count: u32,
+    facade_lod: Option<landmarks::FacadeLod>,
     instance_buffer: wgpu::Buffer,
-    transforms: Vec<ModelInstance>,
+    transforms: DrawBufferRows<ModelInstance>,
     city_instances: Option<[Option<wgpu::Buffer>;MODULES]>,
     last_drawn: Instant,
     mesh_uploaded: [usize; 2],
@@ -612,10 +664,11 @@ impl CityPlanGpu {
 struct ModelLayer {
     pipeline: wgpu::RenderPipeline,
     city_pipeline: wgpu::RenderPipeline,
+    opaque_city_pipeline: wgpu::RenderPipeline,
     city_uniforms: wgpu::Buffer,
     city_bindings: wgpu::BindGroup,
     city_batches: Vec<CityBatchDraw>,
-    city_batch_uniforms: Vec<CityBatchUniform>,
+    city_batch_uniforms: DrawBufferRows<CityBatchUniform>,
     materials: wgpu::BindGroup,
     depth: Option<([u32; 2], wgpu::TextureView)>,
     residents: HashMap<ModelKey, ResidentModel>,
@@ -657,7 +710,7 @@ impl ModelLayer {
             resource:wgpu::BindingResource::Buffer(wgpu::BufferBinding {
             buffer:&city_uniforms,offset:0,size:std::num::NonZeroU64::new(batch_bytes),
         })}]);
-        let pipeline=|vertex_entry,instance_bytes,attributes:&[wgpu::VertexAttribute],groups:&[&wgpu::BindGroupLayout]| {
+        let pipeline=|vertex_entry,fragment_entry,instance_bytes,attributes:&[wgpu::VertexAttribute],groups:&[&wgpu::BindGroupLayout]| {
             let stages=device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label:Some("WWO static model"),bind_group_layouts:groups,push_constant_ranges:&[],
             });
@@ -681,18 +734,20 @@ impl ModelLayer {
                     }],
                 },
                 fragment: Some(wgpu::FragmentState {
-                    module: &shader, entry_point: Some("model_fragment"), compilation_options: Default::default(),
+                    module: &shader, entry_point: Some(fragment_entry), compilation_options: Default::default(),
                     targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })],
                 }),
             })
         };
-        let city_pipeline=pipeline("city_vertex",std::mem::size_of::<landmarks::FootprintModel>() as u64,
+        let city_pipeline_for = |fragment| pipeline("city_vertex",fragment,std::mem::size_of::<landmarks::FootprintModel>() as u64,
             &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x3],
             &[&material_layout,&city_layout]);
-        let pipeline=pipeline("model_vertex",std::mem::size_of::<ModelInstance>() as u64,
+        let city_pipeline = city_pipeline_for("model_fragment");
+        let opaque_city_pipeline = city_pipeline_for("opaque_city_fragment");
+        let pipeline=pipeline("model_vertex","model_fragment",std::mem::size_of::<ModelInstance>() as u64,
             &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4],
             &[&material_layout]);
-        Self { pipeline, city_pipeline, city_uniforms, city_bindings, city_batches:Vec::new(),city_batch_uniforms:Vec::new(),
+        Self { pipeline, city_pipeline, opaque_city_pipeline, city_uniforms, city_bindings, city_batches:Vec::new(),city_batch_uniforms:DrawBufferRows::new(),
             materials, depth: None, residents: HashMap::new(), visible: HashSet::new(),
             pending: HashSet::new(), failed: HashSet::new(), events, city_override:None,city_revision:0,
             city_meshes:HashMap::new(),city_loads:None,city_upload_due:false,city_submitted:Vec::new() }
@@ -740,7 +795,7 @@ impl ModelLayer {
     {
         let now = Instant::now();
         self.city_batches.clear();
-        self.city_batch_uniforms.clear();
+        self.city_batch_uniforms.begin_frame();
         let previous_visible = std::mem::take(&mut self.visible);
         self.visible.extend(models.iter().filter(|model| model.lod_range[0] < model.lod_range[1]
             || model.city_page.is_some()).map(|model| model.key));
@@ -753,7 +808,10 @@ impl ModelLayer {
             self.visible.contains(key) || key.is_city()
         });
         self.city_meshes.retain(|key, _| self.visible.contains(key));
-        for resident in self.residents.values_mut() { resident.transforms.clear(); }
+        for (key, resident) in &mut self.residents {
+            resident.transforms.begin_frame();
+            resident.transforms.dirty = !key.is_city();
+        }
         if models.is_empty() {
             self.depth = None;
             return;
@@ -788,7 +846,12 @@ impl ModelLayer {
                 let city_material = model.city_page.as_ref().filter(|city|city.kit.is_none()).map_or(0., |city|
                     if city.paris {2.} else {1.});
                 if let Some(city)=model.city_page.as_ref().filter(|city|city.preload) {
-                    if lod_range[0]>0. {
+                    if lod_range[0] > MIN_MODEL_RANK {
+                        // The affine map bounds the projected length of any horizontal metre.
+                        let [east, _, south, _] = model.clip_from_model;
+                        let [half_width, half_height] = size.map(|v| v as f32 * 0.5);
+                        let pixels_per_metre = (east[0].hypot(south[0]) * half_width)
+                            .hypot(east[1].hypot(south[1]) * half_height);
                         for (module,batch) in city.batches.iter().enumerate().filter_map(|(i,b)|b.as_ref().map(|b|(i,b))) {
                             let [x,y,z]=batch.inverse_size;
                             self.city_batch_uniforms.push(CityBatchUniform {
@@ -797,12 +860,14 @@ impl ModelLayer {
                                 material:[city_material,mpp,0.,0.],padding:[0;24],
                             });
                             self.city_batches.push(CityBatchDraw {page:key,kit:ModelKey::city_detail(city.kit,module),
-                                module,instances:batch.instances.clone()});
+                                module, instances:batch.instances.clone(),
+                                depth_pixels:batch.max_depth.map(|depth| depth * z * pixels_per_metre),
+                                opaque:lod_range[0] > MAX_MODEL_RANK });
                         }
                         resident.last_drawn=now;
                     }
                 }
-                if lod_range[0]<lod_range[1] {
+                if lod_range[0]<lod_range[1] && lod_range[0]<=MAX_MODEL_RANK && lod_range[1]>MIN_MODEL_RANK {
                     let [low,high]=lod_range;
                     let waterline=f32::from(u8::from(key.clips_at_waterline()));
                     let [x,y,z]=model.model_scale;
@@ -812,8 +877,8 @@ impl ModelLayer {
                 }
             }
         }
-        if !self.city_batch_uniforms.is_empty() {
-            uploads.write_draw_buffer(queue, &self.city_uniforms, bytemuck::cast_slice(&self.city_batch_uniforms));
+        if self.city_batch_uniforms.dirty {
+            uploads.write_draw_buffer(queue, &self.city_uniforms, bytemuck::cast_slice(self.city_batch_uniforms.visible()));
         }
         let mut city_jobs = self.pending.iter().filter(|key| key.is_city()).count() + self.city_meshes.len();
         for &key in &self.visible {
@@ -839,13 +904,16 @@ impl ModelLayer {
                 city_jobs += usize::from(key.is_city());
             }
         }
-        for (key, resident) in self.residents.iter_mut().filter(|(_, model)| !model.transforms.is_empty()) {
-            let transforms = bytemuck::cast_slice(&resident.transforms);
-            if transforms.len() as u64 > resident.instance_buffer.size() {
+        for (key, resident) in self.residents.iter_mut().filter(|(_, model)| !model.transforms.visible().is_empty()) {
+            let transforms = bytemuck::cast_slice(resident.transforms.visible());
+            let resized = transforms.len() as u64 > resident.instance_buffer.size();
+            if resized {
                 resident.instance_buffer = Self::instance_buffer(device, transforms.len().next_power_of_two() as u64);
             }
             if key.is_city() {
-                uploads.write_draw_buffer(queue, &resident.instance_buffer, transforms);
+                if resized || resident.transforms.dirty {
+                    uploads.write_draw_buffer(queue, &resident.instance_buffer, transforms);
+                }
             } else {
                 queue.write_buffer(&resident.instance_buffer, 0, transforms);
             }
@@ -890,8 +958,9 @@ impl ModelLayer {
         self.residents.insert(key, ResidentModel {
             vertices: upload(bytemuck::cast_slice(&model.vertices), wgpu::BufferUsages::VERTEX),
             indices: upload(bytemuck::cast_slice(&model.indices), wgpu::BufferUsages::INDEX),
+            facade_lod: model.facade_lod,
             count: model.indices.len() as u32, instance_buffer: Self::instance_buffer(device, std::mem::size_of::<ModelInstance>() as u64),
-            transforms: Vec::new(), city_instances:None,last_drawn: Instant::now(),
+            transforms: DrawBufferRows::new(), city_instances:None,last_drawn: Instant::now(),
             mesh_uploaded:[std::mem::size_of_val(model.vertices.as_slice()),std::mem::size_of_val(model.indices.as_slice())],
             instances_uploaded:[0;MODULES],
         });
@@ -911,8 +980,9 @@ impl ModelLayer {
             let resident = uploads.create(|| ResidentModel {
                 vertices:buffer(vertices.len() as u64,wgpu::BufferUsages::VERTEX),
                 indices:buffer(indices.len() as u64,wgpu::BufferUsages::INDEX),
+                facade_lod: mesh.facade_lod,
                 count:mesh.indices.len() as u32,instance_buffer:Self::instance_buffer(device,instance_bytes),
-                transforms:Vec::new(),city_instances:None,last_drawn:now,mesh_uploaded:[0;2],instances_uploaded:[0;MODULES],
+                transforms:DrawBufferRows::new(),city_instances:None,last_drawn:now,mesh_uploaded:[0;2],instances_uploaded:[0;MODULES],
             });
             self.residents.insert(key, resident);
         }
@@ -953,15 +1023,21 @@ impl ModelLayer {
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0,&self.materials,&[]);
-        for model in self.residents.values().filter(|model|!model.transforms.is_empty()) {
+        for model in self.residents.values().filter(|model|!model.transforms.visible().is_empty()) {
             pass.set_vertex_buffer(0, model.vertices.slice(..));
             pass.set_vertex_buffer(1, model.instance_buffer.slice(..));
             pass.set_index_buffer(model.indices.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..model.count, 0, 0..model.transforms.len() as u32);
+            let count = model.facade_lod.map_or(model.count, |lod| lod.start);
+            pass.draw_indexed(0..count, 0, 0..model.transforms.visible().len() as u32);
         }
         if !self.city_batches.is_empty() {
             pass.set_pipeline(&self.city_pipeline);
+            let mut opaque = false;
             for (slot,batch) in self.city_batches.iter().enumerate() {
+                if opaque != batch.opaque {
+                    opaque = batch.opaque;
+                    pass.set_pipeline(if opaque { &self.opaque_city_pipeline } else { &self.city_pipeline });
+                }
                 let kit=&self.residents[&batch.kit];
                 let page=&self.residents[&batch.page];
                 let instances=page.city_instances.as_ref().unwrap()[batch.module].as_ref().unwrap();
@@ -969,7 +1045,9 @@ impl ModelLayer {
                 pass.set_vertex_buffer(0,kit.vertices.slice(..));
                 pass.set_vertex_buffer(1,instances.slice(..));
                 pass.set_index_buffer(kit.indices.slice(..),wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..kit.count,0,batch.instances.clone());
+                for (i, run) in batch.instances.iter().take_while(|run| !run.is_empty()).enumerate() {
+                    pass.draw_indexed(batch.indices(kit, i), 0, run.clone());
+                }
             }
         }
     }
@@ -1576,9 +1654,9 @@ impl Renderer {
 
     pub fn model_instances(&self) -> Vec<(&'static str, usize)> {
         let mut counts:HashMap<_,_>=self.models.residents.iter()
-            .map(|(key,model)|(*key,model.transforms.len())).collect();
+            .map(|(key,model)|(*key,model.transforms.visible().len())).collect();
         for batch in &self.models.city_batches {
-            *counts.entry(batch.kit).or_default()+=batch.instances.len();
+            *counts.entry(batch.kit).or_default() += batch.instances.iter().map(|run| run.len()).sum::<usize>();
         }
         let mut models:Vec<_>=counts.into_iter().filter(|&(_,count)|count>0)
             .map(|(key,count)|(key.model(),count)).collect();
@@ -1611,7 +1689,7 @@ impl Renderer {
         for (key, model) in layer.residents.iter().filter(|(key, _)| key.is_city()) {
             if key.is_city_page() { resident_page_gpu_bytes += model.gpu_bytes(); }
             else { resident_kit_gpu_bytes += model.gpu_bytes(); }
-            transform_bytes += model.transforms.capacity() * size_of::<ModelInstance>();
+            transform_bytes += model.transforms.rows.capacity() * size_of::<ModelInstance>();
         }
         CityRenderMemory {
             fixed_gpu_bytes: layer.city_uniforms.size(),
@@ -1623,7 +1701,7 @@ impl Renderer {
             retiring_buffer_gpu_bytes: layer.city_submitted.iter().map(|batch| batch.budget_bytes - batch.streamed_payload_bytes).sum(),
             shared_model_depth_gpu_bytes: layer.depth.as_ref().map_or(0, |([w,h],_)| u64::from(*w) * u64::from(*h) * 4),
             renderer_cpu_bytes: transform_bytes + layer.city_batches.capacity() * size_of::<CityBatchDraw>()
-                + layer.city_batch_uniforms.capacity() * size_of::<CityBatchUniform>(),
+                + layer.city_batch_uniforms.rows.capacity() * size_of::<CityBatchUniform>(),
             decoded_kit_cpu_bytes: layer.city_meshes.values().map(city_models::model_mesh_bytes).sum(),
             pending_kit_jobs: layer.pending.iter().filter(|key| key.is_city()).count(),
             upload_retry: layer.city_upload_due,

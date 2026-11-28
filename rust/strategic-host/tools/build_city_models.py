@@ -289,23 +289,30 @@ def paris(sources, water):
                             break
 
 
+def wcb_metre_scales(anchor_latitude):
+    metre_scale = math.radians(1) * 6_371_008.8
+    return metre_scale * max(.01, math.cos(math.radians(anchor_latitude))), metre_scale
+
+
 def quantized_land_mask(rows, anchor_latitude, water):
     """Test the WCB rectangle the renderer decodes, in its page-local metre frame."""
     lon, lat, heading, width, depth = np.asarray(rows, dtype=np.float64)[:, :5].T
     angle = np.radians(heading[:, None] / 100)
     u = width[:, None] / 20 * np.array([-1, 1, 1, -1])
     v = depth[:, None] / 20 * np.array([-1, -1, 1, 1])
-    metre_scale = math.radians(1) * 6_371_008.8
-    east_scale = metre_scale * max(.01, math.cos(math.radians(anchor_latitude)))
+    east_scale, north_scale = wcb_metre_scales(anchor_latitude)
     x = lon[:, None] / 1e6 + (u * np.cos(angle) - v * np.sin(angle)) / east_scale
-    y = lat[:, None] / 1e6 + (u * np.sin(angle) + v * np.cos(angle)) / metre_scale
+    y = lat[:, None] / 1e6 + (u * np.sin(angle) + v * np.cos(angle)) / north_scale
     polygons = shapely.polygons(np.stack((x, y), axis=-1))
     land = water.land_geometry(shapely.total_bounds(polygons))
     shapely.prepare(land)
     return shapely.covers(land, polygons)
 
 
-def pack(output, key, source, attribution, rows, modern_format=False, *, water=None):
+def pack(output, key, source, attribution, rows, modern_format=False, *, water=None, residential_density=None):
+    if residential_density is not None:
+        from build_procedural_city import apply_residential_density
+
     tiles = defaultdict(list)
     tile_size = 512 if modern_format else TILE
     for x, y, *record in rows:
@@ -323,10 +330,14 @@ def pack(output, key, source, attribution, rows, modern_format=False, *, water=N
             heading = (math.degrees(angle) + 180.) % 360. - 180.
             encoded.append((round(lon*1e6), round(lat*1e6), round(heading*100),
                             round(width*10), round(depth*10), round(height*10), module, 0))
+        anchor_latitude = (bounds[1] + bounds[3]) / 2
         if water is not None:
-            mask = quantized_land_mask(encoded, (bounds[1] + bounds[3]) / 2, water)
+            mask = quantized_land_mask(encoded, anchor_latitude, water)
             encoded = [row for row, dry in zip(encoded, mask, strict=True) if dry]
             records = [row for row, dry in zip(records, mask, strict=True) if dry]
+        if residential_density is not None:
+            # Keep the original dry lots, page anchors, and row order before reducing depth.
+            apply_residential_density(encoded, anchor_latitude, residential_density)
         for row_index, record in enumerate(records):
             if len(record) == 7:
                 continue
@@ -391,7 +402,7 @@ def generate_roster_city(output, city_id, terrain, transport_data, revision, ros
     key = f"{prefix}-r{revision}"
     source = "Procedural 1900 city layout"
     entry = pack(output, key, source, "Formal roster, regional Kit, QWG and QPK.", rows,
-                 modern_format=True, water=terrain)
+                 modern_format=True, water=terrain, residential_density=layout["wwo"]["residential_density"])
     if not entry["tiles"]:
         raise ValueError(f"No buildable plots for {city_id}")
     layout_file = f"{key}.geojson"

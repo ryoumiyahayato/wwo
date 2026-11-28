@@ -7,7 +7,7 @@ from pathlib import Path
 import shapely
 from shapely.geometry import LineString, Point, box, mapping, shape
 
-from build_city_models import read, roster_city, transform, transforms
+from build_city_models import read, roster_city, transform, transforms, wcb_metre_scales
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -22,6 +22,32 @@ GEOMETRY_TOLERANCE = 1e-6
 CIVILIAN_APPROACH_WIDTH = 7.0
 ROLES = ("low_home", "street_row", "courtyard_home", "shop", "civic", "warehouse", "workshop",
          "transport_auxiliary")
+RESIDENTIAL_ROLES = tuple(ROLES.index(role) + 1 for role in ("low_home", "street_row", "courtyard_home"))
+RESIDENTIAL_DEPTH_SHARE = {7: 1.0, 8: 0.75, 9: 0.5}
+
+
+def apply_residential_density(rows, anchor_latitude, density):
+    nominal_batch = density["nominal_batch"]
+    if nominal_batch == 7:
+        return
+    shares = [RESIDENTIAL_DEPTH_SHARE[tier] for tier in range(8, nominal_batch + 1)]
+    min_depth = math.ceil(density["kit_min_depth_m"] * 10)
+    metres_per_tick = [scale / 1_000_000 for scale in wcb_metre_scales(anchor_latitude)]
+    # WCB headings for the four street-facing sides, with the direction toward the street.
+    frontage = {-18000: (1, -1), 0: (1, 1), 9000: (0, -1), -9000: (0, 1)}
+    for index, (lon, lat, heading, width, depth, height, role, flags) in enumerate(rows):
+        if role not in RESIDENTIAL_ROLES or depth <= min_depth:
+            continue
+        axis, streetward = frontage[heading]
+        centre = [lon, lat]
+        retained_depth = depth
+        for share in shares:
+            next_depth = min_depth + round(share * (depth - min_depth))
+            # Round the centre shift inward to keep the new footprint inside the previous one.
+            shift = math.floor((retained_depth - next_depth) / 20 / metres_per_tick[axis])
+            centre[axis] += streetward * shift
+            retained_depth = next_depth
+        rows[index] = (*centre, heading, width, retained_depth, height, role, flags)
 
 
 def in_period(row):
@@ -597,6 +623,12 @@ def build_city(city, terrain, transport_data):
     metadata = {
         "city_id": city["city_id"], "name": city["name"], "origin": city["point"],
         "population": city["selected_observation"], "kit": kit["id"], "transport": transport,
+        "residential_density": {
+            "nominal_batch": city["nominal_batch"],
+            "kit_min_depth_m": kit["depth_m"][0],
+            "extra_depth_share": RESIDENTIAL_DEPTH_SHARE[city["nominal_batch"]],
+            "basis": "Simulation parameter derived from the frozen adopted population tier.",
+        },
         "reserves": reserve_metadata, "adjacent_city": binding.get("peer"),
         "method": "Simulated circa-1900 layout. Land comes from QWG. Grades use coarse QPK elevation.",
     }

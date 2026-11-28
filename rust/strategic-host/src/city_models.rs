@@ -1,6 +1,7 @@
 use crate::{camera::{self, Camera}, city_kit, landmarks::{FootprintModel, Landmarks, ModelBounds, ModelKey, ModelMesh, ModelPose, ModelVertex, VisibleModel}, HostEvent};
 use crate::{city_plan::{BuildingId, CivilianApproach, PageRow, Plan, PlanPage, PlanSource, Plans, RoadReference}, overlay::Mesh};
 use crate::terrain::{ElevationSampler, SharedElevation};
+use glam::{Vec3, Vec4};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -27,6 +28,7 @@ pub(crate) const PAGE_RETENTION: Duration = Duration::from_secs(2);
 const TILE_APRON_METRES: f64 = 250.;
 const METRES_PER_DEGREE:f64=camera::EARTH*std::f64::consts::PI/180.;
 const BLOCK_METRES:f64=96.;
+pub(crate) const MAX_INSTANCE_RUNS: usize = 12;
 
 #[derive(Deserialize)]
 struct Header {
@@ -240,9 +242,10 @@ pub(crate) enum CitySelection<'a> {
 }
 
 struct Block {
-    bounds: [f64;4],
-    apron: f64,
+    center: Vec3,
+    half_extent: Vec3,
     instances: [Range<u32>;MODULES],
+    max_depth: [f32; MODULES],
 }
 
 pub(crate) struct CityPage {
@@ -260,7 +263,8 @@ pub(crate) struct CityGeometry {
 }
 
 pub(crate) struct CityBatch {
-    pub(crate) instances: Range<u32>,
+    pub(crate) instances: [Range<u32>; MAX_INSTANCE_RUNS],
+    pub(crate) max_depth: [f32; MAX_INSTANCE_RUNS],
     pub(crate) fit: [[f32;4];4],
     pub(crate) inverse_size: [f32;3],
 }
@@ -346,25 +350,33 @@ impl CityPage {
         }
         for buildings in grouped.into_values() {
             check()?;
-            let mut bounds=[180_f64,90.,-180.,-90.];
-            let mut apron=0_f64;
+            let mut min = Vec3::splat(f32::INFINITY);
+            let mut max = Vec3::splat(f32::NEG_INFINITY);
+            let mut max_depth = [0.0_f32; MODULES];
             let starts=instances.each_ref().map(|rows|rows.len() as u32);
             for row in buildings {
-                let [lon,lat]=row.anchor();
-                bounds=[bounds[0].min(lon),bounds[1].min(lat),bounds[2].max(lon),bounds[3].max(lat)];
-                apron=apron.max(row.dimensions[0].hypot(row.dimensions[2])*0.5+row.dimensions[1]+f64::from(row.foundation));
-                if let Some((module, foundation)) = &modules[row.module - 1] {
-                    row.place(module, &mut mesh);
+                let module = row.module - 1;
+                let [east, south] = row.offset.map(|value| value as f32);
+                let [width, height, depth] = row.dimensions.map(|value| value as f32);
+                max_depth[module] = max_depth[module].max(depth);
+                // Include rotated footprints, the kit's window faces and the full foundation.
+                let radius = width.hypot(depth) * 0.502;
+                min = min.min(Vec3::new(east - radius, 0., south - radius));
+                max = max.max(Vec3::new(east + radius, row.foundation + height, south + radius));
+                if let Some((shell, foundation)) = &modules[module] {
+                    row.place(shell, &mut mesh);
                     if row.foundation > 0. {
                         row.place(foundation, &mut mesh);
                     }
                 } else {
                     row.extrude(row.offset, &mut mesh);
                 }
-                instances[row.module-1].push(FootprintModel::new(row.offset,row.heading,row.dimensions,row.foundation));
+                instances[module].push(FootprintModel::new(row.offset,row.heading,row.dimensions,row.foundation));
             }
             let ranges=std::array::from_fn(|module|starts[module]..instances[module].len() as u32);
-            blocks.push(Block {bounds,apron,instances:ranges});
+            blocks.push(Block {
+                center: (min + max) * 0.5, half_extent: (max - min) * 0.5, instances: ranges, max_depth,
+            });
         }
         let mut mesh_bounds=([f64::INFINITY;3],[f64::NEG_INFINITY;3]);
         for vertex in &mesh.vertices {
@@ -378,27 +390,46 @@ impl CityPage {
         Ok(page)
     }
 
-    fn visible_batches(&self,camera:&Camera,size:[u32;2],landmarks:&Landmarks)->[Option<CityBatch>;MODULES] {
-        let mut visible:[Range<u32>;MODULES]=Default::default();
-        for block in self.blocks.iter().filter(|block|distance_to_view(block.bounds,camera,size,block.apron).is_some()) {
-            for (range,block_rows) in visible.iter_mut().zip(&block.instances) {
-                if !block_rows.is_empty() {
-                    range.start=if range.start==range.end {block_rows.start} else {range.start.min(block_rows.start)};
-                    range.end=range.end.max(block_rows.end);
+    fn visible_batches(&self, clip_from_page: [[f32; 4]; 4], landmarks: &Landmarks) -> [Option<CityBatch>; MODULES] {
+        // City vertices use the same affine map with w = 1. Test x and y conservatively.
+        let axes = [0, 1].map(|axis| Vec4::from_array(clip_from_page.map(|column| column[axis])));
+        let absolute = axes.map(|axis| axis.truncate().abs());
+        let mut visible: [[Range<u32>; MAX_INSTANCE_RUNS]; MODULES] = Default::default();
+        let mut max_depth = [[0.0_f32; MAX_INSTANCE_RUNS]; MODULES];
+        let mut current = [0; MODULES];
+        for block in &self.blocks {
+            let outside = axes.iter().zip(absolute).any(|(axis, absolute)| {
+                let center = axis.dot(block.center.extend(1.));
+                let extent = absolute.dot(block.half_extent);
+                let roundoff = (absolute.dot(block.center.abs()) + axis.w.abs()) * (8. * f32::EPSILON);
+                center.abs() > 1.001 + extent + roundoff
+            });
+            if outside { continue; }
+            for (module, rows) in block.instances.iter().enumerate().filter(|(_, rows)| !rows.is_empty()) {
+                let runs = &mut visible[module];
+                let slot = &mut current[module];
+                let last = &mut runs[*slot];
+                if last.is_empty() {
+                    *last = rows.clone();
+                } else if rows.start.saturating_sub(last.end) <= 8 || *slot + 1 == MAX_INSTANCE_RUNS {
+                    last.end = rows.end;
+                } else {
+                    *slot += 1;
+                    runs[*slot] = rows.clone();
                 }
+                max_depth[module][*slot] = max_depth[module][*slot].max(block.max_depth[module]);
             }
         }
-        // Keep one draw per kit and page. Intermediate off-screen rows clip on the GPU.
-        let mut module=0;
-        visible.map(|instances| {
-            module+=1;
-            (!instances.is_empty()).then(|| {
+        // Join short gaps and extend the final run if the fixed draw limit is reached.
+        std::array::from_fn(|module| {
+            let instances = &visible[module];
+            (!instances[0].is_empty()).then(|| {
                 let (fit, inverse_size) = if self.kit.is_some() {
                     (glam::Mat4::IDENTITY.to_cols_array_2d(), [1.; 3])
                 } else {
-                    landmarks.footprint_fit(module)
+                    landmarks.footprint_fit(module + 1)
                 };
-                CityBatch{instances,fit,inverse_size}
+                CityBatch { instances: instances.clone(), max_depth: max_depth[module], fit, inverse_size }
             })
         })
     }
@@ -878,7 +909,7 @@ impl Catalogue {
                 let key=ModelKey::city_page(self.revision,index);
                 let pose=ModelPose{key,anchor,heading:0.,datum:0.,dimensions:[1.;3],bounds:page.mesh_bounds};
                 let Some(mut block_model)=pose.project(None,camera,camera.pitch(),size) else {continue;};
-                let batches=if detail>0. {page.visible_batches(camera,size,landmarks)} else {Default::default()};
+                let batches=if detail>0. {page.visible_batches(block_model.clip_from_model,landmarks)} else {Default::default()};
                 let has_details=batches.iter().any(Option::is_some);
                 block_model.lod_range=[if has_details {detail} else {0.},opacity];
                 block_model.city_page=Some(CityDraw{geometry:Arc::clone(&page.mesh),preload:camera.mpp<6.,
