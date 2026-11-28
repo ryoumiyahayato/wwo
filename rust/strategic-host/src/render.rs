@@ -1,18 +1,33 @@
 use crate::{camera::{Camera,EARTH},compact::{Raster,Vertex},overlay::Mesh,politics::FlagUniform,terrain::{self,Terrain},ui::Ink,world::{Pixels,Tile}};
 use crate::landmarks::{self, ModelKey, ModelMesh, ModelVertex, VisibleModel};
-use crate::city_models::{self, MODULES};
+use crate::city_models::{self, ActiveCityLoads, CityLoadMemory, MODULES};
+use crate::city_plan::PlanDraw;
 use crate::terrain_detail;
 use crate::landscape::{Landscape,LandscapeCounts};
 use crate::hydrology::Rivers;
+use crate::state::{ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES};
+use crate::world::{AdministrativeIdDomain, AdministrativePixel, PoliticalIds};
 use bytemuck::{Pod,Zeroable};
 use std::collections::{HashMap, HashSet};
-use std::{fs::File,io,path::{Path,PathBuf},sync::Arc,time::{Duration,Instant}};
+use std::{fs::File,io,path::{Path,PathBuf},sync::{atomic::{AtomicBool, Ordering}, Arc},time::{Duration,Instant}};
 use wgpu::util::DeviceExt;
 use winit::window::Window;
+use wwo_map_lab::military_grid::{MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M, MAX_GRID_LATITUDE_DEGREES};
+
+const OWNER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Uint;
 
 #[repr(C)]
 #[derive(Clone,Copy,Pod,Zeroable)]
 pub struct Edit {pub area:[f32;4],pub state:[f32;4]}
+#[repr(C)]
+#[derive(Clone,Copy,Pod,Zeroable)]
+struct MilitaryMark {cell:[f32;4],band:[u32;4]}
+impl MilitaryMark {
+    fn new(cell:MilitaryCell)->Self {
+        let band=cell.band.map_or([0,1,0,0],|band|[u32::from(band.index()),0,0,0]);
+        Self {cell:cell.highlight(),band}
+    }
+}
 #[repr(C)]
 #[derive(Clone,Copy,Pod,Zeroable)]
 pub struct View {
@@ -28,8 +43,12 @@ pub struct View {
     pub natural_lod:[[f32;4];2],
     pub close_sample:[f32;3],
     water_clock:u32,
-    pub military_cell:[f32;4],
     pub road_layer:[u32;4],
+    military_selected:MilitaryMark,
+    military_hover:MilitaryMark,
+    military_legacy:[f32;4],
+    military_chart:[f32;4],
+    pub administration:[u32;4],
 }
 impl View {
     pub fn new(camera:&Camera,size:[u32;2])->Self {
@@ -46,12 +65,25 @@ impl View {
         self.projection_origin[3]=if exact {1.} else {0.};
     }
 
+    pub fn set_military_grid(&mut self, size_km:u8, selected:Option<MilitaryCell>,
+        hover:Option<MilitaryCell>, legacy:Option<MilitaryCell>) {
+        self.map_style[3]=f32::from(size_km)*1000.;
+        self.military_chart=[BAND_LONGITUDE_DEGREES as f32,GRID_EARTH_RADIUS_M as f32,
+            MAX_GRID_LATITUDE_DEGREES as f32,f32::from(BAND_COUNT-1)];
+        self.military_selected=selected.map(MilitaryMark::new).unwrap_or_else(MilitaryMark::zeroed);
+        self.military_hover=hover.filter(|cell|Some(*cell)!=selected).map(MilitaryMark::new)
+            .unwrap_or_else(MilitaryMark::zeroed);
+        self.military_legacy=legacy.map_or([0.;4],MilitaryCell::highlight);
+    }
 }
 #[repr(C)]
 #[derive(Clone,Copy,Pod,Zeroable)]
-struct TileState {extent:[f32;4],core:[f32;4],region:[f32;4],options:[f32;4],edges:[f32;4],edge_ready:[f32;4]}
+struct TileState {
+    extent:[f32;4],core:[f32;4],region:[f32;4],options:[f32;4],edges:[f32;4],edge_ready:[f32;4],
+    administration:[u32;4],
+}
 impl TileState {
-    fn new(tile:&Tile,opacity:f32,edges:[f32;4],edge_ready:[f32;4])->Self {
+    fn new(tile:&Tile,opacity:f32,edges:[f32;4],edge_ready:[f32;4],domain:AdministrativeIdDomain)->Self {
         let cast=|values:[f64;4]| values.map(|a|a as f32);
         let city_style = if tile.city_ink_only {
             if tile.city_blocks { 5. } else if tile.city_streets { 4. }
@@ -59,22 +91,50 @@ impl TileState {
         } else {
             u8::from(tile.city) as f32
         };
+        let encoding = match domain {
+            AdministrativeIdDomain::HistoricalDisplay => 0,
+            AdministrativeIdDomain::FixedLevel2 => 1,
+            AdministrativeIdDomain::HistoricalAndFixed => 2,
+            AdministrativeIdDomain::Refined => 3,
+        };
         Self {extent:cast(tile.bounds),core:cast(tile.core),region:cast(tile.group),
-              options:[opacity,f32::from(tile.printed+u8::from(tile.cover)),city_style,u8::from(tile.level==0) as f32],edges,edge_ready}
+              options:[opacity,f32::from(tile.printed+u8::from(tile.cover)),city_style,u8::from(tile.level==0) as f32],
+              edges,edge_ready,administration:[encoding, tile.size[1], 0, 0]}
     }
 }
 pub struct Page {
     group:wgpu::BindGroup,
     uniform:wgpu::Buffer,
-    ids:Vec<u8>,
+    ids:PoliticalIds,
     water:Vec<u8>,
     pub bytes:usize,
 }
 impl Page {
-    pub fn ids_at(&self,tile:&Tile, [lon,lat]:[f64;2])->[u8;2] {
-        if self.ids.is_empty() {return [0,0];}
-        let at=tile.offset_of([lon,lat])*2;
-        if self.water[at/2]>=192 {[0,0]} else {[self.ids[at],self.ids[at+1]]}
+    pub fn ids_at(&self, tile: &Tile, point: [f64; 2]) -> (Option<usize>, AdministrativePixel) {
+        if self.ids.bytes.is_empty() {
+            return (None, AdministrativePixel::Unmapped);
+        }
+        let pixel = tile.offset_of(point);
+        let (owner, admin) = self.ids.point_at(tile, point);
+        if self.water[pixel] >= 192 {
+            let admin = match admin {
+                AdministrativePixel::FixedLevel2(_) => admin,
+                _ => AdministrativePixel::Unmapped,
+            };
+            return (None, admin);
+        }
+        (owner, admin)
+    }
+
+    pub fn historical_ids_at(&self, tile: &Tile, point: [f64; 2]) -> (Option<usize>, AdministrativePixel) {
+        if self.ids.bytes.is_empty() {
+            return (None, AdministrativePixel::Unmapped);
+        }
+        let pixel = tile.offset_of(point);
+        if self.water[pixel] >= 192 {
+            return (None, AdministrativePixel::Unmapped);
+        }
+        (self.ids.at(pixel).0, self.ids.historical_at(pixel))
     }
 }
 
@@ -141,14 +201,84 @@ fn map_shader(device:&wgpu::Device,globe:&str,scenery:&str) -> wgpu::ShaderModul
 
 fn render_pipeline(device:&wgpu::Device,format:wgpu::TextureFormat,groups:&[&wgpu::BindGroupLayout],
     module:&wgpu::ShaderModule,vertex:&str,fragment:&str,buffers:&[wgpu::VertexBufferLayout]) -> wgpu::RenderPipeline {
+    overlay_pipeline(device,format,groups,module,vertex,fragment,buffers,None)
+}
+
+fn overlay_pipeline(device:&wgpu::Device,format:wgpu::TextureFormat,groups:&[&wgpu::BindGroupLayout],
+    module:&wgpu::ShaderModule,vertex:&str,fragment:&str,buffers:&[wgpu::VertexBufferLayout],
+    face:Option<wgpu::StencilFaceState>) -> wgpu::RenderPipeline {
+    let stamping = face.is_some_and(|state| state.pass_op == wgpu::StencilOperation::Replace);
+    let writes = if stamping { wgpu::ColorWrites::empty() } else { wgpu::ColorWrites::ALL };
+    let depth_stencil = face.map(|state| wgpu::DepthStencilState {
+        format: SurveyStencil::FORMAT, depth_write_enabled:false, depth_compare:wgpu::CompareFunction::Always,
+        stencil:wgpu::StencilState { front:state, back:state, read_mask:1, write_mask:u32::from(stamping) },
+        bias:Default::default(),
+    });
     let layout=device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor{label:None,bind_group_layouts:groups,push_constant_ranges:&[]});
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor{
-        label:Some(fragment),layout:Some(&layout),primitive:Default::default(),depth_stencil:None,
+        label:Some(fragment),layout:Some(&layout),primitive:Default::default(),depth_stencil,
         multisample:Default::default(),multiview:None,cache:None,
         vertex:wgpu::VertexState{module,entry_point:Some(vertex),compilation_options:Default::default(),buffers},
         fragment:Some(wgpu::FragmentState{module,entry_point:Some(fragment),compilation_options:Default::default(),
-            targets:&[Some(wgpu::ColorTargetState{format,blend:Some(wgpu::BlendState::ALPHA_BLENDING),write_mask:wgpu::ColorWrites::ALL})]}),
+            targets:&[Some(wgpu::ColorTargetState{format,blend:Some(wgpu::BlendState::ALPHA_BLENDING),write_mask:writes})]}),
     })
+}
+
+struct SurveyStencil {
+    stamp: wgpu::RenderPipeline,
+    map: wgpu::RenderPipeline,
+    roads: wgpu::RenderPipeline,
+    replacement_ground: wgpu::RenderPipeline,
+    solid: wgpu::RenderPipeline,
+    target: Option<([u32; 2], wgpu::TextureView, Instant)>,
+}
+
+impl SurveyStencil {
+    const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
+    const COVERAGE_MATCH: wgpu::StencilFaceState = wgpu::StencilFaceState {
+        compare: wgpu::CompareFunction::Equal, ..wgpu::StencilFaceState::IGNORE
+    };
+
+    fn map_pipelines(device:&wgpu::Device, format:wgpu::TextureFormat, groups:&[&wgpu::BindGroupLayout],
+        shader:&wgpu::ShaderModule) -> [wgpu::RenderPipeline; 3] {
+        ["map", "map_roads", "map_replacement_ground"].map(|entry|
+            overlay_pipeline(device,format,groups,shader,"triangle",entry,&[],Some(Self::COVERAGE_MATCH)))
+    }
+
+    fn attachment(&self, load:wgpu::LoadOp<u32>, store:wgpu::StoreOp) -> wgpu::RenderPassDepthStencilAttachment<'_> {
+        wgpu::RenderPassDepthStencilAttachment {
+            view:&self.target.as_ref().unwrap().1, depth_ops:None,
+            stencil_ops:Some(wgpu::Operations { load,store }),
+        }
+    }
+
+    fn stamp_coverage(&self, pass:&mut wgpu::RenderPass<'_>, screen:&wgpu::BindGroup, plan:&MeshBuffers) {
+        pass.set_stencil_reference(1);
+        pass.set_pipeline(&self.stamp);
+        pass.set_bind_group(0,screen,&[]);
+        plan.draw(pass);
+        pass.set_stencil_reference(0);
+    }
+
+    fn bytes(&self) -> u64 {
+        self.target.as_ref().map_or(0, |([w,h],_,_)| u64::from(*w) * u64::from(*h) * 4)
+    }
+
+    fn prepare(&mut self, device:&wgpu::Device, size:[u32;2], uploads:&mut CityUploads, now:Instant) -> bool {
+        if self.target.as_ref().is_none_or(|(previous,_,_)| previous != &size) {
+            let bytes = u64::from(size[0]) * u64::from(size[1]) * 4;
+            let Some(view) = uploads.allocate(bytes, 1, || {
+                device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("WWO replacement city plan stencil"), size:extent([size[0],size[1],1]), mip_level_count:1,
+                    sample_count:1, dimension:wgpu::TextureDimension::D2, format:Self::FORMAT,
+                    usage:wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats:&[],
+                }).create_view(&Default::default())
+            }) else { return false; };
+            self.target = Some((size,view,now));
+        }
+        self.target.as_mut().unwrap().2 = now;
+        true
+    }
 }
 
 pub struct TransportOverlay<'a> {
@@ -174,14 +304,76 @@ fn road_scissor(camera: &Camera, size: [u32; 2], [w,s,e,n]: [f64; 4]) -> Option<
     (high[0]>low[0] && high[1]>low[1]).then(|| [low[0],low[1],high[0]-low[0],high[1]-low[1]])
 }
 
+fn city_geometry_word(bytes: &[u8], word: usize) -> u32 {
+    let start = word * 4;
+    u32::from_le_bytes(bytes[start..start + 4].try_into().expect("embedded city geometry word"))
+}
+
+fn road_sources(bytes: &mut Vec<u8>) -> (Vec<[f64; 4]>, u32) {
+    const FINE_CELL_METRES: f32 = 64.;
+    const EDGE_METRES: f32 = 240.;
+    // The embedded format stores PTM first and OHM second. Keep their paving
+    // palettes with the source rows instead of choosing a palette by longitude.
+    let embedded = [(0, 1), (city_geometry_word(bytes, 28) as usize, 0)];
+    let mut bounds = Vec::new();
+    let mut rows = Vec::new();
+    for (site, (header, paint)) in embedded.into_iter().enumerate() {
+        let projection: [f32; 8] = std::array::from_fn(|i| f32::from_bits(city_geometry_word(bytes, header + i)));
+        let [lon, lat, sx, sy, west, south, east, north] = projection;
+        let fine = city_geometry_word(bytes, 20 + site) as usize;
+        let width = city_geometry_word(bytes, fine) as usize;
+        let height = city_geometry_word(bytes, fine + 1) as usize;
+        let mut low = [width, height];
+        let mut high = [0, 0];
+        for y in 0..height {
+            for x in 0..width {
+                let cell = fine + 2 + 2 * (y * width + x);
+                if city_geometry_word(bytes, cell) < city_geometry_word(bytes, cell + 1) {
+                    low = [low[0].min(x), low[1].min(y)];
+                    high = [high[0].max(x + 1), high[1].max(y + 1)];
+                }
+            }
+        }
+        if high == [0, 0] { continue; }
+        // The existing index has empty padding around the survey. Only the
+        // occupied range and its edge feather can replace raster roads.
+        let footprint = [
+            (west + low[0] as f32 * FINE_CELL_METRES - EDGE_METRES).max(west),
+            (south + low[1] as f32 * FINE_CELL_METRES - EDGE_METRES).max(south),
+            (west + high[0] as f32 * FINE_CELL_METRES + EDGE_METRES).min(east),
+            (south + high[1] as f32 * FINE_CELL_METRES + EDGE_METRES).min(north),
+        ];
+        bounds.push(std::array::from_fn(|i| {
+            let (origin, scale) = if i % 2 == 0 { (lon, sx) } else { (lat, sy) };
+            f64::from(origin) + f64::from(footprint[i]) / f64::from(scale)
+        }));
+        let lod = 22 + 3 * site;
+        rows.push([header as u32, fine as u32, city_geometry_word(bytes, lod),
+            city_geometry_word(bytes, lod + 1), city_geometry_word(bytes, lod + 2), paint,
+            footprint[0].to_bits(), footprint[1].to_bits(), footprint[2].to_bits(), footprint[3].to_bits()]);
+    }
+    // Append a runtime directory to the existing GPU buffer. On-disk indices
+    // and the park and ground payloads keep their formats.
+    let directory = (bytes.len() / 4) as u32;
+    for word in [rows.len() as u32, EDGE_METRES.to_bits()].into_iter().chain(rows.into_iter().flatten()) {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    (bounds, directory)
+}
+
 pub struct Renderer {
     target:RenderTarget,
     device:wgpu::Device,
     queue:wgpu::Queue,
     pub gpu:String,
     frame_timer:Option<FrameTimer>,
+    city_upload_timing: Option<CityUploadTiming>,
+    city_upload_costs: CityUploadCosts,
     pub frame_acquire_ms:f64,
     models: ModelLayer,
+    city_plan: Option<CityPlanGpu>,
+    survey_stencil: SurveyStencil,
+    city_plan_active: bool,
     transport_network: Option<(u64, MeshBuffers)>,
     transport_economy: Option<(u64, MeshBuffers)>,
     transport_vehicles: Option<MeshBuffers>,
@@ -246,6 +438,7 @@ struct GroundSurface {
     materials:wgpu::TextureView,
     water:wgpu::Buffer,
     city_water:wgpu::Buffer,
+    road_bounds:Vec<[f64;4]>,
     water_pixels:wgpu::Buffer,
     water_raster:Option<WaterRaster>,
     loaded:bool,
@@ -298,16 +491,14 @@ impl GroundSurface {
         let water=crate::hydrology::water_buffer(device,water_available);
         let mut city_geometry=zstd::stream::decode_all(&include_bytes!("city-geometry.bin.zst")[..])
             .expect("embedded city geometry");
+        let (road_bounds, road_directory)=road_sources(&mut city_geometry);
         let park_offset=(city_geometry.len()/4) as u32;
         city_geometry.extend_from_slice(crate::city_parks::data());
-        let fringe_offset=(city_geometry.len()/4) as u32;
-        city_geometry.extend_from_slice(&zstd::stream::decode_all(&include_bytes!("paris-fringe-roads.bin.zst")[..])
-            .expect("embedded Paris fringe roads"));
         let historic_surface_offset=(city_geometry.len()/4) as u32;
         city_geometry.extend_from_slice(&zstd::stream::decode_all(&include_bytes!("historical-city-surface.bin.zst")[..])
             .expect("embedded historical city surface"));
+        city_geometry.extend_from_slice(&road_directory.to_le_bytes());
         city_geometry.extend_from_slice(&historic_surface_offset.to_le_bytes());
-        city_geometry.extend_from_slice(&fringe_offset.to_le_bytes());
         city_geometry.extend_from_slice(&park_offset.to_le_bytes());
         let city_water=device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label:Some("Near-map city streets, parks, and ground coverage"),
@@ -316,7 +507,7 @@ impl GroundSurface {
         });
         let water_pixels=water_pixels(device,4);
         let group=Self::bind(device,&layout,&repeat,&art,&landscape,&materials,&water,&water_pixels,&city_water);
-        Self{layout,group,repeat,landscape,art,materials,water,city_water,water_pixels,water_raster:None,loaded:false,custom_art:false}
+        Self{layout,group,repeat,landscape,art,materials,water,city_water,road_bounds,water_pixels,water_raster:None,loaded:false,custom_art:false}
     }
 
     fn bind(device:&wgpu::Device, layout:&wgpu::BindGroupLayout, repeat:&wgpu::Sampler,
@@ -402,44 +593,278 @@ struct CityBatchUniform {
     padding: [u32;24],
 }
 
+struct DrawBufferRows<T> {
+    rows: Vec<T>,
+    active: usize,
+    dirty: bool,
+}
+
+impl<T: Pod> DrawBufferRows<T> {
+    fn new() -> Self {
+        Self { rows: Vec::new(), active: 0, dirty: false }
+    }
+
+    fn begin_frame(&mut self) {
+        // The inactive tail remains in the GPU buffer after a shorter draw.
+        self.active = 0;
+        self.dirty = false;
+    }
+
+    fn push(&mut self, row: T) {
+        if let Some(previous) = self.rows.get_mut(self.active) {
+            if self.dirty || bytemuck::bytes_of(previous) != bytemuck::bytes_of(&row) {
+                *previous = row;
+                self.dirty = true;
+            }
+        } else {
+            self.rows.push(row);
+            self.dirty = true;
+        }
+        self.active += 1;
+    }
+
+    fn visible(&self) -> &[T] {
+        &self.rows[..self.active]
+    }
+}
+
 struct CityBatchDraw {
     page: ModelKey,
+    kit: ModelKey,
     module: usize,
-    instances: std::ops::Range<u32>,
+    instances: [std::ops::Range<u32>; city_models::MAX_INSTANCE_RUNS],
+    depth_pixels: [f32; city_models::MAX_INSTANCE_RUNS],
+    opaque: bool,
 }
+
+impl CityBatchDraw {
+    fn indices(&self, kit: &ResidentModel, run: usize) -> std::ops::Range<u32> {
+        match kit.facade_lod {
+            Some(lod) if self.depth_pixels[run] * lod.relief_metres <= 0.25 => lod.start..kit.count,
+            Some(lod) => 0..lod.start,
+            None => 0..kit.count,
+        }
+    }
+}
+
+// First and last ranks of the 4×4 Bayer coverage test in landmark.wgsl.
+const MIN_MODEL_RANK: f32 = 0.5 / 16.0;
+const MAX_MODEL_RANK: f32 = 15.5 / 16.0;
 
 struct ResidentModel {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     count: u32,
+    facade_lod: Option<landmarks::FacadeLod>,
     instance_buffer: wgpu::Buffer,
-    transforms: Vec<ModelInstance>,
+    transforms: DrawBufferRows<ModelInstance>,
+    overview_indices: Option<std::ops::Range<u32>>,
     city_instances: Option<[Option<wgpu::Buffer>;MODULES]>,
     last_drawn: Instant,
+    mesh_uploaded: [usize; 2],
+    instances_uploaded: [usize; MODULES],
+}
+
+impl ResidentModel {
+    fn gpu_bytes(&self) -> u64 {
+        self.vertices.size() + self.indices.size() + self.instance_buffer.size()
+            + self.city_instances.iter().flatten().flatten().map(wgpu::Buffer::size).sum::<u64>()
+    }
+
+    fn mesh_ready(&self) -> bool {
+        self.mesh_uploaded == [self.vertices.size() as usize, self.indices.size() as usize]
+    }
+
+    fn detail_ready(&self) -> bool {
+        self.city_instances.as_ref().is_some_and(|buffers| buffers.iter().zip(self.instances_uploaded)
+            .all(|(buffer, uploaded)| buffer.as_ref().is_none_or(|buffer| buffer.size() == uploaded as u64)))
+    }
+
+    fn into_buffers(self) -> impl Iterator<Item = wgpu::Buffer> {
+        [self.vertices, self.indices, self.instance_buffer].into_iter()
+            .chain(self.city_instances.into_iter().flatten().flatten())
+    }
+}
+
+#[derive(Clone, Copy)]
+struct CityUploadCosts {
+    allocation_per_buffer: Duration,
+    chunk_write: Duration,
+    draw_writes: Duration,
+}
+
+impl Default for CityUploadCosts {
+    fn default() -> Self {
+        Self {
+            allocation_per_buffer: Duration::from_micros(75),
+            chunk_write: Duration::from_micros(125),
+            draw_writes: Duration::from_micros(250),
+        }
+    }
+}
+
+impl CityUploadCosts {
+    fn next_frame(self) -> Self {
+        let initial = Self::default();
+        // Keep recent peaks while letting recovery from a driver stall restore throughput.
+        let decay = |recent: Duration, initial: Duration| (recent - recent / 8).max(initial);
+        Self {
+            allocation_per_buffer: decay(self.allocation_per_buffer, initial.allocation_per_buffer),
+            chunk_write: decay(self.chunk_write, initial.chunk_write),
+            draw_writes: decay(self.draw_writes, initial.draw_writes),
+        }
+    }
+}
+
+struct CityUploads {
+    started: Instant,
+    used: u64,
+    written: u64,
+    draw_payload: u64,
+    draw_time: Duration,
+    costs: CityUploadCosts,
+    retry: bool,
+    reclaiming: bool,
+    cpu: Option<Duration>,
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
+pub(crate) struct CityUploadTiming {
+    commit_cpu_ms: f64,
+    submitted_payload_bytes: u64,
+    retry: bool,
+}
+
+impl CityUploads {
+    const GPU_LIMIT: u64 = 512 * 1024 * 1024;
+    const FRAME_LIMIT: u64 = 4 * 1024 * 1024;
+    const CHUNK: usize = 256 * 1024;
+    const TIME: Duration = Duration::from_millis(2);
+
+    fn fits_time(&self, now: Instant, cost: Duration) -> bool {
+        // Frame-dependent draw writes still follow streaming. Give them time, and keep a
+        // window for progress when a previous driver call took unusually long.
+        let reserve = (cost + self.costs.draw_writes + Duration::from_micros(75))
+            .min(Self::TIME - Duration::from_micros(300));
+        now.duration_since(self.started) + reserve < Self::TIME
+    }
+
+    fn allocate<T>(&mut self, bytes: u64, buffers: u32, create: impl FnOnce() -> T) -> Option<T> {
+        if bytes + Self::FRAME_LIMIT > Self::GPU_LIMIT.saturating_sub(self.used) {
+            self.retry |= self.reclaiming || self.written != 0;
+            return None;
+        }
+        let started = Instant::now();
+        if !self.fits_time(started, self.costs.allocation_per_buffer * buffers) {
+            self.retry = true;
+            return None;
+        }
+        self.used += bytes;
+        let result = create();
+        let elapsed = started.elapsed();
+        self.costs.allocation_per_buffer = self.costs.allocation_per_buffer.max(elapsed / buffers);
+        if let Some(cpu) = &mut self.cpu { *cpu += elapsed; }
+        Some(result)
+    }
+
+    fn write(&mut self, queue: &wgpu::Queue, buffer: &wgpu::Buffer, bytes: &[u8], uploaded: &mut usize) {
+        if *uploaded == bytes.len() { return; }
+        let started = self.cpu.is_some().then(Instant::now);
+        while *uploaded < bytes.len() && self.written < Self::FRAME_LIMIT {
+            let count = (bytes.len() - *uploaded).min(Self::CHUNK).min((Self::FRAME_LIMIT - self.written) as usize)
+                .min(Self::GPU_LIMIT.saturating_sub(self.used) as usize);
+            if count == 0 { break; }
+            let write = Instant::now();
+            if !self.fits_time(write, self.costs.chunk_write) { break; }
+            queue.write_buffer(buffer, *uploaded as u64, &bytes[*uploaded..*uploaded + count]);
+            self.costs.chunk_write = self.costs.chunk_write.max(write.elapsed());
+            *uploaded += count;
+            self.written += count as u64;
+            self.used += count as u64;
+        }
+        self.retry |= *uploaded < bytes.len();
+        if let Some(started) = started { *self.cpu.as_mut().unwrap() += started.elapsed(); }
+    }
+
+    // These frame-dependent buffers must be current when the draw is encoded.
+    fn write_draw_buffer(&mut self, queue: &wgpu::Queue, buffer: &wgpu::Buffer, bytes: &[u8]) {
+        let started = Instant::now();
+        queue.write_buffer(buffer, 0, bytes);
+        self.draw_payload += bytes.len() as u64;
+        let elapsed = started.elapsed();
+        self.draw_time += elapsed;
+        self.costs.draw_writes = self.costs.draw_writes.max(self.draw_time);
+        if let Some(cpu) = &mut self.cpu { *cpu += elapsed; }
+    }
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct CityRenderMemory {
+    fixed_gpu_bytes: u64,
+    resident_page_gpu_bytes: u64,
+    resident_kit_gpu_bytes: u64,
+    resident_plan_gpu_bytes: u64,
+    submitted_upload_payload_bytes: u64,
+    retiring_buffer_gpu_bytes: u64,
+    shared_model_depth_gpu_bytes: u64,
+    renderer_cpu_bytes: usize,
+    decoded_kit_cpu_bytes: usize,
+    pending_kit_jobs: usize,
+    upload_retry: bool,
+}
+
+struct SubmittedCityGpu {
+    // Upload admission uses the original streaming and retired-buffer budget.
+    budget_bytes: u64,
+    streamed_payload_bytes: u64,
+    draw_payload_bytes: u64,
+    _buffers: Vec<wgpu::Buffer>,
+    done: Arc<AtomicBool>,
+}
+
+struct CityPlanGpu {
+    revision: u64,
+    buffers: MeshBuffers,
+    uploaded: [usize; 2],
+    used: Instant,
+}
+
+impl CityPlanGpu {
+    fn gpu_bytes(&self) -> u64 {
+        self.buffers.vertex_bytes + self.buffers.index_bytes
+    }
+
+    fn into_buffers(self) -> [wgpu::Buffer; 2] {
+        [self.buffers.vertex, self.buffers.index]
+    }
 }
 
 struct ModelLayer {
     pipeline: wgpu::RenderPipeline,
     city_pipeline: wgpu::RenderPipeline,
+    opaque_city_pipeline: wgpu::RenderPipeline,
     city_uniforms: wgpu::Buffer,
     city_bindings: wgpu::BindGroup,
     city_batches: Vec<CityBatchDraw>,
-    city_batch_uniforms: Vec<CityBatchUniform>,
+    city_batch_uniforms: DrawBufferRows<CityBatchUniform>,
     materials: wgpu::BindGroup,
     depth: Option<([u32; 2], wgpu::TextureView)>,
     residents: HashMap<ModelKey, ResidentModel>,
     visible: HashSet<ModelKey>,
+    previous_visible: HashSet<ModelKey>,
     pending: HashSet<ModelKey>,
     failed: HashSet<ModelKey>,
     events: winit::event_loop::EventLoopProxy<crate::HostEvent>,
     city_override: Option<std::sync::Arc<[u8]>>,
     city_revision: u64,
+    city_meshes: HashMap<ModelKey, ModelMesh>,
+    city_loads: Option<Arc<ActiveCityLoads>>,
+    city_upload_due: bool,
+    city_submitted: Vec<SubmittedCityGpu>,
 }
 
 impl ModelLayer {
     const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-    const CITY_LOD_CACHE_TIME: Duration = Duration::from_secs(2);
-
     fn new(device: &wgpu::Device, format: wgpu::TextureFormat, surface: &GroundSurface,
            events: winit::event_loop::EventLoopProxy<crate::HostEvent>) -> Self {
         let material_layout=layout(device,&[
@@ -464,7 +889,7 @@ impl ModelLayer {
             resource:wgpu::BindingResource::Buffer(wgpu::BufferBinding {
             buffer:&city_uniforms,offset:0,size:std::num::NonZeroU64::new(batch_bytes),
         })}]);
-        let pipeline=|vertex_entry,instance_bytes,attributes:&[wgpu::VertexAttribute],groups:&[&wgpu::BindGroupLayout]| {
+        let pipeline=|vertex_entry,fragment_entry,instance_bytes,attributes:&[wgpu::VertexAttribute],groups:&[&wgpu::BindGroupLayout]| {
             let stages=device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label:Some("WWO static model"),bind_group_layouts:groups,push_constant_ranges:&[],
             });
@@ -488,37 +913,85 @@ impl ModelLayer {
                     }],
                 },
                 fragment: Some(wgpu::FragmentState {
-                    module: &shader, entry_point: Some("model_fragment"), compilation_options: Default::default(),
+                    module: &shader, entry_point: Some(fragment_entry), compilation_options: Default::default(),
                     targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })],
                 }),
             })
         };
-        let city_pipeline=pipeline("city_vertex",std::mem::size_of::<landmarks::FootprintModel>() as u64,
-            &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x3],
+        let city_pipeline_for = |fragment| pipeline("city_vertex",fragment,std::mem::size_of::<landmarks::FootprintModel>() as u64,
+            &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x3,5=>Float32x3],
             &[&material_layout,&city_layout]);
-        let pipeline=pipeline("model_vertex",std::mem::size_of::<ModelInstance>() as u64,
+        let city_pipeline = city_pipeline_for("model_fragment");
+        let opaque_city_pipeline = city_pipeline_for("opaque_city_fragment");
+        let pipeline=pipeline("model_vertex","model_fragment",std::mem::size_of::<ModelInstance>() as u64,
             &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4],
             &[&material_layout]);
-        Self { pipeline, city_pipeline, city_uniforms, city_bindings, city_batches:Vec::new(),city_batch_uniforms:Vec::new(),
-            materials, depth: None, residents: HashMap::new(), visible: HashSet::new(),
-            pending: HashSet::new(), failed: HashSet::new(), events, city_override:None,city_revision:0 }
+        Self { pipeline, city_pipeline, opaque_city_pipeline, city_uniforms, city_bindings, city_batches:Vec::new(),city_batch_uniforms:DrawBufferRows::new(),
+            materials, depth: None, residents: HashMap::new(), visible: HashSet::new(), previous_visible: HashSet::new(),
+            pending: HashSet::new(), failed: HashSet::new(), events, city_override:None,city_revision:0,
+            city_meshes:HashMap::new(),city_loads:None,city_upload_due:false,city_submitted:Vec::new() }
     }
 
-    fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, size: [u32; 2], models: &[VisibleModel], mpp:f32) {
+    fn retire_city_gpu(&mut self, queue: &wgpu::Queue, buffers: Vec<wgpu::Buffer>, streamed_payload_bytes: u64, draw_payload_bytes: u64) {
+        if buffers.is_empty() && streamed_payload_bytes == 0 && draw_payload_bytes == 0 { return; }
+        let budget_bytes = buffers.iter().map(wgpu::Buffer::size).sum::<u64>() + streamed_payload_bytes;
+        let done = Arc::new(AtomicBool::new(false));
+        let completed = Arc::clone(&done);
+        queue.on_submitted_work_done(move || completed.store(true, Ordering::Release));
+        self.city_submitted.push(SubmittedCityGpu { budget_bytes, streamed_payload_bytes, draw_payload_bytes, _buffers:buffers, done });
+    }
+
+    fn maintain_city_gpu(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, now: Instant) {
+        if !self.city_submitted.is_empty() {
+            let _ = device.poll(wgpu::Maintain::Poll);
+            let mut released_streaming_bytes = false;
+            self.city_submitted.retain(|batch| {
+                let done = batch.done.load(Ordering::Acquire);
+                released_streaming_bytes |= done && batch.budget_bytes != 0;
+                !done
+            });
+            self.city_upload_due |= released_streaming_bytes;
+        }
+        let expired = self.residents.iter().filter(|(key, resident)| key.is_city() && !self.visible.contains(key)
+            && now.saturating_duration_since(resident.last_drawn) >= city_models::PAGE_RETENTION)
+            .map(|(&key, _)| key).collect::<Vec<_>>();
+        let buffers = expired.into_iter().filter_map(|key| self.residents.remove(&key))
+            .flat_map(ResidentModel::into_buffers).collect();
+        self.retire_city_gpu(queue, buffers, 0, 0);
+    }
+
+    fn idle(&mut self, now: Instant) {
+        for (key, model) in &mut self.residents {
+            if key.is_city() && self.visible.contains(key) { model.last_drawn = now; }
+        }
+        self.visible.clear();
+        self.city_meshes.clear();
+        self.city_upload_due = false;
+    }
+
+    fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, size: [u32; 2], models: &[VisibleModel],
+        mpp:f32, uploads:&mut CityUploads)
+    {
         let now = Instant::now();
         self.city_batches.clear();
-        self.city_batch_uniforms.clear();
-        self.visible.clear();
+        self.city_batch_uniforms.begin_frame();
+        std::mem::swap(&mut self.visible, &mut self.previous_visible);
         self.visible.extend(models.iter().filter(|model| model.lod_range[0] < model.lod_range[1]
             || model.city_page.is_some()).map(|model| model.key));
         for city in models.iter().filter_map(|model|model.city_page.as_ref()).filter(|city|city.preload) {
             self.visible.extend(city.geometry.instances.iter().enumerate().filter(|(_,rows)|!rows.is_empty())
-                .map(|(module,_)|ModelKey::city_detail(module+1)));
+                .map(|(module,_)|ModelKey::city_detail(city.kit,module)));
         }
         self.residents.retain(|key, model| {
-            self.visible.contains(key) || (key.is_city() && now.duration_since(model.last_drawn) < Self::CITY_LOD_CACHE_TIME)
+            if key.is_city() && self.previous_visible.contains(key) && !self.visible.contains(key) { model.last_drawn = now; }
+            self.visible.contains(key) || key.is_city()
         });
-        for resident in self.residents.values_mut() { resident.transforms.clear(); }
+        self.previous_visible.clear();
+        self.city_meshes.retain(|key, _| self.visible.contains(key));
+        for (key, resident) in &mut self.residents {
+            resident.transforms.begin_frame();
+            resident.transforms.dirty = !key.is_city();
+        }
         if models.is_empty() {
             self.depth = None;
             return;
@@ -532,22 +1005,33 @@ impl ModelLayer {
             });
             self.depth = Some((size, texture.create_view(&Default::default())));
         }
+        let mut kits = self.city_meshes.keys().copied().collect::<Vec<_>>();
+        kits.sort_unstable_by_key(|key| key.model());
+        for key in kits {
+            let mesh = self.city_meshes.remove(&key).unwrap();
+            if !self.stage_city_mesh(device, queue, key, &mesh, uploads, now) {
+                self.city_meshes.insert(key, mesh);
+            }
+        }
         for model in models {
             let key = model.key;
             if let Some(city)=&model.city_page {
-                if !self.residents.contains_key(&key) {self.upload(device,key,&city.geometry.mesh);}
+                if !self.stage_city_mesh(device,queue,key,&city.geometry.mesh,uploads,now) { continue; }
+                if city.preload {
+                    self.stage_city_instances(device,queue,key,&city.geometry.instances,uploads);
+                }
             }
             let lod_range=self.lod_range(model);
-            if let Some(resident) = self.residents.get_mut(&key) {
-                let city_material = model.city_page.as_ref().map_or(0., |city|
+            if let Some(resident) = self.residents.get_mut(&key).filter(|resident| resident.mesh_ready()) {
+                let city_material = model.city_page.as_ref().filter(|city|city.kit.is_none()).map_or(0., |city|
                     if city.paris {2.} else {1.});
                 if let Some(city)=model.city_page.as_ref().filter(|city|city.preload) {
-                    resident.city_instances.get_or_insert_with(||city.geometry.instances.each_ref().map(|rows| {
-                        (!rows.is_empty()).then(||device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                            label:Some("WWO city footprints"), contents:bytemuck::cast_slice(rows), usage:wgpu::BufferUsages::VERTEX,
-                        }))
-                    }));
-                    if lod_range[0]>0. {
+                    if lod_range[0] > MIN_MODEL_RANK {
+                        // The affine map bounds the projected length of any horizontal metre.
+                        let [east, _, south, _] = model.clip_from_model;
+                        let [half_width, half_height] = size.map(|v| v as f32 * 0.5);
+                        let pixels_per_metre = (east[0].hypot(south[0]) * half_width)
+                            .hypot(east[1].hypot(south[1]) * half_height);
                         for (module,batch) in city.batches.iter().enumerate().filter_map(|(i,b)|b.as_ref().map(|b|(i,b))) {
                             let [x,y,z]=batch.inverse_size;
                             self.city_batch_uniforms.push(CityBatchUniform {
@@ -555,56 +1039,80 @@ impl ModelLayer {
                                 inverse_size_and_opacity:[x,y,z,lod_range[0]],
                                 material:[city_material,mpp,0.,0.],padding:[0;24],
                             });
-                            self.city_batches.push(CityBatchDraw {page:key,module,instances:batch.instances.clone()});
+                            self.city_batches.push(CityBatchDraw {page:key,kit:ModelKey::city_detail(city.kit,module),
+                                module, instances:batch.instances.clone(),
+                                depth_pixels:batch.max_depth.map(|depth| depth * z * pixels_per_metre),
+                                opaque:lod_range[0] > MAX_MODEL_RANK });
                         }
                         resident.last_drawn=now;
                     }
                 }
-                if lod_range[0]<lod_range[1] {
+                if lod_range[0]<lod_range[1] && lod_range[0]<=MAX_MODEL_RANK && lod_range[1]>MIN_MODEL_RANK {
+                    let overview = model.city_page.as_ref().map(|city| city.overview_indices.clone());
+                    if overview.as_ref().is_some_and(|indices| indices.is_empty()) { continue; }
                     let [low,high]=lod_range;
                     let waterline=f32::from(u8::from(key.clips_at_waterline()));
                     let [x,y,z]=model.model_scale;
+                    resident.overview_indices = overview;
                     resident.transforms.push(ModelInstance{clip_from_model:model.clip_from_model,
                         style:[low,high,waterline,city_material],scale_and_mpp:[x,y,z,mpp]});
                     resident.last_drawn = now;
                 }
             }
         }
-        if !self.city_batch_uniforms.is_empty() {
-            queue.write_buffer(&self.city_uniforms,0,bytemuck::cast_slice(&self.city_batch_uniforms));
+        if self.city_batch_uniforms.dirty {
+            uploads.write_draw_buffer(queue, &self.city_uniforms, bytemuck::cast_slice(self.city_batch_uniforms.visible()));
         }
+        let mut city_jobs = self.pending.iter().filter(|key| key.is_city()).count() + self.city_meshes.len();
         for &key in &self.visible {
-            if self.residents.contains_key(&key) || self.failed.contains(&key) || !self.pending.insert(key) {continue;}
+            if self.residents.get(&key).is_some_and(ResidentModel::mesh_ready) || (key.is_city() && city_jobs >= 6)
+                || key.is_city_page() || self.city_meshes.contains_key(&key)
+                || self.failed.contains(&key) || !self.pending.insert(key) {continue;}
             let events = self.events.clone();
             let revision=if key.is_city() {self.city_revision}else{0};
             let bytes=self.city_override.clone().filter(|_|key.is_city());
+            let memory = if key.is_city() { CityLoadMemory::start(self.city_loads.as_ref()) } else { None };
             let created = std::thread::Builder::new().name("WWO model loading".into()).spawn(move || {
-                let _ = events.send_event(crate::HostEvent::Model(revision,key,landmarks::decode(key,bytes.as_deref())));
+                let result = landmarks::decode(key, bytes.as_deref(), memory.as_deref());
+                if let Some(memory) = &memory {
+                    memory.queued(result.as_ref().map_or(0, city_models::model_mesh_bytes));
+                }
+                let _ = events.send_event(crate::HostEvent::Model(revision, key, result, memory));
             });
             if let Err(error) = created {
                 self.pending.remove(&key);
                 self.failed.insert(key);
-                let _ = self.events.send_event(crate::HostEvent::Model(revision,key,Err(error)));
+                let _ = self.events.send_event(crate::HostEvent::Model(revision,key,Err(error),None));
+            } else {
+                city_jobs += usize::from(key.is_city());
             }
         }
-        for resident in self.residents.values_mut().filter(|model|!model.transforms.is_empty()) {
-            let transforms = bytemuck::cast_slice(&resident.transforms);
-            if transforms.len() as u64 > resident.instance_buffer.size() {
+        for (key, resident) in self.residents.iter_mut().filter(|(_, model)| !model.transforms.visible().is_empty()) {
+            let transforms = bytemuck::cast_slice(resident.transforms.visible());
+            let resized = transforms.len() as u64 > resident.instance_buffer.size();
+            if resized {
                 resident.instance_buffer = Self::instance_buffer(device, transforms.len().next_power_of_two() as u64);
             }
-            queue.write_buffer(&resident.instance_buffer, 0, transforms);
+            if key.is_city() {
+                if resized || resident.transforms.dirty {
+                    uploads.write_draw_buffer(queue, &resident.instance_buffer, transforms);
+                }
+            } else {
+                queue.write_buffer(&resident.instance_buffer, 0, transforms);
+            }
         }
     }
 
     fn lod_range(&self,model:&VisibleModel)->[f32;2] {
         if let Some(city)=&model.city_page {
-            if city.batches.iter().enumerate().any(|(i,batch)|batch.is_some()
-                && !self.residents.contains_key(&ModelKey::city_detail(i+1))) {
+            if !self.residents.get(&model.key).is_some_and(ResidentModel::detail_ready)
+                || city.batches.iter().enumerate().any(|(i,batch)|batch.is_some()
+                    && !self.residents.get(&ModelKey::city_detail(city.kit,i)).is_some_and(ResidentModel::mesh_ready)) {
                 return [0.,model.lod_range[1]];
             }
         }
         if let Some((key,opacity))=model.alternate {
-            if !self.residents.contains_key(&key) {return [0.,opacity];}
+            if !self.residents.get(&key).is_some_and(ResidentModel::mesh_ready) {return [0.,opacity];}
         }
         model.lod_range
     }
@@ -618,9 +1126,11 @@ impl ModelLayer {
 
     fn complete(&mut self, device: &wgpu::Device, key: ModelKey, model: io::Result<ModelMesh>) -> io::Result<()> {
         self.pending.remove(&key);
+        if key.is_city() && !self.visible.contains(&key) { return Ok(()); }
         let model = model.inspect_err(|_| { self.failed.insert(key); })?;
         if !self.visible.contains(&key) { return Ok(()); }
-        self.upload(device,key,&model);
+        if key.is_city() { self.city_meshes.insert(key, model); }
+        else { self.upload(device,key,&model); }
         Ok(())
     }
 
@@ -631,9 +1141,61 @@ impl ModelLayer {
         self.residents.insert(key, ResidentModel {
             vertices: upload(bytemuck::cast_slice(&model.vertices), wgpu::BufferUsages::VERTEX),
             indices: upload(bytemuck::cast_slice(&model.indices), wgpu::BufferUsages::INDEX),
+            facade_lod: model.facade_lod,
             count: model.indices.len() as u32, instance_buffer: Self::instance_buffer(device, std::mem::size_of::<ModelInstance>() as u64),
-            transforms: Vec::new(), city_instances:None,last_drawn: Instant::now(),
+            transforms: DrawBufferRows::new(), overview_indices:None,city_instances:None,last_drawn: Instant::now(),
+            mesh_uploaded:[std::mem::size_of_val(model.vertices.as_slice()),std::mem::size_of_val(model.indices.as_slice())],
+            instances_uploaded:[0;MODULES],
         });
+    }
+
+    fn stage_city_mesh(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, key: ModelKey,
+        mesh: &ModelMesh, uploads: &mut CityUploads, now: Instant) -> bool
+    {
+        let vertices = bytemuck::cast_slice::<_, u8>(&mesh.vertices);
+        let indices = bytemuck::cast_slice::<_, u8>(&mesh.indices);
+        let instance_bytes = size_of::<ModelInstance>() as u64;
+        if !self.residents.contains_key(&key) {
+            let buffer = |size, usage| device.create_buffer(&wgpu::BufferDescriptor {
+                label:Some("WWO streamed city mesh"),size,usage:usage|wgpu::BufferUsages::COPY_DST,mapped_at_creation:false,
+            });
+            let bytes = (vertices.len() + indices.len()) as u64 + instance_bytes;
+            let Some(resident) = uploads.allocate(bytes, 3, || ResidentModel {
+                vertices:buffer(vertices.len() as u64,wgpu::BufferUsages::VERTEX),
+                indices:buffer(indices.len() as u64,wgpu::BufferUsages::INDEX),
+                facade_lod: mesh.facade_lod,
+                count:mesh.indices.len() as u32,instance_buffer:Self::instance_buffer(device,instance_bytes),
+                transforms:DrawBufferRows::new(),overview_indices:None,city_instances:None,
+                last_drawn:now,mesh_uploaded:[0;2],instances_uploaded:[0;MODULES],
+            }) else { return false; };
+            self.residents.insert(key, resident);
+        }
+        let resident = self.residents.get_mut(&key).unwrap();
+        uploads.write(queue, &resident.vertices, vertices, &mut resident.mesh_uploaded[0]);
+        uploads.write(queue, &resident.indices, indices, &mut resident.mesh_uploaded[1]);
+        resident.mesh_ready()
+    }
+
+    fn stage_city_instances(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, key: ModelKey,
+        instances: &[Vec<landmarks::FootprintModel>;MODULES], uploads: &mut CityUploads)
+    {
+        let resident = self.residents.get_mut(&key).unwrap();
+        if resident.city_instances.is_none() {
+            let bytes = instances.each_ref().map(|rows| std::mem::size_of_val(rows.as_slice()) as u64);
+            let buffers = bytes.iter().filter(|&&size| size != 0).count() as u32;
+            resident.city_instances = if buffers == 0 {
+                Some(bytes.map(|_| None))
+            } else {
+                uploads.allocate(bytes.iter().sum(), buffers, || {
+                    bytes.map(|size| (size > 0).then(|| Self::instance_buffer(device, size)))
+                })
+            };
+        }
+        for (module, buffer) in resident.city_instances.iter().flatten().enumerate() {
+            if let Some(buffer) = buffer {
+                uploads.write(queue, buffer, bytemuck::cast_slice(&instances[module]), &mut resident.instances_uploaded[module]);
+            }
+        }
     }
 
     fn draw(&self, encoder: &mut wgpu::CommandEncoder, image: &wgpu::TextureView) {
@@ -651,23 +1213,32 @@ impl ModelLayer {
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0,&self.materials,&[]);
-        for model in self.residents.values().filter(|model|!model.transforms.is_empty()) {
+        for model in self.residents.values().filter(|model|!model.transforms.visible().is_empty()) {
             pass.set_vertex_buffer(0, model.vertices.slice(..));
             pass.set_vertex_buffer(1, model.instance_buffer.slice(..));
             pass.set_index_buffer(model.indices.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..model.count, 0, 0..model.transforms.len() as u32);
+            let count = model.facade_lod.map_or(model.count, |lod| lod.start);
+            let indices = model.overview_indices.clone().unwrap_or(0..count);
+            pass.draw_indexed(indices, 0, 0..model.transforms.visible().len() as u32);
         }
         if !self.city_batches.is_empty() {
             pass.set_pipeline(&self.city_pipeline);
+            let mut opaque = false;
             for (slot,batch) in self.city_batches.iter().enumerate() {
-                let kit=&self.residents[&ModelKey::city_detail(batch.module+1)];
+                if opaque != batch.opaque {
+                    opaque = batch.opaque;
+                    pass.set_pipeline(if opaque { &self.opaque_city_pipeline } else { &self.city_pipeline });
+                }
+                let kit=&self.residents[&batch.kit];
                 let page=&self.residents[&batch.page];
                 let instances=page.city_instances.as_ref().unwrap()[batch.module].as_ref().unwrap();
                 pass.set_bind_group(1,&self.city_bindings,&[(slot*std::mem::size_of::<CityBatchUniform>()) as u32]);
                 pass.set_vertex_buffer(0,kit.vertices.slice(..));
                 pass.set_vertex_buffer(1,instances.slice(..));
                 pass.set_index_buffer(kit.indices.slice(..),wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..kit.count,0,batch.instances.clone());
+                for (i, run) in batch.instances.iter().take_while(|run| !run.is_empty()).enumerate() {
+                    pass.draw_indexed(batch.indices(kit, i), 0, run.clone());
+                }
             }
         }
     }
@@ -906,6 +1477,10 @@ impl Renderer {
         self.water_pages.as_ref().map(|pages| pages.upload)
     }
 
+    pub fn political_water_at(&self, point: [f64; 2]) -> Option<bool> {
+        self.water_pages.as_ref()?.point_is_water(point)
+    }
+
     pub(crate) fn show_prologue_scene(&mut self, index: usize) -> std::io::Result<()> {
         if self.prologue_scene == Some(index) { return Ok(()); }
         let raster = crate::prologue_ui::scene_raster(index)?;
@@ -918,16 +1493,16 @@ impl Renderer {
         Ok(())
     }
 
-    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->Result<Self,String> {
+    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->Result<Self,String> {
         let size=window.inner_size().into();
-        Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,natural,None,detail,events,observe).await
+        Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,None,detail,events,observe).await
     }
 
-    pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>)->Result<Self,String> {
-        Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,natural,close,detail,events,false).await
+    pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>)->Result<Self,String> {
+        Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,close,detail,events,false).await
     }
 
-    async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->Result<Self,String> {
+    async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->Result<Self,String> {
         let instance=wgpu::Instance::new(&wgpu::InstanceDescriptor {backends:wgpu::Backends::VULKAN,..Default::default()});
         let surface=window.map(|window|instance.create_surface(window)).transpose().map_err(|e|e.to_string())?;
         let adapter=instance.request_adapter(&wgpu::RequestAdapterOptions {
@@ -973,7 +1548,7 @@ impl Renderer {
         let fragment=wgpu::ShaderStages::FRAGMENT;
         let compute_fragment=fragment|wgpu::ShaderStages::COMPUTE;
         let global_entries=[uniform(0,compute_fragment|wgpu::ShaderStages::VERTEX),
-            wgpu::BindGroupLayoutEntry{visibility:compute_fragment,..sampler_entry(1)},sampler_entry(2),uniform(3,fragment),
+            wgpu::BindGroupLayoutEntry{visibility:compute_fragment,..sampler_entry(1)},sampler_entry(2),water_storage(3,fragment,true),
             texture_entry(4,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),sampled(5),
             texture_entry(6,wgpu::TextureSampleType::Float{filterable:false},wgpu::TextureViewDimension::D2),sampled(7),sampled(8),
             texture_entry(10,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),
@@ -999,7 +1574,8 @@ impl Renderer {
         let screen_size=buffer(&device,32);
         let screen=bind(&device,&screen_layout,&[buf_resource(0,&screen_size)]);
         let palette=device.create_buffer(&wgpu::BufferDescriptor{
-            label:Some("Map palette"),size:256*2*4,usage:wgpu::BufferUsages::UNIFORM|wgpu::BufferUsages::COPY_DST,mapped_at_creation:false,
+            label:Some("Map palette"),size:(LEGACY_PALETTE_BYTES + admin_slots * ADMIN_PALETTE_ROW_BYTES) as u64,
+            usage:wgpu::BufferUsages::STORAGE|wgpu::BufferUsages::COPY_DST,mapped_at_creation:false,
         });
         let scenario_size=if layout_bytes.is_empty(){[1,1,2]}else{[256,256,2]};
         let scenario=create_texture(&device,scenario_size,wgpu::TextureFormat::Rgba8Unorm);
@@ -1059,7 +1635,7 @@ impl Renderer {
         let prologue_art = bind(&device, &font_layout, &[
             tex_resource(0, &prologue_texture.create_view(&Default::default())), sampler_resource(1, &linear)
         ]);
-        let fallback=[wgpu::TextureFormat::Rgba8Unorm,wgpu::TextureFormat::Rg8Unorm,wgpu::TextureFormat::Rg8Uint].map(|format|{
+        let fallback=[wgpu::TextureFormat::Rgba8Unorm,wgpu::TextureFormat::Rg8Unorm,OWNER_FORMAT].map(|format|{
             let tex=create_texture(&device,[1,1,1],format);
             let n=format.block_copy_size(None).unwrap();
             write_texture(&queue,&tex,[1,1,1],n,&[0;4][..n as usize]);
@@ -1087,6 +1663,16 @@ impl Renderer {
                 mesh:MeshBuffers::new(&device,16384,4096),
             }
         });
+        let [stencil_map, stencil_roads, replacement_ground] = SurveyStencil::map_pipelines(&device,format,&map_groups,&globe_shader);
+        let screen_stencil = |fragment, face| overlay_pipeline(&device,format,&[&screen_layout],&hud_shader,
+            "screen_vertex",fragment,&mesh_layout,Some(face));
+        let survey_stencil = SurveyStencil {
+            stamp: screen_stencil("plan_coverage", wgpu::StencilFaceState {
+                pass_op:wgpu::StencilOperation::Replace, ..wgpu::StencilFaceState::IGNORE
+            }),
+            map:stencil_map, roads:stencil_roads, replacement_ground, solid:screen_stencil("solid", wgpu::StencilFaceState::IGNORE),
+            target:None,
+        };
         let solid=pipeline(&[&screen_layout],&hud_shader,"screen_vertex","solid",&mesh_layout);
         let text=pipeline(&[&screen_layout,&font_layout],&hud_shader,"screen_vertex","image",&mesh_layout);
         let flag=pipeline(&[&screen_layout,&font_layout],&hud_shader,"screen_vertex","flag",&mesh_layout);
@@ -1098,12 +1684,13 @@ impl Renderer {
         let meshes=std::array::from_fn(|_|MeshBuffers::new(&device,65536,32768));
         let models=ModelLayer::new(&device,format,&surface,events);
         Ok(Self{target,device,queue,gpu:format!("{} {:?}",info.name,info.backend),
-                frame_timer:None,frame_acquire_ms:0.,view,globals,pages,palette,flag_poses,fallback,
+                frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
+                frame_acquire_ms:0.,view,globals,pages,palette,flag_poses,fallback,
                 globe,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
                 solid,text,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,menu_art,
                 prologue_art,prologue_texture,prologue_scene:None,prologue_paper,opening_cloud,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,
-                battle:None,landscape:None,map_layout:glob,landscape_shader:globe_shader,surface,transport_network:None,
+                battle:None,landscape:None,map_layout:glob,landscape_shader:globe_shader,surface,survey_stencil,city_plan:None,city_plan_active:false,transport_network:None,
                 transport_economy:None,transport_vehicles:None})
     }
 
@@ -1127,6 +1714,7 @@ impl Renderer {
             scenery.as_deref().unwrap_or(include_str!("landscape.wgsl")));
         let map=render_pipeline(device,format,&groups,&shader,"triangle","map",&[]);
         let roads=render_pipeline(device,format,&groups,&shader,"triangle","map_roads",&[]);
+        let stencil_maps=SurveyStencil::map_pipelines(device,format,&groups,&shader);
         let rivers=self.rivers.as_ref().map(|_|render_pipeline(device,format,&groups,&shader,
             "river_stroke","river_ink",&[screen_vertex_layout()]));
         let water=self.water_pages.as_ref().map(|_|GroundSurface::create_water_raster(device,&shader,&self.view));
@@ -1136,6 +1724,7 @@ impl Renderer {
         }
         self.globe=map;
         self.roads=roads;
+        [self.survey_stencil.map,self.survey_stencil.roads,self.survey_stencil.replacement_ground]=stencil_maps;
         if let (Some(layer),Some(pipeline))=(&mut self.rivers,rivers) {layer.pipeline=pipeline;}
         self.surface.water_raster=water;
         self.landscape_shader=shader;
@@ -1246,7 +1835,11 @@ impl Renderer {
         let layer=&mut self.models;
         layer.city_revision+=1;
         layer.city_override=Some(bytes.into());
-        layer.residents.retain(|key,_|!key.is_city());
+        let city: Vec<_> = layer.residents.keys().copied().filter(|key|key.is_city()).collect();
+        let buffers = city.into_iter().filter_map(|key|layer.residents.remove(&key))
+            .flat_map(ResidentModel::into_buffers).collect();
+        layer.retire_city_gpu(&self.queue,buffers,0,0);
+        layer.city_meshes.clear();
         layer.pending.retain(|key|!key.is_city());
         layer.failed.retain(|key|!key.is_city());
     }
@@ -1257,20 +1850,17 @@ impl Renderer {
     }
 
     pub fn resident_models(&self) -> Vec<(&'static str, &'static str)> {
-        let mut models:Vec<_>=self.models.residents.keys().map(|key|(key.model(),key.lod())).collect();
+        let mut models:Vec<_>=self.models.residents.iter().filter(|(_, resident)|resident.mesh_ready())
+            .map(|(key,_)|(key.model(),key.lod())).collect();
         models.sort_unstable();
         models
     }
 
     pub fn model_instances(&self) -> Vec<(&'static str, usize)> {
-        let mut batched=[0;MODULES];
-        for batch in &self.models.city_batches {
-            batched[batch.module]+=batch.instances.len();
-        }
         let mut counts:HashMap<_,_>=self.models.residents.iter()
-            .map(|(key,model)|(*key,model.transforms.len())).collect();
-        for (i,count) in batched.into_iter().enumerate() {
-            *counts.entry(ModelKey::city_detail(i+1)).or_default()+=count;
+            .map(|(key,model)|(*key,model.transforms.visible().len())).collect();
+        for batch in &self.models.city_batches {
+            *counts.entry(batch.kit).or_default() += batch.instances.iter().map(|run| run.len()).sum::<usize>();
         }
         let mut models:Vec<_>=counts.into_iter().filter(|&(_,count)|count>0)
             .map(|(key,count)|(key.model(),count)).collect();
@@ -1280,7 +1870,59 @@ impl Renderer {
 
     pub fn has_model(&self, model:&VisibleModel) -> bool {
         let [low,high]=self.models.lod_range(model);
-        low<high && self.models.residents.contains_key(&model.key)
+        low<high && self.models.residents.get(&model.key).is_some_and(ResidentModel::mesh_ready)
+    }
+
+    pub(crate) fn city_page_ready(&self, revision: u64, page: usize) -> bool {
+        self.models.residents.get(&ModelKey::city_page(revision, page)).is_some_and(ResidentModel::mesh_ready)
+    }
+
+    pub(crate) fn city_plan_ready(&self) -> bool {
+        self.city_plan_active && self.city_plan.as_ref().is_some_and(|plan| plan.buffers.count > 0)
+    }
+
+    pub(crate) fn city_upload_timing(&self) -> Option<CityUploadTiming> { self.city_upload_timing }
+
+    pub(crate) fn measure_city_loads(&mut self, loads: Option<Arc<ActiveCityLoads>>) {
+        self.models.city_loads = loads;
+    }
+
+    pub(crate) fn city_render_memory(&self) -> CityRenderMemory {
+        let layer = &self.models;
+        let (mut resident_page_gpu_bytes, mut resident_kit_gpu_bytes, mut transform_bytes) = (0, 0, 0);
+        for (key, model) in layer.residents.iter().filter(|(key, _)| key.is_city()) {
+            if key.is_city_page() { resident_page_gpu_bytes += model.gpu_bytes(); }
+            else { resident_kit_gpu_bytes += model.gpu_bytes(); }
+            transform_bytes += model.transforms.rows.capacity() * size_of::<ModelInstance>();
+        }
+        CityRenderMemory {
+            fixed_gpu_bytes: layer.city_uniforms.size() + self.survey_stencil.bytes(),
+            resident_page_gpu_bytes,
+            resident_kit_gpu_bytes,
+            resident_plan_gpu_bytes: self.city_plan.as_ref().map_or(0, CityPlanGpu::gpu_bytes),
+            submitted_upload_payload_bytes: layer.city_submitted.iter()
+                .map(|batch| batch.streamed_payload_bytes + batch.draw_payload_bytes).sum(),
+            retiring_buffer_gpu_bytes: layer.city_submitted.iter().map(|batch| batch.budget_bytes - batch.streamed_payload_bytes).sum(),
+            shared_model_depth_gpu_bytes: layer.depth.as_ref().map_or(0, |([w,h],_)| u64::from(*w) * u64::from(*h) * 4),
+            renderer_cpu_bytes: transform_bytes + layer.city_batches.capacity() * size_of::<CityBatchDraw>()
+                + layer.city_batch_uniforms.rows.capacity() * size_of::<CityBatchUniform>()
+                + (layer.visible.capacity() + layer.previous_visible.capacity()) * size_of::<ModelKey>(),
+            decoded_kit_cpu_bytes: layer.city_meshes.values().map(city_models::model_mesh_bytes).sum(),
+            pending_kit_jobs: layer.pending.iter().filter(|key| key.is_city()).count(),
+            upload_retry: layer.city_upload_due,
+        }
+    }
+
+    pub(crate) fn maintain_city_gpu(&mut self, now: Instant) -> bool {
+        if self.survey_stencil.target.as_ref().is_some_and(|(_,_,used)| now.saturating_duration_since(*used) >= city_models::PAGE_RETENTION) {
+            self.survey_stencil.target = None;
+        }
+        if !self.city_plan_active && self.city_plan.as_ref().is_some_and(|plan| now.saturating_duration_since(plan.used) >= city_models::PAGE_RETENTION) {
+            let buffers = self.city_plan.take().unwrap().into_buffers();
+            self.models.retire_city_gpu(&self.queue,buffers.into(),0,0);
+        }
+        self.models.maintain_city_gpu(&self.device,&self.queue,now);
+        self.models.city_upload_due
     }
     pub fn update_terrain(&mut self,camera:&Camera,size:[u32;2],now:Instant)->io::Result<()> {
         if let Some(terrain)=&mut self.terrain {
@@ -1404,17 +2046,22 @@ impl Renderer {
         self.queue.write_buffer(&self.palette,0,bytes);
         write_texture(&self.queue,&self.flag_poses,[15,256,1],16,bytemuck::cast_slice(flags));
     }
-    pub fn upload(&self,tile:&Tile,pixels:Pixels)->Page {
+    pub fn upload(&self,tile:&Tile,pixels:Pixels)->io::Result<Page> {
+        let domain = pixels.ids.admin_domain;
         let uniform=self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor{label:None,
-            contents:bytemuck::bytes_of(&TileState::new(tile,1.,[0.;4],[0.;4])),usage:wgpu::BufferUsages::UNIFORM|wgpu::BufferUsages::COPY_DST});
+            contents:bytemuck::bytes_of(&TileState::new(tile,1.,[0.;4],[0.;4],domain)),usage:wgpu::BufferUsages::UNIFORM|wgpu::BufferUsages::COPY_DST});
         let [w,h]=tile.size;
+        let owner_format = if matches!(domain, AdministrativeIdDomain::HistoricalAndFixed | AdministrativeIdDomain::Refined) {
+            wgpu::TextureFormat::Rgba16Uint
+        } else { OWNER_FORMAT };
         let textures=[
             (wgpu::TextureFormat::Rgba8Unorm,pixels.terrain.as_slice()),
             (wgpu::TextureFormat::Rgba8Unorm,pixels.cover.as_slice()),
             (wgpu::TextureFormat::Rg8Unorm,pixels.city.as_slice()),
-            (wgpu::TextureFormat::Rg8Uint,pixels.ids.as_slice()),
+            (owner_format,pixels.ids.bytes.as_slice()),
         ].into_iter().enumerate().map(|(index,(format,data))|{
             if data.is_empty(){return None;}
+            let [w,h] = if index == 3 { tile.political_size() } else { [w,h] };
             let levels=match index {
                 1 if tile.surface_span>0 => w.max(h).ilog2()+1,
                 2 => tile.city_levels(),
@@ -1434,22 +2081,68 @@ impl Renderer {
         let layer=|index:usize| textures[index].as_ref().unwrap_or_else(||&self.fallback[index-1]);
         let group=bind(&self.device,&self.pages,&[buf_resource(0,&uniform),tex_resource(1,layer(0)),
             tex_resource(2,layer(1)),tex_resource(3,layer(2)),tex_resource(4,layer(3))]);
-        let bytes=pixels.terrain.len()+pixels.cover.len()+pixels.city.len()+pixels.ids.len();
+        let bytes=pixels.terrain.len()+pixels.cover.len()+pixels.city.len()+pixels.ids.bytes.len();
         let water=pixels.terrain.chunks_exact(4).map(|p|p[2]).collect();
-        Page {group,uniform,ids:pixels.ids,water,bytes}
+        Ok(Page {group,uniform,ids:pixels.ids,water,bytes})
     }
+    fn prepare_static_overlay(device:&wgpu::Device,queue:&wgpu::Queue,
+        draw:Option<(u64,&Mesh)>,cache:&mut Option<(u64,MeshBuffers)>)
+    {
+        if let Some((revision,mesh))=draw {
+            if cache.as_ref().is_none_or(|(previous,_)|*previous!=revision) {
+                let (previous,buffers)=cache.get_or_insert_with(|| {
+                    (revision,MeshBuffers::new(device,4096,2048))
+                });
+                buffers.upload(device,queue,mesh);
+                *previous=revision;
+            }
+        }
+    }
+
+    fn prepare_city_plan(&mut self, draw: Option<(u64, &Mesh)>, uploads: &mut CityUploads, now: Instant) -> bool {
+        let Some((revision, mesh)) = draw else {
+            if std::mem::replace(&mut self.city_plan_active, false) {
+                if let Some(plan) = self.city_plan.as_mut() { plan.used = now; }
+            }
+            return false;
+        };
+        let vertices = bytemuck::cast_slice::<_, u8>(&mesh.vertices);
+        let indices = bytemuck::cast_slice::<_, u8>(&mesh.indices);
+        let needed = [vertices.len() as u64, indices.len() as u64];
+        if self.city_plan.as_ref().is_none_or(|plan| {
+            needed[0] > plan.buffers.vertex_bytes || needed[1] > plan.buffers.index_bytes
+        }) {
+            let Some(plan) = uploads.allocate(needed.iter().sum(), 2, || CityPlanGpu {
+                revision, used:now, uploaded:[0;2],
+                buffers:MeshBuffers::new(&self.device,needed[0],needed[1]),
+            }) else {
+                if std::mem::replace(&mut self.city_plan_active, false) {
+                    if let Some(plan) = self.city_plan.as_mut() { plan.used = now; }
+                }
+                return false;
+            };
+            if let Some(old) = self.city_plan.replace(plan) {
+                self.models.retire_city_gpu(&self.queue,old.into_buffers().into(),0,0);
+            }
+        }
+        self.city_plan_active = true;
+        let plan = self.city_plan.as_mut().unwrap();
+        plan.used = now;
+        if plan.revision != revision {
+            plan.revision = revision;
+            plan.uploaded = [0;2];
+        }
+        uploads.write(&self.queue,&plan.buffers.vertex,vertices,&mut plan.uploaded[0]);
+        uploads.write(&self.queue,&plan.buffers.index,indices,&mut plan.uploaded[1]);
+        let ready = plan.uploaded == [vertices.len(),indices.len()];
+        plan.buffers.count = if ready { mesh.indices.len() as u32 } else { 0 };
+        ready
+    }
+
     fn prepare_transport(&mut self, overlay: Option<TransportOverlay<'_>>) -> [bool;3] {
         let Some(overlay)=overlay else {return [false;3];};
         for (draw,cache) in [(overlay.network,&mut self.transport_network),(overlay.economy,&mut self.transport_economy)] {
-            if let Some((revision,mesh))=draw {
-                if cache.as_ref().is_none_or(|(previous,_)|*previous!=revision) {
-                    let (previous,buffers)=cache.get_or_insert_with(|| {
-                        (revision,MeshBuffers::new(&self.device,4096,2048))
-                    });
-                    buffers.upload(&self.device,&self.queue,mesh);
-                    *previous=revision;
-                }
-            }
+            Self::prepare_static_overlay(&self.device,&self.queue,draw,cache);
         }
         let vehicles=!overlay.vehicles.indices.is_empty();
         if vehicles {
@@ -1461,7 +2154,7 @@ impl Renderer {
 
     pub fn render(&mut self, view:&View,base:&Page,pages:&[(&Page,&Tile,[u32;4],f32)],
                   meshes:&crate::ui::Layers,fade:Option<&crate::ui::Layers>,seconds:f32,show_map:bool,capture:Option<&Path>,models:&[VisibleModel],
-                  transport:Option<TransportOverlay<'_>>,
+                  city_plan:Option<PlanDraw<'_>>,transport:Option<TransportOverlay<'_>>,
                   (camera,landscape_enabled,now):(&Camera,bool,Instant),
                   battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
         let acquire_start = timing_frame.map(|_| Instant::now());
@@ -1483,6 +2176,20 @@ impl Renderer {
             RenderTarget::Offscreen(texture)=>[texture.width(),texture.height()],
         };
         if battle.is_none() {self.prepare_landscape(camera,size,landscape_enabled,now,seconds);}
+        self.maintain_city_gpu(now);
+        let submitted = self.models.city_submitted.iter().map(|batch|batch.budget_bytes).sum::<u64>();
+        let resident = self.models.residents.iter().filter(|(key,_)|key.is_city()).map(|(_,model)|model.gpu_bytes()).sum::<u64>();
+        let used = submitted + resident + self.models.city_uniforms.size() + self.survey_stencil.bytes()
+            + self.city_plan.as_ref().map_or(0,CityPlanGpu::gpu_bytes);
+        let reclaiming = submitted != 0 || self.models.residents.keys().any(|key|key.is_city() && !self.models.visible.contains(key));
+        let mut city_uploads = CityUploads { started:Instant::now(),used,written:0,draw_payload:0,
+            draw_time:Duration::ZERO,costs:self.city_upload_costs.next_frame(),retry:false,reclaiming,
+            cpu:timing_frame.map(|_| Duration::ZERO) };
+        let city_plan=city_plan.filter(|_|show_map && battle.is_none());
+        let replaces_survey = city_plan.is_some_and(|plan| plan.replaces_survey_ink);
+        let stencil_ready = !replaces_survey || self.survey_stencil.prepare(&self.device,size,&mut city_uploads,now);
+        let plan_geometry = city_plan.filter(|_| stencil_ready).map(|plan| (plan.revision,plan.mesh));
+        let draw_city_plan=self.prepare_city_plan(plan_geometry,&mut city_uploads,now);
         let [draw_network,draw_economy,draw_vehicles]=self.prepare_transport(transport.filter(|_|show_map && battle.is_none() && view.road_layer[0]==0));
         let (texture,copy_src)=match &self.target {
             RenderTarget::Window(_,config)=>(&frame.as_ref().unwrap().texture,config.usage.contains(wgpu::TextureUsages::COPY_SRC)),
@@ -1491,14 +2198,21 @@ impl Renderer {
         let [w,h]=[texture.width(),texture.height()];
         let format=texture.format();
         if battle.is_none() {
-            self.models.prepare(&self.device,&self.queue,[w,h],models,camera.mpp as f32);
+            self.models.prepare(&self.device,&self.queue,[w,h],models,camera.mpp as f32,&mut city_uploads);
             let mut frame_view=*view;
             frame_view.projection_axes[0][3]=seconds;
             if let Some(water)=&self.water_pages {
                 frame_view.water_clock=water.shader_clock(now);
             }
             self.queue.write_buffer(&self.view,0,bytemuck::bytes_of(&frame_view));
-        }
+        } else { self.models.idle(now); }
+        self.models.city_upload_due=city_uploads.retry;
+        self.city_upload_costs=city_uploads.costs;
+        self.city_upload_timing = city_uploads.cpu.map(|cpu| CityUploadTiming {
+            commit_cpu_ms: cpu.as_secs_f64() * 1000.,
+            submitted_payload_bytes: city_uploads.written + city_uploads.draw_payload,
+            retry: city_uploads.retry,
+        });
         self.queue.write_buffer(&self.screen_size,0,bytemuck::cast_slice(&[w as f32,h as f32,0.,0.,1.,seconds,0.,0.]));
         for (page,tile,_,opacity) in pages {
             let edges=if tile.city {
@@ -1525,7 +2239,7 @@ impl Renderer {
                     }
                 }
             }
-            self.queue.write_buffer(&page.uniform,0,bytemuck::bytes_of(&TileState::new(tile,*opacity,edges,edge_ready)));
+            self.queue.write_buffer(&page.uniform,0,bytemuck::bytes_of(&TileState::new(tile,*opacity,edges,edge_ready,page.ids.admin_domain)));
         }
         let layers=||meshes.iter().chain(fade.into_iter().flatten());
         for ((mesh,_),draw) in layers().zip(self.meshes.iter_mut()) {draw.upload(&self.device,&self.queue,mesh);}
@@ -1547,24 +2261,64 @@ impl Renderer {
             let scene = self.battle.as_mut().ok_or_else(|| io::Error::other("battle renderer not initialized"))?;
             scene.draw(&self.device, &self.queue, &mut encoder, &image, size, battle.view, battle.state, battle.terrain);
         } else {
+            let draw_city=show_map&&pages.iter().any(|(_,tile,_,_)|tile.city_ink_only);
+            let road_scissor=if show_map && camera.mpp<300. && view.road_layer[0]<2 {
+                self.surface.road_bounds.iter().filter_map(|&bounds| road_scissor(camera,size,bounds))
+                    .reduce(|[ax,ay,aw,ah],[bx,by,bw,bh]| {
+                        let x=ax.min(bx);
+                        let y=ay.min(by);
+                        [x,y,(ax+aw).max(bx+bw)-x,(ay+ah).max(by+bh)-y]
+                    })
+            } else {None};
+            let draw_roads=road_scissor.is_some();
+            let mask_survey = draw_city_plan && replaces_survey && (draw_city || draw_roads);
+            // The geographic base contains survey road color before the overlay pass.
+            let mask_ground = draw_city_plan && replaces_survey && view.map_style[1] > 0.5 && view.settings[1] < 0.5;
             let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label:Some("WWO map"),color_attachments:&[Some(wgpu::RenderPassColorAttachment{
                     view:&image,resolve_target:None,ops:wgpu::Operations {load:wgpu::LoadOp::Clear(wgpu::Color::BLACK),store:wgpu::StoreOp::Store}
-                })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None
+                })],depth_stencil_attachment:mask_ground.then(|| self.survey_stencil.attachment(wgpu::LoadOp::Clear(0),
+                    if mask_survey { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard })),
+                occlusion_query_set:None,timestamp_writes:None
             });
             if show_map {
-                pass.set_pipeline(&self.globe);
-                pass.set_bind_group(0,&self.globals,&[]);
-                pass.set_bind_group(1,&base.group,&[]);
-                pass.set_bind_group(2,&self.close_group,&[]);
-                pass.set_bind_group(3,&self.surface.group,&[]);
-                pass.draw(0..3,0..1);
-                for (page,_,[x,y,w,h],_) in pages.iter().filter(|(_,tile,_,_)|!tile.city_ink_only) {
-                    pass.set_scissor_rect(*x,*y,*w,*h);
-                    pass.set_bind_group(1,&page.group,&[]);
+                let bind_map = |pass:&mut wgpu::RenderPass<'_>| {
+                    pass.set_bind_group(0,&self.globals,&[]);
+                    pass.set_bind_group(1,&base.group,&[]);
+                    pass.set_bind_group(2,&self.close_group,&[]);
+                    pass.set_bind_group(3,&self.surface.group,&[]);
+                };
+                let draw_base = |pass:&mut wgpu::RenderPass<'_>| {
+                    bind_map(pass);
                     pass.draw(0..3,0..1);
+                    for (page,_,[x,y,w,h],_) in pages.iter().filter(|(_,tile,_,_)|!tile.city_ink_only) {
+                        pass.set_scissor_rect(*x,*y,*w,*h);
+                        pass.set_bind_group(1,&page.group,&[]);
+                        pass.draw(0..3,0..1);
+                    }
+                };
+                if mask_ground {
+                    self.survey_stencil.stamp_coverage(&mut pass,&self.screen,&self.city_plan.as_ref().unwrap().buffers);
+                    pass.set_pipeline(&self.survey_stencil.map);
+                    draw_base(&mut pass);
+                    pass.set_stencil_reference(1);
+                    pass.set_scissor_rect(0,0,w,h);
+                    pass.set_pipeline(&self.survey_stencil.replacement_ground);
+                } else {
+                    pass.set_pipeline(&self.globe);
                 }
+                draw_base(&mut pass);
                 if let Some(layer)=self.rivers.as_ref().filter(|layer|layer.rivers.as_ref().is_some_and(Rivers::visible)) {
+                    if mask_ground {
+                        drop(pass);
+                        pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                            label:Some("WWO rivers"),color_attachments:&[Some(wgpu::RenderPassColorAttachment {
+                                view:&image,resolve_target:None,
+                                ops:wgpu::Operations{load:wgpu::LoadOp::Load,store:wgpu::StoreOp::Store},
+                            })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None,
+                        });
+                        bind_map(&mut pass);
+                    }
                     pass.set_scissor_rect(0,0,w,h);
                     pass.set_pipeline(&layer.pipeline);
                     layer.mesh.draw(&mut pass);
@@ -1574,23 +2328,22 @@ impl Renderer {
             if let Some(layer)=&mut self.landscape {
                 layer.draw(&self.device,&mut encoder,&image,[&self.globals,&base.group,&self.close_group,&self.surface.group],[w,h]);
             }
-            let draw_city=show_map&&pages.iter().any(|(_,tile,_,_)|tile.city_ink_only);
-            let road_scissors=if show_map && camera.mpp<300. && view.road_layer[0]<2 {
-                // Extents of the compact road indices, in WGS84.
-                [[1.78,48.59,2.89,49.15],[-0.371,51.371,0.104,51.638]].map(|bounds| road_scissor(camera,size,bounds))
-            } else {[None;2]};
-            let draw_roads=road_scissors.iter().any(Option::is_some);
-            if draw_city||draw_roads||draw_network||draw_economy||draw_vehicles {
+            if draw_city||draw_roads||draw_city_plan||draw_network||draw_economy||draw_vehicles {
                 let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label:Some("WWO map overlays"),
                     color_attachments:&[Some(wgpu::RenderPassColorAttachment {
                         view:&image,resolve_target:None,
                         ops:wgpu::Operations{load:wgpu::LoadOp::Load,store:wgpu::StoreOp::Store},
                     })],
-                    depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None,
+                    depth_stencil_attachment:mask_survey.then(|| self.survey_stencil.attachment(
+                        if mask_ground { wgpu::LoadOp::Load } else { wgpu::LoadOp::Clear(0) },wgpu::StoreOp::Discard)),
+                    occlusion_query_set:None,timestamp_writes:None,
                 });
+                if mask_survey && !mask_ground {
+                    self.survey_stencil.stamp_coverage(&mut pass,&self.screen,&self.city_plan.as_ref().unwrap().buffers);
+                }
                 if draw_city {
-                    pass.set_pipeline(&self.globe);
+                    pass.set_pipeline(if mask_survey { &self.survey_stencil.map } else { &self.globe });
                     pass.set_bind_group(0,&self.globals,&[]);
                     pass.set_bind_group(2,&self.close_group,&[]);
                     pass.set_bind_group(3,&self.surface.group,&[]);
@@ -1604,20 +2357,19 @@ impl Renderer {
                     }
                     pass.set_scissor_rect(0,0,w,h);
                 }
-                if draw_roads {
-                    pass.set_pipeline(&self.roads);
+                if let Some([x,y,width,height])=road_scissor {
+                    pass.set_pipeline(if mask_survey { &self.survey_stencil.roads } else { &self.roads });
                     pass.set_bind_group(0,&self.globals,&[]);
                     pass.set_bind_group(1,&base.group,&[]);
                     pass.set_bind_group(2,&self.close_group,&[]);
                     pass.set_bind_group(3,&self.surface.group,&[]);
-                    for [x,y,width,height] in road_scissors.into_iter().flatten() {
-                        pass.set_scissor_rect(x,y,width,height);
-                        pass.draw(0..3,0..1);
-                    }
+                    pass.set_scissor_rect(x,y,width,height);
+                    pass.draw(0..3,0..1);
                     pass.set_scissor_rect(0,0,w,h);
                 }
-                pass.set_pipeline(&self.solid);
+                pass.set_pipeline(if mask_survey { &self.survey_stencil.solid } else { &self.solid });
                 pass.set_bind_group(0,&self.screen,&[]);
+                if draw_city_plan {self.city_plan.as_ref().unwrap().buffers.draw(&mut pass);}
                 if draw_network {self.transport_network.as_ref().unwrap().1.draw(&mut pass);}
                 if draw_economy {self.transport_economy.as_ref().unwrap().1.draw(&mut pass);}
                 if draw_vehicles {self.transport_vehicles.as_ref().unwrap().draw(&mut pass);}
@@ -1667,6 +2419,8 @@ impl Renderer {
             data
         });
         self.queue.submit([encoder.finish()]);
+        let draw_payload = if self.models.city_loads.is_some() { city_uploads.draw_payload } else { 0 };
+        self.models.retire_city_gpu(&self.queue,Vec::new(),city_uploads.written,draw_payload);
         if let Some((frame, slot)) = gpu_slot {
             let slot = &mut self.frame_timer.as_mut().unwrap().slots[slot];
             let (send, ready) = std::sync::mpsc::channel();

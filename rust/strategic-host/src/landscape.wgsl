@@ -1068,7 +1068,7 @@ struct HistoricSurfacePage {
 fn historic_surface_page(ll:vec2f,mpp:f32) -> HistoricSurfacePage {
     let empty=HistoricSurfacePage(vec2f(0.),vec2f(0.),0u,0u,0.,false);
     if mpp>=115. || view.map_style.y<=.5 || view.selection.y>.5 {return empty;}
-    let base=city_water[arrayLength(&city_water)-3u];
+    let base=city_water[arrayLength(&city_water)-2u];
     for (var site=0u;site<city_water[base];site+=1u) {
         let header=base+1u+6u*site;
         let low=vec2f(bitcast<f32>(city_water[header]),bitcast<f32>(city_water[header+1u]));
@@ -1167,7 +1167,7 @@ fn market_garden(ll: vec2f, world: vec3f, mpp: f32) -> vec3f {
     return mix(GRASS_GROUND,surface*grain,verge);
 }
 
-fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32) -> vec3f {
+fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_streets:bool) -> vec3f {
     let page=historic_surface_page(ll,mpp);
     if page.weight<=.001 || water>=.65 || all(base==vec3f(1.,0.,1.)) {
         return natural_relief(base,ll,world,water,mpp,0.);
@@ -1180,7 +1180,7 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32) -> vec3f 
     let share=support*(1.-park.a)/max(1.,dot(land.built+land.open,vec3f(1.)));
     let built=land.built*share;
     let open=land.open*share;
-    let surveyed_street=open.z*historic_street_weight(mpp,page.paris);
+    let surveyed_street=select(0.,open.z*historic_street_weight(mpp,page.paris),survey_streets);
     var legacy_street=0.;
     var street_ground=0.;
     if surveyed_street>.001 {

@@ -38,7 +38,7 @@ fn rotation(v: V3,axis:V3,angle:f64)->V3 {
 #[derive(Clone,Copy,PartialEq)]
 pub enum Level { World, Region, Local }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Camera {
     pub axes: [V3;3],
     pub mpp:f64,
@@ -49,11 +49,32 @@ pub struct Camera {
     region: Option<Region>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Region {
     axes: [V3;3],
     offset: [f64;2],
     bearing: f64,
+}
+
+pub(crate) struct PointProjection {
+    pub(crate) axes: [V3; 3],
+    pub(crate) center: [f64; 2],
+    pub(crate) blend: f64,
+    pub(crate) pitch_cos: f64,
+    scale: f64,
+}
+
+impl PointProjection {
+    pub(crate) fn project(&self, v: V3) -> Option<[f64; 2]> {
+        let [x, y, z] = self.axes.map(|axis| dot(v, axis));
+        if z < 0. { return None; }
+        let r = x.hypot(y);
+        let a = r.atan2(z);
+        let t = self.blend;
+        let k = if r > 1e-12 { (1. - t) + t * a / r } else { 1. };
+        let scale = self.scale * k;
+        Some([self.center[0] + x * scale, self.center[1] - y * scale * self.pitch_cos])
+    }
 }
 
 impl Region {
@@ -100,16 +121,13 @@ impl Camera {
         let k=a.sin()/r;
         Some(unit(add(add(scale(axes[0],x*k),scale(axes[1],y*k)),scale(axes[2],a.cos()))))
     }
-    pub fn project_vec(&self,v:V3,size:[u32;2]) -> Option<[f64;2]> {
+    pub(crate) fn point_projection(&self, size: [u32; 2]) -> PointProjection {
         let (axes, center) = self.projection(size);
-        let [x,y,z]=axes.map(|axis|dot(v,axis));
-        if z<0. {return None;}
-        let r=x.hypot(y);
-        let a=r.atan2(z);
-        let t=self.blend();
-        let k=if r>1e-12 { (1.-t)+t*a/r } else {1.};
-        let scale=EARTH/self.mpp*k;
-        Some([center[0]+x*scale,center[1]-y*scale*self.pitch().cos()])
+        PointProjection { axes, center, blend: self.blend(), pitch_cos: self.pitch().cos(),
+            scale: EARTH / self.mpp }
+    }
+    pub fn project_vec(&self,v:V3,size:[u32;2]) -> Option<[f64;2]> {
+        self.point_projection(size).project(v)
     }
     pub fn project(&self,p:[f64;2],size:[u32;2])->Option<[f64;2]> { self.project_vec(frame(p)[2],size) }
     fn align(&mut self, before:V3,after:V3) {
@@ -278,8 +296,11 @@ impl Camera {
 }
 
 pub fn fit_bounds(bounds:[f64;4],size:[u32;2])->Option<([f64;2],f64)> {
-    let [west, south, east, north] = bounds;
-    if east <= west || north <= south {
+    let [west, south, mut east, north] = bounds;
+    if east < west {
+        east += 360.;
+    }
+    if east <= west || east - west > 360. || north <= south {
         return None;
     }
     let lon = (west + east) / 2.;

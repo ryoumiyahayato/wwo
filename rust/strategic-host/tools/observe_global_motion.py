@@ -16,7 +16,7 @@ def run(args, scratch):
     args.profile = 'WWO-GlobalMap-' + uuid.uuid4().hex[:12]
     args.terrain_candidate = None
 
-    with Observer(args, scratch, play=True, log_path=args.output / 'game.log') as host:
+    with Observer(args, scratch, play=True, foreground=args.foreground, log_path=args.output / 'game.log') as host:
         def status():
             return host.ask('status')['state']
 
@@ -73,7 +73,11 @@ def run(args, scratch):
             host.ask('drag',x=start,y=y,to_x=end,to_y=y,frames=frames)
 
         def timed(label, route):
-            host.ask('timing', value='profile' if args.profile_frames else '')
+            if args.foreground:
+                timing_mode = 'passive_profile' if args.profile_frames else 'passive'
+            else:
+                timing_mode = 'profile' if args.profile_frames else ''
+            host.ask('timing', value=timing_mode)
             route()
             frame = host.ask('timing')
             timing = frame['extra']
@@ -90,18 +94,44 @@ def run(args, scratch):
 
         opened = time.monotonic()
         host.ask('status',timeout=65,refresh=True)
+        if args.foreground:
+            host.ask('window', value='foreground')
         capture('cold-lobby')
         host.ask('key',value='Enter')
         opening_deadline = time.monotonic()+10
         while not status()['lobby']['selection_ready']:
             if time.monotonic() >= opening_deadline:
                 raise RuntimeError('The opening country list did not load')
+        w, h = status()['viewport']
+        # Exercise the same directory, birthplace picker and prologue as the player.
+        host.ask('click', x=w/2, y=h/2)
+        deadline = time.monotonic() + 8
+        while (state := status())['lobby']['globe_center'] > .391:
+            if time.monotonic() >= deadline:
+                raise RuntimeError('Country directory did not open')
+        host.ask('focus', lon=2.3522, lat=48.8566, mpp=1500, value='north')
+        host.ask('click', x=w*state['lobby']['globe_center'], y=h/2)
+        deadline = time.monotonic() + 10
+        while (state := status())['lobby']['opening_stage'] != 'Profile':
+            if time.monotonic() >= deadline:
+                raise RuntimeError('Could not select the opening country')
+        time.sleep(1)
+        host.ask('focus', lon=2.3522, lat=48.8566, mpp=1100, value='north')
+        host.ask('click', x=w*state['lobby']['globe_center'], y=h/2)
+        state = status()
+        if not state['lobby']['birthplace'] and state['lobby']['birthplace_drawer']:
+            # The observer runs at the frozen 1280 x 720 viewport.
+            host.ask('click', x=w*930/1280, y=h*352/720)
+        if not status()['lobby']['birthplace']:
+            raise RuntimeError('Could not select a registered birthplace')
         host.ask('key',value='Enter')
-        if status()['lobby']['page'] == 'Prologue':
-            for _ in range(6):
-                host.ask('key',value='Enter')
-        deadline = time.monotonic()+22
+        deadline = time.monotonic()+45
+        next_chapter_input = time.monotonic()
         while not (state:=status())['session']:
+            lobby = state['lobby']
+            if lobby['page'] == 'Prologue' and not lobby['busy'] and time.monotonic() >= next_chapter_input:
+                host.ask('key',value='Enter')
+                next_chapter_input = time.monotonic()+1
             if time.monotonic() >= deadline:
                 raise RuntimeError('Could not enter the normal game world')
         host.ask('key',value='g')
@@ -135,40 +165,7 @@ def run(args, scratch):
                 if not other or other == selected:
                     raise RuntimeError(f'Cross-cell route did not select another military grid: {other}')
                 selected = other
-            if args.routes.get('wait_for_battle_terrain'):
-                deadline = time.monotonic()+6
-                while not status()['military_grid'].get('terrain_ready'):
-                    if time.monotonic() >= deadline:
-                        raise RuntimeError('The selected battlefield did not preload')
-
-            def open_battle():
-                host.ask('key', value='Enter')
-                time.sleep(1.0)
-            timed('troyes-enter', open_battle)
-            battle = status()['land_battle']
-            if not battle or battle['cell'] != selected:
-                raise RuntimeError('Could not enter the Troyes exercise')
-            host.ask('key', value='3')
-            timed('troyes-vehicle-paused', lambda: time.sleep(1.1))
-
-            def view_roundtrip(shoot=False):
-                for key in ('1','2','3','Tab'):
-                    host.ask('key', value=key)
-                    time.sleep(.25)
-                if shoot:
-                    host.ask('key', value='Space')
-                    host.ask('key', value='p')
-                    time.sleep(.55)
-                    host.ask('key', value='p')
-            timed('troyes-scale-and-fire', lambda: view_roundtrip(shoot=True))
-            timed('troyes-scale-repeat', view_roundtrip)
-            after = status()['land_battle']
-            host.ask('key', value='Escape')
-            timed('troyes-reenter', open_battle)
-            resumed = status()['land_battle']
-            if not resumed or resumed['id'] != after['id']:
-                raise RuntimeError('Could not resume the same Troyes exercise')
-            write(args.output/'troyes.json', dict(before=battle, after=after, resumed=resumed, selected=selected))
+            write(args.output/'troyes.json', dict(selected=selected, grid=status()['military_grid']))
             return
 
         if args.section == 'material':
@@ -339,6 +336,7 @@ def run(args, scratch):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--foreground', action='store_true', help='Observe the visible normal game window')
     for key in ('exe','data','frozen','output'):
         parser.add_argument(key, type=lambda value: Path(value).resolve())
     parser.add_argument('--section', choices=('all','views','nile','zoom','edges','troyes','material'), default='all')

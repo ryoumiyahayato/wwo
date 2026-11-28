@@ -53,6 +53,8 @@ pub struct Ui<'a> {
     pub size:[u32;2],
     pub selected:Option<Object>,
     pub admin:&'a str,
+    pub selected_admin_status:Option<&'a str>,
+    pub selected_admin_state:Option<&'a crate::administrative::AdminState>,
     pub details:bool,
     pub country:Option<CountryPanel>,
     pub search:Option<&'a str>,
@@ -74,8 +76,24 @@ pub fn can_read_object(world: &World, written: Option<&wwo_map_lab::formal_boots
                 || (place.transport_reference() && written.can_read_opening_language())
         }
         Object::Polity(index) => written.can_read_polity_record(&world.polities[index].id),
-        Object::Administration(_) => written.can_read_polity_record("country_fra"),
+        Object::Administration(i) => world.admin.get(i).is_some_and(|region| world.admin_parent(region)
+            .map_or_else(|| written.can_read_opening_language(), |polity| written.can_read_polity_record(&polity.id))),
     })
+}
+
+fn admin_context<'a>(world: &'a World, skin: &'a crate::formal_ui::Skin, index: usize)
+    -> (String, &'a str)
+{
+    let region = &world.admin[index];
+    let Some(registration) = region.registration() else { return (String::new(), ""); };
+    if let Some(coverage) = region.coverage {
+        let (zh, en) = coverage.label();
+        return (skin.choose(zh, en).to_owned(), &registration.source_title);
+    }
+    let name = world.admin_parent(region).map_or("", |polity| skin.country_name(polity));
+    let context = registration.source_year.map_or_else(|| name.to_owned(),
+        |year| format!("{name} · {year}{}", skin.choose(" 年", "")));
+    (context, &registration.source_title)
 }
 
 pub fn readable_map_name<'a>(world: &'a World, skin: &'a crate::formal_ui::Skin,
@@ -339,8 +357,14 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                 (skin.choose("地点","Place"),p.id.clone(),format!("{:.4} / {:.4}",p.coordinates[0],p.coordinates[1]),ui.admin.into())
             },
             Object::Administration(i)=>{
-                let region=&world.admin[i];
-                (skin.choose("历史行政区","Historical department"),region.id.clone(),skin.choose("法国 · 1900 年","France · 1900").into(),"TRF-GIS".into())
+                let (context, source) = admin_context(world, skin, i);
+                let record = &world.admin[i];
+                let title = if record.coverage.is_some() {
+                    skin.choose("行政区", "Administrative area")
+                } else {
+                    skin.choose("历史行政区", "Historical administrative area")
+                };
+                (title,record.id.clone(),context,source.into())
             }
         };
         skin.text(&mut hud_type,label,0,[x+15.,y+9.],230.,GOLD);
@@ -351,10 +375,13 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             ui.formal.ink_block(&mut panels,[x+15.,y+42.,123.,12.]);
         }
         if ui.mode!=Mode::Political || can_read_object(world,ui.formal.written_world,object) {
-            let context=if ui.mode==Mode::Political { &extra } else { &desc };
+            let context=if ui.mode==Mode::Political && ui.selected_admin_status.is_none() { &extra } else { &desc };
             skin.text(&mut hud_type,context,0,[x+15.,y+68.],270.,SUBTLE);
         } else {
             ui.formal.ink_block(&mut panels,[x+15.,y+72.,217.,12.]);
+        }
+        if let Some(status) = ui.selected_admin_status.filter(|_| matches!(object, Object::Administration(_))) {
+            skin.text(&mut hud_type,status,0,[x+15.,y+86.],270.,SUBTLE);
         }
         if has_debug { skin.text(&mut hud_type,&id,0,[x+15.,y+151.+extra_row],270.,SUBTLE); }
         if let Some(mode)=topic {
@@ -397,8 +424,40 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                     details
                 }
                 Object::Administration(i)=>{
-                    let mut details=vec![skin.choose("法国 · 1900 年 · TRF-GIS","France · 1900 · TRF-GIS").into()];
-                    if ui.formal.debug.is_some() { details.push(world.admin[i].id.clone()); }
+                    let (context, source) = admin_context(world, skin, i);
+                    let mut details=vec![context, source.to_owned()];
+                    if can_read_object(world, ui.formal.written_world, object) {
+                        if let Some(state) = ui.selected_admin_state {
+                            let unknown = skin.choose("未知", "Unknown");
+                            if ui.mode == Mode::Political {
+                                let legal = state.legal_polity_id.as_deref().map(|id| {
+                                    world.polities.iter()
+                                        .find(|p| p.id == id.strip_prefix("state:").unwrap_or(id))
+                                        .map_or(id, |p| skin.country_name(p))
+                                });
+                                details.push(format!("{}  {}", skin.choose("法理归属", "Legal polity"), legal.unwrap_or(unknown)));
+                                details.push(format!("{}  {}", skin.choose("实控政府", "Controlling government"),
+                                    state.controlling_government_org_id.as_deref().unwrap_or(unknown)));
+                            } else if ui.mode == Mode::Economic {
+                                use crate::administrative::CommodityState;
+                                details.push(format!("{}  {}", skin.choose("市场", "Market"), state.market_id.as_deref().unwrap_or(unknown)));
+                                match &state.commodity {
+                                    CommodityState::Unselected => {}
+                                    CommodityState::NoCoverage { commodity_id } | CommodityState::NoQuote { commodity_id } =>
+                                        details.push(format!("{}  {commodity_id}", skin.choose("商品", "Commodity"))),
+                                    CommodityState::Quoted { commodity_id, quote_ref } => {
+                                        details.push(format!("{}  {commodity_id}", skin.choose("商品", "Commodity")));
+                                        details.push(format!("{}  {quote_ref}", skin.choose("报价记录", "Quote record")));
+                                    }
+                                }
+                            }
+                            if let Some(status) = ui.selected_admin_status { details.push(status.to_owned()); }
+                        }
+                    }
+                    if ui.formal.debug.is_some() {
+                        let region = &world.admin[i];
+                        details.push(region.admin_id.map_or_else(|| region.id.clone(), |id| format!("{} · {}", id.index(), region.id)));
+                    }
                     details
                 }
             };

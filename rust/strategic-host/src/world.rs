@@ -1,7 +1,11 @@
-use crate::{camera::{dot,frame,Camera,V3},compact::Pack};
+use crate::{administrative::{AdminId, AdminStateRecord, AdminStateTable},camera::{dot,frame,Camera,V3},compact::Pack};
 use serde::Deserialize;
 use std::{collections::{HashMap,HashSet},fs::File,io,path::{Path,PathBuf},sync::mpsc,time::Instant};
 use winit::event_loop::EventLoopProxy;
+
+pub const POLITICAL_PIXEL_BYTES: usize = 4;
+pub const MIXED_POLITICAL_PIXEL_BYTES: usize = 8;
+const ADMIN_SUBDIVISION: u32 = 4;
 
 #[derive(Clone, Deserialize)]
 pub struct Tile {
@@ -25,6 +29,10 @@ pub struct Tile {
     #[serde(default)]
     pub city_blocks:bool,
     pub ids:bool,
+    #[serde(default)]
+    mixed_admin_ids: bool,
+    #[serde(default)]
+    refined_admin_rows: Option<u32>,
     #[serde(default)]
     pub surface_span:u32,
     #[serde(default)]
@@ -83,8 +91,14 @@ impl Tile {
     }
 
     pub fn data_size(&self)->usize {
-        self.size.iter().product::<u32>() as usize * (4+usize::from(self.ids)*2)
+        let pixel_bytes = if self.mixed_admin_ids { MIXED_POLITICAL_PIXEL_BYTES } else { POLITICAL_PIXEL_BYTES };
+        self.size.iter().product::<u32>() as usize * 4
+            + usize::from(self.ids) * self.political_size().iter().product::<u32>() as usize * pixel_bytes
             + self.cover_size()+self.city_size()
+    }
+
+    pub fn political_size(&self) -> [u32; 2] {
+        [self.size[0], self.size[1] + self.refined_admin_rows.unwrap_or(0)]
     }
 
     pub fn city_levels(&self) -> u32 {
@@ -99,12 +113,17 @@ impl Tile {
         }).sum()
     }
 
-    pub fn offset_of(&self,[lon,lat]:[f64;2])->usize {
+    fn pixel_at(&self,[lon,lat]:[f64;2],[x,y]:[u32;2])->[usize;2] {
         let [w,s,e,n]=self.bounds;
-        let [x,y]=self.size;
+        let lon = if self.level == 0 && w == -180. && e == 180. { (lon - w).rem_euclid(360.) + w } else { lon };
         let u=(((lon-w)/(e-w))*f64::from(x)).floor().clamp(0.,f64::from(x-1)) as usize;
         let v=(((n-lat)/(n-s))*f64::from(y)).floor().clamp(0.,f64::from(y-1)) as usize;
-        u+v*x as usize
+        [u,v]
+    }
+
+    pub fn offset_of(&self, point: [f64;2]) -> usize {
+        let [x,y] = self.pixel_at(point, self.size);
+        x + y * self.size[0] as usize
     }
 }
 
@@ -169,11 +188,110 @@ impl Polity {
     }
 }
 #[derive(Deserialize)]
-pub struct Admin {pub id:String,pub name:String,pub bounds:[f64;4],pub outlines:Vec<Vec<[f64;2]>>}
+pub struct Admin {
+    pub id: String,
+    pub name: String,
+    pub bounds: [f64; 4],
+    pub outlines: Vec<Vec<[f64; 2]>>,
+    #[serde(default)]
+    pub admin_id: Option<AdminId>,
+    #[serde(default)]
+    level: Option<u8>,
+    #[serde(default)]
+    pub coverage: Option<AdministrativeCoverage>,
+    #[serde(default)]
+    legacy_display: bool,
+    #[serde(default)]
+    registration: Option<AdminRegistration>,
+}
+
+#[derive(Deserialize)]
+pub struct AdminRegistration {
+    #[serde(default)]
+    polity_id: String,
+    pub source_id: String,
+    pub source_title: String,
+    #[serde(default)]
+    pub source_year: Option<u16>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AdministrativeCoverage {
+    HistoricalLevel2,
+    HistoricalLevel1Fallback,
+    HistoricalReferenceFallback,
+    ModernLevel1Fallback,
+    PoliticalUnitFallback,
+}
+
+impl AdministrativeCoverage {
+    pub fn label(self) -> (&'static str, &'static str) {
+        match self {
+            Self::HistoricalLevel2 => ("1900 年历史二级", "1900 historical level 2"),
+            Self::HistoricalLevel1Fallback => ("历史一级兜底", "Historical level 1 fallback"),
+            Self::HistoricalReferenceFallback => ("邻近年份历史兜底", "Historical reference fallback"),
+            Self::ModernLevel1Fallback => ("现代一级兜底", "Modern level 1 fallback"),
+            Self::PoliticalUnitFallback => ("政治单元兜底", "Political unit fallback"),
+        }
+    }
+}
+
+// Older render packages contain outlines and stable IDs but omit their provenance.
+#[derive(Deserialize)]
+struct HistoricalAdminDirectory {
+    units: Vec<HistoricalAdminUnit>,
+    sources: Vec<HistoricalAdminSource>,
+    boundary_path: String,
+}
+
+#[derive(Deserialize)]
+struct HistoricalAdminUnit {
+    id: String,
+    polity_id: String,
+    boundary_reference: String,
+}
+
+#[derive(Deserialize)]
+struct HistoricalAdminSource {
+    source_id: String,
+    title: String,
+    locator: String,
+    access_metadata: HistoricalAdminSourceMetadata,
+}
+
+#[derive(Deserialize)]
+struct HistoricalAdminSourceMetadata {
+    doi: Option<String>,
+    year: Option<u16>,
+}
+
 impl Admin {
+    pub fn registration(&self) -> Option<&AdminRegistration> {
+        self.registration.as_ref().filter(|record| {
+            !record.source_id.trim().is_empty() && !record.source_title.trim().is_empty()
+        })
+    }
+
+    pub fn has_legacy_pixels(&self) -> bool {
+        self.admin_id.is_none() || self.legacy_display
+    }
+
+    pub fn belongs_to(&self, polity: &Polity) -> bool {
+        self.registered_polity_id() == Some(polity.id.as_str())
+    }
+
+    fn registered_polity_id(&self) -> Option<&str> {
+        let id = &self.registration()?.polity_id;
+        (!id.is_empty()).then(|| id.strip_prefix("state:").unwrap_or(id))
+    }
+
     pub fn contains(&self, point: [f64; 2]) -> bool {
-        if !crate::camera::inside(point, self.bounds) { return false; }
         let [x, y] = point;
+        let [west, south, east, north] = self.bounds;
+        if y < south || y > north || if east < west { x < west && x > east } else { x < west || x > east } {
+            return false;
+        }
         self.outlines.iter().any(|ring| {
             let mut inside = false;
             let Some(mut previous) = ring.last().copied() else { return false; };
@@ -195,19 +313,144 @@ pub struct World {
     pub places:Vec<Place>,
     pub polities:Vec<Polity>,
     pub admin:Vec<Admin>,
+    #[serde(default, rename = "admin_state")]
+    initial_admin_records: Vec<AdminStateRecord>,
+    #[serde(skip)]
+    fixed_admin: Vec<Option<usize>>,
+    #[serde(skip)]
+    pub initial_admin_state: AdminStateTable,
 }
 pub struct Pixels {
     pub terrain:Vec<u8>,
     pub cover:Vec<u8>,
     pub city:Vec<u8>,
-    pub ids:Vec<u8>,
+    pub ids: PoliticalIds,
 }
-impl Pixels {
-    #[cfg(test)]
-    pub fn read(root:&Path,tile:&Tile)->io::Result<Self> {
-        Self::read_version(root,tile,None,true)
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdministrativeIdDomain {
+    HistoricalDisplay,
+    FixedLevel2,
+    HistoricalAndFixed,
+    Refined,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AdministrativePixel {
+    Unmapped,
+    HistoricalDisplay(usize),
+    FixedLevel2(AdminId),
+}
+
+pub struct PoliticalIds {
+    /// Each pixel holds the baseline owner followed by an administrative ID, both u16 LE.
+    pub bytes: Vec<u8>,
+    pub admin_domain: AdministrativeIdDomain,
+}
+
+impl PoliticalIds {
+    pub fn pixel_bytes(&self) -> usize {
+        match self.admin_domain {
+            AdministrativeIdDomain::HistoricalAndFixed | AdministrativeIdDomain::Refined => MIXED_POLITICAL_PIXEL_BYTES,
+            _ => POLITICAL_PIXEL_BYTES,
+        }
     }
 
+    pub fn historical_at(&self, pixel: usize) -> AdministrativePixel {
+        match self.admin_domain {
+            AdministrativeIdDomain::HistoricalAndFixed => self.channel(pixel, 2).checked_sub(1)
+                .map(usize::from).map_or(AdministrativePixel::Unmapped, AdministrativePixel::HistoricalDisplay),
+            AdministrativeIdDomain::HistoricalDisplay => self.at(pixel).1,
+            AdministrativeIdDomain::FixedLevel2 => AdministrativePixel::Unmapped,
+            AdministrativeIdDomain::Refined => (self.channel(pixel, 0) >> 8).checked_sub(1)
+                .map(usize::from).map_or(AdministrativePixel::Unmapped, AdministrativePixel::HistoricalDisplay),
+        }
+    }
+
+    fn channel(&self, pixel: usize, offset: usize) -> u16 {
+        let start = pixel * self.pixel_bytes() + offset;
+        u16::from_le_bytes(self.bytes[start..start + 2].try_into().expect("complete political pixel"))
+    }
+
+    pub fn at(&self, pixel: usize) -> (Option<usize>, AdministrativePixel) {
+        let existing_owner = self.channel(pixel, 0);
+        let owner = if self.admin_domain == AdministrativeIdDomain::Refined { existing_owner & 255 } else { existing_owner };
+        let owner = owner.checked_sub(1).map(usize::from);
+        let admin = match self.admin_domain {
+            AdministrativeIdDomain::HistoricalDisplay => self.channel(pixel, 2).checked_sub(1)
+                .map(usize::from).map(AdministrativePixel::HistoricalDisplay),
+            AdministrativeIdDomain::FixedLevel2 | AdministrativeIdDomain::HistoricalAndFixed | AdministrativeIdDomain::Refined => {
+                let offset = if self.admin_domain == AdministrativeIdDomain::HistoricalAndFixed { 4 } else { 2 };
+                AdminId::from_pixel(self.channel(pixel, offset)).map(AdministrativePixel::FixedLevel2)
+            }
+        };
+        (owner, admin.unwrap_or(AdministrativePixel::Unmapped))
+    }
+
+    pub fn point_at(&self, tile: &Tile, point: [f64; 2]) -> (Option<usize>, AdministrativePixel) {
+        if self.admin_domain != AdministrativeIdDomain::Refined {
+            return self.at(tile.offset_of(point));
+        }
+        let [x, y] = tile.pixel_at(point, tile.size.map(|side| side * ADMIN_SUBDIVISION));
+        let scale = ADMIN_SUBDIVISION as usize;
+        let [width, height] = tile.size.map(|side| side as usize);
+        let cell = x / scale + y / scale * width;
+        let (owner, fallback) = self.at(cell);
+        let pointer = usize::from(self.channel(cell, 4)) | (usize::from(self.channel(cell, 6)) << 16);
+        let Some(index) = pointer.checked_sub(1) else { return (owner, fallback); };
+        let capacity = width * tile.refined_admin_rows.unwrap_or(0) as usize / scale;
+        let id = (index < capacity).then(|| {
+            let texel = width * height + index * scale + y % scale;
+            AdminId::from_pixel(self.channel(texel, (x % scale) * 2))
+        }).flatten();
+        (owner, id.map_or(AdministrativePixel::Unmapped, AdministrativePixel::FixedLevel2))
+    }
+
+    fn read(pack: &Pack, tile: &Tile, pixels: usize) -> io::Result<Self> {
+        use AdministrativeIdDomain::{FixedLevel2, HistoricalAndFixed, HistoricalDisplay, Refined};
+
+        const BLOCK: &str = "render/polity";
+        if !tile.ids {
+            return Ok(Self { bytes: Vec::new(), admin_domain: HistoricalDisplay });
+        }
+        let metadata = pack.block_metadata(BLOCK)?;
+        let encoding = metadata.get("encoding").and_then(serde_json::Value::as_str);
+        if let Some(rows) = tile.refined_admin_rows {
+            if !tile.mixed_admin_ids || tile.level != 0 || tile.size[0] == 0 || tile.size[1] == 0
+                || tile.size[0] > 4096 || rows > 4096_u32.saturating_sub(tile.size[1])
+                || encoding != Some("u16le_owner_historical_admin_refined")
+                || metadata.get("extra_rows").and_then(serde_json::Value::as_u64) != Some(u64::from(rows))
+            {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid refined administrative page"));
+            }
+            return Ok(Self { bytes: pack.block(BLOCK, (pixels + rows as usize * tile.size[0] as usize)
+                * MIXED_POLITICAL_PIXEL_BYTES)?, admin_domain: Refined });
+        }
+        if let Some((admin_domain, pixel_bytes)) = match encoding {
+            Some("u16le_owner_adm2") => Some((FixedLevel2, POLITICAL_PIXEL_BYTES)),
+            Some("u16le_owner_historical_adm2") => Some((HistoricalAndFixed, MIXED_POLITICAL_PIXEL_BYTES)),
+            _ => None,
+        } {
+            return Ok(Self { bytes: pack.block(BLOCK, pixels * pixel_bytes)?, admin_domain });
+        }
+        if !metadata.is_null() {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "unknown render/polity encoding"));
+        }
+
+        // The legacy second channel is for historical display. Preserve its IDs without
+        // giving them a meaning in the fixed second-level administrative state table.
+        let mut bytes = pack.block(BLOCK, pixels * 2)?;
+        bytes.resize(pixels * POLITICAL_PIXEL_BYTES, 0);
+        for pixel in (0..pixels).rev() {
+            let owner = bytes[pixel * 2];
+            let admin = bytes[pixel * 2 + 1];
+            let start = pixel * POLITICAL_PIXEL_BYTES;
+            bytes[start..start + POLITICAL_PIXEL_BYTES].copy_from_slice(&[owner, 0, admin, 0]);
+        }
+        Ok(Self { bytes, admin_domain: HistoricalDisplay })
+    }
+}
+impl Pixels {
     pub fn read_version(root:&Path,tile:&Tile,signature:Option<&[u8;8]>,cover:bool)->io::Result<Self> {
         let pack=Pack::open_version(&root.join(&tile.path),signature)?;
         let len=(tile.size[0]*tile.size[1]) as usize;
@@ -243,16 +486,120 @@ impl Pixels {
                 height=next_height;
             }
         }
+        let ids = PoliticalIds::read(&pack, tile, len)?;
+        if tile.mixed_admin_ids != matches!(ids.admin_domain, AdministrativeIdDomain::HistoricalAndFixed | AdministrativeIdDomain::Refined) {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, format!(
+                "political ID schema differs from the catalogue for {}", tile.path,
+            )));
+        }
         Ok(Self {
             terrain:pack.block("render/terrain",len*4)?,
             cover:optional(cover&&tile.cover,"render/cover",tile.cover_size())?,
             city,
-            ids:optional(tile.ids,"render/polity",len*2)?,
+            ids,
         })
     }
 }
 impl World {
-    pub fn open(path:&Path)->io::Result<Self> {Ok(serde_json::from_reader(File::open(path)?)?)}
+    pub fn open(path: &Path) -> io::Result<Self> {
+        let mut world: Self = serde_json::from_reader(io::BufReader::new(File::open(path)?))?;
+        if world.admin.iter().any(|admin| admin.registration.is_none()) {
+            let directory: HistoricalAdminDirectory = serde_json::from_str(include_str!(
+                "../../../data/world_map/historical/france_administrative_identity_1900.json"
+            ))?;
+            if let Some(source) = directory.sources.into_iter().find(|source| {
+                source.locator == directory.boundary_path && source.access_metadata.doi.is_some()
+            }) {
+                let parent_by_region: HashMap<_, _> = directory.units.into_iter()
+                    .filter(|unit| Some(&unit.boundary_reference) == source.access_metadata.doi.as_ref())
+                    .map(|unit| (unit.id, unit.polity_id))
+                    .collect();
+                for admin in &mut world.admin {
+                    if let Some(polity_id) = parent_by_region.get(&admin.id).filter(|_| admin.registration.is_none()) {
+                        admin.registration = Some(AdminRegistration {
+                            polity_id: polity_id.clone(),
+                            source_id: source.source_id.clone(),
+                            source_title: source.title.clone(),
+                            source_year: source.access_metadata.year,
+                        });
+                    }
+                }
+            }
+        }
+        world.index_fixed_admin()?;
+        let records = std::mem::take(&mut world.initial_admin_records);
+        world.initial_admin_state = world.load_admin_state(records)?;
+        Ok(world)
+    }
+
+    fn index_fixed_admin(&mut self) -> io::Result<()> {
+        let slots = self.admin.iter().filter_map(|admin| admin.admin_id).map(AdminId::index)
+            .max().map_or(0, |last| last + 1);
+        let mut fixed_admin = vec![None; slots];
+        let polity_ids: HashSet<_> = self.polities.iter().map(|polity| polity.id.as_str()).collect();
+        let mut stable_ids = HashSet::new();
+        for (index, admin) in self.admin.iter().enumerate() {
+            if admin.id.trim().is_empty() || !stable_ids.insert(&admin.id) {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, format!("invalid or duplicate administrative identity {}", admin.id)));
+            }
+            let Some(id) = admin.admin_id else { continue; };
+            let row = &mut fixed_admin[id.index()];
+            let [west, south, east, north] = admin.bounds;
+            let valid_level = match admin.coverage {
+                Some(AdministrativeCoverage::HistoricalLevel1Fallback | AdministrativeCoverage::ModernLevel1Fallback) => admin.level == Some(1),
+                Some(AdministrativeCoverage::PoliticalUnitFallback) => admin.level == Some(0),
+                Some(AdministrativeCoverage::HistoricalReferenceFallback) => matches!(admin.level, Some(1 | 2)),
+                _ => admin.level == Some(2),
+            };
+            if !valid_level || row.is_some() || admin.registration().is_none()
+                || admin.registered_polity_id().is_some_and(|polity_id| !polity_ids.contains(polity_id))
+                || !(-180. ..=180.).contains(&west) || !(-180. ..=180.).contains(&east) || west == east
+                || !(-90. ..=90.).contains(&south) || !(-90. ..=90.).contains(&north) || south >= north
+                || !admin.outlines.iter().any(|ring| ring.len() >= 3)
+            {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, format!(
+                    "invalid fixed administrative ID {} for {}", id.index(), admin.id,
+                )));
+            }
+            *row = Some(index);
+        }
+        self.fixed_admin = fixed_admin;
+        Ok(())
+    }
+
+    pub fn fixed_admin_slots(&self) -> usize {
+        self.fixed_admin.len()
+    }
+
+    pub fn fixed_admin_index(&self, id: AdminId) -> Option<usize> {
+        self.fixed_admin.get(id.index()).copied().flatten()
+    }
+
+    pub fn load_admin_state(&self, records: Vec<AdminStateRecord>) -> io::Result<AdminStateTable> {
+        AdminStateTable::from_records(records, self.fixed_admin_slots(),
+            |id, region| self.fixed_admin_index(id).is_some_and(|index| self.admin[index].id == region))
+    }
+
+    pub fn admin_from_pixel(&self, admin: AdministrativePixel, owner: Option<usize>) -> Option<usize> {
+        match admin {
+            AdministrativePixel::Unmapped => None,
+            AdministrativePixel::HistoricalDisplay(index) => self.admin.get(index)
+                .filter(|area| area.has_legacy_pixels() && owner.and_then(|index| self.polities.get(index))
+                    .is_some_and(|polity| area.belongs_to(polity)))
+                .map(|_| index),
+            AdministrativePixel::FixedLevel2(id) => self.fixed_admin_index(id),
+        }
+    }
+
+    pub fn admin_for<'a>(&'a self, polity: &'a Polity) -> impl Iterator<Item = (usize, &'a Admin)> {
+        self.admin.iter().enumerate().filter(move |(_, admin)| admin.belongs_to(polity)
+            && matches!(admin.coverage, None | Some(AdministrativeCoverage::HistoricalLevel2 | AdministrativeCoverage::HistoricalLevel1Fallback)))
+    }
+
+    pub fn admin_parent(&self, admin: &Admin) -> Option<&Polity> {
+        self.polities.iter().find(|polity| admin.belongs_to(polity))
+    }
+
     pub fn active_politics(date:&str)->bool { ("1900-01-01".."1901-01-01").contains(&date) }
 
 }
@@ -344,8 +691,39 @@ impl Index {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/rust-map/historical_map_display.rs"]
+#[path = "world/historical_map_display.rs"]
 mod tests;
+
+#[cfg(test)]
+#[test]
+fn fixed_admin_raster_reads_full_width_and_keeps_legacy_ids_separate() {
+    use AdministrativeIdDomain::{FixedLevel2, HistoricalAndFixed, HistoricalDisplay, Refined};
+    use AdministrativePixel::Unmapped;
+
+    let fixed = PoliticalIds { bytes: vec![7, 0, 1, 1, 0, 0, 0, 0], admin_domain: FixedLevel2 };
+    let legacy = PoliticalIds { bytes: vec![7, 0, 1, 0], admin_domain: HistoricalDisplay };
+    let mixed = PoliticalIds { bytes: vec![7, 0, 1, 0, 1, 1, 0, 0], admin_domain: HistoricalAndFixed };
+    let id = AdminId::from_pixel(257).unwrap();
+    let selected = (Some(6), AdministrativePixel::FixedLevel2(id));
+    assert_eq!(fixed.at(0), selected);
+    assert_eq!(fixed.at(1), (None, Unmapped));
+    assert_eq!(mixed.at(0), selected);
+    assert_eq!(mixed.historical_at(0), legacy.at(0).1);
+    assert_eq!(legacy.at(0), (Some(6), AdministrativePixel::HistoricalDisplay(0)));
+
+    let tile: Tile = serde_json::from_value(serde_json::json!({
+        "path":"world.wcm", "source":"test", "level":0, "size":[1,1], "ids":true, "city":false, "cover":false,
+        "core":[-180,-90,180,90], "bounds":[-180,-90,180,90], "group":[-180,-90,180,90],
+        "mixed_admin_ids":true, "refined_admin_rows":4,
+    })).unwrap();
+    let mut refined = PoliticalIds { bytes: vec![0; 40], admin_domain: Refined };
+    refined.bytes[..8].copy_from_slice(&[7, 1, 0, 0, 1, 0, 0, 0]);
+    refined.bytes[8..10].copy_from_slice(&257_u16.to_le_bytes());
+    assert_eq!(refined.historical_at(0), legacy.at(0).1);
+    assert_eq!(refined.point_at(&tile, [-180., 80.]), selected);
+    assert_eq!(refined.point_at(&tile, [180., 80.]), selected);
+    assert_eq!(refined.point_at(&tile, [-90., 80.]), (Some(6), Unmapped));
+}
 
 pub struct Completion {
     pub id:usize,

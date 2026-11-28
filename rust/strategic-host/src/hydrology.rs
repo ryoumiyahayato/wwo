@@ -166,6 +166,43 @@ fn valid_water_page(words: &[u32]) -> bool {
 }
 
 impl WaterPages {
+    pub fn point_is_water(&self, [lon, lat]: [f64; 2]) -> Option<bool> {
+        let x = ((lon as f32 / 360. + 0.5).rem_euclid(1.)).min(0.99999994) * WATER_COLUMNS as f32;
+        let y = (0.5 - lat as f32 / 180.).clamp(0., 0.99999994) * WATER_ROWS as f32;
+        let key = y as usize * WATER_COLUMNS + x as usize;
+        let global = *self.classes.get(key)?;
+        if global != 0 {
+            return Some(global > 1);
+        }
+
+        let words = &self.resident.get(&key)?.words[1..];
+        let qx = x.fract();
+        let qy = (1. - y.fract()).min(0.99999994);
+        let cell = (qy * 8.) as usize * 8 + (qx * 8.) as usize;
+        let start = *words.get(cell)? as usize;
+        if start <= 3 {
+            return Some(start > 1);
+        }
+        let at = start - 4;
+        let band = (qy * 64.) as usize % 8;
+        let mut bits = *words.get(at)?;
+        let first = at + *words.get(at + band + 1)? as usize;
+        let end = at + *words.get(at + band + 2)? as usize;
+        let px = qx * 65_472.;
+        let py = qy * 65_472.;
+        for edge in words.get(first..end)?.chunks_exact(3) {
+            let [a, b, flag] = [edge[0], edge[1], edge[2]];
+            let (ay, by) = ((a >> 16) as f32, (b >> 16) as f32);
+            if ay <= py && py < by {
+                let (ax, bx) = ((a & 65535) as f32, (b & 65535) as f32);
+                if px < ax + (bx - ax) * (py - ay) / (by - ay) {
+                    bits ^= flag;
+                }
+            }
+        }
+        Some(bits >> 4 != 0 || bits & 8 != 0 || bits & 4 == 0 && (bits & 2 != 0 || bits & 1 == 0))
+    }
+
     pub fn open(path: &Path, queue: &wgpu::Queue, buffer: &wgpu::Buffer) -> io::Result<Self> {
         let mut file = fs::File::open(path)?;
         let length = file.metadata()?.len();

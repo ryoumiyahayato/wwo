@@ -1,27 +1,54 @@
-use super::Host;
+use super::{Host, SelectedMilitaryCell};
 use crate::{
-    camera::{self, Camera, Level}, hydrology, market_ui, pop_debug_ui, render::Renderer,
-    timeline, ui::{self, Action, Object},
+    camera::{self, Camera, Level}, city_models::{ActiveCityLoads, Catalogue, CityPageMemory, CityViewQuery}, hydrology,
+    market_ui, pop_debug_ui, render::{CityRenderMemory, CityUploadTiming, Renderer},
+    terrain, timeline, ui::{self, Action, Object},
 };
 #[cfg(windows)]
 use crate::desktop_start;
 use serde::Deserialize;
-use std::{fs, io, path::PathBuf, time::{Instant, SystemTime}};
+use std::{collections::VecDeque, fs, io, path::PathBuf, sync::Arc, time::{Instant, SystemTime}};
 use winit::{event_loop::ActiveEventLoop, keyboard::{Key, NamedKey}};
 
 #[derive(Default)]
 pub(super) struct Trial {
-    pub(super) last:String,pub(super) timing:bool,pub(super) passive_timing:bool,pub(super) times:Vec<f64>,pub(super) previous:Option<Instant>,pub(super) captures:Vec<PathBuf>,pub(super) first:Option<f64>,pub(super) loads:Vec<(String,f64)>,
+    pub(super) last:String,pub(super) timing:bool,pub(super) passive_timing:bool,pub(super) times:Vec<f64>,pub(super) previous:Option<Instant>,pub(super) first:Option<f64>,pub(super) loads:Vec<(String,f64)>,
+    pub(super) captures:VecDeque<ObservationCapture>,
     pub(super) terrain_decodes:Vec<f64>,
     pub(super) profile_frames:bool,
+    pub(super) tick_time:std::time::Duration,
+    pub(super) session_view_time:std::time::Duration,
     pub(super) frames:Vec<FrameTiming>,
+    pub(super) city_memory: Option<(Instant, Arc<ActiveCityLoads>)>,
+    city_memory_samples:Vec<CityMemorySample>,
     pub(super) load_frames:Vec<usize>,
     pub(super) battle_openings:Vec<BattleOpeningTiming>,
     pub(super) movement:Option<([f64;2],[f64;2],u32,u32)>,
     pub(super) window_position:Option<winit::dpi::PhysicalPosition<i32>>,
-    pub(super) terrain_capture:Option<(String,PathBuf)>,
     pub(super) hide_landscape_models:bool,
     pub(super) road_layer:u32,
+}
+
+pub(super) struct ObservationCapture {
+    pub(super) id: String,
+    pub(super) png: PathBuf,
+    pub(super) terrain_samples: bool,
+}
+
+impl ObservationCapture {
+    pub(super) fn response(self, result: io::Result<()>, terrain: impl FnOnce() -> serde_json::Value)
+        -> (String, serde_json::Value)
+    {
+        let extra = match result {
+            Ok(()) => {
+                let mut extra = if self.terrain_samples { terrain() } else { serde_json::json!({}) };
+                extra["png"] = serde_json::json!(self.png);
+                extra
+            }
+            Err(error) => serde_json::json!({"error":format!("{}: {error}", self.png.display())}),
+        };
+        (self.id, extra)
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -41,12 +68,25 @@ pub(super) struct BattleOpeningTiming {
 pub(super) struct FrameTiming {
     interval_ms:Option<f64>,
     draw_wall_ms:f64,
+    simulation_tick_ms:f64,
+    session_view_ms:f64,
     surface_acquire_ms:f64,
     center:[f64;2],
     mpp:f64,
     terrain_view_level:u32,
     qwg_upload:Option<hydrology::WaterUpload>,
+    city_view_query:Option<CityViewQuery>,
+    city_upload:Option<CityUploadTiming>,
     battle:bool,
+}
+
+#[derive(serde::Serialize)]
+struct CityMemorySample {
+    elapsed_ms: f64,
+    center: [f64; 2],
+    mpp: f64,
+    pages: Option<CityPageMemory>,
+    renderer: CityRenderMemory,
 }
 
 impl Trial {
@@ -54,7 +94,9 @@ impl Trial {
         (self.timing && self.profile_frames && !capture).then_some(self.frames.len())
     }
 
-    pub(super) fn record_frame(&mut self, started:Instant, presented:Instant, camera:&Camera, renderer:&Renderer, battle:bool) {
+    pub(super) fn record_frame(&mut self, started:Instant, presented:Instant, camera:&Camera, renderer:&Renderer,
+        battle:bool, city_query:Option<CityViewQuery>)
+    {
         let interval = self.previous.map(|previous| presented.duration_since(previous).as_secs_f64()*1000.);
         if let Some(interval) = interval { self.times.push(interval); }
         self.previous = Some(presented);
@@ -62,16 +104,53 @@ impl Trial {
             self.frames.push(FrameTiming {
                 interval_ms:interval,
                 draw_wall_ms:presented.duration_since(started).as_secs_f64()*1000.,
+                simulation_tick_ms:std::mem::take(&mut self.tick_time).as_secs_f64()*1000.,
+                session_view_ms:std::mem::take(&mut self.session_view_time).as_secs_f64()*1000.,
                 surface_acquire_ms:renderer.frame_acquire_ms,
                 center:camera.coordinates(),
                 mpp:camera.mpp,
                 terrain_view_level:renderer.terrain_view_level(),
                 qwg_upload:if battle {None} else {renderer.water_upload()},
+                city_view_query:city_query,
+                city_upload:if battle {None} else {renderer.city_upload_timing()},
                 battle,
             });
         }
     }
+
+    pub(super) fn record_city_memory(&mut self, sampled:Instant, camera:&Camera, catalogue:Option<&Catalogue>, renderer:&Renderer) {
+        if let Some((started, _)) = &self.city_memory {
+            self.city_memory_samples.push(CityMemorySample {
+                elapsed_ms:sampled.saturating_duration_since(*started).as_secs_f64()*1000.,
+                center:camera.coordinates(), mpp:camera.mpp,
+                pages:catalogue.map(Catalogue::memory), renderer:renderer.city_render_memory(),
+            });
+        }
+    }
+
+    pub(super) fn record_idle_city_memory(&mut self, sampled:Instant, camera:&Camera, catalogue:Option<&Catalogue>, renderer:&Renderer) {
+        let Some((started, _)) = &self.city_memory else { return; };
+        let elapsed_ms = sampled.saturating_duration_since(*started).as_secs_f64() * 1000.;
+        if self.city_memory_samples.last().is_none_or(|last| elapsed_ms - last.elapsed_ms >= 250.) {
+            self.record_city_memory(sampled,camera,catalogue,renderer);
+        }
+    }
 }
+
+fn city_query_percentiles(frames: &[FrameTiming]) -> serde_json::Value {
+    let p95 = |mut values: Vec<f64>| {
+        values.sort_unstable_by(f64::total_cmp);
+        let rank = (values.len() * 95).div_ceil(100);
+        serde_json::json!({"samples": values.len(), "p95_ms": rank.checked_sub(1).map(|i| values[i])})
+    };
+    let queries = frames.iter().filter_map(|frame| frame.city_view_query);
+    serde_json::json!({
+        "page_index": p95(queries.clone().filter_map(|query| query.page_index_ms).collect()),
+        "plan_index": p95(queries.clone().filter_map(|query| query.plan_index_ms).collect()),
+        "plan_features": p95(queries.filter_map(|query| query.plan_features_ms).collect()),
+    })
+}
+
 #[derive(Deserialize)]
 pub(super) struct Observation {
     pub(super) id:String,action:String,
@@ -155,9 +234,8 @@ impl Host {
 
     pub(super) fn population_polity_at(&mut self, point: [f64; 2]) {
         let polity = self.camera.vector(point, self.size)
-            .and_then(|v| self.object_at(camera::geographic(v))[0].checked_sub(1))
-            .map(|index| Object::Polity(usize::from(index)))
-            .filter(|&object| self.available(object));
+            .and_then(|v| self.object_at(camera::geographic(v)).0)
+            .map(Object::Polity);
         self.population_location(polity);
     }
 
@@ -184,8 +262,46 @@ impl Host {
         }
         self.dirty=true;
     }
+    fn selected_military_map_sample(&self) -> Option<serde_json::Value> {
+        if !self.military_grid_active() {
+            return None;
+        }
+        let selection = self.visible_military_selection()?;
+        let cell = selection.tactical_cell()?;
+        let five = cell.parent()?;
+        let twenty_five = five.parent()?;
+        let band_bounds = cell.band?.geographic_bounds()?;
+        let [north, east, south, west] = cell.same_band_neighbors();
+        let (root, _) = self.config.terrain_root();
+        let candidate = self.config.terrain_layer_candidate.as_deref()
+            .map(|path| (self.config.terrain_selection.limit(), path));
+        let elevation = match terrain::global_point_elevation(&root, candidate, selection.coordinates) {
+            Ok((page, metres)) => serde_json::json!({"page":page,"metres":metres}),
+            Err(error) => serde_json::json!({"error":error.to_string()}),
+        };
+        Some(serde_json::json!({
+            "coordinates":selection.coordinates,
+            "cell":cell,
+            "cell_id":cell.id(),
+            "parents":[five, twenty_five, cell.region()],
+            "projected_bounds_m":cell.bounds_m(),
+            "band_clip_lon_lat":band_bounds,
+            "same_band_neighbors":{"north":north,"east":east,"south":south,"west":west},
+            "z7_elevation":elevation,
+        }))
+    }
+
     fn status(&self)->serde_json::Value {
         let world = self.written_world();
+        let administration = match self.selected {
+            Some(Object::Administration(index)) if self.fixed_administrative_view() => {
+                let region = &self.world.admin[index];
+                region.admin_id.map(|id| serde_json::json!({
+                    "admin_id": id, "region_id": region.id, "state": self.state.administration(id),
+                }))
+            }
+            _ => None,
+        };
         let session=self.state.session.as_ref().map(|s|{
             let market=s.market.as_ref().map(market_ui::Market::status);
             serde_json::json!({"player":s.player,"time":[s.hour,s.minute],"total_minutes":s.total_minutes,"paused":s.paused,"speed":s.speed,
@@ -222,6 +338,7 @@ impl Host {
                 "outcome":battle.outcome,"selected_unit":battle.selected_unit(),"friendly":report(LandTeam::Friendly),"opposing":report(LandTeam::Opposing),
                 "view":self.battle_view.as_ref().map(|view|view.camera.span),"fps":self.debug.then_some(self.perf.rate)}))
         });
+        let battle_feedback = self.saved_battle_feedback();
         serde_json::json!({
             "level":match self.camera.level{Level::World=>"WORLD",Level::Region=>"REGION",Level::Local=>"LOCAL"},
             "mode":self.mode.key(),"center":self.camera.coordinates(),"mpp":self.camera.mpp,"orientation":self.camera.axes,
@@ -230,20 +347,22 @@ impl Host {
             "landmarks":self.renderer.as_ref().map(Renderer::resident_models),
             "model_instances":self.renderer.as_ref().map(Renderer::model_instances),
             "selection":self.selected.map_or(String::new(),|o|self.id(o)),"date":self.state.date.to_string(),
+            "administration":administration,
             "transport_selection":self.transport_selection,
             "population_debug":self.population_debug.as_ref().map(pop_debug_ui::Panel::status),
             "cache_bytes":self.cached.values().map(|p|p.page.bytes).sum::<usize>(),
             "base_bytes":self.base.as_ref().map_or(0,|p|p.bytes),"resident":self.cached.len(),
             "wanted":self.visible.len(),"ready":self.visible.iter().filter(|i|self.cached.contains_key(i)).count(),
             "inflight":self.reader.inflight.is_some(),"first_frame_ms":self.trial.first,
-            "gpu":self.renderer.as_ref().map(|r|&r.gpu),"feedback":self.feedback,
+            "gpu":self.renderer.as_ref().map(|r|&r.gpu),
+            "feedback":battle_feedback.as_deref().unwrap_or(self.feedback.as_str()),
             "terrain":self.renderer.as_ref().and_then(Renderer::terrain_status),
             "terrain_detail":self.renderer.as_ref().and_then(Renderer::close_terrain_status),
             "workspace":format!("{:?}",self.hud.page),"menu":format!("{:?}",self.hud.menu),"messages":self.hud.messages,
             "session":session,"lobby":lobby,
-            "military_grid":{"active":self.military_grid_active(),"step_m":self.grid_step,"selected":self.military_cell.map(|selection|selection.cell),
-                "terrain_ready":self.military_cell.zip(self.battle_terrain.as_ref()).is_some_and(|(selected,(loaded,_))|selected.cell.region()==*loaded),
-                "enter_pending":self.battle_enter_requested.is_some()},
+            "military_grid":{"active":self.military_grid_active(),"step_m":u32::from(self.military_grid_size())*1000,"selected":self.visible_military_selection().map(|selection|selection.cell),
+                "selected_tactical":self.visible_military_selection().and_then(SelectedMilitaryCell::tactical_cell),
+                "terrain_ready":false,"enter_pending":false},
             "land_battle":land_battle,
             "window":{"background":self.config.background,"offscreen":self.config.terrain_review,"focused":self.window.as_ref().is_some_and(|w|w.has_focus()),"visible":self.window.as_ref().and_then(|w|w.is_visible())}
         })
@@ -300,19 +419,24 @@ impl Host {
             "key"=>self.key(match input.value.as_str() {"Escape"=>Key::Named(NamedKey::Escape),"Space"|"space"=>Key::Named(NamedKey::Space),"Enter"=>Key::Named(NamedKey::Enter),"Home"=>Key::Named(NamedKey::Home),"Delete"=>Key::Named(NamedKey::Delete),"Backspace"=>Key::Named(NamedKey::Backspace),"ArrowUp"=>Key::Named(NamedKey::ArrowUp),"ArrowDown"=>Key::Named(NamedKey::ArrowDown),"ArrowLeft"=>Key::Named(NamedKey::ArrowLeft),"ArrowRight"=>Key::Named(NamedKey::ArrowRight),"PageUp"=>Key::Named(NamedKey::PageUp),"PageDown"=>Key::Named(NamedKey::PageDown),"F1"=>Key::Named(NamedKey::F1),"F2"=>Key::Named(NamedKey::F2),"F3"=>Key::Named(NamedKey::F3),"F4"=>Key::Named(NamedKey::F4),"F5"=>Key::Named(NamedKey::F5),"F6"=>Key::Named(NamedKey::F6),"F7"=>Key::Named(NamedKey::F7),"F8"=>Key::Named(NamedKey::F8),"F9"=>Key::Named(NamedKey::F9),"F10"=>Key::Named(NamedKey::F10),"F11"=>Key::Named(NamedKey::F11),"Tab"=>Key::Named(NamedKey::Tab),_=>Key::Character(input.value.into())}),
             "home"=>self.action(Action::Home),
             "north"=>{self.camera.north_up();self.dirty=true;}
-            "capture" if !input.label.is_empty() && input.label.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-')=>{
-                let screenshot=path.with_file_name(format!("{}.png",input.label));
-                if self.config.terrain_review || input.value=="terrain-samples" {
-                    self.trial.terrain_capture=Some((input.id,screenshot));
+            "capture"=>{
+                if input.label.is_empty() || !input.label.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-') {
+                    extra=serde_json::json!({"error":"Invalid capture label"});
+                } else {
+                    self.trial.captures.push_back(ObservationCapture {
+                        id:input.id,png:path.with_file_name(format!("{}.png",input.label)),
+                        terrain_samples:self.config.terrain_review || input.value=="terrain-samples",
+                    });
                     self.dirty=true;
                     return;
                 }
-                self.trial.captures.push(screenshot.clone());
-                extra=serde_json::json!({"png":screenshot});self.dirty=true;
             }
             "terrain-samples"=>{
                 extra=self.renderer.as_ref().and_then(|r|r.terrain_frame_samples(&self.camera,self.size))
                     .unwrap_or(serde_json::Value::Null);
+                if let Some(point)=self.selected_military_map_sample() {
+                    extra["military_grid_point"]=point;
+                }
             }
             "landscape-counts"=>{
                 if let Some(renderer)=&self.renderer {
@@ -345,8 +469,21 @@ impl Host {
             "timing"=>{
                 self.trial.timing=!self.trial.timing;self.trial.previous=None;
                 if self.trial.timing{
-                    self.trial.passive_timing=input.value=="passive";
-                    self.trial.profile_frames=input.value=="profile";
+                    self.trial.passive_timing=matches!(input.value.as_str(),"passive"|"passive_profile");
+                    self.trial.profile_frames=matches!(input.value.as_str(),"profile"|"passive_profile"|"city-memory");
+                    self.trial.city_memory=matches!(input.value.as_str(),"passive_profile"|"city-memory")
+                        .then(|| (Instant::now(), Arc::new(ActiveCityLoads::default())));
+                    self.trial.city_memory_samples.clear();
+                    let loads = self.trial.city_memory.as_ref().map(|(_, loads)| Arc::clone(loads));
+                    if let Some(catalogue) = &mut self.city_models {
+                        catalogue.measure_loads(loads.clone());
+                    }
+                    if let Some(renderer) = &mut self.renderer {
+                        renderer.measure_city_loads(loads);
+                        self.trial.record_city_memory(Instant::now(),&self.camera,self.city_models.as_ref(),renderer);
+                    }
+                    self.trial.tick_time=Default::default();
+                    self.trial.session_view_time=Default::default();
                     self.trial.frames.clear();
                     self.trial.load_frames.clear();
                     self.trial.battle_openings.clear();
@@ -357,11 +494,20 @@ impl Host {
                     self.trial.loads.clear();
                     self.trial.terrain_decodes.clear();
                 } else {
+                    if let Some(renderer) = &self.renderer {
+                        self.trial.record_city_memory(Instant::now(),&self.camera,self.city_models.as_ref(),renderer);
+                    }
                     let gpu=self.renderer.as_mut().and_then(Renderer::finish_frame_timing);
                     extra=serde_json::json!({"interval_ms":self.trial.times,"tile_load_ms":self.trial.loads,
                         "terrain_decode_ms":self.trial.terrain_decodes,"frames":self.trial.frames,
                         "gpu_frame_ms":gpu,"load_frame_indices":self.trial.load_frames,
                         "battle_openings":self.trial.battle_openings});
+                    if self.trial.city_memory.take().is_some() {
+                        extra["city_view_query"]=city_query_percentiles(&self.trial.frames);
+                        extra["city_memory_samples"]=serde_json::json!(std::mem::take(&mut self.trial.city_memory_samples));
+                        if let Some(catalogue) = &mut self.city_models { catalogue.measure_loads(None); }
+                        if let Some(renderer) = &mut self.renderer { renderer.measure_city_loads(None); }
+                    }
                 }
             }
             "quit"=>event_loop.exit(),

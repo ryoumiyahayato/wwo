@@ -27,12 +27,12 @@ impl Lobby {
         // The installed administrative outlines currently cover 1900 metropolitan France.
         if let Some(france) = self.choices.iter_mut().find(|opening| opening.id == "state:country_fra") {
             for site in &mut france.sites {
-                if let Some(depth) = site.path.iter().position(|area| world.admin.iter().any(|admin| admin.id == area.id)) {
+                if let Some(depth) = site.path.iter().position(|area| world.admin.iter().any(|admin| admin.has_legacy_pixels() && admin.id == area.id)) {
                     let area = site.path.remove(depth);
                     site.path.insert(0, area);
                     continue;
                 }
-                let Some(admin) = world.admin.iter().find(|admin| admin.contains(site.coordinates)) else { continue; };
+                let Some(admin) = world.admin.iter().find(|admin| admin.has_legacy_pixels() && admin.contains(site.coordinates)) else { continue; };
                 site.path.insert(0, wwo_map_lab::formal_bootstrap::OpeningArea {
                     id: admin.id.clone(), label: admin.name.clone(),
                 });
@@ -144,7 +144,7 @@ impl Selection {
         let mut areas = BTreeMap::new();
         let mut sites = Vec::new();
         if opening.id == "state:country_fra" && self.path.is_empty() {
-            for (index, division) in world.admin.iter().enumerate() {
+            for (index, division) in world.admin.iter().enumerate().filter(|(_, admin)| admin.has_legacy_pixels()) {
                 if query.is_empty() || matches(&division.id, &division.name) {
                     areas.insert(division.id.as_str(), BirthplaceRow {
                         command: Command::MapArea(index), label: skin.division_name(division), status: "›",

@@ -158,6 +158,8 @@ impl Host {
             HudCommand::FinancePage(page)=>self.emit(Request::FinancePage{page}),
             HudCommand::Clock(mut speed)=>{
                 if self.state.session.is_some(){
+                    // A saved battle and the world clock advance together.
+                    if speed != 0 && self.suspended_battle().is_some() { speed = 0; }
                     // The archived comparison bridge only accepts the original four speeds.
                     if speed == 3 && self.config.requests.is_some() { speed = 4; }
                     let index=formal_ui::CLOCK_SPEEDS.iter().position(|v|*v==speed).unwrap_or(0);
@@ -394,7 +396,7 @@ impl Host {
 
     fn opening_area(&mut self, path: Vec<String>) {
         self.opening_nav.map_area = path.iter().rev()
-            .find_map(|id| self.world.admin.iter().position(|admin| &admin.id == id));
+            .find_map(|id| self.world.admin.iter().position(|admin| admin.has_legacy_pixels() && &admin.id == id));
         if !self.opening_nav.site.and_then(|i| self.opening_choice()?.sites.get(i)).is_some_and(|site|
             site.path.iter().map(|area| &area.id).take(path.len()).eq(path.iter())) {
             self.opening_nav.site = None;
@@ -534,7 +536,7 @@ impl Host {
                 }
             }
             Command::MapArea(index) => {
-                if let Some(admin) = self.world.admin.get(index) {
+                if let Some(admin) = self.world.admin.get(index).filter(|admin| admin.has_legacy_pixels()) {
                     self.opening_area(vec![admin.id.clone()]);
                 }
             }
@@ -546,7 +548,7 @@ impl Host {
                     let path: Vec<_> = site.path.iter().map(|area| area.id.clone()).collect();
                     self.opening_nav.site = Some(index);
                     self.opening_nav.map_area = path.iter().rev().find_map(|id|
-                        self.world.admin.iter().position(|area| &area.id == id));
+                        self.world.admin.iter().position(|area| area.has_legacy_pixels() && &area.id == id));
                     self.opening_nav.path = path;
                     self.opening_nav.drawer = false;
                     self.country_directory.search_active = false;

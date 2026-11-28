@@ -1,9 +1,21 @@
+use crate::administrative::{AdminId, AdminState, AdminStateRecord, AdminStateTable, CommodityState, Occupation};
 use crate::{politics::PoliticalVisuals,timeline::{self,Date,Timeline},world::World};
 use serde::{Deserialize,Serialize};
-use std::{collections::BTreeMap,io,path::Path};
+use std::{collections::BTreeMap,io,path::Path,sync::Arc};
 
 const ECON:[[u8;4];5]=[[221,232,188,255],[171,204,155,255],[113,166,131,255],[62,124,105,255],[35,86,84,255]];
 const STRUCTURE:[[u8;4];5]=[[145,164,119,255],[178,126,89,255],[100,143,166,255],[155,128,167,255],[89,100,99,255]];
+const MAP_SNAPSHOT_BYTES: usize = 2 * 1024 * 1024;
+const ADMIN_STATE_ROW_BYTES: usize = 1024;
+pub const LEGACY_PALETTE_BYTES: usize = 256 * 2 * 4;
+pub const ADMIN_PALETTE_ROW_BYTES: usize = 8 * 4;
+const ADMIN_COMMODITY_COLORS: [[u8; 4]; 4] = [
+    [147, 147, 131, 255],
+    [119, 116, 109, 255],
+    [173, 146, 110, 255],
+    [104, 177, 138, 255],
+];
+
 #[derive(Default,Deserialize)]
 pub struct EmploymentReference {rows:BTreeMap<String,Employment>}
 #[derive(Deserialize)]
@@ -29,12 +41,43 @@ pub struct Economy {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Snapshot {schema:u32,date:Date,economy:Option<Economy>,session:Option<crate::formal_ui::Session>,lobby:Option<crate::lobby::Lobby>}
-pub struct State {pub date:Date,pub economy:Option<Economy>,pub timeline:Option<Timeline>,pub session:Option<crate::formal_ui::Session>,pub lobby:Option<crate::lobby::Lobby>}
+struct Snapshot {
+    schema: u32,
+    date: Date,
+    economy: Option<Economy>,
+    session: Option<crate::formal_ui::Session>,
+    lobby: Option<crate::lobby::Lobby>,
+    #[serde(default)]
+    admin_state: Option<Vec<AdminStateRecord>>,
+    #[serde(default)]
+    government_display: Option<BTreeMap<String, String>>,
+}
+pub struct State {
+    pub date: Date,
+    pub economy: Option<Economy>,
+    pub timeline: Option<Timeline>,
+    pub session: Option<crate::formal_ui::Session>,
+    pub lobby: Option<crate::lobby::Lobby>,
+    admin_state: Arc<AdminStateTable>,
+    pub administration_revision: u64,
+    government_display: BTreeMap<String, String>,
+}
 impl State {
-    pub fn new()->Self {Self{date:Date::new(1900,1,1),economy:None,timeline:None,session:None,lobby:None}}
+    pub fn new(world: &World) -> Self {
+        Self {
+            date: Date::new(1900, 1, 1),
+            economy: None,
+            timeline: None,
+            session: None,
+            lobby: None,
+            admin_state: Arc::new(world.initial_admin_state.clone()),
+            administration_revision: 0,
+            government_display: BTreeMap::new(),
+        }
+    }
     pub fn input(&mut self,path:&Path,world:&World)->io::Result<()> {
-        let file:Snapshot=timeline::read(path,2*1024*1024)?;
+        let limit = MAP_SNAPSHOT_BYTES + world.fixed_admin_slots().saturating_sub(1) * ADMIN_STATE_ROW_BYTES;
+        let file: Snapshot = timeline::read(path, limit)?;
         if file.schema!=1 || !file.date.valid() {return Err(io::Error::other("invalid world state"));}
         if let Some(e)=&file.economy {
             if e.source.trim().is_empty() || e.metric.trim().is_empty() || e.unit.trim().is_empty() || !e.date.valid()
@@ -45,10 +88,40 @@ impl State {
             }
         }
         if file.session.as_ref().is_some_and(|session|!session.valid()) {return Err(io::Error::other("invalid formal session view"));}
-        self.date=file.date;self.economy=file.economy;self.session=file.session;self.lobby=file.lobby;Ok(())
+        let polity_ids: std::collections::HashSet<_> = world.polities.iter().map(|polity| polity.map_id()).collect();
+        if file.government_display.iter().flatten().any(|(org, polity)| org.trim().is_empty() || !polity_ids.contains(polity)) {
+            return Err(io::Error::other("invalid government display registration"));
+        }
+        let admin_state = file.admin_state.map(|records| world.load_admin_state(records)).transpose()?;
+        self.date = file.date;
+        self.economy = file.economy;
+        self.session = file.session;
+        self.lobby = file.lobby;
+        if let Some(table) = admin_state {
+            self.admin_state = Arc::new(table);
+            self.administration_revision = self.administration_revision.wrapping_add(1);
+        }
+        if let Some(government) = file.government_display {
+            if self.government_display != government {
+                self.government_display = government;
+                self.administration_revision = self.administration_revision.wrapping_add(1);
+            }
+        }
+        Ok(())
     }
+
+    #[cfg(windows)]
+    pub fn install_native_administration(&mut self, table: &Arc<AdminStateTable>) {
+        if !Arc::ptr_eq(&self.admin_state, table) {
+            self.admin_state = Arc::clone(table);
+            self.administration_revision = self.administration_revision.wrapping_add(1);
+        }
+    }
+
+    pub fn administration(&self, id: AdminId) -> Option<&AdminState> { self.admin_state.get(id) }
+
     pub fn palette(&self,world:&World,date:&str,visuals:&PoliticalVisuals,employment:&EmploymentReference)->Vec<u8> {
-        let mut rgba=vec![0;2048];
+        let mut rgba=vec![0; LEGACY_PALETTE_BYTES + world.fixed_admin_slots() * ADMIN_PALETTE_ROW_BYTES];
         for (i,p) in world.polities.iter().enumerate() {
             if !p.active(date){continue;}
             let start=(i+1)*4;
@@ -64,9 +137,63 @@ impl State {
                 rgba[start..start+4].copy_from_slice(&employment.color(&p.id));
             }
         }
+        if world.fixed_admin_slots() > 0 {
+            self.write_administrative_palette(world, date, &mut rgba[LEGACY_PALETTE_BYTES..]);
+        }
         rgba
     }
-    pub fn legend(&self,english:bool)->(String,Vec<(String,[u8;4])>) {
+
+    fn write_administrative_palette(&self, world: &World, date: &str, output: &mut [u8]) {
+        let polity_slots: BTreeMap<_, _> = world.polities.iter().enumerate()
+            .filter(|(_, polity)| polity.active(date))
+            .map(|(index, polity)| (polity.map_id(), (index + 1) as u32))
+            .collect();
+        let mut organization_keys = BTreeMap::new();
+        for area in &world.admin {
+            let Some(id) = area.admin_id else { continue; };
+            let state = self.administration(id);
+            let legal = state.and_then(|row| row.legal_polity_id.as_ref())
+                .and_then(|polity| polity_slots.get(polity)).copied().unwrap_or(0);
+            let (controller, government) = state.and_then(|row| row.controlling_government_org_id.as_deref())
+                .map_or((0, 0), |org| {
+                    let next_key = organization_keys.len() as u32 + 1;
+                    let key = *organization_keys.entry(org).or_insert(next_key);
+                    let slot = self.government_display.get(org).and_then(|id| polity_slots.get(id)).copied().unwrap_or(0);
+                    (slot, key)
+                });
+            let occupation = match state.map(|row| row.occupation) {
+                Some(Occupation::Unoccupied) => 1,
+                Some(Occupation::Occupied) => 2,
+                _ => 0,
+            };
+            let commodity = match state.map(|row| &row.commodity) {
+                Some(CommodityState::NoCoverage { .. }) => 1,
+                Some(CommodityState::NoQuote { .. }) => 2,
+                Some(CommodityState::Quoted { .. }) => 3,
+                _ => 0,
+            };
+            let [west, south, east, north] = area.bounds.map(|value| value as f32);
+            let row = [
+                legal | (occupation << 16), controller, government,
+                u32::from_le_bytes(ADMIN_COMMODITY_COLORS[commodity]),
+                west.to_bits(), south.to_bits(), east.to_bits(), north.to_bits(),
+            ];
+            let start = id.index() * ADMIN_PALETTE_ROW_BYTES;
+            output[start..start + ADMIN_PALETTE_ROW_BYTES].copy_from_slice(bytemuck::bytes_of(&row));
+        }
+    }
+
+    pub fn legend(&self,english:bool,fixed_administrative:bool)->(String,Vec<(String,[u8;4])>) {
+        if fixed_administrative {
+            let (title, labels) = if english {
+                ("Administrative commodity coverage", ["Unknown", "No coverage", "No quote", "Quote available"])
+            } else {
+                ("行政区商品覆盖", ["未知", "无覆盖", "无报价", "有报价"])
+            };
+            let title = self.admin_state.commodity_id().map_or_else(|| title.to_owned(), |id| format!("{title} · {id}"));
+            return (title, labels.into_iter().zip(ADMIN_COMMODITY_COLORS)
+                .map(|(label, color)| (label.to_owned(), color)).collect());
+        }
         let unknown=(if english {"No value"} else {"无数值"}.into(),[147,147,131,255]);
         let Some(e)=self.economy.as_ref().filter(|e|e.date==self.date) else {
             let (title,labels)=if english {

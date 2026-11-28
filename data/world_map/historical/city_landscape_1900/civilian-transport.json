@@ -1,0 +1,102 @@
+{
+  "reba:chandler:996": {
+    "metadata": {
+      "schema_id": "local_spatial_content_r1",
+      "shard_id": "new_york_roberts_pier_1900",
+      "anchor_place_id": "place:new_york",
+      "valid_from": "1900-01-01",
+      "valid_to": "1901-01-01",
+      "scope": "Civilian seaport handoff for the 1900 game snapshot."
+    },
+    "source_registry": {
+      "schema_id": "historical_source_registry_v2",
+      "sources": [
+        {
+          "source_id": "trow_brooklyn_1899",
+          "title": "Trow's Business Directory of the Boroughs of Brooklyn and Queens, Steamship Agents, Freight",
+          "publisher": "Trow Directory, Printing and Bookbinding Company",
+          "locator": "https://www.latinamericanstudies.org/book/Trows_business_directory_Brooklyn-Queens-1899.pdf",
+          "version": "1899",
+          "license": "PUBLIC_DOMAIN",
+          "access_metadata": {
+            "source_date": "1899",
+            "data_transformation": "Boulton, Bliss & Dallett operated from Pier 10, Roberts Stores."
+          }
+        },
+        {
+          "source_id": "walker_greater_new_york_1900",
+          "title": "Guide to Greater New York, page 97",
+          "publisher": "Geo. H. Walker & Co.",
+          "locator": "https://archive.org/details/guidetogreaterne01walk",
+          "version": "1900",
+          "license": "PUBLIC_DOMAIN",
+          "access_metadata": {
+            "source_date": "1900",
+            "data_transformation": "Red D Lines sailed from Roberts Stores, Brooklyn, to La Guayra and other ports."
+          }
+        },
+        {
+          "source_id": "nyc_lpc_brooklyn_bridge_park",
+          "title": "Phase IA Archaeological Assessment, Brooklyn Bridge Park Project, pages 75–77 and Figures 12–13",
+          "publisher": "Historical Perspectives, Inc. and Raber Associates, archived by NYC Landmarks Preservation Commission",
+          "locator": "https://s-media.nyc.gov/agencies/lpc/arch_reports/901.pdf",
+          "version": "2005-04",
+          "access_metadata": {
+            "source_date": "2005-04",
+            "data_transformation": "The 1887 Sanborn maps place Robert’s Pier at the line of Clarke Street. The 1904 maps retain the warehouse block. Twentieth-century redevelopment replaced the nineteenth-century waterfront structures."
+          }
+        },
+        {
+          "source_id": "nypl_brooklyn_perris_1855_streets",
+          "title": "NYPL NYC Space/Time Directory, Brooklyn 1855 Perris street centerline traces, layer 860",
+          "publisher": "New York Public Library",
+          "locator": "https://github.com/nypl-spacetime/nyc-historical-streets/tree/master/860",
+          "version": "860",
+          "license": "MIT",
+          "access_metadata": {
+            "source_date": "1855",
+            "data_transformation": "Furman Street trace 423 and western Clarke Street trace 1000 give the historic road alignment."
+          }
+        }
+      ]
+    },
+    "evidence_catalog": {
+      "schema_id": "historical_fact_evidence_catalog_v2",
+      "facts": [
+        {
+          "fact_id": "local_spatial:port:new_york_roberts_pier_10_1900",
+          "domain": "local_spatial_content",
+          "subject_id": "port:new_york_roberts_pier_10_1900",
+          "value": {
+            "source_type": "HISTORICAL_EVIDENCE",
+            "transport_symbol": "port",
+            "name": "Roberts Stores Pier 10",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-73.997, 40.69856]
+            },
+            "coordinate_role": "HISTORICAL_LANDWARD_HANDOFF_ESTIMATE",
+            "coordinate_uncertainty_m": 100,
+            "valid_from": "1900-01-01",
+            "valid_to": "1901-01-01",
+            "source_id": "walker_greater_new_york_1900",
+            "supporting_source_ids": ["trow_brooklyn_1899", "nyc_lpc_brooklyn_bridge_park", "nypl_brooklyn_perris_1855_streets"],
+            "network_segment_id": "sea:029",
+            "network_port": "New York",
+            "network_peer_port": "La Guaira",
+            "transport_evidence_class": "C_EXISTENCE_AND_LOCATION"
+          },
+          "unit": "display_geography",
+          "source_id": "walker_greater_new_york_1900",
+          "source_version": "1900",
+          "source_locator": "https://archive.org/details/guidetogreaterne01walk",
+          "observation_period": {"from": "1899", "to": "1900"},
+          "spatial_scope": {"kind": "content_shard", "id": "new_york_roberts_pier_1900"},
+          "methodology": "Extend the western 1855 Clarke Street centerline to the 1855 Furman Street centerline at the 1887 pier's reported alignment. The 100 m estimate covers the approximate pier alignment and atlas registration at the scale of the adjacent block. The point represents historic landside access. The 1899 directory and 1900 guide bracket the game snapshot.",
+          "license": "PUBLIC_DOMAIN",
+          "review_status": "HISTORICAL_EVIDENCE"
+        }
+      ]
+    }
+  }
+}

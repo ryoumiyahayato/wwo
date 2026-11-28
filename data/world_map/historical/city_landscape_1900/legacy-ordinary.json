@@ -1,0 +1,5 @@
+[
+  {"name": "London", "city_id": "reba:chandler:817"},
+  {"name": "Paris", "city_id": "reba:chandler:1081"},
+  {"name": "Paris outskirts", "id": "survey:paris-outskirts", "city_id": "reba:chandler:1081"}
+]

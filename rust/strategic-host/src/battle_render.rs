@@ -286,9 +286,10 @@ impl Scene {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false,
         });
         let color_format = if format.is_srgb() { wgpu::TextureFormat::Rgba8UnormSrgb } else { wgpu::TextureFormat::Rgba8Unorm };
-        let (width, cover) = terrain.geographic_cover()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "军事格地形缺少地理坐标"))?;
-        let pixels = cover.iter().copied().flat_map(geographic_ground_color).collect();
+        let (width, pixels) = match terrain.game_parcels() {
+            Some((width, parcels)) => (width, parcels.iter().copied().flat_map(game_ground_color).collect()),
+            None => (1, vec![0; 4]),
+        };
         let region_color = upload_ground_color(device, queue, [width; 2], pixels, color_format);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Battle ground map"), mag_filter: wgpu::FilterMode::Linear,
@@ -407,21 +408,15 @@ impl Scene {
     }
 }
 
-fn geographic_ground_color(class: u8) -> [u8; 4] {
-    let [r, g, b] = match class {
-        1 => [75, 108, 82],
-        2 => [132, 139, 101],
-        3 => [132, 150, 102],
-        4 => [164, 153, 111],
-        6 => [166, 146, 115],
-        7 => [218, 225, 218],
-        8 => [64, 106, 121],
-        9..=11 => [96, 126, 99],
-        // Unknown and built-up cells use neutral ground. The modern cover class
-        // alone does not establish if the cell was developed in 1900.
-        _ => return [0; 4],
-    };
-    [r, g, b, 255]
+fn game_ground_color(parcel: wwo_map_lab::battlefield_terrain::GameParcel) -> [u8; 4] {
+    use wwo_map_lab::battlefield_terrain::{BuildingState, GameGround};
+    match (parcel.ground, parcel.building) {
+        (GameGround::Water, _) => [64, 106, 121, 255],
+        (_, BuildingState::Standing) => [140, 117, 97, 255],
+        (_, BuildingState::Damaged) => [125, 117, 110, 255],
+        (GameGround::Street, _) => [166, 146, 115, 255],
+        (GameGround::Open, _) => [0; 4],
+    }
 }
 
 fn upload_ground_color(

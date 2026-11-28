@@ -7,6 +7,7 @@ use super::{
     WorldBootstrap, WorldSources, OPENINGS,
 };
 use crate::{
+    administrative::{AdministrativeOpening, REGIONAL_MAP_RELEASE},
     formal_character, formal_clock::GameClock, formal_enterprise::{EnterpriseOpening, Enterprises},
     formal_household::Households, formal_ledger::{Ledger, CURRENCY, MAX_AMOUNT}, formal_livelihood::Livelihood,
     formal_macro::{CountryInputs, MacroEconomy, MarketInputs},
@@ -26,6 +27,12 @@ impl WorldBootstrap {
 
     pub fn load_from(data: &std::path::Path) -> io::Result<Self> {
         let population_assets = OpeningAssets::open(data)?;
+        let map = data.join("maps").join(REGIONAL_MAP_RELEASE).join("world.json");
+        let administrative_opening = match AdministrativeOpening::open(&map) {
+            Ok(opening) => Arc::new(opening),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Arc::default(),
+            Err(error) => return Err(error),
+        };
         let polities = load_polities()?;
         let (populations, countries) = load_countries()?;
         let (polity_units, population_name_aliases) = load_population_bindings(&polities, &populations)?;
@@ -129,6 +136,7 @@ impl WorldBootstrap {
             .map(|version| (version, std::sync::OnceLock::new()))
             .collect();
         Ok(Self {
+            administrative_opening,
             world: Arc::new(world),
             population_assets,
             archived_population_worlds,
@@ -290,7 +298,10 @@ impl WorldBootstrap {
         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
         let mut macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
         if fixed_market_supply { macro_economy.use_opening_supply(market_seed); }
-        Ok(InitialWorld {
+        let mut world = InitialWorld {
+            administrative_opening: Arc::clone(&self.administrative_opening),
+            administrative_state: Arc::clone(&self.administrative_opening.initial),
+            administrative_markets: None,
             organization_directory: Arc::clone(&self.organization_directory),
             organization_members: OrganizationMembers::default(),
             activity: OrganizationActivity::default(),
@@ -328,7 +339,9 @@ impl WorldBootstrap {
             },
             land_battle: None,
             land_battle_history: Vec::new(),
-        })
+        };
+        world.refresh_administrative_markets();
+        Ok(world)
     }
 }
 

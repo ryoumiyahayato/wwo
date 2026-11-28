@@ -25,7 +25,7 @@ struct Header {
 }
 
 #[derive(Clone, Deserialize)]
-struct Entry(u64, usize, #[allow(dead_code)] Value);
+struct Entry(u64, usize, Value);
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -83,9 +83,17 @@ impl Pack {
         })
     }
 
+    pub fn block_metadata(&self, key: &str) -> io::Result<&Value> {
+        Ok(&self.entry(key)?.2)
+    }
+
+    fn entry(&self, key: &str) -> io::Result<&Entry> {
+        self.blocks.get(key)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("missing {key}")))
+    }
+
     pub fn block(&self, key: &str, expected: usize) -> io::Result<Vec<u8>> {
-        let Entry(offset, length, _) = self.blocks.get(key)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("missing {key}")))?;
+        let Entry(offset, length, _) = self.entry(key)?;
         let mut file = File::open(&self.path)?;
         file.seek(SeekFrom::Start(self.start + offset))?;
         let mut result = Vec::with_capacity(expected);

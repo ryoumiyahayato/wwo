@@ -198,13 +198,11 @@ impl Host {
             self.dirty=true;return;
         }
         if self.hud.menu.modal() && !matches!(&key,Key::Named(NamedKey::Escape)){return;}
-        if key==Key::Named(NamedKey::Enter) && self.military_grid_active() && self.military_cell.is_some(){
-            self.enter_selected_battle();return;
-        }
-        if key==Key::Named(NamedKey::Escape) && self.battle_enter_requested.take().is_some(){
-            self.feedback.clear();
-            self.dirty=true;
-            return;
+        if key == Key::Named(NamedKey::Enter) && self.military_grid_active() {
+            if let Some(selection) = self.visible_military_selection() {
+                self.show_military_selection(selection);
+                return;
+            }
         }
         if matches!(&key, Key::Character(value) if value == "]")
             && self.debug && self.hud.page == HudPage::Map && self.hud.menu == HudMenu::None && self.country.is_none()
@@ -304,9 +302,9 @@ impl Host {
             });
         }
         let city_path=data.join("city-models");
-        if city_path.join("catalogue.json").is_file() || self.city_models.is_some() {
-            report("城市分片",crate::city_models::Catalogue::reload(city_path,self.city_models.as_ref(),&self.camera,self.size)
-                .map(|candidate|{self.city_models=Some(candidate);true}));
+        let city_available=city_path.join("catalogue.json").is_file() || self.city_models.is_some();
+        if city_available && !self.city_reloading {
+            report("城市分片",self.reload_city_catalogue(city_path).map(|()|false));
         }
         self.resource_warnings.retain(|warning|!warning.starts_with("Reload · "));
         if !failures.is_empty() {
@@ -314,10 +312,31 @@ impl Host {
             #[cfg(windows)] crate::desktop_start::write_runtime_log(&self.resource_warnings.join("\n"));
         }
         let status=if !failures.is_empty(){format!("热加载失败 · {} · F10",failures[0].lines().next().unwrap_or(""))}
+            else if messages.is_empty() && self.city_reloading {"城市分片正在后台热加载".into()}
             else if messages.is_empty(){"没有可热加载的资源".into()}
             else {format!("已热加载 · {}",messages.join("、"))};
         self.screenshot_status=Some((Instant::now(),status));
         self.dirty=true;
+    }
+
+    fn reload_city_catalogue(&mut self, root: std::path::PathBuf) -> io::Result<()> {
+        use crate::city_models::{Catalogue, CPU_PAGE_BUDGET};
+        let (revision, capacity) = self.city_models.as_mut()
+            .map_or(Ok((1, CPU_PAGE_BUDGET)), Catalogue::reserve_reload)?;
+        let camera = self.camera.clone();
+        let size = self.size;
+        let elevation = self.city_elevation.clone();
+        let events = self.events.clone();
+        let spawn = std::thread::Builder::new().name("WWO city catalogue".into()).spawn(move || {
+            let result = Catalogue::reload(root, revision, &camera, size, elevation, capacity);
+            let _ = events.send_event(HostEvent::CityCatalogue(result));
+        });
+        if let Err(error) = spawn {
+            if let Some(catalogue) = &mut self.city_models { catalogue.resume(); }
+            return Err(error);
+        }
+        self.city_reloading = true;
+        Ok(())
     }
 
     pub(super) fn world_view_changed(&mut self, had_session:bool, loaded:bool, now:Instant) {
@@ -329,15 +348,8 @@ impl Host {
             self.transport_scene = None;
             self.select_transport(None);
             self.military_cell=None;
-            self.battle_enter_requested=None;
-            self.battle_terrain_wanted=None;
-            if let Some(region)=self.written_world().filter(|world|world.land_battle_in_progress()).and_then(|world|world.land_battle_region()) {
-                if let Err(error)=self.request_battle_terrain(region){self.feedback=error.to_string();}
-            } else {
-                self.battle_terrain = None;
-                self.battle_terrain_timing = None;
-                if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
-            }
+            self.battle_terrain = None;
+            if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
             if connected && self.lobby_page == lobby::Page::Prologue {
                 self.opening_nav.arrival_cloud = self.opening_nav.departure_cloud.take().map(|_| now);
             } else if connected {
@@ -447,19 +459,18 @@ impl Host {
         }
         #[cfg(windows)]
         if let Some(native)=&mut self.config.native {
-            let terrain=self.battle_terrain.as_ref().map(|(cell,terrain)|(*cell,terrain));
-            let controls=self.battle_view.as_ref().map(battle_view::View::controls).unwrap_or_default();
-            let before=self.battle_view.as_ref().and_then(|_|native.active_world()?.land_battle())
-                .map(|battle|(battle.elapsed_steps(),battle.selected_ammunition()));
-            let result=native.tick(now,terrain,controls).and_then(|changed| {
-                if changed {native.update_after_tick(&mut self.state)?;}
+            let profile=self.trial.timing && self.trial.profile_frames;
+            let tick_start=profile.then(Instant::now);
+            let advanced=native.tick(now,None,Default::default());
+            if let Some(start)=tick_start { self.trial.tick_time+=start.elapsed(); }
+            let result=advanced.and_then(|changed| {
+                if changed {
+                    let view_start=profile.then(Instant::now);
+                    native.update_after_tick(&mut self.state)?;
+                    if let Some(start)=view_start { self.trial.session_view_time+=start.elapsed(); }
+                }
                 Ok(changed)
             });
-            if let (Some((steps,ammunition)),Some(view),Some((_,terrain)),Some(battle))=(before,&mut self.battle_view,terrain,
-                native.active_world().and_then(|world|world.land_battle()))
-            {
-                if steps!=battle.elapsed_steps() {view.after_step(battle,terrain,ammunition);}
-            }
             match result {
                 Ok(changed)=>self.dirty|=changed,
                 Err(error)=>{
@@ -540,10 +551,10 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
             }else{None};
             let renderer=if let Some(window)=&window {
-                pollster::block_on(Renderer::new(window.clone(),atlas,flags,hud,globe_art,&layouts,self.natural.take(),detail,self.events.clone(),self.config.observe.is_some()))?
+                pollster::block_on(Renderer::new(window.clone(),atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),detail,self.events.clone(),self.config.observe.is_some()))?
             } else {
                 let sample=self.config.terrain_close_sample.as_deref().map(render::CloseSample::read).transpose()?;
-                pollster::block_on(Renderer::new_offscreen(self.size,atlas,flags,hud,globe_art,&layouts,self.natural.take(),sample,detail,self.events.clone()))?
+                pollster::block_on(Renderer::new_offscreen(self.size,atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),sample,detail,self.events.clone()))?
             };
             let pixels=Pixels::read_version(&self.map_root,&self.world.tiles[0],self.map_signature,self.reader.cover)?;
             #[cfg(windows)]
@@ -554,7 +565,7 @@ impl ApplicationHandler<HostEvent> for Host {
                     self.map_root.display(),self.resource_warnings.join("\n")
                 ));
             }
-            let base=renderer.upload(&self.world.tiles[0],pixels);
+            let base=renderer.upload(&self.world.tiles[0],pixels)?;
             Ok((window,renderer,base))
         })();
         match result {
@@ -568,11 +579,8 @@ impl ApplicationHandler<HostEvent> for Host {
     fn user_event(&mut self,event_loop:&ActiveEventLoop,event:HostEvent) {
         let event=match event {
             HostEvent::Map(event)=>event,
-            HostEvent::BattleTerrain(region,result)=>{
-                self.battle_terrain_ready(region,result);
-                return;
-            }
-            HostEvent::Model(revision,key,mesh)=>{
+            HostEvent::Model(revision,key,mesh,worker_memory)=>{
+                drop(worker_memory);
                 if let Some(renderer)=&mut self.renderer {
                     if let Err(error)=renderer.model_ready(revision,key,mesh) {
                         let source=if key.is_transport() {"交通 GLB"}else{"R68 GLB"};
@@ -589,6 +597,43 @@ impl ApplicationHandler<HostEvent> for Host {
                     }
                     self.dirty=true;
                 }
+                return;
+            }
+            HostEvent::CityPlan(revision,index,result)=>{
+                if let Some(catalogue)=&mut self.city_models {
+                    if let Err(error)=catalogue.plan_ready(revision,index,result) {
+                        if self.resource_warnings.len()<24 { self.resource_warnings.push(error.to_string()); }
+                    }
+                    self.dirty=true;
+                }
+                return;
+            }
+            HostEvent::CityPlanGeometry(revision,mesh_revision,result)=>{
+                if let Some(catalogue)=&mut self.city_models {
+                    if let Err(error)=catalogue.plan_geometry_ready(revision,mesh_revision,result) {
+                        if self.resource_warnings.len()<24 { self.resource_warnings.push(error.to_string()); }
+                    }
+                    self.dirty=true;
+                }
+                return;
+            }
+            HostEvent::CityCatalogue(result)=>{
+                self.city_reloading=false;
+                let status=match result {
+                    Ok(mut catalogue)=>{
+                        catalogue.measure_loads(self.trial.city_memory.as_ref().map(|(_, loads)| Arc::clone(loads)));
+                        self.city_models=Some(catalogue);
+                        "已热加载 · 城市分片".into()
+                    }
+                    Err(error)=>{
+                        if let Some(catalogue)=&mut self.city_models { catalogue.resume(); }
+                        self.resource_warnings.push(format!("Reload · 城市分片 · {error}"));
+                        #[cfg(windows)] crate::desktop_start::write_runtime_log(&self.resource_warnings.join("\n"));
+                        format!("城市分片热加载失败 · {error} · F10")
+                    }
+                };
+                self.screenshot_status=Some((Instant::now(),status));
+                self.dirty=true;
                 return;
             }
             HostEvent::TerrainRegional(key,result)=>{
@@ -636,19 +681,21 @@ impl ApplicationHandler<HostEvent> for Host {
             }
         };
         self.reader.inflight=None;
-        match event.result {
-            Ok(pixels)=>{
-                if self.candidate.contains(&event.id) {
-                    let tile=&self.world.tiles[event.id];
-                    let page=self.renderer.as_ref().unwrap().upload(tile,pixels);
-                    let now=Instant::now();
-                    self.cached.insert(event.id,Resident{page,ready:now,used:now});
-                    if self.trial.timing {
-                        self.trial.loads.push((tile.path.clone(),ms(event.requested)));
-                        if self.trial.profile_frames {self.trial.load_frames.push(self.trial.frames.len());}
-                    }
+        let page=event.result.and_then(|pixels| {
+            self.candidate.contains(&event.id).then(|| {
+                self.renderer.as_ref().unwrap().upload(&self.world.tiles[event.id],pixels)
+            }).transpose()
+        });
+        match page {
+            Ok(Some(page))=>{
+                let now=Instant::now();
+                self.cached.insert(event.id,Resident{page,ready:now,used:now});
+                if self.trial.timing {
+                    self.trial.loads.push((self.world.tiles[event.id].path.clone(),ms(event.requested)));
+                    if self.trial.profile_frames {self.trial.load_frames.push(self.trial.frames.len());}
                 }
             }
+            Ok(None)=>{}
             Err(e) if self.map_signature.is_some() && !self.world.tiles[event.id].city_ink_only=>{
                 self.fatal_error=Some(format!("正式地图无法读取 {} · {e}",self.world.tiles[event.id].path));
                 event_loop.exit();
@@ -682,6 +729,9 @@ impl ApplicationHandler<HostEvent> for Host {
             }
             WindowEvent::RedrawRequested if self.renderer.is_some()=>{
                 if let Err(e)=self.draw(){self.fatal_error=Some(e.to_string());event_loop.exit();}
+            }
+            WindowEvent::CursorLeft{..} if self.military_grid_active() && self.drag.is_none()=>{
+                self.cursor=[-1.;2];self.dirty=true;
             }
             WindowEvent::CursorMoved{position,..}=>{
                 let next:[f64;2]=position.into();self.cursor=next;
@@ -840,6 +890,11 @@ impl ApplicationHandler<HostEvent> for Host {
     }
     fn about_to_wait(&mut self,event_loop:&ActiveEventLoop) {
         let now=Instant::now();self.poll(event_loop,now);
+        if let Some(catalogue)=&mut self.city_models { catalogue.maintain(now); }
+        let city_uploading=self.renderer.as_mut().is_some_and(|renderer|renderer.maintain_city_gpu(now));
+        if let Some(renderer) = &self.renderer {
+            self.trial.record_idle_city_memory(now,&self.camera,self.city_models.as_ref(),renderer);
+        }
         self.animate_opening(now);
         if self.hud.menu!=HudMenu::None {self.hud.clock_drag=None;}
         if let Some(s)=self.state.session.as_ref(){self.hud.mechanical.update(now,formal_ui::clock_index(Some(s)),s.clock_ack,self.hud.clock_drag,if s.paused{0}else{s.speed});}
@@ -863,19 +918,23 @@ impl ApplicationHandler<HostEvent> for Host {
         let transitioning = self.loading_fade.is_some_and(|t| t.elapsed() < Duration::from_millis(320))
             || self.opening_transition_active();
         if let Some(window)=&self.window {
-            let periodic=(animated||transitioning||fading)&&now.saturating_duration_since(self.last_present)>=Duration::from_millis(if fading||transitioning{16}else{100});
-            if self.dirty||expiry||periodic||(self.trial.timing&&!self.trial.passive_timing)||!self.trial.captures.is_empty()||self.screenshot.is_some(){window.request_redraw();}
+            let periodic=(animated||transitioning||fading||city_uploading)&&now.saturating_duration_since(self.last_present)>=Duration::from_millis(if fading||transitioning||city_uploading{16}else{100});
+            // The FIFO swap chain paces foreground play at the display refresh rate.
+            let foreground_play = self.state.session.as_ref().is_some_and(|session| !session.paused)
+                && !self.config.background && window.has_focus()
+                && window.is_visible() != Some(false) && window.is_minimized() != Some(true);
+            if foreground_play||self.dirty||expiry||periodic||(self.trial.timing&&!self.trial.passive_timing)||!self.trial.captures.is_empty()||self.screenshot.is_some(){window.request_redraw();}
         } else if self.config.terrain_review && self.renderer.is_some() {
             let pending=self.dirty||fading||(self.trial.timing&&!self.trial.passive_timing);
             let due=now.saturating_duration_since(self.last_present)>=Duration::from_millis(33);
-            if (pending&&due)||self.trial.terrain_capture.is_some() {
+            if (pending&&due)||!self.trial.captures.is_empty() {
                 if let Err(error)=self.draw(){self.fatal_error=Some(error.to_string());event_loop.exit();}
             }
         }
         let opening_animation = self.in_lobby() && !self.hud.reduce_opening_motion
             && (self.opening_nav.shift.is_some() || self.lobby_page == lobby::Page::Cloud
                 || self.lobby_page == lobby::Page::Prologue && self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && draft.changed.elapsed() < crate::prologue_ui::CHAPTER_FADE));
-        let fast=opening_animation||self.focus.is_some()||self.animate||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading;
+        let fast=opening_animation||self.focus.is_some()||self.animate||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||city_uploading;
         let frame=now+Duration::from_millis(if fast||transitioning{16}else if animated{50}else if self.state.session.as_ref().is_some_and(|s|!s.paused){50}else{120});
         let frame=if self.config.terrain_review && self.dirty {frame.min(self.last_present+Duration::from_millis(33))} else {frame};
         event_loop.set_control_flow(ControlFlow::WaitUntil(self.country_click.as_ref().map_or(frame,|click|frame.min(click.deadline))));

@@ -202,10 +202,7 @@ fn rectangle([x, z]: [f32; 2], [w, d]: [f32; 2], y: f32, lift: f32) -> [Point; 4
 }
 
 pub(crate) fn forbidden_city() -> ModelMesh {
-    let mut mesh = Architecture(ModelMesh {
-        vertices: Vec::new(),
-        indices: Vec::new(),
-    });
+    let mut mesh = Architecture(ModelMesh::default());
     let (half_w, half_d, moat) = (376.5, 480.5, 52.);
     let width = 2. * half_w;
     let depth = 2. * half_d;
