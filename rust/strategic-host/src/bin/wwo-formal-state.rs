@@ -8,6 +8,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args_os().skip(1);
     let command = args.next();
     match command.as_deref().and_then(|arg| arg.to_str()) {
+        Some("export-city-transport-nodes") => {
+            if args.next().is_some() { return Err(usage().into()); }
+            export_city_transport_nodes()?;
+        }
         Some("military-terrain") => {
             let root = args.next().ok_or_else(usage)?;
             let terrain = BattlefieldTerrain::open(Path::new(&root))?;
@@ -292,6 +296,44 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// City generation consumes the same opening endpoints and route identities as the game.
+fn export_city_transport_nodes() -> Result<(), Box<dyn Error>> {
+    use wwo_map_lab::transport::{map_data::load_world_network, NodeKind, TransportMode};
+
+    let bootstrap = WorldBootstrap::load()?;
+    let network = load_world_network(bootstrap.sources(), 0)?;
+    let mut rows = Vec::new();
+    for segment in network.segments() {
+        let mode = match segment.mode {
+            TransportMode::Road => "main_road",
+            TransportMode::Rail => "rail",
+            TransportMode::Shipping | TransportMode::InlandWaterway => "port",
+            _ => continue,
+        };
+        let evidence = network.evidence(&segment.id)
+            .ok_or_else(|| io::Error::other(format!("missing opening evidence for {}", segment.id)))?;
+        if !evidence.applies_on("1900-01-01") { continue; }
+        for id in [&segment.from, &segment.to] {
+            let Some(point) = network.node_coordinates(id) else { continue };
+            let is_port = network.node(id).is_some_and(|node| node.kind == NodeKind::Port);
+            if mode == "port" && !is_port { continue; }
+            // Detailed map ports have their own prototype point. Other water terminals
+            // inherit the settlement display point through the historical network.
+            let coordinate_role = if is_port && id.starts_with("place:") {
+                "PROTOTYPE_PORT_DISPLAY_POINT"
+            } else {
+                "SETTLEMENT_DISPLAY_ONLY"
+            };
+            rows.push(json!({
+                "mode": mode, "node_id": id, "point": point, "coordinate_role": coordinate_role,
+                "source": evidence.source, "segment_id": segment.id, "prototype_only": segment.prototype_only,
+            }));
+        }
+    }
+    serde_json::to_writer(io::stdout().lock(), &rows)?;
+    Ok(())
+}
+
 fn show(saved: &SavedWorld) {
     let clock = saved.clock();
     println!("{}", json!({"player_id":saved.player_id(), "clock":clock.snapshot(), "date":clock.current_date(),
@@ -300,5 +342,5 @@ fn show(saved: &SavedWorld) {
 
 fn usage() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput,
-        "use new-france, buy-rouen-grain <input> <quantity> <request-id> <output>, inspect, inspect-markets, inspect-character, inspect-pop <id> [<native-save>], inspect-population <world|unit-id|city:city-key|history:unit-id> [<native-save>], inspect-population-structure <world|region:Asia|unit-id>, inspect-age-range <world|unit-id> <youngest> <oldest> [<native-save>], inspect-market-livelihood <unit-id> [<native-save>], inspect-intake <native-save> <person-id>, inspect-food-history [<case-id>], inspect-wages, inspect-firm-work <native-save> <firm-id> <day>, copy, clock, clock-control, or military-terrain <region-root> [<x-m> <z-m> ...]")
+        "use export-city-transport-nodes, new-france, buy-rouen-grain <input> <quantity> <request-id> <output>, inspect, inspect-markets, inspect-character, inspect-pop <id> [<native-save>], inspect-population <world|unit-id|city:city-key|history:unit-id> [<native-save>], inspect-population-structure <world|region:Asia|unit-id>, inspect-age-range <world|unit-id> <youngest> <oldest> [<native-save>], inspect-market-livelihood <unit-id> [<native-save>], inspect-intake <native-save> <person-id>, inspect-food-history [<case-id>], inspect-wages, inspect-firm-work <native-save> <firm-id> <day>, copy, clock, clock-control, or military-terrain <region-root> [<x-m> <z-m> ...]")
 }

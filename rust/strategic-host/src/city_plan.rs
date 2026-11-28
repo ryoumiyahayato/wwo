@@ -575,7 +575,9 @@ impl PlanIdentity {
     fn transport_bytes(&self) -> usize {
         self.transport.as_ref().map_or(0, |transport| {
             vec_bytes(&transport.civilian_ports)
-                + transport.civilian_ports.iter().map(CivilianApproach::payload_bytes).sum::<usize>()
+                + vec_bytes(&transport.network_nodes)
+                + transport.civilian_ports.iter().chain(&transport.network_nodes)
+                    .map(CivilianApproach::payload_bytes).sum::<usize>()
         })
     }
 }
@@ -584,19 +586,30 @@ impl PlanIdentity {
 struct PlanTransport {
     #[serde(default)]
     civilian_ports: Vec<CivilianApproach>,
+    #[serde(default)]
+    network_nodes: Vec<CivilianApproach>,
 }
+
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum CityTransportMode { Rail, Port, MainRoad, #[serde(other)] Other }
 
 #[derive(Clone, Default, Deserialize)]
 pub(crate) struct CivilianApproach {
-    #[serde(rename = "id")]
+    #[serde(rename = "id", alias = "node_id")]
     pub(crate) anchor_id: Option<String>,
+    #[serde(alias = "segment_id")]
     pub(crate) network_segment_id: Option<String>,
     pub(crate) network_peer_port: Option<String>,
+    pub(crate) mode: Option<CityTransportMode>,
+    pub(crate) coordinate_role: Option<String>,
+    #[serde(default)]
+    pub(crate) prototype_only: bool,
 }
 
 impl CivilianApproach {
     fn payload_bytes(&self) -> usize {
-        [&self.anchor_id, &self.network_segment_id, &self.network_peer_port]
+        [&self.anchor_id, &self.network_segment_id, &self.network_peer_port, &self.coordinate_role]
             .into_iter().flatten().map(String::capacity).sum()
     }
 }
@@ -642,6 +655,7 @@ struct Properties {
     width_m: Option<f64>,
     role: Option<String>,
     anchor_id: Option<String>,
+    mode: Option<CityTransportMode>,
     access: Option<RoadAccess>,
     parcel_id: Option<ParcelId>,
     street_id: Option<String>,
@@ -749,7 +763,7 @@ impl Plan {
         }
 
         let metadata_bytes = wwo.transport_bytes();
-        let civilian_ports = wwo.transport.map_or_else(Vec::new, |transport| transport.civilian_ports);
+        let transport = wwo.transport;
         let mut plan = Self {
             city_id: wwo.city_id,
             replaces_survey_ink: source.replaces_survey_ink,
@@ -788,16 +802,18 @@ impl Plan {
                             .map_err(&invalid_feature)?;
                     if road.role == RoadRole::TransportApproach {
                         let anchor_id = properties.anchor_id.filter(|id| !id.trim().is_empty());
-                        let port = anchor_id.as_ref().and_then(|id| {
-                            let mut ports = civilian_ports.iter().filter(|port| port.anchor_id.as_ref() == Some(id));
-                            let port = ports.next()?;
-                            ports.next().is_none().then_some(port)
+                        let reference = transport.as_ref().zip(anchor_id.as_ref()).and_then(|(transport, id)| {
+                            let references = if properties.mode.is_some() { &transport.network_nodes } else { &transport.civilian_ports };
+                            let mut matches = references.iter()
+                                .filter(|node| node.mode == properties.mode && node.anchor_id.as_ref() == Some(id));
+                            let node = matches.next()?;
+                            matches.next().is_none().then_some(node)
                         });
-                        if let Some(port) = port {
-                            road.civilian_approach = Some(Box::new(port.clone()));
+                        if let Some(reference) = reference {
+                            road.civilian_approach = Some(Box::new(reference.clone()));
                         } else if matches!(properties.access, Some(RoadAccess::Civilian)) {
                             road.civilian_approach = Some(Box::new(CivilianApproach {
-                                anchor_id, ..CivilianApproach::default()
+                                anchor_id, mode: properties.mode, ..CivilianApproach::default()
                             }));
                         }
                     }

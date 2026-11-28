@@ -67,6 +67,14 @@ cargo build --release --locked --manifest-path rust/strategic-host/Cargo.toml --
 2. 将 `issue300-batch9-city-runtime-delta.zip`（39,204,559 字节）解到同一 `data/`。覆盖 `city-models/catalogue.json`，保留底包中的文件。合并目录继续引用 R10 及其底包中的页和规划文件。[第九批运行增量](https://github.com/ryoumiyahayato/wwo/releases/assets/805548932)
 3. 用 `wwo-map-lab.exe --play --data <已恢复的 data 目录>` 启动。
 
+### R12/R13 城市交通运行资源
+
+本批按 `1900-opening-v1` 冻结名录重建 45 城。柏林和马赛使用 R13，其余 43 城使用 R12。增量含 5,908 个新生成 WCB、4,256,987 条建筑放置记录、62 个旧城交接 WCB 和 45 份规划。完整目录覆盖 300 城。规划保留交通参照的来源和坐标角色，按可建地块模拟站前场地、工场、临水仓储和接入道路。
+
+1. 按 [#300 第九批城市资源](#300-第九批城市资源) 将 R11 恢复到独立 `data/`。
+2. 将 `city-transport-runtime-r12-r13.zip`（56,942,024 字节）解到同一 `data/`。用包内 `city-models/catalogue.json` 作为完整索引。索引继续引用 R11 的城市页、规划和 `legacy_source` 原件。[城市交通运行增量](https://github.com/ryoumiyahayato/wwo/releases/assets/805721484)
+3. 用 `wwo-map-lab.exe --play --data <已恢复的 data 目录>` 启动。
+
 ## 恢复 R68 源码
 
 在现有仓库旁恢复归档工作树。

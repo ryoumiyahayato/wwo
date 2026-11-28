@@ -116,6 +116,12 @@ python rust/strategic-host/tools/city_landscape_roster.py --generate
 
 程序城市沿用冻结名录的采用人口确定生成半径，用 `nominal_batch` 确定普通住宅进深。名义第 7、8、9 档的门槛为 50 万、20 万、10 万人，分别保留 Kit 最小进深以上余量的 100%、75%、50%。沿原临街侧在已通过水陆校验的 WCB 轮廓内回收后进深。保留宅地编号、临街宽度和商铺、仓储的布局。进深系数为游戏模拟参数。
 
+## 民用交通接点
+
+`wwo-formal-state export-city-transport-nodes` 导出开局运营网和程序加载的原型线路端点。把输出文件传给 `rust/strategic-host/tools/build_city_transport_inputs.py`，即可更新 `civilian-transport.json` 与 `procedural-inputs.json`。脚本沿用冻结人口计算的城区半径，以球面距离将节点分给范围内最近的城市。巴黎和纽约保留既有交接。
+
+地方站点保留坐标角色及误差。全球网保留节点、线路、聚落级定位和原型标记。站前用地与工场按可建地块排列，港区仓储取 QWG 临水地块。没有可用铁路或港区时，优先接入范围内的主干道，其次使用冻结城市轴。使用 `build_city_models.py --city-id` 仅重建接点发生变化的城市。运行资源见[构建与恢复](../../../../docs/BUILD_AND_RECOVERY.md)。
+
 ## 共享传输
 
 共用上限 5,000,000,000 字节。唯一累计入口为 Issue #296。计量使用开工时 WLAN 的累计收发计数。暂不能分辨本机后台流，按接口读数差的上界计入。网页与 GitHub 连接器的远端源站流量留在服务端。两次连接器工单读取早于本地计量。地图、历史图页和工具链未下载到构建机，境内外站点只做索引和相关表页的浏览。未从 CI 下载 EXE。
