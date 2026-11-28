@@ -30,12 +30,14 @@ pub struct TradeShipment<'a> {
 }
 
 pub struct EconomicTransportFlow<'a> {
+    pub reservation_id: u64,
     pub from: &'a str,
     pub to: &'a str,
     pub load_units: u32,
 }
 
 pub struct SegmentReservation<'a> {
+    pub reservation_id: u64,
     pub from: &'a str,
     pub to: &'a str,
     pub load_units: u32,
@@ -133,10 +135,25 @@ impl InitialWorld {
         self.transport.freight_movement_revision()
     }
 
+    pub fn commodity_carriages(&self, good: &str) -> BTreeSet<u64> {
+        use super::freight::FreightState;
+        let shipments = self.macro_economy.shipments().iter()
+            .filter(|shipment| shipment.commodity == good && (self.can_read_polity_record(&shipment.origin)
+                || self.can_read_polity_record(&shipment.destination)))
+            .filter_map(|shipment| shipment.carriage.as_ref().map(|leg| leg.reservation));
+        let lots = self.freight_lots().filter(|lot| lot.good == good)
+            .filter_map(|lot| match &lot.state {
+                FreightState::InTransit { reservation_id, .. } => Some(*reservation_id),
+                _ => None,
+            });
+        shipments.chain(lots).collect()
+    }
+
     pub fn economic_transport_on(&self, segment: &str) -> impl Iterator<Item = EconomicTransportFlow<'_>> {
         self.transport.reserved_legs(segment)
             .filter(|row| row.moving && carries_freight(row.traffic))
             .map(|row| EconomicTransportFlow {
+                reservation_id: row.id,
                 from: &row.leg.from,
                 to: &row.leg.to,
                 load_units: row.load_units,
@@ -172,8 +189,8 @@ impl InitialWorld {
             .map(|shipment| self.trade_shipment(shipment, true))
             .collect();
         Some(SegmentEconomy {
-            from_market: self.population_unit_at(&segment.from),
-            to_market: self.population_unit_at(&segment.to),
+            from_market: self.market_unit_at(&segment.from),
+            to_market: self.market_unit_at(&segment.to),
             reservations,
             trade,
             last_arrivals,
@@ -199,6 +216,7 @@ impl InitialWorld {
 
     fn segment_reservation<'a>(&'a self, row: ReservedLeg<'a>) -> SegmentReservation<'a> {
         SegmentReservation {
+            reservation_id: row.id,
             from: &row.leg.from,
             to: &row.leg.to,
             load_units: row.load_units,

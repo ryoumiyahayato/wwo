@@ -382,7 +382,7 @@ impl InitialWorld {
         self.macro_economy.markets().contains_key(parent).then_some(parent)
     }
 
-    pub(crate) fn market_unit_at(&self, place: &str) -> Option<&str> {
+    pub fn market_unit_at(&self, place: &str) -> Option<&str> {
         self.population_unit_at(place)
     }
 
