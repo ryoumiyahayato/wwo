@@ -981,25 +981,23 @@ struct CityRoadCell {
 }
 
 fn city_road_cell(ll: vec2f, site: u32, level: u32) -> CityRoadCell {
-    let fringe=site==2u;
-    let base=select(0u,city_water[arrayLength(&city_water)-2u],fringe);
-    let header=select(select(0u,city_water[28u],site==1u),base,fringe);
+    let header=select(0u,city_water[28u],site==1u);
     let origin=vec2f(bitcast<f32>(city_water[header]),bitcast<f32>(city_water[header+1u]));
     let scale=vec2f(bitcast<f32>(city_water[header+2u]),bitcast<f32>(city_water[header+3u]));
     let point=(ll-origin)*scale;
     let low=vec2f(bitcast<f32>(city_water[header+4u]),bitcast<f32>(city_water[header+5u]));
     let high=vec2f(bitcast<f32>(city_water[header+6u]),bitcast<f32>(city_water[header+7u]));
     if any(point<low) || any(point>=high) {return CityRoadCell(point,low,high,0u,0u,0u,0u,1.);}
-    var road=select(city_water[20u+site],base+12u,fringe);
-    var cell_size=select(64.,f32(city_water[header+8u]),fringe);
+    var road=city_water[20u+site];
+    var cell_size=64.;
     if level>0u {
-        let offsets=select(22u+site*3u,base+9u,fringe);
-        road=base+city_water[offsets+level-1u];
+        let offsets=22u+site*3u;
+        road=city_water[offsets+level-1u];
         cell_size=array<f32,3>(128.,256.,384.)[level-1u];
     }
     let cell=vec2u((point-low)/cell_size);
     let at=road+2u+2u*(cell.y*city_water[road]+cell.x);
-    return CityRoadCell(point,low,high,base+city_water[at],base+city_water[at+1u],road,base,cell_size);
+    return CityRoadCell(point,low,high,city_water[at],city_water[at+1u],road,0u,cell_size);
 }
 
 fn city_road_edge(point: vec2f, segment: u32) -> f32 {
@@ -1040,9 +1038,8 @@ fn nearest_field_road(cell: CityRoadCell, begin: u32, end: u32, previous: FieldR
 
 fn field_road(ll: vec2f, radius: f32) -> FieldRoad {
     var result = FieldRoad(radius,0.,0.,vec2f(0.));
-    for (var site=0u;site<3u;site++) {
+    for (var site=0u;site<2u;site++) {
         let cell=city_road_cell(ll,site,0u);
-        if site==2u && length(cell.point)>=16000. {continue;}
         if cell.page==0u {continue;}
         result=nearest_field_road(cell,cell.begin,cell.end,result);
         // The index includes a twelve-metre verge. A frontage that
@@ -1111,10 +1108,10 @@ fn city_street(ll:vec2f,earth:vec3f,mpp:f32,area:u32) -> vec4f {
     var carriageway=0.;
     var arterial=0.;
     var on_bridge=false;
-    for (var site=0u;site<3u;site++) {
+    for (var site=0u;site<2u;site++) {
         let cell=city_road_cell(ll,site,level);
         if cell.begin==cell.end {continue;}
-        let support=select(select(1.,london_road_coverage(ll),site==1u),paris_road_coverage(ll),site==2u);
+        let support=select(1.,london_road_coverage(ll),site==1u);
         for (var i=cell.begin;i<cell.end;i+=6u) {
             let style=city_water[i+5u];
             let bridge=(style&4u)!=0u;

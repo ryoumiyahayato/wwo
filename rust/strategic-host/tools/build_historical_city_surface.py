@@ -89,23 +89,24 @@ def london_surface(grid, sources, overlays):
     return classes, survey[:, :, 1].astype(np.float32) / 255.
 
 
-def placements(models, fringe):
+def placements(models):
     decoder = ZstdDecompressor()
-    paris = next(city for city in read(models / "catalogue.json")["cities"] if city["name"] == "Paris")
-    for tile in paris["tiles"]:
-        yield from RECORD.iter_unpack(decoder.decompress((models / tile["file"]).read_bytes()[12:]))
-    data = fringe.read_bytes()
-    offset = 12
-    for _ in range(struct.unpack_from("<I", data, 8)[0]):
-        _, _, _, _, _, size = struct.unpack_from("<4iII", data, offset)
-        yield from RECORD.iter_unpack(decoder.decompress(data[offset + 36:offset + 24 + size]))
-        offset += 24 + size
+    cities = read(models / "catalogue.json")["cities"]
+    for name in ("Paris", "Paris outskirts"):
+        entry = next((city for city in cities if city["name"] == name and not city.get("kit")), None)
+        if entry is None:
+            raise ValueError(f"Missing surveyed building pages for {name}")
+        for tile in entry["tiles"]:
+            payload = (models / tile["file"]).read_bytes()
+            if payload[:8] != b"WWOWCB01":
+                raise ValueError(f"Unsupported surveyed building page {tile['file']}")
+            yield from RECORD.iter_unpack(decoder.decompress(payload[12:]))
 
 
-def paris_roofs(grid, models, fringe):
+def paris_roofs(grid, models):
     image = Image.new("L", (grid.side, grid.side))
     draw = ImageDraw.Draw(image)
-    for x, y, bearing, width, depth, _, _, _ in placements(models, fringe):
+    for x, y, bearing, width, depth, _, _, _ in placements(models):
         lon, lat = x / 1e6, y / 1e6
         angle = math.radians(bearing / 100.)
         east, north = math.cos(angle), math.sin(angle)
@@ -119,7 +120,7 @@ def paris_roofs(grid, models, fringe):
     return np.asarray(image).astype(bool)
 
 
-def paris_surface(grid, sources, overlays, models, fringe):
+def paris_surface(grid, sources, overlays, models):
     history = sources / "paris_reference/ile-de-france-land-cover-1900.geojson"
     block_map = sources / "paris_1900_ptm/PTM_Paris1900_ilots_epsg4326.geojson"
     classes = np.zeros((grid.side, grid.side), dtype=np.uint8)
@@ -128,19 +129,17 @@ def paris_surface(grid, sources, overlays, models, fringe):
     classes[historical_urban] = OPEN
     classes[grid.mask(features(history, lambda p: p["codzon"] == "2"))] = WOOD
     classes[grid.mask(features(history, lambda p: p["codzon"] == "4"))] = WORK
-    water = grid.mask(features(history, lambda p: p["codzon"] == "1"))
     blocks = grid.mask(features(block_map, lambda p: p["Bati_nonBati"] == "Bâti"))
     unbuilt = grid.mask(features(block_map, lambda p: str(p["Bati_nonBati"]).startswith("Non-bâti")))
-    roofs = paris_roofs(grid, models, fringe)
-    dry_land = ~water & (classes != WOOD) & (classes != WORK)
+    roofs = paris_roofs(grid, models)
+    residential = (classes != WOOD) & (classes != WORK)
     # Preserve the existing courtyard infill within the detailed inner
     # survey. Peripheral placements alone don't establish paved land use.
     core = grid.mask([box(*STREETS_GROUP)])
     core_courts = core & historical_urban & (grid.distance(roofs) <= 17.)
-    classes[(blocks | core_courts) & dry_land & ~unbuilt] = COURT
-    classes[unbuilt & dry_land] = OPEN
-    classes[roofs & dry_land & ~unbuilt] = ROOF
-    classes[water] = UNKNOWN
+    classes[(blocks | core_courts) & residential & ~unbuilt] = COURT
+    classes[unbuilt & residential] = OPEN
+    classes[roofs & residential & ~unbuilt] = ROOF
 
     # Approximate extent of the documented market gardens south of the
     # Croult. The Six Routes study records the small NE–SW strips and
@@ -151,7 +150,7 @@ def paris_surface(grid, sources, overlays, models, fringe):
         (2.39330, 48.92723), (2.4020, 48.9235), (2.4050, 48.9182),
         (2.4005, 48.9135), (2.3930, 48.9118), (2.38513, 48.91488),
     ])
-    garden = grid.mask([vertus]) & (classes == UNKNOWN) & ~water & ~blocks & ~roofs
+    garden = grid.mask([vertus]) & (classes == UNKNOWN) & ~blocks & ~roofs
     classes[garden] = MARKET_GARDEN
     streets = mosaic(grid, overlays, STREETS_PREFIX, PARIS_GUTTER).astype(np.float32) / 255.
     roads = streets[:, :, 0] + streets[:, :, 1] * (1. - streets[:, :, 0])
@@ -177,16 +176,24 @@ def area_average(band, side):
     return band.reshape(side, factor, side, factor).mean((1, 3))
 
 
-def build(sources, data, fringe, output):
+def build(sources, data, output):
+    from build_natural_terrain import WaterGeometry
+
     surfaces = [
         (LONDON, london_surface(Grid(LONDON), sources, data / "city-overlays")),
-        (PARIS, paris_surface(Grid(PARIS), sources, data / "city-overlays", data / "city-models", fringe)),
+        (PARIS, paris_surface(Grid(PARIS), sources, data / "city-overlays", data / "city-models")),
     ]
     offset = 1 + 6 * len(surfaces)
     header = bytearray(struct.pack("<I", len(surfaces)))
     for (west, south, east, north), _ in surfaces:
         header.extend(struct.pack("<4f2I", west, south, east, north, SIDE, offset))
         offset += (4 * SIDE * SIDE - 1) // 3
+    with (data / "worldcrs84quad-15s-v2-hydrology" / "water-geometry.qwg").open("rb") as source:
+        water = WaterGeometry(source)
+        for bounds, (classes, roads) in surfaces:
+            dry = Grid(bounds).mask([water.land_geometry(bounds)])
+            classes[~dry] = UNKNOWN
+            roads[~dry] = 0
     with output.open("wb") as file, ZstdCompressor(level=12).stream_writer(file) as stream:
         stream.write(header)
         for _, (classes, roads) in surfaces:
@@ -198,7 +205,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("sources", type=Path)
     cli.add_argument("data", type=Path)
-    cli.add_argument("fringe", type=Path)
     cli.add_argument("output", type=Path)
     args = cli.parse_args()
-    build(args.sources, args.data, args.fringe, args.output)
+    build(args.sources, args.data, args.output)

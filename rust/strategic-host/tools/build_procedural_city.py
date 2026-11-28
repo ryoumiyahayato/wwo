@@ -12,18 +12,65 @@ from build_city_models import read, roster_city, transform, transforms
 
 ROOT = Path(__file__).resolve().parents[3]
 BINDINGS = ROOT / "data/world_map/historical/city_landscape_1900/procedural-inputs.json"
+CIVILIAN_TRANSPORT = BINDINGS.with_name("civilian-transport.json")
 KIT_FILE = ROOT / "assets/settlements/city-kits-1900.json"
 DATE = "1900-01-01"
 RELIEF_SPACING = 610.0
 MAX_STREET_GRADE = 0.12
 ROAD_CLIP_MARGIN = 0.05
 GEOMETRY_TOLERANCE = 1e-6
+CIVILIAN_APPROACH_WIDTH = 7.0
 ROLES = ("low_home", "street_row", "courtyard_home", "shop", "civic", "warehouse", "workshop",
          "transport_auxiliary")
 
 
 def in_period(row):
     return row["valid_from"] <= DATE < row["valid_to"]
+
+
+@cache
+def civilian_transport_shards():
+    return read(CIVILIAN_TRANSPORT)
+
+
+def civilian_port_inputs(city, data_dir):
+    shard = civilian_transport_shards().get(city["city_id"])
+    if shard is None:
+        return []
+    metadata = shard["metadata"]
+    if metadata["anchor_place_id"] not in city["existing_place_ids"] or not in_period(metadata):
+        raise ValueError(f"Civilian transport shard does not match {city['city_id']} in 1900")
+    transport_network = data_dir / "alpha/historical_transport_network_1900/transport_compact.json"
+    if not transport_network.is_file():
+        raise ValueError(f"Missing formal transport network for {city['city_id']}: {transport_network}. "
+                         "Use the formal data or data/local directory.")
+    network = read(transport_network)
+    fields = network["maritime_field_order"]
+    records = (dict(zip(fields, row, strict=True)) for row in network["maritime_rows"])
+    segments = {record["corridor_id"]: record for record in records}
+    sources = {source["source_id"]: source for source in shard["source_registry"]["sources"]}
+    anchors = []
+    for fact in shard["evidence_catalog"]["facts"]:
+        node = fact["value"]
+        segment_id = node["network_segment_id"]
+        segment = segments[segment_id]
+        endpoints = {segment["origin_port"], segment["destination_port"]}
+        if (node["geometry"]["type"] != "Point" or not in_period(node)
+                or node["source_type"] != "HISTORICAL_EVIDENCE" or node["transport_symbol"] != "port"
+                or node["coordinate_uncertainty_m"] <= 0
+                or endpoints != {node["network_port"], node["network_peer_port"]}):
+            raise ValueError(f"Invalid civilian port reference {fact['subject_id']} for {segment_id}")
+        anchors.append({
+            "id": fact["subject_id"],
+            "shard": metadata["shard_id"],
+            **node,
+            "methodology": fact["methodology"],
+            "sources": {
+                source_id: sources[source_id]
+                for source_id in [node["source_id"], *node["supporting_source_ids"]]
+            },
+        })
+    return anchors
 
 
 def official_inputs(city, transport_data):
@@ -34,9 +81,11 @@ def official_inputs(city, transport_data):
     kit = next((row for row in read(KIT_FILE) if row["id"] == binding["kit"]), None)
     if kit is None:
         raise ValueError(f"Unknown regional Kit {binding['kit']} for {city_id}")
+    data_dir = transport_data.parent if transport_data.name.casefold() == "local" else transport_data
+    civilian_ports = civilian_port_inputs(city, data_dir)
     if "shard" not in binding:
-        return kit, binding, [], [], {}
-    shard = read(transport_data / binding["shard"])
+        return kit, binding, [], [], {}, civilian_ports
+    shard = read(data_dir / binding["shard"])
     metadata = shard["metadata"]
     if (binding["place"] not in city["existing_place_ids"]
             or metadata["anchor_place_id"] != binding["place"] or not in_period(metadata)):
@@ -78,7 +127,7 @@ def official_inputs(city, transport_data):
                 raise ValueError(f"Invalid formal {mode} node for {city_id}: {node_id}")
             anchors.append({"mode": mode, "node_id": node_id, "point": node["geometry"]["coordinates"],
                             "source_id": node["source_id"]})
-    return kit, binding, anchors, metadata.get("landmark_visuals", []), rail_corridors
+    return kit, binding, anchors, metadata.get("landmark_visuals", []), rail_corridors, civilian_ports
 
 
 def street_width(index):
@@ -177,11 +226,38 @@ def service_buildings(parcel, towards, role, obstacles, backward):
         if not parcel.covers(footprint) or obstacles.intersects(footprint):
             continue
         lon, lat = backward.transform(x, y)
-        yield x, y, lon, lat, angle, width, depth, 6.4 if count == 1 else 8.0, ROLES.index(role) + 1
+        yield (x, y, lon, lat, angle, width, depth, 6.4 if count == 1 else 8.0, ROLES.index(role) + 1), lot
+
+
+def civilian_street_access(port, streets, forward, backward, land, blocked, cell_grade):
+    target = Point(*forward.transform(*port["geometry"]["coordinates"]))
+    candidates = (
+        (piece.distance(target), edge, index, piece)
+        for edge, pieces in streets.items()
+        for index, piece in enumerate(pieces)
+    )
+    within_uncertainty = (row for row in candidates if row[0] <= port["coordinate_uncertainty_m"])
+    for distance, _, _, piece in sorted(within_uncertainty):
+        approach = shapely.shortest_line(target, piece)
+        at_junction = distance <= GEOMETRY_TOLERANCE
+        if not at_junction:
+            surface = approach.buffer(CIVILIAN_APPROACH_WIDTH / 2, cap_style="flat")
+            if (not land.covers(surface) or blocked.intersects(surface)
+                    or maximum_covered_grade(surface, cell_grade) > MAX_STREET_GRADE):
+                continue
+        junction = tuple(approach.coords[-1])
+        return {
+            **port,
+            "access_status": "at_generated_junction" if at_junction else "simulated_approach",
+            "street_junction": list(backward.transform(*junction)),
+            "generated_street": mapping(transform(piece, backward)),
+            "approach": mapping(transform(approach, backward)) if not at_junction else None,
+        }, None if at_junction else approach
+    return {**port, "access_status": "no_buildable_approach"}, None
 
 
 def build_city(city, terrain, transport_data):
-    kit, binding, anchors, landmarks, rail_corridors = official_inputs(city, transport_data)
+    kit, binding, anchors, landmarks, rail_corridors, civilian_ports = official_inputs(city, transport_data)
     forward, backward = transforms(city["point"])
     peer = forward.transform(*roster_city(binding["peer"])["point"]) if "peer" in binding else None
     formal_roads = [anchor for anchor in anchors if anchor["mode"] == "main_road"]
@@ -236,8 +312,10 @@ def build_city(city, terrain, transport_data):
     features = []
 
     def feature(geometry, kind, **properties):
+        properties["kind"] = kind
         features.append({"type": "Feature", "geometry": mapping(transform(geometry, backward)),
-                         "properties": {"kind": kind, **properties}})
+                         "properties": properties})
+        return properties
 
     def street_point(node):
         return offset_x + node[0] * spacing_x, offset_y + node[1] * spacing_y
@@ -295,7 +373,12 @@ def build_city(city, terrain, transport_data):
             if (not land.covers(full_width) or guarded.intersects(full_width)
                     or maximum_covered_grade(full_width, cell_grade) > MAX_STREET_GRADE):
                 continue
-            feature(piece, "road", width_m=width,
+            # Clipping can separate the two ends of a street. Only a surviving
+            # junction is shared with neighbouring streets.
+            street_id = f"{first[0]},{first[1]}/{second[0]},{second[1]}/{len(segments)}"
+            junctions = [list(node) for node in (first, second)
+                         if piece.distance(Point(*street_point(node))) <= GEOMETRY_TOLERANCE]
+            feature(piece, "road", street_id=street_id, junctions=junctions, width_m=width,
                     role="layout_axis" if main_axis else "district" if width > 7 else "local")
             segments.append(piece)
         street_segments[first, second] = segments
@@ -356,9 +439,8 @@ def build_city(city, terrain, transport_data):
     industry = min(edge, key=lambda cell: min(
         cells[cell][0].distance(point) for point in industry_points
     ))
-    military = min((cell for cell in edge if cell != industry), key=lambda cell: (
-        cells[cell][3], -cells[cell][0].distance(cells[industry][0]), cell,
-    ))
+    # Reserve an unused generated perimeter parcel by its local game address.
+    military = min(cell for cell in edge if cell != industry)
     reserves = {industry: "reserved_industrial", military: "reserved_military"}
 
     service = {}
@@ -400,32 +482,54 @@ def build_city(city, terrain, transport_data):
                       "uncertainty_m": anchor["corridor_uncertainty_m"]}
             service[cell] = ("rail_industry", "workshop", toward, source)
 
+    civilian_access = []
+    frontage_clearance = clearance
+    if civilian_ports:
+        occupied = (parcel for cell, (_, parcel, _, _) in cells.items() if cell not in available or cell in service)
+        blocked = shapely.union_all([guarded, *occupied])
+        approach_surfaces = []
+        for port in civilian_ports:
+            access, approach = civilian_street_access(
+                port, street_segments, forward, backward, land, blocked, cell_grade,
+            )
+            civilian_access.append(access)
+            if approach is not None:
+                feature(approach, "road", width_m=CIVILIAN_APPROACH_WIDTH, role="transport_approach",
+                        anchor_id=access["id"], access="civilian")
+                approach_surfaces.append(approach.buffer(CIVILIAN_APPROACH_WIDTH / 2, cap_style="flat"))
+        frontage_clearance = shapely.union_all([clearance, *approach_surfaces])
+        shapely.prepare(frontage_clearance)
+        if "port" in missing and any(access["access_status"] != "no_buildable_approach" for access in civilian_access):
+            missing.remove("port")
+
     def placements():
         for (i, j), (block, parcel, distance, slope) in cells.items():
             left, bottom, right, top = parcel_bounds(i, j)
+            parcel_id = [i, j]
             if (i, j) in reserves:
                 point = parcel.representative_point()
-                reserve = {"type": reserves[i, j], "availability": "unallocated",
+                reserve = {"type": reserves[i, j], "parcel_id": parcel_id, "availability": "unallocated",
                            "point": list(backward.transform(point.x, point.y)),
                            "heading_degrees": 90.0, "capacity_m2": round(parcel.area)}
                 reserve_metadata.append(reserve)
-                feature(parcel, "landuse", use=reserve["type"], coarse_grade=round(slope, 4),
+                feature(parcel, "landuse", use=reserve["type"],
                         **{key: value for key, value in reserve.items() if key != "type"})
                 continue
             if (i, j) in service:
                 use, role, towards, source = service[i, j]
                 rows = list(service_buildings(parcel, towards, role, clearance, backward))
                 if rows:
-                    feature(parcel, "landuse", use=use, source=source, status="simulated_layout",
-                            coarse_grade=round(slope, 4))
-                    yield from rows
+                    service_plot = feature(parcel, "landuse", parcel_id=parcel_id, use=use, source=source,
+                                           status="simulated_layout", coarse_grade=round(slope, 4))
+                    for row, lot in rows:
+                        yield (*row, (service_plot, "service", lot))
                     continue
-            if clearance.intersects(parcel):
-                parcel = polygonal(parcel.difference(clearance))
+            if frontage_clearance.intersects(parcel):
+                parcel = polygonal(parcel.difference(frontage_clearance))
                 if parcel.is_empty:
                     continue
             shapely.prepare(parcel)
-            feature(parcel, "block", role="street_frontage", coarse_grade=round(slope, 4))
+            plot = feature(parcel, "block", parcel_id=parcel_id, role="street_frontage", coarse_grade=round(slope, 4))
             maximum_depth = kit["depth_m"][1] + kit["setback_m"][1]
             court = box(left + maximum_depth, bottom + maximum_depth,
                         right - maximum_depth, top - maximum_depth)
@@ -456,7 +560,7 @@ def build_city(city, terrain, transport_data):
                     width = min(frontage_max, frontage - 0.2)
                     half_x, half_y = (width / 2, depth / 2) if horizontal else (depth / 2, width / 2)
                     footprint = box(x - half_x, y - half_y, x + half_x, y + half_y)
-                    if not parcel.covers(footprint) or clearance.intersects(footprint):
+                    if not parcel.covers(footprint) or frontage_clearance.intersects(footprint):
                         continue
                     access = Point(along, street_y) if horizontal else Point(street_x, along)
                     if (not any(segment.distance(access) <= GEOMETRY_TOLERANCE for segment in segments)
@@ -477,7 +581,8 @@ def build_city(city, terrain, transport_data):
                         angle = math.pi if direction > 0 else 0.0
                     else:
                         angle = direction * math.pi / 2
-                    yield x, y, lon, lat, angle, width, depth, floor_count * 3.2, ROLES.index(role) + 1
+                    yield (x, y, lon, lat, angle, width, depth, floor_count * 3.2, ROLES.index(role) + 1,
+                           (plot, str(side), lot))
 
     reserve_metadata = []
     transport = {
@@ -487,6 +592,8 @@ def build_city(city, terrain, transport_data):
                             "point_surface": "land" if terrain.water_area(*axis_origin) == 1 else "water",
                             "for_modes": [mode for mode in missing if mode in {"rail", "port"}]},
     }
+    if civilian_access:
+        transport["civilian_ports"] = civilian_access
     metadata = {
         "city_id": city["city_id"], "name": city["name"], "origin": city["point"],
         "population": city["selected_observation"], "kit": kit["id"], "transport": transport,

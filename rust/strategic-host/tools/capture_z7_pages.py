@@ -258,12 +258,17 @@ def read(path):
 
 
 class Observer:
-    def __init__(self, args, work, *, play=False, log_path=None):
+    def __init__(self, args, work, *, play=False, foreground=False, log_path=None):
+        if foreground and not play:
+            raise ValueError('Foreground observation requires the normal game window')
         self.request = work / 'map.json'
         self.response = work / 'map.response.json'
         self.log = (log_path if log_path is not None else work / 'observer.log').open('ab')
         self.play = play
-        mode = ['--play', '--background'] if play else ['--terrain-review', '--terrain-level', '7']
+        self.foreground = foreground
+        mode = ['--play'] if play else ['--terrain-review', '--terrain-level', '7']
+        if play and not foreground:
+            mode.append('--background')
         command = [str(args.exe), *mode, '--observe', str(self.request)]
         if args.data is not None:
             command.extend(['--data', str(args.data)])
@@ -300,8 +305,11 @@ class Observer:
                 response = {}
             if response.get('id') in requests:
                 window = response['state']['window']
-                if window['offscreen'] == self.play or window['focused']:
+                if window['offscreen'] == self.play or (not self.foreground and window['focused']):
                     raise RuntimeError('Observer render mode or window focus changed')
+                if self.foreground and action in ('timing', 'capture') and (
+                        window['background'] or not window['visible'] or not window['focused']):
+                    raise RuntimeError('Foreground game window was not visible and focused')
                 return response
             time.sleep(0.025)
         raise TimeoutError(f'Rust observer timed out on {action}')

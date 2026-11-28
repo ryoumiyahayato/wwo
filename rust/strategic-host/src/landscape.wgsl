@@ -1068,7 +1068,7 @@ struct HistoricSurfacePage {
 fn historic_surface_page(ll:vec2f,mpp:f32) -> HistoricSurfacePage {
     let empty=HistoricSurfacePage(vec2f(0.),vec2f(0.),0u,0u,0.,false);
     if mpp>=115. || view.map_style.y<=.5 || view.selection.y>.5 {return empty;}
-    let base=city_water[arrayLength(&city_water)-3u];
+    let base=city_water[arrayLength(&city_water)-2u];
     for (var site=0u;site<city_water[base];site+=1u) {
         let header=base+1u+6u*site;
         let low=vec2f(bitcast<f32>(city_water[header]),bitcast<f32>(city_water[header+1u]));

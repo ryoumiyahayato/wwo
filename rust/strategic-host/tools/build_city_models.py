@@ -68,8 +68,6 @@ def validate_batch_inputs(batch, city_ids, roster, transport_data):
     for city_id in city_ids:
         try:
             official_inputs(roster_city(city_id, roster), transport_data)
-        except StopIteration:
-            failures.append(f"{city_id}: Configured regional Kit was not found")
         except (ValueError, OSError, KeyError) as error:
             failures.append(f"{city_id}: {error}")
     if failures:
@@ -186,12 +184,11 @@ def clear_of(tree, footprint):
     return not len(tree.query(footprint, predicate="intersects"))
 
 
-def london(sources):
+def london(sources, water):
     folder = sources / "london_1890s"
     forward, backward = transforms(LONDON_CENTER)
-    water = shape(read(folder / "thames-presentation-union.geojson")["geometry"])
     roads = london_streets(folder / "ohm-dated-roads.json")
-    excluded = list(transform([water, *london_parks(folder / "parks-boundaries.json")], forward))
+    excluded = list(transform(london_parks(folder / "parks-boundaries.json"), forward))
     excluded += [transform(line, forward).buffer(width) for line, width in roads]
     excluded += [shapely.Point(*forward.transform(-0.12463, 51.50077)).buffer(13.)]
     blocked = exclusions(excluded)
@@ -210,6 +207,11 @@ def london(sources):
             centers = shapely.get_x(shapely.centroid(rows))
             rows = rows[(centers >= project.transform(extent[0], extent[1])[0] - 40.)
                         & (centers < project.transform(extent[2], extent[1])[0] + 40.)]
+            if not len(rows):
+                continue
+            bounds = backward.transform_bounds(*shapely.total_bounds(rows))
+            land = transform(water.land_geometry(bounds), forward)
+            shapely.prepare(land)
             for row, envelope in zip(rows, shapely.minimum_rotated_rectangle(rows)):
                 if envelope.geom_type != "Polygon":
                     continue
@@ -226,7 +228,7 @@ def london(sources):
                     if d < 2.6:
                         break
                     plan = rectangle(center.x, center.y, angle, w, d)
-                    if row.covers(plan) and clear_of(blocked, plan):
+                    if row.covers(plan) and land.covers(plan) and clear_of(blocked, plan):
                         height = 6.0 + min(9., depth*0.38)
                         module = 1 if width/depth < 1.55 else 2
                         yield center.x, center.y, lon, lat, angle, w, d, height, module
@@ -234,20 +236,21 @@ def london(sources):
             print(f"London sector {column+1}/12", flush=True)
 
 
-def paris(sources):
+def paris(sources, water):
     folder = sources / "paris_1900_ptm"
     reference = sources / "paris_reference"
     forward, backward = transforms(PARIS_CENTER)
     blocks = features(folder / "PTM_Paris1900_ilots_epsg4326.geojson",
                       lambda p: p.get("Bati_nonBati") == "Bâti")
     roads = features(folder / "PTM_Paris1900_rues_epsg4326.geojson")
-    water = shape(read(reference / "water.geojson")["geometry"])
     unbuilt = features(reference / "ile-de-france-land-cover-1900.geojson",
-                       lambda p: p.get("codzon") in ("1", "2", "4"))
+                       lambda p: p.get("codzon") in ("2", "4"))
     guard = [shapely.Point(*forward.transform(*point)).buffer(size) for point, size in [
         ((2.2945, 48.8583), 83.), ((2.3553, 48.8809), 110.),
     ]]
-    excluded = [*shapely.get_parts(transform(water, forward)), *guard]
+    land = transform(water.land_geometry(shapely.total_bounds(blocks)), forward)
+    shapely.prepare(land)
+    excluded = list(guard)
     excluded.extend(shapely.buffer(transform(roads, forward), 2.4))
     for area in transform(unbuilt, forward):
         excluded.extend(shapely.get_parts(area))
@@ -279,18 +282,34 @@ def paris(sources):
                     w, d = min(17.,dx*.95), min(17.,dy*.96)
                     for scale in (1., .78, .57):
                         plan = rectangle(x, y, angle, w*scale, d*scale)
-                        if fill.covers(plan) and clear_of(blocked, plan):
+                        if fill.covers(plan) and land.covers(plan) and clear_of(blocked, plan):
                             lon, lat = backward.transform(x,y)
                             height = 11. + (col*5+index*3) % 7
                             yield x, y, lon, lat, angle, w*scale, d*scale, height, 3 if (col+index)%7==0 else 4
                             break
 
 
-def pack(output, key, source, attribution, rows, modern_format=False):
+def quantized_land_mask(rows, anchor_latitude, water):
+    """Test the WCB rectangle the renderer decodes, in its page-local metre frame."""
+    lon, lat, heading, width, depth = np.asarray(rows, dtype=np.float64)[:, :5].T
+    angle = np.radians(heading[:, None] / 100)
+    u = width[:, None] / 20 * np.array([-1, 1, 1, -1])
+    v = depth[:, None] / 20 * np.array([-1, -1, 1, 1])
+    metre_scale = math.radians(1) * 6_371_008.8
+    east_scale = metre_scale * max(.01, math.cos(math.radians(anchor_latitude)))
+    x = lon[:, None] / 1e6 + (u * np.cos(angle) - v * np.sin(angle)) / east_scale
+    y = lat[:, None] / 1e6 + (u * np.sin(angle) + v * np.cos(angle)) / metre_scale
+    polygons = shapely.polygons(np.stack((x, y), axis=-1))
+    land = water.land_geometry(shapely.total_bounds(polygons))
+    shapely.prepare(land)
+    return shapely.covers(land, polygons)
+
+
+def pack(output, key, source, attribution, rows, modern_format=False, *, water=None):
     tiles = defaultdict(list)
     tile_size = 512 if modern_format else TILE
-    for x, y, lon, lat, angle, width, depth, height, module in rows:
-        tiles[math.floor(x/tile_size),math.floor(y/tile_size)].append((lon,lat,angle,width,depth,height,module))
+    for x, y, *record in rows:
+        tiles[math.floor(x/tile_size), math.floor(y/tile_size)].append(record)
     compressor = ZstdCompressor(level=5)
     magic = b"WWOWCB02" if modern_format else b"WWOWCB01"
     entries = []
@@ -299,13 +318,29 @@ def pack(output, key, source, attribution, rows, modern_format=False):
         name = f"{stem}.wcb"
         bounds = [min(r[0] for r in records), min(r[1] for r in records),
                   max(r[0] for r in records), max(r[1] for r in records)]
-        payload = bytearray()
-        for lon, lat, angle, width, depth, height, module in records:
-            heading = (math.degrees(angle)+180.)%360.-180.
-            payload += RECORD.pack(round(lon*1e6), round(lat*1e6), round(heading*100),
-                                   round(width*10), round(depth*10), round(height*10), module, 0)
-        (output/name).write_bytes(magic + struct.pack("<I", len(records)) + compressor.compress(payload))
-        entries.append(dict(file=name, bounds=bounds, buildings=len(records)))
+        encoded = []
+        for lon, lat, angle, width, depth, height, module, *_ in records:
+            heading = (math.degrees(angle) + 180.) % 360. - 180.
+            encoded.append((round(lon*1e6), round(lat*1e6), round(heading*100),
+                            round(width*10), round(depth*10), round(height*10), module, 0))
+        if water is not None:
+            mask = quantized_land_mask(encoded, (bounds[1] + bounds[3]) / 2, water)
+            encoded = [row for row, dry in zip(encoded, mask, strict=True) if dry]
+            records = [row for row, dry in zip(records, mask, strict=True) if dry]
+        for row_index, record in enumerate(records):
+            if len(record) == 7:
+                continue
+            plot, face, lot = record[7]
+            runs = plot.setdefault("building_runs", {}).setdefault(face, [])
+            # [first lot, last lot, WCB filename, first zero-based row].
+            if runs and runs[-1][2] == name and runs[-1][1] + 1 == lot and runs[-1][3] + lot - runs[-1][0] == row_index:
+                runs[-1][1] = lot
+            else:
+                runs.append([lot, lot, name, row_index])
+        if encoded:
+            payload = b"".join(RECORD.pack(*row) for row in encoded)
+            (output/name).write_bytes(magic + struct.pack("<I", len(encoded)) + compressor.compress(payload))
+            entries.append(dict(file=name, bounds=bounds, buildings=len(encoded)))
 
     for (x, y), records in sorted(tiles.items()):
         stem = f"{key}-{x}-{y}"
@@ -428,12 +463,10 @@ if __name__ == "__main__":
     selection.add_argument("--city", choices=("london", "paris"), help="Update one legacy city in the output catalogue")
     selection.add_argument("--city-id", action="append", help="Generate a frozen roster city. Repeat within the current batch.")
     selection.add_argument("--batch", type=int, choices=(7, 8, 9), help="Generate every city in the frozen construction batch")
-    cli.add_argument("--terrain", type=Path, help="Directory holding formal QWG and QPK assets")
+    cli.add_argument("--terrain", type=Path, required=True, help="Directory holding the formal terrain assets")
     cli.add_argument("--revision", type=int, default=1, help="Positive procedural page revision")
     args = cli.parse_args()
     if args.city_id or args.batch is not None:
-        if not args.terrain:
-            cli.error(f"{'--batch' if args.batch is not None else '--city-id'} requires --terrain")
         if args.revision < 1:
             cli.error("--revision must be positive")
         try:
@@ -449,20 +482,24 @@ if __name__ == "__main__":
         except (ValueError, OSError, KeyError) as error:
             cli.exit(1, f"{error}\n")
         cli.exit()
-    args.output.mkdir(parents=True, exist_ok=args.city is not None)
-    catalog = args.output/"catalogue.json"
-    previous = read(catalog) if catalog.is_file() else {"version": "wwo-city-models-v1", "cities": []}
-    cities = previous["cities"]
-    if args.city in (None, "london"):
-        cities = [city for city in cities if city["name"] != "London" or city.get("kit")]
-        cities.append(pack(args.output, "london", "Surveyed 1891–1896 footprints. Roof form and height reconstructed.",
-             "Petitpierre et al., https://doi.org/10.5281/zenodo.19497435 (CC BY 4.0). "
-             "OpenHistoricalMap dated centerlines and OpenStreetMap park outlines (ODbL).",
-             london(args.sources)))
-    if args.city in (None, "paris"):
-        cities = [city for city in cities if city["name"] != "Paris" or city.get("kit")]
-        cities.append(pack(args.output, "paris", "Paris 1900 reconstructed streets and blocks. Individual buildings simulated.",
-             "Paris Time Machine, https://doi.org/10.34847/nkl.cbf5ecd0 (ODbL 1.0). "
-             "Institut Paris Region, land use c. 1900 (Licence Ouverte).",
-             paris(args.sources)))
-    write_catalogue(catalog.with_suffix(".tmp"), catalog, {**previous, "cities": cities})
+    from build_natural_terrain import WaterGeometry
+
+    with (args.terrain / "water-geometry.qwg").open("rb") as source:
+        water = WaterGeometry(source)
+        args.output.mkdir(parents=True, exist_ok=args.city is not None)
+        catalog = args.output / "catalogue.json"
+        previous = read(catalog) if catalog.is_file() else {"version": "wwo-city-models-v1", "cities": []}
+        cities = previous["cities"]
+        if args.city in (None, "london"):
+            cities = [city for city in cities if city["name"] != "London" or city.get("kit")]
+            cities.append(pack(args.output, "london", "Surveyed 1891–1896 footprints. Roof form and height reconstructed.",
+                 "Petitpierre et al., https://doi.org/10.5281/zenodo.19497435 (CC BY 4.0). "
+                 "OpenHistoricalMap dated centerlines and OpenStreetMap park outlines (ODbL).",
+                 london(args.sources, water), water=water))
+        if args.city in (None, "paris"):
+            cities = [city for city in cities if city["name"] != "Paris" or city.get("kit")]
+            cities.append(pack(args.output, "paris", "Paris 1900 reconstructed streets and blocks. Individual buildings simulated.",
+                 "Paris Time Machine, https://doi.org/10.34847/nkl.cbf5ecd0 (ODbL 1.0). "
+                 "Institut Paris Region, land use c. 1900 (Licence Ouverte).",
+                 paris(args.sources, water), water=water))
+        write_catalogue(catalog.with_suffix(".tmp"), catalog, {**previous, "cities": cities})

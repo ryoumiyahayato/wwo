@@ -21,7 +21,6 @@ const MAX_PENDING: usize = 6;
 const RECORD: usize = 18;
 const MAX_BUILDINGS: usize = 12000;
 const TILE_APRON_METRES: f64 = 250.;
-const PARIS_FRINGE: &[u8] = include_bytes!("paris-fringe.bin");
 const METRES_PER_DEGREE:f64=camera::EARTH*std::f64::consts::PI/180.;
 const BLOCK_METRES:f64=96.;
 
@@ -48,8 +47,8 @@ struct Tile {
     file: String,
     bounds: [f64; 4],
     buildings: usize,
-    #[serde(skip)]
-    embedded: Option<&'static [u8]>,
+    #[serde(default)]
+    regional_coverage: bool,
     #[serde(skip)]
     kit: Option<usize>,
 }
@@ -65,43 +64,9 @@ impl Tile {
     }
 
     fn load(&self, root: &Path, elevation: Option<&SharedElevation>) -> io::Result<CityPage> {
-        let rows = match self.embedded {
-            Some(bytes) => read_tile(bytes, self.buildings, self.kit),
-            None => read_tile(File::open(root.join(&self.file))?, self.buildings, self.kit),
-        }?;
+        let rows = read_tile(File::open(root.join(&self.file))?, self.buildings, self.kit)?;
         CityPage::pack(rows, self.anchor(), self.kit, elevation)
     }
-}
-
-fn paris_fringe() -> io::Result<Vec<Tile>> {
-    let invalid = || io::Error::other("Invalid Paris fringe building pack");
-    let mut bytes = PARIS_FRINGE.strip_prefix(b"WWOFRNG1").ok_or_else(invalid)?;
-    let take_u32 = |bytes: &mut &'static [u8]| {
-        let (number, rest) = bytes.split_first_chunk::<4>().ok_or_else(invalid)?;
-        *bytes = rest;
-        Ok::<_, io::Error>(u32::from_le_bytes(*number))
-    };
-    let count = take_u32(&mut bytes)? as usize;
-    if count == 0 || count > 2048 { return Err(invalid()); }
-    let mut tiles = Vec::with_capacity(count);
-    for index in 0..count {
-        let mut bounds = [0.; 4];
-        for coordinate in &mut bounds {
-            *coordinate = f64::from(take_u32(&mut bytes)? as i32) / 1_000_000.;
-        }
-        let buildings = take_u32(&mut bytes)? as usize;
-        let length = take_u32(&mut bytes)? as usize;
-        let (payload, rest) = bytes.split_at_checked(length).ok_or_else(invalid)?;
-        let [w,s,e,n] = bounds;
-        if !(1..=MAX_BUILDINGS).contains(&buildings) || !(-180. ..=e).contains(&w)
-            || e > 180. || !(-90. ..=n).contains(&s) || n > 90. {
-            return Err(invalid());
-        }
-        bytes = rest;
-        tiles.push(Tile { file: format!("paris-fringe-{index}.wcb"), bounds, buildings, embedded: Some(payload), kit: None });
-    }
-    if !bytes.is_empty() { return Err(invalid()); }
-    Ok(tiles)
 }
 
 fn view_margin_metres(bounds: [f64; 4], apron: f64) -> f64 {
@@ -491,8 +456,6 @@ impl Catalogue {
             }
         }
         if tiles.is_empty() {return Err(io::Error::other("City model catalogue has no tiles"));}
-        tiles.extend(paris_fringe()?);
-        sources.push("Paris fringe · Institut Paris Region, c. 1900 land use and roads. Reconstructed building placements.".into());
         let index = TileIndex::new(&tiles);
         Ok(Self { root, elevation, tiles, index, sources, cache:HashMap::new(),pending:HashSet::new(),failed:HashSet::new(),
             plans:Plans::new(plans)?,revision:0 })
@@ -542,7 +505,7 @@ impl Catalogue {
     }
 
     pub(crate) fn covers(&self, [lon,lat]: [f64;2]) -> bool {
-        self.cache.keys().filter(|&&index| self.tiles[index].embedded.is_none()).any(|&index| {
+        self.cache.keys().filter(|&&index| !self.tiles[index].regional_coverage).any(|&index| {
             let [w,s,e,n]=self.tiles[index].bounds;
             (w..=e).contains(&lon) && (s..=n).contains(&lat)
         })
@@ -568,7 +531,7 @@ impl Catalogue {
             let tile=&self.tiles[index];
             let anchor=tile.anchor();
             // Keep the mesh while the matching footprint or block page streams in.
-            let opacity=if tile.embedded.is_some() {
+            let opacity=if tile.regional_coverage {
                 // Regional areas give settlement bounds. The mesh carries individual roof coverage.
                 (1.-camera::smooth(34.,92.,camera.mpp)) as f32
             } else {
