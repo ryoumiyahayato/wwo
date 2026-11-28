@@ -34,6 +34,12 @@ pub struct BackgroundMigration<'a> {
 }
 
 impl InitialWorld {
+    pub(super) fn market_migrations(&self) -> impl ExactSizeIterator<Item = (&str, &str, u64)> {
+        self.migration.pending.iter().map(|(source, row)| {
+            (source.as_str(), row.destination.as_str(), u64::from(row.members))
+        })
+    }
+
     pub fn background_migrations(&self) -> impl Iterator<Item = BackgroundMigration<'_>> {
         self.migration.pending.keys().filter_map(|source| self.background_migration(source))
     }

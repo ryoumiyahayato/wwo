@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, fs, io, num::NonZeroU16, path::Path, sync::Arc};
+use std::{collections::{BTreeMap, BTreeSet}, fs, io, num::NonZeroU16, path::Path, sync::Arc};
 use crate::{formal_clock::ClockSnapshot, military_grid::MilitaryCell};
 
 pub const REGIONAL_MAP_RELEASE: &str = "regional-2026-11-14";
@@ -27,10 +27,52 @@ pub struct AdminState {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub contested: bool,
     pub market_id: Option<String>,
+    /// Fixed-basket market price index, rebuilt on restore. The baseline is 10,000.
+    #[serde(skip)]
+    pub(crate) price_index_bp: Option<i64>,
     pub commodity: CommodityState,
     /// Rebuilt from the loaded economy and the current player's access.
     #[serde(skip)]
     pub market_observation: Option<Arc<MarketObservation>>,
+    #[serde(skip)]
+    pub market_scope: Option<Arc<MarketScope>>,
+    #[serde(skip)]
+    pub market_quote: Option<Arc<DistrictMarketQuote>>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MarketLevel {
+    District,
+    Regional,
+    Domestic,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct MarketScope {
+    pub level: MarketLevel,
+    pub center_place: Option<String>,
+    pub domestic_market_id: String,
+}
+
+/// A dated price and balance for a modeled market catchment.
+/// Executable bids and asks remain in MarketObservation.
+#[derive(Debug, PartialEq)]
+pub struct DistrictMarketQuote {
+    pub observed_minute: i64,
+    pub valid_until_minute: i64,
+    pub unit: String,
+    pub demand_units_per_day: f64,
+    pub production_units_per_day: f64,
+    pub allocated_stock_units: f64,
+    pub unmet_units_per_day: f64,
+    pub unit_centimes: i64,
+    pub price_index_bp: i64,
+}
+
+impl DistrictMarketQuote {
+    pub fn valid_at(&self, minute: i64) -> bool {
+        (self.observed_minute..self.valid_until_minute).contains(&minute)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -107,6 +149,7 @@ pub enum MarketDisplay {
     NoQuote,
     ReferenceOnly,
     BidOnly,
+    Modeled(i64),
     Ask(i64),
 }
 
@@ -128,8 +171,28 @@ pub struct AdminStateTable {
 #[derive(Default)]
 pub(crate) struct AdministrativeOpening {
     regions: BTreeMap<AdminId, String>,
+    pub(crate) market_regions: BTreeMap<AdminId, MarketRegion>,
     pub(crate) places: BTreeMap<String, AdminId>,
     pub(crate) initial: Arc<AdminStateTable>,
+}
+
+pub(crate) struct MarketRegion {
+    pub(crate) level: u8,
+    pub(crate) bounds: Option<[f64; 4]>,
+    registration: RegionRegistration,
+}
+
+#[derive(Deserialize, Default)]
+struct RegionRegistration {
+    #[serde(default)]
+    polity_id: String,
+}
+
+impl MarketRegion {
+    pub(crate) fn polity(&self) -> Option<&str> {
+        let id = self.registration.polity_id.as_str();
+        (!id.is_empty()).then_some(id)
+    }
 }
 
 #[derive(PartialEq)]
@@ -137,14 +200,26 @@ pub(crate) struct MarketStatus {
     pub(crate) market_id: String,
     pub(crate) commodity: CommodityState,
     pub(crate) observation: Option<Arc<MarketObservation>>,
+    pub(crate) scope: Option<Arc<MarketScope>>,
+    pub(crate) price_index_bp: Option<i64>,
+    pub(crate) quote: Option<Arc<DistrictMarketQuote>>,
 }
 
 impl AdministrativeOpening {
     pub(crate) fn open(path: &Path) -> io::Result<Self> {
+        Self::decode(&fs::read(path)?)
+    }
+
+    pub(crate) fn decode(bytes: &[u8]) -> io::Result<Self> {
         #[derive(Deserialize)]
         struct Region {
             id: String,
             admin_id: Option<AdminId>,
+            #[serde(default)]
+            level: u8,
+            bounds: Option<[f64; 4]>,
+            #[serde(default)]
+            registration: RegionRegistration,
         }
 
         #[derive(Deserialize)]
@@ -158,25 +233,38 @@ impl AdministrativeOpening {
             administrative_places: BTreeMap<String, AdminId>,
         }
 
-        let file: Asset = serde_json::from_slice(&fs::read(path)?)?;
+        let file: Asset = serde_json::from_slice(bytes)?;
         let mut regions = BTreeMap::new();
         for (name, id) in file.admin_id_registry {
             if regions.insert(id, name).is_some() { return Err(invalid_state(id)); }
         }
         let mut active = BTreeMap::new();
+        let mut market_regions = BTreeMap::new();
         for row in file.admin {
             let Some(id) = row.admin_id else { continue; };
             if regions.entry(id).or_insert_with(|| row.id.clone()).as_str() != row.id.as_str()
                 || active.insert(id, row.id).is_some()
             { return Err(invalid_state(id)); }
+            market_regions.insert(id, MarketRegion {
+                level: row.level, bounds: row.bounds, registration: row.registration,
+            });
         }
         if let Some(id) = file.administrative_places.values().find(|id| !active.contains_key(*id)) {
             return Err(invalid_state(*id));
         }
         let size = regions.last_key_value().map_or(0, |(id, _)| id.index() + 1);
-        let initial = AdminStateTable::from_records(file.admin_state, size,
+        let mut records = file.admin_state;
+        let recorded: BTreeSet<_> = records.iter().map(|row| row.admin_id).collect();
+        records.extend(active.iter().filter(|(id, _)| !recorded.contains(id)).map(|(&admin_id, region_id)| {
+            AdminStateRecord { admin_id, region_id: region_id.clone(), state: AdminState::default() }
+        }));
+        let initial = AdminStateTable::from_records(records, size,
             |id, region| active.get(&id).is_some_and(|name| name == region))?;
-        Ok(Self { regions, places: file.administrative_places, initial: Arc::new(initial) })
+        Ok(Self { regions, market_regions, places: file.administrative_places, initial: Arc::new(initial) })
+    }
+
+    pub(crate) fn region_id(&self, id: AdminId) -> Option<&str> {
+        self.regions.get(&id).map(String::as_str)
     }
 
     pub(crate) fn merge(&self, current: &AdminStateTable, records: Vec<AdminStateRecord>) -> io::Result<AdminStateTable> {
@@ -228,6 +316,9 @@ impl AdminStateTable {
                 }
             }
             state.market_observation = None;
+            state.price_index_bp = None;
+            state.market_scope = None;
+            state.market_quote = None;
             *row = Some(Arc::new(state));
         }
         Ok(Self { rows, commodity_id, market_price_range: None })
@@ -300,6 +391,9 @@ impl AdminStateTable {
         markets: &BTreeMap<AdminId, Arc<MarketStatus>>,
     ) {
         let mut prices = markets.values().filter_map(|market| {
+            if let Some(quote) = &market.quote {
+                return Some((quote.unit_centimes, quote.unit.as_str()));
+            }
             let terms = &market.observation.as_ref()?.terms;
             Some((terms.ask?.unit_centimes, terms.unit.as_str()))
         });
@@ -348,8 +442,13 @@ impl AdminStateTable {
             },
         };
         let observation = market.and_then(|market| market.observation.as_ref());
+        let scope = market.and_then(|market| market.scope.as_ref());
+        let index = market.and_then(|market| market.price_index_bp);
+        let quote = market.and_then(|market| market.quote.as_ref());
         if state.market_id.as_deref() == market.map(|market| market.market_id.as_str())
             && same_commodity && state.market_observation.as_ref() == observation
+            && state.market_scope.as_ref() == scope && state.price_index_bp == index
+            && state.market_quote.as_ref() == quote
         {
             return;
         }
@@ -360,6 +459,9 @@ impl AdminStateTable {
             commodity.map_or(CommodityState::Unselected, |id| CommodityState::NoCoverage { commodity_id: id.to_owned() })
         });
         state.market_observation = observation.cloned();
+        state.market_scope = scope.cloned();
+        state.price_index_bp = index;
+        state.market_quote = quote.cloned();
     }
 }
 
@@ -380,6 +482,9 @@ impl AdminState {
         }
         if self.market_id.is_none() {
             return MarketDisplay::NoAssociation;
+        }
+        if let Some(quote) = &self.market_quote {
+            return MarketDisplay::Modeled(quote.unit_centimes);
         }
         if let Some(observation) = &self.market_observation {
             if let Some(quote) = observation.terms.ask {
@@ -489,6 +594,9 @@ mod tests {
                 market_id: "market:test".into(),
                 commodity: quoted.clone(),
                 observation: None,
+                scope: None,
+                price_index_bp: None,
+                quote: None,
             }),
         )]);
         table.update_markets(Some("bread"), None, &markets);
@@ -499,7 +607,10 @@ mod tests {
         let no_quote = CommodityState::NoQuote { commodity_id: "bread".into() };
         let updated = BTreeMap::from([(
             id,
-            Arc::new(MarketStatus { market_id: "market:test".into(), commodity: no_quote.clone(), observation: None }),
+            Arc::new(MarketStatus {
+                market_id: "market:test".into(), commodity: no_quote.clone(), observation: None,
+                scope: None, price_index_bp: None, quote: None,
+            }),
         )]);
         table.update_markets(Some("bread"), Some(&markets), &updated);
         assert_eq!(table.get(id).unwrap().commodity, no_quote);

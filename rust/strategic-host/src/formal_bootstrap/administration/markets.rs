@@ -1,0 +1,596 @@
+use crate::administrative::{AdminId, DistrictMarketQuote, MarketLevel, MarketScope};
+use crate::formal_clock::MINUTES_PER_DAY;
+use crate::formal_population::households::NeedPeriod;
+use crate::transport::NodeKind;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
+
+use super::InitialWorld;
+
+#[derive(Default)]
+pub struct MarketPopulation {
+    pub residents: u64,
+    pub annual_civilian_labor_hours: u64,
+    pub pending_arrivals: u64,
+    pub pending_departures: u64,
+    household_demand: BTreeMap<&'static str, f64>,
+}
+
+pub(in crate::formal_bootstrap) struct Node {
+    pub(in crate::formal_bootstrap) unit: String,
+    pub(in crate::formal_bootstrap) population: MarketPopulation,
+    pub(in crate::formal_bootstrap) quotes: BTreeMap<String, Arc<DistrictMarketQuote>>,
+    pub(super) index: Option<i64>,
+}
+
+impl Node {
+    fn new(unit: &str) -> Self {
+        Self {
+            unit: unit.into(),
+            population: MarketPopulation::default(),
+            quotes: BTreeMap::new(),
+            index: None,
+        }
+    }
+}
+
+pub(in crate::formal_bootstrap) struct MarketBook {
+    pub(in crate::formal_bootstrap) districts: BTreeMap<AdminId, (String, Arc<MarketScope>)>,
+    pub(in crate::formal_bootstrap) nodes: BTreeMap<String, Node>,
+    pub(super) readable: BTreeSet<String>,
+    pub(super) domestic_prices: BTreeMap<String, i64>,
+    pool_markets: BTreeMap<String, String>,
+    stamp: Option<(i64, usize, u64, usize)>,
+}
+
+struct Center<'a> {
+    place: &'a str,
+    point: [f64; 2],
+    city: bool,
+}
+
+impl MarketBook {
+    pub(super) fn open(world: &InitialWorld) -> Self {
+        let opening = &world.administrative_opening;
+        let economy = world.macro_economy.markets();
+        let network = world.transport.network();
+        let mut district_units = BTreeMap::<_, BTreeSet<_>>::new();
+        let mut anchors = BTreeMap::<_, Vec<_>>::new();
+        let mut pool_districts = BTreeMap::<_, BTreeSet<_>>::new();
+        for (place, &id) in &opening.places {
+            let Some(unit) = world.market_unit_at(place) else {
+                continue;
+            };
+            district_units.entry(id).or_default().insert(unit);
+            if let Some(pool) = world
+                .population
+                .partition_at(place)
+                .or_else(|| network.population_at(place).filter(|pool| *pool != unit))
+            {
+                pool_districts.entry(pool).or_default().insert(id);
+            }
+            let Some(point) = world.place_coordinates(place) else {
+                continue;
+            };
+            let city = network
+                .routing_node(place)
+                .and_then(|node| network.node(node))
+                .is_some_and(|node| node.kind == NodeKind::City);
+            let center = Center { place, point, city };
+            anchors.entry(unit).or_default().push(center);
+        }
+
+        let mut nodes: BTreeMap<_, _> = economy
+            .iter()
+            .map(|(unit, market)| (market.id.clone(), Node::new(unit)))
+            .collect();
+        let mut districts = BTreeMap::new();
+        let mut named_districts = BTreeMap::new();
+        // The political crosswalk limits the catchment. A unique place binding
+        // can provide the market unit when that crosswalk is absent.
+        for (&id, region) in &opening.market_regions {
+            let polity = world
+                .administration()
+                .get(id)
+                .and_then(|state| state.legal_polity_id.as_deref())
+                .or_else(|| region.polity());
+            let unit = polity
+                .and_then(|id| {
+                    world
+                        .sources
+                        .polity_population_bindings()
+                        .get(id.strip_prefix("state:").unwrap_or(id))
+                })
+                .map(String::as_str)
+                .or_else(|| {
+                    district_units
+                        .get(&id)
+                        .filter(|units| units.len() == 1)?
+                        .first()
+                        .copied()
+                });
+            let Some(unit) = unit else {
+                continue;
+            };
+            let Some(domestic) = economy.get(unit) else {
+                continue;
+            };
+            let candidates = anchors.get(unit).into_iter().flatten();
+            let local = candidates
+                .clone()
+                .filter(|center| opening.places.get(center.place) == Some(&id))
+                .min_by_key(|center| (!center.city, center.place));
+            let nearby = || {
+                let point = bounds_center(region.bounds?)?;
+                candidates.filter(|center| center.city).min_by(|a, b| {
+                    distance_order(point, a.point)
+                        .total_cmp(&distance_order(point, b.point))
+                        .then(a.place.cmp(b.place))
+                })
+            };
+            let (center, level) = match local {
+                Some(center) => (
+                    Some(center),
+                    if region.level == 2 {
+                        MarketLevel::District
+                    } else {
+                        MarketLevel::Regional
+                    },
+                ),
+                None => nearby().map_or((None, MarketLevel::Domestic), |center| {
+                    (Some(center), MarketLevel::Regional)
+                }),
+            };
+            let market_id = center.map_or_else(
+                || domestic.id.clone(),
+                |center| format!("market:center:{}", center.place),
+            );
+            nodes
+                .entry(market_id.clone())
+                .or_insert_with(|| Node::new(unit));
+            let scope = MarketScope {
+                level,
+                center_place: center.map(|center| center.place.to_owned()),
+                domestic_market_id: domestic.id.clone(),
+            };
+            districts.insert(id, (market_id, Arc::new(scope)));
+            if let Some(region_id) = opening.region_id(id) {
+                named_districts.insert(region_id, id);
+            }
+        }
+
+        let mut pool_markets = BTreeMap::new();
+        for (pool, _) in world.population.resident_pools() {
+            let Some(unit) = world.market_unit_for_population(pool) else {
+                continue;
+            };
+            // Root balances with no finer census residence stay at the domestic market.
+            let district = (pool != unit).then_some(pool).and_then(|pool| {
+                named_districts.get(pool).copied().or_else(|| {
+                    let ids = pool_districts.get(pool).filter(|ids| ids.len() == 1)?;
+                    ids.first().copied()
+                })
+            });
+            let local_market = district.and_then(|id| {
+                let (market_id, _) = districts.get(&id)?;
+                (nodes[market_id].unit == unit).then_some(market_id.as_str())
+            });
+            pool_markets.insert(
+                pool.to_owned(),
+                local_market.unwrap_or(&economy[unit].id).to_owned(),
+            );
+        }
+        Self {
+            districts,
+            nodes,
+            pool_markets,
+            readable: BTreeSet::new(),
+            domestic_prices: BTreeMap::new(),
+            stamp: None,
+        }
+    }
+
+    pub(super) fn refresh(&mut self, world: &InitialWorld) -> bool {
+        let economy = &world.macro_economy;
+        let clock = world.clock();
+        let stamp = (
+            clock.current_day(),
+            world.population.journal_revision(),
+            economy.stock_revision(),
+            world.market_migrations().len(),
+        );
+        let changed = self.stamp != Some(stamp);
+        if changed {
+            self.recalculate(world);
+            self.stamp = Some(stamp);
+        }
+        let new_access = economy
+            .markets()
+            .keys()
+            .any(|unit| self.readable.contains(unit) != world.can_read_polity_record(unit));
+        if new_access {
+            self.readable = economy
+                .markets()
+                .keys()
+                .filter(|id| world.can_read_polity_record(id))
+                .cloned()
+                .collect();
+        }
+        changed || new_access
+    }
+
+    fn recalculate(&mut self, world: &InitialWorld) {
+        let economy = &world.macro_economy;
+        let clock = world.clock();
+        let minute = clock.snapshot().total_minutes;
+        let valid_until = minute.saturating_add(MINUTES_PER_DAY - minute % MINUTES_PER_DAY);
+        self.domestic_prices = economy
+            .markets()
+            .iter()
+            .filter_map(|(unit, market)| {
+                let (mut cost, mut base_cost) = (0.0, 0.0);
+                for good in economy.district_commodities(unit, world.population.totals()[unit]) {
+                    cost += good.basket_weight * market.commodities[good.id].price_centimes as f64;
+                    base_cost += good.basket_weight * good.base_price_centimes as f64;
+                }
+                price_index(cost, base_cost).map(|index| (unit.clone(), index))
+            })
+            .collect();
+        for node in self.nodes.values_mut() {
+            node.population = MarketPopulation::default();
+            node.quotes.clear();
+            node.index = None;
+        }
+        for (pool, residents) in world.population.resident_pools() {
+            let Some(market_id) = self.pool_markets.get(pool) else {
+                continue;
+            };
+            if residents == 0 {
+                continue;
+            }
+            let population = &mut self.nodes.get_mut(market_id).unwrap().population;
+            let (hours, needs) = world.population.market_household_inputs(
+                pool,
+                residents,
+                clock,
+                |id| world.service.cohort_serving(pool, id),
+                |id| economy.household_catalogue_rate(id),
+            );
+            population.residents += residents;
+            population.annual_civilian_labor_hours += hours;
+            for need in needs {
+                let Some(good) = need.commodity_id else {
+                    continue;
+                };
+                let daily = match need.period {
+                    NeedPeriod::Day => need.quantity,
+                    NeedPeriod::Year => need.quantity / 365.0,
+                    NeedPeriod::Occupancy => continue,
+                };
+                *population.household_demand.entry(good).or_default() += daily;
+            }
+        }
+        for (source, destination, members) in world.market_migrations() {
+            if self.pool_markets.get(source) == self.pool_markets.get(destination) {
+                continue;
+            }
+            // Reserved groups remain in the origin's resident pool until arrival.
+            if let Some(id) = self.pool_markets.get(source) {
+                self.nodes
+                    .get_mut(id)
+                    .unwrap()
+                    .population
+                    .pending_departures += members;
+            }
+            if let Some(id) = self.pool_markets.get(destination) {
+                self.nodes.get_mut(id).unwrap().population.pending_arrivals += members;
+            }
+        }
+        let mut supply_weights = BTreeMap::new();
+        for node in self.nodes.values() {
+            let (residents, hours) = supply_weights.entry(node.unit.clone()).or_insert((0, 0));
+            *residents += node.population.residents;
+            *hours += node.population.annual_civilian_labor_hours;
+        }
+        // Use the macro stock and production once across disjoint catchments.
+        // Stock follows resident share. Production follows labor where age evidence exists.
+        for node in self.nodes.values_mut() {
+            let population = &node.population;
+            if population.residents == 0 {
+                continue;
+            }
+            let (residents, hours) = supply_weights[&node.unit];
+            let resident_share = population.residents as f64 / residents as f64;
+            let labor_share = if hours > 0 {
+                population.annual_civilian_labor_hours as f64 / hours as f64
+            } else {
+                resident_share
+            };
+            let (mut cost, mut base_cost) = (0.0, 0.0);
+            for good in economy.district_commodities(&node.unit, residents) {
+                let demand = population
+                    .household_demand
+                    .get(good.id)
+                    .copied()
+                    .unwrap_or(good.demand_per_resident * population.residents as f64);
+                let stock = good.stock * resident_share;
+                let production = good.production * labor_share;
+                let (price, unmet) = good.price(demand, production, stock);
+                cost += good.basket_weight * price as f64;
+                base_cost += good.basket_weight * good.base_price_centimes as f64;
+                node.quotes.insert(
+                    good.id.into(),
+                    Arc::new(DistrictMarketQuote {
+                        observed_minute: minute,
+                        valid_until_minute: valid_until,
+                        unit: good.unit.into(),
+                        demand_units_per_day: demand,
+                        production_units_per_day: production,
+                        allocated_stock_units: stock,
+                        unmet_units_per_day: unmet,
+                        unit_centimes: price,
+                        price_index_bp: (price as f64 / good.base_price_centimes as f64 * 10_000.0)
+                            .round() as i64,
+                    }),
+                );
+            }
+            node.index = price_index(cost, base_cost);
+        }
+    }
+}
+
+fn price_index(cost: f64, base_cost: f64) -> Option<i64> {
+    (cost > 0.0 && base_cost > 0.0).then(|| (cost / base_cost * 10_000.0).round() as i64)
+}
+
+fn bounds_center([west, south, east, north]: [f64; 4]) -> Option<[f64; 2]> {
+    [west, south, east, north]
+        .into_iter()
+        .all(f64::is_finite)
+        .then(|| {
+            let east = if east < west { east + 360.0 } else { east };
+            [(west + east) * 0.5, (south + north) * 0.5]
+        })
+}
+
+fn distance_order([lon_a, lat_a]: [f64; 2], [lon_b, lat_b]: [f64; 2]) -> f64 {
+    let dlon = (lon_a - lon_b).to_radians();
+    let dlat = (lat_a - lat_b).to_radians();
+    (dlat * 0.5).sin().powi(2)
+        + lat_a.to_radians().cos() * lat_b.to_radians().cos() * (dlon * 0.5).sin().powi(2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        administrative::{AdministrativeOpening, MarketDisplay},
+        formal_bootstrap::WorldBootstrap,
+    };
+    use serde_json::{json, Map, Value};
+
+    #[test]
+    fn global_district_markets_publish_prices_and_follow_population() {
+        // These IDs and levels come from the formal regional catalogue. Keep
+        // a small copy of its metadata for source checkouts without map assets.
+        let samples = [
+            (
+                573,
+                "place:berlin",
+                "administrative_region:germany_prussia_brandenburg",
+                2,
+                "german_empire",
+            ),
+            (
+                4957,
+                "place:tokyo",
+                "modern_admin1_fallback:JPN-1860:empire_of_japan",
+                1,
+                "empire_of_japan",
+            ),
+            (
+                8969,
+                "place:new_york",
+                "modern_admin1_fallback:USA-3559",
+                1,
+                "",
+            ),
+            (
+                8964,
+                "place:washington",
+                "modern_admin1_fallback:USA-3556:united_states_1900",
+                1,
+                "united_states_1900",
+            ),
+        ];
+        let mut bootstrap = WorldBootstrap::load().unwrap();
+        if bootstrap.administrative_opening.market_regions.is_empty() {
+            let districts: Vec<_> = samples.iter().map(|&(id, _, region, level, polity)| {
+                json!({"id":region, "admin_id":id, "level":level, "registration":{"polity_id":polity}})
+            }).collect();
+            let places: Map<String, Value> = samples
+                .iter()
+                .map(|&(id, place, ..)| (place.to_owned(), json!(id)))
+                .collect();
+            bootstrap.administrative_opening = Arc::new(
+                AdministrativeOpening::decode(
+                    &serde_json::to_vec(
+                        &json!({"admin":districts, "administrative_places":places}),
+                    )
+                    .unwrap(),
+                )
+                .unwrap(),
+            );
+        }
+        let mut world = bootstrap.create("german_empire").unwrap();
+        world.select_administrative_commodity("bread");
+        for (&id, region) in &world.administrative_opening.market_regions {
+            if region.level == 2 {
+                let row = world.administration().get(id).unwrap();
+                assert!(
+                    row.market_id.is_some() && row.price_index_bp.is_some(),
+                    "unbound level-two region {:?}",
+                    world.administrative_opening.region_id(id)
+                );
+            }
+        }
+        let mut prices = BTreeSet::new();
+        for (id, place, _, level, _) in samples {
+            let id = AdminId::from_pixel(id).unwrap();
+            assert_eq!(world.administrative_opening.places.get(place), Some(&id));
+            let row = world.administration().get(id).unwrap();
+            let scope = row.market_scope.as_ref().unwrap();
+            assert_eq!(scope.center_place.as_deref(), Some(place));
+            assert_eq!(
+                scope.level,
+                if level == 2 {
+                    MarketLevel::District
+                } else {
+                    MarketLevel::Regional
+                }
+            );
+            assert_eq!(
+                row.market_id.as_deref(),
+                Some(format!("market:center:{place}").as_str())
+            );
+            assert!(world
+                .administrative_price_index(id)
+                .is_some_and(|index| index > 0));
+
+            let reading = world.administrative_market_population(id).unwrap();
+            assert!(reading.residents > 0, "{place}");
+            assert!(reading.annual_civilian_labor_hours > 0, "{place}");
+            let quote = world.administrative_market_quote(id, "bread").unwrap();
+            assert!(
+                quote.demand_units_per_day > 0.0 && quote.production_units_per_day > 0.0,
+                "{place}"
+            );
+            assert!(quote.allocated_stock_units > 0.0, "{place}");
+            assert!(quote.valid_at(0) && !quote.valid_at(MINUTES_PER_DAY));
+            assert!(
+                matches!(row.market_display(), MarketDisplay::Modeled(price) if price == quote.unit_centimes)
+            );
+            prices.insert(quote.unit_centimes);
+        }
+        assert!(
+            prices.len() > 1,
+            "prices across the three continents must differ"
+        );
+
+        let washington = AdminId::from_pixel(8964).unwrap();
+        let new_york = AdminId::from_pixel(8969).unwrap();
+        let source = world
+            .residence_unit_at("place:washington")
+            .unwrap()
+            .to_owned();
+        let destination = world
+            .residence_unit_at("place:new_york")
+            .unwrap()
+            .to_owned();
+        let residents_before = world
+            .administrative_market_population(new_york)
+            .unwrap()
+            .residents;
+        let demand_before = world
+            .administrative_market_quote(new_york, "bread")
+            .unwrap()
+            .demand_units_per_day;
+        let origin_before = world
+            .administrative_market_population(washington)
+            .unwrap()
+            .residents;
+        let (cohort, _, _) = world
+            .population
+            .cohorts_in(&source)
+            .find(|(_, _, members)| *members > 5)
+            .unwrap();
+        world
+            .dispatch_cohort_migration(&source, &destination, &cohort.clone(), 5, 0)
+            .unwrap();
+        let arrival = world.background_migration(&source).unwrap().arrival_minute;
+        world.refresh_administrative_markets();
+        assert_eq!(
+            world
+                .administrative_market_population(washington)
+                .unwrap()
+                .pending_departures,
+            5
+        );
+        assert_eq!(
+            world
+                .administrative_market_population(new_york)
+                .unwrap()
+                .pending_arrivals,
+            5
+        );
+        assert_eq!(
+            world
+                .administrative_market_population(new_york)
+                .unwrap()
+                .residents,
+            residents_before
+        );
+        world
+            .advance_migrated_domains(arrival, &BTreeMap::new())
+            .unwrap();
+        assert_eq!(
+            world
+                .administrative_market_population(washington)
+                .unwrap()
+                .residents,
+            origin_before - 5
+        );
+        assert_eq!(
+            world
+                .administrative_market_population(new_york)
+                .unwrap()
+                .residents,
+            residents_before + 5
+        );
+        assert_eq!(
+            world
+                .administrative_market_population(new_york)
+                .unwrap()
+                .pending_arrivals,
+            0
+        );
+        assert!(
+            world
+                .administrative_market_quote(new_york, "bread")
+                .unwrap()
+                .demand_units_per_day
+                > demand_before
+        );
+
+        let book = world.administrative_market_book().unwrap();
+        let unit = world.market_unit_at("place:new_york").unwrap();
+        let stock: f64 = book
+            .nodes
+            .values()
+            .filter(|node| node.unit == unit)
+            .filter_map(|node| node.quotes.get("bread"))
+            .map(|quote| quote.allocated_stock_units)
+            .sum();
+        let held = world.macro_economy.markets()[unit].commodities["bread"].inventory;
+        assert!((stock - held).abs() < held * 1e-10);
+
+        let saved = world.snapshot();
+        let restored = bootstrap
+            .restore_native(serde_json::from_value(saved).unwrap())
+            .unwrap();
+        assert_eq!(
+            restored
+                .administration()
+                .get(new_york)
+                .unwrap()
+                .price_index_bp,
+            world.administration().get(new_york).unwrap().price_index_bp
+        );
+        assert_eq!(
+            restored.administrative_market_quote(new_york, "bread"),
+            world.administrative_market_quote(new_york, "bread")
+        );
+    }
+}

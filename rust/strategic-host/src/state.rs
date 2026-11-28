@@ -32,7 +32,7 @@ fn administrative_market_color(table: &AdminStateTable, state: &AdminState) -> [
         MarketDisplay::NoQuote => 3,
         MarketDisplay::ReferenceOnly => 4,
         MarketDisplay::BidOnly => 5,
-        MarketDisplay::Ask(price) => {
+        MarketDisplay::Modeled(price) | MarketDisplay::Ask(price) => {
             if let Some(range) = table.market_price_range() {
                 let band = (i128::from(price) - i128::from(range.lowest)) / price_band_width(range);
                 return ECON[band as usize];
@@ -211,9 +211,9 @@ impl State {
         if fixed_administrative {
             let range = self.admin_state.market_price_range();
             let title = match (english, range.is_some()) {
-                (true, true) => "Associated market asks",
+                (true, true) => "Market prices",
                 (true, false) => "Associated market quotes",
-                (false, true) => "关联市场卖价",
+                (false, true) => "市场物价",
                 (false, false) => "关联市场报价",
             };
             let title = self.admin_state.commodity_id().map_or_else(|| title.to_owned(), |id| format!("{title} · {id}"));
