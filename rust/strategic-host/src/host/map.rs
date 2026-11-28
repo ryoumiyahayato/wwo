@@ -2,6 +2,20 @@ use super::{CountryClick, Focus, Host, Pose, COUNTRY_DOUBLE_CLICK};
 use crate::{camera::{self, Camera}, formal_ui::{self, Command as HudCommand, Menu as HudMenu, Page as HudPage}, lobby, state::Request, timeline::Date, ui::{self, Action, CountryAction, CountryPanel, CountryView, Mode, Object}};
 use std::time::Instant;
 
+fn market_minute(minute: i64) -> String {
+    let mut clock = wwo_map_lab::formal_clock::GameClock::default();
+    if clock.advance_minutes(minute).is_err() { return String::new(); }
+    let date = clock.current_date();
+    format!("{}-{:02}-{:02} {:02}:{:02}", date.year, date.month, date.day, date.hour, date.minute)
+}
+
+fn market_quantity(quantity: f64) -> String {
+    if quantity > 0. && quantity < 0.001 {
+        return "<0.001".into();
+    }
+    format!("{quantity:.3}").trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
 impl Host {
     pub(super) fn available(&self,object:Object)->bool {
         let day=self.state.date.to_string();
@@ -274,7 +288,7 @@ impl Host {
     }
 
     pub(super) fn administrative_status(&self, area: &crate::world::Admin) -> Option<&'static str> {
-        use crate::administrative::{CommodityState, Occupation};
+        use crate::administrative::{MarketDisplay, Occupation};
 
         let id = area.admin_id?;
         Some(match (self.mode, self.state.administration(id)) {
@@ -283,15 +297,64 @@ impl Host {
                 Occupation::Unoccupied => self.skin.choose("未被占领", "Unoccupied"),
                 Occupation::Occupied => self.skin.choose("被占领", "Occupied"),
             },
-            (Mode::Economic, Some(row)) => match &row.commodity {
-                CommodityState::Unselected => self.skin.choose("未选商品", "No commodity selected"),
-                CommodityState::NoCoverage { .. } => self.skin.choose("无商品覆盖", "Commodity unavailable"),
-                CommodityState::NoQuote { .. } => self.skin.choose("无报价", "No quote"),
-                CommodityState::Quoted { .. } => self.skin.choose("有报价", "Quote available"),
+            (Mode::Economic, Some(row)) => match row.market_display() {
+                MarketDisplay::Unselected => self.skin.choose("未选商品", "No commodity selected"),
+                MarketDisplay::NoAssociation => self.skin.choose("市场归属未知", "Market association unknown"),
+                MarketDisplay::NoCommodity => self.skin.choose("缺商品记录", "Commodity record missing"),
+                MarketDisplay::NoQuote => self.skin.choose("无可用报价", "No quote"),
+                MarketDisplay::ReferenceOnly => self.skin.choose("存档报价引用 · 时效未知", "Saved quote ref. / age unknown"),
+                MarketDisplay::BidOnly => self.skin.choose("仅有收购价", "Bid only"),
+                MarketDisplay::Ask(_) => self.skin.choose("有卖价", "Ask available"),
             },
             (Mode::Political | Mode::Economic, None) => self.skin.choose("无状态资料", "Status unavailable"),
             _ => return None,
         })
+    }
+
+    pub(super) fn administrative_market_details(&self, area: &crate::world::Admin) -> Vec<String> {
+        use crate::administrative::MarketQuote;
+        use wwo_map_lab::formal_clock::MINUTES_PER_HOUR;
+
+        let Some(state) = area.admin_id.and_then(|id| self.state.administration(id)) else { return Vec::new(); };
+        let mut details = Vec::new();
+        if state.market_id.is_some() {
+            details.push(self.skin.choose("聚合市场 · 范围未知", "Aggregate market / extent unknown").into());
+        }
+        let Some(observation) = &state.market_observation else { return details; };
+        let terms = &observation.terms;
+        let unit = &terms.unit;
+        let currency = self.skin.choose("生丁", "centimes");
+        let no_quote = self.skin.choose("无报价", "Unquoted");
+        let quote = |name: &str, record: Option<MarketQuote>| match record {
+            Some(record) => format!("{name}  {} {currency}/{unit} · {} {unit} / {} {currency}",
+                record.unit_centimes, crate::market_ui::format_quantity(record.quantity_milli, 1000),
+                record.amount_centimes),
+            None => format!("{name}  {no_quote}"),
+        };
+        details.push(quote(self.skin.choose("卖价", "Ask"), terms.ask));
+        details.push(quote(self.skin.choose("收购价", "Bid"), terms.bid));
+        let stock = market_quantity(terms.stock_units);
+        let shortage = terms.unmet_units.map_or_else(
+            || self.skin.choose("未知", "Unknown").into(),
+            |quantity| format!("{} {unit}", market_quantity(quantity)),
+        );
+        details.push(format!("{}  {stock} {unit} · {}  {shortage}",
+            self.skin.choose("库存", "Stock"), self.skin.choose("上次日结短缺", "Last settled shortage")));
+        let observed = if terms.ask.is_some() || terms.bid.is_some() {
+            self.skin.choose("报价读取", "Quote read")
+        } else {
+            self.skin.choose("库存读取", "Stock read")
+        };
+        details.push(format!("{observed}  {}", market_minute(observation.minute)));
+        if terms.ask.is_some() || terms.bid.is_some() {
+            details.push(self.skin.choose("报价有效期未知", "Quote validity unknown").into());
+        }
+        if terms.last_settlement_hour > 0 {
+            if let Some(minute) = terms.last_settlement_hour.checked_mul(MINUTES_PER_HOUR) {
+                details.push(format!("{}  {}", self.skin.choose("上次日结", "Last settlement"), market_minute(minute)));
+            }
+        }
+        details
     }
 
     fn resource_owner(&self, site: &wwo_map_lab::resource_geography::Resource) -> Option<usize> {

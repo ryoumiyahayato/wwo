@@ -1,4 +1,4 @@
-use crate::administrative::{AdminId, AdminState, AdminStateRecord, AdminStateTable, CommodityState, Occupation};
+use crate::administrative::{AdminId, AdminState, AdminStateRecord, AdminStateTable, MarketDisplay, MarketPriceRange, Occupation};
 use crate::{politics::PoliticalVisuals,timeline::{self,Date,Timeline},world::World};
 use serde::{Deserialize,Serialize};
 use std::{collections::BTreeMap,io,path::Path,sync::Arc};
@@ -9,12 +9,39 @@ const MAP_SNAPSHOT_BYTES: usize = 2 * 1024 * 1024;
 const ADMIN_STATE_ROW_BYTES: usize = 1024;
 pub const LEGACY_PALETTE_BYTES: usize = 256 * 2 * 4;
 pub const ADMIN_PALETTE_ROW_BYTES: usize = 8 * 4;
-const ADMIN_COMMODITY_COLORS: [[u8; 4]; 4] = [
-    [147, 147, 131, 255],
-    [119, 116, 109, 255],
-    [173, 146, 110, 255],
-    [104, 177, 138, 255],
+const ADMIN_MARKET_STATUS: [([u8; 4], &str, &str); 6] = [
+    ([147, 147, 131, 255], "未选商品／状态未知", "No selection / unknown"),
+    ([119, 116, 109, 255], "市场归属未知", "Market association unknown"),
+    ([153, 134, 120, 255], "缺商品记录", "Commodity record missing"),
+    ([173, 146, 110, 255], "无可用报价", "No quote"),
+    ([135, 139, 157, 255], "存档报价引用 · 时效未知", "Saved quote ref. / age unknown"),
+    ([96, 151, 189, 255], "仅有收购价", "Bid only"),
 ];
+
+fn price_band_width(range: &MarketPriceRange) -> i128 {
+    let prices = i128::from(range.highest) - i128::from(range.lowest) + 1;
+    let bands = ECON.len() as i128;
+    (prices + bands - 1) / bands
+}
+
+fn administrative_market_color(table: &AdminStateTable, state: &AdminState) -> [u8; 4] {
+    let index = match state.market_display() {
+        MarketDisplay::Unselected => 0,
+        MarketDisplay::NoAssociation => 1,
+        MarketDisplay::NoCommodity => 2,
+        MarketDisplay::NoQuote => 3,
+        MarketDisplay::ReferenceOnly => 4,
+        MarketDisplay::BidOnly => 5,
+        MarketDisplay::Ask(price) => {
+            if let Some(range) = table.market_price_range() {
+                let band = (i128::from(price) - i128::from(range.lowest)) / price_band_width(range);
+                return ECON[band as usize];
+            }
+            0
+        }
+    };
+    ADMIN_MARKET_STATUS[index].0
+}
 
 #[derive(Default,Deserialize)]
 pub struct EmploymentReference {rows:BTreeMap<String,Employment>}
@@ -113,8 +140,10 @@ impl State {
     #[cfg(windows)]
     pub fn install_native_administration(&mut self, table: &Arc<AdminStateTable>) {
         if !Arc::ptr_eq(&self.admin_state, table) {
+            if self.admin_state.map_colors_changed(table, administrative_market_color) {
+                self.administration_revision = self.administration_revision.wrapping_add(1);
+            }
             self.admin_state = Arc::clone(table);
-            self.administration_revision = self.administration_revision.wrapping_add(1);
         }
     }
 
@@ -166,16 +195,11 @@ impl State {
                 Some(Occupation::Occupied) => 2,
                 _ => 0,
             };
-            let commodity = match state.map(|row| &row.commodity) {
-                Some(CommodityState::NoCoverage { .. }) => 1,
-                Some(CommodityState::NoQuote { .. }) => 2,
-                Some(CommodityState::Quoted { .. }) => 3,
-                _ => 0,
-            };
+            let commodity = state.map_or(ADMIN_MARKET_STATUS[0].0, |row| administrative_market_color(&self.admin_state, row));
             let [west, south, east, north] = area.bounds.map(|value| value as f32);
             let row = [
                 legal | (occupation << 16), controller, government,
-                u32::from_le_bytes(ADMIN_COMMODITY_COLORS[commodity]),
+                u32::from_le_bytes(commodity),
                 west.to_bits(), south.to_bits(), east.to_bits(), north.to_bits(),
             ];
             let start = id.index() * ADMIN_PALETTE_ROW_BYTES;
@@ -185,14 +209,31 @@ impl State {
 
     pub fn legend(&self,english:bool,fixed_administrative:bool)->(String,Vec<(String,[u8;4])>) {
         if fixed_administrative {
-            let (title, labels) = if english {
-                ("Administrative commodity coverage", ["Unknown", "No coverage", "No quote", "Quote available"])
-            } else {
-                ("行政区商品覆盖", ["未知", "无覆盖", "无报价", "有报价"])
+            let range = self.admin_state.market_price_range();
+            let title = match (english, range.is_some()) {
+                (true, true) => "Associated market asks",
+                (true, false) => "Associated market quotes",
+                (false, true) => "关联市场卖价",
+                (false, false) => "关联市场报价",
             };
             let title = self.admin_state.commodity_id().map_or_else(|| title.to_owned(), |id| format!("{title} · {id}"));
-            return (title, labels.into_iter().zip(ADMIN_COMMODITY_COLORS)
-                .map(|(label, color)| (label.to_owned(), color)).collect());
+            let mut entries = Vec::new();
+            if let Some(range) = range {
+                let width = price_band_width(range);
+                let currency = if english { "centimes" } else { "生丁" };
+                let mut lower = i128::from(range.lowest);
+                for color in ECON {
+                    if lower > i128::from(range.highest) { break; }
+                    let upper = (lower + width - 1).min(i128::from(range.highest));
+                    let label = if lower == upper { lower.to_string() } else { format!("{lower}–{upper}") };
+                    entries.push((format!("{label} {currency}/{}", range.unit), color));
+                    lower = upper + 1;
+                }
+            }
+            entries.extend(ADMIN_MARKET_STATUS.into_iter().map(|(color, zh, en)| {
+                (if english { en } else { zh }.to_owned(), color)
+            }));
+            return (title, entries);
         }
         let unknown=(if english {"No value"} else {"无数值"}.into(),[147,147,131,255]);
         let Some(e)=self.economy.as_ref().filter(|e|e.date==self.date) else {

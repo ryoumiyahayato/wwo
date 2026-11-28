@@ -474,6 +474,7 @@ pub struct Display<'a> {
     pub skin:&'a Skin,pub hud:&'a Hud,pub session:Option<&'a Session>,pub date:crate::timeline::Date,
     pub camera:&'a Camera,pub size:[u32;2],pub mode:Mode,pub flags:Option<u8>,pub cursor:[f64;2],
     pub source:&'a str,pub feedback:&'a str,pub labels:bool,pub modern_terrain:bool,
+    pub military_grid_km:Option<u8>,pub saved_battle_feedback:Option<&'a str>,
     pub surveyed_terrain:bool,
     pub sea_relation_visible: bool,
     pub resource_root: &'a std::path::Path,
@@ -676,16 +677,23 @@ impl Display<'_> {
         panels.line([start,h-17.],[start+length,h-17.],1.,BRASS);
         for x in [start,start+length]{panels.line([x,h-21.],[x,h-14.],1.,BRASS);}
         visual.text(text,&scale,0,[start+length+8.,h-28.],75.,IVORY);
-        if !self.feedback.is_empty() && self.hud.menu==Menu::None {
+        let feedback = [(!self.feedback.is_empty()).then_some(self.feedback), self.saved_battle_feedback];
+        let count = feedback.iter().flatten().count();
+        if count>0 && self.hud.menu==Menu::None {
             let width=(w-64.).min(680.);let x=(w-width)*0.5;
-            panel(panels,[x,59.,width,32.],[8,13,20,249]);
-            visual.text(text,self.feedback,0,[x+12.,66.],width-24.,IVORY);
+            panel(panels,[x,59.,width,12.+20.*count as f32],[8,13,20,249]);
+            for (row,line) in feedback.into_iter().flatten().enumerate() {
+                visual.text(text,line,0,[x+12.,66.+20.*row as f32],width-24.,IVORY);
+            }
         }
         if self.hud.page==Page::Map && self.hud.menu==Menu::None {
+            let military_grid_label = self.military_grid_km.map(|km| {
+                if visual.english() { format!("{km} km grid") } else { format!("{km} 公里格网") }
+            });
             let shortcut=match self.mode {
                 Mode::Economic if s.is_some()=>Some((visual.choose("打开市场","Market"),Command::Market("open",0),false)),
                 Mode::Political if s.is_some()=>Some((visual.choose("国家概况","My country"),Command::PlayerCountry,false)),
-                Mode::Military=>Some((visual.choose("50 / 25 / 5 公里格网","50 / 25 / 5 km grid"),Command::MilitaryGrid,self.hud.military_grid)),
+                Mode::Military=>Some((military_grid_label.as_deref().unwrap_or_else(||visual.choose("军事格网","Military grid")),Command::MilitaryGrid,self.hud.military_grid)),
                 _=>None,
             };
             if let Some((label,command,active))=shortcut {

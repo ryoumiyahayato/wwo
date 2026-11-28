@@ -123,6 +123,8 @@ pub struct TransportScene {
     flow_nodes: BTreeSet<String>,
     flow_overlay: Mesh,
     flow_movement_revision: Option<u64>,
+    flow_commodity: Option<String>,
+    flow_filter_minute: Option<i64>,
     flow_view: Option<u64>,
     flow_revision: u64,
     corridor_page: Option<(usize, usize)>,
@@ -492,6 +494,8 @@ impl TransportScene {
             flow_nodes: BTreeSet::new(),
             flow_overlay: Mesh::default(),
             flow_movement_revision: None,
+            flow_commodity: None,
+            flow_filter_minute: None,
             flow_view: None,
             flow_revision: 0,
             corridor_page: None,
@@ -850,13 +854,18 @@ impl TransportScene {
 
     fn update_flows(&mut self, world: &InitialWorld, mode: Mode) {
         if mode != Mode::Economic {
+            self.flow_view = None;
             self.flow_nodes.clear();
             self.flow_overlay.vertices.clear();
             self.flow_overlay.indices.clear();
             return;
         }
         let movement = world.freight_movement_revision();
-        let changed = self.flow_movement_revision != Some(movement) && self.update_freight(world, movement);
+        let good = world.administration().commodity_id();
+        let minute = good.map(|_| world.clock().snapshot().total_minutes);
+        let refresh = self.flow_movement_revision != Some(movement)
+            || self.flow_commodity.as_deref() != good || self.flow_filter_minute != minute;
+        let changed = refresh && self.update_freight(world, movement, good, minute);
         if !changed && self.flow_view == Some(self.revision) {
             return;
         }
@@ -893,14 +902,18 @@ impl TransportScene {
         }
     }
 
-    fn update_freight(&mut self, world: &InitialWorld, revision: u64) -> bool {
+    fn update_freight(&mut self, world: &InitialWorld, revision: u64, good: Option<&str>, minute: Option<i64>) -> bool {
         self.flow_movement_revision = Some(revision);
+        self.flow_commodity = good.map(str::to_owned);
+        self.flow_filter_minute = minute;
+        let carriages = good.map(|id| world.commodity_carriages(id));
         let mut segments = BTreeMap::new();
         let mut terminals = BTreeMap::<String, [u32; 2]>::new();
         for id in world.moving_transport_segments() {
             let Some(edge) = world.transport().segment(id) else { continue; };
             let mut directed = [0_u32; 2];
             for flow in world.economic_transport_on(id) {
+                if carriages.as_ref().is_some_and(|ids| !ids.contains(&flow.reservation_id)) { continue; }
                 let direction = usize::from(edge.from != flow.from);
                 directed[direction] = directed[direction].saturating_add(flow.load_units);
             }
@@ -919,6 +932,10 @@ impl TransportScene {
         self.flow_by_segment = segments;
         self.flow_by_terminal = terminals;
         true
+    }
+
+    pub fn segment_freight_load(&self, id: &str) -> u64 {
+        self.flow_by_segment.get(id).map_or(0, |[forward, reverse]| u64::from(*forward) + u64::from(*reverse))
     }
 
     pub fn next_corridors(&mut self, cursor: [f64; 2]) -> bool {

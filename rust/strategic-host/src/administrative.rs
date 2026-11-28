@@ -25,6 +25,9 @@ pub struct AdminState {
     pub occupation: Occupation,
     pub market_id: Option<String>,
     pub commodity: CommodityState,
+    /// Rebuilt from the loaded economy and the current player's access.
+    #[serde(skip)]
+    pub market_observation: Option<Arc<MarketObservation>>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -53,6 +56,47 @@ pub enum CommodityState {
     },
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MarketQuote {
+    pub quantity_milli: i64,
+    pub unit_centimes: i64,
+    pub amount_centimes: i64,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct MarketTerms {
+    pub unit: String,
+    pub stock_units: f64,
+    pub last_settlement_hour: i64,
+    pub unmet_units: Option<f64>,
+    pub ask: Option<MarketQuote>,
+    pub bid: Option<MarketQuote>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct MarketObservation {
+    pub minute: i64,
+    pub terms: MarketTerms,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MarketPriceRange {
+    pub lowest: i64,
+    pub highest: i64,
+    pub unit: String,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum MarketDisplay {
+    Unselected,
+    NoAssociation,
+    NoCommodity,
+    NoQuote,
+    ReferenceOnly,
+    BidOnly,
+    Ask(i64),
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct AdminStateRecord {
@@ -65,6 +109,7 @@ pub struct AdminStateRecord {
 pub struct AdminStateTable {
     rows: Vec<Option<Arc<AdminState>>>,
     commodity_id: Option<String>,
+    market_price_range: Option<MarketPriceRange>,
 }
 
 #[derive(Default)]
@@ -78,6 +123,7 @@ pub(crate) struct AdministrativeOpening {
 pub(crate) struct MarketStatus {
     pub(crate) market_id: String,
     pub(crate) commodity: CommodityState,
+    pub(crate) observation: Option<Arc<MarketObservation>>,
 }
 
 impl AdministrativeOpening {
@@ -154,7 +200,7 @@ impl AdminStateTable {
         for AdminStateRecord {
             admin_id,
             region_id,
-            state,
+            mut state,
         } in records
         {
             let Some(row) = rows.get_mut(admin_id.index()).filter(|row| row.is_none()) else {
@@ -168,9 +214,10 @@ impl AdminStateTable {
                     return Err(invalid_state(admin_id));
                 }
             }
+            state.market_observation = None;
             *row = Some(Arc::new(state));
         }
-        Ok(Self { rows, commodity_id })
+        Ok(Self { rows, commodity_id, market_price_range: None })
     }
 
     pub fn get(&self, id: AdminId) -> Option<&AdminState> {
@@ -181,6 +228,28 @@ impl AdminStateTable {
         self.commodity_id.as_deref()
     }
 
+    pub fn market_price_range(&self) -> Option<&MarketPriceRange> {
+        self.market_price_range.as_ref()
+    }
+
+    pub fn map_colors_changed(
+        &self,
+        other: &Self,
+        market_color: impl Fn(&Self, &AdminState) -> [u8; 4],
+    ) -> bool {
+        let same_range = self.market_price_range == other.market_price_range;
+        self.rows.len() != other.rows.len()
+            || self.rows.iter().zip(&other.rows).any(|(previous, current)| match (previous, current) {
+                (None, None) => false,
+                (Some(previous), Some(current)) if same_range && Arc::ptr_eq(previous, current) => false,
+                (Some(previous), Some(current)) => previous.legal_polity_id != current.legal_polity_id
+                    || previous.controlling_government_org_id != current.controlling_government_org_id
+                    || previous.occupation != current.occupation
+                    || market_color(self, previous) != market_color(other, current),
+                _ => true,
+            })
+    }
+
     pub fn is_empty(&self) -> bool { self.rows.is_empty() }
 
     pub(crate) fn update_markets(
@@ -189,6 +258,16 @@ impl AdminStateTable {
         previous: Option<&BTreeMap<AdminId, Arc<MarketStatus>>>,
         markets: &BTreeMap<AdminId, Arc<MarketStatus>>,
     ) {
+        let mut prices = markets.values().filter_map(|market| {
+            let terms = &market.observation.as_ref()?.terms;
+            Some((terms.ask?.unit_centimes, terms.unit.as_str()))
+        });
+        self.market_price_range = prices.next().map(|(first, unit)| {
+            let (lowest, highest) = prices.fold((first, first), |(lowest, highest), (price, _)| {
+                (lowest.min(price), highest.max(price))
+            });
+            MarketPriceRange { lowest, highest, unit: unit.to_owned() }
+        });
         if let Some(previous) = previous.filter(|_| self.commodity_id() == commodity) {
             for (&id, market) in markets {
                 if previous.get(&id) != Some(market) {
@@ -227,7 +306,10 @@ impl AdminStateTable {
                 _ => false,
             },
         };
-        if state.market_id.as_deref() == market.map(|market| market.market_id.as_str()) && same_commodity {
+        let observation = market.and_then(|market| market.observation.as_ref());
+        if state.market_id.as_deref() == market.map(|market| market.market_id.as_str())
+            && same_commodity && state.market_observation.as_ref() == observation
+        {
             return;
         }
 
@@ -236,6 +318,7 @@ impl AdminStateTable {
         state.commodity = market.map(|market| market.commodity.clone()).unwrap_or_else(|| {
             commodity.map_or(CommodityState::Unselected, |id| CommodityState::NoCoverage { commodity_id: id.to_owned() })
         });
+        state.market_observation = observation.cloned();
     }
 }
 
@@ -250,6 +333,28 @@ impl CommodityState {
 }
 
 impl AdminState {
+    pub fn market_display(&self) -> MarketDisplay {
+        if matches!(self.commodity, CommodityState::Unselected) {
+            return MarketDisplay::Unselected;
+        }
+        if self.market_id.is_none() {
+            return MarketDisplay::NoAssociation;
+        }
+        if let Some(observation) = &self.market_observation {
+            if let Some(quote) = observation.terms.ask {
+                return MarketDisplay::Ask(quote.unit_centimes);
+            }
+            if observation.terms.bid.is_some() {
+                return MarketDisplay::BidOnly;
+            }
+        }
+        match self.commodity {
+            CommodityState::Quoted { .. } => MarketDisplay::ReferenceOnly,
+            CommodityState::NoCoverage { .. } => MarketDisplay::NoCommodity,
+            _ => MarketDisplay::NoQuote,
+        }
+    }
+
     fn valid_references(&self) -> bool {
         [
             &self.legal_polity_id,
@@ -342,6 +447,7 @@ mod tests {
             Arc::new(MarketStatus {
                 market_id: "market:test".into(),
                 commodity: quoted.clone(),
+                observation: None,
             }),
         )]);
         table.update_markets(Some("bread"), None, &markets);
@@ -352,7 +458,7 @@ mod tests {
         let no_quote = CommodityState::NoQuote { commodity_id: "bread".into() };
         let updated = BTreeMap::from([(
             id,
-            Arc::new(MarketStatus { market_id: "market:test".into(), commodity: no_quote.clone() }),
+            Arc::new(MarketStatus { market_id: "market:test".into(), commodity: no_quote.clone(), observation: None }),
         )]);
         table.update_markets(Some("bread"), Some(&markets), &updated);
         assert_eq!(table.get(id).unwrap().commodity, no_quote);

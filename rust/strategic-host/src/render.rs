@@ -9,12 +9,15 @@ use crate::state::{ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES};
 use crate::world::{AdministrativeIdDomain, AdministrativePixel, PoliticalIds};
 use bytemuck::{Pod,Zeroable};
 use std::collections::{HashMap, HashSet};
-use std::{fs::File,io,path::{Path,PathBuf},sync::{atomic::{AtomicBool, Ordering}, Arc},time::{Duration,Instant}};
+use std::{fs::File,io,ops::Range,path::{Path,PathBuf},sync::{atomic::{AtomicBool, Ordering}, Arc},time::{Duration,Instant}};
 use wgpu::util::DeviceExt;
 use winit::window::Window;
 use wwo_map_lab::military_grid::{MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M, MAX_GRID_LATITUDE_DEGREES};
 
 const OWNER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Uint;
+const FLAG_POSE_ROW_BYTES: usize = std::mem::size_of::<FlagUniform>();
+const FLAG_POSE_TEXEL_BYTES: u32 = 16;
+const MAX_DIRECT_PALETTE_WRITES: usize = 8;
 
 #[repr(C)]
 #[derive(Clone,Copy,Pod,Zeroable)]
@@ -388,6 +391,9 @@ pub struct Renderer {
     pages:wgpu::BindGroupLayout,
     palette:wgpu::Buffer,
     flag_poses:wgpu::Texture,
+    uploaded_palette: Vec<u8>,
+    pending_palette: Option<Vec<u8>>,
+    uploaded_flag_poses: Vec<u8>,
     fallback:[wgpu::TextureView;3],
     globe:wgpu::RenderPipeline,
     terrain:Option<Terrain>,
@@ -1333,9 +1339,37 @@ fn offscreen_texture(device:&wgpu::Device,[width,height]:[u32;2])->wgpu::Texture
 fn write_texture(queue:&wgpu::Queue,tex:&wgpu::Texture,[w,h,layers]:[u32;3],channels:u32,bytes:&[u8]) {
     write_texture_mip(queue,tex,[w,h,layers],channels,bytes,0);
 }
-fn write_texture_mip(queue:&wgpu::Queue,tex:&wgpu::Texture,[w,h,layers]:[u32;3],channels:u32,bytes:&[u8],level:u32) {
-    queue.write_texture(wgpu::TexelCopyTextureInfo {texture:tex,mip_level:level,origin:wgpu::Origin3d::ZERO,aspect:wgpu::TextureAspect::All},
+fn write_texture_mip(queue:&wgpu::Queue,tex:&wgpu::Texture,size:[u32;3],channels:u32,bytes:&[u8],level:u32) {
+    write_texture_region(queue, tex, size, channels, bytes, level, wgpu::Origin3d::ZERO);
+}
+fn write_texture_region(queue: &wgpu::Queue, tex: &wgpu::Texture, [w, h, layers]: [u32; 3],
+                        channels: u32, bytes: &[u8], level: u32, origin: wgpu::Origin3d) {
+    queue.write_texture(wgpu::TexelCopyTextureInfo {texture:tex,mip_level:level,origin,aspect:wgpu::TextureAspect::All},
         bytes,wgpu::TexelCopyBufferLayout {offset:0,bytes_per_row:Some(w*channels),rows_per_image:Some(h)},extent([w,h,layers]));
+}
+
+fn changed_ranges<const UNIT: usize>(previous: &[u8], bytes: &[u8],
+                                     mut changed: impl FnMut(Range<usize>)) -> bool {
+    debug_assert_eq!(bytes.len() % UNIT, 0);
+    if previous == bytes { return false; }
+    if previous.len() != bytes.len() {
+        if !bytes.is_empty() { changed(0..bytes.len()); }
+        return true;
+    }
+
+    let mut start = None;
+    for (index, (old, new)) in previous.chunks_exact(UNIT).zip(bytes.chunks_exact(UNIT)).enumerate() {
+        let offset = index * UNIT;
+        if old != new {
+            start.get_or_insert(offset);
+        } else if let Some(first) = start.take() {
+            changed(first..offset);
+        }
+    }
+    if let Some(first) = start {
+        changed(first..bytes.len());
+    }
+    true
 }
 
 pub struct CloseSample {
@@ -1581,7 +1615,8 @@ impl Renderer {
         let scenario=create_texture(&device,scenario_size,wgpu::TextureFormat::Rgba8Unorm);
         write_texture(&queue,&scenario,scenario_size,4,if layout_bytes.is_empty(){&[0;8]}else{layout_bytes});
         let scenario=scenario.create_view(&wgpu::TextureViewDescriptor{dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()});
-        let flag_poses=create_texture(&device,[15,256,1],wgpu::TextureFormat::Rgba32Float);
+        let flag_pose_width=FLAG_POSE_ROW_BYTES as u32 / FLAG_POSE_TEXEL_BYTES;
+        let flag_poses=create_texture(&device,[flag_pose_width,256,1],wgpu::TextureFormat::Rgba32Float);
         let flag_pose_view=flag_poses.create_view(&Default::default());
         let flag_texture=create_texture(&device,[flags.size[0],flags.size[1],1],wgpu::TextureFormat::Rgba8Unorm);
         write_texture(&queue,&flag_texture,[flags.size[0],flags.size[1],1],4,&flags.pixels);
@@ -1686,6 +1721,7 @@ impl Renderer {
         Ok(Self{target,device,queue,gpu:format!("{} {:?}",info.name,info.backend),
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
                 frame_acquire_ms:0.,view,globals,pages,palette,flag_poses,fallback,
+                uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
                 globe,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
                 solid,text,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,menu_art,
                 prologue_art,prologue_texture,prologue_scene:None,prologue_paper,opening_cloud,
@@ -2042,9 +2078,51 @@ impl Renderer {
             surface.configure(&self.device,config);
         }
     }
-    pub fn set_politics(&self,bytes:&[u8],flags:&[FlagUniform;256]) {
-        self.queue.write_buffer(&self.palette,0,bytes);
-        write_texture(&self.queue,&self.flag_poses,[15,256,1],16,bytemuck::cast_slice(flags));
+    pub fn set_politics(&mut self, palette: Vec<u8>, flags: &[FlagUniform; 256]) {
+        self.pending_palette = Some(palette);
+        let flag_bytes = bytemuck::cast_slice(flags);
+        let updated = changed_ranges::<FLAG_POSE_ROW_BYTES>(&self.uploaded_flag_poses, flag_bytes, |range| {
+            let width = self.flag_poses.width();
+            let height = (range.len() / FLAG_POSE_ROW_BYTES) as u32;
+            let y = (range.start / FLAG_POSE_ROW_BYTES) as u32;
+            write_texture_region(&self.queue, &self.flag_poses, [width, height, 1],
+                FLAG_POSE_TEXEL_BYTES, &flag_bytes[range], 0, wgpu::Origin3d { x: 0, y, z: 0 });
+        });
+        if updated {
+            self.uploaded_flag_poses.clear();
+            self.uploaded_flag_poses.extend_from_slice(flag_bytes);
+        }
+    }
+
+    fn upload_palette(&mut self, encoder: &mut wgpu::CommandEncoder) {
+        let Some(bytes) = self.pending_palette.take() else { return; };
+        let mut ranges = Vec::new();
+        changed_ranges::<{ wgpu::COPY_BUFFER_ALIGNMENT as usize }>(&self.uploaded_palette, &bytes, |range| {
+            ranges.push(range);
+        });
+        if ranges.len() <= MAX_DIRECT_PALETTE_WRITES {
+            for range in ranges {
+                self.queue.write_buffer(&self.palette, range.start as u64, &bytes[range]);
+            }
+        } else {
+            // A queue write allocates staging per range. Pack sparse changes into one copy source.
+            let mut data = Vec::with_capacity(ranges.iter().map(|range| range.len()).sum());
+            for range in &ranges {
+                data.extend_from_slice(&bytes[range.clone()]);
+            }
+            let staging = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Map palette updates"),
+                contents: &data,
+                usage: wgpu::BufferUsages::COPY_SRC,
+            });
+            let mut offset = 0;
+            for range in ranges {
+                let size = range.len() as u64;
+                encoder.copy_buffer_to_buffer(&staging, offset, &self.palette, range.start as u64, size);
+                offset += size;
+            }
+        }
+        self.uploaded_palette = bytes;
     }
     pub fn upload(&self,tile:&Tile,pixels:Pixels)->io::Result<Page> {
         let domain = pixels.ids.admin_domain;
@@ -2177,6 +2255,8 @@ impl Renderer {
         };
         if battle.is_none() {self.prepare_landscape(camera,size,landscape_enabled,now,seconds);}
         self.maintain_city_gpu(now);
+        let mut encoder=self.device.create_command_encoder(&Default::default());
+        if battle.is_none() { self.upload_palette(&mut encoder); }
         let submitted = self.models.city_submitted.iter().map(|batch|batch.budget_bytes).sum::<u64>();
         let resident = self.models.residents.iter().filter(|(key,_)|key.is_city()).map(|(_,model)|model.gpu_bytes()).sum::<u64>();
         let used = submitted + resident + self.models.city_uniforms.size() + self.survey_stencil.bytes()
@@ -2244,7 +2324,6 @@ impl Renderer {
         let layers=||meshes.iter().chain(fade.into_iter().flatten());
         for ((mesh,_),draw) in layers().zip(self.meshes.iter_mut()) {draw.upload(&self.device,&self.queue,mesh);}
         let image=texture.create_view(&Default::default());
-        let mut encoder=self.device.create_command_encoder(&Default::default());
         let gpu_slot = timing_frame.and_then(|frame| {
             let timer = self.frame_timer.as_mut()?;
             timer.collect(&self.device, &self.queue, false);

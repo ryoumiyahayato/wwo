@@ -198,11 +198,10 @@ impl Host {
             self.dirty=true;return;
         }
         if self.hud.menu.modal() && !matches!(&key,Key::Named(NamedKey::Escape)){return;}
-        if key == Key::Named(NamedKey::Enter) && self.military_grid_active() {
-            if let Some(selection) = self.visible_military_selection() {
-                self.show_military_selection(selection);
-                return;
-            }
+        if key == Key::Named(NamedKey::Enter) && self.visible_military_selection().is_some() {
+            self.feedback.clear();
+            self.dirty = true;
+            return;
         }
         if matches!(&key, Key::Character(value) if value == "]")
             && self.debug && self.hud.page == HudPage::Map && self.hud.menu == HudMenu::None && self.country.is_none()
@@ -347,7 +346,7 @@ impl Host {
             self.population_debug=None;
             self.transport_scene = None;
             self.select_transport(None);
-            self.military_cell=None;
+            self.military_pick=None;
             self.battle_terrain = None;
             if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
             if connected && self.lobby_page == lobby::Page::Prologue {

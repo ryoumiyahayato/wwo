@@ -55,6 +55,7 @@ pub struct Ui<'a> {
     pub admin:&'a str,
     pub selected_admin_status:Option<&'a str>,
     pub selected_admin_state:Option<&'a crate::administrative::AdminState>,
+    pub selected_admin_market:&'a [String],
     pub details:bool,
     pub country:Option<CountryPanel>,
     pub search:Option<&'a str>,
@@ -299,7 +300,8 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             .map_or(&[][..], |host| host.regimental_opening_stations(&world.places[index].id)),
         _ => &[],
     };
-    let detail_height = 294. + 56. * opening_stations.len().saturating_sub(1) as f32;
+    let detail_height = 294. + 56. * opening_stations.len().saturating_sub(1) as f32
+        + 28. * ui.selected_admin_market.len() as f32;
     if ui.details {occupied.push([w/2.-252.,105.,504.,detail_height]);}
     if let Some(country)=ui.country {occupied.push(country.rect(ui.size));}
     if let Some(detail)=ui.transport_detail {occupied.push(detail.rect(ui.size,ui.formal.hud.transport_detail_expanded));}
@@ -447,9 +449,12 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                                         details.push(format!("{}  {commodity_id}", skin.choose("商品", "Commodity"))),
                                     CommodityState::Quoted { commodity_id, quote_ref } => {
                                         details.push(format!("{}  {commodity_id}", skin.choose("商品", "Commodity")));
-                                        details.push(format!("{}  {quote_ref}", skin.choose("报价记录", "Quote record")));
+                                        if state.market_observation.is_none() {
+                                            details.push(format!("{}  {quote_ref}", skin.choose("报价记录", "Quote record")));
+                                        }
                                     }
                                 }
+                                details.extend_from_slice(ui.selected_admin_market);
                             }
                             if let Some(status) = ui.selected_admin_status { details.push(status.to_owned()); }
                         }
@@ -485,7 +490,9 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     }
     let mut debug_right=145.;
     if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some()) {
-        let width=(skin.width(ui.econ_label,0)+25.).clamp(219.,374.);
+        let width=ui.econ_legend.iter().fold(skin.width(ui.econ_label,0)+25., |width, (label,_)| {
+            width.max(skin.width(label,0)+46.)
+        }).clamp(219.,374.);
         let x=w-width-17.;
         let lines=ui.econ_legend.len();
         let extra=if ui.resources.is_some(){28.}else{0.};
