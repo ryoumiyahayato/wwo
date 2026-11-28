@@ -926,7 +926,7 @@ impl ApplicationHandler<HostEvent> for Host {
         } else if self.config.terrain_review && self.renderer.is_some() {
             let pending=self.dirty||fading||(self.trial.timing&&!self.trial.passive_timing);
             let due=now.saturating_duration_since(self.last_present)>=Duration::from_millis(33);
-            if (pending&&due)||self.trial.terrain_capture.is_some() {
+            if (pending&&due)||!self.trial.captures.is_empty() {
                 if let Err(error)=self.draw(){self.fatal_error=Some(error.to_string());event_loop.exit();}
             }
         }

@@ -926,8 +926,8 @@ impl Host {
             renderer.set_politics(&self.state.palette(&self.world,&date,&self.visuals,&self.employment),&self.visuals.uniforms(&date));self.last_palette=Some(palette_version);
         }
         let player_capture=self.screenshot.is_some();
-        let capture=self.screenshot.as_ref().or_else(||self.trial.captures.first())
-            .or_else(||self.trial.terrain_capture.as_ref().map(|(_,path)|path)).map(PathBuf::as_path);
+        let capture=self.screenshot.as_ref().or_else(||self.trial.captures.front().map(|request|&request.png))
+            .map(PathBuf::as_path);
         let mut redraw=false;
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
@@ -947,15 +947,14 @@ impl Host {
                 if let Some(window)=&self.window{window.set_title(&format!("{} | {status}",crate::build_identity::window_title()));}
                 self.screenshot_status=Some((presented,status));redraw=true;
             }
-            else if capture.is_some(){
-                result?;
-                if let Some((id,png))=self.trial.terrain_capture.take() {
+            else if let Some(request)=self.trial.captures.pop_front() {
+                let (id,extra)=request.response(result,||{
                     let samples=renderer.terrain_frame_samples(&self.camera,self.size);
                     let city_pages=pages.iter().filter(|(_,tile,_,_)|tile.city).map(|(_,tile,_,alpha)|
                         serde_json::json!({"path":tile.path,"core":tile.core,"opacity":alpha})).collect::<Vec<_>>();
-                    let extra=serde_json::json!({"png":png,"terrain_samples":samples,"city_pages":city_pages});
-                    self.write_observation(&id,extra)?;
-                } else {self.trial.captures.remove(0);}
+                    serde_json::json!({"terrain_samples":samples,"city_pages":city_pages})
+                });
+                let _=self.write_observation(&id,extra);
             }
             else if self.trial.timing {
                 let city_query = self.city_models.as_mut().map(crate::city_models::Catalogue::view_query);
@@ -969,11 +968,16 @@ impl Host {
                 if dt>=1.{self.perf.rate=f64::from(self.perf_frames)/dt;self.perf_frames=0;self.perf_at=presented;}
             }
         }
-        self.dirty=redraw || self.screenshot.is_some() || !self.trial.captures.is_empty() || self.trial.terrain_capture.is_some();
+        self.dirty=redraw || self.screenshot.is_some() || !self.trial.captures.is_empty();
         Ok(())
     }
 
     fn draw_battle(&mut self, now: Instant) -> io::Result<()> {
+        if self.trial.captures.front().is_some_and(|request|request.terrain_samples) {
+            let request=self.trial.captures.pop_front().unwrap();
+            let _=self.write_observation(&request.id,serde_json::json!({"error":"Terrain sample capture requires the map view"}));
+            return Ok(());
+        }
         #[cfg(windows)]
         let fixture = self.config.native.as_ref().and_then(native_start::NativeSession::active_world)
             .and_then(|world| world.land_battle_record());
@@ -990,7 +994,8 @@ impl Host {
             self.debug.then_some(self.perf.rate), self.state.session.as_ref());
         let map_view = View::new(&self.camera, self.size);
         let battle_frame = render::BattleFrame { view: &view.camera, state: &fixture.battle, terrain };
-        let capture=self.screenshot.as_ref().or_else(||self.trial.captures.first()).map(PathBuf::as_path);
+        let capture=self.screenshot.as_ref().or_else(||self.trial.captures.front().map(|request|&request.png))
+            .map(PathBuf::as_path);
         let has_capture=capture.is_some();
         let timing_frame=self.trial.timing_frame(has_capture);
         if let Some(result) = renderer.render(&map_view, self.base.as_ref().unwrap(), &[], &meshes, None,
@@ -1009,9 +1014,9 @@ impl Host {
                 };
                 if let Some(window) = &self.window { window.set_title(&format!("{} | {status}",crate::build_identity::window_title())); }
                 self.screenshot_status = Some((presented, status));
-            } else if has_capture {
-                result?;
-                self.trial.captures.remove(0);
+            } else if let Some(request)=self.trial.captures.pop_front() {
+                let (id,extra)=request.response(result,||serde_json::json!({}));
+                let _=self.write_observation(&id,extra);
             }
             if self.debug {
                 self.perf.cpu_ms = ms(now);

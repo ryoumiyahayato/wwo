@@ -290,6 +290,7 @@ class Observer:
         requests = set()
         sent = float('-inf')
         deadline = time.monotonic() + timeout
+        refresh = refresh and action != 'capture'
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
                 raise RuntimeError(f'Rust observer stopped, see {self.log.name}')
@@ -304,6 +305,9 @@ class Observer:
             except (OSError, ValueError):
                 response = {}
             if response.get('id') in requests:
+                extra = response.get('extra')
+                if isinstance(extra, dict) and 'error' in extra:
+                    raise RuntimeError(f'Rust observer {action} failed: {extra["error"]}')
                 window = response['state']['window']
                 if window['offscreen'] == self.play or (not self.foreground and window['focused']):
                     raise RuntimeError('Observer render mode or window focus changed')

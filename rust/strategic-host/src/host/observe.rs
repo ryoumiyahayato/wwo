@@ -7,12 +7,13 @@ use crate::{
 #[cfg(windows)]
 use crate::desktop_start;
 use serde::Deserialize;
-use std::{fs, io, path::PathBuf, time::{Instant, SystemTime}};
+use std::{collections::VecDeque, fs, io, path::PathBuf, time::{Instant, SystemTime}};
 use winit::{event_loop::ActiveEventLoop, keyboard::{Key, NamedKey}};
 
 #[derive(Default)]
 pub(super) struct Trial {
-    pub(super) last:String,pub(super) timing:bool,pub(super) passive_timing:bool,pub(super) times:Vec<f64>,pub(super) previous:Option<Instant>,pub(super) captures:Vec<PathBuf>,pub(super) first:Option<f64>,pub(super) loads:Vec<(String,f64)>,
+    pub(super) last:String,pub(super) timing:bool,pub(super) passive_timing:bool,pub(super) times:Vec<f64>,pub(super) previous:Option<Instant>,pub(super) first:Option<f64>,pub(super) loads:Vec<(String,f64)>,
+    pub(super) captures:VecDeque<ObservationCapture>,
     pub(super) terrain_decodes:Vec<f64>,
     pub(super) profile_frames:bool,
     pub(super) tick_time:std::time::Duration,
@@ -24,9 +25,30 @@ pub(super) struct Trial {
     pub(super) battle_openings:Vec<BattleOpeningTiming>,
     pub(super) movement:Option<([f64;2],[f64;2],u32,u32)>,
     pub(super) window_position:Option<winit::dpi::PhysicalPosition<i32>>,
-    pub(super) terrain_capture:Option<(String,PathBuf)>,
     pub(super) hide_landscape_models:bool,
     pub(super) road_layer:u32,
+}
+
+pub(super) struct ObservationCapture {
+    pub(super) id: String,
+    pub(super) png: PathBuf,
+    pub(super) terrain_samples: bool,
+}
+
+impl ObservationCapture {
+    pub(super) fn response(self, result: io::Result<()>, terrain: impl FnOnce() -> serde_json::Value)
+        -> (String, serde_json::Value)
+    {
+        let extra = match result {
+            Ok(()) => {
+                let mut extra = if self.terrain_samples { terrain() } else { serde_json::json!({}) };
+                extra["png"] = serde_json::json!(self.png);
+                extra
+            }
+            Err(error) => serde_json::json!({"error":format!("{}: {error}", self.png.display())}),
+        };
+        (self.id, extra)
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -397,15 +419,17 @@ impl Host {
             "key"=>self.key(match input.value.as_str() {"Escape"=>Key::Named(NamedKey::Escape),"Space"|"space"=>Key::Named(NamedKey::Space),"Enter"=>Key::Named(NamedKey::Enter),"Home"=>Key::Named(NamedKey::Home),"Delete"=>Key::Named(NamedKey::Delete),"Backspace"=>Key::Named(NamedKey::Backspace),"ArrowUp"=>Key::Named(NamedKey::ArrowUp),"ArrowDown"=>Key::Named(NamedKey::ArrowDown),"ArrowLeft"=>Key::Named(NamedKey::ArrowLeft),"ArrowRight"=>Key::Named(NamedKey::ArrowRight),"PageUp"=>Key::Named(NamedKey::PageUp),"PageDown"=>Key::Named(NamedKey::PageDown),"F1"=>Key::Named(NamedKey::F1),"F2"=>Key::Named(NamedKey::F2),"F3"=>Key::Named(NamedKey::F3),"F4"=>Key::Named(NamedKey::F4),"F5"=>Key::Named(NamedKey::F5),"F6"=>Key::Named(NamedKey::F6),"F7"=>Key::Named(NamedKey::F7),"F8"=>Key::Named(NamedKey::F8),"F9"=>Key::Named(NamedKey::F9),"F10"=>Key::Named(NamedKey::F10),"F11"=>Key::Named(NamedKey::F11),"Tab"=>Key::Named(NamedKey::Tab),_=>Key::Character(input.value.into())}),
             "home"=>self.action(Action::Home),
             "north"=>{self.camera.north_up();self.dirty=true;}
-            "capture" if !input.label.is_empty() && input.label.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-')=>{
-                let screenshot=path.with_file_name(format!("{}.png",input.label));
-                if self.config.terrain_review || input.value=="terrain-samples" {
-                    self.trial.terrain_capture=Some((input.id,screenshot));
+            "capture"=>{
+                if input.label.is_empty() || !input.label.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-') {
+                    extra=serde_json::json!({"error":"Invalid capture label"});
+                } else {
+                    self.trial.captures.push_back(ObservationCapture {
+                        id:input.id,png:path.with_file_name(format!("{}.png",input.label)),
+                        terrain_samples:self.config.terrain_review || input.value=="terrain-samples",
+                    });
                     self.dirty=true;
                     return;
                 }
-                self.trial.captures.push(screenshot.clone());
-                extra=serde_json::json!({"png":screenshot});self.dirty=true;
             }
             "terrain-samples"=>{
                 extra=self.renderer.as_ref().and_then(|r|r.terrain_frame_samples(&self.camera,self.size))
