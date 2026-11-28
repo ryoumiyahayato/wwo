@@ -59,6 +59,14 @@ cargo build --release --locked --manifest-path rust/strategic-host/Cargo.toml --
 2. 将 `issue299-batch8-city-runtime-delta.zip`（54,569,521 字节）解到同一 `data/`。覆盖 `city-models/catalogue.json`，保留底包中的文件。合并目录继续引用 R9 及其底包中的页和规划文件。[第八批运行增量](https://github.com/ryoumiyahayato/wwo/releases/assets/805527447)
 3. 用 `wwo-map-lab.exe --play --data <已恢复的 data 目录>` 启动。
 
+### #300 第九批城市资源
+
+本批使用 `1900-opening-v1` 冻结名录的第九批 163 城。R11 程序页共有 6,265 个 WCB 分片和 3,187,829 条建筑放置记录。合并目录覆盖冻结名录的 300 城。
+
+1. 按 [#299 第八批城市资源](#299-第八批城市资源) 将 R10 安装到独立 `data/`。
+2. 将 `issue300-batch9-city-runtime-delta.zip`（39,204,559 字节）解到同一 `data/`。覆盖 `city-models/catalogue.json`，保留底包中的文件。合并目录继续引用 R10 及其底包中的页和规划文件。[第九批运行增量](https://github.com/ryoumiyahayato/wwo/releases/assets/805548932)
+3. 用 `wwo-map-lab.exe --play --data <已恢复的 data 目录>` 启动。
+
 ## 恢复 R68 源码
 
 在现有仓库旁恢复归档工作树。
