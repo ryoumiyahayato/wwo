@@ -92,6 +92,11 @@ pub struct LandBattleControls {
     pub fire_once: bool,
 }
 
+pub(crate) enum LandBattleActivity {
+    Fired([f32; 2]),
+    Impact([f32; 2]),
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LandForceReport {
     pub operational: usize,
@@ -208,14 +213,25 @@ impl LandBattle {
         self.validate()
     }
 
+    #[cfg(test)]
     pub(crate) fn advance_steps(
-        &mut self, steps: u64, terrain: &BattlefieldTerrain, mut controls: LandBattleControls,
+        &mut self, steps: u64, terrain: &BattlefieldTerrain, controls: LandBattleControls,
+    ) -> LandBattleControls {
+        self.advance_reporting(steps, terrain, controls, |_| {})
+    }
+
+    pub(crate) fn advance_reporting(
+        &mut self,
+        steps: u64,
+        terrain: &BattlefieldTerrain,
+        mut controls: LandBattleControls,
+        mut activity: impl FnMut(LandBattleActivity),
     ) -> LandBattleControls {
         let fire_source = controls.fire_once.then(|| self.selected_ammunition()).flatten();
         for _ in 0..steps {
             if self.outcome.is_some() { break; }
             self.elapsed_steps += 1;
-            self.step(terrain, controls);
+            self.step(terrain, controls, &mut activity);
             if controls.fire_once && (fire_source.is_none() || fire_source != self.selected_ammunition()) {
                 controls.fire_once = false;
             }
@@ -306,7 +322,10 @@ impl LandBattle {
         }
     }
 
-    fn step(&mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls) {
+    fn step(
+        &mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls,
+        activity: &mut impl FnMut(LandBattleActivity),
+    ) {
         let mut orders = [UnitOrder::default(); UNIT_COUNT];
         for (index, unit) in self
             .units
@@ -322,14 +341,16 @@ impl LandBattle {
                 continue;
             }
             moved |= self.move_unit(index, order, terrain);
-            self.fire(index, order, terrain);
+            if self.fire(index, order, terrain) {
+                activity(LandBattleActivity::Fired(self.units[index].position));
+            }
         }
         self.idle_steps = if moved || !self.projectiles.is_empty() {
             0
         } else {
             self.idle_steps + 1
         };
-        self.update_projectiles(terrain);
+        self.update_projectiles(terrain, activity);
         if self.selected_unit().is_none() {
             self.select_next();
         }
@@ -458,20 +479,20 @@ impl LandBattle {
         unit.position != position.to_array()
     }
 
-    fn fire(&mut self, index: usize, order: UnitOrder, terrain: &BattlefieldTerrain) {
+    fn fire(&mut self, index: usize, order: UnitOrder, terrain: &BattlefieldTerrain) -> bool {
         let unit = &mut self.units[index];
         if !order.fire || unit.ammo == 0 || unit.reload > 0.0 {
-            return;
+            return false;
         }
         if order
             .aim_heading
             .is_some_and(|aim| wrap(aim - unit.turret_heading).abs() > 0.025)
         {
-            return;
+            return false;
         }
         let position = Vec2::from_array(unit.position);
         let Some(y) = height(terrain, position) else {
-            return;
+            return false;
         };
         let horizontal = direction(unit.turret_heading);
         let slope = order
@@ -492,9 +513,12 @@ impl LandBattle {
             velocity: velocity.to_array(),
             remaining: SHOT_DURATION,
         });
+        true
     }
 
-    fn update_projectiles(&mut self, terrain: &BattlefieldTerrain) {
+    fn update_projectiles(
+        &mut self, terrain: &BattlefieldTerrain, activity: &mut impl FnMut(LandBattleActivity),
+    ) {
         let units = &mut self.units;
         self.projectiles.retain_mut(|shot| {
             let from = Vec3::from_array(shot.position);
@@ -517,7 +541,9 @@ impl LandBattle {
                         .map(|hit| (index, hit))
                 })
                 .min_by(|left, right| left.1.total_cmp(&right.1));
-            if let Some((index, _)) = target {
+            if let Some((index, impact)) = target {
+                let point = from.lerp(to, impact);
+                activity(LandBattleActivity::Impact([point.x, point.z]));
                 let target = &mut units[index];
                 if target.team != shot.team {
                     target.health = target.health.saturating_sub(HIT_DAMAGE);
@@ -527,6 +553,10 @@ impl LandBattle {
                     units[shot.source.0 as usize - 1].hits += 1;
                 }
                 return false;
+            }
+            if obstruction <= 1.0 {
+                let point = from.lerp(to, obstruction);
+                activity(LandBattleActivity::Impact([point.x, point.z]));
             }
             shot.previous_position = shot.position;
             shot.position = to.to_array();
@@ -671,7 +701,7 @@ mod tests {
         let (mut battle, terrain) = battle_with_projectile();
         battle.units[1].position = [0., 3.];
 
-        battle.update_projectiles(&terrain);
+        battle.update_projectiles(&terrain, &mut |_| {});
 
         assert_eq!(battle.units[1].health, HEALTH);
         assert_eq!(battle.units[0].hits, 0);
@@ -684,7 +714,7 @@ mod tests {
         battle.units[1].position = [0., 3.];
         battle.units[UNIT_COUNT / 2].position = [0., 8.];
 
-        battle.update_projectiles(&terrain);
+        battle.update_projectiles(&terrain, &mut |_| {});
 
         assert_eq!(battle.units[1].health, HEALTH);
         assert_eq!(battle.units[UNIT_COUNT / 2].health, HEALTH);
@@ -697,11 +727,17 @@ mod tests {
         let (mut battle, terrain) = battle_with_projectile();
         battle.units[UNIT_COUNT / 2].position = [0., 8.];
 
-        battle.update_projectiles(&terrain);
+        let mut impacts = Vec::new();
+        battle.update_projectiles(&terrain, &mut |event| {
+            if let LandBattleActivity::Impact(point) = event { impacts.push(point); }
+        });
 
         assert_eq!(battle.units[UNIT_COUNT / 2].health, HEALTH - HIT_DAMAGE);
         assert_eq!(battle.units[0].hits, 1);
         assert!(battle.projectiles.is_empty());
+        assert_eq!(impacts.len(), 1);
+        assert_eq!(impacts[0][0], 0.);
+        assert!((5.0..7.25).contains(&impacts[0][1]));
     }
 
     #[test]

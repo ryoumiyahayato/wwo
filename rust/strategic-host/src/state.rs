@@ -190,9 +190,9 @@ impl State {
                     let slot = self.government_display.get(org).and_then(|id| polity_slots.get(id)).copied().unwrap_or(0);
                     (slot, key)
                 });
-            let occupation = match state.map(|row| row.occupation) {
-                Some(Occupation::Unoccupied) => 1,
-                Some(Occupation::Occupied) => 2,
+            let occupation = match state {
+                Some(row) if row.contested || row.occupation == Occupation::Occupied => 2,
+                Some(row) if row.occupation == Occupation::Unoccupied => 1,
                 _ => 0,
             };
             let commodity = state.map_or(ADMIN_MARKET_STATUS[0].0, |row| administrative_market_color(&self.admin_state, row));
