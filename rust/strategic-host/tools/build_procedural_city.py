@@ -5,14 +5,17 @@ from functools import cache
 from pathlib import Path
 
 import shapely
+from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, box, mapping, shape
 
-from build_city_models import read, roster_city, transform, transforms, wcb_metre_scales
+from build_city_models import read, rectangle, roster_city, transform, transforms, wcb_metre_scales
 
 
 ROOT = Path(__file__).resolve().parents[3]
 BINDINGS = ROOT / "data/world_map/historical/city_landscape_1900/procedural-inputs.json"
 CIVILIAN_TRANSPORT = BINDINGS.with_name("civilian-transport.json")
+PROTECTED_PLACES = BINDINGS.with_name("protected-places.json")
+RENDER_SHARDS = ROOT / "data/local"
 KIT_FILE = ROOT / "assets/settlements/city-kits-1900.json"
 DATE = "1900-01-01"
 RELIEF_SPACING = 610.0
@@ -52,6 +55,50 @@ def apply_residential_density(rows, anchor_latitude, density):
 
 def in_period(row):
     return row["valid_from"] <= DATE < row["valid_to"]
+
+
+@cache
+def protected_place_sources():
+    return read(PROTECTED_PLACES)
+
+
+@cache
+def protected_city_areas(city_id):
+    """Read the boundaries and model envelopes used by independent civilian scenery."""
+    areas = {}
+    source = protected_place_sources()["cities"].get(city_id, {})
+    for row in source.get("areas", []):
+        if not in_period(row):
+            continue
+        geometry = shape(row["geometry"])
+        if geometry.geom_type not in {"Polygon", "MultiPolygon"} or not geometry.is_valid or geometry.is_empty:
+            raise ValueError(f"Invalid protected area for {city_id}: {row['id']}")
+        areas[row["id"]] = geometry
+    for binding in source.get("models", []):
+        shard = read(RENDER_SHARDS / binding["shard"])
+        models = {model["id"]: model for model in shard["metadata"]["landmark_visuals"]}
+        model = models[binding["id"]]
+        if not in_period(model):
+            continue
+        anchor = model.get("display_lon_lat", model["geometry"]["coordinates"])
+        _, backward = transforms(anchor)
+        heading = model["model_heading_degrees"]
+        if "parts" in binding:
+            local = shapely.union_all([rectangle(*part["east_north_m"], 0., *part["width_depth_m"])
+                                       for part in binding["parts"]])
+        else:
+            dimensions = ([model["model_base_width_m"]] * 2 if binding.get("square_model_base")
+                          else model["model_footprint_m"])
+            local = rectangle(0., 0., 0., *dimensions)
+        geometry = transform(rotate(local, heading, origin=(0., 0.)), backward)
+        if not geometry.is_valid or geometry.is_empty:
+            raise ValueError(f"Invalid protected model footprint for {city_id}: {model['id']}")
+        areas[model["id"]] = geometry
+    return areas
+
+
+def clip_protected_area(geometry, exclusion):
+    return geometry.difference(exclusion) if exclusion.intersects(geometry) else geometry
 
 
 @cache
@@ -283,7 +330,7 @@ def civilian_street_access(port, streets, forward, backward, land, blocked, cell
 
 
 def build_city(city, terrain, transport_data):
-    kit, binding, anchors, landmarks, rail_corridors, civilian_ports = official_inputs(city, transport_data)
+    kit, binding, anchors, _, rail_corridors, civilian_ports = official_inputs(city, transport_data)
     forward, backward = transforms(city["point"])
     peer = forward.transform(*roster_city(binding["peer"])["point"]) if "peer" in binding else None
     formal_roads = [anchor for anchor in anchors if anchor["mode"] == "main_road"]
@@ -313,14 +360,14 @@ def build_city(city, terrain, transport_data):
     wet = box(-water_window, -water_window, water_window, water_window).difference(
         transform(shoreline_land, forward))
 
-    guards = {}
-    for landmark in landmarks:
-        if in_period(landmark) and landmark.get("model_footprint_m"):
-            point = landmark.get("display_lon_lat", landmark["geometry"]["coordinates"])
-            center = Point(*forward.transform(*point))
-            guards[landmark["id"]] = center.buffer(math.hypot(*landmark["model_footprint_m"]) / 2.0)
+    guards = {key: transform(geometry, forward) for key, geometry in protected_city_areas(city["city_id"]).items()}
     guarded = shapely.union_all(list(guards.values()))
     shapely.prepare(guarded)
+    protected_block_margin = guarded.buffer(ROAD_CLIP_MARGIN)
+    protected_street_margins = {width: guarded.buffer(width / 2 + ROAD_CLIP_MARGIN) for width in dry_streets}
+    shapely.prepare(protected_block_margin)
+    for margin in protected_street_margins.values():
+        shapely.prepare(margin)
 
     @cache
     def height(x, y):
@@ -368,8 +415,12 @@ def build_city(city, terrain, transport_data):
                 if block.is_empty:
                     continue
                 footprint = block.buffer(7.5)
-            if guarded.intersects(block):
-                continue
+            clipped = clip_protected_area(block, protected_block_margin)
+            if clipped is not block:
+                block = polygonal(clipped)
+                if block.is_empty:
+                    continue
+                footprint = block.buffer(7.5)
             slope = maximum_covered_grade(footprint, cell_grade)
             if slope > MAX_STREET_GRADE:
                 continue
@@ -390,7 +441,8 @@ def build_city(city, terrain, transport_data):
         line = LineString([street_point(first), street_point(second)])
         main_axis = first[1] == second[1] == 0
         full_width = line.buffer(width / 2, cap_style="flat")
-        pieces = [line] if land.covers(full_width) else shapely.get_parts(line.intersection(dry_streets[width]))
+        dry_line = line if land.covers(full_width) else line.intersection(dry_streets[width])
+        pieces = shapely.get_parts(clip_protected_area(dry_line, protected_street_margins[width]))
         segments = []
         for piece in pieces:
             if piece.geom_type != "LineString" or piece.length <= ROAD_CLIP_MARGIN:
@@ -422,7 +474,7 @@ def build_city(city, terrain, transport_data):
         usable_nodes = sorted(candidates, key=lambda point: (Point(point).distance(target), point))
         anchor_id = anchor.get("station_id", anchor.get("node_id"))
         own_guard = guards.get(anchor_id)
-        other_guards = shapely.union_all([guard for key, guard in guards.items() if key != anchor_id])
+        station_margin = own_guard.buffer(3.5 + ROAD_CLIP_MARGIN) if own_guard is not None else None
         anchor["access_status"] = "no_buildable_approach"
         for point in usable_nodes:
             node = Point(point)
@@ -432,13 +484,13 @@ def build_city(city, terrain, transport_data):
             approach = LineString([node, target])
             if approach.length > 3 * block_size:
                 break
-            if own_guard is not None:
-                approach = approach.difference(own_guard)
+            if station_margin is not None:
+                approach = clip_protected_area(approach, station_margin)
             if (approach.is_empty or approach.geom_type != "LineString"
                     or approach.distance(node) > GEOMETRY_TOLERANCE):
                 continue
             clearance = approach.buffer(3.5, cap_style="flat")
-            if (not land.covers(clearance) or other_guards.intersects(clearance)
+            if (not land.covers(clearance) or guarded.intersects(clearance)
                     or maximum_covered_grade(clearance, cell_grade) > MAX_STREET_GRADE):
                 continue
             access_clearance.append(clearance)
@@ -632,4 +684,6 @@ def build_city(city, terrain, transport_data):
         "reserves": reserve_metadata, "adjacent_city": binding.get("peer"),
         "method": "Simulated circa-1900 layout. Land comes from QWG. Grades use coarse QPK elevation.",
     }
+    if guards:
+        metadata["protected_place_ids"] = list(guards)
     return {"type": "FeatureCollection", "wwo": metadata, "features": features}, placements()

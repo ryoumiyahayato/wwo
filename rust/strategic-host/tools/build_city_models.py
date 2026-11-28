@@ -64,12 +64,13 @@ def roster_batch(batch, roster):
 
 
 def validate_batch_inputs(batch, city_ids, roster, transport_data):
-    from build_procedural_city import official_inputs
+    from build_procedural_city import official_inputs, protected_city_areas
 
     failures = []
     for city_id in city_ids:
         try:
             official_inputs(roster_city(city_id, roster), transport_data)
+            protected_city_areas(city_id)
         except (ValueError, OSError, KeyError) as error:
             failures.append(f"{city_id}: {error}")
     if failures:
@@ -308,14 +309,18 @@ def wcb_footprints(rows, anchor_latitude):
     return shapely.polygons(np.stack((x, y), axis=-1))
 
 
-def quantized_land_mask(rows, anchor_latitude, water):
+def quantized_land_mask(rows, anchor_latitude, water, protected=None):
     polygons = wcb_footprints(rows, anchor_latitude)
     land = water.land_geometry(shapely.total_bounds(polygons))
     shapely.prepare(land)
-    return shapely.covers(land, polygons)
+    allowed = shapely.covers(land, polygons)
+    if protected is not None and not protected.is_empty:
+        allowed &= ~shapely.intersects(protected, polygons)
+    return allowed
 
 
-def pack(output, key, source, attribution, rows, modern_format=False, *, water=None, residential_density=None):
+def pack(output, key, source, attribution, rows, modern_format=False, *, water=None, protected=None,
+         residential_density=None):
     if residential_density is not None:
         from build_procedural_city import apply_residential_density
 
@@ -338,7 +343,7 @@ def pack(output, key, source, attribution, rows, modern_format=False, *, water=N
                             round(width*10), round(depth*10), round(height*10), module, 0))
         anchor_latitude = (bounds[1] + bounds[3]) / 2
         if water is not None:
-            mask = quantized_land_mask(encoded, anchor_latitude, water)
+            mask = quantized_land_mask(encoded, anchor_latitude, water, protected)
             encoded = [row for row, dry in zip(encoded, mask, strict=True) if dry]
             records = [row for row, dry in zip(records, mask, strict=True) if dry]
         if residential_density is not None:
@@ -431,9 +436,8 @@ def layout_occupation(layout):
     return forward, backward, STRtree(occupied)
 
 
-def retain_legacy_page(source, stage, tile, occupation, revision):
-    forward, _, occupied = occupation
-    if not len(occupied):
+def retain_legacy_page(source, stage, tile, occupation, suffix, protected):
+    if occupation is None and protected.is_empty:
         return tile
     source_file = source / tile["file"]
     page = source_file.read_bytes()
@@ -450,10 +454,18 @@ def retain_legacy_page(source, stage, tile, occupation, revision):
     if isinstance(bounds, str):
         bounds = tuple(map(float, bounds.split()))
     latitude = (bounds[1] + bounds[3]) / 2
-    footprints = transform(wcb_footprints(list(RECORD.iter_unpack(records)), latitude), forward)
-    rows, candidates = occupied.query(footprints, predicate="intersects")
-    intersections = shapely.relate_pattern(footprints[rows], occupied.geometries[candidates], "T********")
-    removed = set(rows[intersections])
+    footprints = wcb_footprints(list(RECORD.iter_unpack(records)), latitude)
+    removed = set()
+    if not protected.is_empty:
+        candidates = np.flatnonzero(shapely.intersects(protected, footprints))
+        overlaps = shapely.relate_pattern(footprints[candidates], protected, "T********")
+        removed.update(candidates[overlaps])
+    if occupation is not None:
+        forward, _, occupied = occupation
+        footprints = transform(footprints, forward)
+        rows, candidates = occupied.query(footprints, predicate="intersects")
+        overlaps = shapely.relate_pattern(footprints[rows], occupied.geometries[candidates], "T********")
+        removed.update(rows[overlaps])
     if not removed:
         return tile
     if len(removed) == count:
@@ -461,7 +473,7 @@ def retain_legacy_page(source, stage, tile, occupation, revision):
     # Retain the original page frame, quantized bytes and relative row order.
     kept = b"".join(records[i:i + RECORD.size] for row, i in enumerate(range(0, size, RECORD.size))
                     if row not in removed)
-    filename = f"{source_file.stem}-handoff-r{revision}.wcb"
+    filename = f"{source_file.stem}-{suffix}.wcb"
     kept_count = count - len(removed)
     (stage / filename).write_bytes(header + struct.pack("<I", kept_count) + ZstdCompressor(level=5).compress(kept))
     return {**tile, "file": filename, "buildings": kept_count}
@@ -508,48 +520,65 @@ def retain_legacy_plan(source, stage, file, original_bounds, occupation, revisio
     return filename, bounds
 
 
-def handoff_legacy_cities(previous, updates, output, stage):
+def handoff_legacy_cities(previous, updates, output, stage, *, protect_existing=()):
+    from build_procedural_city import protected_city_areas, protected_place_sources
+
     owners = {(row["name"], row.get("id")): row["city_id"] for row in read(LEGACY_ORDINARY)}
+    existing = {city["id"]: city for city in previous if city.get("kit")}
     occupations = {}
+    protection = {}
     for city in previous:
         if city.get("id") in updates:
             continue
         owner = owners.get((city["name"], city.get("id"))) if not city.get("kit") else None
-        if owner not in updates:
+        if owner not in updates and owner not in protect_existing:
             yield city
             continue
-        city = {**city, "legacy_for": owner}
-        replacement = updates[owner]
+        updating = owner in updates
+        replacement = updates.get(owner) or existing.get(owner)
+        if owner not in protection:
+            boundary = shapely.union_all(list(protected_city_areas(owner).values()))
+            shapely.prepare(boundary)
+            protection[owner] = boundary
         if owner not in occupations:
-            occupations[owner] = layout_occupation(read(stage / replacement["plan"]))
+            plan_dir = stage if updating else output
+            occupations[owner] = layout_occupation(read(plan_dir / replacement["plan"])) if replacement else None
         occupation = occupations[owner]
-        if len(occupation[2]):
+        if updating and len(occupation[2]):
             replacement["replaces_survey_ink"] = True
         original = city.get("legacy_source")
         if original is None:
             original = {key: city[key] for key in ("tiles", "plan", "plan_bounds") if key in city}
-        revision = replacement["revision"]
+        suffix = (f"handoff-r{replacement['revision']}" if updating
+                  else f"protected-r{protected_place_sources()['revision']}")
         tiles = [retained for tile in original["tiles"]
-                 if (retained := retain_legacy_page(output, stage, tile, occupation, revision)) is not None]
-        city.update(legacy_source=original, tiles=tiles)
-        if original.get("plan"):
+                 if (retained := retain_legacy_page(output, stage, tile, occupation, suffix,
+                                                    protection[owner])) is not None]
+        if not updating and tiles == city["tiles"]:
+            yield city
+            continue
+        city = {**city, "legacy_for": owner, "legacy_source": original, "tiles": tiles}
+        if updating and original.get("plan"):
             city["plan"], city["plan_bounds"] = retain_legacy_plan(
-                output, stage, original["plan"], original.get("plan_bounds"), occupation, revision)
+                output, stage, original["plan"], original.get("plan_bounds"), occupation, replacement["revision"])
         yield city
 
 
 def generate_roster_city(output, city_id, terrain, transport_data, revision, roster=None):
-    from build_procedural_city import build_city
+    from build_procedural_city import build_city, protected_city_areas
 
     city = roster_city(city_id, roster)
     prefix = city_id.replace(":", "-")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", prefix):
         raise ValueError(f"Roster identifier cannot be used as a page name: {city_id}")
     layout, rows = build_city(city, terrain, transport_data)
+    protected = shapely.union_all(list(protected_city_areas(city_id).values()))
+    shapely.prepare(protected)
     key = f"{prefix}-r{revision}"
     source = "Procedural 1900 city layout"
     entry = pack(output, key, source, "Formal roster, regional Kit, QWG and QPK.", rows,
-                 modern_format=True, water=terrain, residential_density=layout["wwo"]["residential_density"])
+                 modern_format=True, water=terrain, protected=protected,
+                 residential_density=layout["wwo"]["residential_density"])
     if not entry["tiles"]:
         raise ValueError(f"No buildable plots for {city_id}")
     layout_file = f"{key}.geojson"

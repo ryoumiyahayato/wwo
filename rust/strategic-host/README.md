@@ -268,6 +268,8 @@ GLB 与原有摆放资料随 Rust 源码从 Git 恢复，并编入 EXE。近景�
 
 [`legacy-ordinary.json`](../../data/world_map/historical/city_landscape_1900/legacy-ordinary.json) 指定旧普通建筑及外置街道的归属。新城发布时，以实际街坊和全宽道路接替同城旧范围。普通建筑整栋保留或移除，跨越接替边界的旧街道保留外侧路段。独立地标和公园仍由原模型加载。`legacy_source` 记录必须保留的原始 WCB 和规划文件，后续扩大或缩小覆盖均从这些原件重算。
 
+[`protected-places.json`](../../data/world_map/historical/city_landscape_1900/protected-places.json) 绑定原公园边界及独立地标占地。街坊、全宽道路和量化后的新建筑避开这些区域。同城旧普通建筑接替时也按这些边界清除重叠行，原始页继续保存在 `legacy_source`。规划中的 `protected_place_ids` 可追溯到公园来源或独立地标资料。公园边界沿用现有显示或建模资料，地标按现有模型占地避让。两类边界均保留其资料口径。
+
 使用 `tools/build_city_models.py <输入资料目录> <独立输出目录> --terrain <正式地貌目录>` 生成分片。需要 GeoPandas、Shapely 2、NumPy、pyproj 和 zstandard。源码中的输入相对路径与资料包目录一致。通过 `--city london` 或 `--city paris` 可单独构建到暂存目录，再安装完整目录。授权与来源随目录保存。 [伦敦建筑资料](https://doi.org/10.5281/zenodo.19497435)，[巴黎历史重建资料](https://doi.org/10.34847/nkl.cbf5ecd0)
 
 `tools/build_paris_fringe.py <输入资料目录> <city-models 目录> --terrain <正式地貌目录>` 从 Institut Paris Region 约 1900 年的 1∶50,000 建成区和道路离线生成巴黎外围景观。建筑位于建成区内，避开中央街区资料、水域、公园等开敞用地。相邻宅地共用部分临街关系，退距、方向和庭院后排按地块变化。较深的后排限于建成区内部。建筑从城市目录读取 WCB，外围道路由同一目录的 GeoJSON 街道规划绘制。道路宽度、逐栋建筑位置、高度和样式为景观重建。 [历史建成区](https://data.iledefrance.fr/explore/dataset/occupation-du-sol-en-5-postes-vers-1900-carte-de-france-type-1900-dile-de-franc1/) [历史道路](https://data.iledefrance.fr/explore/dataset/reseau-routier-vers-1900-carte-de-france-type-1900-dile-de-france1/)
