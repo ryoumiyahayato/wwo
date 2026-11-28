@@ -641,6 +641,7 @@ struct ResidentModel {
     facade_lod: Option<landmarks::FacadeLod>,
     instance_buffer: wgpu::Buffer,
     transforms: DrawBufferRows<ModelInstance>,
+    overview_indices: Option<std::ops::Range<u32>>,
     city_instances: Option<[Option<wgpu::Buffer>;MODULES]>,
     last_drawn: Instant,
     mesh_uploaded: [usize; 2],
@@ -1030,9 +1031,12 @@ impl ModelLayer {
                     }
                 }
                 if lod_range[0]<lod_range[1] && lod_range[0]<=MAX_MODEL_RANK && lod_range[1]>MIN_MODEL_RANK {
+                    let overview = model.city_page.as_ref().map(|city| city.overview_indices.clone());
+                    if overview.as_ref().is_some_and(|indices| indices.is_empty()) { continue; }
                     let [low,high]=lod_range;
                     let waterline=f32::from(u8::from(key.clips_at_waterline()));
                     let [x,y,z]=model.model_scale;
+                    resident.overview_indices = overview;
                     resident.transforms.push(ModelInstance{clip_from_model:model.clip_from_model,
                         style:[low,high,waterline,city_material],scale_and_mpp:[x,y,z,mpp]});
                     resident.last_drawn = now;
@@ -1122,7 +1126,7 @@ impl ModelLayer {
             indices: upload(bytemuck::cast_slice(&model.indices), wgpu::BufferUsages::INDEX),
             facade_lod: model.facade_lod,
             count: model.indices.len() as u32, instance_buffer: Self::instance_buffer(device, std::mem::size_of::<ModelInstance>() as u64),
-            transforms: DrawBufferRows::new(), city_instances:None,last_drawn: Instant::now(),
+            transforms: DrawBufferRows::new(), overview_indices:None,city_instances:None,last_drawn: Instant::now(),
             mesh_uploaded:[std::mem::size_of_val(model.vertices.as_slice()),std::mem::size_of_val(model.indices.as_slice())],
             instances_uploaded:[0;MODULES],
         });
@@ -1144,7 +1148,8 @@ impl ModelLayer {
                 indices:buffer(indices.len() as u64,wgpu::BufferUsages::INDEX),
                 facade_lod: mesh.facade_lod,
                 count:mesh.indices.len() as u32,instance_buffer:Self::instance_buffer(device,instance_bytes),
-                transforms:DrawBufferRows::new(),city_instances:None,last_drawn:now,mesh_uploaded:[0;2],instances_uploaded:[0;MODULES],
+                transforms:DrawBufferRows::new(),overview_indices:None,city_instances:None,
+                last_drawn:now,mesh_uploaded:[0;2],instances_uploaded:[0;MODULES],
             }) else { return false; };
             self.residents.insert(key, resident);
         }
@@ -1196,7 +1201,8 @@ impl ModelLayer {
             pass.set_vertex_buffer(1, model.instance_buffer.slice(..));
             pass.set_index_buffer(model.indices.slice(..), wgpu::IndexFormat::Uint32);
             let count = model.facade_lod.map_or(model.count, |lod| lod.start);
-            pass.draw_indexed(0..count, 0, 0..model.transforms.visible().len() as u32);
+            let indices = model.overview_indices.clone().unwrap_or(0..count);
+            pass.draw_indexed(indices, 0, 0..model.transforms.visible().len() as u32);
         }
         if !self.city_batches.is_empty() {
             pass.set_pipeline(&self.city_pipeline);

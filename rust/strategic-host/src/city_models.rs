@@ -246,8 +246,40 @@ pub(crate) enum CitySelection<'a> {
 struct Block {
     center: Vec3,
     half_extent: Vec3,
+    overview_indices: Range<u32>,
     instances: [Range<u32>;MODULES],
     max_depth: [f32; MODULES],
+}
+
+struct OverviewView {
+    clip_from_page: [[f32; 4]; 4],
+    indices: Range<u32>,
+}
+
+struct BlockProjection {
+    axes: [Vec4; 2],
+    absolute: [Vec3; 2],
+}
+
+impl BlockProjection {
+    fn new(clip_from_page: [[f32; 4]; 4]) -> Self {
+        // City vertices use the same affine map with w = 1.
+        let axes = [0, 1].map(|axis| Vec4::from_array(clip_from_page.map(|column| column[axis])));
+        Self { axes, absolute: axes.map(|axis| axis.truncate().abs()) }
+    }
+
+    fn extents(&self, center: Vec3, half_extent: Vec3) -> impl Iterator<Item = (f32, f32)> + '_ {
+        self.axes.iter().zip(self.absolute).map(move |(axis, absolute)| {
+            let extent = absolute.dot(half_extent);
+            let roundoff = (absolute.dot(center.abs()) + axis.w.abs()) * (8. * f32::EPSILON);
+            (axis.dot(center.extend(1.)).abs(), extent + roundoff)
+        })
+    }
+
+    fn intersects(&self, block: &Block) -> bool {
+        !self.extents(block.center, block.half_extent)
+            .any(|(center, extent)| center > 1.001 + extent)
+    }
 }
 
 pub(crate) struct CityPage {
@@ -255,6 +287,7 @@ pub(crate) struct CityPage {
     row_footprints: Vec<BuildingFootprint>,
     mesh: Arc<CityGeometry>,
     mesh_bounds: ModelBounds,
+    overview_view: Option<OverviewView>,
     paris: bool,
     kit: Option<usize>,
 }
@@ -273,6 +306,7 @@ pub(crate) struct CityBatch {
 
 pub(crate) struct CityDraw {
     pub(crate) geometry: Arc<CityGeometry>,
+    pub(crate) overview_indices: Range<u32>,
     pub(crate) preload: bool,
     pub(crate) paris: bool,
     pub(crate) kit: Option<usize>,
@@ -281,7 +315,7 @@ pub(crate) struct CityDraw {
 
 impl CityPage {
     fn bytes(&self) -> usize {
-        self.blocks.capacity() * size_of::<Block>()
+        size_of::<Option<OverviewView>>() + self.blocks.capacity() * size_of::<Block>()
             + self.row_footprints.capacity() * size_of::<BuildingFootprint>()
             + self.mesh.mesh.vertices.capacity() * size_of::<ModelVertex>()
             + self.mesh.mesh.indices.capacity() * size_of::<u32>()
@@ -340,6 +374,8 @@ impl CityPage {
         }
         let mut blocks=Vec::with_capacity(grouped.len());
         let mut instances = counts.map(Vec::with_capacity);
+        let mut mesh_min = Vec3::splat(f32::INFINITY);
+        let mut mesh_max = Vec3::splat(f32::NEG_INFINITY);
         if let Some(memory) = memory {
             let group_bytes = grouped.values().map(|rows| rows.capacity() * size_of::<Building>()).sum::<usize>();
             let module_bytes = modules.iter().flatten().map(|(shell, foundation)| {
@@ -355,6 +391,8 @@ impl CityPage {
             let mut min = Vec3::splat(f32::INFINITY);
             let mut max = Vec3::splat(f32::NEG_INFINITY);
             let mut max_depth = [0.0_f32; MODULES];
+            let index_start = mesh.indices.len() as u32;
+            let vertex_start = mesh.vertices.len();
             let starts=instances.each_ref().map(|rows|rows.len() as u32);
             for row in buildings {
                 let module = row.module - 1;
@@ -375,38 +413,86 @@ impl CityPage {
                 }
                 instances[module].push(FootprintModel::new(row.offset,row.heading,row.dimensions,row.foundation));
             }
+            // Use the actual overview vertices, including foundations, in the shared block bound.
+            let mut overview_min = Vec3::splat(f32::INFINITY);
+            let mut overview_max = Vec3::splat(f32::NEG_INFINITY);
+            for vertex in &mesh.vertices[vertex_start..] {
+                let point = Vec3::from_array(vertex.position);
+                overview_min = overview_min.min(point);
+                overview_max = overview_max.max(point);
+            }
+            mesh_min = mesh_min.min(overview_min);
+            mesh_max = mesh_max.max(overview_max);
+            min = min.min(overview_min);
+            max = max.max(overview_max);
             let ranges=std::array::from_fn(|module|starts[module]..instances[module].len() as u32);
             blocks.push(Block {
-                center: (min + max) * 0.5, half_extent: (max - min) * 0.5, instances: ranges, max_depth,
+                center: (min + max) * 0.5,
+                half_extent: (max - min) * 0.5,
+                overview_indices: index_start..mesh.indices.len() as u32,
+                instances: ranges,
+                max_depth,
             });
         }
-        let mut mesh_bounds=([f64::INFINITY;3],[f64::NEG_INFINITY;3]);
-        for vertex in &mesh.vertices {
-            for (axis,coordinate) in vertex.position.into_iter().map(f64::from).enumerate() {
-                mesh_bounds.0[axis]=mesh_bounds.0[axis].min(coordinate);
-                mesh_bounds.1[axis]=mesh_bounds.1[axis].max(coordinate);
-            }
-        }
-        let page = Self { blocks,row_footprints,mesh:Arc::new(CityGeometry{mesh,instances}),mesh_bounds,paris,kit };
+        let mesh_bounds = (mesh_min.to_array().map(f64::from), mesh_max.to_array().map(f64::from));
+        let page = Self { blocks,row_footprints,mesh:Arc::new(CityGeometry{mesh,instances}),mesh_bounds,
+            overview_view:None,paris,kit };
         if let Some(memory) = memory { memory.queued(page.bytes()); }
         Ok(page)
     }
 
-    fn visible_batches(&self, clip_from_page: [[f32; 4]; 4], landmarks: &Landmarks) -> [Option<CityBatch>; MODULES] {
-        // City vertices use the same affine map with w = 1. Test x and y conservatively.
-        let axes = [0, 1].map(|axis| Vec4::from_array(clip_from_page.map(|column| column[axis])));
-        let absolute = axes.map(|axis| axis.truncate().abs());
+    fn visible_geometry(&mut self, clip_from_page: [[f32; 4]; 4], landmarks: &Landmarks, detail: bool)
+        -> (Range<u32>, [Option<CityBatch>; MODULES])
+    {
+        let cached = self.overview_view.as_ref().filter(|view| view.clip_from_page == clip_from_page);
+        if let Some(cached) = cached.filter(|_| !detail) {
+            return (cached.indices.clone(), Default::default());
+        }
+        let projection = BlockProjection::new(clip_from_page);
+        let mut overview = 0..0;
+        let batches = if detail {
+            self.visible_batches(&projection, landmarks, cached.is_none().then_some(&mut overview))
+        } else {
+            overview = self.visible_overview(&projection);
+            Default::default()
+        };
+        if let Some(cached) = cached {
+            overview = cached.indices.clone();
+        } else {
+            self.overview_view = Some(OverviewView { clip_from_page, indices: overview.clone() });
+        }
+        (overview, batches)
+    }
+
+    fn visible_overview(&self, projection: &BlockProjection) -> Range<u32> {
+        let (min, max) = self.mesh_bounds;
+        let min = Vec3::from_array(min.map(|value| value as f32));
+        let max = Vec3::from_array(max.map(|value| value as f32));
+        let mut inside = true;
+        for (center, extent) in projection.extents((min + max) * 0.5, (max - min) * 0.5) {
+            if center > 1.001 + extent { return 0..0; }
+            inside &= center + extent <= 1.001;
+        }
+        if inside { return 0..self.mesh.mesh.indices.len() as u32; }
+        let mut blocks = self.blocks.iter()
+            .filter(|block| !block.overview_indices.is_empty() && projection.intersects(block));
+        let Some(first) = blocks.next() else { return 0..0; };
+        first.overview_indices.start..blocks.next_back().unwrap_or(first).overview_indices.end
+    }
+
+    fn visible_batches(&self, projection: &BlockProjection, landmarks: &Landmarks,
+        mut overview: Option<&mut Range<u32>>) -> [Option<CityBatch>; MODULES]
+    {
         let mut visible: [[Range<u32>; MAX_INSTANCE_RUNS]; MODULES] = Default::default();
         let mut max_depth = [[0.0_f32; MAX_INSTANCE_RUNS]; MODULES];
         let mut current = [0; MODULES];
         for block in &self.blocks {
-            let outside = axes.iter().zip(absolute).any(|(axis, absolute)| {
-                let center = axis.dot(block.center.extend(1.));
-                let extent = absolute.dot(block.half_extent);
-                let roundoff = (absolute.dot(block.center.abs()) + axis.w.abs()) * (8. * f32::EPSILON);
-                center.abs() > 1.001 + extent + roundoff
-            });
-            if outside { continue; }
+            if !projection.intersects(block) { continue; }
+            if let Some(indices) = overview.as_deref_mut().filter(|_| !block.overview_indices.is_empty()) {
+                // Keep one draw and the original index order, including any intervening blocks.
+                if indices.start == indices.end { indices.start = block.overview_indices.start; }
+                indices.end = block.overview_indices.end;
+            }
             for (module, rows) in block.instances.iter().enumerate().filter(|(_, rows)| !rows.is_empty()) {
                 let runs = &mut visible[module];
                 let slot = &mut current[module];
@@ -924,14 +1010,14 @@ impl Catalogue {
             let detail=details*opacity;
             if let Some(cached) = self.cache.get_mut(&index) {
                 cached.used = now;
-                let page = &cached.page;
+                let page = &mut cached.page;
                 let key=ModelKey::city_page(self.revision,index);
                 let pose=ModelPose{key,anchor,heading:0.,datum:0.,dimensions:[1.;3],bounds:page.mesh_bounds};
                 let Some(mut block_model)=pose.project(None,camera,camera.pitch(),size) else {continue;};
-                let batches=if detail>0. {page.visible_batches(block_model.clip_from_model,landmarks)} else {Default::default()};
+                let (overview_indices, batches) = page.visible_geometry(block_model.clip_from_model, landmarks, detail > 0.);
                 let has_details=batches.iter().any(Option::is_some);
                 block_model.lod_range=[if has_details {detail} else {0.},opacity];
-                block_model.city_page=Some(CityDraw{geometry:Arc::clone(&page.mesh),preload:camera.mpp<6.,
+                block_model.city_page=Some(CityDraw{geometry:Arc::clone(&page.mesh),overview_indices,preload:camera.mpp<6.,
                     paris:page.paris,kit:page.kit,batches});
                 models.push(block_model);
             } else if !self.reloading && self.pending.len()<MAX_PENDING && !self.failed.contains(&index) && !self.pending.contains_key(&index) {
