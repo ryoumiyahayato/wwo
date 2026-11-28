@@ -530,14 +530,33 @@ impl Host {
                 format!("{label} · {city_id} / {id} · {connected} {adjacent}")
             }
             Some(CitySelection::CivilianApproach(approach)) => {
-                let label = self.skin.choose("历史民用连接", "Historic civilian approach");
+                use crate::city_plan::CityTransportMode;
                 let missing = self.skin.choose("缺资料", "unrecorded");
-                let [anchor, segment, peer] = [
-                    approach.anchor_id.as_deref(),
-                    approach.network_segment_id.as_deref(),
-                    approach.network_peer_port.as_deref(),
-                ].map(|value| value.filter(|value| !value.trim().is_empty()).unwrap_or(missing));
-                format!("{label} · {anchor} / {segment} / {peer}")
+                let anchor = approach.anchor_id.as_deref().unwrap_or(missing);
+                if let Some(mode) = approach.mode {
+                    let label = match mode {
+                        CityTransportMode::Rail => self.skin.choose("模拟车站接路", "Simulated station approach"),
+                        CityTransportMode::Port => self.skin.choose("模拟港口接路", "Simulated port approach"),
+                        CityTransportMode::MainRoad => self.skin.choose("模拟干道接路", "Simulated trunk road approach"),
+                        CityTransportMode::Other => self.skin.choose("模拟民用接路", "Simulated civilian approach"),
+                    };
+                    let mut details = vec![label, anchor];
+                    details.extend(approach.network_segment_id.as_deref());
+                    if approach.prototype_only {
+                        details.push(self.skin.choose("原型线路", "Prototype route"));
+                    }
+                    match approach.coordinate_role.as_deref() {
+                        Some("SETTLEMENT_DISPLAY_ONLY") => details.push(self.skin.choose("聚落级定位", "Settlement-level position")),
+                        Some("PROTOTYPE_PORT_DISPLAY_POINT") => details.push(self.skin.choose("原型港口点", "Prototype port position")),
+                        _ => {}
+                    }
+                    details.join(" · ")
+                } else {
+                    let label = self.skin.choose("历史民用连接", "Historic civilian approach");
+                    let segment = approach.network_segment_id.as_deref().unwrap_or(missing);
+                    let peer = approach.network_peer_port.as_deref().unwrap_or(missing);
+                    format!("{label} · {anchor} / {segment} / {peer}")
+                }
             }
             None => return false,
         };
