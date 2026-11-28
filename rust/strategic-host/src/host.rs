@@ -829,8 +829,15 @@ impl Host {
         if let Some((_,status))=&self.screenshot_status {
             let [w,h]=self.size.map(|n|n as f32);let width=(w-48.).min(940.);let x=(w-width)*0.5;
             let y=if loading||self.in_lobby(){h-98.}else{h-159.};
-            meshes[4].0.rect(x,y,width,28.,[8,13,20,247]);
-            self.skin.text(&mut meshes[9].0,status,0,[x+9.,y+4.],width-18.,formal_ui::IVORY);
+            if let Some(text_index) = meshes.iter().rposition(|(_, ink)| matches!(ink, ui::Ink::HudText)) {
+                let (background_layers, text_layers) = meshes.split_at_mut(text_index);
+                if let Some((background, _)) = background_layers.iter_mut().rev()
+                    .find(|(_, ink)| matches!(ink, ui::Ink::Solid))
+                {
+                    background.rect(x, y, width, 28., [8, 13, 20, 247]);
+                }
+                self.skin.text(&mut text_layers[0].0, status, 0, [x + 9., y + 4.], width - 18., formal_ui::IVORY);
+            }
         }
         let mut fade=None;
         if let Some(start)=self.loading_fade {
