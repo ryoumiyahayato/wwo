@@ -18,7 +18,9 @@ cargo build --release --locked --manifest-path rust/strategic-host/Cargo.toml --
 ./rust/strategic-host/tools/package_population.ps1 -DataDirectory <运行目录>
 ```
 
-运行 `wwo-map-lab.exe --play`。状态工具默认也读取 EXE 旁的 `data/`。地图另有 `--data` 目录时，可用 `WWO_DATA_DIR` 单独指定开局人口和 F7 资料所在目录。共享本地构建命令默认使用固定工作树的 `data/`。人口清单 `data/historical_population_1900/runtime-manifest.json` 声明新开局版本、市场校准版本和各版所需文件。生成新版人口资料时同步更新清单，旧存档按保存的版本读取对应文件。版本化开局数据和 F7 参考表均随人口包离线使用。
+独立恢复用 `wwo-map-lab.exe --play --data <运行目录>` 启动。Windows 游戏按 `--data`、`%LOCALAPPDATA%\WWO-Rust-Candidate\runtime.json` 的 `data_directory`、`WWO_DATA_DIR`、EXE 同级 `data/` 的顺序选择。无 `--data` 时，配置文件存在但无效会报错。配置中的路径须为绝对路径。双击时若设置了 `program_directory`，当前 EXE 须是该目录的 `wwo-map-lab.exe`。状态工具使用 `WWO_DATA_DIR` 或 EXE 同级 `data/`。
+
+共享本地构建命令默认使用固定工作树的 `data/`。人口清单 `data/historical_population_1900/runtime-manifest.json` 声明新开局版本、市场校准版本和各版所需文件。生成新版人口资料时同步更新清单，旧存档按保存的版本读取对应文件。版本化开局数据和 F7 参考表均随人口包离线使用。
 
 [Rust Windows 阶段资源包](https://github.com/ryoumiyahayato/wwo/releases/tag/rust-native-windows-20261115) 保存实跑的预览 EXE、运行数据、压缩地貌和训练高程。Release 标签固定阶段源码版本。附件说明登记来源、恢复目录及回读状态。
 
@@ -26,6 +28,20 @@ cargo build --release --locked --manifest-path rust/strategic-host/Cargo.toml --
 - Z7 候选再解开 Z0–Z6 TAR 到同一目录，将 `7.qpk` 放入 `data/worldcrs84quad-15s-v2/`，运行随包 `Play-WWO-WorldCRS84Quad-Compact.cmd`。地图画面验收使用 [全球地貌验收规程](../rust/strategic-host/README.md#全球地图验收)。
 - 正式地图按 [水文资源恢复步骤](../rust/strategic-host/README.md#正式水文资源) 装入同一 `data/`。
 - 历史 Godot 资源按 [R57 归档与恢复清单](archive/main-wwo-r57-g21-20261024/inventory.json) 及 [恢复工具](../tools/archive/restore_main_resources.py) 处理。
+
+### #297 R8 地图候选
+
+在独立 `data/` 恢复正式界面、旗纹、人口和水文资源。区域底座为未装行政增量的 `data/maps/regional-2026-11-14/`，来自上面的基础运行 TAR。可复用正式恢复点已恢复的地图和界面，人口使用当前源码打包的版本。[正式恢复点](https://github.com/ryoumiyahayato/wwo/releases/tag/wwo-rust-archive-20261124-97ebaf1003)
+
+1. 用现有安装入口应用行政政治块增量。从仓库根目录运行下列命令。`$data` 和 `$assets` 分别指向恢复的 `data/` 和下载目录。安装会重组 WCM 并将原底座保存在 `data/maps/regional-2026-11-14-pre-administrative/`。[行政 ZIP](https://github.com/ryoumiyahayato/wwo/releases/assets/804904561)
+
+   ```powershell
+   python rust/strategic-host/tools/package_map_release.py "$data/maps/regional-2026-11-14" "$data" --install-admin-delta "$assets/batch6-admin-1900-political-blocks.zip"
+   ```
+
+2. 将城市 R3 底包、R6、R7 和 R8 依序解到同一 `data/`。逐次覆盖 `city-models/catalogue.json` 与 ZIP 内的同名文件。R6 目录仍引用 R3 中的 519 个伦敦和巴黎页，复用已安装的 R5 时可直接从 R6 开始。城市包沿用现有 QWG。[R3](https://github.com/ryoumiyahayato/wwo/releases/assets/804376939) · [R6](https://github.com/ryoumiyahayato/wwo/releases/assets/804835347) · [R7](https://github.com/ryoumiyahayato/wwo/releases/assets/805186299) · [R8](https://github.com/ryoumiyahayato/wwo/releases/assets/805267689)
+3. 将旧近景材质 `terrain-detail-v1.qdt` 放到 `data/worldcrs84quad-15s-v2-hydrology/`。普通入口自动读取。缺失时地貌回退，F10 报资源缺失。[QDT 原件](https://github.com/ryoumiyahayato/wwo/releases/assets/757980970)
+4. 用 #297 对应的 `wwo-map-lab.exe --play --data <运行目录>` 启动，指向装好资源的 `data/`。
 
 ## 恢复 R68 源码
 

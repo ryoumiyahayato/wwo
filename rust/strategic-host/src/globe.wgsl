@@ -819,7 +819,7 @@ fn military_mark(mark:MilitaryMark,point:vec2f,band:u32,legacy:bool,pixel_m:vec2
     return vec2f(inside,inside*(1.-smoothstep(.95,2.4,distance)));
 }
 
-fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, area:u32) -> vec3f {
+fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, area:u32, survey_streets:bool) -> vec3f {
     let dims=vec2f(textureDimensions(terrain_data));
     let du=1./dims;
     let data=raw(uv);
@@ -897,7 +897,7 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, area:u32
             color=terrain.rgb;
         }
         if view.settings.y<.5 || base_mpp>=180. {
-            color=landscape_relief(color,ll,normal_world,terrain.a,base_mpp);
+            color=landscape_relief(color,ll,normal_world,terrain.a,base_mpp,survey_streets);
         }
         if view.chart_origin.w <= .5 {
             color=natural_water_color(color,normal_world,max(0.,-z)*data.a,terrain.a,base_mpp,area);
@@ -965,7 +965,7 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, area:u32
         let edge=textureSampleLevel(city_data,linear,uv-vec2f(du.x,du.y)*.82,0.).r;
         let shadow=max(0.,edge-buildings.r)*detail;
         color=mix(color,vec3f(.36,.32,.31),shadow*.49);
-        color=mix(color,vec3f(.82,.76,.67),buildings.y*detail*.88);
+        if survey_streets {color=mix(color,vec3f(.82,.76,.67),buildings.y*detail*.88);}
         color=mix(color,mix(vec3f(.68,.56,.48),vec3f(.80,.71,.62),max(0.,buildings.r-edge)),buildings.r*detail*.91);
         bridges=buildings.y*detail;
     }
@@ -1376,7 +1376,7 @@ fn city_street(ll:vec2f,earth:vec3f,mpp:f32,area:u32) -> vec4f {
     return vec4f(mix(walk_ink,lane_ink,clamp(carriageway/strength,0.,1.)),strength);
 }
 
-fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,area:u32) -> vec4f {
+fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,area:u32,survey_streets:bool) -> vec4f {
     let historical=tile.options.z>1.5;
     let detail=1.-smoothstep(16.,CITY_INK_MPP,mpp);
     if !historical && detail<=0. {return vec4f(0.);}
@@ -1411,7 +1411,9 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,area:u32) ->
         let dry=city_dry_fraction(ll,area);
         return vec4f(surface*(1.+grain*.52),road*smoothstep(0.,160.,edge_distance)*legacy_street*fallback*dry);
     }
-    if buildings.g>.001 && tile.options.z<4.5 {
+    if !survey_streets && !historical {
+        buildings.g=0.;
+    } else if buildings.g>.001 && tile.options.z<4.5 {
         buildings.g*=road_raster_fraction(ll);
     }
     if buildings.g==0. && legacy_ground==0. {return vec4f(0.);}
@@ -1609,7 +1611,7 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     return vec4f(stroke.ink.rgb,alpha);
 }
 
-@fragment fn map(@builtin(position) p:vec4f) -> @location(0) vec4f {
+fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     let t=view.viewport.w;
     let xy=(p.xy-view.chart_origin.xy)*view.viewport.z*vec2f(1.,-1./view.chart_origin.z);
     let r=length(xy);
@@ -1637,12 +1639,12 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let mpp=view.viewport.z*EARTH;
     let city_on_natural=view.map_style.y>.5 && tile.options.z>.5 && view.selection.y<.5;
     if tile.options.z>1.5 || (city_on_natural && view.settings.y<.5 && view.selection.z<.5) {
-        let ink=city_ink(ll,v,uv,mpp,edge_distance,area);
+        let ink=city_ink(ll,v,uv,mpp,edge_distance,area,survey_streets);
         return vec4f(ink.rgb,ink.a*tile.options.x*coverage);
     }
-    var color=shade_map(ll,uv,v,normal_view,area);
+    var color=shade_map(ll,uv,v,normal_view,area,survey_streets);
     if city_on_natural {
-        let ink=city_ink(ll,v,uv,mpp,edge_distance,area);
+        let ink=city_ink(ll,v,uv,mpp,edge_distance,area,survey_streets);
         color=mix(color,ink.rgb,ink.a);
     }
     if view.settings.y<.5 && (is_world || tile.options.z<.5) {
@@ -1654,6 +1656,14 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     }
     let page_blend=select(blend,coverage,tile.options.y>=5.);
     return vec4f(color,tile.options.x*page_blend);
+}
+
+@fragment fn map(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    return map_color(p,true);
+}
+
+@fragment fn map_replacement_ground(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    return map_color(p,false);
 }
 
 @fragment fn map_roads(@builtin(position) p:vec4f) -> @location(0) vec4f {

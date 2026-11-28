@@ -228,19 +228,36 @@ struct SurveyStencil {
     stamp: wgpu::RenderPipeline,
     map: wgpu::RenderPipeline,
     roads: wgpu::RenderPipeline,
+    replacement_ground: wgpu::RenderPipeline,
     solid: wgpu::RenderPipeline,
     target: Option<([u32; 2], wgpu::TextureView, Instant)>,
 }
 
 impl SurveyStencil {
     const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
-    const OUTSIDE: wgpu::StencilFaceState = wgpu::StencilFaceState {
+    const COVERAGE_MATCH: wgpu::StencilFaceState = wgpu::StencilFaceState {
         compare: wgpu::CompareFunction::Equal, ..wgpu::StencilFaceState::IGNORE
     };
 
     fn map_pipelines(device:&wgpu::Device, format:wgpu::TextureFormat, groups:&[&wgpu::BindGroupLayout],
-        shader:&wgpu::ShaderModule) -> [wgpu::RenderPipeline; 2] {
-        ["map", "map_roads"].map(|entry| overlay_pipeline(device,format,groups,shader,"triangle",entry,&[],Some(Self::OUTSIDE)))
+        shader:&wgpu::ShaderModule) -> [wgpu::RenderPipeline; 3] {
+        ["map", "map_roads", "map_replacement_ground"].map(|entry|
+            overlay_pipeline(device,format,groups,shader,"triangle",entry,&[],Some(Self::COVERAGE_MATCH)))
+    }
+
+    fn attachment(&self, load:wgpu::LoadOp<u32>, store:wgpu::StoreOp) -> wgpu::RenderPassDepthStencilAttachment<'_> {
+        wgpu::RenderPassDepthStencilAttachment {
+            view:&self.target.as_ref().unwrap().1, depth_ops:None,
+            stencil_ops:Some(wgpu::Operations { load,store }),
+        }
+    }
+
+    fn stamp_coverage(&self, pass:&mut wgpu::RenderPass<'_>, screen:&wgpu::BindGroup, plan:&MeshBuffers) {
+        pass.set_stencil_reference(1);
+        pass.set_pipeline(&self.stamp);
+        pass.set_bind_group(0,screen,&[]);
+        plan.draw(pass);
+        pass.set_stencil_reference(0);
     }
 
     fn bytes(&self) -> u64 {
@@ -1646,14 +1663,14 @@ impl Renderer {
                 mesh:MeshBuffers::new(&device,16384,4096),
             }
         });
-        let [stencil_map, stencil_roads] = SurveyStencil::map_pipelines(&device,format,&map_groups,&globe_shader);
+        let [stencil_map, stencil_roads, replacement_ground] = SurveyStencil::map_pipelines(&device,format,&map_groups,&globe_shader);
         let screen_stencil = |fragment, face| overlay_pipeline(&device,format,&[&screen_layout],&hud_shader,
             "screen_vertex",fragment,&mesh_layout,Some(face));
         let survey_stencil = SurveyStencil {
             stamp: screen_stencil("plan_coverage", wgpu::StencilFaceState {
                 pass_op:wgpu::StencilOperation::Replace, ..wgpu::StencilFaceState::IGNORE
             }),
-            map:stencil_map, roads:stencil_roads, solid:screen_stencil("solid", wgpu::StencilFaceState::IGNORE),
+            map:stencil_map, roads:stencil_roads, replacement_ground, solid:screen_stencil("solid", wgpu::StencilFaceState::IGNORE),
             target:None,
         };
         let solid=pipeline(&[&screen_layout],&hud_shader,"screen_vertex","solid",&mesh_layout);
@@ -1707,7 +1724,7 @@ impl Renderer {
         }
         self.globe=map;
         self.roads=roads;
-        [self.survey_stencil.map,self.survey_stencil.roads]=stencil_maps;
+        [self.survey_stencil.map,self.survey_stencil.roads,self.survey_stencil.replacement_ground]=stencil_maps;
         if let (Some(layer),Some(pipeline))=(&mut self.rivers,rivers) {layer.pipeline=pipeline;}
         self.surface.water_raster=water;
         self.landscape_shader=shader;
@@ -2244,33 +2261,6 @@ impl Renderer {
             let scene = self.battle.as_mut().ok_or_else(|| io::Error::other("battle renderer not initialized"))?;
             scene.draw(&self.device, &self.queue, &mut encoder, &image, size, battle.view, battle.state, battle.terrain);
         } else {
-            let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label:Some("WWO map"),color_attachments:&[Some(wgpu::RenderPassColorAttachment{
-                    view:&image,resolve_target:None,ops:wgpu::Operations {load:wgpu::LoadOp::Clear(wgpu::Color::BLACK),store:wgpu::StoreOp::Store}
-                })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None
-            });
-            if show_map {
-                pass.set_pipeline(&self.globe);
-                pass.set_bind_group(0,&self.globals,&[]);
-                pass.set_bind_group(1,&base.group,&[]);
-                pass.set_bind_group(2,&self.close_group,&[]);
-                pass.set_bind_group(3,&self.surface.group,&[]);
-                pass.draw(0..3,0..1);
-                for (page,_,[x,y,w,h],_) in pages.iter().filter(|(_,tile,_,_)|!tile.city_ink_only) {
-                    pass.set_scissor_rect(*x,*y,*w,*h);
-                    pass.set_bind_group(1,&page.group,&[]);
-                    pass.draw(0..3,0..1);
-                }
-                if let Some(layer)=self.rivers.as_ref().filter(|layer|layer.rivers.as_ref().is_some_and(Rivers::visible)) {
-                    pass.set_scissor_rect(0,0,w,h);
-                    pass.set_pipeline(&layer.pipeline);
-                    layer.mesh.draw(&mut pass);
-                }
-            }
-            drop(pass);
-            if let Some(layer)=&mut self.landscape {
-                layer.draw(&self.device,&mut encoder,&image,[&self.globals,&base.group,&self.close_group,&self.surface.group],[w,h]);
-            }
             let draw_city=show_map&&pages.iter().any(|(_,tile,_,_)|tile.city_ink_only);
             let road_scissor=if show_map && camera.mpp<300. && view.road_layer[0]<2 {
                 self.surface.road_bounds.iter().filter_map(|&bounds| road_scissor(camera,size,bounds))
@@ -2282,6 +2272,62 @@ impl Renderer {
             } else {None};
             let draw_roads=road_scissor.is_some();
             let mask_survey = draw_city_plan && replaces_survey && (draw_city || draw_roads);
+            // The geographic base contains survey road color before the overlay pass.
+            let mask_ground = draw_city_plan && replaces_survey && view.map_style[1] > 0.5 && view.settings[1] < 0.5;
+            let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label:Some("WWO map"),color_attachments:&[Some(wgpu::RenderPassColorAttachment{
+                    view:&image,resolve_target:None,ops:wgpu::Operations {load:wgpu::LoadOp::Clear(wgpu::Color::BLACK),store:wgpu::StoreOp::Store}
+                })],depth_stencil_attachment:mask_ground.then(|| self.survey_stencil.attachment(wgpu::LoadOp::Clear(0),
+                    if mask_survey { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard })),
+                occlusion_query_set:None,timestamp_writes:None
+            });
+            if show_map {
+                let bind_map = |pass:&mut wgpu::RenderPass<'_>| {
+                    pass.set_bind_group(0,&self.globals,&[]);
+                    pass.set_bind_group(1,&base.group,&[]);
+                    pass.set_bind_group(2,&self.close_group,&[]);
+                    pass.set_bind_group(3,&self.surface.group,&[]);
+                };
+                let draw_base = |pass:&mut wgpu::RenderPass<'_>| {
+                    bind_map(pass);
+                    pass.draw(0..3,0..1);
+                    for (page,_,[x,y,w,h],_) in pages.iter().filter(|(_,tile,_,_)|!tile.city_ink_only) {
+                        pass.set_scissor_rect(*x,*y,*w,*h);
+                        pass.set_bind_group(1,&page.group,&[]);
+                        pass.draw(0..3,0..1);
+                    }
+                };
+                if mask_ground {
+                    self.survey_stencil.stamp_coverage(&mut pass,&self.screen,&self.city_plan.as_ref().unwrap().buffers);
+                    pass.set_pipeline(&self.survey_stencil.map);
+                    draw_base(&mut pass);
+                    pass.set_stencil_reference(1);
+                    pass.set_scissor_rect(0,0,w,h);
+                    pass.set_pipeline(&self.survey_stencil.replacement_ground);
+                } else {
+                    pass.set_pipeline(&self.globe);
+                }
+                draw_base(&mut pass);
+                if let Some(layer)=self.rivers.as_ref().filter(|layer|layer.rivers.as_ref().is_some_and(Rivers::visible)) {
+                    if mask_ground {
+                        drop(pass);
+                        pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                            label:Some("WWO rivers"),color_attachments:&[Some(wgpu::RenderPassColorAttachment {
+                                view:&image,resolve_target:None,
+                                ops:wgpu::Operations{load:wgpu::LoadOp::Load,store:wgpu::StoreOp::Store},
+                            })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None,
+                        });
+                        bind_map(&mut pass);
+                    }
+                    pass.set_scissor_rect(0,0,w,h);
+                    pass.set_pipeline(&layer.pipeline);
+                    layer.mesh.draw(&mut pass);
+                }
+            }
+            drop(pass);
+            if let Some(layer)=&mut self.landscape {
+                layer.draw(&self.device,&mut encoder,&image,[&self.globals,&base.group,&self.close_group,&self.surface.group],[w,h]);
+            }
             if draw_city||draw_roads||draw_city_plan||draw_network||draw_economy||draw_vehicles {
                 let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label:Some("WWO map overlays"),
@@ -2289,17 +2335,12 @@ impl Renderer {
                         view:&image,resolve_target:None,
                         ops:wgpu::Operations{load:wgpu::LoadOp::Load,store:wgpu::StoreOp::Store},
                     })],
-                    depth_stencil_attachment:mask_survey.then(|| wgpu::RenderPassDepthStencilAttachment {
-                        view:&self.survey_stencil.target.as_ref().unwrap().1, depth_ops:None,
-                        stencil_ops:Some(wgpu::Operations { load:wgpu::LoadOp::Clear(0), store:wgpu::StoreOp::Discard }),
-                    }),occlusion_query_set:None,timestamp_writes:None,
+                    depth_stencil_attachment:mask_survey.then(|| self.survey_stencil.attachment(
+                        if mask_ground { wgpu::LoadOp::Load } else { wgpu::LoadOp::Clear(0) },wgpu::StoreOp::Discard)),
+                    occlusion_query_set:None,timestamp_writes:None,
                 });
-                if mask_survey {
-                    pass.set_stencil_reference(1);
-                    pass.set_pipeline(&self.survey_stencil.stamp);
-                    pass.set_bind_group(0,&self.screen,&[]);
-                    self.city_plan.as_ref().unwrap().buffers.draw(&mut pass);
-                    pass.set_stencil_reference(0);
+                if mask_survey && !mask_ground {
+                    self.survey_stencil.stamp_coverage(&mut pass,&self.screen,&self.city_plan.as_ref().unwrap().buffers);
                 }
                 if draw_city {
                     pass.set_pipeline(if mask_survey { &self.survey_stencil.map } else { &self.globe });

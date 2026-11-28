@@ -7,7 +7,7 @@ use std::{
     collections::{BTreeMap, HashMap, HashSet},
     f64::consts::FRAC_PI_2,
     fs::File,
-    io::{self, Read},
+    io::{self, BufReader, Read},
     ops::Range,
     path::{Path, PathBuf},
     sync::{atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering}, Arc},
@@ -1063,10 +1063,27 @@ fn read_tile(mut file: impl Read, count: usize, kit: Option<usize>, memory: Opti
     }
     let wanted=count*RECORD;
     let mut bytes=Vec::with_capacity(wanted);
-    let mut decoder=zstd::stream::read::Decoder::new(file)?;
-    decoder.window_log_max(23)?;
-    if let Some(memory) = memory { memory.decode(bytes.capacity() + decoder.get_ref().capacity()); }
-    decoder.take((wanted+1) as u64).read_to_end(&mut bytes)?;
+    if let Some(memory) = memory {
+        use zstd::zstd_safe::DCtx;
+
+        let mut context = DCtx::try_create()
+            .ok_or_else(|| io::Error::other("Cannot allocate city page decoder"))?;
+        let reader = BufReader::with_capacity(DCtx::in_size(), file);
+        memory.decode(context.sizeof() + reader.capacity() + bytes.capacity());
+        let mut decoder = zstd::stream::read::Decoder::with_context(reader, &mut context);
+        decoder.window_log_max(23)?;
+        let result = decoder.by_ref().take((wanted + 1) as u64).read_to_end(&mut bytes);
+        let reader = decoder.finish();
+        memory.decode(context.sizeof() + reader.capacity() + bytes.capacity());
+        drop(reader);
+        drop(context);
+        memory.queued(bytes.capacity());
+        result?;
+    } else {
+        let mut decoder = zstd::stream::read::Decoder::new(file)?;
+        decoder.window_log_max(23)?;
+        decoder.take((wanted + 1) as u64).read_to_end(&mut bytes)?;
+    }
     if bytes.len()!=wanted {return Err(io::Error::other("Invalid building page length"));}
     let rows = bytes.chunks_exact(RECORD).map(|part| {
         let signed=|at| i32::from_le_bytes(part[at..at+4].try_into().unwrap());
