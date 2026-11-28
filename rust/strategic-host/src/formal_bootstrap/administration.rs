@@ -38,26 +38,30 @@ impl InitialWorld {
         }
 
         let economy = &self.macro_economy;
+        let mut market_status_by_unit = BTreeMap::new();
         let markets = bindings.into_iter().filter_map(|(id, unit)| {
             let unit = unit?;
-            let market = economy.markets().get(unit)?;
-            let commodity = selected.map_or(CommodityState::Unselected, |good| {
-                let commodity_id = good.to_owned();
-                let Some(row) = market.commodities.get(good) else {
-                    return CommodityState::NoCoverage { commodity_id };
-                };
-                let quantity = ((row.inventory * 1000.).floor() as i64).min(1000);
-                if quantity > 0 && economy.quote(unit, good, quantity).is_ok() {
-                    CommodityState::Quoted { commodity_id, quote_ref: format!("{}:{good}", market.id) }
-                } else {
-                    CommodityState::NoQuote { commodity_id }
-                }
+            let status = market_status_by_unit.entry(unit).or_insert_with(|| {
+                let market = economy.markets().get(unit)?;
+                let commodity = selected.map_or(CommodityState::Unselected, |good| {
+                    let commodity_id = good.to_owned();
+                    let Some(row) = market.commodities.get(good) else {
+                        return CommodityState::NoCoverage { commodity_id };
+                    };
+                    let quantity = ((row.inventory * 1000.).floor() as i64).min(1000);
+                    if quantity > 0 && economy.quote(unit, good, quantity).is_ok() {
+                        CommodityState::Quoted { commodity_id, quote_ref: format!("{}:{good}", market.id) }
+                    } else {
+                        CommodityState::NoQuote { commodity_id }
+                    }
+                });
+                Some(Arc::new(MarketStatus { market_id: market.id.clone(), commodity }))
             });
-
-            Some((id, MarketStatus { market_id: market.id.clone(), commodity }))
+            Some((id, Arc::clone(status.as_ref()?)))
         }).collect();
-        if self.administrative_markets.as_ref() != Some(&markets) || self.administrative_state.commodity_id() != selected {
-            Arc::make_mut(&mut self.administrative_state).update_markets(selected, &markets);
+        let previous = self.administrative_markets.as_ref();
+        if previous != Some(&markets) || self.administrative_state.commodity_id() != selected {
+            Arc::make_mut(&mut self.administrative_state).update_markets(selected, previous, &markets);
             self.administrative_markets = Some(markets);
         }
     }

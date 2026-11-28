@@ -268,7 +268,7 @@ pub struct RegimentalOpeningStation {
 pub struct InitialWorld {
     administrative_opening: Arc<AdministrativeOpening>,
     administrative_state: Arc<AdminStateTable>,
-    administrative_markets: Option<BTreeMap<AdminId, MarketStatus>>,
+    administrative_markets: Option<BTreeMap<AdminId, Arc<MarketStatus>>>,
     organization_directory: Arc<OrganizationDirectory>,
     organization_members: OrganizationMembers,
     activity: OrganizationActivity,

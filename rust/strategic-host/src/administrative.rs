@@ -63,7 +63,7 @@ pub struct AdminStateRecord {
 
 #[derive(Clone, Default)]
 pub struct AdminStateTable {
-    rows: Vec<Option<AdminState>>,
+    rows: Vec<Option<Arc<AdminState>>>,
     commodity_id: Option<String>,
 }
 
@@ -126,6 +126,7 @@ impl AdministrativeOpening {
             |id, region| self.regions.get(&id).is_some_and(|name| name == region))?;
         let records = self.regions.iter().filter_map(|(&id, region_id)| {
             let state = pending.rows.get_mut(id.index()).and_then(Option::take)
+                .map(Arc::unwrap_or_clone)
                 .or_else(|| current.get(id).cloned())?;
             Some(AdminStateRecord { admin_id: id, region_id: region_id.clone(), state })
         }).collect();
@@ -167,13 +168,13 @@ impl AdminStateTable {
                     return Err(invalid_state(admin_id));
                 }
             }
-            *row = Some(state);
+            *row = Some(Arc::new(state));
         }
         Ok(Self { rows, commodity_id })
     }
 
     pub fn get(&self, id: AdminId) -> Option<&AdminState> {
-        self.rows.get(id.index())?.as_ref()
+        self.rows.get(id.index())?.as_deref()
     }
 
     pub fn commodity_id(&self) -> Option<&str> {
@@ -182,16 +183,59 @@ impl AdminStateTable {
 
     pub fn is_empty(&self) -> bool { self.rows.is_empty() }
 
-    pub(crate) fn update_markets(&mut self, commodity: Option<&str>, markets: &BTreeMap<AdminId, MarketStatus>) {
+    pub(crate) fn update_markets(
+        &mut self,
+        commodity: Option<&str>,
+        previous: Option<&BTreeMap<AdminId, Arc<MarketStatus>>>,
+        markets: &BTreeMap<AdminId, Arc<MarketStatus>>,
+    ) {
+        if let Some(previous) = previous.filter(|_| self.commodity_id() == commodity) {
+            for (&id, market) in markets {
+                if previous.get(&id) != Some(market) {
+                    self.update_market_row(id, commodity, Some(market.as_ref()));
+                }
+            }
+            for &id in previous.keys() {
+                if !markets.contains_key(&id) {
+                    self.update_market_row(id, commodity, None);
+                }
+            }
+            return;
+        }
+
+        // A new commodity or a restored table can change even rows without a market.
         self.commodity_id = commodity.map(str::to_owned);
         for (index, state) in self.rows.iter_mut().enumerate() {
             let Some(state) = state else { continue; };
             let market = AdminId::from_pixel(index as u16).and_then(|id| markets.get(&id));
-            state.market_id = market.map(|market| market.market_id.clone());
-            state.commodity = market.map(|market| market.commodity.clone()).unwrap_or_else(|| {
-                commodity.map_or(CommodityState::Unselected, |id| CommodityState::NoCoverage { commodity_id: id.to_owned() })
-            });
+            Self::set_market(state, commodity, market.map(Arc::as_ref));
         }
+    }
+
+    fn update_market_row(&mut self, id: AdminId, commodity: Option<&str>, market: Option<&MarketStatus>) {
+        if let Some(state) = self.rows.get_mut(id.index()).and_then(Option::as_mut) {
+            Self::set_market(state, commodity, market);
+        }
+    }
+
+    fn set_market(state: &mut Arc<AdminState>, commodity: Option<&str>, market: Option<&MarketStatus>) {
+        let same_commodity = match market {
+            Some(market) => state.commodity == market.commodity,
+            None => match (&state.commodity, commodity) {
+                (CommodityState::Unselected, None) => true,
+                (CommodityState::NoCoverage { commodity_id }, Some(id)) => commodity_id == id,
+                _ => false,
+            },
+        };
+        if state.market_id.as_deref() == market.map(|market| market.market_id.as_str()) && same_commodity {
+            return;
+        }
+
+        let state = Arc::make_mut(state);
+        state.market_id = market.map(|market| market.market_id.clone());
+        state.commodity = market.map(|market| market.commodity.clone()).unwrap_or_else(|| {
+            commodity.map_or(CommodityState::Unselected, |id| CommodityState::NoCoverage { commodity_id: id.to_owned() })
+        });
     }
 }
 
@@ -268,15 +312,23 @@ mod tests {
     #[test]
     fn removing_market_coverage_clears_the_market_and_quote() {
         let id = AdminId::from_pixel(257).unwrap();
+        let unbound = AdminId::from_pixel(1).unwrap();
         let mut table = AdminStateTable::from_records(
-            vec![AdminStateRecord {
-                admin_id: id,
-                region_id: "test_area".into(),
-                state: AdminState {
-                    legal_polity_id: Some("polity".into()),
-                    ..AdminState::default()
+            vec![
+                AdminStateRecord {
+                    admin_id: id,
+                    region_id: "test_area".into(),
+                    state: AdminState {
+                        legal_polity_id: Some("polity".into()),
+                        ..AdminState::default()
+                    },
                 },
-            }],
+                AdminStateRecord {
+                    admin_id: unbound,
+                    region_id: "unbound_area".into(),
+                    state: AdminState::default(),
+                },
+            ],
             258,
             |_, _| true,
         )
@@ -287,19 +339,31 @@ mod tests {
         };
         let markets = BTreeMap::from([(
             id,
-            MarketStatus {
+            Arc::new(MarketStatus {
                 market_id: "market:test".into(),
                 commodity: quoted.clone(),
-            },
+            }),
         )]);
-        table.update_markets(Some("bread"), &markets);
+        table.update_markets(Some("bread"), None, &markets);
         assert_eq!(table.get(id).unwrap().commodity, quoted);
         assert_eq!(table.get(id).unwrap().market_id.as_deref(), Some("market:test"));
 
-        table.update_markets(Some("bread"), &BTreeMap::new());
+        let previous = table.clone();
+        let no_quote = CommodityState::NoQuote { commodity_id: "bread".into() };
+        let updated = BTreeMap::from([(
+            id,
+            Arc::new(MarketStatus { market_id: "market:test".into(), commodity: no_quote.clone() }),
+        )]);
+        table.update_markets(Some("bread"), Some(&markets), &updated);
+        assert_eq!(table.get(id).unwrap().commodity, no_quote);
+        assert_eq!(table.get(id).unwrap().market_id.as_deref(), Some("market:test"));
+
+        table.update_markets(Some("bread"), Some(&updated), &BTreeMap::new());
         let state = table.get(id).unwrap();
         assert_eq!(state.market_id, None);
         assert_eq!(state.commodity, CommodityState::NoCoverage { commodity_id: "bread".into() });
         assert_eq!(state.legal_polity_id.as_deref(), Some("polity"));
+        assert_eq!(previous.get(id).unwrap().commodity, quoted);
+        assert!(std::ptr::eq(table.get(unbound).unwrap(), previous.get(unbound).unwrap()));
     }
 }
