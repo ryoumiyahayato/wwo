@@ -1,6 +1,7 @@
 [
   {
     "id": "francophone_stone",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.57, 0.49, 0.36], "stack": true},
     "roof": "mansard",
     "work_roof": "sawtooth",
     "court": "enclosed",
@@ -37,6 +38,7 @@
   },
   {
     "id": "south_chinese_lane",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.38, 0.25, 0.17], "stack": true},
     "roof": "gable",
     "work_roof": "hip",
     "court": "passage",
@@ -73,6 +75,7 @@
   },
   {
     "id": "north_american_masonry_timber",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.39, 0.22, 0.15], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "rear",
@@ -109,6 +112,7 @@
   },
   {
     "id": "latin_american_court",
+    "streetscape": {"front": "cornice", "shop": "shutters", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.53, 0.35, 0.23], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "enclosed",
@@ -145,6 +149,7 @@
   },
   {
     "id": "singapore_early_shophouse",
+    "streetscape": {"front": "eaves", "shop": "shutters", "warehouse_roof": "hip", "station_roof": "hip", "trim": [0.41, 0.46, 0.35], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -185,6 +190,7 @@
   },
   {
     "id": "jiangnan_courtyard",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.44, 0.35, 0.28], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -201,6 +207,7 @@
   },
   {
     "id": "lower_yangtze_grey_brick_court",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.36, 0.28, 0.23], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -217,6 +224,7 @@
   },
   {
     "id": "english_brick_terrace",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.52, 0.41, 0.31], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "rear",
@@ -253,6 +261,7 @@
   },
   {
     "id": "scottish_stone_tenement",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.53, 0.47, 0.38], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "rear",
@@ -289,6 +298,7 @@
   },
   {
     "id": "flemish_brick_street",
+    "streetscape": {"front": "front_gable", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.54, 0.43, 0.33], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "passage",
@@ -325,6 +335,7 @@
   },
   {
     "id": "north_french_couree",
+    "streetscape": {"front": "front_gable", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.52, 0.41, 0.31], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "passage",
@@ -361,6 +372,7 @@
   },
   {
     "id": "german_gruenderzeit_court",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.54, 0.47, 0.37], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "enclosed",
@@ -397,6 +409,7 @@
   },
   {
     "id": "central_european_rendered_court",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.59, 0.51, 0.39], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "enclosed",
@@ -433,6 +446,7 @@
   },
   {
     "id": "eixample_masonry_court",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.58, 0.49, 0.36], "stack": true},
     "roof": "flat",
     "work_roof": "gable",
     "court": "enclosed",
@@ -469,6 +483,7 @@
   },
   {
     "id": "japanese_machiya",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.33, 0.21, 0.15], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "side",
@@ -509,6 +524,7 @@
   },
   {
     "id": "north_chinese_siheyuan",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.36, 0.28, 0.22], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -545,6 +561,7 @@
   },
   {
     "id": "fuzhou_plaster_court",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.42, 0.32, 0.24], "stack": false},
     "roof": "gable",
     "work_roof": "hip",
     "court": "enclosed",
@@ -581,6 +598,7 @@
   },
   {
     "id": "atlantic_brick_row",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.4, 0.22, 0.16], "stack": true},
     "roof": "flat",
     "work_roof": "sawtooth",
     "court": "rear",
@@ -617,6 +635,7 @@
   },
   {
     "id": "pacific_timber_house",
+    "streetscape": {"front": "front_gable", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.45, 0.3, 0.2], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "side",
@@ -653,6 +672,7 @@
   },
   {
     "id": "ontario_victorian_row",
+    "streetscape": {"front": "front_gable", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.42, 0.25, 0.16], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -689,6 +709,7 @@
   },
   {
     "id": "sydney_melbourne_terrace",
+    "streetscape": {"front": "veranda", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.39, 0.39, 0.33], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -725,6 +746,7 @@
   },
   {
     "id": "brisbane_timber_cottage",
+    "streetscape": {"front": "front_gable", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.43, 0.45, 0.37], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "side",
@@ -761,6 +783,7 @@
   },
   {
     "id": "adelaide_bluestone_cottage",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.37, 0.41, 0.36], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "side",
@@ -797,6 +820,7 @@
   },
   {
     "id": "cape_plastered_row",
+    "streetscape": {"front": "veranda", "shop": "fascia", "warehouse_roof": "hip", "station_roof": "gable", "trim": [0.54, 0.39, 0.27], "stack": false},
     "roof": "flat",
     "work_roof": "gable",
     "court": "rear",
@@ -833,6 +857,7 @@
   },
   {
     "id": "central_asian_earthen_court",
+    "streetscape": {"front": "cornice", "shop": "lattice", "warehouse_roof": "flat", "station_roof": "gable", "trim": [0.55, 0.4, 0.25], "stack": false},
     "roof": "flat",
     "work_roof": "flat",
     "court": "enclosed",
@@ -869,6 +894,7 @@
   },
   {
     "id": "maghreb_medina_court",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "flat", "station_roof": "hip", "trim": [0.65, 0.5, 0.33], "stack": false},
     "roof": "flat",
     "work_roof": "flat",
     "court": "enclosed",
@@ -905,6 +931,7 @@
   },
   {
     "id": "north_indian_haveli",
+    "streetscape": {"front": "veranda", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.55, 0.32, 0.2], "stack": true},
     "roof": "flat",
     "work_roof": "flat",
     "court": "enclosed",
@@ -941,6 +968,7 @@
   },
   {
     "id": "gujarati_pol_court",
+    "streetscape": {"front": "veranda", "shop": "lattice", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.53, 0.31, 0.19], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -977,6 +1005,7 @@
   },
   {
     "id": "south_indian_tiled_court",
+    "streetscape": {"front": "veranda", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.57, 0.35, 0.22], "stack": true},
     "roof": "gable",
     "work_roof": "hip",
     "court": "enclosed",
@@ -1013,6 +1042,7 @@
   },
   {
     "id": "hanoi_tube_house",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "hip", "station_roof": "hip", "trim": [0.38, 0.42, 0.33], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "side",
@@ -1053,6 +1083,7 @@
   },
   {
     "id": "manila_bahay_na_bato",
+    "streetscape": {"front": "eaves", "shop": "shutters", "warehouse_roof": "hip", "station_roof": "hip", "trim": [0.38, 0.42, 0.33], "stack": false},
     "roof": "hip",
     "work_roof": "gable",
     "court": "rear",
@@ -1089,6 +1120,7 @@
   },
   {
     "id": "low_countries_brick_row",
+    "streetscape": {"front": "front_gable", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.55, 0.44, 0.34], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "rear",
@@ -1125,6 +1157,7 @@
   },
   {
     "id": "walloon_rendered_townhouse",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.6, 0.53, 0.42], "stack": true},
     "roof": "mansard",
     "work_roof": "gable",
     "court": "rear",
@@ -1161,6 +1194,7 @@
   },
   {
     "id": "irish_brick_terrace",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.57, 0.45, 0.34], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "rear",
@@ -1197,6 +1231,7 @@
   },
   {
     "id": "nordic_stone_street",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.61, 0.53, 0.41], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "enclosed",
@@ -1233,6 +1268,7 @@
   },
   {
     "id": "riga_timber_suburb",
+    "streetscape": {"front": "front_gable", "shop": "shutters", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.7, 0.59, 0.42], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "side",
@@ -1269,6 +1305,7 @@
   },
   {
     "id": "imperial_russian_tenement",
+    "streetscape": {"front": "cornice", "shop": "shutters", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.71, 0.6, 0.44], "stack": true},
     "roof": "hip",
     "work_roof": "sawtooth",
     "court": "enclosed",
@@ -1305,6 +1342,7 @@
   },
   {
     "id": "imperial_russian_provincial_yard",
+    "streetscape": {"front": "cornice", "shop": "shutters", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.69, 0.58, 0.43], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -1341,6 +1379,7 @@
   },
   {
     "id": "black_sea_neoclassical_court",
+    "streetscape": {"front": "cornice", "shop": "shutters", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.72, 0.63, 0.46], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "enclosed",
@@ -1377,6 +1416,7 @@
   },
   {
     "id": "portuguese_stone_row",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.61, 0.53, 0.41], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "rear",
@@ -1413,6 +1453,7 @@
   },
   {
     "id": "iberian_plastered_patio",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.64, 0.57, 0.45], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -1449,6 +1490,7 @@
   },
   {
     "id": "rhone_stone_workshop_court",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.59, 0.53, 0.42], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "enclosed",
@@ -1485,6 +1527,7 @@
   },
   {
     "id": "atlantic_french_stone_row",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.62, 0.55, 0.43], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -1521,6 +1564,7 @@
   },
   {
     "id": "south_italian_masonry_court",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.64, 0.55, 0.42], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "enclosed",
@@ -1557,6 +1601,7 @@
   },
   {
     "id": "north_italian_railing_court",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.63, 0.55, 0.42], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "enclosed",
@@ -1593,6 +1638,7 @@
   },
   {
     "id": "bologna_arcaded_row",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.62, 0.49, 0.37], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -1629,6 +1675,7 @@
   },
   {
     "id": "montreal_brick_duplex",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.44, 0.25, 0.18], "stack": true},
     "roof": "flat",
     "work_roof": "gable",
     "court": "rear",
@@ -1665,6 +1712,7 @@
   },
   {
     "id": "great_lakes_worker_cottage",
+    "streetscape": {"front": "front_gable", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.47, 0.31, 0.21], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "rear",
@@ -1701,6 +1749,7 @@
   },
   {
     "id": "plains_town_frame_house",
+    "streetscape": {"front": "front_gable", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.49, 0.34, 0.25], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -1737,6 +1786,7 @@
   },
   {
     "id": "mississippi_shotgun_row",
+    "streetscape": {"front": "veranda", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.49, 0.35, 0.26], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -1773,6 +1823,7 @@
   },
   {
     "id": "rio_de_la_plata_casa_chorizo",
+    "streetscape": {"front": "cornice", "shop": "shutters", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.61, 0.43, 0.31], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "side",
@@ -1809,6 +1860,7 @@
   },
   {
     "id": "hispanic_latin_american_patio",
+    "streetscape": {"front": "cornice", "shop": "shutters", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.61, 0.43, 0.3], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "enclosed",
@@ -1845,6 +1897,7 @@
   },
   {
     "id": "minnan_red_brick_court",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.42, 0.23, 0.16], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -1881,6 +1934,7 @@
   },
   {
     "id": "java_limasan_compound",
+    "streetscape": {"front": "veranda", "shop": "shutters", "warehouse_roof": "hip", "station_roof": "hip", "trim": [0.42, 0.45, 0.34], "stack": false},
     "roof": "hip",
     "work_roof": "gable",
     "court": "side",
@@ -1917,6 +1971,7 @@
   },
   {
     "id": "cairene_brick_court",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "flat", "station_roof": "hip", "trim": [0.67, 0.52, 0.34], "stack": false},
     "roof": "flat",
     "work_roof": "flat",
     "court": "enclosed",
@@ -1953,6 +2008,7 @@
   },
   {
     "id": "seoul_joseon_hanok",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.44, 0.33, 0.23], "stack": false},
     "roof": "hip",
     "work_roof": "gable",
     "court": "side",
@@ -1989,6 +2045,7 @@
   },
   {
     "id": "gansu_qing_courtyard",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.44, 0.31, 0.21], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -2025,6 +2082,7 @@
   },
   {
     "id": "west_sichuan_timber_court",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.43, 0.31, 0.22], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -2061,6 +2119,7 @@
   },
   {
     "id": "provence_rendered_tile_row",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.63, 0.55, 0.42], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -2097,6 +2156,7 @@
   },
   {
     "id": "norman_champenois_urban_row",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.61, 0.55, 0.44], "stack": true},
     "roof": "mansard",
     "work_roof": "gable",
     "court": "rear",
@@ -2133,6 +2193,7 @@
   },
   {
     "id": "tbilisi_balcony_court",
+    "streetscape": {"front": "veranda", "shop": "shutters", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.69, 0.56, 0.4], "stack": true},
     "roof": "gable",
     "work_roof": "hip",
     "court": "side",
@@ -2169,6 +2230,7 @@
   },
   {
     "id": "bucharest_low_urban_house",
+    "streetscape": {"front": "cornice", "shop": "shutters", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.72, 0.62, 0.47], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "side",
@@ -2205,6 +2267,7 @@
   },
   {
     "id": "ottoman_timber_street",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "flat", "station_roof": "hip", "trim": [0.62, 0.47, 0.3], "stack": false},
     "roof": "hip",
     "work_roof": "gable",
     "court": "rear",
@@ -2241,6 +2304,7 @@
   },
   {
     "id": "izmir_cortijo_row",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "flat", "station_roof": "hip", "trim": [0.68, 0.54, 0.37], "stack": false},
     "roof": "hip",
     "work_roof": "gable",
     "court": "enclosed",
@@ -2277,6 +2341,7 @@
   },
   {
     "id": "ohio_valley_brick_row",
+    "streetscape": {"front": "front_gable", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.44, 0.25, 0.18], "stack": true},
     "roof": "flat",
     "work_roof": "sawtooth",
     "court": "rear",
@@ -2313,6 +2378,7 @@
   },
   {
     "id": "central_mexican_vecindad_court",
+    "streetscape": {"front": "cornice", "shop": "shutters", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.57, 0.4, 0.29], "stack": true},
     "roof": "flat",
     "work_roof": "gable",
     "court": "enclosed",
@@ -2349,6 +2415,7 @@
   },
   {
     "id": "andean_urban_patio",
+    "streetscape": {"front": "cornice", "shop": "shutters", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.6, 0.43, 0.3], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -2385,6 +2452,7 @@
   },
   {
     "id": "deccan_wada_court",
+    "streetscape": {"front": "veranda", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.58, 0.36, 0.23], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -2421,6 +2489,7 @@
   },
   {
     "id": "bombay_worker_chawl",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.57, 0.35, 0.23], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "passage",
@@ -2457,6 +2526,7 @@
   },
   {
     "id": "kashmiri_timber_masonry_row",
+    "streetscape": {"front": "veranda", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.56, 0.33, 0.22], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "side",
@@ -2493,6 +2563,7 @@
   },
   {
     "id": "punjab_ganges_haveli",
+    "streetscape": {"front": "veranda", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.58, 0.34, 0.21], "stack": true},
     "roof": "flat",
     "work_roof": "gable",
     "court": "enclosed",
@@ -2529,6 +2600,7 @@
   },
   {
     "id": "karachi_limestone_bazaar_row",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.6, 0.39, 0.25], "stack": true},
     "roof": "flat",
     "work_roof": "gable",
     "court": "rear",
@@ -2565,6 +2637,7 @@
   },
   {
     "id": "colombo_pettah_shophouse",
+    "streetscape": {"front": "veranda", "shop": "awning", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.62, 0.42, 0.29], "stack": true},
     "roof": "gable",
     "work_roof": "hip",
     "court": "rear",
@@ -2601,6 +2674,7 @@
   },
   {
     "id": "bengal_brick_court",
+    "streetscape": {"front": "veranda", "shop": "lattice", "warehouse_roof": "end_gable", "station_roof": "gable", "trim": [0.61, 0.4, 0.28], "stack": true},
     "roof": "flat",
     "work_roof": "gable",
     "court": "enclosed",
@@ -2637,6 +2711,7 @@
   },
   {
     "id": "brazilian_stucco_sobrado",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.61, 0.43, 0.29], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -2673,6 +2748,7 @@
   },
   {
     "id": "valencian_masonry_coastal_row",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.64, 0.56, 0.43], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -2709,6 +2785,7 @@
   },
   {
     "id": "swiss_urban_masonry_row",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.61, 0.53, 0.43], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "rear",
@@ -2745,6 +2822,7 @@
   },
   {
     "id": "athens_low_neoclassical_house",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.65, 0.57, 0.43], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "rear",
@@ -2781,6 +2859,7 @@
   },
   {
     "id": "roman_masonry_rental_block",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.63, 0.53, 0.41], "stack": true},
     "roof": "hip",
     "work_roof": "gable",
     "court": "enclosed",
@@ -2817,6 +2896,7 @@
   },
   {
     "id": "beirut_red_tile_house",
+    "streetscape": {"front": "veranda", "shop": "awning", "warehouse_roof": "flat", "station_roof": "hip", "trim": [0.67, 0.53, 0.36], "stack": false},
     "roof": "hip",
     "work_roof": "gable",
     "court": "side",
@@ -2853,6 +2933,7 @@
   },
   {
     "id": "iranian_qajar_brick_court",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "flat", "station_roof": "hip", "trim": [0.66, 0.5, 0.31], "stack": false},
     "roof": "flat",
     "work_roof": "flat",
     "court": "enclosed",
@@ -2889,6 +2970,7 @@
   },
   {
     "id": "mesopotamian_brick_court",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "flat", "station_roof": "hip", "trim": [0.65, 0.48, 0.31], "stack": false},
     "roof": "flat",
     "work_roof": "flat",
     "court": "enclosed",
@@ -2925,6 +3007,7 @@
   },
   {
     "id": "yoruba_earthen_compound",
+    "streetscape": {"front": "veranda", "shop": "awning", "warehouse_roof": "hip", "station_roof": "gable", "trim": [0.55, 0.35, 0.22], "stack": false},
     "roof": "gable",
     "work_roof": "hip",
     "court": "enclosed",
@@ -2961,6 +3044,7 @@
   },
   {
     "id": "highveld_mining_cottage",
+    "streetscape": {"front": "veranda", "shop": "awning", "warehouse_roof": "hip", "station_roof": "gable", "trim": [0.54, 0.39, 0.27], "stack": true},
     "roof": "gable",
     "work_roof": "sawtooth",
     "court": "rear",
@@ -2997,6 +3081,7 @@
   },
   {
     "id": "bangkok_rattanakosin_shophouse",
+    "streetscape": {"front": "veranda", "shop": "shutters", "warehouse_roof": "hip", "station_roof": "hip", "trim": [0.46, 0.52, 0.4], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",
@@ -3033,6 +3118,7 @@
   },
   {
     "id": "saigon_cholon_shophouse",
+    "streetscape": {"front": "eaves", "shop": "fascia", "warehouse_roof": "hip", "station_roof": "hip", "trim": [0.46, 0.51, 0.38], "stack": false},
     "roof": "gable",
     "work_roof": "hip",
     "court": "passage",
@@ -3073,6 +3159,7 @@
   },
   {
     "id": "foshan_lingnan_brick_lightwell",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.4, 0.31, 0.24], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "side",
@@ -3113,6 +3200,7 @@
   },
   {
     "id": "middle_yangtze_court_house",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.43, 0.34, 0.26], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -3149,6 +3237,7 @@
   },
   {
     "id": "venetian_brick_rental_row",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "end_gable", "station_roof": "barrel", "trim": [0.6, 0.49, 0.37], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "passage",
@@ -3185,6 +3274,7 @@
   },
   {
     "id": "java_pecinan_shophouse",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "hip", "station_roof": "hip", "trim": [0.43, 0.48, 0.38], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "passage",
@@ -3225,6 +3315,7 @@
   },
   {
     "id": "baku_absheron_masonry_court",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "flat", "station_roof": "hip", "trim": [0.68, 0.54, 0.35], "stack": false},
     "roof": "flat",
     "work_roof": "gable",
     "court": "enclosed",
@@ -3261,6 +3352,7 @@
   },
   {
     "id": "syrian_stone_court_house",
+    "streetscape": {"front": "cornice", "shop": "awning", "warehouse_roof": "flat", "station_roof": "hip", "trim": [0.69, 0.54, 0.37], "stack": false},
     "roof": "flat",
     "work_roof": "flat",
     "court": "enclosed",
@@ -3297,6 +3389,7 @@
   },
   {
     "id": "alexandria_port_rental_row",
+    "streetscape": {"front": "cornice", "shop": "fascia", "warehouse_roof": "flat", "station_roof": "hip", "trim": [0.69, 0.55, 0.38], "stack": true},
     "roof": "flat",
     "work_roof": "gable",
     "court": "rear",
@@ -3333,6 +3426,7 @@
   },
   {
     "id": "mandalay_timber_house",
+    "streetscape": {"front": "veranda", "shop": "shutters", "warehouse_roof": "hip", "station_roof": "hip", "trim": [0.41, 0.44, 0.33], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "side",
@@ -3369,6 +3463,7 @@
   },
   {
     "id": "shengjing_northern_court",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.41, 0.31, 0.24], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "enclosed",
@@ -3405,6 +3500,7 @@
   },
   {
     "id": "guiyang_qingyan_stone_court",
+    "streetscape": {"front": "eaves", "shop": "lattice", "warehouse_roof": "gable", "station_roof": "hip", "trim": [0.41, 0.32, 0.25], "stack": false},
     "roof": "gable",
     "work_roof": "gable",
     "court": "side",
@@ -3441,6 +3537,7 @@
   },
   {
     "id": "rangoon_masonry_shop_row",
+    "streetscape": {"front": "eaves", "shop": "shutters", "warehouse_roof": "hip", "station_roof": "hip", "trim": [0.44, 0.48, 0.38], "stack": true},
     "roof": "gable",
     "work_roof": "gable",
     "court": "rear",

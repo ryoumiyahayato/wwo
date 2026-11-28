@@ -1,0 +1,276 @@
+{
+  "metadata": {
+    "schema_id": "local_spatial_content_r1",
+    "shard_id": "global_city_landmarks_1900",
+    "status": "LANDMARK_REFERENCE_ONLY",
+    "reference_year": 1900,
+    "coordinate_notice_zh": "WGS84 现存建筑定位。占地为程序网格的局部米制包络。比例、细部和色彩为美术估计。",
+    "coordinate_attribution": "Building locators and principal axes from OpenStreetMap contributors (ODbL), except Liberty Island (US National Park Service).",
+    "landmark_visuals": [
+      {
+        "id": "landmark:statue_of_liberty_1900",
+        "display_name": "自由女神像",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            -74.0445,
+            40.68925
+          ]
+        },
+        "valid_from": "1900-01-01",
+        "valid_to": "1901-01-01",
+        "model_path": "procedural:statue_of_liberty_1900",
+        "model_height_m": 92.99,
+        "model_base_width_m": 30,
+        "model_footprint_m": [
+          30,
+          30
+        ],
+        "model_heading_degrees": 45,
+        "model_max_mpp": 18,
+        "symbol_max_mpp": 220,
+        "rank": 1,
+        "historical_reference_zh": "1886 年揭幕。保留石座、冠冕、火炬和书板，铜皮按转绿过程中的近似色处理。",
+        "source_references": [
+          "https://www.nps.gov/stli/learn/historyculture/statue-statistics.htm",
+          "https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm"
+        ]
+      },
+      {
+        "id": "landmark:ivan_bell_tower_1900",
+        "display_name": "克里姆林宫伊凡大帝钟楼",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            37.618212,
+            55.750715
+          ]
+        },
+        "valid_from": "1900-01-01",
+        "valid_to": "1901-01-01",
+        "model_path": "procedural:ivan_bell_tower_1900",
+        "model_height_m": 81,
+        "model_base_width_m": 15,
+        "model_footprint_m": [
+          15,
+          15
+        ],
+        "model_heading_degrees": 18,
+        "model_max_mpp": 18,
+        "symbol_max_mpp": 220,
+        "rank": 1,
+        "historical_reference_zh": "主塔于 1600 年加高。模型仅含八角塔身、钟窗和金顶。",
+        "source_references": [
+          "https://ivan-the-great-bell-tower.kreml.ru/history/view/",
+          "https://www.openstreetmap.org/relation/1359281"
+        ]
+      },
+      {
+        "id": "landmark:winter_palace_south_front_1900",
+        "display_name": "冬宫南立面（宫殿广场）",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            30.31462,
+            59.9399327
+          ]
+        },
+        "valid_from": "1900-01-01",
+        "valid_to": "1901-01-01",
+        "model_path": "procedural:winter_palace_south_front_1900",
+        "model_height_m": 24.5,
+        "model_base_width_m": 218,
+        "model_footprint_m": [
+          218,
+          43
+        ],
+        "model_heading_degrees": 36,
+        "model_max_mpp": 18,
+        "symbol_max_mpp": 220,
+        "rank": 1,
+        "historical_reference_zh": "面向宫殿广场的南翼，以中央三门、两端突出部和柱列识别。模型中心取南翼；临涅瓦河的北翼未建模。开间与色彩为美术估计。",
+        "source_references": [
+          "https://hermitagemuseum.org/en/rooms/1-winter-palace",
+          "https://www.openstreetmap.org/relation/69424"
+        ]
+      },
+      {
+        "id": "landmark:hagia_sophia_1900",
+        "display_name": "圣索菲亚清真寺",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            28.980046,
+            41.008528
+          ]
+        },
+        "valid_from": "1900-01-01",
+        "valid_to": "1901-01-01",
+        "model_path": "procedural:hagia_sophia_1900",
+        "model_height_m": 64,
+        "model_base_width_m": 116,
+        "model_footprint_m": [
+          116,
+          88
+        ],
+        "model_heading_degrees": -33,
+        "model_max_mpp": 18,
+        "symbol_max_mpp": 220,
+        "rank": 1,
+        "historical_reference_zh": "537 年落成，1900 年作清真寺。中央穹顶、纵向半穹与四座宣礼塔组成天际线。",
+        "source_references": [
+          "https://www.ktb.gov.tr/EN-113776/ayasofya-hagia-sophia.html",
+          "https://www.openstreetmap.org/way/109862851"
+        ]
+      },
+      {
+        "id": "landmark:longhua_pagoda_1900",
+        "display_name": "龙华塔",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            121.447345,
+            31.175618
+          ]
+        },
+        "valid_from": "1900-01-01",
+        "valid_to": "1901-01-01",
+        "model_path": "procedural:longhua_pagoda_1900",
+        "model_height_m": 40.4,
+        "model_base_width_m": 18.5,
+        "model_footprint_m": [
+          18.5,
+          18.5
+        ],
+        "model_heading_degrees": 64,
+        "model_max_mpp": 18,
+        "symbol_max_mpp": 220,
+        "rank": 1,
+        "historical_reference_zh": "宋代八角七层楼阁式塔，木檐逐层收分。数值为简化重建。",
+        "source_references": [
+          "https://english.shanghai.gov.cn/en-ScenicSpots/20240102/1e097ed191fe482fa383a4d6802130b6.html",
+          "https://www.openstreetmap.org/way/47011877"
+        ]
+      },
+      {
+        "id": "landmark:fujimi_yagura_1900",
+        "display_name": "江户城富士见橹",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            139.756602,
+            35.684191
+          ]
+        },
+        "valid_from": "1900-01-01",
+        "valid_to": "1901-01-01",
+        "model_path": "procedural:fujimi_yagura_1900",
+        "model_height_m": 16,
+        "model_base_width_m": 16.4,
+        "model_footprint_m": [
+          16.4,
+          15.6
+        ],
+        "model_heading_degrees": -47,
+        "model_max_mpp": 18,
+        "symbol_max_mpp": 220,
+        "rank": 1,
+        "historical_reference_zh": "1659 年重建，三重屋顶。锚点取橹楼基面。",
+        "source_references": [
+          "https://www.kunaicho.go.jp/visit/higashigyoen/structures-gardens/index.html",
+          "https://www.openstreetmap.org/way/176109780"
+        ]
+      },
+      {
+        "id": "landmark:victoria_terminus_1900",
+        "display_name": "孟买维多利亚终点站",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            72.835403,
+            18.939863
+          ]
+        },
+        "valid_from": "1900-01-01",
+        "valid_to": "1901-01-01",
+        "model_path": "procedural:victoria_terminus_1900",
+        "model_height_m": 56,
+        "model_base_width_m": 104,
+        "model_footprint_m": [
+          104,
+          74
+        ],
+        "model_heading_degrees": -84,
+        "model_max_mpp": 18,
+        "symbol_max_mpp": 220,
+        "rank": 1,
+        "historical_reference_zh": "19 世纪终点站的临街主楼。以石穹顶、对称侧翼与角塔表现车站正面。",
+        "source_references": [
+          "https://whc.unesco.org/en/list/945/",
+          "https://www.openstreetmap.org/way/107441516"
+        ]
+      },
+      {
+        "id": "landmark:muhammad_ali_mosque_1900",
+        "display_name": "萨拉丁城堡穆罕默德·阿里清真寺",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            31.259648,
+            30.02905
+          ]
+        },
+        "valid_from": "1900-01-01",
+        "valid_to": "1901-01-01",
+        "model_path": "procedural:muhammad_ali_mosque_1900",
+        "model_height_m": 84,
+        "model_base_width_m": 106,
+        "model_footprint_m": [
+          106,
+          56
+        ],
+        "model_heading_degrees": -43,
+        "model_max_mpp": 18,
+        "symbol_max_mpp": 220,
+        "rank": 1,
+        "historical_reference_zh": "1848 年已建。中庭、祈祷厅、半穹顶和两座 84 米高的宣礼塔。",
+        "source_references": [
+          "https://egymonuments.gov.eg/monuments/muhammad-ali-mosque/",
+          "https://www.openstreetmap.org/relation/446128"
+        ]
+      },
+      {
+        "id": "landmark:candelaria_church_1900",
+        "display_name": "坎德拉里亚圣母堂",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            -43.177792,
+            -22.900853
+          ]
+        },
+        "valid_from": "1900-01-01",
+        "valid_to": "1901-01-01",
+        "model_path": "procedural:candelaria_church_1900",
+        "model_height_m": 49,
+        "model_base_width_m": 72,
+        "model_footprint_m": [
+          72,
+          43
+        ],
+        "model_heading_degrees": 20,
+        "model_max_mpp": 18,
+        "symbol_max_mpp": 220,
+        "rank": 1,
+        "historical_reference_zh": "1898 年举行落成典礼。东侧双钟塔和十字交叉部的穹顶构成老港区轮廓。",
+        "source_references": [
+          "https://brasilianafotografica.bn.gov.br/?p=16540",
+          "https://www.openstreetmap.org/way/30839484"
+        ]
+      }
+    ]
+  },
+  "evidence_catalog": {
+    "facts": []
+  }
+}

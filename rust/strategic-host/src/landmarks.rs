@@ -24,6 +24,7 @@ pub(crate) const SHARDS: &[RegionalSource] = &[
     RegionalSource { center: [31.1316, 29.9761], radius_km: 20., bytes: include_bytes!("../../../data/local/giza_pyramids_1900.json") },
 ];
 const BEIJING_LANDMARKS: &[u8] = include_bytes!("../../../data/local/beijing_forbidden_city_1900.json");
+const GLOBAL_CITY_LANDMARKS: &[u8] = include_bytes!("../../../data/local/global_city_landmarks_1900.json");
 pub(crate) const MISSISSIPPI: RegionalSource = RegionalSource {
     center: [-90., 34.4], radius_km: 550., bytes: include_bytes!("../../../data/local/mississippi_steamboat_1900.json")
 };
@@ -38,6 +39,16 @@ macro_rules! model {
     };
 }
 
+macro_rules! procedural {
+    ($builder:ident, $name:literal, $symbol:literal) => {
+        Asset {
+            name: $name, symbol: $symbol,
+            path: concat!("procedural:", stringify!($builder), "_1900"),
+            mesh: LandmarkMesh::Original(crate::capital_landmarks::$builder),
+        }
+    };
+}
+
 static ASSETS: &[Asset] = &[
     model!("Eiffel Tower", "eiffel_tower_1900.glb", "eiffel"),
     model!("Gare du Nord", "gare_du_nord_r41.glb", "station"),
@@ -46,12 +57,16 @@ static ASSETS: &[Asset] = &[
     model!("Westminster Bridge", "westminster_bridge_r41.glb", "bridge"),
     model!("Friedrichstraße station", "friedrichstrasse_1882_r41.glb", "station"),
     model!("Giza pyramids", "giza_pyramids_1900.glb", "pyramids"),
-    Asset {
-        name: "Forbidden City",
-        symbol: "government",
-        path: "procedural:forbidden_city_1900",
-        mesh: LandmarkMesh::Original(crate::capital_landmarks::forbidden_city),
-    },
+    procedural!(forbidden_city, "Forbidden City", "government"),
+    procedural!(statue_of_liberty, "Statue of Liberty", "monument"),
+    procedural!(ivan_bell_tower, "Ivan the Great Bell Tower", "clock_tower"),
+    procedural!(winter_palace_south_front, "Winter Palace (Palace Square front)", "government"),
+    procedural!(hagia_sophia, "Hagia Sophia", "religious"),
+    procedural!(longhua_pagoda, "Longhua Pagoda", "religious"),
+    procedural!(fujimi_yagura, "Fujimi-yagura", "government"),
+    procedural!(victoria_terminus, "Victoria Terminus", "station"),
+    procedural!(muhammad_ali_mosque, "Mosque of Muhammad Ali", "religious"),
+    procedural!(candelaria_church, "Church of Our Lady of Candelária", "religious"),
 ];
 
 enum LandmarkMesh {
@@ -258,7 +273,7 @@ impl Landmarks {
     pub fn install(world: &mut World, ground_root: Option<&Path>) -> io::Result<Self> {
         let mut models = Vec::new();
         let mut cities = BTreeMap::new();
-        for bytes in SHARDS.iter().map(|source| source.bytes).chain([BEIJING_LANDMARKS]) {
+        for bytes in SHARDS.iter().map(|source| source.bytes).chain([BEIJING_LANDMARKS, GLOBAL_CITY_LANDMARKS]) {
             let shard: Shard = serde_json::from_slice(bytes)?;
             for fact in shard.evidence_catalog.facts {
                 if fact.value.get("display_kind").and_then(serde_json::Value::as_str) == Some("transport_node")
@@ -731,4 +746,39 @@ fn append(node: gltf::Node<'_>, parent: Mat4, blob: &[u8], lod: Lod, model: &mut
         append(child, transform, blob, lod, model)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod city_asset_tests {
+    use super::*;
+
+    #[test]
+    fn city_asset_loading_global_landmarks() {
+        let mut world: World =
+            serde_json::from_str(r#"{"places":[], "tiles":[], "polities":[], "admin":[]}"#).unwrap();
+        let catalogue = Landmarks::install(&mut world, None).unwrap();
+        let shard: Shard = serde_json::from_slice(GLOBAL_CITY_LANDMARKS).unwrap();
+        for row in shard.metadata.landmark_visuals {
+            let (place, asset, _) = catalogue.landmarks.iter().find(|(_, _, r)| r.id == row.id).unwrap();
+            assert_eq!(world.places[*place].coordinates, row.anchor());
+            let key = ModelKey { asset: ModelAsset::Landmark(*asset), lod: Lod::Single };
+            let mesh = decode(key, None, None).unwrap();
+            let [w, d] = row.model_footprint_m.unwrap();
+            assert!(!mesh.indices.is_empty());
+            let mut base = f64::INFINITY;
+            for v in &mesh.vertices {
+                let [x, y, z] = v.position.map(f64::from);
+                assert!(
+                    x.abs() <= w / 2. + 0.001 && z.abs() <= d / 2. + 0.001 && y <= row.model_height_m + 0.001,
+                    "{} {:?}",
+                    row.id,
+                    v.position
+                );
+                assert!(v.normal.iter().all(|c| c.is_finite()), "{}", row.id);
+                base = base.min(y);
+            }
+            assert_eq!(base, row.model_ground_datum_m, "{}", row.id);
+            println!("{}: {} triangles", key.model(), mesh.indices.len() / 3);
+        }
+    }
 }

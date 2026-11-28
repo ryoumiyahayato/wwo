@@ -414,3 +414,274 @@ fn jingshan(mesh: &mut Architecture) {
         })
     }));
 }
+
+// Ring profiles in local metres. Each monument is one vertex-colour mesh.
+const LIMESTONE: Point = [0.70, 0.60, 0.46];
+const LEAD: Point = [0.24, 0.27, 0.29];
+const PLASTER: Point = [0.80, 0.75, 0.64];
+
+impl Architecture {
+    fn taper(&mut self, from: Point, to: Point, radii: [f32; 2], sides: usize, color: Point) {
+        let point = |center: Point, radius: f32, i: usize| {
+            let (sin, cos) = (std::f32::consts::TAU * i as f32 / sides as f32).sin_cos();
+            [center[0] + radius * cos, center[1], center[2] + radius * sin]
+        };
+        for i in 0..sides {
+            let a = point(from, radii[0], i);
+            let b = point(from, radii[0], i + 1);
+            let c = point(to, radii[1], i);
+            if radii[1] == 0. {
+                self.face(&[a, c, b], color);
+            } else {
+                self.face(&[a, c, point(to, radii[1], i + 1), b], color);
+            }
+        }
+    }
+
+    fn profile(&mut self, [x, z]: [f32; 2], rings: &[[f32; 2]], sides: usize, color: Point) {
+        for pair in rings.windows(2) {
+            let [[base, r], [top, s]] = [pair[0], pair[1]];
+            self.taper([x, base, z], [x, top, z], [r, s], sides, color);
+        }
+        let &[top, radius] = rings.last().unwrap();
+        if radius > 0. {
+            let cap: Vec<_> = (0..sides)
+                .rev()
+                .map(|i| {
+                    let (sin, cos) = (std::f32::consts::TAU * i as f32 / sides as f32).sin_cos();
+                    [x + radius * cos, top, z + radius * sin]
+                })
+                .collect();
+            self.face(&cap, color);
+        }
+    }
+
+    fn dome(&mut self, center: [f32; 2], y: f32, r: f32, h: f32, sides: usize, color: Point) {
+        self.profile(
+            center,
+            &[[y, r], [y + h * 0.38, r * 0.92], [y + h * 0.72, r * 0.68], [y + h * 0.94, r * 0.34], [y + h, 0.]],
+            sides,
+            color,
+        );
+    }
+
+    fn pitched_roof(&mut self, center: [f32; 2], size: [f32; 2], y: f32, h: f32, color: Point) {
+        let eave = rectangle(center, size, y, 0.);
+        let ridge_size = if size[0] > size[1] { [size[0] * 0.84, 0.24] } else { [0.24, size[1] * 0.84] };
+        let ridge = rectangle(center, ridge_size, y + h, 0.);
+        self.band(eave, ridge, color);
+        self.face(&[ridge[0], ridge[3], ridge[2], ridge[1]], color);
+    }
+
+    fn minaret(&mut self, center: [f32; 2], h: f32, r: f32, color: Point) {
+        self.profile(
+            center,
+            &[
+                [0., r * 1.45],
+                [h * 0.16, r * 1.4],
+                [h * 0.22, r],
+                [h * 0.65, r * 0.80],
+                [h * 0.67, r * 1.3],
+                [h * 0.69, r * 1.3],
+                [h * 0.69, r * 0.72],
+                [h * 0.82, r * 0.67],
+            ],
+            8,
+            color,
+        );
+        self.profile(center, &[[h * 0.82, r * 0.85], [h, 0.]], 8, LEAD);
+    }
+}
+
+pub(crate) fn statue_of_liberty() -> ModelMesh {
+    let mut m = Architecture(ModelMesh::default());
+    // The figure faces local +Z. The raised right arm is on its left in a frontal view.
+    let copper = [0.24, 0.29, 0.21];
+    m.block([0., 0.], [30., 30.], 0., 7., STONE);
+    m.band(rectangle([0., 0.], [26., 26.], 7., 0.), rectangle([0., 0.], [19., 19.], 37., 0.), LIMESTONE);
+    m.block([0., 0.], [22., 22.], 37., 3., LIMESTONE);
+    m.block([0., 0.], [18., 18.], 40., 6.94, STONE);
+    m.taper([0., 46.94, 0.], [0.8, 65., 0.], [7.1, 4.4], 9, copper);
+    m.taper([0.8, 65., 0.], [0., 72.8, 0.], [4.4, 5.2], 9, copper);
+    m.profile([0., 0.], &[[72.8, 2.2], [74.6, 2.4], [76., 3.35], [80.8, 2.7], [81.5, 1.8]], 9, copper);
+    for i in 0..7 {
+        let (s, c) = (std::f32::consts::TAU * i as f32 / 7.).sin_cos();
+        m.taper([2.6 * c, 79.4, 2.6 * s], [6.1 * c, 82.6, 6.1 * s], [0.70, 0.], 4, copper);
+    }
+    m.taper([-3.7, 71., 0.], [-7.5, 79., 0.6], [2.6, 1.8], 6, copper);
+    m.taper([-7.5, 79., 0.6], [-7.6, 86.5, 1.], [1.8, 1.1], 6, copper);
+    m.profile([-7.6, 1.], &[[85., 0.9], [87.8, 1.2], [88.6, 2.3], [89.1, 2.3]], 8, copper);
+    m.taper([-7.6, 89.1, 1.], [-7.2, 92.99, 1.], [1.52, 0.], 7, [0.38, 0.27, 0.16]);
+    m.taper([3., 64., 1.], [5.6, 69.5, 2.6], [2.3, 2.3], 6, copper);
+    m.block([5., 2.4], [2.2, 3.1], 65.5, 7.2, [0.19, 0.23, 0.18]);
+    m.0
+}
+
+pub(crate) fn ivan_bell_tower() -> ModelMesh {
+    let mut m = Architecture(ModelMesh::default());
+    m.profile(
+        [0.; 2],
+        &[
+            [0., 7.5],
+            [2., 7.5],
+            [2., 7.1],
+            [28., 6.8],
+            [30., 7.25],
+            [31., 7.25],
+            [31., 5.6],
+            [47., 5.5],
+            [48., 6.0],
+            [50., 6.0],
+            [50., 4.65],
+            [59., 4.55],
+            [60., 4.9],
+            [61., 4.9],
+            [61., 4.2],
+            [68., 4.1],
+        ],
+        8,
+        PLASTER,
+    );
+    // Dark belfry openings are flush with the octagon faces.
+    for i in 0..8 {
+        let angle = std::f32::consts::TAU * (i as f32 + 0.5) / 8.;
+        let (sin, cos) = angle.sin_cos();
+        for [base, top, r] in [[20., 27.8, 6.43], [40., 46.8, 5.18], [53., 58.8, 4.32]] {
+            let point = |side: f32, y| [r * cos - side * sin, y, r * sin + side * cos];
+            m.face(
+                &[
+                    point(-0.95, base),
+                    point(-0.95, top - 1.),
+                    point(0., top),
+                    point(0.95, top - 1.),
+                    point(0.95, base),
+                ],
+                COURT,
+            );
+        }
+    }
+    m.profile([0.; 2], &[[68., 3.9], [70.4, 5.0], [72.5, 4.6], [76., 1.3], [77., 0.45]], 12, GOLD_TILE);
+    m.block([0.; 2], [0.32, 0.32], 77., 4., GOLD_TILE);
+    m.block([0.; 2], [2.4, 0.32], 79.6, 0.34, GOLD_TILE);
+    m.0
+}
+
+pub(crate) fn winter_palace_south_front() -> ModelMesh {
+    let mut m = Architecture(ModelMesh::default());
+    let ochre = [0.54, 0.32, 0.21];
+    // Square-facing wing, with the three carriage passages open to the court.
+    for side in [-1., 1.] {
+        m.block([side * 61., 0.], [92., 36.], 0., 19.6, ochre);
+        m.block([side * 89., 3.], [32., 36.], 0., 22., ochre);
+        m.block([side * 89., 3.], [33., 36.4], 22., 1.5, LIMESTONE);
+        for bay in 2..=10 {
+            m.block([side * bay as f32 * 8., 18.], [1.3, 0.9], 5., 14., LIMESTONE);
+        }
+    }
+    for x in [-14., -4.8, 4.8, 14.] {
+        m.block([x, 1.], [3.6, 38.], 0., 7.4, LIMESTONE);
+    }
+    m.block([0., 1.], [32., 38.], 7.4, 15., ochre);
+    for x in [-12., -6., 6., 12.] {
+        m.block([x, 20.], [1.3, 1.0], 7.4, 14., LIMESTONE);
+    }
+    m.block([0., 0.], [215., 36.8], 19.6, 1.1, LIMESTONE);
+    m.block([0., 0.], [214., 36.], 20.7, 1.8, LEAD);
+    m.block([0., 1.], [33., 39.], 22.4, 2.1, LIMESTONE);
+    m.0
+}
+
+pub(crate) fn hagia_sophia() -> ModelMesh {
+    let mut m = Architecture(ModelMesh::default());
+    let brick = [0.62, 0.40, 0.31];
+    m.block([0.; 2], [75., 69.], 0., 16., brick);
+    m.block([0.; 2], [46., 46.], 16., 16., brick);
+    for x in [-21., 21.] {
+        m.dome([x, 0.], 23., 16.5, 15., 12, LEAD);
+        for z in [-19., 19.] {
+            m.block([x, z], [8., 10.], 16., 20., brick);
+        }
+    }
+    m.profile([0.; 2], &[[32., 18.5], [40., 17.]], 16, brick);
+    m.dome([0.; 2], 40., 17., 15.6, 16, LEAD);
+    // Metre offsets from the dome, in its longitudinal frame.
+    for [x, z, r] in [[-52., -39., 2.6], [-53., 33., 2.65], [53., -39., 2.3], [44., 33., 2.9]] {
+        m.minaret([x, z], 64., r, if x > 0. && z > 0. { brick } else { LIMESTONE });
+    }
+    m.0
+}
+
+pub(crate) fn longhua_pagoda() -> ModelMesh {
+    let mut m = Architecture(ModelMesh::default());
+    for storey in 0..7 {
+        let y = storey as f32 * 5.;
+        let r = 9.1 - storey as f32 * 0.77;
+        m.profile([0.; 2], &[[y, r * 0.75], [y + 2.9, r * 0.75]], 8, LIMESTONE);
+        m.profile([0.; 2], &[[y + 2.9, r], [y + 3.25, r], [y + 4., r * 0.78], [y + 5., r * 0.60]], 8, GRAY_TILE);
+    }
+    m.profile([0.; 2], &[[35., 1.5], [36.3, 0.55], [38., 0.7], [40.4, 0.]], 8, BRICK);
+    m.0
+}
+
+pub(crate) fn fujimi_yagura() -> ModelMesh {
+    let mut m = Architecture(ModelMesh::default());
+    for (y, w, d, h) in [(0., 16.4, 15.6, 4.9), (4.9, 12.6, 11.8, 4.7), (9.6, 9.6, 9., 6.4)] {
+        m.block([0.; 2], [w * 0.82, d * 0.82], y, h * 0.57, PLASTER);
+        m.hip_roof([0.; 2], [w, d], y + h * 0.57, h * 0.43, GRAY_TILE);
+    }
+    m.0
+}
+
+pub(crate) fn victoria_terminus() -> ModelMesh {
+    let mut m = Architecture(ModelMesh::default());
+    let ashlar = [0.55, 0.43, 0.28];
+    // The original headhouse faces west, with two projecting return wings.
+    m.block([0., -4.], [104., 23.], 0., 17., ashlar);
+    m.pitched_roof([0., -4.], [104., 23.], 17., 6., [0.37, 0.20, 0.14]);
+    for x in [-42., 42.] {
+        m.block([x, 5.], [18., 60.], 0., 17., ashlar);
+        m.pitched_roof([x, 5.], [18., 60.], 17., 6., [0.37, 0.20, 0.14]);
+        for ax in [x - 6., x + 6.] {
+            m.profile([ax, 31.], &[[0., 3.3], [21., 3.3], [22., 3.6], [30., 0.]], 8, LIMESTONE);
+        }
+    }
+    m.block([0., -5.], [26., 26.], 17., 7., ashlar);
+    m.profile([0., -5.], &[[24., 12.6], [32., 12.6], [33., 13.2], [40., 9.5], [48., 2.0]], 8, LIMESTONE);
+    m.profile([0., -5.], &[[48., 2.0], [50., 1.4], [56., 0.]], 8, STONE);
+    m.0
+}
+
+pub(crate) fn muhammad_ali_mosque() -> ModelMesh {
+    let mut m = Architecture(ModelMesh::default());
+    let hall = [25., 0.];
+    m.block(hall, [51., 51.], 0., 17., LIMESTONE);
+    for z in [-23.5, 23.5] {
+        m.block([-26., z], [52., 4.], 0., 9., LIMESTONE);
+    }
+    m.block([-50., 0.], [4., 43.], 0., 9., LIMESTONE);
+    for [dx, dz] in [[-12., 0.], [12., 0.], [0., -12.], [0., 12.]] {
+        m.dome([hall[0] + dx, dz], 17., 10.8, 11.5, 12, LEAD);
+    }
+    m.profile(hall, &[[17., 12.2], [30., 11.7]], 16, LIMESTONE);
+    m.dome(hall, 30., 11.7, 15., 16, LEAD);
+    for z in [-24., 24.] {
+        m.minaret([0., z], 84., 2.4, LIMESTONE);
+    }
+    m.0
+}
+
+pub(crate) fn candelaria_church() -> ModelMesh {
+    let mut m = Architecture(ModelMesh::default());
+    m.block([0., 0.], [64., 23.], 0., 13., PLASTER);
+    m.block([-12., 0.], [18., 40.], 0., 14., PLASTER);
+    m.pitched_roof([0., 0.], [64., 23.], 13., 6., [0.37, 0.20, 0.12]);
+    m.profile([-12., 0.], &[[14., 10.], [26., 10.], [27., 10.5]], 12, LIMESTONE);
+    m.dome([-12., 0.], 27., 10.5, 16., 12, [0.32, 0.36, 0.32]);
+    m.profile([-12., 0.], &[[43., 1.7], [46., 1.4], [49., 0.]], 8, STONE);
+    for z in [-12.8, 12.8] {
+        m.block([27., z], [12., 9.], 0., 21., LIMESTONE);
+        m.block([27., z], [9., 7.5], 21., 6., PLASTER);
+        m.profile([27., z], &[[27., 4.7], [29., 4.2], [31., 2.8], [35., 0.]], 8, LEAD);
+    }
+    m.0
+}
