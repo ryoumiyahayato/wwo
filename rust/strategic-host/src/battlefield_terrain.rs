@@ -16,7 +16,31 @@ struct RegionManifest {
 pub struct BattlefieldTerrain {
     region: HeightGrid,
     ridgevale: Option<HeightGrid>,
-    geographic_cover: Option<Vec<u8>>,
+    game_parcels: Option<Vec<GameParcel>>,
+}
+
+/// Saved gameplay properties of a generated local cell. Its address is relative to the game board.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
+pub struct GameParcel {
+    pub ground: GameGround,
+    pub building: BuildingState,
+    pub elevation_dm: i16,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
+pub enum GameGround { #[default] Open, Street, Water }
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
+pub enum BuildingState { #[default] Vacant, Standing, Damaged, Cleared }
+
+impl GameParcel {
+    pub fn passable(self) -> bool {
+        self.ground != GameGround::Water && self.building != BuildingState::Standing
+    }
+
+    pub fn provides_cover(self) -> bool {
+        self.ground != GameGround::Water && matches!(self.building, BuildingState::Standing | BuildingState::Damaged)
+    }
 }
 
 struct HeightGrid {
@@ -48,36 +72,40 @@ impl BattlefieldTerrain {
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error),
         };
-        Ok(Self { region, ridgevale, geographic_cover: None })
+        Ok(Self { region, ridgevale, game_parcels: None })
     }
 
-    pub fn from_geographic_heights(spacing_m: u32, heights: Vec<f32>, cover: Vec<u8>) -> io::Result<Self> {
+    /// Build the local board from the game world's generated parcels, including their current buildings.
+    pub fn from_game_parcels(spacing_m: u32, parcels: Vec<GameParcel>) -> io::Result<Self> {
         let span = (REGION_BOUNDS[2] - REGION_BOUNDS[0]) as u32;
         if spacing_m == 0 || span % spacing_m != 0 {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid geographic battlefield spacing"));
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid game parcel spacing"));
         }
         let width = (span / spacing_m + 1) as usize;
-        if heights.len() != width * width || heights.len() != cover.len() || heights.iter().any(|h| !h.is_finite()) {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid geographic battlefield samples"));
+        if width.checked_mul(width) != Some(parcels.len()) {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid game parcel count"));
         }
+        let heights = parcels.iter().map(|parcel| f32::from(parcel.elevation_dm) / 10.).collect();
         Ok(Self {
             region: HeightGrid { width, origin_m: REGION_BOUNDS[0], spacing_m, heights },
             ridgevale: None,
-            geographic_cover: Some(cover),
+            game_parcels: Some(parcels),
         })
     }
 
-    /// WorldCover classes on the projected height grid, with rows increasing southward.
-    pub fn geographic_cover(&self) -> Option<(u32, &[u8])> {
-        self.geographic_cover.as_deref().map(|cover| (self.region.width as u32, cover))
+    pub fn game_parcels(&self) -> Option<(u32, &[GameParcel])> {
+        self.game_parcels.as_deref().map(|parcels| (self.region.width as u32, parcels))
     }
 
-    pub fn ground_is_land(&self, x_m: f64, z_m: f64) -> bool {
-        let Some(sample) = self.sample_region(x_m, z_m) else { return false; };
-        let Some(cover) = &self.geographic_cover else { return true; };
-        let grid_index = |m: f64| ((m - self.region.origin_m) / f64::from(self.region.spacing_m)).round() as usize;
-        let class = cover[grid_index(z_m) * self.region.width + grid_index(x_m)];
-        class != 8 && (class != 0 || sample.height_m >= 0.)
+    pub fn parcel_at(&self, x_m: f64, z_m: f64) -> Option<GameParcel> {
+        self.sample_region(x_m, z_m)?;
+        let Some(parcels) = self.game_parcels.as_ref() else { return Some(GameParcel::default()); };
+        let index = |m: f64| ((m - self.region.origin_m) / f64::from(self.region.spacing_m)).round() as usize;
+        parcels.get(index(z_m) * self.region.width + index(x_m)).copied()
+    }
+
+    pub fn is_passable(&self, x_m: f64, z_m: f64) -> bool {
+        self.parcel_at(x_m, z_m).is_some_and(GameParcel::passable)
     }
 
     pub fn sample(&self, x_m: f64, z_m: f64) -> Option<HeightSample> {
@@ -131,5 +159,28 @@ impl HeightGrid {
             d + (c - d) * (1. - tx) + (b - d) * (1. - tz)
         };
         Some(HeightSample { height_m, spacing_m: self.spacing_m })
+    }
+}
+
+#[cfg(test)]
+mod parcel_tests {
+    use super::*;
+
+    #[test]
+    fn local_cells_use_their_game_building_state() {
+        let mut parcels = vec![GameParcel::default(); 4];
+        parcels[1].building = BuildingState::Standing;
+        parcels[2].building = BuildingState::Damaged;
+        parcels[3].ground = GameGround::Water;
+        let board = BattlefieldTerrain::from_game_parcels(50_000, parcels).unwrap();
+        let [west, north, east, south] = REGION_BOUNDS;
+        assert!(board.is_passable(west, north));
+        assert!(!board.is_passable(east, north));
+        assert!(board.parcel_at(east, north).unwrap().provides_cover());
+        assert!(board.is_passable(west, south));
+        assert!(board.parcel_at(west, south).unwrap().provides_cover());
+        assert!(!board.is_passable(east, south));
+        assert!(!board.parcel_at(east, south).unwrap().provides_cover());
+        assert!(board.parcel_at(east + 1., south).is_none());
     }
 }

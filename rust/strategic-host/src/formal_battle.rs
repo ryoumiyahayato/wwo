@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn realtime_battle_steps_cross_midnight_once_and_resume_exactly() {
         let cell = MilitaryCell::at([4.074, 48.297], 50).unwrap();
-        let terrain = BattlefieldTerrain::from_geographic_heights(50_000, vec![0.; 4], vec![4; 4]).unwrap();
+        let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap();
         let bootstrap = WorldBootstrap::load().unwrap();
         let open = || {
             let mut world = bootstrap.create("country_fra").unwrap();
@@ -244,7 +244,7 @@ mod tests {
     #[test]
     fn previous_rust_battle_keeps_elapsed_steps_and_uses_realtime_after_load() {
         let cell = MilitaryCell::at([4.074, 48.297], 50).unwrap();
-        let terrain = BattlefieldTerrain::from_geographic_heights(50_000, vec![0.; 4], vec![4; 4]).unwrap();
+        let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap();
         let controls = LandBattleControls::default();
         let mut legacy = WorldLandBattle {
             id: 1,

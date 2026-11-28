@@ -426,7 +426,7 @@ impl LandBattle {
         let target_speed = order.throttle * maximum;
         let speed = approach(unit.speed, target_speed, 7.0 * STEP);
         let next = position + direction(heading) * speed * STEP;
-        let ground_clear = terrain.ground_is_land(f64::from(next.x), f64::from(next.y))
+        let ground_clear = terrain.is_passable(f64::from(next.x), f64::from(next.y))
             && height(terrain, position)
                 .zip(height(terrain, next))
                 .is_some_and(|(from, to)| {
@@ -658,7 +658,7 @@ mod tests {
 
     fn battle_with_projectile() -> (LandBattle, BattlefieldTerrain) {
         let terrain =
-            BattlefieldTerrain::from_geographic_heights(50_000, vec![0.; 4], vec![4; 4]).unwrap();
+            BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap();
         let mut battle = LandBattle::new([0., 0.]);
         battle.units[0].position = [0., 0.];
         battle.fire(0, UnitOrder { fire: true, ..Default::default() }, &terrain);
@@ -706,7 +706,7 @@ mod tests {
 
     #[test]
     fn single_fire_does_not_transfer_to_replacement_vehicle_in_a_batch() {
-        let terrain = BattlefieldTerrain::from_geographic_heights(50_000, vec![0.; 4], vec![4; 4]).unwrap();
+        let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap();
         let mut initial = LandBattle::new([0., 0.]);
         initial.units[0].health = HIT_DAMAGE;
         initial.units[1].reload = 0.;
