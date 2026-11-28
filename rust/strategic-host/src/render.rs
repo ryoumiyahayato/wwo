@@ -1,6 +1,6 @@
 use crate::{camera::{Camera,EARTH},compact::{Raster,Vertex},overlay::Mesh,politics::FlagUniform,terrain::{self,Terrain},ui::Ink,world::{Pixels,Tile}};
 use crate::landmarks::{self, ModelKey, ModelMesh, ModelVertex, VisibleModel};
-use crate::city_models::{self, MODULES};
+use crate::city_models::{self, ActiveCityLoads, CityLoadMemory, MODULES};
 use crate::terrain_detail;
 use crate::landscape::{Landscape,LandscapeCounts};
 use crate::hydrology::Rivers;
@@ -504,6 +504,7 @@ struct CityUploads {
     started: Instant,
     used: u64,
     written: u64,
+    draw_payload: u64,
     retry: bool,
     reclaiming: bool,
     cpu: Option<Duration>,
@@ -557,6 +558,14 @@ impl CityUploads {
         if let Some(started) = started { *self.cpu.as_mut().unwrap() += started.elapsed(); }
         result
     }
+
+    // These frame-dependent buffers must be current when the draw is encoded.
+    fn write_draw_buffer(&mut self, queue: &wgpu::Queue, buffer: &wgpu::Buffer, bytes: &[u8]) {
+        let started = self.cpu.is_some().then(Instant::now);
+        queue.write_buffer(buffer, 0, bytes);
+        self.draw_payload += bytes.len() as u64;
+        if let Some(started) = started { *self.cpu.as_mut().unwrap() += started.elapsed(); }
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -575,8 +584,10 @@ pub(crate) struct CityRenderMemory {
 }
 
 struct SubmittedCityGpu {
-    bytes: u64,
-    upload_payload_bytes: u64,
+    // Upload admission uses the original streaming and retired-buffer budget.
+    budget_bytes: u64,
+    streamed_payload_bytes: u64,
+    draw_payload_bytes: u64,
     _buffers: Vec<wgpu::Buffer>,
     done: Arc<AtomicBool>,
 }
@@ -615,6 +626,7 @@ struct ModelLayer {
     city_override: Option<std::sync::Arc<[u8]>>,
     city_revision: u64,
     city_meshes: HashMap<ModelKey, ModelMesh>,
+    city_loads: Option<Arc<ActiveCityLoads>>,
     city_upload_due: bool,
     city_submitted: Vec<SubmittedCityGpu>,
 }
@@ -683,31 +695,35 @@ impl ModelLayer {
         Self { pipeline, city_pipeline, city_uniforms, city_bindings, city_batches:Vec::new(),city_batch_uniforms:Vec::new(),
             materials, depth: None, residents: HashMap::new(), visible: HashSet::new(),
             pending: HashSet::new(), failed: HashSet::new(), events, city_override:None,city_revision:0,
-            city_meshes:HashMap::new(),city_upload_due:false,city_submitted:Vec::new() }
+            city_meshes:HashMap::new(),city_loads:None,city_upload_due:false,city_submitted:Vec::new() }
     }
 
-    fn retire_city_gpu(&mut self, queue: &wgpu::Queue, buffers: Vec<wgpu::Buffer>, staging: u64) {
-        if buffers.is_empty() && staging == 0 { return; }
-        let bytes = buffers.iter().map(wgpu::Buffer::size).sum::<u64>() + staging;
+    fn retire_city_gpu(&mut self, queue: &wgpu::Queue, buffers: Vec<wgpu::Buffer>, streamed_payload_bytes: u64, draw_payload_bytes: u64) {
+        if buffers.is_empty() && streamed_payload_bytes == 0 && draw_payload_bytes == 0 { return; }
+        let budget_bytes = buffers.iter().map(wgpu::Buffer::size).sum::<u64>() + streamed_payload_bytes;
         let done = Arc::new(AtomicBool::new(false));
         let completed = Arc::clone(&done);
         queue.on_submitted_work_done(move || completed.store(true, Ordering::Release));
-        self.city_submitted.push(SubmittedCityGpu { bytes, upload_payload_bytes:staging, _buffers:buffers, done });
+        self.city_submitted.push(SubmittedCityGpu { budget_bytes, streamed_payload_bytes, draw_payload_bytes, _buffers:buffers, done });
     }
 
     fn maintain_city_gpu(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, now: Instant) {
         if !self.city_submitted.is_empty() {
             let _ = device.poll(wgpu::Maintain::Poll);
-            let previous = self.city_submitted.len();
-            self.city_submitted.retain(|batch| !batch.done.load(Ordering::Acquire));
-            self.city_upload_due |= self.city_submitted.len() != previous;
+            let mut released_streaming_bytes = false;
+            self.city_submitted.retain(|batch| {
+                let done = batch.done.load(Ordering::Acquire);
+                released_streaming_bytes |= done && batch.budget_bytes != 0;
+                !done
+            });
+            self.city_upload_due |= released_streaming_bytes;
         }
         let expired = self.residents.iter().filter(|(key, resident)| key.is_city() && !self.visible.contains(key)
             && now.saturating_duration_since(resident.last_drawn) >= city_models::PAGE_RETENTION)
             .map(|(&key, _)| key).collect::<Vec<_>>();
         let buffers = expired.into_iter().filter_map(|key| self.residents.remove(&key))
             .flat_map(ResidentModel::into_buffers).collect();
-        self.retire_city_gpu(queue, buffers, 0);
+        self.retire_city_gpu(queue, buffers, 0, 0);
     }
 
     fn idle(&mut self, now: Instant) {
@@ -797,7 +813,7 @@ impl ModelLayer {
             }
         }
         if !self.city_batch_uniforms.is_empty() {
-            queue.write_buffer(&self.city_uniforms,0,bytemuck::cast_slice(&self.city_batch_uniforms));
+            uploads.write_draw_buffer(queue, &self.city_uniforms, bytemuck::cast_slice(&self.city_batch_uniforms));
         }
         let mut city_jobs = self.pending.iter().filter(|key| key.is_city()).count() + self.city_meshes.len();
         for &key in &self.visible {
@@ -807,23 +823,32 @@ impl ModelLayer {
             let events = self.events.clone();
             let revision=if key.is_city() {self.city_revision}else{0};
             let bytes=self.city_override.clone().filter(|_|key.is_city());
+            let memory = if key.is_city() { CityLoadMemory::start(self.city_loads.as_ref()) } else { None };
             let created = std::thread::Builder::new().name("WWO model loading".into()).spawn(move || {
-                let _ = events.send_event(crate::HostEvent::Model(revision,key,landmarks::decode(key,bytes.as_deref())));
+                let result = landmarks::decode(key, bytes.as_deref(), memory.as_deref());
+                if let Some(memory) = &memory {
+                    memory.queued(result.as_ref().map_or(0, city_models::model_mesh_bytes));
+                }
+                let _ = events.send_event(crate::HostEvent::Model(revision, key, result, memory));
             });
             if let Err(error) = created {
                 self.pending.remove(&key);
                 self.failed.insert(key);
-                let _ = self.events.send_event(crate::HostEvent::Model(revision,key,Err(error)));
+                let _ = self.events.send_event(crate::HostEvent::Model(revision,key,Err(error),None));
             } else {
                 city_jobs += usize::from(key.is_city());
             }
         }
-        for resident in self.residents.values_mut().filter(|model|!model.transforms.is_empty()) {
+        for (key, resident) in self.residents.iter_mut().filter(|(_, model)| !model.transforms.is_empty()) {
             let transforms = bytemuck::cast_slice(&resident.transforms);
             if transforms.len() as u64 > resident.instance_buffer.size() {
                 resident.instance_buffer = Self::instance_buffer(device, transforms.len().next_power_of_two() as u64);
             }
-            queue.write_buffer(&resident.instance_buffer, 0, transforms);
+            if key.is_city() {
+                uploads.write_draw_buffer(queue, &resident.instance_buffer, transforms);
+            } else {
+                queue.write_buffer(&resident.instance_buffer, 0, transforms);
+            }
         }
     }
 
@@ -1531,7 +1556,7 @@ impl Renderer {
         let city: Vec<_> = layer.residents.keys().copied().filter(|key|key.is_city()).collect();
         let buffers = city.into_iter().filter_map(|key|layer.residents.remove(&key))
             .flat_map(ResidentModel::into_buffers).collect();
-        layer.retire_city_gpu(&self.queue,buffers,0);
+        layer.retire_city_gpu(&self.queue,buffers,0,0);
         layer.city_meshes.clear();
         layer.pending.retain(|key|!key.is_city());
         layer.failed.retain(|key|!key.is_city());
@@ -1576,6 +1601,10 @@ impl Renderer {
 
     pub(crate) fn city_upload_timing(&self) -> Option<CityUploadTiming> { self.city_upload_timing }
 
+    pub(crate) fn measure_city_loads(&mut self, loads: Option<Arc<ActiveCityLoads>>) {
+        self.models.city_loads = loads;
+    }
+
     pub(crate) fn city_render_memory(&self) -> CityRenderMemory {
         let layer = &self.models;
         let (mut resident_page_gpu_bytes, mut resident_kit_gpu_bytes, mut transform_bytes) = (0, 0, 0);
@@ -1589,8 +1618,9 @@ impl Renderer {
             resident_page_gpu_bytes,
             resident_kit_gpu_bytes,
             resident_plan_gpu_bytes: self.city_plan.as_ref().map_or(0, CityPlanGpu::gpu_bytes),
-            submitted_upload_payload_bytes: layer.city_submitted.iter().map(|batch| batch.upload_payload_bytes).sum(),
-            retiring_buffer_gpu_bytes: layer.city_submitted.iter().map(|batch| batch.bytes - batch.upload_payload_bytes).sum(),
+            submitted_upload_payload_bytes: layer.city_submitted.iter()
+                .map(|batch| batch.streamed_payload_bytes + batch.draw_payload_bytes).sum(),
+            retiring_buffer_gpu_bytes: layer.city_submitted.iter().map(|batch| batch.budget_bytes - batch.streamed_payload_bytes).sum(),
             shared_model_depth_gpu_bytes: layer.depth.as_ref().map_or(0, |([w,h],_)| u64::from(*w) * u64::from(*h) * 4),
             renderer_cpu_bytes: transform_bytes + layer.city_batches.capacity() * size_of::<CityBatchDraw>()
                 + layer.city_batch_uniforms.capacity() * size_of::<CityBatchUniform>(),
@@ -1603,7 +1633,7 @@ impl Renderer {
     pub(crate) fn maintain_city_gpu(&mut self, now: Instant) -> bool {
         if !self.city_plan_active && self.city_plan.as_ref().is_some_and(|plan| now.saturating_duration_since(plan.used) >= city_models::PAGE_RETENTION) {
             let buffers = self.city_plan.take().unwrap().into_buffers();
-            self.models.retire_city_gpu(&self.queue,buffers.into(),0);
+            self.models.retire_city_gpu(&self.queue,buffers.into(),0,0);
         }
         self.models.maintain_city_gpu(&self.device,&self.queue,now);
         self.models.city_upload_due
@@ -1805,7 +1835,7 @@ impl Renderer {
             let plan = uploads.create(|| CityPlanGpu { revision, used:now, uploaded:[0;2],
                 buffers:MeshBuffers::new(&self.device,needed[0],needed[1]) });
             if let Some(old) = self.city_plan.replace(plan) {
-                self.models.retire_city_gpu(&self.queue,old.into_buffers().into(),0);
+                self.models.retire_city_gpu(&self.queue,old.into_buffers().into(),0,0);
             }
         }
         self.city_plan_active = true;
@@ -1860,12 +1890,12 @@ impl Renderer {
         };
         if battle.is_none() {self.prepare_landscape(camera,size,landscape_enabled,now,seconds);}
         self.maintain_city_gpu(now);
-        let submitted = self.models.city_submitted.iter().map(|batch|batch.bytes).sum::<u64>();
+        let submitted = self.models.city_submitted.iter().map(|batch|batch.budget_bytes).sum::<u64>();
         let resident = self.models.residents.iter().filter(|(key,_)|key.is_city()).map(|(_,model)|model.gpu_bytes()).sum::<u64>();
         let used = submitted + resident + self.models.city_uniforms.size()
             + self.city_plan.as_ref().map_or(0,CityPlanGpu::gpu_bytes);
         let reclaiming = submitted != 0 || self.models.residents.keys().any(|key|key.is_city() && !self.models.visible.contains(key));
-        let mut city_uploads = CityUploads { started:Instant::now(),used,written:0,retry:false,reclaiming,
+        let mut city_uploads = CityUploads { started:Instant::now(),used,written:0,draw_payload:0,retry:false,reclaiming,
             cpu:timing_frame.map(|_| Duration::ZERO) };
         let city_plan=city_plan.filter(|_|show_map && battle.is_none());
         let draw_city_plan=self.prepare_city_plan(city_plan,&mut city_uploads,now);
@@ -1888,7 +1918,7 @@ impl Renderer {
         self.models.city_upload_due=city_uploads.retry;
         self.city_upload_timing = city_uploads.cpu.map(|cpu| CityUploadTiming {
             commit_cpu_ms: cpu.as_secs_f64() * 1000.,
-            submitted_payload_bytes: city_uploads.written,
+            submitted_payload_bytes: city_uploads.written + city_uploads.draw_payload,
             retry: city_uploads.retry,
         });
         self.queue.write_buffer(&self.screen_size,0,bytemuck::cast_slice(&[w as f32,h as f32,0.,0.,1.,seconds,0.,0.]));
@@ -2060,7 +2090,8 @@ impl Renderer {
             data
         });
         self.queue.submit([encoder.finish()]);
-        self.models.retire_city_gpu(&self.queue,Vec::new(),city_uploads.written);
+        let draw_payload = if self.models.city_loads.is_some() { city_uploads.draw_payload } else { 0 };
+        self.models.retire_city_gpu(&self.queue,Vec::new(),city_uploads.written,draw_payload);
         if let Some((frame, slot)) = gpu_slot {
             let slot = &mut self.frame_timer.as_mut().unwrap().slots[slot];
             let (send, ready) = std::sync::mpsc::channel();

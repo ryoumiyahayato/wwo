@@ -579,7 +579,8 @@ impl ApplicationHandler<HostEvent> for Host {
     fn user_event(&mut self,event_loop:&ActiveEventLoop,event:HostEvent) {
         let event=match event {
             HostEvent::Map(event)=>event,
-            HostEvent::Model(revision,key,mesh)=>{
+            HostEvent::Model(revision,key,mesh,worker_memory)=>{
+                drop(worker_memory);
                 if let Some(renderer)=&mut self.renderer {
                     if let Err(error)=renderer.model_ready(revision,key,mesh) {
                         let source=if key.is_transport() {"交通 GLB"}else{"R68 GLB"};
@@ -620,7 +621,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.city_reloading=false;
                 let status=match result {
                     Ok(mut catalogue)=>{
-                        catalogue.measure_loads(self.trial.city_memory_started.is_some());
+                        catalogue.measure_loads(self.trial.city_memory.as_ref().map(|(_, loads)| Arc::clone(loads)));
                         self.city_models=Some(catalogue);
                         "已热加载 · 城市分片".into()
                     }

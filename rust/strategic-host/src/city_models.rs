@@ -307,7 +307,7 @@ impl CityPage {
             let mut vertices = 0;
             let mut indices = 0;
             for (role, count) in counts.into_iter().enumerate().filter(|(_, count)| *count != 0) {
-                let (module, foundation) = city_kit::build_parts(kit, role, false);
+                let (module, foundation) = city_kit::build_parts(kit, role, false, None);
                 vertices += module.vertices.len() * count + foundation.vertices.len() * foundations[role];
                 indices += module.indices.len() * count + foundation.indices.len() * foundations[role];
                 modules[role] = Some((module, foundation));
@@ -610,7 +610,7 @@ impl Catalogue {
                 .ok_or_else(|| io::Error::other(format!("Unknown city kit {kit} for {}", city.name)))).transpose()?;
             let mesh_per_row = kit.map_or(2 * (36 * size_of::<ModelVertex>() + 54 * size_of::<u32>()), |kit| {
                 *kit_costs.entry(kit).or_insert_with(|| (0..MODULES).map(|role| {
-                    let (shell, foundation) = city_kit::build_parts(kit, role, false);
+                    let (shell, foundation) = city_kit::build_parts(kit, role, false, None);
                     (shell.vertices.len() + foundation.vertices.len()) * size_of::<ModelVertex>()
                         + (shell.indices.len() + foundation.indices.len()) * size_of::<u32>()
                 }).max().unwrap_or(0))
@@ -690,8 +690,8 @@ impl Catalogue {
         self.pending.values().map(|job| job.bytes).sum()
     }
 
-    pub(crate) fn measure_loads(&mut self, enabled: bool) {
-        self.measured_loads = enabled.then(|| Arc::new(ActiveCityLoads::default()));
+    pub(crate) fn measure_loads(&mut self, loads: Option<Arc<ActiveCityLoads>>) {
+        self.measured_loads = loads;
     }
 
     pub(crate) fn memory(&self) -> CityPageMemory {

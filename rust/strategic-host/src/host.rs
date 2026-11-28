@@ -30,7 +30,7 @@ pub(crate) enum HostEvent {
     TerrainRegional(terrain::Key,io::Result<Vec<u8>>),
     TerrainDetail(usize,io::Result<Vec<u8>>),
     Rivers(io::Result<hydrology::Rivers>),
-    Model(u64,landmarks::ModelKey, io::Result<landmarks::ModelMesh>),
+    Model(u64,landmarks::ModelKey, io::Result<landmarks::ModelMesh>, Option<Arc<crate::city_models::CityLoadMemory>>),
     CityTile(u64,usize,io::Result<crate::city_models::CityPage>),
     CityPlan(u64,usize,io::Result<crate::city_plan::Plan>),
     CityPlanGeometry(u64,u64,io::Result<crate::overlay::Mesh>),

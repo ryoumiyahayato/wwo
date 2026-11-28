@@ -1,3 +1,4 @@
+use crate::city_models::{CityLoadMemory, model_mesh_bytes};
 use crate::landmarks::{ModelMesh, ModelVertex};
 use glam::Vec3;
 use serde::Deserialize;
@@ -60,20 +61,42 @@ pub(crate) fn index(id: &str) -> Option<usize> {
     KITS.iter().position(|kit| kit.id == id)
 }
 
-pub(crate) fn build(index: usize, role: usize, detail: bool) -> ModelMesh {
-    let (mut model, foundation) = build_parts(index, role, detail);
+pub(crate) fn build(index: usize, role: usize, memory: Option<&CityLoadMemory>) -> ModelMesh {
+    let (mut model, foundation) = build_parts(index, role, true, memory);
     let start = model.vertices.len() as u32;
+    let source = memory.map(|memory| {
+        let vertices = foundation.vertices.capacity() * size_of::<ModelVertex>();
+        let indices = foundation.indices.capacity() * size_of::<u32>();
+        (memory, vertices, indices)
+    });
     model.vertices.extend(foundation.vertices);
+    if let Some((memory, vertices, indices)) = source {
+        let bytes = model_mesh_bytes(&model) + indices;
+        memory.pack(bytes, bytes + vertices);
+    }
     model.indices.extend(foundation.indices.into_iter().map(|index| start + index));
+    if let Some((memory, _, indices)) = source {
+        let bytes = model_mesh_bytes(&model);
+        memory.pack(bytes, bytes + indices);
+    }
     model
 }
 
-pub(crate) fn build_parts(index: usize, role: usize, detail: bool) -> (ModelMesh, ModelMesh) {
+pub(crate) fn build_parts(
+    index: usize,
+    role: usize,
+    detail: bool,
+    memory: Option<&CityLoadMemory>,
+) -> (ModelMesh, ModelMesh) {
     let kit = &KITS[index];
     let mut mesh = ModelMesh::default();
     let mut foundation = ModelMesh::default();
     let mut wing = |bounds, height, roof, public| {
         volume(&mut mesh, &mut foundation, bounds, height, roof, kit, detail, public);
+        if let Some(memory) = memory {
+            let bytes = model_mesh_bytes(&mesh) + model_mesh_bytes(&foundation);
+            memory.pack(bytes, bytes);
+        }
     };
     match role {
         0 => {

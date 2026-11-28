@@ -1,13 +1,13 @@
 use super::{Host, SelectedMilitaryCell};
 use crate::{
-    camera::{self, Camera, Level}, city_models::{Catalogue, CityPageMemory, CityViewQuery}, hydrology,
+    camera::{self, Camera, Level}, city_models::{ActiveCityLoads, Catalogue, CityPageMemory, CityViewQuery}, hydrology,
     market_ui, pop_debug_ui, render::{CityRenderMemory, CityUploadTiming, Renderer},
     terrain, timeline, ui::{self, Action, Object},
 };
 #[cfg(windows)]
 use crate::desktop_start;
 use serde::Deserialize;
-use std::{collections::VecDeque, fs, io, path::PathBuf, time::{Instant, SystemTime}};
+use std::{collections::VecDeque, fs, io, path::PathBuf, sync::Arc, time::{Instant, SystemTime}};
 use winit::{event_loop::ActiveEventLoop, keyboard::{Key, NamedKey}};
 
 #[derive(Default)]
@@ -19,7 +19,7 @@ pub(super) struct Trial {
     pub(super) tick_time:std::time::Duration,
     pub(super) session_view_time:std::time::Duration,
     pub(super) frames:Vec<FrameTiming>,
-    pub(super) city_memory_started:Option<Instant>,
+    pub(super) city_memory: Option<(Instant, Arc<ActiveCityLoads>)>,
     city_memory_samples:Vec<CityMemorySample>,
     pub(super) load_frames:Vec<usize>,
     pub(super) battle_openings:Vec<BattleOpeningTiming>,
@@ -119,9 +119,9 @@ impl Trial {
     }
 
     pub(super) fn record_city_memory(&mut self, sampled:Instant, camera:&Camera, catalogue:Option<&Catalogue>, renderer:&Renderer) {
-        if let Some(started) = self.city_memory_started {
+        if let Some((started, _)) = &self.city_memory {
             self.city_memory_samples.push(CityMemorySample {
-                elapsed_ms:sampled.saturating_duration_since(started).as_secs_f64()*1000.,
+                elapsed_ms:sampled.saturating_duration_since(*started).as_secs_f64()*1000.,
                 center:camera.coordinates(), mpp:camera.mpp,
                 pages:catalogue.map(Catalogue::memory), renderer:renderer.city_render_memory(),
             });
@@ -129,8 +129,8 @@ impl Trial {
     }
 
     pub(super) fn record_idle_city_memory(&mut self, sampled:Instant, camera:&Camera, catalogue:Option<&Catalogue>, renderer:&Renderer) {
-        let Some(started) = self.city_memory_started else { return; };
-        let elapsed_ms = sampled.saturating_duration_since(started).as_secs_f64() * 1000.;
+        let Some((started, _)) = &self.city_memory else { return; };
+        let elapsed_ms = sampled.saturating_duration_since(*started).as_secs_f64() * 1000.;
         if self.city_memory_samples.last().is_none_or(|last| elapsed_ms - last.elapsed_ms >= 250.) {
             self.record_city_memory(sampled,camera,catalogue,renderer);
         }
@@ -471,12 +471,15 @@ impl Host {
                 if self.trial.timing{
                     self.trial.passive_timing=matches!(input.value.as_str(),"passive"|"passive_profile");
                     self.trial.profile_frames=matches!(input.value.as_str(),"profile"|"passive_profile"|"city-memory");
-                    self.trial.city_memory_started=matches!(input.value.as_str(),"passive_profile"|"city-memory").then(Instant::now);
+                    self.trial.city_memory=matches!(input.value.as_str(),"passive_profile"|"city-memory")
+                        .then(|| (Instant::now(), Arc::new(ActiveCityLoads::default())));
                     self.trial.city_memory_samples.clear();
+                    let loads = self.trial.city_memory.as_ref().map(|(_, loads)| Arc::clone(loads));
                     if let Some(catalogue) = &mut self.city_models {
-                        catalogue.measure_loads(self.trial.city_memory_started.is_some());
+                        catalogue.measure_loads(loads.clone());
                     }
-                    if let Some(renderer) = &self.renderer {
+                    if let Some(renderer) = &mut self.renderer {
+                        renderer.measure_city_loads(loads);
                         self.trial.record_city_memory(Instant::now(),&self.camera,self.city_models.as_ref(),renderer);
                     }
                     self.trial.tick_time=Default::default();
@@ -499,10 +502,11 @@ impl Host {
                         "terrain_decode_ms":self.trial.terrain_decodes,"frames":self.trial.frames,
                         "gpu_frame_ms":gpu,"load_frame_indices":self.trial.load_frames,
                         "battle_openings":self.trial.battle_openings});
-                    if self.trial.city_memory_started.take().is_some() {
+                    if self.trial.city_memory.take().is_some() {
                         extra["city_view_query"]=city_query_percentiles(&self.trial.frames);
                         extra["city_memory_samples"]=serde_json::json!(std::mem::take(&mut self.trial.city_memory_samples));
-                        if let Some(catalogue) = &mut self.city_models { catalogue.measure_loads(false); }
+                        if let Some(catalogue) = &mut self.city_models { catalogue.measure_loads(None); }
+                        if let Some(renderer) = &mut self.renderer { renderer.measure_city_loads(None); }
                     }
                 }
             }

@@ -537,7 +537,7 @@ impl Landmarks {
         let bounds=city_module_bounds(bytes)?;
         for module in 0..R40_MODULES.len() {
             for lod in [Lod::Far,Lod::Near] {
-                decode(ModelKey{asset:ModelAsset::City(module),lod},Some(bytes))?;
+                decode(ModelKey{asset:ModelAsset::City(module),lod},Some(bytes),None)?;
             }
         }
         self.city_bounds=bounds;
@@ -552,14 +552,18 @@ fn city_module_bounds(bytes:&[u8]) -> io::Result<Vec<[ModelBounds;2]>> {
     }).collect()
 }
 
-pub fn decode(key: ModelKey, city_override:Option<&[u8]>) -> io::Result<ModelMesh> {
+pub(crate) fn decode(
+    key: ModelKey,
+    city_override: Option<&[u8]>,
+    memory: Option<&crate::city_models::CityLoadMemory>,
+) -> io::Result<ModelMesh> {
     let bytes = match key.asset {
         ModelAsset::Landmark(asset) => match ASSETS[asset].mesh {
             LandmarkMesh::Glb(bytes) => bytes,
             LandmarkMesh::Original(build) => return Ok(build()),
         },
         ModelAsset::City(_) => city_override.unwrap_or(R40_MODELS),
-        ModelAsset::CityKit(kit,role) => return Ok(crate::city_kit::build(kit,role,true)),
+        ModelAsset::CityKit(kit,role) => return Ok(crate::city_kit::build(kit,role,memory)),
         ModelAsset::CityPage(..) => return Err(io::Error::other("City page mesh was not loaded")),
         ModelAsset::Park(site) => return Ok(crate::city_parks::mesh(site)),
         ModelAsset::Transport(model, lod) => {
@@ -574,6 +578,8 @@ pub fn decode(key: ModelKey, city_override:Option<&[u8]>) -> io::Result<ModelMes
     };
     let glb = gltf::Gltf::from_slice(bytes).map_err(io::Error::other)?;
     let blob = glb.blob.as_deref().ok_or_else(|| io::Error::other("GLB has no mesh buffer"))?;
+    let decoded_bytes = glb.blob.as_ref().map_or(0, Vec::capacity);
+    if let Some(memory) = memory { memory.decode(decoded_bytes); }
     let mut model = ModelMesh { vertices: Vec::new(), indices: Vec::new() };
     match key.asset {
         ModelAsset::Landmark(_) => {
@@ -590,6 +596,10 @@ pub fn decode(key: ModelKey, city_override:Option<&[u8]>) -> io::Result<ModelMes
     }
     if model.indices.is_empty() {
         return Err(io::Error::other(format!("{} has no static triangles", key.model())));
+    }
+    if let Some(memory) = memory {
+        let mesh_bytes = crate::city_models::model_mesh_bytes(&model);
+        memory.pack(mesh_bytes, decoded_bytes + mesh_bytes);
     }
     Ok(model)
 }
