@@ -62,10 +62,6 @@ struct Tile {
 }
 
 impl Tile {
-    fn distance_to_view(&self, camera: &Camera, size: [u32; 2]) -> Option<f64> {
-        distance_to_view(self.bounds, camera, size, TILE_APRON_METRES)
-    }
-
     fn anchor(&self)->[f64;2] {
         let [w,s,e,n]=self.bounds;
         [(w+e)*0.5,(s+n)*0.5]
@@ -98,14 +94,23 @@ fn view_margin_metres(bounds: [f64; 4], apron: f64) -> f64 {
 pub(crate) fn distance_to_view(bounds:[f64;4],camera:&Camera,[width,height]:[u32;2],apron:f64)->Option<f64> {
     let [west, south, east, north] = bounds;
     let center = [(west + east) * 0.5, (south + north) * 0.5];
-    let [x, y] = camera.project(center, [width,height])?;
+    let projected = camera.project(center, [width, height])?;
     let margin = view_margin_metres(bounds, apron) / camera.mpp;
-    let [w,h] = [f64::from(width),f64::from(height)];
-    (x >= -margin && x <= w+margin && y >= -margin && y <= h+margin)
-        .then_some((x-w*0.5).hypot(y-h*0.5))
+    distance_in_view(projected, [f64::from(width), f64::from(height)], margin)
 }
 
-type TileCells = HashMap<(i32, i32), Vec<usize>>;
+fn distance_in_view([x, y]: [f64; 2], [width, height]: [f64; 2], margin: f64) -> Option<f64> {
+    (x >= -margin && x <= width + margin && y >= -margin && y <= height + margin)
+        .then(|| (x - width * 0.5).hypot(y - height * 0.5))
+}
+
+struct TileCandidate {
+    index: usize,
+    direction: camera::V3,
+    margin_metres: f64,
+}
+
+type TileCells = HashMap<(i32, i32), Vec<TileCandidate>>;
 
 struct TileIndex {
     cells_by_margin: BTreeMap<u32, TileCells>,
@@ -119,31 +124,33 @@ impl TileIndex {
     fn new(tiles: &[Tile]) -> Self {
         let mut cells_by_margin = BTreeMap::<u32, TileCells>::new();
         for (index, tile) in tiles.iter().enumerate() {
-            let [longitude, latitude] = tile.anchor().map(|degrees| degrees.floor() as i32);
+            let anchor = tile.anchor();
+            let [longitude, latitude] = anchor.map(|degrees| degrees.floor() as i32);
             let cell = (wrap_longitude_cell(longitude), latitude);
             // Keep wide pages from inflating the search for ordinary one-kilometre pages.
-            let margin = (view_margin_metres(tile.bounds, TILE_APRON_METRES).ceil() as u32)
-                .next_power_of_two();
+            let margin_metres = view_margin_metres(tile.bounds, TILE_APRON_METRES);
+            let margin = (margin_metres.ceil() as u32).next_power_of_two();
             cells_by_margin
                 .entry(margin)
                 .or_default()
                 .entry(cell)
                 .or_default()
-                .push(index);
+                .push(TileCandidate { index, direction: camera::frame(anchor)[2], margin_metres });
         }
         Self { cells_by_margin }
     }
 
-    fn visible(&self, tiles: &[Tile], camera: &Camera, size: [u32; 2]) -> Vec<usize> {
-        let (axes, center) = camera.projection(size);
-        let [x, y, z] = axes[2];
+    fn visible(&self, camera: &Camera, size: [u32; 2]) -> Vec<usize> {
+        let projection = camera.point_projection(size);
+        let [x, y, z] = projection.axes[2];
+        let center = projection.center;
         let lon = x.atan2(z).to_degrees();
         let lat = y.atan2(x.hypot(z)).to_degrees();
         let [width, height] = size.map(f64::from);
         let horizontal = center[0].abs().max((width - center[0]).abs());
         let vertical = center[1].abs().max((height - center[1]).abs());
-        let pitch_scale = 1. / camera.pitch().cos();
-        let local = camera.blend() == 1.;
+        let pitch_scale = 1. / projection.pitch_cos;
+        let local = projection.blend == 1.;
         let mut visible = Vec::new();
 
         for (&margin, cells) in &self.cells_by_margin {
@@ -164,9 +171,12 @@ impl TileIndex {
             let south = (lat - degrees).max(-90.).floor() as i32;
             let north = (lat + degrees).min(90.).floor() as i32;
             let longitude_count = (east - west + 1).min(360);
-            let mut include = |indices: &[usize]| {
-                visible.extend(indices.iter().filter_map(|&index| {
-                    tiles[index].distance_to_view(camera, size).map(|distance| (index, distance))
+            let mut include = |candidates: &[TileCandidate]| {
+                visible.extend(candidates.iter().filter_map(|candidate| {
+                    let projected = projection.project(candidate.direction)?;
+                    let distance = distance_in_view(projected, [width, height],
+                        candidate.margin_metres / camera.mpp)?;
+                    Some((candidate.index, distance))
                 }));
             };
             if ((north - south + 1) * longitude_count) as usize <= cells.len() {
@@ -654,7 +664,7 @@ impl Catalogue {
         candidate.revision=revision;
         if camera.mpp<=MAX_MPP {
             let cancelled=AtomicBool::new(false);
-            for index in candidate.index.visible(&candidate.tiles, camera, size) {
+            for index in candidate.index.visible(camera, size) {
                 let tile=&candidate.tiles[index];
                 if tile.reservation > capacity { continue; }
                 let page=tile.load(&candidate.root,candidate.elevation.as_ref(),&cancelled,None)
@@ -703,8 +713,8 @@ impl Catalogue {
             + self.sources.capacity() * size_of::<String>()
             + self.sources.iter().map(String::capacity).sum::<usize>()
             + self.index.cells_by_margin.values().map(|cells| {
-                cells.capacity() * size_of::<((i32, i32), Vec<usize>)>()
-                    + cells.values().map(|ids| ids.capacity() * size_of::<usize>()).sum::<usize>()
+                cells.capacity() * size_of::<((i32, i32), Vec<TileCandidate>)>()
+                    + cells.values().map(|tiles| tiles.capacity() * size_of::<TileCandidate>()).sum::<usize>()
             }).sum::<usize>() + self.plans.metadata_bytes();
         CityPageMemory {
             catalogue_bytes,
@@ -841,7 +851,7 @@ impl Catalogue {
             return Vec::new();
         }
         let started = self.measured_loads.is_some().then(Instant::now);
-        let visible = self.index.visible(&self.tiles, camera, size);
+        let visible = self.index.visible(camera, size);
         self.view_query.page_index_ms = started.map(|start| start.elapsed().as_secs_f64()*1000.);
         let now = Instant::now();
         self.set_wanted(visible.iter().copied().collect(), now);

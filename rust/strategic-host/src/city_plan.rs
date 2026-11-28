@@ -23,6 +23,7 @@ const MAX_PENDING: usize = 2;
 const MAX_BLOCK_VERTICES: usize = 1024;
 const CELL_DEGREES: f64 = 0.005;
 const MAX_FEATURE_CELLS: i64 = 64;
+const FEATURES_PER_WORD: usize = u64::BITS as usize;
 const PREFETCH_METRES: f64 = 1250.;
 const METRES_PER_DEGREE: f64 = EARTH * std::f64::consts::PI / 180.0;
 static MESH_REVISION: AtomicU64 = AtomicU64::new(0);
@@ -903,23 +904,35 @@ impl Plan {
         }).collect())
     }
 
-    /// Returns features whose envelopes intersect a WGS84 viewport. West greater
-    /// than east denotes a viewport crossing the antimeridian.
-    fn visible(&self, [west, south, east, north]: Bounds) -> impl Iterator<Item = &Feature> {
+    fn visible(&self, bounds: Bounds) -> impl Iterator<Item = &Feature> {
         let mut ids = Vec::new();
+        self.visit_visible(bounds, |id| ids.push(id));
+        ids.sort_unstable();
+        ids.dedup();
+        ids.into_iter().map(|id| &self.features[id].feature)
+    }
+
+    /// Visits features whose envelopes intersect a WGS84 viewport. West greater
+    /// than east denotes a viewport crossing the antimeridian.
+    fn visit_visible(&self, [west, south, east, north]: Bounds, mut visit: impl FnMut(usize)) {
         if valid_point([west, south]) && valid_point([east, north]) && south <= north {
             let start = relative_longitude(west, self.longitude);
             let width = longitude_width(west, east);
             for offset in [-360., 0., 360.] {
                 let view = [start + offset, south, start + offset + width, north];
                 if self.bounds.is_some_and(|bounds| intersects(view, bounds)) {
-                    self.collect_visible(view, &mut ids);
+                    self.visit_cell_candidates(view, &mut visit);
                 }
             }
         }
-        ids.sort_unstable();
-        ids.dedup();
-        ids.into_iter().map(|id| &self.features[id].feature)
+    }
+
+    fn mesh_visibility(&self, bounds: Bounds) -> Vec<u64> {
+        let mut visible = vec![0; self.features.len().div_ceil(FEATURES_PER_WORD)];
+        self.visit_visible(bounds, |id| {
+            visible[id / FEATURES_PER_WORD] |= 1 << (id % FEATURES_PER_WORD);
+        });
+        visible
     }
 
     fn append(
@@ -927,21 +940,26 @@ impl Plan {
         mesh: &mut Mesh,
         camera: &Camera,
         size: [u32; 2],
-        bounds: Bounds,
+        visibility: &[u64],
         geographic: bool,
         opacity: f32,
         blocks: bool,
         cancelled: &AtomicBool,
         memory: Option<&CityLoadMemory>,
+        query_bytes: usize,
     ) -> io::Result<()> {
-        let started = memory.map(|_| Instant::now());
-        let visible = self.visible(bounds);
-        if let Some((memory, started)) = memory.zip(started) {
-            memory.record_query(started.elapsed());
-        }
-        for feature in visible {
+        let ordered = visibility.iter().enumerate().flat_map(|(word, &bits)| {
+            let mut remaining = bits;
+            std::iter::from_fn(move || {
+                if remaining == 0 { return None; }
+                let bit = remaining.trailing_zeros() as usize;
+                remaining &= remaining - 1;
+                Some(word * FEATURES_PER_WORD + bit)
+            })
+        });
+        for id in ordered {
             check_cancelled(cancelled)?;
-            let (quads, mut color) = match feature {
+            let (quads, mut color) = match &self.features[id].feature {
                 Feature::Parcel { quads, draw: true, .. } if blocks => (
                     quads,
                     if geographic {
@@ -982,26 +1000,26 @@ impl Plan {
                 }) {
                     continue;
                 }
-                if !quad_fits(mesh) { return Err(plan_over_budget()); }
+                if !quad_fits(mesh, query_bytes) { return Err(plan_over_budget()); }
                 mesh.shape(
                     &projected.map(|point| point.map(|value| value as f32)),
                     color,
                 );
             }
-            if let Some(memory) = memory { memory.pack(mesh_bytes(mesh), mesh_bytes(mesh)); }
+            if let Some(memory) = memory {
+                let bytes = query_bytes + mesh_bytes(mesh);
+                memory.pack(bytes, bytes);
+            }
         }
         Ok(())
     }
 
-    fn collect_visible(&self, view: Bounds, ids: &mut Vec<usize>) {
+    fn visit_cell_candidates(&self, view: Bounds, visit: impl FnMut(usize)) {
         let cells = cell_bounds(view);
         if cell_count(cells) >= self.cells.len() as i64 {
-            ids.extend(
-                self.features
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(id, row)| intersects(view, row.bounds).then_some(id)),
-            );
+            self.features.iter().enumerate()
+                .filter_map(|(id, row)| intersects(view, row.bounds).then_some(id))
+                .for_each(visit);
             return;
         }
         let [west, south, east, north] = cells;
@@ -1009,11 +1027,8 @@ impl Plan {
             .flat_map(|y| (west..=east).filter_map(move |x| self.cells.get(&(x, y))))
             .flatten()
             .chain(&self.wide);
-        ids.extend(
-            candidates
-                .copied()
-                .filter(|&id| intersects(view, self.features[id].bounds)),
-        );
+        candidates.copied().filter(|&id| intersects(view, self.features[id].bounds))
+            .for_each(visit);
     }
 
     fn insert_parcel(&mut self, coordinates: Vec<Ring>, id: Option<ParcelId>, draw: bool) -> io::Result<()> {
@@ -1333,13 +1348,13 @@ fn mesh_bytes(mesh: &Mesh) -> usize {
     vec_bytes(&mesh.vertices) + vec_bytes(&mesh.indices)
 }
 
-fn quad_fits(mesh: &Mesh) -> bool {
+fn quad_fits(mesh: &Mesh, query_bytes: usize) -> bool {
     fn growth<T>(rows: &Vec<T>, count: usize) -> usize {
         let needed = rows.len() + count;
         if needed <= rows.capacity() { return rows.capacity() * size_of::<T>(); }
         needed.max(rows.capacity() * 2) * size_of::<T>()
     }
-    growth(&mesh.vertices, 4) + growth(&mesh.indices, 6) <= PLAN_MESH_BYTES
+    query_bytes + growth(&mesh.vertices, 4) + growth(&mesh.indices, 6) <= PLAN_MESH_BYTES
 }
 
 fn plan_over_budget() -> io::Error {
@@ -1358,11 +1373,26 @@ fn build_plan_mesh(plans: &[Arc<Plan>], camera: &Camera, size: [u32; 2], geograp
 {
     let mut mesh = Mesh::default();
     let bounds = view_bounds(camera, size, 2.);
+    let mut visible = Vec::with_capacity(plans.len());
+    let mut query_bytes = vec_bytes(&visible);
+    for plan in plans {
+        check_cancelled(cancelled)?;
+        let started = memory.map(|_| Instant::now());
+        let visibility = plan.mesh_visibility(bounds);
+        if let Some((memory, started)) = memory.zip(started) {
+            memory.record_query(started.elapsed());
+        }
+        query_bytes += vec_bytes(&visibility);
+        if let Some(memory) = memory { memory.pack(query_bytes, query_bytes); }
+        visible.push(visibility);
+    }
+    // Reuse one visibility query while drawing all blocks before any roads.
     for blocks in [true, false] {
         if !blocks && !roads { continue; }
-        for plan in plans {
+        for (plan, visibility) in plans.iter().zip(&visible) {
             check_cancelled(cancelled)?;
-            plan.append(&mut mesh, camera, size, bounds, geographic, opacity, blocks, cancelled, memory)?;
+            plan.append(&mut mesh, camera, size, visibility, geographic, opacity, blocks,
+                cancelled, memory, query_bytes)?;
         }
     }
     Ok(mesh)
