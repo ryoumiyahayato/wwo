@@ -128,6 +128,10 @@ pub(crate) struct MarketStatus {
 
 impl AdministrativeOpening {
     pub(crate) fn open(path: &Path) -> io::Result<Self> {
+        Self::read(&fs::read(path)?)
+    }
+
+    pub(crate) fn read(bytes: &[u8]) -> io::Result<Self> {
         #[derive(Deserialize)]
         struct Region {
             id: String,
@@ -145,7 +149,7 @@ impl AdministrativeOpening {
             administrative_places: BTreeMap<String, AdminId>,
         }
 
-        let file: Asset = serde_json::from_slice(&fs::read(path)?)?;
+        let file: Asset = serde_json::from_slice(bytes)?;
         let mut regions = BTreeMap::new();
         for (name, id) in file.admin_id_registry {
             if regions.insert(id, name).is_some() { return Err(invalid_state(id)); }
@@ -161,8 +165,14 @@ impl AdministrativeOpening {
             return Err(invalid_state(*id));
         }
         let size = regions.last_key_value().map_or(0, |(id, _)| id.index() + 1);
-        let initial = AdminStateTable::from_records(file.admin_state, size,
+        let mut initial = AdminStateTable::from_records(file.admin_state, size,
             |id, region| active.get(&id).is_some_and(|name| name == region))?;
+        if !active.is_empty() {
+            initial.rows.resize_with(size, || None);
+            for id in active.keys() {
+                initial.rows[id.index()].get_or_insert_with(Arc::default);
+            }
+        }
         Ok(Self { regions, places: file.administrative_places, initial: Arc::new(initial) })
     }
 
@@ -183,6 +193,29 @@ impl AdministrativeOpening {
         self.regions.iter().filter_map(|(&id, region_id)| Some(AdminStateRecord {
             admin_id: id, region_id: region_id.clone(), state: table.get(id)?.clone(),
         })).collect()
+    }
+
+    pub(crate) fn bind_opening_governments<'a>(
+        &mut self,
+        government: impl Fn(&str) -> Option<&'a str>,
+        is_registered: impl Fn(&str) -> bool,
+    ) -> io::Result<()> {
+        let table = Arc::make_mut(&mut self.initial);
+        for (index, row) in table.rows.iter_mut().enumerate() {
+            let Some(row) = row else { continue };
+            if let Some(controller) = row.controlling_government_org_id.as_deref() {
+                if !is_registered(controller) {
+                    return Err(invalid_state(AdminId::from_pixel(index as u16).unwrap()));
+                }
+            } else if let Some(controller) = row.legal_polity_id.as_deref().and_then(&government) {
+                let row = Arc::make_mut(row);
+                row.controlling_government_org_id = Some(controller.to_owned());
+                if row.occupation == Occupation::Unknown {
+                    row.occupation = Occupation::Unoccupied;
+                }
+            }
+        }
+        Ok(())
     }
 }
 
@@ -222,6 +255,20 @@ impl AdminStateTable {
 
     pub fn get(&self, id: AdminId) -> Option<&AdminState> {
         self.rows.get(id.index())?.as_deref()
+    }
+
+    pub(crate) fn controlled_by<'a>(&'a self, organization: &'a str) -> impl Iterator<Item = AdminId> + 'a {
+        self.rows.iter().enumerate().filter_map(move |(index, row)| {
+            let row = row.as_deref()?;
+            (row.controlling_government_org_id.as_deref() == Some(organization))
+                .then(|| AdminId::from_pixel(index as u16)).flatten()
+        })
+    }
+
+    pub(crate) fn set_control(&mut self, id: AdminId, organization: &str, occupation: Occupation) {
+        let row = Arc::make_mut(self.rows[id.index()].as_mut().expect("validated administrative ID"));
+        row.controlling_government_org_id = Some(organization.to_owned());
+        row.occupation = occupation;
     }
 
     pub fn commodity_id(&self) -> Option<&str> {

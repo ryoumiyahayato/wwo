@@ -3,6 +3,7 @@ use crate::formal_ledger::MAX_AMOUNT;
 
 pub(crate) struct OrganizationDirectory {
     pub(super) rows: BTreeMap<String, Organization>,
+    pub(in crate::formal_bootstrap) governments: territory::OpeningGovernments,
     opening_ids: BTreeSet<String>,
     candidates: BTreeMap<String, Vec<String>>,
 }
@@ -52,7 +53,10 @@ impl OrganizationDirectory {
         let templates: Templates = serde_json::from_slice(include_bytes!("../../../../data/formal/regional_organizations_1900.json"))?;
         templates.validate()?;
         let paris: ParisOpening = serde_json::from_slice(include_bytes!("../../../../data/formal/paris_employment_opening_r1.json"))?;
-        let mut directory = Self { rows: BTreeMap::new(), opening_ids: BTreeSet::new(), candidates: BTreeMap::new() };
+        let mut directory = Self {
+            rows: BTreeMap::new(), governments: territory::OpeningGovernments::load(world),
+            opening_ids: BTreeSet::new(), candidates: BTreeMap::new(),
+        };
         let mut existing = BTreeSet::new();
         for firm in &paris.firms {
             let [site] = firm.sites.as_slice() else { return Err(invalid("formal enterprise requires a registered site")); };

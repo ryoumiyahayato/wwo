@@ -1,0 +1,460 @@
+use super::{local_id, InitialWorld, OrganizationDirectory, WorldSources};
+use crate::administrative::{AdminId, AdminStateRecord, AdminStateTable, Occupation};
+use crate::formal_save::invalid;
+use serde::{Deserialize, Serialize};
+use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PoliticalOrganizationKind {
+    Government,
+    Warlord,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PoliticalOrganizationSeed {
+    pub id: String,
+    pub name: String,
+    pub kind: PoliticalOrganizationKind,
+}
+
+#[derive(Clone, Debug)]
+pub struct PoliticalOrganization {
+    pub identity: PoliticalOrganizationSeed,
+    pub opening_polity_id: Option<String>,
+    pub predecessor: Option<String>,
+    pub founded_minute: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum InitialController {
+    Existing(String),
+    Founded(PoliticalOrganizationSeed),
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum TerritorialChange {
+    Initialize { regions: BTreeSet<AdminId>, controller: InitialController },
+    Transfer { regions: BTreeSet<AdminId>, from: String, to: String },
+    Secede { regions: BTreeSet<AdminId>, from: String, founded: PoliticalOrganizationSeed },
+    Merge { from: String, into: String },
+}
+
+/// The world receives an adjudicated outcome with the source's stable event ID.
+/// Its occupation status is explicit and independent of legal title.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TerritorialOrder {
+    pub id: String,
+    pub change: TerritorialChange,
+    pub occupation: Occupation,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TerritorialDelta {
+    pub admin_id: AdminId,
+    pub previous_controller: Option<String>,
+    pub previous_occupation: Occupation,
+    pub controller: String,
+    pub occupation: Occupation,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TerritorialEvent {
+    pub order: TerritorialOrder,
+    pub minute: i64,
+    pub changes: Vec<TerritorialDelta>,
+}
+
+#[derive(Default)]
+pub(in crate::formal_bootstrap) struct OpeningGovernments {
+    rows: BTreeMap<String, PoliticalOrganization>,
+    by_polity: BTreeMap<String, String>,
+}
+
+impl OpeningGovernments {
+    pub(super) fn load(world: &WorldSources) -> Self {
+        let mut governments = Self::default();
+        for polity in world.polities().values().filter(|row| row.relationship == "independent_state") {
+            let id = format!("organization:gov_{}", polity.id);
+            let polity_id = polity.runtime_id();
+            governments.by_polity.insert(polity_id.clone(), id.clone());
+            governments.rows.insert(id.clone(), PoliticalOrganization {
+                identity: PoliticalOrganizationSeed {
+                    id,
+                    name: polity.name_zh.clone(),
+                    kind: PoliticalOrganizationKind::Government,
+                },
+                opening_polity_id: Some(polity_id),
+                predecessor: None,
+                founded_minute: 0,
+            });
+        }
+        governments
+    }
+
+    pub(in crate::formal_bootstrap) fn for_polity(&self, polity: &str) -> Option<&str> {
+        self.by_polity.get(polity).map(String::as_str)
+    }
+
+    pub(in crate::formal_bootstrap) fn contains(&self, id: &str) -> bool {
+        self.rows.contains_key(id)
+    }
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(transparent)]
+pub(super) struct TerritorialHistory {
+    events: Vec<TerritorialEvent>,
+    #[serde(skip)]
+    by_id: BTreeMap<String, usize>,
+    #[serde(skip)]
+    founded: BTreeMap<String, PoliticalOrganization>,
+    #[serde(skip)]
+    successors: BTreeMap<String, String>,
+}
+
+impl TerritorialHistory {
+    pub(super) fn is_empty(&self) -> bool {
+        self.events.is_empty()
+    }
+
+    fn active(&self, opening: &OpeningGovernments, id: &str) -> bool {
+        !self.successors.contains_key(id) && (opening.contains(id) || self.founded.contains_key(id))
+    }
+
+    fn validate_schedule(
+        mut self, directory: &OrganizationDirectory, active: &AdminStateTable, mut state: Arc<AdminStateTable>,
+        schedule: &BTreeMap<i64, Vec<TerritorialOrder>>, now: i64,
+    ) -> io::Result<()> {
+        for (&minute, orders) in schedule {
+            if minute <= now || orders.is_empty() {
+                return Err(invalid("scheduled territorial events must have a future minute"));
+            }
+            for order in orders {
+                if self.by_id.contains_key(&order.id) {
+                    return Err(invalid("duplicate scheduled territorial event"));
+                }
+                self.apply(directory, active, &mut state, order.clone(), minute)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn apply(
+        &mut self,
+        directory: &OrganizationDirectory,
+        active: &AdminStateTable,
+        state: &mut Arc<AdminStateTable>,
+        order: TerritorialOrder,
+        minute: i64,
+    ) -> io::Result<usize> {
+        if let Some(&index) = self.by_id.get(&order.id) {
+            return if self.events[index].order == order {
+                Ok(index)
+            } else {
+                Err(invalid("territorial event ID already has a different outcome"))
+            };
+        }
+        if order.id.trim().is_empty() || order.id.len() > 240 || order.occupation == Occupation::Unknown
+            || minute < self.events.last().map_or(0, |event| event.minute)
+        {
+            return Err(invalid("invalid territorial event ID, occupation or time"));
+        }
+
+        let opening = &directory.governments;
+        let merged_regions;
+        let (regions, from, to, founded) = match &order.change {
+            TerritorialChange::Initialize { regions, controller } => match controller {
+                InitialController::Existing(to) => (regions, None, to, None),
+                InitialController::Founded(seed) => (regions, None, &seed.id, Some(seed)),
+            },
+            TerritorialChange::Transfer { regions, from, to } => (regions, Some(from), to, None),
+            TerritorialChange::Secede { regions, from, founded } => {
+                if !state.controlled_by(from).any(|id| !regions.contains(&id)) {
+                    return Err(invalid("secession requires remaining territory under its predecessor"));
+                }
+                (regions, Some(from), &founded.id, Some(founded))
+            }
+            TerritorialChange::Merge { from, into } => {
+                merged_regions = state.controlled_by(from).collect();
+                (&merged_regions, Some(from), into, None)
+            }
+        };
+        let target_valid = match founded {
+            Some(seed) => seed.id.strip_prefix("organization:gov_").is_some_and(local_id)
+                && seed.id.len() <= 240 && !seed.name.trim().is_empty() && seed.name.len() <= 240
+                && !directory.rows.contains_key(to) && !opening.contains(to) && !self.founded.contains_key(to),
+            None => self.active(opening, to),
+        };
+        if regions.is_empty() || !target_valid
+            || from.is_some_and(|from| from == to || !self.active(opening, from))
+        {
+            return Err(invalid("invalid territorial source, destination or region set"));
+        }
+        let changes = regions.iter().map(|&id| {
+            let row = state.get(id).filter(|row| active.get(id).is_some() && row.controlling_government_org_id.as_ref() == from)
+                .ok_or_else(|| invalid(format!("administrative ID {} has a different controller or is absent", id.index())))?;
+            Ok(TerritorialDelta {
+                admin_id: id,
+                previous_controller: row.controlling_government_org_id.clone(),
+                previous_occupation: row.occupation,
+                controller: to.clone(),
+                occupation: order.occupation,
+            })
+        }).collect::<io::Result<Vec<_>>>()?;
+
+        let table = Arc::make_mut(state);
+        for change in &changes {
+            table.set_control(change.admin_id, &change.controller, change.occupation);
+        }
+        if let Some(seed) = founded {
+            self.founded.insert(seed.id.clone(), PoliticalOrganization {
+                identity: seed.clone(),
+                opening_polity_id: None,
+                predecessor: from.cloned(),
+                founded_minute: minute,
+            });
+        }
+        if let TerritorialChange::Merge { from, into } = &order.change {
+            self.successors.insert(from.clone(), into.clone());
+        }
+        let index = self.events.len();
+        self.by_id.insert(order.id.clone(), index);
+        self.events.push(TerritorialEvent { order, minute, changes });
+        Ok(index)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{administrative::AdministrativeOpening, formal_bootstrap::WorldBootstrap};
+    use serde_json::json;
+
+    const BRITAIN: &str = "organization:gov_british_isles_1900";
+    const JAPAN: &str = "organization:gov_empire_of_japan";
+    const USA: &str = "organization:gov_united_states_1900";
+    const SPLINTER: &str = "organization:gov_test_successor";
+
+    // Stable rows from the regional-2026-11-14 asset. These also let source-only
+    // test environments exercise the same opening when the resource is absent.
+    const AREAS: [(u16, &str, Option<&str>); 5] = [
+        (1259, "administrative_region:uk_irish_administrative_county_galway", Some("state:british_isles_1900")),
+        (1258, "administrative_region:uk_irish_administrative_county_clare", Some("state:british_isles_1900")),
+        (4957, "modern_admin1_fallback:JPN-1860:empire_of_japan", Some("state:empire_of_japan")),
+        (8964, "modern_admin1_fallback:USA-3556:united_states_1900", Some("state:united_states_1900")),
+        (1558, "modern_admin1_fallback:AUS-2654:cshapes_gw_901", None),
+    ];
+
+    #[test]
+    fn issue313_commits_cross_continent_control_and_replays_saved_schedule() {
+        let mut bootstrap = WorldBootstrap::load().unwrap();
+        if bootstrap.administrative_opening.initial.is_empty() {
+            let mut opening = AdministrativeOpening::read(&serde_json::to_vec(&json!({
+                "admin": AREAS.map(|(id, region, _)| json!({"id": region, "admin_id": id})),
+                "admin_state": AREAS.iter().filter_map(|(id, region, legal)| Some(json!({
+                    "admin_id": id, "region_id": region, "state": {"legal_polity_id": legal.as_ref()?},
+                }))).collect::<Vec<_>>(),
+            })).unwrap()).unwrap();
+            let governments = &bootstrap.organization_directory.governments;
+            opening.bind_opening_governments(|polity| governments.for_polity(polity), |id| governments.contains(id)).unwrap();
+            bootstrap.administrative_opening = Arc::new(opening);
+        }
+        let [galway, clare, tokyo, washington, sydney] = AREAS.map(|(id, _, _)| AdminId::from_pixel(id).unwrap());
+        let mut world = bootstrap.create("british_isles_1900").unwrap();
+        let opening = Arc::clone(world.administration());
+        for (id, controller) in [(galway, BRITAIN), (clare, BRITAIN), (tokyo, JAPAN), (washington, USA)] {
+            assert_eq!(opening.get(id).unwrap().controlling_government_org_id.as_deref(), Some(controller));
+            assert_eq!(world.political_organization(controller).unwrap().identity.kind, PoliticalOrganizationKind::Government);
+        }
+        let transfer = |id: &str, regions: BTreeSet<AdminId>, from: &str, to: &str| TerritorialOrder {
+            id: id.into(), change: TerritorialChange::Transfer { regions, from: from.into(), to: to.into() },
+            occupation: Occupation::Occupied,
+        };
+        let invalid = transfer("stale", [galway, tokyo].into(), BRITAIN, USA);
+        assert!(world.apply_territorial_order(invalid).is_err());
+        assert!(Arc::ptr_eq(&opening, world.administration()));
+
+        let initialize = TerritorialOrder {
+            id: "settle-sydney".into(),
+            change: TerritorialChange::Initialize { regions: [sydney].into(), controller: InitialController::Existing(BRITAIN.into()) },
+            occupation: Occupation::Unoccupied,
+        };
+        assert!(opening.get(sydney).unwrap().controlling_government_org_id.is_none());
+        world.apply_territorial_order(initialize.clone()).unwrap();
+        world.apply_territorial_order(initialize).unwrap();
+        assert_eq!(world.territorial_events().len(), 1);
+        world.apply_territorial_order(transfer("tokyo", [tokyo].into(), JAPAN, BRITAIN)).unwrap();
+        world.apply_territorial_order(transfer("washington", [washington].into(), USA, BRITAIN)).unwrap();
+        let split = TerritorialOrder {
+            id: "breakaway".into(),
+            change: TerritorialChange::Secede {
+                regions: [galway, tokyo, washington].into(), from: BRITAIN.into(),
+                founded: PoliticalOrganizationSeed {
+                    id: SPLINTER.into(), name: "Test successor".into(), kind: PoliticalOrganizationKind::Warlord,
+                },
+            },
+            occupation: Occupation::Occupied,
+        };
+        world.schedule_territorial_order(5, split.clone()).unwrap();
+        world.schedule_territorial_order(5, split).unwrap();
+        world.schedule_territorial_order(12, TerritorialOrder {
+            id: "reunification".into(),
+            change: TerritorialChange::Merge { from: SPLINTER.into(), into: JAPAN.into() },
+            occupation: Occupation::Occupied,
+        }).unwrap();
+        assert!(world.apply_territorial_order(transfer("conflict", [galway].into(), BRITAIN, USA)).is_err());
+        world.select_administrative_commodity("bread");
+        let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+        let markets = Arc::clone(world.administration());
+        world.advance_migrated_domains(5, &BTreeMap::new()).unwrap();
+        assert_eq!(world.territorial_events().last().unwrap().minute, 5);
+        for id in [galway, tokyo, washington] {
+            let row = world.administration().get(id).unwrap();
+            assert_eq!(row.controlling_government_org_id.as_deref(), Some(SPLINTER));
+            assert_eq!(row.legal_polity_id, opening.get(id).unwrap().legal_polity_id);
+            assert_eq!(row.commodity, markets.get(id).unwrap().commodity);
+            assert_eq!(row.occupation, Occupation::Occupied);
+        }
+        assert_eq!(world.political_organization(SPLINTER).unwrap().predecessor.as_deref(), Some(BRITAIN));
+        assert_eq!(world.administration().get(clare).unwrap().controlling_government_org_id.as_deref(), Some(BRITAIN));
+        world.advance_migrated_domains(10, &BTreeMap::new()).unwrap();
+        assert_eq!(world.territorial_events().last().unwrap().minute, 12);
+        assert_eq!(world.territorial_events().last().unwrap().changes.len(), 3);
+        assert_eq!(world.political_successor(SPLINTER), Some(JAPAN));
+        assert!(world.apply_territorial_order(transfer("retired", [tokyo].into(), JAPAN, SPLINTER)).is_err());
+        let slot = world.snapshot();
+        let restored = bootstrap.restore_native(serde_json::from_value(slot.clone()).unwrap()).unwrap();
+        for id in [galway, tokyo, washington] {
+            assert_eq!(restored.administration().get(id).unwrap().controlling_government_org_id.as_deref(), Some(JAPAN));
+        }
+        let mut corrupt = slot;
+        corrupt["admin_state"].as_array_mut().unwrap().iter_mut().find(|row| row["admin_id"] == 1259).unwrap()
+            ["state"]["controlling_government_org_id"] = json!(USA);
+        assert!(bootstrap.restore_native(serde_json::from_value(corrupt).unwrap()).is_err());
+    }
+}
+
+impl InitialWorld {
+    pub fn political_organization(&self, id: &str) -> Option<&PoliticalOrganization> {
+        self.organization_members.territory.founded.get(id)
+            .or_else(|| self.organization_directory.governments.rows.get(id))
+    }
+
+    pub fn political_successor(&self, id: &str) -> Option<&str> {
+        self.organization_members.territory.successors.get(id).map(String::as_str)
+    }
+
+    /// Append-only, in commit order, including multiple outcomes in the same minute.
+    pub fn territorial_events(&self) -> &[TerritorialEvent] {
+        &self.organization_members.territory.events
+    }
+
+    /// Shared commit entry for simulation and external event producers.
+    pub fn apply_territorial_order(&mut self, order: TerritorialOrder) -> io::Result<&TerritorialEvent> {
+        let minute = self.clock.snapshot().total_minutes;
+        let members = &mut self.organization_members;
+        let active = &self.administrative_opening.initial;
+        if members.territorial_schedule.is_empty() {
+            let index = members.territory.apply(&self.organization_directory, active, &mut self.administrative_state, order, minute)?;
+            return Ok(&members.territory.events[index]);
+        }
+        let mut state = Arc::clone(&self.administrative_state);
+        let mut history = members.territory.clone();
+        let index = history.apply(&self.organization_directory, active, &mut state, order, minute)?;
+        history.clone().validate_schedule(
+            &self.organization_directory, active, Arc::clone(&state), &members.territorial_schedule, minute,
+        )?;
+        self.administrative_state = state;
+        members.territory = history;
+        Ok(&members.territory.events[index])
+    }
+
+    /// Admit an outcome through the same predicates using the projected political state.
+    pub fn schedule_territorial_order(&mut self, minute: i64, order: TerritorialOrder) -> io::Result<()> {
+        let members = &mut self.organization_members;
+        let mut schedule = members.territorial_schedule.clone();
+        let orders = schedule.entry(minute).or_default();
+        if orders.contains(&order) { return Ok(()); }
+        orders.push(order);
+        members.territory.clone().validate_schedule(
+            &self.organization_directory, &self.administrative_opening.initial, Arc::clone(&self.administrative_state),
+            &schedule, self.clock.snapshot().total_minutes,
+        )?;
+        members.territorial_schedule = schedule;
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn next_territorial_minute(&self) -> Option<i64> {
+        self.organization_members.territorial_schedule.first_key_value().map(|(&minute, _)| minute)
+    }
+
+    pub(in crate::formal_bootstrap) fn apply_scheduled_territorial_orders(&mut self) -> io::Result<()> {
+        let minute = self.clock.snapshot().total_minutes;
+        let members = &mut self.organization_members;
+        if let Some(orders) = members.territorial_schedule.get(&minute) {
+            for order in orders {
+                members.territory.apply(
+                    &self.organization_directory, &self.administrative_opening.initial,
+                    &mut self.administrative_state, order.clone(), minute,
+                )?;
+            }
+            members.territorial_schedule.remove(&minute);
+        }
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn restore_territory(&mut self, mut records: Vec<AdminStateRecord>) -> io::Result<()> {
+        let saved = std::mem::take(&mut self.organization_members.territory);
+        let mut replay = Arc::clone(&self.administrative_opening.initial);
+        let mut history = TerritorialHistory::default();
+        let minute = self.clock.snapshot().total_minutes;
+        let mut affected = BTreeSet::new();
+        for event in saved.events {
+            if event.minute > minute || history.by_id.contains_key(&event.order.id) {
+                return Err(invalid("invalid saved territorial event chronology"));
+            }
+            let index = history.apply(
+                &self.organization_directory, &self.administrative_opening.initial, &mut replay, event.order, event.minute,
+            )?;
+            if history.events[index].changes != event.changes {
+                return Err(invalid("saved territorial outcome differs from its replay"));
+            }
+            affected.extend(history.events[index].changes.iter().map(|change| change.admin_id));
+        }
+        for record in &mut records {
+            let expected = replay.get(record.admin_id);
+            let required = affected.remove(&record.admin_id);
+            if required || record.state.controlling_government_org_id.is_some() {
+                if !expected.is_some_and(|row| row.controlling_government_org_id == record.state.controlling_government_org_id
+                    && row.occupation == record.state.occupation)
+                {
+                    return Err(invalid("saved administrative control disagrees with its territorial events"));
+                }
+            } else if let Some(row) = expected {
+                // Old slots stored administrative rows before opening governments were bound.
+                record.state.controlling_government_org_id = row.controlling_government_org_id.clone();
+                record.state.occupation = row.occupation;
+            }
+        }
+        if !affected.is_empty() {
+            return Err(invalid("saved territorial events lack administrative state"));
+        }
+        self.administrative_state = Arc::new(self.administrative_opening.merge(&replay, records)?);
+        if !self.organization_members.territorial_schedule.is_empty() {
+            history.clone().validate_schedule(
+                &self.organization_directory, &self.administrative_opening.initial, Arc::clone(&self.administrative_state),
+                &self.organization_members.territorial_schedule, minute,
+            )?;
+        }
+        self.administrative_markets = None;
+        self.organization_members.territory = history;
+        Ok(())
+    }
+}

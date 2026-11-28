@@ -28,9 +28,9 @@ impl WorldBootstrap {
     pub fn load_from(data: &std::path::Path) -> io::Result<Self> {
         let population_assets = OpeningAssets::open(data)?;
         let map = data.join("maps").join(REGIONAL_MAP_RELEASE).join("world.json");
-        let administrative_opening = match AdministrativeOpening::open(&map) {
-            Ok(opening) => Arc::new(opening),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Arc::default(),
+        let mut administrative_opening = match AdministrativeOpening::open(&map) {
+            Ok(opening) => opening,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => AdministrativeOpening::default(),
             Err(error) => return Err(error),
         };
         let polities = load_polities()?;
@@ -76,7 +76,7 @@ impl WorldBootstrap {
             residents.insert(id, opening_cash);
         }
         let has_paris = world.population_unit_at("place:paris") == Some("country_fra");
-        let enterprise_opening = if has_paris {
+        let mut enterprise_opening = if has_paris {
             for resident in load_regional_residents()? {
                 world.add_opening_person("country_fra", resident.place_id, resident.person_id.clone(), resident.claim_id)?;
                 residents.insert(resident.person_id, resident.opening_cash);
@@ -85,6 +85,7 @@ impl WorldBootstrap {
         } else {
             EnterpriseOpening::default()
         };
+        enterprise_opening.city_models = data.join("city-models");
         let network = crate::transport::map_data::load_world_network(&world, 0)?;
         let mut work = WorkOpening::load(|unit, place| {
             let node = network.routing_node(place)?;
@@ -122,6 +123,10 @@ impl WorldBootstrap {
             (person.opening_source_id.clone(), label.to_owned())
         }).collect();
         let organization_directory = OrganizationDirectory::load(&world, &cities, &populations, &markets)?;
+        administrative_opening.bind_opening_governments(
+            |polity| organization_directory.governments.for_polity(polity),
+            |id| organization_directory.governments.contains(id),
+        )?;
         work.register_regional(organization_directory.opening())?;
         let mut activities = load_opening_activities()?;
         activities.written_job_notices.retain(|source, job| opening_people.contains_key(source) && work.entry_job(job).is_some());
@@ -136,7 +141,7 @@ impl WorldBootstrap {
             .map(|version| (version, std::sync::OnceLock::new()))
             .collect();
         Ok(Self {
-            administrative_opening,
+            administrative_opening: Arc::new(administrative_opening),
             world: Arc::new(world),
             population_assets,
             archived_population_worlds,

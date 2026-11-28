@@ -47,6 +47,13 @@ use organization_activity::OrganizationActivity;
 use counter::CounterBook;
 pub use travel_live::{mode_name, mode_set};
 pub use crate::formal_stock::ConsumptionAllocation;
+#[path = "formal_enterprise/construction.rs"]
+mod enterprise_construction;
+pub(crate) use enterprise_construction::ConstructionBook;
+pub use enterprise_construction::{
+    CityParcel, ConstructionKind, ConstructionPhase, ConstructionRecord, ConstructionStart,
+    ConstructionTransition,
+};
 pub use crate::formal_wages::CompletedFirmWork;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
