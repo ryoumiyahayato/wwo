@@ -1,5 +1,6 @@
 use crate::{camera::{self, Camera}, city_kit, landmarks::{FootprintModel, Landmarks, ModelBounds, ModelKey, ModelMesh, ModelPose, ModelVertex, VisibleModel}, HostEvent};
 use crate::{city_plan::{Plan, PlanSource, Plans}, overlay::Mesh};
+use crate::terrain::{ElevationSampler, SharedElevation};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -63,12 +64,12 @@ impl Tile {
         [(w+e)*0.5,(s+n)*0.5]
     }
 
-    fn load(&self, root: &Path) -> io::Result<CityPage> {
+    fn load(&self, root: &Path, elevation: Option<&SharedElevation>) -> io::Result<CityPage> {
         let rows = match self.embedded {
             Some(bytes) => read_tile(bytes, self.buildings, self.kit),
             None => read_tile(File::open(root.join(&self.file))?, self.buildings, self.kit),
         }?;
-        Ok(CityPage::pack(rows, self.anchor(), self.kit))
+        CityPage::pack(rows, self.anchor(), self.kit, elevation)
     }
 }
 
@@ -217,6 +218,7 @@ struct Building {
     heading: f64,
     dimensions: [f64; 3],
     module: usize,
+    foundation: [f32; 4],
 }
 
 struct Block {
@@ -253,27 +255,37 @@ pub(crate) struct CityDraw {
 }
 
 impl CityPage {
-    fn pack(rows: Vec<Building>, anchor: [f64; 2], kit: Option<usize>) -> Self {
+    fn pack(mut rows: Vec<Building>, anchor: [f64; 2], kit: Option<usize>,
+        elevation: Option<&SharedElevation>) -> io::Result<Self>
+    {
         let paris = kit.is_none() && rows.first().is_some_and(|row| row.module > 2);
-        let mut modules: [Option<ModelMesh>; MODULES] = Default::default();
+        let longitude_metres=METRES_PER_DEGREE*anchor[1].to_radians().cos().max(0.01);
+        let mut modules: [Option<(ModelMesh, ModelMesh)>; MODULES] = Default::default();
         let mut counts = [0; MODULES];
         let mut mesh = ModelMesh::default();
         if let Some(kit) = kit {
+            if let Some(elevation) = elevation {
+                let mut sampler = elevation.sampler();
+                for row in &mut rows {
+                    row.sample_foundation(longitude_metres, &mut sampler)?;
+                }
+            }
+            let mut foundations = [0; MODULES];
             for row in &rows {
                 counts[row.module - 1] += 1;
+                foundations[row.module - 1] += usize::from(row.foundation != [0.; 4]);
             }
             let mut vertices = 0;
             let mut indices = 0;
             for (role, count) in counts.into_iter().enumerate().filter(|(_, count)| *count != 0) {
-                let module = city_kit::build(kit, role, false);
-                vertices += module.vertices.len() * count;
-                indices += module.indices.len() * count;
-                modules[role] = Some(module);
+                let (module, foundation) = city_kit::build_parts(kit, role, false);
+                vertices += module.vertices.len() * count + foundation.vertices.len() * foundations[role];
+                indices += module.indices.len() * count + foundation.indices.len() * foundations[role];
+                modules[role] = Some((module, foundation));
             }
             mesh.vertices.reserve_exact(vertices);
             mesh.indices.reserve_exact(indices);
         }
-        let longitude_metres=METRES_PER_DEGREE*anchor[1].to_radians().cos().max(0.01);
         let offset=|point:[f64;2]| [(point[0]-anchor[0])*longitude_metres,(anchor[1]-point[1])*METRES_PER_DEGREE];
         let mut grouped=BTreeMap::<[i32;2],Vec<_>>::new();
         for mut row in rows {
@@ -290,13 +302,17 @@ impl CityPage {
             for row in buildings {
                 let [lon,lat]=row.anchor();
                 bounds=[bounds[0].min(lon),bounds[1].min(lat),bounds[2].max(lon),bounds[3].max(lat)];
-                apron=apron.max(row.dimensions[0].hypot(row.dimensions[2])*0.5+row.dimensions[1]);
-                if let Some(module) = &modules[row.module - 1] {
+                let support = row.foundation.into_iter().fold(0., f32::max);
+                apron=apron.max(row.dimensions[0].hypot(row.dimensions[2])*0.5+row.dimensions[1]+f64::from(support));
+                if let Some((module, foundation)) = &modules[row.module - 1] {
                     row.place(module, &mut mesh);
+                    if support > 0. {
+                        row.place(foundation, &mut mesh);
+                    }
                 } else {
                     row.extrude(row.offset, &mut mesh);
                 }
-                instances[row.module-1].push(FootprintModel::new(row.offset,row.heading,row.dimensions));
+                instances[row.module-1].push(FootprintModel::new(row.offset,row.heading,row.dimensions,row.foundation));
             }
             let ranges=std::array::from_fn(|module|starts[module]..instances[module].len() as u32);
             blocks.push(Block {bounds,apron,instances:ranges});
@@ -308,7 +324,7 @@ impl CityPage {
                 mesh_bounds.1[axis]=mesh_bounds.1[axis].max(coordinate);
             }
         }
-        Self{blocks,mesh:Arc::new(CityGeometry{mesh,instances}),mesh_bounds,paris,kit}
+        Ok(Self{blocks,mesh:Arc::new(CityGeometry{mesh,instances}),mesh_bounds,paris,kit})
     }
 
     fn visible_batches(&self,camera:&Camera,size:[u32;2],landmarks:&Landmarks)->[Option<CityBatch>;MODULES] {
@@ -342,6 +358,22 @@ impl Building {
         self.coordinates.map(|part|f64::from(part)/1_000_000.)
     }
 
+    fn sample_foundation(&mut self, longitude_metres: f64, relief: &mut ElevationSampler<'_>) -> io::Result<()> {
+        let [lon, lat] = self.anchor();
+        let [width, _, depth] = self.dimensions;
+        let (sin, cos) = self.heading.to_radians().sin_cos();
+        let mut heights = [0.; 4];
+        let corners = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+        for ([x, z], height) in corners.into_iter().zip(&mut heights) {
+            let east = x * width * cos + z * depth * sin;
+            let south = -x * width * sin + z * depth * cos;
+            *height = relief.sample([lon + east / longitude_metres, lat - south / METRES_PER_DEGREE])?;
+        }
+        let platform = heights.into_iter().fold(f64::NEG_INFINITY, f64::max);
+        self.foundation = heights.map(|height| (platform - height) as f32);
+        Ok(())
+    }
+
     fn place(&self, module: &ModelMesh, page: &mut ModelMesh) {
         use glam::{Quat, Vec3};
         let [east, south] = self.offset.map(|value| value as f32);
@@ -349,10 +381,31 @@ impl Building {
         let rotation = Quat::from_rotation_y(self.heading.to_radians() as f32);
         let size = Vec3::from_array(self.dimensions.map(|value| value as f32));
         let start = page.vertices.len() as u32;
-        page.vertices.extend(module.vertices.iter().map(|vertex| ModelVertex {
-            position: (shift + rotation * (size * Vec3::from_array(vertex.position))).to_array(),
-            normal: (rotation * (Vec3::from_array(vertex.normal) / size)).normalize_or_zero().to_array(),
-            color: vertex.color,
+        page.vertices.extend(module.vertices.iter().map(|vertex| {
+            let [x, y, z] = vertex.position;
+            let mut point = size * Vec3::from_array(vertex.position);
+            let mut normal = Vec3::from_array(vertex.normal) / size;
+            if self.foundation != [0.; 4] {
+                // The oblique world map draws its terrain on a flat chart. The wall's
+                // lower edge stays on that chart while the floor is level in QPK metres.
+                let u = (x + 0.5).clamp(0., 1.);
+                let v = (z + 0.5).clamp(0., 1.);
+                let [front_left, front_right, back_right, back_left] = self.foundation;
+                let front = front_left + (front_right - front_left) * u;
+                let back = back_left + (back_right - back_left) * u;
+                point.y = if y < 0. { 0. } else { point.y + front + (back - front) * v };
+                let front_slope = front_right - front_left;
+                let back_slope = back_right - back_left;
+                let slope_x = front_slope + (back_slope - front_slope) * v;
+                let slope_z = back - front;
+                normal.x -= normal.y * slope_x / size.x;
+                normal.z -= normal.y * slope_z / size.z;
+            }
+            ModelVertex {
+                position: (shift + rotation * point).to_array(),
+                normal: (rotation * normal).normalize_or_zero().to_array(),
+                color: vertex.color,
+            }
         }));
         page.indices.extend(module.indices.iter().map(|&index| start + index));
     }
@@ -394,6 +447,7 @@ impl Building {
 
 pub(crate) struct Catalogue {
     root: PathBuf,
+    elevation: Option<SharedElevation>,
     tiles: Vec<Tile>,
     index: TileIndex,
     pub(crate) sources: Vec<String>,
@@ -405,7 +459,7 @@ pub(crate) struct Catalogue {
 }
 
 impl Catalogue {
-    pub(crate) fn open(root: PathBuf) -> io::Result<Self> {
+    pub(crate) fn open(root: PathBuf, elevation: Option<SharedElevation>) -> io::Result<Self> {
         let path = root.join("catalogue.json");
         let file = File::open(&path).map_err(|e| io::Error::other(format!("{} · {e}",path.display())))?;
         let catalog: Header = serde_json::from_reader(io::BufReader::new(file))?;
@@ -440,17 +494,20 @@ impl Catalogue {
         tiles.extend(paris_fringe()?);
         sources.push("Paris fringe · Institut Paris Region, c. 1900 land use and roads. Reconstructed building placements.".into());
         let index = TileIndex::new(&tiles);
-        Ok(Self { root, tiles, index, sources, cache:HashMap::new(),pending:HashSet::new(),failed:HashSet::new(),
+        Ok(Self { root, elevation, tiles, index, sources, cache:HashMap::new(),pending:HashSet::new(),failed:HashSet::new(),
             plans:Plans::new(plans)?,revision:0 })
     }
 
-    pub(crate) fn reload(root: PathBuf, previous: Option<&Self>, camera:&Camera, size:[u32;2]) -> io::Result<Self> {
-        let mut candidate=Self::open(root)?;
+    pub(crate) fn reload(root: PathBuf, previous: Option<&Self>, camera:&Camera, size:[u32;2],
+        elevation: Option<SharedElevation>) -> io::Result<Self>
+    {
+        let mut candidate=Self::open(root, elevation)?;
         candidate.revision=previous.map_or(1,|current|current.revision+1);
         if camera.mpp<=MAX_MPP {
             for index in candidate.index.visible(&candidate.tiles, camera, size) {
                 let tile=&candidate.tiles[index];
-                let buildings=tile.load(&candidate.root).map_err(|error|io::Error::other(format!("{} · {error}",tile.file)))?;
+                let buildings=tile.load(&candidate.root,candidate.elevation.as_ref())
+                    .map_err(|error|io::Error::other(format!("{} · {error}",tile.file)))?;
                 candidate.cache.insert(index,buildings);
             }
         }
@@ -532,10 +589,11 @@ impl Catalogue {
             } else if self.pending.len()<MAX_PENDING && !self.failed.contains(&index) && self.pending.insert(index) {
                 let root=self.root.clone();
                 let tile=tile.clone();
+                let elevation=self.elevation.clone();
                 let proxy=events.clone();
                 let revision=self.revision;
                 if let Err(error)=std::thread::Builder::new().name("WWO city tile".into()).spawn(move || {
-                    let _=proxy.send_event(HostEvent::CityTile(revision,index,tile.load(&root)));
+                    let _=proxy.send_event(HostEvent::CityTile(revision,index,tile.load(&root,elevation.as_ref())));
                 }) {
                     let _=events.send_event(HostEvent::CityTile(revision,index,Err(error)));
                 }
@@ -568,6 +626,6 @@ fn read_tile(mut file: impl Read, count: usize, kit: Option<usize>) -> io::Resul
             return Err(io::Error::other("Invalid building dimensions or location"));
         }
         let heading=f64::from(i16::from_le_bytes(part[8..10].try_into().unwrap()))/100.;
-        Ok(Building{coordinates,offset:[0.;2],heading,dimensions,module})
+        Ok(Building{coordinates,offset:[0.;2],heading,dimensions,module,foundation:[0.;4]})
     }).collect()
 }

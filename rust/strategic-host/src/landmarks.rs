@@ -173,11 +173,15 @@ pub(crate) struct FootprintModel {
 }
 
 impl FootprintModel {
-    pub(crate) fn new([east,south]: [f64; 2], heading: f64, dimensions: [f64; 3]) -> Self {
+    pub(crate) fn new([east,south]: [f64; 2], heading: f64, dimensions: [f64; 3], foundation: [f32; 4]) -> Self {
         let dimensions=dimensions.map(|value|value as f32);
-        let local_transform=Mat4::from_scale_rotation_translation(Vec3::from_array(dimensions),
-            Quat::from_rotation_y(heading.to_radians() as f32),Vec3::new(east as f32,0.,south as f32));
-        Self {local_transform:local_transform.to_cols_array_2d(),dimensions}
+        let mut local_transform=Mat4::from_scale_rotation_translation(Vec3::from_array(dimensions),
+            Quat::from_rotation_y(heading.to_radians() as f32),Vec3::new(east as f32,0.,south as f32)).to_cols_array_2d();
+        // city_vertex reconstructs the affine transform from XYZ and reads the four clearances from W.
+        for (column, clearance) in local_transform.iter_mut().zip(foundation) {
+            column[3] = clearance;
+        }
+        Self {local_transform,dimensions}
     }
 }
 

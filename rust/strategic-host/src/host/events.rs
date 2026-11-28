@@ -305,7 +305,8 @@ impl Host {
         }
         let city_path=data.join("city-models");
         if city_path.join("catalogue.json").is_file() || self.city_models.is_some() {
-            report("城市分片",crate::city_models::Catalogue::reload(city_path,self.city_models.as_ref(),&self.camera,self.size)
+            report("城市分片",crate::city_models::Catalogue::reload(city_path,self.city_models.as_ref(),&self.camera,self.size,
+                self.city_elevation.clone())
                 .map(|candidate|{self.city_models=Some(candidate);true}));
         }
         self.resource_warnings.retain(|warning|!warning.starts_with("Reload · "));

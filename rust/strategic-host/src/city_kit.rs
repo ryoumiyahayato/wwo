@@ -61,10 +61,19 @@ pub(crate) fn index(id: &str) -> Option<usize> {
 }
 
 pub(crate) fn build(index: usize, role: usize, detail: bool) -> ModelMesh {
+    let (mut model, foundation) = build_parts(index, role, detail);
+    let start = model.vertices.len() as u32;
+    model.vertices.extend(foundation.vertices);
+    model.indices.extend(foundation.indices.into_iter().map(|index| start + index));
+    model
+}
+
+pub(crate) fn build_parts(index: usize, role: usize, detail: bool) -> (ModelMesh, ModelMesh) {
     let kit = &KITS[index];
     let mut mesh = ModelMesh::default();
+    let mut foundation = ModelMesh::default();
     let mut wing = |bounds, height, roof, public| {
-        volume(&mut mesh, bounds, height, roof, kit, detail, public);
+        volume(&mut mesh, &mut foundation, bounds, height, roof, kit, detail, public);
     };
     match role {
         0 => {
@@ -119,11 +128,12 @@ pub(crate) fn build(index: usize, role: usize, detail: bool) -> ModelMesh {
         _ => wing([-0.5, -0.5, 0.5, 0.5], 1., kit.roof, false),
     }
     debug_assert!(mesh.indices.len() / 3 <= if detail { 2_000 } else { 128 });
-    mesh
+    (mesh, foundation)
 }
 
 fn volume(
     mesh: &mut ModelMesh,
+    foundation: &mut ModelMesh,
     [x0, z0, x1, z1]: [f32; 4],
     height: f32,
     roof: Roof,
@@ -164,12 +174,9 @@ fn volume(
     if arcade {
         let level = eave * 0.48;
         let retreat = z0 + (z1 - z0) * 0.20;
-        surface(
-            mesh,
-            ring(0., x0, retreat, x1, z1),
-            ring(level, x0, retreat, x1, z1),
-            kit.wall,
-        );
+        let recessed = ring(0., x0, retreat, x1, z1);
+        footing(foundation, recessed, kit.wall);
+        surface(mesh, recessed, ring(level, x0, retreat, x1, z1), kit.wall);
         surface(mesh, ring(level, x0, z0, x1, z1), wall, kit.wall);
         face(
             mesh,
@@ -185,14 +192,12 @@ fn volume(
             let left = x0 + (x1 - x0) * fraction;
             let right = left + (x1 - x0) * 0.08;
             let back = z0 + (retreat - z0) * 0.28;
-            surface(
-                mesh,
-                ring(0., left, z0, right, back),
-                ring(level, left, z0, right, back),
-                kit.wall,
-            );
+            let pillar = ring(0., left, z0, right, back);
+            footing(foundation, pillar, kit.wall);
+            surface(mesh, pillar, ring(level, left, z0, right, back), kit.wall);
         }
     } else {
+        footing(foundation, base, kit.wall);
         surface(mesh, base, wall, kit.wall);
     }
     surface(mesh, wall, cap, kit.tile);
@@ -243,6 +248,21 @@ fn volume(
                 );
             }
         }
+    }
+}
+
+fn footing(mesh: &mut ModelMesh, top: [[f32; 3]; 4], wall: [f32; 3]) {
+    // The negative y marks the vertices that attach to the ground chart.
+    let [r, g, b] = wall.map(|value| value * 0.64);
+    let color = [r, g, b, 1.];
+    for i in 0..4 {
+        let next = (i + 1) % 4;
+        let [a, b] = [top[i], top[next]];
+        let normal = Vec3::Y.cross(Vec3::from_array(b) - Vec3::from_array(a)).normalize().to_array();
+        let start = mesh.vertices.len() as u32;
+        mesh.vertices.extend([[a[0], -1., a[2]], a, b, [b[0], -1., b[2]]].map(|position|
+            ModelVertex { position, normal, color }));
+        mesh.indices.extend([start, start + 1, start + 2, start, start + 2, start + 3]);
     }
 }
 

@@ -67,6 +67,7 @@ struct Host {
     events:winit::event_loop::EventLoopProxy<HostEvent>,
     landmarks:Option<landmarks::Landmarks>,
     city_models:Option<crate::city_models::Catalogue>,
+    city_elevation:Option<terrain::SharedElevation>,
     transport_scene:Option<transport_scene::TransportScene>,
     transport_selection:Option<transport_ui::ObjectId>,
     transport_detail:Option<(i64, transport_ui::Detail)>,
@@ -153,8 +154,9 @@ impl Host {
         let mut resource_warnings = if formal_map {
             map_release::add_city_ground(&mut world,&config.root).unwrap_or_else(|error|vec![format!("City ground: {error}")])
         } else { Vec::new() };
+        let city_elevation = natural.as_ref().and_then(|(catalogue, _)| catalogue.city_elevation());
         let city_models = if formal_map && !config.terrain_review {
-            match crate::city_models::Catalogue::open(config.root.join("city-models")) {
+            match crate::city_models::Catalogue::open(config.root.join("city-models"), city_elevation.clone()) {
                 Ok(catalogue)=>Some(catalogue),
                 Err(error)=>{resource_warnings.push(format!("Building models · {error}"));None}
             }
@@ -196,7 +198,7 @@ impl Host {
         let observation_id=config.observe.as_ref().filter(|_|!config.terrain_review).and_then(|path|timeline::read::<Observation>(path,128*1024).ok())
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
-        Ok(Self {natural,events:events.create_proxy(),landmarks,city_models,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+        Ok(Self {natural,events:events.create_proxy(),landmarks,city_models,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),
             size:VIEW_SIZE,mode,theme:false,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),

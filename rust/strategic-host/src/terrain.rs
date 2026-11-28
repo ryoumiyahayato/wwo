@@ -1,7 +1,7 @@
 use crate::{camera::{dot,frame,geographic,Camera},landscape_cover::{CoverPack, RegionalCover, RegionalFrame, REGIONAL_BANKS, REGIONAL_SLOTS},render::write_texture_layer,terrain_detail};
 use flate2::read::ZlibDecoder;
 use serde::Deserialize;
-use std::{collections::{HashMap,HashSet},fs,io::{self,Read,Seek,SeekFrom},path::{Path,PathBuf},sync::{mpsc,Arc},time::{Duration,Instant}};
+use std::{collections::{HashMap,HashSet,VecDeque},fs,io::{self,Read,Seek,SeekFrom},path::{Path,PathBuf},sync::{mpsc,Arc,Mutex,MutexGuard},time::{Duration,Instant}};
 use winit::event_loop::EventLoopProxy;
 use wwo_map_lab::{battlefield_terrain::{BattlefieldTerrain, REGION_BOUNDS}, military_grid::MilitaryCell};
 
@@ -281,7 +281,10 @@ impl Catalogue {
             let river_lines=(use_water&&!selection.exact()&&selection.limit()>=4&&river_path.is_file()).then_some(river_path);
             let water_geometry=(use_water&&!selection.exact()&&selection.limit()>=4
                 && version==COMPACT_VERSION&&geometry_path.is_file()).then_some(geometry_path);
-            let source=if packed {Source::Packs(packs,water)} else {Source::Files(root.to_owned())};
+            let elevation = if version == COMPACT_VERSION && selection.limit() == MAX_LEVEL && !selection.exact() {
+                packs[MAX_LEVEL as usize].take().map(SharedElevation::new)
+            } else { None };
+            let source=if packed {Source::Packs{levels:packs,water,elevation}} else {Source::Files(root.to_owned())};
             let cover_root=(version==COMPACT_VERSION && selection.limit()>=6).then(||root.to_owned());
             Ok(Self{pages,source,max_level:levels as u32-1,version,selection,layer_candidate,cover_root,river_lines,water_geometry})
         };
@@ -290,9 +293,19 @@ impl Catalogue {
 
     pub fn river_lines(&self)->Option<&Path> {self.river_lines.as_deref()}
     pub fn water_geometry(&self)->Option<&Path> {self.water_geometry.as_deref()}
+
+    pub(crate) fn city_elevation(&self) -> Option<SharedElevation> {
+        match &self.source {
+            Source::Packs { elevation, .. } => elevation.clone(),
+            Source::Files(_) => None,
+        }
+    }
 }
 
-enum Source {Files(PathBuf),Packs(Vec<Option<LevelPack>>,Option<WaterColors>)}
+enum Source {
+    Files(PathBuf),
+    Packs { levels: Vec<Option<LevelPack>>, water: Option<WaterColors>, elevation: Option<SharedElevation> },
+}
 
 impl Source {
     fn read(&mut self,key:Key,cover:Option<&mut CoverPack>,landscape:bool)->io::Result<DecodedTile> {
@@ -303,12 +316,81 @@ impl Source {
                 file.read_exact(&mut bytes)?;
                 Ok(DecodedTile{pixels:bytes,landscape:None,classified:false,decode_time:Duration::ZERO})
             }
-            Self::Packs(packs,water)=>{
+            Self::Packs{levels,water,elevation}=>{
                 let override_frame=water.as_mut().map(|colors|colors.frame(key)).transpose()?.flatten();
-                packs[key.0 as usize].as_mut().ok_or_else(||io::Error::other("地貌层级未打开"))?
+                if let Some(elevation) = elevation.as_ref().filter(|_| key.0 == MAX_LEVEL) {
+                    return elevation.lock()?.pack.read(key,cover,landscape,override_frame);
+                }
+                levels[key.0 as usize].as_mut().ok_or_else(||io::Error::other("地貌层级未打开"))?
                     .read(key,cover,landscape,override_frame)
             }
         }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct SharedElevation(Arc<Mutex<ElevationPages>>);
+
+struct ElevationPages {
+    pack: LevelPack,
+    recent: VecDeque<(Key, Arc<[i16]>)>,
+}
+
+impl SharedElevation {
+    fn new(pack: LevelPack) -> Self {
+        Self(Arc::new(Mutex::new(ElevationPages { pack, recent: VecDeque::new() })))
+    }
+
+    fn lock(&self) -> io::Result<MutexGuard<'_, ElevationPages>> {
+        self.0.lock().map_err(|_| io::Error::other("地貌高程缓存不可用"))
+    }
+
+    fn page(&self, key: Key) -> io::Result<Arc<[i16]>> {
+        const KEEP_PAGES: usize = 8;
+        let mut pages = self.lock()?;
+        let heights = match pages.recent.iter().position(|(resident, _)| *resident == key) {
+            Some(index) => pages.recent.remove(index).unwrap().1,
+            None => pages.pack.heights(key)?.into(),
+        };
+        pages.recent.push_front((key, heights.clone()));
+        pages.recent.truncate(KEEP_PAGES);
+        Ok(heights)
+    }
+
+    pub(crate) fn sampler(&self) -> ElevationSampler<'_> {
+        ElevationSampler { source: self, pages: HashMap::new() }
+    }
+}
+
+pub(crate) struct ElevationSampler<'a> {
+    source: &'a SharedElevation,
+    pages: HashMap<Key, Arc<[i16]>>,
+}
+
+impl ElevationSampler<'_> {
+    pub(crate) fn sample(&mut self, [lon, lat]: [f64; 2]) -> io::Result<f64> {
+        let cols = 2 << MAX_LEVEL;
+        let rows = 1 << MAX_LEVEL;
+        let tile_size = f64::from(TILE_SIZE);
+        let units = f64::from(cols * TILE_SIZE) / 360.;
+        let u = (lon + 180.).rem_euclid(360.) * units;
+        let v = (90. - lat.clamp(-90., 90.)) * units;
+        let x = ((u / tile_size) as u32).min(cols - 1);
+        let y = ((v / tile_size) as u32).min(rows - 1);
+        let key = Key(MAX_LEVEL, x, y);
+        let heights = match self.pages.entry(key) {
+            std::collections::hash_map::Entry::Occupied(page) => page.into_mut(),
+            std::collections::hash_map::Entry::Vacant(page) => page.insert(self.source.page(key)?),
+        };
+        // QPK texels are at pixel centers and include the neighboring samples in their gutters.
+        let local_u = u - f64::from(x * TILE_SIZE) + f64::from(GUTTER) - 0.5;
+        let local_v = v - f64::from(y * TILE_SIZE) + f64::from(GUTTER) - 0.5;
+        let stride = PAGE_SIZE as usize;
+        let at = local_v as usize * stride + local_u as usize;
+        let [a, b, c, d] = [at, at + 1, at + stride, at + stride + 1].map(|i| f64::from(heights[i]));
+        let north = a + (b - a) * local_u.fract();
+        let south = c + (d - c) * local_u.fract();
+        Ok(north + (south - north) * local_v.fract())
     }
 }
 
@@ -604,7 +686,7 @@ impl Terrain {
     pub fn new(device:&wgpu::Device,queue:&wgpu::Queue,data:Catalogue,
                proxy:EventLoopProxy<crate::HostEvent>) -> io::Result<Self> {
         let Catalogue{pages,mut source,max_level,version,selection,layer_candidate,cover_root,..}=data;
-        let water_colors=matches!(&source,Source::Packs(_,Some(_)));
+        let water_colors=matches!(&source,Source::Packs{water:Some(_),..});
         let texture=|label,width,height,layers,mips,format| device.create_texture(&wgpu::TextureDescriptor{
             label:Some(label),
             size:wgpu::Extent3d{width,height,depth_or_array_layers:layers},
