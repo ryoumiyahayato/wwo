@@ -335,6 +335,39 @@ def street_segment_id(edge, index):
     return f"{i},{j}/{next_i},{next_j}/{index}"
 
 
+def forecourt_frontages(cell, parcel, target, streets):
+    i, j = cell
+    center = parcel.centroid.coords[0]
+    margin = CIVILIAN_APPROACH_WIDTH / 2 + ROAD_CLIP_MARGIN
+    sides = (
+        (((i, j), (i + 1, j)), 0, 1),
+        (((i, j + 1), (i + 1, j + 1)), 0, -1),
+        (((i, j), (i, j + 1)), 1, 1),
+        (((i + 1, j), (i + 1, j + 1)), 1, -1),
+    )
+    bounds = parcel.bounds
+    points = target.coords[0]
+    for edge, along, inward in sides:
+        across = 1 - along
+        parcel_front = bounds[across + (2 if inward < 0 else 0)]
+        for index, street in enumerate(streets.get(edge, ())):
+            street_bounds = street.bounds
+            low = max(bounds[along] + margin, street_bounds[along])
+            high = min(bounds[along + 2] - margin, street_bounds[along + 2])
+            if low > high:
+                continue
+            towards = list(center)
+            towards[across] = street_bounds[across]
+            positions = dict.fromkeys(max(low, min(high, pos)) for pos in (points[along], center[along]))
+            for position in positions:
+                junction = towards.copy()
+                junction[along] = position
+                entrance = junction.copy()
+                entrance[across] = parcel_front + inward * margin
+                yield (Point(entrance).distance(target), street_segment_id(edge, index), street,
+                       LineString([entrance, junction]), Point(towards))
+
+
 def civilian_street_access(node, target, max_distance, streets, backward, land, blocked, cell_grade,
                            include_street_id=False):
     candidates = (
@@ -627,6 +660,8 @@ def build_city_at(city, terrain, transport_data, origin):
 
         def place_network_service(access, candidates, limit, use, role):
             keys = ("mode", "node_id", "point", "coordinate_role", "source", "source_kind", "coordinate_uncertainty_m")
+            if access["access_status"] == "simulated_forecourt_approach":
+                keys += ("entrance_point", "entrance_offset_m", "generated_street_id")
             source = {"kind": "civilian_network_reference", **{key: access[key] for key in keys if key in access}}
             chosen = []
             for cell, towards in candidates:
@@ -638,6 +673,44 @@ def build_city_at(city, terrain, transport_data, origin):
                     break
             return chosen
 
+        def snap_forecourt(access, target):
+            source_error = access.get("coordinate_uncertainty_m")
+            search_radius = network["search_radius_m"]
+            limit = min(2 * block_size, search_radius)
+            if source_error is not None:
+                limit = min(limit, source_error)
+            search_center = Point(*forward.transform(*city["point"]))
+            nearest = sorted((cells[cell][1].distance(target), cell) for cell in available if cell not in service)
+            for distance, cell in nearest:
+                if distance > limit:
+                    break
+                block, parcel, _, _ = cells[cell]
+                frontages = sorted(forecourt_frontages(cell, parcel, target, street_segments), key=lambda row: row[:2])
+                for offset, street_id, street, approach, towards in frontages:
+                    entrance, junction = map(Point, approach.coords)
+                    if offset > limit or entrance.distance(search_center) > search_radius:
+                        continue
+                    surface = approach.buffer(CIVILIAN_APPROACH_WIDTH / 2, cap_style="flat")
+                    if (not parcel.covers(entrance.buffer(CIVILIAN_APPROACH_WIDTH / 2))
+                            or street.distance(junction) > GEOMETRY_TOLERANCE
+                            or not block.covers(surface) or not land.covers(surface)
+                            or blocked.intersects(surface) or clearance.intersects(surface)
+                            or maximum_covered_grade(surface, cell_grade) > MAX_STREET_GRADE):
+                        continue
+                    new_clearance = clearance.union(surface)
+                    if any(service_buildings(parcel, towards, "transport_auxiliary", new_clearance, backward)):
+                        access.update(access_status="simulated_forecourt_approach",
+                                      entrance_point=list(backward.transform(*entrance.coords[0])),
+                                      entrance_offset_m=round(offset, 3),
+                                      street_junction=list(backward.transform(*junction.coords[0])),
+                                      generated_street_id=street_id,
+                                      generated_street=mapping(transform(street, backward)),
+                                      approach=mapping(transform(approach, backward)))
+                        feature(approach, "road", width_m=CIVILIAN_APPROACH_WIDTH, role="transport_approach",
+                                anchor_id=access["node_id"], mode="rail", access="civilian")
+                        return cell, towards, entrance, new_clearance
+            return None
+
         for access in primary_nodes.values():
             mode = access["mode"]
             target = Point(*forward.transform(*access["point"]))
@@ -648,9 +721,17 @@ def build_city_at(city, terrain, transport_data, origin):
             if mode == "rail":
                 nearby = sorted((block.distance(target), cell) for cell, block in available.items()
                                 if cell not in service and block.distance(target) <= 2 * block_size)
-                parcels["station_forecourt"] = place_network_service(
-                    access, ((cell, target) for distance, cell in nearby if distance <= block_size),
-                    1, "station_forecourt", "transport_auxiliary")
+                snapped = snap_forecourt(access, target) if access["access_status"] == "no_buildable_approach" else None
+                if snapped is not None:
+                    cell, towards, target, clearance = snapped
+                    shapely.prepare(clearance)
+                    parcels["station_forecourt"] = place_network_service(
+                        access, ((cell, towards),), 1, "station_forecourt", "transport_auxiliary")
+                    nearby.sort(key=lambda row: (available[row[1]].distance(target), row[1]))
+                else:
+                    parcels["station_forecourt"] = place_network_service(
+                        access, ((cell, target) for distance, cell in nearby if distance <= block_size),
+                        1, "station_forecourt", "transport_auxiliary")
                 parcels["rail_industry"] = place_network_service(
                     access, ((cell, target) for _, cell in nearby), 2, "rail_industry", "workshop")
             if mode == "port":
@@ -698,7 +779,7 @@ def build_city_at(city, terrain, transport_data, origin):
             if "shared_network_node_id" in access:
                 primary = primary_nodes[access["mode"], tuple(access["point"])]
                 for key in ("access_status", "street_junction", "generated_street_id", "shared_local_anchor_id",
-                            "placement_status", "parcel_ids"):
+                            "entrance_point", "entrance_offset_m", "placement_status", "parcel_ids"):
                     if key in primary:
                         access[key] = primary[key]
 
