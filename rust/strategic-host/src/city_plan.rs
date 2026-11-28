@@ -15,7 +15,9 @@ use std::{
 };
 use winit::event_loop::EventLoopProxy;
 
-const PLAN_BYTES: usize = 32 * 1024 * 1024;
+const PLAN_BYTES: usize = 128 * 1024 * 1024;
+const BUFFERED_PLAN_LIMIT: usize = 32 * 1024 * 1024;
+const STREAM_BUFFER_BYTES: usize = 64 * 1024;
 pub(crate) const CPU_PLAN_BUDGET: usize = 192 * 1024 * 1024;
 const PLAN_MESH_BYTES: usize = 32 * 1024 * 1024;
 const MAX_RESIDENT: usize = 4;
@@ -464,7 +466,7 @@ struct PlanFile {
 #[derive(Clone, Copy)]
 struct PlanDecoder<'a> {
     reserved: usize,
-    input_bytes: usize,
+    buffer_bytes: usize,
     cancelled: &'a AtomicBool,
     memory: Option<&'a CityLoadMemory>,
 }
@@ -491,10 +493,10 @@ impl<'de> Visitor<'de> for PlanDecoder<'_> {
                 "crs" if crs.is_none() => crs = Some(map.next_value()?),
                 "wwo" if wwo.is_none() => wwo = Some(map.next_value()?),
                 "features" if features.is_none() => {
-                    let input_bytes = self.input_bytes + wwo.as_ref().map_or(0, |identity: &PlanIdentity| {
+                    let buffer_bytes = self.buffer_bytes + wwo.as_ref().map_or(0, |identity: &PlanIdentity| {
                         identity.city_id.capacity() + identity.transport_bytes()
                     });
-                    features = Some(map.next_value_seed(FeatureDecoder(PlanDecoder { input_bytes, ..self }))?);
+                    features = Some(map.next_value_seed(FeatureDecoder(PlanDecoder { buffer_bytes, ..self }))?);
                 }
                 "type" => return Err(de::Error::duplicate_field("type")),
                 "crs" => return Err(de::Error::duplicate_field("crs")),
@@ -529,9 +531,9 @@ impl<'de> Visitor<'de> for FeatureDecoder<'_> {
     }
 
     fn visit_seq<S: SeqAccess<'de>>(self, mut rows: S) -> Result<Self::Value, S::Error> {
-        let PlanDecoder { reserved, input_bytes, cancelled, memory } = self.0;
+        let PlanDecoder { reserved, buffer_bytes, cancelled, memory } = self.0;
         let mut result = Vec::new();
-        let mut payload_bytes = input_bytes;
+        let mut payload_bytes = buffer_bytes;
         loop {
             check_cancelled(cancelled).map_err(de::Error::custom)?;
             let Some(row) = rows.next_element::<PlanFeature>()? else { break; };
@@ -739,7 +741,7 @@ impl Plan {
             crs,
             wwo,
             features,
-        } = read_json(&root.join(file), PlanDecoder { input_bytes, reserved, cancelled, memory })?;
+        } = read_json(&root.join(file), input_bytes, reserved, cancelled, memory)?;
         if crs.is_some() || wwo.city_id != source.city_id || !valid_point(wwo.origin) {
             return Err(invalid(format!(
                 "Invalid city plan identity or coordinates in {file}"
@@ -766,7 +768,7 @@ impl Plan {
         let features_storage = vec_bytes(&features);
         let mut occupied = features.iter().map(PlanFeature::payload_bytes).sum::<usize>()
             + features_storage + metadata_bytes;
-        let decoded_bytes = occupied + input_bytes + plan.city_id.capacity();
+        let decoded_bytes = occupied + plan.city_id.capacity();
         if decoded_bytes > reserved { return Err(plan_over_budget()); }
         if let Some(memory) = memory { memory.decode(decoded_bytes); }
         for (index, row) in features.into_iter().enumerate() {
@@ -1437,7 +1439,12 @@ fn build_plan_mesh(plans: &[Arc<Plan>], camera: &Camera, size: [u32; 2], geograp
 }
 
 fn plan_load_reservation(input_bytes: usize) -> usize {
-    input_bytes * 4 + 4 * 1024 * 1024
+    let decode = input_bytes * 3 + 4 * 1024 * 1024;
+    (decode + read_buffer_bytes(input_bytes)).min(CPU_PLAN_BUDGET - PLAN_MESH_BYTES)
+}
+
+fn read_buffer_bytes(input_bytes: usize) -> usize {
+    if input_bytes <= BUFFERED_PLAN_LIMIT { input_bytes } else { STREAM_BUFFER_BYTES }
 }
 
 fn plan_input_bytes(path: &Path) -> io::Result<usize> {
@@ -1448,8 +1455,8 @@ fn plan_input_bytes(path: &Path) -> io::Result<usize> {
     Ok(metadata.len() as usize)
 }
 
-fn read_json(path: &Path, decoder: PlanDecoder<'_>) -> io::Result<PlanFile> {
-    let PlanDecoder { input_bytes: limit, cancelled, memory, .. } = decoder;
+fn read_json(path: &Path, limit: usize, reserved: usize, cancelled: &AtomicBool,
+    memory: Option<&CityLoadMemory>) -> io::Result<PlanFile> {
     check_cancelled(cancelled)?;
     let mut file = File::open(path)?;
     let metadata = file.metadata()?;
@@ -1459,8 +1466,21 @@ fn read_json(path: &Path, decoder: PlanDecoder<'_>) -> io::Result<PlanFile> {
             path.display()
         )));
     }
-    let mut bytes = vec![0; metadata.len() as usize];
-    if let Some(memory) = memory { memory.decode(bytes.capacity()); }
+    let size = metadata.len() as usize;
+    let buffer_bytes = read_buffer_bytes(size);
+    let decoder = PlanDecoder { reserved, buffer_bytes, cancelled, memory };
+    let decode_error = |error| invalid(format!("{}: {error}", path.display()));
+    if let Some(memory) = memory { memory.decode(buffer_bytes); }
+    if size > BUFFERED_PLAN_LIMIT {
+        let mut input = file.take(size as u64 + 1);
+        let reader = io::BufReader::with_capacity(buffer_bytes, &mut input);
+        let mut json = serde_json::Deserializer::from_reader(reader);
+        let plan = decoder.deserialize(&mut json).map_err(decode_error)?;
+        json.end().map_err(decode_error)?;
+        if input.limit() != 1 { return Err(invalid(format!("{} changed while reading", path.display()))); }
+        return Ok(plan);
+    }
+    let mut bytes = vec![0; size];
     for chunk in bytes.chunks_mut(64 * 1024) {
         check_cancelled(cancelled)?;
         file.read_exact(chunk)?;
@@ -1468,7 +1488,6 @@ fn read_json(path: &Path, decoder: PlanDecoder<'_>) -> io::Result<PlanFile> {
     if file.read(&mut [0; 1])? != 0 { return Err(invalid(format!("{} changed while reading", path.display()))); }
     check_cancelled(cancelled)?;
     let mut json = serde_json::Deserializer::from_slice(&bytes);
-    let decode_error = |error| invalid(format!("{}: {error}", path.display()));
     let plan = decoder.deserialize(&mut json).map_err(decode_error)?;
     json.end().map_err(decode_error)?;
     Ok(plan)
