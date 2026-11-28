@@ -833,6 +833,7 @@ struct ModelLayer {
     depth: Option<([u32; 2], wgpu::TextureView)>,
     residents: HashMap<ModelKey, ResidentModel>,
     visible: HashSet<ModelKey>,
+    previous_visible: HashSet<ModelKey>,
     pending: HashSet<ModelKey>,
     failed: HashSet<ModelKey>,
     events: winit::event_loop::EventLoopProxy<crate::HostEvent>,
@@ -908,7 +909,7 @@ impl ModelLayer {
             &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4],
             &[&material_layout]);
         Self { pipeline, city_pipeline, opaque_city_pipeline, city_uniforms, city_bindings, city_batches:Vec::new(),city_batch_uniforms:DrawBufferRows::new(),
-            materials, depth: None, residents: HashMap::new(), visible: HashSet::new(),
+            materials, depth: None, residents: HashMap::new(), visible: HashSet::new(), previous_visible: HashSet::new(),
             pending: HashSet::new(), failed: HashSet::new(), events, city_override:None,city_revision:0,
             city_meshes:HashMap::new(),city_loads:None,city_upload_due:false,city_submitted:Vec::new() }
     }
@@ -956,7 +957,7 @@ impl ModelLayer {
         let now = Instant::now();
         self.city_batches.clear();
         self.city_batch_uniforms.begin_frame();
-        let previous_visible = std::mem::take(&mut self.visible);
+        std::mem::swap(&mut self.visible, &mut self.previous_visible);
         self.visible.extend(models.iter().filter(|model| model.lod_range[0] < model.lod_range[1]
             || model.city_page.is_some()).map(|model| model.key));
         for city in models.iter().filter_map(|model|model.city_page.as_ref()).filter(|city|city.preload) {
@@ -964,9 +965,10 @@ impl ModelLayer {
                 .map(|(module,_)|ModelKey::city_detail(city.kit,module)));
         }
         self.residents.retain(|key, model| {
-            if key.is_city() && previous_visible.contains(key) && !self.visible.contains(key) { model.last_drawn = now; }
+            if key.is_city() && self.previous_visible.contains(key) && !self.visible.contains(key) { model.last_drawn = now; }
             self.visible.contains(key) || key.is_city()
         });
+        self.previous_visible.clear();
         self.city_meshes.retain(|key, _| self.visible.contains(key));
         for (key, resident) in &mut self.residents {
             resident.transforms.begin_frame();
@@ -1880,7 +1882,8 @@ impl Renderer {
             retiring_buffer_gpu_bytes: layer.city_submitted.iter().map(|batch| batch.budget_bytes - batch.streamed_payload_bytes).sum(),
             shared_model_depth_gpu_bytes: layer.depth.as_ref().map_or(0, |([w,h],_)| u64::from(*w) * u64::from(*h) * 4),
             renderer_cpu_bytes: transform_bytes + layer.city_batches.capacity() * size_of::<CityBatchDraw>()
-                + layer.city_batch_uniforms.rows.capacity() * size_of::<CityBatchUniform>(),
+                + layer.city_batch_uniforms.rows.capacity() * size_of::<CityBatchUniform>()
+                + (layer.visible.capacity() + layer.previous_visible.capacity()) * size_of::<ModelKey>(),
             decoded_kit_cpu_bytes: layer.city_meshes.values().map(city_models::model_mesh_bytes).sum(),
             pending_kit_jobs: layer.pending.iter().filter(|key| key.is_city()).count(),
             upload_retry: layer.city_upload_due,

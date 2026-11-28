@@ -441,6 +441,13 @@ fn water_coverage(sample:u32, fallback:f32) -> f32 {
     return mix(fallback,select(0.,1.,(sample&3u)>1u),water_weight(sample));
 }
 
+fn city_dry_fraction(ll:vec2f,area:u32) -> f32 {
+    let coverage=water_weight(area);
+    let wet=select(0.,1.,(area&3u)>1u);
+    if coverage==1. {return 1.-wet;}
+    return 1.-mix(natural_surface(ll).a,wet,coverage);
+}
+
 fn exposed_page_ground(page:NaturalPage) -> vec4f {
     // Use the shared gutters and samples where the base map observes land.
     let center=natural_page_sample(page,vec2f(0.));
@@ -1146,10 +1153,12 @@ fn park_pigment(cover:vec4f,earth:vec3f,mpp:f32) -> vec3f {
 }
 
 fn park_ground(color:vec3f,ll:vec2f,earth:vec3f,mpp:f32,area:u32) -> vec3f {
-    if (area&3u)>1u {return color;}
-    let cover=park_coverage(ll,mpp)*(1.-historic_surface_page(ll,mpp).weight);
+    if (area&3u)>1u || mpp>=42. {return color;}
+    let cover=park_coverage(ll,mpp);
     if cover.a<=.001 {return color;}
-    return color*(1.-cover.a)+park_pigment(cover,earth,mpp);
+    let visible=cover*(1.-historic_surface_page(ll,mpp).weight);
+    if visible.a<=.001 {return color;}
+    return color*(1.-visible.a)+park_pigment(visible,earth,mpp);
 }
 
 // City pages carry feature coverage. Let the QPK pass own the
@@ -1367,49 +1376,55 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,area:u32) ->
     let du=1./vec2f(textureDimensions(city_data));
     let pixel_metres=(tile.extent.zw-tile.extent.xy)*du*111195.*vec2f(max(.08,cos(radians(ll.y))),1.);
     let mip=max(0.,log2(mpp/max(1.,min(pixel_metres.x,pixel_metres.y))));
-    var buildings=textureSampleLevel(city_data,linear,uv,mip).rg;
     if view.settings.y>.5 && view.road_layer.x!=2u {
         // Thematic views keep a block silhouette and use the main-road layer.
         if (area&3u)>1u || (tile.options.z>3.5 && tile.options.z<4.5) {return vec4f(0.);}
         let blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)).r;
         if blocks<=.001 {return vec4f(0.);}
-        let dry=1.-water_coverage(area,natural_surface(ll).a);
+        let dry=city_dry_fraction(ll,area);
         let support=smoothstep(0.,360.,edge_distance);
         return vec4f(.53,.50,.45,blocks*dry*support*.49);
     }
     let historic=historic_surface_page(ll,mpp).weight;
     let legacy_ground=1.-historic;
+    if tile.options.z>4.5 && legacy_ground==0. {return vec4f(0.);}
+    var buildings=textureSampleLevel(city_data,linear,uv,mip).rg;
     if tile.options.z>3.5 && tile.options.z<4.5 {
         let major=buildings.r;
         let local=buildings.g*(1.-smoothstep(34.,98.,mpp));
         let road=major+local*(1.-major);
+        if road==0. || (area&3u)>1u {return vec4f(0.);}
         let fallback=road_raster_fraction(ll);
-        if fallback<=.001 || (area&3u)>1u {return vec4f(0.);}
+        if fallback<=.001 {return vec4f(0.);}
+        let legacy_street=1.-historic*historic_street_weight(mpp,true);
+        if legacy_street==0. {return vec4f(0.);}
         let surface=mix(city_road(true,major/max(.001,road)),vec3f(.674,.660,.631),
             smoothstep(5.,17.,mpp));
         let grain=material_grain(earth,mpp,SETTS,5.,7.);
-        let legacy_street=1.-historic*historic_street_weight(mpp,true);
-        let dry=1.-water_coverage(area,natural_surface(ll).a);
+        let dry=city_dry_fraction(ll,area);
         return vec4f(surface*(1.+grain*.52),road*smoothstep(0.,160.,edge_distance)*legacy_street*fallback*dry);
     }
     if buildings.g>.001 && tile.options.z<4.5 {
         buildings.g*=road_raster_fraction(ll);
     }
-    let offset=max(1.,exp2(mip)*.46);
-    let edge=textureSampleLevel(city_data,linear,uv-du*offset,mip).r;
-    let blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)).r;
-    if max(max(buildings.r,buildings.g),max(edge,blocks))<=.001 {return vec4f(0.);}
-    let base=natural_surface(ll);
-    var terrain=vec4f(base.rgb,water_coverage(area,base.a));
-    if view.map_style.z>=6. {
-        terrain=close_terrain(ll,mpp/max(.3,view.chart_origin.z),terrain);
+    if buildings.g==0. && legacy_ground==0. {return vec4f(0.);}
+    if tile.options.z>4.5 && buildings.r==0. {return vec4f(0.);}
+    let feature=max(buildings.r,buildings.g);
+    if tile.options.z>2.5 && feature==0. {return vec4f(0.);}
+    var edge=0.;
+    var blocks=0.;
+    if tile.options.z<=2.5 || feature<=.001 {
+        let offset=max(1.,exp2(mip)*.46);
+        edge=textureSampleLevel(city_data,linear,uv-du*offset,mip).r;
+        blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)).r;
+        if max(feature,max(edge,blocks))<=.001 {return vec4f(0.);}
     }
-    let dry=1.-terrain.a;
     let court=vec3f(.602,.589,.550)*(1.+material_grain(earth,mpp,SETTS,13.,8.)*.38);
     if tile.options.z>4.5 {
         // Known gardens trump generalized block shading. The surveyed
         // streets and the individual building meshes still draw above it.
         let coverage=buildings.r;
+        let dry=city_dry_fraction(ll,area);
         let interior=clamp(buildings.g/max(.001,coverage),0.,1.);
         let middle=smoothstep(5.,17.,mpp);
         let roofs=mix(city_roof(true)*.94,city_roof(true)*1.15,interior);
@@ -1420,6 +1435,7 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,area:u32) ->
     }
     if tile.options.z>2.5 {
         // The generalized historical survey supplies the outer built area.
+        let dry=city_dry_fraction(ll,area);
         let support=smoothstep(0.,420.,edge_distance);
         let built=dry*buildings.r*mix(.17,.66,smoothstep(32.,155.,mpp))*(1.-park_coverage(ll,mpp).a)*legacy_ground;
         let street=dry*buildings.g*.43*(1.-smoothstep(54.,163.,mpp))*smoothstep(480.,7200.,edge_distance);
@@ -1431,6 +1447,12 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,area:u32) ->
 
     // London uses the area of the Ordnance Survey footprints and streets.
     // Keep the footprint average intact even after individual roofs become subpixel.
+    let base=natural_surface(ll);
+    var terrain=vec4f(base.rgb,water_coverage(area,base.a));
+    if view.map_style.z>=6. {
+        terrain=close_terrain(ll,mpp/max(.3,view.chart_origin.z),terrain);
+    }
+    let dry=1.-terrain.a;
     let support=smoothstep(0.,mix(310.,620.,blocks),edge_distance);
     let roof_alpha=dry*buildings.r*select(detail,smoothstep(2.,9.,mpp),historical)*legacy_ground;
     let shadow=dry*max(0.,edge-buildings.r)*.44*(1.-smoothstep(52.,145.,mpp))*legacy_ground;

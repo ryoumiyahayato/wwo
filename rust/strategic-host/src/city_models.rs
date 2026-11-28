@@ -618,11 +618,18 @@ pub(crate) struct CityViewQuery {
     pub(crate) plan_features_ms: Option<f64>,
 }
 
+struct PageView {
+    camera: Camera,
+    size: [u32; 2],
+    indices: Vec<usize>,
+}
+
 pub(crate) struct Catalogue {
     root: PathBuf,
     elevation: Option<SharedElevation>,
     tiles: Vec<Tile>,
     index: TileIndex,
+    page_view: Option<PageView>,
     pub(crate) sources: Vec<String>,
     cache: HashMap<usize, CachedPage>,
     pending: HashMap<usize, PendingPage>,
@@ -686,7 +693,7 @@ impl Catalogue {
         }
         if tiles.is_empty() {return Err(io::Error::other("City model catalogue has no tiles"));}
         let index = TileIndex::new(&tiles);
-        Ok(Self { root, elevation, tiles, index, sources, cache:HashMap::new(),pending:HashMap::new(),wanted:HashSet::new(),failed:HashSet::new(),
+        Ok(Self { root, elevation, tiles, index, page_view:None, sources, cache:HashMap::new(),pending:HashMap::new(),wanted:HashSet::new(),failed:HashSet::new(),
             plans:Plans::new(plans)?,revision:0,reloading:false,measured_loads:None,view_query:CityViewQuery::default() })
     }
 
@@ -719,6 +726,7 @@ impl Catalogue {
 
     pub(crate) fn resume(&mut self) {
         self.reloading = false;
+        self.page_view = None;
     }
 
     fn bytes(&self) -> usize {
@@ -745,6 +753,8 @@ impl Catalogue {
             + self.tiles.iter().map(|tile| tile.file.capacity()).sum::<usize>()
             + self.sources.capacity() * size_of::<String>()
             + self.sources.iter().map(String::capacity).sum::<usize>()
+            + self.wanted.capacity() * size_of::<usize>()
+            + self.page_view.as_ref().map_or(0, |view| view.indices.capacity() * size_of::<usize>())
             + self.index.cells_by_margin.values().map(|cells| {
                 cells.capacity() * size_of::<((i32, i32), Vec<TileCandidate>)>()
                     + cells.values().map(|tiles| tiles.capacity() * size_of::<TileCandidate>()).sum::<usize>()
@@ -781,6 +791,7 @@ impl Catalogue {
     }
 
     pub(crate) fn idle_pages(&mut self) {
+        self.page_view = None;
         self.set_wanted(HashSet::new(), Instant::now());
     }
 
@@ -883,17 +894,23 @@ impl Catalogue {
             self.idle_pages();
             return Vec::new();
         }
-        let started = self.measured_loads.is_some().then(Instant::now);
-        let visible = self.index.visible(camera, size);
-        self.view_query.page_index_ms = started.map(|start| start.elapsed().as_secs_f64()*1000.);
-        let now = Instant::now();
-        self.set_wanted(visible.iter().copied().collect(), now);
-        let mut bytes = self.bytes();
+        let now = if self.page_view.as_ref().is_none_or(|view| &view.camera != camera || view.size != size) {
+            let started = self.measured_loads.is_some().then(Instant::now);
+            let indices = self.index.visible(camera, size);
+            self.view_query.page_index_ms = started.map(|start| start.elapsed().as_secs_f64()*1000.);
+            let now = Instant::now();
+            self.set_wanted(indices.iter().copied().collect(), now);
+            self.page_view = Some(PageView { camera: camera.clone(), size, indices });
+            now
+        } else {
+            Instant::now()
+        };
+        let mut admission_bytes = None;
         let mut models = Vec::new();
         let middle=camera::smooth(8.,COVERAGE_MPP,camera.mpp) as f32;
         let fallback=(1.-camera::smooth(115.,MAX_MPP,camera.mpp)) as f32;
         let details=(1.-camera::smooth(1.7,DETAIL_MPP,camera.mpp)) as f32;
-        for index in visible {
+        for &index in &self.page_view.as_ref().unwrap().indices {
             let tile=&self.tiles[index];
             let anchor=tile.anchor();
             // Keep the mesh while the matching footprint or block page streams in.
@@ -919,17 +936,18 @@ impl Catalogue {
                 models.push(block_model);
             } else if !self.reloading && self.pending.len()<MAX_PENDING && !self.failed.contains(&index) && !self.pending.contains_key(&index) {
                 let reservation = tile.reservation;
-                while self.cache.len() + self.pending.len() >= MAX_RESIDENT || bytes + reservation > CPU_PAGE_BUDGET {
+                let bytes = admission_bytes.get_or_insert_with(|| self.bytes());
+                while self.cache.len() + self.pending.len() >= MAX_RESIDENT || *bytes + reservation > CPU_PAGE_BUDGET {
                     let oldest = self.cache.iter().filter(|(index, _)| !self.wanted.contains(*index))
                         .min_by_key(|(_, cached)| cached.used).map(|(&index, _)| index);
                     let Some(oldest) = oldest else { break; };
-                    bytes -= self.cache.remove(&oldest).unwrap().page.bytes();
+                    *bytes -= self.cache.remove(&oldest).unwrap().page.bytes();
                 }
-                if self.cache.len() + self.pending.len() >= MAX_RESIDENT || bytes + reservation > CPU_PAGE_BUDGET { continue; }
+                if self.cache.len() + self.pending.len() >= MAX_RESIDENT || *bytes + reservation > CPU_PAGE_BUDGET { continue; }
                 let cancelled = Arc::new(AtomicBool::new(false));
                 let memory = CityLoadMemory::start(self.measured_loads.as_ref());
                 self.pending.insert(index, PendingPage { bytes:reservation, cancelled:Arc::clone(&cancelled), _memory:memory.clone() });
-                bytes += reservation;
+                *bytes += reservation;
                 let root=self.root.clone();
                 let tile=tile.clone();
                 let elevation=self.elevation.clone();
