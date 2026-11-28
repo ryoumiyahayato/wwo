@@ -278,8 +278,11 @@ impl Camera {
 }
 
 pub fn fit_bounds(bounds:[f64;4],size:[u32;2])->Option<([f64;2],f64)> {
-    let [west, south, east, north] = bounds;
-    if east <= west || north <= south {
+    let [west, south, mut east, north] = bounds;
+    if east < west {
+        east += 360.;
+    }
+    if east <= west || east - west > 360. || north <= south {
         return None;
     }
     let lon = (west + east) / 2.;

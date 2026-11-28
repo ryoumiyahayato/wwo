@@ -4,7 +4,7 @@ mod map;
 mod menus;
 mod observe;
 
-use self::{config::Config, observe::{BattleOpeningTiming, Observation, Trial}};
+use self::{config::Config, observe::{Observation, Trial}};
 use crate::{
     battle_view, camera::{self, Camera}, compact::{self, Raster},
     formal_ui::{self, Command as HudCommand, Hud, Menu as HudMenu, Page as HudPage, Skin},
@@ -32,7 +32,7 @@ pub(crate) enum HostEvent {
     Rivers(io::Result<hydrology::Rivers>),
     Model(u64,landmarks::ModelKey, io::Result<landmarks::ModelMesh>),
     CityTile(u64,usize,io::Result<crate::city_models::CityPage>),
-    BattleTerrain(MilitaryCell, io::Result<PreparedBattleTerrain>),
+    CityPlan(u64,usize,io::Result<crate::city_plan::Plan>),
 }
 
 const CACHE_BUDGET:usize=112*1024*1024;
@@ -54,10 +54,11 @@ struct Drag {at:[f64;2],origin:[f64;2],last:Instant,bearing:bool,moved:bool}
 struct Pose {camera:Camera,object:Option<Object>}
 #[derive(Clone, Copy)]
 struct SelectedMilitaryCell { cell: MilitaryCell, coordinates: [f64; 2] }
-pub(crate) struct PreparedBattleTerrain {
-    terrain: BattlefieldTerrain,
-    pages: Vec<[u32; 3]>,
-    worker_ms: f64,
+impl SelectedMilitaryCell {
+    fn tactical_cell(self) -> Option<MilitaryCell> {
+        self.cell.band?;
+        MilitaryCell::at(self.coordinates, 1)
+    }
 }
 struct Focus {start:Instant, camera:Camera, target:[f64;2], mpp:f64}
 struct CountryClick {polity:usize,point:[f64;2],deadline:Instant}
@@ -66,6 +67,7 @@ struct Host {
     events:winit::event_loop::EventLoopProxy<HostEvent>,
     landmarks:Option<landmarks::Landmarks>,
     city_models:Option<crate::city_models::Catalogue>,
+    city_elevation:Option<terrain::SharedElevation>,
     transport_scene:Option<transport_scene::TransportScene>,
     transport_selection:Option<transport_ui::ObjectId>,
     transport_detail:Option<(i64, transport_ui::Detail)>,
@@ -92,13 +94,9 @@ struct Host {
     debug:bool,perf_at:Instant,perf_frames:u32,perf:Diagnostics,
     population_debug:Option<pop_debug_ui::Panel>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
-    grid_step:f32,last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
+    last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_cell:Option<SelectedMilitaryCell>,
     battle_terrain:Option<(MilitaryCell,BattlefieldTerrain)>,
-    battle_terrain_timing:Option<(Vec<[u32;3]>,f64)>,
-    battle_terrain_wanted:Option<MilitaryCell>,
-    battle_terrain_loading:Option<MilitaryCell>,
-    battle_enter_requested:Option<Instant>,
     battle_view:Option<battle_view::View>,
 }
 pub(super) fn font(path:&Path)->io::Result<Raster> {
@@ -152,8 +150,9 @@ impl Host {
         let mut resource_warnings = if formal_map {
             map_release::add_city_ground(&mut world,&config.root).unwrap_or_else(|error|vec![format!("City ground: {error}")])
         } else { Vec::new() };
+        let city_elevation = natural.as_ref().and_then(|(catalogue, _)| catalogue.city_elevation());
         let city_models = if formal_map && !config.terrain_review {
-            match crate::city_models::Catalogue::open(config.root.join("city-models")) {
+            match crate::city_models::Catalogue::open(config.root.join("city-models"), city_elevation.clone()) {
                 Ok(catalogue)=>Some(catalogue),
                 Err(error)=>{resource_warnings.push(format!("Building models · {error}"));None}
             }
@@ -163,10 +162,12 @@ impl Host {
         } else {None};
         let mut camera=Camera::new(VIEW_SIZE);
         camera.local_models=landmarks.is_some();
-        if world.tiles.first().is_none_or(|t|t.level!=0) || world.polities.len()>255 || world.admin.len()>255 {return Err(io::Error::other("invalid world index"));}
+        if world.tiles.first().is_none_or(|t|t.level!=0) || world.polities.len()>255
+            || world.admin.iter().skip(255).any(|area| area.has_legacy_pixels())
+        {return Err(io::Error::other("invalid world index"));}
         let atlas=overlay::Atlas::open(&config.root.join("type.json"))?;
         let mut skin=Skin::open(&config.root)?;
-        let mut state=State::new();
+        let mut state=State::new(&world);
         #[cfg(windows)]
         if let Some(native)=&config.native {native.update_view(&mut state)?;}
         if let Some(path)=&config.world {
@@ -195,7 +196,7 @@ impl Host {
         let observation_id=config.observe.as_ref().filter(|_|!config.terrain_review).and_then(|path|timeline::read::<Observation>(path,128*1024).ok())
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
-        Ok(Self {natural,events:events.create_proxy(),landmarks,city_models,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+        Ok(Self {natural,events:events.create_proxy(),landmarks,city_models,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),
             size:VIEW_SIZE,mode,theme:false,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
@@ -207,9 +208,8 @@ impl Host {
             bridge_wait:Instant::now(),seen_lobby_busy:false,departure_requested:false,
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
-            screenshot:None,screenshot_status:None,grid_step:50000.,last_present:started,employment,market_focus_serial:0,
-            military_cell:None,battle_terrain:None,battle_terrain_timing:None,battle_view:None,
-            battle_terrain_wanted:None,battle_terrain_loading:None,battle_enter_requested:None})
+            screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
+            military_cell:None,battle_terrain:None,battle_view:None})
     }
     fn emit(&mut self,request:Request<'_>) {
         #[cfg(windows)]
@@ -520,194 +520,80 @@ impl Host {
         None
     }
 
-    fn battle_root(&self) -> PathBuf {
-        self.config.battlefield_data.clone().unwrap_or_else(|| self.config.root.join("battlefield"))
-    }
-
-    fn request_battle_terrain(&mut self, region:MilitaryCell) -> io::Result<bool> {
-        self.battle_terrain_wanted = Some(region);
-        if self.battle_terrain.as_ref().is_some_and(|(loaded,_)| *loaded == region) {
-            return Ok(true);
-        }
-        if self.battle_terrain_loading.is_none() {
-            let (root,packed) = self.config.terrain_root();
-            if !packed {return Err(io::Error::other("Compact terrain data is required"));}
-            let events = self.events.clone();
-            std::thread::Builder::new().name("battle-terrain".into()).spawn(move || {
-                let started = Instant::now();
-                let result = terrain::battlefield(&root,region).map(|(terrain,pages)| PreparedBattleTerrain {
-                    terrain, pages, worker_ms:ms(started),
-                });
-                let _ = events.send_event(HostEvent::BattleTerrain(region,result));
-            })?;
-            self.battle_terrain_loading = Some(region);
-        }
-        Ok(false)
-    }
-
-    fn battle_terrain_ready(&mut self, region:MilitaryCell, result:io::Result<PreparedBattleTerrain>) {
-        self.battle_terrain_loading = None;
-        let Some(wanted) = self.battle_terrain_wanted else {return;};
-        if wanted != region {
-            if let Err(error) = self.request_battle_terrain(wanted) {
-                self.battle_enter_requested = None;
-                self.feedback = error.to_string();
-                self.dirty = true;
-            }
-            return;
-        }
-        let entry = self.battle_enter_requested.take().zip(self.military_cell)
-            .filter(|(_,selection)| self.military_grid_active() && selection.cell.region() == region);
-        match result {
-            Ok(prepared) => {
-                if let Some(renderer) = &mut self.renderer {renderer.clear_battle();}
-                self.battle_terrain = Some((region,prepared.terrain));
-                self.battle_terrain_timing = Some((prepared.pages,prepared.worker_ms));
-                if let Some((requested,selection)) = entry {
-                    if let Err(error) = self.open_battle(selection,ms(requested)) {
-                        self.feedback = error.to_string();
-                    }
-                }
-            }
-            Err(error) if entry.is_some() => self.feedback = error.to_string(),
-            Err(_) => {}
-        }
-        self.dirty = true;
-    }
-
-    fn open_battle(&mut self, selection:SelectedMilitaryCell, terrain_wait_ms:f64) -> io::Result<()> {
-        let Some(world)=self.written_world() else{return Ok(());};
-        let timing=self.trial.timing_frame(false).map(|frame|(frame,Instant::now()));
-        let region=selection.cell.region();
-        let create=world.needs_land_deployment(selection.cell);
-        if let Some(message)=self.battle_location_message(region){return Err(io::Error::other(message));}
-        let Some((_,terrain))=self.battle_terrain.as_ref().filter(|(loaded,_)|*loaded==region) else {
-            return Err(io::Error::other("Battlefield terrain is not ready"));
-        };
-        let terrain_done=timing.map(|_|Instant::now());
-        let root = self.battle_root();
-        let center=region.local_at(selection.coordinates).ok_or_else(||io::Error::other("Position outside battlefield"))?;
-        let deployment=create.then(||wwo_map_lab::land_battle::LandBattle::new(center));
-        if deployment.as_ref().is_some_and(|battle|battle.units.iter().any(|unit|{
-            let [x,z]=unit.position.map(f64::from);
-            !terrain.ground_is_land(x,z)
-        })) {
-            return Err(io::Error::other(self.skin.choose("该位置没有足够的陆地部署编队，请选择方格内陆位置。", "Select a position farther inland to deploy both formations.")));
-        }
-        let renderer=self.renderer.as_mut().ok_or_else(|| io::Error::other("Vulkan surface is not ready"))?;
-        let scene_started=timing.map(|_|Instant::now());
-        renderer.prepare_battle(terrain, &root)?;
-        let scene_done=timing.map(|_|Instant::now());
-        let original_vehicle_model=renderer.battle_uses_original_model();
-        #[cfg(windows)]
-        if let Some(native)=&mut self.config.native {
-            if let (Some(world), Some(battle))=(native.active_world_mut(), deployment) {
-                world.start_land_battle(selection.cell,battle)?;
-                native.reset_world_tick();
-            }
-            self.battle_view=Some(battle_view::View::new(terrain,selection.cell,center));
-            self.drag = None;
-            self.focus = None;
-            self.velocity = [0.; 2];
-            self.feedback.clear();
-            self.last_present = Instant::now();
-            self.reset_battle_fps();
-        }
-        let terrain_timing=self.battle_terrain_timing.take();
-        if let (Some((frame,started)),Some(terrain_done),Some(scene_started),Some(scene_done))=
-            (timing,terrain_done,scene_started,scene_done) {
-            let millis=|start:Instant,end:Instant| end.duration_since(start).as_secs_f64()*1000.;
-            let done=Instant::now();
-            let (terrain_pages,terrain_worker_ms)=terrain_timing
-                .map(|(pages,worker_ms)|(pages,Some(worker_ms))).unwrap_or_default();
-            self.trial.battle_openings.push(BattleOpeningTiming {
-                frame, terrain_cpu_ms:millis(started,terrain_done), terrain_pages, terrain_worker_ms, terrain_wait_ms,
-                scene_cpu_ms:millis(scene_started,scene_done), original_vehicle_model,
-                deployment_cpu_ms:millis(scene_done,done), total_cpu_ms:millis(started,done),
-            });
-        }
-        Ok(())
-    }
-
     fn military_grid_active(&self)->bool {
         self.mode==Mode::Military && self.hud.military_grid && self.hud.page==HudPage::Map
             && self.hud.menu==HudMenu::None && self.camera.mpp<5000. && self.written_world().is_some()
     }
 
-    fn click_military_cell(&mut self,coordinates:[f64;2],owner:Option<usize>)->bool {
+    fn military_grid_size(&self)->u8 {
+        if self.camera.mpp<180. {5} else if self.camera.mpp<800. {25} else {50}
+    }
+
+    fn visible_military_selection(&self)->Option<SelectedMilitaryCell> {
+        let size=self.military_grid_size();
+        self.military_cell.filter(|selection| {
+            let visible_size=if selection.cell.band.is_some(){size}else{size.max(25)};
+            selection.cell.size_km==visible_size
+        })
+    }
+
+    fn legacy_military_region(&self)->Option<MilitaryCell> {
+        self.written_world()?.land_battle_region().filter(|region|region.band.is_none())
+    }
+
+    fn map_military_cell(coordinates:[f64;2],size_km:u8,legacy:Option<MilitaryCell>)->Option<MilitaryCell> {
+        if let Some(region)=legacy {
+            if MilitaryCell::legacy_at(coordinates,50)==Some(region) {
+                return MilitaryCell::legacy_at(coordinates,size_km.max(25));
+            }
+        }
+        MilitaryCell::at(coordinates,size_km)
+    }
+
+    fn battlefield_wait_message(&self) -> &str {
+        self.skin.choose("等待正式战场接口", "Awaiting the game battlefield interface")
+    }
+
+    fn show_military_selection(&mut self, selection: SelectedMilitaryCell) {
+        let cell = if selection.cell.size_km == 5 {
+            selection.tactical_cell().unwrap_or(selection.cell)
+        } else {
+            selection.cell
+        };
+        self.feedback = format!("{}  {}", cell.id(), self.battlefield_wait_message());
+        self.dirty = true;
+    }
+
+    fn suspended_battle(&self) -> Option<MilitaryCell> {
+        self.written_world()
+            .filter(|world| world.land_battle_in_progress())?
+            .land_battle_region()
+    }
+
+    fn saved_battle_feedback(&self) -> Option<String> {
+        if !self.feedback.is_empty() {
+            return None;
+        }
+        let region = self.suspended_battle()?;
+        let label = self.skin.choose("存档中的交战位于", "Saved battle at");
+        Some(format!("{label} {}  {}", region.id(), self.battlefield_wait_message()))
+    }
+
+    fn click_military_cell(&mut self,coordinates:[f64;2])->bool {
         if !self.military_grid_active(){return false;}
-        let selection=owner.filter(|&i|self.world.polities[i].id=="country_fra")
-            .and_then(|_|MilitaryCell::at(coordinates,(self.grid_step/1000.) as u8))
+        let selection=Self::map_military_cell(coordinates,self.military_grid_size(),self.legacy_military_region())
             .map(|cell|SelectedMilitaryCell{cell,coordinates});
         if let Some(selection)=selection {
-            let cell=selection.cell;
-            let already_selected=self.military_cell.is_some_and(|old|old.cell==cell);
             self.military_cell=Some(selection);
             self.country_click=None;
-            if already_selected {self.enter_selected_battle();}
-            else {
-                self.battle_enter_requested=None;
-                self.battle_terrain_wanted=None;
-                if let Some(message)=self.battle_location_message(cell.region()) {
-                    self.feedback=message;
-                } else {
-                    let world=self.written_world().unwrap();
-                    let instruction=if world.needs_land_deployment(cell) {
-                        self.skin.choose("回车开始测试交战", "Enter to start training exercise")
-                    } else if world.land_battle_in_progress() {
-                        self.skin.choose("回车返回战场", "Enter to resume battle")
-                    } else { self.skin.choose("回车查看战果", "Enter for battle results") };
-                    self.feedback=format!("{}  {}",cell.id(),instruction);
-                    if let Err(error)=self.request_battle_terrain(cell.region()) {
-                        self.feedback=error.to_string();
-                    }
-                }
-            }
-            self.dirty=true;
+            self.show_military_selection(selection);
             return true;
         }
         if self.military_cell.take().is_some(){
-            self.battle_enter_requested=None;
-            self.battle_terrain_wanted=None;
             self.feedback.clear();
             self.dirty=true;
         }
         false
-    }
-
-    fn enter_selected_battle(&mut self) {
-        if let Some(selection)=self.military_cell {
-            let region=selection.cell.region();
-            if let Some(message)=self.battle_location_message(region) {
-                self.feedback=message;
-            } else {
-                match self.request_battle_terrain(region) {
-                    Ok(true) => {
-                        self.battle_enter_requested=None;
-                        if let Err(error)=self.open_battle(selection,0.){self.feedback=error.to_string();}
-                    }
-                    Ok(false) => {
-                        self.battle_enter_requested.get_or_insert_with(Instant::now);
-                        self.feedback=self.skin.choose("正在加载战场地貌", "Loading battlefield terrain").into();
-                    }
-                    Err(error) => self.feedback=error.to_string(),
-                }
-            }
-            self.dirty=true;
-        }
-    }
-
-    fn battle_location_message(&self,region:MilitaryCell)->Option<String> {
-        let world=self.written_world()?;
-        if !world.land_battle_in_progress() {return None;}
-        let saved=world.land_battle_region().filter(|saved|*saved!=region)?;
-        Some(format!("{} {}",self.skin.choose("此存档中的陆战位于", "This world's battle is in"),saved.id()))
-    }
-
-    fn reset_battle_fps(&mut self) {
-        self.perf_at = Instant::now();
-        self.perf_frames = 0;
-        self.perf.rate = 0.;
     }
 
     fn battle_command(&mut self, command: battle_view::Command) {
@@ -789,14 +675,20 @@ impl Host {
         let mut view=View::new(&self.camera,self.size);
         view.road_layer[0]=self.trial.road_layer;
         let active=World::active_politics(&date);
-        if self.camera.mpp<700.{self.grid_step=25000.;}else if self.camera.mpp>900.{self.grid_step=50000.;}
+        let fixed_administrative = self.fixed_administrative_view();
+        view.administration[0] = u32::from(fixed_administrative);
         view.settings=[self.state.date.season_day(),self.mode.index() as f32,u8::from(active) as f32,u8::from(self.theme) as f32];
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
         let land_detail=self.mode==Mode::Geographic && !self.in_lobby();
         view.close_sample=self.renderer.as_mut().unwrap().update_close_terrain(&self.camera,self.size,land_detail,now);
-        view.map_style[3]=if self.hud.military_grid{self.grid_step}else{0.};
+        let coord=self.camera.vector(self.cursor,self.size).map(camera::geographic);
         if self.military_grid_active(){
-            if let Some(selection)=self.military_cell {view.military_cell=selection.cell.highlight();}
+            let size=self.military_grid_size();
+            let legacy=self.legacy_military_region();
+            let on_map=self.cursor.into_iter().zip(self.size).all(|(pixel,limit)|pixel>=0.&&pixel<f64::from(limit))
+                && !self.is_panel(self.cursor) && self.population_debug.is_none() && self.drag.is_none();
+            let hover=coord.filter(|_|on_map).and_then(|point|Self::map_military_cell(point,size,legacy));
+            view.set_military_grid(size,self.visible_military_selection().map(|selection|selection.cell),hover,legacy);
         }
         view.selection[3]=self.world.polities.iter().position(|p|p.id=="country_fra").map_or(0.,|i|(i+1) as f32);
         view.map_style[0]=self.player_polity().map_or(0.,|i|(i+1) as f32);
@@ -813,8 +705,18 @@ impl Host {
                 Some(Object::Administration(i)) => Some(i),
                 _ => None,
             })
+        } else if fixed_administrative {
+            match self.selected { Some(Object::Administration(i)) => Some(i), _ => None }
         } else { None };
-        view.selection[2] = selected_admin.map_or(0., |i| (i + 1) as f32);
+        if let Some((i, area)) = selected_admin.and_then(|i| self.world.admin.get(i).map(|area| (i, area))) {
+            if let Some(id) = area.admin_id.filter(|_| fixed_administrative || !area.has_legacy_pixels()) {
+                view.selection[2] = id.index() as f32;
+                view.administration[2] = 1;
+            } else if let Some(parent) = self.world.polities.iter().position(|polity| area.belongs_to(polity)) {
+                view.selection[2] = (i + 1) as f32;
+                view.administration[1] = (parent + 1) as u32;
+            }
+        }
         if let Some(model)=self.state.timeline.as_ref() {
             let mut count=0;
             for (i,s) in model.region_sites("paris") {
@@ -827,10 +729,11 @@ impl Host {
             view.selection[1]=count as f32;
         }
         let center=self.camera.coordinates();
-        let coord=self.camera.vector(self.cursor,self.size).map(camera::geographic);
-        let owner=coord.map_or([0,0],|p|self.object_at(p));
-        let admin=if active {owner[1].checked_sub(1).and_then(|i|self.world.admin.get(i as usize))
-            .map_or(String::new(),|p|self.skin.division_name(p).into())}else{String::new()};
+        let admin = coord.filter(|_| active).and_then(|point| self.object_at(point).1)
+            .and_then(|index| self.world.admin.get(index))
+            .map_or_else(String::new, |area| self.administrative_label(area));
+        let selected_admin_status = selected_admin.and_then(|index| self.world.admin.get(index))
+            .and_then(|area| self.administrative_status(area));
         let mut source=if self.renderer.as_ref().unwrap().packed_terrain() {
             self.skin.choose("SRTM15+ V2.5.5 · ESA · HydroRIVERS（现代参照）","SRTM15+ V2.5.5 · ESA · HydroRIVERS (modern reference)").to_owned()
         } else if view.map_style[1]>0. {self.skin.choose("SRTM15+ · ESA · HydroRIVERS（现代参照）","SRTM15+ · ESA · HydroRIVERS (modern reference)").to_owned()}else{self.visible.iter().rev().find(|&&id|self.cached.contains_key(&id)&&camera::inside(center,self.world.tiles[id].core))
@@ -838,7 +741,7 @@ impl Host {
         if source=="Paris" {source.push_str(" / APUR, IGN, (c) OpenStreetMap contributors / modern");}
         if self.mode!=Mode::Geographic && !active {source.push_str(" / historical boundaries unavailable");}
         if let Some(model)=&self.state.timeline {source=format!("SIMULATION   {} / {}",model.sites[self.site].label,model.at(self.site).label());}
-        let (econ_label,econ_legend)=self.state.legend(self.hud.english);
+        let (econ_label,econ_legend)=self.state.legend(self.hud.english,fixed_administrative);
         let search=self.search_results();
         let flag_index=if self.in_lobby(){Some(self.lobby_country)}else{self.player_polity()};
         let flags=flag_index.map(|i|self.visuals.record(i)).filter(|v|v.active(&date)).map(|v|v.flag);
@@ -877,8 +780,10 @@ impl Host {
                 self.transport_detail=transport_ui::Detail::build(&context,selected).map(|detail|(minute,detail));
             }
         }
+        let battle_feedback = self.saved_battle_feedback();
+        let feedback = battle_feedback.as_deref().unwrap_or(self.feedback.as_str());
         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,session:self.state.session.as_ref(),date:self.state.date,country,
-            camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback:&self.feedback,labels:self.labels,managed:self.config.managed,
+            camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             written_world, modern_terrain:view.map_style[1]>0.,
             surveyed_terrain:view.close_sample[0]>0. && view.close_sample[2]>0.5,
             sea_relation_visible: transport_world.is_some() && self.transport_scene.as_ref()
@@ -896,7 +801,8 @@ impl Host {
                 lobby::SelectionView { navigation: &self.opening_nav, camera: &self.camera, visuals: &self.visuals, world: &self.world },
                 &self.menu_themes)
         }else{ui::compose(&self.world,&self.atlas,Ui{
-            mode:self.mode,date:&date,camera:&self.camera,size:self.size,selected:self.selected,admin:&admin,details:self.details,country:self.country,
+            mode:self.mode,date:&date,camera:&self.camera,size:self.size,selected:self.selected,admin:&admin,selected_admin_status,
+            details:self.details,country:self.country,
             search:self.search.as_deref(),search_results:&search,econ_label:&econ_label,econ_legend:&econ_legend,
             resources:self.resources_available().then_some(&self.resources),year:self.state.date.year,
             labels:self.labels,formal,
@@ -951,6 +857,7 @@ impl Host {
             (opacity>0.).then_some((&p.page,tile,scissor,opacity))
         }).collect();
         let geographic_detail=self.mode==Mode::Geographic;
+        let show_city_plan=!loading&&!self.in_lobby();
         let mut models=if loading||self.in_lobby() {Vec::new()} else if let Some(landmarks)=&self.landmarks {
             let mut models=Vec::new();
             if let Some(catalogue)=self.city_models.as_mut().filter(|_|geographic_detail) {
@@ -1003,7 +910,9 @@ impl Host {
             .or_else(||self.trial.terrain_capture.as_ref().map(|(_,path)|path)).map(PathBuf::as_path);
         let mut redraw=false;
         let timing_frame=self.trial.timing_frame(capture.is_some());
-        if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,fade.as_ref(),seconds,!loading,capture,&models,transport,
+        let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
+            catalogue.plan_mesh(&date,&self.camera,self.size,geographic_detail,view.road_layer[0]<2,&self.events));
+        if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
             #[cfg(windows)]
             if !loading && self.config.native.is_some() {
@@ -1063,7 +972,7 @@ impl Host {
         let has_capture=capture.is_some();
         let timing_frame=self.trial.timing_frame(has_capture);
         if let Some(result) = renderer.render(&map_view, self.base.as_ref().unwrap(), &[], &meshes, None,
-            self.started.elapsed().as_secs_f32(), false, capture, &[], None,
+            self.started.elapsed().as_secs_f32(), false, capture, &[], None, None,
             (&self.camera, false, now), Some(battle_frame),timing_frame)?
         {
             let presented = Instant::now();

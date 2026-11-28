@@ -170,7 +170,12 @@ struct GeographyNames {
 }
 #[derive(Deserialize)]
 struct LocalizedName {zh:String,en:String}
-pub struct AdminRecord<'a> {pub name:&'a str,pub original:&'a str,pub boundary:Option<usize>}
+pub struct AdminRecord<'a> {
+    pub name: &'a str,
+    pub original: &'a str,
+    pub boundary: Option<usize>,
+    pub source: Option<&'a str>,
+}
 #[derive(Deserialize)]
 pub struct MapSymbol {
     pub priority:u32,
@@ -258,18 +263,32 @@ impl Skin {
         lines
     }
 
-    pub fn admin_count(&self,world:&World,p:&Polity)->usize{
-        if p.id=="country_fra" {world.admin.len()}
-        else {self.geography.directories.get(&p.id).map_or(0,Vec::len)}
+    fn admin_records<'a>(&'a self, world: &'a World, polity: &'a Polity)
+        -> impl Iterator<Item = AdminRecord<'a>>
+    {
+        let boundaries = world.admin_for(polity).map(move |(index, record)| AdminRecord {
+            name: self.division_name(record),
+            original: &record.name,
+            boundary: Some(index),
+            source: record.registration().map(|registration| registration.source_title.as_str()),
+        });
+        let names = self.geography.directories.get(&polity.id).into_iter().flatten()
+            .filter_map(move |id| {
+                if world.admin_for(polity).any(|(_, record)| record.id == *id) { return None; }
+                let original = &self.geography.names.get(id)?.en;
+                Some(AdminRecord { name: self.geographic_name(id)?, original, boundary: None, source: None })
+            });
+        boundaries.chain(names)
     }
-    pub fn admin_record<'a>(&'a self,world:&'a World,p:&Polity,index:usize)->Option<AdminRecord<'a>>{
-        if p.id=="country_fra" {
-            let record=world.admin.get(index)?;
-            return Some(AdminRecord{name:self.division_name(record),original:&record.name,boundary:Some(index)});
-        }
-        let id=self.geography.directories.get(&p.id)?.get(index)?;
-        let original=&self.geography.names.get(id)?.en;
-        Some(AdminRecord{name:self.geographic_name(id)?,original,boundary:None})
+
+    pub fn admin_count(&self, world: &World, polity: &Polity) -> usize {
+        self.admin_records(world, polity).count()
+    }
+
+    pub fn admin_record<'a>(&'a self, world: &'a World, polity: &'a Polity, index: usize)
+        -> Option<AdminRecord<'a>>
+    {
+        self.admin_records(world, polity).nth(index)
     }
     fn localized<'a>(&'a self,value:&'a str)->std::borrow::Cow<'a,str> {
         use std::borrow::Cow;
@@ -666,7 +685,7 @@ impl Display<'_> {
             let shortcut=match self.mode {
                 Mode::Economic if s.is_some()=>Some((visual.choose("打开市场","Market"),Command::Market("open",0),false)),
                 Mode::Political if s.is_some()=>Some((visual.choose("国家概况","My country"),Command::PlayerCountry,false)),
-                Mode::Military=>Some((visual.choose("25 / 50 千米方格","25 / 50 km grid"),Command::MilitaryGrid,self.hud.military_grid)),
+                Mode::Military=>Some((visual.choose("50 / 25 / 5 公里格网","50 / 25 / 5 km grid"),Command::MilitaryGrid,self.hud.military_grid)),
                 _=>None,
             };
             if let Some((label,command,active))=shortcut {
@@ -859,9 +878,12 @@ impl Display<'_> {
                 if record.name!=record.original {
                     skin.text(t,&format!("{} · {}",say("历史原名","Historical name"),record.original),0,[x+18.,y+125.],w-36.,MUTED);
                 }
-                let description=if record.boundary.is_some() {say("边界资料 · 法国历史地理重建（TRF-GIS）","Boundary source · French historical reconstruction (TRF-GIS)")}
-                    else {say("本条目为公开历史名称资料。","This entry is a public historical name record.")};
-                skin.paragraph(t,description,0,[x+18.,y+157.,w-36.,68.],MUTED,1.);
+                let description=if let Some(source) = record.source {
+                    format!("{} · {source}", say("边界资料", "Boundary source"))
+                } else {
+                    say("本条目为公开历史名称资料。","This entry is a public historical name record.").to_owned()
+                };
+                skin.paragraph(t,&description,0,[x+18.,y+157.,w-36.,68.],MUTED,1.);
                 if let Some(boundary)=record.boundary {
                     self.row(m,t,hits,[x+18.,bottom,174.,29.],say("查看地图边界","Show map boundary"),Some(Action::Country(Go::Boundary(boundary))),false);
                 }

@@ -46,10 +46,24 @@ struct CityBatch {
     @location(6) origin: vec4f,
     @location(7) dimensions: vec3f,
 ) -> Output {
-    let placement=mat4x4f(column_x,column_y,column_z,origin);
-    let fitted=placement*(city_batch.fit*vec4f(position,1.));
+    let placement=mat3x3f(column_x.xyz,column_y.xyz,column_z.xyz);
+    let local=(city_batch.fit*vec4f(position,1.)).xyz;
+    var fitted=placement*local+origin.xyz;
+    var shading_normal=normal;
+    if any(vec4f(column_x.w,column_y.w,column_z.w,origin.w)>vec4f(0.)) {
+        let corner=clamp(position.xz+0.5,vec2f(0.),vec2f(1.));
+        let front=mix(column_x.w,column_y.w,corner.x);
+        let back=mix(origin.w,column_z.w,corner.x);
+        fitted.y+=mix(front,back,corner.y);
+        let slope=vec2f(mix(column_y.w-column_x.w,column_z.w-origin.w,corner.y),back-front);
+        var adjusted=normal/dimensions;
+        adjusted.x-=adjusted.y*slope.x/dimensions.x;
+        adjusted.z-=adjusted.y*slope.y/dimensions.z;
+        shading_normal=normalize(placement*(adjusted/dimensions));
+    }
+    if city_batch.material.x<=0.5 && position.y<0. {fitted.y=0.;}
     let inverse=city_batch.inverse_size_and_opacity;
-    return Output(city_batch.clip_from_page*fitted,normal,color,vec2f(0.,inverse.w),position.y,0.,
+    return Output(city_batch.clip_from_page*vec4f(fitted,1.),shading_normal,color,vec2f(0.,inverse.w),position.y,0.,
                   position*dimensions*inverse.xyz,city_batch.material.xy);
 }
 

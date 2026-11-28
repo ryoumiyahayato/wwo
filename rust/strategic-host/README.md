@@ -10,19 +10,19 @@
 
 `src/host.rs` 持有原生宿主状态。`src/host/` 内的 `config`、`observe`、`map`、`menus` 和 `events` 分别处理命令行及资源路径、观察与调试、地图交互、首页与菜单、窗口事件及运行周期。
 
-## 军事地图方格与装甲战场
+## 军事地图方格
 
-从 `--play` 进入或加载正式世界。在「军事地图」中放大法国本土，点选已显示的 25 或 50 公里方格。回车或再次点击同格进入。50 公里父格和四个 25 公里子格共用地形、位置及交战状态。
+从 `--play` 进入或加载正式世界。在「军事地图」缩放并点选全球 50、25 或 5 公里格。点选 5 公里格时显示落点的 1 公里格号。`terrain-samples` 可查询落点格号、父格、邻格和供地图核对的 Z7 QPK 点高程。
 
-- `1`、`2`、`3` 切换 50 公里、25 公里和车辆视角。方向键切换 25 公里子格，滚轮缩放车辆视图。
-- `Tab` 切换己方车辆。WASD 驾驶，Q/E 转动炮塔，空格发射。车辆视角左键瞄准并开火，右键为当前编队指定目的地。
-- `Esc` 返回世界地图，AI 继续交战。再次进入同一 50 公里父格可继续控制或查看战果。原生存档保存格号、各车状态、位置、弹药和交战进度。
+地图上的点选、再次点击和回车显示格号与「等待正式战场接口」。正式战场等待程序生成的游戏地块、抽象建筑状态和游戏格网属性接入。
 
-地形读取正式 `data/` 的 Z7 QPK 高程及现有地表覆盖。源高程为 15 角秒。250 米插值网供渲染与碰撞共用。Kestrel 车模位于 `data/battlefield/models/kestrel_scout.glb`，也可用 `--battlefield-data <battlefield目录>` 指定。缺车模时使用内建模型。Ridgevale 的 4 米高程仅覆盖原训练区。
-
-每个世界当前可保留一场交战。首次进入从选点附近部署四个编队、20 辆通用车辆。真实战略部队、补给、同一世界多地交战以及车辆尺度高程仍待接入。
+旧存档保留原有格号、战斗记录和进度。加载仍有未决交战的存档时，世界时钟和交战进度保持在保存时刻，等待正式接口。
 
 正式入口从 `data/maps/regional-2026-11-14/` 读取领土、旗纹和原有专题地图数据。用 `python tools/package_map_release.py <保留的 2026-11-14 区域地图数据目录> <游戏数据目录>` 发布这部分资源。正式入口会检查目录、旗纹资料和地图分片版本，版本不符或缺失时会报告错误。
+
+行政地图候选在同一打包命令附加 `--administrative-sources <仓库的 data/world_map 目录>`。它把二级历史边界、历史一级、邻近年份历史、现代一级及政治单元写入现有 WCM 政治块。每条登记含来源和覆盖层级。现代一级只是地理兜底。历史名录中的同名项保留出处。初始状态只填写有来源的法理归属。实控政府、占领、市场和商品资料缺失时保持未知。
+
+增量打包保留上一版的 `world.json`，并用 `--admin-registry <上一版 world.json>` 续用 AdminId。新增政区占用后续编号，撤下政区的编号保留。旧的所有者和历史目录像素通道随 WCM 一起保留。
 
 四种地图模式共用候选资源 `data/worldcrs84quad-z4-v3/`。网格采用 WGS84 经纬度，原点为西经 180°、北纬 90°，X 向东，Y 向南。Z0 为 2×1，每升一级行列翻倍。每张分片的 256×256 个有效样点位于像元中心，四边附带 4 像素的相邻样点。经度在 180° 环绕，纬度在两极钳制。资源按 Z/X/Y 编号，分别保存 BC7 地表及有符号 16 位米制高程。地形、地表颜色、阴影和水系在全球母栅格计算，各级从母栅格降采样。[OGC WorldCRS84Quad](https://docs.ogc.org/is/17-083r4/17-083r4.html)
 
@@ -256,9 +256,11 @@ GLB 与原有摆放资料随 Rust 源码从 Git 恢复，并编入 EXE。近景�
 
 北京首期接入紫禁城的城垣、护城河、宫殿、庭院及御花园，并沿中轴接入景山御苑及五亭。局部几何使用米制坐标，由地标工作线程首次生成并缓存。历史尺寸与位置来源见[地点记录](../../data/local/beijing_forbidden_city_1900.json)。其他首都按[1900 年首都景观施工清单](CAPITAL_LANDSCAPE_1900.md)逐步建设。
 
-使用 `tools/build_city_models.py <输入资料目录> <独立输出目录>` 生成分片。需要 GeoPandas、Shapely 2、NumPy、pyproj 和 zstandard。源码中的输入相对路径与资料包目录一致。通过 `--city london` 或 `--city paris` 可单独构建到暂存目录，再安装完整目录。授权与来源随目录保存。 [伦敦建筑资料](https://doi.org/10.5281/zenodo.19497435)，[巴黎历史重建资料](https://doi.org/10.34847/nkl.cbf5ecd0)
+程序生成城市的地块使用 `(city_id, i, j)` 定位。建筑在地块内再按临街侧（0–3）或设施组（`service`）与宅地序号定位。规划文件中每段 `building_runs` 给出首末宅地序号、WCB 文件及从零起算的首行。街段由 `street_id` 标识。相邻街段共享 `junctions` 中的节点，裁切后未到达原路口的街段不会继承该路口。
 
-`tools/build_paris_fringe.py <输入资料目录> <建筑分片输出> <道路分片输出>` 从 Institut Paris Region 约 1900 年的 1∶50,000 建成区和道路离线生成巴黎外围景观。建筑位于建成区内，避开中央街区资料、水域、公园等开敞用地。相邻宅地共用部分临街关系，退距、方向和庭院后排按地块变化。较深的后排限于建成区内部。两份小型分片随 EXE 分发，沿用现有城市网格、道路材质及加载路径。道路宽度、逐栋建筑位置、高度和样式为景观重建。 [历史建成区](https://data.iledefrance.fr/explore/dataset/occupation-du-sol-en-5-postes-vers-1900-carte-de-france-type-1900-dile-de-franc1/) [历史道路](https://data.iledefrance.fr/explore/dataset/reseau-routier-vers-1900-carte-de-france-type-1900-dile-de-france1/)
+使用 `tools/build_city_models.py <输入资料目录> <独立输出目录> --terrain <正式地貌目录>` 生成分片。需要 GeoPandas、Shapely 2、NumPy、pyproj 和 zstandard。源码中的输入相对路径与资料包目录一致。通过 `--city london` 或 `--city paris` 可单独构建到暂存目录，再安装完整目录。授权与来源随目录保存。 [伦敦建筑资料](https://doi.org/10.5281/zenodo.19497435)，[巴黎历史重建资料](https://doi.org/10.34847/nkl.cbf5ecd0)
+
+`tools/build_paris_fringe.py <输入资料目录> <city-models 目录> --terrain <正式地貌目录>` 从 Institut Paris Region 约 1900 年的 1∶50,000 建成区和道路离线生成巴黎外围景观。建筑位于建成区内，避开中央街区资料、水域、公园等开敞用地。相邻宅地共用部分临街关系，退距、方向和庭院后排按地块变化。较深的后排限于建成区内部。建筑从城市目录读取 WCB，外围道路由同一目录的 GeoJSON 街道规划绘制。道路宽度、逐栋建筑位置、高度和样式为景观重建。 [历史建成区](https://data.iledefrance.fr/explore/dataset/occupation-du-sol-en-5-postes-vers-1900-carte-de-france-type-1900-dile-de-franc1/) [历史道路](https://data.iledefrance.fr/explore/dataset/reseau-routier-vers-1900-carte-de-france-type-1900-dile-de-france1/)
 
 ## R68 地图与首页迁移
 
@@ -274,19 +276,19 @@ GLB 与原有摆放资料随 Rust 源码从 Git 恢复，并编入 EXE。近景�
 
 `tools/build_surface_textures.py` 生成原创材质图集。地类和地物位置沿用现有数据。渲染按米制比例混合材质，并为每层生成 Mipmap。城市建筑的墙面和屋顶共享材质图集。建筑近景实例和合并网格从同一批 WGS84 放置记录生成。
 
-`tools/build_city_water.py` 将已有河岸和街道整理成塞纳河和泰晤士河的近景层。河岸使用 IGN BD TOPO 水域（Etalab Open Licence 2.0）和 OpenStreetMap 贡献者的泰晤士河资料（ODbL 1.0）。街道使用巴黎 PTM 1900 街道和 OpenHistoricalMap 贡献者记录。曲线受原始河岸、岛屿和桥梁位置约束。近景河岸经过美术平滑，道路缺失宽度按类别估算。全球 QWG 继续提供背景水域。[IGN BD TOPO](https://geoservices.ign.fr/bdtopo) [OpenStreetMap 版权](https://www.openstreetmap.org/copyright) [OpenHistoricalMap 版权](https://www.openhistoricalmap.org/copyright)
+`tools/build_city_water.py <已有地图资料目录> <输出文件>` 用巴黎 PTM 1900 和 OpenHistoricalMap 的伦敦道路重建现有道路索引。城市水陆使用 QWG。[OpenHistoricalMap 版权](https://www.openhistoricalmap.org/copyright)
 
-局部场景的资源制作可调用 `tools/local_scene_data.py` 的 `read_city_scene(sources, buildings, (lon, lat), size_km)`。输入沿用河岸原始资料目录和游戏 `data/city-models`。`size_km` 支持 5、25、50，输出 CRS84 的 GeoJSON FeatureCollection。建筑按中心选取，道路和水域按几何交集选取。同一地物在各范围内保持原坐标和 ID。道路沿用 PTM 与 OHM 源记录 ID，建筑 ID 由城市、记录坐标及朝向确定。建筑记录指向现有 GLB 节点，路面、屋顶和墙面指向现有材质图集层。接口提供现有近景资料，全球高程及水域仍由 QPK 和 QWG 提供。
+局部场景的资源制作可调用 `tools/local_scene_data.py` 的 `read_city_scene(sources, buildings, (lon, lat), size_km)`。输入沿用道路原始资料目录和游戏 `data/city-models`。`size_km` 支持 5、25、50，输出 CRS84 的 GeoJSON FeatureCollection。建筑按中心选取，道路按几何交集选取。同一地物在各范围内保持原坐标和 ID。道路沿用 PTM 与 OHM 源记录 ID，建筑 ID 由城市、记录坐标及朝向确定。建筑记录指向现有 GLB 节点，路面、屋顶和墙面指向现有材质图集层。接口提供现有近景资料，全球高程及水域仍由 QPK 和 QWG 提供。
 
 道路在四种地图模式中共用同一个基础渲染通道，专题交通线随后绘制。巴黎中心使用 PTM 街道。法兰西岛外围使用 IPR 约 1900 年的 1∶50,000 道路中心线，按交叉口的方向连续性推定道路等级。伦敦使用有年代记录的 OHM 道路，优先采用 1893–1896 年测绘和已整理的泰晤士河桥位。只有较晚底图线形的同期道路是位置参照。路面、部分路宽、人行道和 IPR 窄水道过河表现均为绘制推定。道路几何不提供给正式交通网络。
 
-`build_city_water.py` 和 `build_paris_fringe.py` 离线为道路制作四级空间索引。各级沿用同一批中心线，按投影米数逐级接入干道、连接道路、街道和小径。矢量资料接替范围内退出旧道路着色，范围外保留已有栅格回退。`build_paris_city_ground.py --detailed-streets` 的分片用于旧版兼容和分层调试。`--blocks` 仍提供中景街区。原生观察接口可用 `road-layer` 选择 `composite`、`vector`、`fallback`、`ground` 和 `cover`。
+`build_city_water.py` 离线为旧城核心道路制作四级空间索引。各级沿用同一批中心线，按投影米数逐级接入干道、连接道路、街道和小径。矢量资料接替范围内退出旧道路着色，范围外保留已有栅格回退。`build_paris_city_ground.py --detailed-streets` 的分片用于旧版兼容和分层调试。`--blocks` 仍提供中景街区。原生观察接口可用 `road-layer` 选择 `composite`、`vector`、`fallback`、`ground` 和 `cover`。
 
 政治地图「地点类别」按现有地点 ID 筛选，并可从地点卡片打开相应专题。 [编号地图标识图册](map-symbols.html)
 
 `tools/build_city_parks.py <已有地图资料目录> src/city-parks.bin.zst` 生成杜乐丽园和圣詹姆斯公园的独立景观覆盖。杜乐丽园按主轴组织西侧开敞广场、林荫段和东侧花坛。圣詹姆斯公园沿 1827 年步道布置疏密不同的树列，保留湖面与小岛。地表林冠范围和近景模型取自同一份种植布局。现存边界与水面取自 OpenStreetMap，步道取自 OpenHistoricalMap。树位、花坛和历史边界细节属美术重建。单取圣詹姆斯公园湖关系的完整 XML，保存为资料目录的 `london_1890s/park-st-james-lake-reference.osm`。 [卢浮宫](https://www.louvre.fr/en/explore/the-palace/from-royal-garden-to-public-park) [英国皇家公园](https://www.royalparks.org.uk/visit/parks/st-jamess-park/history) [湖面关系 XML](https://api.openstreetmap.org/api/0.6/relation/276130/full) [OpenStreetMap 版权](https://www.openstreetmap.org/copyright) [OpenHistoricalMap 版权](https://www.openhistoricalmap.org/copyright)
 
-`tools/build_historical_city_surface.py <已有地图资料目录> <正式 data 目录> src/paris-fringe.bin src/historical-city-surface.bin.zst` 从现有历史资料生成两城地表覆盖并按面积聚合 mip。干地先分配给园林、屋顶、庭院、作业场、开放地、林地和道路，再给各用途选材。未分类面积默认沿用 QPK。巴黎北缘依据拉库尔讷沃市的档案，在历史地类和街区留出的部分空地推定菜地。菜地范围及条田边界均为美术推定。接近 5 公里档启用历史覆盖，10 公里档沿用原有表现。原有道路矢量和建筑模型接替近景细节。[六路口历史调查](https://lacourneuve.fr/sites/default/files/2019-02/140317-Etude%20historique%20du%20carrefour%20des%20Six%20Routes%5B1%5D.pdf)
+`tools/build_historical_city_surface.py <已有地图资料目录> <正式 data 目录> src/historical-city-surface.bin.zst` 从现有历史资料生成两城地表覆盖并按面积聚合 mip。干地先分配给园林、屋顶、庭院、作业场、开放地、林地和道路，再给各用途选材。未分类面积默认沿用 QPK。巴黎北缘依据拉库尔讷沃市的档案，在历史地类和街区留出的部分空地推定菜地。菜地范围及条田边界均为美术推定。接近 5 公里档启用历史覆盖，10 公里档沿用原有表现。原有道路矢量和建筑模型接替近景细节。[六路口历史调查](https://lacourneuve.fr/sites/default/files/2019-02/140317-Etude%20historique%20du%20carrefour%20des%20Six%20Routes%5B1%5D.pdf)
 
 巴黎资料采用 IPR 1900 年土地使用图及 Paris Time Machine 的街区、非建成地和道路。外围屋顶依据现有景观模型。庭院只在历史建成区内生成。IPR 图例列出第 0 类农业，但发布的矢量记录只含第 1 至 4 类。未分类区域保留资料缺口，现代覆盖仅提供美术参照。伦敦采用 1891 至 1896 年测绘建筑轮廓和已整理的同期道路。庭院和宅旁绿地根据历史建筑分布估算。已知公园保留其现有边界。萨里码头作业地根据 1895 年地图和附近测绘建筑布局估算。 [IPR 图例](https://www.institutparisregion.fr/fileadmin/DataStorage/IauEtVous/CartesEtDonnees/cartesetdonnees/opendata/MetaPDF/mos1900_ancien.pdf) [IPR 矢量资料](https://data.iledefrance.fr/explore/dataset/occupation-du-sol-en-5-postes-vers-1900-carte-de-france-type-1900-dile-de-franc1/) [Paris Time Machine](https://doi.org/10.34847/nkl.cbf5ecd0) [伦敦建筑轮廓](https://doi.org/10.5281/zenodo.19497435) [萨里码头测绘图](https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~271015~90044134:London-Sheet-VII-89)
 

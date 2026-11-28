@@ -1,7 +1,7 @@
-use super::Host;
+use super::{Host, SelectedMilitaryCell};
 use crate::{
     camera::{self, Camera, Level}, hydrology, market_ui, pop_debug_ui, render::Renderer,
-    timeline, ui::{self, Action, Object},
+    terrain, timeline, ui::{self, Action, Object},
 };
 #[cfg(windows)]
 use crate::desktop_start;
@@ -155,9 +155,8 @@ impl Host {
 
     pub(super) fn population_polity_at(&mut self, point: [f64; 2]) {
         let polity = self.camera.vector(point, self.size)
-            .and_then(|v| self.object_at(camera::geographic(v))[0].checked_sub(1))
-            .map(|index| Object::Polity(usize::from(index)))
-            .filter(|&object| self.available(object));
+            .and_then(|v| self.object_at(camera::geographic(v)).0)
+            .map(Object::Polity);
         self.population_location(polity);
     }
 
@@ -184,6 +183,35 @@ impl Host {
         }
         self.dirty=true;
     }
+    fn selected_military_map_sample(&self) -> Option<serde_json::Value> {
+        if !self.military_grid_active() {
+            return None;
+        }
+        let selection = self.visible_military_selection()?;
+        let cell = selection.tactical_cell()?;
+        let five = cell.parent()?;
+        let twenty_five = five.parent()?;
+        let band_bounds = cell.band?.geographic_bounds()?;
+        let [north, east, south, west] = cell.same_band_neighbors();
+        let (root, _) = self.config.terrain_root();
+        let candidate = self.config.terrain_layer_candidate.as_deref()
+            .map(|path| (self.config.terrain_selection.limit(), path));
+        let elevation = match terrain::global_point_elevation(&root, candidate, selection.coordinates) {
+            Ok((page, metres)) => serde_json::json!({"page":page,"metres":metres}),
+            Err(error) => serde_json::json!({"error":error.to_string()}),
+        };
+        Some(serde_json::json!({
+            "coordinates":selection.coordinates,
+            "cell":cell,
+            "cell_id":cell.id(),
+            "parents":[five, twenty_five, cell.region()],
+            "projected_bounds_m":cell.bounds_m(),
+            "band_clip_lon_lat":band_bounds,
+            "same_band_neighbors":{"north":north,"east":east,"south":south,"west":west},
+            "z7_elevation":elevation,
+        }))
+    }
+
     fn status(&self)->serde_json::Value {
         let world = self.written_world();
         let session=self.state.session.as_ref().map(|s|{
@@ -222,6 +250,7 @@ impl Host {
                 "outcome":battle.outcome,"selected_unit":battle.selected_unit(),"friendly":report(LandTeam::Friendly),"opposing":report(LandTeam::Opposing),
                 "view":self.battle_view.as_ref().map(|view|view.camera.span),"fps":self.debug.then_some(self.perf.rate)}))
         });
+        let battle_feedback = self.saved_battle_feedback();
         serde_json::json!({
             "level":match self.camera.level{Level::World=>"WORLD",Level::Region=>"REGION",Level::Local=>"LOCAL"},
             "mode":self.mode.key(),"center":self.camera.coordinates(),"mpp":self.camera.mpp,"orientation":self.camera.axes,
@@ -236,14 +265,15 @@ impl Host {
             "base_bytes":self.base.as_ref().map_or(0,|p|p.bytes),"resident":self.cached.len(),
             "wanted":self.visible.len(),"ready":self.visible.iter().filter(|i|self.cached.contains_key(i)).count(),
             "inflight":self.reader.inflight.is_some(),"first_frame_ms":self.trial.first,
-            "gpu":self.renderer.as_ref().map(|r|&r.gpu),"feedback":self.feedback,
+            "gpu":self.renderer.as_ref().map(|r|&r.gpu),
+            "feedback":battle_feedback.as_deref().unwrap_or(self.feedback.as_str()),
             "terrain":self.renderer.as_ref().and_then(Renderer::terrain_status),
             "terrain_detail":self.renderer.as_ref().and_then(Renderer::close_terrain_status),
             "workspace":format!("{:?}",self.hud.page),"menu":format!("{:?}",self.hud.menu),"messages":self.hud.messages,
             "session":session,"lobby":lobby,
-            "military_grid":{"active":self.military_grid_active(),"step_m":self.grid_step,"selected":self.military_cell.map(|selection|selection.cell),
-                "terrain_ready":self.military_cell.zip(self.battle_terrain.as_ref()).is_some_and(|(selected,(loaded,_))|selected.cell.region()==*loaded),
-                "enter_pending":self.battle_enter_requested.is_some()},
+            "military_grid":{"active":self.military_grid_active(),"step_m":u32::from(self.military_grid_size())*1000,"selected":self.visible_military_selection().map(|selection|selection.cell),
+                "selected_tactical":self.visible_military_selection().and_then(SelectedMilitaryCell::tactical_cell),
+                "terrain_ready":false,"enter_pending":false},
             "land_battle":land_battle,
             "window":{"background":self.config.background,"offscreen":self.config.terrain_review,"focused":self.window.as_ref().is_some_and(|w|w.has_focus()),"visible":self.window.as_ref().and_then(|w|w.is_visible())}
         })
@@ -313,6 +343,9 @@ impl Host {
             "terrain-samples"=>{
                 extra=self.renderer.as_ref().and_then(|r|r.terrain_frame_samples(&self.camera,self.size))
                     .unwrap_or(serde_json::Value::Null);
+                if let Some(point)=self.selected_military_map_sample() {
+                    extra["military_grid_point"]=point;
+                }
             }
             "landscape-counts"=>{
                 if let Some(renderer)=&self.renderer {
@@ -345,8 +378,8 @@ impl Host {
             "timing"=>{
                 self.trial.timing=!self.trial.timing;self.trial.previous=None;
                 if self.trial.timing{
-                    self.trial.passive_timing=input.value=="passive";
-                    self.trial.profile_frames=input.value=="profile";
+                    self.trial.passive_timing=matches!(input.value.as_str(),"passive"|"passive_profile");
+                    self.trial.profile_frames=matches!(input.value.as_str(),"profile"|"passive_profile");
                     self.trial.frames.clear();
                     self.trial.load_frames.clear();
                     self.trial.battle_openings.clear();

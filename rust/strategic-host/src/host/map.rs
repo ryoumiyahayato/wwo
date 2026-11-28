@@ -1,5 +1,5 @@
 use super::{CountryClick, Focus, Host, Pose, COUNTRY_DOUBLE_CLICK};
-use crate::{camera::{self, Camera}, formal_ui::{self, Command as HudCommand, Menu as HudMenu, Page as HudPage}, lobby, state::Request, timeline::Date, ui::{self, Action, CountryAction, CountryPanel, CountryView, Mode, Object}, world::World};
+use crate::{camera::{self, Camera}, formal_ui::{self, Command as HudCommand, Menu as HudMenu, Page as HudPage}, lobby, state::Request, timeline::Date, ui::{self, Action, CountryAction, CountryPanel, CountryView, Mode, Object}};
 use std::time::Instant;
 
 impl Host {
@@ -8,7 +8,9 @@ impl Host {
         match object {
             Object::Polity(i)=>self.world.polities.get(i).is_some_and(|p|p.active(&day)),
             Object::Place(i)=>self.world.places.get(i).is_some_and(|p|ui::active(&day,&p.from_date,&p.to_date)),
-            Object::Administration(i)=>World::active_politics(&day)&&i<self.world.admin.len(),
+            Object::Administration(i)=>self.world.admin.get(i).is_some_and(|admin|
+                if admin.admin_id.is_some() { crate::world::World::active_politics(&day) }
+                else { self.world.admin_parent(admin).is_some_and(|polity| polity.active(&day)) }),
         }
     }
     pub(super) fn id(&self,object:Object)->String {
@@ -73,7 +75,10 @@ impl Host {
             }
             (Go::Region(index),CountryView::Directory(_)) if index<count=>CountryView::Region{page:index/panel.rows(self.size),index},
             (Go::Boundary(index),view @ CountryView::Region{..})=>{
-                if let Some(target)=camera::fit_bounds(self.world.admin[index].bounds,self.size){
+                let target = self.world.admin.get(index)
+                    .filter(|admin| admin.belongs_to(&self.world.polities[panel.polity]))
+                    .and_then(|admin| camera::fit_bounds(admin.bounds, self.size));
+                if let Some(target)=target{
                     self.focus_on(Object::Administration(index),target);
                 }
                 view
@@ -225,23 +230,68 @@ impl Host {
     fn political_page_at(&self, point: [f64; 2]) -> Option<(&crate::world::Tile, &super::Page)> {
         self.visible.iter().rev().find_map(|&index| {
             let tile = &self.world.tiles[index];
-            if !tile.ids || !camera::inside(point, tile.core) { return None; }
+            if !tile.ids || tile.weight(self.camera.mpp) <= 0. || !camera::inside(point, tile.core) { return None; }
             self.cached.get(&index).map(|cached| (tile, &cached.page))
         }).or_else(|| self.base.as_ref().map(|base| (&self.world.tiles[0], base)))
     }
 
-    pub(super) fn object_at(&self, point: [f64; 2]) -> [u8; 2] {
-        let Some((tile, page)) = self.political_page_at(point) else { return [0, 0]; };
-        let [owner, admin] = page.ids_at(tile, point);
-        let Some(polity) = owner.checked_sub(1).map(usize::from)
-            .filter(|&i| self.available(Object::Polity(i))) else { return [0, 0]; };
-        [owner, if self.world.polities[polity].id == "country_fra" { admin } else { 0 }]
+    pub(super) fn fixed_administrative_view(&self) -> bool {
+        self.world.fixed_admin_slots() > 0 && !self.in_lobby()
+            && matches!(self.mode, Mode::Political | Mode::Economic)
+    }
+
+    pub(super) fn object_at(&self, point: [f64; 2]) -> (Option<usize>, Option<usize>) {
+        let Some((tile, page)) = self.political_page_at(point) else { return (None, None); };
+        let (owner, admin) = if self.fixed_administrative_view() {
+            let (owner, admin) = page.ids_at(tile, point);
+            let admin = match admin {
+                crate::world::AdministrativePixel::FixedLevel2(_)
+                    if !self.renderer.as_ref().is_some_and(|renderer| renderer.political_water_at(point) == Some(true)) => admin,
+                _ => crate::world::AdministrativePixel::Unmapped,
+            };
+            (owner, admin)
+        } else {
+            page.historical_ids_at(tile, point)
+        };
+        let owner = owner.filter(|&i| self.available(Object::Polity(i)));
+        let admin = self.world.admin_from_pixel(admin, owner)
+            .filter(|&i| self.available(Object::Administration(i)));
+        (owner, admin)
+    }
+
+    pub(super) fn administrative_label(&self, area: &crate::world::Admin) -> String {
+        let name = self.skin.division_name(area);
+        let coverage = area.coverage.map(|coverage| {
+            let (zh, en) = coverage.label();
+            self.skin.choose(zh, en)
+        });
+        [Some(name), coverage, self.administrative_status(area)].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+    }
+
+    pub(super) fn administrative_status(&self, area: &crate::world::Admin) -> Option<&'static str> {
+        use crate::administrative::{CommodityState, Occupation};
+
+        let id = area.admin_id?;
+        Some(match (self.mode, self.state.administration(id)) {
+            (Mode::Political, Some(row)) => match row.occupation {
+                Occupation::Unknown => self.skin.choose("占领状态未知", "Occupation unknown"),
+                Occupation::Unoccupied => self.skin.choose("未被占领", "Unoccupied"),
+                Occupation::Occupied => self.skin.choose("被占领", "Occupied"),
+            },
+            (Mode::Economic, Some(row)) => match &row.commodity {
+                CommodityState::Unselected => self.skin.choose("未选商品", "No commodity selected"),
+                CommodityState::NoCoverage { .. } => self.skin.choose("无商品覆盖", "Commodity unavailable"),
+                CommodityState::NoQuote { .. } => self.skin.choose("无报价", "No quote"),
+                CommodityState::Quoted { .. } => self.skin.choose("有报价", "Quote available"),
+            },
+            (Mode::Political | Mode::Economic, None) => self.skin.choose("无状态资料", "Status unavailable"),
+            _ => return None,
+        })
     }
 
     fn resource_owner(&self, site: &wwo_map_lab::resource_geography::Resource) -> Option<usize> {
         let [lon, lat] = site.geometry.anchor();
-        let owner = self.object_at([lon, lat])[0];
-        let polity = usize::from(owner.checked_sub(1)?);
+        let owner = self.object_at([lon, lat]).0?;
         let (tile, _) = self.political_page_at([lon, lat])?;
         let [west, south, east, north] = tile.bounds;
         let uncertainty = (f64::from(site.spatial_accuracy_m.unwrap_or(0)) / camera::EARTH).to_degrees();
@@ -252,10 +302,10 @@ impl Host {
         let agrees = [-dx, 0., dx].into_iter().all(|x| {
             [-dy, 0., dy].into_iter().all(|y| {
                 let longitude = (lon + x + 180.).rem_euclid(360.) - 180.;
-                self.object_at([longitude, (lat + y).clamp(-90., 90.)])[0] == owner
+                self.object_at([longitude, (lat + y).clamp(-90., 90.)]).0 == Some(owner)
             })
         });
-        agrees.then_some(polity)
+        agrees.then_some(owner)
     }
     pub(super) fn click(&mut self,p:[f64;2]) {
         if self.opening_transition_active() {
@@ -286,10 +336,10 @@ impl Host {
                 }
             }).or_else(|| {
                 let q=camera::geographic(self.camera.vector(p,self.size)?);
-                let [polity,admin]=self.object_at(q);
-                admin.checked_sub(1).map(|i|Object::Administration(usize::from(i)))
+                let (polity,admin)=self.object_at(q);
+                admin.map(Object::Administration)
                     .filter(|&object|self.available(object))
-                    .or_else(||polity.checked_sub(1).map(|i|Object::Polity(usize::from(i))).filter(|&object|self.available(object)))
+                    .or_else(||polity.map(Object::Polity))
             });
             self.population_location(object);
             return;
@@ -344,14 +394,14 @@ impl Host {
         if self.is_panel(p){return;}
         if resource_map {
             if let Some(point)=self.camera.vector(p,self.size).map(camera::geographic) {
-                let owner=self.object_at(point)[0].checked_sub(1).map(usize::from);
+                let owner=self.object_at(point).0;
                 if self.resources.pick(point,owner) {self.dirty=true;return;}
             }
         }
         if self.pick_transport_destination(p,None)||self.pick_transport(p)||self.hud.market_map{return;}
         let coordinates=self.camera.vector(p,self.size).map(camera::geographic);
         let map_hit = coordinates.map(|q| self.object_at(q));
-        let hit = map_hit.map(|owner| owner[0]);
+        let polity = map_hit.and_then(|hit| hit.0);
         if self.in_lobby(){
             use lobby::SelectionStage;
             if self.lobby_page != lobby::Page::Selection { return; }
@@ -364,24 +414,22 @@ impl Host {
                 }
                 return;
             }
-            let index = hit.and_then(|value| value.checked_sub(1)).map(usize::from)
-                .filter(|&i| self.available(Object::Polity(i)));
             if self.opening_nav.stage == SelectionStage::Directory {
-                if let Some(index) = index { self.lobby_action(lobby::Command::Country(index)); }
+                if let Some(index) = polity { self.lobby_action(lobby::Command::Country(index)); }
                 return;
             }
-            if self.world.polities[self.lobby_country].id == "country_fra" {
-                let admin = map_hit.and_then(|owner| {
-                    (index == Some(self.lobby_country)).then_some(owner[1])?.checked_sub(1).map(usize::from)
-                });
-                if let Some(admin) = admin { self.lobby_action(lobby::Command::MapArea(admin)); }
-            }
+            let admin = map_hit.filter(|_| polity == Some(self.lobby_country)).and_then(|hit| hit.1);
+            if let Some(admin) = admin { self.lobby_action(lobby::Command::MapArea(admin)); }
             return;
         }
-        let polity=hit.and_then(|v|v.checked_sub(1)).map(usize::from);
         self.select_transport(None);
-        if coordinates.is_some_and(|q|self.click_military_cell(q,polity)){return;}
+        if coordinates.is_some_and(|q|self.click_military_cell(q)){return;}
         if self.hud.page==HudPage::Map {
+            if self.fixed_administrative_view() && self.hud.menu == HudMenu::None {
+                self.country_click = None;
+                self.select(map_hit.and_then(|hit| hit.1).map(Object::Administration));
+                return;
+            }
             if let Some(i)=polity.filter(|_|self.hud.menu==HudMenu::None){self.click_country(i,p);return;}
         }
         self.country_click=None;

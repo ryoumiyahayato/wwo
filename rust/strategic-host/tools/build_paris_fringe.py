@@ -2,21 +2,20 @@
 
 import argparse
 import math
-import struct
+import json
 from collections import defaultdict
 from pathlib import Path
 
 import shapely
 from shapely.geometry import Point, box, shape
 from shapely.ops import substring
-from zstandard import ZstdCompressor
 
-from build_city_models import PARIS_CENTER, RECORD, TILE, clean, features, read, rectangle, transform, transforms
+from build_city_models import PARIS_CENTER, clean, features, lock_catalogue, pack, plan_bounds, read, rectangle, transform, transforms, write_catalogue
 from build_paris_city_ground import GROUP, STREETS_GROUP
-from build_city_water import METRES, encode, pack_road_levels
+from build_city_water import METRES
 
 RADIUS = 16_000.
-ROAD_CELL = 160
+CITY_ID = "survey:paris-outskirts"
 
 
 def variations(road, index, side):
@@ -24,23 +23,23 @@ def variations(road, index, side):
     return ((seed * factor) % 65521 / 65521 for factor in (941, 1571, 3571, 7907))
 
 
-def placements(sources):
+def placements(sources, water):
     reference = sources / "paris_reference"
     ptm = sources / "paris_1900_ptm"
     forward, backward = transforms(PARIS_CENTER)
     region = Point(0, 0).buffer(RADIUS)
     land = reference / "ile-de-france-land-cover-1900.geojson"
     urban = clean(transform(features(land, lambda row: str(row["codzon"]) == "3"), forward))
-    built = shapely.union_all([poly for poly in urban if region.intersects(poly)])
+    dry = transform(water.land_geometry(backward.transform_bounds(*region.bounds)), forward)
+    built = shapely.union_all([poly for poly in urban if region.intersects(poly)]).intersection(dry)
     boundary = built.boundary
-    open_land = clean(transform(features(land, lambda row: str(row["codzon"]) != "3"), forward))
-    water = clean(transform([shape(read(reference / "water.geojson")["geometry"])], forward))
+    open_land = clean(transform(features(land, lambda row: str(row["codzon"]) not in ("1", "3")), forward))
     # Keep the entire existing street and block survey, including its open courtyards.
     central_survey = transform(box(*STREETS_GROUP), forward).buffer(8)
     versailles = Point(*forward.transform(2.1203, 48.8049)).buffer(690)
     roads = read(reference / "ile-de-france-routes-1900.geojson")["features"]
     road_shapes = transform(features(reference / "ile-de-france-routes-1900.geojson"), forward)
-    outside = [poly for poly in [*open_land, *water] if region.intersects(poly)]
+    outside = [poly for poly in open_land if region.intersects(poly)]
     streets = transform(features(ptm / "PTM_Paris1900_rues_epsg4326.geojson"), forward)
     guards = shapely.STRtree(shapely.get_parts(clean([
         *outside, central_survey, versailles,
@@ -104,24 +103,24 @@ def placements(sources):
                         yield x, y, lon, lat, angle, width, length, height, 3 if form < .55 else 4
 
 
-def build(sources, output):
-    pages = defaultdict(list)
-    for x, y, *row in placements(sources):
-        pages[math.floor(x / TILE), math.floor(y / TILE)].append(row)
-    compressor = ZstdCompressor(level=12)
-    pack = bytearray(b"WWOFRNG1" + struct.pack("<I", len(pages)))
-    for _, rows in sorted(pages.items()):
-        points = [(round(lon * 1e6), round(lat * 1e6)) for lon, lat, *_ in rows]
-        xs, ys = zip(*points, strict=True)
-        body = bytearray()
-        for (_, _, angle, width, length, height, module), (lon, lat) in zip(rows, points, strict=True):
-            heading = (math.degrees(angle) + 180.) % 360. - 180.
-            body += RECORD.pack(lon, lat, round(heading * 100), round(width * 10),
-                                round(length * 10), round(height * 10), module, 0)
-        payload = b"WWOWCB01" + struct.pack("<I", len(rows)) + compressor.compress(body)
-        pack += struct.pack("<4iII", min(xs), min(ys), max(xs), max(ys), len(rows), len(payload)) + payload
-    output.write_bytes(pack)
-    print(f"Paris fringe: {sum(map(len, pages.values())):,} placements in {len(pages)} pages, {len(pack):,} bytes")
+def build(sources, output, water):
+    output.mkdir(parents=True, exist_ok=True)
+    entry = pack(output, "paris-fringe", "Reconstructed roadside housing on mapped regional settlement land.",
+                 "Institut Paris Region, land use and roads c. 1900 (Licence Ouverte).",
+                 placements(sources, water), water=water)
+    entry["name"] = "Paris outskirts"
+    for tile in entry["tiles"]:
+        tile["regional_coverage"] = True
+    layout = road_plan(sources, water)
+    entry.update(id=CITY_ID, plan="paris-fringe-roads.geojson", plan_bounds=plan_bounds(layout))
+    (output / entry["plan"]).write_text(json.dumps(layout, separators=(",", ":")), encoding="utf-8")
+    catalogue = output / "catalogue.json"
+    with lock_catalogue(output):
+        previous = read(catalogue) if catalogue.is_file() else {"version": "wwo-city-models-v1", "cities": []}
+        cities = [city for city in previous["cities"] if city["name"] != entry["name"]]
+        cities.append(entry)
+        cities.sort(key=lambda city: city.get("id") or city["name"])
+        write_catalogue(catalogue.with_suffix(".tmp"), catalogue, {**previous, "cities": cities})
 
 
 def route_ranks(lines):
@@ -166,7 +165,7 @@ def route_ranks(lines):
     return ranks
 
 
-def write_roads(sources, output):
+def road_plan(sources, water):
     lon, lat = PARIS_CENTER
     east = METRES * math.cos(math.radians(lat))
     project = lambda x, y: ((x - lon) * east, (y - lat) * METRES)
@@ -177,8 +176,8 @@ def write_roads(sources, output):
     land = reference / "ile-de-france-land-cover-1900.geojson"
     urban = shapely.transform(features(land, lambda row: str(row["codzon"]) == "3"), project, interleaved=False)
     built = shapely.union_all([poly for poly in clean(urban) if region.intersects(poly)])
-    water = shapely.transform(features(land, lambda row: str(row["codzon"]) == "1"), project, interleaved=False)
-    water_polygons = shapely.get_parts(clean(water))
+    dry = shapely.transform(water.land_geometry(GROUP), project, interleaved=False)
+    water_polygons = shapely.get_parts(region.difference(dry))
     water_index = shapely.STRtree(water_polygons)
 
     source_lines = [part for row in read(reference / "ile-de-france-routes-1900.geojson")["features"]
@@ -210,7 +209,8 @@ def write_roads(sources, output):
                 continue
             road = road.intersection(limits)
             for geometry, radius, surface in [(road.intersection(built), 3.5, 1), (road.difference(built), 2.4, 0)]:
-                lines = [part.simplify(1.2) for part in shapely.get_parts(geometry) if part.geom_type == "LineString"]
+                clipped = geometry.simplify(1.2).intersection(dry_roads[radius])
+                lines = [part for part in shapely.get_parts(clipped) if part.geom_type == "LineString"]
                 if lines:
                     yield index, lines, radius, surface, False, rank
             bridges = [crossing for part in shapely.get_parts(road) if part.geom_type == "LineString"
@@ -218,21 +218,30 @@ def write_roads(sources, output):
             if bridges:
                 yield index, bridges, 3.0, 1, True, max(rank, 2)
 
-    # Keep the original 160 m cell lattice in the existing Paris outskirts.
-    west, south, xmax, ymax = region.bounds
-    values = [lon, lat, east, METRES, math.floor(west/ROAD_CELL)*ROAD_CELL,
-              math.floor(south/ROAD_CELL)*ROAD_CELL, xmax, ymax]
-    words = [*(encode(value, "f") for value in values), ROAD_CELL, 0, 0, 0]
-    pack_road_levels(words, values, list(road_sections()), ROAD_CELL, range(9, 12))
-    payload = struct.pack(f"<{len(words)}I", *words)
-    output.write_bytes(ZstdCompressor(level=12).compress(payload))
+    dry_roads = {radius: dry.buffer(-radius) for radius in (2.4, 3.5)}
+    rows = []
+    for _, lines, radius, surface, bridge, rank in road_sections():
+        for line in lines:
+            points = []
+            for x, y in line.coords:
+                point = [round(lon + x/east, 8), round(lat + y/METRES, 8)]
+                if not points or points[-1] != point:
+                    points.append(point)
+            if len(points) >= 2:
+                rows.append({"type": "Feature", "geometry": {"type": "LineString", "coordinates": points},
+                             "properties": {"kind": "road", "role": "district" if rank >= 2 else "local",
+                                            "width_m": 2*radius, "bridge": bridge, "paved": bool(surface)}})
+    return {"type": "FeatureCollection", "wwo": {"city_id": CITY_ID, "origin": PARIS_CENTER}, "features": rows}
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("sources", type=Path)
     cli.add_argument("output", type=Path)
-    cli.add_argument("road_output", type=Path)
+    cli.add_argument("--terrain", type=Path, required=True, help="Directory holding the formal water-geometry.qwg")
     args = cli.parse_args()
-    build(args.sources, args.output)
-    write_roads(args.sources, args.road_output)
+    from build_natural_terrain import WaterGeometry
+
+    with (args.terrain / "water-geometry.qwg").open("rb") as source:
+        water = WaterGeometry(source)
+        build(args.sources, args.output, water)

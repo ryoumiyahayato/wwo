@@ -1,0 +1,3482 @@
+[
+  {
+    "id": "francophone_stone",
+    "roof": "mansard",
+    "work_roof": "sawtooth",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.75,
+    "wall": [
+      0.59,
+      0.48,
+      0.32
+    ],
+    "tile": [
+      0.22,
+      0.23,
+      0.24
+    ],
+    "frontage_m": [
+      8,
+      15
+    ],
+    "depth_m": [
+      12,
+      25
+    ],
+    "storeys": [
+      3,
+      5
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Paris Time Machine blocks and R40 stone streets; high street wall and interior court."
+  },
+  {
+    "id": "south_chinese_lane",
+    "roof": "gable",
+    "work_roof": "hip",
+    "court": "passage",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.76,
+    "wall": [
+      0.53,
+      0.39,
+      0.27
+    ],
+    "tile": [
+      0.2,
+      0.18,
+      0.16
+    ],
+    "frontage_m": [
+      4,
+      8
+    ],
+    "depth_m": [
+      10,
+      22
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Guangzhou historical lanes and port constraints from frozen cards; narrow deep plan and side passages are a reconstruction."
+  },
+  {
+    "id": "north_american_masonry_timber",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.84,
+    "wall": [
+      0.43,
+      0.25,
+      0.17
+    ],
+    "tile": [
+      0.22,
+      0.21,
+      0.19
+    ],
+    "frontage_m": [
+      6,
+      12
+    ],
+    "depth_m": [
+      12,
+      24
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      5
+    ],
+    "basis": "New York and Jersey City period plans record differentiated blocks and rail yards; masonry and timber proportions are inferred."
+  },
+  {
+    "id": "latin_american_court",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": true,
+    "eave": 0.85,
+    "wall": [
+      0.56,
+      0.43,
+      0.28
+    ],
+    "tile": [
+      0.38,
+      0.21,
+      0.14
+    ],
+    "frontage_m": [
+      6,
+      14
+    ],
+    "depth_m": [
+      10,
+      23
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      2
+    ],
+    "basis": "Rio 1900 plan sets roads, openings, shore and slopes; low block perimeter and courtyard massing are inferred."
+  },
+  {
+    "id": "singapore_early_shophouse",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": true,
+    "shop_airwell": [
+      0.04,
+      0.22
+    ],
+    "eave": 0.82,
+    "wall": [
+      0.63,
+      0.53,
+      0.38
+    ],
+    "tile": [
+      0.39,
+      0.20,
+      0.14
+    ],
+    "frontage_m": [
+      4,
+      6
+    ],
+    "depth_m": [
+      12,
+      18
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0,
+      0
+    ],
+    "basis": "The URA Kampong Glam trail dates the early style to 1840–1900 and records typical frontages of 4–6 m and depths of at least two to three times the width (https://www.roots.gov.sg/-/media/Roots/Files/ura-kampong-glam-trail/urakampongglamtrail19_brochure.pdf). URA documents two- to three-storey party-wall rows, pitched clay tile roofs, rear courts and covered street arcades (https://www.ura.gov.sg/conservation/conservation-resources/understanding-the-shophouse/). NLB documents timber spans and open airwells in the historic rows (https://biblioasia.nlb.gov.sg/all-sections/vol-2-issue2-jul-2006-ethnic-enclave-urban-settlement/). Model depths are a representative 12–18 m band. Roof geometry, eave height, exact street setback, wall and tile colours, and relative airwell dimensions are inferred for the Kit."
+  },
+  {
+    "id": "jiangnan_courtyard",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.8,
+    "wall": [0.73, 0.70, 0.62],
+    "tile": [0.24, 0.25, 0.25],
+    "frontage_m": [4, 8],
+    "depth_m": [12, 24],
+    "storeys": [1, 2],
+    "setback_m": [0, 1],
+    "basis": "Suzhou local chronicles describe Pingjiang courtyard houses and pale plaster with dark tile (https://dfzb.suzhou.gov.cn/dfzb/fzxh/200912/fcaa7c53291743898d7c6d94edf59584.shtml). Wuxi archives document late Qing and early twentieth-century canal courts and houses with front shops and rear workshops at Qingming Bridge (https://daj.wuxi.gov.cn/doc/2012/10/15/2426733.shtml). Hangzhou documents white walls, dark tiles and a timber courtyard house at Shiwukui Lane (https://www.hzzx.gov.cn/cshz/content/2025-10/27/content_9111030.htm). Ningbo documents Ming and Qing residences around Moon Lake (https://nbtygyh.haishu.gov.cn/history.html) and describes the local tradition of small courts, pale plaster or exposed brick and dark tiles (https://zjw.ningbo.gov.cn/module/download/downfile.jsp?classid=0&filename=4f2191f7ef9c4b149af1ed6b3747c768.pdf). The Kit uses a representative enclosed single court and low storey range. Model dimensions, exact roof geometry, eaves, numeric colours and setbacks are inferred. Docks, concessions and historic compounds require their own sources."
+  },
+  {
+    "id": "lower_yangtze_grey_brick_court",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.82,
+    "wall": [0.47, 0.48, 0.47],
+    "tile": [0.23, 0.24, 0.23],
+    "frontage_m": [4, 8],
+    "depth_m": [11, 21],
+    "storeys": [1, 2],
+    "setback_m": [0, 1],
+    "basis": "Nanjing's Old Mendong survey records a late Qing and early Republican timber house with a single courtyard, grey brick walls and a pitched small-tile roof (https://fcj.nanjing.gov.cn/ztzl/fwgl/jxdjzzs/202309/t20230927_4021577.html). Zhenjiang's Xijindu protection account describes local Jiangnan houses and exposed brick walls (https://xijindu.com.cn/a/whxj/2024/0316/628.html). The late Qing and early Republican Chaoyanglou group illustrates two-storey brick and timber three-sided courts (https://www.jsxc.gov.cn/whwy/whcc/202605/t20260515_92707.shtml). The Kit uses a representative three-sided rear court and low storey range. Exact wing arrangement, roof geometry, eaves, dimensions, setbacks and numeric colours are inferred. Forts, historic workshops, wharves and concessions require their own sources."
+  },
+  {
+    "id": "english_brick_terrace",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.79,
+    "wall": [
+      0.45,
+      0.25,
+      0.17
+    ],
+    "tile": [
+      0.21,
+      0.23,
+      0.25
+    ],
+    "frontage_m": [
+      4,
+      7
+    ],
+    "depth_m": [
+      9,
+      17
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0,
+      3
+    ],
+    "basis": "Historic England's survey records speculative and working-class terraces in London docklands, Liverpool, Yorkshire and Lancashire. The model represents narrow brick fronts, pitched roofs and rear yards. Dimensions, roof geometry, colours and industrial roofs are model estimates. https://historicengland.org.uk/images-books/publications/conserving-georgian-victorian-terraced-housing/heag277-conserving-georgian-and-victorian-terraced-housing/"
+  },
+  {
+    "id": "scottish_stone_tenement",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.83,
+    "wall": [
+      0.46,
+      0.43,
+      0.37
+    ],
+    "tile": [
+      0.21,
+      0.22,
+      0.23
+    ],
+    "frontage_m": [
+      8,
+      13
+    ],
+    "depth_m": [
+      12,
+      22
+    ],
+    "storeys": [
+      3,
+      5
+    ],
+    "setback_m": [
+      0,
+      2
+    ],
+    "basis": "Historic Environment Scotland documents the stone urban tenement tradition. The model represents an ordinary masonry tenement with pitched roof and rear service ground. Dimensions, roof geometry, court outline and colours are estimates. https://blog.historicenvironment.scot/2020/09/urban-housing-scotland/"
+  },
+  {
+    "id": "flemish_brick_street",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "passage",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.78,
+    "wall": [
+      0.49,
+      0.29,
+      0.22
+    ],
+    "tile": [
+      0.34,
+      0.22,
+      0.17
+    ],
+    "frontage_m": [
+      5,
+      9
+    ],
+    "depth_m": [
+      10,
+      19
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "The Flemish Heritage Agency surveys nineteenth-century Antwerp and Ghent and records ordinary three-storey row houses, brick workers' houses and court or alley developments. The model uses a brick frontage and passage court. Dimensions, roof geometry, colours and work roofs are estimates. https://inventaris.onroerenderfgoed.be/themas/14755 https://inventaris.onroerenderfgoed.be/themas/14752"
+  },
+  {
+    "id": "north_french_couree",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "passage",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.81,
+    "wall": [
+      0.42,
+      0.23,
+      0.16
+    ],
+    "tile": [
+      0.29,
+      0.2,
+      0.16
+    ],
+    "frontage_m": [
+      4,
+      7
+    ],
+    "depth_m": [
+      8,
+      15
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "The National Archives of the World of Work documents nineteenth-century workers' dwellings behind street frontage in the Lille region, accessed through narrow corridors. The model uses small brick units and shared passages. Roof profiles, dimensions and colours are estimates. https://archives-nationales-travail.culture.gouv.fr/en/Decouvrir/Dossiers-du-mois/La-Manchester-francaise-comment-l-industrie-textile-a-modele-Roubaix"
+  },
+  {
+    "id": "german_gruenderzeit_court",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.87,
+    "wall": [
+      0.5,
+      0.42,
+      0.34
+    ],
+    "tile": [
+      0.26,
+      0.23,
+      0.22
+    ],
+    "frontage_m": [
+      9,
+      15
+    ],
+    "depth_m": [
+      15,
+      27
+    ],
+    "storeys": [
+      3,
+      5
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Berlin's Environmental Atlas surveys perimeter blocks from the 1870s with enclosed rear courts and secondary trades. This regional model uses a lower storey range than the densest Berlin subtype. Roof form, dimensions, colours and single-court geometry are model assumptions. https://www.berlin.de/umweltatlas/_assets/literatur/nutzungen_stadtstruktur_2020.pdf"
+  },
+  {
+    "id": "central_european_rendered_court",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.88,
+    "wall": [
+      0.64,
+      0.54,
+      0.41
+    ],
+    "tile": [
+      0.4,
+      0.27,
+      0.2
+    ],
+    "frontage_m": [
+      9,
+      16
+    ],
+    "depth_m": [
+      13,
+      24
+    ],
+    "storeys": [
+      3,
+      5
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "TU Wien's Ottakring survey documents perimeter-block parcels and enclosed private courts from Vienna's Gründerzeit. The Austrian Academy documents this block form across nineteenth-century Central Europe. Rendered surfaces, hipped roofs, dimensions, colours and single-court geometry are model estimates. https://repositum.tuwien.at/bitstream/20.500.12708/194384/1/Beck-2023-Handbuch%20Pocket%20Mannerhatten%202.0%20%20eine%20Anleitung%20zum%20raeumlichen...-ao.pdf https://www.oeaw.ac.at/en/ihb/research-units/art-history/research/architecture-of-the-long-19th-century-in-central-europe/the-vienna-strassenhof"
+  },
+  {
+    "id": "eixample_masonry_court",
+    "roof": "flat",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.91,
+    "wall": [
+      0.63,
+      0.5,
+      0.32
+    ],
+    "tile": [
+      0.39,
+      0.26,
+      0.18
+    ],
+    "frontage_m": [
+      9,
+      16
+    ],
+    "depth_m": [
+      14,
+      25
+    ],
+    "storeys": [
+      3,
+      5
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Barcelona's municipal archive records the Cerdà expansion plan. Its municipal study documents building frontages and interior courts. The model represents an ordinary expansion-district masonry silhouette. Flat roof form, dimensions and colours are estimates. https://ajuntament.barcelona.cat/arxiumunicipal/arxiucontemporani/sites/default/files/2023-12/dossierciutatcanvi_0.pdf https://bcnroc.ajuntament.barcelona.cat/jspui/bitstream/11703/129573/5/jardins-eixample-cat_web-compressed_paginaxpagina.pdf"
+  },
+  {
+    "id": "japanese_machiya",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.76,
+    "wall": [
+      0.37,
+      0.26,
+      0.2
+    ],
+    "tile": [
+      0.2,
+      0.22,
+      0.24
+    ],
+    "frontage_m": [
+      4,
+      8
+    ],
+    "depth_m": [
+      12,
+      22
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Japan Tourism Agency's Takayama documentation records late-Edo merchant streets with narrow shop houses, side passages, rear living rooms, stores and gardens. The model uses the related form as an ordinary merchant-house type across the Meiji cities. Roof geometry, lot ranges and colours are estimates. https://www.mlit.go.jp/tagengo-db/en/R3-00668.html https://www.jstage.jst.go.jp/article/aijt/23/53/23_119/_article/-char/en",
+    "shop_airwell": [
+      -0.07,
+      0.24
+    ]
+  },
+  {
+    "id": "north_chinese_siheyuan",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.73,
+    "wall": [
+      0.46,
+      0.47,
+      0.44
+    ],
+    "tile": [
+      0.22,
+      0.24,
+      0.25
+    ],
+    "frontage_m": [
+      9,
+      17
+    ],
+    "depth_m": [
+      13,
+      26
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      2
+    ],
+    "basis": "Beijing's reference survey documents the brick-and-timber enclosed dwellings and low wings of surviving Ming and Qing houses. The type is a regional analog for northern Chinese compounds. Roof geometry, dimensions, paint colours and single-court layout are model estimates. https://ghzrzyw.beijing.gov.cn/biaozhunguanli/bzgj/tytj/201912/t20191213_1165913.html https://wwj.beijing.gov.cn/bjww/resource/cms/article/362762/515604/2018071114320631049.pdf"
+  },
+  {
+    "id": "fuzhou_plaster_court",
+    "roof": "gable",
+    "work_roof": "hip",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.72,
+    "wall": [
+      0.64,
+      0.59,
+      0.49
+    ],
+    "tile": [
+      0.23,
+      0.24,
+      0.24
+    ],
+    "frontage_m": [
+      7,
+      13
+    ],
+    "depth_m": [
+      13,
+      25
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Fuzhou's municipal field survey documents timber-frame houses with gabled volumes, successive light courts and enclosing saddle walls. The model represents one low court; the roof geometry, plaster palette and dimensions are estimates. https://www.fuzhou.gov.cn/zgfzzt/lswhmcgwh/zwgk/ztzl/mcyj/202402/P020240206572132133311.pdf"
+  },
+  {
+    "id": "atlantic_brick_row",
+    "roof": "flat",
+    "work_roof": "sawtooth",
+    "court": "rear",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.91,
+    "wall": [
+      0.45,
+      0.25,
+      0.2
+    ],
+    "tile": [
+      0.2,
+      0.21,
+      0.22
+    ],
+    "frontage_m": [
+      5,
+      10
+    ],
+    "depth_m": [
+      11,
+      23
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      3
+    ],
+    "basis": "National Register surveys document flat-roof brick rows in late-nineteenth-century Baltimore and earlier pitched brick rows with rear wings in Boston. The model represents late-century ordinary attached houses and rear service ground. Dimensions, palette and industrial roofs are estimates. https://npgallery.nps.gov/GetAsset/ee2181f3-d498-4f0e-b9d3-7bc6d1f8abc7 https://npgallery.nps.gov/GetAsset/1ccc770c-b917-4b4b-8cc4-dde9a8a89c27"
+  },
+  {
+    "id": "pacific_timber_house",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.74,
+    "wall": [
+      0.63,
+      0.49,
+      0.34
+    ],
+    "tile": [
+      0.29,
+      0.27,
+      0.22
+    ],
+    "frontage_m": [
+      6,
+      12
+    ],
+    "depth_m": [
+      10,
+      19
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      1,
+      6
+    ],
+    "basis": "The National Park Service documents late-Victorian wooden houses, redwood and varied gable roofs in California. The ordinary model uses a timber palette and one gable, with side clearance on less dense lots. Dimensions, colours and service roofs are estimates. https://home.nps.gov/articles/bay-area-architecture.htm https://www.nps.gov/articles/queen-anne-architecture.htm"
+  },
+  {
+    "id": "ontario_victorian_row",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.75,
+    "wall": [
+      0.52,
+      0.32,
+      0.21
+    ],
+    "tile": [
+      0.27,
+      0.23,
+      0.2
+    ],
+    "frontage_m": [
+      5,
+      9
+    ],
+    "depth_m": [
+      11,
+      19
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      1,
+      4
+    ],
+    "basis": "Toronto's Cabbagetown North survey documents late-nineteenth-century rows, brick fronts over timber frames, narrow front yards and two-and-a-half-storey bay-and-gable houses. The model simplifies the bay roof. Dimensions, colours and work roofs are estimates. https://www.toronto.ca/wp-content/uploads/2018/01/9685-CityPlanning_CabbagetownNorthHCDPlan.pdf"
+  },
+  {
+    "id": "sydney_melbourne_terrace",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.83,
+    "wall": [
+      0.55,
+      0.42,
+      0.34
+    ],
+    "tile": [
+      0.23,
+      0.24,
+      0.25
+    ],
+    "frontage_m": [
+      5,
+      9
+    ],
+    "depth_m": [
+      12,
+      22
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0,
+      3
+    ],
+    "basis": "Heritage NSW records an 1882 Sydney brick and slate terrace. The Victorian Heritage Register documents Melbourne's Burlington Terrace built in 1866–1871 and its rear service yard. The model uses an ordinary narrower terrace. Dimensions, eaves and colours are estimates. https://apps.environment.nsw.gov.au/dpcheritageapp/ViewHeritageItemDetails.aspx?ID=5053221 https://vhdstaging.heritagecouncil.vic.gov.au/places/380"
+  },
+  {
+    "id": "brisbane_timber_cottage",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.79,
+    "wall": [
+      0.65,
+      0.59,
+      0.47
+    ],
+    "tile": [
+      0.41,
+      0.41,
+      0.38
+    ],
+    "frontage_m": [
+      6,
+      11
+    ],
+    "depth_m": [
+      8,
+      15
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      2,
+      5
+    ],
+    "basis": "Brisbane's Heritage Register documents Halford's Cottages as typical mid- to late-nineteenth-century timber workers' houses with corrugated iron roofs. The model uses a small cottage and side yard. Roof geometry, lot ranges and colours are estimates. https://heritage.brisbane.qld.gov.au/heritage-places/2278"
+  },
+  {
+    "id": "adelaide_bluestone_cottage",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.82,
+    "wall": [
+      0.47,
+      0.47,
+      0.43
+    ],
+    "tile": [
+      0.42,
+      0.37,
+      0.3
+    ],
+    "frontage_m": [
+      7,
+      12
+    ],
+    "depth_m": [
+      9,
+      16
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      1,
+      5
+    ],
+    "basis": "The History Trust of South Australia documents widespread detached one-storey cottages, Adelaide bluestone and the use of corrugated iron from the 1850s. The model uses a low masonry form and pitched metal-roof silhouette. Lot ranges and colours are estimates. https://sahistoryhub.history.sa.gov.au/subjects/housing/ https://sahistoryhub.history.sa.gov.au/subjects/building-materials/"
+  },
+  {
+    "id": "cape_plastered_row",
+    "roof": "flat",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.93,
+    "wall": [
+      0.66,
+      0.59,
+      0.47
+    ],
+    "tile": [
+      0.33,
+      0.32,
+      0.31
+    ],
+    "frontage_m": [
+      5,
+      9
+    ],
+    "depth_m": [
+      9,
+      18
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Cape Town's Bo-Kaap survey documents flat-roof house rows and separately identifies pitched corrugated Victorian terraces. The model uses the flat-roof form and a muted representative plaster finish. Dimensions and colours are model estimates. https://resource.capetown.gov.za/documentcentre/Documents/City%20research%20reports%20and%20review/Bo-Kaap_draft_baseline_report.pdf"
+  },
+  {
+    "id": "central_asian_earthen_court",
+    "roof": "flat",
+    "work_roof": "flat",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.94,
+    "wall": [
+      0.56,
+      0.43,
+      0.28
+    ],
+    "tile": [
+      0.48,
+      0.38,
+      0.27
+    ],
+    "frontage_m": [
+      8,
+      15
+    ],
+    "depth_m": [
+      14,
+      25
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Uzbekistan's Tashkent makhalla nomination documents courtyard houses with low perimeter buildings and related residential traditions in Bukhara. The model uses an earthen-colour enclosure. Dimensions, roof geometry and colours are estimates. https://whc.unesco.org/en/tentativelists/6578/ https://whc.unesco.org/en/list/602/"
+  },
+  {
+    "id": "maghreb_medina_court",
+    "roof": "flat",
+    "work_roof": "flat",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.92,
+    "wall": [
+      0.68,
+      0.57,
+      0.42
+    ],
+    "tile": [
+      0.48,
+      0.38,
+      0.3
+    ],
+    "frontage_m": [
+      7,
+      14
+    ],
+    "depth_m": [
+      11,
+      22
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "The Urban Heritage Atlas documents inward-facing courtyard dwellings in Tunis. Algiers' Kasbah nomination documents dense urban fabric, earthen brick, lime rendering and stone. Marrakesh preserves its own related medina. The model uses a compact single courtyard. Dimensions, roof and colours are estimates. https://whc.unesco.org/en/activities/1176/ https://whc.unesco.org/en/list/565/ https://whc.unesco.org/en/list/331"
+  },
+  {
+    "id": "north_indian_haveli",
+    "roof": "flat",
+    "work_roof": "flat",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.92,
+    "wall": [
+      0.6,
+      0.4,
+      0.26
+    ],
+    "tile": [
+      0.48,
+      0.33,
+      0.24
+    ],
+    "frontage_m": [
+      7,
+      13
+    ],
+    "depth_m": [
+      13,
+      24
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Research on Delhi's 1847–1910 domestic fabric documents the inward-facing haveli. Jaipur's nomination records bazaar street frontage, shops and havelis. The compact masonry court serves as a regional analog for ordinary North Indian blocks. Dimensions, roofs and palette are estimated. https://online.ucpress.edu/jsah/article-abstract/60/1/26/59405/Mansions-to-Margins-Modernity-and-the-Domestic https://whc.unesco.org/en/list/1605/"
+  },
+  {
+    "id": "gujarati_pol_court",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.76,
+    "wall": [
+      0.54,
+      0.37,
+      0.24
+    ],
+    "tile": [
+      0.37,
+      0.24,
+      0.18
+    ],
+    "frontage_m": [
+      5,
+      10
+    ],
+    "depth_m": [
+      11,
+      22
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Ahmedabad's Urban Heritage Atlas documents dense pol streets, timber façades and courtyard houses across sizes. The Kit represents compact pitched-roof merchant dwellings. Lot ranges, roofs and colours are estimates. Surat and Baroda use this type as a regional analog. https://whc.unesco.org/en/urban-heritage-atlas/ahmedabad/ https://whc.unesco.org/document/155827"
+  },
+  {
+    "id": "south_indian_tiled_court",
+    "roof": "gable",
+    "work_roof": "hip",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.76,
+    "wall": [
+      0.67,
+      0.51,
+      0.34
+    ],
+    "tile": [
+      0.42,
+      0.25,
+      0.18
+    ],
+    "frontage_m": [
+      5,
+      10
+    ],
+    "depth_m": [
+      12,
+      22
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      2
+    ],
+    "basis": "The Madras 1961 census survey documents surviving traditional courtyard houses built in the preceding 50–200 years, including tiled and terraced forms. The model uses a tiled court as a regional type for ordinary South Indian historic quarters. Dimensions, roof geometry and colours are estimates. https://censusindia.gov.in/nada/index.php/catalog/31276/download/34457/49599_1961_REP.pdf"
+  },
+  {
+    "id": "hanoi_tube_house",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.76,
+    "wall": [
+      0.54,
+      0.41,
+      0.3
+    ],
+    "tile": [
+      0.37,
+      0.25,
+      0.19
+    ],
+    "frontage_m": [
+      3,
+      5
+    ],
+    "depth_m": [
+      16,
+      28
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Hanoi's planning archive records one- and two-storey tiled houses, about 3 m wide and often tens of metres deep, in late-nineteenth-century streets. The model uses one internal light well and a brown tiled roof. Depth range, exact roof geometry and colours are estimates. https://vqh.hanoi.gov.vn/index.php?language=vi&nv=news&op=tin-lien-ket%2Fpho-co-ha-noi-xua-va-nay-2233.html",
+    "shop_airwell": [
+      -0.05,
+      0.16
+    ]
+  },
+  {
+    "id": "manila_bahay_na_bato",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.76,
+    "wall": [
+      0.54,
+      0.41,
+      0.3
+    ],
+    "tile": [
+      0.42,
+      0.27,
+      0.19
+    ],
+    "frontage_m": [
+      7,
+      13
+    ],
+    "depth_m": [
+      12,
+      22
+    ],
+    "storeys": [
+      2,
+      2
+    ],
+    "setback_m": [
+      0,
+      2
+    ],
+    "basis": "The Philippine National Commission for Culture and the Arts documents nineteenth-century Manila houses with masonry lower walls, wooden upper floors and tiled roofs. The model approximates the two-storey silhouette in one wall palette. Lot sizes, roof geometry and colours are estimates. https://ncca.gov.ph/about-ncca-3/subcommissions/subcommission-on-the-arts-sca/architecture-and-allied-arts-2/history-of-philippine-architecture/ https://intramuros.gov.ph/register-of-styles/"
+  },
+  {
+    "id": "low_countries_brick_row",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.19,
+    "wall": [
+      0.52,
+      0.34,
+      0.25
+    ],
+    "tile": [
+      0.24,
+      0.26,
+      0.25
+    ],
+    "frontage_m": [
+      4.8,
+      8.4
+    ],
+    "depth_m": [
+      16,
+      29
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.4
+    ],
+    "basis": "Amsterdam’s municipal survey records brick speculative street walls and narrow parcels in its late 19th-century expansions. Amsterdam supplies the detailed street-wall analogue for Rotterdam, Utrecht and The Hague. Lot ranges and mesh colors are model values. https://cok.amsterdam.nl/wp-content/uploads/2024/06/23385-welstandsnotawcag.pdf"
+  },
+  {
+    "id": "walloon_rendered_townhouse",
+    "roof": "mansard",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.24,
+    "wall": [
+      0.69,
+      0.61,
+      0.5
+    ],
+    "tile": [
+      0.25,
+      0.28,
+      0.28
+    ],
+    "frontage_m": [
+      5.3,
+      9.3
+    ],
+    "depth_m": [
+      15,
+      29
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.6
+    ],
+    "basis": "The Brussels regional heritage inventory records rows of narrow townhouses and three-storey fronts with slate mansards. Liège uses a regional rendered-row analogue. Lot ranges and colors are model values. https://monument.heritage.brussels/files/cities/1000/documents/03-vol-c-fr-def_k.pdf"
+  },
+  {
+    "id": "irish_brick_terrace",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.16,
+    "wall": [
+      0.6,
+      0.35,
+      0.25
+    ],
+    "tile": [
+      0.26,
+      0.28,
+      0.29
+    ],
+    "frontage_m": [
+      4.7,
+      8
+    ],
+    "depth_m": [
+      15,
+      26
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.6
+    ],
+    "basis": "Ireland’s architectural inventory records Dublin terraced houses, later subdivided into tenements, with roofs behind brick parapets. Belfast uses the regional brick terrace form at model-selected lot sizes; colors are model values. https://www.buildingsofireland.ie/buildings-search/building/50060422/19-north-richmond-street-dublin-1-co-dublin https://www.buildingsofireland.ie/app/uploads/2019/10/Bricks-A-Guide-to-the-Repair-of-Historic-Brickwork-2009.pdf"
+  },
+  {
+    "id": "nordic_stone_street",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.25,
+    "wall": [
+      0.73,
+      0.6,
+      0.47
+    ],
+    "tile": [
+      0.37,
+      0.26,
+      0.23
+    ],
+    "frontage_m": [
+      8.5,
+      15.5
+    ],
+    "depth_m": [
+      17,
+      30
+    ],
+    "storeys": [
+      3,
+      5
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "Stockholm’s city archive records the late-19th-century stone city and preserves 1877 worker-housing plans. Copenhagen’s municipal building survey documents comparable 19th-century street fronts. Oslo and Gothenburg use these regional street-wall analogues. Lot ranges and colors are model values. https://stockholmskallan.stockholm.se/teman/staden-vaxer/stenstaden/ https://stockholmskallan.stockholm.se/post/33362 https://www.kk.dk/sites/default/files/agenda/feaac5df-4dd9-471f-81f7-d496153ff168/bbf371a8-7966-4fb3-aa18-3793c17b5b08-bilag-1.pdf"
+  },
+  {
+    "id": "riga_timber_suburb",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.36,
+    "wall": [
+      0.71,
+      0.58,
+      0.4
+    ],
+    "tile": [
+      0.34,
+      0.27,
+      0.22
+    ],
+    "frontage_m": [
+      7,
+      13
+    ],
+    "depth_m": [
+      12,
+      24
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0.5,
+      2
+    ],
+    "basis": "The Riga World Heritage documentation records one- and two-storey neoclassical timber houses surviving in the 19th-century suburban grid. Lot ranges and wood-and-roof colors are model values. https://whc.unesco.org/en/list/852/ https://whc.unesco.org/download.cfm?id_document=100708"
+  },
+  {
+    "id": "imperial_russian_tenement",
+    "roof": "hip",
+    "work_roof": "sawtooth",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.23,
+    "wall": [
+      0.72,
+      0.6,
+      0.46
+    ],
+    "tile": [
+      0.3,
+      0.35,
+      0.31
+    ],
+    "frontage_m": [
+      8.5,
+      17
+    ],
+    "depth_m": [
+      16,
+      31
+    ],
+    "storeys": [
+      3,
+      5
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "An archival study of 18th- and 19th-century Russian planning records model frontages and closed perimeter yards in St Petersburg and their distribution to other imperial cities. This form represents urban rental stock in the regional analogues. Lot ranges and colors are model values. https://journal-hc.ru/index.php/en/journals/2023-en/all-articles-in-2023/reglamentation-of-urban-planning-activities-in-st-petersburg-in-the-18th-19th-centuries-and-its-technical-consequences"
+  },
+  {
+    "id": "imperial_russian_provincial_yard",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.3,
+    "wall": [
+      0.66,
+      0.55,
+      0.42
+    ],
+    "tile": [
+      0.28,
+      0.34,
+      0.32
+    ],
+    "frontage_m": [
+      7,
+      13
+    ],
+    "depth_m": [
+      12,
+      26
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "The Russian imperial planning archive study records standardized land division and frontages extending from major centers to provincial cities. The corresponding lower-rise street-and-yard lot is a regional model for Kazan, Tula and Saratov. Lot ranges and colors are model values. https://journal-hc.ru/index.php/en/journals/2023-en/all-articles-in-2023/reglamentation-of-urban-planning-activities-in-st-petersburg-in-the-18th-19th-centuries-and-its-technical-consequences"
+  },
+  {
+    "id": "black_sea_neoclassical_court",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.3,
+    "wall": [
+      0.77,
+      0.69,
+      0.52
+    ],
+    "tile": [
+      0.37,
+      0.29,
+      0.24
+    ],
+    "frontage_m": [
+      7.5,
+      15.5
+    ],
+    "depth_m": [
+      14,
+      28
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.8
+    ],
+    "basis": "Odesa’s World Heritage documentation records a dense, two- to four-storey late-18th- and 19th-century street fabric of tenements and trade premises. The same lot form serves as a regional analogue in the southern imperial cities. Lot ranges and colors are model values. https://whc.unesco.org/en/list/1703"
+  },
+  {
+    "id": "portuguese_stone_row",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.32,
+    "wall": [
+      0.71,
+      0.61,
+      0.47
+    ],
+    "tile": [
+      0.58,
+      0.32,
+      0.23
+    ],
+    "frontage_m": [
+      5.3,
+      9.2
+    ],
+    "depth_m": [
+      15,
+      27
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "Lisbon’s heritage nomination records masonry ground floors, framed upper floors and shops in Pombaline streets. The Porto municipal 1892 plan records dense, narrow urban parcels. The two city forms share modeled lot ranges and tile colors. https://whc.unesco.org/en/tentativelists/6226/ https://www.cm-porto.pt/cartas-historicas-interativas-do-porto/cartas-historicas-interativas-do-porto"
+  },
+  {
+    "id": "iberian_plastered_patio",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.28,
+    "wall": [
+      0.82,
+      0.74,
+      0.59
+    ],
+    "tile": [
+      0.57,
+      0.32,
+      0.23
+    ],
+    "frontage_m": [
+      6.8,
+      12.7
+    ],
+    "depth_m": [
+      14,
+      26
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.4
+    ],
+    "basis": "Madrid’s municipal museum documents historical courtyard tenements in its photographic record. Andalusia’s heritage inventory documents Seville corrales with shared courts behind street fronts. Cádiz, Málaga and Murcia use these vernacular courtyard forms as regional analogues. Lot ranges and colors are model values. https://www.madrid.es/UnidadWeb/Contenidos/Publicaciones/TemaCulturaYOcio/MadridAntiguo/MH_ImagenesMadridBaja.pdf https://www.juntadeandalucia.es/boja/2003/138/42"
+  },
+  {
+    "id": "rhone_stone_workshop_court",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.21,
+    "wall": [
+      0.66,
+      0.6,
+      0.51
+    ],
+    "tile": [
+      0.37,
+      0.28,
+      0.24
+    ],
+    "frontage_m": [
+      7.2,
+      13
+    ],
+    "depth_m": [
+      15,
+      27
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "The French architectural inventory records 127 historical Saint-Étienne housing blocks with street alignment, interior courts and workshops set behind street fronts. Lyon uses this nearby Rhône district analogue. Lot ranges and colors are model values. https://pop.culture.gouv.fr/notice/merimee/IA42000240"
+  },
+  {
+    "id": "atlantic_french_stone_row",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.24,
+    "wall": [
+      0.74,
+      0.67,
+      0.54
+    ],
+    "tile": [
+      0.33,
+      0.31,
+      0.28
+    ],
+    "frontage_m": [
+      5.7,
+      10.4
+    ],
+    "depth_m": [
+      13,
+      27
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.8
+    ],
+    "basis": "A French western municipal inventory documents narrow deep rows with rear courts and slate or pantile roofs. The French heritage inventory retains Bordeaux’s historical limestone row-house examples. The form models Nantes, Bordeaux and Toulouse with generalized lot ranges and colors. https://pop.culture.gouv.fr/notice/merimee/IA85000518 https://pop.culture.gouv.fr/notice/merimee/PA00083453"
+  },
+  {
+    "id": "south_italian_masonry_court",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.24,
+    "wall": [
+      0.8,
+      0.69,
+      0.51
+    ],
+    "tile": [
+      0.51,
+      0.29,
+      0.22
+    ],
+    "frontage_m": [
+      6.2,
+      12.6
+    ],
+    "depth_m": [
+      13,
+      24
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.6
+    ],
+    "basis": "Naples’s heritage listing documents tufa masonry and the dense street fabric of the Spanish Quarter. This supplies a southern Italian urban analogue for Palermo, Catania and Messina. Lot ranges and colors are model values. https://whc.unesco.org/en/list/726"
+  },
+  {
+    "id": "north_italian_railing_court",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.31,
+    "wall": [
+      0.78,
+      0.67,
+      0.51
+    ],
+    "tile": [
+      0.58,
+      0.32,
+      0.25
+    ],
+    "frontage_m": [
+      7.8,
+      15.7
+    ],
+    "depth_m": [
+      16,
+      30
+    ],
+    "storeys": [
+      3,
+      5
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "Lombardy’s heritage inventory records collective courtyard housing with access galleries in Milan, including 19th-century examples. The street-front and rear-court type supplies a north Italian analogue for Turin, Florence and Genoa. Lot ranges and colors are model values. https://beniabbandonati.cultura.gov.it/beni/casa-reina/ https://www.lombardiabeniculturali.it/ricerca/?current=7&q=casa+di+ringhiera"
+  },
+  {
+    "id": "bologna_arcaded_row",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": true,
+    "eave": 0.33,
+    "wall": [
+      0.76,
+      0.49,
+      0.36
+    ],
+    "tile": [
+      0.53,
+      0.28,
+      0.23
+    ],
+    "frontage_m": [
+      6.8,
+      12.2
+    ],
+    "depth_m": [
+      14,
+      26
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.4
+    ],
+    "basis": "Bologna’s heritage nomination documents late-19th-century workers’ housing and porticoes on ordinary buildings. The model uses a tiled roof, continuous ground-floor arcade and rear yards with generalized lot ranges and colors. https://whc.unesco.org/document/185391"
+  },
+  {
+    "id": "montreal_brick_duplex",
+    "roof": "flat",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.17,
+    "wall": [
+      0.59,
+      0.34,
+      0.25
+    ],
+    "tile": [
+      0.24,
+      0.27,
+      0.27
+    ],
+    "frontage_m": [
+      5.5,
+      8.5
+    ],
+    "depth_m": [
+      12,
+      22
+    ],
+    "storeys": [
+      2,
+      2
+    ],
+    "setback_m": [
+      0.5,
+      2.5
+    ],
+    "basis": "Montréal’s archives and municipal morphology survey document the late-19th-century two-storey brick duplex and its construction peak in 1885–1891. Lot ranges and colors are model values. https://www2.ville.montreal.qc.ca/archives/500ans/portail_archives_en/rep_chapitre7/chapitre7-1.html https://www.ville.montreal.qc.ca/pls/portal/docs/PAGE/PES_PUBLICATIONS_FR/PUBLICATIONS/_TUDE_TYPOMORPHOLOGIQUE.PDF"
+  },
+  {
+    "id": "great_lakes_worker_cottage",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.38,
+    "wall": [
+      0.67,
+      0.51,
+      0.37
+    ],
+    "tile": [
+      0.35,
+      0.31,
+      0.27
+    ],
+    "frontage_m": [
+      5.4,
+      9.2
+    ],
+    "depth_m": [
+      10,
+      20
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      1.5,
+      4.7
+    ],
+    "basis": "The National Park Service Pullman resource study records narrow framed worker cottages in the industrial Great Lakes and Midwestern city neighborhoods circa 1870–1920. The model represents the cottage stock with generalized ranges and colors. https://www.nps.gov/pull/learn/management/upload/Pullman_HRS_Access3-2-258-345_508.pdf"
+  },
+  {
+    "id": "plains_town_frame_house",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.46,
+    "wall": [
+      0.73,
+      0.62,
+      0.48
+    ],
+    "tile": [
+      0.37,
+      0.32,
+      0.28
+    ],
+    "frontage_m": [
+      7.1,
+      11.8
+    ],
+    "depth_m": [
+      12,
+      23
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      2.2,
+      5.2
+    ],
+    "basis": "A National Register field inventory of a Denver neighborhood documents small houses on gridded lots in late-19th-century expansion districts. Nearby Plains and Missouri Valley cities use the setback cottage as a regional analogue. Lot ranges and colors are model values. https://npgallery.nps.gov/GetAsset/d87cffc7-cfd9-4756-b172-352a57cc9c8c/"
+  },
+  {
+    "id": "mississippi_shotgun_row",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.46,
+    "wall": [
+      0.76,
+      0.66,
+      0.5
+    ],
+    "tile": [
+      0.39,
+      0.31,
+      0.25
+    ],
+    "frontage_m": [
+      3.8,
+      6.2
+    ],
+    "depth_m": [
+      15,
+      26
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0.8,
+      3.5
+    ],
+    "basis": "The National Register survey documents narrow, predominantly single-storey shotgun dwellings, street-facing gables and eaves in the New Orleans housing fabric. Memphis uses that documented lower Mississippi regional form. Lot ranges and colors are model values. https://npgallery.nps.gov/GetAsset/957fd19c-4286-4e78-91f7-0070dda72b53/ https://www.nps.gov/locations/lowermsdeltaregion/history-and-culture-of-the-mississippi-delta-region.htm"
+  },
+  {
+    "id": "rio_de_la_plata_casa_chorizo",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.25,
+    "wall": [
+      0.82,
+      0.69,
+      0.54
+    ],
+    "tile": [
+      0.51,
+      0.3,
+      0.24
+    ],
+    "frontage_m": [
+      7.6,
+      10.5
+    ],
+    "depth_m": [
+      17,
+      32
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "CONICET historical housing research documents Buenos Aires houses from about 1870 on narrow plots, with rooms opening onto successive side patios. Montevideo’s municipal survey records the analogous plastered brick street wall and narrow lot. Rosario uses the regional domestic type. Lot ranges and colors are model values. https://ri.conicet.gov.ar/bitstream/handle/11336/15675/CONICET_Digital_Nro.19162.pdf?isAllowed=y&sequence=1 https://montevideo.gub.uy/sites/default/files/2025-02/300A-Fasc%C3%ADculo07-2024-11-28.pdf"
+  },
+  {
+    "id": "hispanic_latin_american_patio",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.3,
+    "wall": [
+      0.83,
+      0.7,
+      0.51
+    ],
+    "tile": [
+      0.57,
+      0.3,
+      0.21
+    ],
+    "frontage_m": [
+      7.3,
+      14.5
+    ],
+    "depth_m": [
+      13,
+      27
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.6
+    ],
+    "basis": "The Havana and Lima heritage assessments record private courts and galleries in masonry houses and their continuity into the 19th-century urban fabric. The two cities share a modeled inward-facing courtyard type. Lot ranges and colors are model values. https://whc.unesco.org/en/list/204/ https://whc.unesco.org/en/list/500/"
+  },
+  {
+    "id": "minnan_red_brick_court",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.51,
+    "wall": [
+      0.66,
+      0.32,
+      0.25
+    ],
+    "tile": [
+      0.35,
+      0.26,
+      0.22
+    ],
+    "frontage_m": [
+      6.5,
+      12.4
+    ],
+    "depth_m": [
+      10,
+      23
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0.3,
+      1.5
+    ],
+    "basis": "Fujian government documentation records the southern Fujian red-brick courtyard house and double-sloped roofs. Xiamen uses this regional domestic form. Modest ridge forms, lot ranges and colors are model values. https://www.fujian.gov.cn/zwgk/ztzl/gjcjgxgg/px/202405/t20240507_6444607.htm"
+  },
+  {
+    "id": "java_limasan_compound",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.56,
+    "wall": [
+      0.66,
+      0.5,
+      0.34
+    ],
+    "tile": [
+      0.46,
+      0.29,
+      0.22
+    ],
+    "frontage_m": [
+      6.4,
+      12.8
+    ],
+    "depth_m": [
+      10,
+      22
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      1,
+      3.8
+    ],
+    "basis": "Indonesian cultural research records urban Central Java timber compounds and the joglo, limasan and kampung forms in Surakarta through the 19th century. The modeled hip roof is a modest limasan analogue. Lot ranges and colors are model values. https://repositori.kemendikdasmen.go.id/29304/1/POLA%20PEMUKIMAN%20TRADISIONAL%20DAERAH%20PERKOTAAN%20KAWASAN%20TENGAH%20JAWA%20TENGAH.pdf https://garuda.kemdiktisaintek.go.id/documents/detail/6217940"
+  },
+  {
+    "id": "cairene_brick_court",
+    "roof": "flat",
+    "work_roof": "flat",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.14,
+    "wall": [
+      0.76,
+      0.64,
+      0.46
+    ],
+    "tile": [
+      0.64,
+      0.52,
+      0.39
+    ],
+    "frontage_m": [
+      6.3,
+      13.5
+    ],
+    "depth_m": [
+      12,
+      25
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "The Historic Cairo conservation documentation records inward-facing court houses, domestic terraces and the late-19th-century shift toward rented flats. The model retains the historical court form with generalized lot ranges and colors. https://whc.unesco.org/document/120189"
+  },
+  {
+    "id": "seoul_joseon_hanok",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.61,
+    "wall": [
+      0.73,
+      0.62,
+      0.46
+    ],
+    "tile": [
+      0.28,
+      0.28,
+      0.26
+    ],
+    "frontage_m": [
+      6.8,
+      12.4
+    ],
+    "depth_m": [
+      10,
+      19
+    ],
+    "storeys": [
+      1,
+      1
+    ],
+    "setback_m": [
+      0.7,
+      2.2
+    ],
+    "basis": "Seoul’s heritage survey distinguishes late Joseon timber, tiled roofs and court dwellings from the urbanized hanok subdivisions of the 1920s and 1930s. The traditional form informs this model with generalized ranges and colors. https://english.seoul.go.kr/service/amusement/traditional-culture/hanok-village-walking-tour-map/ https://english.seoul.go.kr/wp-content/themes/seoul-e/assets/images/hanok/img/hanok-map-1-eng.pdf"
+  },
+  {
+    "id": "gansu_qing_courtyard",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.39,
+    "wall": [
+      0.71,
+      0.57,
+      0.4
+    ],
+    "tile": [
+      0.36,
+      0.33,
+      0.28
+    ],
+    "frontage_m": [
+      7.4,
+      14.8
+    ],
+    "depth_m": [
+      14,
+      26
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0.5,
+      2
+    ],
+    "basis": "The Jingyuan government inventory documents an extant Qing siheyuan in Gansu. The regional form is an analogue for Lanzhou lots and uses generalized ranges and colors. https://www.jingyuan.gov.cn/zjjy/rwjy/wwgj/art/2023/art_f7fbda22ec6e447da80a4f1e4fdc1f23.html"
+  },
+  {
+    "id": "west_sichuan_timber_court",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.65,
+    "wall": [
+      0.67,
+      0.57,
+      0.43
+    ],
+    "tile": [
+      0.3,
+      0.3,
+      0.27
+    ],
+    "frontage_m": [
+      6.7,
+      12.7
+    ],
+    "depth_m": [
+      11,
+      24
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0.3,
+      1.2
+    ],
+    "basis": "Chinese regional vernacular heritage surveys describe Chengdu’s western Sichuan courtyard houses and late-Qing courtyard configurations. The model uses deep timber eaves and generalized lot ranges and colors. https://whly.gd.gov.cn/uploads/files/2016/0111/1452499266990332.pdf https://jst.sc.gov.cn/scjst/c101430/2024/7/18/c9405e122e924f84a8e5f91bc1f0a36b/files/%E5%9B%9B%E5%B7%9D%E7%9C%81%E5%9F%8E%E5%B8%82%E6%9B%B4%E6%96%B0%E5%B7%A5%E4%BD%9C%E6%8C%87%E5%BC%95%EF%BC%88%E5%9B%BE%E6%96%87%E8%A7%A3%E8%AF%BB%EF%BC%89.pdf"
+  },
+  {
+    "id": "provence_rendered_tile_row",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.27,
+    "wall": [
+      0.79,
+      0.69,
+      0.52
+    ],
+    "tile": [
+      0.55,
+      0.32,
+      0.24
+    ],
+    "frontage_m": [
+      5.4,
+      10.6
+    ],
+    "depth_m": [
+      12,
+      23
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "The French regional architectural survey documents aligned Provençal street houses in rendered limestone, with sloping roofs covered in hollow clay tiles. Nice, Toulon and Marseille use this regional analogue. Lot ranges and colors are model values. https://pop.culture.gouv.fr/notice/merimee/IA26000276"
+  },
+  {
+    "id": "norman_champenois_urban_row",
+    "roof": "mansard",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.21,
+    "wall": [
+      0.73,
+      0.67,
+      0.57
+    ],
+    "tile": [
+      0.27,
+      0.28,
+      0.29
+    ],
+    "frontage_m": [
+      5.3,
+      10.6
+    ],
+    "depth_m": [
+      14,
+      26
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "The French field inventories record Second Empire Norman brick and limestone walls, slate or tile roofs and a wider western tradition of deep housing parcels with rear courts. Nancy, Reims, Rouen and Le Havre use regional urban analogues with generalized lot ranges and colors. https://pop.culture.gouv.fr/notice/merimee/IA14005560 https://pop.culture.gouv.fr/notice/merimee/IA85000518"
+  },
+  {
+    "id": "tbilisi_balcony_court",
+    "roof": "gable",
+    "work_roof": "hip",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.44,
+    "wall": [
+      0.67,
+      0.49,
+      0.34
+    ],
+    "tile": [
+      0.45,
+      0.3,
+      0.26
+    ],
+    "frontage_m": [
+      7.1,
+      12.4
+    ],
+    "depth_m": [
+      12,
+      24
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.8
+    ],
+    "basis": "Tbilisi’s heritage assessment records 19th-century timber balconies, brick and earthen structures, and enclosed and open courts connecting ordinary residential spaces. Lot ranges and colors are model values. https://whc.unesco.org/document/1295"
+  },
+  {
+    "id": "bucharest_low_urban_house",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.32,
+    "wall": [
+      0.77,
+      0.67,
+      0.54
+    ],
+    "tile": [
+      0.41,
+      0.33,
+      0.28
+    ],
+    "frontage_m": [
+      7,
+      14.5
+    ],
+    "depth_m": [
+      12,
+      24
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0.3,
+      2.2
+    ],
+    "basis": "The Museum of Bucharest documents that low dwellings dominated the late 19th-century building count even as two- and three-storey stock increased. Its historical housing accounts inform this modeled street-and-yard type. Lot ranges and colors are model values. https://bmim.muzeulbucurestiului.ro/fisiere/07-Bucuresti-Materiale-de-Istorie-si-Muzeografie-VII-1969_082.pdf https://muzeulbucurestiului.ro/despre-interioare-de-case-boieresti-la-inceputul-epocii-moderne/"
+  },
+  {
+    "id": "ottoman_timber_street",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.47,
+    "wall": [
+      0.61,
+      0.47,
+      0.33
+    ],
+    "tile": [
+      0.48,
+      0.3,
+      0.24
+    ],
+    "frontage_m": [
+      6.3,
+      11.6
+    ],
+    "depth_m": [
+      10,
+      22
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Istanbul’s Zeyrek conservation work records traditional timber houses. Turkey’s Beypazarı nomination documents the relationship of 19th-century Ottoman house neighborhoods, roofed street fronts and market centers. This is also a regional urban analogue for Salonika. Lot ranges and colors are model values. https://whc.unesco.org/en/activities/782 https://whc.unesco.org/en/tentativelists/6469"
+  },
+  {
+    "id": "izmir_cortijo_row",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.34,
+    "wall": [
+      0.79,
+      0.69,
+      0.53
+    ],
+    "tile": [
+      0.52,
+      0.31,
+      0.23
+    ],
+    "frontage_m": [
+      6.6,
+      12.7
+    ],
+    "depth_m": [
+      12,
+      25
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "İzmir’s historical port nomination documents shared-court cortijo houses alongside the cosmopolitan 19th-century market and domestic fabric. This model uses the documented residential form with generalized ranges and colors. https://whc.unesco.org/en/tentativelists/6471/"
+  },
+  {
+    "id": "ohio_valley_brick_row",
+    "roof": "flat",
+    "work_roof": "sawtooth",
+    "court": "rear",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.24,
+    "wall": [
+      0.59,
+      0.32,
+      0.26
+    ],
+    "tile": [
+      0.26,
+      0.28,
+      0.27
+    ],
+    "frontage_m": [
+      4.9,
+      8.6
+    ],
+    "depth_m": [
+      12,
+      24
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0.2,
+      2
+    ],
+    "basis": "National Register field inventories record two- and three-level brick housing in St. Louis and Louisville, with masonry residential traditions in the Pittsburgh area. This river-city analogue models narrow street-facing houses in Cincinnati, Pittsburgh and Allegheny as well. Lot ranges and colors are model values. https://npgallery.nps.gov/pdfhost/docs/NRHP/Text/64500914.pdf https://npgallery.nps.gov/GetAsset/ec374f14-a0b2-4221-b2c7-0c38cdf20adc https://npgallery.nps.gov/pdfhost/docs/NRHP/Text/64500541.pdf"
+  },
+  {
+    "id": "central_mexican_vecindad_court",
+    "roof": "flat",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.14,
+    "wall": [
+      0.7,
+      0.58,
+      0.48
+    ],
+    "tile": [
+      0.56,
+      0.49,
+      0.41
+    ],
+    "frontage_m": [
+      8.6,
+      15.4
+    ],
+    "depth_m": [
+      16,
+      31
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.4
+    ],
+    "basis": "INAH architectural archaeology records the late-19th-century adaptation of earlier courtyard housing into multifamily rentals in Mexico City. Guadalajara uses the regional patio-lot analogue. Lot ranges and colors are model values. https://revistas.inah.gob.mx/index.php/intervencion/article/download/22055/23478?inline=1"
+  },
+  {
+    "id": "andean_urban_patio",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.23,
+    "wall": [
+      0.78,
+      0.68,
+      0.52
+    ],
+    "tile": [
+      0.52,
+      0.3,
+      0.23
+    ],
+    "frontage_m": [
+      6.4,
+      12.8
+    ],
+    "depth_m": [
+      13,
+      27
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      0.6
+    ],
+    "basis": "Bogotá’s heritage field inventory records late-19th-century republican façades and recurring rear patios within the older town fabric. Santiago’s Chilean public conservation record documents the corresponding adobe-and-brick patio tradition. Lot ranges and colors are model values. https://sisbic.idpc.gov.co/inmueble/1559 https://www.subdere.gov.cl/sites/default/files/documentos/libro_puesta_en_valor_del_patrimonio_ii.pdf"
+  },
+  {
+    "id": "deccan_wada_court",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.48,
+    "wall": [
+      0.69,
+      0.52,
+      0.36
+    ],
+    "tile": [
+      0.48,
+      0.28,
+      0.2
+    ],
+    "frontage_m": [
+      7,
+      13.8
+    ],
+    "depth_m": [
+      13,
+      28
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.7
+    ],
+    "basis": "Measured architectural research on the Maharashtra wada records timber-framed courtyard houses across five Deccan regions. Pune and Nagpur use this form; Hyderabad uses the adjacent Deccan courtyard analogue. Lot ranges and colors are model values. https://orca.cardiff.ac.uk/id/eprint/55688/"
+  },
+  {
+    "id": "bombay_worker_chawl",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "passage",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.29,
+    "wall": [
+      0.66,
+      0.5,
+      0.35
+    ],
+    "tile": [
+      0.35,
+      0.28,
+      0.24
+    ],
+    "frontage_m": [
+      9,
+      17.5
+    ],
+    "depth_m": [
+      17,
+      31
+    ],
+    "storeys": [
+      3,
+      5
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "Bombay’s 1897 sanitary report documents chawls. A conservation survey of C Ward records the close-knit, multilevel housing fabric of late-19th-century Bombay. Narrow galleries and court access inform the modeled compound. Lot ranges and colors are model values. https://pmc.ncbi.nlm.nih.gov/articles/PMC5148496/ https://www.mmrhcs.org.in/images/documents/projects/precinct-studies/delineation-reconnaissance-survey/report-2.pdf"
+  },
+  {
+    "id": "kashmiri_timber_masonry_row",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.55,
+    "wall": [
+      0.63,
+      0.45,
+      0.34
+    ],
+    "tile": [
+      0.39,
+      0.31,
+      0.26
+    ],
+    "frontage_m": [
+      5.5,
+      10.5
+    ],
+    "depth_m": [
+      10,
+      22
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0.2,
+      1
+    ],
+    "basis": "Surveyed Srinagar streets and domestic buildings document taq and dhajji timber-and-masonry traditions, including timber bracing and brick infill. The model uses generalized wall colors, roof and lot ranges. https://dspace.mit.edu/entities/publication/ee8b60ba-1a38-4e29-8a18-2637561ae65b https://jkhudd.gov.in/pdfs/Master-Plan-2035-ReportFinal.pdf"
+  },
+  {
+    "id": "punjab_ganges_haveli",
+    "roof": "flat",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.18,
+    "wall": [
+      0.68,
+      0.47,
+      0.31
+    ],
+    "tile": [
+      0.58,
+      0.47,
+      0.36
+    ],
+    "frontage_m": [
+      6,
+      12.7
+    ],
+    "depth_m": [
+      12,
+      25
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "Measured conservation research from Lahore documents brick-and-plaster haveli fronts and close-grained courtyard sites. IGNCA documents the Varanasi domestic fabric, providing a second north Indian reference for this court-house model. Lot ranges and colors are model values. https://fileserver-az.core.ac.uk/download/219378422.pdf https://ignca.gov.in/Asi_data/76145.pdf"
+  },
+  {
+    "id": "karachi_limestone_bazaar_row",
+    "roof": "flat",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.19,
+    "wall": [
+      0.75,
+      0.62,
+      0.43
+    ],
+    "tile": [
+      0.61,
+      0.51,
+      0.36
+    ],
+    "frontage_m": [
+      5.2,
+      10.5
+    ],
+    "depth_m": [
+      12,
+      24
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "Field surveys of Karachi’s historical quarters document 19th-century market streets and the combination of regional and British-era masonry architecture. The model uses a restrained limestone-colored street wall and rear service space. Lot ranges and colors are model values. https://doi.org/10.3390/HERITAGE6030169 https://arifhasan.org/articles/a-changing-cityscape"
+  },
+  {
+    "id": "colombo_pettah_shophouse",
+    "roof": "gable",
+    "work_roof": "hip",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.43,
+    "wall": [
+      0.82,
+      0.71,
+      0.53
+    ],
+    "tile": [
+      0.53,
+      0.31,
+      0.23
+    ],
+    "frontage_m": [
+      4.7,
+      8.5
+    ],
+    "depth_m": [
+      13,
+      25
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.6
+    ],
+    "basis": "A field study of Colombo’s Keyser Street traces Pettah’s block formation and the transformation of its residential and commercial building types. The model keeps a compact street-front and narrow rear-service lot. Lot ranges and colors are model values. https://www.jstage.jst.go.jp/article/aija/72/613/72_KJ00004557288/_article/-char/en"
+  },
+  {
+    "id": "bengal_brick_court",
+    "roof": "flat",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.18,
+    "wall": [
+      0.78,
+      0.65,
+      0.52
+    ],
+    "tile": [
+      0.57,
+      0.47,
+      0.38
+    ],
+    "frontage_m": [
+      6.8,
+      13.4
+    ],
+    "depth_m": [
+      13,
+      27
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.8
+    ],
+    "basis": "A built-heritage survey of Chitpur in Calcutta documents the old-town domestic fabric. Howrah uses the Hooghly urban analogue and Patna uses it as a lower-Ganges regional model in its historic bazaar fabric. Lot ranges and colors are model values. https://www.tandfonline.com/doi/abs/10.1080/02513625.2012.702987 https://publishing.cdlib.org/ucpressebooks/public/book/bazaar-india-markets-society-and-the-colonial-state-in-bihar.html"
+  },
+  {
+    "id": "brazilian_stucco_sobrado",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.29,
+    "wall": [
+      0.83,
+      0.67,
+      0.47
+    ],
+    "tile": [
+      0.55,
+      0.32,
+      0.23
+    ],
+    "frontage_m": [
+      4.8,
+      8.8
+    ],
+    "depth_m": [
+      14,
+      27
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "IPHAN’s historical building atlas documents the urban sobrado stock, including 19th-century Recife examples. Salvador’s inventory records rendered street houses and continuity of Portuguese urban fabric. São Paulo uses the regional urban-house analogue. Lot ranges and colors are model values. https://portal.iphan.gov.br/uploads/publicacao/ColObrRef_AtlasMonumentosHistoricosArtisticosBrasil.pdf https://whc.unesco.org/en/list/309/"
+  },
+  {
+    "id": "valencian_masonry_coastal_row",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.36,
+    "wall": [
+      0.81,
+      0.7,
+      0.55
+    ],
+    "tile": [
+      0.55,
+      0.31,
+      0.24
+    ],
+    "frontage_m": [
+      4.6,
+      8.8
+    ],
+    "depth_m": [
+      13,
+      25
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "The Valencia municipal survey documents masonry and brick houses erected in Cabanyal in the 19th century, with symmetrical street façades and domestic or storage uses on the ground floor. Lot ranges and colors are model values. https://cultural.valencia.es/wp-content/uploads/2023/06/Rehabilitando-El-Cabanyal.pdf"
+  },
+  {
+    "id": "swiss_urban_masonry_row",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.29,
+    "wall": [
+      0.71,
+      0.63,
+      0.53
+    ],
+    "tile": [
+      0.36,
+      0.3,
+      0.26
+    ],
+    "frontage_m": [
+      6.8,
+      13.3
+    ],
+    "depth_m": [
+      14,
+      27
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0.2,
+      1.8
+    ],
+    "basis": "Zürich’s preservation inventory documents nineteenth-century Baumeisterhäuser, with Basel block evolution recorded by ETH’s built-fabric study. Geneva uses this regional urban-row analogue. Lot ranges and colors are model values. https://www.stadt-zuerich.ch/content/dam/web/de/planen-bauen/bauvorschriften-und-planerische-grundlagen/dokumente/denkmalpflege/inventarergaenzungen/inventarergaenzung-baumeisterhaeuser.pdf https://www.archive.arch.ethz.ch/studio-basel/assets/files/files/Energy/ETH_Energy_HS12_04_Gundeldingen.pdf"
+  },
+  {
+    "id": "athens_low_neoclassical_house",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.24,
+    "wall": [
+      0.84,
+      0.73,
+      0.55
+    ],
+    "tile": [
+      0.52,
+      0.33,
+      0.26
+    ],
+    "frontage_m": [
+      6.5,
+      12.5
+    ],
+    "depth_m": [
+      10,
+      23
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Greece’s research foundation documents the 19th-century growth of Athens and the local adaptation of neoclassical architecture. Plaka housing research documents its vernacular domestic use. Lot ranges and colors are model values. https://archaeologia.eie.gr/archaeologia/en/chapter_more_9.html https://www.researchgate.net/publication/357626132_Local_Performance_in_the_Construction_of_National_Identity_Plaka_District_of_Athens_during_the_Nineteenth_Century"
+  },
+  {
+    "id": "roman_masonry_rental_block",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.28,
+    "wall": [
+      0.78,
+      0.62,
+      0.46
+    ],
+    "tile": [
+      0.52,
+      0.3,
+      0.23
+    ],
+    "frontage_m": [
+      9,
+      16.2
+    ],
+    "depth_m": [
+      15,
+      30
+    ],
+    "storeys": [
+      3,
+      5
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "Sapienza’s study documents late-19th-century Roman masonry rental housing and its building types. The model uses a street-aligned urban rental block with closed court. Lot ranges and colors are model values. https://research.uniroma1.it/en/pubblicazioni/27387 https://romacentocinquanta.it/wp/percorso/testaccio/"
+  },
+  {
+    "id": "beirut_red_tile_house",
+    "roof": "hip",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.37,
+    "wall": [
+      0.77,
+      0.65,
+      0.5
+    ],
+    "tile": [
+      0.57,
+      0.29,
+      0.21
+    ],
+    "frontage_m": [
+      7,
+      12.5
+    ],
+    "depth_m": [
+      11,
+      22
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0.4,
+      1.9
+    ],
+    "basis": "The Beirut Heritage Initiative’s measured 1860–1925 restoration manual documents red-tiled hipped and gabled roofs and the development of the central-hall dwelling. The model uses the compact roofed massing and leaves room along the side of the house. Lot ranges and colors are model values. https://beirutheritageinitiative.com/wp-content/uploads/2021/09/HOUSES-OF-BEIRUT-1860-1925-Restoration-manual.pdf"
+  },
+  {
+    "id": "iranian_qajar_brick_court",
+    "roof": "flat",
+    "work_roof": "flat",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.14,
+    "wall": [
+      0.73,
+      0.55,
+      0.36
+    ],
+    "tile": [
+      0.64,
+      0.49,
+      0.34
+    ],
+    "frontage_m": [
+      7.4,
+      14.8
+    ],
+    "depth_m": [
+      13,
+      29
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "A typological survey of 52 Tabriz houses documents historical Qajar spaces and courtyards. Independent research on Qajar Tehran examines the spatial hierarchy of the regional domestic type. Lot ranges and colors are model values. https://www.witpress.com/Secure/elibrary/papers/STR11/STR11008FU1.pdf https://www.isau.ir/?_action=article&_kw=Qajar&kw=634&lang=en"
+  },
+  {
+    "id": "mesopotamian_brick_court",
+    "roof": "flat",
+    "work_roof": "flat",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.13,
+    "wall": [
+      0.69,
+      0.51,
+      0.34
+    ],
+    "tile": [
+      0.53,
+      0.41,
+      0.31
+    ],
+    "frontage_m": [
+      5.8,
+      12.2
+    ],
+    "depth_m": [
+      12,
+      25
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "Archival reconstruction of 18th- and 19th-century Baghdad describes the city’s traditional housing fabric. Iraqi measured research on shanasheel houses records the regional brick-and-timber courtyard structures. Lot ranges and colors are model values. https://citeseerx.ist.psu.edu/document?doi=042976ab4f8cf78dbfc5e18e3235bb3184c277f5&repid=rep1&type=pdf https://iasj.mohesr.gov.iq/journals/uploads/2025/02/01/ff9292100f2762f2338d91d0ef76435d.pdf"
+  },
+  {
+    "id": "yoruba_earthen_compound",
+    "roof": "gable",
+    "work_roof": "hip",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.61,
+    "wall": [
+      0.67,
+      0.46,
+      0.3
+    ],
+    "tile": [
+      0.44,
+      0.33,
+      0.22
+    ],
+    "frontage_m": [
+      8.4,
+      16
+    ],
+    "depth_m": [
+      12,
+      25
+    ],
+    "storeys": [
+      1,
+      1
+    ],
+    "setback_m": [
+      0.3,
+      1
+    ],
+    "basis": "Ibadan field research records Yoruba compounds with internal courts, covered verandas and earth-walled dwelling ranges. The compound is also a regional domestic analogue for Abeokuta. Lot ranges and colors are model values. https://eprints.soas.ac.uk/33656/1/11010417.pdf"
+  },
+  {
+    "id": "highveld_mining_cottage",
+    "roof": "gable",
+    "work_roof": "sawtooth",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.44,
+    "wall": [
+      0.64,
+      0.57,
+      0.47
+    ],
+    "tile": [
+      0.37,
+      0.37,
+      0.34
+    ],
+    "frontage_m": [
+      5.8,
+      9.8
+    ],
+    "depth_m": [
+      10,
+      19
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      1,
+      3.4
+    ],
+    "basis": "A Johannesburg historical impact assessment documents late-19th-century mining settlement housing and early corrugated structures, corroborated by the city’s 1889 photographic record. Lot ranges and colors are model values. https://www.theheritageportal.co.za/sites/default/files/notice%20attachments/HIA%20%26%20CMP_Turffontein%20Precinct_Vol2.pdf https://www.theheritageportal.co.za/article/what-did-johannesburg-look-1889"
+  },
+  {
+    "id": "bangkok_rattanakosin_shophouse",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.36,
+    "wall": [
+      0.81,
+      0.7,
+      0.53
+    ],
+    "tile": [
+      0.52,
+      0.32,
+      0.28
+    ],
+    "frontage_m": [
+      4.4,
+      7.8
+    ],
+    "depth_m": [
+      14,
+      25
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.6
+    ],
+    "basis": "A measured shophouse typology survey of Rattanakosin identifies the formation of Bangkok’s shophouse rows in the 19th century. Narrow street fronts and deep rear work areas inform the modeled form. Lot ranges and colors are model values. https://www.jstage.jst.go.jp/article/aija/69/577/69_KJ00004227044/_article/-char/en"
+  },
+  {
+    "id": "saigon_cholon_shophouse",
+    "roof": "gable",
+    "work_roof": "hip",
+    "court": "passage",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.36,
+    "wall": [
+      0.8,
+      0.67,
+      0.48
+    ],
+    "tile": [
+      0.57,
+      0.33,
+      0.25
+    ],
+    "frontage_m": [
+      4.1,
+      7.5
+    ],
+    "depth_m": [
+      15,
+      29
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.4
+    ],
+    "basis": "Field research on Saigon–Cholon’s alleyways documents adaptation of southern Chinese shophouses to the late-19th-century colonial city. The model keeps narrow frontages and deep shop-house lots. Lot ranges and colors are model values. https://repositum.tuwien.at/bitstream/20.500.12708/10456/2/Tran%20Thi-To-Uyen%20Marie%20Nefeli%20-%202019%20-%20Ho%20Chi%20Minh%20Citys%20alleyways%20as%20the%20key...pdf https://journal.hcmue.edu.vn/index.php/hcmuejos/article/view/3400?lang=en_US",
+    "shop_airwell": [
+      -0.02,
+      0.24
+    ]
+  },
+  {
+    "id": "foshan_lingnan_brick_lightwell",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.55,
+    "wall": [
+      0.58,
+      0.56,
+      0.49
+    ],
+    "tile": [
+      0.3,
+      0.3,
+      0.28
+    ],
+    "frontage_m": [
+      5.1,
+      10.2
+    ],
+    "depth_m": [
+      11,
+      23
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      0.8
+    ],
+    "basis": "Foshan historical documentation records Qing-era courtyard houses in Donghuali and an 1882 group of thirteen houses with grey brick and wok-ear gables. The model uses their narrow alley and lightwell forms with generalized geometry and colors. https://www.gdwsw.gov.cn/dt/content/post_36915.html https://www.gdwsw.gov.cn/wsgdsdjy/content/post_30311.html",
+    "shop_airwell": [
+      0.06,
+      0.25
+    ]
+  },
+  {
+    "id": "middle_yangtze_court_house",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.44,
+    "wall": [
+      0.7,
+      0.65,
+      0.55
+    ],
+    "tile": [
+      0.29,
+      0.29,
+      0.27
+    ],
+    "frontage_m": [
+      5.7,
+      11.3
+    ],
+    "depth_m": [
+      12,
+      24
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.7
+    ],
+    "basis": "Changsha archaeology records a historical lightwell house and the urban survey documents continuity of street layouts through the Qing dynasty. Nanchang’s historical survey records indoor courts as a regional domestic form. The model uses small courts, generalized lot ranges and colors. https://whhlyt.hunan.gov.cn/whhlyt/news/mtjj/202301/t20230109_29178175.html https://dfz.jl.gov.cn/fzlt/201805/t20180509_5218836.html https://www.nc.gov.cn/ncszf/whtya/201911/aa1f950471794a6bb6f4d83962001fe6.shtml"
+  },
+  {
+    "id": "venetian_brick_rental_row",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "passage",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.24,
+    "wall": [
+      0.7,
+      0.49,
+      0.35
+    ],
+    "tile": [
+      0.53,
+      0.31,
+      0.24
+    ],
+    "frontage_m": [
+      5.3,
+      10.8
+    ],
+    "depth_m": [
+      12,
+      24
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.4
+    ],
+    "basis": "Venetian building archaeology documents rental houses in the enduring historic fabric. The model uses narrow street-front brick masses with a passage to shared space, generalized lot ranges and colors. https://www.persee.fr/doc/mefr_1123-9891_2008_num_120_1_10510 https://whc.unesco.org/document/142101"
+  },
+  {
+    "id": "java_pecinan_shophouse",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "passage",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.42,
+    "wall": [
+      0.71,
+      0.6,
+      0.45
+    ],
+    "tile": [
+      0.51,
+      0.29,
+      0.23
+    ],
+    "frontage_m": [
+      4.5,
+      8.6
+    ],
+    "depth_m": [
+      14,
+      27
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.7
+    ],
+    "basis": "Surabaya’s historical morphology study records the 19th-century growth of its Chinese mercantile blocks. Jakarta research identifies the historical Pancoran–Glodok town fabric as the corresponding Batavia regional setting. The kit models narrow street shops and service courts with generalized ranges and colors. https://repository.petra.ac.id/id/eprint/16237/1/Timoticin_Kwanda_The_Morphological_Framework.pdf https://repository.untar.ac.id/id/eprint/403/",
+    "shop_airwell": [
+      0.02,
+      0.22
+    ]
+  },
+  {
+    "id": "baku_absheron_masonry_court",
+    "roof": "flat",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.15,
+    "wall": [
+      0.79,
+      0.68,
+      0.48
+    ],
+    "tile": [
+      0.63,
+      0.54,
+      0.4
+    ],
+    "frontage_m": [
+      6.3,
+      13.3
+    ],
+    "depth_m": [
+      12,
+      24
+    ],
+    "storeys": [
+      2,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.7
+    ],
+    "basis": "Research on 19th-century Baku records houses and residential yards within Icherisheher and beyond it. Old-city conservation documents the historic masonry fabric and expansion. The model uses compact courts, generalized lot ranges and colors. https://dergipark.anas.az/index.php/ah/article/view/339 https://next.archnet.org/sites/1279"
+  },
+  {
+    "id": "syrian_stone_court_house",
+    "roof": "flat",
+    "work_roof": "flat",
+    "court": "enclosed",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.12,
+    "wall": [
+      0.81,
+      0.7,
+      0.53
+    ],
+    "tile": [
+      0.66,
+      0.58,
+      0.44
+    ],
+    "frontage_m": [
+      6.1,
+      13
+    ],
+    "depth_m": [
+      13,
+      28
+    ],
+    "storeys": [
+      1,
+      3
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "Aleppo’s documentation records inner stone courts and houses that evolved through the nineteenth century. Damascus building archaeology documents the inward-facing house with a bent entrance corridor. This kit abstracts the shared courtyard form with generalized ranges and colors. https://whc.unesco.org/document/222832/%26attachment%3Dinline https://archaeopresspublishing.com/ojs/index.php/ash-sharq/article/view/1758"
+  },
+  {
+    "id": "alexandria_port_rental_row",
+    "roof": "flat",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": true,
+    "arcade": false,
+    "eave": 0.17,
+    "wall": [
+      0.82,
+      0.72,
+      0.56
+    ],
+    "tile": [
+      0.63,
+      0.53,
+      0.41
+    ],
+    "frontage_m": [
+      7.7,
+      14.6
+    ],
+    "depth_m": [
+      14,
+      26
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "The architectural inventory of Alexandria records the rise of multiunit street buildings at the turn of the 20th century and documents older domestic fabric as well. The model uses rendered street fronts and rear courts with generalized lot ranges and colors. https://editionsparentheses.com/IMG/pdf/p199_alexandrie_extrait.pdf"
+  },
+  {
+    "id": "mandalay_timber_house",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.6,
+    "wall": [
+      0.65,
+      0.47,
+      0.31
+    ],
+    "tile": [
+      0.45,
+      0.33,
+      0.24
+    ],
+    "frontage_m": [
+      5.6,
+      10.7
+    ],
+    "depth_m": [
+      9,
+      19
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      1,
+      3.6
+    ],
+    "basis": "Tokyo’s cultural-property fieldwork documents traditional Burmese wood and bamboo dwellings, including Mandalay imagery and post construction. The model uses the low, gabled vernacular form with generalized lot ranges and colors. https://www.tobunken.go.jp/japanese/publication/pdf/Traditional%20Wooden%20Buildings%20in%20Myanmar.pdf https://cdn.angkordatabase.asia/libs/docs/frank-vincent-land-welephant-1874-red.pdf"
+  },
+  {
+    "id": "shengjing_northern_court",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.42,
+    "wall": [
+      0.62,
+      0.57,
+      0.48
+    ],
+    "tile": [
+      0.32,
+      0.3,
+      0.28
+    ],
+    "frontage_m": [
+      6.4,
+      12.9
+    ],
+    "depth_m": [
+      12,
+      24
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0,
+      1
+    ],
+    "basis": "Liaoning’s historical survey records the successive Qing building belts and enclosure-based urban formation of Shengjing. This low court-house model uses the northern Qing regional courtyard tradition as a domestic analogue. Lot ranges and colors are model values. https://whly.ln.gov.cn/whly/mtjj/17375AF76BD84F20B951E4577FF30547/index.shtml https://www.jingyuan.gov.cn/zjjy/rwjy/wwgj/art/2023/art_f7fbda22ec6e447da80a4f1e4fdc1f23.html"
+  },
+  {
+    "id": "guiyang_qingyan_stone_court",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "side",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.46,
+    "wall": [
+      0.62,
+      0.6,
+      0.53
+    ],
+    "tile": [
+      0.32,
+      0.31,
+      0.28
+    ],
+    "frontage_m": [
+      5.4,
+      10.3
+    ],
+    "depth_m": [
+      11,
+      22
+    ],
+    "storeys": [
+      1,
+      2
+    ],
+    "setback_m": [
+      0.3,
+      1.4
+    ],
+    "basis": "The Chinese Ministry of Culture and Tourism documents Ming–Qing tiled roofs and stone courtyard walls in Qingyan, in the Guiyang vernacular region. The kit uses a nearby stone-and-tile lot analogue. Lot ranges and colors are model values. https://sjfw.mct.gov.cn/site/dataservice/culdetails?curId=10&id=35068 https://english.guiyang.gov.cn/2019-04/17/c_355989.htm"
+  },
+  {
+    "id": "rangoon_masonry_shop_row",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.25,
+    "wall": [
+      0.73,
+      0.58,
+      0.45
+    ],
+    "tile": [
+      0.53,
+      0.31,
+      0.25
+    ],
+    "frontage_m": [
+      4.7,
+      9.3
+    ],
+    "depth_m": [
+      13,
+      27
+    ],
+    "storeys": [
+      2,
+      4
+    ],
+    "setback_m": [
+      0,
+      0.5
+    ],
+    "basis": "Rangoon historical planning research documents nineteenth-century commercial lots with brick walls and tiled roofs, while the city–JICA survey describes the resulting colonial grid. The model uses narrow masonry shops with rear service space, generalized lot ranges and colors. https://www.academia.edu/104066236/Tradition_as_an_Imposed_and_Elite_Inheritance_Yangon_s_Modern_Past https://openjicareport.jica.go.jp/pdf/12122529_02.pdf",
+    "shop_airwell": [
+      0.08,
+      0.24
+    ]
+  }
+]

@@ -1,9 +1,8 @@
 use crate::{camera::{dot,frame,geographic,Camera},landscape_cover::{CoverPack, RegionalCover, RegionalFrame, REGIONAL_BANKS, REGIONAL_SLOTS},render::write_texture_layer,terrain_detail};
 use flate2::read::ZlibDecoder;
 use serde::Deserialize;
-use std::{collections::{HashMap,HashSet},fs,io::{self,Read,Seek,SeekFrom},path::{Path,PathBuf},sync::{mpsc,Arc},time::{Duration,Instant}};
+use std::{collections::{HashMap,HashSet,VecDeque},fs,io::{self,Read,Seek,SeekFrom},path::{Path,PathBuf},sync::{mpsc,Arc,Mutex,MutexGuard},time::{Duration,Instant}};
 use winit::event_loop::EventLoopProxy;
-use wwo_map_lab::{battlefield_terrain::{BattlefieldTerrain, REGION_BOUNDS}, military_grid::MilitaryCell};
 
 pub const VERSION: &str = "worldcrs84quad-z4-v3";
 pub const PACK_VERSION: &str = "worldcrs84quad-15s-v1";
@@ -134,74 +133,60 @@ struct Level {z:u32,width:u32,height:u32,tiles:u32,bytes:u64}
 #[derive(Deserialize)]
 struct RiverTopology {file:String,reaches:u64,unresolved_downstream_ids:u64}
 
-/// Read the actual map elevations for the selected cell's 50 km parent and project
-/// them into the shared battlefield coordinate system. The lattice interpolates Z7
-/// samples, whose latitude spacing is about 610 m.
-pub fn battlefield(root: &Path, cell: MilitaryCell) -> io::Result<(BattlefieldTerrain, Vec<[u32; 3]>)> {
-    const SPACING_M: u32 = 250;
+fn open_global_elevation(root: &Path, replacement: Option<&Path>) -> io::Result<LevelPack> {
     let manifest: Manifest = serde_json::from_reader(fs::File::open(root.join("index.json"))?)?;
     let width = 2 << MAX_LEVEL;
     let height = 1 << MAX_LEVEL;
     let level = manifest.levels.into_iter().find(|level| level.z == MAX_LEVEL)
         .filter(|level| (level.width, level.height, level.tiles) == (width, height, width * height));
-    let Some(level) = level.filter(|_| manifest.version == COMPACT_VERSION
+    let Some(mut level) = level.filter(|_| manifest.version == COMPACT_VERSION
         && manifest.tile_matrix_set == "WorldCRS84Quad" && manifest.axes == "longitude,latitude"
-        && manifest.origin == [-180, 90] && manifest.tile_size == TILE_SIZE && manifest.gutter == GUTTER
-        && cell.is_valid()) else {
+        && manifest.origin == [-180, 90] && manifest.tile_size == TILE_SIZE && manifest.gutter == GUTTER) else {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "军事格需要有效的 Z7 全球高程资源"));
     };
-    let mut pack = LevelPack::open(&root.join(format!("{MAX_LEVEL}.qpk")), level, COMPACT_VERSION)?;
-    let mut land_cover = CoverPack::FILE_NAMES.iter().map(|name| root.join(name))
-        .find(|path| path.is_file()).map(|path| CoverPack::open(&path, PAGE_SIZE)).transpose()?;
-    let mut pages = HashMap::new();
-    let region = cell.region();
-    let [min_x, min_z, max_x, max_z] = REGION_BOUNDS;
-    let spacing = f64::from(SPACING_M);
-    let columns = ((max_x - min_x) / spacing) as usize + 1;
-    let rows = ((max_z - min_z) / spacing) as usize + 1;
-    let mut heights = Vec::with_capacity(columns * rows);
-    let mut cover = Vec::with_capacity(columns * rows);
+    let source = root.join(format!("{MAX_LEVEL}.qpk"));
+    if let Some(path) = replacement {
+        level.bytes = fs::metadata(path)?.len();
+    }
+    LevelPack::open(replacement.unwrap_or(&source), level, COMPACT_VERSION)
+}
+
+fn elevation_location([lon, lat]: [f64; 2]) -> (Key, [f64; 2]) {
+    let width = 2 << MAX_LEVEL;
+    let height = 1 << MAX_LEVEL;
     let texels_per_degree = f64::from(width * TILE_SIZE) / 360.;
     let tile_size = f64::from(TILE_SIZE);
-    for row in 0..rows {
-        for col in 0..columns {
-            let [lon, lat] = region.local_to_lon_lat([min_x + col as f64 * spacing, min_z + row as f64 * spacing]);
-            let u = (lon + 180.) * texels_per_degree;
-            let v = (90. - lat) * texels_per_degree;
-            let x = (u / tile_size).floor() as u32;
-            let y = (v / tile_size).floor() as u32;
-            let key = Key(MAX_LEVEL, x, y);
-            let page = match pages.entry(key) {
-                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
-                std::collections::hash_map::Entry::Vacant(entry) => {
-                    let elevations = pack.heights(key)?;
-                    let cover = land_cover.as_mut().map(|pack| {
-                        pack.read(MAX_LEVEL, x, y, (PAGE_SIZE * PAGE_SIZE) as usize)
-                    }).transpose()?;
-                    entry.insert((elevations, cover))
-                }
-            };
-            // Source coordinates are pixel centers. Gutters contain adjoining samples.
-            let local_u = u - f64::from(x * TILE_SIZE) + f64::from(GUTTER) - 0.5;
-            let local_v = v - f64::from(y * TILE_SIZE) + f64::from(GUTTER) - 0.5;
-            let page_width = PAGE_SIZE as usize;
-            let at = local_v as usize * page_width + local_u as usize;
-            let [a, b, c, d] = [at, at + 1, at + page_width, at + page_width + 1]
-                .map(|index| f64::from(page.0[index]));
-            let north = a + (b - a) * local_u.fract();
-            let south = c + (d - c) * local_u.fract();
-            let elevation = north + (south - north) * local_v.fract();
-            let nearest = local_v.round() as usize * page_width + local_u.round() as usize;
-            let class = page.1.as_ref().map_or(0, |classes| classes[nearest]);
-            let class = if class == 0 && elevation < 0. { 8 } else { class };
-            let elevation = if class == 8 { elevation.max(0.) } else { elevation };
-            heights.push(elevation as f32);
-            cover.push(class);
-        }
+    let u = ((lon + 180.) * texels_per_degree).rem_euclid(f64::from(width * TILE_SIZE));
+    let v = (90. - lat) * texels_per_degree;
+    let x = (u / tile_size).floor() as u32;
+    let y = ((v / tile_size).floor() as u32).min(height - 1);
+    // Source coordinates are pixel centers. Gutters contain adjoining samples.
+    (Key(MAX_LEVEL, x, y), [
+        u - f64::from(x * TILE_SIZE) + f64::from(GUTTER) - 0.5,
+        v - f64::from(y * TILE_SIZE) + f64::from(GUTTER) - 0.5,
+    ])
+}
+
+fn interpolate_elevation(heights: &[i16], [u, v]: [f64; 2]) -> f64 {
+    let page_width = PAGE_SIZE as usize;
+    let at = v as usize * page_width + u as usize;
+    let [a, b, c, d] = [at, at + 1, at + page_width, at + page_width + 1]
+        .map(|index| f64::from(heights[index]));
+    let north = a + (b - a) * u.fract();
+    let south = c + (d - c) * u.fract();
+    north + (south - north) * v.fract()
+}
+
+/// Interpolate signed Z7 source elevation for map diagnostics.
+pub fn global_point_elevation(root: &Path, candidate: Option<(u32, &Path)>, lon_lat: [f64; 2]) -> io::Result<(Key, f64)> {
+    let [lon, lat] = lon_lat;
+    if !(-180.0..=180.0).contains(&lon) || !(-90.0..=90.0).contains(&lat) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "高程查询经纬度越界"));
     }
-    let mut keys: Vec<_> = pages.keys().map(|key| [key.0, key.1, key.2]).collect();
-    keys.sort_unstable();
-    Ok((BattlefieldTerrain::from_geographic_heights(SPACING_M, heights, cover)?, keys))
+    let (key, uv) = elevation_location(lon_lat);
+    let replacement = candidate.filter(|(level, _)| *level == MAX_LEVEL).map(|(_, path)| path);
+    let heights = open_global_elevation(root, replacement)?.heights(key)?;
+    Ok((key, interpolate_elevation(&heights, uv)))
 }
 
 impl Catalogue {
@@ -281,7 +266,10 @@ impl Catalogue {
             let river_lines=(use_water&&!selection.exact()&&selection.limit()>=4&&river_path.is_file()).then_some(river_path);
             let water_geometry=(use_water&&!selection.exact()&&selection.limit()>=4
                 && version==COMPACT_VERSION&&geometry_path.is_file()).then_some(geometry_path);
-            let source=if packed {Source::Packs(packs,water)} else {Source::Files(root.to_owned())};
+            let elevation = if version == COMPACT_VERSION && selection.limit() == MAX_LEVEL && !selection.exact() {
+                packs[MAX_LEVEL as usize].take().map(SharedElevation::new)
+            } else { None };
+            let source=if packed {Source::Packs{levels:packs,water,elevation}} else {Source::Files(root.to_owned())};
             let cover_root=(version==COMPACT_VERSION && selection.limit()>=6).then(||root.to_owned());
             Ok(Self{pages,source,max_level:levels as u32-1,version,selection,layer_candidate,cover_root,river_lines,water_geometry})
         };
@@ -290,9 +278,19 @@ impl Catalogue {
 
     pub fn river_lines(&self)->Option<&Path> {self.river_lines.as_deref()}
     pub fn water_geometry(&self)->Option<&Path> {self.water_geometry.as_deref()}
+
+    pub(crate) fn city_elevation(&self) -> Option<SharedElevation> {
+        match &self.source {
+            Source::Packs { elevation, .. } => elevation.clone(),
+            Source::Files(_) => None,
+        }
+    }
 }
 
-enum Source {Files(PathBuf),Packs(Vec<Option<LevelPack>>,Option<WaterColors>)}
+enum Source {
+    Files(PathBuf),
+    Packs { levels: Vec<Option<LevelPack>>, water: Option<WaterColors>, elevation: Option<SharedElevation> },
+}
 
 impl Source {
     fn read(&mut self,key:Key,cover:Option<&mut CoverPack>,landscape:bool)->io::Result<DecodedTile> {
@@ -303,12 +301,81 @@ impl Source {
                 file.read_exact(&mut bytes)?;
                 Ok(DecodedTile{pixels:bytes,landscape:None,classified:false,decode_time:Duration::ZERO})
             }
-            Self::Packs(packs,water)=>{
+            Self::Packs{levels,water,elevation}=>{
                 let override_frame=water.as_mut().map(|colors|colors.frame(key)).transpose()?.flatten();
-                packs[key.0 as usize].as_mut().ok_or_else(||io::Error::other("地貌层级未打开"))?
+                if let Some(elevation) = elevation.as_ref().filter(|_| key.0 == MAX_LEVEL) {
+                    return elevation.lock()?.pack.read(key,cover,landscape,override_frame);
+                }
+                levels[key.0 as usize].as_mut().ok_or_else(||io::Error::other("地貌层级未打开"))?
                     .read(key,cover,landscape,override_frame)
             }
         }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct SharedElevation(Arc<Mutex<ElevationPages>>);
+
+struct ElevationPages {
+    pack: LevelPack,
+    recent: VecDeque<(Key, Arc<[i16]>)>,
+}
+
+impl SharedElevation {
+    fn new(pack: LevelPack) -> Self {
+        Self(Arc::new(Mutex::new(ElevationPages { pack, recent: VecDeque::new() })))
+    }
+
+    fn lock(&self) -> io::Result<MutexGuard<'_, ElevationPages>> {
+        self.0.lock().map_err(|_| io::Error::other("地貌高程缓存不可用"))
+    }
+
+    fn page(&self, key: Key) -> io::Result<Arc<[i16]>> {
+        const KEEP_PAGES: usize = 8;
+        let mut pages = self.lock()?;
+        let heights = match pages.recent.iter().position(|(resident, _)| *resident == key) {
+            Some(index) => pages.recent.remove(index).unwrap().1,
+            None => pages.pack.heights(key)?.into(),
+        };
+        pages.recent.push_front((key, heights.clone()));
+        pages.recent.truncate(KEEP_PAGES);
+        Ok(heights)
+    }
+
+    pub(crate) fn sampler(&self) -> ElevationSampler<'_> {
+        ElevationSampler { source: self, pages: HashMap::new() }
+    }
+}
+
+pub(crate) struct ElevationSampler<'a> {
+    source: &'a SharedElevation,
+    pages: HashMap<Key, Arc<[i16]>>,
+}
+
+impl ElevationSampler<'_> {
+    pub(crate) fn sample(&mut self, [lon, lat]: [f64; 2]) -> io::Result<f64> {
+        let cols = 2 << MAX_LEVEL;
+        let rows = 1 << MAX_LEVEL;
+        let tile_size = f64::from(TILE_SIZE);
+        let units = f64::from(cols * TILE_SIZE) / 360.;
+        let u = (lon + 180.).rem_euclid(360.) * units;
+        let v = (90. - lat.clamp(-90., 90.)) * units;
+        let x = ((u / tile_size) as u32).min(cols - 1);
+        let y = ((v / tile_size) as u32).min(rows - 1);
+        let key = Key(MAX_LEVEL, x, y);
+        let heights = match self.pages.entry(key) {
+            std::collections::hash_map::Entry::Occupied(page) => page.into_mut(),
+            std::collections::hash_map::Entry::Vacant(page) => page.insert(self.source.page(key)?),
+        };
+        // QPK texels are at pixel centers and include the neighboring samples in their gutters.
+        let local_u = u - f64::from(x * TILE_SIZE) + f64::from(GUTTER) - 0.5;
+        let local_v = v - f64::from(y * TILE_SIZE) + f64::from(GUTTER) - 0.5;
+        let stride = PAGE_SIZE as usize;
+        let at = local_v as usize * stride + local_u as usize;
+        let [a, b, c, d] = [at, at + 1, at + stride, at + stride + 1].map(|i| f64::from(heights[i]));
+        let north = a + (b - a) * local_u.fract();
+        let south = c + (d - c) * local_u.fract();
+        Ok(north + (south - north) * local_v.fract())
     }
 }
 
@@ -604,7 +671,7 @@ impl Terrain {
     pub fn new(device:&wgpu::Device,queue:&wgpu::Queue,data:Catalogue,
                proxy:EventLoopProxy<crate::HostEvent>) -> io::Result<Self> {
         let Catalogue{pages,mut source,max_level,version,selection,layer_candidate,cover_root,..}=data;
-        let water_colors=matches!(&source,Source::Packs(_,Some(_)));
+        let water_colors=matches!(&source,Source::Packs{water:Some(_),..});
         let texture=|label,width,height,layers,mips,format| device.create_texture(&wgpu::TextureDescriptor{
             label:Some(label),
             size:wgpu::Extent3d{width,height,depth_or_array_layers:layers},

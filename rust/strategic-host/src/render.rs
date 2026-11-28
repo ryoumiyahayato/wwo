@@ -4,15 +4,29 @@ use crate::city_models::{self, MODULES};
 use crate::terrain_detail;
 use crate::landscape::{Landscape,LandscapeCounts};
 use crate::hydrology::Rivers;
+use crate::state::{ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES};
+use crate::world::{AdministrativeIdDomain, AdministrativePixel, PoliticalIds};
 use bytemuck::{Pod,Zeroable};
 use std::collections::{HashMap, HashSet};
 use std::{fs::File,io,path::{Path,PathBuf},sync::Arc,time::{Duration,Instant}};
 use wgpu::util::DeviceExt;
 use winit::window::Window;
+use wwo_map_lab::military_grid::{MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M, MAX_GRID_LATITUDE_DEGREES};
+
+const OWNER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Uint;
 
 #[repr(C)]
 #[derive(Clone,Copy,Pod,Zeroable)]
 pub struct Edit {pub area:[f32;4],pub state:[f32;4]}
+#[repr(C)]
+#[derive(Clone,Copy,Pod,Zeroable)]
+struct MilitaryMark {cell:[f32;4],band:[u32;4]}
+impl MilitaryMark {
+    fn new(cell:MilitaryCell)->Self {
+        let band=cell.band.map_or([0,1,0,0],|band|[u32::from(band.index()),0,0,0]);
+        Self {cell:cell.highlight(),band}
+    }
+}
 #[repr(C)]
 #[derive(Clone,Copy,Pod,Zeroable)]
 pub struct View {
@@ -28,8 +42,12 @@ pub struct View {
     pub natural_lod:[[f32;4];2],
     pub close_sample:[f32;3],
     water_clock:u32,
-    pub military_cell:[f32;4],
     pub road_layer:[u32;4],
+    military_selected:MilitaryMark,
+    military_hover:MilitaryMark,
+    military_legacy:[f32;4],
+    military_chart:[f32;4],
+    pub administration:[u32;4],
 }
 impl View {
     pub fn new(camera:&Camera,size:[u32;2])->Self {
@@ -46,12 +64,25 @@ impl View {
         self.projection_origin[3]=if exact {1.} else {0.};
     }
 
+    pub fn set_military_grid(&mut self, size_km:u8, selected:Option<MilitaryCell>,
+        hover:Option<MilitaryCell>, legacy:Option<MilitaryCell>) {
+        self.map_style[3]=f32::from(size_km)*1000.;
+        self.military_chart=[BAND_LONGITUDE_DEGREES as f32,GRID_EARTH_RADIUS_M as f32,
+            MAX_GRID_LATITUDE_DEGREES as f32,f32::from(BAND_COUNT-1)];
+        self.military_selected=selected.map(MilitaryMark::new).unwrap_or_else(MilitaryMark::zeroed);
+        self.military_hover=hover.filter(|cell|Some(*cell)!=selected).map(MilitaryMark::new)
+            .unwrap_or_else(MilitaryMark::zeroed);
+        self.military_legacy=legacy.map_or([0.;4],MilitaryCell::highlight);
+    }
 }
 #[repr(C)]
 #[derive(Clone,Copy,Pod,Zeroable)]
-struct TileState {extent:[f32;4],core:[f32;4],region:[f32;4],options:[f32;4],edges:[f32;4],edge_ready:[f32;4]}
+struct TileState {
+    extent:[f32;4],core:[f32;4],region:[f32;4],options:[f32;4],edges:[f32;4],edge_ready:[f32;4],
+    administration:[u32;4],
+}
 impl TileState {
-    fn new(tile:&Tile,opacity:f32,edges:[f32;4],edge_ready:[f32;4])->Self {
+    fn new(tile:&Tile,opacity:f32,edges:[f32;4],edge_ready:[f32;4],domain:AdministrativeIdDomain)->Self {
         let cast=|values:[f64;4]| values.map(|a|a as f32);
         let city_style = if tile.city_ink_only {
             if tile.city_blocks { 5. } else if tile.city_streets { 4. }
@@ -59,22 +90,49 @@ impl TileState {
         } else {
             u8::from(tile.city) as f32
         };
+        let encoding = match domain {
+            AdministrativeIdDomain::HistoricalDisplay => 0,
+            AdministrativeIdDomain::FixedLevel2 => 1,
+            AdministrativeIdDomain::HistoricalAndFixed => 2,
+        };
         Self {extent:cast(tile.bounds),core:cast(tile.core),region:cast(tile.group),
-              options:[opacity,f32::from(tile.printed+u8::from(tile.cover)),city_style,u8::from(tile.level==0) as f32],edges,edge_ready}
+              options:[opacity,f32::from(tile.printed+u8::from(tile.cover)),city_style,u8::from(tile.level==0) as f32],
+              edges,edge_ready,administration:[encoding, 0, 0, 0]}
     }
 }
 pub struct Page {
     group:wgpu::BindGroup,
     uniform:wgpu::Buffer,
-    ids:Vec<u8>,
+    ids:PoliticalIds,
     water:Vec<u8>,
     pub bytes:usize,
 }
 impl Page {
-    pub fn ids_at(&self,tile:&Tile, [lon,lat]:[f64;2])->[u8;2] {
-        if self.ids.is_empty() {return [0,0];}
-        let at=tile.offset_of([lon,lat])*2;
-        if self.water[at/2]>=192 {[0,0]} else {[self.ids[at],self.ids[at+1]]}
+    pub fn ids_at(&self, tile: &Tile, point: [f64; 2]) -> (Option<usize>, AdministrativePixel) {
+        if self.ids.bytes.is_empty() {
+            return (None, AdministrativePixel::Unmapped);
+        }
+        let pixel = tile.offset_of(point);
+        let (owner, admin) = self.ids.at(pixel);
+        if self.water[pixel] >= 192 {
+            let admin = match admin {
+                AdministrativePixel::FixedLevel2(_) => admin,
+                _ => AdministrativePixel::Unmapped,
+            };
+            return (None, admin);
+        }
+        (owner, admin)
+    }
+
+    pub fn historical_ids_at(&self, tile: &Tile, point: [f64; 2]) -> (Option<usize>, AdministrativePixel) {
+        if self.ids.bytes.is_empty() {
+            return (None, AdministrativePixel::Unmapped);
+        }
+        let pixel = tile.offset_of(point);
+        if self.water[pixel] >= 192 {
+            return (None, AdministrativePixel::Unmapped);
+        }
+        (self.ids.at(pixel).0, self.ids.historical_at(pixel))
     }
 }
 
@@ -182,6 +240,7 @@ pub struct Renderer {
     frame_timer:Option<FrameTimer>,
     pub frame_acquire_ms:f64,
     models: ModelLayer,
+    city_plan: Option<(u64, MeshBuffers)>,
     transport_network: Option<(u64, MeshBuffers)>,
     transport_economy: Option<(u64, MeshBuffers)>,
     transport_vehicles: Option<MeshBuffers>,
@@ -300,14 +359,10 @@ impl GroundSurface {
             .expect("embedded city geometry");
         let park_offset=(city_geometry.len()/4) as u32;
         city_geometry.extend_from_slice(crate::city_parks::data());
-        let fringe_offset=(city_geometry.len()/4) as u32;
-        city_geometry.extend_from_slice(&zstd::stream::decode_all(&include_bytes!("paris-fringe-roads.bin.zst")[..])
-            .expect("embedded Paris fringe roads"));
         let historic_surface_offset=(city_geometry.len()/4) as u32;
         city_geometry.extend_from_slice(&zstd::stream::decode_all(&include_bytes!("historical-city-surface.bin.zst")[..])
             .expect("embedded historical city surface"));
         city_geometry.extend_from_slice(&historic_surface_offset.to_le_bytes());
-        city_geometry.extend_from_slice(&fringe_offset.to_le_bytes());
         city_geometry.extend_from_slice(&park_offset.to_le_bytes());
         let city_water=device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label:Some("Near-map city streets, parks, and ground coverage"),
@@ -404,6 +459,7 @@ struct CityBatchUniform {
 
 struct CityBatchDraw {
     page: ModelKey,
+    kit: ModelKey,
     module: usize,
     instances: std::ops::Range<u32>,
 }
@@ -513,7 +569,7 @@ impl ModelLayer {
             || model.city_page.is_some()).map(|model| model.key));
         for city in models.iter().filter_map(|model|model.city_page.as_ref()).filter(|city|city.preload) {
             self.visible.extend(city.geometry.instances.iter().enumerate().filter(|(_,rows)|!rows.is_empty())
-                .map(|(module,_)|ModelKey::city_detail(module+1)));
+                .map(|(module,_)|ModelKey::city_detail(city.kit,module)));
         }
         self.residents.retain(|key, model| {
             self.visible.contains(key) || (key.is_city() && now.duration_since(model.last_drawn) < Self::CITY_LOD_CACHE_TIME)
@@ -539,7 +595,7 @@ impl ModelLayer {
             }
             let lod_range=self.lod_range(model);
             if let Some(resident) = self.residents.get_mut(&key) {
-                let city_material = model.city_page.as_ref().map_or(0., |city|
+                let city_material = model.city_page.as_ref().filter(|city|city.kit.is_none()).map_or(0., |city|
                     if city.paris {2.} else {1.});
                 if let Some(city)=model.city_page.as_ref().filter(|city|city.preload) {
                     resident.city_instances.get_or_insert_with(||city.geometry.instances.each_ref().map(|rows| {
@@ -555,7 +611,8 @@ impl ModelLayer {
                                 inverse_size_and_opacity:[x,y,z,lod_range[0]],
                                 material:[city_material,mpp,0.,0.],padding:[0;24],
                             });
-                            self.city_batches.push(CityBatchDraw {page:key,module,instances:batch.instances.clone()});
+                            self.city_batches.push(CityBatchDraw {page:key,kit:ModelKey::city_detail(city.kit,module),
+                                module,instances:batch.instances.clone()});
                         }
                         resident.last_drawn=now;
                     }
@@ -573,8 +630,10 @@ impl ModelLayer {
         if !self.city_batch_uniforms.is_empty() {
             queue.write_buffer(&self.city_uniforms,0,bytemuck::cast_slice(&self.city_batch_uniforms));
         }
+        let mut city_jobs = self.pending.iter().filter(|key| key.is_city()).count();
         for &key in &self.visible {
-            if self.residents.contains_key(&key) || self.failed.contains(&key) || !self.pending.insert(key) {continue;}
+            if self.residents.contains_key(&key) || (key.is_city() && city_jobs >= 6)
+                || self.failed.contains(&key) || !self.pending.insert(key) {continue;}
             let events = self.events.clone();
             let revision=if key.is_city() {self.city_revision}else{0};
             let bytes=self.city_override.clone().filter(|_|key.is_city());
@@ -585,6 +644,8 @@ impl ModelLayer {
                 self.pending.remove(&key);
                 self.failed.insert(key);
                 let _ = self.events.send_event(crate::HostEvent::Model(revision,key,Err(error)));
+            } else {
+                city_jobs += usize::from(key.is_city());
             }
         }
         for resident in self.residents.values_mut().filter(|model|!model.transforms.is_empty()) {
@@ -599,7 +660,7 @@ impl ModelLayer {
     fn lod_range(&self,model:&VisibleModel)->[f32;2] {
         if let Some(city)=&model.city_page {
             if city.batches.iter().enumerate().any(|(i,batch)|batch.is_some()
-                && !self.residents.contains_key(&ModelKey::city_detail(i+1))) {
+                && !self.residents.contains_key(&ModelKey::city_detail(city.kit,i))) {
                 return [0.,model.lod_range[1]];
             }
         }
@@ -660,7 +721,7 @@ impl ModelLayer {
         if !self.city_batches.is_empty() {
             pass.set_pipeline(&self.city_pipeline);
             for (slot,batch) in self.city_batches.iter().enumerate() {
-                let kit=&self.residents[&ModelKey::city_detail(batch.module+1)];
+                let kit=&self.residents[&batch.kit];
                 let page=&self.residents[&batch.page];
                 let instances=page.city_instances.as_ref().unwrap()[batch.module].as_ref().unwrap();
                 pass.set_bind_group(1,&self.city_bindings,&[(slot*std::mem::size_of::<CityBatchUniform>()) as u32]);
@@ -906,6 +967,10 @@ impl Renderer {
         self.water_pages.as_ref().map(|pages| pages.upload)
     }
 
+    pub fn political_water_at(&self, point: [f64; 2]) -> Option<bool> {
+        self.water_pages.as_ref()?.point_is_water(point)
+    }
+
     pub(crate) fn show_prologue_scene(&mut self, index: usize) -> std::io::Result<()> {
         if self.prologue_scene == Some(index) { return Ok(()); }
         let raster = crate::prologue_ui::scene_raster(index)?;
@@ -918,16 +983,16 @@ impl Renderer {
         Ok(())
     }
 
-    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->Result<Self,String> {
+    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->Result<Self,String> {
         let size=window.inner_size().into();
-        Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,natural,None,detail,events,observe).await
+        Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,None,detail,events,observe).await
     }
 
-    pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>)->Result<Self,String> {
-        Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,natural,close,detail,events,false).await
+    pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>)->Result<Self,String> {
+        Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,close,detail,events,false).await
     }
 
-    async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->Result<Self,String> {
+    async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->Result<Self,String> {
         let instance=wgpu::Instance::new(&wgpu::InstanceDescriptor {backends:wgpu::Backends::VULKAN,..Default::default()});
         let surface=window.map(|window|instance.create_surface(window)).transpose().map_err(|e|e.to_string())?;
         let adapter=instance.request_adapter(&wgpu::RequestAdapterOptions {
@@ -973,7 +1038,7 @@ impl Renderer {
         let fragment=wgpu::ShaderStages::FRAGMENT;
         let compute_fragment=fragment|wgpu::ShaderStages::COMPUTE;
         let global_entries=[uniform(0,compute_fragment|wgpu::ShaderStages::VERTEX),
-            wgpu::BindGroupLayoutEntry{visibility:compute_fragment,..sampler_entry(1)},sampler_entry(2),uniform(3,fragment),
+            wgpu::BindGroupLayoutEntry{visibility:compute_fragment,..sampler_entry(1)},sampler_entry(2),water_storage(3,fragment,true),
             texture_entry(4,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),sampled(5),
             texture_entry(6,wgpu::TextureSampleType::Float{filterable:false},wgpu::TextureViewDimension::D2),sampled(7),sampled(8),
             texture_entry(10,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),
@@ -999,7 +1064,8 @@ impl Renderer {
         let screen_size=buffer(&device,32);
         let screen=bind(&device,&screen_layout,&[buf_resource(0,&screen_size)]);
         let palette=device.create_buffer(&wgpu::BufferDescriptor{
-            label:Some("Map palette"),size:256*2*4,usage:wgpu::BufferUsages::UNIFORM|wgpu::BufferUsages::COPY_DST,mapped_at_creation:false,
+            label:Some("Map palette"),size:(LEGACY_PALETTE_BYTES + admin_slots * ADMIN_PALETTE_ROW_BYTES) as u64,
+            usage:wgpu::BufferUsages::STORAGE|wgpu::BufferUsages::COPY_DST,mapped_at_creation:false,
         });
         let scenario_size=if layout_bytes.is_empty(){[1,1,2]}else{[256,256,2]};
         let scenario=create_texture(&device,scenario_size,wgpu::TextureFormat::Rgba8Unorm);
@@ -1059,7 +1125,7 @@ impl Renderer {
         let prologue_art = bind(&device, &font_layout, &[
             tex_resource(0, &prologue_texture.create_view(&Default::default())), sampler_resource(1, &linear)
         ]);
-        let fallback=[wgpu::TextureFormat::Rgba8Unorm,wgpu::TextureFormat::Rg8Unorm,wgpu::TextureFormat::Rg8Uint].map(|format|{
+        let fallback=[wgpu::TextureFormat::Rgba8Unorm,wgpu::TextureFormat::Rg8Unorm,OWNER_FORMAT].map(|format|{
             let tex=create_texture(&device,[1,1,1],format);
             let n=format.block_copy_size(None).unwrap();
             write_texture(&queue,&tex,[1,1,1],n,&[0;4][..n as usize]);
@@ -1103,7 +1169,7 @@ impl Renderer {
                 solid,text,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,menu_art,
                 prologue_art,prologue_texture,prologue_scene:None,prologue_paper,opening_cloud,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,
-                battle:None,landscape:None,map_layout:glob,landscape_shader:globe_shader,surface,transport_network:None,
+                battle:None,landscape:None,map_layout:glob,landscape_shader:globe_shader,surface,city_plan:None,transport_network:None,
                 transport_economy:None,transport_vehicles:None})
     }
 
@@ -1263,14 +1329,10 @@ impl Renderer {
     }
 
     pub fn model_instances(&self) -> Vec<(&'static str, usize)> {
-        let mut batched=[0;MODULES];
-        for batch in &self.models.city_batches {
-            batched[batch.module]+=batch.instances.len();
-        }
         let mut counts:HashMap<_,_>=self.models.residents.iter()
             .map(|(key,model)|(*key,model.transforms.len())).collect();
-        for (i,count) in batched.into_iter().enumerate() {
-            *counts.entry(ModelKey::city_detail(i+1)).or_default()+=count;
+        for batch in &self.models.city_batches {
+            *counts.entry(batch.kit).or_default()+=batch.instances.len();
         }
         let mut models:Vec<_>=counts.into_iter().filter(|&(_,count)|count>0)
             .map(|(key,count)|(key.model(),count)).collect();
@@ -1404,15 +1466,19 @@ impl Renderer {
         self.queue.write_buffer(&self.palette,0,bytes);
         write_texture(&self.queue,&self.flag_poses,[15,256,1],16,bytemuck::cast_slice(flags));
     }
-    pub fn upload(&self,tile:&Tile,pixels:Pixels)->Page {
+    pub fn upload(&self,tile:&Tile,pixels:Pixels)->io::Result<Page> {
+        let domain = pixels.ids.admin_domain;
         let uniform=self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor{label:None,
-            contents:bytemuck::bytes_of(&TileState::new(tile,1.,[0.;4],[0.;4])),usage:wgpu::BufferUsages::UNIFORM|wgpu::BufferUsages::COPY_DST});
+            contents:bytemuck::bytes_of(&TileState::new(tile,1.,[0.;4],[0.;4],domain)),usage:wgpu::BufferUsages::UNIFORM|wgpu::BufferUsages::COPY_DST});
         let [w,h]=tile.size;
+        let owner_format = if domain == AdministrativeIdDomain::HistoricalAndFixed {
+            wgpu::TextureFormat::Rgba16Uint
+        } else { OWNER_FORMAT };
         let textures=[
             (wgpu::TextureFormat::Rgba8Unorm,pixels.terrain.as_slice()),
             (wgpu::TextureFormat::Rgba8Unorm,pixels.cover.as_slice()),
             (wgpu::TextureFormat::Rg8Unorm,pixels.city.as_slice()),
-            (wgpu::TextureFormat::Rg8Uint,pixels.ids.as_slice()),
+            (owner_format,pixels.ids.bytes.as_slice()),
         ].into_iter().enumerate().map(|(index,(format,data))|{
             if data.is_empty(){return None;}
             let levels=match index {
@@ -1434,22 +1500,28 @@ impl Renderer {
         let layer=|index:usize| textures[index].as_ref().unwrap_or_else(||&self.fallback[index-1]);
         let group=bind(&self.device,&self.pages,&[buf_resource(0,&uniform),tex_resource(1,layer(0)),
             tex_resource(2,layer(1)),tex_resource(3,layer(2)),tex_resource(4,layer(3))]);
-        let bytes=pixels.terrain.len()+pixels.cover.len()+pixels.city.len()+pixels.ids.len();
+        let bytes=pixels.terrain.len()+pixels.cover.len()+pixels.city.len()+pixels.ids.bytes.len();
         let water=pixels.terrain.chunks_exact(4).map(|p|p[2]).collect();
-        Page {group,uniform,ids:pixels.ids,water,bytes}
+        Ok(Page {group,uniform,ids:pixels.ids,water,bytes})
     }
+    fn prepare_static_overlay(device:&wgpu::Device,queue:&wgpu::Queue,
+        draw:Option<(u64,&Mesh)>,cache:&mut Option<(u64,MeshBuffers)>)
+    {
+        if let Some((revision,mesh))=draw {
+            if cache.as_ref().is_none_or(|(previous,_)|*previous!=revision) {
+                let (previous,buffers)=cache.get_or_insert_with(|| {
+                    (revision,MeshBuffers::new(device,4096,2048))
+                });
+                buffers.upload(device,queue,mesh);
+                *previous=revision;
+            }
+        }
+    }
+
     fn prepare_transport(&mut self, overlay: Option<TransportOverlay<'_>>) -> [bool;3] {
         let Some(overlay)=overlay else {return [false;3];};
         for (draw,cache) in [(overlay.network,&mut self.transport_network),(overlay.economy,&mut self.transport_economy)] {
-            if let Some((revision,mesh))=draw {
-                if cache.as_ref().is_none_or(|(previous,_)|*previous!=revision) {
-                    let (previous,buffers)=cache.get_or_insert_with(|| {
-                        (revision,MeshBuffers::new(&self.device,4096,2048))
-                    });
-                    buffers.upload(&self.device,&self.queue,mesh);
-                    *previous=revision;
-                }
-            }
+            Self::prepare_static_overlay(&self.device,&self.queue,draw,cache);
         }
         let vehicles=!overlay.vehicles.indices.is_empty();
         if vehicles {
@@ -1461,7 +1533,7 @@ impl Renderer {
 
     pub fn render(&mut self, view:&View,base:&Page,pages:&[(&Page,&Tile,[u32;4],f32)],
                   meshes:&crate::ui::Layers,fade:Option<&crate::ui::Layers>,seconds:f32,show_map:bool,capture:Option<&Path>,models:&[VisibleModel],
-                  transport:Option<TransportOverlay<'_>>,
+                  city_plan:Option<(u64,&Mesh)>,transport:Option<TransportOverlay<'_>>,
                   (camera,landscape_enabled,now):(&Camera,bool,Instant),
                   battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
         let acquire_start = timing_frame.map(|_| Instant::now());
@@ -1483,6 +1555,9 @@ impl Renderer {
             RenderTarget::Offscreen(texture)=>[texture.width(),texture.height()],
         };
         if battle.is_none() {self.prepare_landscape(camera,size,landscape_enabled,now,seconds);}
+        let city_plan=city_plan.filter(|_|show_map && battle.is_none());
+        let draw_city_plan=city_plan.is_some();
+        Self::prepare_static_overlay(&self.device,&self.queue,city_plan,&mut self.city_plan);
         let [draw_network,draw_economy,draw_vehicles]=self.prepare_transport(transport.filter(|_|show_map && battle.is_none() && view.road_layer[0]==0));
         let (texture,copy_src)=match &self.target {
             RenderTarget::Window(_,config)=>(&frame.as_ref().unwrap().texture,config.usage.contains(wgpu::TextureUsages::COPY_SRC)),
@@ -1525,7 +1600,7 @@ impl Renderer {
                     }
                 }
             }
-            self.queue.write_buffer(&page.uniform,0,bytemuck::bytes_of(&TileState::new(tile,*opacity,edges,edge_ready)));
+            self.queue.write_buffer(&page.uniform,0,bytemuck::bytes_of(&TileState::new(tile,*opacity,edges,edge_ready,page.ids.admin_domain)));
         }
         let layers=||meshes.iter().chain(fade.into_iter().flatten());
         for ((mesh,_),draw) in layers().zip(self.meshes.iter_mut()) {draw.upload(&self.device,&self.queue,mesh);}
@@ -1580,7 +1655,7 @@ impl Renderer {
                 [[1.78,48.59,2.89,49.15],[-0.371,51.371,0.104,51.638]].map(|bounds| road_scissor(camera,size,bounds))
             } else {[None;2]};
             let draw_roads=road_scissors.iter().any(Option::is_some);
-            if draw_city||draw_roads||draw_network||draw_economy||draw_vehicles {
+            if draw_city||draw_roads||draw_city_plan||draw_network||draw_economy||draw_vehicles {
                 let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label:Some("WWO map overlays"),
                     color_attachments:&[Some(wgpu::RenderPassColorAttachment {
@@ -1618,6 +1693,7 @@ impl Renderer {
                 }
                 pass.set_pipeline(&self.solid);
                 pass.set_bind_group(0,&self.screen,&[]);
+                if draw_city_plan {self.city_plan.as_ref().unwrap().1.draw(&mut pass);}
                 if draw_network {self.transport_network.as_ref().unwrap().1.draw(&mut pass);}
                 if draw_economy {self.transport_economy.as_ref().unwrap().1.draw(&mut pass);}
                 if draw_vehicles {self.transport_vehicles.as_ref().unwrap().draw(&mut pass);}
