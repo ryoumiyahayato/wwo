@@ -1,7 +1,6 @@
 """Build stable administrative IDs in the existing WCM political block."""
 
 import json
-import struct
 import zlib
 from pathlib import Path
 
@@ -13,13 +12,11 @@ from shapely import make_valid, union_all
 from shapely.affinity import translate
 from shapely.geometry import Point, Polygon, box, shape
 from shapely.strtree import STRtree
+from package_map_release import MIXED_ENCODING, REFINED_ENCODING
 
 
 DATE = "1900-03-12"
 LAND_WINDOW = box(-180, -90, 180, 90)
-POLITICAL_BLOCK = "render/polity"
-MIXED_ENCODING = "u16le_owner_historical_adm2"
-REFINED_ENCODING = "u16le_owner_historical_admin_refined"
 REFINEMENT = 4
 PRIORITY = {
     "political_unit_fallback": 0,
@@ -345,15 +342,10 @@ def refine_overview(previous, ids):
     return packed, extra_rows
 
 
-def write_tile(source, output, tile, administrative, output_signature):
-    """Keep existing render blocks and rewrite only the political channel."""
-    header_size = struct.unpack("<I", source.read(4))[0]
-    header = json.loads(source.read(header_size))
-    start = source.tell()
-    blocks = header["blocks"]
-    offset, size, metadata = blocks[POLITICAL_BLOCK]
-    source.seek(start + offset)
-    original = zlib.decompress(source.read(size))
+def build_political_block(block, tile, administrative):
+    """Extend the existing political channel with the fixed administrative IDs."""
+    payload, metadata = block
+    original = zlib.decompress(payload)
     width, height = tile["size"]
     if metadata is None:
         previous = np.frombuffer(original, dtype="u1").reshape(height, width, 2)
@@ -375,23 +367,4 @@ def write_tile(source, output, tile, administrative, output_signature):
         packed[:, :, :2] = previous
         packed[:, :, 2] = administrative.raster(tile)
         encoding = {"encoding": MIXED_ENCODING}
-    political = zlib.compress(packed, 3)
-
-    payloads = []
-    position = 0
-    for name, (offset, size, metadata) in blocks.items():
-        if name == POLITICAL_BLOCK:
-            block = political
-            metadata = encoding
-        else:
-            source.seek(start + offset)
-            block = source.read(size)
-        blocks[name] = [position, len(block), metadata]
-        payloads.append(block)
-        position += len(block)
-    header = json.dumps(header, separators=(",", ":")).encode("utf-8")
-    output.write(output_signature)
-    output.write(struct.pack("<I", len(header)))
-    output.write(header)
-    for block in payloads:
-        output.write(block)
+    return zlib.compress(packed, 3), encoding

@@ -26,6 +26,8 @@
 
 全球底页在政区交界保留 4×4 行政样点。政治显示和点选共用同一政区栅格，180° 经线环绕。海岸按现有水面几何裁切。正常新档载入资源中的初始政区状态。存档保存政区状态，旧档缺少政区状态时从初始表补齐。经济市场的在售商品和报价由游戏市场更新。
 
+行政增量 ZIP 保留 `world.json` 和 WCM 政治块。制作时用 `python tools/package_map_release.py <正式区域地图目录> <候选 data 目录> --write-admin-delta <ZIP>`。安装前关闭游戏，运行 `python tools/package_map_release.py <已安装 data/maps/regional-2026-11-14> <已安装 data 目录> --install-admin-delta <ZIP>`。安装验证正式底座和原政治通道，再从底座重组完整 WCM。原目录留在 `data/maps/regional-2026-11-14-pre-administrative`。
+
 四种地图模式共用候选资源 `data/worldcrs84quad-z4-v3/`。网格采用 WGS84 经纬度，原点为西经 180°、北纬 90°，X 向东，Y 向南。Z0 为 2×1，每升一级行列翻倍。每张分片的 256×256 个有效样点位于像元中心，四边附带 4 像素的相邻样点。经度在 180° 环绕，纬度在两极钳制。资源按 Z/X/Y 编号，分别保存 BC7 地表及有符号 16 位米制高程。地形、地表颜色、阴影和水系在全球母栅格计算，各级从母栅格降采样。[OGC WorldCRS84Quad](https://docs.ogc.org/is/17-083r4/17-083r4.html)
 
 重建命令为 `python tools/build_natural_terrain.py <原始资料缓存> <Natural Earth 矢量目录> <输出目录>/worldcrs84quad-z4-v3`。复核现有资源用 `python tools/build_natural_terrain.py --verify <资源目录>`。逐级核验覆盖、坐标、编码、瓦片长度、同级共享样点、极区边缘和父子高程降采样误差。启动时按正式版本核对资源。运行时按视野加载，缺页从同库父级采样，相邻页共用边缘和角点的过渡权重。用 `--play --observe <观察请求路径>` 检查正式入口、帧间隔、瓦片加载和驻留状态。旧地图通过独立对照入口查看。
