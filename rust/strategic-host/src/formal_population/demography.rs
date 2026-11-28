@@ -378,6 +378,16 @@ impl Population {
         self.global_total
     }
 
+    pub(super) fn cohort_age_at(&self, id: &CohortId, definition: &CohortDefinition, clock: GameClock) -> Option<AgeYears> {
+        match self.cohort_sources.get(id) {
+            Some(source) => source.ages_at(clock),
+            None => definition.age_bounds(clock).and_then(|(min, max)| Some(AgeYears {
+                youngest: u16::try_from(min).ok()?,
+                oldest: Some(u16::try_from(max).ok()?),
+            })),
+        }
+    }
+
     pub fn structure(&self, unit: Option<&str>, clock: GameClock) -> Option<PopulationStructure<'_>> {
         self.structure_for_inspection(unit, clock, true)
     }
@@ -427,13 +437,7 @@ impl Population {
             summary.unclassified_residents += self.unclassified(id).expect("known residence pool");
             for (cohort, definition, members) in self.cohorts_in(id) {
                 let source = self.cohort_sources.get(cohort);
-                let age_years = match source {
-                    Some(source) => source.ages_at(clock),
-                    None => definition.age_bounds(clock).and_then(|(min, max)| Some(AgeYears {
-                        youngest: u16::try_from(min).ok()?,
-                        oldest: Some(u16::try_from(max).ok()?),
-                    })),
-                };
+                let age_years = self.cohort_age_at(cohort, definition, clock);
                 summary.cohort_residents += members;
                 if age_years.is_some() && definition.sex.is_some() {
                     summary.residents_with_cohort_age_and_sex += members;

@@ -72,6 +72,32 @@ impl Residents {
 }
 
 impl Population {
+    pub(crate) fn market_household_inputs<'a>(
+        &self,
+        pool: &str,
+        residents: u64,
+        clock: GameClock,
+        serving: impl Fn(&super::CohortId) -> u64,
+        catalogue: impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
+    ) -> (u64, Vec<HouseholdNeed>) {
+        let mut people = Residents { total: residents, ..Residents::default() };
+        let mut civilian_adults = 0.0;
+        for (id, definition, members) in self.cohorts_in(pool) {
+            let Some(age) = self.cohort_age_at(id, definition, clock) else { continue; };
+            for ((first, last), count) in [(0, 4), (5, 12), (13, 17), (18, 34), (35, 64), (65, 150)]
+                .into_iter().zip(&mut people.age_dist)
+            {
+                *count += age_share(age.youngest, age.oldest, first, last) * members as f64;
+            }
+            civilian_adults += age_share(age.youngest, age.oldest, 18, 64)
+                * members.saturating_sub(serving(id)) as f64;
+        }
+        let (region, urban) = self.household_profile(pool);
+        let (_, labor_hours) = super::workforce::potential_labor(region, urban, civilian_adults);
+        let basket = regional_basket(region, urban, &people, (1., 0.), &catalogue);
+        (labor_hours.round() as u64, basket)
+    }
+
     pub fn household_needs<'a>(
         &self, unit: Option<&str>, clock: GameClock,
         catalog_rate: impl Fn(&str) -> Option<HouseholdCommodity<'a>>,

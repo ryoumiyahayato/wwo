@@ -280,6 +280,7 @@ pub struct InitialWorld {
     administrative_opening: Arc<AdministrativeOpening>,
     administrative_state: Arc<AdminStateTable>,
     administrative_markets: Option<BTreeMap<AdminId, Arc<MarketStatus>>>,
+    administrative_market_book: Option<administration::MarketBook>,
     organization_directory: Arc<OrganizationDirectory>,
     organization_members: OrganizationMembers,
     activity: OrganizationActivity,
