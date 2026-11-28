@@ -467,7 +467,7 @@ impl Host {
                 format!("{label} · {city_id} / {id} · {connected} {adjacent}")
             }
             Some(CitySelection::CivilianApproach(approach)) => {
-                let label = self.skin.choose("历史民用接驳", "Historic civilian approach");
+                let label = self.skin.choose("历史民用连接", "Historic civilian approach");
                 let missing = self.skin.choose("缺资料", "unrecorded");
                 let [anchor, segment, peer] = [
                     approach.anchor_id.as_deref(),

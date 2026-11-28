@@ -98,10 +98,10 @@ impl BattlefieldTerrain {
     }
 
     pub fn parcel_at(&self, x_m: f64, z_m: f64) -> Option<GameParcel> {
-        self.sample_region(x_m, z_m)?;
+        let [x, z] = self.region.grid_position(x_m, z_m)?;
+        // The original fictional training board has an open floor throughout its grid.
         let Some(parcels) = self.game_parcels.as_ref() else { return Some(GameParcel::default()); };
-        let index = |m: f64| ((m - self.region.origin_m) / f64::from(self.region.spacing_m)).round() as usize;
-        parcels.get(index(z_m) * self.region.width + index(x_m)).copied()
+        parcels.get(z.round() as usize * self.region.width + x.round() as usize).copied()
     }
 
     pub fn is_passable(&self, x_m: f64, z_m: f64) -> bool {
@@ -134,15 +134,18 @@ impl HeightGrid {
         Ok(Self { width, origin_m, spacing_m, heights })
     }
 
-    fn sample(&self, x_m: f64, z_m: f64) -> Option<HeightSample> {
+    fn grid_position(&self, x_m: f64, z_m: f64) -> Option<[f64; 2]> {
         let spacing = f64::from(self.spacing_m);
-        let last = self.width - 1;
-        let edge_m = self.origin_m + last as f64 * spacing;
+        let edge_m = self.origin_m + (self.width - 1) as f64 * spacing;
         if ![x_m, z_m].into_iter().all(|value| (self.origin_m..=edge_m).contains(&value)) {
             return None;
         }
-        let fx = (x_m - self.origin_m) / spacing;
-        let fz = (z_m - self.origin_m) / spacing;
+        Some([(x_m - self.origin_m) / spacing, (z_m - self.origin_m) / spacing])
+    }
+
+    fn sample(&self, x_m: f64, z_m: f64) -> Option<HeightSample> {
+        let [fx, fz] = self.grid_position(x_m, z_m)?;
+        let last = self.width - 1;
         let x = (fx.floor() as usize).min(last - 1);
         let z = (fz.floor() as usize).min(last - 1);
         let tx = fx - x as f64;
