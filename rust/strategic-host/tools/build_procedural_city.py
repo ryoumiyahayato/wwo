@@ -29,9 +29,11 @@ def in_period(row):
 def official_inputs(city, transport_data):
     city_id = city["city_id"]
     binding = read(BINDINGS).get(city_id)
-    if not binding or not binding.get("pilot"):
-        raise ValueError(f"City is outside the current procedural pilot: {city_id}")
-    kit = next(row for row in read(KIT_FILE) if row["id"] == binding["kit"])
+    if not binding or not binding.get("kit"):
+        raise ValueError(f"No regional Kit is bound to {city_id}")
+    kit = next((row for row in read(KIT_FILE) if row["id"] == binding["kit"]), None)
+    if kit is None:
+        raise ValueError(f"Unknown regional Kit {binding['kit']} for {city_id}")
     if "shard" not in binding:
         return kit, binding, [], [], {}
     shard = read(transport_data / binding["shard"])
