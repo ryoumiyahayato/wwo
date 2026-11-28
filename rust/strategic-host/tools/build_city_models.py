@@ -390,7 +390,8 @@ def generate_roster_city(output, city_id, terrain, transport_data, revision, ros
     layout, rows = build_city(city, terrain, transport_data)
     key = f"{prefix}-r{revision}"
     source = "Procedural 1900 city layout"
-    entry = pack(output, key, source, "Formal roster, regional Kit, QWG and QPK.", rows, modern_format=True)
+    entry = pack(output, key, source, "Formal roster, regional Kit, QWG and QPK.", rows,
+                 modern_format=True, water=terrain)
     if not entry["tiles"]:
         raise ValueError(f"No buildable plots for {city_id}")
     layout_file = f"{key}.geojson"
