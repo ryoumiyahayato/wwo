@@ -66,7 +66,7 @@ impl OrganizationDirectory {
                 id: firm.host_organization_id.clone(), name: names.name.clone(), place: site.place_id.clone(), unit: unit.into(),
                 kind: OrganizationKind::Enterprise, basis: "巴黎正式开局的模拟企业",
                 firm: Some(firm.id.clone()), site: Some(site.id.clone()), account: Some(firm.account_id.clone()),
-                goods: site.prices.keys().cloned().collect(), jobs, terms: None, opening_member: None,
+                goods: site.prices.keys().cloned().collect(), jobs, terms: None, opening_member: None, historical_office: None,
                 officer: Officer { person: format!("person:{firm_key}_manager"), name: names.founder.clone(), role: OrganizationRole::Manager },
             })?;
             existing.insert(site.place_id.as_str());
@@ -87,7 +87,7 @@ impl OrganizationDirectory {
                         place: place.clone(), unit: unit.into(), kind: OrganizationKind::Enterprise,
                         basis: "依据正式市场与当地人口设立的模拟商号", firm: Some(format!("firm:{key}")),
                         site: Some(format!("site:{key}:{city}")), account: Some(format!("account:{key}")), goods,
-                        jobs: vec![format!("job:{key}")], terms: Some(templates.job_terms), opening_member: None,
+                        jobs: vec![format!("job:{key}")], terms: Some(templates.job_terms), opening_member: None, historical_office: None,
                         officer: Officer {
                             person: format!("person:{key}_manager"),
                             name: preference.and_then(|p| p.founder.clone()).unwrap_or_else(|| format!("{}商号创办人", city_row.name)),
@@ -102,7 +102,7 @@ impl OrganizationDirectory {
             directory.insert(Organization {
                 id: format!("organization:{key}"), name: format!("{}居民互助会", city_row.name),
                 place, unit: unit.into(), kind: OrganizationKind::MutualAid, basis: "依据正式居民与城市设立的模拟互助会",
-                firm: None, site: None, account: None, goods: Vec::new(), jobs: Vec::new(), terms: None,
+                firm: None, site: None, account: None, goods: Vec::new(), jobs: Vec::new(), terms: None, historical_office: None,
                 opening_member: has_employer.then(|| Officer {
                     person: format!("person:{key}_jobseeker"),
                     name: preference.and_then(|p| p.member.clone()).unwrap_or_else(|| format!("{}互助会会员", city_row.name)),
@@ -121,6 +121,30 @@ impl OrganizationDirectory {
             } else {
                 directory.candidates.entry(org.place.clone()).or_default().push(org.id.clone());
             }
+        }
+        for office in OPENING_OFFICES {
+            let unit = world.polity_population_bindings().get(office.polity)
+                .filter(|_| world.place_polity(office.seat).map(|polity| polity.id.as_str())
+                    .or_else(|| world.dated_place_jurisdiction(office.seat)) == Some(office.polity))
+                .ok_or_else(|| invalid(format!("invalid historical office seat: {}", office.seat)))?;
+            directory.insert(Organization {
+                id: office.organization.into(),
+                name: office.organization_name.into(),
+                place: office.seat.into(),
+                unit: unit.clone(),
+                kind: OrganizationKind::Government,
+                basis: "1900 年 1 月 1 日历史任职",
+                firm: None,
+                site: None,
+                account: None,
+                goods: Vec::new(),
+                jobs: Vec::new(),
+                terms: None,
+                opening_member: None,
+                historical_office: Some(office),
+                officer: Officer { person: office.person.into(), name: office.name.into(), role: OrganizationRole::Officeholder },
+            })?;
+            directory.opening_ids.insert(office.organization.into());
         }
         Ok(directory)
     }

@@ -45,7 +45,11 @@ fn all_six_openings_select_a_person_in_the_same_world_sources() {
         assert_eq!(world.character().age_years, 30);
         assert!(world.sources.places()[&place].lon_lat.is_some());
         assert_eq!(world.sources.polities()[id].flag_id, flag);
-        let named = if id == "country_fra" { 6 } else { 4 };
+        let named = match id {
+            "country_fra" => 6,
+            "british_isles_1900" | "empire_of_japan" => 5,
+            _ => 4,
+        };
         assert_eq!(world.population.named_counts()[id], named);
         let estimate = world.population.admitted_opening(id).map_or(population, |row| row.population_value);
         assert_eq!(world.background_population(id), Some(estimate - named));
@@ -99,8 +103,8 @@ fn historical_partition_changes_residence_and_replays_one_service_claim() {
     assert_eq!(world.population().cohort_members(dc, &cohort), Some(members - 11));
     assert_eq!(world.population().unit_for_person(resident), Some(dc));
     assert_eq!(world.market_unit_for_person(resident), Some(national));
-    assert_eq!(world.population().background(dc), Some(276_708));
-    assert_eq!(world.population().background(national), Some(75_454_975));
+    assert_eq!(world.population().background(dc), Some(276_707));
+    assert_eq!(world.population().background(national), Some(75_454_974));
     world.enlist_named_service(resident, target.clone(), true).unwrap();
     assert!(world.enlist_named_service(resident, target.clone(), true).is_err());
     let saved = world.snapshot();

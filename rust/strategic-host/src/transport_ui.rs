@@ -295,6 +295,8 @@ pub struct TransportView {
     pub destination: String,
     pub destination_label: String,
     pub location: String,
+    #[serde(default)]
+    pub station_location: String,
     pub cargo: bool,
     pub can_plan_work_trip: bool,
     pub can_move_home: bool,
@@ -305,6 +307,8 @@ pub struct TransportView {
     pub passenger_lines: Vec<String>,
     pub passenger_notice: String,
     pub travel_confirm: bool,
+    #[serde(default)]
+    pub report_for_work: bool,
     pub lots: Vec<CargoRow>,
     pub freight_lines: Vec<String>,
     pub freight_notice: String,
@@ -421,17 +425,21 @@ impl Display<'_> {
             top = self.transport_buttons(m,t,hits,[x,top,w],&buttons);
             self.transport_lines(t,[x,top,w,y+h-top],&v.freight_lines,&v.freight_notice,4);
         } else {
-            self.skin.text(t,&format!("{} {}",if v.active { "上一站" } else { "出发地" },v.location),0,[x,top],w,MUTED);
+            let station = if v.station_location.is_empty() { &v.location } else { &v.station_location };
+            self.skin.text(t,&format!("{} {station}",if v.active { "上一站" } else { "出发地" }),0,[x,top],w,MUTED);
             top += 25.;
             let mut buttons = Vec::new();
             if v.active {
                 buttons.push(("到下一站下车",transport("stop",0)));
             } else if v.travel_confirm {
                 buttons.push(("付款并预约",transport("depart",0)));
+                if v.report_for_work {
+                    buttons.push(("赴任并每日出勤",transport("report_for_work",0)));
+                }
             } else if !v.destination.is_empty() && v.destination_label != v.location {
                 buttons.push(("更新报价",transport("preview",0)));
             }
-            if v.can_plan_work_trip && v.destination.is_empty() { buttons.push(("前往工作地",transport("work_trip",0))); }
+            if v.can_plan_work_trip && !v.travel_confirm { buttons.push(("查询赴任路线",transport("work_trip",0))); }
             if !v.passenger_lines.is_empty() || v.can_commute || v.can_move_home {
                 buttons.push((if self.hud.transport_steps { "收起" } else { "行程详情" },action(Command::TransportSteps)));
             }

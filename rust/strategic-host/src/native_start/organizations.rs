@@ -1,4 +1,4 @@
-use super::{minute_text, place_label, work_action};
+use super::{character_location_label, minute_text, work_action};
 use serde_json::{json, Value};
 use std::io;
 use wwo_map_lab::formal_bootstrap::{
@@ -22,7 +22,7 @@ pub(super) fn directory(world: &InitialWorld, drawer: &str) -> Vec<Value> {
             let role = world.player_organization_role(&org.id);
             json!({"id":org.id, "label":org.name, "kind":org.kind.label(),
             "role":role.map_or("当地可接触", |role| role.label()),
-            "place":place_label(world, &org.place), "basis":org.basis})
+            "place":character_location_label(world, &world.character_location_at(&org.place)), "basis":org.basis})
         })
         .collect()
 }
@@ -49,7 +49,8 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
     let local = world.player_current_place() == Some(org.place.as_str());
     let manager = world.organization_can_manage(&org.id, &world.player().id);
     let mut rows = Vec::new();
-    let public = format!("{} · {}", org.kind.label(), place_label(world, &org.place));
+    let seat = character_location_label(world, &world.character_location_at(&org.place));
+    let public = format!("{} · {seat}", org.kind.label());
     let status = role.map_or_else(
         || "当地公开信息".into(),
         |role| format!("本人职务 · {}", role.label()),
@@ -165,19 +166,18 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
     }
     for member in world.organization_members(&org.id) {
         let contact = matches!(member.role, OrganizationRole::Coordinator);
-        if role.is_none() && !contact {
+        let public_office = member.role == OrganizationRole::Officeholder;
+        if role.is_none() && !contact && !public_office {
             continue;
         }
-        let title = if contact { "联络人" } else { "组织成员" };
-        rows.push(section(
-            title,
-            vec![format!(
-                "{} · {}",
-                person_name(world, member.person),
-                member.role.label()
-            )],
-            vec![],
-        ));
+        let heading = if contact { "联络人" } else if public_office { "在任官员" } else { "组织成员" };
+        let mut details = vec![format!("{} · {}", person_name(world, member.person), member.title)];
+        if member.person == world.player().id {
+            if let Some(location) = world.character_location(member.person) {
+                details.push(format!("所在地 · {}", character_location_label(world, &location)));
+            }
+        }
+        rows.push(section(heading, details, vec![]));
     }
     if manager {
         for good in &org.goods {

@@ -46,6 +46,7 @@ use organization_registration::{OrganizationDirectory, OrganizationMembers};
 use organization_activity::OrganizationActivity;
 use counter::CounterBook;
 pub use travel_live::{mode_name, mode_set};
+pub use travel_live::CharacterLocation;
 pub use crate::formal_stock::ConsumptionAllocation;
 pub use crate::formal_wages::CompletedFirmWork;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -193,6 +194,16 @@ impl RuntimePerson {
     }
 
     fn identity(&self) -> io::Result<formal_character::Identity> {
+        if let Some(office) = organization_registration::opening_office_for(&self.origin.id) {
+            if self.name != office.name || self.origin.place_id != office.seat
+                || self.origin.birth_year != office.birth_year || self.born_day.is_some()
+            {
+                return Err(invalid("runtime identity differs from the historical officeholder"));
+            }
+            return formal_character::Identity::new(
+                i64::from(office.birth_year), self.name.clone(), office.source.into(), true,
+            ).map_err(io::Error::other);
+        }
         match self.born_day {
             Some(day) => Ok(formal_character::Identity::native_birth(day, self.name.clone())),
             None => formal_character::Identity::new(
@@ -991,8 +1002,17 @@ impl InitialWorld {
     }
 
     pub fn person_profile(&self, person: &str) -> io::Result<wwo_character_core::PersonView> {
-        formal_character::opening_profile(person, &self.identities, self.character.day, &self.character.state)
-            .map(|character| character.profile).map_err(io::Error::other)
+        if person == self.player {
+            return Ok(self.character_for_player());
+        }
+        let mut profile = formal_character::opening_profile(
+            person, &self.identities, self.character.day, &self.character.state,
+        ).map_err(io::Error::other)?.profile;
+        self.apply_organization_profile(&mut profile);
+        if let Some(office) = organization_registration::opening_office_for(person) {
+            profile.social.nationality = self.sources.polities.get(office.polity).map(|row| row.name_zh.clone());
+        }
+        Ok(profile)
     }
 
     /// Age-range bounds and actual service assignments for statistical residents.

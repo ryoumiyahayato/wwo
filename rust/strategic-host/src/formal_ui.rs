@@ -135,6 +135,8 @@ pub struct WorkConfirmation {title:String,body:String}
 pub struct Character {
     #[serde(flatten)] profile: wwo_character_core::PersonView,
     settled_day: u32,
+    #[serde(default)] location: Option<String>,
+    #[serde(default)] in_transit: bool,
     #[serde(default)] assessment: Option<Assessment>,
     #[serde(default)] pub oral_contacts: Vec<String>,
     #[serde(default)] pub oral_referral: Option<OralReferral>,
@@ -1114,11 +1116,13 @@ impl Display<'_> {
             format!("{} · About {} years old · {}",skin.localized(&profile.name),profile.age_years,skin.localized(&profile.health_status))
         }else{format!("{} · 约 {} 岁 · {}",profile.name,profile.age_years,profile.health_status)};
         let absent=say("暂无记录","No record");
-        let settled=if skin.english(){format!("Health and ageing are modelled · Game day {}",character.settled_day+1)}
-            else{format!("健康与衰老模型采用开发假设 · 已结算游戏第 {} 日",character.settled_day+1)};
+        let location = if character.in_transit { say("旅途中","In transit") }
+            else { character.location.as_deref().unwrap_or(absent) };
+        let place_and_day = if skin.english() { format!("Location · {location} · Day {}", character.settled_day + 1) }
+            else { format!("所在地 · {location} · 第 {} 日", character.settled_day + 1) };
         let entries = [
             caption,
-            settled,
+            place_and_day,
             format!("{} · {}",say("工作","Work"),social.occupation.as_deref().unwrap_or(absent)),
             social.economic_situation.as_deref().unwrap_or(say("现金资料不可用","Cash record unavailable")).into(),
             format!("{} · {}",say("组织","Organisations"),social.relationships.as_deref().filter(|r|!r.is_empty()).map_or_else(||absent.into(),|r|r.join("、"))),

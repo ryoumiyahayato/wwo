@@ -195,6 +195,7 @@ impl WorldBootstrap {
 
     pub(super) fn finish_opening(mut world: InitialWorld) -> io::Result<InitialWorld> {
         world.initialize_organization_members()?;
+        world.initialize_historical_offices()?;
         world.plan_household_orders()?;
         world.settle_organization_employment()?;
         Ok(world)
