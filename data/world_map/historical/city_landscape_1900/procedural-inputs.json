@@ -10,6 +10,12 @@
   "reba:chandler:1194": {"kit": "latin_american_court", "pilot": true},
   "reba:chandler:307": {"kit": "south_chinese_lane", "pilot": true},
   "reba:chandler:1302": {"kit": "singapore_early_shophouse", "pilot": true},
+  "reba:chandler:1355": {"kit": "jiangnan_courtyard", "pilot": true},
+  "reba:chandler:1549": {"kit": "jiangnan_courtyard", "pilot": true},
+  "reba:chandler:548": {"kit": "jiangnan_courtyard", "pilot": true},
+  "reba:chandler:1010": {"kit": "jiangnan_courtyard", "pilot": true},
+  "reba:chandler:984": {"kit": "lower_yangtze_grey_brick_court", "pilot": true},
+  "reba:chandler:302": {"kit": "lower_yangtze_grey_brick_court", "pilot": true},
   "reba:chandler:1081": {
     "place": "place:paris",
     "kit": "francophone_stone",

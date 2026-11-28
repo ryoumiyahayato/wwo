@@ -182,5 +182,37 @@
       0
     ],
     "basis": "The URA Kampong Glam trail dates the early style to 1840–1900 and records typical frontages of 4–6 m and depths of at least two to three times the width (https://www.roots.gov.sg/-/media/Roots/Files/ura-kampong-glam-trail/urakampongglamtrail19_brochure.pdf). URA documents two- to three-storey party-wall rows, pitched clay tile roofs, rear courts and covered street arcades (https://www.ura.gov.sg/conservation/conservation-resources/understanding-the-shophouse/). NLB documents timber spans and open airwells in the historic rows (https://biblioasia.nlb.gov.sg/all-sections/vol-2-issue2-jul-2006-ethnic-enclave-urban-settlement/). Model depths are a representative 12–18 m band. Roof geometry, eave height, exact street setback, wall and tile colours, and relative airwell dimensions are inferred for the Kit."
+  },
+  {
+    "id": "jiangnan_courtyard",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "enclosed",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.8,
+    "wall": [0.73, 0.70, 0.62],
+    "tile": [0.24, 0.25, 0.25],
+    "frontage_m": [4, 8],
+    "depth_m": [12, 24],
+    "storeys": [1, 2],
+    "setback_m": [0, 1],
+    "basis": "Suzhou local chronicles describe Pingjiang courtyard houses and pale plaster with dark tile (https://dfzb.suzhou.gov.cn/dfzb/fzxh/200912/fcaa7c53291743898d7c6d94edf59584.shtml). Wuxi archives document late Qing and early twentieth-century canal courts and houses with front shops and rear workshops at Qingming Bridge (https://daj.wuxi.gov.cn/doc/2012/10/15/2426733.shtml). Hangzhou documents white walls, dark tiles and a timber courtyard house at Shiwukui Lane (https://www.hzzx.gov.cn/cshz/content/2025-10/27/content_9111030.htm). Ningbo documents Ming and Qing residences around Moon Lake (https://nbtygyh.haishu.gov.cn/history.html) and describes the local tradition of small courts, pale plaster or exposed brick and dark tiles (https://zjw.ningbo.gov.cn/module/download/downfile.jsp?classid=0&filename=4f2191f7ef9c4b149af1ed6b3747c768.pdf). The Kit uses a representative enclosed single court and low storey range. Model dimensions, exact roof geometry, eaves, numeric colours and setbacks are inferred. Docks, concessions and historic compounds require their own sources."
+  },
+  {
+    "id": "lower_yangtze_grey_brick_court",
+    "roof": "gable",
+    "work_roof": "gable",
+    "court": "rear",
+    "parapet": false,
+    "arcade": false,
+    "eave": 0.82,
+    "wall": [0.47, 0.48, 0.47],
+    "tile": [0.23, 0.24, 0.23],
+    "frontage_m": [4, 8],
+    "depth_m": [11, 21],
+    "storeys": [1, 2],
+    "setback_m": [0, 1],
+    "basis": "Nanjing's Old Mendong survey records a late Qing and early Republican timber house with a single courtyard, grey brick walls and a pitched small-tile roof (https://fcj.nanjing.gov.cn/ztzl/fwgl/jxdjzzs/202309/t20230927_4021577.html). Zhenjiang's Xijindu protection account describes local Jiangnan houses and exposed brick walls (https://xijindu.com.cn/a/whxj/2024/0316/628.html). The late Qing and early Republican Chaoyanglou group illustrates two-storey brick and timber three-sided courts (https://www.jsxc.gov.cn/whwy/whcc/202605/t20260515_92707.shtml). The Kit uses a representative three-sided rear court and low storey range. Exact wing arrangement, roof geometry, eaves, dimensions, setbacks and numeric colours are inferred. Forts, historic workshops, wharves and concessions require their own sources."
   }
 ]
