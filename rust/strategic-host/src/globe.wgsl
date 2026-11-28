@@ -1165,21 +1165,30 @@ struct CityRoadCell {
     cell_size: f32,
 }
 
-fn city_road_cell(ll: vec2f, site: u32, level: u32) -> CityRoadCell {
-    let header=select(0u,city_water[28u],site==1u);
+fn road_sources() -> u32 {
+    return city_water[arrayLength(&city_water)-3u];
+}
+
+fn road_source_row(directory: u32, i: u32) -> u32 {
+    // Share the runtime directory appended in render.rs.
+    return directory+2u+10u*i;
+}
+
+fn road_source_point(ll: vec2f, source: u32) -> vec2f {
+    let header=city_water[source];
     let origin=vec2f(bitcast<f32>(city_water[header]),bitcast<f32>(city_water[header+1u]));
     let scale=vec2f(bitcast<f32>(city_water[header+2u]),bitcast<f32>(city_water[header+3u]));
-    let point=(ll-origin)*scale;
+    let offset=ll-origin;
+    return vec2f(offset.x-360.*round(offset.x/360.),offset.y)*scale;
+}
+
+fn city_road_cell(point: vec2f, source: u32, level: u32) -> CityRoadCell {
+    let header=city_water[source];
     let low=vec2f(bitcast<f32>(city_water[header+4u]),bitcast<f32>(city_water[header+5u]));
     let high=vec2f(bitcast<f32>(city_water[header+6u]),bitcast<f32>(city_water[header+7u]));
     if any(point<low) || any(point>=high) {return CityRoadCell(point,low,high,0u,0u,0u,0u,1.);}
-    var road=city_water[20u+site];
-    var cell_size=64.;
-    if level>0u {
-        let offsets=22u+site*3u;
-        road=city_water[offsets+level-1u];
-        cell_size=array<f32,3>(128.,256.,384.)[level-1u];
-    }
+    let road=city_water[source+1u+level];
+    let cell_size=array<f32,4>(64.,128.,256.,384.)[level];
     let cell=vec2u((point-low)/cell_size);
     let at=road+2u+2u*(cell.y*city_water[road]+cell.x);
     return CityRoadCell(point,low,high,city_water[at],city_water[at+1u],road,0u,cell_size);
@@ -1223,8 +1232,10 @@ fn nearest_field_road(cell: CityRoadCell, begin: u32, end: u32, previous: FieldR
 
 fn field_road(ll: vec2f, radius: f32) -> FieldRoad {
     var result = FieldRoad(radius,0.,0.,vec2f(0.));
-    for (var site=0u;site<2u;site++) {
-        let cell=city_road_cell(ll,site,0u);
+    let sources=road_sources();
+    for (var i=0u;i<city_water[sources];i++) {
+        let source=road_source_row(sources,i);
+        let cell=city_road_cell(road_source_point(ll,source),source,0u);
         if cell.page==0u {continue;}
         result=nearest_field_road(cell,cell.begin,cell.end,result);
         // The index includes a twelve-metre verge. A frontage that
@@ -1266,22 +1277,24 @@ fn road_pixel(distance: f32, radius: f32, footprint: f32) -> f32 {
     return near-far;
 }
 
-fn paris_road_coverage(ll: vec2f) -> f32 {
-    // Same source footprint as the Institut Paris Region raster (GROUP).
-    let edge=min(ll-vec2f(1.78,48.59),vec2f(2.89,49.15)-ll);
-    return smoothstep(0.,480.,min(edge.x*73000.,edge.y*111195.));
-}
-
-fn london_road_coverage(ll: vec2f) -> f32 {
-    let edge=min(ll-vec2f(-.371,51.371),vec2f(.104,51.638)-ll);
-    return smoothstep(0.,240.,min(edge.x*69200.,edge.y*111195.));
+fn road_source_weight(point: vec2f, source: u32, feather: f32) -> f32 {
+    let low=vec2f(bitcast<f32>(city_water[source+6u]),bitcast<f32>(city_water[source+7u]));
+    let high=vec2f(bitcast<f32>(city_water[source+8u]),bitcast<f32>(city_water[source+9u]));
+    let edge=min(point-low,high-point);
+    return smoothstep(0.,feather,min(edge.x,edge.y));
 }
 
 fn road_raster_fraction(ll: vec2f) -> f32 {
     if view.road_layer.x==1u || view.road_layer.x>=3u {return 0.;}
     if view.road_layer.x==2u {return 1.;}
-    // These footprints use the same source as the superseded raster.
-    return 1.-max(london_road_coverage(ll),paris_road_coverage(ll));
+    let sources=road_sources();
+    let feather=bitcast<f32>(city_water[sources+1u]);
+    var surveyed=0.;
+    for (var i=0u;i<city_water[sources];i++) {
+        let source=road_source_row(sources,i);
+        surveyed=max(surveyed,road_source_weight(road_source_point(ll,source),source,feather));
+    }
+    return 1.-surveyed;
 }
 
 fn city_street(ll:vec2f,earth:vec3f,mpp:f32,area:u32) -> vec4f {
@@ -1294,32 +1307,40 @@ fn city_street(ll:vec2f,earth:vec3f,mpp:f32,area:u32) -> vec4f {
     var carriageway=0.;
     var arterial=0.;
     var on_bridge=false;
-    for (var site=0u;site<2u;site++) {
-        let cell=city_road_cell(ll,site,level);
+    var light_paving=false;
+    let sources=road_sources();
+    let feather=bitcast<f32>(city_water[sources+1u]);
+    for (var site=0u;site<city_water[sources];site++) {
+        let source=road_source_row(sources,site);
+        let point=road_source_point(ll,source);
+        let support=road_source_weight(point,source,feather);
+        if support<=.001 {continue;}
+        let cell=city_road_cell(point,source,level);
         if cell.begin==cell.end {continue;}
-        let support=select(1.,london_road_coverage(ll),site==1u);
+        let light=city_water[source+5u]!=0u;
         for (var i=cell.begin;i<cell.end;i+=6u) {
             let style=city_water[i+5u];
             let bridge=(style&4u)!=0u;
             if (area&3u)>1u && !bridge {continue;}
             let rank=(style>>3u)&3u;
             if overview && rank<2u {continue;}
-            let weight=ranks[rank]*support;
+            let weight=ranks[rank];
             if weight<=.001 {continue;}
             let width=bitcast<f32>(city_water[i+4u]);
             let distance=city_road_edge(cell.point,i)+width;
             let ink=1.+smoothstep(5.,42.,mpp)*select(.38,2.25,rank>=2u);
-            let opacity=clamp(road_pixel(distance,width,footprint)*weight*ink,0.,1.);
+            let opacity=clamp(road_pixel(distance,width,footprint)*weight*ink,0.,1.)*support;
             if opacity<=.001 {continue;}
             let paved=(style&3u)==2u && !bridge && rank>0u;
             // Treat the verge of mapped paved streets as a walkable strip
             // within the mapped width. The carriageway wins at intersections.
             let walk=select(0.,clamp(width*.25,.65,2.2)*(1.-smoothstep(2.6,6.,mpp)),paved && width>2.5);
-            let lane=clamp(road_pixel(distance,width-walk,footprint)*weight*ink,0.,1.);
+            let lane=clamp(road_pixel(distance,width-walk,footprint)*weight*ink,0.,1.)*support;
             if lane>carriageway || (lane==carriageway && opacity>strength) {
                 surface=style&3u;
                 arterial=f32(rank)/3.;
                 on_bridge=bridge;
+                light_paving=light;
             }
             carriageway=max(carriageway,lane);
             strength=max(strength,opacity);
@@ -1327,15 +1348,14 @@ fn city_street(ll:vec2f,earth:vec3f,mpp:f32,area:u32) -> vec4f {
     }
     if strength<=.001 {return vec4f(0.);}
     if !on_bridge && (area&3u)==0u && natural_surface(ll).a>.5 {return vec4f(0.);}
-    let paris=ll.x>1.;
-    if overview {return vec4f(city_road(paris,arterial),strength);}
+    if overview {return vec4f(city_road(light_paving,arterial),strength);}
     let layers=array<i32,3>(DIRT_ROAD,GRAVEL,SETTS);
     let spans=array<f32,3>(18.,8.,5.);
-    let setts=select(vec3f(.620,.601,.564),vec3f(.614,.607,.585),paris);
+    let setts=select(vec3f(.620,.601,.564),vec3f(.614,.607,.585),light_paving);
     let paints=array<vec3f,3>(vec3f(.644,.589,.483),vec3f(.627,.607,.551),
-        mix(setts,city_road(paris,1.),arterial*.28));
+        mix(setts,city_road(light_paving,1.),arterial*.28));
     let lane_ink=paints[surface]*(1.+material_grain(earth,mpp,layers[surface],spans[surface],7.)*.68);
-    let walk_ink=select(vec3f(.632,.611,.573),vec3f(.693,.661,.608),paris)
+    let walk_ink=select(vec3f(.632,.611,.573),vec3f(.693,.661,.608),light_paving)
         *(1.+material_grain(earth,mpp,SETTS,4.,4.)*.34);
     return vec4f(mix(walk_ink,lane_ink,clamp(carriageway/strength,0.,1.)),strength);
 }

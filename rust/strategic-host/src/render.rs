@@ -252,7 +252,7 @@ impl SurveyStencil {
             let bytes = u64::from(size[0]) * u64::from(size[1]) * 4;
             let Some(view) = uploads.allocate(bytes, 1, || {
                 device.create_texture(&wgpu::TextureDescriptor {
-                    label: Some("WWO replacement city plan stencil"), size:extent(size), mip_level_count:1,
+                    label: Some("WWO replacement city plan stencil"), size:extent([size[0],size[1],1]), mip_level_count:1,
                     sample_count:1, dimension:wgpu::TextureDimension::D2, format:Self::FORMAT,
                     usage:wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats:&[],
                 }).create_view(&Default::default())
@@ -285,6 +285,63 @@ fn road_scissor(camera: &Camera, size: [u32; 2], [w,s,e,n]: [f64; 4]) -> Option<
     let low: [u32;2]=std::array::from_fn(|i| (low[i]-pad).floor().clamp(0.,f64::from(size[i])) as u32);
     let high: [u32;2]=std::array::from_fn(|i| (high[i]+pad).ceil().clamp(0.,f64::from(size[i])) as u32);
     (high[0]>low[0] && high[1]>low[1]).then(|| [low[0],low[1],high[0]-low[0],high[1]-low[1]])
+}
+
+fn city_geometry_word(bytes: &[u8], word: usize) -> u32 {
+    let start = word * 4;
+    u32::from_le_bytes(bytes[start..start + 4].try_into().expect("embedded city geometry word"))
+}
+
+fn road_sources(bytes: &mut Vec<u8>) -> (Vec<[f64; 4]>, u32) {
+    const FINE_CELL_METRES: f32 = 64.;
+    const EDGE_METRES: f32 = 240.;
+    // The embedded format stores PTM first and OHM second. Keep their paving
+    // palettes with the source rows instead of choosing a palette by longitude.
+    let embedded = [(0, 1), (city_geometry_word(bytes, 28) as usize, 0)];
+    let mut bounds = Vec::new();
+    let mut rows = Vec::new();
+    for (site, (header, paint)) in embedded.into_iter().enumerate() {
+        let projection: [f32; 8] = std::array::from_fn(|i| f32::from_bits(city_geometry_word(bytes, header + i)));
+        let [lon, lat, sx, sy, west, south, east, north] = projection;
+        let fine = city_geometry_word(bytes, 20 + site) as usize;
+        let width = city_geometry_word(bytes, fine) as usize;
+        let height = city_geometry_word(bytes, fine + 1) as usize;
+        let mut low = [width, height];
+        let mut high = [0, 0];
+        for y in 0..height {
+            for x in 0..width {
+                let cell = fine + 2 + 2 * (y * width + x);
+                if city_geometry_word(bytes, cell) < city_geometry_word(bytes, cell + 1) {
+                    low = [low[0].min(x), low[1].min(y)];
+                    high = [high[0].max(x + 1), high[1].max(y + 1)];
+                }
+            }
+        }
+        if high == [0, 0] { continue; }
+        // The existing index has empty padding around the survey. Only the
+        // occupied range and its edge feather can replace raster roads.
+        let footprint = [
+            (west + low[0] as f32 * FINE_CELL_METRES - EDGE_METRES).max(west),
+            (south + low[1] as f32 * FINE_CELL_METRES - EDGE_METRES).max(south),
+            (west + high[0] as f32 * FINE_CELL_METRES + EDGE_METRES).min(east),
+            (south + high[1] as f32 * FINE_CELL_METRES + EDGE_METRES).min(north),
+        ];
+        bounds.push(std::array::from_fn(|i| {
+            let (origin, scale) = if i % 2 == 0 { (lon, sx) } else { (lat, sy) };
+            f64::from(origin) + f64::from(footprint[i]) / f64::from(scale)
+        }));
+        let lod = 22 + 3 * site;
+        rows.push([header as u32, fine as u32, city_geometry_word(bytes, lod),
+            city_geometry_word(bytes, lod + 1), city_geometry_word(bytes, lod + 2), paint,
+            footprint[0].to_bits(), footprint[1].to_bits(), footprint[2].to_bits(), footprint[3].to_bits()]);
+    }
+    // Append a runtime directory to the existing GPU buffer. On-disk indices
+    // and the park and ground payloads keep their formats.
+    let directory = (bytes.len() / 4) as u32;
+    for word in [rows.len() as u32, EDGE_METRES.to_bits()].into_iter().chain(rows.into_iter().flatten()) {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    (bounds, directory)
 }
 
 pub struct Renderer {
@@ -364,6 +421,7 @@ struct GroundSurface {
     materials:wgpu::TextureView,
     water:wgpu::Buffer,
     city_water:wgpu::Buffer,
+    road_bounds:Vec<[f64;4]>,
     water_pixels:wgpu::Buffer,
     water_raster:Option<WaterRaster>,
     loaded:bool,
@@ -416,11 +474,13 @@ impl GroundSurface {
         let water=crate::hydrology::water_buffer(device,water_available);
         let mut city_geometry=zstd::stream::decode_all(&include_bytes!("city-geometry.bin.zst")[..])
             .expect("embedded city geometry");
+        let (road_bounds, road_directory)=road_sources(&mut city_geometry);
         let park_offset=(city_geometry.len()/4) as u32;
         city_geometry.extend_from_slice(crate::city_parks::data());
         let historic_surface_offset=(city_geometry.len()/4) as u32;
         city_geometry.extend_from_slice(&zstd::stream::decode_all(&include_bytes!("historical-city-surface.bin.zst")[..])
             .expect("embedded historical city surface"));
+        city_geometry.extend_from_slice(&road_directory.to_le_bytes());
         city_geometry.extend_from_slice(&historic_surface_offset.to_le_bytes());
         city_geometry.extend_from_slice(&park_offset.to_le_bytes());
         let city_water=device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -430,7 +490,7 @@ impl GroundSurface {
         });
         let water_pixels=water_pixels(device,4);
         let group=Self::bind(device,&layout,&repeat,&art,&landscape,&materials,&water,&water_pixels,&city_water);
-        Self{layout,group,repeat,landscape,art,materials,water,city_water,water_pixels,water_raster:None,loaded:false,custom_art:false}
+        Self{layout,group,repeat,landscape,art,materials,water,city_water,road_bounds,water_pixels,water_raster:None,loaded:false,custom_art:false}
     }
 
     fn bind(device:&wgpu::Device, layout:&wgpu::BindGroupLayout, repeat:&wgpu::Sampler,
@@ -840,7 +900,7 @@ impl ModelLayer {
             })
         };
         let city_pipeline_for = |fragment| pipeline("city_vertex",fragment,std::mem::size_of::<landmarks::FootprintModel>() as u64,
-            &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x3],
+            &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x3,5=>Float32x3],
             &[&material_layout,&city_layout]);
         let city_pipeline = city_pipeline_for("model_fragment");
         let opaque_city_pipeline = city_pipeline_for("opaque_city_fragment");
@@ -2203,11 +2263,15 @@ impl Renderer {
                 layer.draw(&self.device,&mut encoder,&image,[&self.globals,&base.group,&self.close_group,&self.surface.group],[w,h]);
             }
             let draw_city=show_map&&pages.iter().any(|(_,tile,_,_)|tile.city_ink_only);
-            let road_scissors=if show_map && camera.mpp<300. && view.road_layer[0]<2 {
-                // Extents of the compact road indices, in WGS84.
-                [[1.78,48.59,2.89,49.15],[-0.371,51.371,0.104,51.638]].map(|bounds| road_scissor(camera,size,bounds))
-            } else {[None;2]};
-            let draw_roads=road_scissors.iter().any(Option::is_some);
+            let road_scissor=if show_map && camera.mpp<300. && view.road_layer[0]<2 {
+                self.surface.road_bounds.iter().filter_map(|&bounds| road_scissor(camera,size,bounds))
+                    .reduce(|[ax,ay,aw,ah],[bx,by,bw,bh]| {
+                        let x=ax.min(bx);
+                        let y=ay.min(by);
+                        [x,y,(ax+aw).max(bx+bw)-x,(ay+ah).max(by+bh)-y]
+                    })
+            } else {None};
+            let draw_roads=road_scissor.is_some();
             let mask_survey = draw_city_plan && replaces_survey && (draw_city || draw_roads);
             if draw_city||draw_roads||draw_city_plan||draw_network||draw_economy||draw_vehicles {
                 let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2243,16 +2307,14 @@ impl Renderer {
                     }
                     pass.set_scissor_rect(0,0,w,h);
                 }
-                if draw_roads {
+                if let Some([x,y,width,height])=road_scissor {
                     pass.set_pipeline(if mask_survey { &self.survey_stencil.roads } else { &self.roads });
                     pass.set_bind_group(0,&self.globals,&[]);
                     pass.set_bind_group(1,&base.group,&[]);
                     pass.set_bind_group(2,&self.close_group,&[]);
                     pass.set_bind_group(3,&self.surface.group,&[]);
-                    for [x,y,width,height] in road_scissors.into_iter().flatten() {
-                        pass.set_scissor_rect(x,y,width,height);
-                        pass.draw(0..3,0..1);
-                    }
+                    pass.set_scissor_rect(x,y,width,height);
+                    pass.draw(0..3,0..1);
                     pass.set_scissor_rect(0,0,w,h);
                 }
                 pass.set_pipeline(if mask_survey { &self.survey_stencil.solid } else { &self.solid });

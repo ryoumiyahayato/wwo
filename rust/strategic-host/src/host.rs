@@ -80,6 +80,7 @@ struct Host {
     resource_warnings: Vec<String>,
     world:World,visuals:PoliticalVisuals,index:Index,base:Option<Page>,reader:Reader,cached:HashMap<usize,Resident>,
     failed:HashSet<usize>,candidate:Vec<usize>,visible:Vec<usize>,
+    tile_view:Option<(Camera,[u32;2],bool)>,
     camera:Camera,size:[u32;2],mode:Mode,state:State,theme:bool,labels:bool,
     selected:Option<Object>,details:bool,country:Option<CountryPanel>,country_click:Option<CountryClick>,
     search:Option<String>,history:Vec<Pose>,focus:Option<Focus>,site:usize,
@@ -201,7 +202,7 @@ impl Host {
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
         Ok(Self {natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
-            cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),
+            cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,theme:false,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
@@ -641,22 +642,28 @@ impl Host {
         self.dirty = true;
     }
     fn refresh_tiles(&mut self,now:Instant) {
-        self.candidate=self.index.visible(&self.world,&self.camera,self.size,true);
-        self.visible=self.index.visible(&self.world,&self.camera,self.size,false);
-        if self.trial.road_layer!=2 {
-            let active=|id:&usize| !self.world.tiles[*id].city_streets;
-            self.candidate.retain(active);
-            self.visible.retain(active);
+        let show_streets=self.trial.road_layer==2;
+        if self.tile_view.as_ref().is_none_or(|(camera,size,streets)|
+            *camera!=self.camera || *size!=self.size || *streets!=show_streets) {
+            self.candidate=self.index.visible(&self.world,&self.camera,self.size,true);
+            self.visible=self.index.visible(&self.world,&self.camera,self.size,false);
+            if !show_streets {
+                let active=|id:&usize| !self.world.tiles[*id].city_streets;
+                self.candidate.retain(active);
+                self.visible.retain(active);
+            }
+            self.tile_view=Some((self.camera.clone(),self.size,show_streets));
         }
         for id in &self.candidate {if let Some(p)=self.cached.get_mut(id){p.used=now;}}
         self.cached.retain(|_,p|now.duration_since(p.used)<=CACHE_TTL);
         if self.reader.inflight.is_some(){return;}
         let city_first=self.renderer.as_ref().is_some_and(|r|r.terrain_max_level()>0);
-        let city=self.visible.iter().filter(|&&id|city_first&&self.world.tiles[id].city
+        let unloaded=|id:&usize| !self.cached.contains_key(id)&&!self.failed.contains(id);
+        let city=self.visible.iter().filter(|&&id|city_first&&self.world.tiles[id].city&&unloaded(&id)
             && self.index.scissor(id,&self.camera,self.size).is_some());
         let Some(i)=city.chain(self.visible.iter()).chain(self.candidate.iter()).copied()
             .find(|i|(!self.world.tiles[*i].city_ink_only||city_first)
-                &&!self.cached.contains_key(i)&&!self.failed.contains(i))else{return;};
+                &&unloaded(i))else{return;};
         let tile=&self.world.tiles[i];
         let required=tile.data_size()-if self.reader.cover {0}else{tile.cover_size()};
         let mut occupied=self.cached.values().map(|p|p.page.bytes).sum::<usize>();

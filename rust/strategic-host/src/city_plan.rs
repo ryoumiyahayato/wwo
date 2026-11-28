@@ -713,17 +713,14 @@ enum Feature {
     },
 }
 
-struct IndexedFeature {
-    bounds: Bounds,
-    feature: Feature,
-}
-
 pub(crate) struct Plan {
     replaces_survey_ink: bool,
     pub(crate) city_id: String,
     longitude: f64,
     bounds: Option<Bounds>,
-    features: Vec<IndexedFeature>,
+    features: Vec<Feature>,
+    feature_bounds: Vec<Bounds>,
+    word_bounds: Vec<Bounds>,
     cells: HashMap<Cell, Vec<usize>>,
     wide: Vec<usize>,
     parcels: HashMap<ParcelId, Vec<BuildingRun>>,
@@ -757,6 +754,8 @@ impl Plan {
             longitude: wwo.origin[0],
             bounds: None,
             features: Vec::new(),
+            feature_bounds: Vec::new(),
+            word_bounds: Vec::new(),
             cells: HashMap::new(),
             wide: Vec::new(),
             parcels: HashMap::new(),
@@ -858,12 +857,13 @@ impl Plan {
 
     fn payload_bytes(&self) -> usize {
         size_of::<Self>() + self.city_id.capacity()
-            + vec_bytes(&self.features) + vec_bytes(&self.wide) + map_bytes(&self.parcels)
+            + vec_bytes(&self.features) + vec_bytes(&self.feature_bounds) + vec_bytes(&self.word_bounds)
+            + vec_bytes(&self.wide) + map_bytes(&self.parcels)
             + map_bytes(&self.cells) + map_bytes(&self.streets) + map_bytes(&self.junctions)
             + self.cells.values().map(vec_bytes).sum::<usize>()
             + self.parcels.values().map(vec_bytes).sum::<usize>()
             + self.junctions.values().map(vec_bytes).sum::<usize>()
-            + self.features.iter().map(|row| match &row.feature {
+            + self.features.iter().map(|feature| match feature {
                 Feature::Parcel { quads, .. } => vec_bytes(quads),
                 Feature::Road(road) => vec_bytes(&road.quads) + vec_bytes(&road.junctions)
                     + road.street.as_ref().map_or(0, |street| street.len())
@@ -909,12 +909,12 @@ impl Plan {
 
     pub(crate) fn street_neighbours(&self, street: &str) -> Option<Vec<&str>> {
         let index = *self.streets.get(street)?;
-        let Feature::Road(road) = &self.features[index].feature else { return None; };
+        let Feature::Road(road) = &self.features[index] else { return None; };
         let mut adjacent: Vec<_> = road.junctions.iter().flat_map(|junction| &self.junctions[junction])
             .copied().filter(|&other| other != index).collect();
         adjacent.sort_unstable();
         adjacent.dedup();
-        Some(adjacent.into_iter().filter_map(|other| match &self.features[other].feature {
+        Some(adjacent.into_iter().filter_map(|other| match &self.features[other] {
             Feature::Road(road) => road.street.as_deref(),
             _ => None,
         }).collect())
@@ -922,31 +922,43 @@ impl Plan {
 
     fn visible(&self, bounds: Bounds) -> impl Iterator<Item = &Feature> {
         let mut ids = Vec::new();
-        self.visit_visible(bounds, |id| ids.push(id));
+        self.visit_views(bounds, |view| self.visit_cell_candidates(view, |id| ids.push(id)));
         ids.sort_unstable();
         ids.dedup();
-        ids.into_iter().map(|id| &self.features[id].feature)
+        ids.into_iter().map(|id| &self.features[id])
     }
 
-    /// Visits features whose envelopes intersect a WGS84 viewport. West greater
-    /// than east denotes a viewport crossing the antimeridian.
-    fn visit_visible(&self, [west, south, east, north]: Bounds, mut visit: impl FnMut(usize)) {
+    /// Map a wrapped WGS84 viewport into the plan's local longitude intervals.
+    fn visit_views(&self, [west, south, east, north]: Bounds, mut visit: impl FnMut(Bounds)) {
         if valid_point([west, south]) && valid_point([east, north]) && south <= north {
             let start = relative_longitude(west, self.longitude);
             let width = longitude_width(west, east);
             for offset in [-360., 0., 360.] {
                 let view = [start + offset, south, start + offset + width, north];
                 if self.bounds.is_some_and(|bounds| intersects(view, bounds)) {
-                    self.visit_cell_candidates(view, &mut visit);
+                    visit(view);
                 }
             }
         }
     }
 
     fn mesh_visibility(&self, bounds: Bounds) -> Vec<u64> {
-        let mut visible = vec![0; self.features.len().div_ceil(FEATURES_PER_WORD)];
-        self.visit_visible(bounds, |id| {
-            visible[id / FEATURES_PER_WORD] |= 1 << (id % FEATURES_PER_WORD);
+        let mut visible = vec![0; self.word_bounds.len()];
+        self.visit_views(bounds, |view| {
+            for (word, (&extent, bits)) in self.word_bounds.iter().zip(&mut visible).enumerate() {
+                if !intersects(view, extent) { continue; }
+                let start = word * FEATURES_PER_WORD;
+                let count = (self.features.len() - start).min(FEATURES_PER_WORD);
+                if view[0] <= extent[0] && view[1] <= extent[1]
+                    && view[2] >= extent[2] && view[3] >= extent[3]
+                {
+                    *bits |= u64::MAX >> (FEATURES_PER_WORD - count);
+                    continue;
+                }
+                for (bit, &envelope) in self.feature_bounds[start..start + count].iter().enumerate() {
+                    if intersects(view, envelope) { *bits |= 1 << bit; }
+                }
+            }
         });
         visible
     }
@@ -975,7 +987,7 @@ impl Plan {
         });
         for id in ordered {
             check_cancelled(cancelled)?;
-            let (quads, mut color) = match &self.features[id].feature {
+            let (quads, mut color) = match &self.features[id] {
                 Feature::Parcel { quads, draw: true, .. } if blocks => (
                     quads,
                     if geographic {
@@ -1037,8 +1049,8 @@ impl Plan {
     fn visit_cell_candidates(&self, view: Bounds, visit: impl FnMut(usize)) {
         let cells = cell_bounds(view);
         if cell_count(cells) >= self.cells.len() as i64 {
-            self.features.iter().enumerate()
-                .filter_map(|(id, row)| intersects(view, row.bounds).then_some(id))
+            self.feature_bounds.iter().enumerate()
+                .filter_map(|(id, &bounds)| intersects(view, bounds).then_some(id))
                 .for_each(visit);
             return;
         }
@@ -1047,7 +1059,7 @@ impl Plan {
             .flat_map(|y| (west..=east).filter_map(move |x| self.cells.get(&(x, y))))
             .flatten()
             .chain(&self.wide);
-        candidates.copied().filter(|&id| intersects(view, self.features[id].bounds))
+        candidates.copied().filter(|&id| intersects(view, self.feature_bounds[id]))
             .for_each(visit);
     }
 
@@ -1103,7 +1115,13 @@ impl Plan {
     fn insert(&mut self, bounds: Bounds, feature: Feature) {
         let id = self.features.len();
         self.bounds = Some(self.bounds.map_or(bounds, |extent| union(extent, bounds)));
-        self.features.push(IndexedFeature { bounds, feature });
+        self.features.push(feature);
+        self.feature_bounds.push(bounds);
+        if id % FEATURES_PER_WORD == 0 {
+            self.word_bounds.push(bounds);
+        } else if let Some(extent) = self.word_bounds.last_mut() {
+            *extent = union(*extent, bounds);
+        }
         let cells = cell_bounds(bounds);
         if cell_count(cells) > MAX_FEATURE_CELLS {
             self.wide.push(id);

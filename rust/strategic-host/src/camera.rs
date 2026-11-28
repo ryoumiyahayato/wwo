@@ -38,7 +38,7 @@ fn rotation(v: V3,axis:V3,angle:f64)->V3 {
 #[derive(Clone,Copy,PartialEq)]
 pub enum Level { World, Region, Local }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Camera {
     pub axes: [V3;3],
     pub mpp:f64,
@@ -49,7 +49,7 @@ pub struct Camera {
     region: Option<Region>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Region {
     axes: [V3;3],
     offset: [f64;2],
