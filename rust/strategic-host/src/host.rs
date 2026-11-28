@@ -196,7 +196,8 @@ impl Host {
         let index=Index::new(&world.tiles);
         let legacy_cover=natural.is_none()||config.scenario.is_some();
         let reader=Reader::new(map_root.clone(),map_signature,legacy_cover,events.create_proxy());
-        let observation_id=config.observe.as_ref().filter(|_|!config.terrain_review).and_then(|path|timeline::read::<Observation>(path,128*1024).ok())
+        let mut trial = Trial::default();
+        trial.last=config.observe.as_ref().filter(|_|!config.terrain_review).and_then(|path|timeline::read::<Observation>(path,128*1024).ok())
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
         Ok(Self {natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
@@ -204,7 +205,7 @@ impl Host {
             size:VIEW_SIZE,mode,theme:false,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
-            version:None,last_palette:None,trial:Trial{last:observation_id,..Trial::default()},hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,..Hud::default()},skin,exit_requested:false,
+            version:None,last_palette:None,trial,hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,..Hud::default()},skin,exit_requested:false,
             prologue: None,menu_themes,
             opening_nav: lobby::Selection::default(),
             lobby_page:lobby::Page::Home,lobby_country,lobby_request:false,country_directory:lobby::Directory::default(),
@@ -699,7 +700,6 @@ impl Host {
             let hover=coord.filter(|_|on_map).and_then(|point|Self::map_military_cell(point,size,legacy));
             view.set_military_grid(size,self.visible_military_selection().map(|selection|selection.cell),hover,legacy);
         }
-        view.selection[3]=self.world.polities.iter().position(|p|p.id=="country_fra").map_or(0.,|i|(i+1) as f32);
         view.map_style[0]=self.player_polity().map_or(0.,|i|(i+1) as f32);
         if let Some(Object::Polity(i))=self.selected{view.selection[0]=(i+1) as f32;}
         let selected_admin = if self.in_lobby() {
@@ -811,6 +811,11 @@ impl Host {
                 &self.menu_themes)
         }else{ui::compose(&self.world,&self.atlas,Ui{
             mode:self.mode,date:&date,camera:&self.camera,size:self.size,selected:self.selected,admin:&admin,selected_admin_status,
+            selected_admin_state: match self.selected {
+                Some(Object::Administration(index)) if self.details && fixed_administrative =>
+                    self.world.admin[index].admin_id.and_then(|id| self.state.administration(id)),
+                _ => None,
+            },
             details:self.details,country:self.country,
             search:self.search.as_deref(),search_results:&search,econ_label:&econ_label,econ_legend:&econ_legend,
             resources:self.resources_available().then_some(&self.resources),year:self.state.date.year,
@@ -868,6 +873,7 @@ impl Host {
         let geographic_detail=self.mode==Mode::Geographic;
         let show_city_plan=!loading&&!self.in_lobby();
         if let Some(catalogue)=&mut self.city_models {
+            catalogue.begin_view_query();
             if !show_city_plan { catalogue.idle_plans(); }
             if !show_city_plan || !geographic_detail || self.landmarks.is_none() { catalogue.idle_pages(); }
         }
@@ -952,7 +958,9 @@ impl Host {
                 } else {self.trial.captures.remove(0);}
             }
             else if self.trial.timing {
-                self.trial.record_frame(now,presented,&self.camera,renderer,false);
+                let city_query = self.city_models.as_mut().map(crate::city_models::Catalogue::view_query);
+                self.trial.record_frame(now,presented,&self.camera,renderer,false,city_query);
+                self.trial.record_city_memory(presented,&self.camera,self.city_models.as_ref(),renderer);
             }
             if self.debug {
                 self.perf.cpu_ms=ms(now);
@@ -992,7 +1000,7 @@ impl Host {
             let presented = Instant::now();
             self.last_present = presented;
             if self.trial.timing && !has_capture {
-                self.trial.record_frame(now,presented,&self.camera,renderer,true);
+                self.trial.record_frame(now,presented,&self.camera,renderer,true,None);
             }
             if let Some(path) = self.screenshot.take() {
                 let status = match result {

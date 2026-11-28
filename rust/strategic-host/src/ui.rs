@@ -54,6 +54,7 @@ pub struct Ui<'a> {
     pub selected:Option<Object>,
     pub admin:&'a str,
     pub selected_admin_status:Option<&'a str>,
+    pub selected_admin_state:Option<&'a crate::administrative::AdminState>,
     pub details:bool,
     pub country:Option<CountryPanel>,
     pub search:Option<&'a str>,
@@ -425,7 +426,38 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                 Object::Administration(i)=>{
                     let (context, source) = admin_context(world, skin, i);
                     let mut details=vec![context, source.to_owned()];
-                    if ui.formal.debug.is_some() { details.push(world.admin[i].id.clone()); }
+                    if can_read_object(world, ui.formal.written_world, object) {
+                        if let Some(state) = ui.selected_admin_state {
+                            let unknown = skin.choose("未知", "Unknown");
+                            if ui.mode == Mode::Political {
+                                let legal = state.legal_polity_id.as_deref().map(|id| {
+                                    world.polities.iter()
+                                        .find(|p| p.id == id.strip_prefix("state:").unwrap_or(id))
+                                        .map_or(id, |p| skin.country_name(p))
+                                });
+                                details.push(format!("{}  {}", skin.choose("法理归属", "Legal polity"), legal.unwrap_or(unknown)));
+                                details.push(format!("{}  {}", skin.choose("实控政府", "Controlling government"),
+                                    state.controlling_government_org_id.as_deref().unwrap_or(unknown)));
+                            } else if ui.mode == Mode::Economic {
+                                use crate::administrative::CommodityState;
+                                details.push(format!("{}  {}", skin.choose("市场", "Market"), state.market_id.as_deref().unwrap_or(unknown)));
+                                match &state.commodity {
+                                    CommodityState::Unselected => {}
+                                    CommodityState::NoCoverage { commodity_id } | CommodityState::NoQuote { commodity_id } =>
+                                        details.push(format!("{}  {commodity_id}", skin.choose("商品", "Commodity"))),
+                                    CommodityState::Quoted { commodity_id, quote_ref } => {
+                                        details.push(format!("{}  {commodity_id}", skin.choose("商品", "Commodity")));
+                                        details.push(format!("{}  {quote_ref}", skin.choose("报价记录", "Quote record")));
+                                    }
+                                }
+                            }
+                            if let Some(status) = ui.selected_admin_status { details.push(status.to_owned()); }
+                        }
+                    }
+                    if ui.formal.debug.is_some() {
+                        let region = &world.admin[i];
+                        details.push(region.admin_id.map_or_else(|| region.id.clone(), |id| format!("{} · {}", id.index(), region.id)));
+                    }
                     details
                 }
             };

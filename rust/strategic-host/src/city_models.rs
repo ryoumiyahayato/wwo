@@ -9,7 +9,7 @@ use std::{
     io::{self, Read},
     ops::Range,
     path::{Path, PathBuf},
-    sync::{atomic::{AtomicBool, Ordering}, Arc},
+    sync::{atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering}, Arc},
     time::{Duration, Instant},
 };
 use winit::event_loop::EventLoopProxy;
@@ -22,7 +22,7 @@ pub(crate) const MODULES: usize = city_kit::ROLES.len();
 const MAX_PENDING: usize = 6;
 const RECORD: usize = 18;
 const MAX_BUILDINGS: usize = 12000;
-pub(crate) const CPU_PAGE_BUDGET: usize = (1024 - 32) * 1024 * 1024;
+pub(crate) const CPU_PAGE_BUDGET: usize = (1024 - 32) * 1024 * 1024 - crate::city_plan::CPU_PLAN_BUDGET;
 pub(crate) const PAGE_RETENTION: Duration = Duration::from_secs(2);
 const TILE_APRON_METRES: f64 = 250.;
 const METRES_PER_DEGREE:f64=camera::EARTH*std::f64::consts::PI/180.;
@@ -71,7 +71,9 @@ impl Tile {
         [(w+e)*0.5,(s+n)*0.5]
     }
 
-    fn load(&self, root: &Path, elevation: Option<&SharedElevation>, cancelled: &AtomicBool) -> io::Result<CityPage> {
+    fn load(&self, root: &Path, elevation: Option<&SharedElevation>, cancelled: &AtomicBool,
+        memory: Option<&CityLoadMemory>) -> io::Result<CityPage>
+    {
         let check = || {
             if cancelled.load(Ordering::Relaxed) {
                 Err(io::Error::new(io::ErrorKind::Interrupted, "City page no longer requested"))
@@ -80,9 +82,9 @@ impl Tile {
             }
         };
         check()?;
-        let rows = read_tile(File::open(root.join(&self.file))?, self.buildings, self.kit)?;
+        let rows = read_tile(File::open(root.join(&self.file))?, self.buildings, self.kit, memory)?;
         check()?;
-        CityPage::pack(rows, self.anchor(), self.kit, elevation, self.referenced, check)
+        CityPage::pack(rows, self.anchor(), self.kit, elevation, self.referenced, check, memory)
     }
 }
 
@@ -270,7 +272,8 @@ impl CityPage {
     }
 
     fn pack(mut rows: Vec<Building>, anchor: [f64; 2], kit: Option<usize>,
-        elevation: Option<&SharedElevation>, referenced: bool, check: impl Fn() -> io::Result<()>) -> io::Result<Self>
+        elevation: Option<&SharedElevation>, referenced: bool, check: impl Fn() -> io::Result<()>,
+        memory: Option<&CityLoadMemory>) -> io::Result<Self>
     {
         let paris = kit.is_none() && rows.first().is_some_and(|row| row.module > 2);
         // GeoJSON references the original WCB order. Rendering later groups by spatial block.
@@ -282,6 +285,7 @@ impl CityPage {
                 module: row.module,
             }).collect()
         } else { Vec::new() };
+        let row_bytes = rows.capacity() * size_of::<Building>();
         let longitude_metres=METRES_PER_DEGREE*anchor[1].to_radians().cos().max(0.01);
         let mut modules: [Option<(ModelMesh, ModelMesh)>; MODULES] = Default::default();
         let mut counts = [0; MODULES];
@@ -319,6 +323,16 @@ impl CityPage {
         }
         let mut blocks=Vec::with_capacity(grouped.len());
         let mut instances = counts.map(Vec::with_capacity);
+        if let Some(memory) = memory {
+            let group_bytes = grouped.values().map(|rows| rows.capacity() * size_of::<Building>()).sum::<usize>();
+            let module_bytes = modules.iter().flatten().map(|(shell, foundation)| {
+                model_mesh_bytes(shell) + model_mesh_bytes(foundation)
+            }).sum::<usize>();
+            let prepared = model_mesh_bytes(&mesh) + blocks.capacity() * size_of::<Block>()
+                + row_footprints.capacity() * size_of::<BuildingFootprint>()
+                + instances.iter().map(|rows| rows.capacity() * size_of::<FootprintModel>()).sum::<usize>();
+            memory.pack(prepared + module_bytes + group_bytes, row_bytes + group_bytes);
+        }
         for buildings in grouped.into_values() {
             check()?;
             let mut bounds=[180_f64,90.,-180.,-90.];
@@ -348,7 +362,9 @@ impl CityPage {
                 mesh_bounds.1[axis]=mesh_bounds.1[axis].max(coordinate);
             }
         }
-        Ok(Self{blocks,row_footprints,mesh:Arc::new(CityGeometry{mesh,instances}),mesh_bounds,paris,kit})
+        let page = Self { blocks,row_footprints,mesh:Arc::new(CityGeometry{mesh,instances}),mesh_bounds,paris,kit };
+        if let Some(memory) = memory { memory.queued(page.bytes()); }
+        Ok(page)
     }
 
     fn visible_batches(&self,camera:&Camera,size:[u32;2],landmarks:&Landmarks)->[Option<CityBatch>;MODULES] {
@@ -464,6 +480,98 @@ struct CachedPage {
 struct PendingPage {
     bytes: usize,
     cancelled: Arc<AtomicBool>,
+    _memory: Option<Arc<CityLoadMemory>>,
+}
+
+pub(crate) fn model_mesh_bytes(mesh: &ModelMesh) -> usize {
+    mesh.vertices.capacity() * size_of::<ModelVertex>() + mesh.indices.capacity() * size_of::<u32>()
+}
+
+#[derive(Default)]
+pub(crate) struct ActiveCityLoads {
+    bytes: AtomicUsize,
+    peak_bytes: AtomicUsize,
+    largest_decode_bytes: AtomicUsize,
+    largest_pack_bytes: AtomicUsize,
+}
+
+pub(crate) struct CityLoadMemory {
+    loads: Arc<ActiveCityLoads>,
+    bytes: AtomicUsize,
+    query_ns: AtomicU64,
+}
+
+impl CityLoadMemory {
+    pub(crate) fn start(loads: Option<&Arc<ActiveCityLoads>>) -> Option<Arc<Self>> {
+        loads.map(|loads| Arc::new(Self {
+            loads: Arc::clone(loads), bytes: AtomicUsize::new(0), query_ns: AtomicU64::new(0),
+        }))
+    }
+
+    fn update(&self, bytes: usize) {
+        let previous = self.bytes.swap(bytes, Ordering::Relaxed);
+        if bytes >= previous {
+            let increase = bytes - previous;
+            let total = self.loads.bytes.fetch_add(increase, Ordering::Relaxed) + increase;
+            self.loads.peak_bytes.fetch_max(total, Ordering::Relaxed);
+        } else {
+            self.loads.bytes.fetch_sub(previous - bytes, Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn decode(&self, bytes: usize) {
+        self.loads.largest_decode_bytes.fetch_max(bytes, Ordering::Relaxed);
+        self.update(bytes);
+    }
+
+    pub(crate) fn pack(&self, bytes: usize, transition_bytes: usize) {
+        let peak = bytes.max(transition_bytes);
+        self.loads.largest_pack_bytes.fetch_max(peak, Ordering::Relaxed);
+        self.update(peak);
+        self.update(bytes);
+    }
+
+    pub(crate) fn queued(&self, bytes: usize) {
+        self.update(bytes);
+    }
+
+    pub(crate) fn record_query(&self, elapsed: Duration) {
+        self.query_ns.fetch_add(elapsed.as_nanos() as u64, Ordering::Relaxed);
+    }
+
+    pub(crate) fn query_ms(&self) -> Option<f64> {
+        let ns = self.query_ns.load(Ordering::Relaxed);
+        (ns > 0).then_some(ns as f64 / 1_000_000.)
+    }
+}
+
+impl Drop for CityLoadMemory {
+    fn drop(&mut self) { self.update(0); }
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct CityPageMemory {
+    catalogue_bytes: usize,
+    resident_page_bytes: usize,
+    reserved_load_bytes: usize,
+    cancelled_load_reservation_bytes: usize,
+    worker_buffer_bytes: usize,
+    worker_buffer_peak_bytes: usize,
+    largest_worker_decode_bytes: usize,
+    largest_worker_pack_bytes: usize,
+    resident_plan_bytes: usize,
+    resident_plan_mesh_bytes: usize,
+    reserved_plan_load_bytes: usize,
+    pending_pages: usize,
+    pending_plans: usize,
+    building_plan_geometry: bool,
+}
+
+#[derive(Clone, Copy, Default, serde::Serialize)]
+pub(crate) struct CityViewQuery {
+    pub(crate) page_index_ms: Option<f64>,
+    pub(crate) plan_index_ms: Option<f64>,
+    pub(crate) plan_features_ms: Option<f64>,
 }
 
 pub(crate) struct Catalogue {
@@ -479,6 +587,8 @@ pub(crate) struct Catalogue {
     plans: Plans,
     revision: u64,
     reloading: bool,
+    measured_loads: Option<Arc<ActiveCityLoads>>,
+    view_query: CityViewQuery,
 }
 
 impl Catalogue {
@@ -523,7 +633,7 @@ impl Catalogue {
                 tiles.push(tile);
             }
             if let Some(file) = city.plan {
-                plans.push(PlanSource::new(city.id, file, city.plan_bounds,
+                plans.push(PlanSource::new(&root, city.id, file, city.plan_bounds,
                     tiles[first..].iter().enumerate().map(|(offset, tile)| PlanPage {
                         file: &tile.file, bounds: tile.bounds, index: first + offset, rows: tile.buildings,
                         referenced: tile.referenced,
@@ -533,7 +643,7 @@ impl Catalogue {
         if tiles.is_empty() {return Err(io::Error::other("City model catalogue has no tiles"));}
         let index = TileIndex::new(&tiles);
         Ok(Self { root, elevation, tiles, index, sources, cache:HashMap::new(),pending:HashMap::new(),wanted:HashSet::new(),failed:HashSet::new(),
-            plans:Plans::new(plans)?,revision:0,reloading:false })
+            plans:Plans::new(plans)?,revision:0,reloading:false,measured_loads:None,view_query:CityViewQuery::default() })
     }
 
     pub(crate) fn reload(root: PathBuf, revision: u64, camera:&Camera, size:[u32;2],
@@ -546,7 +656,7 @@ impl Catalogue {
             for index in candidate.index.visible(&candidate.tiles, camera, size) {
                 let tile=&candidate.tiles[index];
                 if tile.reservation > capacity { continue; }
-                let page=tile.load(&candidate.root,candidate.elevation.as_ref(),&cancelled)
+                let page=tile.load(&candidate.root,candidate.elevation.as_ref(),&cancelled,None)
                     .map_err(|error|io::Error::other(format!("{} · {error}",tile.file)))?;
                 capacity = capacity.saturating_sub(page.bytes());
                 candidate.cache.insert(index,CachedPage { page, used:Instant::now() });
@@ -568,8 +678,56 @@ impl Catalogue {
     }
 
     fn bytes(&self) -> usize {
-        self.cache.values().map(|cached| cached.page.bytes()).sum::<usize>()
-            + self.pending.values().map(|job| job.bytes).sum::<usize>()
+        self.resident_bytes() + self.reserved_bytes()
+    }
+
+    fn resident_bytes(&self) -> usize {
+        self.cache.values().map(|cached| cached.page.bytes()).sum()
+    }
+
+    fn reserved_bytes(&self) -> usize {
+        self.pending.values().map(|job| job.bytes).sum()
+    }
+
+    pub(crate) fn measure_loads(&mut self, enabled: bool) {
+        self.measured_loads = enabled.then(|| Arc::new(ActiveCityLoads::default()));
+    }
+
+    pub(crate) fn memory(&self) -> CityPageMemory {
+        let tracked = |value: fn(&ActiveCityLoads) -> &AtomicUsize| self.measured_loads.as_deref()
+            .map_or(0, |loads| value(loads).load(Ordering::Relaxed));
+        let catalogue_bytes = size_of::<Self>() + self.root.capacity()
+            + self.tiles.capacity() * size_of::<Tile>()
+            + self.tiles.iter().map(|tile| tile.file.capacity()).sum::<usize>()
+            + self.sources.capacity() * size_of::<String>()
+            + self.sources.iter().map(String::capacity).sum::<usize>()
+            + self.index.cells_by_margin.values().map(|cells| {
+                cells.capacity() * size_of::<((i32, i32), Vec<usize>)>()
+                    + cells.values().map(|ids| ids.capacity() * size_of::<usize>()).sum::<usize>()
+            }).sum::<usize>() + self.plans.metadata_bytes();
+        CityPageMemory {
+            catalogue_bytes,
+            resident_page_bytes: self.resident_bytes(),
+            reserved_load_bytes: self.reserved_bytes(),
+            cancelled_load_reservation_bytes: self.pending.values()
+                .filter(|job| job.cancelled.load(Ordering::Relaxed)).map(|job| job.bytes).sum(),
+            worker_buffer_bytes: tracked(|loads| &loads.bytes),
+            worker_buffer_peak_bytes: tracked(|loads| &loads.peak_bytes),
+            largest_worker_decode_bytes: tracked(|loads| &loads.largest_decode_bytes),
+            largest_worker_pack_bytes: tracked(|loads| &loads.largest_pack_bytes),
+            resident_plan_bytes: self.plans.resident_bytes(),
+            resident_plan_mesh_bytes: self.plans.mesh_bytes(),
+            reserved_plan_load_bytes: self.plans.reserved_bytes(),
+            pending_pages: self.pending.len(),
+            pending_plans: self.plans.pending_count(),
+            building_plan_geometry: self.plans.building_geometry(),
+        }
+    }
+
+    pub(crate) fn begin_view_query(&mut self) { self.view_query = CityViewQuery::default(); }
+
+    pub(crate) fn view_query(&mut self) -> CityViewQuery {
+        CityViewQuery { plan_features_ms: self.plans.take_feature_query(), ..self.view_query }
     }
 
     pub(crate) fn maintain(&mut self, now: Instant) {
@@ -656,7 +814,8 @@ impl Catalogue {
             return None;
         }
         let opacity = (1. - camera::smooth(115., MAX_MPP, camera.mpp)) as f32;
-        self.plans.mesh(&self.root, self.revision, camera, size, geographic, roads, opacity, events)
+        self.plans.mesh(&self.root, self.revision, camera, size, geographic, roads, opacity, events,
+            self.measured_loads.as_ref(), &mut self.view_query.plan_index_ms)
     }
 
     pub(crate) fn covers(&self, [lon,lat]: [f64;2]) -> bool {
@@ -674,7 +833,9 @@ impl Catalogue {
             self.idle_pages();
             return Vec::new();
         }
+        let started = self.measured_loads.is_some().then(Instant::now);
         let visible = self.index.visible(&self.tiles, camera, size);
+        self.view_query.page_index_ms = started.map(|start| start.elapsed().as_secs_f64()*1000.);
         let now = Instant::now();
         self.set_wanted(visible.iter().copied().collect(), now);
         let mut bytes = self.bytes();
@@ -716,7 +877,8 @@ impl Catalogue {
                 }
                 if self.cache.len() + self.pending.len() >= MAX_RESIDENT || bytes + reservation > CPU_PAGE_BUDGET { continue; }
                 let cancelled = Arc::new(AtomicBool::new(false));
-                self.pending.insert(index, PendingPage { bytes:reservation, cancelled:Arc::clone(&cancelled) });
+                let memory = CityLoadMemory::start(self.measured_loads.as_ref());
+                self.pending.insert(index, PendingPage { bytes:reservation, cancelled:Arc::clone(&cancelled), _memory:memory.clone() });
                 bytes += reservation;
                 let root=self.root.clone();
                 let tile=tile.clone();
@@ -724,7 +886,11 @@ impl Catalogue {
                 let proxy=events.clone();
                 let revision=self.revision;
                 if let Err(error)=std::thread::Builder::new().name("WWO city tile".into()).spawn(move || {
-                    let _=proxy.send_event(HostEvent::CityTile(revision,index,tile.load(&root,elevation.as_ref(),&cancelled)));
+                    let result = tile.load(&root,elevation.as_ref(),&cancelled,memory.as_deref());
+                    if result.is_err() {
+                        if let Some(memory) = &memory { memory.queued(0); }
+                    }
+                    let _=proxy.send_event(HostEvent::CityTile(revision,index,result));
                 }) {
                     let _=events.send_event(HostEvent::CityTile(revision,index,Err(error)));
                 }
@@ -734,7 +900,7 @@ impl Catalogue {
     }
 }
 
-fn read_tile(mut file: impl Read, count: usize, kit: Option<usize>) -> io::Result<Vec<Building>> {
+fn read_tile(mut file: impl Read, count: usize, kit: Option<usize>, memory: Option<&CityLoadMemory>) -> io::Result<Vec<Building>> {
     let mut header = [0;12];
     file.read_exact(&mut header)?;
     let (magic, module_count) = if kit.is_some() { (b"WWOWCB02", MODULES) } else { (b"WWOWCB01", 4) };
@@ -745,9 +911,10 @@ fn read_tile(mut file: impl Read, count: usize, kit: Option<usize>) -> io::Resul
     let mut bytes=Vec::with_capacity(wanted);
     let mut decoder=zstd::stream::read::Decoder::new(file)?;
     decoder.window_log_max(23)?;
+    if let Some(memory) = memory { memory.decode(bytes.capacity() + decoder.get_ref().capacity()); }
     decoder.take((wanted+1) as u64).read_to_end(&mut bytes)?;
     if bytes.len()!=wanted {return Err(io::Error::other("Invalid building page length"));}
-    bytes.chunks_exact(RECORD).map(|part| {
+    let rows = bytes.chunks_exact(RECORD).map(|part| {
         let signed=|at| i32::from_le_bytes(part[at..at+4].try_into().unwrap());
         let decimetres=|at| f64::from(u16::from_le_bytes(part[at..at+2].try_into().unwrap()))/10.;
         let coordinates=[signed(0),signed(4)];
@@ -760,5 +927,11 @@ fn read_tile(mut file: impl Read, count: usize, kit: Option<usize>) -> io::Resul
         }
         let heading=f64::from(i16::from_le_bytes(part[8..10].try_into().unwrap()))/100.;
         Ok(Building{coordinates,offset:[0.;2],heading,dimensions,module,foundation:0.})
-    }).collect()
+    }).collect::<io::Result<Vec<_>>>()?;
+    if let Some(memory) = memory {
+        let row_bytes = rows.capacity() * size_of::<Building>();
+        memory.decode(bytes.capacity() + row_bytes);
+        memory.queued(row_bytes);
+    }
+    Ok(rows)
 }

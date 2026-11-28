@@ -1,6 +1,7 @@
 use super::{Host, SelectedMilitaryCell};
 use crate::{
-    camera::{self, Camera, Level}, hydrology, market_ui, pop_debug_ui, render::Renderer,
+    camera::{self, Camera, Level}, city_models::{Catalogue, CityPageMemory, CityViewQuery}, hydrology,
+    market_ui, pop_debug_ui, render::{CityRenderMemory, CityUploadTiming, Renderer},
     terrain, timeline, ui::{self, Action, Object},
 };
 #[cfg(windows)]
@@ -17,6 +18,8 @@ pub(super) struct Trial {
     pub(super) tick_time:std::time::Duration,
     pub(super) session_view_time:std::time::Duration,
     pub(super) frames:Vec<FrameTiming>,
+    pub(super) city_memory_started:Option<Instant>,
+    city_memory_samples:Vec<CityMemorySample>,
     pub(super) load_frames:Vec<usize>,
     pub(super) battle_openings:Vec<BattleOpeningTiming>,
     pub(super) movement:Option<([f64;2],[f64;2],u32,u32)>,
@@ -50,7 +53,18 @@ pub(super) struct FrameTiming {
     mpp:f64,
     terrain_view_level:u32,
     qwg_upload:Option<hydrology::WaterUpload>,
+    city_view_query:Option<CityViewQuery>,
+    city_upload:Option<CityUploadTiming>,
     battle:bool,
+}
+
+#[derive(serde::Serialize)]
+struct CityMemorySample {
+    elapsed_ms: f64,
+    center: [f64; 2],
+    mpp: f64,
+    pages: Option<CityPageMemory>,
+    renderer: CityRenderMemory,
 }
 
 impl Trial {
@@ -58,7 +72,9 @@ impl Trial {
         (self.timing && self.profile_frames && !capture).then_some(self.frames.len())
     }
 
-    pub(super) fn record_frame(&mut self, started:Instant, presented:Instant, camera:&Camera, renderer:&Renderer, battle:bool) {
+    pub(super) fn record_frame(&mut self, started:Instant, presented:Instant, camera:&Camera, renderer:&Renderer,
+        battle:bool, city_query:Option<CityViewQuery>)
+    {
         let interval = self.previous.map(|previous| presented.duration_since(previous).as_secs_f64()*1000.);
         if let Some(interval) = interval { self.times.push(interval); }
         self.previous = Some(presented);
@@ -73,11 +89,46 @@ impl Trial {
                 mpp:camera.mpp,
                 terrain_view_level:renderer.terrain_view_level(),
                 qwg_upload:if battle {None} else {renderer.water_upload()},
+                city_view_query:city_query,
+                city_upload:if battle {None} else {renderer.city_upload_timing()},
                 battle,
             });
         }
     }
+
+    pub(super) fn record_city_memory(&mut self, sampled:Instant, camera:&Camera, catalogue:Option<&Catalogue>, renderer:&Renderer) {
+        if let Some(started) = self.city_memory_started {
+            self.city_memory_samples.push(CityMemorySample {
+                elapsed_ms:sampled.saturating_duration_since(started).as_secs_f64()*1000.,
+                center:camera.coordinates(), mpp:camera.mpp,
+                pages:catalogue.map(Catalogue::memory), renderer:renderer.city_render_memory(),
+            });
+        }
+    }
+
+    pub(super) fn record_idle_city_memory(&mut self, sampled:Instant, camera:&Camera, catalogue:Option<&Catalogue>, renderer:&Renderer) {
+        let Some(started) = self.city_memory_started else { return; };
+        let elapsed_ms = sampled.saturating_duration_since(started).as_secs_f64() * 1000.;
+        if self.city_memory_samples.last().is_none_or(|last| elapsed_ms - last.elapsed_ms >= 250.) {
+            self.record_city_memory(sampled,camera,catalogue,renderer);
+        }
+    }
 }
+
+fn city_query_percentiles(frames: &[FrameTiming]) -> serde_json::Value {
+    let p95 = |mut values: Vec<f64>| {
+        values.sort_unstable_by(f64::total_cmp);
+        let rank = (values.len() * 95).div_ceil(100);
+        serde_json::json!({"samples": values.len(), "p95_ms": rank.checked_sub(1).map(|i| values[i])})
+    };
+    let queries = frames.iter().filter_map(|frame| frame.city_view_query);
+    serde_json::json!({
+        "page_index": p95(queries.clone().filter_map(|query| query.page_index_ms).collect()),
+        "plan_index": p95(queries.clone().filter_map(|query| query.plan_index_ms).collect()),
+        "plan_features": p95(queries.filter_map(|query| query.plan_features_ms).collect()),
+    })
+}
+
 #[derive(Deserialize)]
 pub(super) struct Observation {
     pub(super) id:String,action:String,
@@ -220,6 +271,15 @@ impl Host {
 
     fn status(&self)->serde_json::Value {
         let world = self.written_world();
+        let administration = match self.selected {
+            Some(Object::Administration(index)) if self.fixed_administrative_view() => {
+                let region = &self.world.admin[index];
+                region.admin_id.map(|id| serde_json::json!({
+                    "admin_id": id, "region_id": region.id, "state": self.state.administration(id),
+                }))
+            }
+            _ => None,
+        };
         let session=self.state.session.as_ref().map(|s|{
             let market=s.market.as_ref().map(market_ui::Market::status);
             serde_json::json!({"player":s.player,"time":[s.hour,s.minute],"total_minutes":s.total_minutes,"paused":s.paused,"speed":s.speed,
@@ -265,6 +325,7 @@ impl Host {
             "landmarks":self.renderer.as_ref().map(Renderer::resident_models),
             "model_instances":self.renderer.as_ref().map(Renderer::model_instances),
             "selection":self.selected.map_or(String::new(),|o|self.id(o)),"date":self.state.date.to_string(),
+            "administration":administration,
             "transport_selection":self.transport_selection,
             "population_debug":self.population_debug.as_ref().map(pop_debug_ui::Panel::status),
             "cache_bytes":self.cached.values().map(|p|p.page.bytes).sum::<usize>(),
@@ -385,7 +446,15 @@ impl Host {
                 self.trial.timing=!self.trial.timing;self.trial.previous=None;
                 if self.trial.timing{
                     self.trial.passive_timing=matches!(input.value.as_str(),"passive"|"passive_profile");
-                    self.trial.profile_frames=matches!(input.value.as_str(),"profile"|"passive_profile");
+                    self.trial.profile_frames=matches!(input.value.as_str(),"profile"|"passive_profile"|"city-memory");
+                    self.trial.city_memory_started=matches!(input.value.as_str(),"passive_profile"|"city-memory").then(Instant::now);
+                    self.trial.city_memory_samples.clear();
+                    if let Some(catalogue) = &mut self.city_models {
+                        catalogue.measure_loads(self.trial.city_memory_started.is_some());
+                    }
+                    if let Some(renderer) = &self.renderer {
+                        self.trial.record_city_memory(Instant::now(),&self.camera,self.city_models.as_ref(),renderer);
+                    }
                     self.trial.tick_time=Default::default();
                     self.trial.session_view_time=Default::default();
                     self.trial.frames.clear();
@@ -398,11 +467,19 @@ impl Host {
                     self.trial.loads.clear();
                     self.trial.terrain_decodes.clear();
                 } else {
+                    if let Some(renderer) = &self.renderer {
+                        self.trial.record_city_memory(Instant::now(),&self.camera,self.city_models.as_ref(),renderer);
+                    }
                     let gpu=self.renderer.as_mut().and_then(Renderer::finish_frame_timing);
                     extra=serde_json::json!({"interval_ms":self.trial.times,"tile_load_ms":self.trial.loads,
                         "terrain_decode_ms":self.trial.terrain_decodes,"frames":self.trial.frames,
                         "gpu_frame_ms":gpu,"load_frame_indices":self.trial.load_frames,
                         "battle_openings":self.trial.battle_openings});
+                    if self.trial.city_memory_started.take().is_some() {
+                        extra["city_view_query"]=city_query_percentiles(&self.trial.frames);
+                        extra["city_memory_samples"]=serde_json::json!(std::mem::take(&mut self.trial.city_memory_samples));
+                        if let Some(catalogue) = &mut self.city_models { catalogue.measure_loads(false); }
+                    }
                 }
             }
             "quit"=>event_loop.exit(),

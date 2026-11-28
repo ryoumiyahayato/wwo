@@ -619,7 +619,8 @@ impl ApplicationHandler<HostEvent> for Host {
             HostEvent::CityCatalogue(result)=>{
                 self.city_reloading=false;
                 let status=match result {
-                    Ok(catalogue)=>{
+                    Ok(mut catalogue)=>{
+                        catalogue.measure_loads(self.trial.city_memory_started.is_some());
                         self.city_models=Some(catalogue);
                         "已热加载 · 城市分片".into()
                     }
@@ -890,6 +891,9 @@ impl ApplicationHandler<HostEvent> for Host {
         let now=Instant::now();self.poll(event_loop,now);
         if let Some(catalogue)=&mut self.city_models { catalogue.maintain(now); }
         let city_uploading=self.renderer.as_mut().is_some_and(|renderer|renderer.maintain_city_gpu(now));
+        if let Some(renderer) = &self.renderer {
+            self.trial.record_idle_city_memory(now,&self.camera,self.city_models.as_ref(),renderer);
+        }
         self.animate_opening(now);
         if self.hud.menu!=HudMenu::None {self.hud.clock_drag=None;}
         if let Some(s)=self.state.session.as_ref(){self.hud.mechanical.update(now,formal_ui::clock_index(Some(s)),s.clock_ack,self.hud.clock_drag,if s.paused{0}else{s.speed});}

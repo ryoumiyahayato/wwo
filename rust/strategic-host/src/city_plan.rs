@@ -1,20 +1,23 @@
 use crate::{
     camera::{self, Camera, EARTH},
+    city_models::{ActiveCityLoads, CityLoadMemory},
     overlay::Mesh,
     HostEvent,
 };
-use serde::{de::DeserializeOwned, Deserialize};
+use serde::{de::{self, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor}, Deserialize};
 use std::{
     collections::{HashMap, HashSet},
     fs::File,
     io::{self, Read},
     path::Path,
-    sync::{atomic::{AtomicU64, Ordering}, Arc},
+    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc},
     time::Instant,
 };
 use winit::event_loop::EventLoopProxy;
 
 const PLAN_BYTES: usize = 32 * 1024 * 1024;
+pub(crate) const CPU_PLAN_BUDGET: usize = 192 * 1024 * 1024;
+const PLAN_MESH_BYTES: usize = 32 * 1024 * 1024;
 const MAX_RESIDENT: usize = 4;
 const MAX_PENDING: usize = 2;
 const MAX_BLOCK_VERTICES: usize = 1024;
@@ -84,6 +87,7 @@ pub(crate) struct PlanSource {
     file: String,
     extent: PlanExtent,
     pages: Arc<HashMap<String, (usize, usize)>>,
+    input_bytes: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -94,6 +98,7 @@ enum PlanExtent {
 
 impl PlanSource {
     pub(crate) fn new<'a>(
+        root: &Path,
         city_id: Option<String>,
         file: String,
         plan_bounds: Option<Bounds>,
@@ -120,11 +125,13 @@ impl PlanSource {
                     .ok_or_else(|| invalid(format!("Missing building coverage for {city_id}")))?,
             ),
         };
+        let input_bytes = plan_input_bytes(&root.join(&file)).unwrap_or(PLAN_BYTES);
         Ok(Self {
             city_id,
             file,
             extent,
             pages: Arc::new(pages),
+            input_bytes,
         })
     }
 
@@ -155,13 +162,26 @@ impl PlanSource {
 pub(crate) struct Plans {
     sources: Vec<PlanSource>,
     cache: HashMap<usize, (Arc<Plan>, Instant)>,
-    pending: HashSet<usize>,
+    pending: HashMap<usize, PendingPlan>,
     failed: HashSet<usize>,
     wanted: Vec<usize>,
     view: Option<PlanView>,
     requested: Option<u64>,
-    building: Option<u64>,
+    building: Option<PendingPlan>,
     mesh: Option<(u64, Mesh)>,
+    feature_query_ms: Option<f64>,
+}
+
+struct PendingPlan {
+    reserved: usize,
+    cancelled: Arc<AtomicBool>,
+    memory: Option<Arc<CityLoadMemory>>,
+}
+
+impl PendingPlan {
+    fn new(reserved: usize, loads: Option<&Arc<ActiveCityLoads>>) -> Self {
+        Self { reserved, cancelled: Arc::new(AtomicBool::new(false)), memory: CityLoadMemory::start(loads) }
+    }
 }
 
 #[derive(PartialEq)]
@@ -194,15 +214,19 @@ impl Plans {
     }
 
     pub(crate) fn ready(&mut self, index: usize, result: io::Result<Plan>) -> io::Result<()> {
-        self.pending.remove(&index);
+        let Some(job) = self.pending.remove(&index) else { return Ok(()); };
+        if job.cancelled.load(Ordering::Relaxed) || !self.wanted.contains(&index) { return Ok(()); }
         match result {
             Ok(plan) => {
                 if self.wanted.contains(&index) {
                     let now = Instant::now();
                     if self.cache.len() == MAX_RESIDENT {
-                        let oldest = self.cache.iter().filter(|(index, _)| !self.wanted.contains(index))
+                        let oldest = self.cache.iter().filter(|(index, (plan, _))| {
+                            !self.wanted.contains(index) && Arc::strong_count(plan) == 1
+                        })
                             .min_by_key(|(_, (_, used))| *used).map(|(&index, _)| index);
-                        if let Some(oldest) = oldest { self.cache.remove(&oldest); }
+                        let Some(oldest) = oldest else { return Ok(()); };
+                        self.cache.remove(&oldest);
                     }
                     self.cache.insert(index, (Arc::new(plan), now));
                     self.view = None;
@@ -220,10 +244,14 @@ impl Plans {
     }
 
     pub(crate) fn geometry_ready(&mut self, revision: u64, mesh: io::Result<Mesh>) -> io::Result<()> {
-        self.building = None;
+        let Some(job) = self.building.take() else { return Ok(()); };
+        if job.cancelled.load(Ordering::Relaxed) { return Ok(()); }
         if self.requested == Some(revision) {
             match mesh {
-                Ok(mesh) => self.mesh = Some((revision, mesh)),
+                Ok(mesh) => {
+                    self.feature_query_ms = job.memory.as_deref().and_then(CityLoadMemory::query_ms);
+                    self.mesh = Some((revision, mesh));
+                }
                 Err(error) => {
                     self.requested = None;
                     return Err(error);
@@ -238,15 +266,56 @@ impl Plans {
         self.view = None;
         self.requested = None;
         self.mesh = None;
+        self.cancel_geometry();
     }
 
     pub(crate) fn maintain(&mut self, now: Instant) {
-        self.cache.retain(|index, (_, used)| self.wanted.contains(index)
+        self.cache.retain(|index, (plan, used)| self.wanted.contains(index) || Arc::strong_count(plan) > 1
             || now.saturating_duration_since(*used) < crate::city_models::PAGE_RETENTION);
     }
 
     pub(crate) fn visible_plans(&self) -> impl Iterator<Item = &Plan> {
         self.wanted.iter().filter_map(|index| self.cache.get(index)).map(|(plan, _)| plan.as_ref())
+    }
+
+    pub(crate) fn metadata_bytes(&self) -> usize {
+        vec_bytes(&self.sources) + self.sources.iter().map(|source| {
+            source.file.capacity() + source.city_id.capacity() + map_bytes(&source.pages)
+                + source.pages.keys().map(String::capacity).sum::<usize>()
+        }).sum::<usize>()
+    }
+
+    pub(crate) fn resident_bytes(&self) -> usize {
+        self.cache.values().map(|(plan, _)| plan.bytes).sum()
+    }
+
+    pub(crate) fn mesh_bytes(&self) -> usize {
+        self.mesh.as_ref().map_or(0, |(_, mesh)| mesh_bytes(mesh))
+    }
+
+    pub(crate) fn reserved_bytes(&self) -> usize {
+        self.pending.values().chain(self.building.iter()).map(|job| job.reserved).sum()
+    }
+
+    pub(crate) fn pending_count(&self) -> usize { self.pending.len() }
+
+    pub(crate) fn building_geometry(&self) -> bool { self.building.is_some() }
+
+    pub(crate) fn take_feature_query(&mut self) -> Option<f64> { self.feature_query_ms.take() }
+
+    fn reserve(&mut self, bytes: usize) -> bool {
+        while self.resident_bytes() + self.mesh_bytes() + self.reserved_bytes() + bytes > CPU_PLAN_BUDGET {
+            let oldest = self.cache.iter().filter(|(index, _)| !self.wanted.contains(index))
+                .filter(|(_, (plan, _))| Arc::strong_count(plan) == 1)
+                .min_by_key(|(_, (_, used))| *used).map(|(&index, _)| index);
+            let Some(oldest) = oldest else { return false; };
+            self.cache.remove(&oldest);
+        }
+        true
+    }
+
+    fn cancel_geometry(&self) {
+        if let Some(job) = &self.building { job.cancelled.store(true, Ordering::Relaxed); }
     }
 
     fn set_wanted(&mut self, wanted: Vec<usize>) {
@@ -255,6 +324,9 @@ impl Plans {
             if !wanted.contains(index) {
                 if let Some((_, used)) = self.cache.get_mut(index) { *used = now; }
             }
+        }
+        for (index, job) in &self.pending {
+            if !wanted.contains(index) { job.cancelled.store(true, Ordering::Relaxed); }
         }
         self.wanted = wanted;
     }
@@ -269,6 +341,8 @@ impl Plans {
         roads: bool,
         opacity: f32,
         events: &EventLoopProxy<HostEvent>,
+        loads: Option<&Arc<ActiveCityLoads>>,
+        query_ms: &mut Option<f64>,
     ) -> Option<(u64, &Mesh)> {
         if self.sources.is_empty() {
             return None;
@@ -283,6 +357,7 @@ impl Plans {
             roads,
         };
         if self.view.as_ref() != Some(&view) {
+            let started = loads.is_some().then(Instant::now);
             self.view = Some(view);
             let prefetch = view_bounds(camera, size, 2. + PREFETCH_METRES / camera.mpp);
             let mut visible: Vec<_> = self
@@ -296,52 +371,62 @@ impl Plans {
                 })
                 .collect();
             visible.sort_by(|a, b| a.1.total_cmp(&b.1));
+            *query_ms = started.map(|start| start.elapsed().as_secs_f64() * 1000.);
             self.set_wanted(visible
                 .into_iter()
                 .take(MAX_RESIDENT)
                 .map(|(index, _)| index)
                 .collect());
             self.mesh = None;
+            self.cancel_geometry();
             self.requested = self.wanted.iter().any(|index| self.cache.contains_key(index))
                 .then(|| MESH_REVISION.fetch_add(1, Ordering::Relaxed));
         }
-        if let Some(revision) = self.requested.filter(|_| self.building.is_none() && self.mesh.is_none()) {
+        if let Some(revision) = self.requested.filter(|_| self.building.is_none() && self.mesh.is_none()
+            && self.reserve(PLAN_MESH_BYTES))
+        {
             let plans: Vec<_> = self.wanted.iter().filter_map(|index| self.cache.get(index))
                 .map(|(plan, _)| Arc::clone(plan)).collect();
             let camera = camera.clone();
             let proxy = events.clone();
-            self.building = Some(revision);
+            let job = PendingPlan::new(PLAN_MESH_BYTES, loads);
+            let cancelled = Arc::clone(&job.cancelled);
+            let memory = job.memory.clone();
+            self.building = Some(job);
             if let Err(error) = std::thread::Builder::new().name("WWO city plan geometry".into()).spawn(move || {
-                let mut mesh = Mesh::default();
-                let bounds = view_bounds(&camera, size, 2.);
-                for blocks in [true, false] {
-                    if !blocks && !roads { continue; }
-                    for plan in &plans {
-                        plan.append(&mut mesh, &camera, size, bounds, geographic, opacity, blocks);
-                    }
-                }
-                let _ = proxy.send_event(HostEvent::CityPlanGeometry(catalogue_revision, revision, Ok(mesh)));
+                let result = build_plan_mesh(&plans, &camera, size, geographic, roads, opacity, &cancelled, memory.as_deref());
+                drop(plans);
+                if let Some(memory) = &memory { memory.queued(result.as_ref().map_or(0, mesh_bytes)); }
+                let _ = proxy.send_event(HostEvent::CityPlanGeometry(catalogue_revision, revision, result));
             }) {
                 let _ = events.send_event(HostEvent::CityPlanGeometry(catalogue_revision, revision, Err(error)));
             }
         }
-        for &index in &self.wanted {
+        for index in self.wanted.clone() {
             if self.pending.len() >= MAX_PENDING {
                 break;
             }
             if self.cache.contains_key(&index)
                 || self.failed.contains(&index)
-                || !self.pending.insert(index)
+                || self.pending.contains_key(&index)
             {
                 continue;
             }
             let source = self.sources[index].clone();
+            let input_bytes = source.input_bytes;
+            let reserved = plan_load_reservation(input_bytes);
+            if !self.reserve(reserved) { continue; }
+            let job = PendingPlan::new(reserved, loads);
+            let cancelled = Arc::clone(&job.cancelled);
+            let memory = job.memory.clone();
+            self.pending.insert(index, job);
             let root = root.to_path_buf();
             let proxy = events.clone();
             if let Err(error) = std::thread::Builder::new()
                 .name("WWO city plan".into())
                 .spawn(move || {
-                    let result = Plan::open(&root, &source);
+                    let result = Plan::open(&root, &source, input_bytes, reserved, &cancelled, memory.as_deref());
+                    if let Some(memory) = &memory { memory.queued(result.as_ref().map_or(0, |plan| plan.bytes)); }
                     let _ =
                         proxy.send_event(HostEvent::CityPlan(catalogue_revision, index, result));
                 })
@@ -354,13 +439,102 @@ impl Plans {
     }
 }
 
-#[derive(Deserialize)]
 struct PlanFile {
-    #[serde(rename = "type")]
     kind: CollectionType,
-    crs: Option<serde_json::Value>,
+    crs: Option<IgnoredAny>,
     wwo: PlanIdentity,
     features: Vec<PlanFeature>,
+}
+
+#[derive(Clone, Copy)]
+struct PlanDecoder<'a> {
+    reserved: usize,
+    input_bytes: usize,
+    cancelled: &'a AtomicBool,
+    memory: Option<&'a CityLoadMemory>,
+}
+
+impl<'de> DeserializeSeed<'de> for PlanDecoder<'_> {
+    type Value = PlanFile;
+    fn deserialize<D: serde::Deserializer<'de>>(self, decoder: D) -> Result<PlanFile, D::Error> {
+        decoder.deserialize_map(self)
+    }
+}
+
+impl<'de> Visitor<'de> for PlanDecoder<'_> {
+    type Value = PlanFile;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("a city plan feature collection")
+    }
+
+    fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<PlanFile, M::Error> {
+        let (mut kind, mut crs, mut wwo, mut features) = (None, None, None, None);
+        while let Some(key) = map.next_key::<String>()? {
+            match key.as_str() {
+                "type" if kind.is_none() => kind = Some(map.next_value()?),
+                "crs" if crs.is_none() => crs = Some(map.next_value()?),
+                "wwo" if wwo.is_none() => wwo = Some(map.next_value()?),
+                "features" if features.is_none() => features = Some(map.next_value_seed(FeatureDecoder(self))?),
+                "type" => return Err(de::Error::duplicate_field("type")),
+                "crs" => return Err(de::Error::duplicate_field("crs")),
+                "wwo" => return Err(de::Error::duplicate_field("wwo")),
+                "features" => return Err(de::Error::duplicate_field("features")),
+                _ => { map.next_value::<IgnoredAny>()?; }
+            }
+        }
+        Ok(PlanFile {
+            kind: kind.ok_or_else(|| de::Error::missing_field("type"))?,
+            crs: crs.flatten(),
+            wwo: wwo.ok_or_else(|| de::Error::missing_field("wwo"))?,
+            features: features.ok_or_else(|| de::Error::missing_field("features"))?,
+        })
+    }
+}
+
+struct FeatureDecoder<'a>(PlanDecoder<'a>);
+
+impl<'de> DeserializeSeed<'de> for FeatureDecoder<'_> {
+    type Value = Vec<PlanFeature>;
+    fn deserialize<D: serde::Deserializer<'de>>(self, decoder: D) -> Result<Self::Value, D::Error> {
+        decoder.deserialize_seq(self)
+    }
+}
+
+impl<'de> Visitor<'de> for FeatureDecoder<'_> {
+    type Value = Vec<PlanFeature>;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("city plan features within the load reservation")
+    }
+
+    fn visit_seq<S: SeqAccess<'de>>(self, mut rows: S) -> Result<Self::Value, S::Error> {
+        let PlanDecoder { reserved, input_bytes, cancelled, memory } = self.0;
+        let mut result = Vec::new();
+        let mut payload_bytes = input_bytes;
+        loop {
+            check_cancelled(cancelled).map_err(de::Error::custom)?;
+            let Some(row) = rows.next_element::<PlanFeature>()? else { break; };
+            payload_bytes += row.payload_bytes();
+            if result.len() == result.capacity() {
+                let increment = (result.capacity() / 2).max(16);
+                if payload_bytes + (result.capacity() + increment) * size_of::<PlanFeature>() > reserved {
+                    return Err(de::Error::custom(plan_over_budget()));
+                }
+                result.try_reserve_exact(increment).map_err(de::Error::custom)?;
+            }
+            let occupied = payload_bytes + vec_bytes(&result);
+            if occupied > reserved {
+                return Err(de::Error::custom(plan_over_budget()));
+            }
+            if result.len() % 512 == 0 {
+                if let Some(memory) = memory { memory.decode(occupied); }
+            }
+            result.push(row);
+        }
+        if let Some(memory) = memory { memory.decode(payload_bytes + vec_bytes(&result)); }
+        Ok(result)
+    }
 }
 
 #[derive(Deserialize)]
@@ -380,6 +554,27 @@ struct PlanFeature {
     kind: FeatureType,
     geometry: Geometry,
     properties: Properties,
+}
+
+impl PlanFeature {
+    fn payload_bytes(&self) -> usize {
+        let geometry = match &self.geometry {
+            Geometry::LineString { coordinates } => vec_bytes(coordinates),
+            Geometry::Polygon { coordinates } => vec_bytes(coordinates)
+                + coordinates.iter().map(vec_bytes).sum::<usize>(),
+            Geometry::MultiPolygon { coordinates } => vec_bytes(coordinates) + coordinates.iter().map(|polygon| {
+                vec_bytes(polygon) + polygon.iter().map(vec_bytes).sum::<usize>()
+            }).sum::<usize>(),
+            Geometry::Other => 0,
+        };
+        let properties = &self.properties;
+        geometry + vec_bytes(&properties.junctions) + map_bytes(&properties.building_runs)
+            + properties.role.as_ref().map_or(0, String::capacity)
+            + properties.street_id.as_ref().map_or(0, String::capacity)
+            + properties.building_runs.iter().map(|(face, runs)| {
+                face.capacity() + vec_bytes(runs) + runs.iter().map(|run| run.2.capacity()).sum::<usize>()
+            }).sum::<usize>()
+    }
 }
 
 #[derive(Deserialize)]
@@ -465,17 +660,20 @@ pub(crate) struct Plan {
     parcels: HashMap<ParcelId, Vec<BuildingRun>>,
     streets: HashMap<Arc<str>, usize>,
     junctions: HashMap<Junction, Vec<usize>>,
+    bytes: usize,
 }
 
 impl Plan {
-    fn open(root: &Path, source: &PlanSource) -> io::Result<Self> {
+    fn open(root: &Path, source: &PlanSource, input_bytes: usize, reserved: usize,
+        cancelled: &AtomicBool, memory: Option<&CityLoadMemory>) -> io::Result<Self>
+    {
         let file = &source.file;
         let PlanFile {
             kind: CollectionType::FeatureCollection,
             crs,
             wwo,
             features,
-        } = read_json(&root.join(file), PLAN_BYTES)?;
+        } = read_json(&root.join(file), PlanDecoder { input_bytes, reserved, cancelled, memory })?;
         if crs.is_some() || wwo.city_id != source.city_id || !valid_point(wwo.origin) {
             return Err(invalid(format!(
                 "Invalid city plan identity or coordinates in {file}"
@@ -492,8 +690,15 @@ impl Plan {
             parcels: HashMap::new(),
             streets: HashMap::new(),
             junctions: HashMap::new(),
+            bytes: 0,
         };
+        let features_storage = vec_bytes(&features);
+        let mut occupied = features.iter().map(PlanFeature::payload_bytes).sum::<usize>() + features_storage;
+        if occupied + input_bytes > reserved { return Err(plan_over_budget()); }
+        if let Some(memory) = memory { memory.decode(occupied + input_bytes); }
         for (index, row) in features.into_iter().enumerate() {
+            check_cancelled(cancelled)?;
+            occupied -= row.payload_bytes();
             let PlanFeature {
                 kind: FeatureType::Feature,
                 geometry,
@@ -551,8 +756,29 @@ impl Plan {
                 (FeatureKind::Other, _) => {}
                 _ => return Err(invalid_feature(invalid("Wrong geometry for city feature"))),
             }
+            if index % 512 == 0 {
+                let used = plan.payload_bytes() + occupied;
+                if used > reserved { return Err(plan_over_budget()); }
+                if let Some(memory) = memory { memory.pack(used, used); }
+            }
         }
+        plan.bytes = plan.payload_bytes();
+        if plan.bytes + features_storage > reserved { return Err(plan_over_budget()); }
         Ok(plan)
+    }
+
+    fn payload_bytes(&self) -> usize {
+        size_of::<Self>() + self.city_id.capacity()
+            + vec_bytes(&self.features) + vec_bytes(&self.wide) + map_bytes(&self.parcels)
+            + map_bytes(&self.cells) + map_bytes(&self.streets) + map_bytes(&self.junctions)
+            + self.cells.values().map(vec_bytes).sum::<usize>()
+            + self.parcels.values().map(vec_bytes).sum::<usize>()
+            + self.junctions.values().map(vec_bytes).sum::<usize>()
+            + self.features.iter().map(|row| match &row.feature {
+                Feature::Parcel { quads, .. } => vec_bytes(quads),
+                Feature::Road(road) => vec_bytes(&road.quads) + vec_bytes(&road.junctions)
+                    + road.street.as_ref().map_or(0, |street| street.len()),
+            }).sum::<usize>()
     }
 
     pub(crate) fn building(&self, id: BuildingId) -> Option<PageRow> {
@@ -623,8 +849,16 @@ impl Plan {
         geographic: bool,
         opacity: f32,
         blocks: bool,
-    ) {
-        for feature in self.visible(bounds) {
+        cancelled: &AtomicBool,
+        memory: Option<&CityLoadMemory>,
+    ) -> io::Result<()> {
+        let started = memory.map(|_| Instant::now());
+        let visible = self.visible(bounds);
+        if let Some((memory, started)) = memory.zip(started) {
+            memory.record_query(started.elapsed());
+        }
+        for feature in visible {
+            check_cancelled(cancelled)?;
             let (quads, mut color) = match feature {
                 Feature::Parcel { quads, draw: true, .. } if blocks => (
                     quads,
@@ -666,12 +900,15 @@ impl Plan {
                 }) {
                     continue;
                 }
+                if !quad_fits(mesh) { return Err(plan_over_budget()); }
                 mesh.shape(
                     &projected.map(|point| point.map(|value| value as f32)),
                     color,
                 );
             }
+            if let Some(memory) = memory { memory.pack(mesh_bytes(mesh), mesh_bytes(mesh)); }
         }
+        Ok(())
     }
 
     fn collect_visible(&self, view: Bounds, ids: &mut Vec<usize>) {
@@ -1002,8 +1239,69 @@ fn cell_count([west, south, east, north]: [i32; 4]) -> i64 {
     i64::from(east - west + 1) * i64::from(north - south + 1)
 }
 
-fn read_json<T: DeserializeOwned>(path: &Path, limit: usize) -> io::Result<T> {
-    let file = File::open(path)?;
+fn vec_bytes<T>(rows: &Vec<T>) -> usize {
+    rows.capacity() * size_of::<T>()
+}
+
+fn map_bytes<K, V>(rows: &HashMap<K, V>) -> usize {
+    rows.capacity() * (size_of::<(K, V)>() + 1)
+}
+
+fn mesh_bytes(mesh: &Mesh) -> usize {
+    vec_bytes(&mesh.vertices) + vec_bytes(&mesh.indices)
+}
+
+fn quad_fits(mesh: &Mesh) -> bool {
+    fn growth<T>(rows: &Vec<T>, count: usize) -> usize {
+        let needed = rows.len() + count;
+        if needed <= rows.capacity() { return rows.capacity() * size_of::<T>(); }
+        needed.max(rows.capacity() * 2) * size_of::<T>()
+    }
+    growth(&mesh.vertices, 4) + growth(&mesh.indices, 6) <= PLAN_MESH_BYTES
+}
+
+fn plan_over_budget() -> io::Error {
+    invalid("City plan exceeds its CPU memory reservation")
+}
+
+fn check_cancelled(cancelled: &AtomicBool) -> io::Result<()> {
+    if cancelled.load(Ordering::Relaxed) {
+        return Err(io::Error::new(io::ErrorKind::Interrupted, "City plan no longer requested"));
+    }
+    Ok(())
+}
+
+fn build_plan_mesh(plans: &[Arc<Plan>], camera: &Camera, size: [u32; 2], geographic: bool, roads: bool,
+    opacity: f32, cancelled: &AtomicBool, memory: Option<&CityLoadMemory>) -> io::Result<Mesh>
+{
+    let mut mesh = Mesh::default();
+    let bounds = view_bounds(camera, size, 2.);
+    for blocks in [true, false] {
+        if !blocks && !roads { continue; }
+        for plan in plans {
+            check_cancelled(cancelled)?;
+            plan.append(&mut mesh, camera, size, bounds, geographic, opacity, blocks, cancelled, memory)?;
+        }
+    }
+    Ok(mesh)
+}
+
+fn plan_load_reservation(input_bytes: usize) -> usize {
+    input_bytes * 4 + 4 * 1024 * 1024
+}
+
+fn plan_input_bytes(path: &Path) -> io::Result<usize> {
+    let metadata = std::fs::metadata(path)?;
+    if !metadata.is_file() || metadata.len() > PLAN_BYTES as u64 {
+        return Err(invalid(format!("Expected a file of at most {PLAN_BYTES} bytes at {}", path.display())));
+    }
+    Ok(metadata.len() as usize)
+}
+
+fn read_json(path: &Path, decoder: PlanDecoder<'_>) -> io::Result<PlanFile> {
+    let PlanDecoder { input_bytes: limit, cancelled, memory, .. } = decoder;
+    check_cancelled(cancelled)?;
+    let mut file = File::open(path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() || metadata.len() > limit as u64 {
         return Err(invalid(format!(
@@ -1011,12 +1309,19 @@ fn read_json<T: DeserializeOwned>(path: &Path, limit: usize) -> io::Result<T> {
             path.display()
         )));
     }
-    let mut bytes = Vec::new();
-    file.take((limit + 1) as u64).read_to_end(&mut bytes)?;
-    if bytes.len() > limit {
-        return Err(invalid(format!("{} exceeds {limit} bytes", path.display())));
+    let mut bytes = vec![0; metadata.len() as usize];
+    if let Some(memory) = memory { memory.decode(bytes.capacity()); }
+    for chunk in bytes.chunks_mut(64 * 1024) {
+        check_cancelled(cancelled)?;
+        file.read_exact(chunk)?;
     }
-    serde_json::from_slice(&bytes).map_err(|error| invalid(format!("{}: {error}", path.display())))
+    if file.read(&mut [0; 1])? != 0 { return Err(invalid(format!("{} changed while reading", path.display()))); }
+    check_cancelled(cancelled)?;
+    let mut json = serde_json::Deserializer::from_slice(&bytes);
+    let decode_error = |error| invalid(format!("{}: {error}", path.display()));
+    let plan = decoder.deserialize(&mut json).map_err(decode_error)?;
+    json.end().map_err(decode_error)?;
+    Ok(plan)
 }
 
 fn invalid(message: impl Into<String>) -> io::Error {
