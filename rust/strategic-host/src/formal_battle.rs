@@ -1,12 +1,13 @@
 use super::{invalid, InitialWorld};
 use crate::{
-    battlefield_terrain::BattlefieldTerrain,
+    administrative::{AdminId, AdminStateTable, BattleControlChange},
+    battlefield_terrain::{BattlefieldTerrain, BattleWorldSite, BuildingState, CityParcelBattleEvent, CityParcelId},
     formal_clock::{ClockSnapshot, GameClock, MINUTES_PER_HOUR},
-    land_battle::{LandBattle, LandBattleControls},
+    land_battle::{LandBattle, LandBattleActivity, LandBattleControls, LandBattleOutcome, LandTeam},
     military_grid::MilitaryCell,
 };
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, io};
+use std::{collections::{BTreeMap, BTreeSet}, io};
 
 #[derive(Deserialize, Serialize)]
 struct BattleTiming {
@@ -14,8 +15,40 @@ struct BattleTiming {
     elapsed_steps: u64,
 }
 
-/// Fictional formations belong to one exercise. A unit's persistent identity
-/// is the exercise ID paired with the unit ID in its roster.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct LandEngagement {
+    objective: MilitaryCell,
+    admin_id: AdminId,
+    attacking_team: LandTeam,
+    attacking_government_org_id: String,
+    defending_government_org_id: String,
+}
+
+impl LandEngagement {
+    fn attacker_won(&self, outcome: LandBattleOutcome) -> bool {
+        matches!((self.attacking_team, outcome),
+            (LandTeam::Friendly, LandBattleOutcome::FriendlyVictory)
+            | (LandTeam::Opposing, LandBattleOutcome::OpposingVictory))
+    }
+
+    fn objective_is_held(&self, battle: &LandBattle, terrain: &BattlefieldTerrain) -> bool {
+        let region = self.objective.region();
+        let mut occupied = false;
+        for unit in battle.units.iter().filter(|unit| unit.health > 0) {
+            let lon_lat = region.local_to_lon_lat(unit.position.map(f64::from));
+            if MilitaryCell::at(lon_lat, 1) == Some(self.objective)
+                && terrain.world_site_at(lon_lat).and_then(|site| site.admin_id) == Some(self.admin_id)
+            {
+                if unit.team != self.attacking_team { return false; }
+                occupied = true;
+            }
+        }
+        occupied
+    }
+}
+
+/// A unit's persistent identity pairs the battle ID with its roster ID.
 #[derive(Deserialize, Serialize)]
 pub struct WorldLandBattle {
     #[serde(default)]
@@ -34,10 +67,22 @@ pub struct WorldLandBattle {
     #[serde(default)]
     pending_minutes: i64,
     pub battle: LandBattle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    engagement: Option<LandEngagement>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    contested: BTreeSet<AdminId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    control_change: Option<BattleControlChange>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    parcel_events: Vec<CityParcelBattleEvent>,
 }
 
 impl WorldLandBattle {
     pub fn cell(&self) -> MilitaryCell { self.deployment_cell.unwrap_or(self.region) }
+
+    pub fn control_change(&self) -> Option<&BattleControlChange> { self.control_change.as_ref() }
+
+    pub fn parcel_events(&self) -> &[CityParcelBattleEvent] { &self.parcel_events }
 
     fn record_end(&mut self, clock: GameClock) {
         let end = clock.snapshot();
@@ -63,6 +108,7 @@ impl WorldLandBattle {
             if self.ended_subminute_millis != 0 { return false; }
             clock
         };
+        if !self.restore_world_effects(through, clock) { return false; }
         let steps = self.battle.elapsed_steps();
         if let Some(timing) = &self.timing {
             let Ok(anchor) = GameClock::restore(timing.clock) else { return false; };
@@ -91,6 +137,54 @@ impl WorldLandBattle {
         }
         true
     }
+
+    fn restore_world_effects(&self, through: GameClock, clock: GameClock) -> bool {
+        if !self.contested.is_empty() && (self.engagement.is_none() || self.battle.outcome.is_some()) {
+            return false;
+        }
+        if let Some(engagement) = &self.engagement {
+            if !contains_objective(self.cell(), engagement.objective)
+                || engagement.attacking_government_org_id.trim().is_empty()
+                || engagement.defending_government_org_id.trim().is_empty()
+                || engagement.attacking_government_org_id == engagement.defending_government_org_id
+            {
+                return false;
+            }
+        }
+        if let Some(change) = &self.control_change {
+            let Some(engagement) = &self.engagement else { return false; };
+            if !self.battle.outcome.is_some_and(|outcome| engagement.attacker_won(outcome))
+                || change.at != through.snapshot()
+                || change.objective != engagement.objective || change.admin_id != engagement.admin_id
+                || change.previous_government_org_id != engagement.defending_government_org_id
+                || change.controlling_government_org_id != engagement.attacking_government_org_id
+            {
+                return false;
+            }
+        }
+        let mut previous = GameClock::default();
+        for event in &self.parcel_events {
+            let Ok(at) = GameClock::restore(event.at) else { return false; };
+            if event.parcel.city_id.trim().is_empty()
+                || self.started_minute.is_some_and(|start| event.at.total_minutes < start)
+                || at.fixed_steps_since(previous) < 0 || clock.fixed_steps_since(at) < 0
+                || match event.building {
+                    BuildingState::Damaged => self.engagement.is_none() || through.fixed_steps_since(at) < 0,
+                    BuildingState::Standing => false,
+                    _ => true,
+                }
+            {
+                return false;
+            }
+            previous = at;
+        }
+        true
+    }
+}
+
+fn contains_objective(deployment: MilitaryCell, objective: MilitaryCell) -> bool {
+    objective.size_km == 1 && objective.band.is_some() && objective.is_valid()
+        && std::iter::successors(Some(objective), |cell| cell.parent()).any(|cell| cell == deployment)
 }
 
 impl InitialWorld {
@@ -113,7 +207,39 @@ impl InitialWorld {
     }
 
     pub fn start_land_battle(&mut self, cell: MilitaryCell, battle: LandBattle) -> io::Result<()> {
-        if !cell.is_valid() || !cell.region().is_valid() || !self.needs_land_deployment(cell)
+        self.deploy_land_battle(cell, battle, None)
+    }
+
+    /// Deploy from the official military selection and the same spatial index
+    /// used for the board. Governments must already control a formal district.
+    pub fn start_land_engagement(
+        &mut self, cell: MilitaryCell, target: [f64; 2], attacking_team: LandTeam,
+        attacking_government_org_id: &str, terrain: &BattlefieldTerrain, battle: LandBattle,
+    ) -> io::Result<()> {
+        let objective = MilitaryCell::at(target, 1).filter(|objective| contains_objective(cell, *objective))
+            .ok_or_else(|| invalid("occupation objective is outside the deployment cell"))?;
+        let admin_id = terrain.world_site_at(target).and_then(|site| site.admin_id)
+            .ok_or_else(|| invalid("occupation objective has no formal district"))?;
+        let defender = self.administrative_state.get(admin_id)
+            .and_then(|row| row.controlling_government_org_id.as_deref())
+            .filter(|controller| *controller != attacking_government_org_id)
+            .ok_or_else(|| invalid("occupation objective has no different controlling government"))?;
+        if !self.administrative_state.has_controller(attacking_government_org_id) {
+            return Err(invalid("attacking government has no formal control record"));
+        }
+        let engagement = LandEngagement {
+            objective, admin_id, attacking_team,
+            attacking_government_org_id: attacking_government_org_id.to_owned(),
+            defending_government_org_id: defender.to_owned(),
+        };
+        self.deploy_land_battle(cell, battle, Some(engagement))
+    }
+
+    fn deploy_land_battle(
+        &mut self, cell: MilitaryCell, battle: LandBattle, engagement: Option<LandEngagement>,
+    ) -> io::Result<()> {
+        if !cell.is_valid() || !cell.region().is_valid() || self.land_battle_in_progress()
+            || (engagement.is_none() && !self.needs_land_deployment(cell))
             || !battle.validate() || battle.elapsed_steps() != 0 || battle.outcome.is_some()
         {
             return Err(io::Error::other("invalid land exercise deployment"));
@@ -129,6 +255,10 @@ impl InitialWorld {
             timing: Some(BattleTiming { clock: self.clock.snapshot(), elapsed_steps: 0 }),
             pending_minutes: 0,
             battle,
+            engagement,
+            contested: BTreeSet::new(),
+            control_change: None,
+            parcel_events: Vec::new(),
         });
         Ok(())
     }
@@ -138,6 +268,7 @@ impl InitialWorld {
             if state.battle.outcome.is_none() {
                 state.battle.conclude();
                 state.record_end(self.clock);
+                Self::clear_battle_contests(state, &mut self.administrative_state);
             }
         }
     }
@@ -148,6 +279,9 @@ impl InitialWorld {
         let Some(active) = self.land_battle.as_ref().filter(|state| state.battle.outcome.is_none()) else { return Ok(()); };
         let (_, terrain) = terrain.filter(|(cell, _)| *cell == active.region)
             .ok_or_else(|| io::Error::other("active land exercise terrain unavailable"))?;
+        if active.engagement.is_some() && !terrain.has_world_sites() {
+            return Err(io::Error::other("active land engagement world sites unavailable"));
+        }
         for _ in 0..steps {
             let previous = self.clock;
             let target = previous.after_fixed_steps(1)?;
@@ -158,10 +292,8 @@ impl InitialWorld {
                 self.advance_migrated_domains_to(target, &BTreeMap::new())
             };
             if self.clock == target {
-                let state = self.land_battle.as_mut().expect("active land exercise");
-                controls = state.battle.advance_steps(1, terrain, controls);
-                if state.battle.outcome.is_some() {
-                    state.record_end(self.clock);
+                controls = self.apply_land_step(terrain, controls);
+                if !self.land_battle_in_progress() {
                     return result;
                 }
             }
@@ -170,11 +302,102 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn apply_land_step(&mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls) -> LandBattleControls {
+        let state = self.land_battle.as_mut().expect("active land battle");
+        let mut impacts = Vec::new();
+        let administrative = &mut self.administrative_state;
+        let region = state.region;
+        let contests = &mut state.contested;
+        let formal = state.engagement.is_some();
+        let controls = state.battle.advance_reporting(1, terrain, controls, |activity| {
+            if !formal { return; }
+            let (position, impact) = match activity {
+                LandBattleActivity::Fired(position) => (position, false),
+                LandBattleActivity::Impact(position) => (position, true),
+            };
+            let lon_lat = region.local_to_lon_lat(position.map(f64::from));
+            if MilitaryCell::at(lon_lat, 50) != Some(region) { return; }
+            let Some(BattleWorldSite { admin_id, building_parcel }) = terrain.world_site_at(lon_lat) else { return; };
+            if let Some(id) = admin_id.filter(|id| administrative.get(*id).is_some()) {
+                if contests.insert(id) { AdminStateTable::set_contested(administrative, id, true); }
+            }
+            if impact {
+                if let Some(parcel) = building_parcel.filter(|parcel| !parcel.city_id.trim().is_empty()) {
+                    impacts.push(parcel);
+                }
+            }
+        });
+        if let Some(outcome) = state.battle.outcome {
+            if let Some(engagement) = state.engagement.as_ref().filter(|engagement| {
+                engagement.attacker_won(outcome) && engagement.objective_is_held(&state.battle, terrain)
+            }) {
+                let change = BattleControlChange {
+                    admin_id: engagement.admin_id,
+                    objective: engagement.objective,
+                    at: self.clock.snapshot(),
+                    previous_government_org_id: engagement.defending_government_org_id.clone(),
+                    controlling_government_org_id: engagement.attacking_government_org_id.clone(),
+                };
+                if AdminStateTable::apply_battle_control(administrative, &change) {
+                    state.control_change = Some(change);
+                }
+            }
+            state.record_end(self.clock);
+            Self::clear_battle_contests(state, administrative);
+        } else if let Some(engagement) = &state.engagement {
+            let id = engagement.admin_id;
+            if !contests.contains(&id) && engagement.objective_is_held(&state.battle, terrain) {
+                contests.insert(id);
+                AdminStateTable::set_contested(administrative, id, true);
+            }
+        }
+        for parcel in impacts {
+            if self.city_parcel_battle_event(&parcel).is_none_or(|event| event.building != BuildingState::Damaged) {
+                self.record_parcel_event(parcel, BuildingState::Damaged);
+            }
+        }
+        controls
+    }
+
+    fn clear_battle_contests(state: &mut WorldLandBattle, administrative: &mut std::sync::Arc<AdminStateTable>) {
+        for id in std::mem::take(&mut state.contested) {
+            AdminStateTable::set_contested(administrative, id, false);
+        }
+    }
+
+    pub fn city_parcel_battle_event(&self, parcel: &CityParcelId) -> Option<&CityParcelBattleEvent> {
+        self.land_battle_history.iter().chain(self.land_battle.iter()).rev()
+            .flat_map(|record| record.parcel_events.iter().rev())
+            .find(|event| &event.parcel == parcel)
+    }
+
+    /// Called by the formal construction system after repair work completes.
+    /// The damage timestamp identifies the work being repaired across retries.
+    pub fn record_city_parcel_repair(&mut self, parcel: &CityParcelId, damaged_at: ClockSnapshot) -> bool {
+        if !self.city_parcel_battle_event(parcel).is_some_and(|event| {
+            event.building == BuildingState::Damaged && event.at == damaged_at
+        }) {
+            return false;
+        }
+        self.record_parcel_event(parcel.clone(), BuildingState::Standing);
+        true
+    }
+
+    fn record_parcel_event(&mut self, parcel: CityParcelId, building: BuildingState) {
+        let state = self.land_battle.as_mut().expect("land battle with parcel history");
+        state.parcel_events.push(CityParcelBattleEvent { parcel, at: self.clock.snapshot(), building });
+    }
+
     pub(super) fn restore_land_battles(
         &mut self, mut current: Option<WorldLandBattle>, mut history: Vec<WorldLandBattle>,
     ) -> io::Result<()> {
         for (index, battle) in history.iter_mut().chain(current.iter_mut()).enumerate() {
             if !battle.restore(index as u64 + 1, self.clock) { return Err(invalid("invalid saved land battle")); }
+            if battle.engagement.as_ref().is_some_and(|engagement| self.administrative_state.get(engagement.admin_id).is_none())
+                || battle.contested.iter().any(|&id| !self.administrative_state.get(id).is_some_and(|row| row.contested))
+            {
+                return Err(invalid("saved land engagement references inconsistent administration"));
+            }
         }
         if history.iter().any(|state| state.battle.outcome.is_none()) || (current.is_none() && !history.is_empty()) {
             return Err(invalid("inconsistent land battle history"));
@@ -188,7 +411,104 @@ impl InitialWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{formal_bootstrap::WorldBootstrap, formal_clock::MINUTES_PER_DAY};
+    use crate::{administrative::{AdministrativeOpening, Occupation}, formal_bootstrap::WorldBootstrap, formal_clock::MINUTES_PER_DAY};
+
+    #[test]
+    fn land_engagement_writes_global_admin_control_and_city_parcel_events() {
+        let cases = [
+            ("new_york", [-74.006, 40.713], 257, 50),
+            ("cairo", [31.235, 30.044], 516, 25),
+            ("tokyo", [139.767, 35.681], 810, 5),
+            ("sydney", [151.209, -33.869], 1027, 1),
+        ];
+        let mut regions = Vec::new();
+        let mut rows = Vec::new();
+        let attacker = "government:attacker";
+        let mut register = |name: &str, id: u16, government: &str| {
+            regions.push(serde_json::json!({ "id": name, "admin_id": id }));
+            rows.push(serde_json::json!({ "region_id": name, "admin_id": id, "state": {
+                "legal_polity_id": format!("state:{name}"), "controlling_government_org_id": government,
+                "occupation": "unoccupied"
+            }}));
+        };
+        register("attacker_home", 1, attacker);
+        for (city, _, id, _) in cases { register(city, id, &format!("government:{city}")); }
+        let asset = serde_json::json!({ "admin": regions, "admin_state": rows });
+        let path = std::env::temp_dir().join(format!("wwo-land-engagement-{}.json", std::process::id()));
+        std::fs::write(&path, serde_json::to_vec(&asset).unwrap()).unwrap();
+        let opening = AdministrativeOpening::open(&path);
+        std::fs::remove_file(&path).unwrap();
+        let mut bootstrap = WorldBootstrap::load().unwrap();
+        bootstrap.administrative_opening = opening.unwrap().into();
+
+        for (city, coordinates, id, scale) in cases {
+            let mut world = bootstrap.create("empire_of_japan").unwrap();
+            let objective = MilitaryCell::at(coordinates, 1).unwrap();
+            let target = objective.center_lon_lat();
+            let cell = MilitaryCell::at(coordinates, scale).unwrap();
+            let region = objective.region();
+            let id = AdminId::from_pixel(id).unwrap();
+            let parcel = CityParcelId { city_id: city.into(), parcel_id: [34, -6] };
+            let [x, z] = region.local_at(target).unwrap();
+            let site_parcel = parcel.clone();
+            let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap()
+                .with_world_sites(move |point| BattleWorldSite {
+                    admin_id: (MilitaryCell::at(point, 1) == Some(objective)).then_some(id),
+                    building_parcel: region.local_at(point).filter(|[px, pz]| {
+                        (px - x).abs() < 10. && (1. ..10.).contains(&(pz - z))
+                    }).map(|_| site_parcel.clone()),
+                });
+            let mut battle = LandBattle::new([x, z]);
+            let loser = battle.units.iter().position(|unit| unit.team == LandTeam::Opposing).unwrap();
+            for unit in &mut battle.units { unit.health = 0; }
+            battle.units[0].position = [x, z];
+            battle.units[0].health = 100;
+            battle.units[loser].position = [x, z + if z > 25_000. { -1_300. } else { 1_300. }];
+            battle.units[loser].health = 30;
+            battle.units[loser].ammo = 0;
+            world.start_land_engagement(cell, target, LandTeam::Friendly, attacker, &terrain, battle).unwrap();
+
+            let idle = LandBattleControls { manual: true, ..Default::default() };
+            world.advance_active_land_battle(1, Some((region, &terrain)), idle).unwrap();
+            assert!(world.administration().get(id).unwrap().contested, "{city}");
+            assert!(world.land_battle_record().unwrap().control_change().is_none());
+            assert!(world.city_parcel_battle_event(&parcel).is_none());
+
+            let restore = |world: &InitialWorld| bootstrap.restore_native(
+                serde_json::from_value(world.snapshot()).unwrap(),
+            ).unwrap();
+            let mut world = restore(&world);
+            assert!(world.administration().get(id).unwrap().contested, "{city}");
+            world.land_battle_mut().unwrap().units[loser].position = [x, z + 8.];
+            world.advance_active_land_battle(1, Some((region, &terrain)), LandBattleControls {
+                fire_once: true, ..idle
+            }).unwrap();
+
+            let state = world.administration().get(id).unwrap();
+            assert!(!state.contested, "{city}");
+            assert_eq!(state.occupation, Occupation::Occupied);
+            assert_eq!(state.legal_polity_id, Some(format!("state:{city}")));
+            assert_eq!(state.controlling_government_org_id.as_deref(), Some(attacker));
+            let record = world.land_battle_record().unwrap();
+            assert_eq!(record.battle.outcome, Some(LandBattleOutcome::FriendlyVictory));
+            let changed = record.control_change().unwrap().clone();
+            assert_eq!((changed.admin_id, changed.objective), (id, objective));
+            assert_eq!(changed.previous_government_org_id, format!("government:{city}"));
+            assert_eq!(record.parcel_events().len(), 1);
+            let damage = world.city_parcel_battle_event(&parcel).unwrap();
+            assert_eq!(damage.building, BuildingState::Damaged);
+            let damaged_at = damage.at;
+            assert_eq!(damaged_at, changed.at);
+
+            let mut world = restore(&world);
+            assert_eq!(world.land_battle_record().unwrap().control_change(), Some(&changed));
+            assert!(world.record_city_parcel_repair(&parcel, damaged_at));
+            assert!(!world.record_city_parcel_repair(&parcel, damaged_at));
+            let world = restore(&world);
+            assert_eq!(world.city_parcel_battle_event(&parcel).unwrap().building, BuildingState::Standing);
+            assert_eq!(world.land_battle_record().unwrap().parcel_events().len(), 2);
+        }
+    }
 
     #[test]
     fn realtime_battle_steps_cross_midnight_once_and_resume_exactly() {
@@ -256,6 +576,10 @@ mod tests {
             timing: None,
             pending_minutes: 2,
             battle: LandBattle::new([0., 0.]),
+            engagement: None,
+            contested: BTreeSet::new(),
+            control_change: None,
+            parcel_events: Vec::new(),
         };
         legacy.battle.advance_steps(20, &terrain, controls);
         let mut old = serde_json::to_value(&legacy).unwrap();
