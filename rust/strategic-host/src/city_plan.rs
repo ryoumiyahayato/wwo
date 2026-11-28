@@ -82,8 +82,16 @@ struct BuildingRun {
     start: PageRow,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct PlanDraw<'a> {
+    pub(crate) revision: u64,
+    pub(crate) mesh: &'a Mesh,
+    pub(crate) replaces_survey_ink: bool,
+}
+
 #[derive(Clone)]
 pub(crate) struct PlanSource {
+    replaces_survey_ink: bool,
     city_id: String,
     file: String,
     extent: PlanExtent,
@@ -103,6 +111,7 @@ impl PlanSource {
         city_id: Option<String>,
         file: String,
         plan_bounds: Option<Bounds>,
+        replaces_survey_ink: bool,
         pages: impl Iterator<Item = PlanPage<'a>>,
     ) -> io::Result<Self> {
         check_filename(&file)?;
@@ -129,6 +138,7 @@ impl PlanSource {
         let input_bytes = plan_input_bytes(&root.join(&file)).unwrap_or(PLAN_BYTES);
         Ok(Self {
             city_id,
+            replaces_survey_ink,
             file,
             extent,
             pages: Arc::new(pages),
@@ -344,7 +354,7 @@ impl Plans {
         events: &EventLoopProxy<HostEvent>,
         loads: Option<&Arc<ActiveCityLoads>>,
         query_ms: &mut Option<f64>,
-    ) -> Option<(u64, &Mesh)> {
+    ) -> Option<PlanDraw<'_>> {
         if self.sources.is_empty() {
             return None;
         }
@@ -436,7 +446,11 @@ impl Plans {
                     events.send_event(HostEvent::CityPlan(catalogue_revision, index, Err(error)));
             }
         }
-        self.mesh.as_ref().filter(|(_, mesh)| !mesh.indices.is_empty()).map(|(revision, mesh)| (*revision, mesh))
+        self.mesh.as_ref().filter(|(_, mesh)| !mesh.indices.is_empty()).map(|(revision, mesh)| PlanDraw {
+            revision: *revision,
+            mesh,
+            replaces_survey_ink: self.wanted.iter().any(|&i| self.sources[i].replaces_survey_ink),
+        })
     }
 }
 
@@ -705,6 +719,7 @@ struct IndexedFeature {
 }
 
 pub(crate) struct Plan {
+    replaces_survey_ink: bool,
     pub(crate) city_id: String,
     longitude: f64,
     bounds: Option<Bounds>,
@@ -738,6 +753,7 @@ impl Plan {
         let civilian_ports = wwo.transport.map_or_else(Vec::new, |transport| transport.civilian_ports);
         let mut plan = Self {
             city_id: wwo.city_id,
+            replaces_survey_ink: source.replaces_survey_ink,
             longitude: wwo.origin[0],
             bounds: None,
             features: Vec::new(),
@@ -1001,10 +1017,14 @@ impl Plan {
                     continue;
                 }
                 if !quad_fits(mesh, query_bytes) { return Err(plan_over_budget()); }
+                let start = mesh.vertices.len();
                 mesh.shape(
                     &projected.map(|point| point.map(|value| value as f32)),
                     color,
                 );
+                if self.replaces_survey_ink {
+                    for vertex in &mut mesh.vertices[start..] { vertex.uv[0] = opacity; }
+                }
             }
             if let Some(memory) = memory {
                 let bytes = query_bytes + mesh_bytes(mesh);

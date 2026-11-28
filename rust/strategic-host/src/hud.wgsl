@@ -41,6 +41,13 @@ fn output(p: vec2<f32>, v: Input) -> Output {
     if o.uv.y == -3. {return clock_original_hand(o);}
     return o.color;
 }
+// The stencil pass uses only geometry whose catalogue entry replaces an older survey.
+@fragment fn plan_coverage(o: Output) -> @location(0) vec4f {
+    let p = vec2u(o.pos.xy) % 4u;
+    let bayer = array<u32,16>(0u,8u,2u,10u,12u,4u,14u,6u,3u,11u,1u,9u,15u,7u,13u,5u);
+    if o.uv.x <= (f32(bayer[p.y * 4u + p.x]) + 0.5) / 16. { discard; }
+    return vec4f(0.);
+}
 @fragment fn image(o: Output) -> @location(0) vec4<f32> {
     return textureSample(atlas, atlas_sampler, o.uv) * o.color;
 }

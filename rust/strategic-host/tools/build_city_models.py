@@ -18,7 +18,7 @@ from pyproj import CRS, Transformer
 from shapely import LineString, Polygon, STRtree
 from shapely.geometry import shape
 from shapely.ops import polygonize
-from zstandard import ZstdCompressor
+from zstandard import ZstdCompressor, ZstdDecompressor
 
 from build_london_city_ground import GROUP, buildings
 
@@ -30,6 +30,8 @@ LONDON_PARKS = {
     "Kensington Gardens", "Greenwich Park", "Hyde Park", "Battersea Park", "The Green Park",
     "Clapham Common", "The Regent's Park", "Victoria Park", "Hampstead Heath",
 }
+LEGACY_ORDINARY = (Path(__file__).resolve().parents[3]
+                   / "data/world_map/historical/city_landscape_1900/legacy-ordinary.json")
 
 
 def read(path):
@@ -294,8 +296,8 @@ def wcb_metre_scales(anchor_latitude):
     return metre_scale * max(.01, math.cos(math.radians(anchor_latitude))), metre_scale
 
 
-def quantized_land_mask(rows, anchor_latitude, water):
-    """Test the WCB rectangle the renderer decodes, in its page-local metre frame."""
+def wcb_footprints(rows, anchor_latitude):
+    """Return the quantized WCB rectangles in WGS84 using their page latitude."""
     lon, lat, heading, width, depth = np.asarray(rows, dtype=np.float64)[:, :5].T
     angle = np.radians(heading[:, None] / 100)
     u = width[:, None] / 20 * np.array([-1, 1, 1, -1])
@@ -303,7 +305,11 @@ def quantized_land_mask(rows, anchor_latitude, water):
     east_scale, north_scale = wcb_metre_scales(anchor_latitude)
     x = lon[:, None] / 1e6 + (u * np.cos(angle) - v * np.sin(angle)) / east_scale
     y = lat[:, None] / 1e6 + (u * np.sin(angle) + v * np.cos(angle)) / north_scale
-    polygons = shapely.polygons(np.stack((x, y), axis=-1))
+    return shapely.polygons(np.stack((x, y), axis=-1))
+
+
+def quantized_land_mask(rows, anchor_latitude, water):
+    polygons = wcb_footprints(rows, anchor_latitude)
     land = water.land_geometry(shapely.total_bounds(polygons))
     shapely.prepare(land)
     return shapely.covers(land, polygons)
@@ -391,6 +397,147 @@ def plan_bounds(layout):
     return [(origin + west + 180) % 360 - 180, south, (origin + east + 180) % 360 - 180, north]
 
 
+def road_footprints(geometry, width):
+    """Match the per-segment full-width quads drawn by city_plan::road_quad."""
+    endpoints = shapely.get_coordinates(geometry)
+    a, b = endpoints[:-1], endpoints[1:]
+    lon_scale = np.radians(1) * 6_371_008.8 * np.cos(np.radians((a[:, 1] + b[:, 1]) * .5))
+    lat_scale = math.radians(1) * 6_371_008.8
+    east = ((b[:, 0] - a[:, 0] + 180) % 360 - 180) * lon_scale
+    north = (b[:, 1] - a[:, 1]) * lat_scale
+    length = np.hypot(east, north)
+    if np.any((length < .001) | (lon_scale < .001)):
+        raise ValueError("Road segment is degenerate or lies at the pole")
+    offset = np.column_stack((-north / lon_scale, east / lat_scale)) * (width * .5 / length[:, None])
+    quads = np.stack((a + offset, b + offset, b - offset, a - offset), axis=1)
+    quads[:, :, 0] = (quads[:, :, 0] + 180) % 360 - 180
+    return shapely.polygons(quads)
+
+
+def layout_occupation(layout):
+    """Index admitted blocks and full-width roads in the plan's local metre frame."""
+    forward, backward = transforms(layout["wwo"]["origin"])
+    occupied = []
+    for feature in layout["features"]:
+        properties = feature["properties"]
+        kind = properties["kind"]
+        if kind not in {"block", "road"}:
+            continue
+        geometry = shape(feature["geometry"])
+        if kind == "road":
+            occupied.extend(transform(road_footprints(geometry, properties["width_m"]), forward))
+        elif not geometry.is_empty:
+            occupied.append(transform(geometry, forward))
+    return forward, backward, STRtree(occupied)
+
+
+def retain_legacy_page(source, stage, tile, occupation, revision):
+    forward, _, occupied = occupation
+    if not len(occupied):
+        return tile
+    source_file = source / tile["file"]
+    page = source_file.read_bytes()
+    count = tile["buildings"]
+    header = b"WWOWCB01"
+    if not 1 <= count <= 12_000 or page[:12] != header + struct.pack("<I", count):
+        raise ValueError(f"Invalid legacy city page header: {source_file}")
+    size = count * RECORD.size
+    with ZstdDecompressor().stream_reader(page[12:]) as reader:
+        records = reader.read(size + 1)
+    if len(records) != size:
+        raise ValueError(f"Invalid legacy city page length: {source_file}")
+    bounds = tile["bounds"]
+    if isinstance(bounds, str):
+        bounds = tuple(map(float, bounds.split()))
+    latitude = (bounds[1] + bounds[3]) / 2
+    footprints = transform(wcb_footprints(list(RECORD.iter_unpack(records)), latitude), forward)
+    rows, candidates = occupied.query(footprints, predicate="intersects")
+    intersections = shapely.relate_pattern(footprints[rows], occupied.geometries[candidates], "T********")
+    removed = set(rows[intersections])
+    if not removed:
+        return tile
+    if len(removed) == count:
+        return None
+    # Retain the original page frame, quantized bytes and relative row order.
+    kept = b"".join(records[i:i + RECORD.size] for row, i in enumerate(range(0, size, RECORD.size))
+                    if row not in removed)
+    filename = f"{source_file.stem}-handoff-r{revision}.wcb"
+    kept_count = count - len(removed)
+    (stage / filename).write_bytes(header + struct.pack("<I", kept_count) + ZstdCompressor(level=5).compress(kept))
+    return {**tile, "file": filename, "buildings": kept_count}
+
+
+def retain_legacy_plan(source, stage, file, original_bounds, occupation, revision):
+    forward, backward, occupied = occupation
+    plan = read(source / file)
+    remaining = []
+    changed = False
+    for feature in plan["features"]:
+        properties = feature["properties"]
+        if properties["kind"] != "road":
+            remaining.append(feature)
+            continue
+        geometry = shape(feature["geometry"])
+        line = transform(geometry, forward)
+        half_width = properties["width_m"] / 2
+        quads = transform(road_footprints(geometry, properties["width_m"]), forward)
+        _, candidates = occupied.query(quads, predicate="intersects")
+        if not len(candidates):
+            remaining.append(feature)
+            continue
+        # Keep only lengths whose carriageway can still be drawn at its original width.
+        excluded = shapely.union_all(occupied.geometries[np.unique(candidates)]).buffer(half_width)
+        outside = line.difference(excluded)
+        if outside.equals(line):
+            remaining.append(feature)
+            continue
+        changed = True
+        for part in shapely.get_parts(outside):
+            if part.geom_type == "LineString" and part.length >= .002:
+                part = shapely.remove_repeated_points(part, tolerance=.002)
+                geometry = transform(part, backward).__geo_interface__
+                remaining.append({**feature, "geometry": geometry})
+    if not changed:
+        return file, original_bounds
+    plan["features"] = remaining
+    bounds = plan_bounds(plan)
+    if bounds is None:
+        return None, None
+    filename = f"{Path(file).stem}-handoff-r{revision}.geojson"
+    (stage / filename).write_text(json.dumps(plan, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return filename, bounds
+
+
+def handoff_legacy_cities(previous, updates, output, stage):
+    owners = {(row["name"], row.get("id")): row["city_id"] for row in read(LEGACY_ORDINARY)}
+    occupations = {}
+    for city in previous:
+        if city.get("id") in updates:
+            continue
+        owner = owners.get((city["name"], city.get("id"))) if not city.get("kit") else None
+        if owner not in updates:
+            yield city
+            continue
+        city = {**city, "legacy_for": owner}
+        replacement = updates[owner]
+        if owner not in occupations:
+            occupations[owner] = layout_occupation(read(stage / replacement["plan"]))
+        occupation = occupations[owner]
+        if len(occupation[2]):
+            replacement["replaces_survey_ink"] = True
+        original = city.get("legacy_source")
+        if original is None:
+            original = {key: city[key] for key in ("tiles", "plan", "plan_bounds") if key in city}
+        revision = replacement["revision"]
+        tiles = [retained for tile in original["tiles"]
+                 if (retained := retain_legacy_page(output, stage, tile, occupation, revision)) is not None]
+        city.update(legacy_source=original, tiles=tiles)
+        if original.get("plan"):
+            city["plan"], city["plan_bounds"] = retain_legacy_plan(
+                output, stage, original["plan"], original.get("plan_bounds"), occupation, revision)
+        yield city
+
+
 def generate_roster_city(output, city_id, terrain, transport_data, revision, roster=None):
     from build_procedural_city import build_city
 
@@ -446,7 +593,7 @@ def publish_roster_cities(output, selected, terrain_root, transport_data, revisi
             updates = {row["id"]: row for row in entries}
             if any(row.get("id") in updates and row.get("revision", 0) > revision for row in previous["cities"]):
                 raise ValueError("A newer revision is already in the catalogue")
-            cities = [row for row in previous["cities"] if row.get("id") not in updates] + entries
+            cities = list(handoff_legacy_cities(previous["cities"], updates, output, stage)) + entries
             cities.sort(key=lambda row: row.get("id") or row["name"])
             sites = {site["id"]: site for site in previous.get("sites", [])}
             for entry in entries:

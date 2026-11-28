@@ -1,5 +1,5 @@
 use crate::{camera::{self, Camera}, city_kit, landmarks::{FootprintModel, Landmarks, ModelBounds, ModelKey, ModelMesh, ModelPose, ModelVertex, VisibleModel}, HostEvent};
-use crate::{city_plan::{BuildingId, CivilianApproach, PageRow, Plan, PlanPage, PlanSource, Plans, RoadReference}, overlay::Mesh};
+use crate::{city_plan::{BuildingId, CivilianApproach, PageRow, Plan, PlanDraw, PlanPage, PlanSource, Plans, RoadReference}, overlay::Mesh};
 use crate::terrain::{ElevationSampler, SharedElevation};
 use glam::{Vec3, Vec4};
 use serde::Deserialize;
@@ -41,6 +41,8 @@ struct City {
     id: Option<String>,
     plan: Option<String>,
     plan_bounds: Option<[f64; 4]>,
+    #[serde(default)]
+    replaces_survey_ink: bool,
     name: String,
     source: String,
     attribution: String,
@@ -675,7 +677,7 @@ impl Catalogue {
                 tiles.push(tile);
             }
             if let Some(file) = city.plan {
-                plans.push(PlanSource::new(&root, city.id, file, city.plan_bounds,
+                plans.push(PlanSource::new(&root, city.id, file, city.plan_bounds, city.replaces_survey_ink,
                     tiles[first..].iter().enumerate().map(|(offset, tile)| PlanPage {
                         file: &tile.file, bounds: tile.bounds, index: first + offset, rows: tile.buildings,
                         referenced: tile.referenced,
@@ -855,7 +857,7 @@ impl Catalogue {
     }
 
     pub(crate) fn plan_mesh(&mut self, date:&str, camera:&Camera, size:[u32;2], geographic:bool, roads:bool,
-        events:&EventLoopProxy<HostEvent>) -> Option<(u64,&Mesh)>
+        events:&EventLoopProxy<HostEvent>) -> Option<PlanDraw<'_>>
     {
         if camera.mpp >= MAX_MPP || !("1891-01-01".."1915-01-01").contains(&date) {
             self.idle_plans();
