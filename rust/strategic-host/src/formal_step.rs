@@ -46,7 +46,7 @@ impl InitialWorld {
             } else {
                 self.settle_day(boundary, managed_population)?;
             }
-            self.apply_scheduled_territorial_orders()?;
+            self.apply_scheduled_territorial_orders();
         }
         self.clock = target;
         Ok(())

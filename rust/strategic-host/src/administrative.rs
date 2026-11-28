@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, fs, io, num::NonZeroU16, path::Path, sync::Arc};
+use std::{collections::{BTreeMap, BTreeSet}, fs, io, num::NonZeroU16, path::Path, sync::Arc};
+use crate::{formal_clock::ClockSnapshot, military_grid::MilitaryCell};
 
 pub const REGIONAL_MAP_RELEASE: &str = "regional-2026-11-14";
 
@@ -23,6 +24,8 @@ pub struct AdminState {
     pub legal_polity_id: Option<String>,
     pub controlling_government_org_id: Option<String>,
     pub occupation: Occupation,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub contested: bool,
     pub market_id: Option<String>,
     pub commodity: CommodityState,
     /// Rebuilt from the loaded economy and the current player's access.
@@ -37,6 +40,16 @@ pub enum Occupation {
     Unknown,
     Unoccupied,
     Occupied,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct BattleControlChange {
+    pub admin_id: AdminId,
+    pub objective: MilitaryCell,
+    pub at: ClockSnapshot,
+    pub previous_government_org_id: String,
+    pub controlling_government_org_id: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -110,6 +123,8 @@ pub struct AdminStateTable {
     rows: Vec<Option<Arc<AdminState>>>,
     commodity_id: Option<String>,
     market_price_range: Option<MarketPriceRange>,
+    battle_control_count: usize,
+    retired_governments: BTreeSet<String>,
 }
 
 #[derive(Default)]
@@ -186,7 +201,10 @@ impl AdministrativeOpening {
                 .or_else(|| current.get(id).cloned())?;
             Some(AdminStateRecord { admin_id: id, region_id: region_id.clone(), state })
         }).collect();
-        AdminStateTable::from_records(records, size, |_, _| true)
+        let mut merged = AdminStateTable::from_records(records, size, |_, _| true)?;
+        merged.battle_control_count = current.battle_control_count;
+        merged.retired_governments = current.retired_governments.clone();
+        Ok(merged)
     }
 
     pub(crate) fn records(&self, table: &AdminStateTable) -> Vec<AdminStateRecord> {
@@ -250,7 +268,7 @@ impl AdminStateTable {
             state.market_observation = None;
             *row = Some(Arc::new(state));
         }
-        Ok(Self { rows, commodity_id, market_price_range: None })
+        Ok(Self { rows, commodity_id, ..Self::default() })
     }
 
     pub fn get(&self, id: AdminId) -> Option<&AdminState> {
@@ -260,8 +278,8 @@ impl AdminStateTable {
     pub(crate) fn controlled_by<'a>(&'a self, organization: &'a str) -> impl Iterator<Item = AdminId> + 'a {
         self.rows.iter().enumerate().filter_map(move |(index, row)| {
             let row = row.as_deref()?;
-            (row.controlling_government_org_id.as_deref() == Some(organization))
-                .then(|| AdminId::from_pixel(index as u16)).flatten()
+            if row.controlling_government_org_id.as_deref() != Some(organization) { return None; }
+            AdminId::from_pixel(index as u16)
         })
     }
 
@@ -269,6 +287,39 @@ impl AdminStateTable {
         let row = Arc::make_mut(self.rows[id.index()].as_mut().expect("validated administrative ID"));
         row.controlling_government_org_id = Some(organization.to_owned());
         row.occupation = occupation;
+    }
+
+    pub(crate) fn battle_control_count(&self) -> usize { self.battle_control_count }
+
+    pub(crate) fn retire_government(&mut self, organization: &str) {
+        self.retired_governments.insert(organization.to_owned());
+    }
+
+    pub(crate) fn has_controller(&self, government: &str) -> bool {
+        self.rows.iter().flatten().any(|state| {
+            state.controlling_government_org_id.as_deref() == Some(government)
+        })
+    }
+
+    pub(crate) fn set_contested(table: &mut Arc<Self>, id: AdminId, contested: bool) {
+        if table.get(id).is_some_and(|row| row.contested != contested) {
+            let row = Arc::make_mut(table).rows[id.index()].as_mut().unwrap();
+            Arc::make_mut(row).contested = contested;
+        }
+    }
+
+    pub(crate) fn apply_battle_control(table: &mut Arc<Self>, change: &BattleControlChange) -> bool {
+        let id = change.admin_id;
+        if table.retired_governments.contains(&change.controlling_government_org_id)
+            || table.get(id).and_then(|state| state.controlling_government_org_id.as_deref())
+            != Some(change.previous_government_org_id.as_str())
+        {
+            return false;
+        }
+        let table = Arc::make_mut(table);
+        table.set_control(id, &change.controlling_government_org_id, Occupation::Occupied);
+        table.battle_control_count += 1;
+        true
     }
 
     pub fn commodity_id(&self) -> Option<&str> {
@@ -292,6 +343,7 @@ impl AdminStateTable {
                 (Some(previous), Some(current)) => previous.legal_polity_id != current.legal_polity_id
                     || previous.controlling_government_org_id != current.controlling_government_org_id
                     || previous.occupation != current.occupation
+                    || previous.contested != current.contested
                     || market_color(self, previous) != market_color(other, current),
                 _ => true,
             })

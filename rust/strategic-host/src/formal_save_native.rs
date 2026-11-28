@@ -221,7 +221,8 @@ impl WorldBootstrap {
         world.migration = saved.migration;
         let migrate_organizations = saved.organization_members.is_none();
         world.organization_members = saved.organization_members.unwrap_or_default();
-        world.restore_territory(saved.admin_state)?;
+        world.restore_territory(saved.admin_state, saved.land_battle_history.iter()
+            .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change))?;
         world.homes = saved.homes;
         world.validate_freight()?;
         world.macro_economy.validate_transport(&world.transport, &world.ledger)?;

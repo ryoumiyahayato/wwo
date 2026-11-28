@@ -8,13 +8,7 @@ use std::{
     path::{Component, Path},
 };
 
-/// The city plan's stable ID and its signed parcel grid coordinates.
-#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct CityParcel {
-    pub city_id: String,
-    pub parcel_id: [i32; 2],
-}
+pub use crate::battlefield_terrain::CityParcelId as CityParcel;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -186,16 +180,17 @@ impl InitialWorld {
                 }
                 previous = change;
             }
-            let capacity = match capacities.get(&project.parcel) {
+            let parcel_key = (project.parcel.city_id.as_str(), project.parcel.parcel_id);
+            let capacity = match capacities.get(&parcel_key) {
                 Some(&capacity) => capacity,
                 None => {
                     let capacity = industrial_capacity(&self.enterprise_opening.city_models, &project.parcel)?;
-                    capacities.insert(&project.parcel, capacity);
+                    capacities.insert(parcel_key, capacity);
                     capacity
                 }
             };
             if !(1..=capacity).contains(&project.footprint_m2)
-                || record.phase().holds_parcel() && !active.insert(&project.parcel)
+                || record.phase().holds_parcel() && !active.insert(parcel_key)
             {
                 return Err(invalid("invalid saved construction parcel allocation"));
             }

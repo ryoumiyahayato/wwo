@@ -292,6 +292,7 @@ impl Host {
 
         let id = area.admin_id?;
         Some(match (self.mode, self.state.administration(id)) {
+            (Mode::Political, Some(row)) if row.contested => self.skin.choose("交战中", "Contested"),
             (Mode::Political, Some(row)) => match row.occupation {
                 Occupation::Unknown => self.skin.choose("占领状态未知", "Occupation unknown"),
                 Occupation::Unoccupied => self.skin.choose("未被占领", "Unoccupied"),

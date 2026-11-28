@@ -1,5 +1,5 @@
 use super::{local_id, InitialWorld, OrganizationDirectory, WorldSources};
-use crate::administrative::{AdminId, AdminStateRecord, AdminStateTable, Occupation};
+use crate::administrative::{AdminId, AdminStateRecord, AdminStateTable, BattleControlChange, Occupation};
 use crate::formal_save::invalid;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
@@ -68,6 +68,9 @@ pub struct TerritorialDelta {
 pub struct TerritorialEvent {
     pub order: TerritorialOrder,
     pub minute: i64,
+    /// Number of already committed battle control outcomes at this point.
+    pub battle_controls_before: usize,
+    pub rejected: bool,
     pub changes: Vec<TerritorialDelta>,
 }
 
@@ -130,17 +133,19 @@ impl TerritorialHistory {
 
     fn validate_schedule(
         mut self, directory: &OrganizationDirectory, active: &AdminStateTable, mut state: Arc<AdminStateTable>,
-        schedule: &BTreeMap<i64, Vec<TerritorialOrder>>, now: i64,
+        schedule: &BTreeMap<i64, Vec<TerritorialOrder>>, now: i64, admitted: Option<&str>,
     ) -> io::Result<()> {
+        let mut scheduled = BTreeSet::new();
         for (&minute, orders) in schedule {
             if minute <= now || orders.is_empty() {
                 return Err(invalid("scheduled territorial events must have a future minute"));
             }
             for order in orders {
-                if self.by_id.contains_key(&order.id) {
-                    return Err(invalid("duplicate scheduled territorial event"));
+                if !order.valid() || self.by_id.contains_key(&order.id) || !scheduled.insert(&order.id) {
+                    return Err(invalid("invalid or repeated scheduled territorial event"));
                 }
-                self.apply(directory, active, &mut state, order.clone(), minute)?;
+                let result = self.apply(directory, active, &mut state, order.clone(), minute);
+                if admitted == Some(order.id.as_str()) { result?; }
             }
         }
         Ok(())
@@ -161,8 +166,7 @@ impl TerritorialHistory {
                 Err(invalid("territorial event ID already has a different outcome"))
             };
         }
-        if order.id.trim().is_empty() || order.id.len() > 240 || order.occupation == Occupation::Unknown
-            || minute < self.events.last().map_or(0, |event| event.minute)
+        if !order.valid() || minute < self.events.last().map_or(0, |event| event.minute)
         {
             return Err(invalid("invalid territorial event ID, occupation or time"));
         }
@@ -223,12 +227,54 @@ impl TerritorialHistory {
         }
         if let TerritorialChange::Merge { from, into } = &order.change {
             self.successors.insert(from.clone(), into.clone());
+            table.retire_government(from);
         }
-        let index = self.events.len();
-        self.by_id.insert(order.id.clone(), index);
-        self.events.push(TerritorialEvent { order, minute, changes });
-        Ok(index)
+        Ok(self.record(TerritorialEvent {
+            order, minute, battle_controls_before: table.battle_control_count(), rejected: false, changes,
+        }))
     }
+
+    fn record(&mut self, event: TerritorialEvent) -> usize {
+        let index = self.events.len();
+        self.by_id.insert(event.order.id.clone(), index);
+        self.events.push(event);
+        index
+    }
+
+    fn apply_due(
+        &mut self, directory: &OrganizationDirectory, active: &AdminStateTable,
+        state: &mut Arc<AdminStateTable>, order: TerritorialOrder, minute: i64,
+    ) -> usize {
+        match self.apply(directory, active, state, order.clone(), minute) {
+            Ok(index) => index,
+            Err(_) => self.record(TerritorialEvent {
+                order, minute, battle_controls_before: state.battle_control_count(), rejected: true, changes: Vec::new(),
+            }),
+        }
+    }
+}
+
+impl TerritorialOrder {
+    fn valid(&self) -> bool {
+        !self.id.trim().is_empty() && self.id.len() <= 240 && self.occupation != Occupation::Unknown
+    }
+}
+
+fn restore_battle_controls(
+    state: &mut Arc<AdminStateTable>, battles: &[&BattleControlChange], through: usize,
+    mut earliest: i64, latest: i64, affected: &mut BTreeSet<AdminId>,
+) -> io::Result<()> {
+    let outcomes = battles.get(state.battle_control_count()..through)
+        .ok_or_else(|| invalid("invalid territorial battle order"))?;
+    for change in outcomes {
+        let minute = change.at.total_minutes;
+        if !(earliest..=latest).contains(&minute) || !AdminStateTable::apply_battle_control(state, change) {
+            return Err(invalid("saved battle control disagrees with territorial history"));
+        }
+        affected.insert(change.admin_id);
+        earliest = minute;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -252,8 +298,7 @@ mod tests {
         (1558, "modern_admin1_fallback:AUS-2654:cshapes_gw_901", None),
     ];
 
-    #[test]
-    fn issue313_commits_cross_continent_control_and_replays_saved_schedule() {
+    fn bootstrap() -> WorldBootstrap {
         let mut bootstrap = WorldBootstrap::load().unwrap();
         if bootstrap.administrative_opening.initial.is_empty() {
             let mut opening = AdministrativeOpening::read(&serde_json::to_vec(&json!({
@@ -266,6 +311,12 @@ mod tests {
             opening.bind_opening_governments(|polity| governments.for_polity(polity), |id| governments.contains(id)).unwrap();
             bootstrap.administrative_opening = Arc::new(opening);
         }
+        bootstrap
+    }
+
+    #[test]
+    fn issue313_commits_cross_continent_control_and_replays_saved_schedule() {
+        let bootstrap = bootstrap();
         let [galway, clare, tokyo, washington, sydney] = AREAS.map(|(id, _, _)| AdminId::from_pixel(id).unwrap());
         let mut world = bootstrap.create("british_isles_1900").unwrap();
         let opening = Arc::clone(world.administration());
@@ -303,13 +354,13 @@ mod tests {
             occupation: Occupation::Occupied,
         };
         world.schedule_territorial_order(5, split.clone()).unwrap();
-        world.schedule_territorial_order(5, split).unwrap();
+        world.schedule_territorial_order(5, split.clone()).unwrap();
         world.schedule_territorial_order(12, TerritorialOrder {
             id: "reunification".into(),
             change: TerritorialChange::Merge { from: SPLINTER.into(), into: JAPAN.into() },
             occupation: Occupation::Occupied,
         }).unwrap();
-        assert!(world.apply_territorial_order(transfer("conflict", [galway].into(), BRITAIN, USA)).is_err());
+        assert!(world.apply_territorial_order(split).is_err());
         world.select_administrative_commodity("bread");
         let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
         let markets = Arc::clone(world.administration());
@@ -339,6 +390,41 @@ mod tests {
             ["state"]["controlling_government_org_id"] = json!(USA);
         assert!(bootstrap.restore_native(serde_json::from_value(corrupt).unwrap()).is_err());
     }
+
+    #[test]
+    fn issue313_preserves_battle_order_and_rejects_a_stale_scheduled_transfer() {
+        use crate::military_grid::MilitaryCell;
+        let bootstrap = bootstrap();
+        let mut world = bootstrap.create("british_isles_1900").unwrap();
+        let tokyo = AdminId::from_pixel(4957).unwrap();
+        let transfer = |id: &str, from: &str, to: &str| TerritorialOrder {
+            id: id.into(), change: TerritorialChange::Transfer { regions: [tokyo].into(), from: from.into(), to: to.into() },
+            occupation: Occupation::Occupied,
+        };
+        world.apply_territorial_order(transfer("first", JAPAN, BRITAIN)).unwrap();
+        world.schedule_territorial_order(5, transfer("scheduled", BRITAIN, JAPAN)).unwrap();
+        let battle = BattleControlChange {
+            admin_id: tokyo,
+            objective: MilitaryCell::at([139.69, 35.69], 1).unwrap(),
+            at: world.clock().snapshot(),
+            previous_government_org_id: BRITAIN.into(),
+            controlling_government_org_id: USA.into(),
+        };
+        assert!(AdminStateTable::apply_battle_control(&mut world.administrative_state, &battle));
+        world.apply_territorial_order(transfer("after-battle", USA, JAPAN)).unwrap();
+        world.advance_migrated_domains(5, &BTreeMap::new()).unwrap();
+        let [first, next, stale] = world.territorial_events() else { panic!("missing territorial history") };
+        assert_eq!((first.battle_controls_before, next.battle_controls_before), (0, 1));
+        assert!(stale.rejected && stale.changes.is_empty());
+        let saves = world.snapshot();
+        let mut restored = bootstrap.create("british_isles_1900").unwrap();
+        restored.clock = world.clock();
+        restored.organization_members = serde_json::from_value(saves["organization_members"].clone()).unwrap();
+        let rows = serde_json::from_value(saves["admin_state"].clone()).unwrap();
+        restored.restore_territory(rows, std::iter::once(&battle)).unwrap();
+        assert_eq!(restored.administration().get(tokyo).unwrap().controlling_government_org_id.as_deref(), Some(JAPAN));
+        assert!(restored.territorial_events().last().unwrap().rejected);
+    }
 }
 
 impl InitialWorld {
@@ -360,19 +446,12 @@ impl InitialWorld {
     pub fn apply_territorial_order(&mut self, order: TerritorialOrder) -> io::Result<&TerritorialEvent> {
         let minute = self.clock.snapshot().total_minutes;
         let members = &mut self.organization_members;
-        let active = &self.administrative_opening.initial;
-        if members.territorial_schedule.is_empty() {
-            let index = members.territory.apply(&self.organization_directory, active, &mut self.administrative_state, order, minute)?;
-            return Ok(&members.territory.events[index]);
+        if members.territorial_schedule.values().flatten().any(|pending| pending.id == order.id) {
+            return Err(invalid("territorial event ID is already scheduled"));
         }
-        let mut state = Arc::clone(&self.administrative_state);
-        let mut history = members.territory.clone();
-        let index = history.apply(&self.organization_directory, active, &mut state, order, minute)?;
-        history.clone().validate_schedule(
-            &self.organization_directory, active, Arc::clone(&state), &members.territorial_schedule, minute,
+        let index = members.territory.apply(
+            &self.organization_directory, &self.administrative_opening.initial, &mut self.administrative_state, order, minute,
         )?;
-        self.administrative_state = state;
-        members.territory = history;
         Ok(&members.territory.events[index])
     }
 
@@ -382,10 +461,11 @@ impl InitialWorld {
         let mut schedule = members.territorial_schedule.clone();
         let orders = schedule.entry(minute).or_default();
         if orders.contains(&order) { return Ok(()); }
+        let id = order.id.clone();
         orders.push(order);
         members.territory.clone().validate_schedule(
             &self.organization_directory, &self.administrative_opening.initial, Arc::clone(&self.administrative_state),
-            &schedule, self.clock.snapshot().total_minutes,
+            &schedule, self.clock.snapshot().total_minutes, Some(&id),
         )?;
         members.territorial_schedule = schedule;
         Ok(())
@@ -395,39 +475,45 @@ impl InitialWorld {
         self.organization_members.territorial_schedule.first_key_value().map(|(&minute, _)| minute)
     }
 
-    pub(in crate::formal_bootstrap) fn apply_scheduled_territorial_orders(&mut self) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn apply_scheduled_territorial_orders(&mut self) {
         let minute = self.clock.snapshot().total_minutes;
         let members = &mut self.organization_members;
-        if let Some(orders) = members.territorial_schedule.get(&minute) {
+        if let Some(orders) = members.territorial_schedule.remove(&minute) {
             for order in orders {
-                members.territory.apply(
+                members.territory.apply_due(
                     &self.organization_directory, &self.administrative_opening.initial,
-                    &mut self.administrative_state, order.clone(), minute,
-                )?;
+                    &mut self.administrative_state, order, minute,
+                );
             }
-            members.territorial_schedule.remove(&minute);
         }
-        Ok(())
     }
 
-    pub(in crate::formal_bootstrap) fn restore_territory(&mut self, mut records: Vec<AdminStateRecord>) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn restore_territory<'a>(
+        &mut self, mut records: Vec<AdminStateRecord>, battles: impl Iterator<Item = &'a BattleControlChange>,
+    ) -> io::Result<()> {
         let saved = std::mem::take(&mut self.organization_members.territory);
         let mut replay = Arc::clone(&self.administrative_opening.initial);
         let mut history = TerritorialHistory::default();
+        let battles: Vec<_> = battles.collect();
         let minute = self.clock.snapshot().total_minutes;
+        let mut previous = 0;
         let mut affected = BTreeSet::new();
         for event in saved.events {
-            if event.minute > minute || history.by_id.contains_key(&event.order.id) {
+            if !(previous..=minute).contains(&event.minute) || !event.order.valid() || history.by_id.contains_key(&event.order.id) {
                 return Err(invalid("invalid saved territorial event chronology"));
             }
-            let index = history.apply(
+            restore_battle_controls(&mut replay, &battles, event.battle_controls_before, previous, event.minute, &mut affected)?;
+            let index = history.apply_due(
                 &self.organization_directory, &self.administrative_opening.initial, &mut replay, event.order, event.minute,
-            )?;
-            if history.events[index].changes != event.changes {
+            );
+            let restored = &history.events[index];
+            if restored.rejected != event.rejected || restored.changes != event.changes {
                 return Err(invalid("saved territorial outcome differs from its replay"));
             }
-            affected.extend(history.events[index].changes.iter().map(|change| change.admin_id));
+            affected.extend(restored.changes.iter().map(|change| change.admin_id));
+            previous = event.minute;
         }
+        restore_battle_controls(&mut replay, &battles, battles.len(), previous, minute, &mut affected)?;
         for record in &mut records {
             let expected = replay.get(record.admin_id);
             let required = affected.remove(&record.admin_id);
@@ -450,7 +536,7 @@ impl InitialWorld {
         if !self.organization_members.territorial_schedule.is_empty() {
             history.clone().validate_schedule(
                 &self.organization_directory, &self.administrative_opening.initial, Arc::clone(&self.administrative_state),
-                &self.organization_members.territorial_schedule, minute,
+                &self.organization_members.territorial_schedule, minute, None,
             )?;
         }
         self.administrative_markets = None;
