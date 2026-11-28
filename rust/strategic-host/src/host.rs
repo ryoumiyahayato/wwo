@@ -54,6 +54,12 @@ struct Drag {at:[f64;2],origin:[f64;2],last:Instant,bearing:bool,moved:bool}
 struct Pose {camera:Camera,object:Option<Object>}
 #[derive(Clone, Copy)]
 struct SelectedMilitaryCell { cell: MilitaryCell, coordinates: [f64; 2] }
+impl SelectedMilitaryCell {
+    fn tactical_cell(self) -> Option<MilitaryCell> {
+        self.cell.band?;
+        MilitaryCell::at(self.coordinates, 1)
+    }
+}
 pub(crate) struct PreparedBattleTerrain {
     terrain: BattlefieldTerrain,
     pages: Vec<[u32; 3]>,
@@ -666,6 +672,15 @@ impl Host {
             "5 km cell selected · Battlefield entry is available at 25 or 50 km")
     }
 
+    fn small_military_cell_feedback(&self, selection: SelectedMilitaryCell) -> String {
+        let mut message = format!("{}  {}", selection.cell.id(), self.small_military_cell_message());
+        if let Some(tactical) = selection.tactical_cell() {
+            message.push_str(" · ");
+            message.push_str(&tactical.id());
+        }
+        message
+    }
+
     fn click_military_cell(&mut self,coordinates:[f64;2])->bool {
         if !self.military_grid_active(){return false;}
         let selection=Self::map_military_cell(coordinates,self.military_grid_size(),self.legacy_military_region())
@@ -680,7 +695,7 @@ impl Host {
                 self.battle_enter_requested=None;
                 self.battle_terrain_wanted=None;
                 if cell.size_km < 25 {
-                    self.feedback=format!("{}  {}",cell.id(),self.small_military_cell_message());
+                    self.feedback=self.small_military_cell_feedback(selection);
                 } else if let Some(message)=self.battle_location_message(cell.region()) {
                     self.feedback=message;
                 } else {
@@ -711,7 +726,7 @@ impl Host {
     fn enter_selected_battle(&mut self) {
         if let Some(selection)=self.visible_military_selection() {
             if selection.cell.size_km < 25 {
-                self.feedback=format!("{}  {}",selection.cell.id(),self.small_military_cell_message());
+                self.feedback=self.small_military_cell_feedback(selection);
                 self.dirty=true;
                 return;
             }

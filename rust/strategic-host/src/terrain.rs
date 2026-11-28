@@ -134,23 +134,71 @@ struct Level {z:u32,width:u32,height:u32,tiles:u32,bytes:u64}
 #[derive(Deserialize)]
 struct RiverTopology {file:String,reaches:u64,unresolved_downstream_ids:u64}
 
-/// Read the actual map elevations for the selected cell's 50 km parent and project
-/// them into the shared battlefield coordinate system. The lattice interpolates Z7
-/// samples, whose latitude spacing is about 610 m.
-pub fn battlefield(root: &Path, cell: MilitaryCell) -> io::Result<(BattlefieldTerrain, Vec<[u32; 3]>)> {
-    const SPACING_M: u32 = 250;
+fn open_global_elevation(root: &Path, replacement: Option<&Path>) -> io::Result<LevelPack> {
     let manifest: Manifest = serde_json::from_reader(fs::File::open(root.join("index.json"))?)?;
     let width = 2 << MAX_LEVEL;
     let height = 1 << MAX_LEVEL;
     let level = manifest.levels.into_iter().find(|level| level.z == MAX_LEVEL)
         .filter(|level| (level.width, level.height, level.tiles) == (width, height, width * height));
-    let Some(level) = level.filter(|_| manifest.version == COMPACT_VERSION
+    let Some(mut level) = level.filter(|_| manifest.version == COMPACT_VERSION
         && manifest.tile_matrix_set == "WorldCRS84Quad" && manifest.axes == "longitude,latitude"
-        && manifest.origin == [-180, 90] && manifest.tile_size == TILE_SIZE && manifest.gutter == GUTTER
-        && cell.is_valid()) else {
+        && manifest.origin == [-180, 90] && manifest.tile_size == TILE_SIZE && manifest.gutter == GUTTER) else {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "军事格需要有效的 Z7 全球高程资源"));
     };
-    let mut pack = LevelPack::open(&root.join(format!("{MAX_LEVEL}.qpk")), level, COMPACT_VERSION)?;
+    let source = root.join(format!("{MAX_LEVEL}.qpk"));
+    if let Some(path) = replacement {
+        level.bytes = fs::metadata(path)?.len();
+    }
+    LevelPack::open(replacement.unwrap_or(&source), level, COMPACT_VERSION)
+}
+
+fn elevation_location([lon, lat]: [f64; 2]) -> (Key, [f64; 2]) {
+    let width = 2 << MAX_LEVEL;
+    let height = 1 << MAX_LEVEL;
+    let texels_per_degree = f64::from(width * TILE_SIZE) / 360.;
+    let tile_size = f64::from(TILE_SIZE);
+    let u = ((lon + 180.) * texels_per_degree).rem_euclid(f64::from(width * TILE_SIZE));
+    let v = (90. - lat) * texels_per_degree;
+    let x = (u / tile_size).floor() as u32;
+    let y = ((v / tile_size).floor() as u32).min(height - 1);
+    // Source coordinates are pixel centers. Gutters contain adjoining samples.
+    (Key(MAX_LEVEL, x, y), [
+        u - f64::from(x * TILE_SIZE) + f64::from(GUTTER) - 0.5,
+        v - f64::from(y * TILE_SIZE) + f64::from(GUTTER) - 0.5,
+    ])
+}
+
+fn interpolate_elevation(heights: &[i16], [u, v]: [f64; 2]) -> f64 {
+    let page_width = PAGE_SIZE as usize;
+    let at = v as usize * page_width + u as usize;
+    let [a, b, c, d] = [at, at + 1, at + page_width, at + page_width + 1]
+        .map(|index| f64::from(heights[index]));
+    let north = a + (b - a) * u.fract();
+    let south = c + (d - c) * u.fract();
+    north + (south - north) * v.fract()
+}
+
+/// Interpolate signed Z7 source elevation at the given point.
+pub fn global_point_elevation(root: &Path, candidate: Option<(u32, &Path)>, lon_lat: [f64; 2]) -> io::Result<(Key, f64)> {
+    let [lon, lat] = lon_lat;
+    if !(-180.0..=180.0).contains(&lon) || !(-90.0..=90.0).contains(&lat) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "高程查询经纬度越界"));
+    }
+    let (key, uv) = elevation_location(lon_lat);
+    let replacement = candidate.filter(|(level, _)| *level == MAX_LEVEL).map(|(_, path)| path);
+    let heights = open_global_elevation(root, replacement)?.heights(key)?;
+    Ok((key, interpolate_elevation(&heights, uv)))
+}
+
+/// Read the actual map elevations for the selected cell's 50 km parent and project
+/// them into the shared battlefield coordinate system. The lattice interpolates Z7
+/// samples, whose latitude spacing is about 610 m.
+pub fn battlefield(root: &Path, cell: MilitaryCell) -> io::Result<(BattlefieldTerrain, Vec<[u32; 3]>)> {
+    const SPACING_M: u32 = 250;
+    if !cell.is_valid() {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "军事格需要有效的 Z7 全球高程资源"));
+    }
+    let mut pack = open_global_elevation(root, None)?;
     let mut land_cover = CoverPack::FILE_NAMES.iter().map(|name| root.join(name))
         .find(|path| path.is_file()).map(|path| CoverPack::open(&path, PAGE_SIZE)).transpose()?;
     let mut pages = HashMap::new();
@@ -161,37 +209,22 @@ pub fn battlefield(root: &Path, cell: MilitaryCell) -> io::Result<(BattlefieldTe
     let rows = ((max_z - min_z) / spacing) as usize + 1;
     let mut heights = Vec::with_capacity(columns * rows);
     let mut cover = Vec::with_capacity(columns * rows);
-    let texels_per_degree = f64::from(width * TILE_SIZE) / 360.;
-    let tile_size = f64::from(TILE_SIZE);
     for row in 0..rows {
         for col in 0..columns {
-            let [lon, lat] = region.local_to_lon_lat([min_x + col as f64 * spacing, min_z + row as f64 * spacing]);
-            let u = ((lon + 180.) * texels_per_degree).rem_euclid(f64::from(width * TILE_SIZE));
-            let v = (90. - lat) * texels_per_degree;
-            let x = (u / tile_size).floor() as u32;
-            let y = ((v / tile_size).floor() as u32).min(height - 1);
-            let key = Key(MAX_LEVEL, x, y);
+            let lon_lat = region.local_to_lon_lat([min_x + col as f64 * spacing, min_z + row as f64 * spacing]);
+            let (key, [u, v]) = elevation_location(lon_lat);
             let page = match pages.entry(key) {
                 std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
                 std::collections::hash_map::Entry::Vacant(entry) => {
                     let elevations = pack.heights(key)?;
                     let cover = land_cover.as_mut().map(|pack| {
-                        pack.read(MAX_LEVEL, x, y, (PAGE_SIZE * PAGE_SIZE) as usize)
+                        pack.read(key.0, key.1, key.2, (PAGE_SIZE * PAGE_SIZE) as usize)
                     }).transpose()?;
                     entry.insert((elevations, cover))
                 }
             };
-            // Source coordinates are pixel centers. Gutters contain adjoining samples.
-            let local_u = u - f64::from(x * TILE_SIZE) + f64::from(GUTTER) - 0.5;
-            let local_v = v - f64::from(y * TILE_SIZE) + f64::from(GUTTER) - 0.5;
-            let page_width = PAGE_SIZE as usize;
-            let at = local_v as usize * page_width + local_u as usize;
-            let [a, b, c, d] = [at, at + 1, at + page_width, at + page_width + 1]
-                .map(|index| f64::from(page.0[index]));
-            let north = a + (b - a) * local_u.fract();
-            let south = c + (d - c) * local_u.fract();
-            let elevation = north + (south - north) * local_v.fract();
-            let nearest = local_v.round() as usize * page_width + local_u.round() as usize;
+            let elevation = interpolate_elevation(&page.0, [u, v]);
+            let nearest = v.round() as usize * PAGE_SIZE as usize + u.round() as usize;
             let class = page.1.as_ref().map_or(0, |classes| classes[nearest]);
             let class = if class == 0 && elevation < 0. { 8 } else { class };
             let elevation = if class == 8 { elevation.max(0.) } else { elevation };

@@ -161,19 +161,30 @@ impl MilitaryCell {
         // latitude limit cuts the least. More distant rows cannot intersect
         // if this row misses the cell. Test the clipped cell, not its center.
         let [min_x, min_y, max_x, max_y] = self.bounds_m();
-        let near_y = 0.0_f64.clamp(min_y, max_y).abs() / GRID_EARTH_RADIUS_M;
-        if near_y >= FRAC_PI_2 {
-            return false;
+        let near_y = 0.0_f64.clamp(min_y, max_y);
+        horizontal_span([min_x, max_x], near_y) >= -ROUNDOFF_METRES
+    }
+
+    /// Neighbors to the north, east, south, and west that share a segment
+    /// of positive length after clipping both cells to this band's limits.
+    pub fn same_band_neighbors(self) -> [Option<Self>; 4] {
+        if self.band.is_none() || !self.is_valid() {
+            return [None; 4];
         }
-        let near_x = 0.0_f64.clamp(min_x, max_x).abs();
-        let far_x = min_x.abs().max(max_x.abs());
-        let band_limit = GRID_EARTH_RADIUS_M
-            * (near_y.cos() * (BAND_LONGITUDE_DEGREES * 0.5).to_radians().tan()).atan();
-        let latitude_limit = GRID_EARTH_RADIUS_M
-            * (MAX_GRID_LATITUDE_DEGREES.to_radians().sin() / near_y.sin())
-                .min(1.0)
-                .acos();
-        near_x.max(latitude_limit) <= far_x.min(band_limit) + ROUNDOFF_METRES
+        let [west, south, east, north] = self.bounds_m();
+        [
+            (horizontal_span([west, east], north), 0, 1),
+            (vertical_span([south, north], east), 1, 0),
+            (horizontal_span([west, east], south), 0, -1),
+            (vertical_span([south, north], west), -1, 0),
+        ]
+        .map(|(span, dx, dy)| {
+            (span > ROUNDOFF_METRES).then_some(Self {
+                east: self.east + dx,
+                north: self.north + dy,
+                ..self
+            })
+        })
     }
 
     pub fn parent(self) -> Option<Self> {
@@ -275,6 +286,37 @@ impl MilitaryCell {
             legacy_unproject(xy)
         }
     }
+}
+
+// At fixed northing the clip is symmetric in easting. The longitude limit
+// sets the outer edge, and the latitude limit can remove the innermost part.
+fn horizontal_span([west, east]: [f64; 2], northing: f64) -> f64 {
+    let along = northing.abs() / GRID_EARTH_RADIUS_M;
+    if along >= FRAC_PI_2 {
+        return f64::NEG_INFINITY;
+    }
+    let outer = (along.cos() * (BAND_LONGITUDE_DEGREES * 0.5).to_radians().tan()).atan();
+    let inner = (MAX_GRID_LATITUDE_DEGREES.to_radians().sin() / along.sin())
+        .min(1.0)
+        .acos();
+    let near = 0.0_f64.clamp(west, east).abs();
+    let far = west.abs().max(east.abs());
+    far.min(outer * GRID_EARTH_RADIUS_M) - near.max(inner * GRID_EARTH_RADIUS_M)
+}
+
+// At fixed easting both clip limits bound the absolute northing.
+fn vertical_span([south, north]: [f64; 2], easting: f64) -> f64 {
+    let cross = easting.abs() / GRID_EARTH_RADIUS_M;
+    let half_band = (BAND_LONGITUDE_DEGREES * 0.5).to_radians();
+    if cross > half_band {
+        return f64::NEG_INFINITY;
+    }
+    let longitude_limit = (cross.tan() / half_band.tan()).acos();
+    let latitude_limit = (MAX_GRID_LATITUDE_DEGREES.to_radians().sin() / cross.cos())
+        .min(1.0)
+        .asin();
+    let limit = longitude_limit.min(latitude_limit) * GRID_EARTH_RADIUS_M;
+    north.min(limit) - south.max(-limit)
 }
 
 fn band_edge(index: u8) -> f64 {
@@ -386,6 +428,16 @@ mod tests {
         assert!(left.is_valid() && right.is_valid());
         assert!(left.local_at([0.0, 78.5]).is_none());
         assert!(right.local_at([-1e-9, 78.5]).is_none());
+        assert!(left.same_band_neighbors()[1].is_none());
+        assert!(right.same_band_neighbors()[3].is_none());
+        let dateline = MilitaryCell::at([-180.0, 0.0], 1).unwrap();
+        let [_, east, _, west] = dateline.same_band_neighbors();
+        assert!(west.is_none());
+        assert_eq!(east.unwrap().same_band_neighbors()[3], Some(dateline));
+        let polar = MilitaryCell::at([3.0, 80.0], 1).unwrap();
+        let [north, _, south, _] = polar.same_band_neighbors();
+        assert!(north.is_none());
+        assert_eq!(south.unwrap().same_band_neighbors()[0], Some(polar));
         assert!(!MilitaryCell { east: 2, ..right }.is_valid());
         assert!(MilitaryCell::at([-99.0, 80.001], 1).is_none());
         assert!(MilitaryCell::at([65.0, -80.001], 1).is_none());

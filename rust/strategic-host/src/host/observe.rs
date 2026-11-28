@@ -1,7 +1,7 @@
-use super::Host;
+use super::{Host, SelectedMilitaryCell};
 use crate::{
     camera::{self, Camera, Level}, hydrology, market_ui, pop_debug_ui, render::Renderer,
-    timeline, ui::{self, Action, Object},
+    terrain, timeline, ui::{self, Action, Object},
 };
 #[cfg(windows)]
 use crate::desktop_start;
@@ -184,6 +184,35 @@ impl Host {
         }
         self.dirty=true;
     }
+    fn selected_military_terrain_sample(&self) -> Option<serde_json::Value> {
+        if !self.military_grid_active() {
+            return None;
+        }
+        let selection = self.visible_military_selection()?;
+        let cell = selection.tactical_cell()?;
+        let five = cell.parent()?;
+        let twenty_five = five.parent()?;
+        let band_bounds = cell.band?.geographic_bounds()?;
+        let [north, east, south, west] = cell.same_band_neighbors();
+        let (root, _) = self.config.terrain_root();
+        let candidate = self.config.terrain_layer_candidate.as_deref()
+            .map(|path| (self.config.terrain_selection.limit(), path));
+        let elevation = match terrain::global_point_elevation(&root, candidate, selection.coordinates) {
+            Ok((page, metres)) => serde_json::json!({"page":page,"metres":metres}),
+            Err(error) => serde_json::json!({"error":error.to_string()}),
+        };
+        Some(serde_json::json!({
+            "coordinates":selection.coordinates,
+            "cell":cell,
+            "cell_id":cell.id(),
+            "parents":[five, twenty_five, cell.region()],
+            "projected_bounds_m":cell.bounds_m(),
+            "band_clip_lon_lat":band_bounds,
+            "same_band_neighbors":{"north":north,"east":east,"south":south,"west":west},
+            "z7_elevation":elevation,
+        }))
+    }
+
     fn status(&self)->serde_json::Value {
         let world = self.written_world();
         let session=self.state.session.as_ref().map(|s|{
@@ -242,6 +271,7 @@ impl Host {
             "workspace":format!("{:?}",self.hud.page),"menu":format!("{:?}",self.hud.menu),"messages":self.hud.messages,
             "session":session,"lobby":lobby,
             "military_grid":{"active":self.military_grid_active(),"step_m":u32::from(self.military_grid_size())*1000,"selected":self.visible_military_selection().map(|selection|selection.cell),
+                "selected_tactical":self.visible_military_selection().and_then(SelectedMilitaryCell::tactical_cell),
                 "terrain_ready":self.visible_military_selection().zip(self.battle_terrain.as_ref()).is_some_and(|(selected,(loaded,_))|selected.cell.size_km>=25&&selected.cell.region()==*loaded),
                 "enter_pending":self.battle_enter_requested.is_some()},
             "land_battle":land_battle,
@@ -313,6 +343,9 @@ impl Host {
             "terrain-samples"=>{
                 extra=self.renderer.as_ref().and_then(|r|r.terrain_frame_samples(&self.camera,self.size))
                     .unwrap_or(serde_json::Value::Null);
+                if let Some(point)=self.selected_military_terrain_sample() {
+                    extra["military_grid_point"]=point;
+                }
             }
             "landscape-counts"=>{
                 if let Some(renderer)=&self.renderer {
