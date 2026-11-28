@@ -329,14 +329,40 @@ def civilian_street_access(port, streets, forward, backward, land, blocked, cell
     return {**port, "access_status": "no_buildable_approach"}, None
 
 
+class NoBuildableCityLayout(ValueError):
+    pass
+
+
 def build_city(city, terrain, transport_data):
+    origin = city["point"]
+    try:
+        return build_city_at(city, terrain, transport_data, origin)
+    except NoBuildableCityLayout:
+        construction = city["construction"]
+        seed = construction.get("seed")
+        if (not seed or seed == origin or len(seed) != 2
+                or not (-180 <= seed[0] <= 180 and -90 <= seed[1] <= 90)):
+            raise
+        layout, rows = build_city_at(city, terrain, transport_data, seed)
+        layout["wwo"]["layout_seed"] = {
+            "kind": "frozen_construction_seed",
+            "point": seed,
+            "precision": construction.get("seed_precision"),
+            "roster_point": origin,
+            "roster_point_source": city.get("point_source"),
+            "reason": "No buildable plots around the roster point using QWG land and QPK relief.",
+        }
+        return layout, rows
+
+
+def build_city_at(city, terrain, transport_data, origin):
     kit, binding, anchors, _, rail_corridors, civilian_ports = official_inputs(city, transport_data)
-    forward, backward = transforms(city["point"])
+    forward, backward = transforms(origin)
     peer = forward.transform(*roster_city(binding["peer"])["point"]) if "peer" in binding else None
     formal_roads = [anchor for anchor in anchors if anchor["mode"] == "main_road"]
     main_road = min(formal_roads, key=lambda anchor: math.hypot(*forward.transform(*anchor["point"])),
                     default=None)
-    axis_origin = main_road["point"] if main_road else city["point"]
+    axis_origin = main_road["point"] if main_road else origin
     offset_x, offset_y = forward.transform(*axis_origin)
     missing = [mode for mode in ("rail", "port", "main_road") if not any(row["mode"] == mode for row in anchors)]
     population = city["selected_observation"]["population_value"]
@@ -346,7 +372,7 @@ def build_city(city, terrain, transport_data):
     spacing_y = 2 * kit["depth_m"][1] + 6 * kit["frontage_m"][1]
     block_size = max(spacing_x, spacing_y)
     shore_margin = radius + 2.0 * block_size
-    center_lon = city["point"][0]
+    center_lon = origin[0]
     extent = city_bounds(backward, center_lon, shore_margin)
     shoreline_land = terrain.land_geometry(extent)
     city_extent = city_bounds(backward, center_lon, radius)
@@ -434,7 +460,7 @@ def build_city(city, terrain, transport_data):
                 roads[edge] = street_width(first[0] if first[0] == second[0] else first[1])
 
     if not cells:
-        raise ValueError(f"No buildable QWG land and QPK relief for {city['city_id']}")
+        raise NoBuildableCityLayout(f"No buildable QWG land and QPK relief for {city['city_id']}")
 
     street_segments = {}
     for (first, second), width in roads.items():
@@ -663,9 +689,10 @@ def build_city(city, terrain, transport_data):
                            (plot, str(side), lot))
 
     reserve_metadata = []
+    fallback_kind = "frozen_city_point_axis" if origin == city["point"] else "frozen_construction_seed_axis"
     transport = {
         "shard": binding.get("shard"), "anchors": anchors, "missing": missing,
-        "layout_fallback": {"kind": "formal_main_road_node" if main_road else "frozen_city_point_axis",
+        "layout_fallback": {"kind": "formal_main_road_node" if main_road else fallback_kind,
                             "point": axis_origin, "node_id": main_road["node_id"] if main_road else None,
                             "point_surface": "land" if terrain.water_area(*axis_origin) == 1 else "water",
                             "for_modes": [mode for mode in missing if mode in {"rail", "port"}]},
@@ -675,7 +702,7 @@ def build_city(city, terrain, transport_data):
     nominal_batch = city["nominal_batch"]
     density_tier = nominal_batch if nominal_batch is not None else city["batch"]
     metadata = {
-        "city_id": city["city_id"], "name": city["name"], "origin": city["point"],
+        "city_id": city["city_id"], "name": city["name"], "origin": origin,
         "population": city["selected_observation"], "kit": kit["id"], "transport": transport,
         "residential_density": {
             "nominal_batch": nominal_batch,
