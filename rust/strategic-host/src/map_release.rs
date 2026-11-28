@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const VERSION: &str = "regional-2026-11-14";
+pub const VERSION: &str = wwo_map_lab::administrative::REGIONAL_MAP_RELEASE;
 pub const TILE_SIGNATURE: &[u8; 8] = b"WWORGN1\0";
 const ART_FILES: [&str; 2] = [
     "political-flags-hd.png",

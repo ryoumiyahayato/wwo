@@ -475,7 +475,12 @@ impl<'de> Visitor<'de> for PlanDecoder<'_> {
                 "type" if kind.is_none() => kind = Some(map.next_value()?),
                 "crs" if crs.is_none() => crs = Some(map.next_value()?),
                 "wwo" if wwo.is_none() => wwo = Some(map.next_value()?),
-                "features" if features.is_none() => features = Some(map.next_value_seed(FeatureDecoder(self))?),
+                "features" if features.is_none() => {
+                    let input_bytes = self.input_bytes + wwo.as_ref().map_or(0, |identity: &PlanIdentity| {
+                        identity.city_id.capacity() + identity.transport_bytes()
+                    });
+                    features = Some(map.next_value_seed(FeatureDecoder(PlanDecoder { input_bytes, ..self }))?);
+                }
                 "type" => return Err(de::Error::duplicate_field("type")),
                 "crs" => return Err(de::Error::duplicate_field("crs")),
                 "wwo" => return Err(de::Error::duplicate_field("wwo")),
@@ -546,6 +551,37 @@ enum CollectionType {
 struct PlanIdentity {
     city_id: String,
     origin: Point,
+    transport: Option<PlanTransport>,
+}
+
+impl PlanIdentity {
+    fn transport_bytes(&self) -> usize {
+        self.transport.as_ref().map_or(0, |transport| {
+            vec_bytes(&transport.civilian_ports)
+                + transport.civilian_ports.iter().map(CivilianApproach::payload_bytes).sum::<usize>()
+        })
+    }
+}
+
+#[derive(Deserialize)]
+struct PlanTransport {
+    #[serde(default)]
+    civilian_ports: Vec<CivilianApproach>,
+}
+
+#[derive(Clone, Default, Deserialize)]
+pub(crate) struct CivilianApproach {
+    #[serde(rename = "id")]
+    pub(crate) anchor_id: Option<String>,
+    pub(crate) network_segment_id: Option<String>,
+    pub(crate) network_peer_port: Option<String>,
+}
+
+impl CivilianApproach {
+    fn payload_bytes(&self) -> usize {
+        [&self.anchor_id, &self.network_segment_id, &self.network_peer_port]
+            .into_iter().flatten().map(String::capacity).sum()
+    }
 }
 
 #[derive(Deserialize)]
@@ -571,6 +607,7 @@ impl PlanFeature {
         geometry + vec_bytes(&properties.junctions) + map_bytes(&properties.building_runs)
             + properties.role.as_ref().map_or(0, String::capacity)
             + properties.street_id.as_ref().map_or(0, String::capacity)
+            + properties.anchor_id.as_ref().map_or(0, String::capacity)
             + properties.building_runs.iter().map(|(face, runs)| {
                 face.capacity() + vec_bytes(runs) + runs.iter().map(|run| run.2.capacity()).sum::<usize>()
             }).sum::<usize>()
@@ -587,12 +624,22 @@ struct Properties {
     kind: FeatureKind,
     width_m: Option<f64>,
     role: Option<String>,
+    anchor_id: Option<String>,
+    access: Option<RoadAccess>,
     parcel_id: Option<ParcelId>,
     street_id: Option<String>,
     #[serde(default)]
     building_runs: HashMap<String, Vec<FileRun>>,
     #[serde(default)]
     junctions: Vec<Junction>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum RoadAccess {
+    Civilian,
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Deserialize)]
@@ -634,6 +681,12 @@ struct Road {
     quads: Vec<Quad>,
     street: Option<Arc<str>>,
     junctions: Vec<Junction>,
+    civilian_approach: Option<Box<CivilianApproach>>,
+}
+
+pub(crate) enum RoadReference<'a> {
+    Street(&'a str),
+    CivilianApproach(&'a CivilianApproach),
 }
 
 enum Feature {
@@ -680,6 +733,8 @@ impl Plan {
             )));
         }
 
+        let metadata_bytes = wwo.transport_bytes();
+        let civilian_ports = wwo.transport.map_or_else(Vec::new, |transport| transport.civilian_ports);
         let mut plan = Self {
             city_id: wwo.city_id,
             longitude: wwo.origin[0],
@@ -693,9 +748,11 @@ impl Plan {
             bytes: 0,
         };
         let features_storage = vec_bytes(&features);
-        let mut occupied = features.iter().map(PlanFeature::payload_bytes).sum::<usize>() + features_storage;
-        if occupied + input_bytes > reserved { return Err(plan_over_budget()); }
-        if let Some(memory) = memory { memory.decode(occupied + input_bytes); }
+        let mut occupied = features.iter().map(PlanFeature::payload_bytes).sum::<usize>()
+            + features_storage + metadata_bytes;
+        let decoded_bytes = occupied + input_bytes + plan.city_id.capacity();
+        if decoded_bytes > reserved { return Err(plan_over_budget()); }
+        if let Some(memory) = memory { memory.decode(decoded_bytes); }
         for (index, row) in features.into_iter().enumerate() {
             check_cancelled(cancelled)?;
             occupied -= row.payload_bytes();
@@ -711,6 +768,21 @@ impl Plan {
                     let mut road =
                         Road::new(coordinates, properties.width_m, properties.role.as_deref())
                             .map_err(&invalid_feature)?;
+                    if road.role == RoadRole::TransportApproach {
+                        let anchor_id = properties.anchor_id.filter(|id| !id.trim().is_empty());
+                        let port = anchor_id.as_ref().and_then(|id| {
+                            let mut ports = civilian_ports.iter().filter(|port| port.anchor_id.as_ref() == Some(id));
+                            let port = ports.next()?;
+                            ports.next().is_none().then_some(port)
+                        });
+                        if let Some(port) = port {
+                            road.civilian_approach = Some(Box::new(port.clone()));
+                        } else if matches!(properties.access, Some(RoadAccess::Civilian)) {
+                            road.civilian_approach = Some(Box::new(CivilianApproach {
+                                anchor_id, ..CivilianApproach::default()
+                            }));
+                        }
+                    }
                     if let Some(street) = properties.street_id {
                         let street: Arc<str> = street.into();
                         let index = plan.features.len();
@@ -763,7 +835,7 @@ impl Plan {
             }
         }
         plan.bytes = plan.payload_bytes();
-        if plan.bytes + features_storage > reserved { return Err(plan_over_budget()); }
+        if plan.bytes + features_storage + metadata_bytes > reserved { return Err(plan_over_budget()); }
         Ok(plan)
     }
 
@@ -777,7 +849,10 @@ impl Plan {
             + self.features.iter().map(|row| match &row.feature {
                 Feature::Parcel { quads, .. } => vec_bytes(quads),
                 Feature::Road(road) => vec_bytes(&road.quads) + vec_bytes(&road.junctions)
-                    + road.street.as_ref().map_or(0, |street| street.len()),
+                    + road.street.as_ref().map_or(0, |street| street.len())
+                    + road.civilian_approach.as_deref().map_or(0, |approach| {
+                        size_of::<CivilianApproach>() + approach.payload_bytes()
+                    }),
             }).sum::<usize>()
     }
 
@@ -800,12 +875,19 @@ impl Plan {
         }))
     }
 
-    pub(crate) fn street_at(&self, point: Point) -> Option<&str> {
+    pub(crate) fn road_at(&self, point: Point) -> Option<RoadReference<'_>> {
         let [lon, lat] = point;
-        self.visible([lon, lat, lon, lat]).find_map(|feature| match feature {
-            Feature::Road(road) if contains(&road.quads, point) => road.street.as_deref(),
-            _ => None,
-        })
+        let mut approach = None;
+        for feature in self.visible([lon, lat, lon, lat]) {
+            let Feature::Road(road) = feature else { continue; };
+            if (road.street.is_some() || road.civilian_approach.is_some()) && contains(&road.quads, point) {
+                if let Some(street) = road.street.as_deref() {
+                    return Some(RoadReference::Street(street));
+                }
+                approach = approach.or(road.civilian_approach.as_deref());
+            }
+        }
+        approach.map(RoadReference::CivilianApproach)
     }
 
     pub(crate) fn street_neighbours(&self, street: &str) -> Option<Vec<&str>> {
@@ -1020,7 +1102,7 @@ impl Road {
             .windows(2)
             .map(|pair| road_quad(pair[0], pair[1], width_m))
             .collect::<io::Result<_>>()?;
-        Ok(Self { role, quads, street: None, junctions: Vec::new() })
+        Ok(Self { role, quads, street: None, junctions: Vec::new(), civilian_approach: None })
     }
 }
 

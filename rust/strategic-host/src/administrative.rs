@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io, num::NonZeroU16, path::Path, sync::Arc};
 
+pub const REGIONAL_MAP_RELEASE: &str = "regional-2026-11-14";
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(transparent)]
 pub struct AdminId(NonZeroU16);
@@ -185,9 +187,7 @@ impl AdminStateTable {
         for (index, state) in self.rows.iter_mut().enumerate() {
             let Some(state) = state else { continue; };
             let market = AdminId::from_pixel(index as u16).and_then(|id| markets.get(&id));
-            if let Some(market) = market {
-                state.market_id = Some(market.market_id.clone());
-            }
+            state.market_id = market.map(|market| market.market_id.clone());
             state.commodity = market.map(|market| market.commodity.clone()).unwrap_or_else(|| {
                 commodity.map_or(CommodityState::Unselected, |id| CommodityState::NoCoverage { commodity_id: id.to_owned() })
             });
@@ -265,4 +265,41 @@ mod tests {
         assert!(build(vec![record(AdminId::from_pixel(256).unwrap(), "test_area")]).is_err());
     }
 
+    #[test]
+    fn removing_market_coverage_clears_the_market_and_quote() {
+        let id = AdminId::from_pixel(257).unwrap();
+        let mut table = AdminStateTable::from_records(
+            vec![AdminStateRecord {
+                admin_id: id,
+                region_id: "test_area".into(),
+                state: AdminState {
+                    legal_polity_id: Some("polity".into()),
+                    ..AdminState::default()
+                },
+            }],
+            258,
+            |_, _| true,
+        )
+        .unwrap();
+        let quoted = CommodityState::Quoted {
+            commodity_id: "bread".into(),
+            quote_ref: "market:test:bread".into(),
+        };
+        let markets = BTreeMap::from([(
+            id,
+            MarketStatus {
+                market_id: "market:test".into(),
+                commodity: quoted.clone(),
+            },
+        )]);
+        table.update_markets(Some("bread"), &markets);
+        assert_eq!(table.get(id).unwrap().commodity, quoted);
+        assert_eq!(table.get(id).unwrap().market_id.as_deref(), Some("market:test"));
+
+        table.update_markets(Some("bread"), &BTreeMap::new());
+        let state = table.get(id).unwrap();
+        assert_eq!(state.market_id, None);
+        assert_eq!(state.commodity, CommodityState::NoCoverage { commodity_id: "bread".into() });
+        assert_eq!(state.legal_polity_id.as_deref(), Some("polity"));
+    }
 }

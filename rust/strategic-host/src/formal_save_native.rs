@@ -271,6 +271,7 @@ impl WorldBootstrap {
         world.validate_organization_members()?;
         world.validate_organization_activity()?;
         world.validate_counters()?;
+        world.refresh_administrative_markets();
         Ok(world)
     }
 }

@@ -109,9 +109,8 @@ impl NativeSession {
         fs::create_dir_all(&save_dir)
             .map_err(|error| io::Error::other(format!("无法创建存档目录 {} · {error}", save_dir.display())))?;
         crate::desktop_start::require_writable_directory(&save_dir)?;
-        let mut bootstrap = WorldBootstrap::load_from(data)
+        let bootstrap = WorldBootstrap::load_from(data)
             .map_err(|error| io::Error::other(format!("无法读取正式世界资料 {} · {error}", data.display())))?;
-        bootstrap.open_administrative_map(&crate::map_release::root(data).join("world.json"))?;
         let mut session = Self {
             bootstrap, world: None, revision: 0, save_dir, preferences, _lock: lock,
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),

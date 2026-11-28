@@ -1,13 +1,6 @@
-use super::{InitialWorld, WorldBootstrap};
-use crate::administrative::{AdminStateRecord, AdminStateTable, AdministrativeOpening, CommodityState, MarketStatus};
-use std::{collections::{btree_map::Entry, BTreeMap}, io, path::Path, sync::Arc};
-
-impl WorldBootstrap {
-    pub fn open_administrative_map(&mut self, path: &Path) -> io::Result<()> {
-        self.administrative_opening = Arc::new(AdministrativeOpening::open(path)?);
-        Ok(())
-    }
-}
+use super::InitialWorld;
+use crate::administrative::{AdminId, AdminStateRecord, AdminStateTable, CommodityState, MarketStatus};
+use std::{collections::BTreeMap, io, sync::Arc};
 
 impl InitialWorld {
     pub fn administration(&self) -> &Arc<AdminStateTable> {
@@ -18,6 +11,7 @@ impl InitialWorld {
         if !records.is_empty() {
             let merged = self.administrative_opening.merge(&self.administrative_state, records)?;
             self.administrative_state = Arc::new(merged);
+            self.administrative_markets = None;
         }
         Ok(())
     }
@@ -33,12 +27,20 @@ impl InitialWorld {
 
     fn publish_market_status(&mut self, selected: Option<&str>) {
         if self.administrative_opening.places.is_empty() && self.administrative_state.is_empty() { return; }
-        let mut candidates = BTreeMap::new();
-        let network = self.transport.network();
+        let mut bindings = BTreeMap::<AdminId, Option<&str>>::new();
+        for (place, &id) in &self.administrative_opening.places {
+            let Some(unit) = self.market_unit_at(place) else { continue; };
+            // Multiple locations can belong to the same market. Distinct markets leave the district ambiguous.
+            let bound = bindings.entry(id).or_insert(Some(unit));
+            if *bound != Some(unit) {
+                *bound = None;
+            }
+        }
+
         let economy = &self.macro_economy;
-        for (unit, market) in economy.markets() {
-            let Some(place) = network.area_node(unit) else { continue; };
-            let Some(&id) = self.administrative_opening.places.get(place) else { continue; };
+        let markets = bindings.into_iter().filter_map(|(id, unit)| {
+            let unit = unit?;
+            let market = economy.markets().get(unit)?;
             let commodity = selected.map_or(CommodityState::Unselected, |good| {
                 let commodity_id = good.to_owned();
                 let Some(row) = market.commodities.get(good) else {
@@ -52,16 +54,11 @@ impl InitialWorld {
                 }
             });
 
-            // An ambiguous region does not inherit a quote from either market.
-            match candidates.entry(id) {
-                Entry::Vacant(entry) => { entry.insert(Some(MarketStatus { market_id: market.id.clone(), commodity })); }
-                Entry::Occupied(mut entry) => { entry.insert(None); }
-            }
-        }
-        let markets = candidates.into_iter().filter_map(|(id, status)| Some((id, status?))).collect();
-        if self.administrative_markets != markets || self.administrative_state.commodity_id() != selected {
+            Some((id, MarketStatus { market_id: market.id.clone(), commodity }))
+        }).collect();
+        if self.administrative_markets.as_ref() != Some(&markets) || self.administrative_state.commodity_id() != selected {
             Arc::make_mut(&mut self.administrative_state).update_markets(selected, &markets);
-            self.administrative_markets = markets;
+            self.administrative_markets = Some(markets);
         }
     }
 }

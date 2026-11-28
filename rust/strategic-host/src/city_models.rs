@@ -1,5 +1,5 @@
 use crate::{camera::{self, Camera}, city_kit, landmarks::{FootprintModel, Landmarks, ModelBounds, ModelKey, ModelMesh, ModelPose, ModelVertex, VisibleModel}, HostEvent};
-use crate::{city_plan::{BuildingId, PageRow, Plan, PlanPage, PlanSource, Plans}, overlay::Mesh};
+use crate::{city_plan::{BuildingId, CivilianApproach, PageRow, Plan, PlanPage, PlanSource, Plans, RoadReference}, overlay::Mesh};
 use crate::terrain::{ElevationSampler, SharedElevation};
 use serde::Deserialize;
 use std::{
@@ -226,6 +226,7 @@ impl BuildingFootprint {
 pub(crate) enum CitySelection<'a> {
     Building { city_id: &'a str, id: BuildingId, role: &'static str },
     Street { city_id: &'a str, id: &'a str, adjacent: usize },
+    CivilianApproach(&'a CivilianApproach),
 }
 
 struct Block {
@@ -796,10 +797,16 @@ impl Catalogue {
         }
         if roads {
             for plan in self.plans.visible_plans() {
-                if let Some(id) = plan.street_at(point) {
-                    return Some(CitySelection::Street {
-                        city_id: &plan.city_id, id, adjacent: plan.street_neighbours(id)?.len(),
-                    });
+                match plan.road_at(point) {
+                    Some(RoadReference::Street(id)) => {
+                        return Some(CitySelection::Street {
+                            city_id: &plan.city_id, id, adjacent: plan.street_neighbours(id)?.len(),
+                        });
+                    }
+                    Some(RoadReference::CivilianApproach(approach)) => {
+                        return Some(CitySelection::CivilianApproach(approach));
+                    }
+                    None => {}
                 }
             }
         }

@@ -466,6 +466,16 @@ impl Host {
                 let connected = self.skin.choose("相邻街段", "adjacent streets");
                 format!("{label} · {city_id} / {id} · {connected} {adjacent}")
             }
+            Some(CitySelection::CivilianApproach(approach)) => {
+                let label = self.skin.choose("历史民用接驳", "Historic civilian approach");
+                let missing = self.skin.choose("缺资料", "unrecorded");
+                let [anchor, segment, peer] = [
+                    approach.anchor_id.as_deref(),
+                    approach.network_segment_id.as_deref(),
+                    approach.network_peer_port.as_deref(),
+                ].map(|value| value.filter(|value| !value.trim().is_empty()).unwrap_or(missing));
+                format!("{label} · {anchor} / {segment} / {peer}")
+            }
             None => return false,
         };
         self.country_click = None;
