@@ -65,6 +65,10 @@ def tier(population):
     return None
 
 
+def procedural_city_radius_m(population):
+    return 1_000.0 * math.sqrt(population / (18_000.0 * math.pi))
+
+
 def as_point(row):
     lon, lat = row.get("longitude"), row.get("latitude")
     if lon is not None and lon != "" and lat is not None and lat != "":

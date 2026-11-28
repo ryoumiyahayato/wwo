@@ -98,5 +98,1696 @@
         }
       ]
     }
+  },
+  "landscape:hankou": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:qing_empire:hankou",
+        "point": [
+          114.26667,
+          30.58333
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:yangtze (capacity 90, seasonality 2200 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:yangtze:1",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:yangtze:1",
+            "source": "transport_compact.json/river_rows/river:yangtze (capacity 90, seasonality 2200 bp; modeled duration)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "river:yangtze:2",
+            "source": "transport_compact.json/river_rows/river:yangtze (capacity 90, seasonality 2200 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 2836
+      }
+    ],
+    "search_radius_m": 3761.264
+  },
+  "raj_bengal_calcutta": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:kolkata",
+        "point": [
+          88.3639,
+          22.5726
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:ganges_brahmaputra (capacity 92, seasonality 3000 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:ganges_brahmaputra:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:ganges_brahmaputra:0",
+            "source": "transport_compact.json/river_rows/river:ganges_brahmaputra (capacity 92, seasonality 3000 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1112
+      },
+      {
+        "mode": "port",
+        "node_id": "water:kolkata",
+        "point": [
+          88.3639,
+          22.5726
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:009 (24 days, capacity index 95)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:009",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:009",
+            "source": "transport_compact.json/maritime_rows/sea:009 (24 days, capacity index 95)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1112
+      }
+    ],
+    "search_radius_m": 3871.992
+  },
+  "reba:chandler:1194": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:brazil_1900:rio_de_janeiro",
+        "point": [
+          -43.1964,
+          -22.9083
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:019 (14 days, capacity index 54)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:019",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:019",
+            "source": "transport_compact.json/maritime_rows/sea:019 (14 days, capacity index 54)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:026",
+            "source": "transport_compact.json/maritime_rows/sea:026 (5 days, capacity index 58)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1292
+      }
+    ],
+    "search_radius_m": 3627.232
+  },
+  "reba:chandler:1208": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:kingdom_of_netherlands:rotterdam",
+        "point": [
+          4.47917,
+          51.9225
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:rhine:2",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:rhine:2",
+            "source": "transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      },
+      {
+        "mode": "port",
+        "node_id": "water:kingdom_of_netherlands:rotterdam",
+        "point": [
+          4.47917,
+          51.9225
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:004 (2 days, capacity index 80)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:004",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:004",
+            "source": "transport_compact.json/maritime_rows/sea:004 (2 days, capacity index 80)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      }
+    ],
+    "search_radius_m": 2373.276
+  },
+  "reba:chandler:1210": {
+    "network_nodes": [
+      {
+        "mode": "main_road",
+        "node_id": "place:rouen",
+        "point": [
+          1.0993,
+          49.4431
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/road_segments.json:road_lille_rouen",
+        "source_kind": "network_settlement",
+        "segment_id": "road_lille_rouen",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "road_lille_rouen",
+            "source": "world_map/road_segments.json:road_lille_rouen",
+            "prototype_only": true
+          },
+          {
+            "segment_id": "road_rouen_paris",
+            "source": "world_map/road_segments.json:road_rouen_paris",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 4
+      },
+      {
+        "mode": "rail",
+        "node_id": "place:rouen",
+        "point": [
+          1.0993,
+          49.4431
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/rail_segments.json:rail_paris_rouen",
+        "source_kind": "network_settlement",
+        "segment_id": "rail_paris_rouen",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "rail_paris_rouen",
+            "source": "world_map/rail_segments.json:rail_paris_rouen",
+            "prototype_only": true
+          },
+          {
+            "segment_id": "rail_rouen_le_havre",
+            "source": "world_map/rail_segments.json:rail_rouen_le_havre",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 4
+      }
+    ],
+    "search_radius_m": 1434.196
+  },
+  "reba:chandler:124": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:kingdom_of_siam:bangkok",
+        "point": [
+          100.517,
+          13.75
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:chao_phraya_mekong (capacity 62, seasonality 2600 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:chao_phraya_mekong:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:chao_phraya_mekong:0",
+            "source": "transport_compact.json/river_rows/river:chao_phraya_mekong (capacity 62, seasonality 2600 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1738
+      }
+    ],
+    "search_radius_m": 2172.924
+  },
+  "reba:chandler:1240": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:united_states_1900:san_francisco",
+        "point": [
+          -122.41942,
+          37.77493
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:023 (16 days, capacity index 68)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:023",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:023",
+            "source": "transport_compact.json/maritime_rows/sea:023 (16 days, capacity index 68)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:024",
+            "source": "transport_compact.json/maritime_rows/sea:024 (15 days, capacity index 42)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      }
+    ],
+    "search_radius_m": 2462.055
+  },
+  "reba:chandler:1282": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:qing_empire:shanghai",
+        "point": [
+          121.45806,
+          31.22222
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:yangtze (capacity 90, seasonality 2200 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:yangtze:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:yangtze:0",
+            "source": "transport_compact.json/river_rows/river:yangtze (capacity 90, seasonality 2200 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      },
+      {
+        "mode": "port",
+        "node_id": "water:qing_empire:shanghai",
+        "point": [
+          121.45806,
+          31.22222
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:015 (3 days, capacity index 70)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:015",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:015",
+            "source": "transport_compact.json/maritime_rows/sea:015 (3 days, capacity index 70)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:030",
+            "source": "transport_compact.json/maritime_rows/sea:030 (2 days, capacity index 84)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      }
+    ],
+    "search_radius_m": 3308.523
+  },
+  "reba:chandler:1336": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:united_states_1900:st_louis",
+        "point": [
+          -90.19789,
+          38.62727
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:mississippi (capacity 95, seasonality 1200 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:mississippi:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:mississippi:0",
+            "source": "transport_compact.json/river_rows/river:mississippi (capacity 95, seasonality 1200 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 135
+      }
+    ],
+    "search_radius_m": 3189.426
+  },
+  "reba:chandler:1343": {
+    "network_nodes": [
+      {
+        "mode": "main_road",
+        "node_id": "place:strasbourg",
+        "point": [
+          7.7521,
+          48.5734
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/road_segments.json:road_lyon_strasbourg",
+        "source_kind": "network_settlement",
+        "segment_id": "road_lyon_strasbourg",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "road_lyon_strasbourg",
+            "source": "world_map/road_segments.json:road_lyon_strasbourg",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 1301
+      }
+    ],
+    "search_radius_m": 1630.129
+  },
+  "reba:chandler:137": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:swiss_confederation:basel",
+        "point": [
+          7.57327,
+          47.55839
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:rhine:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:rhine:0",
+            "source": "transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1
+      }
+    ],
+    "search_radius_m": 1389.385
+  },
+  "reba:chandler:1440": {
+    "network_nodes": [
+      {
+        "mode": "rail",
+        "node_id": "place:toulouse",
+        "point": [
+          1.4442,
+          43.6047
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/rail_segments.json:rail_bordeaux_toulouse",
+        "source_kind": "network_settlement",
+        "segment_id": "rail_bordeaux_toulouse",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "rail_bordeaux_toulouse",
+            "source": "world_map/rail_segments.json:rail_bordeaux_toulouse",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 65
+      }
+    ],
+    "search_radius_m": 1627.812
+  },
+  "reba:chandler:1508": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:vienna",
+        "point": [
+          16.3738,
+          48.2082
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:danube (capacity 72, seasonality 1700 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:danube:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:danube:0",
+            "source": "transport_compact.json/river_rows/river:danube (capacity 72, seasonality 1700 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 131
+      }
+    ],
+    "search_radius_m": 5442.472
+  },
+  "reba:chandler:1561": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:cshapes_gw_750:rangoon",
+        "point": [
+          96.15611,
+          16.80528
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:irrawaddy (capacity 74, seasonality 2600 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:irrawaddy:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:irrawaddy:0",
+            "source": "transport_compact.json/river_rows/river:irrawaddy (capacity 74, seasonality 2600 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      }
+    ],
+    "search_radius_m": 2038.04
+  },
+  "reba:chandler:1572": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:empire_of_japan:yokohama",
+        "point": [
+          139.65,
+          35.43333
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:014 (3 days, capacity index 48)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:014",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:014",
+            "source": "transport_compact.json/maritime_rows/sea:014 (3 days, capacity index 48)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:015",
+            "source": "transport_compact.json/maritime_rows/sea:015 (3 days, capacity index 70)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:023",
+            "source": "transport_compact.json/maritime_rows/sea:023 (16 days, capacity index 68)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1584
+      }
+    ],
+    "search_radius_m": 1851.071
+  },
+  "reba:chandler:162": {
+    "network_nodes": [
+      {
+        "mode": "rail",
+        "node_id": "transport_reference:alexanderplatz",
+        "point": [
+          13.411,
+          52.5218
+        ],
+        "coordinate_role": "MODERN_REPRESENTATIVE_LOCATOR",
+        "source": "data/local/berlin_transport_1900.json",
+        "source_kind": "local_facility",
+        "source_id": "berlin_alexander_history_r11",
+        "source_version": "R11_2026-10-14",
+        "source_locator": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09066667",
+        "fact_id": "local_spatial:transport_reference:alexanderplatz",
+        "coordinate_uncertainty_m": 250,
+        "transport_evidence_class": "B_HISTORICAL_CONNECTION_ONLY",
+        "historical_connection_ids": [
+          "transport_reference:friedrichstrasse"
+        ],
+        "network_evidence": [],
+        "prototype_only": false,
+        "distance_m": 288
+      },
+      {
+        "mode": "rail",
+        "node_id": "transport_reference:friedrichstrasse",
+        "point": [
+          13.388,
+          52.52
+        ],
+        "coordinate_role": "MODERN_REPRESENTATIVE_LOCATOR",
+        "source": "data/local/berlin_transport_1900.json",
+        "source_kind": "local_facility",
+        "source_id": "berlin_friedrich_history_r11",
+        "source_version": "R11_2026-10-14",
+        "source_locator": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09080415",
+        "fact_id": "local_spatial:transport_reference:friedrichstrasse",
+        "coordinate_uncertainty_m": 250,
+        "transport_evidence_class": "B_HISTORICAL_CONNECTION_ONLY",
+        "historical_connection_ids": [
+          "transport_reference:alexanderplatz"
+        ],
+        "network_evidence": [],
+        "prototype_only": false,
+        "distance_m": 1600
+      }
+    ],
+    "search_radius_m": 5778.662
+  },
+  "reba:chandler:199": {
+    "network_nodes": [
+      {
+        "mode": "rail",
+        "node_id": "place:bordeaux",
+        "point": [
+          -0.5792,
+          44.8378
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/rail_segments.json:rail_bordeaux_toulouse",
+        "source_kind": "network_settlement",
+        "segment_id": "rail_bordeaux_toulouse",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "rail_bordeaux_toulouse",
+            "source": "world_map/rail_segments.json:rail_bordeaux_toulouse",
+            "prototype_only": true
+          },
+          {
+            "segment_id": "rail_nantes_bordeaux",
+            "source": "world_map/rail_segments.json:rail_nantes_bordeaux",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 311
+      }
+    ],
+    "search_radius_m": 2130.342
+  },
+  "reba:chandler:229": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:austria_hungary:budapest",
+        "point": [
+          19.04045,
+          47.49835
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:danube (capacity 72, seasonality 1700 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:danube:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:danube:0",
+            "source": "transport_compact.json/river_rows/river:danube (capacity 72, seasonality 1700 bp; modeled duration)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "river:danube:1",
+            "source": "transport_compact.json/river_rows/river:danube (capacity 72, seasonality 1700 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 55
+      }
+    ],
+    "search_radius_m": 3725.835
+  },
+  "reba:chandler:231": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:buenos_aires",
+        "point": [
+          -58.3816,
+          -34.6037
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:parana_plata (capacity 83, seasonality 1200 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:parana_plata:1",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:parana_plata:1",
+            "source": "transport_compact.json/river_rows/river:parana_plata (capacity 83, seasonality 1200 bp; modeled duration)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "river:parana_plata:2",
+            "source": "transport_compact.json/river_rows/river:parana_plata (capacity 83, seasonality 1200 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1124
+      },
+      {
+        "mode": "port",
+        "node_id": "water:buenos_aires",
+        "point": [
+          -58.3816,
+          -34.6037
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:020 (17 days, capacity index 80)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:020",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:020",
+            "source": "transport_compact.json/maritime_rows/sea:020 (17 days, capacity index 80)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:025",
+            "source": "transport_compact.json/maritime_rows/sea:025 (1 days, capacity index 76)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:026",
+            "source": "transport_compact.json/maritime_rows/sea:026 (5 days, capacity index 58)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1124
+      }
+    ],
+    "search_radius_m": 3869.491
+  },
+  "reba:chandler:246": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:khedivate_of_egypt:cairo",
+        "point": [
+          31.25,
+          30.05
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:nile (capacity 78, seasonality 1400 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:nile:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:nile:0",
+            "source": "transport_compact.json/river_rows/river:nile (capacity 78, seasonality 1400 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1405
+      }
+    ],
+    "search_radius_m": 3175.045
+  },
+  "reba:chandler:297": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:united_states_1900:chicago",
+        "point": [
+          -87.65005,
+          41.85003
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:great_lakes_st_lawrence (capacity 88, seasonality 2600 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:great_lakes_st_lawrence:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:great_lakes_st_lawrence:0",
+            "source": "transport_compact.json/river_rows/river:great_lakes_st_lawrence (capacity 88, seasonality 2600 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      }
+    ],
+    "search_radius_m": 5480.639
+  },
+  "reba:chandler:322": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:cologne",
+        "point": [
+          6.9603,
+          50.9375
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:rhine:1",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:rhine:1",
+            "source": "transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "river:rhine:2",
+            "source": "transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 4
+      }
+    ],
+    "search_radius_m": 2565.633
+  },
+  "reba:chandler:33": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "place:port_alexandria",
+        "point": [
+          29.92,
+          31.2
+        ],
+        "coordinate_role": "PROTOTYPE_PORT_DISPLAY_POINT",
+        "source": "transport_compact.json/maritime_rows/sea:007 (6 days, capacity index 55)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:007",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:007",
+            "source": "transport_compact.json/maritime_rows/sea:007 (6 days, capacity index 55)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:008",
+            "source": "transport_compact.json/maritime_rows/sea:008 (5 days, capacity index 64)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:018",
+            "source": "transport_compact.json/maritime_rows/sea:018 (12 days, capacity index 72)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "shipping_mediterranean",
+            "source": "world_map/shipping_routes.json:shipping_mediterranean + transport_compact.json/maritime_rows/sea:006 (5 days, capacity index 72)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 120
+      }
+    ],
+    "search_radius_m": 2377.962
+  },
+  "reba:chandler:376": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:united_states_1900:detroit",
+        "point": [
+          -83.04575,
+          42.33143
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:great_lakes_st_lawrence (capacity 88, seasonality 2600 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:great_lakes_st_lawrence:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:great_lakes_st_lawrence:0",
+            "source": "transport_compact.json/river_rows/river:great_lakes_st_lawrence (capacity 88, seasonality 2600 bp; modeled duration)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "river:great_lakes_st_lawrence:1",
+            "source": "transport_compact.json/river_rows/river:great_lakes_st_lawrence (capacity 88, seasonality 2600 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      }
+    ],
+    "search_radius_m": 2247.745
+  },
+  "reba:chandler:480": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:kingdom_of_italy:genoa",
+        "point": [
+          8.94439,
+          44.40478
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:008 (5 days, capacity index 64)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:008",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:008",
+            "source": "transport_compact.json/maritime_rows/sea:008 (5 days, capacity index 64)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 177
+      }
+    ],
+    "search_radius_m": 1678.068
+  },
+  "reba:chandler:516": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:qing_empire:guangzhou",
+        "point": [
+          113.25,
+          23.11667
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:030 (2 days, capacity index 84)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:030",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:030",
+            "source": "transport_compact.json/maritime_rows/sea:030 (2 days, capacity index 84)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      }
+    ],
+    "search_radius_m": 3216.375
+  },
+  "reba:chandler:544": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:german_empire:hamburg",
+        "point": [
+          9.99302,
+          53.55073
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:003 (9 days, capacity index 82)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:003",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:003",
+            "source": "transport_compact.json/maritime_rows/sea:003 (9 days, capacity index 82)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 3106
+      }
+    ],
+    "search_radius_m": 3532.731
+  },
+  "reba:chandler:561": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:cuba_occupation_1900:havana",
+        "point": [
+          -82.3642,
+          23.1319
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:021 (4 days, capacity index 72)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:021",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:021",
+            "source": "transport_compact.json/maritime_rows/sea:021 (4 days, capacity index 72)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1931
+      }
+    ],
+    "search_radius_m": 2042.807
+  },
+  "reba:chandler:696": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:russian_empire:kazan",
+        "point": [
+          49.12214,
+          55.78874
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:volga_caspian (capacity 74, seasonality 3200 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:volga_caspian:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:volga_caspian:0",
+            "source": "transport_compact.json/river_rows/river:volga_caspian (capacity 74, seasonality 3200 bp; modeled duration)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "river:volga_caspian:1",
+            "source": "transport_compact.json/river_rows/river:volga_caspian (capacity 74, seasonality 3200 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 805
+      }
+    ],
+    "search_radius_m": 1515.975
+  },
+  "reba:chandler:72": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:antwerp",
+        "point": [
+          4.4025,
+          51.2194
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:005 (2 days, capacity index 76)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:005",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:005",
+            "source": "transport_compact.json/maritime_rows/sea:005 (2 days, capacity index 76)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 34
+      }
+    ],
+    "search_radius_m": 2526.634
+  },
+  "reba:chandler:725": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:empire_of_japan:kobe",
+        "point": [
+          135.183,
+          34.6913
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:016 (2 days, capacity index 55)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:016",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:016",
+            "source": "transport_compact.json/maritime_rows/sea:016 (2 days, capacity index 55)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 7
+      }
+    ],
+    "search_radius_m": 1953.414
+  },
+  "reba:chandler:782": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "place:port_le_havre",
+        "point": [
+          0.1,
+          49.49
+        ],
+        "coordinate_role": "PROTOTYPE_PORT_DISPLAY_POINT",
+        "source": "world_map/shipping_routes.json:shipping_atlantic + transport_compact.json/maritime_rows/sea:002 (8 days, capacity index 78)",
+        "source_kind": "network_settlement",
+        "segment_id": "shipping_atlantic",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "shipping_atlantic",
+            "source": "world_map/shipping_routes.json:shipping_atlantic + transport_compact.json/maritime_rows/sea:002 (8 days, capacity index 78)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "shipping_channel",
+            "source": "world_map/shipping_routes.json:shipping_channel",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 751
+      },
+      {
+        "mode": "rail",
+        "node_id": "place:le_havre",
+        "point": [
+          0.1079,
+          49.4944
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/rail_segments.json:rail_rouen_le_havre",
+        "source_kind": "network_settlement",
+        "segment_id": "rail_rouen_le_havre",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "rail_rouen_le_havre",
+            "source": "world_map/rail_segments.json:rail_rouen_le_havre",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 4
+      }
+    ],
+    "search_radius_m": 1517.357
+  },
+  "reba:chandler:803": {
+    "network_nodes": [
+      {
+        "mode": "main_road",
+        "node_id": "place:lille",
+        "point": [
+          3.0573,
+          50.6292
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/road_segments.json:road_lille_rouen",
+        "source_kind": "network_settlement",
+        "segment_id": "road_lille_rouen",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "road_lille_rouen",
+            "source": "world_map/road_segments.json:road_lille_rouen",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 184
+      },
+      {
+        "mode": "rail",
+        "node_id": "place:lille",
+        "point": [
+          3.0573,
+          50.6292
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/rail_segments.json:rail_lille_calais",
+        "source_kind": "network_settlement",
+        "segment_id": "rail_lille_calais",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "rail_lille_calais",
+            "source": "world_map/rail_segments.json:rail_lille_calais",
+            "prototype_only": true
+          },
+          {
+            "segment_id": "rail_paris_lille",
+            "source": "world_map/rail_segments.json:rail_paris_lille",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 184
+      }
+    ],
+    "search_radius_m": 1930.265
+  },
+  "reba:chandler:811": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:kingdom_of_portugal:lisbon",
+        "point": [
+          -9.13333,
+          38.7167
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:019 (14 days, capacity index 54)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:019",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:019",
+            "source": "transport_compact.json/maritime_rows/sea:019 (14 days, capacity index 54)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 3
+      }
+    ],
+    "search_radius_m": 2533.624
+  },
+  "reba:chandler:813": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "water:british_isles_1900:liverpool",
+        "point": [
+          -2.97794,
+          53.41058
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:001 (7 days, capacity index 100)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:001",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:001",
+            "source": "transport_compact.json/maritime_rows/sea:001 (7 days, capacity index 100)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:020",
+            "source": "transport_compact.json/maritime_rows/sea:020 (17 days, capacity index 80)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 936
+      }
+    ],
+    "search_radius_m": 3480.333
+  },
+  "reba:chandler:817": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "place:port_london",
+        "point": [
+          0.0,
+          51.5
+        ],
+        "coordinate_role": "PROTOTYPE_PORT_DISPLAY_POINT",
+        "source": "transport_compact.json/maritime_rows/sea:004 (2 days, capacity index 80)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:004",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:004",
+            "source": "transport_compact.json/maritime_rows/sea:004 (2 days, capacity index 80)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:005",
+            "source": "transport_compact.json/maritime_rows/sea:005 (2 days, capacity index 76)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:009",
+            "source": "transport_compact.json/maritime_rows/sea:009 (24 days, capacity index 95)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:010",
+            "source": "transport_compact.json/maritime_rows/sea:010 (20 days, capacity index 98)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:011",
+            "source": "transport_compact.json/maritime_rows/sea:011 (35 days, capacity index 76)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "sea:012",
+            "source": "transport_compact.json/maritime_rows/sea:012 (9 days, capacity index 82)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "shipping_channel",
+            "source": "world_map/shipping_routes.json:shipping_channel",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 8387
+      },
+      {
+        "mode": "rail",
+        "node_id": "transport_reference:charing_cross",
+        "point": [
+          -0.1248,
+          51.508
+        ],
+        "coordinate_role": "MODERN_REPRESENTATIVE_LOCATOR",
+        "source": "data/local/london_westminster_1900.json",
+        "source_kind": "local_facility",
+        "source_id": "nr_charing_history_r11",
+        "source_version": "R11_2026-10-14",
+        "source_locator": "https://www.networkrail.co.uk/who-we-are/our-history/iconic-infrastructure/the-history-of-charing-cross-station/",
+        "fact_id": "local_spatial:transport_reference:charing_cross",
+        "coordinate_uncertainty_m": 250,
+        "transport_evidence_class": "C_EXISTENCE_AND_LOCATION",
+        "historical_connection_ids": [],
+        "network_evidence": [],
+        "prototype_only": false,
+        "distance_m": 496
+      },
+      {
+        "mode": "rail",
+        "node_id": "transport_reference:city_1898",
+        "point": [
+          -0.0889,
+          51.5134
+        ],
+        "coordinate_role": "MODERN_REPRESENTATIVE_LOCATOR",
+        "source": "data/local/london_westminster_1900.json",
+        "source_kind": "local_facility",
+        "source_id": "tfl_waterloo_city_history_r11",
+        "source_version": "R11_2026-10-14",
+        "source_locator": "https://tfl.gov.uk/cdn/static/cms/documents/research-guide-no-29-brief-history-of-the-waterloo-and-city-line.pdf",
+        "fact_id": "local_spatial:transport_reference:city_1898",
+        "coordinate_uncertainty_m": 250,
+        "transport_evidence_class": "B_HISTORICAL_CONNECTION_ONLY",
+        "historical_connection_ids": [
+          "transport_reference:waterloo_city"
+        ],
+        "network_evidence": [],
+        "prototype_only": false,
+        "distance_m": 2154
+      },
+      {
+        "mode": "rail",
+        "node_id": "transport_reference:waterloo_city",
+        "point": [
+          -0.1137,
+          51.5033
+        ],
+        "coordinate_role": "MODERN_REPRESENTATIVE_LOCATOR",
+        "source": "data/local/london_westminster_1900.json",
+        "source_kind": "local_facility",
+        "source_id": "tfl_waterloo_city_history_r11",
+        "source_version": "R11_2026-10-14",
+        "source_locator": "https://tfl.gov.uk/cdn/static/cms/documents/research-guide-no-29-brief-history-of-the-waterloo-and-city-line.pdf",
+        "fact_id": "local_spatial:transport_reference:waterloo_city",
+        "coordinate_uncertainty_m": 250,
+        "transport_evidence_class": "B_HISTORICAL_CONNECTION_ONLY",
+        "historical_connection_ids": [
+          "transport_reference:city_1898"
+        ],
+        "network_evidence": [],
+        "prototype_only": false,
+        "distance_m": 977
+      }
+    ],
+    "search_radius_m": 8956.766
+  },
+  "reba:chandler:840": {
+    "network_nodes": [
+      {
+        "mode": "main_road",
+        "node_id": "place:lyon",
+        "point": [
+          4.8357,
+          45.764
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/road_segments.json:road_lyon_strasbourg",
+        "source_kind": "network_settlement",
+        "segment_id": "road_lyon_strasbourg",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "road_lyon_strasbourg",
+            "source": "world_map/road_segments.json:road_lyon_strasbourg",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 1928
+      },
+      {
+        "mode": "rail",
+        "node_id": "place:lyon",
+        "point": [
+          4.8357,
+          45.764
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/rail_segments.json:rail_lyon_marseille",
+        "source_kind": "network_settlement",
+        "segment_id": "rail_lyon_marseille",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "rail_lyon_marseille",
+            "source": "world_map/rail_segments.json:rail_lyon_marseille",
+            "prototype_only": true
+          },
+          {
+            "segment_id": "rail_paris_lyon",
+            "source": "world_map/rail_segments.json:rail_paris_lyon",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 1928
+      }
+    ],
+    "search_radius_m": 2849.325
+  },
+  "reba:chandler:867": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:cshapes_gw_750:mandalay",
+        "point": [
+          96.08359,
+          21.97473
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:irrawaddy (capacity 74, seasonality 2600 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:irrawaddy:1",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:irrawaddy:1",
+            "source": "transport_compact.json/river_rows/river:irrawaddy (capacity 74, seasonality 2600 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      }
+    ],
+    "search_radius_m": 1802.937
+  },
+  "reba:chandler:874": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:german_empire:mannheim",
+        "point": [
+          8.46694,
+          49.4891
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:rhine:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:rhine:0",
+            "source": "transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "river:rhine:1",
+            "source": "transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1243
+      }
+    ],
+    "search_radius_m": 1575.606
+  },
+  "reba:chandler:886": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "place:port_marseille",
+        "point": [
+          5.37,
+          43.29
+        ],
+        "coordinate_role": "PROTOTYPE_PORT_DISPLAY_POINT",
+        "source": "world_map/shipping_routes.json:shipping_mediterranean + transport_compact.json/maritime_rows/sea:006 (5 days, capacity index 72)",
+        "source_kind": "network_settlement",
+        "segment_id": "shipping_mediterranean",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "shipping_mediterranean",
+            "source": "world_map/shipping_routes.json:shipping_mediterranean + transport_compact.json/maritime_rows/sea:006 (5 days, capacity index 72)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1183
+      },
+      {
+        "mode": "rail",
+        "node_id": "place:marseille",
+        "point": [
+          5.3698,
+          43.2965
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/rail_segments.json:rail_lyon_marseille",
+        "source_kind": "network_settlement",
+        "segment_id": "rail_lyon_marseille",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "rail_lyon_marseille",
+            "source": "world_map/rail_segments.json:rail_lyon_marseille",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 913
+      }
+    ],
+    "search_radius_m": 2947.14
+  },
+  "reba:chandler:912": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:united_states_1900:memphis",
+        "point": [
+          -90.04898,
+          35.14953
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:mississippi (capacity 95, seasonality 1200 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:mississippi:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:mississippi:0",
+            "source": "transport_compact.json/river_rows/river:mississippi (capacity 95, seasonality 1200 bp; modeled duration)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "river:mississippi:1",
+            "source": "transport_compact.json/river_rows/river:mississippi (capacity 95, seasonality 1200 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 48
+      }
+    ],
+    "search_radius_m": 1345.145
+  },
+  "reba:chandler:947": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:dominion_of_canada:montreal",
+        "point": [
+          -73.58781,
+          45.50884
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:great_lakes_st_lawrence (capacity 88, seasonality 2600 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:great_lakes_st_lawrence:2",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:great_lakes_st_lawrence:2",
+            "source": "transport_compact.json/river_rows/river:great_lakes_st_lawrence (capacity 88, seasonality 2600 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      },
+      {
+        "mode": "port",
+        "node_id": "water:dominion_of_canada:montreal",
+        "point": [
+          -73.58781,
+          45.50884
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/maritime_rows/sea:012 (9 days, capacity index 82)",
+        "source_kind": "network_settlement",
+        "segment_id": "sea:012",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "sea:012",
+            "source": "transport_compact.json/maritime_rows/sea:012 (9 days, capacity index 82)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      }
+    ],
+    "search_radius_m": 2175.892
+  },
+  "reba:chandler:984": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:qing_empire:nanjing",
+        "point": [
+          118.77778,
+          32.06167
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:yangtze (capacity 90, seasonality 2200 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:yangtze:0",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:yangtze:0",
+            "source": "transport_compact.json/river_rows/river:yangtze (capacity 90, seasonality 2200 bp; modeled duration)",
+            "prototype_only": false
+          },
+          {
+            "segment_id": "river:yangtze:1",
+            "source": "transport_compact.json/river_rows/river:yangtze (capacity 90, seasonality 2200 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 1668
+      }
+    ],
+    "search_radius_m": 2185.097
+  },
+  "reba:chandler:986": {
+    "network_nodes": [
+      {
+        "mode": "rail",
+        "node_id": "place:nantes",
+        "point": [
+          -1.5536,
+          47.2184
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "world_map/rail_segments.json:rail_nantes_bordeaux",
+        "source_kind": "network_settlement",
+        "segment_id": "rail_nantes_bordeaux",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": true,
+        "network_evidence": [
+          {
+            "segment_id": "rail_nantes_bordeaux",
+            "source": "world_map/rail_segments.json:rail_nantes_bordeaux",
+            "prototype_only": true
+          },
+          {
+            "segment_id": "rail_paris_nantes",
+            "source": "world_map/rail_segments.json:rail_paris_nantes",
+            "prototype_only": true
+          }
+        ],
+        "distance_m": 129
+      }
+    ],
+    "search_radius_m": 1533.551
+  },
+  "reba:chandler:995": {
+    "network_nodes": [
+      {
+        "mode": "port",
+        "node_id": "landing:united_states_1900:new_orleans",
+        "point": [
+          -90.07507,
+          29.95465
+        ],
+        "coordinate_role": "SETTLEMENT_DISPLAY_ONLY",
+        "source": "transport_compact.json/river_rows/river:mississippi (capacity 95, seasonality 1200 bp; modeled duration)",
+        "source_kind": "network_settlement",
+        "segment_id": "river:mississippi:1",
+        "coordinate_uncertainty_m": null,
+        "prototype_only": false,
+        "network_evidence": [
+          {
+            "segment_id": "river:mississippi:1",
+            "source": "transport_compact.json/river_rows/river:mississippi (capacity 95, seasonality 1200 bp; modeled duration)",
+            "prototype_only": false
+          }
+        ],
+        "distance_m": 0
+      }
+    ],
+    "search_radius_m": 2253.245
   }
 }
