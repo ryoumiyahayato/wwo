@@ -35,12 +35,33 @@ pub(crate) struct TravelState {
     stations: BTreeMap<String, String>,
 }
 
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct CharacterLocation<'a> {
+    pub place: &'a str,
+    pub admin_id: Option<AdminId>,
+    pub polity_id: Option<&'a str>,
+}
+
 impl InitialWorld {
     pub fn last_station(&self) -> &str {
         self.travel.place.as_deref().unwrap_or(&self.player().place_id)
     }
 
     pub fn residence(&self) -> &str { self.player_home() }
+
+    pub fn character_location(&self, person: &str) -> Option<CharacterLocation<'_>> {
+        self.current_place(person).map(|place| self.character_location_at(place))
+    }
+
+    pub fn character_location_at<'a>(&'a self, place: &'a str) -> CharacterLocation<'a> {
+        let admin_id = self.administrative_opening.places.get(place).copied();
+        let polity_id = admin_id.and_then(|id| self.administration().get(id))
+            .and_then(|row| row.legal_polity_id.as_deref())
+            .map(|id| id.strip_prefix("state:").unwrap_or(id))
+            .or_else(|| self.sources.dated_place_jurisdiction(place))
+            .or_else(|| self.sources.place_polity(place).map(|row| row.id.as_str()));
+        CharacterLocation { place, admin_id, polity_id }
+    }
     pub(super) fn present_at<'a>(&'a self, person: &str, opening: &'a str) -> Option<&'a str> {
         self.travel.present_at(person, &self.player, opening)
     }
@@ -208,10 +229,32 @@ impl InitialWorld {
 
     pub fn depart_player(&mut self, plan: Plan) -> io::Result<()> {
         self.check_leisure()?;
-        if plan.route().from != self.last_station() || plan.load_units() != 1 {
-            return Err(invalid("出发地或乘客人数与报价不符，请重新查询。"));
-        }
         self.start_passenger(plan, Purpose::Personal)
+    }
+
+    pub fn can_report_for_work(&self, destination: &str) -> bool {
+        self.travel.commute.is_none() && self.check_leisure().is_ok()
+            && self.eligible_for_civil_work(&self.player)
+            && self.employment().is_some_and(|(job, _, _)| {
+                job.place == destination && self.transport.network().routing_node(self.last_station()) != Some(destination)
+            })
+    }
+
+    /// Move to the contracted workplace and use it as the base for daily attendance.
+    pub fn report_for_work(&mut self, plan: Plan) -> io::Result<()> {
+        let workplace = &plan.route().to;
+        if !self.can_report_for_work(workplace) {
+            return Err(invalid("赴任须使用前往本人合同工作地的有效单人报价，且没有已安排的通勤。"));
+        }
+        let commute = Commute {
+            base: workplace.clone(),
+            next_departure: next_morning(plan.arrival_minute()),
+            return_after: None,
+        };
+        self.start_passenger(plan, Purpose::Workbound)?;
+        self.travel.commute = Some(commute);
+        self.travel.notice = "已购票赴任。到达工作地后尝试登记出勤，并安排每日出勤。".into();
+        Ok(())
     }
 
     pub fn stop_player(&mut self) -> io::Result<()> {
@@ -254,6 +297,9 @@ impl InitialWorld {
     }
 
     fn start_passenger(&mut self, plan: Plan, purpose: Purpose) -> io::Result<()> {
+        if self.transport.network().routing_node(self.last_station()) != Some(plan.route().from.as_str()) || plan.load_units() != 1 {
+            return Err(invalid("出发地或乘客人数与报价不符，请重新查询。"));
+        }
         let amount = plan.fare_centimes();
         let id = self.transport.reserve(plan)?;
         if let Err(error) = self.pay_transport(amount, id) {
@@ -296,6 +342,12 @@ impl InitialWorld {
             self.transport.finish(id);
             self.travel.passenger = None;
             self.travel.notice = format!("行程在本站停止，已退还 {amount} 生丁。现在可重新查询路线。");
+            if purpose == Purpose::Workbound && self.travel.commute.as_ref().is_some_and(|commute| {
+                self.employment().is_some_and(|(job, _, _)| commute.base == job.place)
+            }) {
+                self.travel.commute = None;
+                self.travel.notice.push_str(" 已取消本次赴任及每日出勤。");
+            }
         } else if self.transport.completed(id).is_some() {
             self.transport.finish(id);
             self.travel.passenger = None;
@@ -390,7 +442,11 @@ impl InitialWorld {
                 let work_place = job.place.clone();
                 let commute = self.travel.commute.as_mut().expect("attendance is for active commute");
                 commute.return_after = (commute.base != work_place).then_some(end);
-                self.travel.notice = "已在工作地登记出勤，工作完成后自动安排返程。".into();
+                self.travel.notice = if commute.return_after.is_some() {
+                    "已在工作地登记出勤，工作完成后自动安排返程。"
+                } else {
+                    "已在工作地登记出勤，班次随当日结束结算。"
+                }.into();
             }
             Err(error) => self.travel.notice = format!("今日未登记出勤：{error}"),
         }
@@ -410,7 +466,9 @@ impl InitialWorld {
             || self.transport.contains_node(place);
         let valid_ticket = |person: &str, p: &Passenger, station: &str| {
             self.population.unit_for_person(person).is_some() && self.transport.traffic(p.id) == Some(Traffic::Passenger)
-                && self.transport.location(p.id) == Some(station)
+                && self.transport.location(p.id).is_some_and(|place| {
+                    place == station || self.transport.network().routing_node(station) == Some(place)
+                })
                 && self.transport.held(p.id).is_none() && self.transport.completed(p.id).is_none()
                 && self.transport.plan(p.id).zip(self.ledger.default_account(person)).is_some_and(|(plan, payer)| {
                     if p.legacy {
@@ -506,6 +564,49 @@ mod tests {
 
     fn resume(bootstrap: &WorldBootstrap, world: &InitialWorld) -> InitialWorld {
         bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn reporting_for_work_survives_travel_save_and_settles_a_shift() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create_with_prologue("country_fra", wwo_character_core::Prologue {
+            age: 20,
+            family: wwo_character_core::Family::Ordinary,
+            education: wwo_character_core::Education::ReadingLessons,
+            youth: wwo_character_core::Youth::Labor,
+            temperament: wwo_character_core::Temperament::Practice,
+        }).unwrap();
+        let player = world.player().id.clone();
+        let job = "job:opening_paris_workshop";
+        world.apply_for_work(job).unwrap();
+        let wrong = world.quote_player_travel(ROUEN, RAIL).unwrap();
+        assert!(world.report_for_work(wrong.clone()).is_err());
+        let visit = wrong.arrival_minute();
+        world.depart_player(wrong).unwrap();
+        world.advance_migrated_domains(visit, &BTreeMap::new()).unwrap();
+        let away = world.character_location(&player).unwrap();
+        assert_eq!(away.place, ROUEN);
+        assert_ne!(world.residence_unit_at(away.place), world.residence_unit_at(PARIS));
+        assert!(!world.can_book_work());
+
+        let plan = world.quote_work_trip().unwrap();
+        let arrival = plan.arrival_minute();
+        let fee = plan.fare_centimes();
+        let cash = world.balance().unwrap().cash;
+        world.report_for_work(plan).unwrap();
+        assert_eq!(world.balance().unwrap().cash, cash - fee);
+        assert!(world.character_location(&player).is_none());
+        let mut world = resume(&bootstrap, &world);
+        world.advance_migrated_domains(arrival - visit, &BTreeMap::new()).unwrap();
+        assert_eq!(world.character_location(&player).unwrap().place, PARIS);
+        assert_eq!(world.work.booking(&player), Some(arrival));
+        assert!(world.travel_notice().contains("已在工作地登记出勤"));
+        let day = arrival / MINUTES_PER_DAY + 1;
+        world.advance_migrated_domains(day * MINUTES_PER_DAY - arrival, &BTreeMap::new()).unwrap();
+        let world = resume(&bootstrap, &world);
+        assert_eq!(world.commute_base(), Some(PARIS));
+        assert!(world.completed_firm_work("firm:opening_paris_workshop", day).unwrap()
+            .iter().any(|work| work.worker == player));
     }
 
     #[test]

@@ -6,6 +6,10 @@ use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 #[path = "formal_organization_registration/directory.rs"]
 mod directory;
 pub(crate) use directory::OrganizationDirectory;
+#[path = "formal_organization_registration/historical_offices.rs"]
+mod historical_offices;
+pub(super) use historical_offices::opening_office_for;
+use historical_offices::{OpeningOffice, OPENING_OFFICES};
 #[path = "formal_organization_registration/territory.rs"]
 mod territory;
 pub use territory::{
@@ -14,22 +18,22 @@ pub use territory::{
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum OrganizationKind { Enterprise, MutualAid }
+pub enum OrganizationKind { Enterprise, MutualAid, Government }
 
 impl OrganizationKind {
     pub fn label(self) -> &'static str {
-        match self { Self::Enterprise => "企业", Self::MutualAid => "互助会" }
+        match self { Self::Enterprise => "企业", Self::MutualAid => "互助会", Self::Government => "政府" }
     }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum OrganizationRole { Owner, Manager, Coordinator, Employee, Member }
+pub enum OrganizationRole { Owner, Manager, Coordinator, Employee, Member, Officeholder }
 
 impl OrganizationRole {
     pub fn label(self) -> &'static str {
         match self {
             Self::Owner => "创办人", Self::Manager => "经营负责人", Self::Coordinator => "联络员",
-            Self::Employee => "雇员", Self::Member => "会员",
+            Self::Employee => "雇员", Self::Member => "会员", Self::Officeholder => "在任官员",
         }
     }
 }
@@ -37,6 +41,7 @@ impl OrganizationRole {
 pub struct OrganizationMember<'a> {
     pub person: &'a str,
     pub role: OrganizationRole,
+    pub title: &'a str,
 }
 
 pub struct Organization {
@@ -53,6 +58,7 @@ pub struct Organization {
     pub jobs: Vec<String>,
     officer: Officer,
     opening_member: Option<Officer>,
+    historical_office: Option<&'static OpeningOffice>,
     pub(crate) terms: Option<RegionalJobTerms>,
 }
 
@@ -73,6 +79,10 @@ pub(crate) struct RegionalJobTerms {
 
 impl Organization {
     pub fn is_merchant(&self) -> bool { self.terms.is_some() }
+
+    fn title(&self, role: OrganizationRole) -> &'static str {
+        self.historical_office.map_or_else(|| role.label(), |office| office.title)
+    }
 }
 
 /// Contracts stay in WorkState and partnership capital stays in the Ledger.
@@ -136,7 +146,19 @@ impl InitialWorld {
 
     pub(crate) fn initialize_organization_members(&mut self) -> io::Result<()> {
         let directory = self.organization_directory.clone();
-        self.materialize_organization_members(directory.opening())
+        self.materialize_organization_members(directory.opening().filter(|org| org.historical_office.is_none()))
+    }
+
+    pub(super) fn initialize_historical_offices(&mut self) -> io::Result<()> {
+        let directory = Arc::clone(&self.organization_directory);
+        for office in OPENING_OFFICES {
+            let Some(unit) = self.residence_unit_at(office.seat) else { continue };
+            let Some(cohort) = self.materialization_cohort(&self.population, unit, office.birth_year) else { continue };
+            self.materialize_resident(office.person, office.name.into(), office.seat, office.birth_year, cohort.as_ref())?;
+            let org = &directory.rows[office.organization];
+            self.organization_members.appoint(org, &org.officer);
+        }
+        Ok(())
     }
 
     pub(super) fn register_arrival_organizations(&mut self, place: &str) -> io::Result<()> {
@@ -220,8 +242,16 @@ impl InitialWorld {
             let officer = &org.officer;
             if !self.runtime_people.get(&officer.person).is_some_and(|row| {
                 row.name == officer.name && row.origin.place_id == org.place && row.born_day.is_none()
-                    && (1870..=self.clock.current_date().year - 30).contains(&i64::from(row.origin.birth_year))
+                    && org.historical_office.map_or_else(
+                        || (1870..=self.clock.current_date().year - 30).contains(&i64::from(row.origin.birth_year)),
+                        |office| row.origin.birth_year == office.birth_year,
+                    )
             }) { return Err(invalid("organization officer differs from appointed resident")); }
+        }
+        for office in OPENING_OFFICES {
+            if self.runtime_people.contains_key(office.person) != self.organization_members.appointments.contains(office.organization) {
+                return Err(invalid("historical officeholder differs from the opening appointment"));
+            }
         }
         for (id, people) in &self.organization_members.volunteers {
             if people.is_empty() || !self.organization(id).is_some_and(|org| {
@@ -287,7 +317,8 @@ impl InitialWorld {
     pub fn organization_members(&self, id: &str) -> Vec<OrganizationMember<'_>> {
         let Some(org) = self.organization(id) else { return Vec::new() };
         self.named_people().filter_map(|person| {
-            Some(OrganizationMember { person, role: self.organization_role(org, person)? })
+            let role = self.organization_role(org, person)?;
+            Some(OrganizationMember { person, role, title: org.title(role) })
         }).collect()
     }
 
@@ -302,10 +333,13 @@ impl InitialWorld {
 
     pub(super) fn apply_organization_profile(&self, profile: &mut wwo_character_core::PersonView) {
         for org in self.organizations() {
-            let Some(role) = self.organization_role(org, &self.player) else { continue };
-            let label = format!("{} · {}", org.name, role.label());
-            if matches!(role, OrganizationRole::Employee | OrganizationRole::Manager | OrganizationRole::Owner) {
+            let Some(role) = self.organization_role(org, &profile.id) else { continue };
+            let label = format!("{} · {}", org.name, org.title(role));
+            if matches!(role, OrganizationRole::Employee | OrganizationRole::Manager | OrganizationRole::Owner | OrganizationRole::Officeholder) {
                 profile.social.occupation = Some(label.clone());
+            }
+            if role != OrganizationRole::Member {
+                profile.social.positions.get_or_insert_with(Vec::new).push(label.clone());
             }
             profile.social.relationships.get_or_insert_with(Vec::new).push(label);
         }
@@ -385,6 +419,49 @@ mod tests {
     use crate::formal_ledger::Ledger;
     use crate::formal_save::{field, map, read_native_slot, NativeSlotSummary};
     use crate::formal_work::WorkOpening;
+
+    #[test]
+    fn historical_opening_offices_live_in_the_native_roster() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let opening = wwo_character_core::Prologue {
+            age: 20,
+            family: wwo_character_core::Family::Ordinary,
+            education: wwo_character_core::Education::HomeWork,
+            youth: wwo_character_core::Youth::Labor,
+            temperament: wwo_character_core::Temperament::Practice,
+        };
+        for (office, origin, destination) in [
+            (&OPENING_OFFICES[0], "place:london", "place:liverpool"),
+            (&OPENING_OFFICES[1], "place:yokohama", "place:osaka"),
+            (&OPENING_OFFICES[2], "place:new_york", "place:boston"),
+        ] {
+            let mut world = bootstrap.create_at_with_prologue(office.polity, origin, opening, None).unwrap();
+            let plan = world.quote_player_travel(destination, crate::transport::ModeSet::ALL)
+                .unwrap_or_else(|error| panic!("{origin} -> {destination}: {error}"));
+            let arrival = plan.arrival_minute();
+            let destination = plan.route().to.clone();
+            world.depart_player(plan).unwrap();
+            assert!(world.character_location(&world.player).is_none());
+            let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+            world.advance_migrated_domains(arrival, &BTreeMap::new()).unwrap();
+            let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+            let org = restored.organization(office.organization).unwrap();
+            let members = restored.organization_members(&org.id);
+            let [member] = members.as_slice() else { panic!("expected one incumbent for {}", org.id) };
+            assert_eq!(member.person, office.person);
+            assert_eq!(member.role, OrganizationRole::Officeholder);
+            assert_eq!(member.title, office.title);
+            let profile = restored.person_profile(office.person).unwrap();
+            assert_eq!(profile.name, office.name);
+            assert!(profile.social.occupation.unwrap().contains(office.title));
+            assert_eq!(profile.social.positions.unwrap(), [format!("{} · {}", org.name, office.title)]);
+            let location = restored.character_location(office.person).unwrap();
+            assert_eq!((location.place, location.polity_id), (office.seat, Some(office.polity)));
+            assert_eq!(restored.player_current_place(), Some(destination.as_str()));
+            assert_eq!(restored.player_home(), origin);
+            assert!(!restored.organization_can_manage(&org.id, &restored.player));
+        }
+    }
 
     #[test]
     fn merchant_registration_follows_an_actual_arrival_and_survives_a_slot() {
