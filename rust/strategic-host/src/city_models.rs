@@ -1,5 +1,5 @@
 use crate::{camera::{self, Camera}, city_kit, landmarks::{FootprintModel, Landmarks, ModelBounds, ModelKey, ModelMesh, ModelPose, ModelVertex, VisibleModel}, HostEvent};
-use crate::{city_plan::{Plan, PlanSource, Plans}, overlay::Mesh};
+use crate::{city_plan::{BuildingId, PageRow, Plan, PlanPage, PlanSource, Plans}, overlay::Mesh};
 use crate::terrain::{ElevationSampler, SharedElevation};
 use serde::Deserialize;
 use std::{
@@ -16,6 +16,7 @@ use winit::event_loop::EventLoopProxy;
 
 const COVERAGE_MPP: f64 = 24.;
 const MAX_MPP: f64 = 155.;
+const DETAIL_MPP: f64 = 3.1;
 pub(crate) const MAX_RESIDENT: usize = 192;
 pub(crate) const MODULES: usize = city_kit::ROLES.len();
 const MAX_PENDING: usize = 6;
@@ -56,6 +57,8 @@ struct Tile {
     kit: Option<usize>,
     #[serde(skip)]
     reservation: usize,
+    #[serde(skip)]
+    referenced: bool,
 }
 
 impl Tile {
@@ -79,7 +82,7 @@ impl Tile {
         check()?;
         let rows = read_tile(File::open(root.join(&self.file))?, self.buildings, self.kit)?;
         check()?;
-        CityPage::pack(rows, self.anchor(), self.kit, elevation, check)
+        CityPage::pack(rows, self.anchor(), self.kit, elevation, self.referenced, check)
     }
 }
 
@@ -200,6 +203,29 @@ struct Building {
     foundation: f32,
 }
 
+struct BuildingFootprint {
+    center: [i32; 2],
+    size: [f32; 2],
+    heading: f32,
+    module: usize,
+}
+
+impl BuildingFootprint {
+    fn contains(&self, [lon, lat]: [f64; 2], longitude_metres: f64) -> bool {
+        let [x, y] = self.center.map(|coord| f64::from(coord) / 1_000_000.);
+        let east = ((lon - x + 180.).rem_euclid(360.) - 180.) * longitude_metres;
+        let south = (y - lat) * METRES_PER_DEGREE;
+        let (sin, cos) = f64::from(self.heading).to_radians().sin_cos();
+        (east * cos - south * sin).abs() <= f64::from(self.size[0]) * 0.5
+            && (east * sin + south * cos).abs() <= f64::from(self.size[1]) * 0.5
+    }
+}
+
+pub(crate) enum CitySelection<'a> {
+    Building { city_id: &'a str, id: BuildingId, role: &'static str },
+    Street { city_id: &'a str, id: &'a str, adjacent: usize },
+}
+
 struct Block {
     bounds: [f64;4],
     apron: f64,
@@ -208,6 +234,7 @@ struct Block {
 
 pub(crate) struct CityPage {
     blocks: Vec<Block>,
+    row_footprints: Vec<BuildingFootprint>,
     mesh: Arc<CityGeometry>,
     mesh_bounds: ModelBounds,
     paris: bool,
@@ -236,15 +263,25 @@ pub(crate) struct CityDraw {
 impl CityPage {
     fn bytes(&self) -> usize {
         self.blocks.capacity() * size_of::<Block>()
+            + self.row_footprints.capacity() * size_of::<BuildingFootprint>()
             + self.mesh.mesh.vertices.capacity() * size_of::<ModelVertex>()
             + self.mesh.mesh.indices.capacity() * size_of::<u32>()
             + self.mesh.instances.iter().map(|rows| rows.capacity() * size_of::<FootprintModel>()).sum::<usize>()
     }
 
     fn pack(mut rows: Vec<Building>, anchor: [f64; 2], kit: Option<usize>,
-        elevation: Option<&SharedElevation>, check: impl Fn() -> io::Result<()>) -> io::Result<Self>
+        elevation: Option<&SharedElevation>, referenced: bool, check: impl Fn() -> io::Result<()>) -> io::Result<Self>
     {
         let paris = kit.is_none() && rows.first().is_some_and(|row| row.module > 2);
+        // GeoJSON references the original WCB order. Rendering later groups by spatial block.
+        let row_footprints = if referenced {
+            rows.iter().map(|row| BuildingFootprint {
+                center: row.coordinates,
+                size: [row.dimensions[0] as f32, row.dimensions[2] as f32],
+                heading: row.heading as f32,
+                module: row.module,
+            }).collect()
+        } else { Vec::new() };
         let longitude_metres=METRES_PER_DEGREE*anchor[1].to_radians().cos().max(0.01);
         let mut modules: [Option<(ModelMesh, ModelMesh)>; MODULES] = Default::default();
         let mut counts = [0; MODULES];
@@ -311,7 +348,7 @@ impl CityPage {
                 mesh_bounds.1[axis]=mesh_bounds.1[axis].max(coordinate);
             }
         }
-        Ok(Self{blocks,mesh:Arc::new(CityGeometry{mesh,instances}),mesh_bounds,paris,kit})
+        Ok(Self{blocks,row_footprints,mesh:Arc::new(CityGeometry{mesh,instances}),mesh_bounds,paris,kit})
     }
 
     fn visible_batches(&self,camera:&Camera,size:[u32;2],landmarks:&Landmarks)->[Option<CityBatch>;MODULES] {
@@ -469,6 +506,7 @@ impl Catalogue {
             });
             sources.push(format!("{} · {} {}", city.name, city.source, city.attribution));
             let first = tiles.len();
+            let referenced = kit.is_some() && city.plan.is_some();
             for mut tile in city.tiles {
                 let [w,s,e,n] = tile.bounds;
                 if !tile.file.ends_with(".wcb") || !tile.file.bytes().all(|c|c.is_ascii_alphanumeric()||b"-_.".contains(&c))
@@ -477,14 +515,19 @@ impl Catalogue {
                     return Err(io::Error::other(format!("Invalid city model tile {}",tile.file)));
                 }
                 tile.kit = kit;
+                tile.referenced = referenced;
                 // Includes the capped decode window, grouped rows, block ranges and footprint buffers.
                 tile.reservation = 12 * 1024 * 1024 + tile.buildings
-                    * (mesh_per_row + 8 * size_of::<Building>() + size_of::<Block>() + 2 * size_of::<FootprintModel>());
+                    * (mesh_per_row + 8 * size_of::<Building>() + size_of::<Block>() + 2 * size_of::<FootprintModel>()
+                        + if referenced { size_of::<BuildingFootprint>() } else { 0 });
                 tiles.push(tile);
             }
             if let Some(file) = city.plan {
                 plans.push(PlanSource::new(city.id, file, city.plan_bounds,
-                    tiles[first..].iter().map(|tile| tile.bounds))?);
+                    tiles[first..].iter().enumerate().map(|(offset, tile)| PlanPage {
+                        file: &tile.file, bounds: tile.bounds, index: first + offset, rows: tile.buildings,
+                        referenced: tile.referenced,
+                    }))?);
             }
         }
         if tiles.is_empty() {return Err(io::Error::other("City model catalogue has no tiles"));}
@@ -576,6 +619,35 @@ impl Catalogue {
         self.plans.geometry_ready(mesh_revision, result)
     }
 
+    pub(crate) fn pick(&self, date: &str, mpp: f64, point: [f64; 2], roads: bool,
+        page_ready: impl Fn(u64, usize) -> bool) -> Option<CitySelection<'_>>
+    {
+        if mpp > DETAIL_MPP || !("1891-01-01".."1915-01-01").contains(&date) { return None; }
+        for plan in self.plans.visible_plans() {
+            for id in plan.buildings_at(point) {
+                let Some(PageRow { page, row }) = plan.building(id) else { continue; };
+                let Some(cached) = self.cache.get(&page).filter(|_|self.wanted.contains(&page)) else { continue; };
+                let Some(footprint) = cached.page.row_footprints.get(row) else { continue; };
+                let scale = METRES_PER_DEGREE * self.tiles[page].anchor()[1].to_radians().cos().max(0.01);
+                if footprint.contains(point, scale) && page_ready(self.revision, page) {
+                    return Some(CitySelection::Building {
+                        city_id: &plan.city_id, id, role: city_kit::ROLES[footprint.module - 1],
+                    });
+                }
+            }
+        }
+        if roads {
+            for plan in self.plans.visible_plans() {
+                if let Some(id) = plan.street_at(point) {
+                    return Some(CitySelection::Street {
+                        city_id: &plan.city_id, id, adjacent: plan.street_neighbours(id)?.len(),
+                    });
+                }
+            }
+        }
+        None
+    }
+
     pub(crate) fn plan_mesh(&mut self, date:&str, camera:&Camera, size:[u32;2], geographic:bool, roads:bool,
         events:&EventLoopProxy<HostEvent>) -> Option<(u64,&Mesh)>
     {
@@ -609,7 +681,7 @@ impl Catalogue {
         let mut models = Vec::new();
         let middle=camera::smooth(8.,COVERAGE_MPP,camera.mpp) as f32;
         let fallback=(1.-camera::smooth(115.,MAX_MPP,camera.mpp)) as f32;
-        let details=(1.-camera::smooth(1.7,3.1,camera.mpp)) as f32;
+        let details=(1.-camera::smooth(1.7,DETAIL_MPP,camera.mpp)) as f32;
         for index in visible {
             let tile=&self.tiles[index];
             let anchor=tile.anchor();

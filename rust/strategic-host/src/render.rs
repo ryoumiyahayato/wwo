@@ -1530,6 +1530,14 @@ impl Renderer {
         low<high && self.models.residents.get(&model.key).is_some_and(ResidentModel::mesh_ready)
     }
 
+    pub(crate) fn city_page_ready(&self, revision: u64, page: usize) -> bool {
+        self.models.residents.get(&ModelKey::city_page(revision, page)).is_some_and(ResidentModel::mesh_ready)
+    }
+
+    pub(crate) fn city_plan_ready(&self) -> bool {
+        self.city_plan_active && self.city_plan.as_ref().is_some_and(|plan| plan.buffers.count > 0)
+    }
+
     pub(crate) fn maintain_city_gpu(&mut self, now: Instant) -> bool {
         if !self.city_plan_active && self.city_plan.as_ref().is_some_and(|plan| now.saturating_duration_since(plan.used) >= city_models::PAGE_RETENTION) {
             let buffers = self.city_plan.take().unwrap().into_buffers();

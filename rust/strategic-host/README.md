@@ -326,7 +326,7 @@ Z7 水文按复杂度加密。QWG 含边界的单元、Natural Earth 的岸线�
 
 在 `rust/strategic-host` 运行 `python tools/observe_global_motion.py <wwo-map-lab.exe> <运行数据目录> <已冻结的路线.json> <新输出目录>`。脚本启动 `--play --background --observe`，以独立档案进入正常游戏。进程为冷启动，系统文件缓存照常。输出保留正式渲染 PNG、游戏日志和 `frames.json`。`frames.json` 记录九个画面位置实际使用的分片和混合权重。`settled: false` 表示在等待上限内仍有资源尚未就绪。
 
-`--profile-frames` 在计时段记录帧间隔、CPU 绘制、交换链等待、GPU 命令、地貌与近景地类读取和 QWG 上传。GPU 时间需要设备支持时间戳查询。`--section troyes` 从正常军事方格进入陆战，分别记录进入、暂停、切换视角和恢复。特鲁瓦路线需在冻结文件中提供 `troyes` 机位和 `troyes_cell` 方格。
+`--profile-frames` 在计时段记录帧间隔、CPU 绘制、交换链等待、GPU 命令、地貌与近景地类读取和 QWG 上传。GPU 时间需要设备支持时间戳查询。正常前台使用被动计时，同时记录模拟推进和会话视图更新耗时。`--section troyes` 核对地图格号及选取。特鲁瓦路线需在冻结文件中提供 `troyes` 机位和 `troyes_cell` 方格。
 
 `--section material` 从 `material` 读取 `[标签, 经度, 纬度, Z0中点米/像素, 近景米/像素]`。向内滚动检查加载和近景，向外滚动覆盖 Z5–Z6 与 Z6–Z7 的混合区间。帧状态记录实际使用的层级和混合权重。`--material-transitions-only` 重拍五种静态层级状态。性能计时段连续发出原生输入并省去取帧。
 

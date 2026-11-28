@@ -29,12 +29,61 @@ type Bounds = [f64; 4];
 type Ring = Vec<Point>;
 type Cell = (i32, i32);
 type Quad = [Point; 4];
+type ParcelId = [i32; 2];
+type Junction = [i32; 2];
+
+pub(crate) struct PlanPage<'a> {
+    pub(crate) file: &'a str,
+    pub(crate) bounds: Bounds,
+    pub(crate) index: usize,
+    pub(crate) rows: usize,
+    pub(crate) referenced: bool,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct PageRow {
+    pub(crate) page: usize,
+    pub(crate) row: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BuildingFace {
+    Frontage(u8),
+    Service,
+}
+
+impl BuildingFace {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Frontage(side) => ["0", "1", "2", "3"][usize::from(side)],
+            Self::Service => "service",
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct BuildingId {
+    pub(crate) parcel: ParcelId,
+    pub(crate) face: BuildingFace,
+    pub(crate) lot: usize,
+}
+
+#[derive(Deserialize)]
+struct FileRun(usize, usize, String, usize);
+
+struct BuildingRun {
+    face: BuildingFace,
+    first: usize,
+    last: usize,
+    start: PageRow,
+}
 
 #[derive(Clone)]
 pub(crate) struct PlanSource {
     city_id: String,
     file: String,
     extent: PlanExtent,
+    pages: Arc<HashMap<String, (usize, usize)>>,
 }
 
 #[derive(Clone, Copy)]
@@ -44,16 +93,21 @@ enum PlanExtent {
 }
 
 impl PlanSource {
-    pub(crate) fn new(
+    pub(crate) fn new<'a>(
         city_id: Option<String>,
         file: String,
         plan_bounds: Option<Bounds>,
-        building_bounds: impl Iterator<Item = Bounds>,
+        pages: impl Iterator<Item = PlanPage<'a>>,
     ) -> io::Result<Self> {
         check_filename(&file)?;
         let city_id = city_id
             .filter(|id| !id.trim().is_empty())
             .ok_or_else(|| invalid(format!("Missing city ID for {file}")))?;
+        let mut bounds = Vec::new();
+        let pages = pages.filter_map(|page| {
+            bounds.push(page.bounds);
+            page.referenced.then(|| (page.file.to_owned(), (page.index, page.rows)))
+        }).collect();
         let extent = match plan_bounds {
             Some([west, south, east, north])
                 if valid_point([west, south]) && valid_point([east, north]) && south <= north =>
@@ -62,7 +116,7 @@ impl PlanSource {
             }
             Some(_) => return Err(invalid(format!("Invalid plan bounds for {city_id}"))),
             None => PlanExtent::Buildings(
-                building_extent(building_bounds)
+                building_extent(bounds.into_iter())
                     .ok_or_else(|| invalid(format!("Missing building coverage for {city_id}")))?,
             ),
         };
@@ -70,6 +124,7 @@ impl PlanSource {
             city_id,
             file,
             extent,
+            pages: Arc::new(pages),
         })
     }
 
@@ -190,6 +245,10 @@ impl Plans {
             || now.saturating_duration_since(*used) < crate::city_models::PAGE_RETENTION);
     }
 
+    pub(crate) fn visible_plans(&self) -> impl Iterator<Item = &Plan> {
+        self.wanted.iter().filter_map(|index| self.cache.get(index)).map(|(plan, _)| plan.as_ref())
+    }
+
     fn set_wanted(&mut self, wanted: Vec<usize>) {
         let now = Instant::now();
         for index in &self.wanted {
@@ -282,7 +341,7 @@ impl Plans {
             if let Err(error) = std::thread::Builder::new()
                 .name("WWO city plan".into())
                 .spawn(move || {
-                    let result = Plan::open(&root, &source.file, &source.city_id);
+                    let result = Plan::open(&root, &source);
                     let _ =
                         proxy.send_event(HostEvent::CityPlan(catalogue_revision, index, result));
                 })
@@ -333,6 +392,12 @@ struct Properties {
     kind: FeatureKind,
     width_m: Option<f64>,
     role: Option<String>,
+    parcel_id: Option<ParcelId>,
+    street_id: Option<String>,
+    #[serde(default)]
+    building_runs: HashMap<String, Vec<FileRun>>,
+    #[serde(default)]
+    junctions: Vec<Junction>,
 }
 
 #[derive(Deserialize)]
@@ -340,6 +405,7 @@ struct Properties {
 enum FeatureKind {
     Road,
     Block,
+    Landuse,
     #[serde(other)]
     Other,
 }
@@ -371,11 +437,17 @@ enum RoadRole {
 struct Road {
     role: RoadRole,
     quads: Vec<Quad>,
+    street: Option<Arc<str>>,
+    junctions: Vec<Junction>,
 }
 
 enum Feature {
     Road(Road),
-    Block(Vec<Quad>),
+    Parcel {
+        quads: Vec<Quad>,
+        id: Option<ParcelId>,
+        draw: bool,
+    },
 }
 
 struct IndexedFeature {
@@ -384,33 +456,42 @@ struct IndexedFeature {
 }
 
 pub(crate) struct Plan {
+    pub(crate) city_id: String,
     longitude: f64,
     bounds: Option<Bounds>,
     features: Vec<IndexedFeature>,
     cells: HashMap<Cell, Vec<usize>>,
     wide: Vec<usize>,
+    parcels: HashMap<ParcelId, Vec<BuildingRun>>,
+    streets: HashMap<Arc<str>, usize>,
+    junctions: HashMap<Junction, Vec<usize>>,
 }
 
 impl Plan {
-    fn open(root: &Path, file: &str, city_id: &str) -> io::Result<Self> {
+    fn open(root: &Path, source: &PlanSource) -> io::Result<Self> {
+        let file = &source.file;
         let PlanFile {
             kind: CollectionType::FeatureCollection,
             crs,
             wwo,
             features,
         } = read_json(&root.join(file), PLAN_BYTES)?;
-        if crs.is_some() || wwo.city_id != city_id || !valid_point(wwo.origin) {
+        if crs.is_some() || wwo.city_id != source.city_id || !valid_point(wwo.origin) {
             return Err(invalid(format!(
                 "Invalid city plan identity or coordinates in {file}"
             )));
         }
 
         let mut plan = Self {
+            city_id: wwo.city_id,
             longitude: wwo.origin[0],
             bounds: None,
             features: Vec::new(),
             cells: HashMap::new(),
             wide: Vec::new(),
+            parcels: HashMap::new(),
+            streets: HashMap::new(),
+            junctions: HashMap::new(),
         };
         for (index, row) in features.into_iter().enumerate() {
             let PlanFeature {
@@ -422,20 +503,49 @@ impl Plan {
                 |error: io::Error| invalid(format!("{file}, feature {index}: {error}"));
             match (properties.kind, geometry) {
                 (FeatureKind::Road, Geometry::LineString { coordinates }) => {
-                    let road =
+                    let mut road =
                         Road::new(coordinates, properties.width_m, properties.role.as_deref())
-                            .map_err(invalid_feature)?;
+                            .map_err(&invalid_feature)?;
+                    if let Some(street) = properties.street_id {
+                        let street: Arc<str> = street.into();
+                        let index = plan.features.len();
+                        if street.is_empty() || properties.junctions.len() > 2
+                            || plan.streets.insert(street.clone(), index).is_some()
+                        {
+                            return Err(invalid_feature(invalid("Invalid or duplicate generated street")));
+                        }
+                        for &junction in &properties.junctions {
+                            plan.junctions.entry(junction).or_default().push(index);
+                        }
+                        road.street = Some(street);
+                        road.junctions = properties.junctions;
+                    }
                     let bounds = plan.envelope(road.quads.iter().flatten().copied());
                     plan.insert(bounds, Feature::Road(road));
                 }
-                (FeatureKind::Block, Geometry::Polygon { coordinates }) => {
-                    plan.insert_block(coordinates).map_err(invalid_feature)?;
-                }
-                (FeatureKind::Block, Geometry::MultiPolygon { coordinates })
-                    if !coordinates.is_empty() =>
-                {
-                    for polygon in coordinates {
-                        plan.insert_block(polygon).map_err(invalid_feature)?;
+                (kind @ (FeatureKind::Block | FeatureKind::Landuse), geometry) => {
+                    let draw = matches!(kind, FeatureKind::Block);
+                    let id = if properties.building_runs.is_empty() {
+                        None
+                    } else {
+                        let id = properties.parcel_id.ok_or_else(|| invalid_feature(invalid("Missing parcel ID for building runs")))?;
+                        let runs = read_building_runs(properties.building_runs, &source.pages).map_err(&invalid_feature)?;
+                        if plan.parcels.insert(id, runs).is_some() {
+                            return Err(invalid_feature(invalid("Duplicate generated parcel")));
+                        }
+                        Some(id)
+                    };
+                    if !draw && id.is_none() { continue; }
+                    match geometry {
+                        Geometry::Polygon { coordinates } => {
+                            plan.insert_parcel(coordinates, id, draw).map_err(invalid_feature)?;
+                        }
+                        Geometry::MultiPolygon { coordinates } if !coordinates.is_empty() => {
+                            for polygon in coordinates {
+                                plan.insert_parcel(polygon, id, draw).map_err(&invalid_feature)?;
+                            }
+                        }
+                        _ => return Err(invalid_feature(invalid("Wrong geometry for city parcel"))),
                     }
                 }
                 (FeatureKind::Other, _) => {}
@@ -443,6 +553,46 @@ impl Plan {
             }
         }
         Ok(plan)
+    }
+
+    pub(crate) fn building(&self, id: BuildingId) -> Option<PageRow> {
+        self.parcels.get(&id.parcel)?.iter().find_map(|run| {
+            (run.face == id.face && (run.first..=run.last).contains(&id.lot)).then(|| PageRow {
+                page: run.start.page,
+                row: run.start.row + (id.lot - run.first),
+            })
+        })
+    }
+
+    pub(crate) fn buildings_at(&self, point: Point) -> impl Iterator<Item = BuildingId> + '_ {
+        let [lon, lat] = point;
+        self.visible([lon, lat, lon, lat]).filter_map(move |feature| match feature {
+            Feature::Parcel { quads, id: Some(id), .. } if contains(quads, point) => Some(*id),
+            _ => None,
+        }).flat_map(move |parcel| self.parcels[&parcel].iter().flat_map(move |run| {
+            (run.first..=run.last).map(move |lot| BuildingId { parcel, face: run.face, lot })
+        }))
+    }
+
+    pub(crate) fn street_at(&self, point: Point) -> Option<&str> {
+        let [lon, lat] = point;
+        self.visible([lon, lat, lon, lat]).find_map(|feature| match feature {
+            Feature::Road(road) if contains(&road.quads, point) => road.street.as_deref(),
+            _ => None,
+        })
+    }
+
+    pub(crate) fn street_neighbours(&self, street: &str) -> Option<Vec<&str>> {
+        let index = *self.streets.get(street)?;
+        let Feature::Road(road) = &self.features[index].feature else { return None; };
+        let mut adjacent: Vec<_> = road.junctions.iter().flat_map(|junction| &self.junctions[junction])
+            .copied().filter(|&other| other != index).collect();
+        adjacent.sort_unstable();
+        adjacent.dedup();
+        Some(adjacent.into_iter().filter_map(|other| match &self.features[other].feature {
+            Feature::Road(road) => road.street.as_deref(),
+            _ => None,
+        }).collect())
     }
 
     /// Returns features whose envelopes intersect a WGS84 viewport. West greater
@@ -476,7 +626,7 @@ impl Plan {
     ) {
         for feature in self.visible(bounds) {
             let (quads, mut color) = match feature {
-                Feature::Block(quads) if blocks => (
+                Feature::Parcel { quads, draw: true, .. } if blocks => (
                     quads,
                     if geographic {
                         [133, 116, 98, 78]
@@ -547,7 +697,7 @@ impl Plan {
         );
     }
 
-    fn insert_block(&mut self, coordinates: Vec<Ring>) -> io::Result<()> {
+    fn insert_parcel(&mut self, coordinates: Vec<Ring>, id: Option<ParcelId>, draw: bool) -> io::Result<()> {
         let (shell, holes) = coordinates
             .split_first()
             .ok_or_else(|| invalid("Missing polygon shell"))?;
@@ -562,7 +712,7 @@ impl Plan {
             }
         }
         let quads = block_quads(&coordinates, self.longitude)?;
-        self.insert(bounds, Feature::Block(quads));
+        self.insert(bounds, Feature::Parcel { quads, id, draw });
         Ok(())
     }
 
@@ -633,8 +783,42 @@ impl Road {
             .windows(2)
             .map(|pair| road_quad(pair[0], pair[1], width_m))
             .collect::<io::Result<_>>()?;
-        Ok(Self { role, quads })
+        Ok(Self { role, quads, street: None, junctions: Vec::new() })
     }
+}
+
+fn read_building_runs(files: HashMap<String, Vec<FileRun>>, pages: &HashMap<String, (usize, usize)>) -> io::Result<Vec<BuildingRun>> {
+    let mut runs = Vec::new();
+    for (face, mut entries) in files {
+        let face = match face.as_str() {
+            "service" => BuildingFace::Service,
+            "0" | "1" | "2" | "3" => BuildingFace::Frontage(face.as_bytes()[0] - b'0'),
+            _ => return Err(invalid("Unknown building frontage side")),
+        };
+        let mut next = 0;
+        entries.sort_unstable_by_key(|entry| entry.0);
+        for FileRun(first, last, file, row) in entries {
+            let &(page, count) = pages.get(&file).ok_or_else(|| invalid(format!("Unknown WCB page {file}")))?;
+            if first < next || last < first || row >= count || last - first >= count - row || last == usize::MAX {
+                return Err(invalid("Invalid building run range"));
+            }
+            next = last + 1;
+            runs.push(BuildingRun { face, first, last, start: PageRow { page, row } });
+        }
+    }
+    Ok(runs)
+}
+
+fn contains(quads: &[Quad], [lon, lat]: Point) -> bool {
+    quads.iter().any(|quad| {
+        let corners = quad.map(|[x, y]| [relative_longitude(x, lon), y - lat]);
+        let sides = (0..4).map(|index| {
+            let [x, y] = corners[index];
+            let [a, b] = corners[(index + 1) % 4];
+            x * b - a * y
+        });
+        sides.clone().all(|side| side >= 0.) || sides.into_iter().all(|side| side <= 0.)
+    })
 }
 
 fn view_bounds(camera: &Camera, size: [u32; 2], padding_pixels: f64) -> Bounds {

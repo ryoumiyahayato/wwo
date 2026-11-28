@@ -459,8 +459,16 @@ impl Host {
         }
         #[cfg(windows)]
         if let Some(native)=&mut self.config.native {
-            let result=native.tick(now,None,Default::default()).and_then(|changed| {
-                if changed {native.update_after_tick(&mut self.state)?;}
+            let profile=self.trial.timing && self.trial.profile_frames;
+            let tick_start=profile.then(Instant::now);
+            let advanced=native.tick(now,None,Default::default());
+            if let Some(start)=tick_start { self.trial.tick_time+=start.elapsed(); }
+            let result=advanced.and_then(|changed| {
+                if changed {
+                    let view_start=profile.then(Instant::now);
+                    native.update_after_tick(&mut self.state)?;
+                    if let Some(start)=view_start { self.trial.session_view_time+=start.elapsed(); }
+                }
                 Ok(changed)
             });
             match result {

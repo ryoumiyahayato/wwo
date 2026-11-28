@@ -14,6 +14,8 @@ pub(super) struct Trial {
     pub(super) last:String,pub(super) timing:bool,pub(super) passive_timing:bool,pub(super) times:Vec<f64>,pub(super) previous:Option<Instant>,pub(super) captures:Vec<PathBuf>,pub(super) first:Option<f64>,pub(super) loads:Vec<(String,f64)>,
     pub(super) terrain_decodes:Vec<f64>,
     pub(super) profile_frames:bool,
+    pub(super) tick_time:std::time::Duration,
+    pub(super) session_view_time:std::time::Duration,
     pub(super) frames:Vec<FrameTiming>,
     pub(super) load_frames:Vec<usize>,
     pub(super) battle_openings:Vec<BattleOpeningTiming>,
@@ -41,6 +43,8 @@ pub(super) struct BattleOpeningTiming {
 pub(super) struct FrameTiming {
     interval_ms:Option<f64>,
     draw_wall_ms:f64,
+    simulation_tick_ms:f64,
+    session_view_ms:f64,
     surface_acquire_ms:f64,
     center:[f64;2],
     mpp:f64,
@@ -62,6 +66,8 @@ impl Trial {
             self.frames.push(FrameTiming {
                 interval_ms:interval,
                 draw_wall_ms:presented.duration_since(started).as_secs_f64()*1000.,
+                simulation_tick_ms:std::mem::take(&mut self.tick_time).as_secs_f64()*1000.,
+                session_view_ms:std::mem::take(&mut self.session_view_time).as_secs_f64()*1000.,
                 surface_acquire_ms:renderer.frame_acquire_ms,
                 center:camera.coordinates(),
                 mpp:camera.mpp,
@@ -380,6 +386,8 @@ impl Host {
                 if self.trial.timing{
                     self.trial.passive_timing=matches!(input.value.as_str(),"passive"|"passive_profile");
                     self.trial.profile_frames=matches!(input.value.as_str(),"profile"|"passive_profile");
+                    self.trial.tick_time=Default::default();
+                    self.trial.session_view_time=Default::default();
                     self.trial.frames.clear();
                     self.trial.load_frames.clear();
                     self.trial.battle_openings.clear();

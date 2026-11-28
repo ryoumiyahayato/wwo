@@ -428,6 +428,11 @@ impl Host {
             return;
         }
         self.select_transport(None);
+        if !resource_map && self.mode == Mode::Geographic && self.hud.page == HudPage::Map
+            && self.hud.menu == HudMenu::None && coordinates.is_some_and(|point| self.pick_city(point))
+        {
+            return;
+        }
         if coordinates.is_some_and(|q|self.click_military_cell(q)){return;}
         if self.hud.page==HudPage::Map {
             if self.fixed_administrative_view() && self.hud.menu == HudMenu::None {
@@ -439,6 +444,34 @@ impl Host {
         }
         self.country_click=None;
         self.select(polity.map(Object::Polity));
+    }
+
+    fn pick_city(&mut self, point: [f64; 2]) -> bool {
+        use crate::city_models::CitySelection;
+        let Some((catalogue, renderer)) = self.city_models.as_ref().zip(self.renderer.as_ref()) else {
+            return false;
+        };
+        let date = self.state.date.to_string();
+        let selection = catalogue.pick(&date, self.camera.mpp, point,
+            self.trial.road_layer < 2 && renderer.city_plan_ready(),
+            |revision, page| renderer.city_page_ready(revision, page));
+        let status = match selection {
+            Some(CitySelection::Building { city_id, id, role }) => {
+                let [i, j] = id.parcel;
+                let label = self.skin.choose("城市建筑", "City building");
+                format!("{label} · {city_id} / {i},{j} / {} / {} · {role}", id.face.label(), id.lot)
+            }
+            Some(CitySelection::Street { city_id, id, adjacent }) => {
+                let label = self.skin.choose("城市街段", "City street");
+                let connected = self.skin.choose("相邻街段", "adjacent streets");
+                format!("{label} · {city_id} / {id} · {connected} {adjacent}")
+            }
+            None => return false,
+        };
+        self.country_click = None;
+        self.screenshot_status = Some((Instant::now(), status));
+        self.dirty = true;
+        true
     }
 
     fn transport_panel_at(&self, p: [f64; 2]) -> bool {
