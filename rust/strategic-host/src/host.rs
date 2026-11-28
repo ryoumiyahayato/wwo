@@ -673,12 +673,8 @@ impl Host {
     }
 
     fn small_military_cell_feedback(&self, selection: SelectedMilitaryCell) -> String {
-        let mut message = format!("{}  {}", selection.cell.id(), self.small_military_cell_message());
-        if let Some(tactical) = selection.tactical_cell() {
-            message.push_str(" · ");
-            message.push_str(&tactical.id());
-        }
-        message
+        let cell = selection.tactical_cell().unwrap_or(selection.cell);
+        format!("{}  {}", cell.id(), self.small_military_cell_message())
     }
 
     fn click_military_cell(&mut self,coordinates:[f64;2])->bool {
