@@ -305,6 +305,7 @@ impl Host {
                 MarketDisplay::NoQuote => self.skin.choose("无可用报价", "No quote"),
                 MarketDisplay::ReferenceOnly => self.skin.choose("存档报价引用 · 时效未知", "Saved quote ref. / age unknown"),
                 MarketDisplay::BidOnly => self.skin.choose("仅有收购价", "Bid only"),
+                MarketDisplay::Modeled(_) => self.skin.choose("有市场估价", "Market estimate available"),
                 MarketDisplay::Ask(_) => self.skin.choose("有卖价", "Ask available"),
             },
             (Mode::Political | Mode::Economic, None) => self.skin.choose("无状态资料", "Status unavailable"),
@@ -313,18 +314,35 @@ impl Host {
     }
 
     pub(super) fn administrative_market_details(&self, area: &crate::world::Admin) -> Vec<String> {
-        use crate::administrative::MarketQuote;
+        use crate::administrative::{MarketLevel, MarketQuote};
         use wwo_map_lab::formal_clock::MINUTES_PER_HOUR;
 
         let Some(state) = area.admin_id.and_then(|id| self.state.administration(id)) else { return Vec::new(); };
         let mut details = Vec::new();
-        if state.market_id.is_some() {
-            details.push(self.skin.choose("聚合市场 · 范围未知", "Aggregate market / extent unknown").into());
+        if let Some(scope) = &state.market_scope {
+            let level = match scope.level {
+                MarketLevel::District => self.skin.choose("政区中心市场", "District center market"),
+                MarketLevel::Regional => self.skin.choose("区域中心市场", "Regional center market"),
+                MarketLevel::Domestic => self.skin.choose("国内聚合市场", "Domestic aggregate market"),
+            };
+            let center = scope.center_place.as_deref().and_then(|id| {
+                self.written_world().map(|world| world.place_name(id))
+            });
+            details.push(center.map_or_else(|| level.to_owned(), |place| format!("{level} · {place}")));
+        }
+        let currency = self.skin.choose("生丁", "centimes");
+        if let Some(quote) = &state.market_quote {
+            details.push(format!("{}  {} {currency}/{} · {}  {}",
+                self.skin.choose("市场估价", "Market estimate"), quote.unit_centimes, quote.unit,
+                self.skin.choose("有效至", "Valid until"), market_minute(quote.valid_until_minute)));
+            details.push(format!("{}  {} · {}  {} · {}  {} {}",
+                self.skin.choose("日需求", "Daily demand"), market_quantity(quote.demand_units_per_day),
+                self.skin.choose("日产出", "Daily production"), market_quantity(quote.production_units_per_day),
+                self.skin.choose("分摊库存", "Allocated stock"), market_quantity(quote.allocated_stock_units), quote.unit));
         }
         let Some(observation) = &state.market_observation else { return details; };
         let terms = &observation.terms;
         let unit = &terms.unit;
-        let currency = self.skin.choose("生丁", "centimes");
         let no_quote = self.skin.choose("无报价", "Unquoted");
         let quote = |name: &str, record: Option<MarketQuote>| match record {
             Some(record) => format!("{name}  {} {currency}/{unit} · {} {unit} / {} {currency}",
@@ -332,24 +350,21 @@ impl Host {
                 record.amount_centimes),
             None => format!("{name}  {no_quote}"),
         };
-        details.push(quote(self.skin.choose("卖价", "Ask"), terms.ask));
-        details.push(quote(self.skin.choose("收购价", "Bid"), terms.bid));
+        details.push(quote(self.skin.choose("国内市场卖价", "Domestic market ask"), terms.ask));
+        details.push(quote(self.skin.choose("国内市场收购价", "Domestic market bid"), terms.bid));
         let stock = market_quantity(terms.stock_units);
         let shortage = terms.unmet_units.map_or_else(
             || self.skin.choose("未知", "Unknown").into(),
             |quantity| format!("{} {unit}", market_quantity(quantity)),
         );
         details.push(format!("{}  {stock} {unit} · {}  {shortage}",
-            self.skin.choose("库存", "Stock"), self.skin.choose("上次日结短缺", "Last settled shortage")));
+            self.skin.choose("国内市场库存", "Domestic market stock"), self.skin.choose("上次日结短缺", "Last settled shortage")));
         let observed = if terms.ask.is_some() || terms.bid.is_some() {
             self.skin.choose("报价读取", "Quote read")
         } else {
             self.skin.choose("库存读取", "Stock read")
         };
         details.push(format!("{observed}  {}", market_minute(observation.minute)));
-        if terms.ask.is_some() || terms.bid.is_some() {
-            details.push(self.skin.choose("报价有效期未知", "Quote validity unknown").into());
-        }
         if terms.last_settlement_hour > 0 {
             if let Some(minute) = terms.last_settlement_hour.checked_mul(MINUTES_PER_HOUR) {
                 details.push(format!("{}  {}", self.skin.choose("上次日结", "Last settlement"), market_minute(minute)));

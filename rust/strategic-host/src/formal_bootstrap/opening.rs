@@ -308,6 +308,7 @@ impl WorldBootstrap {
             administrative_opening: Arc::clone(&self.administrative_opening),
             administrative_state: Arc::clone(&self.administrative_opening.initial),
             administrative_markets: None,
+            administrative_market_book: None,
             organization_directory: Arc::clone(&self.organization_directory),
             organization_members: OrganizationMembers::default(),
             activity: OrganizationActivity::default(),

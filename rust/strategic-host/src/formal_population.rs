@@ -217,6 +217,10 @@ impl Population {
     /// Residents directly assigned to this unit, excluding all nested shares.
     pub fn resident_pool(&self, unit: &str) -> Option<u64> { self.pools.get(unit).copied() }
 
+    pub(crate) fn resident_pools(&self) -> impl Iterator<Item = (&str, u64)> {
+        self.pools.iter().map(|(id, &residents)| (id.as_str(), residents))
+    }
+
     pub fn admitted_opening(&self, unit: &str) -> Option<&OpeningPopulationEstimate> {
         self.opening.as_ref()?.estimate(unit)
     }

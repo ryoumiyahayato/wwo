@@ -49,6 +49,7 @@ impl InitialWorld {
             self.apply_scheduled_territorial_orders();
         }
         self.clock = target;
+        self.refresh_administrative_markets();
         Ok(())
     }
 

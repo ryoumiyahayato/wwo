@@ -210,6 +210,14 @@ pub struct CropYield {
     pub conditional_tonnes_per_harvest: f64,
 }
 
+pub(super) fn potential_labor(region: Region, urban: bool, adults: f64) -> (f64, f64) {
+    let caregivers = adults * if urban { 0.22 } else { 0.28 };
+    let workers = (adults - caregivers) * if urban { 0.92 } else { 0.94 };
+    let western = matches!(region, Region::Atlantic | Region::Continental | Region::NorthAmerica);
+    let hours_per_worker = if western && urban { 2_800. } else if western { 2_530. } else { 2_350. };
+    (workers, workers * hours_per_worker)
+}
+
 impl Population {
     pub fn labor_supply(
         &self, unit: Option<&str>, structure: &PopulationStructure<'_>, social: Option<&SocialDistribution<'_>>,
@@ -231,12 +239,11 @@ impl Population {
             let western = matches!(region, Region::Atlantic | Region::Continental | Region::NorthAmerica);
             let students = young * if urban { 0.54 } else if western { 0.38 } else { 0.23 };
             let caregivers = adult * if urban { 0.22 } else { 0.28 };
-            let potential = (adult - caregivers) * if urban { 0.92 } else { 0.94 };
+            let (potential, labor_hours) = potential_labor(region, urban, adult);
             for (total, amount) in totals.iter_mut().zip([young - students, students, older, caregivers, potential]) {
                 *total += amount;
             }
-            let hours_per_worker = if western && urban { 2_800. } else if western { 2_530. } else { 2_350. };
-            year_hours += potential * hours_per_worker;
+            year_hours += labor_hours;
             for (i, share) in region.sectors(urban).into_iter().enumerate() {
                 scenario_sectors[i] += potential * share as f64 / 100.;
             }

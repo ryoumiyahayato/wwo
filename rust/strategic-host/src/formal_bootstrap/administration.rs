@@ -1,9 +1,13 @@
 use super::InitialWorld;
 use crate::administrative::{
-    AdminId, AdminStateTable, CommodityState, MarketObservation, MarketQuote,
+    AdminStateTable, CommodityState, MarketObservation, MarketQuote,
     MarketStatus, MarketTerms,
 };
 use std::{collections::BTreeMap, sync::Arc};
+
+mod markets;
+pub(in crate::formal_bootstrap) use markets::MarketBook;
+pub use markets::MarketPopulation;
 
 impl InitialWorld {
     pub fn administration(&self) -> &Arc<AdminStateTable> {
@@ -19,73 +23,130 @@ impl InitialWorld {
         self.publish_market_status(commodity.as_deref());
     }
 
-    fn publish_market_status(&mut self, selected: Option<&str>) {
-        if self.administrative_opening.places.is_empty() && self.administrative_state.is_empty() { return; }
-        let mut bindings = BTreeMap::<AdminId, Option<&str>>::new();
-        for (place, &id) in &self.administrative_opening.places {
-            let Some(unit) = self.market_unit_at(place) else { continue; };
-            // Multiple locations can belong to the same market. Distinct markets leave the district ambiguous.
-            let bound = bindings.entry(id).or_insert(Some(unit));
-            if *bound != Some(unit) {
-                *bound = None;
-            }
-        }
+    pub(super) fn administrative_market_book(&self) -> Option<&MarketBook> {
+        self.administrative_market_book.as_ref()
+    }
 
+    fn publish_market_status(&mut self, selected: Option<&str>) {
+        if self.administrative_opening.market_regions.is_empty()
+            && self.administrative_state.is_empty()
+        {
+            return;
+        }
+        let mut book = self
+            .administrative_market_book
+            .take()
+            .unwrap_or_else(|| MarketBook::open(self));
+        if book.refresh(self)
+            || self.administrative_state.commodity_id() != selected
+            || self.administrative_markets.is_none()
+        {
+            self.publish_market_rows(selected, &book);
+        }
+        self.administrative_market_book = Some(book);
+    }
+
+    fn publish_market_rows(&mut self, selected: Option<&str>, book: &MarketBook) {
+        let mut observations = BTreeMap::new();
         let previous = self.administrative_markets.as_ref();
-        let economy = &self.macro_economy;
-        let minute = self.clock().snapshot().total_minutes;
-        let last_settlement_hour = economy.last_settlement_hour();
-        let catalogue_unit = selected.and_then(|good| economy.commodity_info(good))
-            .map(|(_, _, unit)| unit).filter(|unit| !unit.is_empty());
-        let mut market_status_by_unit = BTreeMap::new();
-        let markets = bindings.into_iter().filter_map(|(id, unit)| {
-            let unit = unit?;
-            let status = market_status_by_unit.entry(unit).or_insert_with(|| {
-                if !self.can_read_polity_record(unit) { return None; }
-                let market = economy.markets().get(unit)?;
-                let terms = selected.and_then(|good| {
-                    let row = market.commodities.get(good)?;
-                    let unit_name = catalogue_unit?;
-                    let quantity_milli = ((row.inventory * 1000.).floor() as i64).min(1000);
-                    let ask = if quantity_milli > 0 {
-                        economy.quote(unit, good, quantity_milli).ok().map(|amount_centimes| MarketQuote {
-                            quantity_milli, unit_centimes: row.price_centimes, amount_centimes,
-                        })
-                    } else {
-                        None
-                    };
-                    let bid = economy.freight_bid(unit, good, 1000).ok()
-                        .filter(|&(_, amount)| economy.bid_budget(unit, good, &self.ledger) >= amount)
-                        .map(|(unit_centimes, amount_centimes)| MarketQuote {
-                            quantity_milli: 1000, unit_centimes, amount_centimes,
-                        });
-                    Some(MarketTerms {
-                        unit: unit_name.to_owned(), stock_units: row.inventory, last_settlement_hour,
-                        unmet_units: (last_settlement_hour > 0).then_some(row.unmet), ask, bid,
-                    })
+        let markets = book
+            .districts
+            .iter()
+            .map(|(&id, (market_id, scope))| {
+                let node = &book.nodes[market_id];
+                let readable = book.readable.contains(&node.unit);
+                let quote = selected
+                    .filter(|_| readable)
+                    .and_then(|good| node.quotes.get(good))
+                    .cloned();
+                let observation = selected.filter(|_| readable).and_then(|good| {
+                    observations
+                        .entry(&node.unit)
+                        .or_insert_with(|| self.aggregate_market_observation(&node.unit, good))
+                        .clone()
                 });
-                let commodity = match (selected, terms.as_ref()) {
+                let commodity = match (selected, observation.as_ref()) {
                     (None, _) => CommodityState::Unselected,
-                    (Some(good), None) => CommodityState::NoCoverage { commodity_id: good.to_owned() },
-                    (Some(good), Some(terms)) if terms.ask.is_some() || terms.bid.is_some() => CommodityState::Quoted {
-                        commodity_id: good.to_owned(), quote_ref: format!("{}:{good}", market.id),
+                    (Some(good), _) if quote.is_some() => CommodityState::Quoted {
+                        commodity_id: good.into(),
+                        quote_ref: format!("{market_id}:{good}"),
                     },
-                    (Some(good), Some(_)) => CommodityState::NoQuote { commodity_id: good.to_owned() },
+                    (Some(good), Some(observation))
+                        if observation.terms.ask.is_some() || observation.terms.bid.is_some() =>
+                    {
+                        CommodityState::Quoted {
+                            commodity_id: good.into(),
+                            quote_ref: format!("{}:{good}", scope.domestic_market_id),
+                        }
+                    }
+                    (Some(good), Some(_)) => CommodityState::NoQuote {
+                        commodity_id: good.into(),
+                    },
+                    (Some(good), None) => CommodityState::NoCoverage {
+                        commodity_id: good.into(),
+                    },
                 };
-                if let Some(prior) = previous.and_then(|rows| rows.get(&id)).filter(|prior| {
-                    prior.market_id == market.id && prior.commodity == commodity
-                        && prior.observation.as_ref().map(|reading| &reading.terms) == terms.as_ref()
-                }) {
-                    return Some(Arc::clone(prior));
-                }
-                let observation = terms.map(|terms| Arc::new(MarketObservation { minute, terms }));
-                Some(Arc::new(MarketStatus { market_id: market.id.clone(), commodity, observation }))
-            });
-            Some((id, Arc::clone(status.as_ref()?)))
-        }).collect();
+                (
+                    id,
+                    Arc::new(MarketStatus {
+                        market_id: market_id.clone(),
+                        commodity,
+                        observation,
+                        quote,
+                        scope: Some(Arc::clone(scope)),
+                        price_index_bp: node
+                            .index
+                            .or_else(|| book.domestic_prices.get(&node.unit).copied()),
+                    }),
+                )
+            })
+            .collect();
         if previous != Some(&markets) || self.administrative_state.commodity_id() != selected {
-            Arc::make_mut(&mut self.administrative_state).update_markets(selected, previous, &markets);
+            Arc::make_mut(&mut self.administrative_state)
+                .update_markets(selected, previous, &markets);
             self.administrative_markets = Some(markets);
         }
+    }
+
+    fn aggregate_market_observation(
+        &self,
+        unit: &str,
+        good: &str,
+    ) -> Option<Arc<MarketObservation>> {
+        let economy = &self.macro_economy;
+        let (_, _, name) = economy
+            .commodity_info(good)
+            .filter(|(_, _, name)| !name.is_empty())?;
+        let row = economy.markets()[unit].commodities.get(good)?;
+        let quantity_milli = ((row.inventory * 1000.).floor() as i64).min(1000);
+        let ask = (quantity_milli > 0)
+            .then(|| economy.quote(unit, good, quantity_milli).ok())
+            .flatten()
+            .map(|amount_centimes| MarketQuote {
+                quantity_milli,
+                unit_centimes: row.price_centimes,
+                amount_centimes,
+            });
+        let bid = economy
+            .freight_bid(unit, good, 1000)
+            .ok()
+            .filter(|&(_, amount)| economy.bid_budget(unit, good, &self.ledger) >= amount)
+            .map(|(unit_centimes, amount_centimes)| MarketQuote {
+                quantity_milli: 1000,
+                unit_centimes,
+                amount_centimes,
+            });
+        let last_settlement_hour = economy.last_settlement_hour();
+        Some(Arc::new(MarketObservation {
+            minute: self.clock().snapshot().total_minutes,
+            terms: MarketTerms {
+                unit: name.into(),
+                stock_units: row.inventory,
+                last_settlement_hour,
+                unmet_units: (last_settlement_hour > 0).then_some(row.unmet),
+                ask,
+                bid,
+            },
+        }))
     }
 }

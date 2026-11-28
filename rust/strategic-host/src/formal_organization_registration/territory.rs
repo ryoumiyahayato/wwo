@@ -301,7 +301,7 @@ mod tests {
     fn bootstrap() -> WorldBootstrap {
         let mut bootstrap = WorldBootstrap::load().unwrap();
         if bootstrap.administrative_opening.initial.is_empty() {
-            let mut opening = AdministrativeOpening::read(&serde_json::to_vec(&json!({
+            let mut opening = AdministrativeOpening::decode(&serde_json::to_vec(&json!({
                 "admin": AREAS.map(|(id, region, _)| json!({"id": region, "admin_id": id})),
                 "admin_state": AREAS.iter().filter_map(|(id, region, legal)| Some(json!({
                     "admin_id": id, "region_id": region, "state": {"legal_polity_id": legal.as_ref()?},
