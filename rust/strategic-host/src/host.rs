@@ -58,7 +58,6 @@ struct Pose {camera:Camera,object:Option<Object>}
 struct SelectedMilitaryCell { cell: MilitaryCell, coordinates: [f64; 2] }
 impl SelectedMilitaryCell {
     fn tactical_cell(self) -> Option<MilitaryCell> {
-        self.cell.band?;
         MilitaryCell::at(self.coordinates, 1)
     }
 }
@@ -99,7 +98,7 @@ struct Host {
     population_debug:Option<pop_debug_ui::Panel>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
-    military_cell:Option<SelectedMilitaryCell>,
+    military_pick:Option<[f64;2]>,
     battle_terrain:Option<(MilitaryCell,BattlefieldTerrain)>,
     battle_view:Option<battle_view::View>,
 }
@@ -214,7 +213,7 @@ impl Host {
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
-            military_cell:None,battle_terrain:None,battle_view:None})
+            military_pick:None,battle_terrain:None,battle_view:None})
     }
     fn emit(&mut self,request:Request<'_>) {
         #[cfg(windows)]
@@ -525,48 +524,47 @@ impl Host {
         None
     }
 
-    fn military_grid_active(&self)->bool {
-        self.mode==Mode::Military && self.hud.military_grid && self.hud.page==HudPage::Map
-            && self.hud.menu==HudMenu::None && self.camera.mpp<5000. && self.written_world().is_some()
+    fn military_map_visible(&self) -> bool {
+        self.mode == Mode::Military && self.hud.page == HudPage::Map
+            && self.hud.menu == HudMenu::None && self.written_world().is_some()
     }
 
-    fn military_grid_size(&self)->u8 {
-        if self.camera.mpp<180. {5} else if self.camera.mpp<800. {25} else {50}
+    fn military_grid_active(&self) -> bool {
+        self.military_map_visible() && self.hud.military_grid && self.camera.mpp < 5000.
     }
 
-    fn visible_military_selection(&self)->Option<SelectedMilitaryCell> {
-        let size=self.military_grid_size();
-        self.military_cell.filter(|selection| {
-            let visible_size=if selection.cell.band.is_some(){size}else{size.max(25)};
-            selection.cell.size_km==visible_size
-        })
-    }
-
-    fn legacy_military_region(&self)->Option<MilitaryCell> {
-        self.written_world()?.land_battle_region().filter(|region|region.band.is_none())
-    }
-
-    fn map_military_cell(coordinates:[f64;2],size_km:u8,legacy:Option<MilitaryCell>)->Option<MilitaryCell> {
-        if let Some(region)=legacy {
-            if MilitaryCell::legacy_at(coordinates,50)==Some(region) {
-                return MilitaryCell::legacy_at(coordinates,size_km.max(25));
-            }
+    fn military_grid_size(&self) -> u8 {
+        // Keep the 1 km transition at the same grid width in pixels as the 5 km transition.
+        if self.camera.mpp < 36. {
+            1
+        } else if self.camera.mpp < 180. {
+            5
+        } else if self.camera.mpp < 800. {
+            25
+        } else {
+            50
         }
-        MilitaryCell::at(coordinates,size_km)
+    }
+
+    fn visible_military_selection(&self) -> Option<SelectedMilitaryCell> {
+        if !self.military_grid_active() {
+            return None;
+        }
+        let coordinates = self.military_pick?;
+        let cell = MilitaryCell::at(coordinates, self.military_grid_size())?;
+        Some(SelectedMilitaryCell { cell, coordinates })
     }
 
     fn battlefield_wait_message(&self) -> &str {
         self.skin.choose("等待正式战场接口", "Awaiting the game battlefield interface")
     }
 
-    fn show_military_selection(&mut self, selection: SelectedMilitaryCell) {
-        let cell = if selection.cell.size_km == 5 {
-            selection.tactical_cell().unwrap_or(selection.cell)
-        } else {
-            selection.cell
-        };
-        self.feedback = format!("{}  {}", cell.id(), self.battlefield_wait_message());
-        self.dirty = true;
+    fn military_selection_feedback(&self) -> Option<String> {
+        if !self.feedback.is_empty() {
+            return None;
+        }
+        let selection = self.visible_military_selection()?;
+        Some(format!("{}  {}", selection.cell.id(), self.battlefield_wait_message()))
     }
 
     fn suspended_battle(&self) -> Option<MilitaryCell> {
@@ -576,25 +574,44 @@ impl Host {
     }
 
     fn saved_battle_feedback(&self) -> Option<String> {
-        if !self.feedback.is_empty() {
+        use wwo_map_lab::formal_clock::{ClockSnapshot, GameClock, MINUTES_PER_HOUR};
+
+        if !self.military_map_visible() {
             return None;
         }
-        let region = self.suspended_battle()?;
-        let label = self.skin.choose("存档中的交战位于", "Saved battle at");
-        Some(format!("{label} {}  {}", region.id(), self.battlefield_wait_message()))
+        let world = self.written_world()?;
+        let record = world.land_battle_record()?;
+        let (state, clock) = if record.battle.outcome.is_none() {
+            (self.skin.choose("待恢复", "Awaiting resume"), Some(world.clock()))
+        } else {
+            let ended = record.ended_minute.and_then(|minute| GameClock::restore(ClockSnapshot {
+                total_minutes: minute,
+                minute_remainder: minute % MINUTES_PER_HOUR,
+                subminute_millis: record.ended_subminute_millis,
+            }).ok());
+            (self.skin.choose("已结束", "Ended"), ended)
+        };
+        let label = self.skin.choose("存档训练", "Saved exercise");
+        let mut text = format!("{label} #{} · {state} · {}", record.id, record.cell().id());
+        if let Some(clock) = clock {
+            use std::fmt::Write;
+            let date = clock.current_date();
+            let _ = write!(text, " · {}-{:02}-{:02} {:02}:{:02}",
+                date.year, date.month, date.day, date.hour, date.minute);
+        }
+        Some(text)
     }
 
     fn click_military_cell(&mut self,coordinates:[f64;2])->bool {
         if !self.military_grid_active(){return false;}
-        let selection=Self::map_military_cell(coordinates,self.military_grid_size(),self.legacy_military_region())
-            .map(|cell|SelectedMilitaryCell{cell,coordinates});
-        if let Some(selection)=selection {
-            self.military_cell=Some(selection);
+        if MilitaryCell::at(coordinates,self.military_grid_size()).is_some() {
+            self.military_pick=Some(coordinates);
             self.country_click=None;
-            self.show_military_selection(selection);
+            self.feedback.clear();
+            self.dirty=true;
             return true;
         }
-        if self.military_cell.take().is_some(){
+        if self.military_pick.take().is_some(){
             self.feedback.clear();
             self.dirty=true;
         }
@@ -699,13 +716,12 @@ impl Host {
         let land_detail=self.mode==Mode::Geographic && !self.in_lobby();
         view.close_sample=self.renderer.as_mut().unwrap().update_close_terrain(&self.camera,self.size,land_detail,now);
         let coord=self.camera.vector(self.cursor,self.size).map(camera::geographic);
-        if self.military_grid_active(){
-            let size=self.military_grid_size();
-            let legacy=self.legacy_military_region();
+        let military_grid_km=self.military_grid_active().then(||self.military_grid_size());
+        if let Some(size)=military_grid_km {
             let on_map=self.cursor.into_iter().zip(self.size).all(|(pixel,limit)|pixel>=0.&&pixel<f64::from(limit))
                 && !self.is_panel(self.cursor) && self.population_debug.is_none() && self.drag.is_none();
-            let hover=coord.filter(|_|on_map).and_then(|point|Self::map_military_cell(point,size,legacy));
-            view.set_military_grid(size,self.visible_military_selection().map(|selection|selection.cell),hover,legacy);
+            let hover=coord.filter(|_|on_map).and_then(|point|MilitaryCell::at(point,size));
+            view.set_military_grid(size,self.visible_military_selection().map(|selection|selection.cell),hover,None);
         }
         view.map_style[0]=self.player_polity().map_or(0.,|i|(i+1) as f32);
         if let Some(Object::Polity(i))=self.selected{view.selection[0]=(i+1) as f32;}
@@ -772,6 +788,12 @@ impl Host {
         let written_world = self.config.native.as_ref().and_then(native_start::NativeSession::active_world);
         #[cfg(not(windows))]
         let written_world = None;
+        let selected_admin_market = match self.selected {
+            Some(object @ Object::Administration(index)) if self.details && fixed_administrative
+                && self.mode == Mode::Economic && ui::can_read_object(&self.world, written_world, object) =>
+                self.administrative_market_details(&self.world.admin[index]),
+            _ => Vec::new(),
+        };
         let loading=self.loading();
         let transport_world=written_world.filter(|_|!loading&&!self.in_lobby()&&!self.hud.menu.modal());
         let planning_transport = self.planning_transport();
@@ -791,15 +813,17 @@ impl Host {
             self.transport_selection.as_ref().filter(|_|show_transport_detail))
         {
             let minute=world.clock().snapshot().total_minutes;
-            if self.transport_detail.as_ref().is_none_or(|(previous,_)|*previous!=minute) {
+            if self.transport_detail.as_ref().is_none_or(|(previous,detail)|*previous!=minute || !detail.is_current(world)) {
                 let context=transport_ui::Context{skin:&self.skin,world,map:&self.world,mode:self.mode,date:&date,scene,debug:self.debug};
                 self.transport_detail=transport_ui::Detail::build(&context,selected).map(|detail|(minute,detail));
             }
         }
-        let battle_feedback = self.saved_battle_feedback();
-        let feedback = battle_feedback.as_deref().unwrap_or(self.feedback.as_str());
+        let military_feedback = self.military_selection_feedback();
+        let feedback = military_feedback.as_deref().unwrap_or(self.feedback.as_str());
+        let saved_battle_feedback = self.saved_battle_feedback();
         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,session:self.state.session.as_ref(),date:self.state.date,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
+            military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
             written_world, modern_terrain:view.map_style[1]>0.,
             surveyed_terrain:view.close_sample[0]>0. && view.close_sample[2]>0.5,
             sea_relation_visible: transport_world.is_some() && self.transport_scene.as_ref()
@@ -823,6 +847,7 @@ impl Host {
                     self.world.admin[index].admin_id.and_then(|id| self.state.administration(id)),
                 _ => None,
             },
+            selected_admin_market: &selected_admin_market,
             details:self.details,country:self.country,
             search:self.search.as_deref(),search_results:&search,econ_label:&econ_label,econ_legend:&econ_legend,
             resources:self.resources_available().then_some(&self.resources),year:self.state.date.year,
@@ -937,7 +962,7 @@ impl Host {
         renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
         let palette_version=(self.state.date,self.state.administration_revision);
         if self.last_palette!=Some(palette_version) {
-            renderer.set_politics(&self.state.palette(&self.world,&date,&self.visuals,&self.employment),&self.visuals.uniforms(&date));self.last_palette=Some(palette_version);
+            renderer.set_politics(self.state.palette(&self.world,&date,&self.visuals,&self.employment),&self.visuals.uniforms(&date));self.last_palette=Some(palette_version);
         }
         let player_capture=self.screenshot.is_some();
         let capture=self.screenshot.as_ref().or_else(||self.trial.captures.front().map(|request|&request.png))
