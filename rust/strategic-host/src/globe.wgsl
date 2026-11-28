@@ -1286,11 +1286,15 @@ fn road_pixel(distance: f32, radius: f32, footprint: f32) -> f32 {
     return near-far;
 }
 
-fn road_source_weight(point: vec2f, source: u32, feather: f32) -> f32 {
+fn road_source_edge(point: vec2f, source: u32) -> f32 {
     let low=vec2f(bitcast<f32>(city_water[source+6u]),bitcast<f32>(city_water[source+7u]));
     let high=vec2f(bitcast<f32>(city_water[source+8u]),bitcast<f32>(city_water[source+9u]));
     let edge=min(point-low,high-point);
-    return smoothstep(0.,feather,min(edge.x,edge.y));
+    return min(edge.x,edge.y);
+}
+
+fn road_source_weight(point: vec2f, source: u32, feather: f32) -> f32 {
+    return smoothstep(0.,feather,road_source_edge(point,source));
 }
 
 fn road_raster_fraction(ll: vec2f) -> f32 {
@@ -1301,7 +1305,10 @@ fn road_raster_fraction(ll: vec2f) -> f32 {
     var surveyed=0.;
     for (var i=0u;i<city_water[sources];i++) {
         let source=road_source_row(sources,i);
-        surveyed=max(surveyed,road_source_weight(road_source_point(ll,source),source,feather));
+        let edge=road_source_edge(road_source_point(ll,source),source);
+        // The bounds include an outer feather and the index is sparse at its edge.
+        // Keep raster roads across that edge. Vector road ink blends above them.
+        surveyed=max(surveyed,smoothstep(2.*feather,3.*feather,edge));
     }
     return 1.-surveyed;
 }

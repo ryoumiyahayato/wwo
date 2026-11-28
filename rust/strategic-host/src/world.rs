@@ -451,11 +451,6 @@ impl PoliticalIds {
     }
 }
 impl Pixels {
-    #[cfg(test)]
-    pub fn read(root:&Path,tile:&Tile)->io::Result<Self> {
-        Self::read_version(root,tile,None,true)
-    }
-
     pub fn read_version(root:&Path,tile:&Tile,signature:Option<&[u8;8]>,cover:bool)->io::Result<Self> {
         let pack=Pack::open_version(&root.join(&tile.path),signature)?;
         let len=(tile.size[0]*tile.size[1]) as usize;
@@ -696,7 +691,7 @@ impl Index {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/rust-map/historical_map_display.rs"]
+#[path = "world/historical_map_display.rs"]
 mod tests;
 
 #[cfg(test)]
