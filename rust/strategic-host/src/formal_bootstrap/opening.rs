@@ -129,6 +129,7 @@ impl WorldBootstrap {
             .map(|version| (version, std::sync::OnceLock::new()))
             .collect();
         Ok(Self {
+            administrative_opening: Arc::default(),
             world: Arc::new(world),
             population_assets,
             archived_population_worlds,
@@ -291,6 +292,9 @@ impl WorldBootstrap {
         let mut macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
         if fixed_market_supply { macro_economy.use_opening_supply(market_seed); }
         Ok(InitialWorld {
+            administrative_opening: Arc::clone(&self.administrative_opening),
+            administrative_state: Arc::clone(&self.administrative_opening.initial),
+            administrative_markets: BTreeMap::new(),
             organization_directory: Arc::clone(&self.organization_directory),
             organization_members: OrganizationMembers::default(),
             activity: OrganizationActivity::default(),

@@ -1,4 +1,5 @@
 use crate::{
+    administrative::{AdminId, AdminStateTable, AdministrativeOpening, MarketStatus},
     formal_character::{self, CharacterOutput},
     formal_clock::{GameClock, MINUTES_PER_DAY, MINUTES_PER_HOUR},
     formal_enterprise::{BreadOffer, EnterpriseOpening, Enterprises},
@@ -20,6 +21,7 @@ mod step;
 mod save;
 mod historical_places;
 mod opening;
+mod administration;
 pub(crate) use save::WorldSnapshot;
 #[cfg(test)]
 use step::day_measurement;
@@ -216,6 +218,7 @@ pub struct OpeningSite {
 }
 
 pub struct WorldBootstrap {
+    administrative_opening: Arc<AdministrativeOpening>,
     organization_directory: Arc<OrganizationDirectory>,
     world: Arc<WorldSources>,
     population_assets: OpeningAssets,
@@ -263,6 +266,9 @@ pub struct RegimentalOpeningStation {
 }
 
 pub struct InitialWorld {
+    administrative_opening: Arc<AdministrativeOpening>,
+    administrative_state: Arc<AdminStateTable>,
+    administrative_markets: BTreeMap<AdminId, MarketStatus>,
     organization_directory: Arc<OrganizationDirectory>,
     organization_members: OrganizationMembers,
     activity: OrganizationActivity,

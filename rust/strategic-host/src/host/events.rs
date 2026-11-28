@@ -302,10 +302,9 @@ impl Host {
             });
         }
         let city_path=data.join("city-models");
-        if city_path.join("catalogue.json").is_file() || self.city_models.is_some() {
-            report("城市分片",crate::city_models::Catalogue::reload(city_path,self.city_models.as_ref(),&self.camera,self.size,
-                self.city_elevation.clone())
-                .map(|candidate|{self.city_models=Some(candidate);true}));
+        let city_available=city_path.join("catalogue.json").is_file() || self.city_models.is_some();
+        if city_available && !self.city_reloading {
+            report("城市分片",self.reload_city_catalogue(city_path).map(|()|false));
         }
         self.resource_warnings.retain(|warning|!warning.starts_with("Reload · "));
         if !failures.is_empty() {
@@ -313,10 +312,31 @@ impl Host {
             #[cfg(windows)] crate::desktop_start::write_runtime_log(&self.resource_warnings.join("\n"));
         }
         let status=if !failures.is_empty(){format!("热加载失败 · {} · F10",failures[0].lines().next().unwrap_or(""))}
+            else if messages.is_empty() && self.city_reloading {"城市分片正在后台热加载".into()}
             else if messages.is_empty(){"没有可热加载的资源".into()}
             else {format!("已热加载 · {}",messages.join("、"))};
         self.screenshot_status=Some((Instant::now(),status));
         self.dirty=true;
+    }
+
+    fn reload_city_catalogue(&mut self, root: std::path::PathBuf) -> io::Result<()> {
+        use crate::city_models::{Catalogue, CPU_PAGE_BUDGET};
+        let (revision, capacity) = self.city_models.as_mut()
+            .map_or(Ok((1, CPU_PAGE_BUDGET)), Catalogue::reserve_reload)?;
+        let camera = self.camera.clone();
+        let size = self.size;
+        let elevation = self.city_elevation.clone();
+        let events = self.events.clone();
+        let spawn = std::thread::Builder::new().name("WWO city catalogue".into()).spawn(move || {
+            let result = Catalogue::reload(root, revision, &camera, size, elevation, capacity);
+            let _ = events.send_event(HostEvent::CityCatalogue(result));
+        });
+        if let Err(error) = spawn {
+            if let Some(catalogue) = &mut self.city_models { catalogue.resume(); }
+            return Err(error);
+        }
+        self.city_reloading = true;
+        Ok(())
     }
 
     pub(super) fn world_view_changed(&mut self, had_session:bool, loaded:bool, now:Instant) {
@@ -579,6 +599,33 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
                 return;
             }
+            HostEvent::CityPlanGeometry(revision,mesh_revision,result)=>{
+                if let Some(catalogue)=&mut self.city_models {
+                    if let Err(error)=catalogue.plan_geometry_ready(revision,mesh_revision,result) {
+                        if self.resource_warnings.len()<24 { self.resource_warnings.push(error.to_string()); }
+                    }
+                    self.dirty=true;
+                }
+                return;
+            }
+            HostEvent::CityCatalogue(result)=>{
+                self.city_reloading=false;
+                let status=match result {
+                    Ok(catalogue)=>{
+                        self.city_models=Some(catalogue);
+                        "已热加载 · 城市分片".into()
+                    }
+                    Err(error)=>{
+                        if let Some(catalogue)=&mut self.city_models { catalogue.resume(); }
+                        self.resource_warnings.push(format!("Reload · 城市分片 · {error}"));
+                        #[cfg(windows)] crate::desktop_start::write_runtime_log(&self.resource_warnings.join("\n"));
+                        format!("城市分片热加载失败 · {error} · F10")
+                    }
+                };
+                self.screenshot_status=Some((Instant::now(),status));
+                self.dirty=true;
+                return;
+            }
             HostEvent::TerrainRegional(key,result)=>{
                 if let Some(renderer)=&mut self.renderer {
                     if let Err(error)=renderer.terrain_regional_ready(key,result) {
@@ -833,6 +880,8 @@ impl ApplicationHandler<HostEvent> for Host {
     }
     fn about_to_wait(&mut self,event_loop:&ActiveEventLoop) {
         let now=Instant::now();self.poll(event_loop,now);
+        if let Some(catalogue)=&mut self.city_models { catalogue.maintain(now); }
+        let city_uploading=self.renderer.as_mut().is_some_and(|renderer|renderer.maintain_city_gpu(now));
         self.animate_opening(now);
         if self.hud.menu!=HudMenu::None {self.hud.clock_drag=None;}
         if let Some(s)=self.state.session.as_ref(){self.hud.mechanical.update(now,formal_ui::clock_index(Some(s)),s.clock_ack,self.hud.clock_drag,if s.paused{0}else{s.speed});}
@@ -856,7 +905,7 @@ impl ApplicationHandler<HostEvent> for Host {
         let transitioning = self.loading_fade.is_some_and(|t| t.elapsed() < Duration::from_millis(320))
             || self.opening_transition_active();
         if let Some(window)=&self.window {
-            let periodic=(animated||transitioning||fading)&&now.saturating_duration_since(self.last_present)>=Duration::from_millis(if fading||transitioning{16}else{100});
+            let periodic=(animated||transitioning||fading||city_uploading)&&now.saturating_duration_since(self.last_present)>=Duration::from_millis(if fading||transitioning||city_uploading{16}else{100});
             // The FIFO swap chain paces foreground play at the display refresh rate.
             let foreground_play = self.state.session.as_ref().is_some_and(|session| !session.paused)
                 && !self.config.background && window.has_focus()
@@ -872,7 +921,7 @@ impl ApplicationHandler<HostEvent> for Host {
         let opening_animation = self.in_lobby() && !self.hud.reduce_opening_motion
             && (self.opening_nav.shift.is_some() || self.lobby_page == lobby::Page::Cloud
                 || self.lobby_page == lobby::Page::Prologue && self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && draft.changed.elapsed() < crate::prologue_ui::CHAPTER_FADE));
-        let fast=opening_animation||self.focus.is_some()||self.animate||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading;
+        let fast=opening_animation||self.focus.is_some()||self.animate||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||city_uploading;
         let frame=now+Duration::from_millis(if fast||transitioning{16}else if animated{50}else if self.state.session.as_ref().is_some_and(|s|!s.paused){50}else{120});
         let frame=if self.config.terrain_review && self.dirty {frame.min(self.last_present+Duration::from_millis(33))} else {frame};
         event_loop.set_control_flow(ControlFlow::WaitUntil(self.country_click.as_ref().map_or(frame,|click|frame.min(click.deadline))));

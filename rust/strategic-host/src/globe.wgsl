@@ -132,10 +132,33 @@ fn raw(uv: vec2f) -> vec4f {
     return textureSampleLevel(terrain_data,linear,uv,0.);
 }
 fn height(p: vec4f) -> f32 { return p.r*255.+p.g*65280.-32768.; }
+fn political_dimensions(fixed: bool) -> vec2i {
+    let dimensions=vec2i(textureDimensions(owners));
+    if tile.administration.x!=3u {return dimensions;}
+    return vec2i(dimensions.x,i32(tile.administration.y))*select(1,4,fixed);
+}
 fn ids(p: vec2i, size: vec2i) -> vec4u {
     var x=clamp(p.x,0,size.x-1);
     if tile.options.w>.5 {x=((p.x%size.x)+size.x)%size.x;}
-    return textureLoad(owners,vec2i(x,clamp(p.y,0,size.y-1)),0);
+    let at=vec2i(x,clamp(p.y,0,size.y-1));
+    if tile.administration.x!=3u {return textureLoad(owners,at,0);}
+    let physical=textureDimensions(owners);
+    let refined=u32(size.x)!=physical.x;
+    let coarse=textureLoad(owners,select(at,at/4,refined),0);
+    var fixed=coarse.y;
+    if refined {
+        let pointer=coarse.z|(coarse.w<<16u);
+        let base_height=tile.administration.y;
+        let capacity=(physical.y-base_height)*physical.x/4u;
+        if pointer>0u && pointer<=capacity {
+            let texel=(pointer-1u)*4u+u32(at.y%4);
+            let subcells=textureLoad(owners,vec2i(i32(texel%physical.x),i32(base_height+texel/physical.x)),0);
+            fixed=subcells[u32(at.x%4)];
+        } else if pointer>capacity {
+            fixed=0u;
+        }
+    }
+    return vec4u(coarse.x&255u,coarse.x>>8u,fixed,0u);
 }
 fn historical_admin_id(pixel:vec4u) -> u32 {
     return select(pixel.y,0u,tile.administration.x==1u);
@@ -143,7 +166,7 @@ fn historical_admin_id(pixel:vec4u) -> u32 {
 fn fixed_admin_id(pixel:vec4u) -> u32 {
     switch tile.administration.x {
         case 1u: {return pixel.y;}
-        case 2u: {return pixel.z;}
+        case 2u, 3u: {return pixel.z;}
         default: {return 0u;}
     }
 }
@@ -949,13 +972,14 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, area:u32
     color=mix(color,solar_ground(color,normal_view),lighting);
     let lit_terrain=color;
     if view.settings.y>.5 && view.settings.y<2.5 {
-        let dims_id=vec2i(textureDimensions(owners));
+        let dims_id=political_dimensions(view.administration.x!=0u);
         let at=vec2i(floor(uv*vec2f(dims_id)));
         let id=ids(at,dims_id);
         if view.administration.x!=0u {
             if view.settings.z>.5 {
+                let spacing=metres/vec2f(dims_id);
                 color=admin_color(color,ll,at,dims_id,fixed_admin_id(id),base_mpp,regional,
-                    relief_light,clamp(base_mpp/max(dx,dy),.035,1.));
+                    relief_light,clamp(base_mpp/max(spacing.x,spacing.y),.035,1.));
             }
         } else {
             let index=(u32(view.settings.y)-1u)*256u+id.x;
@@ -1022,10 +1046,10 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, area:u32
         color=mix(color,vec3f(.69,.67,.59),bridges*data.b*.82);
     }
     if view.settings.z>.5 && view.selection.z>0. {
-        let dims=vec2i(textureDimensions(owners));
+        let fixed=view.administration.z!=0u;
+        let dims=political_dimensions(fixed);
         let at=vec2i(floor(uv*vec2f(dims)));
         let pixel=ids(at,dims);
-        let fixed=view.administration.z!=0u;
         let id=select(historical_admin_id(pixel),fixed_admin_id(pixel),fixed);
         if id==u32(view.selection.z) && (fixed || pixel.x==view.administration.y) {
             let x=ids(at+vec2i(1,0),dims);

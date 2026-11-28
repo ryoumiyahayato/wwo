@@ -33,6 +33,8 @@ pub(crate) enum HostEvent {
     Model(u64,landmarks::ModelKey, io::Result<landmarks::ModelMesh>),
     CityTile(u64,usize,io::Result<crate::city_models::CityPage>),
     CityPlan(u64,usize,io::Result<crate::city_plan::Plan>),
+    CityPlanGeometry(u64,u64,io::Result<crate::overlay::Mesh>),
+    CityCatalogue(io::Result<crate::city_models::Catalogue>),
 }
 
 const CACHE_BUDGET:usize=112*1024*1024;
@@ -67,6 +69,7 @@ struct Host {
     events:winit::event_loop::EventLoopProxy<HostEvent>,
     landmarks:Option<landmarks::Landmarks>,
     city_models:Option<crate::city_models::Catalogue>,
+    city_reloading:bool,
     city_elevation:Option<terrain::SharedElevation>,
     transport_scene:Option<transport_scene::TransportScene>,
     transport_selection:Option<transport_ui::ObjectId>,
@@ -82,7 +85,7 @@ struct Host {
     search:Option<String>,history:Vec<Pose>,focus:Option<Focus>,site:usize,
     hits:Vec<Hit>,shown_markers:HashSet<usize>,cursor:[f64;2],drag:Option<Drag>,velocity:[f64;2],moved_at:Instant,
     animate:bool,next_date:Instant,feedback:String,dirty:bool,
-    last_input_check:Instant,version:Option<SystemTime>,last_palette:Option<Date>,
+    last_input_check:Instant,version:Option<SystemTime>,last_palette:Option<(Date,u64)>,
     atlas:overlay::Atlas,started:Instant,trial:Trial,
     hud:Hud,skin:Skin,exit_requested:bool,
     prologue: Option<prologue_ui::Draft>,
@@ -196,7 +199,7 @@ impl Host {
         let observation_id=config.observe.as_ref().filter(|_|!config.terrain_review).and_then(|path|timeline::read::<Observation>(path,128*1024).ok())
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
-        Ok(Self {natural,events:events.create_proxy(),landmarks,city_models,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+        Ok(Self {natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),
             size:VIEW_SIZE,mode,theme:false,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
@@ -669,7 +672,13 @@ impl Host {
     }
     fn draw(&mut self)->io::Result<()> {
         let now=Instant::now();
-        if self.battle_view.is_some() {return self.draw_battle(now);}
+        if self.battle_view.is_some() {
+            if let Some(catalogue)=&mut self.city_models {
+                catalogue.idle_pages();
+                catalogue.idle_plans();
+            }
+            return self.draw_battle(now);
+        }
         self.refresh_tiles(now);
         let date=self.state.date.to_string();
         let mut view=View::new(&self.camera,self.size);
@@ -858,6 +867,10 @@ impl Host {
         }).collect();
         let geographic_detail=self.mode==Mode::Geographic;
         let show_city_plan=!loading&&!self.in_lobby();
+        if let Some(catalogue)=&mut self.city_models {
+            if !show_city_plan { catalogue.idle_plans(); }
+            if !show_city_plan || !geographic_detail || self.landmarks.is_none() { catalogue.idle_pages(); }
+        }
         let mut models=if loading||self.in_lobby() {Vec::new()} else if let Some(landmarks)=&self.landmarks {
             let mut models=Vec::new();
             if let Some(catalogue)=self.city_models.as_mut().filter(|_|geographic_detail) {
@@ -902,8 +915,9 @@ impl Host {
         view.set_terrain_exact(renderer.terrain_exact());
         let landscape_enabled=!loading&&(!self.config.managed||self.state.session.is_some());
         renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
-        if self.last_palette!=Some(self.state.date) {
-            renderer.set_politics(&self.state.palette(&self.world,&date,&self.visuals,&self.employment),&self.visuals.uniforms(&date));self.last_palette=Some(self.state.date);
+        let palette_version=(self.state.date,self.state.administration_revision);
+        if self.last_palette!=Some(palette_version) {
+            renderer.set_politics(&self.state.palette(&self.world,&date,&self.visuals,&self.employment),&self.visuals.uniforms(&date));self.last_palette=Some(palette_version);
         }
         let player_capture=self.screenshot.is_some();
         let capture=self.screenshot.as_ref().or_else(||self.trial.captures.first())

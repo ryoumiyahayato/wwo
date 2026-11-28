@@ -1,7 +1,7 @@
-use serde::Deserialize;
-use std::{io, num::NonZeroU16};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, fs, io, num::NonZeroU16, path::Path, sync::Arc};
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(transparent)]
 pub struct AdminId(NonZeroU16);
 
@@ -15,7 +15,7 @@ impl AdminId {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AdminState {
     pub legal_polity_id: Option<String>,
@@ -25,7 +25,7 @@ pub struct AdminState {
     pub commodity: CommodityState,
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Occupation {
     #[default]
@@ -34,7 +34,7 @@ pub enum Occupation {
     Occupied,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "status", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CommodityState {
     #[default]
@@ -51,7 +51,7 @@ pub enum CommodityState {
     },
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct AdminStateRecord {
     pub admin_id: AdminId,
@@ -63,6 +63,78 @@ pub struct AdminStateRecord {
 pub struct AdminStateTable {
     rows: Vec<Option<AdminState>>,
     commodity_id: Option<String>,
+}
+
+#[derive(Default)]
+pub(crate) struct AdministrativeOpening {
+    regions: BTreeMap<AdminId, String>,
+    pub(crate) places: BTreeMap<String, AdminId>,
+    pub(crate) initial: Arc<AdminStateTable>,
+}
+
+#[derive(PartialEq)]
+pub(crate) struct MarketStatus {
+    pub(crate) market_id: String,
+    pub(crate) commodity: CommodityState,
+}
+
+impl AdministrativeOpening {
+    pub(crate) fn open(path: &Path) -> io::Result<Self> {
+        #[derive(Deserialize)]
+        struct Region {
+            id: String,
+            admin_id: Option<AdminId>,
+        }
+
+        #[derive(Deserialize)]
+        struct Asset {
+            admin: Vec<Region>,
+            #[serde(default)]
+            admin_id_registry: BTreeMap<String, AdminId>,
+            #[serde(default)]
+            admin_state: Vec<AdminStateRecord>,
+            #[serde(default)]
+            administrative_places: BTreeMap<String, AdminId>,
+        }
+
+        let file: Asset = serde_json::from_slice(&fs::read(path)?)?;
+        let mut regions = BTreeMap::new();
+        for (name, id) in file.admin_id_registry {
+            if regions.insert(id, name).is_some() { return Err(invalid_state(id)); }
+        }
+        let mut active = BTreeMap::new();
+        for row in file.admin {
+            let Some(id) = row.admin_id else { continue; };
+            if regions.entry(id).or_insert_with(|| row.id.clone()).as_str() != row.id.as_str()
+                || active.insert(id, row.id).is_some()
+            { return Err(invalid_state(id)); }
+        }
+        if let Some(id) = file.administrative_places.values().find(|id| !active.contains_key(*id)) {
+            return Err(invalid_state(*id));
+        }
+        let size = regions.last_key_value().map_or(0, |(id, _)| id.index() + 1);
+        let initial = AdminStateTable::from_records(file.admin_state, size,
+            |id, region| active.get(&id).is_some_and(|name| name == region))?;
+        Ok(Self { regions, places: file.administrative_places, initial: Arc::new(initial) })
+    }
+
+    pub(crate) fn merge(&self, current: &AdminStateTable, records: Vec<AdminStateRecord>) -> io::Result<AdminStateTable> {
+        let size = self.regions.last_key_value().map_or(0, |(id, _)| id.index() + 1);
+        let mut pending = AdminStateTable::from_records(records, size,
+            |id, region| self.regions.get(&id).is_some_and(|name| name == region))?;
+        let records = self.regions.iter().filter_map(|(&id, region_id)| {
+            let state = pending.rows.get_mut(id.index()).and_then(Option::take)
+                .or_else(|| current.get(id).cloned())?;
+            Some(AdminStateRecord { admin_id: id, region_id: region_id.clone(), state })
+        }).collect();
+        AdminStateTable::from_records(records, size, |_, _| true)
+    }
+
+    pub(crate) fn records(&self, table: &AdminStateTable) -> Vec<AdminStateRecord> {
+        self.regions.iter().filter_map(|(&id, region_id)| Some(AdminStateRecord {
+            admin_id: id, region_id: region_id.clone(), state: table.get(id)?.clone(),
+        })).collect()
+    }
 }
 
 impl AdminStateTable {
@@ -104,6 +176,22 @@ impl AdminStateTable {
 
     pub fn commodity_id(&self) -> Option<&str> {
         self.commodity_id.as_deref()
+    }
+
+    pub fn is_empty(&self) -> bool { self.rows.is_empty() }
+
+    pub(crate) fn update_markets(&mut self, commodity: Option<&str>, markets: &BTreeMap<AdminId, MarketStatus>) {
+        self.commodity_id = commodity.map(str::to_owned);
+        for (index, state) in self.rows.iter_mut().enumerate() {
+            let Some(state) = state else { continue; };
+            let market = AdminId::from_pixel(index as u16).and_then(|id| markets.get(&id));
+            if let Some(market) = market {
+                state.market_id = Some(market.market_id.clone());
+            }
+            state.commodity = market.map(|market| market.commodity.clone()).unwrap_or_else(|| {
+                commodity.map_or(CommodityState::Unselected, |id| CommodityState::NoCoverage { commodity_id: id.to_owned() })
+            });
+        }
     }
 }
 
@@ -153,7 +241,6 @@ fn invalid_state(id: AdminId) -> io::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::{AdministrativeIdDomain, AdministrativePixel, PoliticalIds};
 
     #[test]
     fn fixed_admin_state_uses_full_ids_and_rejects_invalid_rows() {
@@ -178,28 +265,4 @@ mod tests {
         assert!(build(vec![record(AdminId::from_pixel(256).unwrap(), "test_area")]).is_err());
     }
 
-    #[test]
-    fn fixed_admin_raster_reads_full_width_and_keeps_legacy_ids_separate() {
-        let fixed = PoliticalIds {
-            bytes: vec![7, 0, 1, 1, 0, 0, 0, 0],
-            admin_domain: AdministrativeIdDomain::FixedLevel2,
-        };
-        let legacy = PoliticalIds {
-            bytes: vec![7, 0, 1, 0],
-            admin_domain: AdministrativeIdDomain::HistoricalDisplay,
-        };
-        let mixed = PoliticalIds {
-            bytes: vec![7, 0, 1, 0, 1, 1, 0, 0],
-            admin_domain: AdministrativeIdDomain::HistoricalAndFixed,
-        };
-        let id = AdminId::from_pixel(257).unwrap();
-        assert_eq!(fixed.at(0), (Some(6), AdministrativePixel::FixedLevel2(id)));
-        assert_eq!(fixed.at(1), (None, AdministrativePixel::Unmapped));
-        assert_eq!(mixed.at(0), fixed.at(0));
-        assert_eq!(mixed.historical_at(0), legacy.at(0).1);
-        assert_eq!(
-            legacy.at(0),
-            (Some(6), AdministrativePixel::HistoricalDisplay(0))
-        );
-    }
 }

@@ -14,6 +14,8 @@ use crate::{
 #[serde(deny_unknown_fields)]
 pub(crate) struct WorldSnapshot {
     #[serde(default)]
+    admin_state: Vec<crate::administrative::AdminStateRecord>,
+    #[serde(default)]
     organization_members: Option<OrganizationMembers>,
     #[serde(default)]
     activity: OrganizationActivity,
@@ -80,7 +82,7 @@ enum NativePopulation {
 
 impl InitialWorld {
     pub(crate) fn snapshot(&self) -> Value {
-        serde_json::json!({
+        let mut snapshot = serde_json::json!({
             "opening": self.player().opening_source_id,
             "opening_place": self.player().place_id,
             "organization_members": self.organization_members,
@@ -110,7 +112,11 @@ impl InitialWorld {
             "freight": self.freight,
             "land_battle": self.land_battle,
             "land_battle_history": self.land_battle_history,
-        })
+        });
+        if !self.administrative_state.is_empty() {
+            snapshot["admin_state"] = serde_json::json!(self.administrative_opening.records(&self.administrative_state));
+        }
+        snapshot
     }
 }
 
@@ -121,6 +127,7 @@ impl WorldBootstrap {
             NativePopulation::Legacy(_) => None,
         };
         let mut world = self.base_opening_version_at(&saved.opening, saved.opening_place.as_deref(), None, None, version)?;
+        world.commit_administrative_records(saved.admin_state)?;
         if let Some(members) = &saved.organization_members {
             world.restore_organization_jobs(members)?;
         }

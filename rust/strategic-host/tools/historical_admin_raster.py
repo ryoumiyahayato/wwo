@@ -11,7 +11,7 @@ from rasterio.features import rasterize
 from rasterio.transform import from_bounds
 from shapely import make_valid, union_all
 from shapely.affinity import translate
-from shapely.geometry import Polygon, box, shape
+from shapely.geometry import Point, Polygon, box, shape
 from shapely.strtree import STRtree
 
 
@@ -19,6 +19,8 @@ DATE = "1900-03-12"
 LAND_WINDOW = box(-180, -90, 180, 90)
 POLITICAL_BLOCK = "render/polity"
 MIXED_ENCODING = "u16le_owner_historical_adm2"
+REFINED_ENCODING = "u16le_owner_historical_admin_refined"
+REFINEMENT = 4
 PRIORITY = {
     "political_unit_fallback": 0,
     "modern_level1_fallback": 1,
@@ -297,9 +299,18 @@ class AdministrativeLayer:
         self.world["admin_state"] = sorted(records, key=lambda row: row["admin_id"])
         self.world["admin_id_registry"] = registry
         self.world["administrative_sources"] = self.sources
+        self.world["administrative_places"] = self.place_ids()
 
-    def raster(self, tile):
-        width, height = tile["size"]
+    def place_ids(self):
+        result = {}
+        for place in self.world["places"]:
+            indexes = self.tree.query(Point(*place["coordinates"]), predicate="covered_by")
+            if len(indexes):
+                result[place["id"]] = self.part_tokens[int(indexes.max())]
+        return result
+
+    def raster(self, tile, subdivision=1):
+        width, height = (side * subdivision for side in tile["size"])
         bounds = tile["bounds"]
         indexes = sorted(self.tree.query(box(*bounds), predicate="intersects"))
         if not indexes:
@@ -309,7 +320,32 @@ class AdministrativeLayer:
                          dtype="uint16").astype("<u2", copy=False)
 
 
-def write_tile(source, output, tile, ids, output_signature):
+def refine_overview(previous, ids):
+    """Append exact subcells only where the overview cell has several IDs."""
+    height, width, _ = previous.shape
+    coarse = ids[::REFINEMENT, ::REFINEMENT]
+    changed = np.zeros((height, width), dtype=bool)
+    for dy in range(REFINEMENT):
+        for dx in range(REFINEMENT):
+            changed |= ids[dy::REFINEMENT, dx::REFINEMENT] != coarse
+    y, x = changed.nonzero()
+    extra_rows = (len(y) * REFINEMENT + width - 1) // width
+    if height + extra_rows > 4096:
+        raise ValueError("overview administrative subcells exceed the existing texture limit")
+    packed = np.zeros((height + extra_rows, width, 4), dtype="<u2")
+    packed[:height, :, 0] = previous[:, :, 0].astype("uint16") | (previous[:, :, 1].astype("uint16") << 8)
+    packed[:height, :, 1] = coarse
+    pointer = np.arange(1, len(y) + 1, dtype="uint32")
+    packed[y, x, 2] = pointer & 65535
+    packed[y, x, 3] = pointer >> 16
+    bottom = packed[height:].reshape(-1, REFINEMENT)[:len(y) * REFINEMENT].reshape(-1, REFINEMENT, REFINEMENT)
+    for dy in range(REFINEMENT):
+        for dx in range(REFINEMENT):
+            bottom[:, dy, dx] = ids[y * REFINEMENT + dy, x * REFINEMENT + dx]
+    return packed, extra_rows
+
+
+def write_tile(source, output, tile, administrative, output_signature):
     """Keep existing render blocks and rewrite only the political channel."""
     header_size = struct.unpack("<I", source.read(4))[0]
     header = json.loads(source.read(header_size))
@@ -318,23 +354,35 @@ def write_tile(source, output, tile, ids, output_signature):
     offset, size, metadata = blocks[POLITICAL_BLOCK]
     source.seek(start + offset)
     original = zlib.decompress(source.read(size))
+    width, height = tile["size"]
     if metadata is None:
-        previous = np.frombuffer(original, dtype="u1").reshape(*ids.shape, 2)
+        previous = np.frombuffer(original, dtype="u1").reshape(height, width, 2)
     elif metadata.get("encoding") == MIXED_ENCODING:
-        previous = np.frombuffer(original, dtype="<u2").reshape(*ids.shape, 4)[:, :, :2]
+        previous = np.frombuffer(original, dtype="<u2").reshape(height, width, 4)[:, :, :2]
+    elif metadata.get("encoding") == REFINED_ENCODING:
+        pairs = np.frombuffer(original, dtype="<u2").reshape(-1, width, 4)[:height, :, 0]
+        previous = np.stack((pairs & 255, pairs >> 8), axis=-1)
     else:
         raise ValueError(f"unsupported political channel in {tile['path']}")
-    mixed = np.zeros((*ids.shape, 4), dtype="<u2")
-    mixed[:, :, :2] = previous
-    mixed[:, :, 2] = ids
-    political = zlib.compress(mixed.tobytes(), 3)
+    if tile["level"] == 0:
+        if np.any(previous > 255):
+            raise ValueError("overview historical display needs its original u8 IDs")
+        packed, extra_rows = refine_overview(previous, administrative.raster(tile, REFINEMENT))
+        tile["refined_admin_rows"] = extra_rows
+        encoding = {"encoding": REFINED_ENCODING, "extra_rows": extra_rows}
+    else:
+        packed = np.zeros((height, width, 4), dtype="<u2")
+        packed[:, :, :2] = previous
+        packed[:, :, 2] = administrative.raster(tile)
+        encoding = {"encoding": MIXED_ENCODING}
+    political = zlib.compress(packed, 3)
 
     payloads = []
     position = 0
     for name, (offset, size, metadata) in blocks.items():
         if name == POLITICAL_BLOCK:
             block = political
-            metadata = {"encoding": MIXED_ENCODING}
+            metadata = encoding
         else:
             source.seek(start + offset)
             block = source.read(size)

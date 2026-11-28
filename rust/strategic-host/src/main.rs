@@ -1,5 +1,5 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
-mod administrative;
+use wwo_map_lab::administrative;
 mod mechanical;
 mod build_identity;
 mod camera;

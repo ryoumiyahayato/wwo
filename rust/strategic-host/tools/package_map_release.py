@@ -59,7 +59,7 @@ def package(source, data, administrative_sources=None, registry=None):
                 if signature != LEGACY_SIGNATURE and (administrative is None or signature != TILE_SIGNATURE):
                     raise ValueError(f"expected WWOCM2 in {name}")
                 if administrative is not None and tile["ids"]:
-                    write_tile(original, output, tile, administrative.raster(tile), TILE_SIGNATURE)
+                    write_tile(original, output, tile, administrative, TILE_SIGNATURE)
                     tile["mixed_admin_ids"] = True
                 else:
                     output.write(TILE_SIGNATURE)

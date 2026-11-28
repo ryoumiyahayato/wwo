@@ -50,16 +50,8 @@ struct CityBatch {
     let local=(city_batch.fit*vec4f(position,1.)).xyz;
     var fitted=placement*local+origin.xyz;
     var shading_normal=normal;
-    if any(vec4f(column_x.w,column_y.w,column_z.w,origin.w)>vec4f(0.)) {
-        let corner=clamp(position.xz+0.5,vec2f(0.),vec2f(1.));
-        let front=mix(column_x.w,column_y.w,corner.x);
-        let back=mix(origin.w,column_z.w,corner.x);
-        fitted.y+=mix(front,back,corner.y);
-        let slope=vec2f(mix(column_y.w-column_x.w,column_z.w-origin.w,corner.y),back-front);
-        var adjusted=normal/dimensions;
-        adjusted.x-=adjusted.y*slope.x/dimensions.x;
-        adjusted.z-=adjusted.y*slope.y/dimensions.z;
-        shading_normal=normalize(placement*(adjusted/dimensions));
+    if origin.y>0. {
+        shading_normal=normalize(placement*(normal/(dimensions*dimensions)));
     }
     if city_batch.material.x<=0.5 && position.y<0. {fitted.y=0.;}
     let inverse=city_batch.inverse_size_and_opacity;

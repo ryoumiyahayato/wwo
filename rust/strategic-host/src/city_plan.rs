@@ -9,7 +9,8 @@ use std::{
     fs::File,
     io::{self, Read},
     path::Path,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{atomic::{AtomicU64, Ordering}, Arc},
+    time::Instant,
 };
 use winit::event_loop::EventLoopProxy;
 
@@ -98,13 +99,14 @@ impl PlanSource {
 #[derive(Default)]
 pub(crate) struct Plans {
     sources: Vec<PlanSource>,
-    cache: HashMap<usize, Plan>,
+    cache: HashMap<usize, (Arc<Plan>, Instant)>,
     pending: HashSet<usize>,
     failed: HashSet<usize>,
     wanted: Vec<usize>,
     view: Option<PlanView>,
-    mesh: Mesh,
-    mesh_revision: u64,
+    requested: Option<u64>,
+    building: Option<u64>,
+    mesh: Option<(u64, Mesh)>,
 }
 
 #[derive(PartialEq)]
@@ -141,7 +143,13 @@ impl Plans {
         match result {
             Ok(plan) => {
                 if self.wanted.contains(&index) {
-                    self.cache.insert(index, plan);
+                    let now = Instant::now();
+                    if self.cache.len() == MAX_RESIDENT {
+                        let oldest = self.cache.iter().filter(|(index, _)| !self.wanted.contains(index))
+                            .min_by_key(|(_, (_, used))| *used).map(|(&index, _)| index);
+                        if let Some(oldest) = oldest { self.cache.remove(&oldest); }
+                    }
+                    self.cache.insert(index, (Arc::new(plan), now));
                     self.view = None;
                 }
                 Ok(())
@@ -154,6 +162,42 @@ impl Plans {
                 )))
             }
         }
+    }
+
+    pub(crate) fn geometry_ready(&mut self, revision: u64, mesh: io::Result<Mesh>) -> io::Result<()> {
+        self.building = None;
+        if self.requested == Some(revision) {
+            match mesh {
+                Ok(mesh) => self.mesh = Some((revision, mesh)),
+                Err(error) => {
+                    self.requested = None;
+                    return Err(error);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn idle(&mut self) {
+        self.set_wanted(Vec::new());
+        self.view = None;
+        self.requested = None;
+        self.mesh = None;
+    }
+
+    pub(crate) fn maintain(&mut self, now: Instant) {
+        self.cache.retain(|index, (_, used)| self.wanted.contains(index)
+            || now.saturating_duration_since(*used) < crate::city_models::PAGE_RETENTION);
+    }
+
+    fn set_wanted(&mut self, wanted: Vec<usize>) {
+        let now = Instant::now();
+        for index in &self.wanted {
+            if !wanted.contains(index) {
+                if let Some((_, used)) = self.cache.get_mut(index) { *used = now; }
+            }
+        }
+        self.wanted = wanted;
     }
 
     pub(crate) fn mesh(
@@ -193,33 +237,33 @@ impl Plans {
                 })
                 .collect();
             visible.sort_by(|a, b| a.1.total_cmp(&b.1));
-            self.wanted = visible
+            self.set_wanted(visible
                 .into_iter()
                 .take(MAX_RESIDENT)
                 .map(|(index, _)| index)
-                .collect();
-            self.cache.retain(|index, _| self.wanted.contains(index));
-            self.mesh.vertices.clear();
-            self.mesh.indices.clear();
-            let bounds = view_bounds(camera, size, 2.);
-            for blocks in [true, false] {
-                if !blocks && !roads {
-                    continue;
+                .collect());
+            self.mesh = None;
+            self.requested = self.wanted.iter().any(|index| self.cache.contains_key(index))
+                .then(|| MESH_REVISION.fetch_add(1, Ordering::Relaxed));
+        }
+        if let Some(revision) = self.requested.filter(|_| self.building.is_none() && self.mesh.is_none()) {
+            let plans: Vec<_> = self.wanted.iter().filter_map(|index| self.cache.get(index))
+                .map(|(plan, _)| Arc::clone(plan)).collect();
+            let camera = camera.clone();
+            let proxy = events.clone();
+            self.building = Some(revision);
+            if let Err(error) = std::thread::Builder::new().name("WWO city plan geometry".into()).spawn(move || {
+                let mut mesh = Mesh::default();
+                let bounds = view_bounds(&camera, size, 2.);
+                for blocks in [true, false] {
+                    if !blocks && !roads { continue; }
+                    for plan in &plans {
+                        plan.append(&mut mesh, &camera, size, bounds, geographic, opacity, blocks);
+                    }
                 }
-                for plan in self.wanted.iter().filter_map(|index| self.cache.get(index)) {
-                    plan.append(
-                        &mut self.mesh,
-                        camera,
-                        size,
-                        bounds,
-                        geographic,
-                        opacity,
-                        blocks,
-                    );
-                }
-            }
-            if !self.mesh.indices.is_empty() {
-                self.mesh_revision = MESH_REVISION.fetch_add(1, Ordering::Relaxed);
+                let _ = proxy.send_event(HostEvent::CityPlanGeometry(catalogue_revision, revision, Ok(mesh)));
+            }) {
+                let _ = events.send_event(HostEvent::CityPlanGeometry(catalogue_revision, revision, Err(error)));
             }
         }
         for &index in &self.wanted {
@@ -247,7 +291,7 @@ impl Plans {
                     events.send_event(HostEvent::CityPlan(catalogue_revision, index, Err(error)));
             }
         }
-        (!self.mesh.indices.is_empty()).then_some((self.mesh_revision, &self.mesh))
+        self.mesh.as_ref().filter(|(_, mesh)| !mesh.indices.is_empty()).map(|(revision, mesh)| (*revision, mesh))
     }
 }
 

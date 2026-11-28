@@ -173,14 +173,10 @@ pub(crate) struct FootprintModel {
 }
 
 impl FootprintModel {
-    pub(crate) fn new([east,south]: [f64; 2], heading: f64, dimensions: [f64; 3], foundation: [f32; 4]) -> Self {
+    pub(crate) fn new([east,south]: [f64; 2], heading: f64, dimensions: [f64; 3], foundation: f32) -> Self {
         let dimensions=dimensions.map(|value|value as f32);
-        let mut local_transform=Mat4::from_scale_rotation_translation(Vec3::from_array(dimensions),
-            Quat::from_rotation_y(heading.to_radians() as f32),Vec3::new(east as f32,0.,south as f32)).to_cols_array_2d();
-        // city_vertex reconstructs the affine transform from XYZ and reads the four clearances from W.
-        for (column, clearance) in local_transform.iter_mut().zip(foundation) {
-            column[3] = clearance;
-        }
+        let local_transform=Mat4::from_scale_rotation_translation(Vec3::from_array(dimensions),
+            Quat::from_rotation_y(heading.to_radians() as f32),Vec3::new(east as f32,foundation,south as f32)).to_cols_array_2d();
         Self {local_transform,dimensions}
     }
 }
@@ -218,6 +214,9 @@ impl ModelKey {
     }
     pub fn city_page(revision:u64,index:usize)->Self {
         Self {asset:ModelAsset::CityPage(revision,index),lod:Lod::Far}
+    }
+    pub(crate) fn is_city_page(self) -> bool {
+        matches!(self.asset, ModelAsset::CityPage(..))
     }
     pub(crate) fn city_detail(kit: Option<usize>, role: usize) -> Self {
         let asset = kit.map_or(ModelAsset::City(role+1), |kit| ModelAsset::CityKit(kit,role));

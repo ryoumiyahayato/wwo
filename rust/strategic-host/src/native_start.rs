@@ -109,8 +109,9 @@ impl NativeSession {
         fs::create_dir_all(&save_dir)
             .map_err(|error| io::Error::other(format!("无法创建存档目录 {} · {error}", save_dir.display())))?;
         crate::desktop_start::require_writable_directory(&save_dir)?;
-        let bootstrap = WorldBootstrap::load_from(data)
+        let mut bootstrap = WorldBootstrap::load_from(data)
             .map_err(|error| io::Error::other(format!("无法读取正式世界资料 {} · {error}", data.display())))?;
+        bootstrap.open_administrative_map(&crate::map_release::root(data).join("world.json"))?;
         let mut session = Self {
             bootstrap, world: None, revision: 0, save_dir, preferences, _lock: lock,
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
@@ -131,7 +132,8 @@ impl NativeSession {
         Ok(session)
     }
 
-    fn install(&mut self, world: InitialWorld) {
+    fn install(&mut self, mut world: InitialWorld) {
+        world.refresh_administrative_markets();
         self.world = Some(world);
         self.revision += 1;
         self.control = TimeControl::default();
@@ -245,6 +247,7 @@ impl NativeSession {
             Request::Training { .. } => return Err(io::Error::other("3D 训练仍需从 R68 对照入口启动。")),
             _ => (),
         }
+        if let Some(world) = &mut self.world { world.refresh_administrative_markets(); }
         Ok(())
     }
 
@@ -302,6 +305,7 @@ impl NativeSession {
             self.control.paused = true;
             return Err(error);
         }
+        world.refresh_administrative_markets();
         if let Some(place) = world.player_current_place().filter(|_| was_traveling) {
             self.work_feedback = format!("已抵达{}。", place_label(world, place));
         }
@@ -523,6 +527,7 @@ impl NativeSession {
                 page.location.clear();
                 page.content = "good";
                 page.quote = None;
+                world.select_administrative_commodity(id);
             }
             "location" => {
                 if world.market_opportunities(&page.good).iter().any(|row| row.unit == id && row.place == site) {
@@ -700,6 +705,7 @@ impl NativeSession {
             "departure":self.departure.map_or("", |quit| if quit {"quit"} else {"main_menu"})
         }))?;
         state.date = Date::new(i32::try_from(date.year).map_err(io::Error::other)?, date.month, date.day);
+        state.install_native_administration(world.administration());
         state.lobby = None;
         state.session = Some(session);
         Ok(())
@@ -708,6 +714,7 @@ impl NativeSession {
     pub fn update_after_tick(&self, state: &mut State) -> io::Result<()> {
         let world = self.world.as_ref().unwrap();
         let clock = world.clock();
+        state.install_native_administration(world.administration());
         if let Some(view) = state.session.as_mut() {
             let minute = clock.snapshot().total_minutes as u64;
             if view.total_minutes == minute { return Ok(()); }

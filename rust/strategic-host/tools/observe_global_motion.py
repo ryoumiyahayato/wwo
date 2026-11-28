@@ -126,12 +126,12 @@ def run(args, scratch):
             raise RuntimeError('Could not select a registered birthplace')
         host.ask('key',value='Enter')
         deadline = time.monotonic()+45
-        previous_chapter = None
+        next_chapter_input = time.monotonic()
         while not (state:=status())['session']:
             lobby = state['lobby']
-            if lobby['page'] == 'Prologue' and lobby['prologue_chapter'] != previous_chapter:
-                previous_chapter = lobby['prologue_chapter']
+            if lobby['page'] == 'Prologue' and not lobby['busy'] and time.monotonic() >= next_chapter_input:
                 host.ask('key',value='Enter')
+                next_chapter_input = time.monotonic()+1
             if time.monotonic() >= deadline:
                 raise RuntimeError('Could not enter the normal game world')
         host.ask('key',value='g')

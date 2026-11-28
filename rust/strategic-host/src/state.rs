@@ -1,7 +1,7 @@
 use crate::administrative::{AdminId, AdminState, AdminStateRecord, AdminStateTable, CommodityState, Occupation};
 use crate::{politics::PoliticalVisuals,timeline::{self,Date,Timeline},world::World};
 use serde::{Deserialize,Serialize};
-use std::{collections::BTreeMap,io,path::Path};
+use std::{collections::BTreeMap,io,path::Path,sync::Arc};
 
 const ECON:[[u8;4];5]=[[221,232,188,255],[171,204,155,255],[113,166,131,255],[62,124,105,255],[35,86,84,255]];
 const STRUCTURE:[[u8;4];5]=[[145,164,119,255],[178,126,89,255],[100,143,166,255],[155,128,167,255],[89,100,99,255]];
@@ -50,7 +50,7 @@ struct Snapshot {
     #[serde(default)]
     admin_state: Option<Vec<AdminStateRecord>>,
     #[serde(default)]
-    government_display: BTreeMap<String, String>,
+    government_display: Option<BTreeMap<String, String>>,
 }
 pub struct State {
     pub date: Date,
@@ -58,7 +58,8 @@ pub struct State {
     pub timeline: Option<Timeline>,
     pub session: Option<crate::formal_ui::Session>,
     pub lobby: Option<crate::lobby::Lobby>,
-    admin_state: AdminStateTable,
+    admin_state: Arc<AdminStateTable>,
+    pub administration_revision: u64,
     government_display: BTreeMap<String, String>,
 }
 impl State {
@@ -69,7 +70,8 @@ impl State {
             timeline: None,
             session: None,
             lobby: None,
-            admin_state: world.initial_admin_state.clone(),
+            admin_state: Arc::new(world.initial_admin_state.clone()),
+            administration_revision: 0,
             government_display: BTreeMap::new(),
         }
     }
@@ -87,20 +89,33 @@ impl State {
         }
         if file.session.as_ref().is_some_and(|session|!session.valid()) {return Err(io::Error::other("invalid formal session view"));}
         let polity_ids: std::collections::HashSet<_> = world.polities.iter().map(|polity| polity.map_id()).collect();
-        if file.government_display.iter().any(|(org, polity)| org.trim().is_empty() || !polity_ids.contains(polity)) {
+        if file.government_display.iter().flatten().any(|(org, polity)| org.trim().is_empty() || !polity_ids.contains(polity)) {
             return Err(io::Error::other("invalid government display registration"));
         }
-        let admin_state = match file.admin_state {
-            Some(records) => world.load_admin_state(records)?,
-            None => world.initial_admin_state.clone(),
-        };
+        let admin_state = file.admin_state.map(|records| world.load_admin_state(records)).transpose()?;
         self.date = file.date;
         self.economy = file.economy;
         self.session = file.session;
         self.lobby = file.lobby;
-        self.admin_state = admin_state;
-        self.government_display = file.government_display;
+        if let Some(table) = admin_state {
+            self.admin_state = Arc::new(table);
+            self.administration_revision = self.administration_revision.wrapping_add(1);
+        }
+        if let Some(government) = file.government_display {
+            if self.government_display != government {
+                self.government_display = government;
+                self.administration_revision = self.administration_revision.wrapping_add(1);
+            }
+        }
         Ok(())
+    }
+
+    #[cfg(windows)]
+    pub fn install_native_administration(&mut self, table: &Arc<AdminStateTable>) {
+        if !Arc::ptr_eq(&self.admin_state, table) {
+            self.admin_state = Arc::clone(table);
+            self.administration_revision = self.administration_revision.wrapping_add(1);
+        }
     }
 
     pub fn administration(&self, id: AdminId) -> Option<&AdminState> { self.admin_state.get(id) }

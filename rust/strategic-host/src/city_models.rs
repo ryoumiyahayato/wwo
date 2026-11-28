@@ -9,7 +9,8 @@ use std::{
     io::{self, Read},
     ops::Range,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{atomic::{AtomicBool, Ordering}, Arc},
+    time::{Duration, Instant},
 };
 use winit::event_loop::EventLoopProxy;
 
@@ -20,6 +21,8 @@ pub(crate) const MODULES: usize = city_kit::ROLES.len();
 const MAX_PENDING: usize = 6;
 const RECORD: usize = 18;
 const MAX_BUILDINGS: usize = 12000;
+pub(crate) const CPU_PAGE_BUDGET: usize = (1024 - 32) * 1024 * 1024;
+pub(crate) const PAGE_RETENTION: Duration = Duration::from_secs(2);
 const TILE_APRON_METRES: f64 = 250.;
 const METRES_PER_DEGREE:f64=camera::EARTH*std::f64::consts::PI/180.;
 const BLOCK_METRES:f64=96.;
@@ -51,6 +54,8 @@ struct Tile {
     regional_coverage: bool,
     #[serde(skip)]
     kit: Option<usize>,
+    #[serde(skip)]
+    reservation: usize,
 }
 
 impl Tile {
@@ -63,9 +68,18 @@ impl Tile {
         [(w+e)*0.5,(s+n)*0.5]
     }
 
-    fn load(&self, root: &Path, elevation: Option<&SharedElevation>) -> io::Result<CityPage> {
+    fn load(&self, root: &Path, elevation: Option<&SharedElevation>, cancelled: &AtomicBool) -> io::Result<CityPage> {
+        let check = || {
+            if cancelled.load(Ordering::Relaxed) {
+                Err(io::Error::new(io::ErrorKind::Interrupted, "City page no longer requested"))
+            } else {
+                Ok(())
+            }
+        };
+        check()?;
         let rows = read_tile(File::open(root.join(&self.file))?, self.buildings, self.kit)?;
-        CityPage::pack(rows, self.anchor(), self.kit, elevation)
+        check()?;
+        CityPage::pack(rows, self.anchor(), self.kit, elevation, check)
     }
 }
 
@@ -183,7 +197,7 @@ struct Building {
     heading: f64,
     dimensions: [f64; 3],
     module: usize,
-    foundation: [f32; 4],
+    foundation: f32,
 }
 
 struct Block {
@@ -220,8 +234,15 @@ pub(crate) struct CityDraw {
 }
 
 impl CityPage {
+    fn bytes(&self) -> usize {
+        self.blocks.capacity() * size_of::<Block>()
+            + self.mesh.mesh.vertices.capacity() * size_of::<ModelVertex>()
+            + self.mesh.mesh.indices.capacity() * size_of::<u32>()
+            + self.mesh.instances.iter().map(|rows| rows.capacity() * size_of::<FootprintModel>()).sum::<usize>()
+    }
+
     fn pack(mut rows: Vec<Building>, anchor: [f64; 2], kit: Option<usize>,
-        elevation: Option<&SharedElevation>) -> io::Result<Self>
+        elevation: Option<&SharedElevation>, check: impl Fn() -> io::Result<()>) -> io::Result<Self>
     {
         let paris = kit.is_none() && rows.first().is_some_and(|row| row.module > 2);
         let longitude_metres=METRES_PER_DEGREE*anchor[1].to_radians().cos().max(0.01);
@@ -231,14 +252,15 @@ impl CityPage {
         if let Some(kit) = kit {
             if let Some(elevation) = elevation {
                 let mut sampler = elevation.sampler();
-                for row in &mut rows {
+                for (index, row) in rows.iter_mut().enumerate() {
+                    if index % 64 == 0 { check()?; }
                     row.sample_foundation(longitude_metres, &mut sampler)?;
                 }
             }
             let mut foundations = [0; MODULES];
             for row in &rows {
                 counts[row.module - 1] += 1;
-                foundations[row.module - 1] += usize::from(row.foundation != [0.; 4]);
+                foundations[row.module - 1] += usize::from(row.foundation > 0.);
             }
             let mut vertices = 0;
             let mut indices = 0;
@@ -261,17 +283,17 @@ impl CityPage {
         let mut blocks=Vec::with_capacity(grouped.len());
         let mut instances = counts.map(Vec::with_capacity);
         for buildings in grouped.into_values() {
+            check()?;
             let mut bounds=[180_f64,90.,-180.,-90.];
             let mut apron=0_f64;
             let starts=instances.each_ref().map(|rows|rows.len() as u32);
             for row in buildings {
                 let [lon,lat]=row.anchor();
                 bounds=[bounds[0].min(lon),bounds[1].min(lat),bounds[2].max(lon),bounds[3].max(lat)];
-                let support = row.foundation.into_iter().fold(0., f32::max);
-                apron=apron.max(row.dimensions[0].hypot(row.dimensions[2])*0.5+row.dimensions[1]+f64::from(support));
+                apron=apron.max(row.dimensions[0].hypot(row.dimensions[2])*0.5+row.dimensions[1]+f64::from(row.foundation));
                 if let Some((module, foundation)) = &modules[row.module - 1] {
                     row.place(module, &mut mesh);
-                    if support > 0. {
+                    if row.foundation > 0. {
                         row.place(foundation, &mut mesh);
                     }
                 } else {
@@ -327,47 +349,34 @@ impl Building {
         let [lon, lat] = self.anchor();
         let [width, _, depth] = self.dimensions;
         let (sin, cos) = self.heading.to_radians().sin_cos();
-        let mut heights = [0.; 4];
-        let corners = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
-        for ([x, z], height) in corners.into_iter().zip(&mut heights) {
+        let ground = relief.sample([lon, lat])?;
+        let mut platform = ground;
+        for [x, z] in [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] {
             let east = x * width * cos + z * depth * sin;
             let south = -x * width * sin + z * depth * cos;
-            *height = relief.sample([lon + east / longitude_metres, lat - south / METRES_PER_DEGREE])?;
+            platform = platform.max(relief.sample([lon + east / longitude_metres, lat - south / METRES_PER_DEGREE])?);
         }
-        let platform = heights.into_iter().fold(f64::NEG_INFINITY, f64::max);
-        self.foundation = heights.map(|height| (platform - height) as f32);
+        // The chart is flat. Use the ground at the building anchor as its datum
+        // and keep the floor and roof shape rigid above the projected footing.
+        self.foundation = (platform - ground) as f32;
         Ok(())
     }
 
     fn place(&self, module: &ModelMesh, page: &mut ModelMesh) {
         use glam::{Quat, Vec3};
         let [east, south] = self.offset.map(|value| value as f32);
-        let shift = Vec3::new(east, 0., south);
+        let shift = Vec3::new(east, self.foundation, south);
         let rotation = Quat::from_rotation_y(self.heading.to_radians() as f32);
         let size = Vec3::from_array(self.dimensions.map(|value| value as f32));
         let start = page.vertices.len() as u32;
         page.vertices.extend(module.vertices.iter().map(|vertex| {
-            let [x, y, z] = vertex.position;
-            let mut point = size * Vec3::from_array(vertex.position);
-            let mut normal = Vec3::from_array(vertex.normal) / size;
-            if self.foundation != [0.; 4] {
-                // The oblique world map draws its terrain on a flat chart. The wall's
-                // lower edge stays on that chart while the floor is level in QPK metres.
-                let u = (x + 0.5).clamp(0., 1.);
-                let v = (z + 0.5).clamp(0., 1.);
-                let [front_left, front_right, back_right, back_left] = self.foundation;
-                let front = front_left + (front_right - front_left) * u;
-                let back = back_left + (back_right - back_left) * u;
-                point.y = if y < 0. { 0. } else { point.y + front + (back - front) * v };
-                let front_slope = front_right - front_left;
-                let back_slope = back_right - back_left;
-                let slope_x = front_slope + (back_slope - front_slope) * v;
-                let slope_z = back - front;
-                normal.x -= normal.y * slope_x / size.x;
-                normal.z -= normal.y * slope_z / size.z;
+            let mut point = shift + rotation * (size * Vec3::from_array(vertex.position));
+            let normal = Vec3::from_array(vertex.normal) / size;
+            if vertex.position[1] < 0. {
+                point.y = 0.;
             }
             ModelVertex {
-                position: (shift + rotation * point).to_array(),
+                position: point.to_array(),
                 normal: (rotation * normal).normalize_or_zero().to_array(),
                 color: vertex.color,
             }
@@ -410,17 +419,29 @@ impl Building {
     }
 }
 
+struct CachedPage {
+    page: CityPage,
+    used: Instant,
+}
+
+struct PendingPage {
+    bytes: usize,
+    cancelled: Arc<AtomicBool>,
+}
+
 pub(crate) struct Catalogue {
     root: PathBuf,
     elevation: Option<SharedElevation>,
     tiles: Vec<Tile>,
     index: TileIndex,
     pub(crate) sources: Vec<String>,
-    cache: HashMap<usize, CityPage>,
-    pending: HashSet<usize>,
+    cache: HashMap<usize, CachedPage>,
+    pending: HashMap<usize, PendingPage>,
+    wanted: HashSet<usize>,
     failed: HashSet<usize>,
     plans: Plans,
     revision: u64,
+    reloading: bool,
 }
 
 impl Catalogue {
@@ -435,9 +456,17 @@ impl Catalogue {
         let mut sources = Vec::new();
         let mut files = HashSet::new();
         let mut plans = Vec::new();
+        let mut kit_costs = HashMap::new();
         for city in catalog.cities {
             let kit = city.kit.as_deref().map(|kit| city_kit::index(kit)
                 .ok_or_else(|| io::Error::other(format!("Unknown city kit {kit} for {}", city.name)))).transpose()?;
+            let mesh_per_row = kit.map_or(2 * (36 * size_of::<ModelVertex>() + 54 * size_of::<u32>()), |kit| {
+                *kit_costs.entry(kit).or_insert_with(|| (0..MODULES).map(|role| {
+                    let (shell, foundation) = city_kit::build_parts(kit, role, false);
+                    (shell.vertices.len() + foundation.vertices.len()) * size_of::<ModelVertex>()
+                        + (shell.indices.len() + foundation.indices.len()) * size_of::<u32>()
+                }).max().unwrap_or(0))
+            });
             sources.push(format!("{} · {} {}", city.name, city.source, city.attribution));
             let first = tiles.len();
             for mut tile in city.tiles {
@@ -448,6 +477,9 @@ impl Catalogue {
                     return Err(io::Error::other(format!("Invalid city model tile {}",tile.file)));
                 }
                 tile.kit = kit;
+                // Includes the capped decode window, grouped rows, block ranges and footprint buffers.
+                tile.reservation = 12 * 1024 * 1024 + tile.buildings
+                    * (mesh_per_row + 8 * size_of::<Building>() + size_of::<Block>() + 2 * size_of::<FootprintModel>());
                 tiles.push(tile);
             }
             if let Some(file) = city.plan {
@@ -457,31 +489,76 @@ impl Catalogue {
         }
         if tiles.is_empty() {return Err(io::Error::other("City model catalogue has no tiles"));}
         let index = TileIndex::new(&tiles);
-        Ok(Self { root, elevation, tiles, index, sources, cache:HashMap::new(),pending:HashSet::new(),failed:HashSet::new(),
-            plans:Plans::new(plans)?,revision:0 })
+        Ok(Self { root, elevation, tiles, index, sources, cache:HashMap::new(),pending:HashMap::new(),wanted:HashSet::new(),failed:HashSet::new(),
+            plans:Plans::new(plans)?,revision:0,reloading:false })
     }
 
-    pub(crate) fn reload(root: PathBuf, previous: Option<&Self>, camera:&Camera, size:[u32;2],
-        elevation: Option<SharedElevation>) -> io::Result<Self>
+    pub(crate) fn reload(root: PathBuf, revision: u64, camera:&Camera, size:[u32;2],
+        elevation: Option<SharedElevation>, mut capacity: usize) -> io::Result<Self>
     {
         let mut candidate=Self::open(root, elevation)?;
-        candidate.revision=previous.map_or(1,|current|current.revision+1);
+        candidate.revision=revision;
         if camera.mpp<=MAX_MPP {
+            let cancelled=AtomicBool::new(false);
             for index in candidate.index.visible(&candidate.tiles, camera, size) {
                 let tile=&candidate.tiles[index];
-                let buildings=tile.load(&candidate.root,candidate.elevation.as_ref())
+                if tile.reservation > capacity { continue; }
+                let page=tile.load(&candidate.root,candidate.elevation.as_ref(),&cancelled)
                     .map_err(|error|io::Error::other(format!("{} · {error}",tile.file)))?;
-                candidate.cache.insert(index,buildings);
+                capacity = capacity.saturating_sub(page.bytes());
+                candidate.cache.insert(index,CachedPage { page, used:Instant::now() });
             }
         }
         Ok(candidate)
     }
 
+    pub(crate) fn reserve_reload(&mut self) -> io::Result<(u64, usize)> {
+        if !self.pending.is_empty() {
+            return Err(io::Error::other("City pages are still loading"));
+        }
+        self.reloading = true;
+        Ok((self.revision+1, CPU_PAGE_BUDGET.saturating_sub(self.bytes())))
+    }
+
+    pub(crate) fn resume(&mut self) {
+        self.reloading = false;
+    }
+
+    fn bytes(&self) -> usize {
+        self.cache.values().map(|cached| cached.page.bytes()).sum::<usize>()
+            + self.pending.values().map(|job| job.bytes).sum::<usize>()
+    }
+
+    pub(crate) fn maintain(&mut self, now: Instant) {
+        self.cache.retain(|index, cached| self.wanted.contains(index)
+            || now.saturating_duration_since(cached.used) < PAGE_RETENTION);
+        self.plans.maintain(now);
+    }
+
+    pub(crate) fn idle_pages(&mut self) {
+        self.set_wanted(HashSet::new(), Instant::now());
+    }
+
+    pub(crate) fn idle_plans(&mut self) {
+        self.plans.idle();
+    }
+
+    fn set_wanted(&mut self, wanted: HashSet<usize>, now: Instant) {
+        for index in self.wanted.difference(&wanted) {
+            if let Some(cached) = self.cache.get_mut(index) { cached.used = now; }
+        }
+        self.wanted = wanted;
+        for (index, job) in &self.pending {
+            if !self.wanted.contains(index) { job.cancelled.store(true, Ordering::Relaxed); }
+        }
+    }
+
     pub(crate) fn ready(&mut self, revision: u64, index: usize, result: io::Result<CityPage>) -> io::Result<()> {
         if revision!=self.revision {return Ok(());}
-        self.pending.remove(&index);
+        let Some(job) = self.pending.remove(&index) else { return Ok(()); };
+        if job.cancelled.load(Ordering::Relaxed) || !self.wanted.contains(&index) { return Ok(()); }
         match result {
-            Ok(tile) => { self.cache.insert(index,tile); Ok(()) }
+            Ok(page) => { self.cache.insert(index,CachedPage { page, used:Instant::now() }); Ok(()) }
             Err(error) => {
                 self.failed.insert(index);
                 Err(io::Error::other(format!("City tile {} · {error}",self.tiles[index].file)))
@@ -494,10 +571,16 @@ impl Catalogue {
         self.plans.ready(index, result)
     }
 
+    pub(crate) fn plan_geometry_ready(&mut self, revision: u64, mesh_revision: u64, result: io::Result<Mesh>) -> io::Result<()> {
+        if revision != self.revision { return Ok(()); }
+        self.plans.geometry_ready(mesh_revision, result)
+    }
+
     pub(crate) fn plan_mesh(&mut self, date:&str, camera:&Camera, size:[u32;2], geographic:bool, roads:bool,
         events:&EventLoopProxy<HostEvent>) -> Option<(u64,&Mesh)>
     {
         if camera.mpp >= MAX_MPP || !("1891-01-01".."1915-01-01").contains(&date) {
+            self.idle_plans();
             return None;
         }
         let opacity = (1. - camera::smooth(115., MAX_MPP, camera.mpp)) as f32;
@@ -505,7 +588,7 @@ impl Catalogue {
     }
 
     pub(crate) fn covers(&self, [lon,lat]: [f64;2]) -> bool {
-        self.cache.keys().filter(|&&index| !self.tiles[index].regional_coverage).any(|&index| {
+        self.wanted.iter().filter(|&&index| self.cache.contains_key(&index) && !self.tiles[index].regional_coverage).any(|&index| {
             let [w,s,e,n]=self.tiles[index].bounds;
             (w..=e).contains(&lon) && (s..=n).contains(&lat)
         })
@@ -516,13 +599,13 @@ impl Catalogue {
         footprint_coverage: impl Fn([f64;2]) -> f32) -> Vec<VisibleModel>
     {
         if camera.mpp > MAX_MPP || !("1891-01-01".."1915-01-01").contains(&date) {
+            self.idle_pages();
             return Vec::new();
         }
         let visible = self.index.visible(&self.tiles, camera, size);
-        if self.cache.len() > MAX_RESIDENT {
-            let wanted: HashSet<_> = visible.iter().copied().collect();
-            self.cache.retain(|index,_|wanted.contains(index));
-        }
+        let now = Instant::now();
+        self.set_wanted(visible.iter().copied().collect(), now);
+        let mut bytes = self.bytes();
         let mut models = Vec::new();
         let middle=camera::smooth(8.,COVERAGE_MPP,camera.mpp) as f32;
         let fallback=(1.-camera::smooth(115.,MAX_MPP,camera.mpp)) as f32;
@@ -539,7 +622,9 @@ impl Catalogue {
             };
             if opacity<=0.03 {continue;}
             let detail=details*opacity;
-            if let Some(page) = self.cache.get(&index) {
+            if let Some(cached) = self.cache.get_mut(&index) {
+                cached.used = now;
+                let page = &cached.page;
                 let key=ModelKey::city_page(self.revision,index);
                 let pose=ModelPose{key,anchor,heading:0.,datum:0.,dimensions:[1.;3],bounds:page.mesh_bounds};
                 let Some(mut block_model)=pose.project(None,camera,camera.pitch(),size) else {continue;};
@@ -549,14 +634,25 @@ impl Catalogue {
                 block_model.city_page=Some(CityDraw{geometry:Arc::clone(&page.mesh),preload:camera.mpp<6.,
                     paris:page.paris,kit:page.kit,batches});
                 models.push(block_model);
-            } else if self.pending.len()<MAX_PENDING && !self.failed.contains(&index) && self.pending.insert(index) {
+            } else if !self.reloading && self.pending.len()<MAX_PENDING && !self.failed.contains(&index) && !self.pending.contains_key(&index) {
+                let reservation = tile.reservation;
+                while self.cache.len() + self.pending.len() >= MAX_RESIDENT || bytes + reservation > CPU_PAGE_BUDGET {
+                    let oldest = self.cache.iter().filter(|(index, _)| !self.wanted.contains(*index))
+                        .min_by_key(|(_, cached)| cached.used).map(|(&index, _)| index);
+                    let Some(oldest) = oldest else { break; };
+                    bytes -= self.cache.remove(&oldest).unwrap().page.bytes();
+                }
+                if self.cache.len() + self.pending.len() >= MAX_RESIDENT || bytes + reservation > CPU_PAGE_BUDGET { continue; }
+                let cancelled = Arc::new(AtomicBool::new(false));
+                self.pending.insert(index, PendingPage { bytes:reservation, cancelled:Arc::clone(&cancelled) });
+                bytes += reservation;
                 let root=self.root.clone();
                 let tile=tile.clone();
                 let elevation=self.elevation.clone();
                 let proxy=events.clone();
                 let revision=self.revision;
                 if let Err(error)=std::thread::Builder::new().name("WWO city tile".into()).spawn(move || {
-                    let _=proxy.send_event(HostEvent::CityTile(revision,index,tile.load(&root,elevation.as_ref())));
+                    let _=proxy.send_event(HostEvent::CityTile(revision,index,tile.load(&root,elevation.as_ref(),&cancelled)));
                 }) {
                     let _=events.send_event(HostEvent::CityTile(revision,index,Err(error)));
                 }
@@ -575,7 +671,9 @@ fn read_tile(mut file: impl Read, count: usize, kit: Option<usize>) -> io::Resul
     }
     let wanted=count*RECORD;
     let mut bytes=Vec::with_capacity(wanted);
-    zstd::stream::read::Decoder::new(file)?.take((wanted+1) as u64).read_to_end(&mut bytes)?;
+    let mut decoder=zstd::stream::read::Decoder::new(file)?;
+    decoder.window_log_max(23)?;
+    decoder.take((wanted+1) as u64).read_to_end(&mut bytes)?;
     if bytes.len()!=wanted {return Err(io::Error::other("Invalid building page length"));}
     bytes.chunks_exact(RECORD).map(|part| {
         let signed=|at| i32::from_le_bytes(part[at..at+4].try_into().unwrap());
@@ -589,6 +687,6 @@ fn read_tile(mut file: impl Read, count: usize, kit: Option<usize>) -> io::Resul
             return Err(io::Error::other("Invalid building dimensions or location"));
         }
         let heading=f64::from(i16::from_le_bytes(part[8..10].try_into().unwrap()))/100.;
-        Ok(Building{coordinates,offset:[0.;2],heading,dimensions,module,foundation:[0.;4]})
+        Ok(Building{coordinates,offset:[0.;2],heading,dimensions,module,foundation:0.})
     }).collect()
 }

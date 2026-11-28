@@ -228,9 +228,13 @@ impl Host {
         self.feedback=self.skin.choose("没有匹配的地点或国家","No matching place or country").into();
     }
     fn political_page_at(&self, point: [f64; 2]) -> Option<(&crate::world::Tile, &super::Page)> {
+        let [lon, lat] = point;
         self.visible.iter().rev().find_map(|&index| {
             let tile = &self.world.tiles[index];
-            if !tile.ids || tile.weight(self.camera.mpp) <= 0. || !camera::inside(point, tile.core) { return None; }
+            let [west, south, east, north] = tile.core;
+            if !tile.ids || tile.weight(self.camera.mpp) <= 0.
+                || !(west <= lon && lon < east && south <= lat && lat < north)
+            { return None; }
             self.cached.get(&index).map(|cached| (tile, &cached.page))
         }).or_else(|| self.base.as_ref().map(|base| (&self.world.tiles[0], base)))
     }
@@ -240,7 +244,8 @@ impl Host {
             && matches!(self.mode, Mode::Political | Mode::Economic)
     }
 
-    pub(super) fn object_at(&self, point: [f64; 2]) -> (Option<usize>, Option<usize>) {
+    pub(super) fn object_at(&self, mut point: [f64; 2]) -> (Option<usize>, Option<usize>) {
+        if point[0] == 180. { point[0] = -180.; }
         let Some((tile, page)) = self.political_page_at(point) else { return (None, None); };
         let (owner, admin) = if self.fixed_administrative_view() {
             let (owner, admin) = page.ids_at(tile, point);
