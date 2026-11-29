@@ -110,6 +110,9 @@ jobs:
     name: Rust library tests (bootstrap and historical industry)
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      RUST_BACKTRACE: full
+      CARGO_PROFILE_TEST_DEBUG: 1
     steps:
       - uses: actions/checkout@v4
         with:
@@ -119,6 +122,10 @@ jobs:
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib
           if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
+      - name: Test character core independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
           cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml --lib
           if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
 

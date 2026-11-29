@@ -48,7 +48,7 @@ fn player_prologue_selected_birthplace_survives_native_restore() {
     for site in [paris, alternate] {
         let world = bootstrap
             .create_at_with_prologue(source, &site.id, opening, health)
-            .unwrap();
+            .unwrap_or_else(|error| panic!("source={source}, birthplace={}: {error}", site.id));
         assert_eq!(world.player().place_id, site.id);
         assert_eq!(world.player_current_place(), Some(site.id.as_str()));
         assert_eq!(world.player_home(), site.id);
@@ -124,7 +124,7 @@ fn player_prologue_without_reading_language_has_no_invented_literacy() {
     };
     let world = bootstrap
         .create_at_with_prologue(source, &site.id, opening, None)
-        .unwrap();
+        .unwrap_or_else(|error| panic!("source={source}, birthplace={}: {error}", site.id));
     assert_eq!(world.player().place_id, site.id);
     assert_eq!(world.player_birth_year(), 1880);
     assert!(!world.can_read_opening_language());
