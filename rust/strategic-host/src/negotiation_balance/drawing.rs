@@ -1,204 +1,652 @@
-//! Vector-only renderer: native HUD and preview use these exact same draw functions.
-use super::{dynamics::Sample, tuning::*, Balance, ChipKind, Pan};
-use std::f32::consts::TAU;
+//! Instrument geometry in logical pixels. The preview and the native scene share the same canvas.
+use super::{
+    dynamics::Sample,
+    meeting::{self, Meeting, Point, Rect},
+    tuning::*,
+    Balance, ChipKind, Pan,
+};
+use std::f32::consts::{PI, TAU};
 
 pub type Color = [u8; 4];
 pub trait Canvas {
-    /// Points form a convex polygon, compatible with overlay::Mesh::shape.
-    fn polygon(&mut self, points: &[[f32; 2]], color: Color);
-    fn line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: Color);
-    fn text(&mut self, text: &str, origin: [f32; 2], size: f32, width: f32, color: Color);
+    fn polygon(&mut self, points: &[Point], color: Color);
+    fn line(&mut self, from: Point, to: Point, width: f32, color: Color);
+    fn text(&mut self, text: &str, origin: Point, size: f32, width: f32, color: Color);
+    fn text_right(&mut self, text: &str, end: Point, size: f32, width: f32, color: Color) {
+        let advance: f32 = text
+            .chars()
+            .map(|c| if c.is_ascii() { size * 0.55 } else { size })
+            .sum();
+        self.text(
+            text,
+            [end[0] - advance.min(width), end[1]],
+            size,
+            width,
+            color,
+        );
+    }
+    fn wash(&mut self, [x, y, w, h]: Rect, top: Color, bottom: Color) {
+        for i in 0..24 {
+            let t = i as f32 / 24.;
+            let a = y + h * t;
+            let b = y + h * (i + 1) as f32 / 24.;
+            self.polygon(
+                &[[x, a], [x + w, a], [x + w, b], [x, b]],
+                mix(top, bottom, t),
+            );
+        }
+    }
 }
 
-pub struct Labels<'a> { pub title: &'a str, pub left: &'a str, pub right: &'a str }
+const INK: Color = [30, 52, 50, 255];
+const DARK: Color = [17, 24, 31, 255];
+const PAPER: Color = [241, 234, 211, 255];
+const BRASS: Color = [173, 135, 73, 255];
+const GLEAM: Color = [237, 211, 146, 255];
+const PATINA: Color = [107, 79, 43, 255];
+const CLARET: Color = [137, 64, 58, 255];
+const JADE: Color = [68, 122, 114, 255];
+const MIST: Color = [202, 222, 208, 255];
+const SLATE: Color = [66, 80, 90, 255];
+
+fn mix(a: Color, b: Color, t: f32) -> Color {
+    std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t) as u8)
+}
+fn alpha(mut c: Color, k: f32) -> Color {
+    c[3] = (c[3] as f32 * k.clamp(0., 1.)) as u8;
+    c
+}
+
+pub struct Labels<'a> {
+    pub title: &'a str,
+    pub left: &'a str,
+    pub right: &'a str,
+}
 impl Default for Labels<'static> {
-    fn default() -> Self { Self { title: "交涉 · 筹码天平", left: "我方筹码", right: "对方筹码" } }
+    fn default() -> Self {
+        Self {
+            title: "交涉",
+            left: "我方",
+            right: "对方",
+        }
+    }
 }
 
-struct Paint<'a, C> { canvas: &'a mut C, origin: [f32; 2], scale: f32 }
+struct Paint<'a, C> {
+    c: &'a mut C,
+    origin: Point,
+    s: f32,
+}
 impl<C: Canvas> Paint<'_, C> {
-    fn point(&self, p: [f32; 2]) -> [f32; 2] {
-        [self.origin[0] + p[0] * self.scale, self.origin[1] + p[1] * self.scale]
+    fn at(&self, [x, y]: Point) -> Point {
+        [self.origin[0] + x * self.s, self.origin[1] + y * self.s]
     }
-    fn polygon(&mut self, points: &[[f32; 2]], color: Color) {
-        let points: Vec<_> = points.iter().map(|&p| self.point(p)).collect();
-        self.canvas.polygon(&points, color);
+    fn poly(&mut self, pts: &[Point], c: Color) {
+        self.c
+            .polygon(&pts.iter().map(|&p| self.at(p)).collect::<Vec<_>>(), c);
     }
-    fn line(&mut self, a: [f32; 2], b: [f32; 2], width: f32, color: Color) {
-        self.canvas.line(self.point(a), self.point(b), width * self.scale, color);
+    fn line(&mut self, a: Point, b: Point, w: f32, c: Color) {
+        self.c.line(self.at(a), self.at(b), w * self.s, c);
     }
-    fn text(&mut self, text: &str, p: [f32; 2], size: f32, width: f32, color: Color) {
-        self.canvas.text(text, self.point(p), size * self.scale, width * self.scale, color);
+    fn rect(&mut self, [x, y, w, h]: Rect, c: Color) {
+        self.poly(&[[x, y], [x + w, y], [x + w, y + h], [x, y + h]], c);
     }
-    fn rect(&mut self, [x,y,w,h]: [f32;4], color: Color) {
-        self.polygon(&[[x,y],[x+w,y],[x+w,y+h],[x,y+h]], color);
+    fn wash(&mut self, [x, y, w, h]: Rect, a: Color, b: Color) {
+        let [x, y] = self.at([x, y]);
+        self.c.wash([x, y, w * self.s, h * self.s], a, b);
     }
-    fn ellipse(&mut self, center: [f32;2], radius: [f32;2], color: Color) {
-        let points: Vec<_> = (0..40).map(|i| {
-            let a = i as f32 * TAU / 40.;
-            [center[0] + a.cos()*radius[0], center[1] + a.sin()*radius[1]]
-        }).collect();
-        self.polygon(&points, color);
+    fn text(&mut self, v: &str, pt: Point, sz: f32, w: f32, c: Color) {
+        self.c.text(v, self.at(pt), sz * self.s, w * self.s, c);
     }
-    fn ring(&mut self, center: [f32;2], radius: [f32;2], width: f32, color: Color) {
-        for i in 0..48 {
-            let point = |i| {
-                let a = i as f32 * TAU / 48.;
-                [center[0] + a.cos()*radius[0], center[1] + a.sin()*radius[1]]
-            };
-            self.line(point(i),point(i+1),width,color);
+    fn aligned_text(
+        &mut self,
+        text: &str,
+        origin: Point,
+        size: f32,
+        width: f32,
+        color: Color,
+        right: bool,
+    ) {
+        if right {
+            self.c
+                .text_right(text, self.at(origin), size * self.s, width * self.s, color);
+        } else {
+            self.text(text, origin, size, width, color);
+        }
+    }
+    fn ellipse(&mut self, [x, y]: Point, [rx, ry]: Point, c: Color) {
+        let pts: Vec<_> = (0..80)
+            .map(|i| {
+                let (s, k) = (TAU * i as f32 / 80.).sin_cos();
+                [x + rx * k, y + ry * s]
+            })
+            .collect();
+        self.poly(&pts, c);
+    }
+    fn arc(&mut self, [x, y]: Point, [rx, ry]: Point, from: f32, to: f32, w: f32, c: Color) {
+        let n = ((to - from).abs() * 13.).ceil() as usize;
+        let at = |i| {
+            let (s, k) = (from + (to - from) * i as f32 / n as f32).sin_cos();
+            [x + rx * k, y + ry * s]
+        };
+        for i in 0..n {
+            self.line(at(i), at(i + 1), w, c);
+        }
+    }
+    fn ring(&mut self, pt: Point, r: Point, w: f32, c: Color) {
+        self.arc(pt, r, 0., TAU, w, c);
+    }
+}
+
+fn symbol<C: Canvas>(
+    p: &mut Paint<C>,
+    kind: ChipKind,
+    base: Point,
+    s: Sample,
+    opacity: f32,
+    k: f32,
+) {
+    let (sn, cs) = s.rotation.sin_cos();
+    let at = |x: f32, y: f32| {
+        [
+            base[0] + k * (s.offset[0] + cs * x - sn * y),
+            base[1] + k * (s.offset[1] + sn * x + cs * y),
+        ]
+    };
+    let c = |color| alpha(color, opacity);
+    match kind {
+        ChipKind::Material => {
+            p.ellipse(at(0., -3.), [16. * k, 4. * k], c(PATINA));
+            p.ellipse(at(0., -7.), [16. * k, 6. * k], c(BRASS));
+            p.ellipse(at(0., -10.), [16. * k, 6. * k], c(GLEAM));
+            p.ring(at(0., -10.), [12.5 * k, 3.9 * k], k, c(PATINA));
+            p.poly(
+                &[at(-3., -10.), at(0., -12.5), at(4., -10.), at(0., -8.)],
+                c(PATINA),
+            );
+            for d in [-12., -8., -4., 0., 4., 8., 12.] {
+                p.line(at(d, -6.), at(d, -4.), 0.8 * k, c(GLEAM));
+            }
+        }
+        ChipKind::PowerPromissory => {
+            p.poly(
+                &[at(-16., -3.), at(9., 0.), at(17., -19.), at(-8., -23.)],
+                c(PATINA),
+            );
+            p.poly(
+                &[at(-15., -5.), at(8., -2.), at(16., -21.), at(-8., -25.)],
+                c(PAPER),
+            );
+            p.poly(
+                &[at(-15., -5.), at(-4., -13.), at(-8., -25.)],
+                c([211, 197, 158, 255]),
+            );
+            p.line(at(-6., -19.), at(10., -17.), 1. * k, c(BRASS));
+            p.line(at(-5., -16.), at(6., -14.), 0.8 * k, c(PATINA));
+            if s.sealed {
+                p.ellipse(at(5., -8.), [4.5 * k, 4. * k], c(CLARET));
+                p.ring(at(5., -8.), [2.5 * k, 2.3 * k], 0.8 * k, c(GLEAM));
+            }
+            if s.stamp_opacity > 0. {
+                let [x, y] = at(5., -8. - s.stamp_height);
+                let a = opacity * s.stamp_opacity;
+                p.rect([x - 7. * k, y - 5. * k, 14. * k, 5. * k], alpha(BRASS, a));
+                p.ellipse([x, y - 13. * k], [4. * k, 9. * k], alpha(CLARET, a));
+            }
+        }
+        ChipKind::IdeologyResonance => {
+            let pt = at(0., -12.);
+            for i in 0..RIPPLE_COUNT {
+                let t = (s.ripple_age - i as f64 * RIPPLE_SPACING_SECONDS) / RIPPLE_SECONDS;
+                if (0. ..1.).contains(&t) {
+                    let r = (9. + (RIPPLE_RADIUS * 0.7) * t as f32) * k;
+                    let a = (1. - t as f32) * (t as f32 * 8.).min(1.) * opacity;
+                    p.ring(pt, [r, r * 0.42], 4. * k, alpha(JADE, a * 0.12));
+                    p.ring(pt, [r, r * 0.42], 1.2 * k, alpha(JADE, a * 0.72));
+                }
+            }
+            p.ellipse(pt, [14. * k, 14. * k], alpha(MIST, 0.72 * opacity));
+            p.ring(pt, [13. * k, 13. * k], 2. * k, c(JADE));
+            p.arc(pt, [9. * k, 9. * k], -2.7, 2.3, 2. * k, c(BRASS));
+            p.ring(pt, [4. * k, 4. * k], 1.5 * k, c(JADE));
+        }
+        ChipKind::LeverageThreat => {
+            p.poly(&[at(0., -30.), at(-13., -5.), at(2., 0.)], c(SLATE));
+            p.poly(&[at(0., -30.), at(2., 0.), at(14., -7.)], c(INK));
+            p.line(at(0., -29.), at(2., -1.), 1.25 * k, c(MIST));
+            p.line(at(-11., -5.), at(2., -1.), 1.6 * k, c(CLARET));
+            if s.flash > 0. {
+                p.line(
+                    at(-13., -5.),
+                    at(0., -30.),
+                    3. * k,
+                    alpha(CLARET, s.flash * opacity),
+                );
+            }
         }
     }
 }
 
-fn alpha(mut color: Color, opacity: f32) -> Color {
-    color[3] = (f32::from(color[3]) * opacity.clamp(0.,1.)).round() as u8;
-    color
-}
-
-/// Fit an 860×520 design inside any finite positive viewport, preserving its aspect ratio.
-/// No input or world-state mutation occurs during painting.
-pub fn draw<C: Canvas>(balance: &Balance, canvas: &mut C, rect: [f32;4], labels: &Labels<'_>) {
-    let [x,y,w,h] = rect;
-    if !rect.iter().all(|n| n.is_finite()) || w <= 0. || h <= 0. { return; }
-    let scale = (w / DESIGN_SIZE[0]).min(h / DESIGN_SIZE[1]);
-    let mut p = Paint { canvas, scale, origin: [x+(w-860.*scale)*0.5,y+(h-520.*scale)*0.5] };
-    p.rect([0.,0.,860.,520.], PANEL);
-    p.rect([1.,1.,858.,2.], GOLD);
-    p.rect([1.,518.,858.,1.], alpha(GOLD,0.4));
-    for x in [18.,842.] { p.line([x,17.],[x,503.],1.,alpha(GOLD,0.18)); }
-    p.text(labels.title,[35.,20.],22.,650.,IVORY);
-    p.text("WWO",[758.,24.],15.,70.,GOLD);
-    p.line([35.,61.],[825.,61.],1.,alpha(GOLD,0.35));
-    p.text(labels.left,[74.,77.],15.,240.,GOLD);
-    p.text(labels.right,[552.,77.],15.,240.,GOLD);
-    let frame = balance.frame();
-    p.text(&format!("{:.1}",frame.totals[0]),[74.,99.],25.,240.,IVORY);
-    p.text(&format!("{:.1}",frame.totals[1]),[552.,99.],25.,240.,IVORY);
-    // Quiet concentric dial behind the instrument.
-    for r in [87.,105.,125.] { p.ring([430.,286.],[r,r],1.,alpha(GOLD,0.07)); }
-    p.line([430.,159.],[430.,429.],1.,alpha(GOLD,0.18));
-    p.ellipse([430.,439.],[93.,10.],[0,0,0,65]);
-    p.polygon(&[[382.,421.],[478.,421.],[496.,439.],[364.,439.]], [57,48,37,255]);
-    p.rect([376.,418.,108.,7.], GOLD);
-    p.polygon(&[[420.,211.],[440.,211.],[449.,418.],[411.,418.]], [111,91,61,255]);
-    p.line([427.,218.],[423.,411.],3.,[213,183,126,255]);
-    p.line([440.,220.],[445.,411.],2.,[64,57,44,255]);
-    let anchor = |pan: Pan| [PIVOT[0]+pan.sign()*ARM*frame.angle.cos(),
-        PIVOT[1]+pan.sign()*ARM*frame.angle.sin()];
-    let left = anchor(Pan::Left);
-    let right = anchor(Pan::Right);
-    p.line(left,right,10.,[74,61,43,255]);
-    p.line([left[0],left[1]-2.],[right[0],right[1]-2.],4.,GOLD);
-    p.polygon(&[[430.,174.],[438.,196.],[430.,213.],[422.,196.]],GOLD);
-    p.ellipse(PIVOT,[9.,9.],[66,58,45,255]);
-    p.ellipse(PIVOT,[4.,4.],IVORY);
+fn instrument<C: Canvas>(p: &mut Paint<C>, balance: &Balance, threshold: f64, hover: Option<Pan>) {
+    let angle = balance.frame_with_threshold(threshold).angle;
+    let [x, y] = PIVOT;
+    p.ellipse([x, 390.], [94., 7.], alpha(INK, 0.11));
+    p.ellipse([x, y], [82., 81.], [37, 39, 39, 201]);
+    p.arc([x, y], [76., 76.], PI, TAU, 1.3, BRASS);
+    p.arc([x, y], [70., 70.], PI, TAU, 0.8, alpha(BRASS, 0.85));
+    if threshold > 0. {
+        let center = 1.5 * PI;
+        p.arc([x, y], [79., 79.], center - 1.02, center, 2.4, JADE);
+        p.arc(
+            [x, y],
+            [79., 79.],
+            center,
+            center + 1.02,
+            2.4,
+            alpha(CLARET, 0.72),
+        );
+    }
+    for i in -12..=12 {
+        let a = i as f32 * 0.085;
+        let pt = |r: f32| [x + a.sin() * r, y - a.cos() * r];
+        p.line(
+            pt(if i % 4 == 0 { 59. } else { 66. }),
+            pt(72.),
+            if i % 4 == 0 { 1.8 } else { 0.9 },
+            if i == 0 { CLARET } else { BRASS },
+        );
+    }
+    let needle = angle / MAX_TILT_RADIANS;
+    p.poly(
+        &[
+            [x - 3., y],
+            [x + 70. * needle.sin(), y - 70. * needle.cos()],
+            [x + 3., y],
+        ],
+        CLARET,
+    );
+    p.poly(
+        &[[x - 4., y], [x + 4., y], [x + 11., 371.], [x - 11., 371.]],
+        PATINA,
+    );
+    p.poly(
+        &[[x - 2., y], [x + 2., y], [x + 2., 370.], [x - 6., 370.]],
+        GLEAM,
+    );
+    for (yy, rr) in [(240., 7.), (250., 8.), (347., 12.), (356., 15.)] {
+        p.ellipse([x, yy], [rr, 2.8], PATINA);
+        p.ellipse([x, yy - 1.3], [rr, 1.9], GLEAM);
+    }
+    p.ellipse([x, 370.], [24., 5.], BRASS);
+    p.poly(
+        &[
+            [x - 24., 370.],
+            [x + 24., 370.],
+            [x + 63., 382.],
+            [x - 63., 382.],
+        ],
+        PATINA,
+    );
+    p.wash([x - 68., 382., 136., 7.], GLEAM, PATINA);
+    let anchors = [Pan::Left, Pan::Right].map(|pan| {
+        let [a, b] = meeting::pan_floor(pan, angle);
+        [a, b - CHAIN_LENGTH]
+    });
+    p.line(anchors[0], anchors[1], 7., PATINA);
+    p.line(
+        [anchors[0][0], anchors[0][1] - 2.],
+        [anchors[1][0], anchors[1][1] - 2.],
+        2.,
+        GLEAM,
+    );
+    p.ellipse(PIVOT, [9., 9.], PATINA);
+    p.ellipse(PIVOT, [6., 6.], GLEAM);
+    p.ellipse(PIVOT, [2.3, 2.3], INK);
     for pan in [Pan::Left, Pan::Right] {
-        let a = anchor(pan);
-        let floor = [a[0],a[1]+CHAIN_LENGTH];
-        p.ellipse(a,[5.,5.],GOLD);
-        for dx in [-91.,91.] {
-            p.line([a[0],a[1]+5.],[floor[0]+dx,floor[1]-4.],1.6,alpha(GOLD,0.8));
+        let [a, b] = meeting::pan_floor(pan, angle);
+        let top = b - CHAIN_LENGTH;
+        if hover == Some(pan) {
+            for (r, w, op) in [(90., 7., 0.14), (83., 3., 0.45), (79., 1.8, 0.98)] {
+                p.ring([a, b + 2.], [r, 23.], w, alpha(JADE, op));
+            }
         }
-        p.ellipse([floor[0],floor[1]+14.],[97.,12.],[0,0,0,60]);
-        p.ellipse(floor,[101.,13.],[58,54,46,255]);
-        p.ellipse([floor[0],floor[1]-3.],[96.,9.],[118,98,65,255]);
-        p.polygon(&[[floor[0]-100.,floor[1]],[floor[0]+100.,floor[1]],
-            [floor[0]+77.,floor[1]+20.],[floor[0]-77.,floor[1]+20.]], [88,72,49,255]);
-        p.line([floor[0]-94.,floor[1]+1.],[floor[0]+94.,floor[1]+1.],2.,[218,183,117,255]);
+        p.ring([a, top + 2.], [4.8, 5.3], 2., BRASS);
+        for d in [-70., 0., 70.] {
+            p.line(
+                [a, top + 6.],
+                [a + d, b - 1.],
+                if d == 0. { 0.8 } else { 1.6 },
+                if d == 0. { alpha(PATINA, 0.4) } else { BRASS },
+            );
+        }
+        p.ellipse([a, b], [74., 9.], PATINA);
+        let bowl: Vec<_> = (0..=48)
+            .map(|i| {
+                let (s, c) = (PI * i as f32 / 48.).sin_cos();
+                [a + 72. * c, b + 14. * s]
+            })
+            .collect();
+        p.poly(&bowl, BRASS);
+        p.arc([a, b], [72., 14.], 0., PI, 1.6, PATINA);
+        p.arc([a, b], [64., 10.], 0.15, PI - 0.15, 1., alpha(GLEAM, 0.75));
+        p.ellipse([a, b - 1.], [73., 7.], GLEAM);
+        p.ellipse([a, b - 1.], [68., 4.5], BRASS);
+        p.ellipse([a, b + 14.], [4., 3.], PATINA);
         for e in balance.entries.iter().filter(|e| e.pan == pan) {
-            let (sample, opacity) = e.pose(balance.reduced_motion);
-            let slot_x = [0., -53., 53.][e.slot % 3];
-            let slot_y = (e.slot / 3) as f32 * -19.;
-            let base = [floor[0]+slot_x,floor[1]-6.+slot_y];
+            let (sample, op) = e.pose(balance.reduced_motion);
+            let bx = a + [0., -34., 34.][e.slot % 3];
+            let by = b - 3. - (e.slot / 3) as f32 * 15.;
             if sample.flash > 0. {
-                p.ellipse([base[0],floor[1]-4.],[32.,4.],alpha(GOLD,sample.flash*opacity*0.65));
+                p.arc(
+                    [a, b],
+                    [73., 8.],
+                    0.,
+                    PI,
+                    2.8,
+                    alpha(
+                        if e.chip.kind == ChipKind::LeverageThreat {
+                            CLARET
+                        } else {
+                            GLEAM
+                        },
+                        sample.flash * op,
+                    ),
+                );
             }
-            match e.chip.kind {
-                ChipKind::Material => material(&mut p,base,sample,opacity),
-                ChipKind::PowerPromissory => power_promissory(&mut p,base,sample,opacity),
-                ChipKind::IdeologyResonance => ideology_resonance(&mut p,base,sample,opacity),
-                ChipKind::LeverageThreat => leverage_threat(&mut p,base,sample,opacity),
+            symbol(p, e.chip.kind, [bx, by], sample, op, 0.92);
+        }
+    }
+}
+
+fn still(kind: ChipKind) -> Sample {
+    super::dynamics::sample(kind, super::dynamics::duration(kind))
+}
+
+struct Scene<'a> {
+    labels: &'a Labels<'a>,
+    meeting: Option<&'a Meeting>,
+    accepted: bool,
+    message: &'a str,
+    english: bool,
+}
+fn paint<C: Canvas>(b: &Balance, c: &mut C, [x, y, w, h]: Rect, scene: Scene<'_>) {
+    if ![x, y, w, h].iter().all(|v| v.is_finite()) || w <= 0. || h <= 0. {
+        return;
+    }
+    let s = (w / DESIGN_SIZE[0]).min(h / DESIGN_SIZE[1]);
+    let mut p = Paint {
+        c,
+        s,
+        origin: [
+            x + (w - DESIGN_SIZE[0] * s) / 2.,
+            y + (h - DESIGN_SIZE[1] * s) / 2.,
+        ],
+    };
+    let tr = |zh, en| if scene.english { en } else { zh };
+    let m = scene.meeting;
+    let threshold = m.map_or(0., |v| v.threshold);
+    let f = b.frame_with_threshold(threshold);
+    let glass = [16, 23, 30, 172];
+    let quiet = [191, 180, 152, 255];
+    let line = alpha(BRASS, 0.59);
+    p.rect([22., 22., 1076., 656.], glass);
+    // A single glazed screen spans both seats. The upper and lower rails meet the mullions.
+    p.wash([22., 22., 1076., 79.], [17, 23, 30, 151], [17, 23, 30, 77]);
+    for (a, b) in [
+        ([22., 22.], [1098., 22.]),
+        ([22., 678.], [1098., 678.]),
+        ([22., 22.], [22., 678.]),
+        ([1098., 22.], [1098., 678.]),
+        ([22., 100.], [1098., 100.]),
+        ([22., 407.], [1098., 407.]),
+    ] {
+        p.line(a, b, 1., line);
+    }
+    p.text(scene.labels.title, [45., 39.], 32., 650., PAPER);
+    p.text(
+        tr("接受门槛", "Acceptance threshold"),
+        [849., 53.],
+        15.,
+        121.,
+        quiet,
+    );
+    p.text(&format!("{threshold:.1}"), [982., 42.], 28., 91., GLEAM);
+    for x in [268., 852.] {
+        for (dx, weight, tint) in [
+            (-3., 4., alpha(DARK, 0.22)),
+            (0., 1., line),
+            (2., 1., alpha(GLEAM, 0.22)),
+        ] {
+            p.line([x + dx, 101.], [x + dx, 406.], weight, tint);
+        }
+    }
+    for (i, x, label) in [(0, 46., scene.labels.left), (1, 1073., scene.labels.right)] {
+        let right = i == 1;
+        p.aligned_text(label, [x, 129.], 14., 197., quiet, right);
+        if let Some(person) = m.map(|v| &v.people[i]) {
+            p.aligned_text(&person.polity, [x, 242.], 17., 194., GLEAM, right);
+            p.aligned_text(&person.name, [x, 267.], 26., 199., PAPER, right);
+            p.aligned_text(&person.office, [x, 309.], 16., 198., quiet, right);
+        }
+    }
+    let hover = m.and_then(|s| {
+        s.dragging()
+            .and_then(|_| meeting::pan_at(s.cursor, f.angle))
+    });
+    instrument(&mut p, b, threshold, hover);
+    for (i, pan, x, label) in [
+        (0, Pan::Left, 324., tr("给出", "Offer")),
+        (1, Pan::Right, 691., tr("索取", "Request")),
+    ] {
+        p.text(label, [x, 372.], 15., 77., quiet);
+        p.text(
+            &format!("{:.1}", f.totals[i]),
+            [x + 61., 366.],
+            22.,
+            90.,
+            PAPER,
+        );
+        if m.is_some_and(|v| v.click_pan == pan) {
+            p.line([x, 397.], [x + 27., 397.], 1.3, BRASS);
+        }
+    }
+    if let Some(m) = m {
+        p.wash(
+            [23., 408., 1074., 269.],
+            [16, 23, 29, 145],
+            [14, 21, 27, 232],
+        );
+        p.text(
+            tr("提案条款", "Proposal terms"),
+            [43., 418.],
+            20.,
+            165.,
+            PAPER,
+        );
+        p.text(
+            tr(
+                "拖至秤盘，或先选盘再点击条款。再次点击可撤回。",
+                "Drag to a pan, or select a pan and click a term. Click again to withdraw.",
+            ),
+            [227., 424.],
+            13.,
+            565.,
+            quiet,
+        );
+        p.text(
+            tr("对方估值", "Value to recipient"),
+            [978., 422.],
+            14.,
+            97.,
+            quiet,
+        );
+        for kind in ChipKind::ALL {
+            let i = kind.index();
+            let chip = &m.chips[i];
+            let [cx, cy, cw, ch] = m.card_rect(kind);
+            let chosen = m.choices()[i];
+            let under_cursor = meeting::contains([cx, cy, cw, ch], m.cursor);
+            let pigment = [BRASS, CLARET, JADE, SLATE][i];
+            p.rect(
+                [cx, cy, cw, ch],
+                if under_cursor {
+                    [73, 63, 48, 178]
+                } else {
+                    [46, 51, 54, 145]
+                },
+            );
+            p.line([cx, cy + ch], [cx + cw, cy + ch], 0.8, alpha(BRASS, 0.38));
+            if chosen.is_some() {
+                p.rect([cx, cy, 2., ch], BRASS);
+            }
+            symbol(&mut p, kind, [cx + 24., cy + 29.], still(kind), 1., 0.69);
+            let subtype = if scene.english {
+                ["Material", "Promise", "Accord", "Leverage"][i]
+            } else {
+                ["物质", "期票", "共鸣", "把柄"][i]
+            };
+            p.text(subtype, [cx + 48., cy + 10.], 14., 81., quiet);
+            p.line(
+                [cx + 140., cy + 9.],
+                [cx + 140., cy + ch - 9.],
+                0.9,
+                alpha(pigment, 0.7),
+            );
+            p.text(&chip.label, [cx + 158., cy + 6.], 19., 554., PAPER);
+            if let Some(pan) = chosen {
+                let label = if pan == Pan::Left {
+                    tr("已给出", "Offered")
+                } else {
+                    tr("已索取", "Requested")
+                };
+                p.text(label, [cx + 760., cy + 10.], 15., 116., GLEAM);
+            }
+            p.text(
+                &format!("{:.1}", chip.weight),
+                [cx + 939., cy + 6.],
+                20.,
+                88.,
+                GLEAM,
+            );
+        }
+        p.line([43., 631.], [1077., 631.], 1., line);
+        p.text(tr("返回", "Back"), [52., 647.], 17., 78., quiet);
+        let net = f.totals[0] - f.totals[1];
+        p.text(
+            &format!(
+                "{}  {:.1} / {:.1}",
+                tr("净估值", "Net value"),
+                net,
+                threshold
+            ),
+            [201., 643.],
+            20.,
+            303.,
+            PAPER,
+        );
+        let status = if !scene.message.is_empty() {
+            scene.message
+        } else if scene.accepted {
+            tr("可成交", "Acceptable")
+        } else {
+            tr("未达门槛", "Below threshold")
+        };
+        p.text(
+            status,
+            [545., 646.],
+            16.,
+            340.,
+            if scene.accepted { GLEAM } else { quiet },
+        );
+        p.rect(
+            meeting::SUBMIT,
+            if scene.accepted {
+                [115, 87, 48, 210]
+            } else {
+                [59, 54, 47, 183]
+            },
+        );
+        let [sx, sy, sw, _] = meeting::SUBMIT;
+        p.line([sx, sy], [sx + sw, sy], 1., BRASS);
+        p.text(
+            tr("提交提案", "Submit proposal"),
+            [sx + 29., sy + 7.],
+            18.,
+            sw - 40.,
+            PAPER,
+        );
+        if let Some(kind) = m.dragging() {
+            let xx = (m.cursor[0] - 99.).clamp(22., 875.);
+            let yy = (m.cursor[1] - 48.).clamp(24., 625.);
+            p.rect([xx, yy, 222., 37.], [26, 32, 37, 246]);
+            p.line([xx, yy], [xx + 222., yy], 1.5, GLEAM);
+            symbol(&mut p, kind, [xx + 21., yy + 27.], still(kind), 1., 0.67);
+            p.text(
+                &m.chips[kind.index()].label,
+                [xx + 43., yy + 8.],
+                16.,
+                168.,
+                PAPER,
+            );
+        }
+    } else {
+        for (i, kind) in ChipKind::ALL.into_iter().enumerate() {
+            let px = 128. + i as f32 * 270.;
+            symbol(&mut p, kind, [px, 515.], still(kind), 1., 1.6);
+        }
+        for (i, pan) in [Pan::Left, Pan::Right].into_iter().enumerate() {
+            if let Some((_, _, c)) = b.chips().filter(|v| v.1 == pan).last() {
+                p.text(&c.label, [50. + i as f32 * 540., 581.], 20., 485., PAPER);
             }
         }
-        let mut entries = balance.entries.iter().filter(|e| e.pan == pan && e.departure.is_none());
-        if let Some(e) = entries.next_back() {
-            let color = match e.chip.kind { ChipKind::Material => GOLD, ChipKind::PowerPromissory => [207,132,127,255],
-                ChipKind::IdeologyResonance => LIGHT, ChipKind::LeverageThreat => STEEL };
-            p.ellipse([floor[0]-126.,465.],[3.,3.],color);
-            p.text(&e.chip.label,[floor[0]-115.,453.],15.,245.,IVORY);
-            let count = balance.entries.iter().filter(|e| e.pan == pan && e.departure.is_none()).count();
-            p.text(&format!("× {count}"),[floor[0]-115.,479.],12.,245.,alpha(GOLD,0.8));
-        }
     }
 }
 
-fn transform(base:[f32;2], sample: Sample, point:[f32;2]) -> [f32;2] {
-    let (s,c) = sample.rotation.sin_cos();
-    [base[0]+sample.offset[0]+c*point[0]-s*point[1],
-        base[1]+sample.offset[1]+s*point[0]+c*point[1]]
+pub fn draw<C: Canvas>(b: &Balance, c: &mut C, rect: Rect, labels: &Labels<'_>) {
+    paint(
+        b,
+        c,
+        rect,
+        Scene {
+            labels,
+            meeting: None,
+            accepted: false,
+            message: "",
+            english: false,
+        },
+    );
 }
-fn shape<C: Canvas>(p:&mut Paint<'_,C>, base:[f32;2], sample:Sample, points:&[[f32;2]], color:Color) {
-    p.polygon(&points.iter().map(|&v|transform(base,sample,v)).collect::<Vec<_>>(),color);
-}
-
-fn material<C:Canvas>(p:&mut Paint<'_,C>, base:[f32;2], s:Sample, opacity:f32) {
-    shape(p,base,s,&[[-20.,-1.],[20.,-1.],[15.,-14.],[-14.,-14.]],alpha([184,128,43,255],opacity));
-    shape(p,base,s,&[[-14.,-14.],[15.,-14.],[9.,-21.],[-9.,-21.]],alpha([249,216,132,255],opacity));
-    shape(p,base,s,&[[15.,-14.],[20.,-1.],[14.,-5.],[9.,-21.]],alpha([126,83,27,255],opacity));
-    p.line(transform(base,s,[-12.,-13.]),transform(base,s,[11.,-13.]),1.5,alpha(IVORY,opacity));
-    let c = transform(base,s,[-7.,-4.]);
-    p.ellipse(c,[7.,3.],alpha([241,190,83,255],opacity));
-    p.ring(c,[5.,2.],0.7,alpha([145,94,30,255],opacity));
-}
-
-fn power_promissory<C:Canvas>(p:&mut Paint<'_,C>, base:[f32;2], s:Sample, opacity:f32) {
-    shape(p,base,s,&[[-21.,-1.],[19.,-1.],[23.,-30.],[-18.,-32.]],alpha([211,190,147,255],opacity));
-    shape(p,base,s,&[[-18.,-32.],[23.,-30.],[20.,-25.],[-19.,-27.]],alpha([244,225,182,255],opacity));
-    for y in [-21.,-16.,-11.] {
-        p.line(transform(base,s,[-12.,y]),transform(base,s,[12.,y]),1.,alpha([118,94,64,255],opacity*0.6));
-    }
-    if s.sealed {
-        let c = transform(base,s,[9.,-7.]);
-        p.ellipse(c,[6.,5.],alpha(RED,opacity));
-        p.ring(c,[4.,3.],0.8,alpha([218,144,120,255],opacity));
-        p.line([c[0]-2.,c[1]],[c[0]+2.,c[1]],1.,alpha([218,144,120,255],opacity));
-    }
-    if s.stamp_opacity > 0. {
-        let c = [base[0]+9.,base[1]-7.-s.stamp_height];
-        let a = opacity*s.stamp_opacity;
-        p.rect([c[0]-12.,c[1]-8.,24.,8.],alpha(RED,a));
-        p.rect([c[0]-5.,c[1]-27.,10.,19.],alpha([88,35,37,255],a));
-        p.ellipse([c[0],c[1]-28.],[9.,7.],alpha([155,58,58,255],a));
-        p.line([c[0]-8.,c[1]-6.],[c[0]+8.,c[1]-6.],1.5,alpha([214,123,103,255],a));
-    }
-}
-
-fn ideology_resonance<C:Canvas>(p:&mut Paint<'_,C>, base:[f32;2], s:Sample, opacity:f32) {
-    let c = transform(base,s,[0.,-5.]);
-    for i in 0..RIPPLE_COUNT {
-        let age = (s.ripple_age-i as f64*RIPPLE_SPACING_SECONDS)/RIPPLE_SECONDS;
-        if (0. ..1.).contains(&age) {
-            let radius = 12.+RIPPLE_RADIUS*age as f32;
-            let a = ((age*8.).min(1.)*(1.-age)) as f32*opacity;
-            p.ring(c,[radius,radius*0.4],2.,alpha(LIGHT,a*0.55));
-            p.ring(c,[radius+3.,radius*0.4+2.],4.,alpha(LIGHT,a*0.06));
-        }
-    }
-    p.ellipse(c,[17.,17.],alpha(LIGHT,0.04*opacity));
-    p.ellipse(c,[10.,10.],alpha(LIGHT,0.12*opacity));
-    p.polygon(&[[c[0],c[1]-7.],[c[0]+5.,c[1]],[c[0],c[1]+7.],[c[0]-5.,c[1]]],alpha(LIGHT,opacity));
-    p.line([c[0],c[1]+15.],[base[0],base[1]-1.],1.,alpha(LIGHT,0.22*opacity));
-}
-
-fn leverage_threat<C:Canvas>(p:&mut Paint<'_,C>, base:[f32;2], s:Sample, opacity:f32) {
-    // Stylized period revolver. Separate convex pieces preserve the native fan triangulation.
-    shape(p,base,s,&[[-22.,-24.],[15.,-24.],[15.,-17.],[-22.,-17.]],alpha(STEEL,opacity));
-    shape(p,base,s,&[[3.,-21.],[17.,-19.],[14.,-10.],[3.,-11.]],alpha([99,116,131,255],opacity));
-    shape(p,base,s,&[[11.,-13.],[18.,-15.],[24.,-2.],[15.,0.]],alpha([98,65,49,255],opacity));
-    shape(p,base,s,&[[-1.,-22.],[7.,-22.],[7.,-13.],[-1.,-13.]],alpha([188,197,198,255],opacity));
-    p.line(transform(base,s,[-20.,-22.]),transform(base,s,[-3.,-22.]),1.4,alpha(IVORY,opacity));
-    p.line(transform(base,s,[14.,-24.]),transform(base,s,[17.,-28.]),2.,alpha(STEEL,opacity));
-    p.ring(transform(base,s,[7.,-10.]),[5.,3.5],1.5,alpha(STEEL,opacity));
-    p.line(transform(base,s,[15.,-9.]),transform(base,s,[19.,-3.]),1.,alpha([160,112,77,255],opacity));
+pub fn draw_meeting<C: Canvas>(
+    m: &Meeting,
+    c: &mut C,
+    rect: Rect,
+    accepted: bool,
+    message: &str,
+    english: bool,
+) {
+    let labels = Labels {
+        title: &m.subject,
+        left: if english {
+            "Proposer"
+        } else {
+            "我方 · 提案人"
+        },
+        right: if english {
+            "Counterparty"
+        } else {
+            "对方 · 交涉代表"
+        },
+    };
+    paint(
+        &m.balance,
+        c,
+        rect,
+        Scene {
+            labels: &labels,
+            meeting: Some(m),
+            accepted,
+            message,
+            english,
+        },
+    );
 }

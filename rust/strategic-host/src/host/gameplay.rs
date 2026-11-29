@@ -5,7 +5,210 @@ use crate::formal_ui::{
     Menu, Page,
 };
 
+/// One private directory avoids sharing or overwriting other capture requests.
+struct MapReadback(std::path::PathBuf);
+impl MapReadback {
+    fn new() -> std::io::Result<Self> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        loop {
+            let path = std::env::temp_dir().join(format!(
+                "wwo-meeting-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Ok(Self(path)),
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(err) => return Err(err),
+            }
+        }
+    }
+}
+impl Drop for MapReadback {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(self.0.join("map.png"));
+        let _ = std::fs::remove_dir(&self.0);
+    }
+}
+
 impl Host {
+    pub(super) fn meeting_active(&self) -> bool {
+        self.hud
+            .desk
+            .proposal
+            .as_ref()
+            .is_some_and(|(_, a)| a.meeting.is_some())
+            && !self.loading()
+            && !self.in_lobby()
+            && self.battle_view.is_none()
+            && self.gameplay_visible()
+            && !self.gameplay_modal()
+    }
+
+    pub(super) fn meeting_mut(
+        &mut self,
+    ) -> Option<&mut wwo_map_lab::negotiation_balance::meeting::Meeting> {
+        self.hud.desk.proposal.as_mut()?.1.meeting.as_deref_mut()
+    }
+
+    /// A separate scene on the game's own swap chain, like the native battle view.
+    pub(super) fn draw_meeting(&mut self) -> std::io::Result<()> {
+        use std::time::Instant;
+        let now = Instant::now();
+        let date = self.state.date.to_string();
+        let player = self.player_polity();
+        let mut view = crate::render::View::new(&self.camera, self.size);
+        view.settings = [
+            self.state.date.season_day(),
+            self.mode.index() as f32,
+            u8::from(crate::world::World::active_politics(&date)) as f32,
+            u8::from(self.theme) as f32,
+        ];
+        view.administration[0] = u32::from(self.fixed_administrative_view());
+        view.map_style[0] = player.map_or(0., |i| (i + 1) as f32);
+        let renderer = self.renderer.as_mut().unwrap();
+        view.map_style[1] = renderer.terrain_max_level() as f32;
+        view.map_style[2] = renderer.terrain_view_level() as f32;
+        view.natural_lod = renderer.terrain_viewport_mix();
+        view.set_terrain_exact(renderer.terrain_exact());
+        let pages: Vec<_> = self
+            .visible
+            .iter()
+            .filter_map(|&id| {
+                let tile = &self.world.tiles[id];
+                let page = &self.cached.get(&id)?.page;
+                let scissor = self.index.scissor(id, &self.camera, self.size)?;
+                Some((page, tile, scissor, tile.weight(self.camera.mpp)))
+            })
+            .collect();
+        let (order, assessment) = self.hud.desk.proposal.as_mut().unwrap();
+        let meeting = assessment.meeting.as_deref_mut().unwrap();
+        if !meeting
+            .backdrop
+            .as_ref()
+            .is_some_and(|map| map.viewport == self.size)
+        {
+            // The public map renderer exposes readback as a PNG. Acquire it once on
+            // entry/resize, and discard the private scratch file before painting.
+            let captured = (|| -> std::io::Result<_> {
+                let scratch = MapReadback::new()?;
+                let path = scratch.0.join("map.png");
+                let empty = std::array::from_fn(|_| {
+                    (crate::overlay::Mesh::default(), crate::ui::Ink::Solid)
+                });
+                let value = renderer.render(
+                    &view,
+                    self.base.as_ref().unwrap(),
+                    &pages,
+                    &empty,
+                    &[],
+                    None,
+                    self.started.elapsed().as_secs_f32(),
+                    true,
+                    Some(&path),
+                    &[],
+                    None,
+                    None,
+                    (&self.camera, false, now),
+                    None,
+                    None,
+                )?;
+                if let Some(result) = value {
+                    result?;
+                    let raster = super::decode_rgba(std::fs::File::open(path)?)?;
+                    Ok(Some(crate::bargaining_balance_ui::frost(raster)))
+                } else {
+                    Ok(None)
+                }
+            })();
+            match captured {
+                Ok(Some(map)) => meeting.backdrop = Some(map),
+                Ok(None) => {
+                    self.dirty = true;
+                    return Ok(());
+                }
+                Err(error) => {
+                    eprintln!("Negotiation map readback: {error}");
+                    meeting.backdrop = Some(wwo_map_lab::negotiation_balance::meeting::Frost {
+                        viewport: self.size,
+                        grid: [0; 2],
+                        colors: Vec::new(),
+                    });
+                }
+            }
+        }
+        meeting.advance(
+            now.saturating_duration_since(self.last_present)
+                .as_secs_f64(),
+        );
+        let flags = meeting.people.each_ref().map(|person| person.polity_index.and_then(|i| {
+            let record = self.visuals.record(i);
+            record.active(&date).then_some(record.flag)
+        }));
+        let choices = meeting.choices();
+        let accepted = assessment.accepts_choices(order, choices);
+        let missing_land = order.missing_cession(choices);
+        let message = if missing_land && self.hud.desk.message.is_empty() {
+            self.skin
+                .choose("割地条件须放入左盘", "Offer the territory on the left pan")
+        } else {
+            &self.hud.desk.message
+        };
+        let layers = crate::bargaining_balance_ui::meeting_layers(
+            self.size,
+            &self.skin,
+            assessment.meeting.as_ref().unwrap(),
+            flags,
+            accepted,
+            message,
+            self.hud.english,
+        );
+        let capture = self
+            .screenshot
+            .as_deref()
+            .or_else(|| self.trial.captures.front().map(|r| r.png.as_path()));
+        let result = renderer.render(
+            &view,
+            self.base.as_ref().unwrap(),
+            &pages,
+            &layers,
+            &[],
+            None,
+            self.started.elapsed().as_secs_f32(),
+            true,
+            capture,
+            &[],
+            None,
+            None,
+            (&self.camera, false, now),
+            None,
+            None,
+        )?;
+        self.last_present = now;
+        self.dirty = result.is_none();
+        self.hits.clear();
+        if let Some(result) = result {
+            if let Some(path) = self.screenshot.take() {
+                let status = match result {
+                    Ok(()) => format!("F12  Saved: {}", path.display()),
+                    Err(e) => format!("F12  Screenshot failed: {e}"),
+                };
+                if let Some(window) = &self.window {
+                    window.set_title(&format!(
+                        "{} | {status}",
+                        crate::build_identity::window_title()
+                    ));
+                }
+                self.screenshot_status = Some((now, status));
+            } else if let Some(req) = self.trial.captures.pop_front() {
+                let (id, extra) = req.response(result, || serde_json::json!({}));
+                self.write_observation(&id, extra)?;
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn gameplay_visible(&self) -> bool {
         self.written_world().is_some() && self.hud.page == Page::Map && self.hud.menu == Menu::None
             && !self.hud.messages && self.country.is_none() && self.search.is_none() && !self.details
@@ -118,7 +321,11 @@ impl Host {
                     desk.message = "外交决定已生效".into();
                 } else {
                     let assessment = w.assess_proposal(&order)?;
-                    desk.proposal = Some((order, assessment));
+                    desk.begin_meeting(w, &self.world, &self.skin, order, assessment, self.hud.reduce_opening_motion)?;
+                    self.drag=None;
+                    self.velocity=[0.;2];
+                    self.country_click=None;
+                    self.last_present=std::time::Instant::now();
                     desk.select_cession = false;
                     desk.offset = 0;
                     desk.message.clear();
@@ -128,8 +335,10 @@ impl Host {
                 desk.proposal = None;
             }
             Control::Submit => {
-                let (order, _) = desk.proposal.take().ok_or_else(|| invalid("提案已关闭"))?;
-                let accepted = w.submit_proposal(order)?;
+                let (order, assessment) = desk.proposal.as_ref().ok_or_else(|| invalid("提案已关闭"))?;
+                let meeting=assessment.meeting.as_deref().ok_or_else(||invalid("谈判尚未开始"))?;
+                let accepted=w.submit_placed_proposal(order.clone(),meeting.choices())?;
+                desk.proposal=None;
                 desk.message = if accepted {
                     "对方接受，协议已生效"
                 } else {

@@ -82,7 +82,7 @@ pub fn power_promissory(t: f64) -> Sample {
 pub fn ideology_resonance(t: f64) -> Sample {
     Sample {
         load: smooth((t - RESONANCE_DELAY_SECONDS) / RESONANCE_SINK_SECONDS),
-        offset: [0., -RESONANCE_LIFT], ripple_age: t,
+        offset: [0., -RESONANCE_LIFT * (1. - smooth(t / RESONANCE_SINK_SECONDS)) as f32], ripple_age: t - RESONANCE_DELAY_SECONDS,
         ..Sample::default()
     }
 }
@@ -94,7 +94,8 @@ pub fn leverage_threat(t: f64) -> Sample {
         ((after * TAU * TREMOR_HZ).sin() * (-after * TREMOR_DAMPING).exp()) as f32
             * TREMOR_PIXELS
     } else { 0. };
-    Sample { load: response(after, LEVERAGE),
+    // A short compression only; the iron never unloads or rebounds after contact.
+    Sample { load: smooth(after / (LEVERAGE.fall_seconds * LEVERAGE.damping_ratio)),
         offset: [LEVERAGE_THROW_X * before + tremor, fall(t, LEVERAGE)],
         rotation: LEVERAGE_ROTATION * before,
         flash: flash(after), ..Sample::default() }
@@ -119,8 +120,8 @@ pub fn duration(kind: ChipKind) -> f64 {
         ChipKind::Material => MATERIAL.fall_seconds + MATERIAL.settle_seconds,
         ChipKind::PowerPromissory => POWER.fall_seconds + STAMP_DELAY_SECONDS
             + STAMP_FALL_SECONDS + POWER.settle_seconds,
-        ChipKind::IdeologyResonance => RIPPLE_SECONDS
-            + RIPPLE_SPACING_SECONDS * (RIPPLE_COUNT - 1) as f64,
-        ChipKind::LeverageThreat => LEVERAGE.fall_seconds + LEVERAGE.settle_seconds,
+        ChipKind::IdeologyResonance => RESONANCE_DELAY_SECONDS + RESONANCE_SINK_SECONDS.max(
+            RIPPLE_SECONDS + RIPPLE_SPACING_SECONDS * (RIPPLE_COUNT - 1) as f64),
+        ChipKind::LeverageThreat => LEVERAGE.fall_seconds + TREMOR_SECONDS.max(IMPACT_FLASH_SECONDS),
     }
 }
