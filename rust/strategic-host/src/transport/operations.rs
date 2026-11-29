@@ -285,14 +285,18 @@ impl Operations {
             let capacity = operations.network.segment(segment).ok_or_else(|| invalid("存档线路无效。"))?.profile.capacity_units;
             operations.network.set_availability(segment, false, capacity).map_err(io::Error::other)?;
         }
-        for (id, access) in &mut operations.state.restrictions {
-            // Preserve a former restriction up to the revised nominal limit.
-            if let Some((former, _)) = operations.network.catalogue.former_profiles.get(id) {
-                if access.capacity_units <= former.capacity_units {
-                    access.capacity_units = access.capacity_units.min(operations.network.segment(id).unwrap().profile.capacity_units);
+        for (id, recorded) in &operations.state.restrictions {
+            let mut access = *recorded;
+            let current_capacity = operations.network.segment(id)
+                .ok_or_else(|| invalid("存档线路无效。"))?.profile.capacity_units;
+            // New quotes use today's nominal limit. Retain the recorded limit in
+            // the save: it may be a real cut below an older reservation's profile.
+            if let Some(former) = operations.network.catalogue.former_profiles.get(id) {
+                if former.iter().any(|old| access.capacity_units <= old.profile.capacity_units) {
+                    access.capacity_units = access.capacity_units.min(current_capacity);
                 }
             }
-            operations.network.apply_availability(id, *access).map_err(io::Error::other)?;
+            operations.network.apply_availability(id, access).map_err(io::Error::other)?;
         }
         for reservation in operations.state.reservations.values_mut() {
             if reservation.freight && reservation.traffic == Traffic::Passenger { reservation.traffic = Traffic::PlayerFreight; }
@@ -317,7 +321,7 @@ impl Operations {
             for (index, window) in reservation.plan.windows.iter().enumerate() {
                 if reservation.occupies(index) {
                     let leg = &reservation.plan.route.legs[index];
-                    if !operations.fits(&leg.segment_id, *window, reservation.plan.load, leg.profile.capacity_units, reservation.traffic, &leg.from, reservation.plan.service_limits) {
+                    if !operations.fits_reserved(leg, *window, reservation.plan.load, reservation.traffic, reservation.plan.service_limits) {
                         return Err(invalid("存档运输预约超出线路容量。"));
                     }
                     operations.occupied.entry(leg.segment_id.clone()).or_default().push((id, index));
@@ -743,7 +747,25 @@ impl Operations {
     fn can_start(&self, id: u64) -> bool {
         let r = &self.state.reservations[&id];
         let leg = &r.plan.route.legs[r.leg];
-        self.service_capacity(&leg.segment_id, &leg.from).is_some_and(|capacity| capacity.admits(r.plan.load, r.traffic, r.plan.service_limits))
+        let Some(mut capacity) = self.service_capacity(&leg.segment_id, &leg.from) else { return false };
+        let segment = self.network.segment(&leg.segment_id).expect("known service");
+        if leg.profile != segment.profile || leg.prototype_only != segment.prototype_only {
+            if !self.network.catalogue.has_historical_profile(&segment.id, leg.profile, leg.prototype_only) {
+                return false;
+            }
+            // Reallocation changes new quotes, not the service mix already booked.
+            // Physical closure or a further explicit capacity cut still applies.
+            let booked = self.directional_limits(&leg.from, leg.profile.capacity_units);
+            capacity.service_limit = booked.service_limit;
+            capacity.cargo_limit = booked.cargo_limit;
+            capacity.seat_limit = booked.seat_limit;
+            let access = self.network.availability(&segment.id).expect("known service access");
+            if access.open && access.capacity_units == segment.profile.capacity_units {
+                capacity.line_limit = self.state.restrictions.get(&segment.id)
+                    .map_or(booked.line_limit, |recorded| booked.line_limit.min(recorded.capacity_units));
+            }
+        }
+        capacity.admits(r.plan.load, r.traffic, r.plan.service_limits)
     }
 
     pub fn active_vehicles(&self) -> impl Iterator<Item = ActiveVehicle<'_>> {
@@ -811,6 +833,13 @@ impl Operations {
         service_limits: bool, starts: i64, duration: i64, latest: i64) -> Option<i64> {
         let mut limits = self.directional_limits(from, self.network.segment(edge)?.profile.capacity_units);
         limits.line_limit = capacity;
+        self.first_slot_with_limits(edge, from, traffic, load, limits, service_limits, starts, duration, latest)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn first_slot_with_limits(&self, edge: &str, from: &str, traffic: Traffic, load: u32,
+        limits: ServiceCapacity, service_limits: bool, starts: i64, duration: i64, latest: i64) -> Option<i64> {
+        let capacity = limits.line_limit;
         if !limits.admits(load, traffic, service_limits) { return None; }
         let Some(calendar) = self.calendars.get(edge) else { return Some(starts) };
         let class = self.booking_class(edge, from, traffic);
@@ -821,6 +850,15 @@ impl Operations {
                     && total + used[class] <= i64::from(limits.class_limit(traffic))))
         })
     }
+
+    fn fits_reserved(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic, service_limits: bool) -> bool {
+        // validate_plan_profiles has already required an exact released profile.
+        // Restore the complete booked line/cargo/seat limits, not just its line limit.
+        let limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
+        self.first_slot_with_limits(&leg.segment_id, &leg.from, traffic, load, limits, service_limits,
+            window.starts, window.ends - window.starts, window.starts).is_some()
+    }
+
     fn fits_current(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic) -> bool {
         self.network.availability(&leg.segment_id).is_some_and(|access| access.open && self.fits(&leg.segment_id, window, load, access.capacity_units, traffic, &leg.from, true))
     }
@@ -848,8 +886,8 @@ impl Operations {
             let direction = segment.from == leg.from && segment.to == leg.to
                 || segment.bidirectional && segment.to == leg.from && segment.from == leg.to;
             let current = leg.profile == segment.profile && leg.prototype_only == segment.prototype_only;
-            let former = restoring && self.network.catalogue.former_profiles.get(&segment.id)
-                == Some(&(leg.profile, leg.prototype_only));
+            let former = restoring && self.network.catalogue
+                .has_historical_profile(&segment.id, leg.profile, leg.prototype_only);
             if !direction || leg.from != from || leg.mode != segment.mode || !(current || former) || window.starts < at
                 || window.ends.checked_sub(window.starts) != Some(i64::from(leg.profile.travel_minutes))
                 || plan.load > leg.profile.capacity_units

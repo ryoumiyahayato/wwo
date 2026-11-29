@@ -582,9 +582,15 @@ mod tests {
         assert!(book.people.is_empty());
         // 0.6 + 0.1 + 0.6 = 1.3 milli-units. Multiplying the current rate
         // by the day number used to lose the first whole unit entirely.
-        for (day,rate,expected) in [(1,6000,0),(2,1000,0),(3,6000,1)] {
-            assert_eq!(book.accrue_retail_need("person:test", "flour", day, rate).unwrap(),expected);
-        }
+        assert_eq!(book.accrue_retail_need("person:test", "flour", 1, 6000).unwrap(), 0);
+        assert_eq!(book.accrue_retail_need("person:test", "flour", 2, 1000).unwrap(), 0);
+        let halfway = serde_json::to_value(&book).unwrap();
+        assert_eq!(halfway["people"]["person:test"]["retail_accrual"]["flour"]["remainder_bp"], 7000);
+        let mut book: Livelihood = serde_json::from_value(halfway).unwrap();
+        // Repeating a settled day must not apply a new quote or consume the carry.
+        assert_eq!(book.accrue_retail_need("person:test", "flour", 2, 9000).unwrap(), 0);
+        assert_eq!(book.accrue_retail_need("person:test", "flour", 3, 6000).unwrap(), 1);
+        assert_eq!(book.people["person:test"].retail_accrual["flour"].remainder_bp, 3000);
         book.set_retail_shortfall("person:test","flour",5);
         let saved = serde_json::to_value(&book).unwrap();
         let mut resumed: Livelihood = serde_json::from_value(saved.clone()).unwrap();

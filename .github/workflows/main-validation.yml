@@ -110,6 +110,7 @@ jobs:
           python tools/audit_1900_world_economy_compact.py
           python tools/audit_1900_commodity_economy.py
           python tools/audit_1900_economy_integration.py
+          python tools/world_data/audit_wave2_b_ideology.py
           python tools/provenance/generate_historical_provenance.py --check
 
   rust-tests:
@@ -137,6 +138,8 @@ jobs:
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
           if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab transport_scene::tests
+          if ($LASTEXITCODE) { throw 'Transport scene tests failed.' }
       - name: Test character core independently
         if: ${{ !cancelled() }}
         shell: pwsh
