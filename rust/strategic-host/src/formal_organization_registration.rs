@@ -896,6 +896,16 @@ mod tests {
         old.buy_local_stock("market:legacy_aggregate:german_empire", "bread", 1, price, "old-purchase").unwrap();
         assert!(old.ledger.default_account("firm:opening_berlin_merchant").is_none());
         let mut old_snapshot = old.snapshot();
+        // This fixture predates shared literacy as well as organizations.
+        // Use its actual character schema, rather than attaching an old
+        // unrestricted header to a current v2 character payload.
+        let mut character: serde_json::Value = serde_json::from_str(old_snapshot["character"].as_str().unwrap()).unwrap();
+        character["schema"] = "formal_character_state_v1".into();
+        for person in character["people"].as_object_mut().unwrap().values_mut() {
+            assert!(person.get("player").is_none());
+            person.as_object_mut().unwrap().remove("literacy");
+        }
+        old_snapshot["character"] = serde_json::to_string(&character).unwrap().into();
         for name in ["organization_members", "activity", "counters", "regime"] {
             old_snapshot.as_object_mut().unwrap().remove(name);
         }
@@ -914,6 +924,8 @@ mod tests {
         assert_eq!(world.clock(), old.clock());
         assert_eq!(world.holding_milli("bread"), old.holding_milli("bread"));
         assert_eq!(world.balance().unwrap().cash, old.balance().unwrap().cash);
+        assert!(!world.can_read_opening_language());
+        assert!(!world.can_read_language(wwo_character_core::Language::German));
         assert_eq!(world.ledger.default_account("firm:opening_berlin_merchant").unwrap().cash, 0);
         let ledger = world.ledger.snapshot();
         for key in ["scenario_budget", "transactions"] {
@@ -931,6 +943,8 @@ mod tests {
             assert_eq!(world.population.unclassified("country_fra"), old.population.unclassified("country_fra"));
         }
         let saved = world.snapshot();
+        let character: serde_json::Value = serde_json::from_str(saved["character"].as_str().unwrap()).unwrap();
+        assert_eq!(character["schema"], "formal_character_state_v2");
         let resumed = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
         assert!(resumed.snapshot() == saved, "second restore changed the migrated slot");
     }

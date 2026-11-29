@@ -118,7 +118,14 @@ fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
 }
 
 fn price(w: &InitialWorld, place: &str) -> i64 {
-    w.administrative_market_quote(w.administrative_opening.places[place], SUGAR).unwrap().unit_centimes
+    // Blockades and damaged bridges change the economic quote even when the
+    // current character has no ability to read the local written market record.
+    let district = w.administrative_opening.places[place];
+    let book = w.administrative_market_book().unwrap();
+    let quote = &book.nodes[&book.districts[&district].0].quotes[SUGAR];
+    assert!(quote.valid_at(w.clock().snapshot().total_minutes));
+    assert!(w.administrative_market_quote(district, SUGAR).is_none());
+    quote.unit_centimes
 }
 
 fn sugar_to<'a>(w: &'a InitialWorld, origin: &str, place: &str) -> Option<&'a crate::formal_macro::Shipment> {
@@ -139,6 +146,8 @@ fn restrict(w: &mut InitialWorld, from: &str, to: &str, treaty: TreatyKind, end:
 fn daily_orders_pay_and_book_intercontinental_shipping_and_rail() {
     let (b, mut w) = opening(true);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    // Lack of literacy hides the player's commodity overlay, not real bookings.
+    assert!(w.commodity_carriages(SUGAR).is_empty());
     let us = w.market_unit_at(NEW_YORK).unwrap();
     for (exporting_unit, place, mode) in [(us, BERLIN, TransportMode::Shipping), (us, TOKYO, TransportMode::Shipping), ("swiss_confederation", ROME, TransportMode::Rail)] {
         let row = w.macro_economy.shipments().iter().find(|s| {
@@ -152,7 +161,6 @@ fn daily_orders_pay_and_book_intercontinental_shipping_and_rail() {
         assert!(row.units >= 1. && row.value_centimes > 0 && c.fare_centimes > 0);
         let read = w.trade_shipments().find(|s| s.shipment.id == row.id).unwrap();
         assert!(read.goods_payment.is_some() && read.freight_payment.is_some());
-        assert!(w.commodity_carriages(SUGAR).contains(&c.reservation));
         let first = &plan.route().legs[0];
         if w.transport.moving(c.reservation) {
             assert!(w.economic_transport_on(&first.segment_id).any(|flow| flow.reservation_id == c.reservation));

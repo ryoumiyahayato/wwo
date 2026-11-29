@@ -245,6 +245,9 @@ impl WorldBootstrap {
                 world.character.refresh_player(&world.player).map_err(io::Error::other)?;
             }
         }
+        // Keep the input slot's header migration evidence before other domain
+        // migrations register residents and replace the typed character state.
+        let legacy_written_access = world.character.legacy_written_access();
         world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor))?;
         world.ledger = ledger;
         world.holdings = saved.holdings;
@@ -342,7 +345,7 @@ impl WorldBootstrap {
         world.restore_historical_events(saved.historical_events, &saved.ledger)?;
         // The header belongs to the saved controller, including a deceased player in pre-succession slots.
         if written_access.is_some_and(|access| access != world.can_read_opening_language()
-            && world.character.legacy_written_access() != Some(access)) {
+            && legacy_written_access != Some(access)) {
             return Err(invalid("native slot header and saved character literacy differ"));
         }
         if migrate_regime { world.settle_will_succession()?; }

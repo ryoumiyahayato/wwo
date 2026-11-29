@@ -259,7 +259,9 @@ fn player_prologue_age_cash_npc_and_native_slots() {
     let restored = bootstrap
         .restore_native(serde_json::from_value(legacy).unwrap())
         .unwrap();
-    assert!(restored.can_read_opening_language());
+    // Missing legacy day metadata must not grant reading knowledge that the
+    // character's common literacy record does not contain.
+    assert!(!restored.can_read_opening_language());
     assert_eq!(restored.character().age_years, 30);
     assert_eq!(restored.balance().unwrap().cash, 2500);
 

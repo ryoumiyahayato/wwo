@@ -291,20 +291,23 @@ fn profile_and_age_queries_read_only_the_typed_person_record() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("country_fra").unwrap();
     let person = "person:formal_generated_country_fra_0002";
-    let unrelated = "person:formal_generated_empire_of_japan_0002";
+    let unrelated = world.identities.keys().find(|id| {
+        world.market_unit_for_person(id).is_some_and(|unit| unit != "country_fra")
+    }).expect("opening contains a named resident outside the queried French market").clone();
     let expected = world.person_profile(person).unwrap();
     let before = world.character.system.clone();
+    assert!(world.character.system.identity(&unrelated).is_ok());
     // Deliberately disturb only ancillary host metadata. A read-only query for
     // this resident must not rebuild and revalidate every other saved identity.
     // The complete host roster is restored before exercising the save boundary.
-    let identity = world.identities.remove(unrelated).unwrap();
+    let identity = world.identities.remove(&unrelated).unwrap();
     let profile = world.person_profile(person).unwrap();
     assert_eq!(profile, expected);
     assert_eq!(world.person_age_years(person).unwrap(), 30);
     let availability = world.resident_age_availability(Some("country_fra"), 18, 60).unwrap();
     assert!(availability.named_in_age_range > 0);
     assert_eq!(world.character.system, before);
-    world.identities.insert(unrelated.into(), identity);
+    world.identities.insert(unrelated, identity);
     let saved = world.snapshot();
     let resumed = restore_slot(&bootstrap, saved.clone());
     assert_eq!(resumed.person_profile(person).unwrap(), expected);
