@@ -24,7 +24,7 @@ impl InitialWorld {
     }
 
     pub fn industrial_plants(&self) -> impl Iterator<Item = (&IndustrialPlant, i64)> {
-        self.enterprise_opening.industry.iter().map(|(id, plant)| {
+        self.enterprise_opening.industry.iter().chain(self.enterprises.workshops.iter().map(|(id, w)| (id, &w.plant))).map(|(id, plant)| {
             let completed = self
                 .enterprises
                 .industry_batches
@@ -48,7 +48,8 @@ impl InitialWorld {
         let mut labor = BTreeMap::new();
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.
-        for plant in self.enterprise_opening.industry.values() {
+        for plant in self.enterprise_opening.industry.values()
+            .chain(self.enterprises.workshops.values().map(|workshop| &workshop.plant)) {
             labor.entry(plant.labor_pool.as_str())
                 .or_insert_with(|| self.industrial_labor_supply(&plant.labor_pool, boundary));
         }
@@ -56,7 +57,7 @@ impl InitialWorld {
             .enterprises
             .industry_batches
             .get_or_insert_with(BTreeMap::new);
-        for (firm, plant) in &self.enterprise_opening.industry {
+        for (firm, plant) in self.enterprise_opening.industry.iter().chain(self.enterprises.workshops.iter().map(|(id, w)| (id, &w.plant))) {
             if self.enterprises.stopped.contains(firm)
                 || self
                     .administrative_state
@@ -160,12 +161,12 @@ mod tests {
     use super::*;
     use crate::{
         formal_bootstrap::bulk_trade::tests::three_continent_bootstrap,
-        formal_enterprise::EnterpriseOpening,
+        formal_enterprise::{EnterpriseOpening, Workshop},
         formal_population::{CohortBirthYears, CohortDefinition, CohortId, CohortProvenance},
     };
     use std::sync::Arc;
 
-    fn shared_market_migration_excludes_factory_crew(known_age: Option<bool>) {
+    fn shared_market_migration_excludes_factory_crew(known_age: Option<bool>, workshop: bool) {
         let bootstrap = three_continent_bootstrap();
         let mut world = bootstrap.create("german_empire").unwrap();
         let source = world.residence_unit_at("place:washington").unwrap().to_owned();
@@ -201,10 +202,15 @@ mod tests {
         book.pool_markets.insert(source.clone(), center.clone());
         book.pool_markets.insert(destination.clone(), center.clone());
 
-        let mut plant = world.industrial_plants()
-            .find(|(plant, _)| plant.recipe == "oil_refinery").unwrap().0.clone();
+        let district = world.administrative_opening.places["place:new_york"];
+        let mut plant = if workshop {
+            IndustrialPlant::workshop_plant(1, "Migration labor fixture", "united_states_1900",
+                world.administrative_opening.region_id(district).unwrap(), district, &source, "oil_refinery").unwrap()
+        } else {
+            world.industrial_plants().find(|(plant, _)| plant.recipe == "oil_refinery").unwrap().0.clone()
+        };
         plant.polity = "united_states_1900".into();
-        plant.district_id = world.administrative_opening.places["place:new_york"];
+        plant.district_id = district;
         plant.labor_pool = source.clone();
         plant.workers_per_batch = 1;
         plant.daily_capacity = 1;
@@ -224,7 +230,15 @@ mod tests {
             stock.price_centimes = 10_000;
         }
         let mut opening = EnterpriseOpening::default();
-        opening.industry.insert(firm.clone(), plant);
+        if workshop {
+            world.ledger.open_firm(&firm, &plant.account(), 0).unwrap();
+            world.enterprises.workshops.insert(firm.clone(), Workshop {
+                action_id: 1, founder: world.player.clone(), place: "place:new_york".into(),
+                founded_minute: 0, capital: 0, plant,
+            });
+        } else {
+            opening.industry.insert(firm.clone(), plant);
+        }
         world.enterprise_opening = Arc::new(opening);
         world.enterprises.industry_batches = None;
         world.enterprises.stopped.remove(&firm);
@@ -251,16 +265,21 @@ mod tests {
 
     #[test]
     fn factory_excludes_migrating_adults_in_a_shared_market() {
-        shared_market_migration_excludes_factory_crew(Some(true));
+        shared_market_migration_excludes_factory_crew(Some(true), false);
     }
 
     #[test]
     fn factory_excludes_migrating_unknown_age_cohorts_in_a_shared_market() {
-        shared_market_migration_excludes_factory_crew(Some(false));
+        shared_market_migration_excludes_factory_crew(Some(false), false);
     }
 
     #[test]
     fn factory_excludes_migrating_unclassified_crew_in_a_shared_market() {
-        shared_market_migration_excludes_factory_crew(None);
+        shared_market_migration_excludes_factory_crew(None, false);
+    }
+
+    #[test]
+    fn runtime_workshop_initializes_its_own_pool_and_excludes_migrating_workers() {
+        shared_market_migration_excludes_factory_crew(Some(true), true);
     }
 }

@@ -271,6 +271,16 @@ impl MacroEconomy {
         &self.markets
     }
 
+    #[cfg(test)]
+    pub(crate) fn set_test_local_inventory(&mut self, center: &str, good: &str, inventory: f64) {
+        let local = self.local.get_mut(center).unwrap();
+        let stock = &mut local.goods.get_mut(good).unwrap().inventory;
+        let delta = inventory - *stock;
+        *stock = inventory;
+        self.markets.get_mut(&local.unit).unwrap().commodities.get_mut(good).unwrap().inventory += delta;
+        self.stock_revision += 1;
+    }
+
     pub(crate) fn remit_levy(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64) -> io::Result<()> {
         self.remit_tax(unit, ledger, treasury, day, amount, false)
     }

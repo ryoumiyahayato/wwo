@@ -36,13 +36,16 @@ mod tests {
         world.book_work_as(&worker).unwrap();
     }
 
-    // Fixed settled local prices isolate rounding and payment from price calibration.
+    // Fixed settled local stock and prices isolate rounding and payment from daily consumption.
     fn posted_coal_price(world: &mut InitialWorld, price: i64) -> String {
         let center = world.stock_center(LONDON, "place:london");
+        world.macro_economy.set_test_local_inventory(&center, "coal", 1.0);
         world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().price_centimes = price;
         let quote = world.administrative_market_book.as_mut().unwrap().nodes.get_mut(&center).unwrap()
             .quotes.get_mut("coal").unwrap();
-        std::sync::Arc::make_mut(quote).unit_centimes = price;
+        let quote = std::sync::Arc::make_mut(quote);
+        quote.unit_centimes = price;
+        quote.allocated_stock_units = 1.0;
         center
     }
 
@@ -51,11 +54,10 @@ mod tests {
         let mut world = WorldBootstrap::load().unwrap().create(LONDON).unwrap();
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let center = posted_coal_price(&mut world, 2500);
-        // Daily household purchases may exhaust coal; this price fixture has one unit for sale.
-        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().inventory = 1.;
         let national = world.macro_economy.markets()[LONDON].commodities["coal"].price_centimes;
         assert_ne!(national, 2500);
         let stock = world.macro_economy.local[&center].goods["coal"].inventory;
+        assert_eq!(stock, 1.0);
         let receipts = world.macro_economy.local[&center].receipts_due;
         let cash = world.balance().unwrap().cash;
         let offer = world.organization_counter_offer(SHOP, "coal").unwrap();
@@ -78,8 +80,7 @@ mod tests {
         let mut world = WorldBootstrap::load().unwrap().create(LONDON).unwrap();
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let center = posted_coal_price(&mut world, 2000);
-        // Supply is explicit so stale-price rejection cannot be caused by an empty shelf.
-        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().inventory = 1.;
+        assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory, 1.0);
         let old = world.quote_stock("coal", 4).unwrap();
         assert_eq!((old.unit_centimes, old.amount_centimes), (2000, 8));
         // A new local price invalidates the customer-held old unit price.

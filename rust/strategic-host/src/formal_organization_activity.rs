@@ -21,15 +21,15 @@ pub(crate) struct OrganizationActivity {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum OrganizationAction { MaterialRequest, MaterialDelivery, JobReferral }
+pub enum OrganizationAction { MaterialRequest, MaterialDelivery, JobReferral, CharacterInitiative }
 
 impl OrganizationAction {
     pub fn label(self) -> &'static str {
-        match self { Self::MaterialRequest => "原料采购申请", Self::MaterialDelivery => "原料交割", Self::JobReferral => "介绍就业" }
+        match self { Self::MaterialRequest => "原料采购申请", Self::MaterialDelivery => "原料交割", Self::JobReferral => "介绍就业", Self::CharacterInitiative => "人物主动行动" }
     }
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct OrganizationEvent {
     pub organization: String,
@@ -213,6 +213,7 @@ impl InitialWorld {
             && !self.organization_can_manage(id, person)
             && (self.work_opening.market_employer(&job.employer) || self.enterprise_opening.has_firm(&job.employer)
                 || self.merchant_needs_worker(&job.employer))
+            && !self.character_action_busy(person)
             && self.employer_current(person, job)
     }
 
@@ -350,6 +351,9 @@ impl InitialWorld {
     fn valid_event_parties(&self, event: &OrganizationEvent) -> bool {
         let Some(org) = self.organization(&event.organization) else { return false };
         match event.action {
+            OrganizationAction::CharacterInitiative => event.resources.strip_prefix("character-action:")
+                .and_then(|id| id.parse::<u64>().ok()).and_then(|id| self.character_organization_event(id))
+                .is_some_and(|expected| expected == *event),
             OrganizationAction::JobReferral => self.appointed_coordinator(&org.id) == Some(&event.initiator)
                 && self.person(&event.target).is_some() && event.target != event.initiator
                 && self.work_opening.entry_job(&event.resources).is_some_and(|job| job.place == org.place)
@@ -493,5 +497,27 @@ mod tests {
         assert!(!world.employer_current(&world.player, terms));
         world.leave_employment().unwrap();
         assert!(world.employment().is_none());
+    }
+}
+
+impl InitialWorld {
+    fn character_organization_event(&self, id: u64) -> Option<OrganizationEvent> {
+        use super::character_actions::{CharacterAction, ActionOutcome};
+        let r = self.character_action(id)?;
+        let end = r.completed_minute?;
+        let organization = match &r.order {
+            CharacterAction::Invest { offer } => self.character_actions.offers.get(offer)?.organization.clone(),
+            CharacterAction::FoundWorkshop { .. } if r.outcome == ActionOutcome::Succeeded => format!("organization:character_workshop_{id}"),
+            _ => r.order.organization()?.to_owned(),
+        };
+        Some(OrganizationEvent { organization: organization.clone(), initiator: r.actor.clone(), target: organization,
+            reason: format!("{:?}", r.order.kind()), action: OrganizationAction::CharacterInitiative,
+            resources: format!("character-action:{id}"), result: r.reason.clone(),
+            consequence: format!("费用 {}；资本预留 {}；人脉 {}；暴露增加 {} bps；{:?}",
+                r.quote.fee, r.quote.capital, r.quote.contacts, r.quote.exposure, r.outcome),
+            start_minute: r.start_minute, end_minute: end })
+    }
+    pub(super) fn record_character_organization_event(&mut self, id: u64) {
+        if let Some(event) = self.character_organization_event(id) { self.activity.record(event); }
     }
 }
