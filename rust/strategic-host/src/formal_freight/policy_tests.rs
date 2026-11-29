@@ -249,8 +249,9 @@ fn embargo_blocks_sale_of_delivered_personal_and_company_goods_without_losing_ow
         assert_eq!(world.freight.lots[&id].state, FreightState::Delivered { destination: "place:paris".into() });
         // Give the buyer a real source of money if intervening production spent
         // its reserve. A policy rejection must not merely be an unfunded bid.
-        let (_, bid) = world.macro_economy.freight_bid(FRANCE, GOOD, QUANTITY).unwrap();
-        let funding = (bid - world.macro_economy.bid_budget(FRANCE, GOOD, &world.ledger)).max(0);
+        let center = world.stock_center(FRANCE, "place:paris");
+        let bid = world.freight_bid_at(FRANCE, &center, GOOD, QUANTITY).unwrap();
+        let funding = (bid.amount_centimes - world.macro_economy.bid_budget(FRANCE, GOOD, &world.ledger)).max(0);
         if funding > 0 {
             let market = world.macro_economy.markets()[FRANCE].id.clone();
             world.ledger.ensure_market_seller(&market).unwrap();
