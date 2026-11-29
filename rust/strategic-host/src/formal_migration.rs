@@ -72,6 +72,28 @@ fn migration_cash_sum(a: f64, b: f64) -> Option<(f64, f64)> {
     Some((sum, (a - (sum - virtual_b)) + (b - virtual_b)))
 }
 
+// Compare the stored household change with the sum of its five class changes.
+// Keep the at-most-twelve terms as a TwoSum expansion: cancelling large balances
+// with an ordinary sum could hide the very centime this check must preserve.
+fn household_transfer_residue(before_total: f64, after_total: f64, before: [f64; 5], after: [f64; 5]) -> Option<f64> {
+    let mut parts = [0.; 12];
+    let mut length = 0;
+    let terms = [before_total, -after_total].into_iter()
+        .chain(before.into_iter().zip(after).flat_map(|(old, new)| [-old, new]));
+    for mut value in terms {
+        let mut kept = 0;
+        for i in 0..length {
+            let (sum, tail) = migration_cash_sum(value, parts[i])?;
+            if tail != 0. { parts[kept] = tail; kept += 1; }
+            value = sum;
+        }
+        parts[kept] = value;
+        length = kept + 1;
+    }
+    let residue = parts[..length].iter().sum::<f64>().abs();
+    residue.is_finite().then_some(residue)
+}
+
 // Native slots retain fractional-centime doubles. Prefer a common representable
 // debit/credit, rounding the transfer down rather than spending another batch's
 // reservation. Some binary tails cannot survive in both balances without a new
@@ -363,6 +385,16 @@ impl InitialWorld {
                 destination_cash[c] = destination_balance;
                 residue += tail;
             }
+            if funds.source_market != funds.destination_market {
+                for (market, before, after) in [
+                    (&funds.source_market, source_accounts, source_cash),
+                    (&funds.destination_market, destination_accounts, destination_cash),
+                ] {
+                    residue += household_transfer_residue(self.macro_economy.local[market].household_cash,
+                        after.iter().sum(), before.map(|account| account.cash), after)
+                        .ok_or_else(|| invalid("迁移家庭总现金超出原生余额可表示的精度。"))?;
+                }
+            }
             if residue >= 1. || !source_cash.iter().sum::<f64>().is_finite()
                 || !destination_cash.iter().sum::<f64>().is_finite() {
                 return Err(invalid("迁移现金无法守恒结算。"));
@@ -645,6 +677,40 @@ mod tests {
     }
 
     #[test]
+    fn migration_cash_rejects_household_rounding_loss_before_population_moves() {
+        let (bootstrap, mut world, source, destination, cohort) = cash_fixture();
+        world.dispatch_cohort_migration(SOURCE, DESTINATION, &cohort, 3, 0).unwrap();
+        set_fixed_cash_manifest(&mut world);
+        world.migration.pending.get_mut(SOURCE).unwrap().funds.as_mut().unwrap().cash[0] = 1.;
+        // All balances are below MAX_AMOUNT. At 2^52, ties round to even:
+        // 1.5 + H = H + 2. An exact one-cent class transfer gives 0.5 and 2.5,
+        // whose rebuilt totals are H and H + 2: the two summaries lose 2 cents.
+        for market in [&source, &destination] {
+            let node = world.macro_economy.local.get_mut(market).unwrap();
+            for (account, cash) in node.class_accounts.as_mut().unwrap().iter_mut()
+                .zip([1.5, 4_503_599_627_370_496., 0., 0., 0.]) { account.cash = cash; }
+            node.household_cash = 4_503_599_627_370_498.;
+        }
+        // This is a valid native state, including its cash-backed reservation.
+        let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+        let source_people = world.population.resident_pool(SOURCE);
+        let destination_people = world.population.resident_pool(DESTINATION);
+        let reservation = world.migration.pending[SOURCE].reservation;
+        let arrival = world.background_migration(SOURCE).unwrap().arrival_minute;
+        world.transport.advance(arrival);
+        assert!(world.settle_background_migrations(arrival).is_err());
+        assert_eq!(world.population.resident_pool(SOURCE), source_people);
+        assert_eq!(world.population.resident_pool(DESTINATION), destination_people);
+        for market in [&source, &destination] {
+            assert_eq!(world.macro_economy.local[market].household_cash, 4_503_599_627_370_498.);
+            assert_eq!(world.macro_economy.local[market].class_accounts.unwrap().map(|a| a.cash),
+                [1.5, 4_503_599_627_370_496., 0., 0., 0.]);
+        }
+        assert!(world.migration.pending.contains_key(SOURCE));
+        assert!(world.transport.completed(reservation).is_some());
+    }
+
+    #[test]
     fn migration_cash_rejects_swallowed_or_rounded_up_payments_before_population_moves() {
         let (_, mut world, source, destination, cohort) = cash_fixture();
         world.dispatch_cohort_migration(SOURCE, DESTINATION, &cohort, 3, 0).unwrap();
@@ -670,6 +736,18 @@ mod tests {
             assert!(world.migration.pending.contains_key(SOURCE));
             assert!(world.transport.completed(reservation).is_some());
         }
+        let node = world.macro_economy.local.get_mut(&destination).unwrap();
+        node.class_accounts.as_mut().unwrap()[0].cash = 200.;
+        node.household_cash = 200.;
+        world.settle_background_migrations(arrival).unwrap();
+        assert_eq!(world.macro_economy.local[&source].household_cash, 0.);
+        assert_eq!(world.macro_economy.local[&destination].household_cash, 300.);
+        assert_eq!(world.population.resident_pool(SOURCE), source_people.map(|n| n - 3));
+        assert_eq!(world.population.resident_pool(DESTINATION), destination_people.map(|n| n + 3));
+        assert!(!world.migration.pending.contains_key(SOURCE));
+        world.settle_background_migrations(arrival).unwrap();
+        assert_eq!(world.macro_economy.local[&destination].household_cash, 300.);
+        assert_eq!(world.population.resident_pool(DESTINATION), destination_people.map(|n| n + 3));
     }
 
     #[test]
