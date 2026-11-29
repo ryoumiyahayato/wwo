@@ -1,0 +1,267 @@
+use super::*;
+use crate::{formal_bootstrap::organization_registration::Organization, formal_enterprise::{EnterpriseEquity, IndustrialPlant}, formal_ledger::MAX_AMOUNT};
+
+fn influence(people: &mut BTreeMap<String, CharacterResources>, person: &str, org: &str, amount: u16) {
+    let n = people.entry(person.into()).or_default().influence.entry(org.into()).or_default();
+    *n = n.saturating_add(amount).min(BP);
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn restore_character_enterprises(&mut self) -> io::Result<()> {
+        for (firm, w) in &self.enterprises.workshops {
+            let p = &w.plant;
+            let expected = IndustrialPlant::workshop_plant(w.action_id, &p.name, &p.polity, &p.district,
+                p.district_id, &p.labor_pool, &p.recipe)?;
+            if *p != expected || *firm != p.firm() || self.organization(firm).is_some()
+                || self.enterprise_opening.industry.contains_key(firm)
+                || !self.identities.contains_key(&w.founder) || self.residence_unit_at(&w.place) != Some(p.labor_pool.as_str())
+                || self.character_location_at(&w.place).admin_id != Some(p.district_id)
+                || self.market_unit_at(&w.place) != Some(p.polity.as_str())
+                || !(0..=self.clock.snapshot().total_minutes).contains(&w.founded_minute)
+                || !(100..=MAX_AMOUNT / 2).contains(&w.capital)
+                || self.enterprises.industry_batches.as_ref().and_then(|rows| rows.get(firm)).is_some_and(|&batches|
+                    batches > (self.clock.current_day() - w.founded_minute / MINUTES_PER_DAY) * p.daily_capacity)
+                || p.inputs.keys().chain(p.outputs.keys()).any(|good| self.macro_economy.commodity_index(good).is_none()) {
+                return Err(invalid("invalid runtime workshop identity or recipe"));
+            }
+        }
+        self.runtime_organizations = self.enterprises.workshops.values()
+            .map(|w| (w.plant.organization(), Organization::runtime_workshop(w))).collect();
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn validate_character_actions(&self) -> io::Result<()> {
+        let b = &self.character_actions;
+        let now = self.clock.snapshot().total_minutes;
+        let mut pending = BTreeSet::new();
+        let mut holds = BTreeMap::new();
+        let mut events = Vec::new();
+        let mut ids = BTreeSet::new();
+        for (&id, r) in &b.records {
+            if id == 0 || id != r.id || id > b.sequence || !ids.insert(id) || !self.identities.contains_key(&r.actor)
+                || !(0..=now).contains(&r.start_minute) || r.end_minute <= r.start_minute
+                || r.end_minute > MAX_AMOUNT || r.end_minute - r.start_minute != r.quote.duration_minutes
+                || r.roll_bps != draw(&r.actor, id, r.start_minute) || r.reason.is_empty() || r.reason.len() > 1024
+                || self.market_unit_at(&r.place).is_none()
+                || r.order.organization().is_some_and(|o| self.civic_organization(o).is_none()) {
+                return Err(invalid("invalid character action identity, order or clock"));
+            }
+            match &r.order {
+                CharacterAction::FoundPress { organization, district, underground, paper_milli, .. } => {
+                    let civic = self.civic_organization(organization).unwrap();
+                    if !(1..=1000).contains(paper_milli) || civic.district_id != Some(*district)
+                        || self.character_location_at(&r.place).admin_id != Some(*district)
+                        || !underground && civic.legality != super::super::organization_registration::CivicLegality::Legal {
+                        return Err(invalid("invalid saved press location, legality or print run"));
+                    }
+                }
+                CharacterAction::Join { organization, covert: false } if self.civic_organization(organization).unwrap().legality
+                    != super::super::organization_registration::CivicLegality::Legal => return Err(invalid("nonlegal public admission")),
+                CharacterAction::Train { trait_id } if r.resources_before.traits.contains(trait_id) => return Err(invalid("duplicate trait training")),
+                _ => (),
+            }
+            let capital = match &r.order {
+                CharacterAction::FoundWorkshop { capital, .. } if (100..=MAX_AMOUNT / 2).contains(capital) => *capital,
+                CharacterAction::Invest { offer } => b.offers.get(offer).filter(|o| o.investor == r.actor && o.minute <= r.start_minute)
+                    .ok_or_else(|| invalid("action has no matching investor offer"))?.amount,
+                CharacterAction::FoundWorkshop { .. } => return Err(invalid("invalid workshop capital")),
+                _ => 0,
+            };
+            let mut quote = ActionQuote::for_traits(&r.order, &r.resources_before); quote.capital = capital;
+            if quote != r.quote { return Err(invalid("saved action terms differ from booked traits and resources")); }
+            let from = self.ledger.default_account(&r.actor).unwrap().account_id;
+            if !self.ledger.has_payment(&r.reference(), from, SERVICE_ACCOUNT, quote.fee, "service_fee", &r.reference())
+                || self.ledger.payment_minute(&r.reference()) != Some(r.start_minute) {
+                return Err(invalid("character action lacks its fee receipt"));
+            }
+            events.push((r.start_minute, 1, id));
+            match r.outcome {
+                ActionOutcome::Pending => {
+                    if r.completed_minute.is_some() || r.end_minute <= now || !pending.insert(&r.actor)
+                        || self.work.booking(&r.actor).is_some() || r.actor == self.player && self.player_day.booking.is_some() {
+                        return Err(invalid("invalid pending character commitment"));
+                    }
+                    if quote.capital > 0 { holds.insert(r.hold(), (from.to_owned(), quote.capital)); }
+                }
+                _ => {
+                    let end = r.completed_minute.filter(|&end| (r.start_minute..=r.end_minute.min(now)).contains(&end))
+                        .ok_or_else(|| invalid("invalid completed character action clock"))?;
+                    if r.outcome != ActionOutcome::Cancelled && end != r.end_minute
+                        || r.outcome == ActionOutcome::Succeeded && r.roll_bps >= quote.success_bps {
+                        return Err(invalid("invalid character action outcome"));
+                    }
+                    events.push((end, 2, id));
+                }
+            }
+            if r.outcome == ActionOutcome::Succeeded && capital > 0 {
+                let org = match &r.order { CharacterAction::FoundWorkshop { .. } => format!("organization:character_workshop_{id}"),
+                    CharacterAction::Invest { offer } => b.offers[offer].organization.clone(), _ => unreachable!() };
+                let to = self.organization(&org).and_then(|o| o.account.as_deref()).ok_or_else(|| invalid("capital has no enterprise"))?;
+                let receipt = format!("character-equity:{id}");
+                if !self.ledger.has_payment(&receipt, from, to, capital, "equity_issue", &org)
+                    || self.ledger.payment_minute(&receipt) != r.completed_minute {
+                    return Err(invalid("missing paid-in capital receipt"));
+                }
+            }
+        }
+        let actual: BTreeMap<_,_> = self.ledger.character_action_holds().map(|(id, a, n)| (id.into(), (a.into(), n))).collect();
+        if actual != holds { return Err(invalid("character capital holds differ from pending actions")); }
+        for (&id, o) in &b.offers {
+            if id == 0 || id != o.id || id > b.sequence || !ids.insert(id) || !(0..=now).contains(&o.minute)
+                || !(1..=MAX_AMOUNT / 2).contains(&o.amount) || !(1..=BP).contains(&o.shares_bps)
+                || o.seller == o.investor || !self.identities.contains_key(&o.seller) || !self.identities.contains_key(&o.investor)
+                || self.organization(&o.organization).is_none_or(|org| org.firm.is_none())
+                || o.accepted_action.is_some_and(|a| !b.records.get(&a).is_some_and(|r|
+                    r.outcome == ActionOutcome::Succeeded && r.actor == o.investor && r.order == CharacterAction::Invest { offer: id })) {
+                return Err(invalid("invalid saved equity offer"));
+            }
+        }
+        for (&id, p) in &b.publications {
+            let r = b.records.get(&id).ok_or_else(|| invalid("publication has no founding action"))?;
+            if !(1..=1000).contains(&p.paper_milli) || p.action_id != id || p.editor != r.actor || p.place != r.place || r.completed_minute != Some(p.founded_minute)
+                || r.outcome != ActionOutcome::Succeeded
+                || r.order != (CharacterAction::FoundPress { organization: p.organization.clone(), district: p.district,
+                    ideology: p.ideology, underground: p.underground, paper_milli: p.paper_milli }) {
+                return Err(invalid("publication differs from its founding action"));
+            }
+            for (i, issue) in p.issues.iter().enumerate() {
+                if issue.minute != p.founded_minute + (i as i64 + 1) * ISSUE_INTERVAL || issue.minute > now
+                    || issue.reason.is_empty() || issue.reason.len() > 1024 { return Err(invalid("invalid publication chronology")); }
+                events.push((issue.minute, 3, id));
+            }
+            if p.next_issue_minute != p.founded_minute + (p.issues.len() as i64 + 1) * ISSUE_INTERVAL
+                || !p.closed && p.next_issue_minute <= now
+                || p.closed && self.population.unit_for_person(&p.editor).is_some() {
+                return Err(invalid("invalid publication schedule"));
+            }
+        }
+        events.sort_unstable_by_key(|&(minute, event, id)| (minute, if event == 1 { 2 } else { event - 2 }, id));
+        let mut people = BTreeMap::<String, CharacterResources>::new();
+        let mut leaders = BTreeMap::<String, CivicLeadership>::new();
+        let mut policies = BTreeMap::new();
+        let mut districts = BTreeMap::new();
+        let mut equity = BTreeMap::<String, EnterpriseEquity>::new();
+        let mut workshop_ids = BTreeSet::new();
+        let mut presses = BTreeSet::new();
+        let mut covert = BTreeMap::<String, BTreeSet<String>>::new();
+        let mut last_day = 0;
+        let mut intervals = BTreeMap::<String, i64>::new();
+        for (minute, event, id) in events {
+            let day = minute / MINUTES_PER_DAY;
+            let recovery = ((day - last_day) * 25).min(10000) as u16;
+            for p in people.values_mut() { p.exposure = p.exposure.saturating_sub(recovery); }
+            last_day = day;
+            let r = &b.records[&id];
+            if event == 1 {
+                let state = people.entry(r.actor.clone()).or_default();
+                if *state != r.resources_before || state.contacts < r.quote.contacts
+                    || u32::from(state.exposure) + u32::from(r.quote.exposure) > 10000
+                    || intervals.get(&r.actor).is_some_and(|&end| end > minute) {
+                    return Err(invalid("character resources or overlapping action intervals differ from history"));
+                }
+                intervals.insert(r.actor.clone(), r.completed_minute.unwrap_or(r.end_minute));
+                state.contacts -= r.quote.contacts; state.exposure += r.quote.exposure;
+            } else if event == 2 && r.outcome == ActionOutcome::Succeeded {
+                match &r.order {
+                    CharacterAction::Join { organization, covert: hidden } => {
+                        influence(&mut people, &r.actor, organization, 600);
+                        if *hidden { covert.entry(organization.clone()).or_default().insert(r.actor.clone()); }
+                    },
+                    CharacterAction::Organize { organization } => {
+                        influence(&mut people, &r.actor, organization, 700);
+                        let p = people.get_mut(&r.actor).unwrap(); p.contacts = p.contacts.saturating_add(150).min(BP);
+                    }
+                    CharacterAction::Campaign { organization } => {
+                        covert.entry(organization.clone()).or_default().remove(&r.actor);
+                        influence(&mut people, &r.actor, organization, 600);
+                        leaders.insert(organization.clone(), CivicLeadership { leader: r.actor.clone(), action_id: id });
+                    }
+                    CharacterAction::Lobby { organization, ideology } => {
+                        let c = self.civic_organization(organization).unwrap();
+                        let prior = policies.get(organization).copied().unwrap_or(catalog()?.query(&c.polity, &c.district).unwrap().distribution.basis_points());
+                        policies.insert(organization.clone(), shift_ideology(prior, *ideology, 250)?);
+                        influence(&mut people, &r.actor, organization, 200);
+                    }
+                    CharacterAction::FoundPress { organization, .. } => {
+                        if !b.publications.contains_key(&id) { return Err(invalid("missing founded publication")); }
+                        presses.insert(id); influence(&mut people, &r.actor, organization, 300);
+                    }
+                    CharacterAction::Train { trait_id } => { people.get_mut(&r.actor).unwrap().traits.insert(*trait_id); }
+                    CharacterAction::FoundWorkshop { name, recipe, .. } => {
+                        let firm = format!("firm:character_workshop_{id}");
+                        let w = self.enterprises.workshops.get(&firm).ok_or_else(|| invalid("missing founded workshop"))?;
+                        if w.action_id != id || w.founder != r.actor || w.capital != r.quote.capital || w.place != r.place
+                            || w.founded_minute != minute || w.plant.name != *name || w.plant.recipe != *recipe {
+                            return Err(invalid("workshop differs from founding action"));
+                        }
+                        workshop_ids.insert(firm);
+                        equity.insert(w.plant.organization(), EnterpriseEquity { manager: r.actor.clone(), shares: BTreeMap::from([(r.actor.clone(), BP)]) });
+                    }
+                    CharacterAction::Invest { offer } => {
+                        let o = &b.offers[offer];
+                        if o.accepted_action != Some(id) { return Err(invalid("investment offer is not settled")); }
+                        if !equity.contains_key(&o.organization) && (self.organization(&o.organization).and_then(|org| org.principal()) != Some(o.seller.as_str())
+                            || self.ledger.payment_minute(&format!("partnership:{}", o.organization)).is_some()) {
+                            return Err(invalid("first equity issue lacks the registered proprietor's consent"));
+                        }
+                        let e = equity.entry(o.organization.clone()).or_insert_with(|| EnterpriseEquity {
+                            manager: o.seller.clone(), shares: BTreeMap::from([(o.seller.clone(), BP)]) });
+                        if e.manager != o.seller || e.shares.get(&o.seller).copied().unwrap_or(0) < o.shares_bps {
+                            return Err(invalid("equity exceeded consenting manager shares"));
+                        }
+                        *e.shares.get_mut(&o.seller).unwrap() -= o.shares_bps;
+                        *e.shares.entry(o.investor.clone()).or_default() += o.shares_bps;
+                        e.shares.retain(|_, n| *n > 0);
+                        if e.shares[&o.investor] > 5000 { e.manager = o.investor.clone(); }
+                    }
+                }
+                let p = people.get_mut(&r.actor).unwrap(); p.reputation = p.reputation.saturating_add(120).min(BP);
+            } else if event == 3 {
+                let p = &b.publications[&id];
+                let issue = p.issues.iter().find(|i| i.minute == minute).unwrap();
+                let (polity, district) = self.district_identity(p.district)?;
+                let before = districts.get(&p.district).copied().unwrap_or(catalog()?.query(&polity, &district).unwrap().distribution.basis_points());
+                if issue.before != before { return Err(invalid("publication ideology history is discontinuous")); }
+                let reference = format!("character-press:{id}:{minute}");
+                if issue.paper_milli == 0 {
+                    if issue.paid != 0 || issue.exposure != 0 || issue.shift_bps != 0 || issue.after != before
+                        || self.ledger.has_purchase(&p.editor, &reference) { return Err(invalid("unprinted issue changed resources")); }
+                } else {
+                    let resources = &people[&p.editor];
+                    let exposure = ActionQuote::for_traits(&r.order, resources).exposure / 2;
+                    let after = shift_ideology(before, p.ideology, publication_shift(p.paper_milli))?;
+                    let target = IDEOLOGIES.iter().position(|&i| i == p.ideology).unwrap();
+                    if issue.paper_milli != p.paper_milli || issue.paid <= 0 || issue.after != after
+                        || issue.shift_bps != after[target] - before[target] || issue.exposure != exposure
+                        || !self.ledger.has_purchase(&p.editor, &reference)
+                        || self.ledger.payment(&format!("purchase:{reference}")).is_none_or(|r| r.amount != issue.paid || r.minute != minute) {
+                        return Err(invalid("printed issue lacks conserved ideology or paid paper"));
+                    }
+                    districts.insert(p.district, after);
+                    influence(&mut people, &p.editor, &p.organization, publication_shift(p.paper_milli) * 2);
+                    let resources = people.get_mut(&p.editor).unwrap();
+                    resources.exposure += exposure; resources.reputation = resources.reputation.saturating_add(30).min(BP);
+                }
+            }
+        }
+        let recovery = ((now / MINUTES_PER_DAY - last_day) * 25).min(10000) as u16;
+        for p in people.values_mut() { p.exposure = p.exposure.saturating_sub(recovery); }
+        // Successful investments remain in action history, but a later funded
+        // insolvency resolution extinguishes the former owners' current rights.
+        equity.retain(|id, _| !self.finance.private_credit.sites().any(|s|
+            s.organization == *id && s.original_equity_extinguished));
+        if covert != b.covert_members || people != b.people || leaders != b.leaders || policies != b.policies || districts != b.district_ideology
+            || equity != self.enterprises.equity || workshop_ids.len() != self.enterprises.workshops.len()
+            || presses.len() != b.publications.len() || b.sequence > MAX_AMOUNT as u64 {
+            return Err(invalid("character resources, leadership, equity or ideologies differ from settled history"));
+        }
+        for (org, members) in &b.covert_members {
+            if self.civic_organization(org).is_none() || members.iter().any(|person|
+                !b.records.values().any(|r| r.actor == *person && r.outcome == ActionOutcome::Succeeded
+                    && r.order == CharacterAction::Join { organization: org.clone(), covert: true })) {
+                return Err(invalid("covert membership lacks an admission"));
+            }
+        }
+        Ok(())
+    }
+}

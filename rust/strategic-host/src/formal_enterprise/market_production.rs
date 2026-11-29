@@ -131,7 +131,7 @@ impl MacroEconomy {
             let invoice = (revenue * batches as f64).round() as i64;
             let market_account = format!("account:market_receipts:{}", market.id);
             let firm = plant.account();
-            let reference = format!("plant:{firm}:{minute}");
+            let reference = plant.production_payment_reference(minute);
             // The producer pool acts as both supplier and payroll agent.
             // Net the firm's spot-material invoice and wage bill against the
             // wholesale sale. Its operating surplus belongs to the legal firm.

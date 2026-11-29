@@ -2,37 +2,22 @@ use super::{GameClock, InitialWorld};
 use std::{collections::BTreeMap, io};
 
 impl InitialWorld {
-    pub(super) fn district_labor_availability(&self) -> BTreeMap<String, f64> {
-        let mut districts = BTreeMap::<String, (usize, usize)>::new();
-        for (id, (center, _)) in &self.administrative_market_book.as_ref().unwrap().districts {
-            let (total, open) = districts.entry(center.clone()).or_default();
-            *total += 1;
-            if self
-                .administration()
-                .get(*id)
-                .is_none_or(|state| !state.contested)
-            {
-                *open += 1;
-            }
-        }
-        districts
-            .into_iter()
-            .map(|(id, (total, open))| (id, open as f64 / total as f64))
-            .collect()
-    }
-
     pub(super) fn local_economic_inputs(
         &mut self,
         managed: &BTreeMap<String, u64>,
     ) -> BTreeMap<String, crate::formal_macro::LocalInputs> {
         use super::tech::Modifier::*;
         use crate::formal_macro::{LocalInputs, Productivity};
-        let districts = self.district_labor_availability();
         let mut book = self
             .administrative_market_book
             .take()
             .expect("opening markets");
         book.collect_population(self);
+        let mut market_open = BTreeMap::<&str, bool>::new();
+        for (&district, (center, _)) in &book.districts {
+            *market_open.entry(center.as_str()).or_default() |= self.administration()
+                .get(district).is_none_or(|state| !state.contested);
+        }
         let inputs = book
             .nodes
             .iter()
@@ -62,17 +47,25 @@ impl InitialWorld {
                     as f64
                     / background.max(1) as f64;
                 let pop = &node.population;
-                // Production shifts are suspended in districts under active contest.
-                let open = districts.get(id).copied().unwrap_or(1.);
+                // Contest removes each district's own workers once. Both
+                // manufacturing and extraction use the same available hours.
+                // If every registered district has shut down, the market also
+                // closes unlocated workshops and resource-only fallback slots.
+                let share = if market_open.get(id.as_str()).copied().unwrap_or(true) {
+                    free / 365.
+                } else { 0. };
+                let resources = crate::formal_macro::resources::ResourceDay::new(&node.resources,
+                    pop.annual_civilian_labor_hours, share, &pop.district_hours,
+                    |district| self.administration().get(district).is_none_or(|s| !s.contested));
+                let hours = resources.available_labor_hours();
                 (
                     id.clone(),
                     LocalInputs {
-                        resources: crate::formal_macro::resources::ResourceDay::new(&node.resources,
-                            pop.annual_civilian_labor_hours, free * open / 365., &pop.district_hours,
-                            |district| self.administration().get(district).is_none_or(|s| !s.contested)),
+                        resources,
                         classes: pop.classes.map(|n| n as f64 / pop.residents.max(1) as f64),
                         people: pop.background as f64 * free,
-                        hours: pop.annual_civilian_labor_hours as f64 * free * open / 365.,
+                        hours,
+                        reserved_household_cash: self.reserved_migration_cash(id),
                         basket: pop
                             .household_demand
                             .iter()
@@ -178,5 +171,91 @@ impl InitialWorld {
                 .famine_deaths += deaths.saturating_sub(natural);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        administrative::{AdminId, AdminStateTable, AdministrativeOpening, MarketLevel, MarketScope},
+        formal_bootstrap::bulk_trade::tests::three_continent_bootstrap,
+        formal_macro::resources::Catchment,
+    };
+    use std::sync::Arc;
+
+    #[test]
+    fn contested_district_removes_its_labor_once_from_resource_and_total_hours() {
+        let bootstrap = three_continent_bootstrap();
+        let mut world = bootstrap.create("german_empire").unwrap();
+        let center = world.macro_economy.markets()["german_empire"].id.clone();
+        let wheat = world.macro_economy.commodity_index("wheat").unwrap();
+        let districts = [543, 544].map(|id| AdminId::from_pixel(id).unwrap());
+        let named = world.population.totals()["german_empire"]
+            - world.population.background("german_empire").unwrap();
+        let managed = BTreeMap::from([("german_empire".into(), named)]);
+        world.local_economic_inputs(&managed);
+
+        // Each district contributes exactly ten hours per day, independent of
+        // its land area. Keep population collection cached while changing contest.
+        let resources = Arc::new(Catchment::from(districts.iter()
+            .map(|id| Arc::clone(&bootstrap.district_resources.districts[id])).collect::<Vec<_>>()));
+        let scope = Arc::new(MarketScope {
+            level: MarketLevel::Domestic, center_place: None, domestic_market_id: center.clone(),
+        });
+        let book = world.administrative_market_book.as_mut().unwrap();
+        book.districts.retain(|_, (market, _)| market != &center);
+        for id in districts { book.districts.insert(id, (center.clone(), Arc::clone(&scope))); }
+        let node = book.nodes.get_mut(&center).unwrap();
+        node.resources = resources;
+        node.population.annual_civilian_labor_hours = 7_300;
+        node.population.district_hours = BTreeMap::from([(districts[0], 3_650), (districts[1], 3_650)]);
+        let admin = AdministrativeOpening::decode(&serde_json::to_vec(&serde_json::json!({
+            "admin": districts.map(|id| serde_json::json!({
+                "id": format!("fixture:district:{}", id.index()), "admin_id": id, "level": 2,
+                "registration": {"polity_id": "state:german_empire"}
+            })),
+            "admin_state": districts.map(|id| serde_json::json!({
+                "region_id": format!("fixture:district:{}", id.index()), "admin_id": id,
+                "state": {"legal_polity_id": "state:german_empire"}
+            }))
+        })).unwrap()).unwrap();
+        world.administrative_state = admin.initial;
+        let open = world.local_economic_inputs(&managed);
+        assert_eq!(open[&center].hours, 20.);
+        assert_eq!(open[&center].resources.capacity(wheat, 1., None), 20.);
+
+        AdminStateTable::set_contested(&mut world.administrative_state, districts[1], true);
+        let mut contested = world.local_economic_inputs(&managed);
+        let input = contested.get_mut(&center).unwrap();
+        assert_eq!(input.hours, 10.);
+        assert_eq!(input.resources.extract(wheat, 20., 1., None), 10.);
+
+        // A larger contested workforce still removes only its own hours; a
+        // count of administrative districts cannot approximate this balance.
+        let node = world.administrative_market_book.as_mut().unwrap().nodes.get_mut(&center).unwrap();
+        node.population.annual_civilian_labor_hours = 14_600;
+        node.population.district_hours.insert(districts[1], 10_950);
+        let unequal = world.local_economic_inputs(&managed);
+        assert_eq!(unequal[&center].hours, 10.);
+        assert_eq!(unequal[&center].resources.capacity(wheat, 1., None), 10.);
+
+        // A headless catchment can include a resource district without an
+        // administrative row. Closing every registered district closes that
+        // fallback too, rather than leaving its ten unlocated hours operating.
+        let fallback = AdminId::from_pixel(545).unwrap();
+        let node = world.administrative_market_book.as_mut().unwrap().nodes.get_mut(&center).unwrap();
+        let mut slots = node.resources.districts.clone();
+        slots.push(Arc::clone(&bootstrap.district_resources.districts[&fallback]));
+        node.resources = Arc::new(Catchment::from(slots));
+        node.population.annual_civilian_labor_hours = 18_250;
+        AdminStateTable::set_contested(&mut world.administrative_state, districts[0], true);
+        let stopped = world.local_economic_inputs(&managed);
+        assert_eq!(stopped[&center].hours, 0.);
+        assert_eq!(stopped[&center].resources.capacity(wheat, 1., None), 0.);
+        AdminStateTable::set_contested(&mut world.administrative_state, districts[0], false);
+        let reopened = world.local_economic_inputs(&managed);
+        assert_eq!(reopened[&center].hours, 20.);
+        assert_eq!(reopened[&center].resources.capacity(wheat, 1., None), 20.);
     }
 }

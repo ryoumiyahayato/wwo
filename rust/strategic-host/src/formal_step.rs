@@ -38,6 +38,7 @@ impl InitialWorld {
             let day_boundary = next_day_boundary(self.clock);
             let minute = self.next_travel_event().into_iter().chain(day_boundary)
                 .chain(self.next_territorial_minute())
+                .chain(self.next_character_action_minute())
                 .chain(self.next_historical_boundary())
                 .min().map_or(through, |event| event.min(through));
             let mut boundary = self.clock;
@@ -53,6 +54,7 @@ impl InitialWorld {
             } else {
                 self.settle_day(boundary, managed_population)?;
             }
+            self.settle_character_actions()?;
             self.apply_scheduled_territorial_orders();
             self.settle_historical_events()?;
             if Some(minute) == day_boundary {
@@ -60,6 +62,7 @@ impl InitialWorld {
                 self.settle_customs()?;
                 self.review_ai_day()?;
                 self.service_government_debt()?;
+                self.service_private_credit()?;
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
                 let already_fighting = self.land_battle_in_progress();
@@ -77,9 +80,11 @@ impl InitialWorld {
     }
 
     fn settle_day(&mut self, boundary: GameClock, managed_population: &BTreeMap<String, u64>) -> io::Result<()> {
-        // Recruiting invalidates catchments. Rebuild before counter/livelihood
-        // purchases as well as the economic population read later in this day.
-        if self.administrative_market_book.is_none() {
+        // Recruiting invalidates catchments; opening registrations can also
+        // outdate an existing population snapshot. Refresh once before the first
+        // day's counter/livelihood batch, instead of rebuilding per buyer.
+        if self.administrative_market_book.is_none()
+            || self.macro_economy.last_settlement_hour() == 0 {
             self.refresh_administrative_markets();
         }
         let minute = boundary.snapshot().total_minutes;
@@ -157,6 +162,7 @@ impl InitialWorld {
         self.player_day.food_milli = 0;
         self.settle_research_day(boundary);
         self.clock = boundary;
+        self.recover_character_exposure();
         self.settle_will_succession()?;
         self.diplomacy.expire(boundary.current_day());
         self.settle_transport_arrivals(minute)?;
@@ -166,6 +172,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_person_death(&mut self, person: &str, minute: i64) -> io::Result<()> {
+        self.stop_character_actions_on_death(person, minute)?;
         self.population.record_death(person, minute)?;
         self.identities.get_mut(person).expect("registered resident").record_death();
         self.work.forget_actor(person);

@@ -556,15 +556,17 @@ impl NativeSession {
                 let Some(row) = market.commodities.get(&page.good) else { return Ok(()); };
                 let quantity = if is_offer { ((row.inventory * 1000.).floor() as i64).clamp(1, 1000) }
                     else { i64::try_from(quantity).unwrap_or(0) };
-                let amount = if world.market_unit_for_person(&world.player().id) == Some(page.unit.as_str()) {
-                    world.macro_economy().quote(&page.unit, &page.good, quantity).map_err(|error| error.to_string())
-                        .and_then(|amount| {
-                            world.balance().filter(|cash| cash.available >= amount).map(|_| amount)
+                let quoted = if world.market_unit_for_person(&world.player().id) == Some(page.unit.as_str()) {
+                    world.quote_stock(&page.good, quantity).map_err(|error| error.to_string())
+                        .and_then(|quote| {
+                            world.balance().filter(|cash| cash.available >= quote.amount_centimes).map(|_| quote)
                                 .ok_or_else(|| "可用现金不足。".into())
                         })
                 } else { Err("人物当前无法访问该市场。".into()) };
+                let price = quoted.as_ref().map_or(0, |quote| quote.unit_centimes);
+                let amount = quoted.map(|quote| quote.amount_centimes);
                 self.market_serial += 1;
-                page.quote = Some(Quote { token: self.market_serial, price: row.price_centimes, quantity, amount });
+                page.quote = Some(Quote { token: self.market_serial, price, quantity, amount });
                 page.result.clear();
             }
             "quote_back" => page.quote = None,

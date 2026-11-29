@@ -1,0 +1,371 @@
+//! Funded private credit. All amounts are minor units; quantities use thousandths.
+//! Policy constants are bounded simulation assumptions, not historical bank ratios.
+use super::{fraction, invalid, BP, MINUTES_PER_DAY};
+use crate::formal_ledger::{Ledger, MAX_AMOUNT};
+use serde::{Deserialize, Serialize};
+use std::{collections::{BTreeMap, BTreeSet}, io};
+
+pub const DEFAULT_RESERVE_BP: u16 = 2_000;
+pub const DEFAULT_SINGLE_BORROWER_BP: u16 = 2_000;
+pub const COLLATERAL_LENDING_BP: i64 = 7_000;
+pub const DEFAULT_PERIODS_IN_ARREARS: i64 = 3;
+const INTEREST_DENOMINATOR: i128 = 365 * 10_000;
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct BankPolicy {
+    pub reserve_bp: u16,
+    pub single_borrower_bp: u16,
+    pub minimum_cash: i64,
+}
+impl Default for BankPolicy {
+    fn default() -> Self { Self { reserve_bp: DEFAULT_RESERVE_BP, single_borrower_bp: DEFAULT_SINGLE_BORROWER_BP, minimum_cash: 100 } }
+}
+impl BankPolicy {
+    fn valid(self) -> bool {
+        (2_000..=10_000).contains(&self.reserve_bp) && (1..=2_500).contains(&self.single_borrower_bp)
+            && (1..=MAX_AMOUNT).contains(&self.minimum_cash)
+    }
+}
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BankStatus { Operating, CreditRestricted, LiquidityCrisis, Insolvent, WindingDown, Closed }
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CommercialBank {
+    pub organization: String,
+    pub account: String,
+    pub policy: BankPolicy,
+    pub capital_paid: i64,
+    pub interest_received: i64,
+    pub principal_written_off: i64,
+    pub deposits: BTreeMap<String, i64>,
+    pub withdrawal_requests: BTreeMap<String, i64>,
+    pub deposit_haircuts: i64,
+    pub deposit_haircut_claims: BTreeMap<String, i64>,
+    pub equity_returned: i64,
+    pub status: BankStatus,
+    pub ever_in_crisis: bool,
+}
+impl CommercialBank {
+    pub fn deposit_total(&self) -> i64 { self.deposits.values().sum() }
+    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received - self.principal_written_off + self.deposit_haircuts - self.equity_returned }
+    pub fn required_reserve(&self) -> i64 {
+        self.policy.minimum_cash.max(ceil_fraction(self.deposit_total(), i64::from(self.policy.reserve_bp), BP))
+    }
+    pub(crate) fn reserve_commitment(&self) -> i64 {
+        let requests: i64 = self.withdrawal_requests.values().sum();
+        requests + self.policy.minimum_cash.max(ceil_fraction(self.deposit_total() - requests, i64::from(self.policy.reserve_bp), BP))
+    }
+    pub(crate) fn owner(&self) -> String { format!("firm:private_bank:{}", self.organization) }
+    fn hold(&self) -> String { format!("private_credit:reserve:{}", self.organization) }
+}
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoanPurpose { Expansion, WorkingCapital }
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LoanOrder {
+    pub id: String,
+    pub lender: String,
+    pub borrower: String,
+    pub principal: i64,
+    pub annual_rate_bp: u16,
+    pub period_days: u32,
+    pub periods: u32,
+    pub purpose: LoanPurpose,
+}
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnterpriseLoan {
+    pub order: LoanOrder,
+    pub borrower_account: String,
+    pub issued_day: i64,
+    pub issued_minute: i64,
+    pub maturity_day: i64,
+    pub remaining_principal: i64,
+    pub paid_principal: i64,
+    pub paid_interest: i64,
+    pub written_off: i64,
+    pub accrued_interest: i64,
+    pub interest_remainder: i64,
+    pub last_accrual_day: i64,
+    pub first_overdue_day: Option<i64>,
+    pub credit_rating: u16,
+    pub collateral_coverage_bp: i64,
+    pub closed: bool,
+}
+impl EnterpriseLoan {
+    pub fn scheduled_principal(&self, day: i64) -> i64 {
+        let periods = ((day - self.issued_day).max(0) / i64::from(self.order.period_days)).min(i64::from(self.order.periods));
+        fraction(self.order.principal, periods, i64::from(self.order.periods))
+    }
+    pub fn overdue(&self, day: i64) -> bool {
+        !self.closed && day >= self.issued_day + i64::from(self.order.period_days)
+            && (self.scheduled_principal(day) > self.paid_principal || self.first_overdue_day.is_some())
+    }
+    pub(crate) fn accrue(&mut self, day: i64) {
+        if self.closed { return; }
+        let days = day - self.last_accrual_day;
+        if days <= 0 { return; }
+        let value = i128::from(self.remaining_principal) * i128::from(self.order.annual_rate_bp)
+            * i128::from(days) + i128::from(self.interest_remainder);
+        // Contract bounds guarantee the entire lifetime interest fits MAX_AMOUNT.
+        self.accrued_interest += (value / INTEREST_DENOMINATOR) as i64;
+        self.interest_remainder = (value % INTEREST_DENOMINATOR) as i64;
+        self.last_accrual_day = day;
+    }
+}
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EnterpriseStatus { Operating, Administration, Acquired, Liquidating, Closed }
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FinancedSite {
+    pub organization: String,
+    pub firm: String,
+    pub site: String,
+    pub operator: String,
+    pub settlement_account: String,
+    pub daily_capacity: i64,
+    pub peak_capacity: i64,
+    pub equipment_value: i64,
+    pub purchased_materials_milli: BTreeMap<String, i64>,
+    pub prepaid_materials_milli: BTreeMap<String, i64>,
+    pub disposed_materials_milli: BTreeMap<String, i64>,
+    pub retained_workers_bp: u16,
+    pub employed: i64,
+    /// Last staffed positions; daily production may be idle during a supply interruption.
+    pub staffed_positions: i64,
+    pub original_equity_extinguished: bool,
+    pub status: EnterpriseStatus,
+    pub illiquid_days: u32,
+    pub enrolled_day: i64,
+    pub baseline_batches: i64,
+}
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Investment {
+    pub id: String, pub organization: String, pub commodity: String,
+    pub quantity_milli: i64, pub unit_price: i64, pub amount: i64, pub minute: i64,
+    pub expansion: bool,
+}
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Production {
+    pub day: i64, pub organization: String, pub batches: i64,
+    pub prepaid_used: BTreeMap<String, i64>, pub workers: i64,
+}
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct BankruptcyCase {
+    pub organization: String,
+    pub opened_day: i64,
+    pub resolved_day: Option<i64>,
+    pub acquirer: Option<String>,
+    pub proceeds: i64,
+    pub principal_recovered: i64,
+    pub principal_written_off: i64,
+    pub workers_at_filing: i64,
+    pub workers_retained: i64,
+    pub workers_released: i64,
+}
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Cashflow {
+    pub id: String, pub from: String, pub to: String, pub amount: i64,
+    pub kind: String, pub reference: String, pub minute: i64,
+}
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrivateCredit {
+    pub(crate) banks: BTreeMap<String, CommercialBank>,
+    pub(crate) loans: BTreeMap<String, EnterpriseLoan>,
+    pub(crate) sites: BTreeMap<String, FinancedSite>,
+    pub(crate) cases: BTreeMap<String, BankruptcyCase>,
+    pub(crate) flows: BTreeMap<String, Cashflow>,
+    pub(crate) investments: BTreeMap<String, Investment>,
+    pub(crate) production: Vec<Production>,
+    pub(crate) settled_day: i64,
+}
+impl PrivateCredit {
+    pub fn banks(&self) -> impl Iterator<Item = &CommercialBank> { self.banks.values() }
+    pub fn loans(&self) -> impl Iterator<Item = &EnterpriseLoan> { self.loans.values() }
+    pub fn sites(&self) -> impl Iterator<Item = &FinancedSite> { self.sites.values() }
+    pub fn bankruptcies(&self) -> impl Iterator<Item = &BankruptcyCase> { self.cases.values() }
+    pub(crate) fn pay(&mut self, ledger: &mut Ledger, suffix: &str, from: &str, to: &str, amount: i64,
+        minute: i64, kind: &str, reference: &str) -> io::Result<bool> {
+        let id = format!("private_credit:{suffix}");
+        let flow = Cashflow { id: id.clone(), from: from.into(), to: to.into(), amount,
+            minute, kind: kind.into(), reference: reference.into() };
+        if let Some(old) = self.flows.get(&id) {
+            return if old == &flow { Ok(false) } else { Err(invalid("private credit payment ID conflict")) };
+        }
+        let before = ledger.cash_conservation();
+        ledger.transfer(&id, from, to, amount, minute, kind, reference)?;
+        debug_assert_eq!(before, ledger.cash_conservation(), "private credit must not capitalize reserves");
+        self.flows.insert(id, flow);
+        Ok(true)
+    }
+    pub(crate) fn register_bank(&mut self, ledger: &mut Ledger, org: &str, policy: BankPolicy) -> io::Result<()> {
+        if !policy.valid() || self.banks.contains_key(org) { return Err(invalid("invalid or duplicate commercial bank")); }
+        let account = format!("account:private_bank:{org}");
+        ledger.open_private_bank(org)?;
+        self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: 0,
+            interest_received: 0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
+            deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0,
+            status: BankStatus::Operating, ever_in_crisis: false });
+        Ok(())
+    }
+    pub(crate) fn update_reserve(&mut self, ledger: &mut Ledger, bank: &str) -> io::Result<()> {
+        let (portfolio, overdue) = self.loans.values().filter(|l| l.order.lender == bank && !l.closed)
+            .fold((0i128, 0i128), |(all, late), l| (all + i128::from(l.remaining_principal),
+                late + if l.first_overdue_day.is_some() { i128::from(l.remaining_principal) } else { 0 }));
+        let impaired = portfolio > 0 && overdue * 10_000 > portfolio * 2_500;
+        let row = &self.banks[bank];
+        let balance = ledger.default_account(&row.owner()).ok_or_else(|| invalid("bank account missing"))?;
+        let cash = balance.cash;
+        let hold = row.hold();
+        // Reserve is recomputed only inside bank operations; other buyers cannot spend it.
+        if balance.reserved > 0 { ledger.release(&hold, balance.reserved)?; }
+        let amount = row.reserve_commitment().min(cash);
+        if amount > 0 && row.status != BankStatus::Closed { ledger.reserve(&hold, &row.account, amount)?; }
+        let row = self.banks.get_mut(bank).unwrap();
+        if !matches!(row.status, BankStatus::WindingDown | BankStatus::Closed) {
+            row.status = if row.capital() < 0 { BankStatus::Insolvent }
+                else if cash < row.reserve_commitment() { BankStatus::LiquidityCrisis }
+                else if impaired { BankStatus::CreditRestricted }
+                else { BankStatus::Operating };
+        }
+        row.ever_in_crisis |= row.status != BankStatus::Operating;
+        Ok(())
+    }
+    pub(crate) fn fund(&mut self, ledger: &mut Ledger, id: &str, bank: &str, payer: &str, amount: i64,
+        minute: i64, deposit: bool, rescue: bool) -> io::Result<()> {
+        if !(1..=MAX_AMOUNT).contains(&amount) { return Err(invalid("invalid bank funding amount")); }
+        let row = self.banks.get(bank).ok_or_else(|| invalid("unregistered bank"))?;
+        if matches!(row.status, BankStatus::Closed | BankStatus::WindingDown) || deposit && row.status != BankStatus::Operating {
+            return Err(invalid("bank is not accepting new funds"));
+        }
+        let from = ledger.default_account(payer).ok_or_else(|| invalid("unfunded depositor"))?.account_id.to_owned();
+        let account = row.account.clone();
+        let current = if deposit { row.deposit_total() } else { row.capital_paid };
+        if current > MAX_AMOUNT - amount { return Err(invalid("bank funding exceeds bounds")); }
+        let kind = if deposit { "bank_deposit" } else if rescue { "bank_rescue" } else { "bank_capital" };
+        if self.pay(ledger, id, &from, &account, amount, minute, kind, bank)? {
+            let row = self.banks.get_mut(bank).unwrap();
+            if deposit { *row.deposits.entry(payer.into()).or_default() += amount; }
+            else { row.capital_paid += amount; }
+        }
+        self.update_reserve(ledger, bank)
+    }
+    pub(crate) fn issue(&mut self, ledger: &mut Ledger, order: LoanOrder, minute: i64) -> io::Result<()> {
+        let day = minute / MINUTES_PER_DAY;
+        if let Some(old) = self.loans.get(&order.id) {
+            return if old.order == order { Ok(()) } else { Err(invalid("loan ID conflict")) };
+        }
+        let bank = self.banks.get(&order.lender).ok_or_else(|| invalid("unknown lending bank"))?;
+        let site = self.sites.get(&order.borrower).ok_or_else(|| invalid("unregistered borrowing site"))?;
+        let duration = i64::from(order.period_days) * i64::from(order.periods);
+        if !super::super::local_id(&order.id) || order.id.len() > 160 || !(1..=MAX_AMOUNT / 4).contains(&order.principal)
+            || !(1..=3_000).contains(&order.annual_rate_bp) || !(1..=90).contains(&order.period_days)
+            || !(1..=120).contains(&order.periods) || duration > 3_650 || day + duration > i64::from(u32::MAX)
+            || bank.status != BankStatus::Operating || site.status != EnterpriseStatus::Operating
+            || site.operator != order.borrower || self.cases.contains_key(&order.borrower)
+            || self.banks.contains_key(&order.borrower) || order.borrower == order.lender {
+            return Err(invalid("loan terms, bank or borrower are ineligible"));
+        }
+        let exposure: i64 = self.loans.values().filter(|l| l.order.borrower == order.borrower && !l.closed)
+            .map(|l| l.remaining_principal).sum();
+        let own_exposure: i64 = self.loans.values().filter(|l| l.order.borrower == order.borrower && l.order.lender == order.lender && !l.closed)
+            .map(|l| l.remaining_principal).sum();
+        let balance = ledger.default_account(&bank.owner()).unwrap();
+        let limit = fraction(bank.capital().max(0), i64::from(bank.policy.single_borrower_bp), BP);
+        if own_exposure + order.principal > limit || exposure + order.principal > fraction(site.equipment_value, COLLATERAL_LENDING_BP, BP)
+            || order.principal > balance.available { return Err(invalid("loan exceeds cash reserve, single-name or collateral limit")); }
+        let loan = EnterpriseLoan { borrower_account: site.settlement_account.clone(), issued_day: day, issued_minute: minute,
+            maturity_day: day + duration, remaining_principal: order.principal, paid_principal: 0, paid_interest: 0, written_off: 0,
+            accrued_interest: 0, interest_remainder: 0, last_accrual_day: day, first_overdue_day: None,
+            credit_rating: if exposure + order.principal <= site.equipment_value / 2 { 800 } else { 600 },
+            collateral_coverage_bp: (i128::from(site.equipment_value) * i128::from(BP) / i128::from(exposure + order.principal))
+                .min(i128::from(MAX_AMOUNT)) as i64, closed: false, order: order.clone() };
+        let from = bank.account.clone();
+        self.pay(ledger, &format!("issue:{}", order.id), &from, &loan.borrower_account,
+            order.principal, minute, "loan_issue", &order.id)?;
+        self.loans.insert(order.id.clone(), loan);
+        self.update_reserve(ledger, &order.lender)
+    }
+    pub(crate) fn service(&mut self, ledger: &mut Ledger, day: i64) -> io::Result<()> {
+        if day <= self.settled_day { return Ok(()); }
+        for loan in self.loans.values_mut() { loan.accrue(day.min(loan.maturity_day + 3 * i64::from(loan.order.period_days))); }
+        let borrowers: BTreeSet<_> = self.loans.values().filter(|l| !l.closed).map(|l| l.order.borrower.clone()).collect();
+        for borrower in borrowers {
+            if self.sites[&borrower].status != EnterpriseStatus::Operating { continue; }
+            let available = ledger.default_account(&self.sites[&borrower].firm).unwrap().available;
+            let dues: BTreeMap<_, _> = self.loans.iter().filter(|(_, l)| l.order.borrower == borrower && !l.closed)
+                .filter_map(|(id, l)| {
+                    let due = l.scheduled_principal(day) - l.paid_principal;
+                    let at_coupon = (day - l.issued_day) % i64::from(l.order.period_days) == 0 || l.first_overdue_day.is_some();
+                    let interest = if at_coupon && day > l.issued_day { l.accrued_interest - l.paid_interest } else { 0 };
+                    (due > 0 || interest > 0).then_some((id.clone(), due.max(0) + interest))
+                }).collect();
+            for (id, amount) in apportion(&dues, available) {
+                if amount == 0 { continue; }
+                let loan = &self.loans[&id];
+                let interest = amount.min(loan.accrued_interest - loan.paid_interest);
+                let principal = amount - interest;
+                let from = loan.borrower_account.clone();
+                let lender = loan.order.lender.clone();
+                let to = self.banks[&lender].account.clone();
+                if interest > 0 && self.pay(ledger, &format!("interest:{id}:{day}"), &from, &to, interest, day * MINUTES_PER_DAY, "private_loan_interest", &id)? {
+                    self.loans.get_mut(&id).unwrap().paid_interest += interest;
+                    self.banks.get_mut(&lender).unwrap().interest_received += interest;
+                }
+                if principal > 0 && self.pay(ledger, &format!("principal:{id}:{day}"), &from, &to, principal, day * MINUTES_PER_DAY, "loan_repayment", &id)? {
+                    let row = self.loans.get_mut(&id).unwrap();
+                    row.paid_principal += principal;
+                    row.remaining_principal -= principal;
+                }
+                let row = self.loans.get_mut(&id).unwrap();
+                row.closed = row.remaining_principal == 0 && row.accrued_interest == row.paid_interest;
+            }
+            for loan in self.loans.values_mut().filter(|l| l.order.borrower == borrower && !l.closed) {
+                // Between coupons, newly accrued interest is not past due.
+                if loan.scheduled_principal(day) > loan.paid_principal
+                    || (day - loan.issued_day) % i64::from(loan.order.period_days) == 0 && loan.accrued_interest > loan.paid_interest {
+                    loan.first_overdue_day.get_or_insert(day);
+                } else if loan.paid_principal >= loan.scheduled_principal(day) && loan.paid_interest == loan.accrued_interest {
+                    loan.first_overdue_day = None;
+                }
+            }
+        }
+        let banks: Vec<_> = self.banks.keys().cloned().collect();
+        for bank in banks { self.update_reserve(ledger, &bank)?; }
+        self.settled_day = day;
+        Ok(())
+    }
+}
+pub(crate) fn ceil_fraction(value: i64, numerator: i64, denominator: i64) -> i64 {
+    ((i128::from(value) * i128::from(numerator) + i128::from(denominator) - 1) / i128::from(denominator)) as i64
+}
+/// Largest remainders, stable ID tie-break: never destroys the last minor unit.
+pub(crate) fn apportion(claims: &BTreeMap<String, i64>, available: i64) -> BTreeMap<String, i64> {
+    let total: i128 = claims.values().map(|&n| i128::from(n)).sum();
+    weighted_split(claims, i128::from(available.max(0)).min(total) as i64)
+}
+pub(crate) fn weighted_split(claims: &BTreeMap<String, i64>, available: i64) -> BTreeMap<String, i64> {
+    let total: i128 = claims.values().map(|&n| i128::from(n)).sum();
+    if total == 0 { return claims.keys().map(|id| (id.clone(), 0)).collect(); }
+    let budget = i128::from(available.max(0));
+    let mut result = BTreeMap::new();
+    let mut remainders = Vec::new();
+    for (id, &claim) in claims {
+        let value = budget * i128::from(claim);
+        result.insert(id.clone(), (value / total) as i64);
+        remainders.push((std::cmp::Reverse(value % total), id));
+    }
+    remainders.sort();
+    let left = budget as i64 - result.values().sum::<i64>();
+    for (_, id) in remainders.into_iter().take(left as usize) { *result.get_mut(id).unwrap() += 1; }
+    result
+}

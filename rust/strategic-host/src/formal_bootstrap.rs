@@ -19,6 +19,8 @@ use crate::{
 pub mod finance;
 #[path = "formal_ai.rs"]
 pub mod ai;
+#[path = "formal_character_actions.rs"]
+pub mod character_actions;
 #[path = "formal_step.rs"]
 mod step;
 #[path = "formal_tech.rs"]
@@ -320,6 +322,8 @@ pub struct InitialWorld {
     diplomacy: organization_diplomacy::Diplomacy,
     finance: finance::Finance,
     historical_events: events::EventBook,
+    character_actions: character_actions::CharacterActions,
+    runtime_organizations: BTreeMap<String, organization_registration::Organization>,
     activity: OrganizationActivity,
     counters: CounterBook,
     sources: Arc<WorldSources>,
@@ -479,7 +483,7 @@ impl InitialWorld {
     }
 
     fn has_committed_player_day(&self) -> bool {
-        self.player_day.booking.is_some() || self.work.booking(&self.player).is_some()
+        self.player_day.booking.is_some() || self.work.booking(&self.player).is_some() || self.character_action_busy(&self.player)
     }
 
     pub fn travel_player(&mut self, route: &str, destination: &str) -> io::Result<()> {
@@ -663,7 +667,7 @@ impl InitialWorld {
     }
 
     pub fn can_book_work(&self) -> bool {
-        self.eligible_for_civil_work(&self.player) && !self.on_regime_strike(&self.player) && self.player_day.booking.is_none()
+        !self.character_action_busy(&self.player) && self.eligible_for_civil_work(&self.player) && !self.on_regime_strike(&self.player) && self.player_day.booking.is_none()
             && self.work.contract(&self.work_opening, &self.player).is_some_and(|job| self.can_take_organization_job(&self.player, job))
             && self.work.can_book(&self.work_opening, &self.player, self.player_current_place(), self.clock)
     }
@@ -673,6 +677,7 @@ impl InitialWorld {
     }
 
     pub fn book_work_as(&mut self, person: &str) -> io::Result<()> {
+        if self.character_action_busy(person) { return Err(invalid("人物正在进行主动行动。")); }
         if self.on_regime_strike(person) { return Err(invalid("人物正在罢工，不能登记新班次。")); }
         if !self.work.contract(&self.work_opening, person).is_some_and(|job| self.can_take_organization_job(person, job)) {
             return Err(invalid("当前没有可登记的经营班次。"));
@@ -744,7 +749,7 @@ impl InitialWorld {
     }
 
     pub fn can_schedule_personal_activity(&self, kind: PersonalActivity) -> bool {
-        if self.passenger_in_transit() { return false; }
+        if self.passenger_in_transit() || self.character_action_busy(&self.player) { return false; }
         self.opening_language().is_some() && self.player_alive() && self.player_day.booking.is_none()
             && self.work.booking(&self.player).is_none()
             && self.activity_available(kind, self.clock.snapshot().total_minutes)
@@ -829,7 +834,18 @@ impl InitialWorld {
         self.holdings.get(person).and_then(|stock| stock.get(good)).map_or(0, PersonalHolding::available)
     }
 
-    /// Existing aggregate stock for residents outside the detailed business system.
+    pub fn quote_stock(&self, good: &str, quantity_milli: i64) -> io::Result<crate::formal_macro::RetailQuote> {
+        self.quote_person_stock(&self.player, good, quantity_milli)
+    }
+
+    pub(crate) fn quote_person_stock(&self, person: &str, good: &str, quantity_milli: i64) -> io::Result<crate::formal_macro::RetailQuote> {
+        let unit = self.market_unit_for_person(person)
+            .ok_or_else(|| invalid("person is not present at an accessible market"))?;
+        let place = self.current_place(person).ok_or_else(|| invalid("person is not at a local stock center"))?;
+        self.retail_quote_at(unit, &self.stock_center(unit, place), good, quantity_milli)
+    }
+
+    /// Existing local stock for residents outside the detailed business system.
     pub fn buy_local_stock(
         &mut self, market: &str, good: &str, quantity_milli: i64, quoted_unit_price: i64, request: &str,
     ) -> io::Result<i64> {
@@ -867,8 +883,9 @@ impl InitialWorld {
         let day = self.character.day;
         let record_id = format!("personal_life:{}", self.next_living_record);
         let center = self.stock_center(&local_unit, self.current_place(person).unwrap_or(""));
+        let quote = self.retail_quote_at(&local_unit, &center, good, quantity_milli)?;
         let (amount, viewed_character) = self.macro_economy.sell_existing_stock(
-            &local_unit, market, &center, good, quantity_milli, quoted_unit_price, |amount| {
+            &local_unit, market, quote, quoted_unit_price, |amount| {
                 let player_view = if explicit_action {
                     let character = formal_character::assess_purchase(
                         person, &self.identities, day, &self.character.state, market, amount as u64, available as u64,

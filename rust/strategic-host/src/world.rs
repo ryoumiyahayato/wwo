@@ -269,7 +269,24 @@ struct HistoricalAdminSource {
 #[derive(Deserialize)]
 struct HistoricalAdminSourceMetadata {
     doi: Option<String>,
-    year: Option<u16>,
+    year: Option<HistoricalAdminSourceYear>,
+}
+
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(untagged)]
+enum HistoricalAdminSourceYear {
+    Year(u16),
+    Description(String),
+}
+
+impl HistoricalAdminSourceYear {
+    fn numeric_year(&self) -> Option<u16> {
+        match self {
+            Self::Year(year) => Some(*year),
+            // Keep numeric strings compatible without extracting years from prose.
+            Self::Description(description) => description.parse().ok(),
+        }
+    }
 }
 
 impl Admin {
@@ -526,7 +543,8 @@ impl World {
                             polity_id: polity_id.clone(),
                             source_id: source.source_id.clone(),
                             source_title: source.title.clone(),
-                            source_year: source.access_metadata.year,
+                            source_year: source.access_metadata.year.as_ref()
+                                .and_then(HistoricalAdminSourceYear::numeric_year),
                         });
                     }
                 }
