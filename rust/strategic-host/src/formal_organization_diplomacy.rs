@@ -37,6 +37,8 @@ pub enum Conflict {
 pub struct BilateralRelation {
     pub score: i16,
     pub conflict: Conflict,
+    /// Rebuilt from the diplomatic journal. Opening conflicts start on world day zero.
+    pub conflict_changed_day: Option<i64>,
     /// For a tributary relationship, the other party is the subject.
     pub suzerain: Option<String>,
     pub treaties: Vec<Treaty>,
@@ -107,12 +109,15 @@ fn elapsed(until: Option<u32>, day: i64) -> bool {
 impl BilateralRelation {
     fn expire(&mut self, day: i64) {
         self.treaties.retain(|t| !elapsed(t.until_day, day));
-        if let Conflict::Armistice { until_day } = self.conflict {
-            if elapsed(until_day, day) { self.conflict = Conflict::War; }
+        if let Conflict::Armistice { until_day: Some(end) } = self.conflict {
+            if i64::from(end) <= day {
+                self.conflict = Conflict::War;
+                self.conflict_changed_day = Some(i64::from(end));
+            }
         }
     }
 
-    fn treaty_index(&self, kind: TreatyKind, issuer: &str) -> Option<usize> {
+    pub(super) fn treaty_index(&self, kind: TreatyKind, issuer: &str) -> Option<usize> {
         self.treaties.iter().position(|t| t.kind == kind &&
             (!kind.unilateral() || t.issuer.as_deref() == Some(issuer)))
     }
@@ -142,14 +147,17 @@ impl BilateralRelation {
                 self.treaties.retain(|t| t.kind.unilateral());
                 self.suzerain = None;
                 self.conflict = Conflict::War;
+                self.conflict_changed_day = Some(day);
                 self.score = -100;
             }
             Armistice { until_day } if self.conflict == Conflict::War && !elapsed(*until_day, day) => {
                 self.conflict = Conflict::Armistice { until_day: *until_day };
+                self.conflict_changed_day = Some(day);
             }
             MakePeace { .. } | MakePeaceWithReparations { .. } if self.conflict != Conflict::Peace => {
                 if let MakePeaceWithReparations { terms, .. } = &order.decision { terms.validate(day)?; }
                 self.conflict = Conflict::Peace;
+                self.conflict_changed_day = Some(day);
                 self.treaties.retain(|t| t.kind != TreatyKind::Blockade);
             }
             _ => return Err(invalid("invalid bilateral relation or conflict transition")),
@@ -219,7 +227,7 @@ impl Diplomacy {
 
     fn relation(&self, a: &str, b: &str) -> &BilateralRelation {
         static NEUTRAL: BilateralRelation = BilateralRelation {
-            score: 0, conflict: Conflict::Peace, suzerain: None, treaties: Vec::new(),
+            score: 0, conflict: Conflict::Peace, conflict_changed_day: None, suzerain: None, treaties: Vec::new(),
         };
         let (left, right) = sorted(a, b);
         self.pairs.get(left).and_then(|r| r.get(right)).unwrap_or(&NEUTRAL)
@@ -246,6 +254,8 @@ impl Diplomacy {
     }
 
     pub(super) fn events(&self) -> &[DiplomaticEvent] { &self.log }
+
+    pub(super) fn has_order(&self, id: &str) -> bool { self.by_id.contains_key(id) }
 }
 
 impl InitialWorld {
