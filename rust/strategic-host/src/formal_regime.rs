@@ -18,7 +18,7 @@ pub use succession::*;
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RegimeState {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "district_policy::DistrictPolicy::is_empty")]
     pub(super) district_policy: district_policy::DistrictPolicy,
     pub(super) governance: governance::Governance,
     pub(super) conflict: conflict::ConflictBook,

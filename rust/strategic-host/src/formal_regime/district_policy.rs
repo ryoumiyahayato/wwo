@@ -36,6 +36,10 @@ pub(in crate::formal_bootstrap) struct DistrictPolicy {
     last_security: BTreeMap<AdminId, (i64, String)>,
 }
 
+impl DistrictPolicy {
+    pub(super) fn is_empty(&self) -> bool { self.entries.is_empty() }
+}
+
 impl InitialWorld {
     pub fn district_decisions(&self) -> impl Iterator<Item = &DistrictDecision> {
         self.regime.district_policy.entries.values()
