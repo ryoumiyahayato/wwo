@@ -1317,7 +1317,7 @@ mod tests {
         let maritime: Vec<Maritime> =
             records(table.maritime_field_order, table.maritime_rows).unwrap();
         let river: Vec<River> = records(table.river_field_order, table.river_rows).unwrap();
-        assert_eq!((domestic.len(), maritime.len(), river.len()), (50, 30, 13));
+        assert_eq!((domestic.len(), maritime.len(), river.len()), (50, 58, 13));
         for row in domestic {
             assert_eq!(
                 net.domestic_statistics(&row.entity_id).unwrap().waterway_km,
