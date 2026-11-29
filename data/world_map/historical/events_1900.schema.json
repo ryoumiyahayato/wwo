@@ -1,0 +1,494 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "seed": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^organization:gov_[a-z0-9_-]+$",
+          "maxLength": 240
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "kind": {
+          "enum": [
+            "government",
+            "warlord"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "title": "WWO 1900–1925 event catalogue (strict formal_events.rs contract)",
+  "type": "object",
+  "properties": {
+    "simulation_basis": {
+      "type": "string",
+      "minLength": 1
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z0-9_-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "region": {
+            "type": "string",
+            "minLength": 1
+          },
+          "background": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^https://"
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "cooldown_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "controller"
+                    },
+                    "admin": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 65535
+                    },
+                    "government": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^organization:[a-z0-9_-]+$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "admin"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "organization_active"
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^organization:[a-z0-9_-]+$"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "person_alive"
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^person:[a-z0-9_-]+$"
+                    },
+                    "alive": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "alive"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "chosen"
+                    },
+                    "event": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[a-z0-9_-]+$"
+                    },
+                    "option": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[a-z0-9_-]+$"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "event",
+                    "option"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "options": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9_-]+$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "effect": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "record"
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "territory"
+                        },
+                        "change": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "action": {
+                                  "const": "initialize"
+                                },
+                                "regions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 65535
+                                  },
+                                  "minItems": 1,
+                                  "uniqueItems": true
+                                },
+                                "controller": {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "existing": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "pattern": "^organization:[a-z0-9_-]+$"
+                                        }
+                                      },
+                                      "required": [
+                                        "existing"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "founded": {
+                                          "$ref": "#/$defs/seed"
+                                        }
+                                      },
+                                      "required": [
+                                        "founded"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "regions",
+                                "controller"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "action": {
+                                  "const": "transfer"
+                                },
+                                "regions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 65535
+                                  },
+                                  "minItems": 1,
+                                  "uniqueItems": true
+                                },
+                                "from": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "pattern": "^organization:[a-z0-9_-]+$"
+                                },
+                                "to": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "pattern": "^organization:[a-z0-9_-]+$"
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "regions",
+                                "from",
+                                "to"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "action": {
+                                  "const": "secede"
+                                },
+                                "regions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 65535
+                                  },
+                                  "minItems": 1,
+                                  "uniqueItems": true
+                                },
+                                "from": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "pattern": "^organization:[a-z0-9_-]+$"
+                                },
+                                "founded": {
+                                  "$ref": "#/$defs/seed"
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "regions",
+                                "from",
+                                "founded"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "action": {
+                                  "const": "merge"
+                                },
+                                "from": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "pattern": "^organization:[a-z0-9_-]+$"
+                                },
+                                "into": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "pattern": "^organization:[a-z0-9_-]+$"
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "from",
+                                "into"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "occupation": {
+                          "enum": [
+                            "unknown",
+                            "unoccupied",
+                            "occupied"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "change",
+                        "occupation"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "procurement"
+                        },
+                        "organization": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^organization:[a-z0-9_-]+$"
+                        },
+                        "good": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[a-z0-9_-]+$"
+                        },
+                        "quantity_milli": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "organization",
+                        "good",
+                        "quantity_milli"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "market_reserve"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[a-z0-9_-]+$"
+                        },
+                        "centimes": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "days": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 65535
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "unit",
+                        "centimes",
+                        "days"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "effect"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "default_option": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z0-9_-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "region",
+          "background",
+          "source",
+          "first_day",
+          "last_day",
+          "conditions",
+          "options"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "simulation_basis",
+    "events"
+  ],
+  "additionalProperties": false
+}
