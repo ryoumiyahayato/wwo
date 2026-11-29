@@ -58,6 +58,7 @@ pub enum DiplomaticAction {
     Armistice { until_day: Option<u32> },
     /// The issuer cedes these administrative IDs to the counterparty.
     MakePeace { cede: BTreeSet<AdminId> },
+    MakePeaceWithReparations { cede: BTreeSet<AdminId>, terms: super::finance::Reparations },
 }
 
 /// A concluded diplomatic decision supplied by a simulation domain. Mutual
@@ -75,7 +76,10 @@ const CESSION_PREFIX: &str = "diplomacy:cession:";
 
 impl DiplomaticOrder {
     fn transfer(&self) -> Option<TerritorialOrder> {
-        let DiplomaticAction::MakePeace { cede } = &self.decision else { return None };
+        let cede = match &self.decision {
+            DiplomaticAction::MakePeace { cede } | DiplomaticAction::MakePeaceWithReparations { cede, .. } => cede,
+            _ => return None,
+        };
         if cede.is_empty() { return None }
         Some(TerritorialOrder {
             id: format!("{CESSION_PREFIX}{}", self.id),
@@ -143,7 +147,8 @@ impl BilateralRelation {
             Armistice { until_day } if self.conflict == Conflict::War && !elapsed(*until_day, day) => {
                 self.conflict = Conflict::Armistice { until_day: *until_day };
             }
-            MakePeace { .. } if self.conflict != Conflict::Peace => {
+            MakePeace { .. } | MakePeaceWithReparations { .. } if self.conflict != Conflict::Peace => {
+                if let MakePeaceWithReparations { terms, .. } = &order.decision { terms.validate(day)?; }
                 self.conflict = Conflict::Peace;
                 self.treaties.retain(|t| t.kind != TreatyKind::Blockade);
             }
@@ -244,7 +249,7 @@ impl Diplomacy {
 }
 
 impl InitialWorld {
-    fn diplomatic_actor(&self, id: &str) -> bool {
+    pub(super) fn diplomatic_actor(&self, id: &str) -> bool {
         self.political_organization(id).is_some() && self.political_successor(id).is_none()
     }
 
@@ -300,9 +305,10 @@ impl InitialWorld {
             }
             self.apply_territorial_order(transfer)?;
         }
-        let disengage = matches!(order.decision, DiplomaticAction::Armistice { .. } | DiplomaticAction::MakePeace { .. })
+        let disengage = matches!(order.decision, DiplomaticAction::Armistice { .. } | DiplomaticAction::MakePeace { .. } | DiplomaticAction::MakePeaceWithReparations { .. })
             && self.land_battle_record().and_then(|b| b.active_parties()).is_some_and(|(a, b, ..)|
                 sorted(a, b) == sorted(&order.issuer, &order.counterparty));
+        self.finance.record_peace(&order, minute);
         self.diplomacy.commit(DiplomaticEvent { minute, territorial_events_before, order }, pair);
         if disengage { self.finish_land_battle(); }
         Ok(())

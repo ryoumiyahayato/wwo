@@ -73,10 +73,8 @@ fn three_continents_review_cash_flows_and_resume_from_a_midcycle_slot() {
                     unit
                 ));
             }
-            if !revenues.iter().any(|r| r.minute > 0) {
-                assert_eq!(world.macro_economy.assess_levy(unit, &world.ledger), 0, "{unit}");
-            }
-            let incoming: i64 = revenues.iter().map(|r| r.amount).sum();
+            let incoming: i64 = receipts.iter().filter(|r| r.incoming && matches!(r.kind, "market_levy" | "import_duty"))
+                .map(|r| r.amount).sum();
             let spending: i64 = receipts.iter().filter(|r| !r.incoming).map(|r| r.amount).sum();
             assert_eq!(cash.available, incoming - spending);
             let project = receipts

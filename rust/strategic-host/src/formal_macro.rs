@@ -237,21 +237,25 @@ impl MacroEconomy {
         &self.markets
     }
 
-    /// Simulation policy: levy one thousandth of the market's available liquid
-    /// assets per four-week assessment. The existing reserve conversion funds
-    /// just the cash shortfall. Reserved market receipts remain committed.
-    pub(crate) fn assess_levy(&self, unit: &str, ledger: &Ledger) -> i64 {
-        self.markets[unit].trade_budget(ledger) / 1000
+    pub(crate) fn remit_levy(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64) -> io::Result<()> {
+        self.remit_tax(unit, ledger, treasury, day, amount, false)
     }
 
-    pub(crate) fn remit_levy(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64) -> io::Result<()> {
-        let market = self.markets.get_mut(unit).ok_or_else(|| invalid("unknown fiscal market"))?;
+    pub(crate) fn remit_tax(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64, customs: bool) -> io::Result<()> {
         if amount == 0 { return Ok(()); }
-        let id = format!("levy:{unit}:{treasury}:{day}");
+        let market = self.markets.get_mut(unit).ok_or_else(|| invalid("unknown fiscal market"))?;
+        let (prefix, kind) = if customs { ("customs", "import_duty") } else { ("levy", "market_levy") };
+        let id = format!("{prefix}:{unit}:{treasury}:{day}");
         let minute = day * MINUTES_PER_DAY;
-        market.pay_order(ledger, amount, &id, minute, |ledger, market| {
-            ledger.transfer(&id, &format!("account:market_receipts:{market}"), treasury, amount, minute, "market_levy", unit)
-        })
+        let payer = format!("account:market_receipts:{}", market.id);
+        if ledger.has_payment(&id, &payer, treasury, amount, kind, unit) { return Ok(()); }
+        let total = if customs { market.tariff_revenue_centimes.checked_add(amount).ok_or_else(|| invalid("tariff total overflow"))? }
+            else { market.tariff_revenue_centimes };
+        market.pay_order(ledger, amount, &id, minute, |ledger, _| {
+            ledger.transfer(&id, &payer, treasury, amount, minute, kind, unit)
+        })?;
+        market.tariff_revenue_centimes = total;
+        Ok(())
     }
 
     pub(crate) fn stock_revision(&self) -> u64 { self.stock_revision }
@@ -567,7 +571,7 @@ impl MacroEconomy {
         managed_population: &BTreeMap<String, u64>,
         transport: &mut Operations,
         ledger: &mut Ledger,
-    ) -> io::Result<()> {
+    ) -> io::Result<usize> {
         if self.last_settlement_hour.checked_add(HOURS_PER_DAY) != Some(clock.current_hour())
             || clock.snapshot().total_minutes % MINUTES_PER_DAY != 0
         {
@@ -582,6 +586,7 @@ impl MacroEconomy {
         }
         let minute = clock.snapshot().total_minutes;
         self.last_arrivals.retain(|row| row.arrival_hour > hour - HOURS_PER_DAY);
+        let first_arrival = self.last_arrivals.len();
         self.deliver_legacy_shipments(hour);
         self.settle_transport(transport, ledger, minute)?;
         self.retry_held(transport, ledger, minute)?;
@@ -625,7 +630,7 @@ impl MacroEconomy {
         self.dispatch_shortages(hour, transport, ledger)?;
         self.last_settlement_hour = hour;
         self.stock_revision += 1;
-        Ok(())
+        Ok(first_arrival)
     }
 
     fn deliver_legacy_shipments(&mut self, hour: i64) {
@@ -871,7 +876,7 @@ impl CommodityState {
 }
 
 impl Market {
-    fn trade_budget(&self, ledger: &Ledger) -> i64 {
+    pub(crate) fn trade_budget(&self, ledger: &Ledger) -> i64 {
         ledger.market_cash(&self.id).saturating_add(self.gold_reserve_units.floor() as i64).min(MAX_AMOUNT)
     }
 

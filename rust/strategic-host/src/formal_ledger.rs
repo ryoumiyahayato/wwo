@@ -318,6 +318,21 @@ impl Ledger {
         Ok(id)
     }
 
+    pub(crate) fn bond_investor(&self, owner: &str) -> Option<Balance<'_>> {
+        self.default_account(owner).filter(|a| matches!(self.accounts[a.account_id].role.as_str(),
+            PERSONAL_ROLE | "r1_firm" | "public_treasury"))
+    }
+
+    pub(crate) fn debt_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, &str, i64, i64)> {
+        self.transactions.iter().filter_map(|row| {
+            let fields = map(row).ok()?;
+            let kind = string(fields, "kind").ok()?;
+            if !matches!(kind, "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations") { return None; }
+            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
+            Some((string(fields, "reference_id").ok()?, kind, receipt.id, receipt.from, receipt.to, receipt.minute, receipt.amount))
+        })
+    }
+
     pub(crate) fn treasuries(&self) -> impl Iterator<Item = &str> {
         self.accounts.values().filter(|a| a.role == "public_treasury").map(|a| a.owner.as_str())
     }
@@ -798,7 +813,7 @@ fn valid_kind(kind: &str, regional: bool) -> bool {
     matches!(kind, "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
         || regional && matches!(kind, "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
-            | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "research" | "public_construction")
+            | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction")
 }
 
 fn amount(value: &Value) -> io::Result<i64> {

@@ -1,0 +1,660 @@
+//! Government receipts and debt service in the formal ledger's minor denomination.
+use super::{
+    ai::Assessment,
+    invalid, local_id,
+    organization_diplomacy::{DiplomaticAction, DiplomaticOrder},
+    InitialWorld, MINUTES_PER_DAY,
+};
+use crate::formal_ledger::{Ledger, MAX_AMOUNT};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, io};
+
+const BP: i64 = 10_000;
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaxRates {
+    pub domestic_bp: u16,
+    pub import_bp: u16,
+}
+
+impl Default for TaxRates {
+    // Simulation assumptions per assessment, not historical statutory rates.
+    fn default() -> Self {
+        Self {
+            domestic_bp: 10,
+            import_bp: 500,
+        }
+    }
+}
+
+impl TaxRates {
+    fn valid(self) -> bool {
+        self.domestic_bp <= 10_000 && self.import_bp <= 10_000
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BondPurpose {
+    War,
+    Construction,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct BondOrder {
+    pub id: String,
+    pub government: String,
+    pub investor: String,
+    pub purpose: BondPurpose,
+    pub principal: i64,
+    /// Simple coupon per period. Principal is payable on the final coupon date.
+    pub coupon_bp: u16,
+    pub period_days: u32,
+    pub periods: u32,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reparations {
+    pub installment: i64,
+    pub period_days: u32,
+    pub periods: u32,
+}
+
+fn schedule_valid(day: i64, interval: u32, periods: u32) -> bool {
+    interval > 0
+        && periods > 0
+        && u64::try_from(day)
+            .ok()
+            .and_then(|start| start.checked_add(u64::from(interval) * u64::from(periods)))
+            .is_some_and(|end| end <= u64::from(u32::MAX))
+}
+
+impl Reparations {
+    pub(super) fn validate(&self, day: i64) -> io::Result<()> {
+        if self.installment <= 0
+            || !schedule_valid(day, self.period_days, self.periods)
+            || i128::from(self.installment) * i128::from(self.periods) > i128::from(MAX_AMOUNT)
+        {
+            return Err(invalid("invalid peace reparation schedule"));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct IssuedBond {
+    order: BondOrder,
+    minute: i64,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Finance {
+    rates: BTreeMap<String, TaxRates>,
+    bonds: BTreeMap<String, IssuedBond>,
+    // Assessed at entry. Unpaid duty retains the jurisdiction and rate at entry.
+    customs_due: BTreeMap<String, BTreeMap<String, i64>>,
+    // Terms come from funded issues and concluded peace orders. Payments and
+    // defaults are reconstructed from the formal ledger and the world clock.
+    #[serde(skip)]
+    debts: BTreeMap<String, Debt>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct FiscalStanding {
+    pub credit_bp: u16,
+    pub under_pressure: bool,
+}
+
+#[derive(Clone, Copy, Default, Debug, Eq, PartialEq)]
+pub struct DebtPayments {
+    pub interest: i64,
+    pub principal: i64,
+}
+
+struct Debt {
+    government: String,
+    creditor_account: String,
+    start_day: i64,
+    interval: u32,
+    periods: u32,
+    interest_per_period: i64,
+    principal_per_period: i64,
+    maturity_principal: i64,
+    paid: DebtPayments,
+    defaulted: bool,
+}
+
+impl Debt {
+    fn due(&self, day: i64) -> DebtPayments {
+        let n = ((day - self.start_day).max(0) / i64::from(self.interval)).min(i64::from(self.periods));
+        DebtPayments {
+            interest: self.interest_per_period * n,
+            principal: self.principal_per_period * n
+                + if n == i64::from(self.periods) {
+                    self.maturity_principal
+                } else {
+                    0
+                },
+        }
+    }
+
+    fn late(&self, day: i64) -> bool {
+        let due = self.due(day);
+        self.paid.interest < due.interest || self.paid.principal < due.principal
+    }
+
+    fn principal_kind(&self) -> &'static str {
+        if self.maturity_principal > 0 {
+            "bond_principal"
+        } else {
+            "war_reparations"
+        }
+    }
+}
+
+fn fraction(value: i64, numerator: i64, denominator: i64) -> i64 {
+    (i128::from(value) * i128::from(numerator) / i128::from(denominator)) as i64
+}
+
+impl BondOrder {
+    fn debt(&self, minute: i64, ledger: &Ledger) -> io::Result<Debt> {
+        let day = minute / MINUTES_PER_DAY;
+        let interest = fraction(self.principal, i64::from(self.coupon_bp), BP);
+        if !local_id(&self.id)
+            || self.id.len() > 200
+            || self.government == self.investor
+            || !(1..=MAX_AMOUNT).contains(&self.principal)
+            || self.coupon_bp > 10_000
+            || minute < 0
+            || !schedule_valid(day, self.period_days, self.periods)
+            || i128::from(interest) * i128::from(self.periods) > i128::from(MAX_AMOUNT)
+        {
+            return Err(invalid("invalid government bond terms"));
+        }
+        let investor = ledger
+            .bond_investor(&self.investor)
+            .ok_or_else(|| invalid("unknown bond investor"))?;
+        Ok(Debt {
+            government: self.government.clone(),
+            creditor_account: investor.account_id.into(),
+            start_day: day,
+            interval: self.period_days,
+            periods: self.periods,
+            interest_per_period: interest,
+            principal_per_period: 0,
+            maturity_principal: self.principal,
+            paid: Default::default(),
+            defaulted: false,
+        })
+    }
+}
+
+impl Finance {
+    pub(super) fn record_peace(&mut self, order: &DiplomaticOrder, minute: i64) {
+        if let DiplomaticAction::MakePeaceWithReparations { terms, .. } = &order.decision {
+            self.debts.insert(
+                format!("peace:{}", order.id),
+                Debt {
+                    government: order.issuer.clone(),
+                    creditor_account: format!("account:treasury:{}", order.counterparty),
+                    start_day: minute / MINUTES_PER_DAY,
+                    interval: terms.period_days,
+                    periods: terms.periods,
+                    interest_per_period: 0,
+                    principal_per_period: terms.installment,
+                    maturity_principal: 0,
+                    paid: Default::default(),
+                    defaulted: false,
+                },
+            );
+        }
+    }
+}
+
+impl InitialWorld {
+    pub fn tax_rates(&self, government: &str) -> Option<TaxRates> {
+        self.diplomatic_actor(government)
+            .then(|| self.finance.rates.get(government).copied().unwrap_or_default())
+    }
+
+    /// Concluded government policy command, like apply_diplomatic_order.
+    pub fn set_tax_rates(&mut self, government: &str, rates: TaxRates) -> io::Result<()> {
+        if !self.diplomatic_actor(government) || !rates.valid() {
+            return Err(invalid("invalid government or tax rates"));
+        }
+        self.finance.rates.insert(government.into(), rates);
+        Ok(())
+    }
+
+    pub fn issue_government_bond(&mut self, order: BondOrder) -> io::Result<()> {
+        if let Some(issued) = self.finance.bonds.get(&order.id) {
+            return if issued.order == order {
+                Ok(())
+            } else {
+                Err(invalid("bond ID already used"))
+            };
+        }
+        if !self.diplomatic_actor(&order.government) || self.political_successor(&order.investor).is_some() {
+            return Err(invalid("inactive bond party"));
+        }
+        let minute = self.clock.snapshot().total_minutes;
+        let debt = order.debt(minute, &self.ledger)?;
+        if self.ledger.bond_investor(&order.investor).unwrap().available < order.principal {
+            return Err(invalid("insufficient unreserved subscription funds"));
+        }
+        let account = self.ledger.treasury_account(&order.government)?;
+        let reference = format!("bond:{}", order.id);
+        self.ledger.transfer(
+            &format!("issue:{reference}"),
+            &debt.creditor_account,
+            &account,
+            order.principal,
+            minute,
+            "bond_issue",
+            &reference,
+        )?;
+        self.finance.debts.insert(reference, debt);
+        self.finance
+            .bonds
+            .insert(order.id.clone(), IssuedBond { order, minute });
+        Ok(())
+    }
+
+    pub fn government_bonds<'a>(&'a self, government: &'a str) -> impl Iterator<Item = &'a BondOrder> {
+        self.finance
+            .bonds
+            .values()
+            .map(|issued| &issued.order)
+            .filter(move |order| order.government == government)
+    }
+
+    pub fn bond_payments(&self, id: &str) -> Option<DebtPayments> {
+        self.finance.debts.get(&format!("bond:{id}")).map(|d| d.paid)
+    }
+
+    pub fn reparation_payments(&self, peace_order: &str) -> Option<i64> {
+        self.finance
+            .debts
+            .get(&format!("peace:{peace_order}"))
+            .map(|d| d.paid.principal)
+    }
+
+    pub fn fiscal_standing(&self, government: &str) -> Option<FiscalStanding> {
+        self.political_organization(government)?;
+        let mut standing = FiscalStanding {
+            credit_bp: 10_000,
+            under_pressure: false,
+        };
+        for d in self.finance.debts.values().filter(|d| d.government == government) {
+            // Simulation assumption: one permanent 5 percentage point loss per defaulted contract.
+            if d.defaulted {
+                standing.credit_bp = standing.credit_bp.saturating_sub(500);
+            }
+            standing.under_pressure |= d.late(self.clock.current_day());
+        }
+        Some(standing)
+    }
+
+    pub(super) fn service_government_debt(&mut self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        let minute = day * MINUTES_PER_DAY;
+        for (reference, debt) in &mut self.finance.debts {
+            if !debt.late(day) {
+                continue;
+            }
+            let due = debt.due(day);
+            let mut cash = self.ledger.default_account(&debt.government).map_or(0, |a| a.available);
+            for (kind, outstanding) in [
+                ("bond_interest", due.interest - debt.paid.interest),
+                (debt.principal_kind(), due.principal - debt.paid.principal),
+            ] {
+                let amount = outstanding.min(cash);
+                if amount == 0 {
+                    continue;
+                }
+                if let Some(owner) = debt.creditor_account.strip_prefix("account:treasury:") {
+                    self.ledger.treasury_account(owner)?;
+                }
+                let from = format!("account:treasury:{}", debt.government);
+                self.ledger.transfer(
+                    &format!("{kind}:{reference}:{day}"),
+                    &from,
+                    &debt.creditor_account,
+                    amount,
+                    minute,
+                    kind,
+                    reference,
+                )?;
+                if kind == "bond_interest" {
+                    debt.paid.interest += amount;
+                } else {
+                    debt.paid.principal += amount;
+                }
+                cash -= amount;
+            }
+            debt.defaulted |= debt.late(day);
+        }
+        Ok(())
+    }
+}
+
+impl InitialWorld {
+    pub(super) fn restore_finance(&mut self, mut book: Finance) -> io::Result<()> {
+        if book
+            .rates
+            .iter()
+            .any(|(owner, rates)| self.political_organization(owner).is_none() || !rates.valid())
+            || book.customs_due.iter().any(|(unit, rows)| {
+                !self.macro_economy.markets().contains_key(unit)
+                    || rows.is_empty()
+                    || rows
+                        .iter()
+                        .any(|(owner, &v)| self.political_organization(owner).is_none() || v <= 0)
+            })
+        {
+            return Err(invalid("invalid fiscal jurisdiction, assessment or policy"));
+        }
+        let now = self.clock.snapshot().total_minutes;
+        for event in self.diplomatic_events() {
+            book.record_peace(&event.order, event.minute);
+        }
+        for (id, issued) in &book.bonds {
+            let order = &issued.order;
+            let government = self
+                .political_organization(&order.government)
+                .ok_or_else(|| invalid("unknown bond issuer"))?;
+            if id != &order.id || !(government.founded_minute..=now).contains(&issued.minute) {
+                return Err(invalid("invalid bond identity or issue date"));
+            }
+            let reference = format!("bond:{id}");
+            let debt = order.debt(issued.minute, &self.ledger)?;
+            let issue = format!("issue:{reference}");
+            if self.ledger.payment_minute(&issue) != Some(issued.minute)
+                || !self.ledger.has_payment(
+                    &issue,
+                    &debt.creditor_account,
+                    &format!("account:treasury:{}", order.government),
+                    order.principal,
+                    "bond_issue",
+                    &reference,
+                )
+            {
+                return Err(invalid("bond has no matching funded subscription"));
+            }
+            book.debts.insert(reference, debt);
+        }
+        for (reference, kind, id, from, to, minute, amount) in self.ledger.debt_receipts() {
+            let debt = book
+                .debts
+                .get_mut(reference)
+                .ok_or_else(|| invalid("orphaned government debt payment"))?;
+            if kind == "bond_issue" {
+                if debt.maturity_principal == 0 || id != format!("issue:{reference}") {
+                    return Err(invalid("unexpected bond issue"));
+                }
+                continue;
+            }
+            let day = minute / MINUTES_PER_DAY;
+            let due = debt.due(day);
+            if minute % MINUTES_PER_DAY != 0
+                || id != format!("{kind}:{reference}:{day}")
+                || from != format!("account:treasury:{}", debt.government)
+                || to != debt.creditor_account
+            {
+                return Err(invalid("invalid debt service receipt"));
+            }
+            debt.defaulted |= debt.late(day - 1);
+            match kind {
+                "bond_interest" if amount <= due.interest - debt.paid.interest => debt.paid.interest += amount,
+                k if k == debt.principal_kind() && amount <= due.principal - debt.paid.principal => {
+                    debt.paid.principal += amount
+                }
+                _ => return Err(invalid("debt service exceeds its contractual schedule")),
+            }
+        }
+        for debt in book.debts.values_mut() {
+            debt.defaulted |= debt.late(self.clock.current_day());
+        }
+        self.finance = book;
+        Ok(())
+    }
+
+    fn district_owner(&self, id: crate::administrative::AdminId) -> Option<&str> {
+        self.administration()
+            .get(id)?
+            .controlling_government_org_id
+            .as_deref()
+            .filter(|g| self.diplomatic_actor(g))
+    }
+
+    // With only a market of origin/destination, use fractions of its level-two
+    // jurisdictions. Unknown shares carry no claim. Place-specific freight uses its district.
+    fn customs_shares(&self, unit: &str, place: Option<&str>) -> BTreeMap<Option<String>, i64> {
+        let mut shares = BTreeMap::new();
+        if let Some(&id) = place.and_then(|p| self.administrative_opening.places.get(p)) {
+            shares.insert(self.district_owner(id).map(str::to_owned), 1);
+        } else if let Some(area) = self.ai_calendar.jurisdictions.get(unit) {
+            if area.districts.is_empty() {
+                for opening in &area.opening {
+                    let mut owner = opening.as_str();
+                    while let Some(successor) = self.political_successor(owner) {
+                        owner = successor;
+                    }
+                    *shares.entry(Some(owner.into())).or_default() += 1;
+                }
+            } else {
+                for &id in &area.districts {
+                    *shares.entry(self.district_owner(id).map(str::to_owned)).or_default() += 1;
+                }
+            }
+        }
+        shares
+    }
+
+    /// Sample the latest settled production at the four-week review. Attribute
+    /// local output once per center, sharing a center among its districts.
+    /// Output with no finer location is apportioned across the market's districts.
+    pub(super) fn collect_domestic_tax(&mut self, area: &Assessment, day: i64) -> io::Result<Vec<String>> {
+        let market = &self.macro_economy.markets()[&area.unit];
+        let output = market
+            .commodities
+            .values()
+            .map(|g| g.produced * g.price_centimes as f64)
+            .sum::<f64>();
+        let mut weights = BTreeMap::<Option<String>, f64>::new();
+        if area.districts.is_empty() {
+            for (owner, count) in self.customs_shares(&area.unit, None) {
+                weights.insert(owner, count as f64);
+            }
+        } else {
+            let mut centers = BTreeMap::<Option<&str>, Vec<_>>::new();
+            let book = self.administrative_market_book();
+            for &id in &area.districts {
+                let center = book
+                    .and_then(|b| b.districts.get(&id))
+                    .map(|(c, _)| c.as_str())
+                    .filter(|c| *c != market.id);
+                centers.entry(center).or_default().push(id);
+            }
+            let local_value = |center: Option<&str>| -> f64 {
+                center.and_then(|c| book?.nodes.get(c)).map_or(0., |node| {
+                    node.quotes
+                        .values()
+                        .map(|q| q.production_units_per_day * q.unit_centimes as f64)
+                        .sum()
+                })
+            };
+            let local_sum: f64 = centers.keys().map(|&c| local_value(c)).sum();
+            let unlocated = (output - local_sum).max(0.) / area.districts.len() as f64;
+            for (center, districts) in centers {
+                let weight = unlocated + local_value(center) / districts.len() as f64;
+                for id in districts {
+                    *weights.entry(self.district_owner(id).map(str::to_owned)).or_default() += weight;
+                }
+            }
+        }
+        let total: f64 = weights.values().sum();
+        let activity = (output.floor() as i64).min(MAX_AMOUNT);
+        let budget = market.trade_budget(&self.ledger);
+        let mut assessments = BTreeMap::new();
+        for (owner, weight) in weights {
+            let Some(owner) = owner else { continue };
+            let taxable = if total > 0. {
+                (activity as f64 * (weight / total)).floor() as i64
+            } else {
+                0
+            };
+            let rate = self.tax_rates(&owner).expect("active jurisdiction").domestic_bp;
+            assessments.insert(owner, fraction(taxable, i64::from(rate), BP));
+        }
+        // Compute the tax on activity first. If the market is illiquid, share
+        // its collectible balance in proportion to the governments' assessments.
+        let assessed: i64 = assessments.values().sum();
+        let mut owners = Vec::new();
+        for (owner, assessment) in assessments {
+            let amount = if assessed > budget {
+                fraction(budget, assessment, assessed)
+            } else {
+                assessment
+            };
+            let treasury = self.ledger.treasury_account(&owner)?;
+            self.macro_economy
+                .remit_levy(&area.unit, &mut self.ledger, &treasury, day, amount)?;
+            owners.push(owner);
+        }
+        Ok(owners)
+    }
+
+    fn import_duties(
+        &self,
+        origin: &str,
+        destination: &str,
+        places: Option<(&str, &str)>,
+        value: i64,
+    ) -> Vec<(String, i64)> {
+        if origin == destination
+            && !places.is_some_and(|(a, b)| {
+                a != b
+                    && self.administrative_opening.places.contains_key(a)
+                    && self.administrative_opening.places.contains_key(b)
+            })
+        {
+            return Vec::new();
+        }
+        let sources = self.customs_shares(origin, places.map(|p| p.0));
+        let receivers = self.customs_shares(destination, places.map(|p| p.1));
+        let source_total = sources.values().sum();
+        let receiving_total = receivers.values().sum();
+        let known_sources: i64 = sources
+            .iter()
+            .filter(|(owner, _)| owner.is_some())
+            .map(|(_, n)| n)
+            .sum();
+        if source_total == 0 || receiving_total == 0 {
+            return Vec::new();
+        }
+        receivers
+            .into_iter()
+            .filter_map(|(owner, share)| {
+                let foreign = known_sources - sources.get(&owner).copied().unwrap_or(0);
+                let owner = owner?;
+                let imported = fraction(fraction(value, share, receiving_total), foreign, source_total);
+                let duty = fraction(imported, i64::from(self.tax_rates(&owner)?.import_bp), BP);
+                (duty > 0).then_some((owner, duty))
+            })
+            .collect()
+    }
+
+    fn assessed_balances(&self, destination: &str, dues: Vec<(String, i64)>) -> io::Result<Vec<(String, i64)>> {
+        dues.into_iter()
+            .map(|(owner, duty)| {
+                let unpaid = self
+                    .finance
+                    .customs_due
+                    .get(destination)
+                    .and_then(|rows| rows.get(&owner))
+                    .copied()
+                    .unwrap_or(0);
+                Ok((
+                    owner,
+                    unpaid
+                        .checked_add(duty)
+                        .ok_or_else(|| invalid("outstanding import duty overflow"))?,
+                ))
+            })
+            .collect()
+    }
+
+    pub(super) fn freight_duties(
+        &self,
+        origin: &str,
+        destination: &str,
+        unit: &str,
+        value: i64,
+    ) -> io::Result<Vec<(String, i64)>> {
+        let source = self
+            .market_unit_at(origin)
+            .ok_or_else(|| invalid("unknown freight origin market"))?;
+        self.assessed_balances(
+            unit,
+            self.import_duties(source, unit, Some((origin, destination)), value),
+        )
+    }
+
+    pub(super) fn record_duties(&mut self, destination: &str, dues: Vec<(String, i64)>) {
+        if !dues.is_empty() {
+            self.finance
+                .customs_due
+                .entry(destination.into())
+                .or_default()
+                .extend(dues);
+        }
+    }
+
+    pub(super) fn assess_arrivals(&mut self, first: usize) -> io::Result<()> {
+        for i in first..self.macro_economy.last_arrivals().len() {
+            let row = &self.macro_economy.last_arrivals()[i];
+            let dues = self.import_duties(&row.origin, &row.destination, None, row.value_centimes);
+            if !dues.is_empty() {
+                let destination = row.destination.clone();
+                let balances = self.assessed_balances(&destination, dues)?;
+                self.record_duties(&destination, balances);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn settle_customs(&mut self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        for (unit, claims) in &mut self.finance.customs_due {
+            for (government, due) in claims.iter_mut() {
+                if self
+                    .ledger
+                    .payment_minute(&format!("customs:{unit}:account:treasury:{government}:{day}"))
+                    .is_some()
+                {
+                    continue;
+                }
+                let paid = (*due).min(self.macro_economy.markets()[unit].trade_budget(&self.ledger));
+                if paid > 0 {
+                    let treasury = self.ledger.treasury_account(government)?;
+                    self.macro_economy
+                        .remit_tax(unit, &mut self.ledger, &treasury, day, paid, true)?;
+                    *due -= paid;
+                }
+            }
+            claims.retain(|_, due| *due > 0);
+        }
+        self.finance.customs_due.retain(|_, claims| !claims.is_empty());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "formal_finance/tests.rs"]
+mod tests;
