@@ -55,6 +55,40 @@
       "default_option": "file"
     },
     {
+      "id": "us_census_tabulation",
+      "title": "美国普查首次公布城市人口",
+      "region": "北美洲·华盛顿",
+      "background": "普查局于 7 月 14 日先向报界公布华盛顿的人口数，随后陆续公布其他地区结果。已核对分表的地区可把本地回报与公布数字对读。",
+      "source": "https://www2.census.gov/library/publications/decennial/1900/volume-1/volume-1-p2.pdf",
+      "first_day": "1900-07-14",
+      "last_day": "1900-07-27",
+      "conditions": [
+        {"type": "chosen", "event": "us_census_enumeration", "option": "tabulate"}
+      ],
+      "options": [
+        {"id": "proofs", "label": "为复核公布数字的校样留款（预留 90 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 90, "days": 4}},
+        {"id": "archive", "label": "将核对稿留档，沿用普查局印本", "effect": {"type": "record"}}
+      ],
+      "default_option": "archive"
+    },
+    {
+      "id": "hejaz_start",
+      "title": "汉志铁路开工",
+      "region": "亚洲·大马士革",
+      "background": "奥斯曼政府兴建由大马士革通往汉志的铁路，沿线工程需筹集捐款、购料并核对收据。",
+      "source": "https://www.islamicarchitecturalheritage.com/listings/hejaz-railway-station-in-medina",
+      "first_day": "1900-09-01",
+      "last_day": "1900-09-12",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_ottoman_empire"}
+      ],
+      "options": [
+        {"id": "materials", "label": "为首批工程物料结算留款（预留 260 分，8 天后释放）", "effect": {"type": "market_reserve", "unit": "ottoman_empire", "centimes": 260, "days": 8}},
+        {"id": "receipts", "label": "先汇整捐款收据", "effect": {"type": "record"}}
+      ],
+      "default_option": "receipts"
+    },
+    {
       "id": "galveston_relief",
       "title": "加尔维斯顿飓风后的救济周转",
       "region": "北美洲·得克萨斯",
@@ -72,6 +106,20 @@
       "default_option": "normal"
     },
     {
+      "id": "maori_councils",
+      "title": "毛利议会接办村社卫生事务",
+      "region": "大洋洲·新西兰",
+      "background": "1900 年的立法赋予地方毛利议会管理村社卫生的权限。议会可以先登记房屋状况，也可以把现款留作日常卫生开支。",
+      "source": "https://teara.govt.nz/en/maori-housing-te-noho-whare/page-2",
+      "first_day": "1900-11-01",
+      "last_day": "1900-11-14",
+      "conditions": [],
+      "options": [
+        {"id": "survey", "label": "建立各村住房名册，供卫生员接手", "effect": {"type": "record"}},
+        {"id": "sanitation", "label": "在新西兰市场为村社卫生开支留款（预留 120 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "cshapes_gw_920", "centimes": 120, "days": 5}}
+      ]
+    },
+    {
       "id": "australian_federation",
       "title": "澳大利亚联邦成立",
       "region": "大洋洲·悉尼",
@@ -85,6 +133,24 @@
         {"id": "proclaim", "label": "仅刊载联邦成立公告", "effect": {"type": "record"}}
       ],
       "default_option": "prepare"
+    },
+    {
+      "id": "qing_new_policies",
+      "title": "清廷下诏征求变法建议",
+      "region": "亚洲·西安与北京",
+      "background": "清廷在西安发布变法诏书，命各方议陈改革办法。北京可抄送建议，也可先汇集各地回件。",
+      "source": "https://afe.easia.columbia.edu/main_pop/ps/ps_china-qing-reform-edict-1901.htm",
+      "first_day": "1901-01-29",
+      "last_day": "1901-02-12",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_qing_empire"},
+        {"type": "organization_active", "id": "organization:opening_beijing_merchant"}
+      ],
+      "options": [
+        {"id": "memorials", "label": "北京商号购用十五公斤纸张传抄变法建议", "effect": {"type": "procurement", "organization": "organization:opening_beijing_merchant", "good": "paper", "quantity_milli": 15}},
+        {"id": "collect", "label": "先登记回件，留待议复", "effect": {"type": "record"}}
+      ],
+      "default_option": "collect"
     },
     {
       "id": "british_census",
@@ -130,7 +196,8 @@
       "first_day": "1901-09-07",
       "last_day": "1901-09-14",
       "conditions": [
-        {"type": "controller", "admin": 2442, "government": "organization:gov_qing_empire"}
+        {"type": "organization_active", "id": "organization:gov_qing_empire"},
+        {"type": "organization_active", "id": "organization:opening_beijing_merchant"}
       ],
       "options": [
         {"id": "print", "label": "商号购用二十公斤纸张抄印条款", "effect": {"type": "procurement", "organization": "organization:opening_beijing_merchant", "good": "paper", "quantity_milli": 20}},
@@ -208,6 +275,21 @@
       "default_option": "resume"
     },
     {
+      "id": "australian_franchise",
+      "title": "澳大利亚联邦选举权法获准",
+      "region": "大洋洲·澳大利亚",
+      "background": "联邦法扩大女性投票和参选权，同时排斥多数原住民。地方登记员须处理新申请和既有选民资格。",
+      "source": "https://www.nma.gov.au/defining-moments/resources/franchise-act",
+      "first_day": "1902-06-12",
+      "last_day": "1902-06-23",
+      "conditions": [],
+      "options": [
+        {"id": "enrolment", "label": "为受理新选民登记留款（预留 170 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "australia_colonies_1900", "centimes": 170, "days": 6}},
+        {"id": "petitions", "label": "分列受理与拒绝登记的申请，保留申诉依据", "effect": {"type": "record"}}
+      ],
+      "default_option": "petitions"
+    },
+    {
       "id": "edward_coronation",
       "title": "爱德华七世加冕",
       "region": "欧洲·伦敦",
@@ -225,6 +307,71 @@
       "default_option": "observe"
     },
     {
+      "id": "pacific_cable",
+      "title": "太平洋海缆全线接通",
+      "region": "大洋洲·斐济与新西兰",
+      "background": "通往范宁岛的缆段接通，电报可经太平洋传递。两岸商户须在电报费和迟到的邮船账单之间安排现款。",
+      "source": "https://paperspast.natlib.govt.nz/parliamentary/AJHR1903-I.2.2.4.10",
+      "first_day": "1902-10-31",
+      "last_day": "1902-11-07",
+      "conditions": [],
+      "options": [
+        {"id": "telegram", "label": "在新西兰市场为跨洋电报留款（预留 120 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "cshapes_gw_920", "centimes": 120, "days": 4}},
+        {"id": "mail", "label": "在澳大利亚市场为在途邮船账款留款（预留 150 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "australia_colonies_1900", "centimes": 150, "days": 7}},
+        {"id": "post", "label": "继续使用原有邮递账期", "effect": {"type": "record"}}
+      ],
+      "default_option": "post"
+    },
+    {
+      "id": "aswan_barrage",
+      "title": "阿斯旺低坝启用",
+      "region": "非洲·阿斯旺",
+      "background": "尼罗河上的阿斯旺低坝启用，增加了调蓄水量。在灌溉季到来前，水户可为清理渠道预留开支。",
+      "source": "https://icid-ciid.org/award/his_details/69",
+      "first_day": "1902-12-10",
+      "last_day": "1902-12-19",
+      "conditions": [],
+      "options": [
+        {"id": "canals", "label": "在埃及市场为清渠留款（预留 210 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "khedivate_of_egypt", "centimes": 210, "days": 6}},
+        {"id": "schedule", "label": "登记轮灌次序，按原账期结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "schedule"
+    },
+    {
+      "id": "dire_dawa_train",
+      "title": "吉布提铁路班车抵达德雷达瓦",
+      "region": "非洲·德雷达瓦",
+      "background": "首班定期列车抵达德雷达瓦。内陆驮队在新站交货，铁路运单与原有商队货单须接续。",
+      "source": "https://nai.uu.se/download/18.39fca04516faedec8b248c82/1580827647551/ORTDIL05.pdf",
+      "first_day": "1902-12-23",
+      "last_day": "1902-12-31",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_ethiopian_empire"}
+      ],
+      "options": [
+        {"id": "railhead", "label": "为车站换装和短期仓租留款（预留 180 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "ethiopian_empire", "centimes": 180, "days": 5}},
+        {"id": "caravan", "label": "继续由驮队按批结清运费", "effect": {"type": "record"}}
+      ],
+      "default_option": "caravan"
+    },
+    {
+      "id": "maori_inspections",
+      "title": "毛利村社卫生员的住房调查",
+      "region": "大洋洲·新西兰",
+      "background": "1903 年起，卫生督察逐户调查并统计房屋拆建。已经登记住房的村社可安排复核，或让各家自行补录。",
+      "source": "https://teara.govt.nz/en/maori-housing-te-noho-whare/page-2",
+      "first_day": "1903-11-01",
+      "last_day": "1903-11-14",
+      "conditions": [
+        {"type": "chosen", "event": "maori_councils", "option": "survey"}
+      ],
+      "options": [
+        {"id": "visits", "label": "为卫生员走访各村的开支留款（预留 140 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "cshapes_gw_920", "centimes": 140, "days": 6}},
+        {"id": "returns", "label": "由各户补报拆建情况", "effect": {"type": "record"}}
+      ],
+      "default_option": "returns"
+    },
+    {
       "id": "panama_separation",
       "title": "巴拿马脱离哥伦比亚",
       "region": "北美洲·巴拿马地峡",
@@ -240,6 +387,41 @@
         {"id": "defer", "label": "暂缓承认分离", "effect": {"type": "record"}}
       ],
       "default_option": "implement"
+    },
+    {
+      "id": "herero_resistance",
+      "title": "赫雷罗人反抗德国殖民统治",
+      "region": "非洲·德属西南非洲",
+      "background": "赫雷罗人在 1 月起而反抗土地和牲畜遭侵夺。受影响的家庭需要保存人员去向和失散牲畜的记录。",
+      "source": "https://www.bpb.de/kurz-knapp/hintergrund-aktuell/176142/januar-1904-herero-aufstand-in-deutsch-suedwestafrika/",
+      "first_day": "1904-01-15",
+      "last_day": "1904-01-28",
+      "conditions": [],
+      "options": [
+        {"id": "trace", "label": "建立失散者名册，供后续追查", "effect": {"type": "record"}},
+        {"id": "herds", "label": "由各家保存牲畜所有权凭据", "effect": {"type": "record"}}
+      ],
+      "default_option": "herds"
+    },
+    {
+      "id": "russo_japanese_war",
+      "title": "日俄开战后的民船账期",
+      "region": "亚洲·旅顺与日本港口",
+      "background": "旅顺海战后，往来东北亚港口的民船面对航程延误。东京商号可印发改期通知，也可保留现金处理退订。",
+      "source": "https://history.state.gov/milestones/1899-1913/portsmouth-treaty",
+      "first_day": "1904-02-09",
+      "last_day": "1904-02-15",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_empire_of_japan"},
+        {"type": "organization_active", "id": "organization:gov_russian_empire"},
+        {"type": "organization_active", "id": "organization:opening_tokyo_merchant"}
+      ],
+      "options": [
+        {"id": "notices", "label": "东京商号购用十公斤纸张分送船期更改通知", "effect": {"type": "procurement", "organization": "organization:opening_tokyo_merchant", "good": "paper", "quantity_milli": 10}},
+        {"id": "refunds", "label": "在日本市场为退订留款（预留 300 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "empire_of_japan", "centimes": 300, "days": 6}},
+        {"id": "manifests", "label": "逐船登记到港时间", "effect": {"type": "record"}}
+      ],
+      "default_option": "manifests"
     },
     {
       "id": "acre_handover",
@@ -277,6 +459,61 @@
       "default_option": "open"
     },
     {
+      "id": "isthmus_works",
+      "title": "美国接办地峡运河工程",
+      "region": "北美洲·巴拿马地峡",
+      "background": "美国接收法国运河公司的设备和工地。交割清单关系到哪些旧设备可继续计入工程账。",
+      "source": "https://pancanal.com/en/american-canal-construction/",
+      "first_day": "1904-05-04",
+      "last_day": "1904-05-13",
+      "conditions": [
+        {"type": "chosen", "event": "panama_separation", "option": "implement"},
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"}
+      ],
+      "options": [
+        {"id": "inventory", "label": "在美国市场为旧设备清点留款（预留 240 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 240, "days": 6}},
+        {"id": "ledger", "label": "按移交清册登记设备", "effect": {"type": "record"}}
+      ],
+      "default_option": "ledger"
+    },
+    {
+      "id": "waterberg_displacement",
+      "title": "瓦特贝格战后寻找失散家属",
+      "region": "非洲·奥马赫凯",
+      "background": "瓦特贝格战后，大批赫雷罗人被迫东逃。已有失散者名册的家庭可托人传递姓名，以便寻找亲属。",
+      "source": "https://www.dhm.de/lemo/kapitel/kaiserreich/aussenpolitik/herero-krieg-1904",
+      "first_day": "1904-08-15",
+      "last_day": "1904-08-29",
+      "conditions": [
+        {"type": "chosen", "event": "herero_resistance", "option": "trace"},
+        {"type": "organization_active", "id": "organization:opening_berlin_merchant"}
+      ],
+      "options": [
+        {"id": "notices", "label": "柏林商号购用十公斤纸张抄送寻亲消息", "effect": {"type": "procurement", "organization": "organization:opening_berlin_merchant", "good": "paper", "quantity_milli": 10}},
+        {"id": "oral", "label": "由亲属和幸存者口头比对名册", "effect": {"type": "record"}}
+      ],
+      "default_option": "oral"
+    },
+    {
+      "id": "bolivia_pacific_access",
+      "title": "智利与玻利维亚签订和平友好条约",
+      "region": "南美洲·圣地亚哥与拉巴斯",
+      "background": "条约规定玻利维亚货物的过境权，并约定修筑阿里卡至拉巴斯的铁路。内陆货商与海港代理面对不同的垫款需求。",
+      "source": "https://www.bcn.cl/leychile/Navegar?idNorma=400123&idVersion=1905-03-27",
+      "first_day": "1904-10-20",
+      "last_day": "1904-10-29",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_bolivia_1900"},
+        {"type": "organization_active", "id": "organization:gov_chile_1900"}
+      ],
+      "options": [
+        {"id": "inland", "label": "在玻利维亚市场为转运单据留款（预留 200 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "bolivia_1900", "centimes": 200, "days": 6}},
+        {"id": "port", "label": "在智利市场为港口仓租留款（预留 180 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "chile_1900", "centimes": 180, "days": 4}},
+        {"id": "file", "label": "沿用现有过境账期", "effect": {"type": "record"}}
+      ],
+      "default_option": "file"
+    },
+    {
       "id": "rio_vaccine_revolt",
       "title": "里约热内卢疫苗起义",
       "region": "南美洲·里约热内卢",
@@ -292,6 +529,38 @@
         {"id": "normal", "label": "保留日常交易额度", "effect": {"type": "record"}}
       ],
       "default_option": "normal"
+    },
+    {
+      "id": "commonwealth_arbitration",
+      "title": "澳大利亚设立联邦劳资仲裁制度",
+      "region": "大洋洲·墨尔本",
+      "background": "联邦法律为跨州劳资争议设立调解与仲裁程序。工人团体可保存家庭开支记录，作为日后工资听证的材料。",
+      "source": "https://www.fwc.gov.au/about-us/history-sir-richard-kirby-archives/waltzing-matilda-and-sunshine-harvester-factory-4",
+      "first_day": "1904-12-15",
+      "last_day": "1904-12-26",
+      "conditions": [],
+      "options": [
+        {"id": "households", "label": "汇集工人家庭生活开支，供工资听证使用", "effect": {"type": "record"}},
+        {"id": "filing", "label": "为跨州争议申请手续留款（预留 170 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "australia_colonies_1900", "centimes": 170, "days": 5}}
+      ]
+    },
+    {
+      "id": "tangier_visit",
+      "title": "德皇访问丹吉尔",
+      "region": "非洲·丹吉尔",
+      "background": "威廉二世在丹吉尔支持摩洛哥苏丹的主权主张，引发法德外交危机。港口商户需应对保险和报关的不确定性。",
+      "source": "https://encyclopedia.1914-1918-online.net/wp-content/uploads/2023/01/ams/958398/pdf/1914-1918-Online-moroccan_crises_1905-1911-2014-10-08.pdf",
+      "first_day": "1905-03-31",
+      "last_day": "1905-04-07",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_moroccan_sultanate"},
+        {"type": "organization_active", "id": "organization:gov_german_empire"}
+      ],
+      "options": [
+        {"id": "cargo", "label": "在摩洛哥市场为港口滞货留款（预留 190 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "moroccan_sultanate", "centimes": 190, "days": 6}},
+        {"id": "conference", "label": "汇集待交国际会议的商人意见", "effect": {"type": "record"}}
+      ],
+      "default_option": "conference"
     },
     {
       "id": "norway_union",
@@ -311,6 +580,54 @@
       "default_option": "implement"
     },
     {
+      "id": "maji_maji",
+      "title": "马及马及起义与强制种棉",
+      "region": "非洲·德属东非南部",
+      "background": "7 月起，东非南部多个社群反抗殖民统治与强制种棉。内陆供给受扰，面向大陆贸易的桑给巴尔商人需安排粮船账款。",
+      "source": "https://www.dhm.de/lemo/kapitel/kaiserreich/aussenpolitik/maji-maji-krieg",
+      "first_day": "1905-08-01",
+      "last_day": "1905-08-14",
+      "conditions": [],
+      "options": [
+        {"id": "food", "label": "在桑给巴尔市场为粮船周转留款（预留 220 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "sultanate_of_zanzibar", "centimes": 220, "days": 7}},
+        {"id": "accounts", "label": "按原账期结算沿岸贸易", "effect": {"type": "record"}}
+      ],
+      "default_option": "accounts"
+    },
+    {
+      "id": "prairie_provinces",
+      "title": "加拿大草原两省成立",
+      "region": "北美洲·埃德蒙顿与里贾纳",
+      "background": "阿尔伯塔和萨斯喀彻温从西北地区划出，分别设省。两省需接续原地区的行政账册。",
+      "source": "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadians/celebrate-being-canadian/teachers-corner/pin-symbol-province-territory/fact-sheet-alberta.html",
+      "first_day": "1905-09-01",
+      "last_day": "1905-09-10",
+      "conditions": [],
+      "options": [
+        {"id": "accounts", "label": "为两省账册移交留出结算款（预留 150 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "dominion_of_canada", "centimes": 150, "days": 5}},
+        {"id": "carry", "label": "按原地区账期完成交割", "effect": {"type": "record"}}
+      ],
+      "default_option": "carry"
+    },
+    {
+      "id": "qing_exams",
+      "title": "清廷下令停止科举",
+      "region": "亚洲·北京",
+      "background": "诏令自下一科起停止乡试、会试等考试，督促地方兴办学堂。书商须决定是否把纸料转供新学教材。",
+      "source": "https://history.state.gov/historicaldocuments/frus1905/d211",
+      "first_day": "1905-09-02",
+      "last_day": "1905-09-13",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_qing_empire"},
+        {"type": "organization_active", "id": "organization:opening_beijing_merchant"}
+      ],
+      "options": [
+        {"id": "textbooks", "label": "北京商号购用二十公斤纸张编印学堂书目", "effect": {"type": "procurement", "organization": "organization:opening_beijing_merchant", "good": "paper", "quantity_milli": 20}},
+        {"id": "sell_stock", "label": "先售现存书籍，暂缓印刷", "effect": {"type": "record"}}
+      ],
+      "default_option": "sell_stock"
+    },
+    {
       "id": "portsmouth_treaty",
       "title": "《朴次茅斯和约》签订",
       "region": "亚洲·东京／北美洲·朴次茅斯",
@@ -327,6 +644,927 @@
         {"id": "file", "label": "登记和约消息", "effect": {"type": "record"}}
       ],
       "default_option": "file"
+    },
+    {
+      "id": "bengal_partition",
+      "title": "孟加拉分治生效",
+      "region": "亚洲·加尔各答与达卡",
+      "background": "分治改变了两地的行政联系，抵制进口货和提倡本地产品的运动已在展开。商户可调整进货周转安排。",
+      "source": "https://en.banglapedia.org/index.php?title=Partition_of_Bengal%2C_1905",
+      "first_day": "1905-10-16",
+      "last_day": "1905-10-25",
+      "conditions": [],
+      "options": [
+        {"id": "local_orders", "label": "在印度市场为本地供货订单留款（预留 240 分，8 天后释放）", "effect": {"type": "market_reserve", "unit": "cshapes_gw_750", "centimes": 240, "days": 8}},
+        {"id": "contracts", "label": "继续按原合同结算进口货", "effect": {"type": "record"}}
+      ],
+      "default_option": "contracts"
+    },
+    {
+      "id": "taubate_coffee",
+      "title": "陶巴特咖啡协定",
+      "region": "南美洲·圣保罗州",
+      "background": "圣保罗、米纳斯吉拉斯和里约热内卢三州议定用收储应对咖啡过剩。持有库存会占用出口结算所需的现金。",
+      "source": "https://atlas.fgv.br/verbetes/convenio-de-taubate",
+      "first_day": "1906-02-26",
+      "last_day": "1906-03-09",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_brazil_1900"}
+      ],
+      "options": [
+        {"id": "warehouse", "label": "为咖啡仓储周转留款（预留 320 分，10 天后释放）", "effect": {"type": "market_reserve", "unit": "brazil_1900", "centimes": 320, "days": 10}},
+        {"id": "ship", "label": "维持随到随运的结算安排", "effect": {"type": "record"}}
+      ],
+      "default_option": "ship"
+    },
+    {
+      "id": "morocco_port_petition",
+      "title": "阿尔赫西拉斯会后核对摩洛哥港务条款",
+      "region": "非洲·摩洛哥诸港",
+      "background": "会议总议定书涉及摩洛哥港口警务、关税与银行。此前汇集意见的商户可逐条核对与港务有关的条款。",
+      "source": "https://history.state.gov/historicaldocuments/frus1906p2/d570",
+      "first_day": "1906-04-07",
+      "last_day": "1906-04-16",
+      "conditions": [
+        {"type": "chosen", "event": "tangier_visit", "option": "conference"},
+        {"type": "organization_active", "id": "organization:gov_moroccan_sultanate"}
+      ],
+      "options": [
+        {"id": "customs", "label": "为各港核对关税账目留款（预留 150 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "moroccan_sultanate", "centimes": 150, "days": 5}},
+        {"id": "public", "label": "张榜公布现有议定书副本", "effect": {"type": "record"}}
+      ],
+      "default_option": "public"
+    },
+    {
+      "id": "first_duma",
+      "title": "俄国第一届国家杜马开幕",
+      "region": "欧洲·圣彼得堡",
+      "background": "按公历 5 月 10 日，第一届国家杜马在圣彼得堡开幕。各地代表带来有关土地和制度改革的请愿。",
+      "source": "https://www.prlib.ru/history/619233",
+      "first_day": "1906-05-10",
+      "last_day": "1906-05-18",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_russian_empire"},
+        {"type": "organization_active", "id": "organization:opening_st_petersburg_merchant"}
+      ],
+      "options": [
+        {"id": "petitions", "label": "圣彼得堡商号购用十五公斤纸张抄送请愿书", "effect": {"type": "procurement", "organization": "organization:opening_st_petersburg_merchant", "good": "paper", "quantity_milli": 15}},
+        {"id": "hear", "label": "由代表到会陈述", "effect": {"type": "record"}}
+      ],
+      "default_option": "hear"
+    },
+    {
+      "id": "valparaiso_quake",
+      "title": "瓦尔帕莱索港震灾",
+      "region": "南美洲·瓦尔帕莱索",
+      "background": "强震破坏港城，住房和仓库同时受损。港口账房可为临时安置腾出现金。",
+      "source": "https://www.memoriachilena.gob.cl/602/w3-article-97953.html",
+      "first_day": "1906-08-16",
+      "last_day": "1906-08-24",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_chile_1900"}
+      ],
+      "options": [
+        {"id": "shelter", "label": "保留临时安置周转款（预留 300 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "chile_1900", "centimes": 300, "days": 6}},
+        {"id": "cargo", "label": "按原账期处理港口货款", "effect": {"type": "record"}}
+      ],
+      "default_option": "cargo"
+    },
+    {
+      "id": "transvaal_protest",
+      "title": "约翰内斯堡集会反对强制登记",
+      "region": "非洲·约翰内斯堡",
+      "background": "德兰士瓦印度人集会反对针对亚裔的登记规定。店主需决定是否预留现款，接济因参与抗议而暂时失业的家庭。",
+      "source": "https://sahistory.org.za/article/passive-resistance-campaign-timeline",
+      "first_day": "1906-09-11",
+      "last_day": "1906-09-19",
+      "conditions": [],
+      "options": [
+        {"id": "families", "label": "在德兰士瓦市场为家庭赊账留款（预留 180 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "south_african_republic", "centimes": 180, "days": 7}},
+        {"id": "pledges", "label": "登记参会者声明，维持原账期", "effect": {"type": "record"}}
+      ],
+      "default_option": "pledges"
+    },
+    {
+      "id": "persian_assembly",
+      "title": "波斯第一届国民议会开幕",
+      "region": "亚洲·德黑兰",
+      "background": "立宪运动促成议会开幕。商人和行会代表进入议会，市集必须安排代表离开店铺期间的账务。",
+      "source": "https://www.iranicaonline.org/articles/constitutional-revolution-ii/",
+      "first_day": "1906-10-07",
+      "last_day": "1906-10-16",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_persia_qajar"}
+      ],
+      "options": [
+        {"id": "deputies", "label": "为代表参会期间的商号账款留款（预留 170 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "persia_qajar", "centimes": 170, "days": 6}},
+        {"id": "minutes", "label": "由行会传阅议事记录", "effect": {"type": "record"}}
+      ],
+      "default_option": "minutes"
+    },
+    {
+      "id": "finnish_election",
+      "title": "芬兰新议会首次普选",
+      "region": "欧洲·赫尔辛基",
+      "background": "选民在 3 月 15 至 16 日投票。男女同享选举和被选举权，十九名女性在此次选举中当选。",
+      "source": "https://www.eduskunta.fi/en/parliament-and-its-activities/brief-history-of-parliament",
+      "first_day": "1907-03-15",
+      "last_day": "1907-03-16",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:opening_st_petersburg_merchant"}
+      ],
+      "options": [
+        {"id": "report", "label": "圣彼得堡商号购用十公斤纸张刊印芬兰选举通讯", "effect": {"type": "procurement", "organization": "organization:opening_st_petersburg_merchant", "good": "paper", "quantity_milli": 10}},
+        {"id": "returns", "label": "按选区保存原始回报", "effect": {"type": "record"}}
+      ],
+      "default_option": "returns"
+    },
+    {
+      "id": "nz_dominion",
+      "title": "新西兰宣布成为自治领",
+      "region": "大洋洲·惠灵顿",
+      "background": "总理在议会大楼前宣读自治领公告。称号改变后，商号可分批更换对外通信所用的公文表头。",
+      "source": "https://nzhistory.govt.nz/page/dominion-status",
+      "first_day": "1907-09-26",
+      "last_day": "1907-10-03",
+      "conditions": [],
+      "options": [
+        {"id": "forms", "label": "为更换往来公文和邮寄留款（预留 115 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "cshapes_gw_920", "centimes": 115, "days": 4}},
+        {"id": "reuse", "label": "在库存表格上补记新称号", "effect": {"type": "record"}}
+      ],
+      "default_option": "reuse"
+    },
+    {
+      "id": "philippine_assembly",
+      "title": "菲律宾首届民选议会开幕",
+      "region": "亚洲·马尼拉",
+      "background": "民选议会召开首次会议，与菲律宾委员会分掌立法。在美国有业务的商户需处理两地法规文本的传递。",
+      "source": "https://philhistoricsites.nhcp.gov.ph/registry_database/inauguration-of-the-first-philippine-assembly/",
+      "first_day": "1907-10-16",
+      "last_day": "1907-10-23",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"}
+      ],
+      "options": [
+        {"id": "dispatch", "label": "在美国市场为跨洋寄送议事文本留款（预留 120 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 120, "days": 5}},
+        {"id": "local_copy", "label": "仅在马尼拉登记本地文本", "effect": {"type": "record"}}
+      ],
+      "default_option": "local_copy"
+    },
+    {
+      "id": "hague_conference",
+      "title": "第二次海牙和平会议闭幕",
+      "region": "欧洲·海牙",
+      "background": "各国代表签署会议最后文件。商船经营者需要取得有关中立船舶与战时航运的条文。",
+      "source": "https://ihl-databases.icrc.org/en/ihl-treaties/hague-finact-1907/final-act",
+      "first_day": "1907-10-18",
+      "last_day": "1907-10-25",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_kingdom_of_netherlands"},
+        {"type": "organization_active", "id": "organization:opening_london_merchant"}
+      ],
+      "options": [
+        {"id": "circular", "label": "伦敦商号购用十五公斤纸张印制航商通告", "effect": {"type": "procurement", "organization": "organization:opening_london_merchant", "good": "paper", "quantity_milli": 15}},
+        {"id": "dispatch", "label": "在荷兰市场为寄发会议文件留款（预留 130 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "kingdom_of_netherlands", "centimes": 130, "days": 4}},
+        {"id": "library", "label": "在当地存放会议文本供查询", "effect": {"type": "record"}}
+      ],
+      "default_option": "library"
+    },
+    {
+      "id": "knickerbocker",
+      "title": "纽约信托公司挤兑",
+      "region": "北美洲·纽约",
+      "background": "尼克博克信托公司停业，挤兑蔓延到其他信托机构。把部分市场实收款留作应急，会减少眼下可用的结算现金。",
+      "source": "https://www.federalreservehistory.org/essays/panic-of-1907",
+      "first_day": "1907-10-22",
+      "last_day": "1907-10-26",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"}
+      ],
+      "options": [
+        {"id": "liquidity", "label": "圈存应急现款（预留 400 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 400, "days": 4}},
+        {"id": "settle", "label": "继续清偿当日到期的货款", "effect": {"type": "record"}}
+      ],
+      "default_option": "settle"
+    },
+    {
+      "id": "harvester_wage",
+      "title": "哈维斯特案裁定基本工资",
+      "region": "大洋洲·墨尔本",
+      "background": "仲裁庭从工人家庭的生活开支推算普通工人的合理工资。已汇集账本的团体可用判词复核家庭预算。",
+      "source": "https://www.nma.gov.au/defining-moments/resources/harvester-judgement",
+      "first_day": "1907-11-08",
+      "last_day": "1907-11-15",
+      "conditions": [
+        {"type": "chosen", "event": "commonwealth_arbitration", "option": "households"}
+      ],
+      "options": [
+        {"id": "audit", "label": "为核对家庭账本和工资表留款（预留 180 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "australia_colonies_1900", "centimes": 180, "days": 6}},
+        {"id": "summaries", "label": "传阅裁决摘要，账本留在各户", "effect": {"type": "record"}}
+      ],
+      "default_option": "summaries"
+    },
+    {
+      "id": "patagonia_oil",
+      "title": "科莫多罗里瓦达维亚钻井出油",
+      "region": "南美洲·丘布特",
+      "background": "为寻找水源而钻探的井发现石油。采样和运送井场物资成为新的开支。",
+      "source": "https://www.argentina.gob.ar/node/451780",
+      "first_day": "1907-12-13",
+      "last_day": "1907-12-22",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_argentina_1900"}
+      ],
+      "options": [
+        {"id": "samples", "label": "为油样运输与井场补给留款（预留 200 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "argentina_1900", "centimes": 200, "days": 6}},
+        {"id": "survey", "label": "先登记井位和样品，维持现有补给", "effect": {"type": "record"}}
+      ],
+      "default_option": "survey"
+    },
+    {
+      "id": "iquique_nitrate",
+      "title": "伊基克硝石工人的罢工与屠杀",
+      "region": "南美洲·塔拉帕卡",
+      "background": "硝石产区罢工者携家属来到伊基克，军队在圣玛丽亚学校开火。遇难者家属和失去收入的矿工需要生活周转。",
+      "source": "https://www.memoriachilena.gob.cl/602/w3-article-3604.html",
+      "first_day": "1907-12-21",
+      "last_day": "1907-12-29",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_chile_1900"}
+      ],
+      "options": [
+        {"id": "families", "label": "为受影响家庭的粮账留款（预留 240 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "chile_1900", "centimes": 240, "days": 7}},
+        {"id": "testimony", "label": "登记家属陈述，保留常规结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "testimony"
+    },
+    {
+      "id": "budi_utomo",
+      "title": "布迪·乌托莫成立",
+      "region": "亚洲·巴达维亚",
+      "background": "医学生等人成立布迪·乌托莫，关注教育与文化。地方支持者可准备面交首届大会的办学提案。",
+      "source": "https://museum.kemenbud.go.id/museum/profile/museum%2Bkebangkitan%2Bnasional",
+      "first_day": "1908-05-20",
+      "last_day": "1908-05-31",
+      "conditions": [],
+      "options": [
+        {"id": "delegates", "label": "登记办学提案，列入日惹大会代表议程", "effect": {"type": "record"}},
+        {"id": "local_study", "label": "由本地读书会自行讨论", "effect": {"type": "record"}}
+      ],
+      "default_option": "local_study"
+    },
+    {
+      "id": "ottoman_constitution",
+      "title": "奥斯曼恢复宪政",
+      "region": "亚洲·伊斯坦布尔",
+      "background": "青年土耳其人革命促成恢复宪政。各地需为议会重开征集议题，商户尤其关心税费请愿能否送达。",
+      "source": "https://cdn.tbmm.gov.tr/TbmmWeb/Yayinlar/Dosya/56c8022b-b5e2-4402-9770-018672b83200.pdf",
+      "first_day": "1908-07-23",
+      "last_day": "1908-08-01",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_ottoman_empire"}
+      ],
+      "options": [
+        {"id": "petitions", "label": "为各地请愿书的递送结算留款（预留 160 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "ottoman_empire", "centimes": 160, "days": 7}},
+        {"id": "local", "label": "在各地保存原件", "effect": {"type": "record"}}
+      ],
+      "default_option": "local"
+    },
+    {
+      "id": "medina_station",
+      "title": "汉志铁路通抵麦地那",
+      "region": "亚洲·麦地那",
+      "background": "铁路抵达麦地那后举行通车庆典。旅客可由铁路转接原有商旅线路，行李与给养需要在车站换装。",
+      "source": "https://www.islamicarchitecturalheritage.com/listings/hejaz-railway-station-in-medina",
+      "first_day": "1908-09-01",
+      "last_day": "1908-09-12",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_ottoman_empire"}
+      ],
+      "options": [
+        {"id": "baggage", "label": "为车站行李换装留款（预留 220 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "ottoman_empire", "centimes": 220, "days": 5}},
+        {"id": "caravans", "label": "由原承运商逐批结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "caravans"
+    },
+    {
+      "id": "ford_model_t",
+      "title": "福特推出 T 型车",
+      "region": "北美洲·底特律",
+      "background": "面向大众市场的 T 型车上市。经销商面临首批到货与既有修配业务争用周转款的问题。",
+      "source": "https://www.thehenryford.org/collections/explore/popular-research-topics/ford-motor-co-chronology-1903-2003",
+      "first_day": "1908-10-01",
+      "last_day": "1908-10-12",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"}
+      ],
+      "options": [
+        {"id": "deliveries", "label": "为首批车辆的到货结算留款（预留 210 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 210, "days": 6}},
+        {"id": "repairs", "label": "让现款继续用于修配业务", "effect": {"type": "record"}}
+      ],
+      "default_option": "repairs"
+    },
+    {
+      "id": "yogyakarta_congress",
+      "title": "日惹大会审议办学提案",
+      "region": "亚洲·日惹",
+      "background": "布迪·乌托莫在日惹召开首次大会。已有代表提案的读书会可请荷兰方面的支持者为会报邮递保留周转款。",
+      "source": "https://repositori.kemendikdasmen.go.id/25963/1/BUDI%20UTOMO%20%3B%20SEJARAH%20DAN%20KONGRES%20PERTAMA%20DI%20YOGYAKARTA%201908%3B%2C%20SEBUAH%20KAJIAN%20KOLEKSI%20MUSEUM%20BENTENG%20VREDEBURG%20YOGYAKARTA_compressed.pdf",
+      "first_day": "1908-10-03",
+      "last_day": "1908-10-05",
+      "conditions": [
+        {"type": "chosen", "event": "budi_utomo", "option": "delegates"},
+        {"type": "organization_active", "id": "organization:gov_kingdom_of_netherlands"}
+      ],
+      "options": [
+        {"id": "postage", "label": "在荷兰市场为寄送大会会报留款（预留 95 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "kingdom_of_netherlands", "centimes": 95, "days": 4}},
+        {"id": "readout", "label": "由回乡代表口头报告", "effect": {"type": "record"}}
+      ],
+      "default_option": "readout"
+    },
+    {
+      "id": "north_island_rail",
+      "title": "新西兰北岛铁路主干线接轨",
+      "region": "大洋洲·芒阿努伊奥特奥",
+      "background": "最后一枚道钉标志奥克兰与惠灵顿间的主干线贯通。沿线货主须在铁路集货和原有海运之间分配周转款。",
+      "source": "https://nzhistory.govt.nz/last-spike-completes-north-island-main-trunk-railway",
+      "first_day": "1908-11-06",
+      "last_day": "1908-11-14",
+      "conditions": [],
+      "options": [
+        {"id": "freight", "label": "为铁路沿线首批集货留款（预留 200 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "cshapes_gw_920", "centimes": 200, "days": 6}},
+        {"id": "coastal", "label": "照原合同结清沿岸航运账款", "effect": {"type": "record"}}
+      ],
+      "default_option": "coastal"
+    },
+    {
+      "id": "congo_annexation",
+      "title": "比利时接管刚果自由邦",
+      "region": "非洲·加丹加",
+      "background": "比利时接管刚果自由邦。加丹加的地方交接可单独办理，矿区运输账款也可暂留待核。",
+      "source": "https://history.state.gov//countries/congo-free-state",
+      "first_day": "1908-11-15",
+      "last_day": "1908-11-19",
+      "conditions": [
+        {"type": "controller", "admin": 2590, "government": "organization:gov_congo_free_state"},
+        {"type": "organization_active", "id": "organization:gov_kingdom_of_belgium"}
+      ],
+      "options": [
+        {"id": "handover", "label": "将加丹加分区的实控交予比利时政府", "effect": {"type": "territory", "change": {"action": "transfer", "regions": [2590], "from": "organization:gov_congo_free_state", "to": "organization:gov_kingdom_of_belgium"}, "occupation": "unoccupied"}},
+        {"id": "transit", "label": "在刚果市场为在途货款留款，暂缓交接（预留 240 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "congo_free_state", "centimes": 240, "days": 6}},
+        {"id": "defer", "label": "保留现有地方交接记录", "effect": {"type": "record"}}
+      ],
+      "default_option": "defer"
+    },
+    {
+      "id": "messina_relief",
+      "title": "墨西拿海峡地震与海啸",
+      "region": "欧洲·墨西拿与雷焦",
+      "background": "强震和海啸摧毁海峡两岸大片城区。短期安置与港口清运争用周转款，部分救援物资须从海外购用。",
+      "source": "https://servizio-nazionale.protezionecivile.gov.it/en/pagina-base/earthquake-and-tsunami-messina-and-reggio-calabria/",
+      "first_day": "1908-12-28",
+      "last_day": "1909-01-06",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_kingdom_of_italy"},
+        {"type": "organization_active", "id": "organization:opening_london_merchant"}
+      ],
+      "options": [
+        {"id": "shelter", "label": "在意大利市场为灾民临时住宿留款（预留 300 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "kingdom_of_italy", "centimes": 300, "days": 7}},
+        {"id": "blankets", "label": "伦敦商号购用二十公斤毛呢作救济铺盖", "effect": {"type": "procurement", "organization": "organization:opening_london_merchant", "good": "wool_cloth", "quantity_milli": 20}},
+        {"id": "register", "label": "登记避难者和现有铺位", "effect": {"type": "record"}}
+      ],
+      "default_option": "register"
+    },
+    {
+      "id": "peoples_budget",
+      "title": "英国人民预算案提交下院",
+      "region": "欧洲·伦敦",
+      "background": "财政大臣劳合·乔治提出预算案，以新税支持社会支出。商户可先抄发税目，也可暂留一笔现金应对账期变化。",
+      "source": "https://www.parliament.uk/about/living-heritage/evolutionofparliament/houseoflords/parliamentacts/collections/budget/",
+      "first_day": "1909-04-29",
+      "last_day": "1909-05-10",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_british_isles_1900"},
+        {"type": "organization_active", "id": "organization:opening_london_merchant"}
+      ],
+      "options": [
+        {"id": "schedules", "label": "伦敦商号购用十二公斤纸张抄发拟议税目", "effect": {"type": "procurement", "organization": "organization:opening_london_merchant", "good": "paper", "quantity_milli": 12}},
+        {"id": "taxes", "label": "为税期变动留出周转款（预留 170 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "british_isles_1900", "centimes": 170, "days": 5}},
+        {"id": "wait", "label": "按现行税表结账", "effect": {"type": "record"}}
+      ],
+      "default_option": "wait"
+    },
+    {
+      "id": "samoan_exiles",
+      "title": "萨摩亚反殖民运动领袖被流放",
+      "region": "大洋洲·萨摩亚与塞班",
+      "background": "德国殖民当局将反对其统治的劳阿基等人流放塞班，亲属也受牵连。亲友可通过德国邮务联络海外，也可在岛上保存家户名册。",
+      "source": "https://www.archives.govt.nz/discover-our-stories/the-rise-of-the-mau-and-the-fall-of-colonial-rule-in-samoa",
+      "first_day": "1909-06-01",
+      "last_day": "1909-06-12",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:opening_berlin_merchant"}
+      ],
+      "options": [
+        {"id": "letters", "label": "柏林商号购用十公斤纸张编寄家属消息", "effect": {"type": "procurement", "organization": "organization:opening_berlin_merchant", "good": "paper", "quantity_milli": 10}},
+        {"id": "families", "label": "在岛上保管流放家庭名册", "effect": {"type": "record"}}
+      ],
+      "default_option": "families"
+    },
+    {
+      "id": "qing_provincial_assemblies",
+      "title": "四川咨议局开议",
+      "region": "亚洲·成都",
+      "background": "四川首届咨议局在 1909 年秋开会。议员可以把省内财政意见汇给北京，也可留在省内逐项议复。",
+      "source": "https://escholarship.org/uc/item/99d8d8z4",
+      "first_day": "1909-10-15",
+      "last_day": "1909-10-26",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_qing_empire"},
+        {"type": "organization_active", "id": "organization:opening_beijing_merchant"}
+      ],
+      "options": [
+        {"id": "digest", "label": "北京商号购用十二公斤纸张印行省议摘要", "effect": {"type": "procurement", "organization": "organization:opening_beijing_merchant", "good": "paper", "quantity_milli": 12}},
+        {"id": "mail", "label": "为四川递送议案的往来账款留款（预留 130 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "qing_empire", "centimes": 130, "days": 5}},
+        {"id": "file", "label": "将议案交省内登记", "effect": {"type": "record"}}
+      ],
+      "default_option": "file"
+    },
+    {
+      "id": "andes_rail",
+      "title": "横贯安第斯铁路通车",
+      "region": "南美洲·门多萨与洛斯安第斯",
+      "background": "铁路打通两侧山地线路，货商可在阿根廷一侧集货，也可在智利一侧安排转运。",
+      "source": "https://www.archivonacional.gob.cl/ferrocarril-transandino-un-sueno-abandonado",
+      "first_day": "1910-04-05",
+      "last_day": "1910-04-14",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_argentina_1900"},
+        {"type": "organization_active", "id": "organization:gov_chile_1900"}
+      ],
+      "options": [
+        {"id": "east", "label": "在阿根廷市场为集货留款（预留 260 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "argentina_1900", "centimes": 260, "days": 6}},
+        {"id": "west", "label": "在智利市场为换装留款（预留 200 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "chile_1900", "centimes": 200, "days": 4}},
+        {"id": "road", "label": "沿用原有陆路货单", "effect": {"type": "record"}}
+      ],
+      "default_option": "road"
+    },
+    {
+      "id": "south_african_union",
+      "title": "南非联邦成立",
+      "region": "非洲·比勒陀利亚与开普敦",
+      "background": "开普、纳塔尔、德兰士瓦和奥兰治河四殖民地组成联邦。原有账册分属不同地区，商户可选择先从哪一地清理往来款。",
+      "source": "https://sahistory.org.za/article/union-south-africa-1910",
+      "first_day": "1910-05-31",
+      "last_day": "1910-06-09",
+      "conditions": [],
+      "options": [
+        {"id": "transvaal", "label": "先在德兰士瓦市场为查账留款（预留 200 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "south_african_republic", "centimes": 200, "days": 5}},
+        {"id": "orange", "label": "先在奥兰治市场为查账留款（预留 170 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "orange_free_state", "centimes": 170, "days": 4}},
+        {"id": "parallel", "label": "保留各地原有结算办法", "effect": {"type": "record"}}
+      ],
+      "default_option": "parallel"
+    },
+    {
+      "id": "korea_annexation",
+      "title": "日本公布吞并韩国条约",
+      "region": "亚洲·汉城",
+      "background": "吞并条约公布生效。可在首府分区办理实控交接，交接范围限于汉城这一政区。",
+      "source": "https://history.state.gov/historicaldocuments/frus1910/d705",
+      "first_day": "1910-08-29",
+      "last_day": "1910-09-02",
+      "conditions": [
+        {"type": "controller", "admin": 5118, "government": "organization:gov_korean_empire"},
+        {"type": "organization_active", "id": "organization:gov_empire_of_japan"}
+      ],
+      "options": [
+        {"id": "transfer", "label": "将汉城分区由大韩政府移交日本政府实控", "effect": {"type": "territory", "change": {"action": "transfer", "regions": [5118], "from": "organization:gov_korean_empire", "to": "organization:gov_empire_of_japan"}, "occupation": "unoccupied"}},
+        {"id": "defer", "label": "暂缓首府分区交接", "effect": {"type": "record"}}
+      ],
+      "default_option": "defer"
+    },
+    {
+      "id": "madero_call",
+      "title": "《圣路易斯计划》约定的起事日",
+      "region": "北美洲·墨西哥",
+      "background": "马德罗否认连任选举结果，号召各地在 11 月 20 日起事。交通中断的风险使商户重新安排跨城收款。",
+      "source": "https://www.loc.gov/exhibits/mexican-revolution-and-the-united-states/timeline.html",
+      "first_day": "1910-11-20",
+      "last_day": "1910-11-26",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_mexican_republic"}
+      ],
+      "options": [
+        {"id": "remit", "label": "为延迟到账的跨城汇款留足现款（预留 180 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "mexican_republic", "centimes": 180, "days": 7}},
+        {"id": "local", "label": "按当地账期结清货款", "effect": {"type": "record"}}
+      ],
+      "default_option": "local"
+    },
+    {
+      "id": "rio_sailors",
+      "title": "里约水兵反对鞭刑",
+      "region": "南美洲·瓜纳巴拉湾",
+      "background": "水兵控制数艘军舰，要求废除鞭刑。港湾对峙期间，码头工人仍须结清粮食与渡船账款。",
+      "source": "https://web.arquivoestado.sp.gov.br/exposicao_chibata/as_negociacoes_e_o_desfecho_da_revolta.php",
+      "first_day": "1910-11-22",
+      "last_day": "1910-11-26",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_brazil_1900"}
+      ],
+      "options": [
+        {"id": "provisions", "label": "为港区生活物资留款（预留 180 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "brazil_1900", "centimes": 180, "days": 4}},
+        {"id": "ordinary", "label": "维持码头逐日结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "ordinary"
+    },
+    {
+      "id": "sichuan_rail",
+      "title": "清廷宣布铁路干线国有",
+      "region": "亚洲·四川",
+      "background": "国有化命令触及川汉铁路的民间股款。四川股东随后组织保路运动，认股收据成为核对损失的依据。",
+      "source": "https://www.mh.sinica.edu.tw/MHDocument/PublicationDetail/PublicationDetail_1157.pdf",
+      "first_day": "1911-05-09",
+      "last_day": "1911-05-20",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_qing_empire"}
+      ],
+      "options": [
+        {"id": "claims", "label": "为核验川汉铁路股款凭据留款（预留 260 分，8 天后释放）", "effect": {"type": "market_reserve", "unit": "qing_empire", "centimes": 260, "days": 8}},
+        {"id": "district", "label": "各地股东自行保存原收据", "effect": {"type": "record"}}
+      ],
+      "default_option": "district"
+    },
+    {
+      "id": "juarez_accord",
+      "title": "华雷斯城协议",
+      "region": "北美洲·华雷斯城",
+      "background": "协议为迪亚斯辞职和设立临时政府铺路。边境商户须决定是否为积压货单预留结算款。",
+      "source": "https://www.loc.gov/exhibits/mexican-revolution-and-the-united-states/timeline.html",
+      "first_day": "1911-05-21",
+      "last_day": "1911-05-29",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_mexican_republic"}
+      ],
+      "options": [
+        {"id": "freight", "label": "为滞留边境的货单留款（预留 220 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "mexican_republic", "centimes": 220, "days": 5}},
+        {"id": "order", "label": "按原到期顺序清账", "effect": {"type": "record"}}
+      ],
+      "default_option": "order"
+    },
+    {
+      "id": "agadir_crisis",
+      "title": "阿加迪尔危机",
+      "region": "非洲·阿加迪尔",
+      "background": "德国军舰抵达阿加迪尔，围绕摩洛哥的争执再次升级。商人可在装货港或在德国一端留出结算现金。",
+      "source": "https://encyclopedia.1914-1918-online.net/wp-content/uploads/2023/01/ams/958398/pdf/1914-1918-Online-moroccan_crises_1905-1911-2014-10-08.pdf",
+      "first_day": "1911-07-01",
+      "last_day": "1911-07-08",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_moroccan_sultanate"},
+        {"type": "organization_active", "id": "organization:gov_german_empire"}
+      ],
+      "options": [
+        {"id": "loading", "label": "在摩洛哥市场为装船延误留款（预留 230 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "moroccan_sultanate", "centimes": 230, "days": 6}},
+        {"id": "receiving", "label": "在德国市场为延期收货留款（预留 210 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "german_empire", "centimes": 210, "days": 4}},
+        {"id": "dispatch", "label": "按原货单结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "dispatch"
+    },
+    {
+      "id": "parliament_act",
+      "title": "英国《议会法》生效",
+      "region": "欧洲·伦敦",
+      "background": "预算案争执推动了议会权限改革。新法限制上院阻延财政法案和其他公共法案的能力。",
+      "source": "https://www.parliament.uk/about/living-heritage/evolutionofparliament/houseoflords/parliamentacts/from-the-parliamentary-collections-the-parliament-act/parliament-act-1911/",
+      "first_day": "1911-08-18",
+      "last_day": "1911-08-24",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_british_isles_1900"},
+        {"type": "organization_active", "id": "organization:opening_london_merchant"}
+      ],
+      "options": [
+        {"id": "rules", "label": "伦敦商号购用十公斤纸张印行财政法案新程序", "effect": {"type": "procurement", "organization": "organization:opening_london_merchant", "good": "paper", "quantity_milli": 10}},
+        {"id": "journal", "label": "查阅议会公报原文", "effect": {"type": "record"}}
+      ],
+      "default_option": "journal"
+    },
+    {
+      "id": "wuchang_rising",
+      "title": "武昌起义与江上商运",
+      "region": "亚洲·武昌",
+      "background": "武昌起义打破长江中游的原有统治。沿江货商面对转运中断，可留款处理延误，也可依旧逐船清账。",
+      "source": "https://english.president.gov.tw/page/49",
+      "first_day": "1911-10-10",
+      "last_day": "1911-10-16",
+      "conditions": [],
+      "options": [
+        {"id": "river", "label": "为沿江滞运货物的仓租留款（预留 300 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "qing_empire", "centimes": 300, "days": 6}},
+        {"id": "ship", "label": "凭现有提单逐船结账", "effect": {"type": "record"}}
+      ],
+      "default_option": "ship"
+    },
+    {
+      "id": "delhi_durbar",
+      "title": "德里庆典宣布迁都并撤销孟加拉分治",
+      "region": "亚洲·德里与加尔各答",
+      "background": "德里庆典宣布首都将从加尔各答迁往德里，也宣布重划孟加拉。商户需要重新安排公文送达的地址。",
+      "source": "https://en.banglapedia.org/index.php?title=Annulment_of_Bengal_Partition",
+      "first_day": "1911-12-12",
+      "last_day": "1911-12-25",
+      "conditions": [],
+      "options": [
+        {"id": "dispatch", "label": "为转送旧址公文留款（预留 180 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "cshapes_gw_750", "centimes": 180, "days": 6}},
+        {"id": "redirect", "label": "逐函登记改址，按次结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "redirect"
+    },
+    {
+      "id": "republic_inauguration",
+      "title": "南京临时政府成立",
+      "region": "亚洲·南京",
+      "background": "孙中山在南京就任临时大总统。南北政局未定，往来商号可分送就职消息，也可集中现款应付延期结账。",
+      "source": "https://english.president.gov.tw/page/49",
+      "first_day": "1912-01-01",
+      "last_day": "1912-01-10",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:opening_beijing_merchant"}
+      ],
+      "options": [
+        {"id": "circular", "label": "北京商号购用十公斤纸张分送就职消息", "effect": {"type": "procurement", "organization": "organization:opening_beijing_merchant", "good": "paper", "quantity_milli": 10}},
+        {"id": "credit", "label": "为南北贸易延期结算留款（预留 200 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "qing_empire", "centimes": 200, "days": 5}},
+        {"id": "await", "label": "沿用原账册，等候正式文书", "effect": {"type": "record"}}
+      ],
+      "default_option": "await"
+    },
+    {
+      "id": "sannc_founding",
+      "title": "南非原住民国民大会成立",
+      "region": "非洲·布隆方丹",
+      "background": "非洲各地代表在布隆方丹集会，成立全国性政治组织。代表们可着手收集土地申诉，为日后共同陈情准备证词。",
+      "source": "https://sahistory.org.za/dated-event/formation-south-african-native-national-congress",
+      "first_day": "1912-01-08",
+      "last_day": "1912-01-16",
+      "conditions": [],
+      "options": [
+        {"id": "testimony", "label": "登记各地代表，筹集土地申诉证词", "effect": {"type": "record"}},
+        {"id": "travel", "label": "从奥兰治市场为代表返乡周转留款（预留 160 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "orange_free_state", "centimes": 160, "days": 5}}
+      ]
+    },
+    {
+      "id": "saenz_pena",
+      "title": "阿根廷通过萨恩斯·培尼亚选举法",
+      "region": "南美洲·布宜诺斯艾利斯",
+      "background": "新法为男性公民引入强制、秘密投票。选民名册与兵役登记的对应关系直接影响选务筹备。",
+      "source": "https://www.argentina.gob.ar/secretariageneral/museo-casa-rosada/la-ley-saenz-pena-y-el-comienzo-de-la-apertura-politica",
+      "first_day": "1912-02-10",
+      "last_day": "1912-02-23",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_argentina_1900"}
+      ],
+      "options": [
+        {"id": "rolls", "label": "为核对名册的开支留款（预留 150 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "argentina_1900", "centimes": 150, "days": 5}},
+        {"id": "district", "label": "先交各选区登记差异", "effect": {"type": "record"}}
+      ],
+      "default_option": "district"
+    },
+    {
+      "id": "putumayo_report",
+      "title": "普图马约橡胶产区调查报告公开",
+      "region": "南美洲·普图马约",
+      "background": "英国在 1912 年 7 月公布调查文件，披露橡胶采集中的强迫劳动与暴行。商户面对已收货款和产地申诉的核对问题。",
+      "source": "https://centroderecursos.cultura.pe/sites/default/files/rb/pdf/Libro%20Azul%20Britanico.pdf",
+      "first_day": "1912-07-31",
+      "last_day": "1912-08-11",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:opening_london_merchant"}
+      ],
+      "options": [
+        {"id": "claims", "label": "在秘鲁市场为处理采集者申诉留款（预留 230 分，8 天后释放）", "effect": {"type": "market_reserve", "unit": "peru_1900", "centimes": 230, "days": 8}},
+        {"id": "copies", "label": "伦敦商号购用十公斤纸张分送调查摘要", "effect": {"type": "procurement", "organization": "organization:opening_london_merchant", "good": "paper", "quantity_milli": 10}},
+        {"id": "file", "label": "保留原始提货凭证供查阅", "effect": {"type": "record"}}
+      ],
+      "default_option": "file"
+    },
+    {
+      "id": "madeira_mamore",
+      "title": "马德拉—马莫雷铁路全线启用",
+      "region": "南美洲·瓜雅拉米林",
+      "background": "铁路线绕过河流急滩，便利玻利维亚货物经巴西转运。两端货栈可各自承担一段周转。",
+      "source": "https://guajaramirim.ro.gov.br/10-de-abril-parabens-guajara-mirim-a-perola-do-mamore/",
+      "first_day": "1912-08-01",
+      "last_day": "1912-08-10",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_brazil_1900"},
+        {"type": "organization_active", "id": "organization:gov_bolivia_1900"}
+      ],
+      "options": [
+        {"id": "upstream", "label": "在玻利维亚市场为上游集货留款（预留 200 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "bolivia_1900", "centimes": 200, "days": 6}},
+        {"id": "railhead", "label": "在巴西市场为铁路转运留款（预留 260 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "brazil_1900", "centimes": 260, "days": 4}},
+        {"id": "river", "label": "沿用原有河运账期", "effect": {"type": "record"}}
+      ],
+      "default_option": "river"
+    },
+    {
+      "id": "nullarbor_rail",
+      "title": "横贯澳大利亚铁路动工",
+      "region": "大洋洲·奥古斯塔港",
+      "background": "工程从南澳一端动工，目标是连接卡尔古利和奥古斯塔港。长距离施工使海运到料与工地储备有不同的账期。",
+      "source": "https://www.nma.gov.au/defining-moments/resources/trans-australian-railway",
+      "first_day": "1912-09-14",
+      "last_day": "1912-09-23",
+      "conditions": [],
+      "options": [
+        {"id": "stores", "label": "为内陆工地物资储备留款（预留 270 分，8 天后释放）", "effect": {"type": "market_reserve", "unit": "australia_colonies_1900", "centimes": 270, "days": 8}},
+        {"id": "landings", "label": "按船期结清到港材料", "effect": {"type": "record"}}
+      ],
+      "default_option": "landings"
+    },
+    {
+      "id": "capital_named",
+      "title": "澳大利亚联邦首都定名堪培拉",
+      "region": "大洋洲·堪培拉",
+      "background": "定名仪式在联邦首都用地举行。更改工程图件和地名通信可集中办理，也可随下一批图纸逐步更新。",
+      "source": "https://www.nca.gov.au/education/canberras-history/siting-and-naming-canberra",
+      "first_day": "1913-03-12",
+      "last_day": "1913-03-19",
+      "conditions": [],
+      "options": [
+        {"id": "plans", "label": "为重印工程图和地址簿留款（预留 140 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "australia_colonies_1900", "centimes": 140, "days": 5}},
+        {"id": "annotate", "label": "在现有图件上加注新地名", "effect": {"type": "record"}}
+      ],
+      "default_option": "annotate"
+    },
+    {
+      "id": "highland_assembly",
+      "title": "海兰帕克试行流水装配",
+      "region": "北美洲·密歇根",
+      "background": "福特从磁电机等零件试验流水装配，再推广到汽车底盘。供货商面临频繁的小批量交件，货款周转节奏随之改变。",
+      "source": "https://www.thehenryford.org/collections/explore/popular-research-topics/ford-motor-co-chronology-1903-2003",
+      "first_day": "1913-04-01",
+      "last_day": "1913-04-10",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"}
+      ],
+      "options": [
+        {"id": "deliveries", "label": "为短间隔配件交货留款（预留 190 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 190, "days": 4}},
+        {"id": "batch", "label": "维持原有批次结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "batch"
+    },
+    {
+      "id": "natives_land_act",
+      "title": "南非土地法与佃农陈情",
+      "region": "非洲·奥兰治与德兰士瓦",
+      "background": "土地法限制非洲人购租土地。先前收集申诉的代表可把佃农租契汇成陈情材料。",
+      "source": "https://sahistory.org.za/article/natives-land-act-1913",
+      "first_day": "1913-06-19",
+      "last_day": "1913-07-02",
+      "conditions": [
+        {"type": "chosen", "event": "sannc_founding", "option": "testimony"}
+      ],
+      "options": [
+        {"id": "deeds", "label": "在奥兰治市场为租契查核留款（预留 200 分，6 天后释放）", "effect": {"type": "market_reserve", "unit": "orange_free_state", "centimes": 200, "days": 6}},
+        {"id": "witnesses", "label": "提交佃农口述证词，原租契由家户保管", "effect": {"type": "record"}}
+      ],
+      "default_option": "witnesses"
+    },
+    {
+      "id": "wellington_strike",
+      "title": "惠灵顿码头罢工",
+      "region": "大洋洲·惠灵顿",
+      "background": "码头劳动争议扩大后，船货积压与工人家庭的日常开支同时上升。现款可留给滞港仓租，也可用于应对家庭赊账。",
+      "source": "https://nzhistory.govt.nz/page/1913-strike-wellington",
+      "first_day": "1913-10-24",
+      "last_day": "1913-11-02",
+      "conditions": [],
+      "options": [
+        {"id": "dock", "label": "为滞港货物仓租留款（预留 240 分，4 天后释放）", "effect": {"type": "market_reserve", "unit": "cshapes_gw_920", "centimes": 240, "days": 4}},
+        {"id": "households", "label": "为工人家庭的生活赊账留款（预留 160 分，9 天后释放）", "effect": {"type": "market_reserve", "unit": "cshapes_gw_920", "centimes": 160, "days": 9}},
+        {"id": "usual", "label": "依原到期日逐笔结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "usual"
+    },
+    {
+      "id": "federal_reserve_act",
+      "title": "美国《联邦储备法》签署",
+      "region": "北美洲·华盛顿",
+      "background": "新法确立联邦储备体系。银行尚须筹组，商号可先整理跨地区清算的账目。",
+      "source": "https://www.federalreservehistory.org/essays/federal-reserve-act-signed",
+      "first_day": "1913-12-23",
+      "last_day": "1913-12-31",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"}
+      ],
+      "options": [
+        {"id": "clearing", "label": "为清算账目交接保留现金（预留 250 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 250, "days": 5}},
+        {"id": "books", "label": "保留原往来银行账册", "effect": {"type": "record"}}
+      ],
+      "default_option": "books"
+    },
+    {
+      "id": "ford_pay",
+      "title": "海兰帕克工厂实施五美元工作日",
+      "region": "北美洲·密歇根",
+      "background": "福特将工作日从九小时缩短为八小时，符合条件的工人可领五美元日酬。新旧工资表交接时须核对资格和出勤。",
+      "source": "https://www.thehenryford.org/collections/explore/popular-research-topics/ford-motor-co-chronology-1903-2003",
+      "first_day": "1914-01-12",
+      "last_day": "1914-01-19",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"}
+      ],
+      "options": [
+        {"id": "payroll", "label": "为新旧工资表交接留款（预留 300 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 300, "days": 7}},
+        {"id": "claims", "label": "先登记资格争议，现款照常结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "claims"
+    },
+    {
+      "id": "sarajevo",
+      "title": "萨拉热窝遇刺事件",
+      "region": "欧洲·萨拉热窝",
+      "background": "奥匈皇储夫妇在萨拉热窝遇刺。往来商户需决定是否汇编边境货单，以备外交局势恶化时核查。",
+      "source": "https://encyclopedia.1914-1918-online.net/wp-content/uploads/2023/01/ams/1059461/pdf/1914-1918-Online-july_crisis_1914-2018-09-20-V1.1.pdf",
+      "first_day": "1914-06-28",
+      "last_day": "1914-07-04",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_austria_hungary"},
+        {"type": "organization_active", "id": "organization:gov_kingdom_of_serbia"}
+      ],
+      "options": [
+        {"id": "register", "label": "建立边境货单名册，供危机时集中核查", "effect": {"type": "record"}},
+        {"id": "deposits", "label": "在奥匈市场为取消的行程留款（预留 240 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "austria_hungary", "centimes": 240, "days": 5}}
+      ]
+    },
+    {
+      "id": "july_ultimatum",
+      "title": "奥匈最后通牒与边境在途货物",
+      "region": "欧洲·贝尔格莱德与维也纳",
+      "background": "奥匈向塞尔维亚递交通牒，答复期限为四十八小时。持有货单名册的商户能选择在哪一侧保留现款。",
+      "source": "https://encyclopedia.1914-1918-online.net/wp-content/uploads/2023/01/ams/1059461/pdf/1914-1918-Online-july_crisis_1914-2018-09-20-V1.1.pdf",
+      "first_day": "1914-07-23",
+      "last_day": "1914-07-25",
+      "conditions": [
+        {"type": "chosen", "event": "sarajevo", "option": "register"},
+        {"type": "organization_active", "id": "organization:gov_austria_hungary"},
+        {"type": "organization_active", "id": "organization:gov_kingdom_of_serbia"}
+      ],
+      "options": [
+        {"id": "belgrade", "label": "在塞尔维亚市场为滞途货物留款（预留 270 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "kingdom_of_serbia", "centimes": 270, "days": 7}},
+        {"id": "vienna", "label": "在奥匈市场为退单留款（预留 230 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "austria_hungary", "centimes": 230, "days": 5}},
+        {"id": "ordinary", "label": "凭原提单逐笔结清", "effect": {"type": "record"}}
+      ],
+      "default_option": "ordinary"
+    },
+    {
+      "id": "canal_opens",
+      "title": "安孔号通过巴拿马运河",
+      "region": "北美洲·巴拿马地峡",
+      "background": "安孔号通过运河，标志运河正式对商船开放。航运代理需在运河费与原航线账款之间调配现款。",
+      "source": "https://www.govinfo.gov/content/pkg/GOVPUB-W79-026036a721139920c1d88e25d5e3d2ca/pdf/GOVPUB-W79-026036a721139920c1d88e25d5e3d2ca.pdf",
+      "first_day": "1914-08-15",
+      "last_day": "1914-08-24",
+      "conditions": [
+        {"type": "chosen", "event": "panama_separation", "option": "implement"},
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"}
+      ],
+      "options": [
+        {"id": "tolls", "label": "从美国市场为运河通行费留款（预留 360 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 360, "days": 7}},
+        {"id": "voyages", "label": "逐船结算，维持原账期", "effect": {"type": "record"}}
+      ],
+      "default_option": "voyages"
+    },
+    {
+      "id": "apia_occupation",
+      "title": "新西兰军队进入阿皮亚",
+      "region": "大洋洲·萨摩亚",
+      "background": "新西兰军队登陆阿皮亚，接管德属萨摩亚。往来惠灵顿与群岛的船只需要处理邮袋交割和迟到的航运单据。",
+      "source": "https://nzhistory.govt.nz/page/capture-german-samoa",
+      "first_day": "1914-08-29",
+      "last_day": "1914-09-05",
+      "conditions": [],
+      "options": [
+        {"id": "mailbags", "label": "在新西兰市场为邮袋和货单交割留款（预留 160 分，5 天后释放）", "effect": {"type": "market_reserve", "unit": "cshapes_gw_920", "centimes": 160, "days": 5}},
+        {"id": "records", "label": "按原船次登记未交邮袋", "effect": {"type": "record"}}
+      ],
+      "default_option": "records"
+    },
+    {
+      "id": "belgian_refugees",
+      "title": "安特卫普陷落后的难民接待",
+      "region": "欧洲·比利时与英国",
+      "background": "安特卫普陷落后，更多比利时平民越境避难。英国接待者须在临时膳食和住宿的开支之间作出选择。",
+      "source": "https://www.inflandersfields.be//en/displaced",
+      "first_day": "1914-10-10",
+      "last_day": "1914-10-21",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:opening_london_merchant"}
+      ],
+      "options": [
+        {"id": "food", "label": "伦敦商号购用三十公斤面粉供应临时厨房", "effect": {"type": "procurement", "organization": "organization:opening_london_merchant", "good": "flour", "quantity_milli": 30}},
+        {"id": "lodging", "label": "在英国市场为临时住宿留款（预留 240 分，7 天后释放）", "effect": {"type": "market_reserve", "unit": "british_isles_1900", "centimes": 240, "days": 7}},
+        {"id": "billets", "label": "按现有接待家庭的空位登记", "effect": {"type": "record"}}
+      ],
+      "default_option": "billets"
     }
   ]
 }
