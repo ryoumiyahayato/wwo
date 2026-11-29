@@ -49,6 +49,8 @@ pub mod army;
 pub use battle::WorldLandBattle;
 #[path = "formal_organization_registration.rs"]
 pub mod organization_registration;
+#[path = "formal_regime.rs"]
+pub mod regime;
 #[path = "formal_organization_activity.rs"]
 pub mod organization_activity;
 #[path = "formal_organization_diplomacy.rs"]
@@ -310,6 +312,7 @@ pub struct InitialWorld {
     administrative_market_book: Option<administration::MarketBook>,
     organization_directory: Arc<OrganizationDirectory>,
     organization_members: OrganizationMembers,
+    regime: regime::RegimeState,
     diplomacy: organization_diplomacy::Diplomacy,
     finance: finance::Finance,
     historical_events: events::EventBook,
@@ -451,7 +454,7 @@ impl InitialWorld {
 
     /// An administrative parent can record a residence when its opening has an exclusive pool.
     pub fn residence_unit_at(&self, place: &str) -> Option<&str> {
-        if let Some(pool) = self.opening_avatar_pool.as_deref().filter(|_| self.player().place_id == place) {
+        if let Some(pool) = self.opening_avatar_pool.as_deref().filter(|_| self.will_opening_place() == place) {
             return Some(pool);
         }
         if let Some(partition) = self.population.partition_at(place) {
@@ -504,7 +507,7 @@ impl InitialWorld {
 
     fn can_reside_at(&self, place: &str) -> bool {
         self.residence_unit_at(place).is_some() && !place.starts_with("area:")
-            && (self.opening_avatar_pool.is_some() && self.player().place_id == place
+            && (self.opening_avatar_pool.is_some() && self.will_opening_place() == place
                 || self.organization_directory.office_seats.contains_key(place) || self.sources.places.contains_key(place)
                 || self.transport.network().node(place).is_some_and(|node| node.kind == crate::transport::NodeKind::City))
     }
@@ -656,7 +659,7 @@ impl InitialWorld {
     }
 
     pub fn can_book_work(&self) -> bool {
-        self.eligible_for_civil_work(&self.player) && self.player_day.booking.is_none()
+        self.eligible_for_civil_work(&self.player) && !self.on_regime_strike(&self.player) && self.player_day.booking.is_none()
             && self.work.contract(&self.work_opening, &self.player).is_some_and(|job| self.can_take_organization_job(&self.player, job))
             && self.work.can_book(&self.work_opening, &self.player, self.player_current_place(), self.clock)
     }
@@ -666,6 +669,7 @@ impl InitialWorld {
     }
 
     pub fn book_work_as(&mut self, person: &str) -> io::Result<()> {
+        if self.on_regime_strike(person) { return Err(invalid("人物正在罢工，不能登记新班次。")); }
         if !self.work.contract(&self.work_opening, person).is_some_and(|job| self.can_take_organization_job(person, job)) {
             return Err(invalid("当前没有可登记的经营班次。"));
         }
@@ -773,7 +777,7 @@ impl InitialWorld {
     pub fn opening_source(&self) -> &str { &self.opening_source }
 
     pub fn appointed_government(&self) -> Option<&str> {
-        self.opening_appointment.as_deref().filter(|id| self.player_alive() && self.political_successor(id).is_none())
+        self.regime_office_for(&self.player)
     }
 
     pub fn domestic_market(&self) -> Option<&str> {
@@ -987,6 +991,7 @@ impl InitialWorld {
 
     pub fn person(&self, person: &str) -> Option<&OpeningPerson> {
         if person == self.player { return Some(self.player()); }
+        if let Some(origin) = self.will_original_person(person) { return Some(origin); }
         self.sources.people.get(person).or_else(|| self.runtime_people.get(person).map(|row| &row.origin))
     }
 

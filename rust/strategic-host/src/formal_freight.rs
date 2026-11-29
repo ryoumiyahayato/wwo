@@ -390,18 +390,21 @@ impl InitialWorld {
                 .get(unit)
                 .ok_or_else(|| invalid("存档供货市场不存在。"))?;
             let reference = lot.purchase_reference();
+            let receipt = format!("purchase:{reference}");
+            let personal_owner = self.ledger.payment_minute(&receipt)
+                .is_some_and(|minute| self.was_controller_at(&lot.owner, minute));
             let purchase_value =
                 i128::from(lot.quantity_milli) * i128::from(lot.purchase_unit_price);
             if id != index as u64 + 1
                 || lot.id != id
-                || (lot.owner != self.player && !company.is_some_and(|org| org.is_merchant()
+                || (!personal_owner && !company.is_some_and(|org| org.is_merchant()
                     && org.place == lot.origin && org.goods.contains(&lot.good)))
                 || !self.macro_economy.purchasable(&lot.good)
                 || lot.purchase_unit_price <= 0
                 || !(1..=MAX_AMOUNT).contains(&lot.purchase_centimes)
                 || i128::from(lot.purchase_centimes) != (purchase_value + 999) / 1000
                 || !self.ledger.has_payment(
-                    &format!("purchase:{reference}"),
+                    &receipt,
                     account,
                     &format!("account:market_receipts:{}", market.id),
                     lot.purchase_centimes,

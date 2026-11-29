@@ -1,0 +1,216 @@
+//! Constitutional articles and officeholders of registered governments.
+use crate::formal_bootstrap::{organization_registration::historical_offices, InitialWorld};
+use crate::formal_save::invalid;
+use serde::{Deserialize, Serialize};
+use std::{collections::{BTreeMap, BTreeSet}, io};
+
+#[path = "governance/clauses.rs"]
+mod clauses;
+pub use clauses::*;
+#[path = "governance/motions.rs"]
+mod motions;
+#[path = "governance/restore.rs"]
+mod restore;
+#[cfg(test)]
+#[path = "governance/tests.rs"]
+mod tests;
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cabinet {
+    pub leader: Option<String>,
+    pub ministers: BTreeSet<String>,
+}
+
+impl Cabinet {
+    pub fn members(&self) -> impl Iterator<Item = &str> {
+        self.leader.iter().chain(self.ministers.iter()).map(String::as_str)
+    }
+
+    pub fn contains(&self, person: &str) -> bool {
+        self.leader.as_deref() == Some(person) || self.ministers.contains(person)
+    }
+
+    fn valid(&self) -> bool {
+        self.leader.as_ref().is_none_or(|leader| !self.ministers.contains(leader))
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum GovernmentProposal {
+    Amend(Amendment),
+    Transfer { path: PowerTransfer, incoming: Cabinet },
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct GovernmentMotion {
+    pub proposer: String,
+    pub proposal: GovernmentProposal,
+    pub electorate: BTreeSet<String>,
+    pub approvals: BTreeSet<String>,
+    pub introduced_minute: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum GovernmentAction {
+    Ratified { motion: GovernmentMotion, enacted_by: String, resulting_clauses: GovernanceClauses,
+        name_before: RegimeName, name_after: RegimeName },
+    Defection { to: String, remaining: Cabinet },
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct GovernmentRecord {
+    pub minute: i64,
+    pub action: GovernmentAction,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Government {
+    pub founding_clauses: GovernanceClauses,
+    pub founding_cabinet: Cabinet,
+    pub founded_minute: i64,
+    pub records: Vec<GovernmentRecord>,
+    pub motion: Option<GovernmentMotion>,
+}
+
+impl Government {
+    fn founded(clauses: GovernanceClauses, cabinet: Cabinet, minute: i64) -> Self {
+        Self { founding_clauses: clauses, founding_cabinet: cabinet, founded_minute: minute, records: Vec::new(), motion: None }
+    }
+    pub fn clauses(&self) -> GovernanceClauses {
+        self.records.iter().rev().find_map(|record| match &record.action {
+            GovernmentAction::Ratified { resulting_clauses, .. } => Some(*resulting_clauses),
+            _ => None,
+        }).unwrap_or(self.founding_clauses)
+    }
+    fn cabinet_after(&self, count: usize) -> &Cabinet {
+        self.records[..count].iter().rev().find_map(|record| match &record.action {
+            GovernmentAction::Ratified { motion: GovernmentMotion { proposal: GovernmentProposal::Transfer { incoming, .. }, .. }, .. } => Some(incoming),
+            GovernmentAction::Defection { remaining, .. } => Some(remaining),
+            _ => None,
+        }).unwrap_or(&self.founding_cabinet)
+    }
+    pub fn cabinet(&self) -> &Cabinet { self.cabinet_after(self.records.len()) }
+
+    fn elected_since(&self) -> Option<i64> {
+        for record in self.records.iter().rev() {
+            if let GovernmentAction::Ratified { motion, .. } = &record.action {
+                match motion.proposal {
+                    GovernmentProposal::Transfer { path: PowerTransfer::Election, .. } => return Some(record.minute),
+                    GovernmentProposal::Amend(Amendment::Head(_)) | GovernmentProposal::Transfer { .. } => return None,
+                    _ => (),
+                }
+            }
+        }
+        (self.founding_clauses.head == HeadOfState::PeriodicallyElected).then_some(self.founded_minute)
+    }
+}
+
+#[derive(Default, Debug, Deserialize, Serialize)]
+#[serde(transparent)]
+pub struct Governance(BTreeMap<String, Government>);
+
+impl InitialWorld {
+    // Compatibility office IDs refer to the same national government.
+    fn government_key<'a>(&'a self, id: &'a str) -> Option<&'a str> {
+        if self.regime.governance.0.contains_key(id) { return Some(id); }
+        if !id.starts_with("organization:historical_") { return None; }
+        let office = historical_offices().ok()?.iter().find(|office| office.organization == id)?;
+        self.organization_directory.governments.for_polity(&format!("state:{}", office.polity))
+    }
+
+    pub fn regime_government(&self, id: &str) -> Option<&Government> {
+        self.regime.governance.0.get(self.government_key(id)?)
+    }
+
+    pub fn government_cabinet(&self, id: &str) -> Option<&Cabinet> {
+        Some(self.regime_government(id)?.cabinet())
+    }
+
+    pub(in crate::formal_bootstrap) fn serves_government(&self, id: &str, person: &str) -> bool {
+        self.government_key(id).is_some_and(|key| self.political_successor(key).is_none())
+            && self.population.unit_for_person(person).is_some()
+            && self.government_cabinet(id).is_some_and(|cabinet| cabinet.contains(person))
+    }
+
+    pub(in crate::formal_bootstrap) fn government_title(&self, id: &str, person: &str) -> &'static str {
+        let Some(gov) = self.regime_government(id) else { return "在任官员" };
+        if gov.cabinet() == &gov.founding_cabinet && gov.founded_minute == 0 {
+            if person.starts_with("person:opening_envoy_") { return "政务代表"; }
+            if let Some(office) = historical_offices().ok().and_then(|rows| rows.iter().find(|o| o.person == person)) {
+                if self.government_key(id) == self.government_key(office.organization) { return office.title; }
+            }
+        }
+        if gov.cabinet().leader.as_deref() == Some(person) { "政府首长" } else { "执政班子成员" }
+    }
+
+    pub(in crate::formal_bootstrap) fn regime_office_for(&self, person: &str) -> Option<&str> {
+        self.population.unit_for_person(person)?;
+        self.regime.governance.0.iter().find_map(|(id, gov)|
+            (gov.cabinet().contains(person) && self.political_successor(id).is_none()).then_some(id.as_str()))
+    }
+
+    pub(in crate::formal_bootstrap) fn office_history_count(&self, id: &str) -> Option<usize> {
+        Some(self.regime_government(id)?.records.len())
+    }
+
+    pub(in crate::formal_bootstrap) fn held_office_at(&self, id: &str, person: &str, minute: i64, count: Option<usize>) -> bool {
+        let Some(gov) = self.regime_government(id) else { return false };
+        let index = count.unwrap_or_else(|| gov.records.partition_point(|record| record.minute <= minute));
+        index <= gov.records.len() && gov.founded_minute <= minute
+            && (index == 0 || gov.records[index - 1].minute <= minute)
+            && gov.records.get(index).is_none_or(|record| record.minute >= minute)
+            && gov.cabinet_after(index).contains(person)
+    }
+
+    fn founding_cabinet(&self, polity: &str) -> io::Result<Cabinet> {
+        let mut cabinet = Cabinet::default();
+        let officers = historical_offices()?.iter().filter(|off| off.polity == polity && self.identities.contains_key(off.person));
+        for officer in officers {
+            if cabinet.leader.is_none() { cabinet.leader = Some(officer.person.to_owned()); }
+            else { cabinet.ministers.insert(officer.person.to_owned()); }
+        }
+        // Distinguish the power to appoint a cabinet from the registered opening avatar.
+        let appointing_ruler = match polity {
+            "qing_empire" => Some("person:historical_cixi"),
+            "empire_of_japan" => Some("person:historical_meiji"),
+            _ => None,
+        };
+        if let Some(ruler) = appointing_ruler.filter(|ruler| cabinet.ministers.remove(*ruler)) {
+            if let Some(officer) = cabinet.leader.replace(ruler.into()) {
+                cabinet.ministers.insert(officer);
+            }
+        }
+        if cabinet.leader.is_none() {
+            let envoy = format!("person:opening_envoy_{polity}");
+            if self.identities.contains_key(&envoy) { cabinet.leader = Some(envoy); }
+        }
+        Ok(cabinet)
+    }
+
+    pub(in crate::formal_bootstrap) fn initialize_governance(&mut self) -> io::Result<()> {
+        let mut rows = BTreeMap::new();
+        for org in self.government_roster() {
+            if let Some(polity) = org.opening_polity_id.as_deref().and_then(|id| id.strip_prefix("state:")) {
+                rows.insert(org.identity.id.clone(), Government::founded(GovernanceClauses::opening(polity), self.founding_cabinet(polity)?, 0));
+            }
+        }
+        self.regime.governance = Governance(rows);
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn install_competing_cabinet(&mut self, parent: &str, founded: &str, leader: &str, ministers: BTreeSet<String>) {
+        let minute = self.clock.snapshot().total_minutes;
+        let source = self.regime.governance.0.get_mut(parent).expect("validated source government");
+        let clauses = source.clauses();
+        let incoming = Cabinet { leader: Some(leader.into()), ministers };
+        let mut remaining = source.cabinet().clone();
+        remaining.ministers.retain(|person| !incoming.contains(person));
+        if remaining.leader.as_deref().is_some_and(|person| incoming.contains(person)) { remaining.leader = None; }
+        source.motion = None;
+        source.records.push(GovernmentRecord { minute, action: GovernmentAction::Defection { to: founded.into(), remaining } });
+        self.regime.governance.0.insert(founded.into(), Government::founded(clauses, incoming, minute));
+    }
+}

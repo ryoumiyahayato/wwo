@@ -213,7 +213,8 @@ impl WorldBootstrap {
     }
 
     pub(super) fn create_opening(&self, source_id: &str, prologue: Option<Prologue>, historical: bool) -> io::Result<InitialWorld> {
-        let world = self.base_opening(source_id, prologue, historical)?;
+        let version = historical.then(|| self.historical_population.version());
+        let world = self.base_opening_version_at(source_id, None, prologue, None, version)?;
         Self::finish_opening(world)
     }
 
@@ -224,19 +225,26 @@ impl WorldBootstrap {
             world.character = formal_character::opening_profile(&world.player, &world.identities, 0, &world.character.state)
                 .map_err(io::Error::other)?;
         }
+        world.initialize_governance()?;
+        world.settle_will_succession()?;
         world.plan_household_orders()?;
         world.settle_organization_employment()?;
         world.open_historical_events();
         Ok(world)
     }
 
+    #[cfg(test)]
     pub(super) fn base_opening(&self, source_id: &str, prologue: Option<Prologue>, historical: bool) -> io::Result<InitialWorld> {
         let version = historical.then(|| self.historical_population.version());
         self.base_opening_version(source_id, prologue, version)
     }
 
+    #[cfg(test)]
     pub(super) fn base_opening_version(&self, source_id: &str, prologue: Option<Prologue>, version: Option<u32>) -> io::Result<InitialWorld> {
-        self.base_opening_version_at(source_id, None, prologue, None, version)
+        let mut world = self.base_opening_version_at(source_id, None, prologue, None, version)?;
+        world.initialize_governance()?;
+        world.settle_will_succession()?;
+        Ok(world)
     }
 
     pub(super) fn base_opening_version_at(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
@@ -372,6 +380,7 @@ impl WorldBootstrap {
             administrative_market_book: None,
             organization_directory: Arc::clone(&self.organization_directory),
             organization_members: OrganizationMembers::default(),
+            regime: Default::default(),
             finance: Default::default(),
             diplomacy: super::organization_diplomacy::Diplomacy::opening(&self.organization_directory)?,
             historical_events: super::events::EventBook::open()?,

@@ -14,6 +14,8 @@ use crate::{
 #[serde(deny_unknown_fields)]
 pub(crate) struct WorldSnapshot {
     #[serde(default)]
+    regime: Option<regime::RegimeState>,
+    #[serde(default)]
     technology: tech::ResearchBook,
     #[serde(default)]
     finance: finance::Finance,
@@ -98,7 +100,7 @@ impl InitialWorld {
             "finance": self.finance,
             "technology": self.technology.research,
             "opening": self.opening_source(),
-            "opening_place": &self.player().place_id,
+            "opening_place": self.will_opening_place(),
             "organization_members": self.organization_members,
             "activity": self.activity,
             "diplomacy": self.diplomacy.events(),
@@ -130,6 +132,7 @@ impl InitialWorld {
             "armies": self.armies,
             "land_battle_history": self.land_battle_history,
         });
+        snapshot["regime"] = serde_json::json!(&self.regime);
         if let Some(id)=&self.opening_appointment { snapshot["opening_appointment"] = Value::String(id.clone()); }
         if !self.administrative_state.is_empty() {
             snapshot["admin_state"] = serde_json::json!(self.administrative_opening.records(&self.administrative_state));
@@ -139,7 +142,12 @@ impl InitialWorld {
 }
 
 impl WorldBootstrap {
+    #[cfg(test)]
     pub(crate) fn restore_native(&self, saved: WorldSnapshot) -> io::Result<InitialWorld> {
+        self.restore_native_with_access(saved, None)
+    }
+
+    pub(crate) fn restore_native_with_access(&self, saved: WorldSnapshot, written_access: Option<bool>) -> io::Result<InitialWorld> {
         let version = match &saved.population {
             NativePopulation::Versioned(snapshot) => snapshot.opening_version,
             NativePopulation::Legacy(_) => None,
@@ -221,6 +229,16 @@ impl WorldBootstrap {
         if let Some(development) = &world.character.development {
             Arc::make_mut(&mut world.player_origin).birth_year = development.birth_year();
         }
+        let migrate_regime = saved.regime.is_none();
+        if let Some(regime) = saved.regime {
+            world.regime = regime;
+            let original = world.player.clone();
+            world.restore_will_controller()?;
+            if world.player != original {
+                world.character = formal_character::opening_profile(&world.player, &world.identities, day, &saved.character)
+                    .map_err(io::Error::other)?;
+            }
+        }
         world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor))?;
         world.ledger = ledger;
         world.holdings = saved.holdings;
@@ -294,6 +312,9 @@ impl WorldBootstrap {
         world.activity = saved.activity;
         world.counters = saved.counters;
         if migrate_organizations { world.initialize_organization_members()?; }
+        if migrate_regime { world.initialize_governance()?; }
+        world.validate_governance()?;
+        world.validate_regime_conflicts()?;
         world.validate_organization_members()?;
         world.restore_diplomacy(saved.diplomacy)?;
         world.validate_armies()?;
@@ -305,6 +326,12 @@ impl WorldBootstrap {
         world.validate_ai_accounts()?;
         world.validate_counters()?;
         world.restore_historical_events(saved.historical_events, &saved.ledger)?;
+        // The header belongs to the saved controller, including a deceased player in pre-succession slots.
+        if written_access.is_some_and(|access| access != world.can_read_opening_language()) {
+            return Err(invalid("native slot header and saved character literacy differ"));
+        }
+        if migrate_regime { world.settle_will_succession()?; }
+        world.validate_will_succession(&deaths)?;
         world.refresh_administrative_markets();
         Ok(world)
     }

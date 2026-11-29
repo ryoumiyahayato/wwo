@@ -130,6 +130,10 @@ pub struct MilitaryReserveUse {
     pub actor: String,
     pub occupied_minute: i64,
     pub released: Option<(String, i64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    governance_at_allocation: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    governance_at_release: Option<usize>,
 }
 
 impl InitialWorld {
@@ -165,8 +169,10 @@ impl InitialWorld {
         super::enterprise_construction::reserve_capacity(&self.enterprise_opening.city_models, &parcel, "reserved_military")?;
         let occupied_minute = self.clock().snapshot().total_minutes;
         let prior_parcel_events = self.city_parcel_battle_events(&parcel).count();
+        let governance_at_allocation = self.office_history_count(organization);
         self.organization_members.military_reserves.insert(id.to_owned(), MilitaryReserveUse {
             parcel, organization: organization.into(), actor: actor.into(), occupied_minute, prior_parcel_events, released: None,
+            governance_at_allocation, governance_at_release: None,
         });
         self.parcel_revision = super::next_parcel_revision();
         Ok(())
@@ -179,7 +185,10 @@ impl InitialWorld {
             return if previous == actor { Ok(()) } else { Err(invalid("reserve was already released")) };
         }
         let now = self.clock().snapshot().total_minutes;
-        self.organization_members.military_reserves.get_mut(id).unwrap().released = Some((actor.into(), now));
+        let governance_at_release = self.office_history_count(&row.organization);
+        let row = self.organization_members.military_reserves.get_mut(id).unwrap();
+        row.governance_at_release = governance_at_release;
+        row.released = Some((actor.into(), now));
         self.parcel_revision = super::next_parcel_revision();
         Ok(())
     }
@@ -206,10 +215,16 @@ impl InitialWorld {
         let mut intervals: BTreeMap<_, Vec<_>> = BTreeMap::new();
         for (id, row) in self.military_reserve_uses() {
             let office = self.organization(&row.organization).and_then(|org| org.historical_office);
-            if !local_id(id) || id.len() > 240 || office.is_none_or(|office| row.actor != office.person)
+            let served = |actor: &str, minute, cursor| match self.regime_government(&row.organization) {
+                Some(_) => self.held_office_at(&row.organization, actor, minute, cursor),
+                None => office.is_some_and(|office| office.person == actor) && cursor.is_none(),
+            };
+            if !local_id(id) || id.len() > 240 || office.is_none()
+                || !served(&row.actor, row.occupied_minute, row.governance_at_allocation)
                 || !(0..=now).contains(&row.occupied_minute)
                 || row.prior_parcel_events > self.city_parcel_battle_events(&row.parcel).take_while(|e| e.at.total_minutes <= row.occupied_minute).count()
-                || row.released.as_ref().is_some_and(|(actor, end)| actor != &row.actor || !(row.occupied_minute..=now).contains(end)) {
+                || row.released.is_none() && row.governance_at_release.is_some()
+                || row.released.as_ref().is_some_and(|(actor, end)| !served(actor, *end, row.governance_at_release) || !(row.occupied_minute..=now).contains(end)) {
                 return Err(invalid("invalid saved military parcel allocation"));
             }
             intervals.entry((&row.parcel.city_id, row.parcel.parcel_id)).or_default()
@@ -249,9 +264,11 @@ impl InitialWorld {
 
     pub(crate) fn appointed_officers(&self) -> impl Iterator<Item = &str> {
         self.organization_members.appointments.iter().filter_map(|id| {
-            let person = self.organization(id)?.principal()?;
+            let org = self.organization(id)?;
+            if org.kind == OrganizationKind::Government && self.regime_government(id).is_some() { return None; }
+            let person = org.principal()?;
             self.population.unit_for_person(person).map(|_| person)
-        })
+        }).chain(self.named_people().filter(|person| self.regime_office_for(person).is_some()))
     }
 
     pub(crate) fn referral_members(&self) -> impl Iterator<Item = &str> {
@@ -395,46 +412,55 @@ impl InitialWorld {
                 })
             }) { return Err(invalid("unknown association or member")); }
         }
-        let mut partnerships = 0;
+        let mut partners = BTreeSet::new();
         for org in self.organizations().filter(|org| org.kind == OrganizationKind::Enterprise) {
             let firm = org.firm.as_deref().unwrap();
             if self.ledger.default_account(firm).as_ref().map(|a| a.account_id) != org.account.as_deref() {
                 return Err(invalid("organization settlement account differs from its registered firm"));
             }
-            let held = self.has_partnership(org);
             if org.is_merchant() {
-                let partner = self.ledger.default_account(&self.player);
+                let subscription = format!("partnership:{}", org.id);
+                let payer = if let Some(minute) = self.ledger.payment_minute(&subscription) {
+                    let owner = self.identities.keys().find(|id| self.was_controller_at(id, minute) && self.has_partnership_as(org, id))
+                        .ok_or_else(|| invalid("subscription lacks its original personal payment"))?;
+                    if !partners.insert(owner) { return Err(invalid("person holds conflicting management appointments")); }
+                    self.ledger.default_account(owner)
+                } else { None };
                 let mut subscribed = false;
                 for receipt in self.ledger.personal_receipts(firm).filter(|r| r.incoming && r.kind == "equity_issue") {
-                    if held && receipt.id == format!("partnership:{}", org.id) {
+                    if payer.is_some() && receipt.id == subscription {
                         subscribed = true;
-                    } else if subscribed || !held || receipt.reference != org.id || !receipt.id.strip_prefix("contribution:")
+                    } else if subscribed || receipt.reference != org.id || !receipt.id.strip_prefix("contribution:")
                         .is_some_and(|suffix| suffix.parse::<u64>().is_ok_and(|n| (1..self.next_living_record).contains(&n) && n.to_string() == suffix))
-                        || !partner.as_ref().is_some_and(|p| self.ledger.has_payment(receipt.id, p.account_id, org.account.as_deref().unwrap(),
+                        || !payer.as_ref().is_some_and(|p| self.ledger.has_payment(receipt.id, p.account_id, org.account.as_deref().unwrap(),
                                                     receipt.amount, "equity_issue", &org.id)) {
                         return Err(invalid("capital payment has no matching subscription or contribution"));
                     }
                 }
-                if subscribed != held { return Err(invalid("firm's capital differs from its subscription")); }
+                if subscribed != payer.is_some() { return Err(invalid("firm's capital differs from its subscription")); }
             }
-            partnerships += usize::from(held);
         }
-        if partnerships > 1 { return Err(invalid("player holds conflicting management appointments")); }
         Ok(())
     }
 
     fn has_partnership(&self, org: &Organization) -> bool {
+        self.has_partnership_as(org, &self.player)
+    }
+
+    fn has_partnership_as(&self, org: &Organization, person: &str) -> bool {
         let Some(terms) = org.terms else { return false };
-        let Some(from) = self.ledger.default_account(&self.player) else { return false };
+        let subscription = format!("partnership:{}", org.id);
+        if self.ledger.payment_minute(&subscription).is_none() { return false; }
+        let Some(from) = self.ledger.default_account(person) else { return false };
         let Some(to) = org.account.as_deref() else { return false };
-        self.ledger.has_payment(&format!("partnership:{}", org.id), from.account_id, to,
+        self.ledger.has_payment(&subscription, from.account_id, to,
                                 terms.hours * terms.wage_per_hour, "equity_issue", &org.id)
     }
 
     fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
-        if person == self.player && self.appointed_government() == Some(org.id.as_str()) {
-            return Some(OrganizationRole::Officeholder);
+        if org.kind == OrganizationKind::Government && self.regime_government(&org.id).is_some() {
+            return self.serves_government(&org.id, person).then_some(OrganizationRole::Officeholder);
         }
         if let Some(officer) = org.officer.as_ref().filter(|o| o.person == person && self.organization_members.appointments.contains(&org.id)) {
             return Some(officer.role);
@@ -446,7 +472,7 @@ impl InitialWorld {
         {
             return Some(OrganizationRole::Officeholder);
         }
-        if person == self.player && self.has_partnership(org) {
+        if self.has_partnership_as(org, person) {
             return Some(OrganizationRole::Manager);
         }
         if self.work.contract(&self.work_opening, person)
@@ -457,21 +483,23 @@ impl InitialWorld {
     }
 
     pub fn organization_members(&self, id: &str) -> Vec<OrganizationMember<'_>> {
-        let mut members: Vec<_> = self.organization(id).into_iter().flat_map(|org| {
+        if let Some(gov) = self.regime_government(id) {
+            return gov.cabinet().members().filter(|person| self.serves_government(id, person)).map(|person| {
+                OrganizationMember { person, role: OrganizationRole::Officeholder, title: self.government_title(id, person) }
+            }).collect();
+        }
+        self.organization(id).into_iter().flat_map(|org| {
             self.named_people().filter_map(move |person| {
                 let role = self.organization_role(org, person)?;
                 Some(OrganizationMember { person, role, title: org.title(person, role) })
             })
-        }).collect();
-        if self.appointed_government() == Some(id) && !members.iter().any(|m| m.person == self.player) {
-            let title = opening_office_for(&self.player).map_or("政务代表", |office| office.title);
-            members.push(OrganizationMember { person: &self.player, role: OrganizationRole::Officeholder, title });
-        }
-        members
+        }).collect()
     }
 
     pub fn player_organization_role(&self, id: &str) -> Option<OrganizationRole> {
-        if self.appointed_government() == Some(id) { return Some(OrganizationRole::Officeholder); }
+        if self.regime_government(id).is_some() {
+            return self.serves_government(id, &self.player).then_some(OrganizationRole::Officeholder);
+        }
         self.organization_role(self.organization(id)?, &self.player)
     }
 
@@ -482,6 +510,7 @@ impl InitialWorld {
 
     pub(super) fn apply_organization_profile(&self, profile: &mut wwo_character_core::PersonView) {
         for org in self.organizations() {
+            if org.kind == OrganizationKind::Government && self.regime_government(&org.id).is_some() { continue; }
             let Some(role) = self.organization_role(org, &profile.id) else { continue };
             // Compatibility IDs and the registered government describe one historical office.
             if role == OrganizationRole::Officeholder && opening_office_for(&profile.id).is_some_and(|office| office.organization != org.id) { continue; }
@@ -493,6 +522,14 @@ impl InitialWorld {
                 profile.social.positions.get_or_insert_with(Vec::new).push(label.clone());
             }
             profile.social.relationships.get_or_insert_with(Vec::new).push(label);
+        }
+        if let Some(id) = self.regime_office_for(&profile.id) {
+            if let Some(org) = self.political_organization(id) {
+                let label = format!("{} · {}", org.identity.name, self.government_title(id, &profile.id));
+                profile.social.occupation = Some(label.clone());
+                profile.social.positions.get_or_insert_with(Vec::new).push(label.clone());
+                profile.social.relationships.get_or_insert_with(Vec::new).push(label);
+            }
         }
     }
 
@@ -735,7 +772,7 @@ mod tests {
     fn check_old_native_slot(historical: bool) {
         let bootstrap = WorldBootstrap::load().unwrap();
         // These pre-organization slots used either aggregate counts or the v1 census partitions.
-        let mut old = bootstrap.base_opening_version("german_empire", None, historical.then_some(1)).unwrap();
+        let mut old = bootstrap.base_opening_version_at("german_empire", None, None, None, historical.then_some(1)).unwrap();
         if historical {
             let seine = old.residence_unit_at("place:paris").unwrap().to_owned();
             let anonymous = old.population.unclassified(&seine).unwrap();
@@ -750,7 +787,7 @@ mod tests {
         old.buy_local_stock("market:legacy_aggregate:german_empire", "bread", 1, price, "old-purchase").unwrap();
         assert!(old.ledger.default_account("firm:opening_berlin_merchant").is_none());
         let mut old_snapshot = old.snapshot();
-        for name in ["organization_members", "activity", "counters"] {
+        for name in ["organization_members", "activity", "counters", "regime"] {
             old_snapshot.as_object_mut().unwrap().remove(name);
         }
         old_snapshot["work"].as_object_mut().unwrap().remove("referrals");

@@ -120,17 +120,12 @@ impl InitialWorld {
             nutrition_by_person,
             settled_meal_purchases,
         };
+        self.prepare_will_circle()?;
         let character = formal_character::advance_opening_day(
             &self.player, &self.identities, day, &self.character.state, activity,
         ).map_err(io::Error::other)?;
         for death in &character.deaths {
-            self.population.record_death(&death.person_id, minute)?;
-            self.identities.get_mut(&death.person_id).expect("known person").record_death();
-            self.work.forget_actor(&death.person_id);
-            self.stop_transport_on_death(&death.person_id);
-            self.homes.remove(&death.person_id);
-            self.households.leave(&death.person_id);
-            self.service.release_named(&death.person_id);
+            self.settle_person_death(&death.person_id, minute)?;
         }
         #[cfg(test)]
         day_measurement::mark(&mut measure, 3);
@@ -152,10 +147,22 @@ impl InitialWorld {
         self.player_day.food_milli = 0;
         self.settle_research_day(boundary);
         self.clock = boundary;
+        self.settle_will_succession()?;
         self.diplomacy.expire(boundary.current_day());
         self.settle_transport_arrivals(minute)?;
         self.advance_commute(minute);
         self.review_background_migration(managed_population);
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn settle_person_death(&mut self, person: &str, minute: i64) -> io::Result<()> {
+        self.population.record_death(person, minute)?;
+        self.identities.get_mut(person).expect("registered resident").record_death();
+        self.work.forget_actor(person);
+        self.stop_transport_on_death(person);
+        self.homes.remove(person);
+        self.households.leave(person);
+        self.service.release_named(person);
         Ok(())
     }
 
