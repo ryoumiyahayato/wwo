@@ -59,8 +59,8 @@
   {"service":"shipping_cadiz_marseille","from_port":"water:kingdom_of_spain:cadiz","to_port":"place:port_marseille","kind":"service_relation","max_mpp":26000,"points":[[-6.2891,36.52672],[5.37,43.29]]},
   {"service":"shipping_baltic_hamburg","from_port":"water:st_petersburg","to_port":"water:german_empire:hamburg","kind":"service_relation","max_mpp":26000,"points":[[30.31413,59.93863],[9.99302,53.55073]]},
   {"service":"shipping_london_marseille","from_port":"place:port_london","to_port":"place:port_marseille","kind":"service_relation","max_mpp":26000,"points":[[0,51.5],[1.5,51.2],[-5,49],[-9,43],[-9,38],[-5.6,36],[-1,37],[3,41],[5.37,43.29]]},
-  {"service": "sea:017", "from_port": "water:cshapes_gw_750:bombay", "to_port": "water:sultanate_of_zanzibar:zanzibar", "kind": "service_relation", "max_mpp": 26000, "points": [[72.88261, 19.07283], null]},
-  {"service": "sea:027", "from_port": "water:peru_1900:callao", "to_port": "water:chile_1900:valparaiso", "kind": "service_relation", "max_mpp": 26000, "points": [null, [-71.617026, -33.047739]]},
-  {"service": "sea:028", "from_port": "water:republic_of_colombia_1900:cartagena", "to_port": "place:port_new_york", "kind": "service_relation", "max_mpp": 26000, "points": [null, [-74, 40.7]]},
-  {"service": "sea:029", "from_port": "water:venezuela_1900:la_guaira", "to_port": "place:port_new_york", "kind": "service_relation", "max_mpp": 26000, "points": [null, [-74, 40.7]]}
+  {"service":"sea:017","from_port":"water:cshapes_gw_750:bombay","to_port":"water:sultanate_of_zanzibar:zanzibar","kind":"service_relation","max_mpp":26000,"points":[[72.88261,19.07283],[39.19,-6.16]]},
+  {"service":"sea:027","from_port":"water:peru_1900:callao","to_port":"water:chile_1900:valparaiso","kind":"service_relation","max_mpp":26000,"points":[[-77.14,-12.05],[-71.617026,-33.047739]]},
+  {"service":"sea:028","from_port":"water:republic_of_colombia_1900:cartagena","to_port":"place:port_new_york","kind":"service_relation","max_mpp":26000,"points":[[-75.52,10.37],[-74,40.7]]},
+  {"service":"sea:029","from_port":"water:venezuela_1900:la_guaira","to_port":"place:port_new_york","kind":"service_relation","max_mpp":26000,"points":[[-66.93,10.6],[-74,40.7]]}
 ]

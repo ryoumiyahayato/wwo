@@ -535,7 +535,7 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             rescued = true;
             w.return_naval_fleet(UK, "fleet:royal_home").unwrap();
             events
-                .push(json!({"day":day,"event":"Channel fleet retreats; army sea supply reopens"}));
+                .push(json!({"day":day,"event":"Channel fleet retreats"}));
         }
         if rescued && !second_ordered && w.navy.fleets["fleet:royal_home"].voyage.is_none() {
             w.order_amphibious_landing(

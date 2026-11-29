@@ -56,7 +56,6 @@ def main():
     bars.barh(y, [totals[x][0] for x in owners], color=[navy if x == "british_isles_1900" else "#97b2cc" for x in owners], height=.62)
     bars.set_yticks(y, [names.get(x, x) for x in owners])
     bars.set_xlabel("Model displacement (thousand tonnes)")
-    bars.set_title("Opening stock and combat weight", loc="left", pad=24)
     bars.grid(axis="x", alpha=.14)
     power = bars.twiny()
     power.scatter([totals[x][1] for x in owners], y, color=gold, s=42, zorder=4)
@@ -143,10 +142,10 @@ def main():
         for ax in axes: ax.axvline(day, color=muted, alpha=.4, lw=.8, ls="--")
     landing = next(e for e in campaign["events"] if e["event"] == "Marseille beachhead captured")
     axes[3].annotate("Beachhead captured\n(formal land battle)", xy=(landing["day"], 20),
-                     xytext=(min(landing["day"] + 10, 100), 42), color=teal, fontsize=11,
+                     xytext=(min(landing["day"] + 10, 100), 31), color=teal, fontsize=11,
                      arrowprops={"arrowstyle": "->", "color": teal}, weight="bold")
     axes[-1].set_xlim(.5, 120.5)
-    text = "  |  ".join(f"D{e['day']} {e['event']}" for e in campaign["events"] if "First" not in e["event"])
+    text = "  |  ".join(f"D{e['day']} {e['event'].split(';')[0]}" for e in campaign["events"] if "First" not in e["event"])
     # Keep the event key readable instead of squeezing labels onto adjacent days.
     labels = text.split("  |  ")
     fig.text(.09, .077, "  •  ".join(labels[:3]), color=muted, fontsize=10)
