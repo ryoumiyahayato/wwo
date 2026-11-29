@@ -39,19 +39,22 @@ def save(fig, name, foot):
 fig, axes = plt.subplots(2, 2, figsize=(13, 8))
 fig.suptitle("Enterprise investment and public finance", x=.06, y=.965, ha="left", fontsize=22)
 parcels = [e for e in events if e["kind"] == "parcel"]
-hits = sum(e["hit"] for e in parcels)
 ax=axes[0,0]
-ax.set(title="Factory / premises siting · reviewed market gap", ylim=(0,103), ylabel="Share of funded starts (%)")
-starts=[e["day"] for e in parcels]
-if starts:
-    daily=sorted(set(starts))
-    rates = [100 * sum(e["hit"] for e in parcels if e["day"] <= d) /
-             sum(v <= d for v in starts) for d in daily]
-    ax.step(daily + [365], rates + [rates[-1]], where="post", color=colors[0], lw=2)
-    ax.scatter(daily, rates, color=colors[0], s=30, zorder=3)
-    ax.text(.04,.06,f"{hits} hits / {len(starts)} funded starts",transform=ax.transAxes)
-else:
-    ax.text(.5,.48,"No funded parcel starts · rate undefined",ha="center",transform=ax.transAxes)
+ax.set(title="Price-gap hit rate by construction order", ylim=(0,110), ylabel="Share of funded starts (%)")
+for kind, label, color, style in [("new_factory", "New factory", colors[1], "--"),
+                                  ("expansion", "Home-site expansion", colors[0], "-")]:
+    orders = [e for e in parcels if e["construction_kind"] == kind]
+    if not orders:
+        ax.plot([], [], color=color, ls=style, label=f"{label} · no starts")
+        continue
+    daily = sorted({e["day"] for e in orders})
+    rates = [100 * sum(e["hit"] for e in orders if e["day"] <= d) /
+             sum(e["day"] <= d for e in orders) for d in daily]
+    hits = sum(e["hit"] for e in orders)
+    ax.step(daily + [365], rates + [rates[-1]], where="post", color=color, ls=style,
+            lw=2, label=f"{label} · {hits}/{len(orders)}")
+    ax.scatter(daily, rates, color=color, s=22, zorder=3)
+ax.legend(frameon=False, fontsize=8, loc="lower right")
 ax.set(xlim=(1,365),xlabel="Simulation day")
 cap=[e for e in events if e["kind"]=="capacity"]
 counts=Counter((e["unit"], bool(e["bank"])) for e in cap)

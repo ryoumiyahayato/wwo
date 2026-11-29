@@ -52,7 +52,7 @@ pub(super) fn construction_observation(
         .collect();
     Some(
         json!({"day":w.clock.current_day(),"kind":"parcel","org":org.id,"unit":org.unit,"place":place,
-        "project":project.id,"public":public,"hit":measures.iter().any(|v|v["hit"]==true),"quotes":measures}),
+        "project":project.id,"construction_kind":project.kind,"home":org.place,"public":public,"hit":measures.iter().any(|v|v["hit"]==true),"quotes":measures}),
     )
 }
 
@@ -89,9 +89,10 @@ fn wave7_native_year() {
         for (name, city) in [("berlin", "reba:chandler:162"), ("tokyo", "reba:chandler:1429"),
                              ("new_york", "reba:chandler:996")] {
             let file = format!("{name}.geojson");
-            let reserve = json!({"type":"reserved_industrial","parcel_id":[1,1],
+            let reserve = |id: i32| json!({"type":"reserved_industrial","parcel_id":[1,id],
                 "availability":"unallocated","capacity_m2":400});
-            fs::write(root.join(&file), json!({"wwo":{"city_id":city,"reserves":[reserve]}}).to_string()).unwrap();
+            let reserves = if name == "new_york" { vec![reserve(1), reserve(2)] } else { vec![reserve(1)] };
+            fs::write(root.join(&file), json!({"wwo":{"city_id":city,"reserves":reserves}}).to_string()).unwrap();
             catalogue["cities"].as_array_mut().unwrap().push(json!({"id":city,"plan":file}));
         }
         fs::write(path, catalogue.to_string()).unwrap();
@@ -99,7 +100,7 @@ fn wave7_native_year() {
             &b.administrative_opening, root).unwrap());
     }
     let mut w = b.create("country_fra").unwrap();
-    for place in ["place:new_york", "place:berlin", "place:tokyo"] {
+    for place in ["place:new_york", "place:berlin", "place:tokyo", "place:washington"] {
         w.register_arrival_organizations(place).unwrap();
     }
     w.refresh_administrative_markets();
@@ -124,7 +125,7 @@ fn wave7_native_year() {
         w.macro_economy.remit_levy(unit, &mut w.ledger, &account, 0, target.min(reserves / 2)).unwrap();
     }
     // A paid merchant contract and a depleted Swiss raw-material reserve are opening conditions.
-    for (city, fee) in [("london", 400), ("new_york", 160), ("berlin", 160), ("tokyo", 160)] {
+    for (city, fee) in [("london", 400), ("new_york", 160), ("berlin", 160), ("tokyo", 160), ("washington", 160)] {
         let merchant = format!("organization:opening_{city}_merchant");
         let recipient = w.organization(&merchant).unwrap().account.clone().unwrap();
         w.ledger.transfer(&format!("wave7_service_{city}"), "account:opening_paris_workshop", &recipient,
@@ -261,7 +262,7 @@ fn wave7_native_year() {
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Four paid merchant contracts in London, New York, Berlin and Tokyo. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use one industrial reserve at each of four registered historical cities."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. Washington can open an out-of-town site in the New York market. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use industrial reserves at four registered historical cities including two parcels bidding independently in New York."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }
