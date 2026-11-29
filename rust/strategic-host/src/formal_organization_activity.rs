@@ -460,8 +460,10 @@ mod tests {
         world.work.release(worker).unwrap();
         world.materialize_resident(novice, "Applicant".into(), place, 1875, None).unwrap();
         world.consult_local_work(novice).unwrap();
-        let offer = world.organization_counter_offer(shop, "coal").unwrap();
-        world.order_at_counter(shop, "coal", offer.goods_centimes + offer.service_centimes).unwrap();
+        // Rehiring depends on actual handover history, not continued coal stock.
+        let offer = world.organization(shop).unwrap().goods.iter()
+            .find_map(|good| world.organization_counter_offer(shop, good)).expect("stocked counter good");
+        world.order_at_counter(shop, &offer.good, offer.goods_centimes + offer.service_centimes).unwrap();
         world.fill_local_vacancies(place, None, vec![novice.into(), worker.into()]).unwrap();
         assert_eq!(world.work.contract(&world.work_opening, worker).unwrap().id, job);
         assert!(world.work.contract(&world.work_opening, novice).is_none());

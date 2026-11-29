@@ -57,6 +57,16 @@ impl WorldSources {
     pub(super) fn dated_place_jurisdiction(&self, place_id: &str) -> Option<&str> {
         self.dated_place_jurisdictions.get(place_id).map(String::as_str)
     }
+
+    // Shared by birthplace selection and resident registration. Dated Place
+    // identities are settlements even without an operating transport city.
+    pub(super) fn is_residential_place(&self, network: &crate::transport::TransportNetwork, place: &str) -> bool {
+        !place.starts_with("area:") && (self.places.contains_key(place)
+            || network.node(place).is_some_and(|node| node.kind == crate::transport::NodeKind::City)
+            || self.dated_place_jurisdiction(place).is_some_and(|polity| {
+                self.polities.contains_key(polity) && network.node_coordinates(place).is_some()
+            }))
+    }
 }
 
 pub(super) fn load_polities() -> io::Result<BTreeMap<String, Polity>> {

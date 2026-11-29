@@ -715,6 +715,20 @@ mod tests {
         let mut world = restore(&bootstrap, &world);
         world.advance_migrated_domains(arrival - world.clock.snapshot().total_minutes, &managed).unwrap();
         let stock_at_delivery = world.macro_economy.markets()[destination].commodities[good].inventory;
+        // The 58-route network can spend the buyer's reserve before this lot
+        // lands. Establish a funded-buyer scenario using existing player cash,
+        // rather than assuming an untouched market or creating free money.
+        let (_, sale) = world.macro_economy.freight_bid(destination, good, 1000).unwrap();
+        let funding = (sale - world.macro_economy.bid_budget(destination, good, &world.ledger)).max(0);
+        if funding > 0 {
+            let payer = world.balance().unwrap().account_id.to_owned();
+            world.ledger.ensure_market_seller(&buyer).unwrap();
+            let account = world.ledger.default_account(&buyer).unwrap().account_id.to_owned();
+            let before = world.balance().unwrap().cash;
+            world.ledger.transfer("fixture:tea_buyer", &payer, &account, funding,
+                world.clock.snapshot().total_minutes, "loan_issue", "fixture:tea_buyer").unwrap();
+            assert_eq!(world.balance().unwrap().cash, before - funding);
+        }
         let reserve = world.macro_economy.markets()[destination].gold_reserve_units;
         let local_cash = world.ledger.market_cash(&buyer);
         let cash_at_delivery = world.balance().unwrap().cash;
@@ -776,6 +790,23 @@ mod tests {
         world
             .advance_migrated_domains(arrival, &BTreeMap::new())
             .unwrap();
+        // Today's formal market can use both receipts and its finite reserve.
+        // Make the intended unfunded buyer explicit in this saved test scenario.
+        let market = world.macro_economy.markets()["british_isles_1900"].id.clone();
+        let available = world.ledger.market_cash(&market);
+        if available > 0 {
+            let account = world.ledger.default_account(&market).unwrap().account_id.to_owned();
+            world.ledger.reserve("fixture:unfunded_buyer", &account, available).unwrap();
+        }
+        let mut save = world.snapshot();
+        let states = &mut save["markets"][1].as_array_mut().unwrap().iter_mut()
+            .find(|row| row[0] == "market_states").unwrap()[1][1];
+        let state = &mut states.as_array_mut().unwrap().iter_mut()
+            .find(|row| row[0] == market).unwrap()[1][1];
+        state.as_array_mut().unwrap().iter_mut().find(|row| row[0] == "gold_reserve_units").unwrap()[1]
+            = crate::legacy_variant::encode_number(0.);
+        let mut world = bootstrap.restore_native(serde_json::from_value(save).unwrap()).unwrap();
+        assert_eq!(world.macro_economy.bid_budget("british_isles_1900", GOOD, &world.ledger), 0);
         let cash = world.balance().unwrap().cash;
         assert!(world.freight_sale_quote(id).is_err());
         assert!(world.sell_freight(id, price).is_err());

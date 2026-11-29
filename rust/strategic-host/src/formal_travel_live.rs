@@ -747,7 +747,15 @@ mod tests {
     #[test]
     fn global_population_transport_traveler_keeps_residence_until_registered_move() {
         let bootstrap = WorldBootstrap::load().unwrap();
-        let mut world = bootstrap.create("british_isles_1900").unwrap();
+        // Secure a real vacant Paris job before the world hires other residents,
+        // then establish the traveler's London home through normal travel/migration.
+        let mut world = bootstrap.create("country_fra").unwrap();
+        world.apply_for_work("job:opening_paris_workshop").unwrap();
+        let outbound = world.quote_player_travel("place:london", ModeSet::ALL).unwrap();
+        let london_arrival = outbound.arrival_minute();
+        world.depart_player(outbound).unwrap();
+        world.advance_migrated_domains(london_arrival, &BTreeMap::new()).unwrap();
+        world.move_player_home().unwrap();
         let player = world.player().id.clone();
         let home = world.player_home().to_owned();
         let plan = world.quote_player_travel(PARIS, ModeSet::ALL).unwrap();
@@ -756,12 +764,13 @@ mod tests {
         assert_eq!(world.player_current_place(), None);
         assert_eq!(world.person_home(&player), Some(home.as_str()));
         let mut world = resume(&bootstrap, &world);
-        world.advance_migrated_domains(visit, &BTreeMap::new()).unwrap();
+        world.advance_migrated_domains(visit - world.clock.snapshot().total_minutes, &BTreeMap::new()).unwrap();
         assert_eq!(world.player_current_place(), Some(PARIS));
         assert_eq!(world.market_unit_for_person(&player), Some("country_fra"));
         assert_eq!(world.population.unit_for_person(&player), Some("uk_ancient_kent_middlesex_surrey"));
         world.consult_local_work(&player).unwrap();
-        world.apply_for_work("job:opening_paris_workshop").unwrap();
+        assert_eq!(world.work.contract(&world.work_opening, &player).unwrap().id,
+            "job:opening_paris_workshop");
 
         let plan = world.quote_player_travel(ROUEN, RAIL).unwrap();
         let arrival = plan.arrival_minute();
@@ -787,10 +796,11 @@ mod tests {
         world.advance_migrated_domains(day * MINUTES_PER_DAY - return_arrival, &BTreeMap::new()).unwrap();
         let restored = resume(&bootstrap, &world);
         assert_eq!(restored.player_home(), ROUEN);
-        assert_eq!(restored.population.unit_for_person(&player), Some("administrative_region:france_seine_inferieure"));
+        assert_eq!(restored.population.unit_for_person(&player), Some("administrative_region:france_arrondissement_763"));
         assert_eq!(restored.market_unit_for_person(&player), Some("country_fra"));
         assert_eq!(restored.employment().unwrap().0.place, PARIS);
-        assert_eq!(restored.player().polity_id, "state:british_isles_1900");
+        // Registered residence moves do not rewrite the original citizenship.
+        assert_eq!(restored.player().polity_id, "state:country_fra");
         assert!(restored.completed_firm_work("firm:opening_paris_workshop", day).unwrap()
             .iter().any(|work| work.worker == player));
     }
@@ -910,8 +920,8 @@ mod tests {
         use crate::formal_save::{native_slot_summary, read_native_slot, write_native_slot};
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("cshapes_gw_901").unwrap();
-        let source = "administrative_region:france_seine";
-        let destination = "us_state_new_york";
+        let source = "administrative_region:france_arrondissement_751";
+        let destination = "us_city_new_york_new_york";
         let source_root = "country_fra";
         let destination_root = "united_states_1900";
         let initial_source = world.population().population_total(source).unwrap();
@@ -921,6 +931,8 @@ mod tests {
             .chain(world.population().standalone_totals().values()).sum::<u64>();
         let initial_total = total(&world);
         let members = 3;
+        let cohort = world.population().cohorts_in(source)
+            .find(|(_, _, count)| *count > u64::from(members)).unwrap().0.clone();
         assert!(!world.macro_economy().markets().contains_key(destination));
         assert_eq!(world.population().resident_pool(destination_root), Some(0));
         assert!(world.dispatch_background_migration(source, destination_root, members, 0).is_err());
@@ -931,12 +943,12 @@ mod tests {
             .map(|segment| segment.id.clone()).collect();
         assert!(!access.is_empty());
         for segment in &access { world.close_transport_segment(segment, true).unwrap(); }
-        let blocked = world.dispatch_background_migration(source, destination, members, 0).unwrap_err();
+        let blocked = world.dispatch_cohort_migration(source, destination, &cohort, members, 0).unwrap_err();
         println!("blocked_migration {source} -> {destination}: {blocked}");
         assert_eq!(world.population().population_total(source), Some(initial_source));
         for segment in &access { world.close_transport_segment(segment, false).unwrap(); }
-        world.dispatch_background_migration(source, destination, members, 0).unwrap();
-        assert!(world.dispatch_background_migration(source, destination, members, 0).is_err());
+        world.dispatch_cohort_migration(source, destination, &cohort, members, 0).unwrap();
+        assert!(world.dispatch_cohort_migration(source, destination, &cohort, members, 0).is_err());
         assert_eq!(world.population().population_total(source), Some(initial_source));
         assert_eq!(world.population().population_total(destination), Some(initial_destination));
         let arrival = world.background_migration(source).unwrap().arrival_minute;
@@ -966,8 +978,10 @@ mod tests {
 
         let before = 29 * MINUTES_PER_DAY;
         world.advance_migrated_domains(before - world.clock().snapshot().total_minutes, &BTreeMap::new()).unwrap();
-        assert_eq!(world.background_migrations().count(), 0);
-        let totals_before = world.population_units().clone();
+        // Weekly hunger reviews may already have dispatched cohorts. Track new
+        // monthly batches without assuming the world had no earlier migrations.
+        let earlier: std::collections::BTreeSet<_> = world.background_migrations()
+            .map(|batch| batch.source.to_owned()).collect();
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let batches = world.background_migrations().count();
         assert!(batches > 0);
@@ -976,15 +990,21 @@ mod tests {
                 || world.population().parent_unit(batch.destination) != Some(batch.destination)
         }).count();
         assert!(partition_batches > 0);
-        assert_eq!(world.population_units(), &totals_before);
-        let first = world.background_migrations().min_by_key(|batch| batch.arrival_minute).unwrap();
+        assert!(world.background_migrations().any(|batch| !earlier.contains(batch.source)));
+        let totals_after_review = world.population_units().clone();
+        world.review_background_migration(&BTreeMap::new());
+        assert_eq!(world.population_units(), &totals_after_review);
+        let migration_total = total(&world);
+        let first = world.background_migrations().filter(|batch| !earlier.contains(batch.source)
+            && !batch.blocked && batch.arrival_minute > 30 * MINUTES_PER_DAY)
+            .min_by_key(|batch| batch.arrival_minute).unwrap();
         println!("monthly_migration day=30 batches={batches} partition_batches={partition_batches} first={} -> {} members={} arrival_minute={}",
             first.source, first.destination, first.members, first.arrival_minute);
         let arrived_origin = first.source.to_owned();
         let arrival_minute = first.arrival_minute;
         world.advance_migrated_domains(arrival_minute - 30 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert!(world.background_migration(&arrived_origin).is_none());
-        assert_eq!(total(&world), initial_total);
+        assert_eq!(total(&world), migration_total);
     }
 
     #[test]

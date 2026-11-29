@@ -1,0 +1,187 @@
+"""Check that Wave 1-A preflight rejects dangling and misleading ID references."""
+import copy
+import importlib.util
+import unittest
+import tempfile
+from unittest.mock import patch
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location("audit_wave1_a", ROOT / "tools/audit_wave1_a.py")
+audit = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(audit)
+
+
+class Wave1AIds(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.registry = audit.registries(ROOT)
+        cls.roster = audit.read_json(ROOT, audit.HISTORICAL + "government_offices_1900.json")
+        cls.enterprises = audit.read_json(ROOT, audit.HISTORICAL + "industrial_enterprises_1900.json")
+
+    def test_current_references_resolve(self):
+        errors, counts = audit.validate_ids(self.roster, self.enterprises, self.registry)
+        self.assertEqual(errors, [])
+        self.assertGreater(counts["commodity"], 0)
+
+    def test_each_external_id_namespace_rejects_unknown_ids(self):
+        for field in ["polity", "organization", "district", "recipe", "commodity"]:
+            with self.subTest(field=field):
+                roster, sites = copy.deepcopy(self.roster), copy.deepcopy(self.enterprises)
+                if field in {"polity", "organization", "district"}:
+                    roster["governments"][0][field] = "wave1_nonexistent_id"
+                elif field == "recipe":
+                    sites["sites"][0][field] = "wave1_nonexistent_id"
+                else:
+                    sites["sites"][0]["opening_stock_milli"]["wave1_nonexistent_id"] = 1000
+                errors, _ = audit.validate_ids(roster, sites, self.registry)
+                self.assertTrue(any("unknown " + field in error for error in errors), errors)
+
+    def test_registered_organization_for_wrong_country_is_rejected(self):
+        roster = copy.deepcopy(self.roster)
+        roster["governments"][0]["organization"] = roster["governments"][1]["organization"]
+        errors, _ = audit.validate_ids(roster, self.enterprises, self.registry)
+        self.assertTrue(any("different polity" in error for error in errors))
+
+    def test_registered_good_must_be_an_input_of_selected_recipe(self):
+        sites = copy.deepcopy(self.enterprises)
+        sites["sites"][0]["opening_stock_milli"]["bread"] = 1000
+        errors, _ = audit.validate_ids(self.roster, sites, self.registry)
+        self.assertTrue(any("not an input" in error for error in errors))
+
+    def test_legacy_embedded_person_cannot_be_duplicated_in_json(self):
+        roster = copy.deepcopy(self.roster)
+        roster["governments"][0]["members"][0]["person"] = self.registry["legacy"][0]["person"]
+        errors, _ = audit.validate_ids(roster, self.enterprises, self.registry)
+        self.assertTrue(any("duplicate person" in error for error in errors))
+
+    def test_modern_prototype_country_cannot_authorize_a_polity(self):
+        modern = {row["id"] for row in self.registry["countries"]["countries"]}
+        prototype_only = sorted(modern - self.registry["polities"].keys())
+        self.assertTrue(prototype_only)
+        roster = copy.deepcopy(self.roster)
+        roster["governments"][0]["polity"] = prototype_only[0]
+        errors, _ = audit.validate_ids(roster, self.enterprises, self.registry)
+        self.assertTrue(any("unknown polity" in error for error in errors))
+
+    def test_all_53_sovereigns_are_counted_separately_from_belligerents(self):
+        report = audit.audit(ROOT)
+        coverage = report["coverage"]
+        self.assertEqual(coverage["sovereign_polities"], 53)
+        self.assertIn("south_african_republic", coverage["non_sovereign_roster_polities"])
+        self.assertEqual(coverage["covered_sovereign_polities"] + len(coverage["missing_sovereign_polities"]), 53)
+        self.assertEqual(coverage["total_figures"], coverage["json_figures"] + coverage["embedded_figures"])
+
+    def test_acceptance_targets_and_chart_metadata(self):
+        report = audit.audit(ROOT)
+        self.assertTrue(report['numeric_targets_met'])
+        self.assertEqual(report['id_validation']['errors'], [])
+        self.assertEqual(report['coverage']['government_polities'], 54)
+        self.assertEqual(report['coverage']['covered_sovereign_polities'], 53)
+        self.assertEqual(report['coverage']['total_figures'], 159)
+        self.assertEqual(report['coverage']['enterprises'], 66 + 6)
+        self.assertEqual(report['coverage']['wave1_a_chart_enterprises'], 66)
+        self.assertEqual(set(report['coverage']['upstream_enterprises']), audit.UPSTREAM_SITES)
+        self.assertEqual(len(report['coverage']['enterprises_by_continent']), 6)
+        self.assertEqual(len(report['coverage']['enterprises_by_sector']), 7)
+
+    def test_every_required_field_is_checked_before_id_lookup(self):
+        for collection, objects in [('governments', self.roster['governments']), ('sites', self.enterprises['sites'])]:
+            for field in objects[0]:
+                if field in {'residence_pool', 'crew_from_unclassified', 'crew_source'}: continue
+                with self.subTest(collection=collection, field=field):
+                    roster, enterprises = copy.deepcopy(self.roster), copy.deepcopy(self.enterprises)
+                    target = roster if collection == 'governments' else enterprises
+                    del target[collection][0][field]
+                    errors, _ = audit.validate_ids(roster, enterprises, self.registry)
+                    self.assertTrue(any('missing field ' + field in e for e in errors), errors)
+        for field in self.roster['governments'][0]['members'][0]:
+            roster = copy.deepcopy(self.roster)
+            del roster['governments'][0]['members'][0][field]
+            errors, _ = audit.validate_ids(roster, self.enterprises, self.registry)
+            self.assertTrue(any('missing field ' + field in e for e in errors))
+
+    def test_primary_extraction_accepts_no_inputs_but_requires_outputs(self):
+        sites = copy.deepcopy(self.enterprises)
+        sites['sites'][0]['recipe'] = 'coal_mine'
+        sites['sites'][0]['opening_stock_milli'] = {}
+        errors, _ = audit.validate_ids(self.roster, sites, self.registry)
+        self.assertEqual(errors, [])
+        registry = copy.deepcopy(self.registry)
+        registry['recipes']['coal_mine']['outputs'] = []
+        errors, _ = audit.validate_ids(self.roster, sites, registry)
+        self.assertTrue(any('empty output recipe' in e for e in errors))
+
+    def test_wrong_parent_labor_pool_and_unregistered_seat_rejected(self):
+        sites = copy.deepcopy(self.enterprises)
+        sites['sites'][0]['labor_pool'] = 'jp_otsu_pref_osaka'
+        errors = audit.binding_errors(ROOT, self.roster, sites)
+        self.assertTrue(any('labor_pool parent' in e for e in errors))
+        roster = copy.deepcopy(self.roster)
+        roster['governments'][0]['seat'] = 'hub:unregistered:capital'
+        errors = audit.binding_errors(ROOT, roster, self.enterprises)
+        self.assertTrue(any('registered capital' in e for e in errors))
+
+    def test_missing_small_country_population_binding_rejected(self):
+        economy = audit.read_json(ROOT, audit.ECONOMY)
+        economy['rows'] = [r for r in economy['rows'] if r[1] != 'kingdom_of_bhutan']
+        errors = audit.binding_errors(ROOT, self.roster, self.enterprises, economy)
+        self.assertIn('kingdom_of_bhutan: government has no opening population binding', errors)
+
+    def test_chart_industry_cannot_silently_become_banking(self):
+        metadata = audit.read_json(ROOT, audit.META)
+        metadata['sites'][self.enterprises['sites'][0]['key']]['sector'] = '银行'
+        errors = audit.validate_metadata(self.roster, self.enterprises, self.registry, metadata)
+        self.assertTrue(any('classification' in e for e in errors))
+
+    def test_missing_coordinates_and_wrong_cutoff_fail_acceptance(self):
+        metadata = audit.read_json(ROOT, audit.META)
+        site = metadata['sites'][self.enterprises['sites'][0]['key']]
+        site['lon'] = 181
+        site['operating_by_year'] = 1901
+        errors = audit.validate_metadata(self.roster, self.enterprises, self.registry, metadata)
+        self.assertTrue(any('coordinates' in e for e in errors))
+        self.assertTrue(any('cutoff' in e for e in errors))
+
+    def test_duplicate_json_keys_cannot_hide_an_invalid_reference(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder) / 'duplicate.json'
+            p.write_text('{"polity":"unknown","polity":"country_fra"}')
+            with self.assertRaisesRegex(ValueError, 'Duplicate JSON key'):
+                audit.read_json(Path(folder), p.name)
+
+    def test_display_names_and_dates_are_validated(self):
+        roster = copy.deepcopy(self.roster)
+        member = roster['governments'][0]['members'][0]
+        member.update(name='Untranslated Person', birth_year=1901, sex='unknown')
+        errors, _ = audit.validate_ids(roster, self.enterprises, self.registry)
+        for expected in ['non-Chinese display', 'birth_year', 'sex']:
+            self.assertTrue(any(expected in e for e in errors))
+
+    def test_bad_container_and_id_types_fail_before_lookup(self):
+        for collection, field, value in [('governments', 'polity', []),
+                ('governments', 'members', None), ('governments', 'organization_name', ''),
+                ('sites', 'opening_stock_milli', []), ('sites', 'recipe', None)]:
+            with self.subTest(collection=collection, field=field):
+                roster, sites = copy.deepcopy(self.roster), copy.deepcopy(self.enterprises)
+                (roster if collection == 'governments' else sites)[collection][0][field] = value
+                errors, counts = audit.validate_ids(roster, sites, self.registry)
+                self.assertTrue(errors)
+                self.assertFalse(counts)
+
+    def test_full_audit_reports_missing_top_level_field_without_crashing(self):
+        roster = copy.deepcopy(self.roster)
+        del roster['date']
+        original_read = audit.read_json
+        def read(root, path):
+            if str(path).endswith('government_offices_1900.json'): return roster
+            return original_read(root, path)
+        with patch.object(audit, 'read_json', side_effect=read):
+            report = audit.audit(ROOT)
+        self.assertFalse(report['id_validation']['passed'])
+        self.assertEqual(report['id_validation']['missing_field_count'], 1)
+        self.assertFalse(report['numeric_targets_met'])
+
+
+if __name__ == "__main__":
+    unittest.main()

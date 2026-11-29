@@ -1,0 +1,1228 @@
+{
+  "schema_version": 1,
+  "opening_date": "1900-01-01",
+  "baseline_main_commit": "f9768c2d0d76ea7b382ad5e66c103079d6131475",
+  "coverage_basis": "53 sovereign IDs in the existing 1900-03-12 registry, retained for 1900-01-01 roster consistency, plus South African Republic (belligerent); no new political identities.",
+  "methodology": {
+    "people": "Incumbent government-associated people only. Unique named people include the three existing Rust-embedded heads. Seats are registered opening attachment points, not asserted personal whereabouts. Netherlands/Amsterdam, Morocco/Rabat, Bhutan/Thimphu and mobile/devolved officers are explicit simulation proxies; 1900 seats included The Hague, Fez, Punakha/Trongsa and provincial commands. Existing political labels are retained, including the anachronistic Bhutan kingdom label; Ugyen is titled Trongsa Penlop, not king.",
+    "enterprises": "One actual operating business or state arsenal per record; site/operating year indicates documented predecessor presence, not necessarily incorporation under the modern successor name. Recipe is a game abstraction of the named site activity; freight_network represents transport operations, railway_works construction/maintenance, machine_works marine machinery. No bank, financial goods or unsupported empty-input primary-extraction recipe.",
+    "calibration": "New sites: 1 recipe batch/day and 14 days of input stock; not historical tonnage, revenue or company headcount. Labor pools are registered demographic catchments; even a valid catchment does not guarantee available industrial labor. All original 8 site calibrations preserved.",
+    "geography": "Approximate factory/operating-city coordinates. Existing modern_admin1_fallback and political_unit_fallback IDs are explicitly proxies, not fabricated 1900 boundaries. The overview map uses modern coastlines for geographic orientation only.",
+    "population": "11 missing sovereign population bindings are data-only bootstrap prerequisites. Historical anchor figures and broad, author-selected sensitivity bounds are separate from low-confidence uniform economic priors. Bhutan/Oman backcasts are especially uncertain; no claim to precise 1900 demographics. Supplementary rows keep formal_simulation_allowed=false and do not claim membership in the 50 high-detail economic profiles; the existing Rust country loader still uses them as population/macro priors."
+  },
+  "baseline": {
+    "figures_by_polity": {
+      "united_states_1900": 3,
+      "british_isles_1900": 3,
+      "empire_of_japan": 3,
+      "country_fra": 2,
+      "german_empire": 2,
+      "russian_empire": 2,
+      "austria_hungary": 2,
+      "kingdom_of_italy": 2,
+      "kingdom_of_belgium": 2,
+      "qing_empire": 2,
+      "mexican_republic": 2,
+      "argentina_1900": 2,
+      "brazil_1900": 2,
+      "south_african_republic": 2,
+      "kingdom_of_spain": 2,
+      "kingdom_of_portugal": 2,
+      "kingdom_of_denmark": 2,
+      "kingdom_of_romania": 2,
+      "kingdom_of_siam": 2,
+      "swiss_confederation": 2
+    },
+    "government_polities": 20,
+    "sovereign_polities": 19,
+    "json_figures": 40,
+    "embedded_figures": 3,
+    "total_figures": 43,
+    "enterprises": 8
+  },
+  "population_prerequisites": {
+    "haiti_1900": {
+      "source": "https://en.wikisource.org/wiki/Page:Statesman%27s_Year-Book_1899_American_Edition.djvu/1065",
+      "population_anchor": 960000,
+      "lower": 570000,
+      "upper": 1600000,
+      "method": "1887 estimate reported in 1899; no census; carry-forward anchor, not a 1900 enumeration",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    },
+    "dominican_republic_1900": {
+      "source": "https://en.wikisource.org/wiki/Page:Statesman%27s_Year-Book_1899_American_Edition.djvu/1340",
+      "population_anchor": 610000,
+      "lower": 500000,
+      "upper": 800000,
+      "method": "1888 official estimate; carry-forward anchor",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    },
+    "guatemala_1900": {
+      "source": "https://en.wikisource.org/wiki/Page:Statesman%27s_Year-Book_1899_American_Edition.djvu/1060",
+      "population_anchor": 1535632,
+      "lower": 1400000,
+      "upper": 1800000,
+      "method": "1897 estimate; carry-forward anchor",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    },
+    "honduras_1900": {
+      "source": "https://en.wikipedia.org/wiki/Demographics_of_Honduras",
+      "population_anchor": 398877,
+      "lower": 350000,
+      "upper": 550000,
+      "method": "1895 census; carry-forward anchor",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    },
+    "el_salvador_1900": {
+      "source": "https://en.wikisource.org/wiki/Page:Statesman%27s_Year-Book_1899_American_Edition.djvu/1335",
+      "population_anchor": 803534,
+      "lower": 650000,
+      "upper": 1000000,
+      "method": "1894 official estimate; carry-forward anchor",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    },
+    "nicaragua_1900": {
+      "source": "https://en.wikisource.org/wiki/Page:Statesman%27s_Year-Book_1899_American_Edition.djvu/1199",
+      "population_anchor": 420000,
+      "lower": 380000,
+      "upper": 550000,
+      "method": "1895 estimate including indigenous residents; carry-forward anchor",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    },
+    "costa_rica_1900": {
+      "source": "https://www.gutenberg.org/cache/epub/70725/pg70725-images.html",
+      "population_anchor": 288769,
+      "lower": 243205,
+      "upper": 340000,
+      "method": "1897 estimate in Niederlein, The Republic of Costa Rica (1898), p.52; carry-forward anchor",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    },
+    "ecuador_1900": {
+      "source": "https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Ecuador",
+      "population_anchor": 1500000,
+      "lower": 1200000,
+      "upper": 1900000,
+      "method": "1900 official estimate cited retrospectively; not a census",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    },
+    "principality_of_montenegro": {
+      "source": "https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Montenegro",
+      "population_anchor": 311564,
+      "lower": 160000,
+      "upper": 350000,
+      "method": "1900 official figure; contemporary estimates conflict; deliberately broad envelope",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    },
+    "sultanate_of_muscat_oman": {
+      "source": "https://www66.statcan.gc.ca/eng/1914/191401090078_p.%2078.pdf",
+      "population_anchor": 402600,
+      "lower": 250000,
+      "upper": 1500000,
+      "method": "Undated estimate printed in 1914 used as a low-confidence backcast; 1899 Year-Book p.847 gives a conflicting 1500000; not a 1900 census",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    },
+    "kingdom_of_bhutan": {
+      "source": "https://www66.statcan.gc.ca/eng/1914/191401090078_p.%2078.pdf",
+      "population_anchor": 250000,
+      "lower": 20000,
+      "upper": 400000,
+      "method": "Undated estimate printed in 1914 used as a low-confidence backcast; no reliable 1900 count; broad sensitivity envelope",
+      "nonpopulation_fields": "bootstrap calibration only; no additional historical claims"
+    }
+  },
+  "people_sources": {
+    "person:historical_victoria": "https://en.wikipedia.org/wiki/Queen_Victoria",
+    "person:historical_lansdowne": "https://en.wikipedia.org/wiki/Henry_Petty-Fitzmaurice,_5th_Marquess_of_Lansdowne",
+    "person:historical_george_goschen": "https://en.wikipedia.org/wiki/George_Goschen,_1st_Viscount_Goschen",
+    "person:historical_michael_hicks_beach": "https://en.wikipedia.org/wiki/Michael_Hicks_Beach,_1st_Earl_St_Aldwyn",
+    "person:historical_garnet_wolseley": "https://en.wikipedia.org/wiki/Garnet_Wolseley,_1st_Viscount_Wolseley",
+    "person:historical_redvers_buller": "https://en.wikipedia.org/wiki/Redvers_Buller",
+    "person:historical_elihu_root": "https://en.wikipedia.org/wiki/Elihu_Root",
+    "person:historical_john_davis_long": "https://en.wikipedia.org/wiki/John_Davis_Long",
+    "person:historical_ethan_hitchcock": "https://en.wikipedia.org/wiki/Ethan_A._Hitchcock_(politician)",
+    "person:historical_charles_emory_smith": "https://en.wikipedia.org/wiki/Charles_Emory_Smith",
+    "person:historical_john_griggs": "https://en.wikipedia.org/wiki/John_W._Griggs",
+    "person:historical_nelson_miles": "https://en.wikipedia.org/wiki/Nelson_A._Miles",
+    "person:historical_katsura_taro": "https://en.wikipedia.org/wiki/Katsura_Tar%C5%8D",
+    "person:historical_yamamoto_gonnohyoe": "https://en.wikipedia.org/wiki/Yamamoto_Gonnohy%C5%8De",
+    "person:historical_matsukata_masayoshi": "https://en.wikipedia.org/wiki/Matsukata_Masayoshi",
+    "person:historical_oyama_iwao": "https://en.wikipedia.org/wiki/%C5%8Cyama_Iwao",
+    "person:historical_ito_hirobumi": "https://en.wikipedia.org/wiki/It%C5%8D_Hirobumi",
+    "person:historical_theophile_delcasse": "https://en.wikipedia.org/wiki/Th%C3%A9ophile_Delcass%C3%A9",
+    "person:historical_gaston_galliffet": "https://en.wikipedia.org/wiki/Gaston,_Marquis_de_Galliffet",
+    "person:historical_jean_lanessan": "https://en.wikipedia.org/wiki/Jean_Marie_Antoine_de_Lanessan",
+    "person:historical_joseph_caillaux": "https://en.wikipedia.org/wiki/Joseph_Caillaux",
+    "person:historical_edouard_laferriere": "https://en.wikipedia.org/wiki/%C3%89douard_Laferri%C3%A8re",
+    "person:historical_alfred_waldersee": "https://en.wikipedia.org/wiki/Alfred_von_Waldersee",
+    "person:historical_wilhelm_hahnke": "https://en.wikipedia.org/wiki/Wilhelm_von_Hahnke",
+    "person:historical_alfred_tirpitz": "https://en.wikipedia.org/wiki/Alfred_von_Tirpitz",
+    "person:historical_bernhard_bulow": "https://en.wikipedia.org/wiki/Bernhard_von_B%C3%BClow",
+    "person:historical_johannes_miquel": "https://en.wikipedia.org/wiki/Johannes_von_Miquel",
+    "person:historical_alfred_schlieffen": "https://en.wikipedia.org/wiki/Alfred_von_Schlieffen",
+    "person:historical_alexei_kuropatkin": "https://en.wikipedia.org/wiki/Aleksey_Kuropatkin",
+    "person:historical_nikolay_bogolepov": "https://en.wikipedia.org/wiki/Nikolay_Bogolepov",
+    "person:historical_dmitry_sipyagin": "https://en.wikipedia.org/wiki/Dmitry_Sipyagin",
+    "person:historical_konstantin_pobedonostsev": "https://en.wikipedia.org/wiki/Konstantin_Pobedonostsev",
+    "person:historical_heinrich_wittek": "https://en.wikipedia.org/wiki/Heinrich_Ritter_von_Wittek",
+    "person:historical_kalman_szell": "https://en.wikipedia.org/wiki/K%C3%A1lm%C3%A1n_Sz%C3%A9ll",
+    "person:historical_benjamin_kallay": "https://en.wikipedia.org/wiki/B%C3%A9ni_K%C3%A1llay",
+    "person:historical_giuseppe_saracco": "https://en.wikipedia.org/wiki/Giuseppe_Saracco",
+    "person:historical_emilio_visconti_venosta": "https://en.wikipedia.org/wiki/Emilio_Visconti_Venosta",
+    "person:historical_giovanni_bettolo": "https://en.wikipedia.org/wiki/Giovanni_Bettolo",
+    "person:historical_paul_favereau": "https://en.wikipedia.org/wiki/Paul_de_Favereau",
+    "person:historical_jules_van_den_heuvel": "https://en.wikipedia.org/wiki/Jules_Van_den_Heuvel",
+    "person:historical_li_hongzhang": "https://en.wikipedia.org/wiki/Li_Hongzhang",
+    "person:historical_zhang_zhidong": "https://en.wikipedia.org/wiki/Zhang_Zhidong",
+    "person:historical_yuan_shikai": "https://en.wikipedia.org/wiki/Yuan_Shikai",
+    "person:historical_ronglu": "https://en.wikipedia.org/wiki/Ronglu",
+    "person:historical_yikuang": "https://en.wikipedia.org/wiki/Yikuang",
+    "person:historical_ignacio_mariscal": "https://en.wikipedia.org/wiki/Ignacio_Mariscal",
+    "person:historical_felipe_berriozabal": "https://en.wikipedia.org/wiki/Felipe_Berrioz%C3%A1bal",
+    "person:historical_luis_maria_campos": "https://en.wikipedia.org/wiki/Luis_Mar%C3%ADa_Campos",
+    "person:historical_joaquim_murtinho": "https://en.wikipedia.org/wiki/Joaquim_Murtinho",
+    "person:historical_piet_joubert": "https://en.wikipedia.org/wiki/Piet_Joubert",
+    "person:historical_jan_smuts": "https://en.wikipedia.org/wiki/Jan_Smuts",
+    "person:historical_alfonso_xiii": "https://en.wikipedia.org/wiki/Alfonso_XIII",
+    "person:historical_eduardo_dato": "https://en.wikipedia.org/wiki/Eduardo_Dato",
+    "person:historical_jose_maria_alpoim": "https://en.wikipedia.org/wiki/Jos%C3%A9_Maria_de_Alpoim",
+    "person:historical_hans_nicolai_hansen": "https://en.wikipedia.org/wiki/Hans_Nicolai_Hansen",
+    "person:historical_take_ionescu": "https://en.wikipedia.org/wiki/Take_Ionescu",
+    "person:historical_devawongse": "https://en.wikipedia.org/wiki/Devawongse_Varoprakar",
+    "person:historical_ernst_brenner": "https://en.wikipedia.org/wiki/Ernst_Brenner",
+    "person:historical_eduard_muller": "https://en.wikipedia.org/wiki/Eduard_M%C3%BCller_(Swiss_politician)",
+    "person:historical_joseph_zemp": "https://en.wikipedia.org/wiki/Josef_Zemp",
+    "person:historical_tiresias_simon_sam": "https://en.wikipedia.org/wiki/Tir%C3%A9sias_Simon_Sam",
+    "person:historical_juan_isidro_jimenes": "https://en.wikipedia.org/wiki/Juan_Isidro_Jimenes_Pereyra",
+    "person:historical_horacio_vasquez": "https://en.wikipedia.org/wiki/Horacio_V%C3%A1squez",
+    "person:historical_manuel_estrada_cabrera": "https://en.wikipedia.org/wiki/Manuel_Estrada_Cabrera",
+    "person:historical_terencio_sierra": "https://en.wikipedia.org/wiki/Terencio_Sierra",
+    "person:historical_tomas_regalado": "https://www.encyclopedia.com/humanities/encyclopedias-almanacs-transcripts-and-maps/regalado-tomas-1861-1906",
+    "person:historical_jose_santos_zelaya": "https://en.wikipedia.org/wiki/Jos%C3%A9_Santos_Zelaya",
+    "person:historical_rafael_iglesias": "https://en.wikipedia.org/wiki/Rafael_Yglesias_Castro",
+    "person:historical_manuel_sanclemente": "https://en.wikipedia.org/wiki/Manuel_Antonio_Sanclemente",
+    "person:historical_jose_marroquin": "https://en.wikipedia.org/wiki/Jos%C3%A9_Manuel_Marroqu%C3%ADn",
+    "person:historical_cipriano_castro": "https://en.wikipedia.org/wiki/Cipriano_Castro",
+    "person:historical_juan_vicente_gomez": "https://en.wikipedia.org/wiki/Juan_Vicente_G%C3%B3mez",
+    "person:historical_eloy_alfaro": "https://en.wikipedia.org/wiki/Eloy_Alfaro",
+    "person:historical_eduardo_lopez_romana": "https://en.wikipedia.org/wiki/Eduardo_L%C3%B3pez_de_Roma%C3%B1a",
+    "person:historical_jose_manuel_pando": "https://en.wikipedia.org/wiki/Jos%C3%A9_Manuel_Pando",
+    "person:historical_emilio_aceval": "https://en.wikipedia.org/wiki/Emilio_Aceval",
+    "person:historical_hector_carvallo": "https://en.wikipedia.org/wiki/H%C3%A9ctor_Carvallo",
+    "person:historical_federico_errazuriz": "https://en.wikipedia.org/wiki/Federico_Err%C3%A1zuriz_Echaurren",
+    "person:historical_jorge_montt": "https://en.wikipedia.org/wiki/Jorge_Montt",
+    "person:historical_juan_lindolfo_cuestas": "https://en.wikipedia.org/wiki/Juan_Lindolfo_Cuestas",
+    "person:historical_jose_batlle": "https://en.wikipedia.org/wiki/Jos%C3%A9_Batlle_y_Ord%C3%B3%C3%B1ez",
+    "person:historical_wilhelmina": "https://en.wikipedia.org/wiki/Wilhelmina_of_the_Netherlands",
+    "person:historical_nicolaas_pierson": "https://en.wikipedia.org/wiki/Nicolaas_Pierson",
+    "person:historical_willem_beaufort": "https://en.wikipedia.org/wiki/Willem_Hendrik_de_Beaufort",
+    "person:historical_adolphe_luxembourg": "https://en.wikipedia.org/wiki/Adolphe,_Grand_Duke_of_Luxembourg",
+    "person:historical_paul_eyschen": "https://en.wikipedia.org/wiki/Paul_Eyschen",
+    "person:historical_alexander_obrenovic": "https://en.wikipedia.org/wiki/Alexander_I_of_Serbia",
+    "person:historical_vladan_djordjevic": "https://en.wikipedia.org/wiki/Vladan_%C4%90or%C4%91evi%C4%87",
+    "person:historical_nikola_montenegro": "https://en.wikipedia.org/wiki/Nicholas_I_of_Montenegro",
+    "person:historical_bozo_petrovic": "https://en.wikipedia.org/wiki/Bo%C5%BEo_Petrovi%C4%87-Njego%C5%A1",
+    "person:historical_george_greece": "https://en.wikipedia.org/wiki/George_I_of_Greece",
+    "person:historical_georgios_theotokis": "https://en.wikipedia.org/wiki/Georgios_Theotokis",
+    "person:historical_ferdinand_bulgaria": "https://en.wikipedia.org/wiki/Ferdinand_I_of_Bulgaria",
+    "person:historical_todor_ivanchov": "https://en.wikipedia.org/wiki/Todor_Ivanchov",
+    "person:historical_oscar_ii": "https://en.wikipedia.org/wiki/Oscar_II",
+    "person:historical_erik_bostrom": "https://en.wikipedia.org/wiki/Erik_Gustaf_Bostr%C3%B6m",
+    "person:historical_johannes_steen": "https://en.wikipedia.org/wiki/Johannes_Steen",
+    "person:historical_william_coleman": "https://en.wikipedia.org/wiki/William_D._Coleman_(politician)",
+    "person:historical_garretson_gibson": "https://en.wikipedia.org/wiki/Garretson_W._Gibson",
+    "person:historical_theophile_wahis": "https://en.wikipedia.org/wiki/Th%C3%A9ophile_Wahis",
+    "person:historical_hamoud_zanzibar": "https://en.wikipedia.org/wiki/Hamoud_bin_Mohammed_of_Zanzibar",
+    "person:historical_lloyd_mathews": "https://en.wikipedia.org/wiki/Lloyd_Mathews",
+    "person:historical_menelik_ii": "https://en.wikipedia.org/wiki/Menelik_II",
+    "person:historical_taytu_betul": "https://en.wikipedia.org/wiki/Taytu_Betul",
+    "person:historical_ras_makonnen": "https://en.wikipedia.org/wiki/Makonnen_Wolde_Mikael",
+    "person:historical_abdelaziz_morocco": "https://en.wikipedia.org/wiki/Abdelaziz_of_Morocco",
+    "person:historical_mozaffar_shah": "https://en.wikipedia.org/wiki/Mozaffar_ad-Din_Shah_Qajar",
+    "person:historical_abdulhamid_ii": "https://en.wikipedia.org/wiki/Abdul_Hamid_II",
+    "person:historical_halil_rifat_pasha": "https://en.wikipedia.org/wiki/Halil_Rifat_Pasha",
+    "person:historical_ahmed_tevfik_pasha": "https://en.wikipedia.org/wiki/Ahmet_Tevfik_Pasha",
+    "person:historical_faisal_oman": "https://en.wikipedia.org/wiki/Faisal_bin_Turki,_Sultan_of_Muscat_and_Oman",
+    "person:historical_abdur_rahman_khan": "https://en.wikipedia.org/wiki/Abdur_Rahman_Khan",
+    "person:historical_gojong": "https://en.wikipedia.org/wiki/Gojong_of_Korea",
+    "person:historical_ugyen_wangchuck": "https://en.wikipedia.org/wiki/Ugyen_Wangchuck",
+    "person:historical_prithvi_nepal": "https://en.wikipedia.org/wiki/Prithvi_Bir_Bikram_Shah",
+    "person:historical_bir_shumsher": "https://en.wikipedia.org/wiki/Bir_Shumsher_Jung_Bahadur_Rana",
+    "person:historical_john_hay": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_lyman_gage": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_arthur_balfour": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_joseph_chamberlain": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_meiji": "https://www.kantei.go.jp/jp/rekidainaikaku/009.html",
+    "person:historical_aoki_shuzo": "https://www.kantei.go.jp/jp/rekidainaikaku/009.html",
+    "person:historical_emile_loubet": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_waldeck_rousseau": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_wilhelm_ii": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_hohenlohe_schillingsfurst": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_nicholas_ii": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_sergei_witte": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_franz_joseph_i": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_agenor_goluchowski": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_umberto_i": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_luigi_pelloux": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_leopold_ii": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_paul_de_smet_de_naeyer": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_guangxu": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_cixi": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_porfirio_diaz": "https://www.apartados.hacienda.gob.mx/galeria_secretarios/html2/dos.html",
+    "person:historical_jose_limantour": "https://www.apartados.hacienda.gob.mx/galeria_secretarios/html2/dos.html",
+    "person:historical_julio_argentino_roca": "https://www.casarosada.gob.ar/nuestro-pais/presidentes/93-nuestro-pais/presidentes/47113-julio-argentino-roca-1898-1904",
+    "person:historical_norberto_quirno_costa": "https://www.casarosada.gob.ar/nuestro-pais/presidentes/93-nuestro-pais/presidentes/47113-julio-argentino-roca-1898-1904",
+    "person:historical_campos_sales": "https://www25.senado.leg.br/web/senadores/senador/-/perfil/1660",
+    "person:historical_rosa_e_silva": "https://www25.senado.leg.br/web/senadores/senador/-/perfil/1660",
+    "person:historical_paul_kruger": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_francis_william_reitz": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_maria_cristina": "https://www.boe.es/gazeta/dias/1900/01/18/pdfs/GMD-1900-18.pdf",
+    "person:historical_francisco_silvela": "https://www.boe.es/gazeta/dias/1900/01/18/pdfs/GMD-1900-18.pdf",
+    "person:historical_carlos_i": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_jose_luciano_de_castro": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_christian_ix": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_hugo_horring": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_carol_i": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_gheorghe_cantacuzino": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_chulalongkorn": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_damrong_rajanubhab": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_walter_hauser": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_adolf_deucher": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_salisbury": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+    "person:historical_yamagata_aritomo": "https://www.kantei.go.jp/jp/rekidainaikaku/009.html",
+    "person:historical_william_mckinley": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC"
+  },
+  "polities": {
+    "united_states_1900": {
+      "name": "美利坚合众国",
+      "continent": "北美洲",
+      "status": "sovereign"
+    },
+    "british_isles_1900": {
+      "name": "大不列颠及爱尔兰联合王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "empire_of_japan": {
+      "name": "大日本帝国",
+      "continent": "亚洲",
+      "status": "sovereign"
+    },
+    "country_fra": {
+      "name": "法兰西第三共和国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "german_empire": {
+      "name": "德意志帝国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "russian_empire": {
+      "name": "俄罗斯帝国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "austria_hungary": {
+      "name": "奥匈帝国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_italy": {
+      "name": "意大利王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_belgium": {
+      "name": "比利时王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "qing_empire": {
+      "name": "大清帝国",
+      "continent": "亚洲",
+      "status": "sovereign"
+    },
+    "mexican_republic": {
+      "name": "墨西哥合众国",
+      "continent": "北美洲",
+      "status": "sovereign"
+    },
+    "argentina_1900": {
+      "name": "阿根廷共和国",
+      "continent": "南美洲",
+      "status": "sovereign"
+    },
+    "brazil_1900": {
+      "name": "巴西合众国",
+      "continent": "南美洲",
+      "status": "sovereign"
+    },
+    "south_african_republic": {
+      "name": "南非共和国",
+      "continent": "非洲",
+      "status": "contested"
+    },
+    "kingdom_of_spain": {
+      "name": "西班牙王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_portugal": {
+      "name": "葡萄牙王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_denmark": {
+      "name": "丹麦王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_romania": {
+      "name": "罗马尼亚王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_siam": {
+      "name": "暹罗王国",
+      "continent": "亚洲",
+      "status": "sovereign"
+    },
+    "swiss_confederation": {
+      "name": "瑞士联邦",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "haiti_1900": {
+      "name": "海地共和国",
+      "continent": "北美洲",
+      "status": "sovereign"
+    },
+    "dominican_republic_1900": {
+      "name": "多米尼加共和国",
+      "continent": "北美洲",
+      "status": "sovereign"
+    },
+    "guatemala_1900": {
+      "name": "危地马拉共和国",
+      "continent": "北美洲",
+      "status": "sovereign"
+    },
+    "honduras_1900": {
+      "name": "洪都拉斯共和国",
+      "continent": "北美洲",
+      "status": "sovereign"
+    },
+    "el_salvador_1900": {
+      "name": "萨尔瓦多共和国",
+      "continent": "北美洲",
+      "status": "sovereign"
+    },
+    "nicaragua_1900": {
+      "name": "尼加拉瓜共和国",
+      "continent": "北美洲",
+      "status": "sovereign"
+    },
+    "costa_rica_1900": {
+      "name": "哥斯达黎加共和国",
+      "continent": "北美洲",
+      "status": "sovereign"
+    },
+    "republic_of_colombia_1900": {
+      "name": "哥伦比亚共和国",
+      "continent": "南美洲",
+      "status": "sovereign"
+    },
+    "venezuela_1900": {
+      "name": "委内瑞拉合众国",
+      "continent": "南美洲",
+      "status": "sovereign"
+    },
+    "ecuador_1900": {
+      "name": "厄瓜多尔共和国",
+      "continent": "南美洲",
+      "status": "sovereign"
+    },
+    "peru_1900": {
+      "name": "秘鲁共和国",
+      "continent": "南美洲",
+      "status": "sovereign"
+    },
+    "bolivia_1900": {
+      "name": "玻利维亚共和国",
+      "continent": "南美洲",
+      "status": "sovereign"
+    },
+    "paraguay_1900": {
+      "name": "巴拉圭共和国",
+      "continent": "南美洲",
+      "status": "sovereign"
+    },
+    "chile_1900": {
+      "name": "智利共和国",
+      "continent": "南美洲",
+      "status": "sovereign"
+    },
+    "uruguay_1900": {
+      "name": "乌拉圭东岸共和国",
+      "continent": "南美洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_netherlands": {
+      "name": "尼德兰王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "grand_duchy_of_luxembourg": {
+      "name": "卢森堡大公国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_serbia": {
+      "name": "塞尔维亚王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "principality_of_montenegro": {
+      "name": "黑山公国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_greece": {
+      "name": "希腊王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "principality_of_bulgaria": {
+      "name": "保加利亚公国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "sweden_norway_union": {
+      "name": "瑞典—挪威联合王国",
+      "continent": "欧洲",
+      "status": "sovereign"
+    },
+    "republic_of_liberia": {
+      "name": "利比里亚共和国",
+      "continent": "非洲",
+      "status": "sovereign"
+    },
+    "congo_free_state": {
+      "name": "刚果自由邦",
+      "continent": "非洲",
+      "status": "sovereign"
+    },
+    "sultanate_of_zanzibar": {
+      "name": "桑给巴尔苏丹国",
+      "continent": "非洲",
+      "status": "sovereign"
+    },
+    "ethiopian_empire": {
+      "name": "埃塞俄比亚帝国",
+      "continent": "非洲",
+      "status": "sovereign"
+    },
+    "moroccan_sultanate": {
+      "name": "摩洛哥苏丹国",
+      "continent": "非洲",
+      "status": "sovereign"
+    },
+    "persia_qajar": {
+      "name": "卡扎尔波斯",
+      "continent": "亚洲",
+      "status": "sovereign"
+    },
+    "ottoman_empire": {
+      "name": "奥斯曼帝国",
+      "continent": "亚洲",
+      "status": "sovereign"
+    },
+    "sultanate_of_muscat_oman": {
+      "name": "马斯喀特和阿曼苏丹国",
+      "continent": "亚洲",
+      "status": "sovereign"
+    },
+    "emirate_of_afghanistan": {
+      "name": "阿富汗酋长国",
+      "continent": "亚洲",
+      "status": "sovereign"
+    },
+    "korean_empire": {
+      "name": "大韩帝国",
+      "continent": "亚洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_bhutan": {
+      "name": "不丹王国",
+      "continent": "亚洲",
+      "status": "sovereign"
+    },
+    "kingdom_of_nepal": {
+      "name": "尼泊尔王国",
+      "continent": "亚洲",
+      "status": "sovereign"
+    }
+  },
+  "sites": {
+    "fried_krupp": {
+      "continent": "欧洲",
+      "sector": "矿冶",
+      "lon": 6.99,
+      "lat": 51.46,
+      "operating_by_year": 1899,
+      "source": "https://www.thyssenkrupp.com/en/company/history/krupp-and-thyssen-history/krupp-corporate-history",
+      "coordinate_basis": "approximate operating city; map audit only",
+      "baseline": true
+    },
+    "carnegie_steel": {
+      "continent": "北美洲",
+      "sector": "矿冶",
+      "lon": -79.91,
+      "lat": 40.41,
+      "operating_by_year": 1899,
+      "source": "https://tile.loc.gov/storage-services/master/pnp/habshaer/pa/pa2200/pa2223/data/pa2223data.pdf",
+      "coordinate_basis": "approximate operating city; map audit only",
+      "baseline": true
+    },
+    "standard_oil_nj": {
+      "continent": "北美洲",
+      "sector": "矿冶",
+      "lon": -74.11,
+      "lat": 40.67,
+      "operating_by_year": 1899,
+      "source": "https://www.bayonnenj.org/pages/history-of-bayonne",
+      "coordinate_basis": "approximate operating city; map audit only",
+      "baseline": true
+    },
+    "mitsubishi_goshi": {
+      "continent": "亚洲",
+      "sector": "矿冶",
+      "lon": 135.5,
+      "lat": 34.69,
+      "operating_by_year": 1899,
+      "source": "https://www.meri.or.jp/en/the-mitsubishi-archives.html",
+      "coordinate_basis": "approximate operating city; map audit only",
+      "baseline": true
+    },
+    "vickers_sons_maxim": {
+      "continent": "欧洲",
+      "sector": "矿冶",
+      "lon": -1.47,
+      "lat": 53.38,
+      "operating_by_year": 1899,
+      "source": "https://www.sheffield.gov.uk/sites/default/files/docs/libraries-and-archives/archives-and-local-studies/collections/Iron%20and%20Steel%20Company%20Records.pdf.pdf",
+      "coordinate_basis": "approximate operating city; map audit only",
+      "baseline": true
+    },
+    "schneider_cie": {
+      "continent": "欧洲",
+      "sector": "矿冶",
+      "lon": 4.42,
+      "lat": 46.81,
+      "operating_by_year": 1899,
+      "source": "https://www.archivesnationales.culture.gouv.fr/camt/fr/egf/donnees_efg/1998_004/1998_004_INV.pdf",
+      "coordinate_basis": "approximate operating city; map audit only",
+      "baseline": true
+    },
+    "hanyang_iron_works": {
+      "continent": "亚洲",
+      "sector": "矿冶",
+      "lon": 114.27,
+      "lat": 30.55,
+      "operating_by_year": 1899,
+      "source": "https://wlt.hubei.gov.cn/bmdt/mtjj/202208/t20220823_4276216.shtml",
+      "coordinate_basis": "approximate operating city; map audit only",
+      "baseline": true
+    },
+    "suez_canal_company": {
+      "continent": "非洲",
+      "sector": "航运",
+      "lon": 32.3,
+      "lat": 31.26,
+      "operating_by_year": 1899,
+      "source": "https://www.suezcanal.gov.eg/English/About/SuezCanal/Pages/CanalHistory.aspx",
+      "coordinate_basis": "approximate operating city; map audit only",
+      "baseline": true
+    },
+    "thyssen_deutscher_kaiser": {
+      "continent": "欧洲",
+      "sector": "矿冶",
+      "lon": 6.77,
+      "lat": 51.5,
+      "operating_by_year": 1899,
+      "source": "https://www.thyssenkrupp-steel.com/en/company/history/chronology/chronology.html",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "dillinger_hutte": {
+      "continent": "欧洲",
+      "sector": "矿冶",
+      "lon": 6.74,
+      "lat": 49.35,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Dillinger_H%C3%BCtte",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "hoesch": {
+      "continent": "欧洲",
+      "sector": "矿冶",
+      "lon": 7.49,
+      "lat": 51.53,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Hoesch_AG",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "rheinmetall": {
+      "continent": "欧洲",
+      "sector": "军工",
+      "lon": 6.79,
+      "lat": 51.25,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Rheinmetall",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "mauser": {
+      "continent": "欧洲",
+      "sector": "军工",
+      "lon": 8.58,
+      "lat": 48.29,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Mauser",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "basf": {
+      "continent": "欧洲",
+      "sector": "化工与机械",
+      "lon": 8.44,
+      "lat": 49.5,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/BASF",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "bayer": {
+      "continent": "欧洲",
+      "sector": "化工与机械",
+      "lon": 6.99,
+      "lat": 51.02,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Bayer",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "siemens_halske": {
+      "continent": "欧洲",
+      "sector": "化工与机械",
+      "lon": 13.27,
+      "lat": 52.53,
+      "operating_by_year": 1899,
+      "source": "https://press.siemens.com/global/en/feature/siemens-celebrating-200th-birthday-companys-founder",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "henschel": {
+      "continent": "欧洲",
+      "sector": "铁路",
+      "lon": 9.48,
+      "lat": 51.33,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Henschel_%26_Son",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "borsig": {
+      "continent": "欧洲",
+      "sector": "铁路",
+      "lon": 13.28,
+      "lat": 52.58,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Borsig",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "armstrong_whitworth": {
+      "continent": "欧洲",
+      "sector": "军工",
+      "lon": -1.64,
+      "lat": 54.97,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Armstrong_Whitworth",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "great_western_railway": {
+      "continent": "欧洲",
+      "sector": "铁路",
+      "lon": -1.79,
+      "lat": 51.56,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Swindon_Works",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "midland_railway": {
+      "continent": "欧洲",
+      "sector": "铁路",
+      "lon": -1.46,
+      "lat": 52.91,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Derby_Works",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "cunard": {
+      "continent": "欧洲",
+      "sector": "航运",
+      "lon": -3.0,
+      "lat": 53.41,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Cunard_Line",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "p_and_o": {
+      "continent": "欧洲",
+      "sector": "航运",
+      "lon": -0.08,
+      "lat": 51.51,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/P%26O",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "horrockses": {
+      "continent": "欧洲",
+      "sector": "纺织",
+      "lon": -2.7,
+      "lat": 53.76,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Horrockses",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "salts": {
+      "continent": "欧洲",
+      "sector": "纺织",
+      "lon": -1.79,
+      "lat": 53.84,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Salts_Mill",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "lever_brothers": {
+      "continent": "欧洲",
+      "sector": "化工与机械",
+      "lon": -2.99,
+      "lat": 53.35,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Port_Sunlight",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "saint_gobain": {
+      "continent": "欧洲",
+      "sector": "化工与机械",
+      "lon": 3.38,
+      "lat": 49.6,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Saint-Gobain",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "fives_lille": {
+      "continent": "欧洲",
+      "sector": "铁路",
+      "lon": 3.09,
+      "lat": 50.63,
+      "operating_by_year": 1899,
+      "source": "https://archives-nationales-travail.culture.gouv.fr/Decouvrir/Dossiers-du-mois/Des-hommes-des-trains-une-histoire-d-invention-et-de-construction",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "hotchkiss": {
+      "continent": "欧洲",
+      "sector": "军工",
+      "lon": 2.36,
+      "lat": 48.94,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Hotchkiss_et_Cie",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "skoda": {
+      "continent": "欧洲",
+      "sector": "军工",
+      "lon": 13.36,
+      "lat": 49.74,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/%C5%A0koda_Works",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "steyr_arms": {
+      "continent": "欧洲",
+      "sector": "军工",
+      "lon": 14.42,
+      "lat": 48.04,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Steyr_Arms",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "bofors": {
+      "continent": "欧洲",
+      "sector": "军工",
+      "lon": 14.55,
+      "lat": 59.33,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Bofors",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "sulzer": {
+      "continent": "欧洲",
+      "sector": "化工与机械",
+      "lon": 8.72,
+      "lat": 47.5,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Sulzer_(manufacturer)",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "branobel": {
+      "continent": "亚洲",
+      "sector": "矿冶",
+      "lon": 49.89,
+      "lat": 40.38,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Branobel",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "putilov": {
+      "continent": "欧洲",
+      "sector": "矿冶",
+      "lon": 30.25,
+      "lat": 59.88,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Kirov_Plant",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "tula_arms": {
+      "continent": "欧洲",
+      "sector": "军工",
+      "lon": 37.62,
+      "lat": 54.2,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Tula_Arms_Plant",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "jiangnan_arsenal": {
+      "continent": "亚洲",
+      "sector": "军工",
+      "lon": 121.49,
+      "lat": 31.2,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Jiangnan_Arsenal",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "foochoo_arsenal": {
+      "continent": "亚洲",
+      "sector": "化工与机械",
+      "lon": 119.45,
+      "lat": 25.99,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Foochow_Arsenal",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "sumitomo_besshi": {
+      "continent": "亚洲",
+      "sector": "矿冶",
+      "lon": 133.28,
+      "lat": 33.97,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Besshi_copper_mine",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "kawasaki_dockyard": {
+      "continent": "亚洲",
+      "sector": "化工与机械",
+      "lon": 135.18,
+      "lat": 34.67,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Kawasaki_Heavy_Industries",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "ishikawajima": {
+      "continent": "亚洲",
+      "sector": "化工与机械",
+      "lon": 139.78,
+      "lat": 35.67,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/IHI_Corporation",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "tata_empress_mills": {
+      "continent": "亚洲",
+      "sector": "纺织",
+      "lon": 79.1,
+      "lat": 21.15,
+      "operating_by_year": 1899,
+      "source": "https://www.tata.com/newsroom/heritage/jamsetji-empress-mills-nagpur",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "bombay_dyeing": {
+      "continent": "亚洲",
+      "sector": "纺织",
+      "lon": 72.83,
+      "lat": 19.01,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Bombay_Dyeing",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "china_merchants": {
+      "continent": "亚洲",
+      "sector": "航运",
+      "lon": 121.49,
+      "lat": 31.24,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/China_Merchants_Group",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "nippon_yusen": {
+      "continent": "亚洲",
+      "sector": "航运",
+      "lon": 139.77,
+      "lat": 35.68,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Nippon_Yusen",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "bethlehem_steel": {
+      "continent": "北美洲",
+      "sector": "矿冶",
+      "lon": -75.37,
+      "lat": 40.61,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Bethlehem_Steel",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "baldwin_locomotive": {
+      "continent": "北美洲",
+      "sector": "铁路",
+      "lon": -75.16,
+      "lat": 39.97,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Baldwin_Locomotive_Works",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "pullman": {
+      "continent": "北美洲",
+      "sector": "铁路",
+      "lon": -87.61,
+      "lat": 41.69,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Pullman_Company",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "remington_arms": {
+      "continent": "北美洲",
+      "sector": "军工",
+      "lon": -75.04,
+      "lat": 43.02,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Remington_Arms",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "colt": {
+      "continent": "北美洲",
+      "sector": "军工",
+      "lon": -72.67,
+      "lat": 41.76,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Colt%27s_Manufacturing_Company",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "winchester": {
+      "continent": "北美洲",
+      "sector": "军工",
+      "lon": -72.92,
+      "lat": 41.32,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Winchester_Repeating_Arms_Company",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "amoskeag": {
+      "continent": "北美洲",
+      "sector": "纺织",
+      "lon": -71.47,
+      "lat": 42.99,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Amoskeag_Manufacturing_Company",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "canadian_pacific": {
+      "continent": "北美洲",
+      "sector": "铁路",
+      "lon": -73.56,
+      "lat": 45.5,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Canadian_Pacific_Railway",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "ogilvie": {
+      "continent": "北美洲",
+      "sector": "农产加工",
+      "lon": -73.55,
+      "lat": 45.5,
+      "operating_by_year": 1899,
+      "source": "https://archives.lib.umanitoba.ca/collections/complete_holdings/ead/html/Ogilvie.shtml",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "buenos_aires_great_southern": {
+      "continent": "南美洲",
+      "sector": "铁路",
+      "lon": -58.38,
+      "lat": -34.63,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Buenos_Aires_Great_Southern_Railway",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "central_argentine": {
+      "continent": "南美洲",
+      "sector": "铁路",
+      "lon": -60.64,
+      "lat": -32.94,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Central_Argentine_Railway",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "bangu": {
+      "continent": "南美洲",
+      "sector": "纺织",
+      "lon": -43.47,
+      "lat": -22.87,
+      "operating_by_year": 1899,
+      "source": "https://pt.wikipedia.org/wiki/F%C3%A1brica_de_Tecidos_Bangu",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "chilean_state_railways": {
+      "continent": "南美洲",
+      "sector": "铁路",
+      "lon": -70.68,
+      "lat": -33.45,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Empresa_de_los_Ferrocarriles_del_Estado",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "peruvian_corporation": {
+      "continent": "南美洲",
+      "sector": "铁路",
+      "lon": -77.14,
+      "lat": -12.05,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Peruvian_Corporation",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "union_steamship_nz": {
+      "continent": "大洋洲",
+      "sector": "航运",
+      "lon": 170.5,
+      "lat": -45.88,
+      "operating_by_year": 1899,
+      "source": "https://nzhistory.govt.nz/media/photo/former-union-steam-ship-company-headquarters",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "kaiapoi_woollen": {
+      "continent": "大洋洲",
+      "sector": "纺织",
+      "lon": 172.66,
+      "lat": -43.38,
+      "operating_by_year": 1899,
+      "source": "https://landmarks.waimakariri.govt.nz/kaiapoi-heritage",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "mosgiel_woollen": {
+      "continent": "大洋洲",
+      "sector": "纺织",
+      "lon": 170.35,
+      "lat": -45.88,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Mosgiel_Woollen_Mill",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "northern_steamship_nz": {
+      "continent": "大洋洲",
+      "sector": "航运",
+      "lon": 174.77,
+      "lat": -36.85,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Northern_Steamship_Company",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "nz_refrigerating": {
+      "continent": "大洋洲",
+      "sector": "农产加工",
+      "lon": 170.44,
+      "lat": -45.9,
+      "operating_by_year": 1899,
+      "source": "https://teara.govt.nz/mi/1966/lamb-and-mutton-production",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "egyptian_state_railways": {
+      "continent": "非洲",
+      "sector": "铁路",
+      "lon": 31.25,
+      "lat": 30.06,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Egyptian_National_Railways",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    },
+    "congo_railway_company": {
+      "continent": "非洲",
+      "sector": "铁路",
+      "lon": 13.45,
+      "lat": -5.82,
+      "operating_by_year": 1899,
+      "source": "https://en.wikipedia.org/wiki/Matadi%E2%80%93Kinshasa_Railway",
+      "coordinate_basis": "approximate operating city; district may use explicitly registered fallback",
+      "baseline": false
+    }
+  }
+}
