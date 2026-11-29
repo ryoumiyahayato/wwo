@@ -3,6 +3,7 @@
 pub mod dynamics;
 pub mod drawing;
 pub mod tuning;
+pub mod meeting;
 #[cfg(test)]
 mod tests;
 
@@ -36,6 +37,17 @@ impl ChipSensitivity {
     pub(crate) fn accepts(self, terms: impl IntoIterator<Item = (ChipKind, f64)>, threshold: f64) -> bool {
         let value: f64 = terms.into_iter().map(|(kind, weight)| self.multiplier(kind) * weight).sum();
         threshold.is_finite() && threshold > 0. && value.is_finite() && value >= threshold
+    }
+}
+
+impl ChipKind {
+    pub const ALL: [Self; 4] = [Self::Material, Self::PowerPromissory, Self::IdeologyResonance, Self::LeverageThreat];
+
+    pub fn index(self) -> usize {
+        match self {
+            Self::Material => 0, Self::PowerPromissory => 1,
+            Self::IdeologyResonance => 2, Self::LeverageThreat => 3,
+        }
     }
 }
 
@@ -161,6 +173,21 @@ impl Balance {
         self.depart(id, Some(destination))
     }
 
+    /// Re-target the release already in flight when the player changes the same condition again.
+    /// Keeps the visible chip, its release progress and the pan reservation together.
+    fn edit_placement(&mut self,id:ChipId,to:Option<Pan>) -> Result<(),BalanceError> {
+        let index=self.entries.iter().position(|e|e.id==id).ok_or(BalanceError::MissingChip)?;
+        let e=&self.entries[index];
+        if let Some(exit)=&e.departure {
+            if let Some(pan)=to {
+                if pan!=e.pan && Some(pan)!=exit.destination { self.room(pan,e.chip.weight)?; }
+            }
+            self.entries[index].departure.as_mut().unwrap().destination=to;
+            return Ok(());
+        }
+        match to { Some(pan)=>self.transfer(id,pan), None=>self.remove(id) }
+    }
+
     fn depart(&mut self, id: ChipId, destination: Option<Pan>) -> Result<(), BalanceError> {
         let e = self.entries.iter_mut().find(|e| e.id == id).ok_or(BalanceError::MissingChip)?;
         if e.departure.is_some() { return Err(BalanceError::Busy); }
@@ -186,7 +213,7 @@ impl Balance {
                 if exit.age >= RELEASE_SECONDS {
                     if let Some(pan) = exit.destination {
                         let remaining = exit.age - RELEASE_SECONDS;
-                        let slot = self.free_slot(pan);
+                        let slot = if self.entries[i].pan == pan { self.entries[i].slot } else { self.free_slot(pan) };
                         let e = &mut self.entries[i];
                         e.pan = pan; e.slot = slot; e.age = remaining; e.departure = None;
                     } else { self.entries.remove(i); continue; }
@@ -196,7 +223,10 @@ impl Balance {
         }
     }
 
-    pub fn frame(&self) -> Frame {
+    pub fn frame(&self) -> Frame { self.frame_with_threshold(0.) }
+
+    /// The recipient's reservation value is a counterweight, never a fifth term.
+    pub fn frame_with_threshold(&self, threshold: f64) -> Frame {
         let mut totals = [0.; 2];
         let mut animated_loads = [0.; 2];
         for e in &self.entries {
@@ -204,7 +234,7 @@ impl Balance {
             animated_loads[p] += e.chip.weight * e.pose(self.reduced_motion).0.load;
             if let Some(pan) = e.committed_pan() { totals[pan.index()] += e.chip.weight; }
         }
-        let difference = (animated_loads[1] - animated_loads[0]) / WEIGHT_FOR_TILT;
+        let difference = (animated_loads[1] - animated_loads[0] + threshold) / WEIGHT_FOR_TILT;
         Frame { totals, animated_loads, angle: MAX_TILT_RADIANS * difference.tanh() as f32 }
     }
 

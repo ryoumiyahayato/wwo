@@ -17,6 +17,11 @@ use winit::{
 impl Host {
     pub(super) fn key(&mut self,key:Key) {
         self.country_click=None;
+        if self.meeting_active() {
+            if key==Key::Named(NamedKey::Escape) {self.gameplay_action(formal_ui::gameplay::Control::Dismiss);}
+            if key==Key::Named(NamedKey::F12) {self.queue_screenshot();}
+            return;
+        }
         if key==Key::Named(NamedKey::F8){self.hud.mechanical.hidden=!self.hud.mechanical.hidden;self.dirty=true;return;}
         if key==Key::Named(NamedKey::F12){self.queue_screenshot();return;}
         if key==Key::Named(NamedKey::F10){
@@ -745,13 +750,24 @@ impl ApplicationHandler<HostEvent> for Host {
                 if let Some(r)=self.renderer.as_mut(){r.resize(self.size);}self.dirty=true;
             }
             WindowEvent::RedrawRequested if self.renderer.is_some()=>{
-                if let Err(e)=self.draw(){self.fatal_error=Some(e.to_string());event_loop.exit();}
+                let result=if self.meeting_active() {self.draw_meeting()} else {
+                    if let Some(m)=self.meeting_mut(){m.cancel();}
+                    self.draw()
+                };
+                if let Err(e)=result {self.fatal_error=Some(e.to_string());event_loop.exit();}
+            }
+            WindowEvent::CursorLeft{..} if self.meeting_active()=>{
+                self.meeting_mut().unwrap().cancel(); self.dirty=true;
             }
             WindowEvent::CursorLeft{..} if self.military_grid_active() && self.drag.is_none()=>{
                 self.cursor=[-1.;2];self.dirty=true;
             }
             WindowEvent::CursorMoved{position,..}=>{
                 let next:[f64;2]=position.into();self.cursor=next;
+                if self.meeting_active() {
+                    let at=wwo_map_lab::negotiation_balance::meeting::logical(self.size,next);
+                    self.meeting_mut().unwrap().motion(at); self.dirty=true; return;
+                }
                 if let (Some(view), Some((_,terrain))) = (&mut self.battle_view, &self.battle_terrain) {
                     view.aim(next, self.size, terrain);
                     return;
@@ -782,6 +798,23 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.dirty=true;
             }
             WindowEvent::MouseInput{state,button,..} if matches!(button,MouseButton::Left|MouseButton::Right)=>{
+                if self.meeting_active() {
+                    use wwo_map_lab::negotiation_balance::meeting::{logical,Action};
+                    use formal_ui::gameplay::Control;
+                    if button==MouseButton::Left {
+                        let at=logical(self.size,self.cursor);
+                        let m=self.meeting_mut().unwrap();
+                        if state==ElementState::Pressed {m.press(at);} else {
+                            match m.release(at) {
+                                Ok(Some(Action::Back))=>self.gameplay_action(Control::Dismiss),
+                                Ok(Some(Action::Submit))=>self.gameplay_action(Control::Submit),
+                                Ok(None)=>self.hud.desk.message.clear(),
+                                Err(_)=>self.hud.desk.message="条件正在移盘，请稍候".into(),
+                            }
+                        }
+                    }
+                    self.dirty=true; return;
+                }
                 if self.opening_transition_active() {
                     if button == MouseButton::Left && state == ElementState::Released {
                         self.click(self.cursor);
@@ -869,6 +902,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 } else if button==MouseButton::Left && !self.hud_clock_hit() {self.click(self.cursor);}
             }
             WindowEvent::MouseWheel{delta,..}=>{
+                if self.meeting_active() {return;}
                 if self.opening_transition_active() {return;}
                 self.country_click=None;
                 let steps=match delta {MouseScrollDelta::LineDelta(_,y)=>f64::from(y),MouseScrollDelta::PixelDelta(p)=>p.y/96.};
@@ -898,7 +932,8 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
             }
             WindowEvent::KeyboardInput{event,..} if event.state==ElementState::Pressed && !event.repeat=>self.key(event.logical_key),
-            WindowEvent::Focused(false)=>{if let Some(view) = &mut self.battle_view {view.clear_controls();}
+            WindowEvent::Focused(false)=>{if let Some(m)=self.meeting_mut(){m.cancel();self.dirty=true;}
+                if let Some(view) = &mut self.battle_view {view.clear_controls();}
                 self.drag=None;self.country_click=None;self.hud.volume_drag=false;self.dirty|=self.hud.clock_drag.take().is_some();
                 self.dirty|=self.country_directory.drag.take().is_some();
                 self.dirty |= self.opening_nav.drawer_drag.take().is_some();self.velocity=[0.;2];}
@@ -925,6 +960,14 @@ impl ApplicationHandler<HostEvent> for Host {
                 if let Some(window) = &self.window {window.request_redraw();}
             }
             event_loop.set_control_flow(ControlFlow::WaitUntil(next.max(now + Duration::from_millis(1))));
+            return;
+        }
+        if self.meeting_active() {
+            let animating=self.meeting_mut().is_some_and(|m|m.animated());
+            if self.dirty || self.screenshot.is_some() || !self.trial.captures.is_empty() || animating {
+                if let Some(window)=&self.window {window.request_redraw();}
+            }
+            event_loop.set_control_flow(ControlFlow::WaitUntil(now+Duration::from_millis(if animating {16}else{100})));
             return;
         }
         let fading=self.renderer.as_ref().is_some_and(Renderer::terrain_fading)||self.cached.values().any(|p|now.saturating_duration_since(p.ready)<Duration::from_millis(180));

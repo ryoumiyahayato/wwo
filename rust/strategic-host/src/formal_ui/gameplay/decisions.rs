@@ -211,3 +211,78 @@ impl Display<'_> {
         list.button("返回外交",Control::Dismiss);
     }
 }
+
+impl Desk {
+    /// Resolve both seats once at the real proposal entry, using the current officeholders.
+    pub(crate) fn begin_meeting(
+        &mut self,
+        w: &InitialWorld,
+        map: &World,
+        skin: &super::super::Skin,
+        order: DiplomaticOrder,
+        mut assessment: ProposalAssessment,
+        reduced: bool,
+    ) -> std::io::Result<()> {
+        use wwo_map_lab::{
+            formal_bootstrap::organization_registration::OrganizationRole,
+            negotiation_balance::meeting::{Meeting, Participant},
+        };
+        let seat = |party: &str, player: bool| {
+            let member = if player {
+                w.organization_members(party)
+                    .into_iter()
+                    .find(|m| m.person == w.player().id && m.role == OrganizationRole::Officeholder)
+            } else {
+                w.negotiating_officer(party)
+            };
+            let govt = w
+                .political_organization(party)
+                .map_or("", |o| o.identity.name.as_str());
+            let role = member.as_ref().map_or("代表", |m| m.title);
+            let name = if player {
+                w.character_for_player().name
+            } else {
+                member
+                    .and_then(|m| w.person_profile(m.person).ok())
+                    .map_or_else(|| "代表未具名".into(), |p| p.name)
+            };
+            Participant {
+                name,
+                office: format!("{govt} · {role}"),
+            }
+        };
+        let subject = match &order.decision {
+            DiplomaticAction::Conclude { treaty, .. } => treaty_name(*treaty).to_string(),
+            DiplomaticAction::Armistice { .. } => "停战协议".into(),
+            DiplomaticAction::MakePeace { cede } => cede
+                .first()
+                .and_then(|id| map.fixed_admin_index(*id))
+                .map_or_else(
+                    || "和平协议".into(),
+                    |i| format!("割地议和 · {}", skin.division_name(&map.admin[i])),
+                ),
+            _ => return Err(std::io::Error::other("该决定不属于双边谈判")),
+        };
+        let chips = assessment
+            .chips
+            .iter()
+            .map(|c| wwo_map_lab::negotiation_balance::Chip {
+                weight: assessment.value(c),
+                ..c.clone()
+            })
+            .collect::<Vec<_>>()
+            .try_into()
+            .map_err(|_| std::io::Error::other("交涉条件不完整"))?;
+        let people = [seat(&order.issuer, true), seat(&order.counterparty, false)];
+        assessment.meeting = Some(Box::new(Meeting::new(
+            chips,
+            assessment.threshold,
+            people,
+            subject,
+            reduced,
+        )));
+        self.proposal = Some((order, assessment));
+        self.message.clear();
+        Ok(())
+    }
+}

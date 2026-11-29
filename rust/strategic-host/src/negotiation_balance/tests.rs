@@ -108,3 +108,64 @@ fn destination_capacity_is_reserved_and_reduced_motion_settles() {
     assert!(!b.is_animating());
     assert_eq!(b.frame().animated_loads,[10.,0.]);
 }
+
+#[test]
+fn dragging_and_clicking_commit_the_same_terms_and_cancel_cleanly() {
+    use meeting::{pan_floor, Meeting, Participant};
+    let mut m = Meeting::new(
+        ChipKind::ALL.map(|kind| chip(kind, 30.)),
+        25.,
+        [Participant::default(), Participant::default()],
+        String::new(),
+        false,
+    );
+    let initial = m.card_rect(ChipKind::Material)[1];
+    m.advance(2.);
+    let [x, y, w, _] = m.card_rect(ChipKind::Material);
+    assert!(y < initial);
+    let start = [x + 60., y + 25.];
+    let right = pan_floor(Pan::Right, m.frame().angle);
+    m.press(start);
+    m.motion(right);
+    assert_eq!(m.dragging(), Some(ChipKind::Material));
+    assert_eq!(m.choices(), [None; 4]);
+    m.release(right).unwrap();
+    assert_eq!(m.frame().totals, [0., 30.]);
+    m.press(start);
+    m.motion([15., 30.]);
+    m.release([15., 30.]).unwrap();
+    assert_eq!(m.choices()[0], Some(Pan::Right));
+    let left_button = [x + w - 70., y + 25.];
+    m.press(left_button);
+    m.release(left_button).unwrap();
+    assert_eq!(m.frame().totals, [30., 0.]);
+    m.press(start);
+    m.release(start).unwrap();
+    assert_eq!(m.frame().totals, [0., 0.]);
+    m.press(left_button);
+    m.release(left_button).unwrap();
+    assert_eq!(m.balance.chips().count(), 1);
+    m.advance(5.);
+    assert!(m.frame().angle < 0.);
+    m.press(start);
+    m.release(start).unwrap();
+    assert_eq!(m.choices(), [None; 4]);
+    m.press(start);
+    m.cancel();
+    m.release(right).unwrap();
+    assert_eq!(m.choices(), [None; 4]);
+}
+
+#[test]
+fn threat_impacts_without_bounce_and_resonance_descends() {
+    for n in 0..60 {
+        let t = LEVERAGE.fall_seconds + n as f64 / 144.;
+        let s = dynamics::leverage_threat(t);
+        assert_eq!(s.offset[1], 0.);
+        assert!((0. ..=1.).contains(&s.load));
+    }
+    assert!(
+        dynamics::ideology_resonance(0.).offset[1] < dynamics::ideology_resonance(1.).offset[1]
+    );
+    assert_eq!(dynamics::ideology_resonance(3.).offset[1], 0.);
+}

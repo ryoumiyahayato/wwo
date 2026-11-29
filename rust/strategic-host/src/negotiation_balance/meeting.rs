@@ -1,0 +1,220 @@
+//! A transient editing session. Only the four pan choices cross the submission boundary.
+use super::{dynamics::smooth, tuning::*, Balance, BalanceError, Chip, ChipId, ChipKind, Pan};
+
+pub type Choices = [Option<Pan>; 4];
+pub type Point = [f32; 2];
+pub type Rect = [f32; 4];
+
+pub fn viewport([w, h]: [u32; 2]) -> Rect {
+    let [w, h] = [w as f32, h as f32];
+    let scale = (w / DESIGN_SIZE[0]).min(h / DESIGN_SIZE[1]);
+    let [sw, sh] = DESIGN_SIZE.map(|n| n * scale);
+    [(w - sw) * 0.5, (h - sh) * 0.5, sw, sh]
+}
+
+pub fn logical(size: [u32; 2], pos: [f64; 2]) -> Point {
+    let [x, y, w, _] = viewport(size);
+    [
+        (pos[0] as f32 - x) * DESIGN_SIZE[0] / w,
+        (pos[1] as f32 - y) * DESIGN_SIZE[0] / w,
+    ]
+}
+
+pub fn contains([x, y, w, h]: Rect, [px, py]: Point) -> bool {
+    px >= x && px <= x + w && py >= y && py <= y + h
+}
+
+pub fn pan_floor(pan: Pan, angle: f32) -> Point {
+    [
+        PIVOT[0] + pan.sign() * ARM * angle.cos(),
+        PIVOT[1] + pan.sign() * ARM * angle.sin() + CHAIN_LENGTH,
+    ]
+}
+
+pub fn pan_at(point: Point, angle: f32) -> Option<Pan> {
+    [Pan::Left, Pan::Right].into_iter().find(|&pan| {
+        let [x, y] = pan_floor(pan, angle);
+        contains([x - 86., y - 78., 172., 109.], point)
+    })
+}
+
+pub const BACK: Rect = [34., 640., 105., 37.];
+pub const SUBMIT: Rect = [914., 636., 172., 44.];
+
+#[derive(Clone, Copy, PartialEq)]
+enum Target {
+    Card(ChipKind),
+    Back,
+    Submit,
+}
+struct Press {
+    target: Target,
+    origin: Point,
+    moved: bool,
+}
+
+pub enum Action {
+    Submit,
+    Back,
+}
+
+#[derive(Default)]
+pub struct Participant {
+    pub name: String,
+    pub office: String,
+}
+
+pub struct Meeting {
+    pub balance: Balance,
+    pub people: [Participant; 2],
+    pub subject: String,
+    pub chips: [Chip; 4],
+    pub threshold: f64,
+    choices: Choices,
+    ids: [Option<ChipId>; 4],
+    pub age: f64,
+    press: Option<Press>,
+    pub cursor: Point,
+}
+
+impl Meeting {
+    pub fn new(
+        chips: [Chip; 4],
+        threshold: f64,
+        people: [Participant; 2],
+        subject: String,
+        reduced: bool,
+    ) -> Self {
+        let mut balance = Balance::new();
+        balance.set_reduced_motion(reduced);
+        Self {
+            balance,
+            people,
+            subject,
+            chips,
+            threshold,
+            choices: [None; 4],
+            ids: [None; 4],
+            age: if reduced { Self::reveal_time() } else { 0. },
+            press: None,
+            cursor: [-1.; 2],
+        }
+    }
+
+    fn reveal_time() -> f64 {
+        TRAY_SECONDS + 3. * CARD_STAGGER
+    }
+    pub fn animated(&self) -> bool {
+        self.age < Self::reveal_time() || self.balance.is_animating()
+    }
+    pub fn advance(&mut self, dt: f64) {
+        self.age = (self.age + dt).min(Self::reveal_time());
+        self.balance.advance(dt);
+    }
+    pub fn choices(&self) -> Choices {
+        self.choices
+    }
+    pub fn frame(&self) -> super::Frame {
+        self.balance.frame_with_threshold(self.threshold)
+    }
+
+    pub fn card_rect(&self, kind: ChipKind) -> Rect {
+        let i = kind.index();
+        let progress = smooth((self.age - i as f64 * CARD_STAGGER) / TRAY_SECONDS) as f32;
+        [
+            34. + 535. * (i % 2) as f32,
+            489. + 63. * (i / 2) as f32 + TRAY_RISE * (1. - progress),
+            517.,
+            53.,
+        ]
+    }
+
+    fn target(&self, at: Point) -> Option<Target> {
+        if contains(BACK, at) {
+            return Some(Target::Back);
+        }
+        if contains(SUBMIT, at) {
+            return Some(Target::Submit);
+        }
+        ChipKind::ALL
+            .into_iter()
+            .find(|&kind| contains(self.card_rect(kind), at))
+            .map(Target::Card)
+    }
+
+    pub fn press(&mut self, at: Point) {
+        self.cursor = at;
+        self.press = self.target(at).map(|target| Press {
+            target,
+            origin: at,
+            moved: false,
+        });
+    }
+
+    pub fn motion(&mut self, at: Point) {
+        self.cursor = at;
+        if let Some(p) = &mut self.press {
+            p.moved |= (at[0] - p.origin[0]).hypot(at[1] - p.origin[1]) >= DRAG_DISTANCE;
+        }
+    }
+
+    pub fn cancel(&mut self) {
+        self.press = None;
+        self.cursor = [-1.; 2];
+    }
+    pub fn dragging(&self) -> Option<ChipKind> {
+        match &self.press {
+            Some(Press {
+                target: Target::Card(kind),
+                moved: true,
+                ..
+            }) => Some(*kind),
+            _ => None,
+        }
+    }
+
+    pub fn release(&mut self, at: Point) -> Result<Option<Action>, BalanceError> {
+        self.motion(at);
+        let Some(p) = self.press.take() else {
+            return Ok(None);
+        };
+        if p.moved {
+            if let (Target::Card(kind), Some(pan)) = (p.target, pan_at(at, self.frame().angle)) {
+                self.place(kind, Some(pan))?;
+            }
+        } else if self.target(at) == Some(p.target) {
+            match p.target {
+                Target::Back => return Ok(Some(Action::Back)),
+                Target::Submit => return Ok(Some(Action::Submit)),
+                Target::Card(kind) => {
+                    let [x, _, w, _] = self.card_rect(kind);
+                    let current = self.choices[kind.index()];
+                    let pan = if at[0] >= x + w - 47. {
+                        Some(Pan::Right)
+                    } else if at[0] >= x + w - 94. || current.is_none() {
+                        Some(Pan::Left)
+                    } else {
+                        None
+                    };
+                    self.place(kind, if current == pan { None } else { pan })?;
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    fn place(&mut self, kind: ChipKind, pan: Option<Pan>) -> Result<(), BalanceError> {
+        let i = kind.index();
+        if self.choices[i] == pan {
+            return Ok(());
+        }
+        let existing = self.ids[i].filter(|id| self.balance.entries.iter().any(|e| e.id == *id));
+        if let Some(id) = existing {
+            self.balance.edit_placement(id, pan)?;
+        } else if let Some(pan) = pan {
+            self.ids[i] = Some(self.balance.add(pan, self.chips[i].clone())?);
+        }
+        self.choices[i] = pan;
+        Ok(())
+    }
+}

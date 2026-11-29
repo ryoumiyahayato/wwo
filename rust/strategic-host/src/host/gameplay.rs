@@ -6,6 +6,99 @@ use crate::formal_ui::{
 };
 
 impl Host {
+
+    pub(super) fn meeting_active(&self) -> bool {
+        self.hud
+            .desk
+            .proposal
+            .as_ref()
+            .is_some_and(|(_, a)| a.meeting.is_some())
+            && !self.loading()
+            && !self.in_lobby()
+            && self.battle_view.is_none()
+            && self.gameplay_visible()
+            && !self.gameplay_modal()
+    }
+
+    pub(super) fn meeting_mut(
+        &mut self,
+    ) -> Option<&mut wwo_map_lab::negotiation_balance::meeting::Meeting> {
+        self.hud.desk.proposal.as_mut()?.1.meeting.as_deref_mut()
+    }
+
+    /// A separate scene on the game's own swap chain, like the native battle view.
+    pub(super) fn draw_meeting(&mut self) -> std::io::Result<()> {
+        use std::time::Instant;
+        let now = Instant::now();
+        let (order, assessment) = self.hud.desk.proposal.as_mut().unwrap();
+        let meeting = assessment.meeting.as_deref_mut().unwrap();
+        meeting.advance(
+            now.saturating_duration_since(self.last_present)
+                .as_secs_f64(),
+        );
+        let choices = meeting.choices();
+        let accepted = assessment.accepts_choices(order, choices);
+        let missing_land = order.missing_cession(choices);
+        let message = if missing_land && self.hud.desk.message.is_empty() {
+            self.skin
+                .choose("割地条件须放入左盘", "Offer the territory on the left pan")
+        } else {
+            &self.hud.desk.message
+        };
+        let layers = crate::bargaining_balance_ui::meeting_layers(
+            self.size,
+            &self.skin,
+            assessment.meeting.as_ref().unwrap(),
+            accepted,
+            message,
+            self.hud.english,
+        );
+        let capture = self
+            .screenshot
+            .as_deref()
+            .or_else(|| self.trial.captures.front().map(|r| r.png.as_path()));
+        let renderer = self.renderer.as_mut().unwrap();
+        let result = renderer.render(
+            &crate::render::View::new(&self.camera, self.size),
+            self.base.as_ref().unwrap(),
+            &[],
+            &layers,
+            &[],
+            None,
+            self.started.elapsed().as_secs_f32(),
+            false,
+            capture,
+            &[],
+            None,
+            None,
+            (&self.camera, false, now),
+            None,
+            None,
+        )?;
+        self.last_present = now;
+        self.dirty = result.is_none();
+        self.hits.clear();
+        if let Some(result) = result {
+            if let Some(path) = self.screenshot.take() {
+                let status = match result {
+                    Ok(()) => format!("F12  Saved: {}", path.display()),
+                    Err(e) => format!("F12  Screenshot failed: {e}"),
+                };
+                if let Some(window) = &self.window {
+                    window.set_title(&format!(
+                        "{} | {status}",
+                        crate::build_identity::window_title()
+                    ));
+                }
+                self.screenshot_status = Some((now, status));
+            } else if let Some(req) = self.trial.captures.pop_front() {
+                let (id, extra) = req.response(result, || serde_json::json!({}));
+                self.write_observation(&id, extra)?;
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn gameplay_visible(&self) -> bool {
         self.written_world().is_some() && self.hud.page == Page::Map && self.hud.menu == Menu::None
             && !self.hud.messages && self.country.is_none() && self.search.is_none() && !self.details
@@ -118,7 +211,11 @@ impl Host {
                     desk.message = "外交决定已生效".into();
                 } else {
                     let assessment = w.assess_proposal(&order)?;
-                    desk.proposal = Some((order, assessment));
+                    desk.begin_meeting(w, &self.world, &self.skin, order, assessment, self.hud.reduce_opening_motion)?;
+                    self.drag=None;
+                    self.velocity=[0.;2];
+                    self.country_click=None;
+                    self.last_present=std::time::Instant::now();
                     desk.select_cession = false;
                     desk.offset = 0;
                     desk.message.clear();
@@ -128,8 +225,10 @@ impl Host {
                 desk.proposal = None;
             }
             Control::Submit => {
-                let (order, _) = desk.proposal.take().ok_or_else(|| invalid("提案已关闭"))?;
-                let accepted = w.submit_proposal(order)?;
+                let (order, assessment) = desk.proposal.as_ref().ok_or_else(|| invalid("提案已关闭"))?;
+                let meeting=assessment.meeting.as_deref().ok_or_else(||invalid("谈判尚未开始"))?;
+                let accepted=w.submit_placed_proposal(order.clone(),meeting.choices())?;
+                desk.proposal=None;
                 desk.message = if accepted {
                     "对方接受，协议已生效"
                 } else {
