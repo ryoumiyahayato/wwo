@@ -1,6 +1,6 @@
 {
   "date": "1900-01-01",
-  "calibration": "厂址与企业身份据所列史料。每处登记一条生产线，日产能两批，备料十四天；均为开局设定。日结按商品表投入产出与人口表劳力上限计算。先用厂内备料，再加工国内市场库存；产物计入该市场。塞得港缺少独立人口账户，使用埃及统计范围。 1899 年《巴黎评论》记载运河公司工人逾两千、主要工场在塞得港。开局为运河经营配置其中 1300 名统计工人，计入年龄未分类人口的可用上限。",
+  "calibration": "厂址与企业身份据所列史料。每处登记一条生产线，日产能两批，备料十四天；均为开局设定。日结按商品表投入产出与人口表劳力上限计算。先用厂内备料，再从厂址所在中心市场采购；产物计入该节点现货。塞得港缺少独立人口账户，使用埃及统计范围。 1899 年《巴黎评论》记载运河公司工人逾两千、主要工场在塞得港。开局为运河经营配置其中 1300 名统计工人，计入年龄未分类人口的可用上限。 采集企业的生产线使用本区资源上限。棉田佃作、农场和矿场雇工统一按投入的当地劳动计量，工时和批量为场景参数。",
   "sites": [
     {
       "key": "fried_krupp",
@@ -128,6 +128,78 @@
       "source": "https://www.suezcanal.gov.eg/English/About/SuezCanal/Pages/CanalHistory.aspx",
       "crew_from_unclassified": 1300,
       "crew_source": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Revue_de_Paris_-_1899_-_Tome_6.pdf"
+    },
+    {
+      "key": "zollverein_colliery",
+      "name": "关税同盟煤矿",
+      "site_name": "埃森矿区",
+      "polity": "german_empire",
+      "district": "administrative_region:germany_prussia_rheinprovinz",
+      "labor_pool": "administrative_region:germany_preussen",
+      "recipe": "coal_mine",
+      "daily_capacity": 2,
+      "opening_stock_milli": {},
+      "source": "https://www.zollverein.de/zollverein-unesco-world-heritage-site/history/"
+    },
+    {
+      "key": "bradford_oil_producers",
+      "name": "布拉德福德油区生产者",
+      "site_name": "宾夕法尼亚油田",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_pa_state",
+      "labor_pool": "us_state_pennsylvania_outside_selected_cities",
+      "recipe": "oil_well",
+      "daily_capacity": 2,
+      "opening_stock_milli": {},
+      "source": "https://maps.dcnr.pa.gov/publications/Default.aspx?id=361"
+    },
+    {
+      "key": "daye_iron_mine",
+      "name": "大冶铁矿",
+      "site_name": "大冶铁山",
+      "polity": "qing_empire",
+      "district": "modern_admin1_fallback:CHN-1807:qing_empire",
+      "labor_pool": "qing_hist_hubei_hanyang",
+      "recipe": "iron_mine",
+      "daily_capacity": 2,
+      "opening_stock_milli": {},
+      "source": "https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml"
+    },
+    {
+      "key": "dalrymple_farm",
+      "name": "达尔林普尔农场",
+      "site_name": "卡斯县小麦农场",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_nd_state",
+      "labor_pool": "us_state_north_dakota",
+      "recipe": "farm_wheat",
+      "daily_capacity": 2,
+      "opening_stock_milli": {},
+      "source": "https://www.dmr.nd.gov/ndgs/ndnotes/ndn5_h.htm"
+    },
+    {
+      "key": "finch_pruyn_forest",
+      "name": "芬奇普鲁因公司",
+      "site_name": "阿迪朗达克林场",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_ny_state",
+      "labor_pool": "us_state_new_york_outside_selected_cities",
+      "recipe": "timber_camp",
+      "daily_capacity": 2,
+      "opening_stock_milli": {},
+      "source": "https://extapps.dec.ny.gov/docs/lands_forests_pdf/hoffmanump.pdf"
+    },
+    {
+      "key": "magnolia_plantation",
+      "name": "木兰种植园",
+      "site_name": "纳基托什棉田",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_la_state",
+      "labor_pool": "us_state_louisiana_outside_selected_cities",
+      "recipe": "cotton_plantation",
+      "daily_capacity": 2,
+      "opening_stock_milli": {},
+      "source": "https://www.nps.gov/cari/learn/historyculture/magnolia-plantation-history.htm"
     }
   ]
 }

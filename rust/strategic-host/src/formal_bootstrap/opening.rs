@@ -123,6 +123,7 @@ impl WorldBootstrap {
             (person.opening_source_id.clone(), label.to_owned())
         }).collect();
         let districts = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/admin_id_registry.json"))?;
+        let district_resources = Arc::new(crate::formal_macro::resources::ResourceOpening::load(&markets, &districts)?);
         enterprise_opening.load_industry(&districts, &administrative_opening, &markets, |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))
@@ -148,6 +149,7 @@ impl WorldBootstrap {
             .collect();
         let ai_calendar = Arc::new(super::ai::Calendar::open(&organization_directory, &world, &administrative_opening, &enterprise_opening.city_models)?);
         Ok(Self {
+            district_resources,
             ai_calendar,
             technology_catalog: Arc::new(technology_catalog),
             administrative_opening: Arc::new(administrative_opening),
@@ -371,6 +373,7 @@ impl WorldBootstrap {
         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
         let macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
         let mut world = InitialWorld {
+            district_resources: Arc::clone(&self.district_resources),
             ai_calendar: Arc::clone(&self.ai_calendar),
             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
             administrative_opening: Arc::clone(&self.administrative_opening),

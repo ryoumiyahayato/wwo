@@ -255,6 +255,7 @@ pub struct OpeningSite {
 }
 
 pub struct WorldBootstrap {
+    district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,
     technology_catalog: Arc<tech::TechnologyCatalog>,
     administrative_opening: Arc<AdministrativeOpening>,
@@ -305,6 +306,7 @@ pub struct RegimentalOpeningStation {
 }
 
 pub struct InitialWorld {
+    district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,
     technology: tech::TechnologySystem,
     administrative_opening: Arc<AdministrativeOpening>,

@@ -94,13 +94,14 @@ impl InitialWorld {
         self.macro_economy.retry_held(&mut self.transport, &mut self.ledger, now, &policy)?;
         self.refresh_administrative_markets();
         let mut offers = Vec::new();
+        let mut bids = Vec::new();
         let mut center_units = BTreeSet::new();
         if let Some(book) = self.administrative_market_book() {
             for (key, _) in book.districts.values() {
                 let node = &book.nodes[key];
                 if !node.quotes.is_empty() { center_units.insert(node.unit.clone()); }
             }
-            match_centers(self, book, &policy, Some(&mut offers), None);
+            match_centers(self, book, &policy, Some(&mut offers), None, Some(&mut bids));
         }
         offers.sort_by(|a,b| b.margin.cmp(&a.margin)
             .then_with(|| (&a.to, &a.good, &a.from).cmp(&(&b.to, &b.good, &b.from))));
@@ -146,6 +147,14 @@ impl InitialWorld {
             if count == MAX_DAILY_SHIPMENTS { break; }
         }
         self.macro_economy.dispatch_shortages(self.clock.current_hour(), &mut self.transport, &mut self.ledger, &policy, &center_units, count)?;
+        for node in self.macro_economy.local.values_mut() { node.export_bids.clear(); }
+        let inbound = self.bulk_inbound();
+        for (supplier, buyer, good, need, ceiling) in bids {
+            let outstanding = (need - inbound.get(&(buyer,good.clone())).copied().unwrap_or(0.)).min(ceiling);
+            if outstanding >= 1. {
+                *self.macro_economy.local.get_mut(&supplier).unwrap().export_bids.entry(good).or_default() += outstanding;
+            }
+        }
         self.transport.advance(now);
         Ok(())
     }
@@ -169,13 +178,15 @@ pub(super) struct Offer {
 #[cfg(test)]
 pub(in crate::formal_bootstrap) mod tests;
 
+type SupplyBid = (String,String,String,f64,f64);
+
 type Premiums = BTreeMap<String, BTreeMap<String, i64>>;
 
 /// Scan distinct quoted centers once. A reverse search shares the route costs across all goods.
 /// Keep two days of spot stock and replenish the longer buffer for net local demand. Require a 5%
 /// spread before freight. The final booking must still earn a positive margin after the actual fare.
 pub(super) fn match_centers(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
-    mut orders: Option<&mut Vec<Offer>>, mut premiums: Option<&mut Premiums>,
+    mut orders: Option<&mut Vec<Offer>>, mut premiums: Option<&mut Premiums>, mut bids: Option<&mut Vec<SupplyBid>>,
 ) {
     let net = world.transport.network();
     let centers: Vec<_> = book.nodes.iter().filter_map(|(key, node)| {
@@ -191,8 +202,10 @@ pub(super) fn match_centers(world: &InitialWorld, book: &MarketBook, policy: &Tr
         for (good, q) in &node.quotes {
             let Some((_, _, liquidity)) = world.macro_economy.bulk_terms(good) else { continue };
             let supply = (q.allocated_stock_units - 2.0 * q.demand_units_per_day).min(liquidity);
-            if supply >= 1.0 {
-                sellers.entry(good.as_str()).or_default().push((key, place, route, &node.unit, q.unit_centimes, supply));
+            let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
+                && world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i));
+            if supply >= 1.0 || potential {
+                sellers.entry(good.as_str()).or_default().push((key, place, route, &node.unit, q.unit_centimes, supply.max(0.), potential));
             }
         }
     }
@@ -214,7 +227,8 @@ pub(super) fn match_centers(world: &InitialWorld, book: &MarketBook, policy: &Tr
             let bid = q.unit_centimes;
             let mut open_saving = 0.0_f64;
             let mut normal_saving = 0.0_f64;
-            for &(source_stock, from, route, seller, ask, supply) in sources {
+            let mut best = None;
+            for &(source_stock, from, route, seller, ask, supply, potential) in sources {
                 if from == to || ask * 105 > bid * 100 { continue; }
                 let access = policy.access(from, to);
                 let land_only = ModeSet::ALL.without(TransportMode::Shipping);
@@ -236,11 +250,19 @@ pub(super) fn match_centers(world: &InitialWorld, book: &MarketBook, policy: &Tr
                 let landed = cost(rate.fare);
                 open_saving = open_saving.max(saving(rate));
                 if landed < bid {
+                    if potential && best.is_none_or(|(cost,_,_)| landed < cost) {
+                        let funded = world.macro_economy.local[key].producer_cash / landed.max(1) as f64;
+                        best = Some((landed,source_stock, mass.units_fitting(rate.slots).min(funded).min(liquidity)));
+                    }
+                    if supply < 1. { continue; }
                     if let Some(list) = orders.as_deref_mut() {
                         list.push(Offer { source_stock: source_stock.clone(), target_stock: key.clone(), from: from.into(), to: to.into(), seller: seller.clone(),
                             buyer: node.unit.clone(), good: good.clone(), modes, ask, bid, margin: bid - landed, supply, need });
                     }
                 }
+            }
+            if let (Some((_,source,limit)),Some(list)) = (best,bids.as_deref_mut()) {
+                list.push((source.clone(),key.clone(),good.clone(),need,limit));
             }
             if normal_saving > open_saving {
                 if let Some(changes) = premiums.as_deref_mut() {

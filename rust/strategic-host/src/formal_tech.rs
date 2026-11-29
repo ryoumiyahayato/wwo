@@ -400,8 +400,11 @@ mod tests {
         let mut expensive = b.create("german_empire").unwrap();
         let ids = ["place:berlin", "place:tokyo", "place:new_york"]
             .map(|p| advanced.stock_center(advanced.market_unit_at(p).unwrap(), p));
-        let crops = ["potatoes", "rice", "potatoes"];
-        for (id, crop) in ids.iter().zip(crops) {
+        let mut farms = ids.clone();
+        // Compare the potato crop in staffed catchments with spare land. Rice in Tokyo reaches its land ceiling at opening.
+        farms[1] = advanced.macro_economy.markets()["empire_of_japan"].id.clone();
+        let crops = ["potatoes"; 3];
+        for (id, crop) in farms.iter().zip(crops) {
             expensive
                 .macro_economy
                 .local
@@ -430,9 +433,9 @@ mod tests {
         let mut control = b.create("german_empire").unwrap();
         for w in [&mut advanced, &mut expensive, &mut control] {
             // Compare staffed bakeries with retail orders and sufficient inputs in all three catchments.
-            for (id, crop) in ids.iter().zip(crops) {
+            for ((id,farm), crop) in ids.iter().zip(&farms).zip(crops) {
+                w.macro_economy.local.get_mut(farm).unwrap().goods.get_mut(crop).unwrap().inventory = 0.;
                 let node = w.macro_economy.local.get_mut(id).unwrap();
-                node.goods.get_mut(crop).unwrap().inventory = 0.;
                 node.goods.get_mut("bread").unwrap().inventory = 0.;
                 let order = node.residents_served * 0.001;
                 for good in ["flour", "coal"] {
@@ -442,7 +445,7 @@ mod tests {
             w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
                 .unwrap();
         }
-        for (id, crop) in ids.into_iter().zip(crops) {
+        for ((id,city), crop) in farms.into_iter().zip(ids).zip(crops) {
             let a = &advanced.macro_economy.local[&id];
             let p = &expensive.macro_economy.local[&id];
             let c = &control.macro_economy.local[&id];
@@ -459,10 +462,10 @@ mod tests {
                 c.goods[crop]
             );
             assert!(
-                a.goods["bread"].produced > c.goods["bread"].produced,
+                advanced.macro_economy.local[&city].goods["bread"].produced > control.macro_economy.local[&city].goods["bread"].produced,
                 "{id} industrial efficiency {:?} vs {:?}",
-                a.goods["bread"],
-                c.goods["bread"]
+                advanced.macro_economy.local[&city].goods["bread"],
+                control.macro_economy.local[&city].goods["bread"]
             );
         }
     }

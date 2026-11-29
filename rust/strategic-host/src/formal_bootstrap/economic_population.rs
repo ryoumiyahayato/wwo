@@ -67,6 +67,10 @@ impl InitialWorld {
                 (
                     id.clone(),
                     LocalInputs {
+                        resources: crate::formal_macro::resources::ResourceDay::new(&node.resources,
+                            pop.annual_civilian_labor_hours, free * open / 365., &pop.district_hours,
+                            |district| self.administration().get(district).is_none_or(|s| !s.contested)),
+                        classes: pop.classes.map(|n| n as f64 / pop.residents.max(1) as f64),
                         people: pop.background as f64 * free,
                         hours: pop.annual_civilian_labor_hours as f64 * free * open / 365.,
                         basket: pop

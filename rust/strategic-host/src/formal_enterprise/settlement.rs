@@ -16,23 +16,46 @@ impl InitialWorld {
         })
     }
 
-    pub(crate) fn settle_industrial_plants(&mut self, boundary: GameClock, local: &BTreeMap<String,crate::formal_macro::LocalInputs>) {
-        let mut hours: BTreeMap<_,_> = local.iter().map(|(id,node)| (id.as_str(),node.hours)).collect();
+    pub(crate) fn settle_industrial_plants(
+        &mut self,
+        boundary: GameClock,
+        local: &mut BTreeMap<String, crate::formal_macro::LocalInputs>,
+    ) -> std::io::Result<()> {
+        let mut hours: BTreeMap<_, _> = local
+            .iter()
+            .map(|(id, node)| (id.clone(), node.hours))
+            .collect();
         let mut labor = BTreeMap::new();
         let batches = self
             .enterprises
             .industry_batches
             .get_or_insert_with(BTreeMap::new);
         for (firm, plant) in &self.enterprise_opening.industry {
-            if self.enterprises.stopped.contains(firm) || self.administrative_state.get(plant.district_id).is_some_and(|s| s.contested) {
+            if self.enterprises.stopped.contains(firm)
+                || self
+                    .administrative_state
+                    .get(plant.district_id)
+                    .is_some_and(|s| s.contested)
+            {
                 continue;
             }
-            let book = self.administrative_market_book.as_ref().expect("opening market catchments");
-            let center = book.districts.get(&plant.district_id).map(|(id,_)| id)
+            let book = self
+                .administrative_market_book
+                .as_ref()
+                .expect("opening market catchments");
+            let extraction = plant.inputs.is_empty();
+            let center = book
+                .districts
+                .get(&plant.district_id)
+                .map(|(id, _)| id)
+                .or_else(|| book.resource_centers.get(&plant.district_id))
                 .or_else(|| book.pool_markets.get(&plant.labor_pool))
                 .filter(|id| book.nodes[*id].unit == plant.polity)
-                .unwrap_or(&self.macro_economy.markets()[&plant.polity].id).clone();
-            let remaining = hours.get_mut(center.as_str()).expect("registered industrial catchment");
+                .unwrap_or(&self.macro_economy.markets()[&plant.polity].id)
+                .clone();
+            let remaining = hours
+                .get_mut(center.as_str())
+                .expect("registered industrial catchment");
             let (adults, unclassified) = labor.entry(&plant.labor_pool).or_insert_with(|| {
                 self.population
                     .structure_for_inspection(Some(&plant.labor_pool), boundary, false)
@@ -52,15 +75,64 @@ impl InitialWorld {
             });
             let prior = batches.get(firm).copied().unwrap_or(0);
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
-            let capacity = plant
+            let inputs = local.get_mut(&center).expect("industrial market");
+            let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
+            let technology = &inputs.technology;
+            let productivity = (1. + technology.efficiency)
+                * if crop {
+                    1. + technology.crops
+                } else if extraction {
+                    1.
+                } else {
+                    1. + technology.industry
+                };
+            let crew = (plant.workers_per_batch as f64 / productivity)
+                .ceil()
+                .max(1.) as i64;
+            let mut capacity = plant
                 .daily_capacity
-                .min((*adults + documented) / plant.workers_per_batch)
-                .min((*remaining / (8 * plant.workers_per_batch) as f64).floor() as i64);
-            let completed = self
-                .macro_economy
-                .process_industrial_materials(plant, &center, prior, capacity);
+                .min((*adults + documented) / crew)
+                .min((*remaining / (8 * crew) as f64).floor() as i64);
+            let primary = extraction.then(|| {
+                let output = &crate::formal_population::workforce::production_recipe(&plant.recipe)
+                    .unwrap()
+                    .outputs[0];
+                (
+                    self.macro_economy
+                        .commodity_index(&output.commodity_id)
+                        .unwrap(),
+                    output.units,
+                )
+            });
+            if let Some((good, units)) = primary {
+                capacity = capacity.min(
+                    (inputs.resources.capacity(
+                        good,
+                        8. * crew as f64 / units,
+                        Some(plant.district_id),
+                    ) / units)
+                        .floor() as i64,
+                );
+            }
+            let completed = self.macro_economy.process_industrial_materials(
+                plant,
+                &center,
+                prior,
+                capacity,
+                crew,
+                &mut self.ledger,
+                boundary.snapshot().total_minutes,
+            )?;
             if completed > 0 {
-                let assigned = completed * plant.workers_per_batch;
+                if let Some((good, units)) = primary {
+                    inputs.resources.extract(
+                        good,
+                        completed as f64 * units,
+                        8. * crew as f64 / units,
+                        Some(plant.district_id),
+                    );
+                }
+                let assigned = completed * crew;
                 let classified = assigned.min(*adults);
                 *remaining -= (assigned * 8) as f64;
                 *adults -= classified;
@@ -68,5 +140,6 @@ impl InitialWorld {
                 batches.insert(firm.clone(), prior + completed);
             }
         }
+        Ok(())
     }
 }

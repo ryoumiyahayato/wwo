@@ -12,8 +12,10 @@ use super::InitialWorld;
 #[derive(Default)]
 pub struct MarketPopulation {
     pub residents: u64,
+    pub(in crate::formal_bootstrap) classes: [u64; 5],
     pub(in crate::formal_bootstrap) background: u64,
     pub annual_civilian_labor_hours: u64,
+    pub(in crate::formal_bootstrap) district_hours: BTreeMap<AdminId,u64>,
     pub worked_hours_last_day: f64,
     pub disposable_income_centimes_last_day: f64,
     pub nutrition_bp: u16,
@@ -27,6 +29,7 @@ pub struct MarketPopulation {
 pub(in crate::formal_bootstrap) struct Node {
     pub(in crate::formal_bootstrap) unit: String,
     pub(in crate::formal_bootstrap) population: MarketPopulation,
+    pub(in crate::formal_bootstrap) resources: crate::formal_macro::resources::CatchmentSlots,
     pub(in crate::formal_bootstrap) quotes: BTreeMap<String, Arc<DistrictMarketQuote>>,
     pub(super) index: Option<i64>,
 }
@@ -36,6 +39,7 @@ impl Node {
         Self {
             unit: unit.into(),
             population: MarketPopulation::default(),
+            resources: Arc::default(),
             quotes: BTreeMap::new(),
             index: None,
         }
@@ -45,9 +49,11 @@ impl Node {
 pub(in crate::formal_bootstrap) struct MarketBook {
     pub(in crate::formal_bootstrap) districts: BTreeMap<AdminId, (String, Arc<MarketScope>)>,
     pub(in crate::formal_bootstrap) nodes: BTreeMap<String, Node>,
+    pub(in crate::formal_bootstrap) resource_centers: BTreeMap<AdminId,String>,
     pub(super) readable: BTreeSet<String>,
     pub(super) domestic_prices: BTreeMap<String, i64>,
     pub(in crate::formal_bootstrap) pool_markets: BTreeMap<String, String>,
+    pool_districts: BTreeMap<String,AdminId>,
     population_stamp: Option<(i64, bool, bool, usize, u64, u64)>,
     stamp: Option<(i64, usize, u64, u64, u64, u64, usize, usize)>,
 }
@@ -169,34 +175,96 @@ impl MarketBook {
         }
 
         let mut pool_markets = BTreeMap::new();
+        let mut census_districts = BTreeMap::new();
         for (pool, _) in world.population.resident_pools() {
             let Some(unit) = world.market_unit_for_population(pool) else {
                 continue;
             };
             // Root balances with no finer census residence stay at the domestic market.
-            let district = (pool != unit).then_some(pool).and_then(|pool| {
+            let mapped = (pool != unit).then_some(pool).and_then(|pool| {
                 named_districts.get(pool).copied().or_else(|| {
                     let ids = pool_districts.get(pool).filter(|ids| ids.len() == 1)?;
                     ids.first().copied()
                 })
             });
-            let local_market = district.and_then(|id| {
-                let (market_id, _) = districts.get(&id)?;
-                (nodes[market_id].unit == unit).then_some(market_id.as_str())
-            });
-            let center = local_market.map(str::to_owned).or_else(|| {
-                let station = network.population_node(pool)?;
-                let route = network.routing_node(station)?;
+            let district = world.district_resources.by_region.get(pool).copied().or(mapped);
+            let market_for = |id: AdminId| {
+                let (center, _) = districts.get(&id)?;
+                (nodes[center].unit == unit).then(|| center.clone())
+            };
+            let mapped_market = mapped.and_then(market_for);
+            let resource_market = district.and_then(market_for);
+            let station = || {
+                let route = network.routing_node(network.population_node(pool)?)?;
                 (pool != unit && network.node(route)?.kind == NodeKind::City && network.unit_at(route) == Some(unit))
                     .then(|| format!("market:center:{route}"))
+            };
+            let old_center = mapped_market.or_else(station);
+            if let Some(id) = &old_center {
+                // Old slots may own stock or paid shipments at this registered station.
+                nodes.entry(id.clone()).or_insert_with(|| Node::new(unit));
+            }
+            let center = resource_market.or(old_center).or_else(|| {
+                // Headless openings have district coordinates in the resource registry
+                // even when the optional administrative atlas is absent. Bind both
+                // the census workforce and the mine/farm to the same physical market.
+                let slot = world.district_resources.districts.get(&district?)?;
+                let nearest = anchors.get(unit)?.iter().filter(|c| c.city)
+                    .map(|c| (c.place, distance_order(slot.point,c.point)))
+                    .min_by(|a,b| a.1.total_cmp(&b.1))?;
+                (nearest.1 <= 1_f64.to_radians().sin().powi(2))
+                    .then(|| format!("market:center:{}", nearest.0))
             }).unwrap_or_else(|| economy[unit].id.clone());
             nodes.entry(center.clone()).or_insert_with(|| Node::new(unit));
+            // One mapped city can anchor a whole census province. Its workforce
+            // still lives throughout the province's subordinate districts.
+            if let Some(id) = district.filter(|_| !world.district_resources.census_regions.contains(pool)) {
+                census_districts.insert(pool.to_owned(), id);
+            }
             pool_markets.insert(pool.to_owned(), center);
+        }
+        let census_centers: BTreeMap<_,_> = census_districts.iter()
+            .map(|(pool, &id)| (id, &pool_markets[pool])).collect();
+        // Source-only openings can still resolve the nearby freight city from its
+        // registered coordinates. Distant rural districts retain the area station.
+        let mut cities = BTreeMap::<_,Vec<_>>::new();
+        for (id, node) in &nodes {
+            if let Some(point) = id.strip_prefix("market:center:").and_then(|p| world.place_coordinates(p)) {
+                cities.entry(node.unit.as_str()).or_default().push((id, point));
+            }
+        }
+        let mut resource_centers = BTreeMap::new();
+        let mut district_slots = BTreeMap::<String, Vec<_>>::new();
+        for (&id, slot) in &world.district_resources.districts {
+            let center = districts.get(&id).map(|(center, _)| center).or_else(|| {
+                // Headless worlds use the same geographic endowments at the district's
+                // census or domestic market. Never assign an unlocated mine to a different polity.
+                if let Some(&center) = census_centers.get(&id) { return Some(center); }
+                let region = opening.region_id(id);
+                if let Some(center) = region.and_then(|r| pool_markets.get(r)) { return Some(center); }
+                let unit = world.sources.polity_population_bindings().get(&slot.polity)?;
+                if let Some(center) = slot.parent.as_deref().and_then(|r| pool_markets.get(r))
+                    .filter(|c| nodes[*c].unit == *unit) {
+                    return Some(center);
+                }
+                let nearby = cities.get(unit.as_str()).into_iter().flatten()
+                    .map(|(id, point)| (*id, distance_order(slot.point, *point)))
+                    .min_by(|a,b| a.1.total_cmp(&b.1));
+                // Mapless catchments extend two degrees of great-circle distance from their center.
+                nearby.filter(|(_,distance)| *distance <= 1_f64.to_radians().sin().powi(2))
+                    .map(|(id,_)| id).or_else(|| Some(&economy.get(unit)?.id))
+            });
+            if let Some(center) = center { resource_centers.insert(id,center.clone()); district_slots.entry(center.clone()).or_default().push(Arc::clone(slot)); }
+        }
+        for (center, resources) in district_slots {
+            nodes.get_mut(&center).expect("district resource market").resources = Arc::new(resources.into());
         }
         Self {
             districts,
+            resource_centers,
             nodes,
             pool_markets,
+            pool_districts:census_districts,
             readable: BTreeSet::new(),
             domestic_prices: BTreeMap::new(),
             population_stamp: None,
@@ -265,9 +333,11 @@ impl MarketBook {
                 |id| world.service.cohort_serving(pool, id) + world.migration_reserved_cohort(pool,Some(id)),
                 |id| economy.household_catalogue_rate(id),
             );
+            for (count, n) in population.classes.iter_mut().zip(world.population.market_classes(pool, residents)) { *count += n; }
             population.residents += residents;
             population.background += residents - world.population.named_in_pool(pool);
             population.annual_civilian_labor_hours += hours;
+            if let Some(&district)=self.pool_districts.get(pool) { *population.district_hours.entry(district).or_default() += hours; }
             for need in needs {
                 let Some(good) = need.commodity_id else {
                     continue;
@@ -334,6 +404,7 @@ impl MarketBook {
                 let demand = population.household_demand.get(good.id).copied().unwrap_or_else(|| {
                     if economy.last_settlement_hour() == 0 { good.demand_per_resident * population.residents as f64 } else { 0. }
                 });
+                let demand = if economy.last_settlement_hour() == 0 { demand } else { row.demanded };
                 let demand = demand + settled.input_orders.get(good.id).copied().unwrap_or(0.);
                 let production = row.produced;
                 let (price, unmet) = if economy.last_settlement_hour() == 0 {
@@ -366,7 +437,7 @@ impl MarketBook {
         let policy = world.trade_policy();
         if !policy.is_empty() || world.transport.network().restrictions().next().is_some() {
             let mut premiums = BTreeMap::new();
-            super::super::bulk_trade::match_centers(world, self, &policy, None, Some(&mut premiums));
+            super::super::bulk_trade::match_centers(world, self, &policy, None, Some(&mut premiums), None);
             for (center, changes) in premiums {
                 let node = self.nodes.get_mut(&center).expect("quoted center");
                 let (mut cost, mut base) = (0., 0.);
