@@ -68,7 +68,7 @@ impl Calendar {
             if region.level != 2 {
                 continue;
             }
-            let polity = admin.initial.get(id).and_then(|s| s.legal_polity_id.as_deref()).or_else(|| region.polity());
+            let polity = admin.initial.get(id).and_then(|s| s.legal_polity_id.as_deref()).or_else(|| region.market_polity());
             if let Some(row) = polity
                 .and_then(|p| sources.polity_population_bindings().get(p.strip_prefix("state:").unwrap_or(p)))
                 .and_then(|unit| jurisdictions.get_mut(unit.as_str()))
