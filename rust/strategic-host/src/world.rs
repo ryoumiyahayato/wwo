@@ -426,7 +426,7 @@ impl PoliticalIds {
         (owner, id.map_or(AdministrativePixel::Unmapped, AdministrativePixel::FixedLevel2))
     }
 
-    fn read(pack: &Pack, tile: &Tile, pixels: usize) -> io::Result<Self> {
+    pub(crate) fn read(pack: &Pack, tile: &Tile, pixels: usize) -> io::Result<Self> {
         use AdministrativeIdDomain::{FixedLevel2, HistoricalAndFixed, HistoricalDisplay, Refined};
 
         const BLOCK: &str = "render/polity";

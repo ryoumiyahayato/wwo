@@ -5589,10 +5589,10 @@
       "unit": "identity_record",
       "upper_bound": null,
       "value": {
-        "controller_id": "british_isles_1900",
+        "controller_id": "",
         "geometry_feature_id": "gw_572",
         "id": "cshapes_gw_572",
-        "relationship": "controlled_territory",
+        "relationship": "wartime_local_administration",
         "source_name": "Swaziland (Eswatini)",
         "status": "dependency",
         "valid_from": "1895-02-21",

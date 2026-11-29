@@ -1,0 +1,44 @@
+name: Historical flag piece audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'data/world_map/historical/flags_1900.json'
+      - 'rust/strategic-host/src/politics/**'
+      - '.github/workflows/historical-flag-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pieces:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore official flag atlas
+        run: python tools/restore_map_test_resources.py --data rust/data
+      - name: Restore the political blocks for the fixed administrative map
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/807116017" > "$RUNNER_TEMP/flag-delta.zip"
+          echo "bf38f0fe61742e7dd8d01129938ff9558765295c34ec842288c7d345cbdca93d  $RUNNER_TEMP/flag-delta.zip" | sha256sum -c -
+          python -m zipfile -e "$RUNNER_TEMP/flag-delta.zip" "$RUNNER_TEMP/flag-map"
+      - name: Resolve fixed pieces with the native host
+        shell: pwsh
+        run: |
+          $env:WWO_FLAG_AUDIT_MAP = Join-Path $env:RUNNER_TEMP 'flag-map/administrative-blocks'
+          $env:WWO_FLAG_AUDIT_OUTPUT = Join-Path $env:RUNNER_TEMP 'wave8_a_fixed_flag_pieces.csv'
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml export_fixed_opening_flag_pieces -- --ignored --nocapture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave8-a-fixed-flag-pieces
+          path: ${{ runner.temp }}/wave8_a_fixed_flag_pieces.csv
+          if-no-files-found: error

@@ -212,8 +212,8 @@ def main() -> int:
             unresolved.append(f"{unit.get('id')}:{flag_id}")
     if unresolved:
         raise ValueError("Unresolved flag records: " + ", ".join(unresolved))
-    if len(FLAG_SPECS) != 60:
-        raise ValueError(f"Expected 60 source flag specs, found {len(FLAG_SPECS)}")
+    if len(FLAG_SPECS) != 75:
+        raise ValueError(f"Expected 75 source flag specs, found {len(FLAG_SPECS)}")
 
     UNITS_PATH.write_text(
         json.dumps(units_document, ensure_ascii=False, separators=(",", ":")),
