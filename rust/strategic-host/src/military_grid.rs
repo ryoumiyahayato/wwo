@@ -19,7 +19,7 @@ pub const BAND_LONGITUDE_DEGREES: f64 = 6.0;
 pub const BAND_COUNT: u8 = 60;
 pub const MAX_GRID_LATITUDE_DEGREES: f64 = 80.0;
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct MilitaryBand {
     longitude: u8,
@@ -92,7 +92,7 @@ impl MilitaryBand {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 pub struct MilitaryCell {
     pub size_km: u8,
     pub east: i32,
@@ -230,6 +230,34 @@ impl MilitaryCell {
     pub fn center_lon_lat(self) -> [f64; 2] {
         let [west, south, east, north] = self.bounds_m();
         self.unproject([(west + east) * 0.5, (south + north) * 0.5])
+    }
+
+    /// A point inside the actual clipped cell, including at band and latitude edges.
+    pub(crate) fn interior_point(self) -> Option<[f64; 2]> {
+        let center = self.center_lon_lat();
+        if Self::at(center, self.size_km) == Some(self) { return Some(center); }
+        let band = self.band?;
+        if !self.is_valid() { return None; }
+        let [west, south, east, north] = self.bounds_m();
+        let mut near = 0.0_f64.clamp(south, north);
+        let mut far = if near == south { north } else { south };
+        let start = near;
+        for _ in 0..48 {
+            let y = (near + far) * 0.5;
+            if horizontal_span([west, east], y) > ROUNDOFF_METRES { near = y; } else { far = y; }
+        }
+        let y = (start + near) * 0.5;
+        let along = y.abs() / GRID_EARTH_RADIUS_M;
+        let outer = (along.cos() * (BAND_LONGITUDE_DEGREES * 0.5).to_radians().tan()).atan() * GRID_EARTH_RADIUS_M;
+        let inner = (MAX_GRID_LATITUDE_DEGREES.to_radians().sin() / along.sin()).min(1.).acos() * GRID_EARTH_RADIUS_M;
+        for (lo, hi) in [(-outer, -inner), (inner, outer)] {
+            let (lo, hi) = (lo.max(west), hi.min(east));
+            if lo < hi {
+                let point = band.unproject([(lo + hi) * 0.5, y])?;
+                if Self::at(point, self.size_km) == Some(self) { return Some(point); }
+            }
+        }
+        None
     }
 
     /// Local X increases east and local Z increases south. The 50 km grid

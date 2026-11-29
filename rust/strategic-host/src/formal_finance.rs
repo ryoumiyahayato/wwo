@@ -434,7 +434,7 @@ impl InitialWorld {
 
     // With only a market of origin/destination, use fractions of its level-two
     // jurisdictions. Unknown shares carry no claim. Place-specific freight uses its district.
-    fn customs_shares(&self, unit: &str, place: Option<&str>) -> BTreeMap<Option<String>, i64> {
+    pub(super) fn customs_shares(&self, unit: &str, place: Option<&str>) -> BTreeMap<Option<String>, i64> {
         let mut shares = BTreeMap::new();
         if let Some(&id) = place.and_then(|p| self.administrative_opening.places.get(p)) {
             shares.insert(self.district_owner(id).map(str::to_owned), 1);

@@ -361,6 +361,7 @@ impl WorldBootstrap {
                 ..PlayerDay::default()
             },
             land_battle: None,
+            armies: Default::default(),
             land_battle_history: Vec::new(),
             parcel_revision: super::next_parcel_revision(),
         };

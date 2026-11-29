@@ -198,6 +198,10 @@ impl Host {
             self.dirty=true;return;
         }
         if self.hud.menu.modal() && !matches!(&key,Key::Named(NamedKey::Escape)){return;}
+        #[cfg(windows)]
+        if let (Key::Character(value), Some(selection)) = (&key, self.visible_military_selection()) {
+            if selection.cell.size_km > 1 && self.army_key(&value.to_ascii_lowercase(), selection) { return; }
+        }
         if key == Key::Named(NamedKey::Enter) && self.visible_military_selection().is_some() {
             self.feedback.clear();
             self.dirty = true;
@@ -347,6 +351,7 @@ impl Host {
             self.transport_scene = None;
             self.select_transport(None);
             self.military_pick=None;
+            self.selected_army=None;
             self.battle_terrain = None;
             if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
             if connected && self.lobby_page == lobby::Page::Prologue {

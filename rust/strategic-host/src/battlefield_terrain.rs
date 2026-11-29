@@ -22,7 +22,7 @@ pub struct BattlefieldTerrain {
 }
 
 /// The city plan's stable city and parcel identifiers.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CityParcelId {
     pub city_id: String,
