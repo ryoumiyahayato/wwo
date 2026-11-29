@@ -425,6 +425,7 @@ impl WorldBootstrap {
             land_battle_history: Vec::new(),
             parcel_revision: super::next_parcel_revision(),
         };
+        world.refresh_transport_technology();
         world.refresh_administrative_markets();
         Ok(world)
     }

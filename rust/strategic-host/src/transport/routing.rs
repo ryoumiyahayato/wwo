@@ -71,10 +71,10 @@ impl TransportNetwork {
     /// Selects minimum total travel minutes subject to modes and shared capacity.
     /// Equal-time candidates retain the first settled path (stable node and segment IDs).
     pub fn route(&mut self, request: &TransportRequest) -> Result<Route, RouteError> {
-        self.route_for_service(request, None)
+        self.route_for_service(request, None, &[])
     }
 
-    pub(super) fn route_for_service(&mut self, request: &TransportRequest, traffic: Option<operations::Traffic>) -> Result<Route, RouteError> {
+    pub(super) fn route_for_service(&mut self, request: &TransportRequest, traffic: Option<operations::Traffic>, freight_technology: &[u64]) -> Result<Route, RouteError> {
         if request.capacity_units == 0 {
             return Err(RouteError::InvalidDemand);
         }
@@ -106,7 +106,7 @@ impl TransportNetwork {
                 }
             }
         }
-        let (mut result, dependencies) = self.search(request, from, to, traffic);
+        let (mut result, dependencies) = self.search(request, from, to, traffic, freight_technology);
         if matches!(result, Err(RouteError::Unreachable)) {
             if let Some(reason) = gap { result = Err(reason); }
         }
@@ -130,6 +130,7 @@ impl TransportNetwork {
         from: usize,
         to: usize,
         traffic: Option<operations::Traffic>,
+        freight_technology: &[u64],
     ) -> (Result<Route, RouteError>, Dependencies) {
         let mut distances = HashMap::from([(from, 0_u64)]);
         let mut parents = Parents::new();
@@ -159,7 +160,9 @@ impl TransportNetwork {
                 }
                 let next = minutes + u64::from(segment.profile.travel_minutes);
                 if !self.availability[arc.segment].supports(request.capacity_units)
-                    || traffic.is_some_and(|class| operations::ServiceCapacity::nominal(segment.profile.capacity_units).class_limit(class) < request.capacity_units) {
+                    || traffic.is_some_and(|class| operations::ServiceCapacity::with_freight_technology(
+                        segment.profile.capacity_units, freight_technology.get(node).copied().unwrap_or(0),
+                    ).class_limit(class) < request.capacity_units) {
                     blocked
                         .entry(arc.segment)
                         .and_modify(|best| *best = (*best).min(next))

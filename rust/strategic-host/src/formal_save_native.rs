@@ -251,7 +251,15 @@ impl WorldBootstrap {
         world.livelihood = saved.livelihood;
         world.households = saved.households;
         let minute = clock.snapshot().total_minutes;
-        world.transport = Operations::restore(&world.sources, minute, saved.transport)?;
+        let migrate_organizations = saved.organization_members.is_none();
+        world.organization_members = saved.organization_members.unwrap_or_default();
+        let battle_changes = || saved.land_battle_history.iter()
+            .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change);
+        world.restore_territory(saved.admin_state, battle_changes())?;
+        world.restore_research(saved.technology)?;
+        let booked_technology = world.booked_transport_technology(battle_changes());
+        world.transport = Operations::restore_with_freight_technology(&world.sources, minute, saved.transport, booked_technology)?;
+        world.refresh_transport_technology();
         for (route, availability) in saved.transport_restrictions {
             world.transport.apply_access(&route, availability)?;
         }
@@ -262,10 +270,6 @@ impl WorldBootstrap {
         }
         world.freight = saved.freight;
         world.migration = saved.migration;
-        let migrate_organizations = saved.organization_members.is_none();
-        world.organization_members = saved.organization_members.unwrap_or_default();
-        world.restore_territory(saved.admin_state, saved.land_battle_history.iter()
-            .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change))?;
         world.homes = saved.homes;
         world.validate_freight()?;
         world.macro_economy.validate_transport(&world.transport, &world.ledger)?;
@@ -317,9 +321,9 @@ impl WorldBootstrap {
         world.validate_regime_conflicts()?;
         world.validate_organization_members()?;
         world.restore_diplomacy(saved.diplomacy)?;
+        world.restore_army_supply()?;
         world.validate_armies()?;
         world.restore_finance(saved.finance)?;
-        world.restore_research(saved.technology)?;
         world.validate_organization_activity()?;
         world.validate_enterprise_construction()?;
         world.validate_military_reserves()?;

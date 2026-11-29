@@ -105,6 +105,16 @@ impl ServiceCapacity {
         if traffic.seats() { self.seat_limit } else { self.cargo_limit }
     }
 
+    // Packing and handling improve the directional freight allowance. Seats and
+    // the shared physical track/berth limit still compete under the same rules.
+    pub(super) fn with_freight_technology(n: u32, basis_points: u64) -> Self {
+        let mut limits = Self::nominal(n);
+        let gain = (u64::from(limits.cargo_limit) * basis_points.min(10_000)).div_ceil(10_000);
+        limits.cargo_limit = n.min(limits.cargo_limit.saturating_add(gain as u32));
+        limits.service_limit = limits.service_limit.max(limits.cargo_limit);
+        limits
+    }
+
     fn admits(&self, load: u32, traffic: Traffic, service_limits: bool) -> bool {
         let class_used = if traffic.seats() { self.seats_used } else { self.cargo_used };
         load <= self.line_limit.saturating_sub(self.line_used) && (!service_limits ||
@@ -233,6 +243,7 @@ pub(crate) struct BulkRoute {
 
 pub struct Operations {
     network: TransportNetwork,
+    freight_technology: Vec<u64>,
     state: OperationsState,
     occupied: BTreeMap<String, Vec<(u64, usize)>>,
     calendars: BTreeMap<String, CapacityCalendar>,
@@ -246,14 +257,27 @@ pub struct Operations {
     now: i64,
 }
 
+impl TransportNetwork {
+    pub(crate) fn dated_rail_station(&self, place: &str) -> bool {
+        self.node_ids.get(place).is_some_and(|&i| self.outgoing[i].iter().any(|arc| {
+            let segment = &self.segments[arc.segment];
+            segment.mode == TransportMode::Rail && self.evidence(&segment.id).is_some_and(|e| e.opened_on.is_some())
+        }))
+    }
+}
+
 impl Operations {
     pub fn restore(sources: &WorldSources, now: i64, state: OperationsState) -> io::Result<Self> {
+        Self::restore_with_freight_technology(sources, now, state, Vec::new())
+    }
+
+    pub(crate) fn restore_with_freight_technology(sources: &WorldSources, now: i64, state: OperationsState, freight_technology: Vec<u64>) -> io::Result<Self> {
         let network = map_data::load_world_network(sources, 64)?;
         let mut incoming = vec![Vec::new(); network.nodes.len()];
         for (from, arcs) in network.outgoing.iter().enumerate() {
             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
         }
-        let mut operations = Self { network, state, incoming, trade_event: false, calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
+        let mut operations = Self { network, freight_technology, state, incoming, trade_event: false, calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
         if operations.state.next_id == 0 {
             return Err(invalid("运输预约编号无效。"));
         }
@@ -309,6 +333,26 @@ impl Operations {
     pub fn network(&self) -> &TransportNetwork { &self.network }
     pub fn contains_node(&self, place: &str) -> bool { self.network.node(place).is_some() }
 
+    pub(crate) fn departure_technology(&self, mut modifier: impl FnMut(&str) -> u64) -> Vec<u64> {
+        self.network.nodes.iter().zip(&self.network.outgoing)
+            .map(|(node, arcs)| if arcs.is_empty() { 0 } else { modifier(&node.id) }).collect()
+    }
+
+    pub(crate) fn set_freight_technology(&mut self, modifiers: Vec<u64>) {
+        if self.freight_technology != modifiers {
+            self.freight_technology = modifiers;
+            self.network.cache.clear();
+            self.bulk_routes.clear();
+            self.freight_rates.get_mut().unwrap().clear();
+            self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
+        }
+    }
+
+    fn directional_limits(&self, from: &str, nominal: u32) -> ServiceCapacity {
+        let bonus = self.network.node_ids.get(from).and_then(|&i| self.freight_technology.get(i));
+        ServiceCapacity::with_freight_technology(nominal, bonus.copied().unwrap_or(0))
+    }
+
     pub fn destinations(&self) -> impl Iterator<Item = &str> {
         self.network.nodes.iter().filter(|node| node.kind == super::NodeKind::City).map(|node| node.id.as_str())
     }
@@ -338,7 +382,7 @@ impl Operations {
         if from == to || departure < self.now { return Err(invalid("请选择不同的目的地和有效的出发时间。")); }
         let route = self.network.route_for_service(&TransportRequest {
             from: from.into(), to: to.into(), allowed_modes: modes, capacity_units: load,
-        }, Some(traffic)).map_err(|error| invalid(match &error {
+        }, Some(traffic), &self.freight_technology).map_err(|error| invalid(match &error {
             RouteError::RiverGap(_, reason) => reason.as_str(),
             RouteError::UnknownEndpoint(_) => "未知交通地点。",
             RouteError::UnrefinedEndpoint(_) => "地点已登记，交通连接尚未细化。",
@@ -357,7 +401,7 @@ impl Operations {
         let key = (from.to_owned(), to.to_owned(), modes.0);
         if let Some(route) = self.bulk_routes.get(&key) { return route.clone(); }
         let result = self.network.route_for_service(&TransportRequest { from: from.into(), to: to.into(),
-            allowed_modes: modes, capacity_units: 1 }, Some(Traffic::Trade)).ok()
+            allowed_modes: modes, capacity_units: 1 }, Some(Traffic::Trade), &self.freight_technology).ok()
             .filter(|route| !route.legs.is_empty()).map(|route| {
                 let ceiling = self.route_load_limit(&route, Traffic::Trade);
                 Arc::new(BulkRoute { route, ceiling })
@@ -613,7 +657,8 @@ impl Operations {
                 let next = (minutes + u64::from(profile.travel_minutes), fare + u64::from(profile.cost_units));
                 if next < best[from] {
                     best[from] = next;
-                    let cargo = ServiceCapacity::nominal(profile.capacity_units).cargo_limit;
+                    let bonus = self.freight_technology.get(from).copied().unwrap_or(0);
+                    let cargo = ServiceCapacity::with_freight_technology(profile.capacity_units, bonus).cargo_limit;
                     let line = if nominal { profile.capacity_units } else { self.network.availability[segment].capacity_units };
                     slots[from] = slots[node].min(cargo).min(line);
                     queue.push(Reverse((next.0, next.1, from)));
@@ -670,7 +715,7 @@ impl Operations {
     /// occupied windows at the time of each leg, including future connections.
     pub(crate) fn route_load_limit(&self, route: &Route, traffic: Traffic) -> u32 {
         route.legs.iter().map(|leg| {
-            let capacity = ServiceCapacity::nominal(leg.profile.capacity_units);
+            let capacity = self.directional_limits(&leg.from, leg.profile.capacity_units);
             self.network.availability(&leg.segment_id).filter(|a| a.open)
                 .map_or(0, |a| a.capacity_units.min(capacity.service_limit).min(capacity.class_limit(traffic)))
         }).min().unwrap_or(0)
@@ -680,7 +725,7 @@ impl Operations {
         let segment = self.network.segment(segment)?;
         if segment.from != from && !(segment.bidirectional && segment.to == from) { return None; }
         let access = self.network.availability(&segment.id)?;
-        let mut limits = ServiceCapacity::nominal(segment.profile.capacity_units);
+        let mut limits = self.directional_limits(from, segment.profile.capacity_units);
         limits.line_limit = if access.open { access.capacity_units } else { 0 };
         for &(id, index) in self.occupied.get(&segment.id).into_iter().flatten() {
             let trip = &self.state.reservations[&id];
@@ -764,7 +809,7 @@ impl Operations {
     #[allow(clippy::too_many_arguments)]
     fn first_slot(&self, edge: &str, from: &str, traffic: Traffic, load: u32, capacity: u32,
         service_limits: bool, starts: i64, duration: i64, latest: i64) -> Option<i64> {
-        let mut limits = ServiceCapacity::nominal(self.network.segment(edge)?.profile.capacity_units);
+        let mut limits = self.directional_limits(from, self.network.segment(edge)?.profile.capacity_units);
         limits.line_limit = capacity;
         if !limits.admits(load, traffic, service_limits) { return None; }
         let Some(calendar) = self.calendars.get(edge) else { return Some(starts) };

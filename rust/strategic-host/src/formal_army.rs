@@ -1,4 +1,5 @@
 //! Strategic orders and service on the formal world clock.
+use super::tech::Modifier;
 use super::{invalid, local_id, organization_diplomacy::Conflict, InitialWorld};
 use crate::{
     administrative::AdminId,
@@ -14,6 +15,11 @@ use std::{
 
 #[path = "formal_army/board.rs"]
 mod board;
+#[path = "formal_army/condition.rs"]
+mod condition;
+#[path = "formal_army/supply.rs"]
+mod supply;
+pub use condition::ArmyCondition;
 
 #[cfg(test)]
 #[path = "formal_army/tests.rs"]
@@ -21,7 +27,12 @@ mod tests;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum ArmySupply {
+    Connected,
+    CutOff,
+    // Old native slots used location flags. Resolve them against the restored world.
+    #[serde(skip_serializing)]
     HomeDistrict,
+    #[serde(skip_serializing)]
     InField,
 }
 
@@ -35,6 +46,8 @@ pub struct StrategicArmy {
     pub strength: u64,
     pub morale: u8,
     pub supply: ArmySupply,
+    #[serde(default)]
+    pub condition: ArmyCondition,
     pub cell: MilitaryCell,
     point: [f64; 2],
     pub destination: Option<MilitaryCell>,
@@ -321,7 +334,8 @@ impl InitialWorld {
                 pool,
                 strength: members,
                 morale: 100,
-                supply: ArmySupply::HomeDistrict,
+                supply: ArmySupply::Connected,
+                condition: ArmyCondition::default(),
                 cell,
                 point,
                 destination: None,
@@ -369,6 +383,15 @@ impl InitialWorld {
         })
     }
 
+    pub(super) fn battle_army(&self, team: LandTeam) -> Option<&StrategicArmy> {
+        let contact = self.armies.contact.as_ref()?;
+        let side = match team {
+            LandTeam::Friendly => &contact.attacker,
+            LandTeam::Opposing => contact.defender.as_ref()?,
+        };
+        self.armies.units.get(&side.id)
+    }
+
     fn army_enemy(&self, id: &str) -> Option<String> {
         let army = self.armies.units.get(id)?;
         self.armies
@@ -408,43 +431,57 @@ impl InitialWorld {
         }
         let sites = self.army_sites()?;
         let ids: Vec<_> = self.armies.units.keys().cloned().collect();
-        for id in ids {
-            let army = &self.armies.units[&id];
-            if army.strength == 0 || self.armies.engaged(&id) || self.armies.pending.contains(&id) {
+        for id in &ids {
+            let army = &self.armies.units[id];
+            if army.strength == 0
+                || army.destination.is_none()
+                || self.armies.engaged(id)
+                || self.armies.pending.contains(id)
+            {
                 continue;
             }
-            let occupied = self.army_enemy(&id).is_some()
-                || self
-                    .enemy_objective(&sites, army, army.cell, None)
-                    .is_some();
-            if !occupied {
-                march(self.armies.units.get_mut(&id).unwrap());
+            let communications = self
+                .technology_modifier_basis_points(
+                    &army.organization,
+                    Modifier::MilitaryCommunications,
+                )
+                .unwrap_or(0);
+            let steps = self
+                .armies
+                .units
+                .get_mut(id)
+                .unwrap()
+                .condition
+                .march_steps(communications);
+            for _ in 0..steps {
+                let army = &self.armies.units[id];
+                if army.destination.is_none()
+                    || self.army_enemy(id).is_some()
+                    || self
+                        .enemy_objective(&sites, army, army.cell, None)
+                        .is_some()
+                {
+                    break;
+                }
+                march(self.armies.units.get_mut(id).unwrap());
             }
+        }
+        // Resolve supply against the day's final positions, including queued and fighting armies.
+        for id in ids {
             let army = &self.armies.units[&id];
-            let home = self
-                .place_coordinates(&army.recruiting_place)
-                .and_then(|p| MilitaryCell::at(p, army.cell.size_km));
-            let supplied = home == Some(army.cell)
-                && self
-                    .administration()
-                    .get(army.district)
-                    .and_then(|r| r.controlling_government_org_id.as_deref())
-                    == Some(&army.organization);
-            self.armies.units.get_mut(&id).unwrap().supply = if supplied {
-                ArmySupply::HomeDistrict
-            } else {
-                ArmySupply::InField
-            };
-            if occupied
-                || self.army_enemy(&id).is_some()
-                || self
-                    .enemy_objective(
-                        &sites,
-                        &self.armies.units[&id],
-                        self.armies.units[&id].cell,
-                        None,
-                    )
-                    .is_some()
+            if army.strength == 0 && army.condition.wounded == 0 {
+                continue;
+            }
+            let supplied = sites.army_supplied(self, army);
+            self.settle_army_condition(&id, supplied)?;
+            let army = &self.armies.units[&id];
+            if army.strength > 0
+                && !self.armies.engaged(&id)
+                && !self.armies.pending.contains(&id)
+                && (self.army_enemy(&id).is_some()
+                    || self
+                        .enemy_objective(&sites, army, army.cell, None)
+                        .is_some())
             {
                 self.armies.pending.push_back(id);
             }
@@ -579,32 +616,11 @@ impl InitialWorld {
             let live = self.land_battle().unwrap().report(team).operational as u64;
             let survivors = (u128::from(side.members) * u128::from(live))
                 .div_ceil(u128::from(side.slots)) as u64;
-            let army = self.armies.units.get_mut(&side.id).unwrap();
-            let mut loss = army.strength.saturating_sub(survivors);
-            if loss == 0 {
-                continue;
-            }
-            let target = ServiceTarget::Strategic(side.id.clone());
-            let cohorts: Vec<_> = self
-                .service
-                .assigned_cohorts(&army.pool, &target)
-                .map(|(c, n)| (c.clone(), n))
-                .collect();
-            for (cohort, count) in cohorts {
-                let take = count.min(loss);
-                self.service.record_cohort_losses(
-                    &mut self.population,
-                    &army.pool,
-                    &cohort,
-                    &target,
-                    take,
-                    self.clock.snapshot().total_minutes,
-                )?;
-                army.strength -= take;
-                loss -= take;
-                if loss == 0 {
-                    break;
-                }
+            let casualties = self.armies.units[&side.id]
+                .strength
+                .saturating_sub(survivors);
+            if casualties > 0 {
+                self.record_battle_casualties(&side.id, casualties)?;
             }
         }
         Ok(())
@@ -655,13 +671,16 @@ impl InitialWorld {
                 if army.pool != pool {
                     return Err(bad());
                 }
-                *counts.entry(id).or_insert(0u64) += n;
+                let assigned = counts.entry(id).or_insert(0u64);
+                *assigned = assigned.checked_add(n).ok_or_else(bad)?;
             }
         }
         for (id, a) in &self.armies.units {
             if !id.strip_prefix("army:").is_some_and(local_id)
                 || id.len() > 128
                 || a.morale > 100
+                || !a.condition.valid()
+                || matches!(a.supply, ArmySupply::HomeDistrict | ArmySupply::InField)
                 || self.political_organization(&a.organization).is_none()
                 || self.army_recruitment_site(&a.recruiting_place) != Some((a.district, &a.pool))
                 || !strategic(a.cell)
@@ -669,7 +688,8 @@ impl InitialWorld {
                 || a.destination.is_some_and(|c| {
                     !strategic(c) || c.interior_point().is_none() || a.strength == 0
                 })
-                || counts.get(id).copied().unwrap_or(0) != a.strength
+                || a.strength.checked_add(a.condition.wounded)
+                    != Some(counts.get(id).copied().unwrap_or(0))
             {
                 return Err(bad());
             }

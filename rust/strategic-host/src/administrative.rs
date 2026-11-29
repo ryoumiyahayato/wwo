@@ -2,6 +2,10 @@ use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, fs, io, num::NonZeroU16, path::Path, sync::Arc};
 use crate::{formal_clock::ClockSnapshot, military_grid::MilitaryCell};
 
+#[allow(dead_code)]
+#[path = "compact.rs"]
+mod map_pack;
+
 pub const REGIONAL_MAP_RELEASE: &str = "regional-2026-11-14";
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -177,10 +181,75 @@ pub struct AdminStateTable {
 
 #[derive(Default)]
 pub(crate) struct AdministrativeOpening {
+    geography: Option<DistrictRaster>,
     regions: BTreeMap<AdminId, String>,
     pub(crate) market_regions: BTreeMap<AdminId, MarketRegion>,
     pub(crate) places: BTreeMap<String, AdminId>,
     pub(crate) initial: Arc<AdminStateTable>,
+}
+
+/// Fixed-ID global political page. QWG water exclusions and refined ID cells
+/// are already encoded in this map; historical display indices are not IDs.
+struct DistrictRaster {
+    size: [usize; 2],
+    bounds: [f64; 4],
+    bytes: Vec<u8>,
+    stride: usize,
+    id_offset: usize,
+    refined: bool,
+}
+
+impl DistrictRaster {
+    fn read(directory: &Path, catalogue: &[u8]) -> io::Result<Option<Self>> {
+        #[derive(Deserialize)]
+        struct Page {
+            level: u32, path: String, size: [usize; 2], bounds: [f64; 4], ids: bool,
+            #[serde(default)] refined_admin_rows: usize,
+        }
+        #[derive(Deserialize)]
+        struct Catalogue { #[serde(default)] tiles: Vec<Page> }
+        let file: Catalogue = serde_json::from_slice(catalogue)?;
+        let Some(page) = file.tiles.into_iter().find(|p| p.level == 0 && p.ids) else { return Ok(None) };
+        let [width, height] = page.size;
+        let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid global administrative page");
+        if page.path != "world.wcm" || width == 0 || height == 0 || width > 4096 || height > 4096
+            || page.refined_admin_rows > 4096 - height || page.bounds != [-180., -90., 180., 90.] {
+            return Err(invalid());
+        }
+        let pack = map_pack::Pack::open_version(&directory.join(page.path), Some(b"WWORGN1\0"))?;
+        let meta = pack.block_metadata("render/polity")?;
+        let (stride, id_offset, refined) = match meta.get("encoding").and_then(|v| v.as_str()) {
+            Some("u16le_owner_adm2") => (4, 2, false),
+            Some("u16le_owner_historical_adm2") => (8, 4, false),
+            Some("u16le_owner_historical_admin_refined")
+                if meta["extra_rows"].as_u64() == Some(page.refined_admin_rows as u64) => (8, 2, true),
+            None if meta.is_null() => return Ok(None),
+            _ => return Err(invalid()),
+        };
+        if !refined && page.refined_admin_rows != 0 { return Err(invalid()); }
+        let bytes = pack.block("render/polity", width * (height + page.refined_admin_rows) * stride)?;
+        Ok(Some(Self { size: page.size, bounds: page.bounds, bytes, stride, id_offset, refined }))
+    }
+
+    fn at(&self, [lon, lat]: [f64; 2]) -> Option<AdminId> {
+        if !(-180. ..=180.).contains(&lon) || !(-90. ..=90.).contains(&lat) { return None; }
+        let [w, s, e, n] = self.bounds;
+        if lat < s || lat > n || (e-w < 360. && (lon < w || lon >= e)) { return None; }
+        let [width, height] = self.size;
+        let scale = if self.refined { 4 } else { 1 };
+        let x = (((lon - w).rem_euclid(360.) / (e - w) * (width * scale) as f64) as usize).min(width * scale - 1);
+        let y = (((n - lat) / (n - s) * (height * scale) as f64) as usize).min(height * scale - 1);
+        let i = (x / scale + y / scale * width) * self.stride;
+        let word = |i| self.bytes.get(i..i+2).map(|v| u16::from_le_bytes([v[0], v[1]]));
+        if self.refined {
+            let patch = usize::from(word(i+4)?) | (usize::from(word(i+6)?) << 16);
+            if patch > 0 {
+                let texel = width * height + (patch - 1) * scale + y % scale;
+                return AdminId::from_pixel(word(texel * self.stride + (x % scale) * 2)?);
+            }
+        }
+        AdminId::from_pixel(word(i + self.id_offset)?)
+    }
 }
 
 pub(crate) struct MarketRegion {
@@ -220,8 +289,25 @@ pub(crate) struct MarketStatus {
 }
 
 impl AdministrativeOpening {
+    #[cfg(test)]
+    pub(crate) fn set_district_sample(&mut self, bounds: [f64; 4], width: usize, cells: &[u16]) {
+        assert_eq!(cells.len() % width, 0);
+        self.geography = Some(DistrictRaster {
+            size: [width, cells.len() / width], bounds, stride: 2, id_offset: 0, refined: false,
+            bytes: cells.iter().flat_map(|v| v.to_le_bytes()).collect(),
+        });
+    }
+
     pub(crate) fn open(path: &Path) -> io::Result<Self> {
-        Self::decode(&fs::read(path)?)
+        let bytes = fs::read(path)?;
+        let mut opening = Self::decode(&bytes)?;
+        // A source installation may contain just the administrative catalogue.
+        // Its explicit place and controller records still apply.
+        opening.geography = match DistrictRaster::read(path.parent().unwrap_or(Path::new(".")), &bytes) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            result => result?,
+        };
+        Ok(opening)
     }
 
     pub(crate) fn decode(bytes: &[u8]) -> io::Result<Self> {
@@ -274,7 +360,34 @@ impl AdministrativeOpening {
         }));
         let initial = AdminStateTable::from_records(records, size,
             |id, region| active.get(&id).is_some_and(|name| name == region))?;
-        Ok(Self { regions, market_regions, places: file.administrative_places, initial: Arc::new(initial) })
+        Ok(Self { geography: None, regions, market_regions, places: file.administrative_places, initial: Arc::new(initial) })
+    }
+
+    pub(crate) fn district_at(&self, point: [f64; 2]) -> Option<AdminId> {
+        self.geography.as_ref()?.at(point).filter(|id| self.market_regions.contains_key(id))
+    }
+
+    pub(crate) fn district_for_place(&self, place: &str, point: Option<[f64; 2]>) -> Option<AdminId> {
+        self.places.get(place).copied().or_else(|| self.district_at(point?))
+    }
+
+    /// The dated station register can put a border terminal on the opposite
+    /// side of a generalized political pixel. Only a single compatible
+    /// registered level-two district with bounds covering that station can
+    /// disambiguate it. Ownership is always read separately from live state.
+    pub(crate) fn station_district(&self, network: &crate::transport::TransportNetwork, place: &str) -> Option<AdminId> {
+        if let Some(&id) = self.places.get(place) { return Some(id); }
+        let point = network.node_coordinates(place)?;
+        let sampled = self.district_at(point);
+        if !network.dated_rail_station(place) { return sampled; }
+        let unit = network.unit_at(place)?;
+        let same_polity = |r: &MarketRegion| r.polity().map(|p| p.strip_prefix("state:").unwrap_or(p)) == Some(unit);
+        if sampled.is_some_and(|id| self.market_regions.get(&id).is_some_and(same_polity)) { return sampled; }
+        let [x, y] = point;
+        let mut candidates = self.market_regions.iter().filter(|(_, r)| r.level == 2 && same_polity(r)
+            && r.bounds.is_some_and(|[w,s,e,n]| (s..=n).contains(&y) && if w <= e { (w..=e).contains(&x) } else { x >= w || x <= e }));
+        let (&id, _) = candidates.next()?;
+        candidates.next().is_none().then_some(id)
     }
 
     pub(crate) fn region_id(&self, id: AdminId) -> Option<&str> {

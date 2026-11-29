@@ -9,6 +9,8 @@ use std::sync::Arc;
 // cell can host a field battle, but cannot transfer an administrative district.
 #[derive(Default)]
 pub(super) struct Sites {
+    pub(super) supply: super::supply::SupplyNetwork,
+    pub(super) supply_cells: BTreeMap<MilitaryCell, Option<AdminId>>,
     districts: BTreeMap<MilitaryCell, BTreeMap<MilitaryCell, Option<AdminId>>>,
     parcels: BTreeMap<MilitaryCell, Vec<(CityParcelId, [f64; 2], BuildingState)>>,
     keys: BTreeSet<MilitaryCell>,
@@ -20,6 +22,11 @@ fn inside(point: MilitaryCell, container: MilitaryCell) -> bool {
 
 impl Sites {
     fn register(&mut self, point: [f64; 2], district: AdminId, key: bool) {
+        if let Some(local) = MilitaryCell::at(point, 5) {
+            self.supply_cells.entry(local).and_modify(|d| {
+                if *d != Some(district) { *d = None; }
+            }).or_insert(Some(district));
+        }
         let Some(cell) = MilitaryCell::at(point, 1) else {
             return;
         };
@@ -83,6 +90,7 @@ impl Sites {
                 .or_default()
                 .push((parcel, point, state));
         }
+        sites.supply = super::supply::SupplyNetwork::new(world);
         Ok(sites)
     }
 

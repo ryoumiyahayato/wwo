@@ -175,7 +175,8 @@ fn march_crosses_clipped_bands_and_date_line_one_cell_per_day() {
             pool: String::new(),
             strength: 1,
             morale: 100,
-            supply: ArmySupply::InField,
+            supply: ArmySupply::CutOff,
+            condition: ArmyCondition::default(),
             cell: MilitaryCell::at(start, 25).unwrap(),
             point: start,
             destination: Some(goal),
@@ -231,7 +232,7 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
         w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
             .unwrap();
         assert_eq!(w.armies()[army].cell, away);
-        assert_eq!(w.armies()[army].supply, ArmySupply::InField);
+        assert_eq!(w.armies()[army].supply, ArmySupply::CutOff);
         assert!(!w.land_battle_in_progress());
         territory(
             &mut w,
@@ -330,9 +331,11 @@ fn warlord_army_contact_respects_peace_and_writes_cohort_losses_once() {
     assert_eq!(w.armies()["army:old"].strength, 0);
     assert_eq!(w.armies()["army:old"].morale, 0);
     assert_eq!(w.armies()["army:new"].strength, 40);
-    assert_eq!(w.population().resident_pool(&pool), Some(before - 4));
+    assert_eq!(w.armies()["army:old"].condition.wounded, 2);
+    assert_eq!(w.population().resident_pool(&pool), Some(before - 2));
     let loaded = resume(&b, &w, 2100);
-    assert_eq!(loaded.population().resident_pool(&pool), Some(before - 4));
+    assert_eq!(loaded.population().resident_pool(&pool), Some(before - 2));
+    assert_eq!(loaded.armies()["army:old"].condition.wounded, 2);
     assert_eq!(
         loaded
             .administration()
@@ -349,4 +352,144 @@ fn warlord_army_contact_respects_peace_and_writes_cohort_losses_once() {
         .unwrap()
         .armies()
         .is_empty());
+}
+
+#[test]
+fn old_location_flags_are_resolved_from_the_restored_world_without_settling_another_day() {
+    let b = opening();
+    let mut w = b.create("empire_of_japan").unwrap();
+    for (i, (place, owner, _, size)) in CASES.into_iter().enumerate() {
+        w.recruit_army(&format!("army:old_{i}"), owner, place, 100, size)
+            .unwrap();
+    }
+    // Territory can change after the last daily location flag was written.
+    territory(
+        &mut w,
+        "home_transfer",
+        TerritorialChange::Transfer {
+            regions: [AdminId::from_pixel(CASES[0].2).unwrap()].into(),
+            from: CASES[0].1.into(),
+            to: CASES[1].1.into(),
+        },
+    );
+    let mut old = w.snapshot();
+    for (i, row) in old["armies"]["units"]
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+        .enumerate()
+    {
+        row.as_object_mut().unwrap().remove("condition");
+        row["supply"] = json!(if i == 0 { "HomeDistrict" } else { "InField" });
+    }
+    let loaded = b
+        .restore_native(serde_json::from_value(old).unwrap())
+        .unwrap();
+    assert_eq!(loaded.clock().snapshot().total_minutes, 0);
+    for (id, a) in loaded.armies() {
+        assert_eq!(
+            a.supply,
+            if id == "army:old_0" {
+                ArmySupply::CutOff
+            } else {
+                ArmySupply::Connected
+            }
+        );
+        assert_eq!(
+            (a.strength, a.condition.wounded, a.condition.organization_bp),
+            (100, 0, 10_000)
+        );
+    }
+}
+
+#[test]
+fn researched_field_medicine_and_communications_change_service_losses_recovery_and_march() {
+    let mut b = opening();
+    // Use the formal projects and their catalog bonuses, shortening the two
+    // research periods for the three governments in this test scenario.
+    let mut catalog: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../../data/world_map/historical/tech_tree_1900.json"
+    ))
+    .unwrap();
+    for tech in ["field_telegraph", "field_hospital"] {
+        catalog["technologies"][tech]["research_days"] = 1.into();
+    }
+    for (_, owner, _, _) in CASES {
+        catalog["opening"][owner]["unlocked"] = json!([]);
+        catalog["opening"][owner]["agenda"] = json!([]);
+    }
+    b.technology_catalog = std::sync::Arc::new(serde_json::from_value(catalog).unwrap());
+    let mut basic = b.create("empire_of_japan").unwrap();
+    let mut trained = b.create("empire_of_japan").unwrap();
+    for tech in ["field_telegraph", "field_hospital"] {
+        for (_, owner, _, _) in CASES {
+            trained.switch_research(owner, tech).unwrap();
+        }
+        for w in [&mut basic, &mut trained] {
+            w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+                .unwrap();
+        }
+        for (_, owner, _, _) in CASES {
+            assert_eq!(trained.technology_unlocked(owner, tech), Some(true));
+        }
+    }
+    for (place, owner, case, size) in CASES {
+        let name = format!("army:medicine_{case}");
+        let army_id = name.as_str();
+        for w in [&mut basic, &mut trained] {
+            w.recruit_army(army_id, owner, place, 2_000, size).unwrap();
+            w.record_battle_casualties(army_id, 1_000).unwrap();
+        }
+        let basic_wounded = basic.armies()[army_id].condition.wounded;
+        let trained_wounded = trained.armies()[army_id].condition.wounded;
+        assert_eq!((basic_wounded, trained_wounded), (500, 516));
+        let pool = &basic.armies()[army_id].pool;
+        assert_eq!(
+            trained.population().resident_pool(pool).unwrap()
+                - basic.population().resident_pool(pool).unwrap(),
+            16
+        );
+
+        for w in [&mut basic, &mut trained] {
+            w.armies
+                .units
+                .get_mut(army_id)
+                .unwrap()
+                .condition
+                .shortage_days = 19;
+            w.settle_army_condition(army_id, false).unwrap();
+        }
+        assert!(basic.armies()[army_id].strength < trained.armies()[army_id].strength);
+        let shortage_readiness = trained.armies()[army_id].combat_readiness_bp();
+        let mut resumed = resume(&b, &trained, case + 3000);
+        for w in [&mut basic, &mut trained, &mut resumed] {
+            w.settle_army_condition(army_id, true).unwrap();
+        }
+        assert!(
+            trained_wounded - trained.armies()[army_id].condition.wounded
+                > basic_wounded - basic.armies()[army_id].condition.wounded
+        );
+        assert!(trained.armies()[army_id].combat_readiness_bp() > shortage_readiness);
+        assert!(
+            trained.armies()[army_id].condition.organization_bp
+                > basic.armies()[army_id].condition.organization_bp
+        );
+        assert_eq!(trained.snapshot()["armies"], resumed.snapshot()["armies"]);
+
+        // An already accumulated fraction of a cell crosses its boundary
+        // only with the researched communications increment on today's order.
+        let point = trained.armies()[army_id].point;
+        let goal = MilitaryCell::at([point[0], point[1] + 1.5], 5).unwrap();
+        for w in [&mut basic, &mut trained] {
+            w.armies
+                .units
+                .get_mut(army_id)
+                .unwrap()
+                .condition
+                .march_steps(9_900);
+            w.order_army_march(owner, army_id, goal).unwrap();
+            w.advance_army_day().unwrap();
+        }
+        assert_ne!(basic.armies()[army_id].cell, trained.armies()[army_id].cell);
+    }
 }
