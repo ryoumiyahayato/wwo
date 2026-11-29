@@ -119,15 +119,16 @@ jobs:
     env:
       RUST_BACKTRACE: full
       CARGO_PROFILE_TEST_DEBUG: 1
-      WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Test bootstrap, historical industry and library regressions
         shell: pwsh
+        env:
+          WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
         run: |
-          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
           if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
       - name: Test character core independently
         if: ${{ !cancelled() }}
