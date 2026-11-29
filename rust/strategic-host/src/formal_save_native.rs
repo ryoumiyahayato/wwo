@@ -161,6 +161,12 @@ impl WorldBootstrap {
             NativePopulation::Versioned(snapshot) => snapshot.opening_version,
             NativePopulation::Legacy(_) => None,
         };
+        let catalog_migration = crate::formal_macro::CatalogMigration::for_snapshot(&saved.markets)?;
+        if catalog_migration == crate::formal_macro::CatalogMigration::Expand50To61
+            && version.is_some_and(|version| version > 44)
+        {
+            return Err(invalid("legacy market catalogue conflicts with the population opening version"));
+        }
         let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
             saved.opening_appointment.is_some())?;
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
@@ -208,6 +214,7 @@ impl WorldBootstrap {
         world.macro_economy.restore_arrivals(saved.last_arrivals, clock.snapshot().total_minutes)?;
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
         ledger.ensure_transport_account()?;
+        catalog_migration.open_accounts(&self.enterprise_opening, &mut ledger)?;
         if saved.enterprises.as_ref().is_none_or(|enterprises| enterprises.industry_batches.is_none()) {
             self.enterprise_opening.open_industry_accounts(&mut ledger)?;
         } else {
@@ -358,7 +365,7 @@ impl WorldBootstrap {
         world.administrative_market_book = None;
         world.refresh_administrative_markets();
         if let Some(local) = saved.local_markets {
-            world.macro_economy.restore_local(local)?;
+            world.macro_economy.restore_local(local, catalog_migration)?;
             world.refresh_administrative_markets();
         }
         world.restore_migration_funds()?;
@@ -378,3 +385,7 @@ impl WorldBootstrap {
         Ok(world)
     }
 }
+
+#[cfg(test)]
+#[path = "formal_save_market_compat_tests.rs"]
+mod market_compat_tests;

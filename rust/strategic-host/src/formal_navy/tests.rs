@@ -395,8 +395,8 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     }
     expedition(&mut w, "army:overseas", 1000);
     expedition(&mut w, "army:second_wave", 1000);
-    // A one-month opening factory reserve establishes a functioning pre-war
-    // baseline. There are no inventory injections during the 120-day campaign.
+    // Use the commodity catalogue's normal factory buffer at opening.
+    // There are no inventory injections during the 120-day campaign.
     let input = w
         .local_market_quote(&uk_unit, &uk_center, "raw_cotton")
         .unwrap();
@@ -411,12 +411,12 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     w.macro_economy.set_test_local_inventory(
         &uk_center,
         "raw_cotton",
-        input.demand_units_per_day * 30.,
+        input.demand_units_per_day * w.macro_economy.bulk_terms("raw_cotton").unwrap().1,
     );
     eprintln!(
-        "opening cotton demand {}, monthly reserve {}",
+        "opening cotton demand {}, catalogue reserve {}",
         input.demand_units_per_day,
-        input.demand_units_per_day * 30.
+        input.demand_units_per_day * w.macro_economy.bulk_terms("raw_cotton").unwrap().1
     );
     war(&mut w, UK, FR);
     w.order_amphibious_landing(
@@ -429,6 +429,38 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         false,
     )
     .unwrap();
+    // Divide the existing Atlantic fleet between the Atlantic and North Sea.
+    // This redistributes hulls and coal; it adds no combat stock to France.
+    let mut atlantic = w.navy.fleets["fleet:french_atlantic"].clone();
+    let before = atlantic.clone();
+    let mut detachment = atlantic.clone();
+    detachment.id = "fleet:french_north_sea".into();
+    for (parent, child) in [
+        (
+            &mut atlantic.ships.battleships,
+            &mut detachment.ships.battleships,
+        ),
+        (&mut atlantic.ships.cruisers, &mut detachment.ships.cruisers),
+        (&mut atlantic.ships.escorts, &mut detachment.ships.escorts),
+        (
+            &mut atlantic.ships.transports,
+            &mut detachment.ships.transports,
+        ),
+    ] {
+        *child = *parent / 2;
+        *parent -= *child;
+    }
+    detachment.fuel_milli = atlantic.fuel_milli / 2;
+    atlantic.fuel_milli -= detachment.fuel_milli;
+    let mut combined = atlantic.ships.clone();
+    combined.add(&detachment.ships);
+    assert_eq!(combined, before.ships);
+    assert_eq!(
+        atlantic.fuel_milli + detachment.fuel_milli,
+        before.fuel_milli
+    );
+    w.navy.fleets.insert(atlantic.id.clone(), atlantic);
+    w.navy.fleets.insert(detachment.id.clone(), detachment);
     let mut rows = Vec::new();
     let mut events = Vec::new();
     let mut rescued = false;
@@ -478,14 +510,20 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
                 .unwrap();
             w.set_naval_blockade(FR, "fleet:french_atlantic", Some(UK))
                 .unwrap();
-            events.push(json!({"day":day,"event":"Channel and Atlantic blockade ordered"}));
+            w.deploy_naval_fleet(FR, "fleet:french_north_sea", "sea:004", "north_sea")
+                .unwrap();
+            w.set_naval_blockade(FR, "fleet:french_north_sea", Some(UK))
+                .unwrap();
+            events.push(
+                json!({"day":day,"event":"Channel, Atlantic and North Sea blockade ordered"}),
+            );
         }
         if day == 65 {
             w.deploy_naval_fleet(UK, "fleet:royal_home", "shipping_channel", "channel")
                 .unwrap();
             w.deploy_naval_fleet(UK, "fleet:royal_atlantic", "sea:001", "north_atlantic")
                 .unwrap();
-            w.deploy_naval_fleet(UK, "fleet:royal_mediterranean", "sea:001", "north_atlantic")
+            w.deploy_naval_fleet(UK, "fleet:royal_mediterranean", "sea:004", "north_sea")
                 .unwrap();
             events.push(json!({"day":day,"event":"Royal Navy relief sorties"}));
         }

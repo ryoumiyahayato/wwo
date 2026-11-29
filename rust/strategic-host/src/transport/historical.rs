@@ -2,6 +2,7 @@
 use super::{
     NodeKind, SegmentProfile, TransportMode, TransportNetwork, TransportNode, TransportSegment,
 };
+use super::profile_history::{HistoricalProfile, ProfileVersion};
 use crate::formal_bootstrap::WorldSources;
 use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::Value;
@@ -174,7 +175,7 @@ pub(super) struct Catalogue {
     capitals: BTreeMap<String, String>,
     domestic: BTreeMap<String, DomesticStatistics>,
     evidence: BTreeMap<String, SegmentEvidence>,
-    pub(super) former_profiles: BTreeMap<String, (SegmentProfile, bool)>,
+    pub(super) former_profiles: BTreeMap<String, Vec<HistoricalProfile>>,
 }
 struct NodeRecord {
     label: String,
@@ -182,6 +183,16 @@ struct NodeRecord {
     point: Option<[f64; 2]>,
 }
 impl Catalogue {
+    pub(super) fn remember_profile(&mut self, id: String, historical: HistoricalProfile) {
+        let versions = self.former_profiles.entry(id).or_default();
+        if !versions.contains(&historical) { versions.push(historical); }
+    }
+
+    pub(super) fn has_historical_profile(&self, id: &str, profile: SegmentProfile, prototype_only: bool) -> bool {
+        self.former_profiles.get(id).is_some_and(|versions| versions.iter().any(|old|
+            old.profile == profile && old.prototype_only == prototype_only))
+    }
+
     pub(super) fn known(&self, id: &str) -> bool {
         self.nodes.contains_key(id)
     }
@@ -658,6 +669,9 @@ pub(super) fn load(
         b.attach_domestic(&unit, &hub, true);
     }
     b.allocate_national_capacity();
+    for (id, historical) in super::profile_history::port_profiles()? {
+        b.catalogue.remember_profile(id, historical);
+    }
     b.import_map_identities(sources)?;
     b.bind_population(sources)?;
     let nodes = b
@@ -912,7 +926,15 @@ impl Builder {
                 let segment = &mut self.segments[index];
                 let share = total / count + u32::from((rank as u32) < total % count);
                 if share != segment.profile.capacity_units {
-                    self.catalogue.former_profiles.insert(segment.id.clone(), (segment.profile, segment.prototype_only));
+                    // Port revisions come from the frozen released catalogues.
+                    // Today's unsplit port total is not a previous allocation.
+                    if pool == Pool::Access {
+                        self.catalogue.remember_profile(segment.id.clone(), HistoricalProfile {
+                            version: ProfileVersion::UnsplitNationalAccess,
+                            profile: segment.profile,
+                            prototype_only: segment.prototype_only,
+                        });
+                    }
                     segment.profile.capacity_units = share;
                 }
                 let note = self.catalogue.evidence.get_mut(&segment.id).expect("catalogued capacity source");
@@ -990,6 +1012,16 @@ impl Builder {
                     to_date_exclusive,
                 },
             );
+        }
+        // Sea and river terminals are created before the dated map identities
+        // can supply their city coordinates. Complete only missing pier points
+        // along their existing handling link; keep independently located piers.
+        for segment in self.segments.iter().filter(|segment| segment.mode == TransportMode::PortTransfer) {
+            if self.kinds.get(&segment.to) != Some(&NodeKind::Port) { continue; }
+            if let Some(point) = self.catalogue.nodes.get(&segment.from).and_then(|record| record.point) {
+                self.catalogue.nodes.get_mut(&segment.to).expect("registered port terminal")
+                    .point.get_or_insert(point);
+            }
         }
         Ok(())
     }
@@ -1101,9 +1133,11 @@ impl Builder {
                     || (s.bidirectional && s.to == from && s.from == to))
         }) {
             // Keep pre-existing committed plan profiles and one physical capacity ledger.
-            self.catalogue
-                .former_profiles
-                .insert(existing.id.clone(), (existing.profile, existing.prototype_only));
+            self.catalogue.remember_profile(existing.id.clone(), HistoricalProfile {
+                version: ProfileVersion::PrototypeMap,
+                profile: existing.profile,
+                prototype_only: existing.prototype_only,
+            });
             existing.profile = profile;
             existing.prototype_only = false;
             self.aliases.insert(sea.corridor_id, existing.id.clone());
@@ -1574,7 +1608,9 @@ mod tests {
         let leg = &mut old.legs[0];
         let segment = leg.segment_id.clone();
         let current = leg.profile.capacity_units;
-        let old_cap = net.catalogue.former_profiles[&segment].0.capacity_units;
+        let old_cap = net.catalogue.former_profiles[&segment].iter()
+            .find(|old| old.version == ProfileVersion::UnsplitNationalAccess)
+            .unwrap().profile.capacity_units;
         assert!(current < old_cap);
         leg.profile.capacity_units = old_cap;
         old.capacity_units = Some(old_cap);
@@ -1591,6 +1627,258 @@ mod tests {
         assert_eq!(next.first_departure_minute(), ends);
         ops.advance(ends);
         assert_eq!(ops.completed(1), Some(city.as_str()));
+    }
+
+    // Fixed snapshots from the 30-service catalogue at 623bfadcd72d, before #366:
+    // Japan's 75 slots were Kobe 38 / Yokohama 37; Britain's 100 were London 50 /
+    // Liverpool 50. Neither fixture is built from today's network or former_profiles.
+    fn restore_pre_shipping_expansion_port(fixture: &str, old_capacity: u32, current_capacity: u32) {
+        use crate::transport::operations::{Operations, Traffic};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let saved: serde_json::Value = serde_json::from_str(fixture).unwrap();
+        let mut operations = Operations::restore(
+            bootstrap.sources(), 1, serde_json::from_value(saved.clone()).unwrap(),
+        ).expect("a committed pre-#366 port transfer must remain loadable");
+        let plan = operations.plan(1).unwrap();
+        let leg = &plan.route().legs[0];
+        assert_eq!(plan.load_units(), 1);
+        assert_eq!(leg.profile.capacity_units, old_capacity);
+        assert_eq!(plan.first_departure_minute(), 0);
+        assert_eq!(plan.arrival_minute(), 90);
+        assert_eq!(plan.fare_centimes(), 4);
+        let (from, to, segment) = (leg.from.clone(), leg.to.clone(), leg.segment_id.clone());
+        assert_eq!(operations.network().availability(&segment).unwrap().capacity_units, current_capacity);
+        let roundtrip = serde_json::to_value(operations.state()).unwrap();
+        assert_eq!(roundtrip["reservations"]["1"]["plan"], saved["reservations"]["1"]["plan"]);
+        operations = Operations::restore(
+            bootstrap.sources(), 1, serde_json::from_value(roundtrip).unwrap(),
+        ).expect("saving the restored reservation must retain its historical profile");
+        let fresh = operations.quote_service(
+            &from, &to, ModeSet::only(TransportMode::PortTransfer), 1, 1, Traffic::PlayerFreight,
+        ).unwrap();
+        assert_eq!(fresh.route().legs[0].profile.capacity_units, current_capacity);
+        operations.advance(90);
+        assert_eq!(operations.completed(1), Some(to.as_str()));
+    }
+
+    #[test]
+    fn pre_shipping_expansion_yokohama_37_slot_reservation_restores() {
+        restore_pre_shipping_expansion_port(include_str!("fixtures/yokohama_30_services.json"), 37, 25);
+    }
+
+    #[test]
+    fn pre_shipping_expansion_liverpool_50_slot_reservation_restores() {
+        restore_pre_shipping_expansion_port(include_str!("fixtures/liverpool_30_services.json"), 50, 33);
+    }
+
+    #[test]
+    fn released_port_profile_history_retains_each_allocation_generation() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let net = super::super::map_data::load_world_network(bootstrap.sources(), 0).unwrap();
+        for (segment, capacities) in [
+            ("transfer:water:empire_of_japan:kobe", [75, 38, 25]),
+            ("transfer:water:empire_of_japan:yokohama", [75, 37, 25]),
+            ("transfer:water:british_isles_1900:liverpool", [100, 50, 33]),
+            // The original map's London transfer was an 80-slot prototype.
+            ("transfer:port_london", [80, 50, 34]),
+        ] {
+            for (version, capacity) in [ProfileVersion::UnsplitPorts,
+                ProfileVersion::Ports30Services, ProfileVersion::Ports58Services].into_iter().zip(capacities)
+            {
+                let history = &net.catalogue.former_profiles[segment];
+                let profile = history.iter().find(|old| old.version == version).unwrap();
+                assert_eq!(profile.profile.capacity_units, capacity, "{segment}/{version:?}");
+            }
+        }
+        // Validate the fixed #366 snapshot against every currently released port,
+        // including prototype terminals and countries beyond the two fixtures.
+        let current: Vec<_> = super::super::profile_history::port_profiles().unwrap().into_iter()
+            .filter(|(_, old)| old.version == ProfileVersion::Ports58Services).collect();
+        assert_eq!(current.len(), 49);
+        for (id, old) in current {
+            let segment = net.segment(&id).unwrap();
+            assert_eq!(segment.profile, old.profile, "{id}");
+            assert_eq!(segment.prototype_only, old.prototype_only, "{id}");
+        }
+    }
+
+    fn port_fixture_with_capacity(fixture: &str, capacity: u32) -> serde_json::Value {
+        let mut saved: serde_json::Value = serde_json::from_str(fixture).unwrap();
+        let plan = &mut saved["reservations"]["1"]["plan"];
+        plan["route"]["capacity_units"] = capacity.into();
+        plan["route"]["legs"][0]["profile"]["capacity_units"] = capacity.into();
+        for access in saved["restrictions"].as_object_mut().unwrap().values_mut() {
+            access["capacity_units"] = capacity.into();
+        }
+        saved
+    }
+
+    #[test]
+    fn unallocated_port_profiles_restore_but_cannot_be_used_for_new_bookings() {
+        use crate::transport::operations::{Operations, Plan};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        for (fixture, former, current) in [
+            (include_str!("fixtures/yokohama_30_services.json"), 75, 25),
+            (include_str!("fixtures/liverpool_30_services.json"), 100, 33),
+        ] {
+            let saved = port_fixture_with_capacity(fixture, former);
+            let mut ops = Operations::restore(bootstrap.sources(), 1,
+                serde_json::from_value(saved.clone()).unwrap()).unwrap();
+            let leg = &ops.plan(1).unwrap().route().legs[0];
+            assert_eq!(leg.profile.capacity_units, former);
+            assert_eq!(ops.network().availability(&leg.segment_id).unwrap().capacity_units, current);
+            let mut new_plan = saved["reservations"]["1"]["plan"].clone();
+            new_plan["departure"] = 100.into();
+            new_plan["windows"][0]["starts"] = 100.into();
+            new_plan["windows"][0]["ends"] = 190.into();
+            let new_plan: Plan = serde_json::from_value(new_plan).unwrap();
+            assert!(ops.reserve_freight(new_plan).is_err(), "old limits must not authorize new cargo");
+        }
+    }
+
+    #[test]
+    fn port_profile_history_rejects_nonhistorical_capacity_and_other_profile_changes() {
+        use crate::transport::operations::Operations;
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let fixture = include_str!("fixtures/yokohama_30_services.json");
+        // 38 was Kobe's limit, never Yokohama's: accepting a range would be wrong.
+        for capacity in [26, 36, 38, 76] {
+            let saved = port_fixture_with_capacity(fixture, capacity);
+            assert!(Operations::restore(bootstrap.sources(), 1,
+                serde_json::from_value(saved).unwrap()).is_err(), "capacity {capacity}");
+        }
+        // These terminals first appeared after national sharing. Their country's
+        // unsplit total was never a released profile for either new terminal.
+        for (fixture, old_port, new_port, capacity) in [
+            (fixture, "yokohama", "nagasaki", 75),
+            (include_str!("fixtures/liverpool_30_services.json"), "liverpool", "southampton", 100),
+        ] {
+            let saved = port_fixture_with_capacity(&fixture.replace(old_port, new_port), capacity);
+            assert!(Operations::restore(bootstrap.sources(), 1,
+                serde_json::from_value(saved).unwrap()).is_err(), "invented {new_port} profile");
+        }
+        for (field, value) in [("travel_minutes", 91), ("cost_units", 5), ("risk_points", 2)] {
+            let mut saved = port_fixture_with_capacity(fixture, 37);
+            let plan = &mut saved["reservations"]["1"]["plan"];
+            plan["route"]["legs"][0]["profile"][field] = value.into();
+            plan["route"][field] = value.into();
+            if field == "travel_minutes" { plan["windows"][0]["ends"] = value.into(); }
+            assert!(Operations::restore(bootstrap.sources(), 1,
+                serde_json::from_value(saved).unwrap()).is_err(), "changed {field}");
+        }
+        let mut saved = port_fixture_with_capacity(fixture, 37);
+        saved["reservations"]["1"]["plan"]["route"]["legs"][0]["prototype_only"] = true.into();
+        assert!(Operations::restore(bootstrap.sources(), 1,
+            serde_json::from_value(saved).unwrap()).is_err());
+    }
+
+    #[test]
+    fn old_port_booking_keeps_its_load_and_window_while_new_cargo_uses_current_capacity() {
+        use crate::transport::operations::{Operations, Traffic};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut saved = port_fixture_with_capacity(include_str!("fixtures/yokohama_30_services.json"), 37);
+        // Twenty cargo slots fitted the old 37-slot mixed service (cargo limit 25),
+        // but exceed the current 25-slot service's cargo limit of 17.
+        saved["reservations"]["1"]["plan"]["load"] = 20.into();
+        let mut ops = Operations::restore(bootstrap.sources(), 1,
+            serde_json::from_value(saved).unwrap()).unwrap();
+        let from = "hub:empire_of_japan:yokohama";
+        let to = "water:empire_of_japan:yokohama";
+        assert_eq!(ops.plan(1).unwrap().load_units(), 20);
+        assert_eq!(ops.plan(1).unwrap().arrival_minute(), 90);
+        assert_eq!(ops.plan(1).unwrap().fare_centimes(), 80);
+        let next = ops.quote_service(from, to, ModeSet::only(TransportMode::PortTransfer),
+            1, 1, Traffic::PlayerFreight).unwrap();
+        assert_eq!(next.first_departure_minute(), 90);
+        assert_eq!(next.route().legs[0].profile.capacity_units, 25);
+        ops.advance(90);
+        assert_eq!(ops.completed(1), Some(to));
+    }
+
+    #[test]
+    fn old_port_booking_scheduled_departure_keeps_its_contract_but_obeys_new_access_cuts() {
+        use crate::transport::operations::{Operations, Traffic};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut saved = port_fixture_with_capacity(include_str!("fixtures/yokohama_30_services.json"), 37);
+        let reservation = &mut saved["reservations"]["1"];
+        reservation["status"] = "Scheduled".into();
+        reservation["plan"]["load"] = 20.into();
+        reservation["plan"]["departure"] = 10.into();
+        reservation["plan"]["windows"][0]["starts"] = 10.into();
+        reservation["plan"]["windows"][0]["ends"] = 100.into();
+        let restore = || Operations::restore(bootstrap.sources(), 1,
+            serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        let segment = "transfer:water:empire_of_japan:yokohama";
+        let from = "hub:empire_of_japan:yokohama";
+        let to = "water:empire_of_japan:yokohama";
+        let mut ops = restore();
+        assert!(!ops.moving(1));
+        let fresh = ops.quote_service(from, to, ModeSet::only(TransportMode::PortTransfer),
+            1, 1, Traffic::PlayerFreight).unwrap();
+        assert_eq!(fresh.first_departure_minute(), 100);
+        assert_eq!(fresh.route().legs[0].profile.capacity_units, 25);
+        ops.advance(10);
+        assert!(ops.moving(1), "a valid old reservation must not become permanently Held after migration");
+        assert_eq!(ops.plan(1).unwrap().load_units(), 20);
+        assert_eq!(ops.plan(1).unwrap().arrival_minute(), 100);
+        ops.advance(100);
+        assert_eq!(ops.completed(1), Some(to));
+
+        let mut closed = restore();
+        closed.set_closed(segment, true).unwrap();
+        closed.advance(10);
+        assert_eq!(closed.held(1), Some(from));
+
+        let mut restricted = restore();
+        restricted.set_access(segment, true, 19).unwrap();
+        restricted.advance(10);
+        assert_eq!(restricted.held(1), Some(from));
+    }
+
+    fn restore_old_port_restriction(load: u32, starts: bool) {
+        use crate::transport::operations::{Operations, Traffic};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        // A real restriction below the old 75-slot nominal capacity, imposed
+        // after booking. It must not be mistaken for the later 25-slot allocation.
+        let mut saved = port_fixture_with_capacity(include_str!("fixtures/yokohama_30_services.json"), 75);
+        let segment = "transfer:water:empire_of_japan:yokohama";
+        let from = "hub:empire_of_japan:yokohama";
+        let to = "water:empire_of_japan:yokohama";
+        saved["restrictions"][segment]["capacity_units"] = 37.into();
+        let reservation = &mut saved["reservations"]["1"];
+        reservation["status"] = "Scheduled".into();
+        reservation["plan"]["load"] = load.into();
+        reservation["plan"]["departure"] = 10.into();
+        reservation["plan"]["windows"][0]["starts"] = 10.into();
+        reservation["plan"]["windows"][0]["ends"] = 100.into();
+        let first = Operations::restore(bootstrap.sources(), 1,
+            serde_json::from_value(saved).unwrap()).unwrap();
+        let mut ops = Operations::restore(bootstrap.sources(), 1,
+            serde_json::from_value(serde_json::to_value(first.state()).unwrap()).unwrap()).unwrap();
+        assert_eq!(ops.network().availability(segment).unwrap().capacity_units, 25);
+        assert!(ops.quote_service(from, to, ModeSet::only(TransportMode::PortTransfer),
+            30, 1, Traffic::PlayerFreight).is_err(), "new cargo must still use the current allocation");
+        ops.advance(10);
+        assert_eq!(ops.moving(1), starts, "raw 37-slot restriction with old booked load {load}");
+        if !starts { assert_eq!(ops.held(1), Some(from)); }
+        let again = serde_json::to_value(ops.state()).unwrap();
+        assert_eq!(again["restrictions"][segment]["capacity_units"], 37,
+            "the explicit old restriction must survive another save");
+        let mut again = Operations::restore(bootstrap.sources(), 10,
+            serde_json::from_value(again).unwrap()).unwrap();
+        again.advance(100);
+        if starts { assert_eq!(again.completed(1), Some(to)); }
+        else { assert_eq!(again.held(1), Some(from)); }
+    }
+
+    #[test]
+    fn old_port_restriction_37_blocks_40_slots_after_repeated_restore() {
+        restore_old_port_restriction(40, false);
+    }
+
+    #[test]
+    fn old_port_restriction_37_preserves_a_valid_30_slot_booking_after_repeated_restore() {
+        restore_old_port_restriction(30, true);
     }
 
     #[test]
