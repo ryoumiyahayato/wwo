@@ -165,7 +165,16 @@ fn wave7_native_year() {
     let mut events = Vec::new();
     let mut seen = BTreeSet::new();
     LOG.with_borrow_mut(|r| *r = Some(Vec::new()));
+    let washington = "organization:opening_washington_merchant";
+    let review = 1 + w.ai_calendar.days.iter().position(|b| b.enterprises.iter().any(|id| id == washington)).unwrap() as i64;
     for day in 1..=365 {
+        if day == REVIEW_DAYS + review {
+            // The second paid delivery contract falls before the inland merchant's scheduled review.
+            let account = w.organization(washington).unwrap().account.clone().unwrap();
+            w.ledger.transfer("wave7_washington_delivery", "account:opening_paris_workshop", &account,
+                160, w.clock.snapshot().total_minutes, "service_fee", washington).unwrap();
+            events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"delivery_contract","paid":160}));
+        }
         if day == 21 {
             // Non-food purchasing-power shock in Berlin after the emergency ration has covered meals.
             // The normal market settlement computes unrest and the government chooses its own response.
@@ -262,7 +271,7 @@ fn wave7_native_year() {
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. Washington can open an out-of-town site in the New York market. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use industrial reserves at four registered historical cities including two parcels bidding independently in New York."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. Washington can open an out-of-town site in the New York market and receives a second paid delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use industrial reserves at four registered historical cities including two parcels bidding independently in New York."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }

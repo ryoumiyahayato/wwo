@@ -140,7 +140,7 @@ impl Calendar {
         let sites = IndustrialSites::load(models, &places)?;
         let mut industrial_places = BTreeMap::<String, Vec<String>>::new();
         for place in sites.places.keys() {
-            if let Some(unit) = sources.population_unit_at(place) {
+            if let Some(unit) = sources.opening_parent_at(place) {
                 industrial_places.entry(unit.to_owned()).or_default().push(place.clone());
             }
         }
@@ -305,9 +305,7 @@ impl InitialWorld {
             return (profit >= 0 && margin.is_none_or(|m| m >= 0) && signal.firm_price_supported)
                 .then_some(EnterpriseOrder::Operate(true));
         }
-        if !signal.offered || !signal.shortage && !(profit > 0 && signal.firm_price_supported) {
-            return None;
-        }
+        let home_demand = signal.offered && (signal.shortage || profit > 0 && signal.firm_price_supported);
         let mut choices = self.ai_calendar.industrial_places.get(&org.unit).cloned().unwrap_or_default();
         if !choices.contains(&org.place) { choices.push(org.place.clone()); }
         if parcels.active.contains(&org.id) { return None; }
@@ -320,6 +318,7 @@ impl InitialWorld {
             if district.and_then(|d| self.administration().get(*d)).is_some_and(|s| s.contested) {return None}
             let book = self.administrative_market_book()?;
             let home = place == &org.place;
+            if home && !home_demand { return None; }
             let center = district.and_then(|id| book.districts.get(id)).map(|p|p.0.as_str())
                 .unwrap_or(&self.macro_economy.markets()[&org.unit].id);
             let market = self.macro_economy.local.get(center)?;
@@ -341,14 +340,16 @@ impl InitialWorld {
             .sources
             .place_polity(place)
             .and_then(|p| self.organization_directory.governments.for_polity(&p.runtime_id()));
+        // Remote branches qualify on their destination quotes, including for public funding.
+        let remote = place != &org.place;
         let public = self
             .government_at(Some(place), opening)
-            .filter(|g| signal.shortage && !self.player_directs(g))
+            .filter(|g| (remote || signal.shortage) && !self.player_directs(g))
             .and_then(|g| Some((self.ledger.default_account(g)?, self.discretionary_cash(g))))
             .filter(|(_, free)| (free / 2).min(maximum) >= 36);
         let (from, to, funded, funds) = if let Some((budget, free)) = public {
             (budget.account_id.to_owned(), account.to_owned(), true, free)
-        } else if profit > 0 && (cash / 2).min(maximum) >= 36 && signal.firm_price_supported {
+        } else if profit > 0 && (cash / 2).min(maximum) >= 36 && (remote || signal.firm_price_supported) {
             (account.to_owned(), format!("account:market_receipts:{market}"), false, cash)
         } else {
             return None;
