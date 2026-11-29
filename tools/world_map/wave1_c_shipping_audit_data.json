@@ -1,0 +1,724 @@
+{
+  "schema_id": "wave1_c_shipping_audit_v1",
+  "baseline_commit": "f9768c2d0d76ea7b382ad5e66c103079d6131475",
+  "baseline_document": {
+    "schema_id": "historical_transport_network_1900_compact_tables_v1",
+    "domestic_field_order": ["entity_id", "rail_route_km", "rail_lower_km", "rail_upper_km", "waterway_km", "port_capacity_index", "merchant_shipping_index", "network_class", "confidence_bp", "gateway_ports"],
+    "domestic_rows": [
+      ["united_states_1900", 310000, 263500, 356500, 41000, 100, 92, "continental_dense", 6500, ["New York", "Boston", "Philadelphia", "Baltimore", "New Orleans", "San Francisco"]],
+      ["british_isles_1900", 35000, 29750, 40250, 5800, 100, 100, "continental_dense", 6500, ["London", "Liverpool", "Glasgow", "Southampton", "Belfast"]],
+      ["german_empire", 51000, 43350, 58650, 7500, 88, 78, "continental_dense", 6500, ["Hamburg", "Bremen", "Kiel", "Stettin"]],
+      ["russian_empire", 53000, 45050, 60950, 65000, 63, 52, "continental_dense", 6500, ["Saint Petersburg", "Odessa", "Riga", "Vladivostok", "Batumi"]],
+      ["qing_empire", 500, 425, 575, 110000, 72, 38, "minimal_or_external", 4000, ["Shanghai", "Tianjin", "Guangzhou", "Hankou", "Fuzhou"]],
+      ["country_fra", 40000, 34000, 46000, 8500, 85, 70, "continental_dense", 6500, ["Marseille", "Le Havre", "Bordeaux", "Dunkirk", "Nantes"]],
+      ["austria_hungary", 37000, 31450, 42550, 9000, 56, 35, "continental_dense", 6500, ["Trieste", "Fiume"]],
+      ["empire_of_japan", 6000, 5100, 6900, 26000, 75, 48, "developing_trunk", 6500, ["Yokohama", "Kobe", "Nagasaki", "Osaka"]],
+      ["kingdom_of_italy", 16000, 13600, 18400, 4200, 72, 45, "national_dense", 6500, ["Genoa", "Naples", "Venice", "Palermo"]],
+      ["ottoman_empire", 8000, 6800, 9200, 12000, 64, 30, "developing_trunk", 4000, ["Constantinople", "Smyrna", "Salonica", "Beirut"]],
+      ["kingdom_of_spain", 13000, 11050, 14950, 5200, 68, 42, "national_dense", 6500, ["Barcelona", "Bilbao", "Valencia", "Cadiz"]],
+      ["dominion_of_canada", 28000, 23800, 32200, 35000, 72, 48, "national_dense", 6500, ["Montreal", "Halifax", "Quebec", "Vancouver"]],
+      ["cshapes_gw_750", 40000, 34000, 46000, 62000, 78, 40, "continental_dense", 6500, ["Calcutta", "Bombay", "Madras", "Karachi", "Rangoon"]],
+      ["brazil_1900", 15000, 12750, 17250, 42000, 68, 38, "national_dense", 6500, ["Rio de Janeiro", "Santos", "Recife", "Salvador"]],
+      ["mexican_republic", 15000, 12750, 17250, 9800, 58, 25, "national_dense", 6500, ["Veracruz", "Tampico", "Progreso", "Acapulco"]],
+      ["kingdom_of_netherlands", 3000, 2550, 3450, 6100, 96, 92, "developing_trunk", 6500, ["Rotterdam", "Amsterdam"]],
+      ["kingdom_of_belgium", 4600, 3910, 5290, 1500, 90, 65, "developing_trunk", 6500, ["Antwerp", "Ostend"]],
+      ["sweden_norway_union", 11000, 9350, 12650, 17000, 72, 65, "national_dense", 6500, ["Gothenburg", "Stockholm", "Christiania", "Bergen"]],
+      ["kingdom_of_portugal", 2400, 2040, 2760, 1200, 58, 40, "developing_trunk", 6500, ["Lisbon", "Porto"]],
+      ["australia_colonies_1900", 22000, 18700, 25300, 6500, 76, 55, "national_dense", 6500, ["Sydney", "Melbourne", "Adelaide", "Brisbane", "Fremantle"]],
+      ["kingdom_of_romania", 3200, 2720, 3680, 2800, 42, 18, "developing_trunk", 6500, ["Constanta", "Galati"]],
+      ["kingdom_of_greece", 1000, 850, 1150, 900, 55, 55, "developing_trunk", 4000, ["Piraeus", "Patras"]],
+      ["kingdom_of_serbia", 600, 510, 690, 1600, 18, 5, "minimal_or_external", 4000, ["Belgrade"]],
+      ["principality_of_bulgaria", 1500, 1275, 1725, 2200, 38, 15, "developing_trunk", 4000, ["Varna", "Burgas", "Ruse"]],
+      ["kingdom_of_denmark", 2700, 2295, 3105, 900, 70, 68, "developing_trunk", 6500, ["Copenhagen", "Aarhus"]],
+      ["swiss_confederation", 3500, 2975, 4025, 1200, 15, 15, "developing_trunk", 6500, ["Basel"]],
+      ["persia_qajar", 0, 0, 0, 6800, 38, 12, "minimal_or_external", 4000, ["Bushehr", "Bandar Abbas", "Anzali"]],
+      ["korean_empire", 100, 85, 115, 7200, 38, 12, "minimal_or_external", 4000, ["Incheon", "Busan", "Wonsan"]],
+      ["kingdom_of_siam", 400, 340, 460, 12000, 42, 18, "minimal_or_external", 4000, ["Bangkok"]],
+      ["argentina_1900", 16500, 14025, 18975, 11000, 75, 58, "national_dense", 6500, ["Buenos Aires", "Rosario"]],
+      ["chile_1900", 4500, 3825, 5175, 1800, 68, 45, "developing_trunk", 6500, ["Valparaiso", "Iquique"]],
+      ["south_african_republic", 3000, 2550, 3450, 400, 18, 6, "developing_trunk", 6500, ["Lourenco Marques (external gateway)"]],
+      ["orange_free_state", 1200, 1020, 1380, 250, 8, 2, "developing_trunk", 4000, ["Port Elizabeth (external gateway)"]],
+      ["ethiopian_empire", 0, 0, 0, 7200, 12, 3, "minimal_or_external", 4000, ["Djibouti (external gateway)", "Massawa (external gateway)"]],
+      ["moroccan_sultanate", 100, 85, 115, 1200, 48, 25, "minimal_or_external", 4000, ["Tangier", "Casablanca", "Mogador"]],
+      ["khedivate_of_egypt", 5000, 4250, 5750, 3500, 82, 50, "developing_trunk", 6500, ["Alexandria", "Port Said", "Suez"]],
+      ["congo_free_state", 400, 340, 460, 13000, 32, 12, "minimal_or_external", 4000, ["Matadi", "Boma"]],
+      ["republic_of_colombia_1900", 700, 595, 805, 9800, 46, 20, "minimal_or_external", 4000, ["Cartagena", "Barranquilla", "Buenaventura"]],
+      ["venezuela_1900", 900, 765, 1035, 7200, 45, 18, "minimal_or_external", 4000, ["La Guaira", "Maracaibo"]],
+      ["peru_1900", 1800, 1530, 2070, 4300, 48, 22, "developing_trunk", 4000, ["Callao", "Mollendo"]],
+      ["bolivia_1900", 1000, 850, 1150, 3600, 8, 3, "developing_trunk", 4000, ["Antofagasta (external gateway)", "Arica (external gateway)"]],
+      ["emirate_of_afghanistan", 0, 0, 0, 3000, 5, 1, "minimal_or_external", 4000, ["Karachi (external gateway)", "Peshawar (external gateway)"]],
+      ["kingdom_of_nepal", 0, 0, 0, 5000, 4, 1, "minimal_or_external", 4000, ["Calcutta (external gateway)"]],
+      ["sultanate_of_zanzibar", 50, 42, 57, 50, 48, 45, "minimal_or_external", 4000, ["Zanzibar"]],
+      ["republic_of_liberia", 0, 0, 0, 2500, 20, 8, "minimal_or_external", 4000, ["Monrovia"]],
+      ["paraguay_1900", 400, 340, 460, 3200, 8, 2, "minimal_or_external", 4000, ["Asuncion"]],
+      ["uruguay_1900", 1800, 1530, 2070, 800, 62, 48, "developing_trunk", 4000, ["Montevideo"]],
+      ["cshapes_gw_920", 3500, 2975, 4025, 1200, 65, 50, "developing_trunk", 6500, ["Auckland", "Wellington", "Lyttelton", "Dunedin"]],
+      ["cuba_occupation_1900", 2000, 1700, 2300, 400, 64, 35, "developing_trunk", 6500, ["Havana", "Santiago de Cuba"]],
+      ["kingdom_of_luxembourg", 500, 425, 575, 120, 5, 2, "minimal_or_external", 4000, ["Antwerp (external gateway)", "Rotterdam (external gateway)"]]
+    ],
+    "maritime_field_order": ["corridor_id", "origin_port", "destination_port", "origin_entity_id", "destination_entity_id", "duration_days", "capacity_index", "mode", "confidence_bp"],
+    "maritime_rows": [
+      ["sea:001", "Liverpool", "New York", "british_isles_1900", "united_states_1900", 7, 100, "steamship", 5200],
+      ["sea:002", "Le Havre", "New York", "country_fra", "united_states_1900", 8, 78, "steamship", 5200],
+      ["sea:003", "Hamburg", "New York", "german_empire", "united_states_1900", 9, 82, "steamship", 5200],
+      ["sea:004", "Rotterdam", "London", "kingdom_of_netherlands", "british_isles_1900", 2, 80, "steamship", 5200],
+      ["sea:005", "Antwerp", "London", "kingdom_of_belgium", "british_isles_1900", 2, 76, "steamship", 5200],
+      ["sea:006", "Marseille", "Alexandria", "country_fra", "khedivate_of_egypt", 5, 72, "steamship", 5200],
+      ["sea:007", "Trieste", "Alexandria", "austria_hungary", "khedivate_of_egypt", 6, 55, "steamship", 5200],
+      ["sea:008", "Genoa", "Alexandria", "kingdom_of_italy", "khedivate_of_egypt", 5, 64, "steamship", 5200],
+      ["sea:009", "London", "Calcutta", "british_isles_1900", "cshapes_gw_750", 24, 95, "steamship", 5200],
+      ["sea:010", "London", "Bombay", "british_isles_1900", "cshapes_gw_750", 20, 98, "steamship", 5200],
+      ["sea:011", "London", "Sydney", "british_isles_1900", "australia_colonies_1900", 35, 76, "steamship", 5200],
+      ["sea:012", "London", "Montreal", "british_isles_1900", "dominion_of_canada", 9, 82, "steamship", 5200],
+      ["sea:013", "Odessa", "Constantinople", "russian_empire", "ottoman_empire", 3, 64, "steamship", 5200],
+      ["sea:014", "Vladivostok", "Yokohama", "russian_empire", "empire_of_japan", 3, 48, "steamship", 5200],
+      ["sea:015", "Yokohama", "Shanghai", "empire_of_japan", "qing_empire", 3, 70, "steamship", 5200],
+      ["sea:016", "Kobe", "Busan", "empire_of_japan", "korean_empire", 2, 55, "steamship", 5200],
+      ["sea:017", "Bombay", "Zanzibar", "cshapes_gw_750", "sultanate_of_zanzibar", 8, 46, "steamship", 5200],
+      ["sea:018", "Alexandria", "Bombay", "khedivate_of_egypt", "cshapes_gw_750", 12, 72, "steamship", 5200],
+      ["sea:019", "Lisbon", "Rio de Janeiro", "kingdom_of_portugal", "brazil_1900", 14, 54, "steamship", 5200],
+      ["sea:020", "Liverpool", "Buenos Aires", "british_isles_1900", "argentina_1900", 17, 80, "steamship", 5200],
+      ["sea:021", "New York", "Havana", "united_states_1900", "cuba_occupation_1900", 4, 72, "steamship", 5200],
+      ["sea:022", "New York", "Veracruz", "united_states_1900", "mexican_republic", 5, 62, "steamship", 5200],
+      ["sea:023", "San Francisco", "Yokohama", "united_states_1900", "empire_of_japan", 16, 68, "steamship", 5200],
+      ["sea:024", "Valparaiso", "San Francisco", "chile_1900", "united_states_1900", 15, 42, "steamship", 5200],
+      ["sea:025", "Buenos Aires", "Montevideo", "argentina_1900", "uruguay_1900", 1, 76, "steamship", 5200],
+      ["sea:026", "Rio de Janeiro", "Buenos Aires", "brazil_1900", "argentina_1900", 5, 58, "steamship", 5200],
+      ["sea:027", "Callao", "Valparaiso", "peru_1900", "chile_1900", 4, 48, "steamship", 5200],
+      ["sea:028", "Cartagena", "New York", "republic_of_colombia_1900", "united_states_1900", 5, 40, "steamship", 5200],
+      ["sea:029", "La Guaira", "New York", "venezuela_1900", "united_states_1900", 5, 38, "steamship", 5200],
+      ["sea:030", "Shanghai", "Guangzhou", "qing_empire", "qing_empire", 2, 84, "steamship", 5200]
+    ],
+    "river_field_order": ["corridor_id", "entity_ids", "hubs", "capacity_index", "seasonality_bp"],
+    "river_rows": [
+      ["river:mississippi", ["united_states_1900"], ["St Louis", "Memphis", "New Orleans"], 95, 1200],
+      ["river:great_lakes_st_lawrence", ["united_states_1900", "dominion_of_canada"], ["Chicago", "Detroit", "Buffalo", "Montreal"], 88, 2600],
+      ["river:rhine", ["german_empire", "kingdom_of_netherlands", "swiss_confederation"], ["Basel", "Mannheim", "Cologne", "Rotterdam"], 92, 900],
+      ["river:danube", ["german_empire", "austria_hungary", "kingdom_of_serbia", "kingdom_of_romania", "principality_of_bulgaria", "ottoman_empire"], ["Vienna", "Budapest", "Belgrade", "Galati"], 72, 1700],
+      ["river:volga_caspian", ["russian_empire"], ["Nizhny Novgorod", "Kazan", "Samara", "Astrakhan"], 74, 3200],
+      ["river:yangtze", ["qing_empire"], ["Shanghai", "Nanjing", "Hankou", "Chongqing"], 90, 2200],
+      ["river:ganges_brahmaputra", ["cshapes_gw_750"], ["Calcutta", "Patna", "Benares", "Bengal delta"], 92, 3000],
+      ["river:irrawaddy", ["cshapes_gw_750"], ["Rangoon", "Prome", "Mandalay"], 74, 2600],
+      ["river:nile", ["khedivate_of_egypt"], ["Cairo", "Aswan", "Alexandria delta"], 78, 1400],
+      ["river:parana_plata", ["argentina_1900", "paraguay_1900", "uruguay_1900"], ["Asuncion", "Rosario", "Buenos Aires", "Montevideo"], 83, 1200],
+      ["river:amazon", ["brazil_1900", "peru_1900"], ["Iquitos", "Manaus", "Belem"], 70, 1800],
+      ["river:congo", ["congo_free_state"], ["Stanley Pool", "Matadi", "Boma"], 48, 1700],
+      ["river:chao_phraya_mekong", ["kingdom_of_siam"], ["Bangkok", "Ayutthaya", "Mekong frontier"], 62, 2600]
+    ]
+  },
+  "notes": [
+    "Only maritime_rows is changed in runtime data. All original rows retained.",
+    "Geometry and route labels in this audit file are not consumed by Rust. They describe estimated service corridors, not exact harbour or navigational tracks.",
+    "duration_days, capacity_index and confidence_bp are explicit scenario estimates; the sources establish services, not measured capacity or guaranteed schedules.",
+    "Unregistered transit calls (Suez, Colombo, Singapore, Honolulu, Apia, Auckland, Cape) remain geometry waypoints, not invented runtime nodes.",
+    "Four legacy endpoint names lack coordinates in both allowed tables. Keep their graph edges, report distance as NOT_EVALUATED, and omit only those edges from the map."
+  ],
+  "sources": {
+    "croil_1898": {
+      "title": "James Croil, Steam Navigation and Its Relation to the Commerce of Canada and the United States (1898), Atlantic and Pacific services",
+      "url": "https://www.gutenberg.org/ebooks/58849",
+      "basis": "Contemporary account; service-family evidence, durations and capacities below are scenario estimates."
+    },
+    "atl_1891": {
+      "title": "London Evening Standard, 9 March 1891: Atlantic Transport Line London to New York advertisement",
+      "url": "https://www.britishnewspaperarchive.co.uk/search/results/1890-01-01/1899-12-31?basicsearch=mary+curtis&newspapertitle=london%2Bevening%2Bstandard&publictag=classifieds&retrievecountrycounts=false&sortorder=score",
+      "basis": "Indexed contemporary advertisement; London-New York direct service."
+    },
+    "hal": {
+      "title": "Holland America company timeline: Rotterdam-New York service from 1872",
+      "url": "https://www.hollandamerica.com/150th-anniversary/en/timeline/",
+      "basis": "Operator archive."
+    },
+    "lt_1899": {
+      "title": "Lyttelton Times, 11 November 1899, shipping advertisements",
+      "url": "https://paperspast.natlib.govt.nz/newspapers/LT18991111.2.3.2",
+      "basis": "P&O/Messageries and Japan Mail routes, including Australian calls and Port Said."
+    },
+    "st_1899": {
+      "title": "Southland Times, 18 July 1899, Mail Notices",
+      "url": "https://paperspast.natlib.govt.nz/newspapers/ST18990718.2.4",
+      "basis": "Aberdeen Line direct Melbourne-South Africa and Europe via Naples. Cape transit is not a new runtime port."
+    },
+    "egypt_1883": {
+      "title": "Egyptian Gazette, 23 February 1883, Khediveh Mail Steamers",
+      "url": "https://pfe.cealex.org/diffusion/PFEWeb/pfe_036/PFE_036_073_w.pdf",
+      "basis": "Alexandria-Constantinople via Piraeus/Smyrna; 4.5 days advertised. Continuity to 1900 is an estimate."
+    },
+    "lloyd_1889": {
+      "title": "China Mail, 10 May 1889, Austrian Lloyd and P&O advertisements",
+      "url": "https://hkintexts.histsyn.com/series/histsyn-china-mail-engine/items/1889-05-10?p=1",
+      "basis": "Port Said/Suez/Aden/Bombay calls and through Calcutta cargo. Aggregate service relation, not a nonstop sailing."
+    },
+    "nyk": {
+      "title": "NYK Maritime Museum, Venturing into the World",
+      "url": "https://museum.nyk.com/en/permanent_exhibition.html",
+      "basis": "Bombay service 1893; Europe/North America/Australia services 1896."
+    },
+    "cpr_1891": {
+      "title": "Hong Kong Telegraph, 19 October 1891, CPR Royal Mail itinerary",
+      "url": "https://hkintexts.histsyn.com/series/histsyn-telegraph-engine/items/1891-10-19?p=1",
+      "basis": "Shanghai, Nagasaki, Kobe, Yokohama, Vancouver service; nearby calls compressed into existing registered endpoints."
+    },
+    "nz_mail_1900": {
+      "title": "New Zealand parliamentary Ocean Mail Services papers, 1900",
+      "url": "https://paperspast.natlib.govt.nz/parliamentary/AJHR1900-I.2.2.4.7",
+      "basis": "Existing 1898 San Francisco contract and renewal; uses the pre-November 1900 service via Honolulu/Apia/Auckland, not the later faster contract."
+    },
+    "brazil_1899": {
+      "title": "Brazilian Review, 14 March 1899, shipping notices",
+      "url": "https://hemeroteca-pdf.bn.gov.br/161993/per161993_1899_00011.pdf",
+      "basis": "Royal Mail Southampton-Brazil service. Lisbon call corroborated by operator history."
+    },
+    "psnc_1868": {
+      "title": "The Economist, 25 July 1868: Pacific Steam Navigation Company service",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/da/The_Economist_1868-07-25-_Vol_26_Iss_1300_%28IA_sim_economist_1868-07-25_26_1300%29.pdf",
+      "basis": "Liverpool-Rio-Montevideo-Valparaiso via Magellan service inaugurated 1868; no Panama Canal."
+    },
+    "nav_1894": {
+      "title": "US Hydrographic Office, Tracks for full powered steam vessels (1894)",
+      "url": "https://texashistory.unt.edu/ark:/67531/metapth220353/",
+      "basis": "Period ocean-routing context; audit waypoints are coarse analyst estimates, not digitized chart tracks."
+    },
+    "river_plate_1899": {
+      "title": "River Plate shipping advertisements, December 1899 (Universidad de San Andres archive)",
+      "url": "https://dspaceapi.live.udesa.edu.ar/server/api/core/bitstreams/79ccdf2a-6127-491d-b8a3-0bd49c4339b7/content",
+      "basis": "Indexed contemporary scan advertises La Plata from the River Plate for Santos, Rio and Southampton; other services list Lisbon. Archive full PDF exceeds web fetch size; date and calls checked in indexed text."
+    },
+    "marfag_distance": {
+      "title": "Marfag, K48 chapter 6, maritime distance exercise",
+      "url": "https://www.marfag.no/k48/kap6",
+      "basis": "Modern geographic distance cross-check Bombay-Suez 3046 nautical miles only; not historical service evidence."
+    },
+    "lloyd_1891": {
+      "title": "China Mail, 3 October 1891, shipping advertisements",
+      "url": "https://hkintexts.histsyn.com/series/histsyn-china-mail-engine/items/1891-10-03?p=1",
+      "basis": "Aden-Suez-Port Said-Messina-Naples-Genoa service connection."
+    },
+    "magellan_1874": {
+      "title": "The Globe, 27 August 1874, The Magellan Mail Service",
+      "url": "https://paperspast.natlib.govt.nz/newspapers/GLOBE18740827.2.12",
+      "basis": "Contemporary Liverpool-Valparaiso service description and rough mileage/time including intermediate calls."
+    }
+  },
+  "port_approaches": {
+    "London": [[0.6, 51.5], [1.5, 51.4]],
+    "Le Havre": [[-0.5, 49.8], [-2, 49.9], [-5.7, 49.6]],
+    "Liverpool": [[-3.35, 53.5], [-4.3, 53.5], [-5.2, 51.5], [-7, 50]],
+    "Hamburg": [[9.4, 53.7], [8.7, 53.9], [8.2, 54], [7, 54], [3, 53.5], [1.7, 51.8]],
+    "Bremen": [[8.5, 53.3], [8.5, 53.8], [8.1, 54], [7, 54], [3, 53.5], [1.7, 51.8]],
+    "Rotterdam": [[4, 52], [3, 52], [1.7, 51.8]],
+    "Antwerp": [[4.1, 51.4], [3.5, 51.5], [3, 51.5], [1.7, 51.8]],
+    "Southampton": [[-1.3, 50.75], [-1, 50.6], [-2, 50.4], [-4, 49.5], [-6, 49.5]],
+    "New York": [[-74.04, 40.68], [-74, 40.5], [-73.7, 40.3], [-71, 40]],
+    "Boston": [[-70.8, 42.3], [-70.5, 42.4], [-69.4, 42.2]],
+    "Halifax": [[-63.4, 44.5], [-61, 43.8]],
+    "Montreal": [[-72, 46.4], [-71, 46.9], [-69.7, 47.8], [-66.3, 49], [-62, 49.4], [-59, 48], [-56, 45]],
+    "Lisbon": [[-9.3, 38.65], [-10, 38]],
+    "Rio de Janeiro": [[-43.15, -23.1], [-41, -23.5]],
+    "Santos": [[-46.25, -24], [-46, -24.3]],
+    "Montevideo": [[-56.1, -35.1], [-55.8, -35.3]],
+    "Buenos Aires": [[-58.2, -34.8], [-57.2, -35.1], [-55.8, -35.3]],
+    "Marseille": [[5.2, 43.1]],
+    "Genoa": [[9, 43.8]],
+    "Trieste": [[13.5, 44], [15, 42], [18, 40], [19.5, 39]],
+    "Naples": [[14, 40.5], [14, 39], [15, 38], [15.6, 37.8], [16.5, 36]],
+    "Alexandria": [[29.8, 31.4], [29.5, 32]],
+    "Port Said": [[32.35, 31.35]],
+    "Constantinople": [[28.8, 40.9], [27.5, 40.65], [26.6, 40.1], [26, 39.6]],
+    "Odessa": [[30.9, 46.2], [30.5, 44], [29.4, 41.4], [29.1, 41.1]],
+    "Bombay": [[72.75, 18.8], [72.4, 18]],
+    "Calcutta": [[88.15, 22], [88.05, 21], [87, 18]],
+    "Shanghai": [[121.7, 31.4], [122.3, 31.2], [123, 30.5]],
+    "Guangzhou": [[113.5, 22.5], [113.8, 21.8]],
+    "Kobe": [[135, 34.3], [134.8, 33.4]],
+    "Nagasaki": [[129.7, 32.6], [129.3, 32.5]],
+    "Yokohama": [[139.75, 35.2], [139.8, 34.8], [142, 35]],
+    "Busan": [[129.1, 34.8], [129.6, 34.5]],
+    "Vladivostok": [[132, 42.7], [133, 42.5]],
+    "Vancouver": [[-123.4, 49], [-123.3, 48.5], [-124.7, 48.3], [-126, 48.5]],
+    "San Francisco": [[-122.5, 37.8], [-123, 37.7], [-124, 37]],
+    "Sydney": [[151.3, -33.8], [152.5, -34]],
+    "Melbourne": [[144.9, -37.9], [144.7, -38.3], [144.4, -38.5], [145, -39]],
+    "Adelaide": [[138.3, -35], [138, -35.2], [137.8, -35.5], [138, -36]],
+    "Valparaiso": [[-71.8, -33.1], [-72, -33.5]],
+    "Havana": [[-82.3, 23.3], [-81.5, 24.3]],
+    "Veracruz": [[-96, 19.3], [-94, 21]]
+  },
+  "routes": {
+    "sea:001": {
+      "via": [[-10, 49], [-30, 49], [-45, 45], [-60, 40]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:002": {
+      "via": [[-10, 49], [-30, 49], [-45, 45], [-60, 40]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:003": {
+      "via": [[1.7, 51], [0, 50.2], [-3, 49.5], [-6, 49.5], [-10, 49], [-30, 49], [-45, 45], [-60, 40]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:004": {
+      "via": [[2, 52]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:005": {
+      "via": [[2, 51.8]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:006": {
+      "via": [[7, 42.1], [7.5, 40], [8.5, 37.5], [11, 37], [13, 35.5], [17, 34], [24, 33.5]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:007": {
+      "via": [[21, 35], [25, 33]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:008": {
+      "via": [[9.5, 43], [10.5, 42.5], [12, 39], [14, 38], [15.7, 36], [22, 34], [29, 32]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:009": {
+      "via": [
+        [1.7, 51],
+        [0, 50.2],
+        [-3, 49.5],
+        [-6, 49.5],
+        [-10, 43],
+        [-10, 37],
+        [-6, 35.8],
+        [-4, 35.8],
+        [0, 37],
+        [7, 37],
+        [12, 35.7],
+        [17, 34],
+        [24, 33.5],
+        [32.35, 31.35],
+        [32.31, 31.23],
+        [32.32, 30.8],
+        [32.6, 30.3],
+        [32.56, 29.95],
+        [33.3, 28.2],
+        [34.5, 26],
+        [37, 22],
+        [39.5, 18],
+        [42.5, 14.5],
+        [43.3, 12.6],
+        [44.5, 12.1],
+        [51.5, 12],
+        [60, 8],
+        [74, 4],
+        [80, 5.7],
+        [84, 10]
+      ],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:010": {
+      "via": [
+        [1.7, 51],
+        [0, 50.2],
+        [-3, 49.5],
+        [-6, 49.5],
+        [-10, 43],
+        [-10, 37],
+        [-6, 35.8],
+        [-4, 35.8],
+        [0, 37],
+        [7, 37],
+        [12, 35.7],
+        [17, 34],
+        [24, 33.5],
+        [32.35, 31.35],
+        [32.31, 31.23],
+        [32.32, 30.8],
+        [32.6, 30.3],
+        [32.56, 29.95],
+        [33.3, 28.2],
+        [34.5, 26],
+        [37, 22],
+        [39.5, 18],
+        [42.5, 14.5],
+        [43.3, 12.6],
+        [44.5, 12.1],
+        [51.5, 12],
+        [60, 12],
+        [70, 18]
+      ],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:011": {
+      "via": [
+        [1.7, 51],
+        [0, 50.2],
+        [-3, 49.5],
+        [-6, 49.5],
+        [-10, 43],
+        [-10, 37],
+        [-6, 35.8],
+        [-4, 35.8],
+        [0, 37],
+        [7, 37],
+        [12, 35.7],
+        [17, 34],
+        [24, 33.5],
+        [32.35, 31.35],
+        [32.31, 31.23],
+        [32.32, 30.8],
+        [32.6, 30.3],
+        [32.56, 29.95],
+        [33.3, 28.2],
+        [34.5, 26],
+        [37, 22],
+        [39.5, 18],
+        [42.5, 14.5],
+        [43.3, 12.6],
+        [44.5, 12.1],
+        [51.5, 12],
+        [60, 8],
+        [74, 4],
+        [80, 5.7],
+        [88, -5],
+        [100, -20],
+        [110, -33],
+        [120, -38],
+        [135, -40],
+        [145, -40],
+        [150, -38]
+      ],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:012": {
+      "via": [[1.7, 51], [0, 50.2], [-3, 49.5], [-6, 49.5], [-12, 50], [-30, 50], [-45, 48], [-52, 45]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:013": {
+      "via": [],
+      "group": "existing",
+      "sources": [],
+      "destination_approach": [[29.05, 41.05], [29.1, 41.1]]
+    },
+    "sea:014": {
+      "via": [[138, 42], [140, 41.5], [141.6, 41.6], [143, 39]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:015": {
+      "via": [[135, 33], [130, 30], [125, 30]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:016": {
+      "via": [[132, 32.5], [130.5, 32.5], [129, 33.5]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:017": {
+      "via": [],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:018": {
+      "via": [[31, 31.8], [32.35, 31.35], [32.31, 31.23], [32.32, 30.8], [32.6, 30.3], [32.56, 29.95], [33.3, 28.2], [34.5, 26], [37, 22], [39.5, 18], [42.5, 14.5], [43.3, 12.6], [44.5, 12.1], [51.5, 12], [60, 12], [70, 18]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:019": {
+      "via": [[-12, 34], [-18, 27], [-22, 15], [-25, 0], [-32, -10], [-38, -20]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:020": {
+      "via": [[-12, 34], [-18, 27], [-22, 15], [-25, 0], [-32, -10], [-38, -20], [-41, -23.5], [-43, -25], [-49, -29], [-52, -33], [-55, -35]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:021": {
+      "via": [[-74, 36], [-76, 30], [-79, 26], [-80, 24.3]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:022": {
+      "via": [[-74, 36], [-76, 30], [-79, 26], [-80, 24.3], [-83, 24.3], [-90, 24]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:023": {
+      "via": [[-140, 40], [-160, 44], [180, 45], [160, 42], [145, 37]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:024": {
+      "via": [[-74, -30], [-81, -12], [-84, 0], [-88, 6], [-96, 13], [-108, 20], [-119, 30]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:025": {
+      "via": [],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:026": {
+      "via": [[-43, -25], [-49, -29], [-52, -33], [-55, -35]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:027": {
+      "via": [],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:028": {
+      "via": [],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:029": {
+      "via": [],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:030": {
+      "via": [[122, 28], [119, 24], [115, 22]],
+      "group": "existing",
+      "sources": []
+    },
+    "sea:031": {
+      "via": [[1.7, 51], [0, 50.2], [-3, 49.5], [-6, 49.5], [-10, 49], [-30, 49], [-45, 45], [-60, 40]],
+      "group": "atlantic",
+      "sources": ["atl_1891"]
+    },
+    "sea:032": {
+      "via": [[-10, 49], [-30, 49], [-45, 45], [-60, 40]],
+      "group": "atlantic",
+      "sources": ["croil_1898"]
+    },
+    "sea:033": {
+      "via": [[-10, 49], [-30, 49], [-45, 45], [-60, 42.5], [-64, 42.5]],
+      "group": "atlantic",
+      "sources": ["croil_1898"]
+    },
+    "sea:034": {
+      "via": [[1.7, 51], [0, 50.2], [-3, 49.5], [-6, 49.5], [-10, 49], [-30, 49], [-45, 45], [-60, 40]],
+      "group": "atlantic",
+      "sources": ["croil_1898"]
+    },
+    "sea:035": {
+      "via": [[1.7, 51], [0, 50.2], [-3, 49.5], [-6, 49.5], [-10, 49], [-30, 49], [-45, 45], [-60, 40]],
+      "group": "atlantic",
+      "sources": ["hal"]
+    },
+    "sea:036": {
+      "via": [[1.7, 51], [0, 50.2], [-3, 49.5], [-6, 49.5], [-10, 49], [-30, 49], [-45, 45], [-60, 40]],
+      "group": "atlantic",
+      "sources": ["croil_1898"]
+    },
+    "sea:037": {
+      "via": [[-10, 50], [-30, 50], [-45, 47], [-57, 44]],
+      "group": "atlantic",
+      "sources": ["croil_1898"]
+    },
+    "sea:038": {
+      "via": [[7, 42.1], [7.5, 40], [8.5, 37.5], [11, 37], [13, 35.5], [17, 34], [24, 33.5], [29, 32]],
+      "group": "suez",
+      "sources": ["lt_1899"]
+    },
+    "sea:039": {
+      "via": [[24, 33.5], [29, 32]],
+      "group": "suez",
+      "sources": ["lloyd_1891"]
+    },
+    "sea:040": {
+      "via": [[25, 38], [24, 36], [26, 34], [29, 32]],
+      "group": "mediterranean",
+      "sources": ["egypt_1883"]
+    },
+    "sea:041": {
+      "via": [[32.35, 31.35], [32.31, 31.23], [32.32, 30.8], [32.6, 30.3], [32.56, 29.95], [33.3, 28.2], [34.5, 26], [37, 22], [39.5, 18], [42.5, 14.5], [43.3, 12.6], [44.5, 12.1], [51.5, 12], [60, 12], [70, 18]],
+      "group": "suez",
+      "sources": ["lloyd_1889"]
+    },
+    "sea:042": {
+      "via": [[32.35, 31.35], [32.31, 31.23], [32.32, 30.8], [32.6, 30.3], [32.56, 29.95], [33.3, 28.2], [34.5, 26], [37, 22], [39.5, 18], [42.5, 14.5], [43.3, 12.6], [44.5, 12.1], [51.5, 12], [60, 8], [74, 4], [80, 5.7], [84, 10]],
+      "group": "suez",
+      "sources": ["lloyd_1889"]
+    },
+    "sea:043": {
+      "via": [[74, 6], [80, 5.7], [88, 5.8], [94, 6], [97, 6], [99, 4.5], [101, 2.5], [103.6, 1.2], [104.5, 1.2], [106, 5], [110, 10], [113, 19], [114.3, 22.1], [118, 23.4], [121, 27], [123, 30.5], [127, 31], [130, 31], [132, 32.5], [134.5, 33.5]],
+      "group": "indian_far_east",
+      "sources": ["nyk"]
+    },
+    "sea:044": {
+      "via": [[123, 30.5], [127, 31], [130, 31], [132, 32.5], [134.5, 33.5]],
+      "group": "far_east",
+      "sources": ["cpr_1891"]
+    },
+    "sea:045": {
+      "via": [[137, 33.4], [139, 34.5]],
+      "group": "far_east",
+      "sources": ["cpr_1891"],
+      "destination_approach": [[139.75, 35.2], [139.8, 34.8]]
+    },
+    "sea:046": {
+      "via": [[124, 31.5], [127, 32]],
+      "group": "far_east",
+      "sources": ["cpr_1891"]
+    },
+    "sea:047": {
+      "via": [[-140, 50], [-160, 51], [180, 50], [160, 45], [145, 38]],
+      "group": "transpacific",
+      "sources": ["croil_1898"]
+    },
+    "sea:048": {
+      "via": [[-140, 29], [-157.8, 21.2], [-172, -14], [-175, -30], [176, -35], [174.9, -36.6], [174, -34], [171, -33], [160, -33]],
+      "group": "transpacific",
+      "sources": ["nz_mail_1900"]
+    },
+    "sea:049": {
+      "via": [[132, 32.5], [129, 31], [125, 26], [114.3, 22.1], [118, 18], [120, 14.3], [119, 9], [120, 4], [124, 2], [128, 0], [130, -3], [132, -6], [138, -8], [142, -10.5], [145, -13], [147, -17], [153, -23], [155, -28]],
+      "group": "pacific_australia",
+      "sources": ["lt_1899"]
+    },
+    "sea:050": {
+      "via": [[151, -36], [150, -38], [147, -39.4]],
+      "group": "australia",
+      "sources": ["lt_1899"]
+    },
+    "sea:051": {
+      "via": [[143, -39], [140, -38]],
+      "group": "australia",
+      "sources": ["lt_1899"]
+    },
+    "sea:052": {
+      "via": [[-10, 43]],
+      "group": "south_atlantic",
+      "sources": ["river_plate_1899"]
+    },
+    "sea:053": {
+      "via": [[-12, 34], [-18, 27], [-22, 15], [-25, 0], [-32, -10], [-38, -20]],
+      "group": "south_atlantic",
+      "sources": ["brazil_1899"]
+    },
+    "sea:054": {
+      "via": [[-44.2, -23.5], [-45, -24.1]],
+      "group": "south_atlantic",
+      "sources": ["river_plate_1899"],
+      "origin_approach": [[-43.15, -23.1]]
+    },
+    "sea:055": {
+      "via": [[-49, -29], [-52, -33], [-55, -35]],
+      "group": "south_atlantic",
+      "sources": ["river_plate_1899"]
+    },
+    "sea:056": {
+      "via": [[1.7, 51], [0, 50.2], [-3, 49.5], [-6, 49.5], [-12, 34], [-18, 27], [-22, 15], [-22, 0], [-12, -15], [0, -30], [15, -36], [22, -37], [45, -41], [75, -42], [105, -42], [132, -42], [142, -40]],
+      "group": "cape",
+      "sources": ["st_1899"]
+    },
+    "sea:057": {
+      "via": [
+        [-12, 34],
+        [-18, 27],
+        [-22, 15],
+        [-25, 0],
+        [-32, -10],
+        [-38, -20],
+        [-41, -23.5],
+        [-43, -25],
+        [-49, -29],
+        [-52, -33],
+        [-55, -35],
+        [-55, -40],
+        [-62, -48],
+        [-65, -53],
+        [-68.4, -52.4],
+        [-69.5, -52.5],
+        [-70.1, -52.8],
+        [-70.8, -53.3],
+        [-71.2, -53.9],
+        [-72.6, -53.4],
+        [-74.6, -52.7],
+        [-76, -51],
+        [-76, -45],
+        [-75, -38],
+        [-72, -33.5]
+      ],
+      "group": "magellan",
+      "sources": ["psnc_1868"]
+    },
+    "sea:058": {
+      "via": [
+        [7, 42.1],
+        [7.5, 40],
+        [8.5, 37.5],
+        [11, 37],
+        [13, 35.5],
+        [17, 34],
+        [24, 33.5],
+        [32.35, 31.35],
+        [32.31, 31.23],
+        [32.32, 30.8],
+        [32.6, 30.3],
+        [32.56, 29.95],
+        [33.3, 28.2],
+        [34.5, 26],
+        [37, 22],
+        [39.5, 18],
+        [42.5, 14.5],
+        [43.3, 12.6],
+        [44.5, 12.1],
+        [51.5, 12],
+        [60, 8],
+        [74, 4],
+        [80, 5.7],
+        [88, -5],
+        [100, -20],
+        [110, -33],
+        [120, -38],
+        [135, -40],
+        [145, -40]
+      ],
+      "group": "suez_australia",
+      "sources": ["lt_1899"]
+    }
+  },
+  "legacy_unlocated_ports": ["Callao", "Cartagena", "La Guaira", "Zanzibar"],
+  "legacy_unlocated_routes": ["sea:017", "sea:027", "sea:028", "sea:029"],
+  "required_route_groups": ["atlantic", "suez", "indian_far_east", "south_atlantic", "transpacific", "cape"],
+  "distance_bands_km": {
+    "sea:031": [5500, 7000],
+    "sea:032": [5000, 6500],
+    "sea:037": [4200, 6000],
+    "sea:041": [5300, 6500],
+    "sea:043": [9500, 12500],
+    "sea:047": [7500, 9500],
+    "sea:048": [13000, 16000],
+    "sea:049": [9500, 12500],
+    "sea:053": [9500, 12000],
+    "sea:056": [21000, 25000],
+    "sea:057": [16000, 19500],
+    "sea:058": [17000, 21000]
+  },
+  "distance_band_basis": {
+    "default": "Broad analyst screening ranges in kilometres, not measured voyage lengths or exact historical schedules.",
+    "sea:041": "Marfag maritime teaching exercise gives Bombay-Suez 3046 nautical miles (5641 km); allow canal/port approaches and a coarse-route margin. Modern geographic reference only, not evidence of 1900 service.",
+    "sea:057": "The Globe (27 August 1874), Magellan mail service notice: roughly 9000 miles Liverpool-Valparaiso including calls. Coarse 16000-19500 km screening range allows route/call variation; not an exact timetable mileage.",
+    "sea:058": "Analyst geographic range for Marseille-Suez-Aden-Colombo-southern Australia, with intermediate calls; not a quoted timetable distance."
+  },
+  "deferred_rust_test": {
+    "file": "rust/strategic-host/src/transport/historical.rs",
+    "test": "source_rosters_resolve_and_named_corridors_share_one_network",
+    "line_at_baseline": 1320,
+    "reason": "Existing count assertion expects (50, 30, 13). Maritime count is now 58. No Rust changes or cargo execution in this task; update this expectation locally before running Rust acceptance tests."
+  }
+}

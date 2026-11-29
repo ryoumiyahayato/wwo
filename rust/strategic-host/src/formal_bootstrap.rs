@@ -28,6 +28,7 @@ pub mod events;
 #[path = "formal_save_native.rs"]
 mod save;
 mod historical_places;
+pub mod ideology;
 mod opening;
 mod administration;
 mod economic_population;

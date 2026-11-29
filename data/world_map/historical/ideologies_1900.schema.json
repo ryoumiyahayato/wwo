@@ -1,0 +1,627 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WWO 1900 initial ideology priors",
+  "$comment": "Conservation sum == 10000, unique IDs, dated sovereignty roster and district ownership require semantic validation in audit_wave2_b_ideology.py and ideology.rs.",
+  "description": "Data-only initial priors; never electoral polling.",
+  "$defs": {
+    "bps": {
+      "type": "object",
+      "required": [
+        "conservative",
+        "liberal",
+        "nationalist",
+        "socialist",
+        "militarist"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "conservative": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "liberal": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "nationalist": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "socialist": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "militarist": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    }
+  },
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "snapshot_date": {
+      "const": "1900-01-01"
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "basis": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "interpretation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uncertainty": {
+          "type": "string",
+          "minLength": 1
+        },
+        "date_cutoff": {
+          "type": "string",
+          "minLength": 1
+        },
+        "district_scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query_rules": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_reference_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_mapping_note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "global_mean_method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ideology_definitions": {
+          "type": "object",
+          "properties": {
+            "conservative": {
+              "type": "string",
+              "minLength": 1
+            },
+            "liberal": {
+              "type": "string",
+              "minLength": 1
+            },
+            "nationalist": {
+              "type": "string",
+              "minLength": 1
+            },
+            "socialist": {
+              "type": "string",
+              "minLength": 1
+            },
+            "militarist": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "conservative",
+            "liberal",
+            "nationalist",
+            "socialist",
+            "militarist"
+          ],
+          "additionalProperties": false
+        },
+        "policy_reference_scale": {
+          "type": "object",
+          "properties": {
+            "minimum": {
+              "const": -100
+            },
+            "maximum": {
+              "const": 100
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "minimum",
+            "maximum",
+            "note"
+          ],
+          "additionalProperties": false
+        },
+        "policy_axis_semantics": {
+          "type": "object",
+          "properties": {
+            "trade": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tax": {
+              "type": "string",
+              "minLength": 1
+            },
+            "labor": {
+              "type": "string",
+              "minLength": 1
+            },
+            "social_spending": {
+              "type": "string",
+              "minLength": 1
+            },
+            "public_order": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "trade",
+            "tax",
+            "labor",
+            "social_spending",
+            "public_order"
+          ],
+          "additionalProperties": false
+        },
+        "policy_reference_mapping": {
+          "type": "object",
+          "properties": {
+            "conservative": {
+              "type": "object",
+              "properties": {
+                "reference_force_kind": {
+                  "enum": [
+                    "conservative",
+                    "liberal",
+                    "regional",
+                    "labor",
+                    "military"
+                  ]
+                },
+                "policy_preferences": {
+                  "type": "object",
+                  "properties": {
+                    "trade": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "tax": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "labor": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "social_spending": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "public_order": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "trade",
+                    "tax",
+                    "labor",
+                    "social_spending",
+                    "public_order"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "reference_force_kind",
+                "policy_preferences"
+              ],
+              "additionalProperties": false
+            },
+            "liberal": {
+              "type": "object",
+              "properties": {
+                "reference_force_kind": {
+                  "enum": [
+                    "conservative",
+                    "liberal",
+                    "regional",
+                    "labor",
+                    "military"
+                  ]
+                },
+                "policy_preferences": {
+                  "type": "object",
+                  "properties": {
+                    "trade": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "tax": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "labor": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "social_spending": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "public_order": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "trade",
+                    "tax",
+                    "labor",
+                    "social_spending",
+                    "public_order"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "reference_force_kind",
+                "policy_preferences"
+              ],
+              "additionalProperties": false
+            },
+            "nationalist": {
+              "type": "object",
+              "properties": {
+                "reference_force_kind": {
+                  "enum": [
+                    "conservative",
+                    "liberal",
+                    "regional",
+                    "labor",
+                    "military"
+                  ]
+                },
+                "policy_preferences": {
+                  "type": "object",
+                  "properties": {
+                    "trade": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "tax": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "labor": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "social_spending": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "public_order": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "trade",
+                    "tax",
+                    "labor",
+                    "social_spending",
+                    "public_order"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "reference_force_kind",
+                "policy_preferences"
+              ],
+              "additionalProperties": false
+            },
+            "socialist": {
+              "type": "object",
+              "properties": {
+                "reference_force_kind": {
+                  "enum": [
+                    "conservative",
+                    "liberal",
+                    "regional",
+                    "labor",
+                    "military"
+                  ]
+                },
+                "policy_preferences": {
+                  "type": "object",
+                  "properties": {
+                    "trade": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "tax": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "labor": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "social_spending": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "public_order": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "trade",
+                    "tax",
+                    "labor",
+                    "social_spending",
+                    "public_order"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "reference_force_kind",
+                "policy_preferences"
+              ],
+              "additionalProperties": false
+            },
+            "militarist": {
+              "type": "object",
+              "properties": {
+                "reference_force_kind": {
+                  "enum": [
+                    "conservative",
+                    "liberal",
+                    "regional",
+                    "labor",
+                    "military"
+                  ]
+                },
+                "policy_preferences": {
+                  "type": "object",
+                  "properties": {
+                    "trade": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "tax": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "labor": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "social_spending": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    },
+                    "public_order": {
+                      "type": "integer",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "trade",
+                    "tax",
+                    "labor",
+                    "social_spending",
+                    "public_order"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "reference_force_kind",
+                "policy_preferences"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "conservative",
+            "liberal",
+            "nationalist",
+            "socialist",
+            "militarist"
+          ],
+          "additionalProperties": false
+        },
+        "sources": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              "scope": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "title",
+              "url",
+              "scope"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "basis",
+        "scope",
+        "interpretation",
+        "uncertainty",
+        "date_cutoff",
+        "district_scope",
+        "query_rules",
+        "policy_reference_path",
+        "policy_mapping_note",
+        "global_mean_method",
+        "ideology_definitions",
+        "policy_reference_scale",
+        "policy_axis_semantics",
+        "policy_reference_mapping",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "polity_defaults": {
+      "type": "array",
+      "minItems": 53,
+      "maxItems": 53,
+      "items": {
+        "type": "object",
+        "properties": {
+          "polity_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "name_zh": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bps": {
+            "$ref": "#/$defs/bps"
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "polity_id",
+          "name_zh",
+          "bps",
+          "rationale",
+          "source_ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "district_overrides": {
+      "type": "array",
+      "minItems": 40,
+      "maxItems": 80,
+      "items": {
+        "type": "object",
+        "properties": {
+          "polity_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "name_zh": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bps": {
+            "$ref": "#/$defs/bps"
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "district_id": {
+            "type": "string",
+            "pattern": "^administrative_region:[a-z0-9_]+$"
+          }
+        },
+        "required": [
+          "polity_id",
+          "name_zh",
+          "bps",
+          "rationale",
+          "source_ids",
+          "district_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "snapshot_date",
+    "metadata",
+    "polity_defaults",
+    "district_overrides"
+  ],
+  "additionalProperties": false
+}
