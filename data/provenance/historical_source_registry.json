@@ -192,53 +192,6 @@
       "version": "paris-land-seed-r1"
     },
     {
-      "access_metadata": {
-        "snapshot_date": "1900-03-12",
-        "upstream_source_id": "src-cshapes-2.0"
-      },
-      "license": "CC BY-NC-SA 4.0; repository transformation terms apply",
-      "locator": "res://data/world_map/historical/political_units_1900.json",
-      "publisher": "WWO repository; normalized from CShapes 2.0",
-      "source_id": "wwo-political-identities-1900-v1",
-      "title": "WWO dated political identity catalog for 1900",
-      "version": "political_units_1900.schema_version=1"
-    },
-    {
-      "access_metadata": {
-        "manifest": "res://data/alpha/historical_world_economy_1900.json",
-        "source_ids": [
-          "bls_1901_family_budget",
-          "cepii_tradhist",
-          "cow_nmc_v7",
-          "maddison_2023",
-          "wfp_global_ports",
-          "world_bank_rail_modern"
-        ]
-      },
-      "license": "Mixed upstream terms; see the linked WWO source manifest",
-      "locator": "res://data/alpha/historical_world_economy_1900/countries_compact.json",
-      "publisher": "WWO repository; derived compilation",
-      "source_id": "wwo-population-aggregate-estimates-1900-v1",
-      "title": "WWO bounded 1900 population aggregate estimate table",
-      "version": "historical_world_economy_1900_compact_country_table_v1"
-    },
-    {
-      "access_metadata": {
-        "geometry_error": "not applicable: no geometry",
-        "historical_scope": "Seine-et-Oise prefecture at Versailles; no land membership",
-        "location_error": "existing Paris Local Content place:versailles reused; no new location or formal Spatial land implied",
-        "review_date": "2026-10-08",
-        "sheet_or_page": "I. Histoire et construction du bâtiment, 1. Construction",
-        "year": "retrospective; prefecture from 1800, installation 1866, inauguration 1867"
-      },
-      "license": "FACTUAL_IDENTITY_EXTRACTION_ONLY; page and images not redistributed",
-      "locator": "https://www.yvelines.gouv.fr/Services-de-l-Etat/La-prefecture-des-Yvelines/Histoire-du-batiment",
-      "publisher": "Préfecture des Yvelines / État français",
-      "source_id": "yvelines_prefecture_history",
-      "title": "Histoire du bâtiment de la préfecture",
-      "version": "Institutional history reviewed 2026-10-08"
-    },
-    {
       "source_id": "trf_gis_departments_1900",
       "title": "Victor Gay: TRF-GIS metropolitan France 1900 annual administrative reference",
       "publisher": "Victor Gay / Toulouse School of Economics and IAST; Harvard Dataverse",
@@ -360,6 +313,53 @@
           90
         ]
       }
+    },
+    {
+      "access_metadata": {
+        "snapshot_date": "1900-03-12",
+        "upstream_source_id": "src-cshapes-2.0"
+      },
+      "license": "CC BY-NC-SA 4.0; repository transformation terms apply",
+      "locator": "res://data/world_map/historical/political_units_1900.json",
+      "publisher": "WWO repository; normalized from CShapes 2.0",
+      "source_id": "wwo-political-identities-1900-v1",
+      "title": "WWO dated political identity catalog for 1900",
+      "version": "political_units_1900.schema_version=1"
+    },
+    {
+      "access_metadata": {
+        "manifest": "res://data/alpha/historical_world_economy_1900.json",
+        "source_ids": [
+          "bls_1901_family_budget",
+          "cepii_tradhist",
+          "cow_nmc_v7",
+          "maddison_2023",
+          "wfp_global_ports",
+          "world_bank_rail_modern"
+        ]
+      },
+      "license": "Mixed upstream terms; see the linked WWO source manifest",
+      "locator": "res://data/alpha/historical_world_economy_1900/countries_compact.json",
+      "publisher": "WWO repository; derived compilation",
+      "source_id": "wwo-population-aggregate-estimates-1900-v1",
+      "title": "WWO bounded 1900 population aggregate estimate table",
+      "version": "historical_world_economy_1900_compact_country_table_v1"
+    },
+    {
+      "access_metadata": {
+        "geometry_error": "not applicable: no geometry",
+        "historical_scope": "Seine-et-Oise prefecture at Versailles; no land membership",
+        "location_error": "existing Paris Local Content place:versailles reused; no new location or formal Spatial land implied",
+        "review_date": "2026-10-08",
+        "sheet_or_page": "I. Histoire et construction du bâtiment, 1. Construction",
+        "year": "retrospective; prefecture from 1800, installation 1866, inauguration 1867"
+      },
+      "license": "FACTUAL_IDENTITY_EXTRACTION_ONLY; page and images not redistributed",
+      "locator": "https://www.yvelines.gouv.fr/Services-de-l-Etat/La-prefecture-des-Yvelines/Histoire-du-batiment",
+      "publisher": "Préfecture des Yvelines / État français",
+      "source_id": "yvelines_prefecture_history",
+      "title": "Histoire du bâtiment de la préfecture",
+      "version": "Institutional history reviewed 2026-10-08"
     }
   ]
 }

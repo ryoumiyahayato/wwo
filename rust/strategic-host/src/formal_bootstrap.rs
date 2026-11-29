@@ -28,6 +28,7 @@ pub mod events;
 #[path = "formal_save_native.rs"]
 mod save;
 mod historical_places;
+pub mod ideology;
 mod opening;
 mod administration;
 mod economic_population;
@@ -511,8 +512,8 @@ impl InitialWorld {
     fn can_reside_at(&self, place: &str) -> bool {
         self.residence_unit_at(place).is_some() && !place.starts_with("area:")
             && (self.opening_avatar_pool.is_some() && self.will_opening_place() == place
-                || self.organization_directory.office_seats.contains_key(place) || self.sources.places.contains_key(place)
-                || self.transport.network().node(place).is_some_and(|node| node.kind == crate::transport::NodeKind::City))
+                || self.organization_directory.office_seats.contains_key(place)
+                || self.sources.is_residential_place(self.transport.network(), place))
     }
 
     pub fn household_of(&self, person: &str) -> Option<(&str, &Household)> {

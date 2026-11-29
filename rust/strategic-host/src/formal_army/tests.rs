@@ -96,6 +96,22 @@ fn resume(b: &WorldBootstrap, w: &InitialWorld, case: u16) -> InitialWorld {
 }
 
 #[test]
+fn recruited_army_rebuilds_markets_before_the_next_day() {
+    let b = opening();
+    for (place, owner, _, scale) in CASES {
+        let mut w = b.create("empire_of_japan").unwrap();
+        w.recruit_army("army:cache_regression", owner, place, 40, scale).unwrap();
+        assert!(w.administrative_market_book.is_none());
+        let mut refreshed = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+        assert!(refreshed.administrative_market_book.is_some());
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        refreshed.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert!(w.administrative_market_book.is_some());
+        assert!(w.snapshot() == refreshed.snapshot(), "{place}: lazy and restored market rebuilds diverged");
+    }
+}
+
+#[test]
 fn generated_reserve_board_restores_and_invalidates_on_release() {
     use super::super::{enterprise_construction, CityParcel};
     use crate::battlefield_terrain::BuildingState;
@@ -415,7 +431,7 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
         catalog["technologies"][tech]["research_days"] = 1.into();
     }
     for (_, owner, _, _) in CASES {
-        catalog["opening"][owner]["unlocked"] = json!([]);
+        catalog["opening"][owner]["unlocked"] = json!(["civil_telegraph"]);
         catalog["opening"][owner]["agenda"] = json!([]);
     }
     b.technology_catalog = std::sync::Arc::new(serde_json::from_value(catalog).unwrap());

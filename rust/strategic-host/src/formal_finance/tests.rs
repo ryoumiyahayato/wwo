@@ -345,10 +345,9 @@ fn pre_finance_slot_settles_new_import_once_at_arrival() {
 fn opening_calendar_posts_three_continents_without_a_fiscal_command() {
     let b = WorldBootstrap::load().unwrap();
     let mut w = b.create("empire_of_japan").unwrap();
-    close_day(&mut w);
-    close_day(&mut w);
-    // The staggered opening roster reviews Argentina and Siam on day one and Spain on day two.
-    for (unit, day) in [("argentina_1900", 1), ("kingdom_of_siam", 1), ("kingdom_of_spain", 2)] {
+    // Eleven additional population accounts move Siam/Spain in the 28-day roster.
+    for _ in 0..10 { close_day(&mut w); }
+    for (unit, day) in [("argentina_1900", 1), ("kingdom_of_siam", 9), ("kingdom_of_spain", 10)] {
         let owner = format!("organization:gov_{unit}");
         let receipt = w
             .ledger

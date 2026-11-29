@@ -77,6 +77,11 @@ impl InitialWorld {
     }
 
     fn settle_day(&mut self, boundary: GameClock, managed_population: &BTreeMap<String, u64>) -> io::Result<()> {
+        // Recruiting invalidates catchments. Rebuild before counter/livelihood
+        // purchases as well as the economic population read later in this day.
+        if self.administrative_market_book.is_none() {
+            self.refresh_administrative_markets();
+        }
         let minute = boundary.snapshot().total_minutes;
         let day = u32::try_from(boundary.current_day()).map_err(|_| invalid("unsupported formal character date"))?;
         #[cfg(test)]
