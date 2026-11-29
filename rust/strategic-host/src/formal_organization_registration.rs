@@ -18,12 +18,31 @@ pub use territory::{
     TerritorialChange, TerritorialDelta, TerritorialEvent, TerritorialOrder,
 };
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum OrganizationKind { Enterprise, MutualAid, Government }
+#[path = "formal_organization_registration/civic.rs"]
+mod civic;
+pub use civic::{CivicCareerTrack, CivicLegality, CivicOrganization, CivicLocation, CivicSource};
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+pub enum OrganizationKind {
+    Enterprise, MutualAid, Government, PoliticalParty, LaborUnion, Conglomerate,
+    Syndicate, ParliamentaryFaction, SecretSociety, Underground,
+}
 
 impl OrganizationKind {
+    pub fn is_civic(self) -> bool {
+        matches!(self, Self::PoliticalParty | Self::LaborUnion | Self::Conglomerate | Self::Syndicate
+            | Self::ParliamentaryFaction | Self::SecretSociety | Self::Underground)
+    }
+
+    pub fn accepts_members(self) -> bool { self == Self::MutualAid || self.is_civic() }
+
     pub fn label(self) -> &'static str {
-        match self { Self::Enterprise => "企业", Self::MutualAid => "互助会", Self::Government => "政府" }
+        match self {
+            Self::Enterprise => "企业", Self::MutualAid => "互助会", Self::Government => "政府",
+            Self::PoliticalParty => "政党", Self::LaborUnion => "工会", Self::Conglomerate => "财团",
+            Self::Syndicate => "商会与辛迪加", Self::ParliamentaryFaction => "议会与政治派系",
+            Self::SecretSociety => "秘密结社", Self::Underground => "地下组织",
+        }
     }
 }
 
@@ -404,7 +423,7 @@ impl InitialWorld {
         }
         for (id, people) in &self.organization_members.volunteers {
             if people.is_empty() || !self.organization(id).is_some_and(|org| {
-                org.kind == OrganizationKind::MutualAid && people.iter().all(|person| {
+                org.kind.accepts_members() && people.iter().all(|person| {
                     Some(person.as_str()) != org.principal() && self.person(person).is_some_and(|origin| {
                         let birth_year = if person == &self.player { self.player_birth_year() } else { origin.birth_year };
                         self.clock.current_date().year - i64::from(birth_year) >= 18
@@ -459,6 +478,9 @@ impl InitialWorld {
 
     fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
+        if self.civic_organization(&org.id).and_then(|row| row.leader_person_id.as_deref()) == Some(person) {
+            return Some(OrganizationRole::Coordinator);
+        }
         if org.kind == OrganizationKind::Government && self.regime_government(&org.id).is_some() {
             return self.serves_government(&org.id, person).then_some(OrganizationRole::Officeholder);
         }
@@ -533,16 +555,28 @@ impl InitialWorld {
         }
     }
 
+    /// Opening metadata is reconstructed from formal inputs, never copied into the save.
+    pub fn civic_organization(&self, id: &str) -> Option<&CivicOrganization> {
+        self.organization_directory.civic.get(id)
+    }
+
+    pub fn organization_is_local(&self, org: &Organization) -> bool {
+        if self.player_current_place() == Some(org.place.as_str()) { return true; }
+        let Some(civic) = self.civic_organization(&org.id) else { return false };
+        let Some(location) = self.character_location(&self.player) else { return false };
+        civic.district_id.is_some() && location.admin_id == civic.district_id
+    }
+
     pub fn can_join_local_association(&self, id: &str) -> bool {
         let Some(org) = self.organization(id) else { return false };
-        org.kind == OrganizationKind::MutualAid && self.organization_role(org, &self.player).is_none()
-            && self.player_current_place() == Some(&org.place)
-            && self.active_coordinator(id).is_some()
-            && self.character.profile.age_years >= 18
+        org.kind.accepts_members() && self.organization_role(org, &self.player).is_none()
+            && self.organization_is_local(org)
+            && (org.kind.is_civic() || self.active_coordinator(id).is_some())
+            && self.player_alive() && self.character.profile.age_years >= 18
     }
 
     pub fn join_local_association(&mut self, id: &str) -> io::Result<()> {
-        if !self.can_join_local_association(id) { return Err(invalid("须由成年居民在当地向互助会联络员登记。")); }
+        if !self.can_join_local_association(id) { return Err(invalid("须由成年居民在组织所在地登记，且尚未加入该组织。")); }
         self.organization_members.volunteers.entry(id.into()).or_default().insert(self.player.clone());
         Ok(())
     }
@@ -609,6 +643,79 @@ mod tests {
     use crate::formal_ledger::Ledger;
     use crate::formal_save::{field, map, read_native_slot, NativeSlotSummary};
     use crate::formal_work::WorkOpening;
+
+    #[test]
+    fn civic_opening_covers_sovereigns_and_preserves_old_kinds() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let world = bootstrap.create("country_fra").unwrap();
+        let civic: Vec<_> = world.organizations().filter(|o| o.kind.is_civic()).collect();
+        assert!((180..=260).contains(&civic.len()));
+        let source: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../data/world_map/historical/political_units_1900.json")).unwrap();
+        let sovereigns: BTreeSet<_> = source["units"].as_array().unwrap().iter().filter(|p|
+            p["status"] == "sovereign" && p["relationship"] == "independent_state"
+                && p["valid_from"].as_str().unwrap() <= "1900-01-01"
+                && p["valid_to"].as_str().unwrap() >= "1900-01-01")
+            .map(|p| p["id"].as_str().unwrap()).collect();
+        assert_eq!(sovereigns.len(), 53);
+        let covered: BTreeSet<_> = civic.iter().map(|o| world.civic_organization(&o.id).unwrap().polity.as_str()).collect();
+        assert!(sovereigns.is_subset(&covered));
+        for org in civic {
+            assert!(org.firm.is_none() && org.account.is_none() && org.site.is_none());
+            assert!(org.officer.is_none() && org.opening_member.is_none() && org.terms.is_none());
+            assert!(org.jobs.is_empty() && org.goods.is_empty());
+        }
+        for (kind, label) in [(OrganizationKind::Enterprise, "企业"), (OrganizationKind::MutualAid, "互助会"), (OrganizationKind::Government, "政府")] {
+            assert_eq!(kind.label(), label);
+            assert!(!kind.is_civic());
+            assert!(world.organizations().any(|o| o.kind == kind));
+        }
+        for polity in ["country_fra", "british_isles_1900", "german_empire", "russian_empire", "qing_empire", "empire_of_japan"] {
+            let local: Vec<_> = world.organization_directory.civic.values().filter(|r| r.polity == polity).collect();
+            for track in [CivicCareerTrack::PartyLeader, CivicCareerTrack::Industrialist, CivicCareerTrack::Revolutionary] {
+                assert!(local.iter().any(|r| r.career_track.contains(&track)), "{polity}: {track:?}");
+            }
+            assert!(local.iter().any(|r| matches!(r.organization_kind, OrganizationKind::PoliticalParty | OrganizationKind::ParliamentaryFaction)));
+            assert!(local.iter().any(|r| matches!(r.organization_kind, OrganizationKind::LaborUnion | OrganizationKind::Conglomerate | OrganizationKind::Syndicate)));
+            assert!(local.iter().any(|r| matches!(r.organization_kind, OrganizationKind::SecretSociety | OrganizationKind::Underground)));
+        }
+    }
+
+    #[test]
+    fn civic_membership_roundtrips_without_granting_capital_or_government() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("country_fra").unwrap();
+        let old = world.snapshot();
+        // Pre-civic saves need no new field or version. Static identities load once.
+        let restored = bootstrap.restore_native(serde_json::from_value(old.clone()).unwrap()).unwrap();
+        assert_eq!(restored.snapshot(), old);
+        let totals = world.population.totals().clone();
+        let named = world.named_people().count();
+        let ledger = world.ledger.snapshot();
+        for id in ["organization:civic_fr_pof", "organization:civic_fr_cgt", "organization:civic_fr_rothschild", "organization:civic_fr_anarchist_temps"] {
+            assert!(world.can_join_local_association(id), "{id}");
+            world.join_local_association(id).unwrap();
+            assert_eq!(world.player_organization_role(id), Some(OrganizationRole::Member));
+            assert!(world.join_local_association(id).is_err());
+            assert!(!world.organization_can_manage(id, &world.player));
+            assert!(world.regime_government(id).is_none());
+        }
+        assert!(!world.can_join_local_association("organization:civic_jp_mitsui"));
+        assert!(!world.can_join_local_association("organization:gov_country_fra"));
+        assert_eq!(world.population.totals(), &totals);
+        assert_eq!(world.named_people().count(), named);
+        assert_eq!(world.ledger.snapshot(), ledger);
+        world.validate_organization_members().unwrap();
+        let saved = world.snapshot();
+        let mut restored = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        assert_eq!(restored.snapshot(), saved);
+        restored.leave_local_association("organization:civic_fr_cgt").unwrap();
+        assert!(restored.can_join_local_association("organization:civic_fr_cgt"));
+        assert_eq!(restored.ledger.snapshot(), ledger);
+        let conservative = "organization:civic_cn_court_conservative";
+        assert!(restored.organization_members(conservative).iter().any(|m| m.person == "person:historical_cixi" && m.role == OrganizationRole::Coordinator));
+        assert!(restored.organization_members("organization:gov_qing_empire").iter().any(|m| m.person == "person:historical_cixi" && m.role == OrganizationRole::Officeholder));
+    }
 
     #[test]
     fn historical_opening_government_members_and_industry_settle() {
