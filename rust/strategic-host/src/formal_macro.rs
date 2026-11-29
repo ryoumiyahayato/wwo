@@ -111,6 +111,24 @@ pub struct MacroEconomy {
     industrial_hours: BTreeMap<String,f64>,
 }
 
+/// A current offer for one physical stock center. The host supplies its posted
+/// local price, including active trade restrictions; aggregate prices are statistical.
+pub struct RetailQuote {
+    pub unit_centimes: i64,
+    pub amount_centimes: i64,
+    stock_center: String,
+    commodity_id: String,
+    quantity_milli: i64,
+}
+
+pub(crate) struct FreightBid {
+    pub unit_centimes: i64,
+    pub amount_centimes: i64,
+    stock_center: String,
+    commodity_id: String,
+    quantity_milli: i64,
+}
+
 pub(crate) struct DistrictCommodity<'a> {
     pub id: &'a str,
     pub unit: &'a str,
@@ -253,6 +271,16 @@ impl MacroEconomy {
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
         &self.markets
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_test_local_inventory(&mut self, center: &str, good: &str, inventory: f64) {
+        let local = self.local.get_mut(center).unwrap();
+        let stock = &mut local.goods.get_mut(good).unwrap().inventory;
+        let delta = inventory - *stock;
+        *stock = inventory;
+        self.markets.get_mut(&local.unit).unwrap().commodities.get_mut(good).unwrap().inventory += delta;
+        self.stock_revision += 1;
     }
 
     pub(crate) fn remit_levy(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64) -> io::Result<()> {
@@ -398,17 +426,23 @@ impl MacroEconomy {
         self.commodity_info(good).is_some_and(|(_, category, unit)| category != "local_service" && !unit.is_empty())
     }
 
+    /// National statistical benchmark. Purchases use a physical center's RetailQuote.
     pub fn quote(&self, unit: &str, good: &str, quantity_milli: i64) -> io::Result<i64> {
         let state = self.markets.get(unit).and_then(|market| market.commodities.get(good))
             .filter(|_| self.purchasable(good)).ok_or_else(|| invalid("该商品不可购买。"))?;
         state.quote(quantity_milli)
     }
 
-    pub(crate) fn retail_quote(&self, unit:&str, center:&str, good:&str, quantity:i64) -> io::Result<i64> {
-        if self.local_good(center,good).is_none_or(|row| row.inventory < quantity as f64 / 1000.) {
-            return Err(invalid("insufficient local spot inventory"));
+    pub(crate) fn retail_quote(&self, unit: &str, center: &str, good: &str, quantity: i64, price: i64) -> io::Result<RetailQuote> {
+        let stock = self.local.get(center).filter(|node| node.unit == unit)
+            .and_then(|node| node.goods.get(good)).filter(|_| self.purchasable(good))
+            .ok_or_else(|| invalid("unknown local seller or unavailable commodity"))?;
+        if price <= 0 || !(1..=MAX_AMOUNT).contains(&quantity) {
+            return Err(invalid("invalid local purchase price or quantity"));
         }
-        self.quote(unit,good,quantity)
+        let amount_centimes = CommodityState { price_centimes: price, ..*stock }.quote(quantity)?;
+        Ok(RetailQuote { unit_centimes: price, amount_centimes,
+            stock_center: center.into(), commodity_id: good.into(), quantity_milli: quantity })
     }
 
     pub(crate) fn is_consumable(&self, good: &str) -> bool {
@@ -418,57 +452,50 @@ impl MacroEconomy {
         })
     }
 
-    /// Match a purchase against existing stock in the resident's aggregate market.
+    /// Match the current local offer against existing physical stock. The aggregate
+    /// market receives payment and records the inventory total, but supplies no price.
     /// Prices are whole minor units, quantities are thousandths of a catalogue unit.
     pub(crate) fn sell_existing_stock<T>(
         &mut self,
         resident_unit: &str,
         market_id: &str,
-        stock_center: &str,
-        commodity_id: &str,
-        quantity_milli: i64,
+        quote: RetailQuote,
         expected_price: i64,
         pay: impl FnOnce(i64) -> io::Result<T>,
     ) -> io::Result<(i64, T)> {
-        use crate::formal_ledger::MAX_AMOUNT;
-        let market = self.markets.get_mut(resident_unit).filter(|market| market.id == market_id)
-            .ok_or_else(|| invalid("person cannot access this statistical market"))?;
-        let sale_supported = self.inputs.commodities.iter().any(|commodity| commodity.commodity_id == commodity_id
-            && commodity.category != "local_service" && !commodity.unit_name_zh.is_empty());
-        if !sale_supported || !(1..=MAX_AMOUNT).contains(&quantity_milli) {
-            return Err(invalid("commodity or quantity is not eligible for personal purchase"));
-        }
-        let state = market.commodities.get_mut(commodity_id)
-            .ok_or_else(|| invalid("commodity is absent from the market"))?;
-        if expected_price <= 0 || state.price_centimes != expected_price {
+        let RetailQuote { stock_center, commodity_id, quantity_milli, unit_centimes, amount_centimes } = quote;
+        let current = self.retail_quote(resident_unit, &stock_center, &commodity_id, quantity_milli, unit_centimes)?;
+        if expected_price != current.unit_centimes || amount_centimes != current.amount_centimes {
             return Err(invalid("purchase quote price has changed"));
         }
-        let stock = self.local.get_mut(stock_center).filter(|node| node.unit==resident_unit)
-            .and_then(|node| node.goods.get_mut(commodity_id)).ok_or_else(|| invalid("unknown local seller"))?;
+        let market = self.markets.get_mut(resident_unit).filter(|market| market.id == market_id)
+            .ok_or_else(|| invalid("person cannot access this statistical market"))?;
+        let state = market.commodities.get_mut(&commodity_id)
+            .ok_or_else(|| invalid("commodity is absent from the market"))?;
+        let stock = self.local.get_mut(&stock_center).unwrap().goods.get_mut(&commodity_id).unwrap();
         let quantity = quantity_milli as f64 / 1000.;
-        if quantity > stock.inventory { return Err(invalid("insufficient local spot inventory")); }
-        let amount = state.quote(quantity_milli)?;
-        let paid = pay(amount)?;
+        let paid = pay(amount_centimes)?;
         stock.inventory -= quantity;
-        self.local.get_mut(stock_center).unwrap().receipts_due += amount;
+        self.local.get_mut(&stock_center).unwrap().receipts_due += amount_centimes;
         state.inventory = (state.inventory-quantity).max(0.);
         self.stock_revision += 1;
-        Ok((amount, paid))
+        Ok((amount_centimes, paid))
     }
 
-    /// A consigned lot enters inventory at the destination's current statistical
-    /// price. Round buyer payouts down to a whole minor unit.
-    pub(crate) fn freight_bid(&self, unit: &str, good: &str, quantity_milli: i64) -> io::Result<(i64, i64)> {
-        let state = self.markets.get(unit).and_then(|market| market.commodities.get(good))
+    /// A consigned lot enters the destination's physical inventory at its effective
+    /// local price. Round buyer payouts down; the receiver need not own stock already.
+    pub(crate) fn freight_bid(&self, unit: &str, center: &str, good: &str, quantity_milli: i64, price: i64) -> io::Result<FreightBid> {
+        self.local.get(center).filter(|node| node.unit == unit).and_then(|node| node.goods.get(good))
             .filter(|_| self.purchasable(good))
             .ok_or_else(|| invalid("目的地没有接收此货物的市场。"))?;
-        if quantity_milli <= 0 || state.price_centimes <= 0 {
+        if !(1..=MAX_AMOUNT).contains(&quantity_milli) || price <= 0 {
             return Err(invalid("货量或买价无效。"));
         }
-        let value = i128::from(quantity_milli) * i128::from(state.price_centimes) / 1000;
+        let value = i128::from(quantity_milli) * i128::from(price) / 1000;
         let amount = i64::try_from(value).ok().filter(|amount| (1..=crate::formal_ledger::MAX_AMOUNT).contains(amount))
             .ok_or_else(|| invalid("货批金额超出可结算范围。"))?;
-        Ok((state.price_centimes, amount))
+        Ok(FreightBid { unit_centimes: price, amount_centimes: amount,
+            stock_center: center.into(), commodity_id: good.into(), quantity_milli })
     }
 
     pub(crate) fn bid_budget(&self, unit: &str, good: &str, ledger: &Ledger) -> i64 {
@@ -480,17 +507,18 @@ impl MacroEconomy {
     }
 
     pub(crate) fn receive_player_freight(
-        &mut self, unit: &str, stock_center: &str, good: &str, quantity_milli: i64, expected_price: i64,
+        &mut self, unit: &str, bid: FreightBid, expected_price: i64,
         ledger: &mut Ledger, seller: &str, reference: &str, now: i64,
     ) -> io::Result<i64> {
-        let (price, amount) = self.freight_bid(unit, good, quantity_milli)?;
-        if expected_price != price {
+        let FreightBid { stock_center, commodity_id: good, quantity_milli, unit_centimes: price, amount_centimes: amount } = bid;
+        let current = self.freight_bid(unit, &stock_center, &good, quantity_milli, price)?;
+        if expected_price != current.unit_centimes || amount != current.amount_centimes {
             return Err(invalid("目的地收购报价已变动。"));
         }
-        let stock = self.local.get_mut(stock_center).filter(|node| node.unit==unit).and_then(|n| n.goods.get_mut(good))
+        let stock = self.local.get_mut(&stock_center).filter(|node| node.unit==unit).and_then(|n| n.goods.get_mut(&good))
             .ok_or_else(|| invalid("unknown freight receiver"))?;
         let market = self.markets.get_mut(unit).expect("quoted market");
-        let state = market.commodities.get(good).expect("quoted commodity");
+        let state = market.commodities.get(&good).expect("quoted commodity");
         let inventory = state.inventory + quantity_milli as f64 / 1000.0;
         if !inventory.is_finite() || inventory <= state.inventory {
             return Err(invalid("目的地无法登记这批库存。"));
@@ -499,7 +527,7 @@ impl MacroEconomy {
             ledger.pay_market_bid(market, seller, reference, amount, now)
         })?;
         stock.inventory += quantity_milli as f64 / 1000.;
-        market.commodities.get_mut(good).unwrap().inventory = inventory;
+        market.commodities.get_mut(&good).unwrap().inventory = inventory;
         self.stock_revision += 1;
         Ok(amount)
     }

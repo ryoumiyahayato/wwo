@@ -483,10 +483,10 @@ impl InitialWorld {
         let mut offers = STAPLES
             .iter()
             .filter_map(|&good| {
-                let state = market.commodities.get(good)?;
                 let quantity = (self.macro_economy().local_good(&center,good)?.inventory * 1000.).floor() as i64;
-                (quantity > 0 && state.price_centimes > 0).then_some((
-                    state.price_centimes,
+                let price = self.retail_quote_at(self.market_unit_for_person(person)?, &center, good, 1).ok()?.unit_centimes;
+                (quantity > 0).then_some((
+                    price,
                     good,
                     quantity,
                 ))
@@ -609,7 +609,7 @@ mod tests {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("country_fra").unwrap();
         let market = &world.macro_economy().markets()["country_fra"];
-        let price = market.commodities["potatoes"].price_centimes;
+        let price = world.quote_stock("potatoes", 1).unwrap().unit_centimes;
         let local_market = market.id.clone();
         world
             .buy_local_stock(&local_market, "potatoes", 1, price, "player-meal")
@@ -696,7 +696,7 @@ mod tests {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("country_fra").unwrap();
         let market = &world.macro_economy().markets()["country_fra"];
-        let price = market.commodities["potatoes"].price_centimes;
+        let price = world.quote_stock("potatoes", 3).unwrap().unit_centimes;
         let market_id = market.id.clone();
         world.buy_local_stock(&market_id, "potatoes", 3, price, "pantry").unwrap();
         world.consume_purchased_stock("potatoes", 1).unwrap();

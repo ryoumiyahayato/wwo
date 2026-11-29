@@ -62,8 +62,8 @@ pub struct MarketScope {
     pub domestic_market_id: String,
 }
 
-/// A dated price and balance for a modeled market catchment.
-/// Executable bids and asks remain in MarketObservation.
+/// A dated effective local price and balance for a modeled market catchment.
+/// Transactions revalidate this price and physical stock against the current world.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DistrictMarketQuote {
     pub observed_minute: i64,

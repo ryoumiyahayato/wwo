@@ -409,13 +409,13 @@ impl InitialWorld {
                 let firm = org.firm.clone().ok_or_else(|| invalid("event purchaser has no spending account"))?;
                 let unit = org.unit.clone();
                 let market = self.macro_economy.markets().get(&unit).ok_or_else(|| invalid("unknown event market"))?;
-                let price =
-                    market.commodities.get(good).ok_or_else(|| invalid("event supplies unavailable"))?.price_centimes;
                 let market = market.id.clone();
                 let center = self.stock_center(&unit,&org.place);
+                let quote = self.retail_quote_at(&unit, &center, good, *quantity_milli)?;
+                let price = quote.unit_centimes;
                 let ledger = &mut self.ledger;
                 let (amount, ()) =
-                    self.macro_economy.sell_existing_stock(&unit, &market, &center, good, *quantity_milli, price, |amount| {
+                    self.macro_economy.sell_existing_stock(&unit, &market, quote, price, |amount| {
                         ledger.buy_from_market(&firm, &market, &reference, amount, at)
                     })?;
                 amount
