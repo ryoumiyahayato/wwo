@@ -516,6 +516,11 @@ impl InitialWorld {
     }
 
     pub(crate) fn plan_household_orders(&mut self) -> io::Result<()> {
+        // The AI review can recruit after the daily settlement and invalidate
+        // catchments. Rebuild once before quoting for all named households.
+        if self.administrative_market_book.is_none() {
+            self.refresh_administrative_markets();
+        }
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
         let mut local = BTreeMap::new();

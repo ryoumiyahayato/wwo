@@ -380,7 +380,10 @@ impl MarketBook {
     /// The same price inputs serve the published map and an immediate transaction.
     /// A stale display cache never becomes the transaction's price authority.
     pub(in crate::formal_bootstrap) fn current_quote(&self, world: &InitialWorld, center: &str, id: &str) -> Option<DistrictMarketQuote> {
-        if self.population_stamp != Some(Self::current_population_stamp(world)) {
+        // After the first settlement, pricing and trade premiums use the local
+        // day's recorded flows. Only opening quotes need reconstructed households.
+        if world.macro_economy.last_settlement_hour() == 0
+            && self.population_stamp != Some(Self::current_population_stamp(world)) {
             let mut current = self.clone();
             current.collect_population(world);
             return current.current_quote(world, center, id);
@@ -393,10 +396,12 @@ impl MarketBook {
         }
         let good = world.macro_economy.district_commodities().find(|good| good.id == id)?;
         let mut quote = Self::base_quote(world, center, node, &good)?;
-        let policy = world.trade_policy();
-        if !policy.is_empty() || world.transport.network().restrictions().next().is_some() {
-            quote.unit_centimes += super::super::bulk_trade::current_premium(world, self, &policy, center, id);
-            quote.price_index_bp = (quote.unit_centimes as f64 / good.base_price_centimes as f64 * 10_000.).round() as i64;
+        if world.macro_economy.bulk_terms(id).is_some() {
+            let policy = world.trade_policy();
+            if !policy.is_empty() || world.transport.network().restrictions().next().is_some() {
+                quote.unit_centimes += super::super::bulk_trade::current_premium(world, self, &policy, center, id);
+                quote.price_index_bp = (quote.unit_centimes as f64 / good.base_price_centimes as f64 * 10_000.).round() as i64;
+            }
         }
         Some(quote)
     }
