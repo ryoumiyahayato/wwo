@@ -53,7 +53,7 @@ cargo test --manifest-path rust/strategic-host/Cargo.toml --release --locked --l
 - `wave2_b_global_ideology_and_overrides.png`：5280 × 5060。
 - 同目录 `wave2_b_ideology_report.json` 含完整覆盖、校验和均值结果。
 
-本次 JSON Schema、守恒、整数范围、ID 白名单、唯一性、所属国家与政策映射检查通过。7 项 Rust 测试覆盖全部基线、全部覆写、优先与回退、跨国隔离、非法数据拒绝、并列主导及政策参考。Linux 完整宿主测试受既有 winit 平台 feature 配置限制；本地以只引用同一源码文件的临时 serde 测试包运行 7/7，通过不替代 Windows 正式宿主验证。`Main validation` 已加入此 JSON 检查与 Windows `cargo test --release --locked --lib ideology`，CI 状态以对应提交为准。
+本次 JSON Schema、守恒、整数范围、ID 白名单、唯一性、所属国家与政策映射检查通过。7 项 Rust 测试覆盖全部基线、全部覆写、优先与回退、跨国隔离、非法数据拒绝、并列主导及政策参考。同一份源码已在 Windows 正式宿主执行 `cargo test --release --locked --lib ideology`，7/7 通过，正式游戏与状态工具构建通过（[本次验证运行](https://github.com/ryoumiyahayato/wwo/actions/runs/46269325592)）。Linux 完整宿主受既有 winit 平台 feature 配置限制，本地另以只引用同一源码文件的临时 serde 测试包运行 7/7。完成本次专项验证后恢复原 `Main validation` 工作流，不为后续所有 PR 增加常驻专项门禁；出图与校验脚本供本任务复现使用。
 
 全球底图复用仓库 CShapes 2.0 快照（1900-03-12），确认所有 53 国几何有效期覆盖开局日；不将国家默认色传播至属地。沿用 Schvitz et al. (2022)、CC BY-NC-SA 4.0 署名与许可。绘图不引入现代国界。
 
