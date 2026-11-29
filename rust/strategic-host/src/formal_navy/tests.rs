@@ -389,11 +389,12 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     let mut events = Vec::new();
     let mut rescued = false;
     let mut second_ordered = false;
+    let start_day = w.clock.current_day();
     for day in 1..=120 {
-        let target = day * 1440;
+        let target = (start_day + day) * 1440;
         w.advance_migrated_domains(target - w.clock.snapshot().total_minutes, &BTreeMap::new())
             .unwrap();
-        assert_eq!(w.clock.current_day(), day);
+        assert_eq!(w.clock.current_day(), start_day + day);
         if w.amphibious_landings()["first_beachhead"].status == LandingStatus::Assault {
             conclude_landing(&mut w, "first_beachhead");
             w.return_naval_fleet(UK, "fleet:royal_home").unwrap();
@@ -506,4 +507,50 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         )
         .unwrap();
     }
+}
+
+#[test]
+fn peace_aborts_a_convoy_without_teleporting_survivors_or_capturing_the_coast() {
+    let b=campaign_opening();let mut w=b.create("british_isles_1900").unwrap();
+    fund(&mut w,UK,10_000_000_000);stock(&mut w,"port_london",1_000_000.);
+    expedition(&mut w,"army:peace_convoy",600);war(&mut w,UK,FR);
+    w.order_amphibious_landing(UK,"peace_convoy","army:peace_convoy","fleet:royal_home","port_london",LandingTarget::Port("port_marseille".into()),false).unwrap();
+    tick(&mut w,2);
+    w.apply_diplomatic_order(DiplomaticOrder{id:"peace_at_sea".into(),issuer:UK.into(),counterparty:FR.into(),decision:DiplomaticAction::MakePeace{cede:BTreeSet::new()}}).unwrap();
+    tick(&mut w,1);assert!(w.army_embarked("army:peace_convoy"));
+    assert_eq!(w.amphibious_landings()["peace_convoy"].status,LandingStatus::Repelled);
+    let saved=w.snapshot();let mut w=b.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
+    tick(&mut w,15);assert!(!w.army_embarked("army:peace_convoy"));
+    assert_eq!(w.port_owner("port_marseille").as_deref(),Some(FR));
+    assert!(!w.transport.network().has_sea_blockade(FR));
+}
+#[test]
+fn corrupt_naval_references_and_overcapacity_landings_are_rejected() {
+    let b=campaign_opening();let mut w=b.create("british_isles_1900").unwrap();
+    for (field,value) in [("home_port_id",json!("invented_port")),("station",json!({"sea":{"route_id":"invented_route","zone":"channel"}})),("integrity_bp",json!(10001))] {
+        let mut bad=w.snapshot();bad["navy"]["fleets"]["fleet:royal_home"][field]=value;
+        assert!(b.restore_native(serde_json::from_value(bad).unwrap()).is_err());
+    }
+    expedition(&mut w,"army:overcapacity",25_000);war(&mut w,UK,FR);
+    let before=w.snapshot();
+    assert!(w.order_amphibious_landing(UK,"overload","army:overcapacity","fleet:royal_home","port_london",LandingTarget::Port("port_le_havre".into()),false).is_err());
+    assert!(before==w.snapshot());
+}
+#[test]
+fn coastal_garrison_enters_formal_battle_before_any_occupation_change() {
+    let b=campaign_opening();let mut w=b.create("british_isles_1900").unwrap();
+    fund(&mut w,UK,10_000_000_000);stock(&mut w,"port_london",1_000_000.);
+    expedition(&mut w,"army:guarded_landing",1000);
+    w.recruit_army("army:coast_guard",FR,"place:marseille",300,50).unwrap();
+    let coast=crate::military_grid::MilitaryCell::at(catalogue().unwrap().ports["port_marseille"].lon_lat.unwrap(),50).unwrap();
+    w.order_army_march(FR,"army:coast_guard",coast).unwrap();tick(&mut w,1);
+    war(&mut w,UK,FR);
+    w.order_amphibious_landing(UK,"guarded_landing","army:guarded_landing","fleet:royal_home","port_london",LandingTarget::CoastalCell{port_id:"port_marseille".into(),cell:coast},false).unwrap();
+    for _ in 0..15 {if w.land_battle_in_progress(){break;}tick(&mut w,1);}
+    assert!(w.land_battle_in_progress());
+    assert!(w.battle_army(crate::land_battle::LandTeam::Opposing).is_some());
+    assert_eq!(w.amphibious_landings()["guarded_landing"].status,LandingStatus::Assault);
+    assert_eq!(w.port_owner("port_marseille").as_deref(),Some(FR));
+    assert!(w.navy_army_supplied("army:guarded_landing"));
+    b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
 }

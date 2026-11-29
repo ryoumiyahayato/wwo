@@ -133,26 +133,20 @@ impl InitialWorld {
         self.refresh_naval_access()
     }
     pub fn return_naval_fleet(&mut self, owner: &str, id: &str) -> io::Result<()> {
-        let f = self
-            .navy
-            .fleets
-            .get(id)
+        let home = self.navy.fleets.get(id).ok_or_else(|| invalid("unknown fleet"))?.home_port_id.clone();
+        self.dock_naval_fleet(owner, id, &home)
+    }
+    pub fn dock_naval_fleet(&mut self, owner: &str, id: &str, port: &str) -> io::Result<()> {
+        let f = self.navy.fleets.get(id)
             .filter(|f| f.government == owner && f.voyage.is_none() && f.embarked_army.is_none())
-            .ok_or_else(|| invalid("fleet cannot return while sailing or carrying an army"))?;
-        let home = f.home_port_id.clone();
-        if !self
-            .port_owner(&home)
-            .is_some_and(|o| self.naval_friend(owner, &o))
-        {
-            return Err(invalid("home dockyard is not friendly"));
+            .ok_or_else(|| invalid("fleet cannot dock while sailing or carrying an army"))?;
+        if !self.diplomatic_actor(owner) || !self.naval_harbour_access(owner, port) {
+            return Err(invalid("harbour access denied"));
         }
-        if f.station == NavalStation::Port(home.clone()) {
-            return Ok(());
-        }
-        let voyage = self.fleet_voyage(id, NavalStation::Port(home))?;
+        if f.station == NavalStation::Port(port.into()) { return Ok(()); }
+        let voyage = self.fleet_voyage(id, NavalStation::Port(port.into()))?;
         let f = self.navy.fleets.get_mut(id).unwrap();
-        f.voyage = Some(voyage);
-        f.blockade_target = None;
+        f.voyage = Some(voyage); f.blockade_target = None;
         self.refresh_naval_access()
     }
     /// Buy all inputs only after stock, quotes and treasury can cover the entire job.
@@ -169,9 +163,7 @@ impl InitialWorld {
             .ports
             .get(port)
             .ok_or_else(|| invalid("unknown naval port"))?;
-        if !self
-            .port_owner(port)
-            .is_some_and(|o| self.naval_friend(owner, &o))
+        if !self.naval_harbour_access(owner, port)
         {
             return Ok(false);
         }
@@ -340,9 +332,7 @@ impl InitialWorld {
         };
         if !self.diplomatic_actor(owner)
             || !catalogue()?.ports[port].dockyard
-            || !self
-                .port_owner(port)
-                .is_some_and(|o| self.naval_friend(owner, &o))
+            || !self.naval_harbour_access(owner, port)
         {
             return Err(invalid("dockyard access denied"));
         }
@@ -453,9 +443,7 @@ impl InitialWorld {
             let f = &self.navy.fleets[&o.fleet];
             if f.voyage.is_none()
                 && f.station == NavalStation::Port(o.port_id.clone())
-                && self
-                    .port_owner(&o.port_id)
-                    .is_some_and(|p| self.naval_friend(&f.government, &p))
+                && self.naval_harbour_access(&f.government, &o.port_id)
             {
                 let (fleet, ships) = (o.fleet.clone(), o.ships.clone());
                 self.navy.fleets.get_mut(&fleet).unwrap().ships.add(&ships);
