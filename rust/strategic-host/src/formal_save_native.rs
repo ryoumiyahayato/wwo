@@ -114,7 +114,7 @@ impl InitialWorld {
             "markets": typed_map(self.macro_economy.persistent_fields(self.clock)),
             "last_arrivals": self.macro_economy.last_arrivals(),
             "ledger": self.ledger.snapshot(),
-            "character": self.character.state,
+            "character": self.character.save_state().expect("validated character state is serializable"),
             "runtime_people": self.runtime_people,
             "holdings": self.holdings,
             "next_living_record": self.next_living_record,
@@ -242,8 +242,7 @@ impl WorldBootstrap {
             let original = world.player.clone();
             world.restore_will_controller()?;
             if world.player != original {
-                world.character = formal_character::opening_profile(&world.player, &world.identities, day, &saved.character)
-                    .map_err(io::Error::other)?;
+                world.character.refresh_player(&world.player).map_err(io::Error::other)?;
             }
         }
         world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor))?;
@@ -307,18 +306,22 @@ impl WorldBootstrap {
         world.restore_land_battles(saved.land_battle, saved.land_battle_history)?;
         let invalid_booking = world.player_day.booking.is_some_and(|booking| {
             !world.player_alive() || world.work.booking(&world.player).is_some()
+                || world.service.named_target(&world.player).is_some() || world.passenger_in_transit()
                 || !(clock.current_day() * MINUTES_PER_DAY..=minute).contains(&booking.minute)
                 || !world.activity_available(booking.kind, booking.minute)
         });
-        if world.opening_language().is_some_and(|language| self.opening_language(&saved.opening) != Some(language))
+        if world.character.development.as_ref().is_some_and(|_| {
+            world.opening_language().is_some_and(|language| self.opening_language(&saved.opening) != Some(language))
+        })
             || !(0..=1000).contains(&world.player_day.food_milli)
             || invalid_booking
             || world.player_day.written_job_notice && (world.opening_language().is_none() || world.player_written_job().is_none())
             || world.player_day.last_read_notice.is_some_and(|notice| {
                 !(MINUTES_PER_DAY..=minute).contains(&notice) || notice % MINUTES_PER_DAY != 0
             })
-            || world.opening_language().is_none() && (world.player_day.booking.is_some()
-                || world.player_day.food_milli > 0 || world.player_day.last_read_notice.is_some())
+            || world.opening_language().is_none() && (world.player_day.booking.is_some_and(|booking| {
+                matches!(booking.kind, PersonalActivity::Lesson | PersonalActivity::ReadNotice)
+            }) || world.player_day.last_read_notice.is_some())
         { return Err(invalid("invalid saved personal activity")); }
         world.activity = saved.activity;
         world.counters = saved.counters;
@@ -338,7 +341,8 @@ impl WorldBootstrap {
         world.validate_counters()?;
         world.restore_historical_events(saved.historical_events, &saved.ledger)?;
         // The header belongs to the saved controller, including a deceased player in pre-succession slots.
-        if written_access.is_some_and(|access| access != world.can_read_opening_language()) {
+        if written_access.is_some_and(|access| access != world.can_read_opening_language()
+            && world.character.legacy_written_access() != Some(access)) {
             return Err(invalid("native slot header and saved character literacy differ"));
         }
         if migrate_regime { world.settle_will_succession()?; }

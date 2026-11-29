@@ -224,8 +224,7 @@ impl WorldBootstrap {
         world.initialize_organization_members()?;
         world.initialize_historical_offices()?;
         if world.bind_historical_officer()? {
-            world.character = formal_character::opening_profile(&world.player, &world.identities, 0, &world.character.state)
-                .map_err(io::Error::other)?;
+            world.character.refresh_player(&world.player).map_err(io::Error::other)?;
         }
         world.initialize_governance()?;
         world.settle_will_succession()?;

@@ -8,7 +8,11 @@ fn census_opening_v43(bootstrap: &WorldBootstrap) -> InitialWorld {
 
 #[test]
 fn opening_regimental_station_uses_formal_lyon_place() {
-    let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+    let world = WorldBootstrap::load().unwrap().create_with_prologue("country_fra", Prologue {
+        age: 20, family: wwo_character_core::Family::Ordinary,
+        education: wwo_character_core::Education::ReadingLessons,
+        youth: wwo_character_core::Youth::Labor, temperament: wwo_character_core::Temperament::Practice,
+    }).unwrap();
     let stations = world.regimental_opening_stations("place:lyon");
     let [station] = stations else { panic!("expected the Lyon opening station") };
     assert_eq!(station.regiment_id, "fra_157th_infantry");
@@ -1693,7 +1697,7 @@ fn macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock() {
     }
     batch.advance_migrated_domains(MINUTES_PER_DAY * 90, &managed).unwrap();
     assert_eq!(batch.character.day, 90);
-    assert_eq!(france.character.state, batch.character.state);
+    assert_eq!(france.character.system, batch.character.system);
     let all_markets = france.macro_economy().markets();
     assert_eq!(france.clock(), batch.clock());
     assert!(all_markets.iter().all(|(id, market)| market.commodities == batch.macro_economy().markets()[id].commodities));

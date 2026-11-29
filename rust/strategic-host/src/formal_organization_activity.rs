@@ -234,7 +234,7 @@ impl InitialWorld {
             self.work.vacancies(job) > 0 && !self.work.has_referral(person, &job.id)
                 && self.can_take_organization_job(person, job)
         }).max_by_key(|job| (job.wage_per_hour, self.previously_referred(organization, &job.id), Reverse(&job.id)))?;
-        (self.person_profile(person).ok()?.age_years >= 18).then(|| (coordinator.into(), job.id.clone()))
+        (self.person_age_years(person).ok()? >= 18).then(|| (coordinator.into(), job.id.clone()))
     }
 
     fn previously_referred(&self, organization: &str, job: &str) -> bool {

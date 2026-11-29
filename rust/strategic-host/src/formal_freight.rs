@@ -205,7 +205,7 @@ impl InitialWorld {
                     &self.player,
                     &self.identities,
                     day,
-                    &self.character.state,
+                    &self.character,
                     &market,
                     amount as u64,
                     available as u64,

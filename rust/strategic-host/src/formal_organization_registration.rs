@@ -349,7 +349,7 @@ impl InitialWorld {
             let row = super::RuntimePerson::at(id, resident.name.clone(), place, unit, birth_year, None);
             identities.insert(id.clone(), row.identity()?);
             let prior = character.as_ref().unwrap_or(&self.character);
-            character = Some(super::formal_character::register_native_person(&self.player, &identities, id, prior.day, &prior.state)
+            character = Some(super::formal_character::register_native_person(&self.player, &identities, id, prior.day, prior)
                 .map_err(io::Error::other)?);
             population.materialize_person(id, unit, cohort.as_ref(), self.clock.snapshot().total_minutes)?;
             people.push((id.clone(), row));
@@ -424,10 +424,8 @@ impl InitialWorld {
         for (id, people) in &self.organization_members.volunteers {
             if people.is_empty() || !self.organization(id).is_some_and(|org| {
                 org.kind.accepts_members() && people.iter().all(|person| {
-                    Some(person.as_str()) != org.principal() && self.person(person).is_some_and(|origin| {
-                        let birth_year = if person == &self.player { self.player_birth_year() } else { origin.birth_year };
-                        self.clock.current_date().year - i64::from(birth_year) >= 18
-                    })
+                    Some(person.as_str()) != org.principal()
+                        && self.person_age_years(person).is_ok_and(|age| age >= 18)
                 })
             }) { return Err(invalid("unknown association or member")); }
         }
@@ -572,7 +570,7 @@ impl InitialWorld {
         org.kind.accepts_members() && self.organization_role(org, &self.player).is_none()
             && self.organization_is_local(org)
             && (org.kind.is_civic() || self.active_coordinator(id).is_some())
-            && self.player_alive() && self.character.profile.age_years >= 18
+            && self.player_alive() && self.person_age_years(&self.player).is_ok_and(|age| age >= 18)
     }
 
     pub fn join_local_association(&mut self, id: &str) -> io::Result<()> {
@@ -597,7 +595,7 @@ impl InitialWorld {
         let investment = terms.hours * terms.wage_per_hour;
         let firm = org.firm.as_deref()?;
         (self.player_current_place() == Some(&org.place) && self.eligible_for_civil_work(&self.player)
-            && self.character.profile.age_years >= 18 && !self.has_committed_player_day()
+            && self.person_age_years(&self.player).is_ok_and(|age| age >= 18) && !self.has_committed_player_day()
             && !self.work.has_contract(&self.player)
             && !self.organizations().any(|other| self.has_partnership(other))
             && self.organization_members.appointments.contains(id)

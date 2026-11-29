@@ -111,6 +111,9 @@ impl InitialWorld {
         self.settle_organization_activity(boundary)?;
         #[cfg(test)]
         day_measurement::mark(&mut measure, 1);
+        // Succession can materialize a deputy; include that person in all of
+        // the day's livelihood and recovery facts before advancing characters.
+        self.prepare_will_circle()?;
         let (mut nutrition_by_person, settled_meal_purchases) =
             self.settle_named_livelihood(day, minute, self.activities.meal_milli_for_recovery);
         #[cfg(test)]
@@ -118,16 +121,39 @@ impl InitialWorld {
         if self.player_day.food_milli > 0 {
             nutrition_by_person.insert(self.player.clone(), 1000);
         }
+        // Settle civilians' uncommitted time as rest from this day's actual
+        // schedule. Travel and active service have no civilian rest allocation.
+        // The current host has no treatment action, so care is known to be zero,
+        // rather than missing (which would suppress even food/rest recovery).
+        let rest_by_person = self.identities.keys().map(|person| {
+            let rest = if self.population.unit_for_person(person).is_none()
+                || self.service.named_target(person).is_some() || self.current_place(person).is_none()
+            {
+                0
+            } else if person == &self.player && booking == Some(PersonalActivity::Rest) {
+                1000
+            } else {
+                let work_minutes = work.get(person).and_then(|_| self.work.contract(&self.work_opening, person))
+                    .map_or(0, |job| job.hours * super::MINUTES_PER_HOUR);
+                let lesson_minutes = if person == &self.player && lesson.is_some() {
+                    self.activities.lesson_hours * super::MINUTES_PER_HOUR
+                } else { 0 };
+                ((MINUTES_PER_DAY - work_minutes - lesson_minutes).clamp(0, MINUTES_PER_DAY)
+                    * 1000 / MINUTES_PER_DAY) as u16
+            };
+            (person.clone(), rest)
+        }).collect();
+        let medical_care_by_person = self.identities.keys().map(|person| (person.clone(), 0)).collect();
         let activity = DayActivity {
             work, lesson, injury,
-            rest: booking == Some(PersonalActivity::Rest),
             nutrition: None,
             nutrition_by_person,
+            rest_by_person,
+            medical_care_by_person,
             settled_meal_purchases,
         };
-        self.prepare_will_circle()?;
         let character = formal_character::advance_opening_day(
-            &self.player, &self.identities, day, &self.character.state, activity,
+            &self.player, &self.identities, day, &self.character, activity,
         ).map_err(io::Error::other)?;
         for death in &character.deaths {
             self.settle_person_death(&death.person_id, minute)?;

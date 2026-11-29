@@ -109,7 +109,7 @@ fn formal_regime_berlin_partners_estate_preserves_payer_and_stock_owner() {
     assert_eq!(saved["freight"]["lots"][freight.to_string()]["owner"], former);
 
     // Old slots still identified the deceased opening resident. The header
-    // stores that resident's literacy, even when the future heir can read.
+    // stores that resident's literacy; the heir must use their own known ability.
     saved.as_object_mut().unwrap().remove("regime");
     let summary = NativeSlotSummary {
         opening: "german_empire".into(), clock: resumed.clock().snapshot(),
@@ -124,7 +124,8 @@ fn formal_regime_berlin_partners_estate_preserves_payer_and_stock_owner() {
     fs::remove_file(&path).unwrap();
     let migrated = migrated.unwrap();
     assert_ne!(migrated.player, former);
-    assert!(migrated.player_alive() && migrated.can_read_opening_language());
+    assert!(migrated.player_alive());
+    assert!(!migrated.can_read_opening_language());
     assert_eq!(migrated.will_succession_history().len(), 1);
     assert_eq!(migrated.will_succession_history()[0].predecessor, former);
     assert_eq!(migrated.will_succession_history()[0].cause, SuccessionCause::Death);
