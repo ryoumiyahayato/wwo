@@ -192,6 +192,7 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
 pub(crate) struct ResourceDay {
     slots: CatchmentSlots,
     hours: Vec<f64>,
+    non_extractive_hours: f64,
     used: BTreeMap<(AdminId, usize), f64>,
 }
 
@@ -203,13 +204,10 @@ impl ResourceDay {
         census: &BTreeMap<AdminId, u64>,
         available: impl Fn(AdminId) -> bool,
     ) -> Self {
-        // Known resident pools supply their own district. Allocate the remaining
-        // catchment workforce across productive unpartitioned land.
-        let recorded = slots
-            .districts
-            .iter()
-            .filter_map(|s| census.get(&s.id))
-            .sum::<u64>();
+        // Known residents supply only their own district, including districts
+        // without resource slots. Only genuinely unlocated labor is distributed
+        // across productive unpartitioned land.
+        let recorded = census.values().copied().sum::<u64>();
         let remaining = annual_hours.saturating_sub(recorded) as f64 * share;
         let land: f64 = slots
             .districts
@@ -217,30 +215,53 @@ impl ResourceDay {
             .filter(|s| !census.contains_key(&s.id))
             .map(|s| s.land)
             .sum();
+        let unpartitioned = slots.districts.iter()
+            .filter(|s| !census.contains_key(&s.id)).count();
+        let mut without_resources = census.clone();
+        let mut unlocated_available = slots.districts.is_empty() && census.is_empty();
         let weights = slots
             .districts
             .iter()
             .map(|slot| {
+                let known_hours = without_resources.remove(&slot.id);
                 if !available(slot.id) {
                     return 0.;
                 }
-                census.get(&slot.id).map_or_else(
+                unlocated_available = true;
+                known_hours.map_or_else(
                     || {
                         if land > 0. {
                             remaining * (slot.land / land)
+                        } else if unpartitioned > 0 {
+                            remaining / unpartitioned as f64
                         } else {
                             0.
                         }
                     },
-                    |&h| h as f64 * share,
+                    |h| h as f64 * share,
                 )
             })
             .collect();
+        let non_extractive_hours = without_resources.into_iter()
+            .map(|(id, hours)| {
+                if available(id) {
+                    unlocated_available = true;
+                    hours as f64 * share
+                } else { 0. }
+            }).sum::<f64>();
         Self {
             slots: Arc::clone(slots),
             hours: weights,
+            // Missing extraction rights do not close ordinary workshops, but
+            // their located workforce is still subject to the district contest.
+            non_extractive_hours: non_extractive_hours
+                + if unpartitioned == 0 && unlocated_available { remaining } else { 0. },
             used: BTreeMap::new(),
         }
+    }
+
+    pub fn available_labor_hours(&self) -> f64 {
+        self.hours.iter().sum::<f64>() + self.non_extractive_hours
     }
 
     fn remaining(&self, i: usize, cap: f64, good: usize, hours_per_unit: f64) -> f64 {
@@ -297,6 +318,46 @@ impl ResourceDay {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unlocated_labor_remains_available_to_non_extractive_work() {
+        let day = ResourceDay::new(&Arc::default(), 3_650, 1. / 365., &BTreeMap::new(), |_| true);
+        assert_eq!(day.available_labor_hours(), 10.);
+        assert_eq!(day.capacity(0, 1., None), 0.);
+    }
+
+    #[test]
+    fn contested_census_without_resource_slots_is_not_unlocated_or_redistributed() {
+        let extraction = AdminId::from_pixel(1).unwrap();
+        let external = AdminId::from_pixel(2).unwrap();
+        let slots = Arc::new(Catchment::from(vec![Arc::new(DistrictSlots {
+            id: extraction, polity: "fixture".into(), parent: None, point: [0., 0.],
+            land: 1., limits: vec![(0, 1_000.)], eligible_limits_milli: BTreeMap::new(),
+        })]));
+
+        // Ten located extraction hours, twenty located workshop hours, and
+        // five genuinely unlocated hours. Contest closes only the twenty.
+        let census = BTreeMap::from([(extraction, 3_650), (external, 7_300)]);
+        let open = ResourceDay::new(&slots, 12_775, 1. / 365., &census, |_| true);
+        assert_eq!(open.available_labor_hours(), 35.);
+        assert_eq!(open.capacity(0, 1., None), 10.);
+        let closed = ResourceDay::new(&slots, 12_775, 1. / 365., &census, |id| id != external);
+        assert_eq!(closed.available_labor_hours(), 15.);
+        assert_eq!(closed.capacity(0, 1., None), 10.);
+
+        // Without a census for the resource district, only the five unlocated
+        // hours may move there; the twenty contested hours cannot be reassigned.
+        let census = BTreeMap::from([(external, 7_300)]);
+        let closed = ResourceDay::new(&slots, 9_125, 1. / 365., &census, |id| id != external);
+        assert_eq!(closed.available_labor_hours(), 5.);
+        assert_eq!(closed.capacity(0, 1., None), 5.);
+        let closed = ResourceDay::new(&Arc::default(), 7_300, 1. / 365., &census, |_| false);
+        assert_eq!(closed.available_labor_hours(), 0.);
+        // Known workshops are all closed: the five unlocated hours have no
+        // operating district, even though this market has no extraction slots.
+        let closed = ResourceDay::new(&Arc::default(), 9_125, 1. / 365., &census, |_| false);
+        assert_eq!(closed.available_labor_hours(), 0.);
+    }
+
     #[test]
     fn calibrated_geology_is_not_opening_output_or_unlimited_extraction() {
         let catalog = MarketInputs::load(BTreeMap::new()).unwrap();

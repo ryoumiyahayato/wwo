@@ -831,7 +831,7 @@ mod tests {
         assert!(world.transport_destinations().any(|place| place == PORT));
         assert!(world.apply_for_work(JOB).is_err());
         travel_to(&mut world, PORT);
-        let price = world.macro_economy.markets()["empire_of_japan"].commodities["tea"].price_centimes;
+        let price = world.quote_stock("tea", 100).unwrap().unit_centimes;
         let receipts = world.ledger.market_cash(MARKET);
         world.buy_freight("tea", 100, price).unwrap();
         assert_eq!(world.ledger.market_cash(MARKET), receipts + (price + 9) / 10);
