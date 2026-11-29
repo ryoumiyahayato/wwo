@@ -47,7 +47,7 @@ fn all_six_openings_select_a_person_in_the_same_world_sources() {
         assert_eq!(world.sources.polities()[id].flag_id, flag);
         // Two generated residents per opening country, two additional French
         // residents, plus every current JSON/embedded historical officeholder.
-        let historical = crate::formal_organization_registration::historical_offices()
+        let historical = super::organization_registration::historical_offices()
             .unwrap().into_iter().filter(|office| office.polity == id).count() as u64;
         let named = 2 + historical + if id == "country_fra" { 2 } else { 0 };
         assert_eq!(world.population.named_counts()[id], named);

@@ -90,6 +90,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install event schema test dependency
+        run: python -m pip install jsonschema==4.26.0
       - name: Test world-data tools and merged Wave 1 data
         run: |
           python -m unittest discover -s tests/tools -v
