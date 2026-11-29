@@ -16,7 +16,7 @@ struct Metric {
     bank_capital: i64, bank_losses: i64, normal: usize, overdue: usize,
     acquired: usize, bankrupt: usize, liquidating: usize, credit_rejections: usize,
     workers_retained: i64, workers_released: i64,
-    market_liquidity: i64, credit_liquidity: i64, output: i64, world_output: i64,
+    market_liquidity: i64, credit_liquidity: i64, output: i64, historical_output: i64, world_output: i64,
     cross_continent_arrivals: usize, ledger_total: i128, ledger_budget: i128, ledger_gap: i128,
 }
 fn continent(unit: &str) -> Option<u8> {
@@ -139,17 +139,30 @@ fn simulate(bootstrap: &WorldBootstrap, saved: &serde_json::Value, shock: bool) 
             plant.outputs.iter().map(|(g, q)| (i128::from(batches) * i128::from(*q) * i128::from(prices[&plant.polity][g]) / 1000) as i64).sum()
         };
         let mut output = 0;
-        let mut world_output = 0;
+        let mut historical_output = 0;
         for (plant, batches) in world.industrial_plants() {
             let production = value(plant, batches - before[&plant.firm()]);
-            world_output += production;
+            historical_output += production;
             if FIRMS.iter().any(|key| plant.firm() == format!("firm:{key}")) { output += production; }
         }
         let (ledger_total, ledger_budget) = world.ledger.cash_conservation();
         assert_eq!(ledger_total, ledger_budget);
         assert!(world.macro_economy.markets().values().all(|m| m.gold_reserve_units.is_finite()
             && m.commodities.values().all(|g| [g.inventory, g.produced, g.demanded, g.consumed].iter().all(|v| v.is_finite()))));
-        assert!(world_output > 0, "global industrial output collapsed");
+        // National daily production consolidates every local producer, including
+        // farms and unnamed workshops, and already includes named industrial sites.
+        // Do not add site output twice or mistake a named-site stoppage for a global
+        // collapse. Quantize the legacy macro quantity at the milli-unit boundary;
+        // fixed pre-shock prices and all valuation arithmetic remain integral.
+        let world_output: i64 = world.macro_economy.markets().iter().map(|(unit, market)| {
+            let value: i128 = market.commodities.iter().map(|(good, row)| {
+                assert!(row.produced >= 0. && row.produced <= (MAX_AMOUNT / 1000) as f64);
+                let milli = (row.produced * 1000.).round() as i64;
+                i128::from(milli) * i128::from(prices[unit][good]) / 1000
+            }).sum();
+            i64::try_from(value).expect("market output valuation overflow")
+        }).try_fold(0_i64, i64::checked_add).expect("global output valuation overflow");
+        assert!(world_output > 0, "global gross output collapsed on day {day}; historical sites={historical_output}");
         let overdue = credit.sites().filter(|s| s.status == EnterpriseStatus::Operating
             && credit.loans().any(|l| l.order.borrower == s.organization && l.overdue(world.clock.current_day()))).count();
         let normal = credit.sites().filter(|s| s.status == EnterpriseStatus::Operating).count() - overdue;
@@ -166,7 +179,7 @@ fn simulate(bootstrap: &WorldBootstrap, saved: &serde_json::Value, shock: bool) 
             workers_retained: credit.bankruptcies().map(|c| c.workers_retained).sum(),
             workers_released: credit.bankruptcies().map(|c| c.workers_released).sum(),
             credit_liquidity: credit.banks().filter(|b| b.status == BankStatus::Operating)
-                .map(|b| world.ledger.default_account(&b.owner()).unwrap().available).sum(), output, world_output,
+                .map(|b| world.ledger.default_account(&b.owner()).unwrap().available).sum(), output, historical_output, world_output,
             cross_continent_arrivals: arrived.len(), ledger_total, ledger_budget, ledger_gap: ledger_total - ledger_budget });
         if day % 30 == 0 {
             println!("credit stress shock={shock} day={day} capital={} loss={} normal={normal} overdue={overdue} output={output} arrivals={}",
@@ -204,6 +217,7 @@ fn private_credit_180_day_native_multicity_cross_continent_stress() {
             "basis": "simulation assumptions; actual native daily dispatch, paid investments and delivered shipments",
             "shock": "days 1-90: local input and output quotes collapse to one minor unit at three exposed factories",
             "conservation": "private transfers preserve total cash; native reserve conversions remain in the existing ledger budget; gap = cash minus budget",
+            "output_basis": "world_output is all local production consolidated nationally (including named sites); historical_output is named sites only; output is the financed subset. Fixed pre-shock prices, milli-unit quantities; gross output, not GDP.",
             "banks": BANKS, "firms": FIRMS, "steady": steady, "shocked": shock});
         std::fs::write(path.join("wave3_b_credit_stress.json"), serde_json::to_vec_pretty(&data).unwrap()).unwrap();
     }

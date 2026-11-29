@@ -117,6 +117,8 @@ def draw(data: dict, output: Path) -> list[Path]:
     fig.text(.09, .883, "Paired native runs from the same saved world · observed cash, debt and physical production", color="#536978")
     market_axis = axes[1].twinx()
     market_axis.spines["right"].set_visible(True)
+    site_axis = axes[2].twinx()
+    site_axis.spines["right"].set_visible(True)
     for scenario, rows in series.items():
         color = colors[scenario]
         label = "Steady" if scenario == "steady" else "Commodity shock"
@@ -124,8 +126,8 @@ def draw(data: dict, output: Path) -> list[Path]:
         axes[0].plot(x, defaulted, color=color, lw=2.3, label=label)
         axes[1].plot(x, rows["credit_liquidity"], color=color, lw=2.3, label=f"{label}: lendable cash")
         market_axis.plot(x, rows["market_liquidity"], color=color, lw=1.4, ls="--", alpha=.7, label=f"{label}: market cash")
-        axes[2].plot(x, rolling(rows["world_output"]), color=color, lw=2.3, label=f"{label}: all historical sites")
-        axes[2].plot(x, rolling(rows["output"]), color=color, lw=1.1, ls="--", alpha=.65, label=f"{label}: financed subset")
+        axes[2].plot(x, rolling(rows["world_output"]), color=color, lw=2.3, label=f"{label}: all producers")
+        site_axis.plot(x, rolling(rows["historical_output"]), color=color, lw=1.4, ls="--", alpha=.7, label=f"{label}: named factories")
     axis_style(axes[0], "A  |  Share of firms in arrears or having entered resolution")
     axes[0].set_ylabel("Enrolled firms (%)")
     axes[0].set_ylim(-2, 102)
@@ -139,14 +141,19 @@ def draw(data: dict, output: Path) -> list[Path]:
     handles, labels = axes[1].get_legend_handles_labels()
     other_handles, other_labels = market_axis.get_legend_handles_labels()
     axes[1].legend(handles + other_handles, labels + other_labels, frameon=False, ncol=2, fontsize=8, loc="upper left")
-    axis_style(axes[2], "C  |  Historical-site output, at fixed pre-shock prices")
-    axes[2].set_ylabel("Output value / day\n7-day trailing mean")
+    axis_style(axes[2], "C  |  Gross output, at fixed pre-shock prices (7-day trailing mean)")
+    axes[2].set_ylabel("All producers: value / day")
     axes[2].set_ylim(bottom=0)
-    axes[2].legend(frameon=False, ncol=2, fontsize=8, loc="upper right")
+    site_axis.set_ylabel("Named factories: value / day", color="#536978")
+    site_axis.set_ylim(bottom=0)
+    site_axis.ticklabel_format(axis="y", style="plain", useOffset=False)
+    handles, labels = axes[2].get_legend_handles_labels()
+    other_handles, other_labels = site_axis.get_legend_handles_labels()
+    axes[2].legend(handles + other_handles, labels + other_labels, frameon=False, ncol=2, fontsize=8, loc="upper right")
     axes[2].set_xlabel("Days after bank capitalization and loan issue")
     end = data["shocked"][-1]
     fig.text(.09, .073, f"End state: {end['normal']} performing · {end['acquired']} acquired · {end['bankrupt']} closed · {end['cross_continent_arrivals']} delivered intercontinental shipments", fontsize=10, color="#536978")
-    fig.text(.09, .048, "Dashed output: financed sites, also subject to native supply constraints. Solvency does not imply continuous production.", fontsize=10, color="#536978")
+    fig.text(.09, .048, "Output includes farms and workshops; named factories use the right axis. Supply constraints can stop solvent sites.", fontsize=10, color="#536978")
     fig.text(.09, .023, "Native reserve conversions remain in the existing ledger budget. Private financial transfers never increase that budget.", fontsize=10, color="#536978")
     second = output / "wave3_b_financial_crisis_shock_test.png"
     fig.savefig(second, dpi=240)
