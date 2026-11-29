@@ -51,6 +51,8 @@ struct PortCatalogue {
 struct Port {
     id: String,
     city_id: String,
+    #[serde(default)]
+    catalogue_only: bool,
 }
 
 #[derive(Deserialize)]
@@ -63,6 +65,8 @@ struct ShippingCatalogue {
 #[derive(Deserialize)]
 struct ShippingEstimate {
     id: String,
+    #[serde(default)]
+    catalogue_only: bool,
     estimated_distance_km: f64,
     former_estimated_distance_km: Option<f64>,
     #[serde(default)]
@@ -75,6 +79,7 @@ fn shipping_estimates() -> io::Result<BTreeMap<String, ShippingEstimate>> {
     catalogue.source.require_prototype(2, "shipping_routes.json")?;
     let mut estimates = BTreeMap::new();
     for route in catalogue.routes {
+        if route.catalogue_only { continue; }
         if !route.estimated_distance_km.is_finite() || route.estimated_distance_km <= 0. {
             return Err(invalid(format!("invalid shipping estimate: {}", route.id)));
         }
@@ -133,6 +138,7 @@ fn detailed_map(sources: &WorldSources) -> io::Result<(Vec<TransportNode>, Vec<T
         });
     }
     for port in ports.ports {
+        if port.catalogue_only { continue; }
         let id = format!("place:{}", port.id);
         let city = format!("place:{}", port.city_id);
         let distance = distance_km(require_point(sources, &city)?, require_point(sources, &id)?);

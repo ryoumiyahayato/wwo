@@ -7,6 +7,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, RwLock}};
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Plan {
     route: Route,
+    #[serde(default)]
+    naval_origin: Option<String>,
     load: u32,
     departure: i64,
     windows: Vec<Window>,
@@ -248,7 +250,7 @@ pub struct Operations {
     occupied: BTreeMap<String, Vec<(u64, usize)>>,
     calendars: BTreeMap<String, CapacityCalendar>,
     bulk_routes: BTreeMap<(String, String, u8), Option<Arc<BulkRoute>>>,
-    freight_rates: RwLock<BTreeMap<(usize, u8, bool), Arc<Vec<Option<FreightAccess>>>>>,
+    freight_rates: RwLock<BTreeMap<(usize, u8, bool, Vec<String>), Arc<Vec<Option<FreightAccess>>>>>,
     incoming: Vec<Vec<(usize, usize)>>,
     trade_event: bool,
     visible: BTreeSet<u64>,
@@ -395,6 +397,17 @@ impl Operations {
         self.schedule(route, load, departure, traffic, i64::MAX)
     }
 
+    /// Retain the original contracting origin through neutral transshipment ports.
+    pub(crate) fn quote_held_trade(&mut self, reservation:u64, from:&str, to:&str, modes:ModeSet, load:u32, departure:i64)->io::Result<Plan> {
+        let previous=self.plan(reservation).ok_or_else(||invalid("missing held cargo"))?;
+        let origin=previous.naval_origin.as_ref().unwrap_or(&previous.route.from).clone();
+        let route=self.network.route_with_origin(&TransportRequest{from:from.into(),to:to.into(),allowed_modes:modes,capacity_units:load},Some(Traffic::Trade),&self.freight_technology,Some(&origin))
+            .map_err(|_|invalid("held belligerent cargo has no open route"))?;
+        let mut plan=self.schedule(route,load,departure,Traffic::Trade,i64::MAX)?;
+        plan.naval_origin=Some(origin);
+        Ok(plan)
+    }
+
     // A lot is sized to this path's physical bottleneck. Increasing its load up to the
     // ceiling cannot reveal a shorter path than the one already found for one slot.
     pub(crate) fn bulk_route(&mut self, from: &str, to: &str, modes: ModeSet) -> Option<Arc<BulkRoute>> {
@@ -439,7 +452,7 @@ impl Operations {
 
     pub(crate) fn import_journey(&mut self, segment: &str, from: &str, to: &str, starts: i64, ends: i64) -> io::Result<u64> {
         let route = self.direct_route(segment, from, to)?;
-        let plan = Plan { route, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false };
+        let plan = Plan { route, naval_origin: None, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false };
         self.validate_plan(&plan)?;
         if !(starts <= self.now && self.now < ends)
             || !self.fits(segment, plan.windows[0], 1, plan.route.legs[0].profile.capacity_units, Traffic::Passenger, from, false)
@@ -457,6 +470,7 @@ impl Operations {
             capacity = capacity.min(leg.profile.capacity_units);
         }
         route.capacity_units = Some(capacity);
+        if route.legs.iter().any(|l| self.network.blocked_for_trip(&route.from, &route.to).contains(&l.segment_id)) { return Err(invalid("belligerent cargo blocked at sea")); }
         let mut at = departure;
         let mut windows = Vec::with_capacity(route.legs.len());
         for leg in &route.legs {
@@ -467,7 +481,7 @@ impl Operations {
             at = starts.checked_add(duration).ok_or_else(|| invalid("运输时间超出世界时钟范围。"))?;
             windows.push(Window { starts, ends: at });
         }
-        let plan = Plan { route, load, departure, windows, congestion_tariff: true, service_limits: true };
+        let plan = Plan { route, naval_origin: None, load, departure, windows, congestion_tariff: true, service_limits: true };
         self.validate_plan(&plan)?;
         Ok(plan)
     }
@@ -481,6 +495,7 @@ impl Operations {
 
     fn book(&mut self, plan: Plan, traffic: Traffic) -> io::Result<u64> {
         self.validate_plan(&plan)?;
+        if plan.route.legs.iter().any(|l| self.network.blocked_for_trip(plan.naval_origin.as_deref().unwrap_or(&plan.route.from), &plan.route.to).contains(&l.segment_id)) { return Err(invalid("naval access changed since quote")); }
         if plan.departure < self.now { return Err(invalid("出发报价已过期。")); }
         for (leg, &window) in plan.route.legs.iter().zip(&plan.windows) {
             if !self.fits_current(leg, window, plan.load, traffic) {
@@ -586,6 +601,31 @@ impl Operations {
         Ok(())
     }
 
+    /// Derived from declared-war fleet control, independently of physical closures.
+    /// A held sea load remains at its last safe terminal and uses retry_held's
+    /// existing diversion/refund path; neutral reservations retain their slots.
+    pub(crate) fn set_naval_access(&mut self, owners: BTreeMap<String, Vec<String>>, blocked: BTreeMap<String, BTreeSet<String>>) -> io::Result<()> {
+        if self.network.sea_owners == owners && self.network.sea_blockades == blocked { return Ok(()); }
+        self.network.sea_owners = owners;
+        self.network.sea_blockades = blocked;
+        self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
+        self.network.cache.clear(); self.bulk_routes.clear(); self.freight_rates.get_mut().unwrap().clear();
+        let held: Vec<_> = self.state.reservations.iter().filter_map(|(&id,r)| {
+            if !matches!(r.status, Status::Moving | Status::Scheduled) { return None; }
+            let closed = self.network.blocked_for_trip(r.plan.naval_origin.as_deref().unwrap_or(&r.plan.route.from), &r.plan.route.to);
+            r.plan.route.legs.get(r.leg).filter(|l| closed.contains(&l.segment_id)).map(|_|id)
+        }).collect();
+        for id in held {
+            let r = self.state.reservations.get_mut(&id).unwrap();
+            if let Some(event) = r.next_event() { self.events.remove(&(event,id)); }
+            if r.freight && r.status == Status::Moving { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
+            r.status = Status::Held; r.stop_at_next = false;
+            if r.traffic == Traffic::Trade { self.trade_event = true; }
+            self.release_unused(id);
+        }
+        Ok(())
+    }
+
     pub fn next_event(&self) -> Option<i64> { self.events.first().map(|&(at, _)| at) }
 
     pub fn advance(&mut self, now: i64) {
@@ -637,8 +677,17 @@ impl Operations {
 
     /// Indicative rates depend on physical access. Timetables and actual fares are quoted per lot.
     pub(crate) fn freight_rates(&self, end: usize, modes: ModeSet, nominal: bool) -> Arc<Vec<Option<FreightAccess>>> {
+        self.freight_rates_for(None, end, modes, nominal)
+    }
+
+    pub(crate) fn freight_rates_from(&self, from: usize, end: usize, modes: ModeSet, nominal: bool) -> Arc<Vec<Option<FreightAccess>>> {
+        self.freight_rates_for(Some(from), end, modes, nominal)
+    }
+
+    fn freight_rates_for(&self, from: Option<usize>, end: usize, modes: ModeSet, nominal: bool) -> Arc<Vec<Option<FreightAccess>>> {
         use std::{cmp::Reverse, collections::BinaryHeap};
-        let key = (end, modes.0, nominal);
+        let closed = if nominal { BTreeSet::new() } else { self.network.blocked_for_trip(from.map_or("", |i| self.network.nodes[i].id.as_str()), &self.network.nodes[end].id) };
+        let key = (end, modes.0, nominal, closed.iter().cloned().collect());
         if let Some(rates) = self.freight_rates.read().unwrap().get(&key) {
             return Arc::clone(rates);
         }
@@ -652,7 +701,7 @@ impl Operations {
             if node != end { rates[node] = Some(FreightAccess { fare, slots: slots[node] }); }
             for &(from, segment) in &self.incoming[node] {
                 let edge = &self.network.segments[segment];
-                if !modes.contains(edge.mode) || (!nominal && !self.network.availability[segment].supports(1)) { continue; }
+                if !modes.contains(edge.mode) || closed.contains(&edge.id) || (!nominal && !self.network.availability[segment].supports(1)) { continue; }
                 let profile = edge.profile;
                 let next = (minutes + u64::from(profile.travel_minutes), fare + u64::from(profile.cost_units));
                 if next < best[from] {
@@ -743,7 +792,7 @@ impl Operations {
     fn can_start(&self, id: u64) -> bool {
         let r = &self.state.reservations[&id];
         let leg = &r.plan.route.legs[r.leg];
-        self.service_capacity(&leg.segment_id, &leg.from).is_some_and(|capacity| capacity.admits(r.plan.load, r.traffic, r.plan.service_limits))
+        !self.network.blocked_for_trip(r.plan.naval_origin.as_deref().unwrap_or(&r.plan.route.from), &r.plan.route.to).contains(&leg.segment_id) && self.service_capacity(&leg.segment_id, &leg.from).is_some_and(|capacity| capacity.admits(r.plan.load, r.traffic, r.plan.service_limits))
     }
 
     pub fn active_vehicles(&self) -> impl Iterator<Item = ActiveVehicle<'_>> {
@@ -836,6 +885,7 @@ impl Operations {
     fn validate_plan_profiles(&self, plan: &Plan, restoring: bool) -> io::Result<()> {
         let route = &plan.route;
         if plan.load == 0 || plan.departure < 0 || route.from == route.to || route.legs.is_empty()
+            || plan.naval_origin.as_ref().is_some_and(|p|self.network.routing_node(p).is_none())
             || route.legs.len() != plan.windows.len()
         {
             return Err(invalid("运输路线数据无效。"));

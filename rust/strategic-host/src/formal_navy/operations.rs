@@ -1,0 +1,469 @@
+use super::*;
+use crate::formal_ledger::MAX_AMOUNT;
+
+impl InitialWorld {
+    fn fleet_origin_node(&self, f: &NavalFleet) -> io::Result<(String, u64)> {
+        let c = catalogue()?;
+        match &f.station {
+            NavalStation::Port(p) => Ok((c.ports[p].transport_node_id.clone(), 0)),
+            NavalStation::Sea { route_id, .. } => {
+                let route = self
+                    .transport
+                    .network()
+                    .segment(route_id)
+                    .ok_or_else(|| invalid("missing fleet route"))?;
+                Ok((
+                    route.to.clone(),
+                    u64::from(route.profile.travel_minutes) / 2,
+                ))
+            }
+        }
+    }
+    pub(super) fn fleet_voyage(
+        &self,
+        id: &str,
+        destination: NavalStation,
+    ) -> io::Result<FleetVoyage> {
+        let c = catalogue()?;
+        let f = &self.navy.fleets[id];
+        let (from, approach) = self.fleet_origin_node(f)?;
+        let (targets, extra) = match &destination {
+            NavalStation::Port(p) => (
+                vec![c
+                    .ports
+                    .get(p)
+                    .ok_or_else(|| invalid("unknown naval port"))?
+                    .transport_node_id
+                    .clone()],
+                None,
+            ),
+            NavalStation::Sea { route_id, zone } => {
+                let r = c
+                    .routes
+                    .get(route_id)
+                    .filter(|r| r.sea_zones.contains(zone))
+                    .ok_or_else(|| invalid("route does not cross selected zone"))?;
+                if c.zones[zone].open_on.as_str() > "1900-01-01" {
+                    return Err(invalid("sea passage is not open at the 1900 start"));
+                }
+                (
+                    vec![
+                        c.ports[&r.from_port_id].transport_node_id.clone(),
+                        c.ports[&r.to_port_id].transport_node_id.clone(),
+                    ],
+                    Some(route_id.clone()),
+                )
+            }
+        };
+        let mut paths = Vec::new();
+        for to in targets {
+            if let Ok(r) = self.transport.network().naval_route(&TransportRequest {
+                from: from.clone(),
+                to,
+                allowed_modes: ModeSet::only(TransportMode::Shipping),
+                capacity_units: 1,
+            }) {
+                paths.push(r);
+            }
+        }
+        let r = paths
+            .into_iter()
+            .min_by_key(|r| r.travel_minutes)
+            .ok_or_else(|| invalid("fleet has no navigable sea connection"))?;
+        let mut routes: Vec<_> = r.legs.iter().map(|l| l.segment_id.clone()).collect();
+        let mut minutes = r.travel_minutes + approach;
+        if let Some(edge) = extra {
+            minutes += u64::from(
+                self.transport
+                    .network()
+                    .segment(&edge)
+                    .unwrap()
+                    .profile
+                    .travel_minutes,
+            ) / 2;
+            routes.push(edge);
+        }
+        if routes.is_empty() {
+            if let NavalStation::Sea { route_id, .. } = &f.station {
+                routes.push(route_id.clone());
+            } else {
+                return Err(invalid("fleet is already in this harbour"));
+            }
+        }
+        Ok(FleetVoyage {
+            destination,
+            route_ids: routes,
+            departure_day: self.clock.current_day(),
+            arrival_day: self.clock.current_day() + minutes.div_ceil(1440).max(1) as i64,
+        })
+    }
+    pub fn deploy_naval_fleet(
+        &mut self,
+        owner: &str,
+        id: &str,
+        route_id: &str,
+        zone: &str,
+    ) -> io::Result<()> {
+        let f = self
+            .navy
+            .fleets
+            .get(id)
+            .filter(|f| {
+                f.government == owner
+                    && f.voyage.is_none()
+                    && !f.repairing
+                    && f.embarked_army.is_none()
+            })
+            .ok_or_else(|| invalid("fleet unavailable or command denied"))?;
+        if !self.diplomatic_actor(owner) || f.integrity_bp < 3500 || f.readiness_bp < 2000 {
+            return Err(invalid("fleet is not fit for deployment"));
+        }
+        let voyage = self.fleet_voyage(
+            id,
+            NavalStation::Sea {
+                route_id: route_id.into(),
+                zone: zone.into(),
+            },
+        )?;
+        let needed = (voyage.arrival_day - voyage.departure_day + 1) as u64 * f.daily_coal_milli();
+        if f.fuel_milli < needed {
+            return Err(invalid("insufficient coal for ordered passage"));
+        }
+        self.navy.fleets.get_mut(id).unwrap().voyage = Some(voyage);
+        self.refresh_naval_access()
+    }
+    pub fn return_naval_fleet(&mut self, owner: &str, id: &str) -> io::Result<()> {
+        let f = self
+            .navy
+            .fleets
+            .get(id)
+            .filter(|f| f.government == owner && f.voyage.is_none() && f.embarked_army.is_none())
+            .ok_or_else(|| invalid("fleet cannot return while sailing or carrying an army"))?;
+        let home = f.home_port_id.clone();
+        if !self
+            .port_owner(&home)
+            .is_some_and(|o| self.naval_friend(owner, &o))
+        {
+            return Err(invalid("home dockyard is not friendly"));
+        }
+        if f.station == NavalStation::Port(home.clone()) {
+            return Ok(());
+        }
+        let voyage = self.fleet_voyage(id, NavalStation::Port(home))?;
+        let f = self.navy.fleets.get_mut(id).unwrap();
+        f.voyage = Some(voyage);
+        f.blockade_target = None;
+        self.refresh_naval_access()
+    }
+    /// Buy all inputs only after stock, quotes and treasury can cover the entire job.
+    /// Units use the existing commodity catalogue: coal/steel are milli-tonnes.
+    pub(in crate::formal_bootstrap) fn naval_purchase(
+        &mut self,
+        owner: &str,
+        port: &str,
+        reference: &str,
+        goods: &[(&str, i64)],
+    ) -> io::Result<bool> {
+        let c = catalogue()?;
+        let p = c
+            .ports
+            .get(port)
+            .ok_or_else(|| invalid("unknown naval port"))?;
+        if !self
+            .port_owner(port)
+            .is_some_and(|o| self.naval_friend(owner, &o))
+        {
+            return Ok(false);
+        }
+        let unit = self
+            .market_unit_at(&p.transport_node_id)
+            .unwrap_or(&p.market_unit)
+            .to_owned();
+        let center = self.stock_center(&unit, &p.transport_node_id);
+        let market = self
+            .macro_economy
+            .markets()
+            .get(&unit)
+            .ok_or_else(|| invalid("port has no formal market"))?
+            .id
+            .clone();
+        let payer = self.ledger.treasury_account(owner)?;
+        let mut orders = Vec::new();
+        let mut total = 0i64;
+        for &(good, n) in goods {
+            if n <= 0 {
+                continue;
+            }
+            let Some(stock) = self.macro_economy.local_good(&center, good) else {
+                return Ok(false);
+            };
+            if stock.inventory * 1000. + 1e-6 < n as f64 {
+                return Ok(false);
+            }
+            let price = self.local_market_quote(&unit, &center, good)?.unit_centimes;
+            if price <= 0 || n > (MAX_AMOUNT - 999) / price {
+                return Err(invalid("naval purchase exceeds ledger bounds"));
+            }
+            let cost = (n * price + 999) / 1000;
+            total = total
+                .checked_add(cost)
+                .filter(|n| *n <= MAX_AMOUNT)
+                .ok_or_else(|| invalid("naval purchase overflow"))?;
+            orders.push((good, self.retail_quote_at(&unit, &center, good, n)?, price));
+        }
+        if self.ledger.default_account(owner).unwrap().available < total {
+            return Ok(false);
+        }
+        self.ledger.ensure_market_seller(&market)?;
+        for (good, quote, price) in orders {
+            let to = format!("account:market_receipts:{market}");
+            let ledger = &mut self.ledger;
+            let minute = self.clock.snapshot().total_minutes;
+            self.macro_economy
+                .sell_existing_stock(&unit, &market, quote, price, |amount| {
+                    ledger.transfer(
+                        &format!("navy:{reference}:{good}"),
+                        &payer,
+                        &to,
+                        amount,
+                        minute,
+                        "purchase",
+                        reference,
+                    )
+                })?;
+        }
+        Ok(true)
+    }
+    pub fn refuel_naval_fleet(&mut self, owner: &str, id: &str, coal_milli: u64) -> io::Result<()> {
+        let f = self
+            .navy
+            .fleets
+            .get(id)
+            .filter(|f| f.government == owner && f.voyage.is_none())
+            .ok_or_else(|| invalid("fleet unavailable"))?;
+        let NavalStation::Port(port) = &f.station else {
+            return Err(invalid("coaling requires a friendly port"));
+        };
+        if coal_milli == 0
+            || coal_milli > 100_000_000
+            || f.fuel_milli + coal_milli > 1_000_000_000_000
+        {
+            return Err(invalid("invalid coal load"));
+        }
+        let port = port.clone();
+        let reference = format!(
+            "coal:{id}:{}:{}",
+            self.clock.snapshot().total_minutes,
+            f.fuel_milli
+        );
+        if !self.naval_purchase(owner, &port, &reference, &[("coal", coal_milli as i64)])? {
+            return Err(invalid("insufficient treasury or local coal"));
+        }
+        self.navy.fleets.get_mut(id).unwrap().fuel_milli += coal_milli;
+        Ok(())
+    }
+    pub fn build_naval_ships(
+        &mut self,
+        owner: &str,
+        order_id: &str,
+        id: &str,
+        ships: ShipComposition,
+    ) -> io::Result<()> {
+        let f = self
+            .navy
+            .fleets
+            .get(id)
+            .filter(|f| f.government == owner && f.voyage.is_none())
+            .ok_or_else(|| invalid("fleet unavailable"))?;
+        let NavalStation::Port(port) = &f.station else {
+            return Err(invalid("shipbuilding requires a dockyard"));
+        };
+        if !self.diplomatic_actor(owner)
+            || !catalogue()?.ports[port].dockyard
+            || !ships.valid()
+            || ships.count() > 1000
+            || ships.count() + f.ships.count() > 100_000
+            || self.navy.shipyards.contains_key(order_id)
+            || order_id.is_empty()
+            || order_id.len() > 128
+            || self
+                .navy
+                .shipyards
+                .values()
+                .any(|o| o.port_id == *port && !o.completed)
+        {
+            return Err(invalid("invalid or occupied dockyard order"));
+        }
+        let port = port.clone();
+        let tonnes = ships.tonnage() as i64;
+        if !self.naval_purchase(
+            owner,
+            &port,
+            order_id,
+            &[
+                ("steel", tonnes * 700),
+                ("coal", tonnes * 200),
+                ("machinery", tonnes * 10),
+            ],
+        )? {
+            return Err(invalid("insufficient shipbuilding funds or material"));
+        }
+        let days = if ships.battleships > 0 {
+            360
+        } else if ships.cruisers > 0 {
+            180
+        } else {
+            60
+        };
+        self.navy.shipyards.insert(
+            order_id.into(),
+            ShipyardOrder {
+                id: order_id.into(),
+                fleet: id.into(),
+                port_id: port,
+                ships,
+                completes_day: self.clock.current_day() + days,
+                completed: false,
+            },
+        );
+        Ok(())
+    }
+    pub fn repair_naval_fleet(&mut self, owner: &str, id: &str) -> io::Result<()> {
+        let f = self
+            .navy
+            .fleets
+            .get(id)
+            .filter(|f| f.government == owner && f.voyage.is_none() && f.embarked_army.is_none())
+            .ok_or_else(|| invalid("fleet unavailable"))?;
+        let NavalStation::Port(port) = &f.station else {
+            return Err(invalid("repair requires a dockyard"));
+        };
+        if !self.diplomatic_actor(owner)
+            || !catalogue()?.ports[port].dockyard
+            || !self
+                .port_owner(port)
+                .is_some_and(|o| self.naval_friend(owner, &o))
+        {
+            return Err(invalid("dockyard access denied"));
+        }
+        self.navy.fleets.get_mut(id).unwrap().repairing = true;
+        Ok(())
+    }
+    pub(in crate::formal_bootstrap) fn advance_navy_day(&mut self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        if self.navy.last_day == Some(day) {
+            return Ok(());
+        }
+        let ids: Vec<_> = self.navy.fleets.keys().cloned().collect();
+        for id in &ids {
+            let f = self.navy.fleets.get_mut(id).unwrap();
+            if f.voyage.is_some() || matches!(f.station, NavalStation::Sea { .. }) {
+                f.fuel_milli = f.fuel_milli.saturating_sub(f.daily_coal_milli());
+                if f.fuel_milli == 0 {
+                    f.readiness_bp = f.readiness_bp.saturating_sub(500);
+                }
+            }
+            if f.voyage.as_ref().is_some_and(|v| v.arrival_day <= day) {
+                f.station = f.voyage.take().unwrap().destination;
+                if matches!(f.station, NavalStation::Port(_)) && f.integrity_bp < 7000 {
+                    f.repairing = true;
+                }
+            }
+        }
+        // Simultaneous damage from snapshots avoids fleet-ID initiative advantages.
+        let mut damage = BTreeMap::<String, u16>::new();
+        for (i, a) in ids.iter().enumerate() {
+            for b in &ids[i + 1..] {
+                let (fa, fb) = (&self.navy.fleets[a], &self.navy.fleets[b]);
+                let (NavalStation::Sea { zone: za, .. }, NavalStation::Sea { zone: zb, .. }) =
+                    (&fa.station, &fb.station)
+                else {
+                    continue;
+                };
+                let (pa, pb) = (fa.effective_power(), fb.effective_power());
+                if za != zb || pa == 0 || pb == 0 || !self.naval_war(&fa.government, &fb.government)
+                {
+                    continue;
+                }
+                let da = (pb * 1200 / pa.max(1)).clamp(100, 4000) as u16;
+                let db = (pa * 1200 / pb.max(1)).clamp(100, 4000) as u16;
+                *damage.entry(a.clone()).or_default() =
+                    damage.get(a).copied().unwrap_or(0).saturating_add(da);
+                *damage.entry(b.clone()).or_default() =
+                    damage.get(b).copied().unwrap_or(0).saturating_add(db);
+                self.navy.encounters.push(NavalEncounter {
+                    day,
+                    zone: za.clone(),
+                    fleets: [a.clone(), b.clone()],
+                    damage_bp: [da, db],
+                });
+            }
+        }
+        for (id, loss) in damage {
+            let f = self.navy.fleets.get_mut(&id).unwrap();
+            f.integrity_bp = f.integrity_bp.saturating_sub(loss);
+            f.readiness_bp = f.readiness_bp.saturating_sub(loss / 4);
+        }
+        for id in &ids {
+            let f = &self.navy.fleets[id];
+            let owner = f.government.clone();
+            if f.voyage.is_none()
+                && f.embarked_army.is_none()
+                && matches!(f.station, NavalStation::Sea { .. })
+                && (f.integrity_bp < 3500 || f.fuel_milli < f.daily_coal_milli() * 5)
+            {
+                // Retreat consumes time on the same sea graph; no instant dock repair.
+                let _ = self.return_naval_fleet(&owner, id);
+            }
+            let f = &self.navy.fleets[id];
+            if f.repairing && f.voyage.is_none() {
+                if let NavalStation::Port(port) = &f.station {
+                    let port = port.clone();
+                    let gain = (10000 - f.integrity_bp).min(250);
+                    let amount = (f.ships.tonnage() * u64::from(gain) / 10).max(1) as i64;
+                    if gain > 0
+                        && catalogue()?.ports[&port].dockyard
+                        && self.naval_purchase(
+                            &owner,
+                            &port,
+                            &format!("repair:{id}:{day}"),
+                            &[("steel", amount), ("coal", amount / 2 + 1)],
+                        )?
+                    {
+                        let f = self.navy.fleets.get_mut(id).unwrap();
+                        f.integrity_bp += gain;
+                        f.readiness_bp = (f.readiness_bp + 250).min(10000);
+                    }
+                    let f = self.navy.fleets.get_mut(id).unwrap();
+                    if f.integrity_bp == 10000 {
+                        f.repairing = false;
+                    }
+                }
+            }
+        }
+        let completed: Vec<_> = self
+            .navy
+            .shipyards
+            .iter()
+            .filter(|(_, o)| !o.completed && o.completes_day <= day)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in completed {
+            let o = &self.navy.shipyards[&id];
+            let f = &self.navy.fleets[&o.fleet];
+            if f.voyage.is_none()
+                && f.station == NavalStation::Port(o.port_id.clone())
+                && self
+                    .port_owner(&o.port_id)
+                    .is_some_and(|p| self.naval_friend(&f.government, &p))
+            {
+                let (fleet, ships) = (o.fleet.clone(), o.ships.clone());
+                self.navy.fleets.get_mut(&fleet).unwrap().ships.add(&ships);
+                self.navy.shipyards.get_mut(&id).unwrap().completed = true;
+            }
+        }
+        self.navy.last_day = Some(day);
+        self.refresh_naval_access()?;
+        self.advance_landings()
+    }
+}

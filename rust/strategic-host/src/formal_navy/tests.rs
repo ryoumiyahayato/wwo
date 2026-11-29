@@ -1,0 +1,509 @@
+use super::*;
+use crate::{
+    formal_bootstrap::{
+        organization_diplomacy::{DiplomaticAction, DiplomaticOrder},
+        WorldBootstrap,
+    },
+    transport::operations::Traffic,
+};
+use serde_json::json;
+const UK: &str = "organization:gov_british_isles_1900";
+const FR: &str = "organization:gov_country_fra";
+const JP: &str = "organization:gov_empire_of_japan";
+const US: &str = "organization:gov_united_states_1900";
+fn war(w: &mut InitialWorld, a: &str, b: &str) {
+    w.apply_diplomatic_order(DiplomaticOrder {
+        id: format!("naval_war_{}", w.diplomatic_events().len()),
+        issuer: a.into(),
+        counterparty: b.into(),
+        decision: DiplomaticAction::DeclareWar,
+    })
+    .unwrap();
+}
+fn tick(w: &mut InitialWorld, days: i64) {
+    for _ in 0..days {
+        w.advance_migrated_domains(1440, &BTreeMap::new()).unwrap();
+    }
+}
+fn fund(w: &mut InitialWorld, owner: &str, cash: i64) {
+    let id = format!("navy_fixture_{}", owner.replace(':', "_"));
+    let account = format!("account:{id}");
+    w.ledger
+        .open_firm(&format!("firm:{id}"), &account, cash)
+        .unwrap();
+    let treasury = w.ledger.treasury_account(owner).unwrap();
+    w.ledger
+        .transfer(&id, &account, &treasury, cash, 0, "opening_cash", owner)
+        .unwrap();
+}
+fn stock(w: &mut InitialWorld, port: &str, units: f64) {
+    let p = &catalogue().unwrap().ports[port];
+    let u = w
+        .market_unit_at(&p.transport_node_id)
+        .unwrap_or(&p.market_unit)
+        .to_owned();
+    let center = w.stock_center(&u, &p.transport_node_id);
+    for g in ["coal", "steel", "machinery", "wheat"] {
+        w.macro_economy.set_test_local_inventory(&center, g, units);
+    }
+}
+#[test]
+fn opening_fleets_and_all_chokepoints_resolve_to_registered_transport() {
+    let b = WorldBootstrap::load().unwrap();
+    let w = b.create("empire_of_japan").unwrap();
+    let c = catalogue().unwrap();
+    let mut power = BTreeMap::<String, u64>::new();
+    for f in w.naval_fleets().values() {
+        assert!(w.political_organization(&f.government).is_some());
+        let port = &c.ports[&f.home_port_id];
+        assert!(
+            w.transport
+                .network()
+                .node(&port.transport_node_id)
+                .is_some(),
+            "{} {}",
+            f.id,
+            port.transport_node_id
+        );
+        *power.entry(f.government.clone()).or_default() += f.ships.combat_power();
+    }
+    assert_eq!(power.len(), 10);
+    assert_eq!(
+        w.naval_fleets()
+            .values()
+            .filter(|f| f.government == UK)
+            .count(),
+        5
+    );
+    assert!(power[UK] > power[FR] * 2);
+    for r in c.routes.values() {
+        let edge = w.transport.network().segment(&r.id).unwrap();
+        assert_eq!(edge.from, c.ports[&r.from_port_id].transport_node_id);
+        assert_eq!(edge.to, c.ports[&r.to_port_id].transport_node_id);
+    }
+    assert!(!c
+        .routes
+        .values()
+        .any(|r| r.sea_zones.contains(&"panama".into())));
+    w.validate_navy().unwrap();
+    let mut old = w.snapshot();
+    old.as_object_mut().unwrap().remove("navy");
+    let restored = b
+        .restore_native(serde_json::from_value(old).unwrap())
+        .unwrap();
+    assert_eq!(restored.naval_fleets().len(), 18);
+}
+#[test]
+fn declared_war_blockades_are_selective_and_cape_diversion_is_real() {
+    let b = WorldBootstrap::load().unwrap();
+    let mut w = b.create("empire_of_japan").unwrap();
+    let fleet = "fleet:french_mediterranean";
+    assert!(w.set_naval_blockade(FR, fleet, Some(UK)).is_err());
+    war(&mut w, FR, UK);
+    w.deploy_naval_fleet(FR, fleet, "sea:018", "suez").unwrap();
+    let arrival = w.navy.fleets[fleet].voyage.as_ref().unwrap().arrival_day;
+    w.set_naval_blockade(FR, fleet, Some(UK)).unwrap();
+    assert!(!w.transport.network().has_sea_blockade(UK));
+    tick(&mut w, arrival);
+    assert_eq!(w.sea_control(UK, "suez"), SeaControl::EnemyControl);
+    let from = "place:port_london";
+    let to = "water:cshapes_gw_750:bombay";
+    let plan = w
+        .transport
+        .quote_service(
+            from,
+            to,
+            ModeSet::only(TransportMode::Shipping),
+            1,
+            w.clock.snapshot().total_minutes,
+            Traffic::Trade,
+        )
+        .unwrap();
+    assert!(plan
+        .route()
+        .legs
+        .iter()
+        .any(|l| l.segment_id == "shipping_cape_bombay"));
+    assert!(!w.naval_segment_open(UK, "sea:018"));
+    assert!(w.naval_segment_open(JP, "sea:018"));
+    let neutral = w
+        .transport
+        .quote_service(
+            "place:port_marseille",
+            to,
+            ModeSet::only(TransportMode::Shipping),
+            1,
+            w.clock.snapshot().total_minutes,
+            Traffic::Trade,
+        )
+        .unwrap();
+    assert!(neutral
+        .route()
+        .legs
+        .iter()
+        .any(|l| l.segment_id == "sea:018" || l.segment_id == "sea:041"));
+    w.apply_diplomatic_order(DiplomaticOrder {
+        id: "naval_armistice".into(),
+        issuer: FR.into(),
+        counterparty: UK.into(),
+        decision: DiplomaticAction::Armistice { until_day: None },
+    })
+    .unwrap();
+    assert!(w.naval_segment_open(UK, "sea:018"));
+    let resumed = b
+        .restore_native(serde_json::from_value(w.snapshot()).unwrap())
+        .unwrap();
+    assert!(!resumed.transport.network().has_sea_blockade(UK));
+}
+#[test]
+fn shipyards_and_repairs_spend_existing_cash_coal_and_steel() {
+    let b = WorldBootstrap::load().unwrap();
+    for (owner, id, port) in [
+        (UK, "fleet:royal_home", "port_london"),
+        (JP, "fleet:japanese_combined", "port_yokohama"),
+        (US, "fleet:american_atlantic", "port_new_york"),
+    ] {
+        let mut w = b.create("empire_of_japan").unwrap();
+        let ships = ShipComposition {
+            escorts: 1,
+            ..Default::default()
+        };
+        stock(&mut w, port, 0.);
+        assert!(w
+            .build_naval_ships(owner, "build", id, ships.clone())
+            .is_err());
+        fund(&mut w, owner, 10_000_000_000);
+        stock(&mut w, port, 1_000_000.);
+        let before = w.ledger.default_account(owner).unwrap().available;
+        w.build_naval_ships(owner, "build", id, ships.clone())
+            .unwrap();
+        assert!(w.ledger.default_account(owner).unwrap().available < before);
+        let paid = w.ledger.default_account(owner).unwrap().available;
+        assert!(w.build_naval_ships(owner, "build", id, ships).is_err());
+        assert_eq!(paid, w.ledger.default_account(owner).unwrap().available);
+        w.navy.fleets.get_mut(id).unwrap().integrity_bp = 3000;
+        w.repair_naval_fleet(owner, id).unwrap();
+        let hull = w.navy.fleets[id].integrity_bp;
+        w.clock.advance_minutes(1440).unwrap();
+        w.advance_navy_day().unwrap();
+        assert!(w.navy.fleets[id].integrity_bp > hull);
+        let after = w.snapshot();
+        w.advance_navy_day().unwrap();
+        assert!(after == w.snapshot());
+        b.restore_native(serde_json::from_value(after).unwrap())
+            .unwrap();
+    }
+}
+
+fn campaign_opening() -> WorldBootstrap {
+    use crate::administrative::AdministrativeOpening;
+    let mut b = WorldBootstrap::load().unwrap();
+    // Real source-register IDs and real port/handling-station bindings, also in
+    // source-only CI checkouts where the released political raster is absent.
+    let rows = [
+        (
+            503,
+            "administrative_region:gb_historic_middlesex",
+            "british_isles_1900",
+            "place:london",
+            "port_london",
+        ),
+        (
+            439,
+            "administrative_region:france_seine_inferieure",
+            "country_fra",
+            "place:le_havre",
+            "port_le_havre",
+        ),
+        (
+            375,
+            "administrative_region:france_bouches_du_rhone",
+            "country_fra",
+            "place:marseille",
+            "port_marseille",
+        ),
+        (
+            9671,
+            "administrative_region:newberry_us_ny_state",
+            "united_states_1900",
+            "place:new_york",
+            "port_new_york",
+        ),
+    ];
+    let reference = b.create("british_isles_1900").unwrap();
+    let net = reference.transport.network();
+    let mut places = BTreeMap::new();
+    for (id, _, _, place, port) in rows {
+        places.insert(place.to_owned(), id);
+        let node = &catalogue().unwrap().ports[port].transport_node_id;
+        places.insert(node.clone(), id);
+        for e in net
+            .segments()
+            .filter(|e| e.mode == TransportMode::PortTransfer && &e.to == node)
+        {
+            places.insert(e.from.clone(), id);
+        }
+    }
+    b.administrative_opening=AdministrativeOpening::decode(&serde_json::to_vec(&json!({
+        "admin":rows.map(|(id,key,polity,_,_)|json!({"id":key,"admin_id":id,"level":2,"registration":{"polity_id":format!("state:{polity}")}})),
+        "admin_state":rows.map(|(id,key,polity,_,_)|json!({"region_id":key,"admin_id":id,"state":{"legal_polity_id":format!("state:{polity}"),"controlling_government_org_id":format!("organization:gov_{polity}"),"occupation":"unoccupied"}})),
+        "administrative_places":places,
+    })).unwrap()).unwrap().into();
+    b
+}
+fn expedition(w: &mut InitialWorld, id: &str, members: u64) {
+    w.recruit_army(id, UK, "place:london", members, 50).unwrap();
+    let destination = crate::military_grid::MilitaryCell::at(
+        catalogue().unwrap().ports["port_london"].lon_lat.unwrap(),
+        50,
+    )
+    .unwrap();
+    if w.armies()[id].cell != destination {
+        w.order_army_march(UK, id, destination).unwrap();
+        tick(w, 1);
+    }
+}
+fn conclude_landing(w: &mut InitialWorld, id: &str) {
+    assert_eq!(w.amphibious_landings()[id].status, LandingStatus::Assault);
+    w.advance_active_land_battle(6000, None, Default::default())
+        .unwrap();
+    assert_eq!(
+        w.land_battle_record().unwrap().battle.outcome,
+        Some(crate::land_battle::LandBattleOutcome::FriendlyVictory)
+    );
+    assert!(w.land_battle_record().unwrap().control_change().is_some());
+    assert_eq!(w.amphibious_landings()[id].status, LandingStatus::Landed);
+    w.finish_land_battle();
+}
+
+#[test]
+fn forced_landing_loses_transports_and_survivors_must_return_by_sea() {
+    let b = campaign_opening();
+    let mut w = b.create("british_isles_1900").unwrap();
+    fund(&mut w, UK, 10_000_000_000);
+    stock(&mut w, "port_london", 1_000_000.);
+    war(&mut w, UK, FR);
+    expedition(&mut w, "army:forced", 1000);
+    w.deploy_naval_fleet(FR, "fleet:french_atlantic", "shipping_channel", "channel")
+        .unwrap();
+    tick(&mut w, 1);
+    let target = LandingTarget::Port("port_le_havre".into());
+    assert!(w
+        .order_amphibious_landing(
+            UK,
+            "forced",
+            "army:forced",
+            "fleet:royal_home",
+            "port_london",
+            target.clone(),
+            false
+        )
+        .is_err());
+    w.order_amphibious_landing(
+        UK,
+        "forced",
+        "army:forced",
+        "fleet:royal_home",
+        "port_london",
+        target,
+        true,
+    )
+    .unwrap();
+    let start = w.armies()["army:forced"].strength;
+    tick(&mut w, 1);
+    assert_eq!(
+        w.amphibious_landings()["forced"].status,
+        LandingStatus::Intercepted
+    );
+    assert!(w.army_embarked("army:forced"));
+    assert!(w.armies()["army:forced"].strength < start / 2);
+    assert!(w.demobilize_army(UK, "army:forced", 10_000).is_err());
+    assert!(w.navy.fleets["fleet:royal_home"].voyage.is_some());
+    let saved = w.snapshot();
+    let mut w = b
+        .restore_native(serde_json::from_value(saved.clone()).unwrap())
+        .unwrap();
+    assert!(saved == w.snapshot());
+    tick(&mut w, 3);
+    assert!(!w.army_embarked("army:forced"));
+    assert_eq!(w.port_owner("port_le_havre").as_deref(), Some(FR));
+}
+
+#[test]
+fn wave5_b_120_day_blockade_and_amphibious_campaign() {
+    let b = campaign_opening();
+    let mut w = b.create("british_isles_1900").unwrap();
+    fund(&mut w, UK, 10_000_000_000);
+    fund(&mut w, FR, 10_000_000_000);
+    stock(&mut w, "port_london", 1_000_000.);
+    stock(&mut w, "port_marseille", 1_000_000.);
+    // A dated import-dependence fixture: opening sugar stocks are held in New
+    // York. Thereafter real production, consumption, prices and freight run.
+    let us_unit = w.market_unit_at("place:new_york").unwrap().to_owned();
+    let us_center = w.stock_center(&us_unit, "place:new_york");
+    let centers: Vec<_> = w.macro_economy.local.keys().cloned().collect();
+    for center in centers {
+        w.macro_economy.set_test_local_inventory(
+            &center,
+            "sugar",
+            if center == us_center {
+                100_000_000.
+            } else {
+                0.
+            },
+        );
+    }
+    let uk_unit = w.market_unit_at("place:london").unwrap().to_owned();
+    let uk_center = w.stock_center(&uk_unit, "place:london");
+    // Solvent civilian demand and real inventories; no forced prices or losses.
+    for good in [
+        "salt",
+        "bread",
+        "flour",
+        "rice",
+        "rye",
+        "maize",
+        "potatoes",
+        "pulses",
+        "vegetable_oil",
+        "clothing",
+        "timber",
+    ] {
+        w.macro_economy
+            .set_test_local_inventory(&uk_center, good, 1_000_000.);
+    }
+    expedition(&mut w, "army:overseas", 1000);
+    expedition(&mut w, "army:second_wave", 1000);
+    war(&mut w, UK, FR);
+    w.order_amphibious_landing(
+        UK,
+        "first_beachhead",
+        "army:overseas",
+        "fleet:royal_home",
+        "port_london",
+        LandingTarget::Port("port_le_havre".into()),
+        false,
+    )
+    .unwrap();
+    let mut rows = Vec::new();
+    let mut events = Vec::new();
+    let mut rescued = false;
+    let mut second_ordered = false;
+    for day in 1..=120 {
+        let target = day * 1440;
+        w.advance_migrated_domains(target - w.clock.snapshot().total_minutes, &BTreeMap::new())
+            .unwrap();
+        assert_eq!(w.clock.current_day(), day);
+        if w.amphibious_landings()["first_beachhead"].status == LandingStatus::Assault {
+            conclude_landing(&mut w, "first_beachhead");
+            w.return_naval_fleet(UK, "fleet:royal_home").unwrap();
+            events.push(json!({"day":day,"event":"First overseas beachhead captured"}));
+        }
+        if day == 20 {
+            w.deploy_naval_fleet(
+                FR,
+                "fleet:french_mediterranean",
+                "shipping_london_marseille",
+                "channel",
+            )
+            .unwrap();
+            w.set_naval_blockade(FR, "fleet:french_mediterranean", Some(UK))
+                .unwrap();
+            events.push(json!({"day":day,"event":"French blockade ordered"}));
+        }
+        if day == 65 {
+            w.deploy_naval_fleet(UK, "fleet:royal_home", "shipping_channel", "channel")
+                .unwrap();
+            events.push(json!({"day":day,"event":"Royal Navy sortie"}));
+        }
+        if day > 65
+            && !rescued
+            && !w.naval_encounters().is_empty()
+            && w.navy.fleets["fleet:french_mediterranean"].voyage.is_some()
+        {
+            rescued = true;
+            w.return_naval_fleet(UK, "fleet:royal_home").unwrap();
+            events.push(json!({"day":day,"event":"Enemy fleet retreats; sea lane reopened"}));
+        }
+        if rescued && !second_ordered && w.navy.fleets["fleet:royal_home"].voyage.is_none() {
+            stock(&mut w, "port_london", 1_000_000.);
+            w.order_amphibious_landing(
+                UK,
+                "second_beachhead",
+                "army:second_wave",
+                "fleet:royal_home",
+                "port_london",
+                LandingTarget::Port("port_marseille".into()),
+                false,
+            )
+            .unwrap();
+            second_ordered = true;
+            events.push(json!({"day":day,"event":"Second amphibious convoy sails"}));
+        }
+        if w.amphibious_landings()
+            .get("second_beachhead")
+            .is_some_and(|l| l.status == LandingStatus::Assault)
+        {
+            conclude_landing(&mut w, "second_beachhead");
+            events.push(json!({"day":day,"event":"Marseille beachhead captured"}));
+        }
+        let arrivals: Vec<_> = w
+            .macro_economy
+            .last_arrivals()
+            .iter()
+            .filter(|s| {
+                s.destination == uk_unit
+                    && s.carriage.as_ref().is_some_and(|c| {
+                        c.centers
+                            .as_ref()
+                            .is_some_and(|[_, to]| to == "place:london")
+                    })
+            })
+            .collect();
+        let a = &w.armies()["army:overseas"];
+        rows.push(json!({"day":day,"arriving_cargo_lots":arrivals.len(),"arriving_units":arrivals.iter().map(|s|s.units).sum::<f64>(),
+            "sugar_price":w.local_market_quote(&uk_unit,&uk_center,"sugar").unwrap().unit_centimes,
+            "morale":a.morale,"strength":a.strength,"supply":a.supply,"shortage_days":a.condition.shortage_days,
+            "war_exhaustion":w.war_exhaustion(UK).map_or(0,|x|x.war_exhaustion),"blockade":w.transport.network().has_sea_blockade(UK),
+            "sea_control":w.sea_control(UK,"channel"),"british_hull":w.navy.fleets["fleet:royal_home"].integrity_bp,
+            "french_hull":w.navy.fleets["fleet:french_mediterranean"].integrity_bp,
+            "landing":w.amphibious_landings().get("second_beachhead").map(|l|l.status)}));
+        if [1, 40, 80].contains(&day) {
+            let saved = w.snapshot();
+            let restored = b
+                .restore_native(serde_json::from_value(saved.clone()).unwrap())
+                .unwrap();
+            assert!(
+                saved == restored.snapshot(),
+                "naval campaign save diverged on day {day}"
+            );
+            w = restored;
+        }
+        if day % 20 == 0 {
+            eprintln!("naval day {day}: {}", rows.last().unwrap());
+        }
+    }
+    assert!(rescued && second_ordered);
+    assert!(!w.naval_encounters().is_empty());
+    assert_eq!(
+        w.amphibious_landings()["second_beachhead"].status,
+        LandingStatus::Landed
+    );
+    assert_eq!(w.port_owner("port_marseille").as_deref(), Some(UK));
+    assert!(rows[25..60]
+        .iter()
+        .any(|r| r["supply"] == "CutOff" || r["supply"] == "cut_off"));
+    assert!(rows[55]["morale"].as_u64() < rows[15]["morale"].as_u64());
+    let summary = json!({"schema":"wwo-wave5-b-native-120-days-v1","rows":rows,"events":events,
+        "naval_encounters":w.naval_encounters(),"landings":w.amphibious_landings(),
+        "opening_fleets":catalogue().unwrap().fleets});
+    if let Some(dir) = std::env::var_os("WWO_NAVY_AUDIT_DIR") {
+        let dir = std::path::PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("wave5_b_naval_campaign.json"),
+            serde_json::to_vec_pretty(&summary).unwrap(),
+        )
+        .unwrap();
+    }
+}

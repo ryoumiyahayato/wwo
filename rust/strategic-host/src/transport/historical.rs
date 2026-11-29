@@ -632,6 +632,7 @@ pub(super) fn load(
     for route in maritime {
         b.import_sea(route)?;
     }
+    b.import_naval_extensions()?;
     for river in rivers {
         b.import_river(river)?;
     }
@@ -680,6 +681,28 @@ pub(super) fn load(
     Ok(network)
 }
 impl Builder {
+    fn import_naval_extensions(&mut self) -> io::Result<()> {
+        use crate::formal_bootstrap::navy::catalogue;
+        let catalogue = catalogue()?;
+        for route in catalogue.routes.values().filter(|r| r.naval_extension) {
+            let mut ends = Vec::new();
+            for id in [&route.from_port_id, &route.to_port_id] {
+                let port = &catalogue.ports[id];
+                let pier = if self.kinds.contains_key(&port.transport_node_id) {port.transport_node_id.clone()} else {
+                    let city = self.city(&port.market_unit, Some(&port.market_unit), &port.name, port.lon_lat);
+                    self.pier(&city, false, route.capacity_units, "world_map/shipping_routes.json: modeled naval connection", None)
+                };
+                if pier != port.transport_node_id { return Err(invalid(format!("naval port {} binds {pier}, expected {}",port.id,port.transport_node_id))); }
+                ends.push(pier);
+            }
+            self.add(route.id.clone(), &ends[0], &ends[1], TransportMode::Shipping,
+                SegmentProfile { travel_minutes: route.duration_days * 1440, cost_units: route.duration_days * 8,
+                    capacity_units: route.capacity_units, risk_points: 5 },
+                evidence(NetworkLayer::Maritime, "world_map/shipping_routes.json: explicit modeled connection".into(), None));
+        }
+        Ok(())
+    }
+
     fn bind_population(&mut self, sources: &WorldSources) -> io::Result<()> {
         let opening = sources
             .historical_population

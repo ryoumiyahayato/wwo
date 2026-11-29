@@ -81,6 +81,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     armies: army::ArmyBook,
     #[serde(default)]
+    navy: Option<navy::NavyBook>,
+    #[serde(default)]
     land_battle_history: Vec<WorldLandBattle>,
 }
 
@@ -136,6 +138,7 @@ impl InitialWorld {
             "freight": self.freight,
             "land_battle": self.land_battle,
             "armies": self.armies,
+            "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
         snapshot["regime"] = serde_json::json!(&self.regime);
@@ -286,6 +289,7 @@ impl WorldBootstrap {
         world.validate_freight()?;
         world.macro_economy.validate_transport(&world.transport, &world.ledger)?;
         world.armies = saved.armies;
+        if let Some(navy) = saved.navy { world.navy = navy; }
         world.service = ServiceRoster::restore(saved.service, &world.population, |target|
             world.armies.contains_target(target) || known_service_target(target))?;
         world.validate_travel()?;
@@ -333,6 +337,8 @@ impl WorldBootstrap {
         world.validate_regime_conflicts()?;
         world.validate_organization_members()?;
         world.restore_diplomacy(saved.diplomacy)?;
+        world.validate_navy()?;
+        world.refresh_naval_access()?;
         world.restore_army_supply()?;
         world.validate_armies()?;
         world.restore_finance(saved.finance)?;

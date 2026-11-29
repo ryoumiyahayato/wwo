@@ -50,6 +50,8 @@ mod migration;
 mod battle;
 #[path = "formal_army.rs"]
 pub mod army;
+#[path = "formal_navy.rs"]
+pub mod navy;
 pub use battle::WorldLandBattle;
 #[path = "formal_organization_registration.rs"]
 pub mod organization_registration;
@@ -360,6 +362,7 @@ pub struct InitialWorld {
     freight: freight::FreightBook,
     land_battle: Option<WorldLandBattle>,
     armies: army::ArmyBook,
+    navy: navy::NavyBook,
     land_battle_history: Vec<WorldLandBattle>,
     parcel_revision: u64,
 }
