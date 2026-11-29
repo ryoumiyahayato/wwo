@@ -21,7 +21,14 @@ ABSENT = 'no_single_standard_flag'
 BRITISH = set(map(int, '20 21 31 51 52 53 80 110 200 338 420 451 452 500 501 521 552 553 561 562 570 571 590 750 780 821 822 823 824 827 835 901 902 903 904 905 906 911 920 940 950 4781 4783 4784 5518 5519'.split()))
 CANTONS = {'canada_red_ensign_1892','north_borneo_1882','new_zealand_1869','new_south_wales_1876',
            'western_australia_1870','south_australia_1876','victoria_1877','queensland_1876',
-           'tasmania_1875','cape_colonial_1876','india_governor_general_1885','bsac_company_1893'}
+           'tasmania_1875',
+           'newfoundland_1870', 'bahamas_1869', 'jamaica_1875',
+           'trinidad_tobago_1889', 'barbados_1870', 'british_honduras_1870',
+           'british_guiana_1875', 'malta_1898', 'gambia_1889',
+           'sierra_leone_1889', 'gold_coast_1877', 'mauritius_1869',
+           'ceylon_1875', 'straits_settlements_1874', 'british_new_guinea_1888',
+           'fiji_1883', 'lagos_1888',
+           'cape_colonial_1876','india_governor_general_1885','bsac_company_1893'}
 
 def read(path):
     return json.loads(path.read_text(encoding='utf-8'))

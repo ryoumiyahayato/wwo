@@ -817,8 +817,15 @@ mod historical_audit {
             assert_eq!(r.visual, u["flag_id"].as_str().unwrap());
             assert_eq!(r.visual == "uk_union_1801", r.id == "british_isles_1900");
             let slot = usize::from(r.flag);
-            let p = 4 * ((slot / 16 * 64 + 32) * 2048 + slot % 16 * 128 + 64);
-            assert_eq!(atlas.pixels[p + 3], 255, "{}", r.id);
+            let mut colors = std::collections::BTreeSet::new();
+            for y in slot / 16 * 64..(slot / 16 + 1) * 64 {
+                let start = 4 * (y * 2048 + slot % 16 * 128);
+                for rgba in atlas.pixels[start..start + 128 * 4].chunks_exact(4) {
+                    if rgba[3] == 255 { colors.insert([rgba[0], rgba[1], rgba[2]]); }
+                }
+            }
+            assert!(!colors.is_empty(), "{}", r.id);
+            if r.visual == "no_single_standard_flag" { assert_eq!(colors.len(), 2); }
             count += 1;
         }
         assert_eq!(count, 53);
