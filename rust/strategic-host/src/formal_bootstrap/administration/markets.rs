@@ -540,8 +540,16 @@ mod tests {
 
     #[test]
     fn same_tick_stock_changes_reprice_local_asks_and_empty_market_bids() {
+        use wwo_character_core::{Education, Family, Prologue, Temperament, Youth};
+
         let unit = "british_isles_1900";
-        let mut world = WorldBootstrap::load().unwrap().create(unit).unwrap();
+        let prologue = Prologue {
+            age: 20, family: Family::Ordinary, education: Education::ReadingLessons,
+            youth: Youth::Labor, temperament: Temperament::Practice,
+        };
+        let mut world = WorldBootstrap::load().unwrap()
+            .create_at_with_prologue(unit, "place:london", prologue, None).unwrap();
+        assert!(world.can_read_opening_language());
         // Opening registration can invalidate population inputs after the first
         // market publication. Settle that revision before installing this fixture.
         world.refresh_administrative_markets();

@@ -96,7 +96,7 @@ fn starving_npc_can_recover_physical_employment_after_food_returns() {
     // The player pays for four real meals. Household sharing supplies the NPC
     // for two days without depending on the lost ability to earn wages.
     let donor = world.player.clone();
-    let price = world.macro_economy().markets()["country_fra"].commodities["potatoes"].price_centimes;
+    let price = world.quote_stock("potatoes", 4).unwrap().unit_centimes;
     world.buy_local_stock("market:legacy_aggregate:country_fra", "potatoes", 4, price,
         "lifecycle_shared_meals").unwrap();
     world.invite_to_household(&donor, patient).unwrap();
@@ -122,7 +122,7 @@ fn timed_actions_count_actual_occupied_time_before_rest_and_after_restore() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut opening = bootstrap.create("country_fra").unwrap();
     let actor = opening.player.clone();
-    let price = opening.macro_economy().markets()["country_fra"].commodities["potatoes"].price_centimes;
+    let price = opening.quote_stock("potatoes", 6).unwrap().unit_centimes;
     opening.buy_local_stock("market:legacy_aggregate:country_fra", "potatoes", 6, price,
         "lifecycle_action_meals").unwrap();
     let mut saved = opening.snapshot();
@@ -294,7 +294,7 @@ fn inherited_1883_resident_uses_calendar_age_for_membership_and_restore() {
     let mut world = restore_slot(&bootstrap, saved);
     // Keep the controller fed while reaching the concrete date from the report.
     let market = "market:legacy_aggregate:country_fra";
-    let price = world.macro_economy().markets()["country_fra"].commodities["potatoes"].price_centimes;
+    let price = world.quote_stock("potatoes", 370).unwrap().unit_centimes;
     world.buy_local_stock(market, "potatoes", 370, price, "calendar_regression_food").unwrap();
     advance_days(&mut world, 360);
     let date = world.clock.current_date();
