@@ -337,6 +337,142 @@ fn natural_death_does_not_require_zero_health_and_is_not_repeated() {
 }
 
 #[test]
+fn observed_conditions_do_not_exempt_npcs_from_terminal_age() {
+    struct ObservationsOnly;
+    impl CharacterHost for ObservationsOnly {
+        fn person_exists(&self, _: &str) -> bool { true }
+        fn living_conditions(&self, _: &str, _: u32) -> Option<LivingConditions> {
+            panic!("observed settlement must not request complete conditions")
+        }
+        fn observed_conditions(&self, _: &str, _: u32) -> Option<ObservedConditions> {
+            Some(ObservedConditions::default())
+        }
+    }
+    let host = ObservationsOnly;
+    let mut s = CharacterSystem::new("test-world".into(), 0, 42, rules()).unwrap();
+    for (id, age) in [("leader", 125), ("heir", 125), ("young", 30)] {
+        s.register(seed(id, age, 0, 0), &host).unwrap();
+    }
+    let deaths = s.advance_observed(1, &host).unwrap();
+    assert_eq!(deaths.iter().map(|notice| notice.person_id.as_str()).collect::<Vec<_>>(),
+        ["person:heir", "person:leader"]);
+    for id in ["person:heir", "person:leader"] {
+        assert!(s.player_development(id).is_none());
+        assert_eq!(s.death(id).unwrap().day, 1);
+        assert!(s.records().find(|person| person.identity.id == id).unwrap().health.current > 0);
+        assert!(!s.can_do_physical_work(id).unwrap());
+    }
+    assert!(s.death("person:young").is_none());
+    assert!(s.advance_observed(2, &host).unwrap().is_empty());
+}
+
+#[test]
+fn observed_and_complete_facts_use_the_same_npc_mortality_stream() {
+    let host = Host::default();
+    let mut complete = CharacterSystem::new("test-world".into(), 0, 934, LifeRules::default()).unwrap();
+    for id in ["a", "b", "c"] {
+        complete.register(seed(id, 90, 0, 0), &host).unwrap();
+    }
+    let mut observed = complete.clone();
+    let expected = complete.advance_to(365, &host).unwrap();
+    assert!(!expected.is_empty(), "fixture must exercise nonterminal mortality");
+    assert_eq!(observed.advance_observed(365, &host).unwrap(), expected);
+    assert_eq!(observed, complete);
+}
+
+#[test]
+fn common_literacy_never_grants_unknown_npcs_other_languages() {
+    let mut s = system();
+    assert!(s.player_development("person:p").is_none());
+    assert_eq!(s.language("person:p"), None);
+    for language in [Language::French, Language::English, Language::German,
+        Language::Russian, Language::WrittenChinese, Language::Japanese] {
+        assert!(!s.can_read("person:p", language));
+        assert!(!s.can_read("person:missing", language));
+    }
+    s.completed_reading_lesson("person:p", Language::French, 1000, "lesson:first").unwrap();
+    assert!(s.can_read("person:p", Language::French));
+    assert!(!s.can_read("person:p", Language::English));
+    let before = s.clone();
+    assert!(s.completed_reading_lesson("person:p", Language::English, 1000, "lesson:first").is_err());
+    assert_eq!(s, before);
+    let restored = CharacterSystem::from_json(&s.to_json().unwrap(), "test-world", 0, &Host::default()).unwrap();
+    assert_eq!(restored, s);
+    assert!(restored.can_read("person:p", Language::French));
+    assert!(!restored.can_read("person:p", Language::English));
+}
+
+fn literate_player_system() -> CharacterSystem {
+    let host = Host::default();
+    let mut s = system();
+    let mut identity = seed("player", 25, 0, 0);
+    // 1875-01-01 to 1900-01-01 spans 25 years and six leap days.
+    identity.birth_day = -9131;
+    s.register(identity, &host).unwrap();
+    s.create_player("person:player", Prologue {
+        age: 25, family: Family::Ordinary, education: Education::ReadingLessons,
+        youth: Youth::AdvancedStudy, temperament: Temperament::Practice,
+    }.build(Language::French).unwrap()).unwrap();
+    s
+}
+
+#[test]
+fn player_reading_has_one_common_runtime_authority() {
+    let mut s = literate_player_system();
+    assert_eq!(s.language("person:player"), Some(Language::French));
+    assert!(s.can_read("person:player", Language::French));
+    assert!(!s.can_read("person:player", Language::English));
+    s.completed_reading_lesson("person:player", Language::English, 1000, "lesson:english").unwrap();
+    assert!(s.can_read("person:player", Language::English));
+    let json: serde_json::Value = serde_json::from_slice(&s.to_json().unwrap()).unwrap();
+    let player = json["people"].as_array().unwrap().iter().find(|person| person["identity"]["id"] == "person:player").unwrap();
+    assert_eq!(player["literacy"]["reading"]["English"], 1000);
+    assert!(player["player"].get("reading").is_none());
+    assert_eq!(CharacterSystem::from_json(&s.to_json().unwrap(), "test-world", 0, &Host::default()).unwrap(), s);
+}
+
+#[test]
+fn legacy_reading_migrates_only_at_snapshot_restoration() {
+    let s = literate_player_system();
+    let mut legacy: serde_json::Value = serde_json::from_slice(&s.to_json().unwrap()).unwrap();
+    legacy["schema"] = "wwo_character_core_v1".into();
+    for person in legacy["people"].as_array_mut().unwrap() {
+        person.as_object_mut().unwrap().remove("literacy");
+        if person["identity"]["id"] == "person:player" {
+            person["player"]["reading"] = serde_json::json!({"French": 1000, "English": 375});
+        }
+    }
+    for null_reading in [false, true] {
+        let mut malformed = legacy.clone();
+        let player = malformed["people"].as_array_mut().unwrap().iter_mut()
+            .find(|person| person["identity"]["id"] == "person:player").unwrap();
+        if null_reading {
+            player["player"]["reading"] = serde_json::Value::Null;
+        } else {
+            player["player"].as_object_mut().unwrap().remove("reading");
+        }
+        let error = CharacterSystem::from_json(&serde_json::to_vec(&malformed).unwrap(), "test-world", 0, &Host::default()).unwrap_err();
+        assert_eq!(error.to_string(), "missing legacy player reading state");
+    }
+    let restored = CharacterSystem::from_json(&serde_json::to_vec(&legacy).unwrap(), "test-world", 0, &Host::default()).unwrap();
+    assert!(restored.can_read("person:player", Language::French));
+    assert!(!restored.can_read("person:player", Language::English));
+    assert!(!restored.can_read("person:p", Language::French));
+    let current: serde_json::Value = serde_json::from_slice(&restored.to_json().unwrap()).unwrap();
+    assert_eq!(current["schema"], "wwo_character_core_v2");
+    let player = current["people"].as_array().unwrap().iter().find(|person| person["identity"]["id"] == "person:player").unwrap();
+    assert_eq!(player["literacy"]["reading"]["English"], 375);
+    assert!(player["player"].get("reading").is_none());
+    let mut missing = current.clone();
+    missing["people"][0].as_object_mut().unwrap().remove("literacy");
+    assert!(CharacterSystem::from_json(&serde_json::to_vec(&missing).unwrap(), "test-world", 0, &Host::default()).is_err());
+    let mut mixed = current;
+    mixed["people"].as_array_mut().unwrap().iter_mut().find(|person| person["identity"]["id"] == "person:player").unwrap()
+        ["player"]["reading"] = serde_json::json!({"French": 1000});
+    assert!(CharacterSystem::from_json(&serde_json::to_vec(&mixed).unwrap(), "test-world", 0, &Host::default()).is_err());
+}
+
+#[test]
 fn explicit_accident_death_and_fatal_injury_return_notifications() {
     let mut s = system();
     let death = s

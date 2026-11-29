@@ -558,7 +558,7 @@ mod tests {
         let good = "railway_equipment";
         let mass = world.macro_economy.freight_mass(good).unwrap();
         let quantity = (mass.units_fitting(booked - 1) * 1000.).floor() as i64 + 1;
-        let price = world.macro_economy.markets()[country].commodities[good].price_centimes;
+        let price = world.quote_stock(good, quantity).unwrap().unit_centimes;
         let lot = world.buy_freight(good, quantity, price).unwrap();
         let id = world.dispatch_freight(lot, to, modes).unwrap();
         assert_eq!(world.transport.plan(id).unwrap().load_units(), booked);

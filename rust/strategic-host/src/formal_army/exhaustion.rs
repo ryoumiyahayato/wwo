@@ -1,0 +1,177 @@
+use super::*;
+use crate::formal_ledger::MAX_AMOUNT;
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WarExhaustion {
+    pub war_exhaustion: u16,
+    pub days_at_war: u64,
+    pub deaths: u64,
+    pub demobilized: u64,
+    pub daily_spending: i64,
+    pub(super) pending_deaths: u64,
+    pub(super) fiscal_pressure: bool,
+}
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DistrictWarEffects {
+    pub war_exhaustion: u16,
+    pub unrest_bp: u16,
+    pub antiwar_bp: u16,
+    pub radicalization_bp: u16,
+    pub(super) pending_deaths: u64,
+}
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct WarBook {
+    pub countries: BTreeMap<String, WarExhaustion>,
+    pub districts: BTreeMap<AdminId, DistrictWarEffects>,
+    last_day: Option<i64>,
+}
+impl InitialWorld {
+    pub fn war_exhaustion(&self, owner: &str) -> Option<&WarExhaustion> { self.armies.war.countries.get(owner) }
+    pub fn district_war_effects(&self, district: AdminId) -> Option<&DistrictWarEffects> { self.armies.war.districts.get(&district) }
+    pub fn military_depot(&self, owner: &str) -> Option<&BTreeMap<String,i64>> { self.armies.depots.get(owner) }
+    pub(crate) fn war_unrest_bp(&self, district: AdminId) -> u16 {
+        self.district_war_effects(district).map_or(0, |w| w.unrest_bp)
+    }
+    pub fn recruitment_response_bp(&self, owner: &str, district: AdminId) -> u16 {
+        let country = self.war_exhaustion(owner).map_or(0, |w| w.war_exhaustion);
+        let district = self.district_war_effects(district).map_or(0, |w| w.war_exhaustion);
+        10_000 - country.max(district) * 3 / 4
+    }
+    /// Release survivors from their original service/cohort reservations. They
+    /// already belong to Population: adding them again would duplicate residents.
+    pub fn demobilize_army(&mut self, owner: &str, id: &str, proportion_bp: u16) -> io::Result<u64> {
+        let a = self.armies.units.get(id).filter(|a| a.organization == owner)
+            .ok_or_else(|| invalid("organization does not command this army"))?;
+        if proportion_bp == 0 || proportion_bp > 10_000 || self.armies.engaged(id) || self.political_successor(owner).is_some() {
+            return Err(invalid("invalid demobilization or army is still engaged"));
+        }
+        let part = |n: u64| (u128::from(n) * u128::from(proportion_bp) / 10_000) as u64;
+        let active = part(a.strength);
+        let wounded = part(a.condition.wounded);
+        let released = active + wounded;
+        let pool = a.pool.clone();
+        let target = ServiceTarget::Strategic(id.into());
+        let assignments: Vec<_> = self.service.assigned_cohorts(&pool, &target).map(|(c,n)| (c.clone(),n)).collect();
+        if assignments.iter().map(|(_,n)| u128::from(*n)).sum::<u128>() < u128::from(released) {
+            return Err(invalid("demobilization exceeds living service members"));
+        }
+        // Check storage bounds before touching service, preserving atomic failure.
+        let equipment: Vec<_> = a.ordnance.equipment_milli.iter().map(|(g,n)|
+            (g.clone(), (i128::from(*n) * i128::from(proportion_bp) / 10_000) as i64)).collect();
+        for (good,n) in &equipment {
+            let stored = self.armies.depots.get(owner).and_then(|d| d.get(good)).copied().unwrap_or(0);
+            if *n > MAX_AMOUNT - stored { return Err(invalid("military depot capacity exceeded")); }
+        }
+        let mut remaining = released;
+        for (cohort, assigned) in assignments {
+            let n = assigned.min(remaining);
+            if n > 0 { self.service.release_cohort(&pool, &cohort, &target, n)?; remaining -= n; }
+        }
+        let army = self.armies.units.get_mut(id).unwrap();
+        army.strength -= active;
+        army.condition.wounded -= wounded;
+        army.resize_composition();
+        army.destination = None;
+        army.ordnance.mobilized = false;
+        army.ordnance.peacetime = true;
+        army.ordnance.demobilized = army.ordnance.demobilized.saturating_add(released);
+        for (good,n) in equipment {
+            *army.ordnance.equipment_milli.get_mut(&good).unwrap() -= n;
+            *self.armies.depots.entry(owner.into()).or_default().entry(good).or_default() += n;
+        }
+        self.armies.pending.retain(|key| key != id);
+        let state = self.armies.war.countries.entry(owner.into()).or_default();
+        state.demobilized = state.demobilized.saturating_add(released);
+        self.administrative_market_book = None;
+        Ok(released)
+    }
+    pub fn mobilize_army(&mut self, owner: &str, id: &str) -> io::Result<()> {
+        if self.political_successor(owner).is_some() { return Err(invalid("former government cannot mobilize an army")); }
+        let army = self.armies.units.get_mut(id).filter(|a| a.organization == owner && a.strength > 0)
+            .ok_or_else(|| invalid("organization does not command a living army"))?;
+        army.ordnance.peacetime = false;
+        Ok(())
+    }
+    pub fn disband_army(&mut self, owner: &str, id: &str) -> io::Result<u64> {
+        // Keep the zero-strength historical record referenced by battle history.
+        self.demobilize_army(owner, id, 10_000)
+    }
+    pub(in crate::formal_bootstrap) fn demobilize_after_peace(&mut self, parties: &[String; 2]) -> io::Result<()> {
+        let ids: Vec<_> = self.armies.units.iter().filter(|(_,a)| parties.contains(&a.organization)
+            && !self.government_roster().any(|g| self.bilateral_relation(&a.organization, &g.identity.id)
+                .is_some_and(|r| r.conflict != Conflict::Peace))).map(|(id,a)| (id.clone(),a.organization.clone())).collect();
+        for (id,owner) in ids { self.demobilize_army(&owner,&id,10_000)?; }
+        Ok(())
+    }
+    pub(super) fn settle_war_exhaustion(&mut self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        if self.armies.war.last_day == Some(day) { return Ok(()); }
+        let mut owners: BTreeSet<_> = self.armies.war.countries.keys().cloned().collect();
+        owners.extend(self.armies.units.values().map(|a| a.organization.clone()));
+        for event in self.diplomatic_events() {
+            owners.insert(event.order.issuer.clone()); owners.insert(event.order.counterparty.clone());
+        }
+        // Previously affected districts recover even after the front moves away.
+        let mut district_inputs: BTreeMap<AdminId, (bool, u16, u16, bool)> = self.armies.war.districts.keys()
+            .map(|district| (*district, (false, 0, 0, false))).collect();
+        for owner in owners {
+            let war = self.active_opponent(&owner).is_some();
+            let soldiers = self.armies.units.values().filter(|a| a.organization == owner).map(|a| u128::from(a.strength)).sum::<u128>();
+            let short = self.armies.units.values().any(|a| a.organization == owner && a.strength > 0
+                && (a.supply == ArmySupply::CutOff || a.ordnance.ammunition_bp < 5000
+                    || a.ordnance.equipment_bp < 5000 || a.ordnance.maintenance_bp < 5000));
+            let spending = self.armies.units.values().filter(|a| a.organization == owner && a.ordnance.last_day == Some(day))
+                .fold(0i64, |n,a| n.saturating_add(a.ordnance.last_spending).min(MAX_AMOUNT));
+            let state = self.armies.war.countries.entry(owner.clone()).or_default();
+            state.daily_spending = spending;
+            let cash = self.ledger.default_account(&owner).map_or(0, |a| a.available);
+            // Many individually small purchases can still exhaust the national budget.
+            state.fiscal_pressure |= spending > 0
+                && i128::from(spending) * 10 >= i128::from(cash) + i128::from(spending);
+            let loss = (u128::from(state.pending_deaths) * 2000 / (soldiers + u128::from(state.pending_deaths)).max(1)).min(500) as u16;
+            // Daily scenario calibration: duration + bereavement + shortages + fiscal strain.
+            if war {
+                state.days_at_war = state.days_at_war.saturating_add(1);
+                state.war_exhaustion = state.war_exhaustion.saturating_add(15 + loss + if short {35} else {0}
+                    + if state.fiscal_pressure {30} else {0}).min(10_000);
+            } else { state.war_exhaustion = state.war_exhaustion.saturating_sub(80); }
+            state.pending_deaths = 0;
+            state.fiscal_pressure = false;
+            // Recruitment homes and fighting districts bear the concentrated cost.
+            let districts: BTreeSet<_> = self.armies.units.values().filter(|a| a.organization == owner).flat_map(|a|
+                [Some(a.district), (a.strength > 0 || a.condition.wounded > 0).then(|| self.administrative_opening.district_at(a.point)).flatten()]
+                    .into_iter().flatten()).collect();
+            let national = state.war_exhaustion;
+            for district in districts {
+                let entry = district_inputs.entry(district).or_default();
+                entry.0 |= war; entry.1 = entry.1.max(national); entry.2 = entry.2.saturating_add(loss); entry.3 |= short;
+            }
+        }
+        for (district, (war, national, loss, short)) in district_inputs {
+            let effects = self.armies.war.districts.entry(district).or_default();
+            let local_loss = effects.pending_deaths.min(100) as u16;
+            effects.war_exhaustion = if war { effects.war_exhaustion.saturating_add(15 + loss.min(1000) + local_loss + if short {35} else {0}).max(national).min(10_000) }
+                else { effects.war_exhaustion.saturating_sub(80) };
+            effects.pending_deaths = 0;
+            effects.unrest_bp = effects.war_exhaustion.saturating_sub(3000);
+            effects.antiwar_bp = effects.war_exhaustion / 2;
+            effects.radicalization_bp = effects.war_exhaustion.saturating_sub(5000) / 2;
+        }
+        self.armies.war.last_day = Some(day);
+        Ok(())
+    }
+    pub(super) fn validate_war_state(&self) -> io::Result<()> {
+        let valid = self.armies.war.last_day.is_none_or(|d| (0..=self.clock.current_day()).contains(&d))
+            && self.armies.war.countries.iter().all(|(o,s)| self.political_organization(o).is_some()
+                && s.war_exhaustion <= 10_000 && (0..=MAX_AMOUNT).contains(&s.daily_spending))
+            && self.armies.war.districts.iter().all(|(d,s)| self.administration().get(*d).is_some()
+                && s.war_exhaustion <= 10_000 && s.unrest_bp == s.war_exhaustion.saturating_sub(3000)
+                && s.antiwar_bp == s.war_exhaustion / 2 && s.radicalization_bp == s.war_exhaustion.saturating_sub(5000) / 2)
+            && self.armies.depots.iter().all(|(o,goods)| self.political_organization(o).is_some()
+                && goods.iter().all(|(g,n)| ["small_arms","steel","machinery"].contains(&g.as_str()) && (0..=MAX_AMOUNT).contains(n)));
+        if valid { Ok(()) } else { Err(invalid("invalid saved military stores or war effects")) }
+    }
+}

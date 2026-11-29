@@ -276,7 +276,7 @@ impl InitialWorld {
         self.prepare_will_circle()?;
         let cause = format!("{STRUGGLE_DEATH_PREFIX}{event}");
         let character = formal_character::political_death(&self.player, &self.identities, self.character.day,
-            &self.character.state, person, &cause).map_err(io::Error::other)?;
+            &self.character, person, &cause).map_err(io::Error::other)?;
         self.settle_person_death(person, self.clock.snapshot().total_minutes)?;
         self.character = character;
         let book = &mut self.regime.succession;
@@ -306,8 +306,8 @@ impl InitialWorld {
         let origin = self.player_origin_for_heir(&next)?;
         let contacts = self.regime.succession.legacy.contacts.clone();
         let deputy = self.recruit_will_deputy(&next, &contacts)?;
-        let character = formal_character::opening_profile(&next, &self.identities, self.character.day, &self.character.state)
-            .map_err(io::Error::other)?;
+        let mut character = self.character.clone();
+        character.refresh_player(&next).map_err(io::Error::other)?;
         let previous = self.player.clone();
         let office = self.regime_office_for(&next).map(str::to_owned);
         self.travel.hand_over_player(&previous, &next, self.player_alive());

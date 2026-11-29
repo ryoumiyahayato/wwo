@@ -190,6 +190,8 @@ fn march_crosses_clipped_bands_and_date_line_one_cell_per_day() {
             district: AdminId::from_pixel(1).unwrap(),
             pool: String::new(),
             strength: 1,
+            composition: None,
+            ordnance: ArmyOrdnance::default(),
             morale: 100,
             supply: ArmySupply::CutOff,
             condition: ArmyCondition::default(),
@@ -509,3 +511,6 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
         assert_ne!(basic.armies()[army_id].cell, trained.armies()[army_id].cell);
     }
 }
+
+#[path = "wave5_tests.rs"]
+mod wave5;

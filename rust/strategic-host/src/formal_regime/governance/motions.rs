@@ -33,8 +33,7 @@ impl GovernmentProposal {
 impl InitialWorld {
     fn eligible_resident(&self, government: &str, cabinet: &Cabinet, person: &str) -> bool {
         let Some(unit) = self.population.unit_for_person(person) else { return false };
-        let Some(origin) = self.person(person) else { return false };
-        if self.clock.current_date().year - i64::from(origin.birth_year) < 18 { return false; }
+        if !self.person_age_years(person).is_ok_and(|age| age >= 18) { return false; }
         if cabinet.contains(person) { return true; }
         if self.regime_office_for(person).is_some() { return false; }
         // A rival's electorate is drawn from the districts under its actual control.

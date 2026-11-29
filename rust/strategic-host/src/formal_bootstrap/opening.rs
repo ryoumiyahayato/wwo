@@ -224,8 +224,7 @@ impl WorldBootstrap {
         world.initialize_organization_members()?;
         world.initialize_historical_offices()?;
         if world.bind_historical_officer()? {
-            world.character = formal_character::opening_profile(&world.player, &world.identities, 0, &world.character.state)
-                .map_err(io::Error::other)?;
+            world.character.refresh_player(&world.player).map_err(io::Error::other)?;
         }
         world.initialize_governance()?;
         world.settle_will_succession()?;
@@ -386,6 +385,8 @@ impl WorldBootstrap {
             finance: Default::default(),
             diplomacy: super::organization_diplomacy::Diplomacy::opening(&self.organization_directory)?,
             historical_events: super::events::EventBook::open()?,
+            character_actions: Default::default(),
+            runtime_organizations: BTreeMap::new(),
             activity: OrganizationActivity::default(),
             counters: CounterBook::default(),
             sources: Arc::clone(sources),

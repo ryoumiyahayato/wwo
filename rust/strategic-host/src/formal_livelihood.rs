@@ -483,10 +483,10 @@ impl InitialWorld {
         let mut offers = STAPLES
             .iter()
             .filter_map(|&good| {
-                let state = market.commodities.get(good)?;
                 let quantity = (self.macro_economy().local_good(&center,good)?.inventory * 1000.).floor() as i64;
-                (quantity > 0 && state.price_centimes > 0).then_some((
-                    state.price_centimes,
+                let price = self.retail_quote_at(self.market_unit_for_person(person)?, &center, good, 1).ok()?.unit_centimes;
+                (quantity > 0).then_some((
+                    price,
                     good,
                     quantity,
                 ))
@@ -582,9 +582,15 @@ mod tests {
         assert!(book.people.is_empty());
         // 0.6 + 0.1 + 0.6 = 1.3 milli-units. Multiplying the current rate
         // by the day number used to lose the first whole unit entirely.
-        for (day,rate,expected) in [(1,6000,0),(2,1000,0),(3,6000,1)] {
-            assert_eq!(book.accrue_retail_need("person:test", "flour", day, rate).unwrap(),expected);
-        }
+        assert_eq!(book.accrue_retail_need("person:test", "flour", 1, 6000).unwrap(), 0);
+        assert_eq!(book.accrue_retail_need("person:test", "flour", 2, 1000).unwrap(), 0);
+        let halfway = serde_json::to_value(&book).unwrap();
+        assert_eq!(halfway["people"]["person:test"]["retail_accrual"]["flour"]["remainder_bp"], 7000);
+        let mut book: Livelihood = serde_json::from_value(halfway).unwrap();
+        // Repeating a settled day must not apply a new quote or consume the carry.
+        assert_eq!(book.accrue_retail_need("person:test", "flour", 2, 9000).unwrap(), 0);
+        assert_eq!(book.accrue_retail_need("person:test", "flour", 3, 6000).unwrap(), 1);
+        assert_eq!(book.people["person:test"].retail_accrual["flour"].remainder_bp, 3000);
         book.set_retail_shortfall("person:test","flour",5);
         let saved = serde_json::to_value(&book).unwrap();
         let mut resumed: Livelihood = serde_json::from_value(saved.clone()).unwrap();
@@ -609,7 +615,7 @@ mod tests {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("country_fra").unwrap();
         let market = &world.macro_economy().markets()["country_fra"];
-        let price = market.commodities["potatoes"].price_centimes;
+        let price = world.quote_stock("potatoes", 1).unwrap().unit_centimes;
         let local_market = market.id.clone();
         world
             .buy_local_stock(&local_market, "potatoes", 1, price, "player-meal")
@@ -696,7 +702,7 @@ mod tests {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("country_fra").unwrap();
         let market = &world.macro_economy().markets()["country_fra"];
-        let price = market.commodities["potatoes"].price_centimes;
+        let price = world.quote_stock("potatoes", 3).unwrap().unit_centimes;
         let market_id = market.id.clone();
         world.buy_local_stock(&market_id, "potatoes", 3, price, "pantry").unwrap();
         world.consume_purchased_stock("potatoes", 1).unwrap();

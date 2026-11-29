@@ -84,7 +84,7 @@ impl InitialWorld {
 
     fn passenger_origin(&self, person: &str) -> io::Result<&str> {
         if person == self.player { self.check_leisure()?; }
-        if self.service.named_target(person).is_some()
+        if self.character_action_busy(person) || self.service.named_target(person).is_some()
             || self.work.booking(person).zip(self.work.contract(&self.work_opening, person))
                 .is_some_and(|(start, job)| self.clock.snapshot().total_minutes < start + job.hours * MINUTES_PER_HOUR)
         {
@@ -299,7 +299,7 @@ impl InitialWorld {
         let now = self.clock.snapshot().total_minutes;
         let working = self.work.booking(&self.player).zip(self.employment())
             .is_some_and(|(start, (job, _, _))| now < start + job.hours * MINUTES_PER_HOUR);
-        if !self.player_alive() || self.player_service().is_some() || self.passenger_in_transit() || working || self.player_day.booking.is_some() {
+        if self.character_action_busy(&self.player) || !self.player_alive() || self.player_service().is_some() || self.passenger_in_transit() || working || self.player_day.booking.is_some() {
             return Err(invalid("人物在途中、工作中，或已有个人时间安排。"));
         }
         Ok(())
@@ -831,7 +831,7 @@ mod tests {
         assert!(world.transport_destinations().any(|place| place == PORT));
         assert!(world.apply_for_work(JOB).is_err());
         travel_to(&mut world, PORT);
-        let price = world.macro_economy.markets()["empire_of_japan"].commodities["tea"].price_centimes;
+        let price = world.quote_stock("tea", 100).unwrap().unit_centimes;
         let receipts = world.ledger.market_cash(MARKET);
         world.buy_freight("tea", 100, price).unwrap();
         assert_eq!(world.ledger.market_cash(MARKET), receipts + (price + 9) / 10);

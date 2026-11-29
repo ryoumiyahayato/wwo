@@ -38,6 +38,7 @@ impl InitialWorld {
             let day_boundary = next_day_boundary(self.clock);
             let minute = self.next_travel_event().into_iter().chain(day_boundary)
                 .chain(self.next_territorial_minute())
+                .chain(self.next_character_action_minute())
                 .chain(self.next_historical_boundary())
                 .min().map_or(through, |event| event.min(through));
             let mut boundary = self.clock;
@@ -53,6 +54,7 @@ impl InitialWorld {
             } else {
                 self.settle_day(boundary, managed_population)?;
             }
+            self.settle_character_actions()?;
             self.apply_scheduled_territorial_orders();
             self.settle_historical_events()?;
             if Some(minute) == day_boundary {
@@ -60,6 +62,7 @@ impl InitialWorld {
                 self.settle_customs()?;
                 self.review_ai_day()?;
                 self.service_government_debt()?;
+                self.service_private_credit()?;
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
                 let already_fighting = self.land_battle_in_progress();
@@ -77,9 +80,11 @@ impl InitialWorld {
     }
 
     fn settle_day(&mut self, boundary: GameClock, managed_population: &BTreeMap<String, u64>) -> io::Result<()> {
-        // Recruiting invalidates catchments. Rebuild before counter/livelihood
-        // purchases as well as the economic population read later in this day.
-        if self.administrative_market_book.is_none() {
+        // Recruiting invalidates catchments; opening registrations can also
+        // outdate an existing population snapshot. Refresh once before the first
+        // day's counter/livelihood batch, instead of rebuilding per buyer.
+        if self.administrative_market_book.is_none()
+            || self.macro_economy.last_settlement_hour() == 0 {
             self.refresh_administrative_markets();
         }
         let minute = boundary.snapshot().total_minutes;
@@ -111,6 +116,9 @@ impl InitialWorld {
         self.settle_organization_activity(boundary)?;
         #[cfg(test)]
         day_measurement::mark(&mut measure, 1);
+        // Succession can materialize a deputy; include that person in all of
+        // the day's livelihood and recovery facts before advancing characters.
+        self.prepare_will_circle()?;
         let (mut nutrition_by_person, settled_meal_purchases) =
             self.settle_named_livelihood(day, minute, self.activities.meal_milli_for_recovery);
         #[cfg(test)]
@@ -118,16 +126,48 @@ impl InitialWorld {
         if self.player_day.food_milli > 0 {
             nutrition_by_person.insert(self.player.clone(), 1000);
         }
+        // A completed or cancelled action still occupied part of this day.
+        // Aggregate once for the roster rather than scanning history per person.
+        let mut action_minutes = BTreeMap::<String, i64>::new();
+        for action in self.character_action_records() {
+            let start = action.start_minute.max(minute - MINUTES_PER_DAY);
+            let end = action.completed_minute.unwrap_or(action.end_minute).min(minute);
+            if end > start {
+                *action_minutes.entry(action.actor.clone()).or_default() += end - start;
+            }
+        }
+        // Settle civilians' uncommitted time as rest from this day's actual
+        // schedule. Travel and active service have no civilian rest allocation.
+        // The current host has no treatment action, so care is known to be zero,
+        // rather than missing (which would suppress even food/rest recovery).
+        let rest_by_person = self.identities.keys().map(|person| {
+            let rest = if self.population.unit_for_person(person).is_none()
+                || self.service.named_target(person).is_some() || self.current_place(person).is_none()
+            {
+                0
+            } else {
+                let work_minutes = work.get(person).and_then(|_| self.work.contract(&self.work_opening, person))
+                    .map_or(0, |job| job.hours * super::MINUTES_PER_HOUR);
+                let lesson_minutes = if person == &self.player && lesson.is_some() {
+                    self.activities.lesson_hours * super::MINUTES_PER_HOUR
+                } else { 0 };
+                let committed_action = action_minutes.get(person).copied().unwrap_or(0);
+                ((MINUTES_PER_DAY - work_minutes - lesson_minutes - committed_action).clamp(0, MINUTES_PER_DAY)
+                    * 1000 / MINUTES_PER_DAY) as u16
+            };
+            (person.clone(), rest)
+        }).collect();
+        let medical_care_by_person = self.identities.keys().map(|person| (person.clone(), 0)).collect();
         let activity = DayActivity {
             work, lesson, injury,
-            rest: booking == Some(PersonalActivity::Rest),
             nutrition: None,
             nutrition_by_person,
+            rest_by_person,
+            medical_care_by_person,
             settled_meal_purchases,
         };
-        self.prepare_will_circle()?;
         let character = formal_character::advance_opening_day(
-            &self.player, &self.identities, day, &self.character.state, activity,
+            &self.player, &self.identities, day, &self.character, activity,
         ).map_err(io::Error::other)?;
         for death in &character.deaths {
             self.settle_person_death(&death.person_id, minute)?;
@@ -157,6 +197,7 @@ impl InitialWorld {
         self.player_day.food_milli = 0;
         self.settle_research_day(boundary);
         self.clock = boundary;
+        self.recover_character_exposure();
         self.settle_will_succession()?;
         self.diplomacy.expire(boundary.current_day());
         self.settle_transport_arrivals(minute)?;
@@ -166,6 +207,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_person_death(&mut self, person: &str, minute: i64) -> io::Result<()> {
+        self.stop_character_actions_on_death(person, minute)?;
         self.population.record_death(person, minute)?;
         self.identities.get_mut(person).expect("registered resident").record_death();
         self.work.forget_actor(person);
