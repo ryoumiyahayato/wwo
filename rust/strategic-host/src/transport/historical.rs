@@ -1690,15 +1690,31 @@ mod tests {
                 assert_eq!(profile.profile.capacity_units, capacity, "{segment}/{version:?}");
             }
         }
-        // Validate the fixed #366 snapshot against every currently released port,
-        // including prototype terminals and countries beyond the two fixtures.
+        // Preserve every #366 profile. The Baltic extension adds St Petersburg:
+        // Russia now divides its existing 63-slot budget between three ports.
         let current: Vec<_> = super::super::profile_history::port_profiles().unwrap().into_iter()
             .filter(|(_, old)| old.version == ProfileVersion::Ports58Services).collect();
         assert_eq!(current.len(), 49);
         for (id, old) in current {
             let segment = net.segment(&id).unwrap();
-            assert_eq!(segment.profile, old.profile, "{id}");
+            assert!(net.catalogue.has_historical_profile(&id, old.profile, old.prototype_only), "{id}");
+            let mut current_profile = old.profile;
+            if matches!(id.as_str(), "transfer:water:russian_empire:odessa" | "transfer:water:russian_empire:vladivostok") {
+                current_profile.capacity_units = 21;
+            }
+            assert_eq!(segment.profile, current_profile, "{id}");
             assert_eq!(segment.prototype_only, old.prototype_only, "{id}");
+        }
+        assert_eq!(net.segment("transfer:water:st_petersburg").unwrap().profile.capacity_units, 21);
+    }
+
+    #[test]
+    fn baltic_extension_preserves_existing_russian_port_reservations() {
+        let template = include_str!("fixtures/yokohama_30_services.json");
+        for (port, former) in [("odessa", 32), ("vladivostok", 31)] {
+            let fixture = template.replace("empire_of_japan:yokohama", &format!("russian_empire:{port}"));
+            let saved = port_fixture_with_capacity(&fixture, former);
+            restore_pre_shipping_expansion_port(&saved.to_string(), former, 21);
         }
     }
 
