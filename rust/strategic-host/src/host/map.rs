@@ -330,8 +330,8 @@ impl Host {
                 self.written_world().map(|world| world.place_name(id))
             });
             details.push(center.map_or_else(|| level.to_owned(), |place| format!("{level} · {place}")));
-            if let Some(market) = &state.market_id {
-                details.push(format!("{}  {market} · {}", self.skin.choose("市场范围", "Market area"), scope.domestic_market_id));
+            if state.market_id.as_deref().is_some_and(|market| market != scope.domestic_market_id) {
+                details.push(format!("{}  {}", self.skin.choose("上级国内市场", "Parent domestic market"), scope.domestic_market_id));
             }
         }
         let currency = self.skin.choose("生丁", "centimes");
