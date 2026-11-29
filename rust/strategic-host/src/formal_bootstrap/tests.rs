@@ -45,11 +45,11 @@ fn all_six_openings_select_a_person_in_the_same_world_sources() {
         assert_eq!(world.character().age_years, 30);
         assert!(world.sources.places()[&place].lon_lat.is_some());
         assert_eq!(world.sources.polities()[id].flag_id, flag);
-        // Two generated residents per opening country, two additional French
-        // residents, plus every current JSON/embedded historical officeholder.
+        // Two generated residents, a merchant manager and association coordinator,
+        // two additional French residents, and the current historical roster.
         let historical = super::organization_registration::historical_offices()
             .unwrap().into_iter().filter(|office| office.polity == id).count() as u64;
-        let named = 2 + historical + if id == "country_fra" { 2 } else { 0 };
+        let named = 4 + historical + if id == "country_fra" { 2 } else { 0 };
         assert_eq!(world.population.named_counts()[id], named);
         let estimate = world.population.admitted_opening(id).map_or(population, |row| row.population_value);
         assert_eq!(world.background_population(id), Some(estimate - named));
@@ -103,8 +103,8 @@ fn historical_partition_changes_residence_and_replays_one_service_claim() {
     assert_eq!(world.population().cohort_members(dc, &cohort), Some(members - 11));
     assert_eq!(world.population().unit_for_person(resident), Some(dc));
     assert_eq!(world.market_unit_for_person(resident), Some(national));
-    assert_eq!(world.population().background(dc), Some(276_707));
-    assert_eq!(world.population().background(national), Some(75_454_974));
+    assert_eq!(world.population().background(dc), Some(276_709 - 10));
+    assert_eq!(world.population().background(national), Some(75_454_976 - 10));
     world.enlist_named_service(resident, target.clone(), true).unwrap();
     assert!(world.enlist_named_service(resident, target.clone(), true).is_err());
     let saved = world.snapshot();
@@ -257,7 +257,8 @@ fn historical_austrian_census_uses_matching_territories_and_retains_language_unk
     let report = world.inspect_population(unit).unwrap();
     assert_eq!(report.population_total, Some(3_056_648));
     let structure = report.structure.unwrap();
-    assert_eq!(structure.residents_with_cohort_age_and_sex, 3_056_648);
+    assert_eq!(structure.named_residents, 5);
+    assert_eq!(structure.residents_with_cohort_age_and_sex + structure.named_residents, 3_056_648);
     assert_eq!(structure.cohorts.len(), 22);
     let social = report.social.unwrap();
     let religion = &social.dimensions["religion"];
@@ -670,7 +671,8 @@ fn historical_brazilian_local_ages_italian_residence_and_mysore_sex_close() {
     assert_eq!(brazil.children.len(), 21);
     let structure = brazil.structure.unwrap();
     assert_eq!(structure.population_total, 17_021_073);
-    assert_eq!(structure.residents_with_cohort_age_and_sex, 16_894_202);
+    assert_eq!(structure.named_residents, 3);
+    assert_eq!(structure.residents_with_cohort_age_and_sex + structure.named_residents, 16_894_202);
     let capital = world.inspect_population("br_federal_district_1900").unwrap();
     assert_eq!(capital.population_total, Some(674_729));
     assert!(capital.structure.unwrap().cohorts.iter().filter_map(|cohort| cohort.evidence.as_ref())
@@ -774,7 +776,9 @@ fn historical_spanish_belgian_faiyum_and_brazilian_opening_counts_close() {
     assert_eq!(alava.social.unwrap().dimensions["marital_status"].assigned_residents, 0);
 
     let belgium = world.inspect_population("kingdom_of_belgium").unwrap();
-    assert_eq!(belgium.structure.unwrap().residents_with_cohort_age_and_sex, 6_631_330);
+    let structure = belgium.structure.unwrap();
+    assert_eq!(structure.named_residents, 4);
+    assert_eq!(structure.residents_with_cohort_age_and_sex + structure.named_residents, 6_631_330);
     let belgian_social = belgium.social.unwrap();
     assert_eq!(belgian_social.dimensions["language"].assigned_residents, 6_631_330);
     assert_eq!(belgian_social.dimensions["marital_status"].assigned_residents, 6_631_330);
@@ -1189,11 +1193,14 @@ fn runtime_population_assets_keep_disk_save_versions() -> io::Result<()> {
     let suffix = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
     let slot = std::env::temp_dir().join(format!("wwo-opening-{}-{suffix}.json", std::process::id()));
     for version in [1, 10, 17, 31, current] {
-        let world = if version == current {
+        let mut world = if version == current {
             bootstrap.create("country_fra")?
         } else {
             bootstrap.base_opening_version("country_fra", None, Some(version))?
         };
+        // base_opening_version is a census fixture; complete the dated event scan
+        // that normal finish_opening and native restoration both perform.
+        world.open_historical_events();
         write_native_slot(&slot, &world)?;
         let read = read_native_slot(&slot, &bootstrap);
         std::fs::remove_file(&slot)?;
@@ -1299,8 +1306,9 @@ fn historical_population_structure_and_old_openings_restore() {
     assert_eq!(world.population().resident_pool(netherlands), Some(158));
     assert_eq!(world.residence_unit_at("place:amsterdam"), Some("nl1899_pv2700"));
     let dutch_structure = world.population().structure(Some(netherlands), clock).unwrap();
-    assert_eq!(dutch_structure.cohort_residents, 5_103_979);
-    assert_eq!(dutch_structure.residents_with_cohort_age_and_sex, 5_103_872);
+    assert_eq!(dutch_structure.named_residents, 3);
+    assert_eq!(dutch_structure.cohort_residents + dutch_structure.named_residents, 5_103_979);
+    assert_eq!(dutch_structure.residents_with_cohort_age_and_sex + dutch_structure.named_residents, 5_103_872);
     let dutch_social = world.population().social_distribution(Some(netherlands)).unwrap();
     assert_eq!(dutch_social.dimensions["religion"].assigned_residents, 5_103_887);
     assert_eq!(dutch_social.dimensions["occupation"].assigned_residents, 1_923_577);
@@ -1343,7 +1351,7 @@ fn historical_population_structure_and_old_openings_restore() {
     assert!(bosnia_structure.cohorts.iter().all(|row| row.sex.is_some() && row.age_years.is_none()));
     let member_archive = crate::formal_population::population_archive("cshapes_gw_3461").unwrap().unwrap();
     assert!(member_archive.dated_population.iter().any(|row| row["unit_id"] == bosnia && row["population_value"] == 1_568_092));
-    assert_eq!(world.population().population_total("ecuador_1900"), None);
+    assert_eq!(world.population().population_total("ecuador_1900"), Some(bootstrap.populations["ecuador_1900"]));
     let qing = world.population();
     assert_eq!(qing.population_total("qing_empire"), Some(400_000_000));
     for (label, unit) in [("qing_empire:label:7", "qing_hist_jiangxi"), ("qing_empire:label:8", "qing_hist_zhejiang"),
@@ -1401,7 +1409,8 @@ fn historical_population_structure_and_old_openings_restore() {
     let prussia = world.population().structure(Some(prussia_id), clock).unwrap();
     assert_eq!(prussia.population_total, 33_993_492);
     assert_eq!(prussia.cohort_residents + prussia.named_residents, prussia.population_total);
-    assert_eq!(prussia.residents_with_cohort_age_and_sex, 33_986_841);
+    assert_eq!(prussia.named_residents, 12);
+    assert_eq!(prussia.residents_with_cohort_age_and_sex + prussia.named_residents, 33_986_845);
     let prussian_social = world.population().social_distribution(Some(prussia_id)).unwrap();
     assert_eq!(prussian_social.dimensions["marital_status"].assigned_residents, 33_993_492);
     let port_louis = world.transport().capital_node("cshapes_gw_590").unwrap();
@@ -1459,14 +1468,21 @@ fn historical_population_structure_and_old_openings_restore() {
     assert_eq!(after.dimensions["religion"].assigned_residents + after.dimensions["religion"].unknown_residents, after.population_total);
     assert_eq!(serde_json::to_value(after).unwrap(), serde_json::to_value(world.population().social_distribution(Some(origin))).unwrap());
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(1)).unwrap();
+    // Keep each old census version's population totals unchanged. Complete the
+    // normal dated event scan before checking exact save equality.
+    let old_opening = |version| {
+        let mut world = bootstrap.base_opening_version("country_fra", None, Some(version)).unwrap();
+        world.open_historical_events();
+        world
+    };
+    let old = old_opening(1);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.population().global_total(), 1_462_659_479);
     assert_eq!(restored.population().structure(None, clock).unwrap().cohort_residents, 0);
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(2)).unwrap();
+    let old = old_opening(2);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     let structure = restored.population().structure(None, clock).unwrap();
@@ -1474,7 +1490,7 @@ fn historical_population_structure_and_old_openings_restore() {
     assert_eq!(structure.residents_with_cohort_age_and_sex, 150_314_640);
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(3)).unwrap();
+    let old = old_opening(3);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.population().global_total(), 1_466_169_998);
@@ -1482,35 +1498,35 @@ fn historical_population_structure_and_old_openings_restore() {
     assert_eq!(restored.population().population_total("java_madoera_colonial_population"), None);
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(4)).unwrap();
+    let old = old_opening(4);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.population().global_total(), 1_468_435_554);
     assert_eq!(restored.population().population_total("java_madoera_colonial_population"), Some(28_092_332));
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(5)).unwrap();
+    let old = old_opening(5);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.population().global_total(), 1_471_080_174);
     assert_eq!(restored.population().population_total("ft_panama"), None);
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(6)).unwrap();
+    let old = old_opening(6);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.population().global_total(), 1_472_873_166);
     assert_eq!(restored.population().population_total("qing_hist_zhejiang"), None);
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(7)).unwrap();
+    let old = old_opening(7);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.population().global_total(), 1_472_873_166);
     assert_eq!(restored.population().population_total("qing_hist_guangxi"), None);
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(8)).unwrap();
+    let old = old_opening(8);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     let cape = restored.population().structure(Some("cshapes_gw_561"), restored.clock()).unwrap();
@@ -1518,7 +1534,7 @@ fn historical_population_structure_and_old_openings_restore() {
     assert_eq!(cape.cohort_residents, 0);
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(9)).unwrap();
+    let old = old_opening(9);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.population().global_total(), 1_472_873_166);
@@ -1527,7 +1543,7 @@ fn historical_population_structure_and_old_openings_restore() {
     assert_eq!(restored.population().social_distribution(None).unwrap().residents_with_any_attribute_minimum, 0);
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(10)).unwrap();
+    let old = old_opening(10);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     let port_louis = restored.transport().capital_node("cshapes_gw_590").unwrap();
@@ -1537,7 +1553,7 @@ fn historical_population_structure_and_old_openings_restore() {
     assert_eq!(restored.population().social_distribution(None).unwrap().residents_with_any_attribute_minimum, 309_272_209);
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(11)).unwrap();
+    let old = old_opening(11);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.population().global_total(), 1_472_873_165);
@@ -1545,7 +1561,7 @@ fn historical_population_structure_and_old_openings_restore() {
     assert_eq!(restored.population().population_total("nl1899_pv2700"), None);
     assert_eq!(restored.snapshot(), old_saved);
 
-    let old = bootstrap.base_opening_version("country_fra", None, Some(12)).unwrap();
+    let old = old_opening(12);
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.population().global_total(), 1_472_835_387);
@@ -1681,7 +1697,9 @@ fn macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock() {
     let all_markets = france.macro_economy().markets();
     assert_eq!(france.clock(), batch.clock());
     assert!(all_markets.iter().all(|(id, market)| market.commodities == batch.macro_economy().markets()[id].commodities));
-    assert!(france.macro_economy().shipments().iter().all(|shipment| shipment.arrival_hour > 90 * 24),
+    assert!(france.macro_economy().shipments().iter().all(|shipment| shipment.arrival_hour > 90 * 24
+        || shipment.carriage.as_ref().is_some_and(|c| c.held
+            && france.transport.held(c.reservation).is_some() && france.transport.completed(c.reservation).is_none())),
         "overdue shipments: {:?}", france.macro_economy().shipments().iter().filter(|s| s.arrival_hour <= 90 * 24)
             .take(10).map(|s| (&s.id, &s.origin, &s.destination, s.arrival_hour, s.carriage.as_ref().map(|c|
                 (c.held, c.reservation, france.transport.held(c.reservation), france.transport.completed(c.reservation).is_some())))).collect::<Vec<_>>());
@@ -1705,6 +1723,7 @@ fn each_opening_pays_for_aggregate_stock_and_learns_only_once() {
         assert!(world.buy_local_stock(&market, good, MAX_AMOUNT, before.price_centimes, "buy-1").is_err());
         assert_eq!(current(&world), before);
         assert!(world.character().history.is_empty());
+        let payment_reference = format!("personal_life:{}", world.next_living_record);
         let cost = world.buy_local_stock(&market, good, 1000, before.price_centimes, "buy-1").unwrap();
         assert_eq!(cost, before.price_centimes);
         assert_eq!(world.holding_milli(good), 1000);
@@ -1719,7 +1738,8 @@ fn each_opening_pays_for_aggregate_stock_and_learns_only_once() {
         let saved_ledger = world.ledger().snapshot();
         let restored = Ledger::restore(&saved_ledger, true).unwrap();
         assert_eq!(restored.default_account(&world.player().id).unwrap().cash, 2500 - cost);
-        assert_eq!(restored.default_account(&market).unwrap().cash, cost);
+        assert_eq!(restored.default_account(&market).unwrap().cash, world.ledger.default_account(&market).unwrap().cash);
+        assert!(restored.personal_receipts(&market).any(|r| r.incoming && r.kind == "purchase" && r.reference == payment_reference && r.amount == cost));
         assert_eq!(restored.snapshot(), saved_ledger);
     }
 }

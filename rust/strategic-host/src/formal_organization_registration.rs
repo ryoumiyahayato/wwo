@@ -697,14 +697,15 @@ mod tests {
             let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
             let org = restored.organization(office.organization).unwrap();
             let members = restored.organization_members(&org.id);
-            let [member] = members.as_slice() else { panic!("expected one incumbent for {}", org.id) };
+            assert_eq!(members.iter().filter(|member| member.person == office.person).count(), 1);
+            let member = members.iter().find(|member| member.person == office.person).unwrap();
             assert_eq!(member.person, office.person);
             assert_eq!(member.role, OrganizationRole::Officeholder);
             assert_eq!(member.title, office.title);
             let profile = restored.person_profile(office.person).unwrap();
             assert_eq!(profile.name, office.name);
             assert!(profile.social.occupation.unwrap().contains(office.title));
-            assert_eq!(profile.social.positions.unwrap(), [format!("{} · {}", org.name, office.title)]);
+            assert_eq!(profile.social.positions.unwrap(), [format!("{} · {}", restored.sources.polities()[office.polity].name_zh, office.title)]);
             let location = restored.character_location(office.person).unwrap();
             assert_eq!((location.place, location.polity_id), (office.seat, Some(office.polity)));
             assert_eq!(restored.player_current_place(), Some(destination.as_str()));
@@ -723,7 +724,7 @@ mod tests {
         let firm = "firm:opening_rouen_merchant";
         let job = "job:opening_rouen_merchant";
         let pool = world.residence_unit_at(place).unwrap().to_owned();
-        let anonymous = world.population.unclassified(&pool).unwrap();
+        let background = world.population.background(&pool).unwrap();
         let national = world.population.totals()["country_fra"];
         let named = world.named_people().count();
         let duration = i64::from(world.transport().segment(route).unwrap().profile.travel_minutes);
@@ -740,7 +741,7 @@ mod tests {
         assert_eq!(world.organization_members("organization:opening_rouen_association").len(), 2);
         assert_eq!(world.ledger.default_account(firm).unwrap().cash, 0);
         assert_eq!(world.population.totals()["country_fra"], national);
-        assert_eq!(world.population.unclassified(&pool), Some(anonymous - 3));
+        assert_eq!(world.population.background(&pool), Some(background - 3));
         assert_eq!(world.named_people().count(), named + 3);
         assert!(world.organization("organization:opening_lyon_merchant").is_none());
         let capital = world.organization_partnership_offer(shop).unwrap();
@@ -754,7 +755,7 @@ mod tests {
         restored.travel_player(route, place).unwrap();
         restored.advance_migrated_domains(duration, &BTreeMap::new()).unwrap();
         assert_eq!(restored.named_people().count(), named + 3);
-        assert_eq!(restored.population.unclassified(&pool), Some(anonymous - 3));
+        assert_eq!(restored.population.background(&pool), Some(background - 3));
 
         let mut other = bootstrap.create("german_empire").unwrap();
         let traveler = "person:formal_generated_country_fra_0001";

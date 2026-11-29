@@ -63,6 +63,14 @@ fn bootstrap() -> WorldBootstrap {
         catalog["technologies"][project]["research_days"] = 1.into();
     }
     catalog["technologies"]["steel_helmet"]["available_from"] = 1900.into();
+    // The expanded historical openings already know some projects. Give both
+    // comparison worlds the same civil prerequisites, before military research.
+    for (owner, _, _) in CASES {
+        catalog["opening"][owner]["unlocked"] = json!(["civil_telegraph"]);
+        catalog["opening"][owner]["agenda"] = json!([]);
+    }
+    catalog["opening"][DEFENDER]["unlocked"] = json!(["civil_telegraph", "ironworks"]);
+    catalog["opening"][DEFENDER]["agenda"] = json!([]);
     bootstrap.technology_catalog = std::sync::Arc::new(serde_json::from_value(catalog).unwrap());
     bootstrap
 }

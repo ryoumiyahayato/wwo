@@ -612,10 +612,11 @@ mod tests {
             .administrative_market_population(new_york)
             .unwrap()
             .residents;
-        let demand_before = world
-            .administrative_market_quote(new_york, "bread")
-            .unwrap()
-            .demand_units_per_day;
+        // The published quote reports the last settled day. Population migration
+        // immediately changes the underlying household basket, before that day closes.
+        let market = world.administrative_market_book().unwrap().districts[&new_york].0.clone();
+        let demand_before = world.administrative_market_book().unwrap().nodes[&market]
+            .population.household_demand["bread"];
         let origin_before = world
             .administrative_market_population(washington)
             .unwrap()
@@ -675,13 +676,11 @@ mod tests {
                 .pending_arrivals,
             0
         );
-        assert!(
-            world
-                .administrative_market_quote(new_york, "bread")
-                .unwrap()
-                .demand_units_per_day
-                > demand_before
-        );
+        assert!(world.administrative_market_book().unwrap().nodes[&market]
+            .population.household_demand["bread"] > demand_before);
+        let settled = &world.macro_economy.local[&market];
+        assert_eq!(world.administrative_market_quote(new_york, "bread").unwrap().demand_units_per_day,
+            settled.goods["bread"].demanded + settled.input_orders.get("bread").copied().unwrap_or(0.));
 
         let book = world.administrative_market_book().unwrap();
         let unit = world.market_unit_at("place:new_york").unwrap();

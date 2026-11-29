@@ -44,6 +44,27 @@ fn advance(world: &mut InitialWorld, days: i64) {
 }
 
 #[test]
+fn dated_birthplaces_register_residents_without_opening_reference_nodes() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let opening = Prologue { age: 20, ..prologue() };
+    for (source, site) in [("country_fra", "place:abbeville"), ("argentina_1900", "place:cordoba")] {
+        assert!(bootstrap.opening_sites(source).iter().any(|s| s.id == site && s.unavailable.is_none()));
+        let mut world = bootstrap.create_at_with_prologue(source, site, opening, None).unwrap();
+        assert_eq!(world.transport.network().node(site).unwrap().kind, crate::transport::NodeKind::Identity);
+        assert!(world.can_reside_at(site));
+        let deputy = world.will_deputy().unwrap();
+        assert_eq!(world.person_home(deputy), Some(site));
+        assert_eq!(world.population.unit_for_person(deputy), world.residence_unit_at(site));
+        for invalid in [format!("area:{source}"), "map_reference:barbizon".into(), "place:unknown_residence".into()] {
+            assert!(!world.can_reside_at(&invalid));
+            assert!(world.materialize_resident("person:invalid_residence", "Invalid".into(), &invalid, 1870, None).is_err());
+        }
+        let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+        assert!(world.snapshot() == restored.snapshot());
+    }
+}
+
+#[test]
 fn player_prologue_selected_birthplace_survives_native_restore() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let source = "country_fra";

@@ -269,7 +269,7 @@ def audit(root=ROOT):
             "enterprises_by_sector": dict(Counter(x["sector"] for x in metadata["sites"].values())) if metadata else {}},
         "numeric_targets_met": len(sovereign) == 53 and not missing and set(figures) == sovereign | {"south_african_republic"} and 150 <= total <= 200 and 50 <= len(enterprises["sites"]) <= 80,
         "accepted_scope": ["government-associated incumbents only", "53 sovereigns plus South African Republic", "existing recipes and goods only; no banks"],
-        "not_verified": ["cargo is not installed: Rust tests and actual bootstrap/settlement were not executed", "historical quantities are calibrated abstractions, not measured factory capacity", "11 supplemental population anchors have documented uncertainty; Bhutan and Oman use low-confidence backcasts"],
+        "not_verified": ["this data audit does not execute Rust tests; bootstrap/settlement results are reported by the separate cargo test job", "historical quantities are calibrated abstractions, not measured factory capacity", "11 supplemental population anchors have documented uncertainty; Bhutan and Oman use low-confidence backcasts"],
         "baseline": metadata["baseline"] if metadata else None,
 
     }
