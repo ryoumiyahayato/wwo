@@ -163,9 +163,10 @@ impl Enterprises {
             ..Self::default() }
     }
 
-    pub(crate) fn validate(&self, opening: &EnterpriseOpening, day: i64) -> bool {
+    pub(crate) fn validate(&self, opening: &EnterpriseOpening, day: i64,
+        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> bool {
         self.settled_day == day
-            && self.valid_industry_batches(opening, day)
+            && self.valid_industry_batches(opening, day, credit)
             && self.valid_delivery_bounds(opening)
             && self.sites.len() == opening.sites().count()
             && opening.sites().all(|(firm, site)| {

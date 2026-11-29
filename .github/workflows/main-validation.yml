@@ -119,6 +119,7 @@ jobs:
     env:
       RUST_BACKTRACE: full
       CARGO_PROFILE_TEST_DEBUG: 1
+      WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
     steps:
       - uses: actions/checkout@v4
         with:
@@ -134,6 +135,13 @@ jobs:
         run: |
           cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml --lib
           if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
+      - name: Retain the native private-credit stress series
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave3-b-credit-series
+          path: ${{ runner.temp }}/wwo-credit-audit/wave3_b_credit_stress.json
+          if-no-files-found: error
+          retention-days: 7
 
   rust-windows:
     name: Build Rust Windows game

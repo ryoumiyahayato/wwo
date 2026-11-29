@@ -159,6 +159,21 @@ impl Ledger {
 
     pub(crate) fn last_minute(&self) -> i64 { self.last_minute }
 
+    /// Private finance never changes this budget or capitalizes statistical reserves.
+    pub(crate) fn cash_conservation(&self) -> (i128, i128) {
+        (self.accounts.values().filter(|a| a.denomination == CURRENCY)
+            .map(|a| i128::from(a.balance)).sum(), i128::from(self.budget))
+    }
+
+    pub(crate) fn private_credit_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, i64, i64)> {
+        self.transactions.iter().filter_map(|row| {
+            let fields = map(row).ok()?;
+            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
+            receipt.id.starts_with("private_credit:").then(|| (
+                receipt.id, receipt.from, receipt.to, string(fields, "kind").unwrap(), receipt.minute, receipt.amount))
+        })
+    }
+
     pub(crate) fn has_purchase(&self, owner: &str, record: &str) -> bool {
         let account = self.default_account(owner).map(|balance| balance.account_id);
         self.transaction_indexes.get(&format!("purchase:{record}"))
@@ -834,7 +849,8 @@ fn valid_kind(kind: &str, regional: bool) -> bool {
     matches!(kind, "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
         || regional && matches!(kind, "producer_receipts" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
-            | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction")
+            | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
+            | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bank_rescue" | "bank_liquidation")
 }
 
 fn amount(value: &Value) -> io::Result<i64> {

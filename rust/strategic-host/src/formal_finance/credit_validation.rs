@@ -1,0 +1,241 @@
+//! Native save integrity: financial balances are derived from actual ledger receipts.
+use super::{private_credit::*, invalid, InitialWorld, MINUTES_PER_DAY};
+use crate::formal_ledger::MAX_AMOUNT;
+use std::{collections::{BTreeMap, BTreeSet}, io};
+
+impl InitialWorld {
+    pub(crate) fn validate_private_credit(&self) -> io::Result<()> {
+        let credit = &self.finance.private_credit;
+        let day = self.clock.current_day();
+        let minute = self.clock.snapshot().total_minutes;
+        if credit.banks.values().any(|b| {
+            [b.capital_paid, b.interest_received, b.principal_written_off, b.deposit_haircuts].iter().any(|n| !(0..=MAX_AMOUNT).contains(n))
+                || b.deposits.values().chain(b.deposit_haircut_claims.values()).any(|n| !(0..=MAX_AMOUNT).contains(n))
+                || b.deposits.values().map(|n| i128::from(*n)).sum::<i128>() > i128::from(MAX_AMOUNT)
+                || b.deposit_haircut_claims.values().map(|n| i128::from(*n)).sum::<i128>() != i128::from(b.deposit_haircuts)
+        }) { return Err(invalid("bank liabilities exceed fixed-point bounds")); }
+        if credit.settled_day != day && !(credit.settled_day == 0 && credit.banks.is_empty() && credit.loans.is_empty() && credit.flows.is_empty()) {
+            return Err(invalid("private credit day does not match the native clock"));
+        }
+        let receipts: BTreeSet<_> = self.ledger.private_credit_receipts().map(|(id, ..)| id).collect();
+        if receipts.len() != credit.flows.len() || credit.flows.iter().any(|(id, flow)| {
+            id != &flow.id || !receipts.contains(id.as_str()) || !(0..=minute).contains(&flow.minute)
+                || self.ledger.payment_minute(id) != Some(flow.minute)
+                || !self.ledger.has_payment(id, &flow.from, &flow.to, flow.amount, &flow.kind, &flow.reference)
+        }) { return Err(invalid("missing, orphaned or inconsistent private finance receipt")); }
+        for flow in credit.flows.values() {
+            let linked = match flow.kind.as_str() {
+                "loan_issue" | "loan_repayment" | "private_loan_interest" => credit.loans.contains_key(&flow.reference),
+                "bank_capital" | "bank_deposit" | "bank_withdrawal" | "bank_liquidation" | "bank_rescue" => credit.banks.contains_key(&flow.reference),
+                "capital_equipment" => credit.investments.contains_key(&flow.reference),
+                "goods" => credit.investments.contains_key(&flow.reference) || credit.cases.contains_key(&flow.reference),
+                "asset_trade" => credit.cases.contains_key(&flow.reference),
+                _ => false,
+            };
+            if !linked { return Err(invalid("private financial receipt has no contract or asset event")); }
+        }
+        for (id, bank) in &credit.banks {
+            if id != &bank.organization || self.organization(id).is_none()
+                || bank.account != format!("account:private_bank:{id}")
+                || !(2_000..=10_000).contains(&bank.policy.reserve_bp) || !(1..=2_500).contains(&bank.policy.single_borrower_bp)
+                || !(1..=MAX_AMOUNT).contains(&bank.policy.minimum_cash)
+                || bank.deposits.values().any(|n| !(0..=MAX_AMOUNT).contains(n)) {
+                return Err(invalid("invalid saved commercial bank"));
+            }
+            let cash = self.ledger.default_account(&bank.owner()).ok_or_else(|| invalid("bank account missing"))?;
+            let inflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.to == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
+            let outflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.from == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
+            let net: i128 = credit.flows.values().map(|f| if f.to == bank.account { i128::from(f.amount) }
+                else if f.from == bank.account { -i128::from(f.amount) } else { 0 }).sum();
+            let loss: i128 = credit.loans.values().filter(|l| l.order.lender == *id).map(|l| i128::from(l.written_off)).sum();
+            let expected_reserve = if bank.status == BankStatus::Closed { 0 } else { bank.required_reserve().min(cash.cash) };
+            if net != i128::from(cash.cash) || cash.reserved != expected_reserve
+                || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")
+                || i128::from(bank.interest_received) != inflow("private_loan_interest")
+                || i128::from(bank.principal_written_off) != loss
+                || i128::from(bank.deposit_total()) + i128::from(bank.deposit_haircuts)
+                    != inflow("bank_deposit") - outflow("bank_withdrawal") - outflow("bank_liquidation")
+                || bank.withdrawal_requests.iter().any(|(owner, n)| *n <= 0 || *n > bank.deposits.get(owner).copied().unwrap_or(0)) {
+                return Err(invalid("bank equity, deposits, reserve or losses differ from ledger"));
+            }
+            let (portfolio, late) = credit.loans.values().filter(|l| l.order.lender == *id && !l.closed)
+                .fold((0i128, 0i128), |(all, late), l| (all + i128::from(l.remaining_principal),
+                    late + if l.first_overdue_day.is_some() { i128::from(l.remaining_principal) } else { 0 }));
+            let expected = if bank.capital() < 0 { BankStatus::Insolvent }
+                else if cash.cash < bank.required_reserve() || !bank.withdrawal_requests.is_empty()
+                    || portfolio > 0 && late * 10_000 > portfolio * 2_500 { BankStatus::LiquidityCrisis }
+                else { BankStatus::Operating };
+            let unfunded_license = bank.capital_paid == 0 && cash.cash == 0 && bank.deposit_total() == 0 && portfolio == 0;
+            if !unfunded_license && !matches!(bank.status, BankStatus::Closed | BankStatus::WindingDown) && bank.status != expected
+                || bank.status == BankStatus::Closed && portfolio != 0 {
+                return Err(invalid("bank crisis state conflicts with its balance sheet"));
+            }
+            for (owner, &claim) in bank.deposits.iter().chain(bank.deposit_haircut_claims.iter()) {
+                let account = self.ledger.default_account(owner).ok_or_else(|| invalid("unknown depositor account"))?.account_id;
+                let net: i128 = credit.flows.values().filter(|f| f.reference == *id).map(|f| {
+                    if f.from == account && f.kind == "bank_deposit" { i128::from(f.amount) }
+                    else if f.to == account && matches!(f.kind.as_str(), "bank_withdrawal" | "bank_liquidation") { -i128::from(f.amount) }
+                    else { 0 }
+                }).sum();
+                if i128::from(claim) != net { return Err(invalid("depositor liability is not backed by its payment history")); }
+            }
+        }
+        for (id, loan) in &credit.loans {
+            let o = &loan.order;
+            let bank = credit.banks.get(&o.lender).ok_or_else(|| invalid("loan lender missing"))?;
+            let site = credit.sites.get(&o.borrower).ok_or_else(|| invalid("loan collateral missing"))?;
+            if id != &o.id || !(1..=MAX_AMOUNT/4).contains(&o.principal) || !(1..=3_000).contains(&o.annual_rate_bp)
+                || !(1..=90).contains(&o.period_days) || !(1..=120).contains(&o.periods)
+                || i64::from(o.period_days) * i64::from(o.periods) > 3_650
+                || !(0..=day).contains(&loan.issued_day) || loan.issued_minute / MINUTES_PER_DAY != loan.issued_day
+                || !(0..=minute).contains(&loan.issued_minute) || loan.maturity_day != loan.issued_day + i64::from(o.period_days) * i64::from(o.periods)
+                || !(loan.issued_day..=day).contains(&loan.last_accrual_day)
+                || [loan.remaining_principal, loan.paid_principal, loan.paid_interest, loan.written_off, loan.accrued_interest].iter().any(|n| !(0..=MAX_AMOUNT).contains(n))
+                || loan.remaining_principal + loan.paid_principal + loan.written_off != o.principal
+                || loan.paid_interest > loan.accrued_interest || !(0..3_650_000).contains(&loan.interest_remainder)
+                || loan.first_overdue_day.is_some_and(|d| d <= loan.issued_day || d > day)
+                || loan.closed && loan.remaining_principal != 0
+                || !matches!(loan.credit_rating, 600 | 800) || loan.collateral_coverage_bp < 10_000
+                || self.organization(&site.organization).and_then(|org| org.account.as_deref()) != Some(loan.borrower_account.as_str()) {
+                return Err(invalid("invalid enterprise loan schedule or principal"));
+            }
+            let issue = credit.flows.get(&format!("private_credit:issue:{id}")).ok_or_else(|| invalid("loan lacks a funded issue"))?;
+            if issue.from != bank.account || issue.to != loan.borrower_account || issue.amount != o.principal
+                || issue.kind != "loan_issue" || issue.reference != *id || issue.minute != loan.issued_minute {
+                return Err(invalid("loan issue differs from its contract"));
+            }
+            let paid = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.reference == *id && f.kind == kind
+                && f.from == loan.borrower_account && f.to == bank.account).map(|f| i128::from(f.amount)).sum() };
+            if paid("loan_repayment") != i128::from(loan.paid_principal) || paid("private_loan_interest") != i128::from(loan.paid_interest)
+                || loan.written_off > 0 && !credit.cases.contains_key(&o.borrower) {
+                return Err(invalid("loan payments or writeoffs lack matching receipts or insolvency"));
+            }
+            // Replay daily declining-balance interest, independently of saved accrual counters.
+            let mut principal = o.principal;
+            let mut accrued: i128 = 0;
+            let mut paid_by_day = BTreeMap::<i64, i64>::new();
+            for f in credit.flows.values().filter(|f| f.reference == *id && f.kind == "loan_repayment") {
+                *paid_by_day.entry(f.minute / MINUTES_PER_DAY).or_default() += f.amount;
+            }
+            for d in loan.issued_day + 1..=loan.last_accrual_day {
+                accrued += i128::from(principal) * i128::from(o.annual_rate_bp);
+                principal -= paid_by_day.get(&d).copied().unwrap_or(0);
+            }
+            if accrued / 3_650_000 != i128::from(loan.accrued_interest) || accrued % 3_650_000 != i128::from(loan.interest_remainder) {
+                return Err(invalid("saved loan interest differs from daily accrual"));
+            }
+        }
+        self.validate_credit_assets()
+    }
+    fn validate_credit_assets(&self) -> io::Result<()> {
+        let credit = &self.finance.private_credit;
+        let day = self.clock.current_day();
+        if credit.sites.values().any(|s| !(0..=MAX_AMOUNT).contains(&s.equipment_value)
+            || s.purchased_materials_milli.values().chain(s.prepaid_materials_milli.values()).chain(s.disposed_materials_milli.values())
+                .any(|n| !(0..=MAX_AMOUNT).contains(n)))
+            || credit.investments.values().any(|i| !(1..=MAX_AMOUNT).contains(&i.amount)
+                || !(1..=MAX_AMOUNT).contains(&i.unit_price) || !(1..=1_000_000_000).contains(&i.quantity_milli)) {
+            return Err(invalid("private asset record exceeds numeric bounds"));
+        }
+        for (id, site) in &credit.sites {
+            let plant = self.enterprise_opening.industry.get(&site.firm).ok_or_else(|| invalid("unknown financed plant"))?;
+            let operator = self.organization(&site.operator).ok_or_else(|| invalid("unknown asset operator"))?;
+            let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
+            let capacity = plant.daily_capacity + investments.iter().filter(|i| i.expansion).map(|i| i.quantity_milli/1000).sum::<i64>();
+            let equipment = plant.daily_capacity * 10_000 + investments.iter().filter(|i| i.expansion).map(|i| i.amount).sum::<i64>();
+            if id != &plant.organization() || site.site != plant.site() || site.peak_capacity != capacity || site.equipment_value != equipment
+                || !(0..=1_000).contains(&site.daily_capacity) || site.daily_capacity > site.peak_capacity
+                || !(0..=day).contains(&site.enrolled_day) || site.baseline_batches < 0 || site.retained_workers_bp > 10_000
+                || operator.account.as_deref() != Some(site.settlement_account.as_str())
+                || site.employed < 0 || site.employed > site.daily_capacity * plant.workers_per_batch
+                || site.staffed_positions < 0 || site.staffed_positions > site.peak_capacity * plant.workers_per_batch
+                || site.purchased_materials_milli.keys().chain(site.prepaid_materials_milli.keys()).chain(site.disposed_materials_milli.keys()).any(|g| !plant.inputs.contains_key(g)) {
+                return Err(invalid("invalid financed site identity, assets, operator or workers"));
+            }
+            let produced: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.batches).sum();
+            let total = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&site.firm)).copied().unwrap_or(0);
+            if total != site.baseline_batches + produced { return Err(invalid("financed production differs from enterprise batch ledger")); }
+            for good in plant.inputs.keys() {
+                let bought: i64 = investments.iter().filter(|i| !i.expansion && i.commodity == *good).map(|i| i.quantity_milli).sum();
+                let used: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.prepaid_used.get(good).copied().unwrap_or(0)).sum();
+                let prepaid = site.prepaid_materials_milli.get(good).copied().unwrap_or(0);
+                let sold = site.disposed_materials_milli.get(good).copied().unwrap_or(0);
+                if bought != site.purchased_materials_milli.get(good).copied().unwrap_or(0) || prepaid != bought - used || prepaid < 0
+                    || sold < 0 || sold > plant.remaining_material_milli(good, total) + prepaid {
+                    return Err(invalid("financed material ownership is inconsistent"));
+                }
+            }
+            let case = credit.cases.get(id);
+            match site.status {
+                EnterpriseStatus::Operating if case.is_none() && !site.original_equity_extinguished && site.operator == *id
+                    && site.daily_capacity == site.peak_capacity && site.retained_workers_bp == 10_000 => (),
+                EnterpriseStatus::Administration if case.is_some() && !site.original_equity_extinguished && site.employed == 0 => (),
+                EnterpriseStatus::Acquired if case.is_some_and(|c| c.acquirer.as_deref() == Some(site.operator.as_str()))
+                    && site.original_equity_extinguished && site.retained_workers_bp == 6_000
+                    && site.daily_capacity == (site.peak_capacity * 7 / 10).max(1) => (),
+                EnterpriseStatus::Liquidating | EnterpriseStatus::Closed if case.is_some() && site.original_equity_extinguished
+                    && site.daily_capacity == 0 && site.employed == 0 && self.enterprises.stopped.contains(&site.firm) => (),
+                _ => return Err(invalid("enterprise insolvency state is inconsistent")),
+            }
+        }
+        let mut produced_days = BTreeSet::new();
+        for p in &credit.production {
+            let site = credit.sites.get(&p.organization).ok_or_else(|| invalid("unknown production owner"))?;
+            let plant = &self.enterprise_opening.industry[&site.firm];
+            if !produced_days.insert((&p.organization, p.day)) || !(site.enrolled_day + 1..=day).contains(&p.day)
+                || !(1..=site.peak_capacity).contains(&p.batches) || p.workers <= 0 || p.workers > p.batches * plant.workers_per_batch
+                || p.prepaid_used.iter().any(|(g, n)| *n <= 0 || plant.inputs.get(g).is_none_or(|q| *n > p.batches * q)) {
+                return Err(invalid("invalid credited production record"));
+            }
+        }
+        for (id, i) in &credit.investments {
+            let site = credit.sites.get(&i.organization).ok_or_else(|| invalid("unknown investment owner"))?;
+            let plant = &self.enterprise_opening.industry[&site.firm];
+            if id != &i.id || !(1..=1_000_000_000).contains(&i.quantity_milli) || i.unit_price <= 0
+                || i.expansion && (i.commodity != "machinery" || i.quantity_milli % 1000 != 0)
+                || !i.expansion && !plant.inputs.contains_key(&i.commodity)
+                || !(site.enrolled_day * MINUTES_PER_DAY..=self.clock.snapshot().total_minutes).contains(&i.minute)
+                || i128::from(i.amount) != (i128::from(i.quantity_milli) * i128::from(i.unit_price) + 999) / 1000 {
+                return Err(invalid("invalid investment asset record"));
+            }
+            let flow = credit.flows.get(&format!("private_credit:investment:{id}")).ok_or_else(|| invalid("investment has no payment"))?;
+            let market = &self.macro_economy.markets()[&plant.polity].id;
+            if flow.amount != i.amount || flow.minute != i.minute || flow.from != plant.account()
+                || flow.to != format!("account:market_receipts:{market}")
+                || flow.kind != if i.expansion { "capital_equipment" } else { "goods" } {
+                return Err(invalid("investment was not purchased from its registered market"));
+            }
+        }
+        for (id, case) in &credit.cases {
+            if !credit.sites.contains_key(id) || id != &case.organization || !(1..=day).contains(&case.opened_day)
+                || case.resolved_day.is_some_and(|d| d < case.opened_day || d > day)
+                || case.principal_written_off != credit.loans.values().filter(|l| l.order.borrower == *id).map(|l| l.written_off).sum::<i64>() {
+                return Err(invalid("invalid insolvency case"));
+            }
+            if [case.workers_at_filing, case.workers_retained, case.workers_released].iter().any(|n| !(0..=1_000_000_000).contains(n))
+                || case.acquirer.is_some() && (case.workers_retained != case.workers_at_filing * 6 / 10
+                    || case.workers_released + case.workers_retained != case.workers_at_filing)
+                || matches!(credit.sites[id].status, EnterpriseStatus::Liquidating | EnterpriseStatus::Closed)
+                    && (case.workers_retained != 0 || case.workers_released != case.workers_at_filing) {
+                return Err(invalid("insolvency workforce release is inconsistent"));
+            }
+            let proceeds: i128 = credit.flows.values().filter(|f| f.reference == *id
+                && (f.id.starts_with("private_credit:inventory:") || f.id == format!("private_credit:acquire:{id}")))
+                .map(|f| i128::from(f.amount)).sum();
+            let recovered: i128 = credit.flows.values().filter(|f| f.id.starts_with("private_credit:recovery:")
+                && credit.loans.get(&f.reference).is_some_and(|l| l.order.borrower == *id)).map(|f| i128::from(f.amount)).sum();
+            if proceeds != i128::from(case.proceeds) || recovered != i128::from(case.principal_recovered) {
+                return Err(invalid("insolvency proceeds differ from funded receipts"));
+            }
+            if let Some(acquirer) = &case.acquirer {
+                let flow = credit.flows.get(&format!("private_credit:acquire:{id}")).ok_or_else(|| invalid("acquisition lacks payment"))?;
+                if self.organization(acquirer).and_then(|org| org.account.as_deref()) != Some(flow.from.as_str())
+                    || self.organization(id).and_then(|org| org.account.as_deref()) != Some(flow.to.as_str())
+                    || case.resolved_day != Some(flow.minute / MINUTES_PER_DAY) {
+                    return Err(invalid("acquisition ownership differs from its paid transfer"));
+                }
+            }
+        }
+        Ok(())
+    }
+}

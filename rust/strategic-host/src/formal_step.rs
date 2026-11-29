@@ -60,6 +60,7 @@ impl InitialWorld {
                 self.settle_customs()?;
                 self.review_ai_day()?;
                 self.service_government_debt()?;
+                self.service_private_credit()?;
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
                 let already_fighting = self.land_battle_in_progress();
