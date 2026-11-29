@@ -3,8 +3,28 @@ use crate::{formal_clock::GameClock, formal_enterprise::IndustrialPlant};
 use std::collections::BTreeMap;
 
 impl InitialWorld {
+    fn industrial_labor_supply(&self, pool: &str, boundary: GameClock) -> (i64, i64) {
+        let reserved_unclassified: u64 = self.population.resident_pools()
+            .filter(|(resident_pool, _)| self.population.pool_in_scope(resident_pool, pool))
+            .map(|(resident_pool, _)| self.migration_reserved_at(resident_pool))
+            .sum();
+        self.population
+            .structure_for_inspection(Some(pool), boundary, false)
+            .and_then(|structure| {
+                structure.count_cohort_ages(18, 64, |cohort| {
+                    cohort.members
+                        .saturating_sub(self.service.cohort_serving(cohort.unit_id, cohort.id))
+                        .saturating_sub(self.migration_reserved_cohort(cohort.unit_id, Some(cohort.id)))
+                })
+            })
+            .map_or((0, 0), |coverage| {
+                (coverage.definitely_in_range as i64,
+                 coverage.age_unknown.saturating_sub(reserved_unclassified) as i64)
+            })
+    }
+
     pub fn industrial_plants(&self) -> impl Iterator<Item = (&IndustrialPlant, i64)> {
-        self.enterprise_opening.industry.iter().map(|(id, plant)| {
+        self.enterprise_opening.industry.iter().chain(self.enterprises.workshops.iter().map(|(id, w)| (id, &w.plant))).map(|(id, plant)| {
             let completed = self
                 .enterprises
                 .industry_batches
@@ -26,11 +46,27 @@ impl InitialWorld {
             .map(|(id, node)| (id.clone(), node.hours))
             .collect();
         let mut labor = BTreeMap::new();
+        // Reservations remain residents at the origin until arrival. They are
+        // absent from its workforce even when another pool supplies market hours.
+        for plant in self.enterprise_opening.industry.values()
+            .chain(self.enterprises.workshops.values().map(|workshop| &workshop.plant)) {
+            labor.entry(plant.labor_pool.as_str())
+                .or_insert_with(|| self.industrial_labor_supply(&plant.labor_pool, boundary));
+        }
         let batches = self
             .enterprises
             .industry_batches
             .get_or_insert_with(BTreeMap::new);
-        for (firm, plant) in &self.enterprise_opening.industry {
+        for (firm, plant) in self.enterprise_opening.industry.iter().chain(self.enterprises.workshops.iter().map(|(id, w)| (id, &w.plant))) {
+            let original = plant;
+            let prior = batches.get(firm).copied().unwrap_or(0);
+            let credit = self.finance.private_credit.sites.get_mut(&plant.organization());
+            if let Some(state) = credit.as_ref() {
+                if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
+                    | super::finance::private_credit::EnterpriseStatus::Acquired) { continue; }
+            }
+            let financed = credit.as_ref().map(|state| plant.financed(state, prior));
+            let plant = financed.as_ref().unwrap_or(plant);
             if self.enterprises.stopped.contains(firm)
                 || self
                     .administrative_state
@@ -56,23 +92,8 @@ impl InitialWorld {
             let remaining = hours
                 .get_mut(center.as_str())
                 .expect("registered industrial catchment");
-            let (adults, unclassified) = labor.entry(&plant.labor_pool).or_insert_with(|| {
-                self.population
-                    .structure_for_inspection(Some(&plant.labor_pool), boundary, false)
-                    .and_then(|structure| {
-                        structure.count_cohort_ages(18, 64, |cohort| {
-                            cohort.members.saturating_sub(
-                                self.service.cohort_serving(cohort.unit_id, cohort.id),
-                            )
-                        })
-                    })
-                    .map_or((0, 0), |coverage| {
-                        (
-                            coverage.definitely_in_range as i64,
-                            coverage.age_unknown as i64,
-                        )
-                    })
-            });
+            let (adults, unclassified) = labor.get_mut(plant.labor_pool.as_str())
+                .expect("registered industrial labor pool");
             let prior = batches.get(firm).copied().unwrap_or(0);
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
             let inputs = local.get_mut(&center).expect("industrial market");
@@ -93,6 +114,9 @@ impl InitialWorld {
                 .daily_capacity
                 .min((*adults + documented) / crew)
                 .min((*remaining / (8 * crew) as f64).floor() as i64);
+            if let Some(state) = credit.as_ref() {
+                capacity = capacity.min((plant.daily_capacity * i64::from(state.retained_workers_bp) / 10_000).max(1));
+            }
             let primary = extraction.then(|| {
                 let output = &crate::formal_population::workforce::production_recipe(&plant.recipe)
                     .unwrap()
@@ -123,7 +147,25 @@ impl InitialWorld {
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
             )?;
+            if let Some(state) = credit {
+                state.employed = completed * crew;
+                if completed > 0 { state.staffed_positions = state.employed; }
+                let mut prepaid_used = BTreeMap::new();
+                for (good, per_batch) in &original.inputs {
+                    let stock = state.prepaid_materials_milli.entry(good.clone()).or_default();
+                    let used = (completed * per_batch - original.remaining_material_milli(good, prior)).max(0).min(*stock);
+                    *stock -= used;
+                    if used > 0 { prepaid_used.insert(good.clone(), used); }
+                }
+                if completed > 0 {
+                    self.finance.private_credit.production.push(super::finance::private_credit::Production {
+                        day: boundary.current_day(), organization: original.organization(), batches: completed,
+                        prepaid_used, workers: completed * crew,
+                    });
+                }
+            }
             if completed > 0 {
+                self.enterprises.industry_staffed_positions.insert(firm.clone(), completed * crew);
                 if let Some((good, units)) = primary {
                     inputs.resources.extract(
                         good,
@@ -141,5 +183,133 @@ impl InitialWorld {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        formal_bootstrap::bulk_trade::tests::three_continent_bootstrap,
+        formal_enterprise::{EnterpriseOpening, Workshop},
+        formal_population::{CohortBirthYears, CohortDefinition, CohortId, CohortProvenance},
+    };
+    use std::sync::Arc;
+
+    fn shared_market_migration_excludes_factory_crew(known_age: Option<bool>, workshop: bool) {
+        let bootstrap = three_continent_bootstrap();
+        let mut world = bootstrap.create("german_empire").unwrap();
+        let source = world.residence_unit_at("place:washington").unwrap().to_owned();
+        let destination = world.residence_unit_at("place:new_york").unwrap().to_owned();
+        let center = world.stock_center("united_states_1900", "place:new_york");
+
+        // Pool A has exactly one anonymous worker. Pool B remains populated
+        // and supplies the shared market's hours while A's workers are travelling.
+        let cohorts: Vec<_> = world.population.cohorts_in(&source)
+            .map(|(id, _, members)| (id.clone(), members)).collect();
+        for (id, members) in cohorts {
+            world.population.record_cohort_deaths(&source, &id, members, 0).unwrap();
+        }
+        let unclassified = world.population.unclassified(&source).unwrap();
+        if unclassified > 0 {
+            world.population.record_anonymous_deaths(&source, unclassified, 0).unwrap();
+        }
+        let donor = world.population.resident_pools()
+            .find(|(pool, _)| *pool != source && *pool != destination
+                && world.population.unclassified(pool).is_some_and(|n| n >= 1))
+            .unwrap().0.to_owned();
+        world.population.transfer_unmanaged(&donor, &source, 1, 0, 0).unwrap();
+        let cohort = known_age.map(|known| {
+            let id = CohortId::new("fixture:industrial_labor", "one_worker").unwrap();
+            world.population.alloc_cohort(&source, id.clone(), CohortDefinition {
+                provenance: CohortProvenance::Fixture,
+                sex: None,
+                birth_years: known.then_some(CohortBirthYears { earliest: 1870, latest: 1870 }),
+            }, 1, 0).unwrap();
+            id
+        });
+        let book = world.administrative_market_book.as_mut().unwrap();
+        book.pool_markets.insert(source.clone(), center.clone());
+        book.pool_markets.insert(destination.clone(), center.clone());
+
+        let district = world.administrative_opening.places["place:new_york"];
+        let mut plant = if workshop {
+            IndustrialPlant::workshop_plant(1, "Migration labor fixture", "united_states_1900",
+                world.administrative_opening.region_id(district).unwrap(), district, &source, "oil_refinery").unwrap()
+        } else {
+            world.industrial_plants().find(|(plant, _)| plant.recipe == "oil_refinery").unwrap().0.clone()
+        };
+        plant.polity = "united_states_1900".into();
+        plant.district_id = district;
+        plant.labor_pool = source.clone();
+        plant.workers_per_batch = 1;
+        plant.daily_capacity = 1;
+        plant.crew_from_unclassified = 1;
+        let firm = plant.firm();
+        let market = world.macro_economy.local.get_mut(&center).unwrap();
+        market.producer_cash = 1_000_000_000.;
+        for good in plant.inputs.keys() {
+            let stock = market.goods.get_mut(good).unwrap();
+            stock.inventory = 1_000_000.;
+            stock.price_centimes = 1;
+        }
+        for good in plant.outputs.keys() {
+            let stock = market.goods.get_mut(good).unwrap();
+            stock.inventory = 0.;
+            stock.demanded = 1_000.;
+            stock.price_centimes = 10_000;
+        }
+        let mut opening = EnterpriseOpening::default();
+        if workshop {
+            world.ledger.open_firm(&firm, &plant.account(), 0).unwrap();
+            world.enterprises.workshops.insert(firm.clone(), Workshop {
+                action_id: 1, founder: world.player.clone(), place: "place:new_york".into(),
+                founded_minute: 0, capital: 0, plant,
+            });
+        } else {
+            opening.industry.insert(firm.clone(), plant);
+        }
+        world.enterprise_opening = Arc::new(opening);
+        world.enterprises.industry_batches = None;
+        world.enterprises.stopped.remove(&firm);
+
+        let mut inputs = world.local_economic_inputs(&BTreeMap::new());
+        assert!(inputs[&center].hours > 8.);
+        world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
+        assert_eq!(world.enterprises.industry_batches.as_ref().unwrap()[&firm], 1,
+            "the funded plant must complete one batch before departure");
+        if let Some(cohort) = cohort {
+            world.dispatch_cohort_migration(&source, &destination, &cohort, 1, 0).unwrap();
+        } else {
+            world.dispatch_background_migration(&source, &destination, 1, 0).unwrap();
+        }
+        world.clock.advance_minutes(1).unwrap();
+        assert!(world.background_migration(&source).unwrap().arrival_minute > 1);
+        let mut inputs = world.local_economic_inputs(&BTreeMap::new());
+        assert!(inputs[&center].hours > 8., "pool B still supplies the market");
+        assert_eq!(world.industrial_labor_supply(&source, world.clock()), (0, 0));
+        world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
+        assert_eq!(world.enterprises.industry_batches.as_ref().unwrap()[&firm], 1,
+            "zero additional batches: A cannot borrow B's hours to employ its departed crew");
+    }
+
+    #[test]
+    fn factory_excludes_migrating_adults_in_a_shared_market() {
+        shared_market_migration_excludes_factory_crew(Some(true), false);
+    }
+
+    #[test]
+    fn factory_excludes_migrating_unknown_age_cohorts_in_a_shared_market() {
+        shared_market_migration_excludes_factory_crew(Some(false), false);
+    }
+
+    #[test]
+    fn factory_excludes_migrating_unclassified_crew_in_a_shared_market() {
+        shared_market_migration_excludes_factory_crew(None, false);
+    }
+
+    #[test]
+    fn runtime_workshop_initializes_its_own_pool_and_excludes_migrating_workers() {
+        shared_market_migration_excludes_factory_crew(Some(true), true);
     }
 }

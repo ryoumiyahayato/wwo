@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io, path::PathBuf};
 mod material;
 mod industry;
+mod ventures;
+pub use ventures::{Workshop, EnterpriseEquity};
 pub use industry::IndustrialPlant;
 pub(crate) use material::MaterialOrder;
 
@@ -59,7 +61,14 @@ struct Retail {
 pub(crate) struct Enterprises {
     settled_day: i64,
     #[serde(default)]
+    pub(crate) workshops: BTreeMap<String, Workshop>,
+    #[serde(default)]
+    pub(crate) equity: BTreeMap<String, EnterpriseEquity>,
+    #[serde(default)]
     pub(crate) industry_batches: Option<BTreeMap<String, i64>>,
+    /// Last observed staffed positions, including production before credit enrollment.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) industry_staffed_positions: BTreeMap<String, i64>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub(crate) stopped: std::collections::BTreeSet<String>,
     sites: BTreeMap<String, SiteStock>,
@@ -163,9 +172,10 @@ impl Enterprises {
             ..Self::default() }
     }
 
-    pub(crate) fn validate(&self, opening: &EnterpriseOpening, day: i64) -> bool {
+    pub(crate) fn validate(&self, opening: &EnterpriseOpening, day: i64,
+        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> bool {
         self.settled_day == day
-            && self.valid_industry_batches(opening, day)
+            && self.valid_industry_batches(opening, day, credit)
             && self.valid_delivery_bounds(opening)
             && self.sites.len() == opening.sites().count()
             && opening.sites().all(|(firm, site)| {

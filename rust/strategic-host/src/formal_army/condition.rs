@@ -57,7 +57,11 @@ impl ArmyCondition {
 impl StrategicArmy {
     /// Both cohesion and morale affect the same formation's ability to fight.
     pub(in crate::formal_bootstrap) fn combat_readiness_bp(&self) -> u64 {
-        2_500 + (u64::from(self.condition.organization_bp) + u64::from(self.morale) * 100) * 3 / 8
+        let cohesion = 2_500 + (u64::from(self.condition.organization_bp) + u64::from(self.morale) * 100) * 3 / 8;
+        let equipment = u64::from(self.ordnance.equipment_bp);
+        let ammunition = u64::from(self.ordnance.ammunition_bp);
+        let maintenance = u64::from(self.ordnance.maintenance_bp);
+        cohesion * (1_000 + 9 * equipment.min(ammunition).min(maintenance) / 10) / 10_000
     }
 }
 
@@ -109,10 +113,12 @@ impl InitialWorld {
                 let recovered = accrue(state.wounded, rate, &mut state.recovery_credit);
                 state.wounded -= recovered;
                 army.strength += recovered;
+
                 if state.wounded == 0 {
                     state.recovery_credit = 0;
                 }
             }
+            army.resize_composition();
             return Ok(());
         }
 
@@ -180,6 +186,7 @@ impl InitialWorld {
         army.strength -= wounded;
         army.condition.wounded += wounded;
         army.condition.wound_credit = credit;
+        army.resize_composition();
         Ok(())
     }
 
@@ -188,6 +195,7 @@ impl InitialWorld {
             return Ok(());
         }
         let army = self.armies.units.get_mut(id).unwrap();
+        let initial_strength = army.strength;
         let target = ServiceTarget::Strategic(id.into());
         let cohorts: Vec<_> = self
             .service
@@ -213,6 +221,16 @@ impl InitialWorld {
         if deaths != 0 {
             return Err(invalid("army losses exceed assigned residents"));
         }
+        army.resize_composition();
+        let lost = initial_strength - army.strength;
+        for value in army.ordnance.equipment_milli.values_mut() {
+            *value = (i128::from(*value) * i128::from(army.strength) / i128::from(initial_strength.max(1))) as i64;
+        }
+        let country = self.armies.war.countries.entry(army.organization.clone()).or_default();
+        country.deaths = country.deaths.saturating_add(lost);
+        country.pending_deaths = country.pending_deaths.saturating_add(lost);
+        let district = self.armies.war.districts.entry(army.district).or_default();
+        district.pending_deaths = district.pending_deaths.saturating_add(lost);
         if army.strength == 0 {
             army.destination = None;
             army.morale = 0;

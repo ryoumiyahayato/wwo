@@ -1,0 +1,2576 @@
+{
+  "version": 45,
+  "inherits": 44,
+  "binding_basis": "Five existing capital hubs use the government roster residence_pool and the unchanged historical partition. No population estimates, cohort counts or coextensive-city claims are changed. Versions 1-44 remain immutable.",
+  "groups": [
+    {
+      "unit_id": "kingdom_of_denmark",
+      "name": "Denmark proper",
+      "date": "1900-01-01",
+      "population_value": 2422217,
+      "source_id": "dk_statistics_population_1905_table3",
+      "source_quality": "official_census",
+      "source_dates": [
+        "1890-02-01",
+        "1901-02-01"
+      ],
+      "source_observations": [
+        "danish:57",
+        "danish:58"
+      ],
+      "endpoint_values": [
+        2172380,
+        2449540
+      ],
+      "locator": "Tabel 3, p. 11, Hele Landet, 1890 and 1901",
+      "scope": "Population enumerated in the named domestic Danish census area. Denmark proper uses the post-1864 boundaries and excludes the dependencies.",
+      "method": "Linearly interpolate the two domestic census totals, elapsed fraction 1207/1339.",
+      "partition_source": "collections/danish/observations.jsonl",
+      "units": [
+        {
+          "unit_id": "dk1905_zealand",
+          "name": "Zealand",
+          "population_value": 947639,
+          "subdivision_of": "kingdom_of_denmark",
+          "source_id": "dk_statistics_population_1905_table3",
+          "source_unit_ids": [
+            "dk1905_zealand"
+          ],
+          "source_dates": [
+            "1890-02-01",
+            "1901-02-01"
+          ],
+          "source_observations": [
+            "danish:59",
+            "danish:60"
+          ],
+          "endpoint_values": [
+            834123,
+            960053
+          ],
+          "locator": "Tabel 3, p. 11, Sjælland, 1890-02-01",
+          "scope": "Population enumerated in the named domestic Danish census area. Denmark proper uses the post-1864 boundaries and excludes the dependencies.",
+          "method": "Linear daily interpolation, elapsed fraction 1207/1339. Integer people use largest remainders within Denmark proper.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [
+            "hub:kingdom_of_denmark:copenhagen"
+          ],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "dk1905_bornholm",
+          "name": "Bornholm",
+          "population_value": 40679,
+          "subdivision_of": "kingdom_of_denmark",
+          "source_id": "dk_statistics_population_1905_table3",
+          "source_unit_ids": [
+            "dk1905_bornholm"
+          ],
+          "source_dates": [
+            "1890-02-01",
+            "1901-02-01"
+          ],
+          "source_observations": [
+            "danish:61",
+            "danish:62"
+          ],
+          "endpoint_values": [
+            38761,
+            40889
+          ],
+          "locator": "Tabel 3, p. 11, Bornholm, 1890-02-01",
+          "scope": "Population enumerated in the named domestic Danish census area. Denmark proper uses the post-1864 boundaries and excludes the dependencies.",
+          "method": "Linear daily interpolation, elapsed fraction 1207/1339. Integer people use largest remainders within Denmark proper.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "dk1905_lolland_falster",
+          "name": "Lolland–Falster",
+          "population_value": 104580,
+          "subdivision_of": "kingdom_of_denmark",
+          "source_id": "dk_statistics_population_1905_table3",
+          "source_unit_ids": [
+            "dk1905_lolland_falster"
+          ],
+          "source_dates": [
+            "1890-02-01",
+            "1901-02-01"
+          ],
+          "source_observations": [
+            "danish:63",
+            "danish:64"
+          ],
+          "endpoint_values": [
+            100552,
+            105021
+          ],
+          "locator": "Tabel 3, p. 11, Lolland-Falster, 1890-02-01",
+          "scope": "Population enumerated in the named domestic Danish census area. Denmark proper uses the post-1864 boundaries and excludes the dependencies.",
+          "method": "Linear daily interpolation, elapsed fraction 1207/1339. Integer people use largest remainders within Denmark proper.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "dk1905_funen",
+          "name": "Funen",
+          "population_value": 277522,
+          "subdivision_of": "kingdom_of_denmark",
+          "source_id": "dk_statistics_population_1905_table3",
+          "source_unit_ids": [
+            "dk1905_funen"
+          ],
+          "source_dates": [
+            "1890-02-01",
+            "1901-02-01"
+          ],
+          "source_observations": [
+            "danish:65",
+            "danish:66"
+          ],
+          "endpoint_values": [
+            256824,
+            279785
+          ],
+          "locator": "Tabel 3, p. 11, Fyn, 1890-02-01",
+          "scope": "Population enumerated in the named domestic Danish census area. Denmark proper uses the post-1864 boundaries and excludes the dependencies.",
+          "method": "Linear daily interpolation, elapsed fraction 1207/1339. Integer people use largest remainders within Denmark proper.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "dk1905_jutland_southeast",
+          "name": "Southeastern Jutland",
+          "population_value": 425520,
+          "subdivision_of": "kingdom_of_denmark",
+          "source_id": "dk_statistics_population_1905_table3",
+          "source_unit_ids": [
+            "dk1905_jutland_southeast"
+          ],
+          "source_dates": [
+            "1890-02-01",
+            "1901-02-01"
+          ],
+          "source_observations": [
+            "danish:67",
+            "danish:68"
+          ],
+          "endpoint_values": [
+            379539,
+            430549
+          ],
+          "locator": "Tabel 3, p. 11, Det sydøstlige Jylland, 1890-02-01",
+          "scope": "Population enumerated in the named domestic Danish census area. Denmark proper uses the post-1864 boundaries and excludes the dependencies.",
+          "method": "Linear daily interpolation, elapsed fraction 1207/1339. Integer people use largest remainders within Denmark proper.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "dk1905_jutland_north",
+          "name": "Northern Jutland",
+          "population_value": 316036,
+          "subdivision_of": "kingdom_of_denmark",
+          "source_id": "dk_statistics_population_1905_table3",
+          "source_unit_ids": [
+            "dk1905_jutland_north"
+          ],
+          "source_dates": [
+            "1890-02-01",
+            "1901-02-01"
+          ],
+          "source_observations": [
+            "danish:69",
+            "danish:70"
+          ],
+          "endpoint_values": [
+            284558,
+            319479
+          ],
+          "locator": "Tabel 3, p. 11, Det nordlige Jylland, 1890-02-01",
+          "scope": "Population enumerated in the named domestic Danish census area. Denmark proper uses the post-1864 boundaries and excludes the dependencies.",
+          "method": "Linear daily interpolation, elapsed fraction 1207/1339. Integer people use largest remainders within Denmark proper.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "dk1905_jutland_southwest",
+          "name": "Southwestern Jutland",
+          "population_value": 310241,
+          "subdivision_of": "kingdom_of_denmark",
+          "source_id": "dk_statistics_population_1905_table3",
+          "source_unit_ids": [
+            "dk1905_jutland_southwest"
+          ],
+          "source_dates": [
+            "1890-02-01",
+            "1901-02-01"
+          ],
+          "source_observations": [
+            "danish:71",
+            "danish:72"
+          ],
+          "endpoint_values": [
+            278023,
+            313764
+          ],
+          "locator": "Tabel 3, p. 11, Det sydvestlige Jylland, 1890-02-01",
+          "scope": "Population enumerated in the named domestic Danish census area. Denmark proper uses the post-1864 boundaries and excludes the dependencies.",
+          "method": "Linear daily interpolation, elapsed fraction 1207/1339. Integer people use largest remainders within Denmark proper.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        }
+      ],
+      "population_lower": null,
+      "population_upper": null,
+      "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval."
+    },
+    {
+      "unit_id": "kingdom_of_portugal",
+      "date": "1900-01-01",
+      "population_value": 5388982,
+      "source_id": "pt_census_1900",
+      "source_observations": [
+        "portugal_census_1900:22",
+        "portugal_census_1900:44"
+      ],
+      "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121), kingdom total; Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+      "method": "Linearly interpolate the two official population-present census totals, elapsed fraction 1659/1826.",
+      "scope": "Population present of mainland Portugal, the Azores and Madeira. Excludes overseas possessions.",
+      "endpoint_dates": [
+        "1890-12-01",
+        "1900-12-01"
+      ],
+      "country_endpoint_values": [
+        5049729,
+        5423132
+      ],
+      "alternative_research_value": 5404156,
+      "research_unit_ids": [
+        "ft_portugal"
+      ],
+      "partition_source": "collections/portugal_census_1900/observations.jsonl",
+      "units": [
+        {
+          "unit_id": "pt1900_aveiro",
+          "name": "Aveiro",
+          "population_value": 301730,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_aveiro"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:1",
+            "portugal_census_1900:23"
+          ],
+          "endpoint_values": [
+            287437,
+            303169
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Aveiro district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_beja",
+          "name": "Beja",
+          "population_value": 163060,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_beja"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:2",
+            "portugal_census_1900:24"
+          ],
+          "endpoint_values": [
+            157571,
+            163612
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Beja district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_braga",
+          "name": "Braga",
+          "population_value": 355435,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_braga"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:3",
+            "portugal_census_1900:25"
+          ],
+          "endpoint_values": [
+            338308,
+            357159
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Braga district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_braganca",
+          "name": "Bragança",
+          "population_value": 184661,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_braganca"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:4",
+            "portugal_census_1900:26"
+          ],
+          "endpoint_values": [
+            179678,
+            185162
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Bragança district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_castelo_branco",
+          "name": "Castelo Branco",
+          "population_value": 215566,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_castelo_branco"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:5",
+            "portugal_census_1900:27"
+          ],
+          "endpoint_values": [
+            205211,
+            216608
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Castelo Branco district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_coimbra",
+          "name": "Coimbra",
+          "population_value": 330746,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_coimbra"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:6",
+            "portugal_census_1900:28"
+          ],
+          "endpoint_values": [
+            316624,
+            332168
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Coimbra district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_evora",
+          "name": "Évora",
+          "population_value": 127179,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_evora"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:7",
+            "portugal_census_1900:29"
+          ],
+          "endpoint_values": [
+            118408,
+            128062
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Évora district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_faro",
+          "name": "Faro",
+          "population_value": 252762,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_faro"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:8",
+            "portugal_census_1900:30"
+          ],
+          "endpoint_values": [
+            228635,
+            255191
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Faro district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_guarda",
+          "name": "Guarda",
+          "population_value": 260580,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_guarda"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:9",
+            "portugal_census_1900:31"
+          ],
+          "endpoint_values": [
+            250154,
+            261630
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Guarda district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_leiria",
+          "name": "Leiria",
+          "population_value": 236791,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_leiria"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:10",
+            "portugal_census_1900:32"
+          ],
+          "endpoint_values": [
+            217278,
+            238755
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Leiria district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_lisboa",
+          "name": "Lisboa",
+          "population_value": 700515,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_lisboa"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:11",
+            "portugal_census_1900:33"
+          ],
+          "endpoint_values": [
+            611168,
+            709509
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Lisboa district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [
+            "hub:kingdom_of_portugal:lisbon"
+          ],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_portalegre",
+          "name": "Portalegre",
+          "population_value": 123370,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_portalegre"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:12",
+            "portugal_census_1900:34"
+          ],
+          "endpoint_values": [
+            112834,
+            124431
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Portalegre district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_porto",
+          "name": "Porto",
+          "population_value": 593209,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_porto"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:13",
+            "portugal_census_1900:35"
+          ],
+          "endpoint_values": [
+            546262,
+            597935
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Porto district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_santarem",
+          "name": "Santarém",
+          "population_value": 280565,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_santarem"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:14",
+            "portugal_census_1900:36"
+          ],
+          "endpoint_values": [
+            254844,
+            283154
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Santarém district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_viana_do_castelo",
+          "name": "Viana do Castelo",
+          "population_value": 214544,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_viana_do_castelo"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:15",
+            "portugal_census_1900:37"
+          ],
+          "endpoint_values": [
+            207366,
+            215267
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Viana do Castelo district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_vila_real",
+          "name": "Vila Real",
+          "population_value": 241748,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_vila_real"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:16",
+            "portugal_census_1900:38"
+          ],
+          "endpoint_values": [
+            237302,
+            242196
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Vila Real district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_viseu",
+          "name": "Viseu",
+          "population_value": 401231,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_viseu"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:17",
+            "portugal_census_1900:39"
+          ],
+          "endpoint_values": [
+            391015,
+            402259
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Viseu district, Mainland.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_angra_do_heroismo",
+          "name": "Angra do Heroísmo",
+          "population_value": 73224,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_angra_do_heroismo"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:18",
+            "portugal_census_1900:40"
+          ],
+          "endpoint_values": [
+            72151,
+            73332
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Angra do Heroísmo district, Azores.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_horta",
+          "name": "Horta",
+          "population_value": 55549,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_horta"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:19",
+            "portugal_census_1900:41"
+          ],
+          "endpoint_values": [
+            58685,
+            55233
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Horta district, Azores.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_ponta_delgada",
+          "name": "Ponta Delgada",
+          "population_value": 127455,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_ponta_delgada"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:20",
+            "portugal_census_1900:42"
+          ],
+          "endpoint_values": [
+            124758,
+            127726
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Ponta Delgada district, Azores.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "pt1900_funchal",
+          "name": "Funchal",
+          "population_value": 149062,
+          "subdivision_of": "kingdom_of_portugal",
+          "source_id": "pt_census_1890",
+          "source_unit_ids": [
+            "pt1900_funchal"
+          ],
+          "source_dates": [
+            "1890-12-01",
+            "1900-12-01"
+          ],
+          "source_observations": [
+            "portugal_census_1900:21",
+            "portugal_census_1900:43"
+          ],
+          "endpoint_values": [
+            134040,
+            150574
+          ],
+          "locator": "Vol. I, Quadro I, printed p. 2 (combined PDF p. 121); Vol. I, Quadro I, printed p. 2 (combined PDF p. 12), kingdom total",
+          "scope": "Population present, Funchal district, Madeira.",
+          "method": "Linear daily interpolation, elapsed fraction 1659/1826. Integer people use largest remainders within Kingdom of Portugal.",
+          "uncertainty_kind": "Districts are paired by historical identity. Lower-level boundary transfers, enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        }
+      ],
+      "population_lower": null,
+      "population_upper": null,
+      "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval."
+    },
+    {
+      "unit_id": "kingdom_of_spain",
+      "date": "1900-01-01",
+      "source_id": "ft_world_v5",
+      "population_value": 18511807,
+      "method": "linear between nominal July 1 midyear values in thousands, multiply by 1000 then round once; elapsed fraction 184/365",
+      "locator": "Country series!FN103 and Country series!FN104; Appendix I, printed pp. 108",
+      "endpoint_dates": [
+        "1899-07-01",
+        "1900-07-01"
+      ],
+      "country_endpoint_values": [
+        18438911,
+        18583514
+      ],
+      "scope": "Spain including Canary and Balearic Islands (Appendix I note 129). Overseas possessions excluded.",
+      "research_unit_ids": [
+        "ft_spain"
+      ],
+      "population_lower": 18280408,
+      "population_upper": 18743205,
+      "uncertainty_kind": "linear interpolation of endpoint sensitivity envelopes; between-date deviation is unquantified",
+      "units": [
+        {
+          "unit_id": "es_census_1900_province_01",
+          "name": "Álava",
+          "population_value": 96213,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_01"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:2",
+            "spain_census_1900:52"
+          ],
+          "endpoint_values": [
+            94635,
+            96385
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 1; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_02",
+          "name": "Albacete",
+          "population_value": 237269,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_02"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:3",
+            "spain_census_1900:53"
+          ],
+          "endpoint_values": [
+            233005,
+            237877
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 2; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_03",
+          "name": "Alicante",
+          "population_value": 467478,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_03"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:4",
+            "spain_census_1900:54"
+          ],
+          "endpoint_values": [
+            456122,
+            470149
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 3; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_04",
+          "name": "Almería",
+          "population_value": 355798,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_04"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:5",
+            "spain_census_1900:55"
+          ],
+          "endpoint_values": [
+            344781,
+            359013
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 4; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_05",
+          "name": "Ávila",
+          "population_value": 200393,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_05"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:6",
+            "spain_census_1900:56"
+          ],
+          "endpoint_values": [
+            197694,
+            200457
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 5; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_06",
+          "name": "Badajoz",
+          "population_value": 515384,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_06"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:7",
+            "spain_census_1900:57"
+          ],
+          "endpoint_values": [
+            499012,
+            520246
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 6; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_07",
+          "name": "Baleares",
+          "population_value": 311325,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_07"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:8",
+            "spain_census_1900:58"
+          ],
+          "endpoint_values": [
+            306683,
+            311649
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 7; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_08",
+          "name": "Barcelona",
+          "population_value": 1052534,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_08"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:9",
+            "spain_census_1900:59"
+          ],
+          "endpoint_values": [
+            1035011,
+            1054541
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 8; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_09",
+          "name": "Burgos",
+          "population_value": 340670,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_09"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:10",
+            "spain_census_1900:60"
+          ],
+          "endpoint_values": [
+            340001,
+            338828
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 9; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_10",
+          "name": "Cáceres",
+          "population_value": 361131,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_10"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:11",
+            "spain_census_1900:61"
+          ],
+          "endpoint_values": [
+            354426,
+            362164
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 10; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_11",
+          "name": "Cádiz",
+          "population_value": 435243,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_11"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:12",
+            "spain_census_1900:62"
+          ],
+          "endpoint_values": [
+            421335,
+            439390
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 11; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_12",
+          "name": "Canarias",
+          "population_value": 352061,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_12"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:13",
+            "spain_census_1900:63"
+          ],
+          "endpoint_values": [
+            334488,
+            358564
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 12; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_13",
+          "name": "Castellón",
+          "population_value": 309945,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_13"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:14",
+            "spain_census_1900:64"
+          ],
+          "endpoint_values": [
+            304199,
+            310828
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 13; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_14",
+          "name": "Ciudad Real",
+          "population_value": 317482,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_14"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:15",
+            "spain_census_1900:65"
+          ],
+          "endpoint_values": [
+            305183,
+            321580
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 14; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_15",
+          "name": "Córdoba",
+          "population_value": 453728,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_15"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:16",
+            "spain_census_1900:66"
+          ],
+          "endpoint_values": [
+            443632,
+            455859
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 15; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_16",
+          "name": "Coruña",
+          "population_value": 649419,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_16"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:17",
+            "spain_census_1900:67"
+          ],
+          "endpoint_values": [
+            632785,
+            653556
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 16; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_17",
+          "name": "Cuenca",
+          "population_value": 248070,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_17"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:18",
+            "spain_census_1900:68"
+          ],
+          "endpoint_values": [
+            241625,
+            249696
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 17; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_18",
+          "name": "Gerona",
+          "population_value": 300497,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_18"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:19",
+            "spain_census_1900:69"
+          ],
+          "endpoint_values": [
+            299074,
+            299287
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 18; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_19",
+          "name": "Granada",
+          "population_value": 490077,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_19"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:20",
+            "spain_census_1900:70"
+          ],
+          "endpoint_values": [
+            479010,
+            492460
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 19; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_20",
+          "name": "Guadalajara",
+          "population_value": 200766,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_20"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:21",
+            "spain_census_1900:71"
+          ],
+          "endpoint_values": [
+            199358,
+            200186
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 20; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_21",
+          "name": "Guipúzcoa",
+          "population_value": 195349,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_21"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:22",
+            "spain_census_1900:72"
+          ],
+          "endpoint_values": [
+            191839,
+            195850
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 21; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_22",
+          "name": "Huelva",
+          "population_value": 260004,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_22"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:23",
+            "spain_census_1900:73"
+          ],
+          "endpoint_values": [
+            254911,
+            260880
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 22; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_23",
+          "name": "Huesca",
+          "population_value": 243983,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_23"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:24",
+            "spain_census_1900:74"
+          ],
+          "endpoint_values": [
+            239081,
+            244867
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 23; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_24",
+          "name": "Jaén",
+          "population_value": 473724,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_24"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:25",
+            "spain_census_1900:75"
+          ],
+          "endpoint_values": [
+            466112,
+            474490
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 24; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_25",
+          "name": "León",
+          "population_value": 387368,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_25"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:26",
+            "spain_census_1900:76"
+          ],
+          "endpoint_values": [
+            384983,
+            386083
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 25; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_26",
+          "name": "Lérida",
+          "population_value": 275966,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_26"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:27",
+            "spain_census_1900:77"
+          ],
+          "endpoint_values": [
+            275191,
+            274590
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 26; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_27",
+          "name": "Logroño",
+          "population_value": 189229,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_27"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:28",
+            "spain_census_1900:78"
+          ],
+          "endpoint_values": [
+            186509,
+            189376
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 27; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_28",
+          "name": "Lugo",
+          "population_value": 465286,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_28"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:29",
+            "spain_census_1900:79"
+          ],
+          "endpoint_values": [
+            459119,
+            465386
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 28; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_29",
+          "name": "Madrid",
+          "population_value": 765828,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_29"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:30",
+            "spain_census_1900:80"
+          ],
+          "endpoint_values": [
+            737522,
+            775034
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 29; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [
+            "hub:kingdom_of_spain:madrid"
+          ],
+          "date": "1900-01-01",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_30",
+          "name": "Málaga",
+          "population_value": 505247,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_30"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:31",
+            "spain_census_1900:81"
+          ],
+          "endpoint_values": [
+            485229,
+            511989
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 30; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_31",
+          "name": "Murcia",
+          "population_value": 566044,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_31"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:32",
+            "spain_census_1900:82"
+          ],
+          "endpoint_values": [
+            534802,
+            577987
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 31; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_32",
+          "name": "Navarra",
+          "population_value": 307472,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_32"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:33",
+            "spain_census_1900:83"
+          ],
+          "endpoint_values": [
+            303136,
+            307669
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 32; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_33",
+          "name": "Orense",
+          "population_value": 405012,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_33"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:34",
+            "spain_census_1900:84"
+          ],
+          "endpoint_values": [
+            401227,
+            404311
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 33; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_34",
+          "name": "Oviedo",
+          "population_value": 624971,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_34"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:35",
+            "spain_census_1900:85"
+          ],
+          "endpoint_values": [
+            612747,
+            627069
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 34; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_35",
+          "name": "Palencia",
+          "population_value": 193716,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_35"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:36",
+            "spain_census_1900:86"
+          ],
+          "endpoint_values": [
+            193729,
+            192473
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 35; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_36",
+          "name": "Pontevedra",
+          "population_value": 456234,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_36"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:37",
+            "spain_census_1900:87"
+          ],
+          "endpoint_values": [
+            448322,
+            457262
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 36; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_37",
+          "name": "Salamanca",
+          "population_value": 320889,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_37"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:38",
+            "spain_census_1900:88"
+          ],
+          "endpoint_values": [
+            317025,
+            320765
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 37; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_38",
+          "name": "Santander",
+          "population_value": 273182,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_38"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:39",
+            "spain_census_1900:89"
+          ],
+          "endpoint_values": [
+            264013,
+            276003
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 38; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_39",
+          "name": "Segovia",
+          "population_value": 158877,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_39"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:40",
+            "spain_census_1900:90"
+          ],
+          "endpoint_values": [
+            156104,
+            159243
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 39; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_40",
+          "name": "Sevilla",
+          "population_value": 555139,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_40"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:41",
+            "spain_census_1900:91"
+          ],
+          "endpoint_values": [
+            547787,
+            555256
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 40; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_41",
+          "name": "Soria",
+          "population_value": 150243,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_41"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:42",
+            "spain_census_1900:92"
+          ],
+          "endpoint_values": [
+            147876,
+            150462
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 41; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_42",
+          "name": "Tarragona",
+          "population_value": 338765,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_42"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:43",
+            "spain_census_1900:93"
+          ],
+          "endpoint_values": [
+            336031,
+            337964
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 42; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_43",
+          "name": "Teruel",
+          "population_value": 245067,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_43"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:44",
+            "spain_census_1900:94"
+          ],
+          "endpoint_values": [
+            240048,
+            246001
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 43; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_44",
+          "name": "Toledo",
+          "population_value": 376237,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_44"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:45",
+            "spain_census_1900:95"
+          ],
+          "endpoint_values": [
+            370254,
+            376814
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 44; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_45",
+          "name": "Valencia",
+          "population_value": 799843,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_45"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:46",
+            "spain_census_1900:96"
+          ],
+          "endpoint_values": [
+            776107,
+            806556
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 45; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_46",
+          "name": "Valladolid",
+          "population_value": 279390,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_46"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:47",
+            "spain_census_1900:97"
+          ],
+          "endpoint_values": [
+            277474,
+            278561
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 46; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_47",
+          "name": "Vizcaya",
+          "population_value": 305784,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_47"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:48",
+            "spain_census_1900:98"
+          ],
+          "endpoint_values": [
+            290665,
+            311361
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 47; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_48",
+          "name": "Zamora",
+          "population_value": 276651,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_48"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:49",
+            "spain_census_1900:99"
+          ],
+          "endpoint_values": [
+            275324,
+            275545
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 48; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "es_census_1900_province_49",
+          "name": "Zaragoza",
+          "population_value": 420824,
+          "subdivision_of": "kingdom_of_spain",
+          "source_id": "es_census_1897_provincial_population",
+          "source_unit_ids": [
+            "es_census_1900_province_49"
+          ],
+          "source_dates": [
+            "1897-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "spain_census_1900:50",
+            "spain_census_1900:100"
+          ],
+          "endpoint_values": [
+            413384,
+            421843
+          ],
+          "locator": "Vol. I, pp. XX–XXI, 49; 1900 census, Vol. I, p. 323",
+          "scope": "Population present. Peninsula, Canary and Balearic Islands. Ceuta is removed from Cádiz.",
+          "method": "Linear daily interpolation, elapsed fraction 731/1095. Normalize interpolated regional shares to the independent national opening control. Integer people use largest remainders within Kingdom of Spain.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval.",
+          "place_ids": [],
+          "date": "1900-01-01",
+          "statistical_parent": "es_1900_civil_status_scope",
+          "population_lower": null,
+          "population_upper": null
+        }
+      ],
+      "statistical_aggregates": [
+        {
+          "unit_id": "es_1900_civil_status_scope",
+          "name": "Spain (remaining census civil status scope)",
+          "population_value": 12557539,
+          "date": "1900-01-01",
+          "source_id": "es_census_1900_age_marital",
+          "locator": "Vol. III, pp. 64–65, 292–293 and 296–297",
+          "method": "Sum of the provinces outside the independently assigned provincial civil status tables.",
+          "scope": "Mainland and adjacent islands, excluding the nine provinces independently assigned civil status.",
+          "uncertainty_kind": "Provincial change within the census interval and the rescaling to the national opening estimate have no quantified regional error interval."
+        }
+      ]
+    },
+    {
+      "unit_id": "republic_of_colombia_1900",
+      "date": "1900-01-01",
+      "source_id": "ft_world_v5",
+      "population_value": 4124729,
+      "method": "linear between nominal July 1 midyear values in thousands, multiply by 1000 then round once; elapsed fraction 184/365",
+      "locator": "Country series!BH103 and Country series!BH104; Appendix I, printed pp. 57 / Country series!CC103 and Country series!CC104; Appendix I, printed pp. 61",
+      "endpoint_dates": [
+        "1899-07-01",
+        "1900-07-01"
+      ],
+      "country_endpoint_values": [
+        4101073,
+        4148000
+      ],
+      "scope": "The Federico–Tena Colombian series excludes Panama. The opening uses it as the Colombian portion of the 1900 republic; the estimates do not identify disputed border districts or islands. / Panama as part of the 1900 Colombian Republic. No separate population is added for a Panamanian republic or Canal Zone. The CELADE estimate gives no separate western frontier or island counts.",
+      "research_unit_ids": [
+        "ft_colombia",
+        "ft_panama"
+      ],
+      "population_lower": 3760054,
+      "population_upper": 4489405,
+      "uncertainty_kind": "linear interpolation of endpoint sensitivity envelopes; between-date deviation is unquantified",
+      "units": [
+        {
+          "unit_id": "ft_colombia",
+          "name": "Colombia",
+          "population_value": 3803231,
+          "population_lower": 3470447,
+          "population_upper": 4136015,
+          "endpoint_values": [
+            3781101,
+            3825000
+          ],
+          "scope": "The Federico–Tena Colombian series excludes Panama. The opening uses it as the Colombian portion of the 1900 republic; the estimates do not identify disputed border districts or islands.",
+          "locator": "Country series!BH103 and Country series!BH104; Appendix I, printed pp. 57",
+          "source_quality": "C",
+          "place_ids": [
+            "hub:republic_of_colombia_1900:bogota"
+          ]
+        },
+        {
+          "unit_id": "ft_panama",
+          "name": "Panama",
+          "population_value": 321498,
+          "population_lower": 289607,
+          "population_upper": 353390,
+          "endpoint_values": [
+            319972,
+            323000
+          ],
+          "scope": "Panama as part of the 1900 Colombian Republic. No separate population is added for a Panamanian republic or Canal Zone. The CELADE estimate gives no separate western frontier or island counts.",
+          "locator": "Country series!CC103 and Country series!CC104; Appendix I, printed pp. 61",
+          "source_quality": "D"
+        }
+      ]
+    },
+    {
+      "unit_id": "sultanate_of_zanzibar",
+      "date": "1900-01-01",
+      "population_value": 200000,
+      "source_id": "zanzibar_statesmans_year_book_1899",
+      "source_quality": "historical_estimate_transcription",
+      "source_observations": [
+        "zanzibar_population:1"
+      ],
+      "source_dates": [
+        "1899"
+      ],
+      "locator": "Printed p. 197, Area, Population, Religion.",
+      "partition_source": "collections/zanzibar_population/observations.jsonl",
+      "method": "Use the two island estimates published in 1899 as the opening proxy. Their reference date and estimation method are not stated.",
+      "scope": "Published estimates are 150,000 for Unguja and 50,000 for Pemba. The report does not specify the reference date or how foreign residents were treated. The foreign population and Zanzibar town figures in the accompanying text are not added. The scope excludes Mafia and all mainland coastal leases. Tumbatu belongs to Unguja administratively and is not a separate WWO polygon.",
+      "uncertainty_kind": "No statistical interval. Later census and earlier estimates have different dates.",
+      "alternative_estimates": [
+        {
+          "source_id": "zanzibar_1910_colonial_statistics",
+          "date": "1910-08-19",
+          "population_value": 197199,
+          "locator": "Printed p. 807, Table 1, census rows for Zanzibar Island and Pemba Island.",
+          "record_id": "zanzibar_population:2",
+          "definition": "The return reports 114,069 for Unguja and 83,130 for Pemba. Zanzibar town is included within the islands. Contemporary sources describe the first enumeration as approximate. The census cannot establish the 1900 distribution."
+        },
+        {
+          "source_id": "zanzibar_mathews_1895_via_ingrams",
+          "date": "1895-02",
+          "population_value": 208700,
+          "locator": "Ingrams, printed p. 27; Cave's 1901 dispatch quoting Mathews's February 1895 estimate.",
+          "record_id": "zanzibar_population:3",
+          "definition": "Sultanate population estimated around 208,700, including a separately estimated enslaved population. Date precision is month. The quoted dispatch gives no island allocation or counting method."
+        }
+      ],
+      "units": [
+        {
+          "unit_id": "zanzibar_unguja",
+          "name": "Unguja",
+          "population_value": 150000,
+          "source_id": "zanzibar_statesmans_year_book_1899",
+          "source_unit_ids": [
+            "zanzibar_protectorate"
+          ],
+          "source_dates": [
+            "1899"
+          ],
+          "source_observations": [
+            "zanzibar_population:1"
+          ],
+          "locator": "Printed p. 197, Area, Population, Religion.",
+          "method": "Use the two island estimates published in 1899 as the opening proxy. Their reference date and estimation method are not stated.",
+          "scope": "Unguja and its administratively dependent islets.",
+          "uncertainty_kind": "Reference date, foreign-resident treatment and estimation error are unquantified.",
+          "place_ids": [
+            "hub:sultanate_of_zanzibar:zanzibar_city"
+          ],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "zanzibar_pemba",
+          "name": "Pemba",
+          "population_value": 50000,
+          "source_id": "zanzibar_statesmans_year_book_1899",
+          "source_unit_ids": [
+            "zanzibar_protectorate"
+          ],
+          "source_dates": [
+            "1899"
+          ],
+          "source_observations": [
+            "zanzibar_population:1"
+          ],
+          "locator": "Printed p. 197, Area, Population, Religion.",
+          "method": "Use the two island estimates published in 1899 as the opening proxy. Their reference date and estimation method are not stated.",
+          "scope": "Pemba and its administratively dependent islets.",
+          "uncertainty_kind": "Reference date, foreign-resident treatment and estimation error are unquantified.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        }
+      ],
+      "population_lower": null,
+      "population_upper": null
+    }
+  ]
+}

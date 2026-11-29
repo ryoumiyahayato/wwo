@@ -183,6 +183,15 @@ fn directional_blockade_and_embargo_reprice_and_stop_imports() {
     restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Blockade, false);
     let blocked = price(&w, BERLIN);
     assert!(blocked > base, "{blocked} <= {base}");
+    // The same active-policy quote reaches the retail boundary. Supply a small
+    // spot lot only for this query, then restore the depleted-import fixture.
+    let unit = w.market_unit_at(BERLIN).unwrap().to_owned();
+    let center = w.stock_center(&unit, BERLIN);
+    let stock = w.macro_economy.local[&center].goods[SUGAR].inventory;
+    w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(SUGAR).unwrap().inventory = 1.;
+    let retail = w.retail_quote_at(&unit, &center, SUGAR, 1000).unwrap();
+    assert_eq!((retail.unit_centimes, retail.amount_centimes), (blocked, blocked));
+    w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(SUGAR).unwrap().inventory = stock;
     let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
     assert_eq!(price(&restored, BERLIN), blocked);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
@@ -326,6 +335,15 @@ fn autonomous_cycle_shutdown_famine_and_reopening() {
         .unwrap();
     let ids = [BERLIN, TOKYO, NEW_YORK].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
     let income = ids.each_ref().map(|id| w.macro_economy.local[id].income);
+    // Poor households can switch to flour, pulses or other cheaper calories.
+    // Check every registered staple, retaining the shortage and above-base price conditions.
+    let catalogue: Value = serde_json::from_str(include_str!("../../../../../data/alpha/commodity_market_1900.json")).unwrap();
+    let staples: Vec<_> = catalogue["commodities"].as_array().unwrap().iter()
+        .filter_map(|row| {
+            let id = row["commodity_id"].as_str().unwrap();
+            ["bread", "flour", "rice", "wheat", "rye", "maize", "potatoes", "pulses", "vegetable_oil"]
+                .contains(&id).then(|| (id, row["base_price_centimes"].as_i64().unwrap()))
+        }).collect();
     let districts: Vec<_> = w
         .administrative_market_book()
         .unwrap()
@@ -345,16 +363,9 @@ fn autonomous_cycle_shutdown_famine_and_reopening() {
         for (i, center) in ids.iter().enumerate() {
             let n = &w.macro_economy.local[center];
             assert_eq!(n.worked_hours, 0., "{center}");
-            let basket = ["bread", "rice", "potatoes"];
             shortages[i] |= n.income < income[i]
-                && basket.iter().any(|&g| {
-                    n.goods[g].unmet > 0.
-                        && n.goods[g].price_centimes
-                            > match g {
-                                "bread" => 265,
-                                "rice" => 135,
-                                _ => 60,
-                            }
+                && staples.iter().any(|&(g, base_price)| {
+                    n.goods[g].unmet > 0. && n.goods[g].price_centimes > base_price
                 });
             if day % 7 == 0 {
                 let book = w.administrative_market_book().unwrap();

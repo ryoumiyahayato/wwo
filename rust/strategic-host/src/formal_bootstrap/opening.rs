@@ -386,6 +386,8 @@ impl WorldBootstrap {
             finance: Default::default(),
             diplomacy: super::organization_diplomacy::Diplomacy::opening(&self.organization_directory)?,
             historical_events: super::events::EventBook::open()?,
+            character_actions: Default::default(),
+            runtime_organizations: BTreeMap::new(),
             activity: OrganizationActivity::default(),
             counters: CounterBook::default(),
             sources: Arc::clone(sources),
@@ -505,7 +507,7 @@ fn opening_sites(
         .filter(|id| id.starts_with("place:"))
         .filter_map(|id| network.routing_node(id).filter(|node| *node != id))
         .filter(|node| !default_owners.contains_key(node)).collect();
-    for id in ids.into_iter().filter(|id| !aliases.contains(id)) {
+    for id in ids.into_iter().filter(|id| !aliases.contains(id) && sources.is_residential_place(network, id)) {
         let Some(owner) = default_owners.get(id).copied()
             .or_else(|| sources.dated_place_jurisdiction(id))
             .filter(|owner| sources.polities.contains_key(*owner))

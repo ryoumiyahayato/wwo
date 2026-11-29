@@ -492,6 +492,8 @@ impl InitialWorld {
             && (self.army_contact_between(&order.issuer, &order.counterparty)
                 || self.land_battle_record().and_then(|b| b.active_parties()).is_some_and(|(a, b, ..)|
                     sorted(a, b) == sorted(&order.issuer, &order.counterparty)));
+        let demobilize = matches!(order.decision, DiplomaticAction::MakePeace { .. } | DiplomaticAction::MakePeaceWithReparations { .. });
+        let parties = [order.issuer.clone(), order.counterparty.clone()];
         self.finance.record_peace(&order, minute);
         let trade_changed = matches!(order.decision,
             DiplomaticAction::Conclude { treaty: TreatyKind::Embargo | TreatyKind::Blockade, .. }
@@ -502,6 +504,7 @@ impl InitialWorld {
             self.refresh_administrative_markets();
         }
         if disengage { self.finish_land_battle(); }
+        if demobilize { self.demobilize_after_peace(&parties)?; }
         Ok(())
     }
 
@@ -792,12 +795,13 @@ mod tests {
         end_haiti_trade(&mut world);
         let gov = "organization:gov_haiti_1900";
         assert_eq!(world.appointed_government(), Some(gov));
-        assert_eq!(world.character_for_player().name, "玛丽·约瑟夫");
+        assert_eq!(world.player().id, "person:historical_tiresias_simon_sam");
+        assert_eq!(world.character_for_player().name, "蒂雷西亚·西蒙·桑");
         assert!(world.organization_members(gov).iter().any(|member| member.person == world.player().id));
         assert!(!world.player_event("tokyo_exhibition_catalogue"));
         assert!(world.balance().is_some());
         assert!(world.organizations().any(|org| org.id == gov));
-        assert!(world.player_alive() && world.character_for_player().social.positions.unwrap().iter().any(|s|s.contains("政务代表")));
+        assert!(world.player_alive() && world.character_for_player().social.positions.unwrap().iter().any(|s|s.contains("总统")));
         assert!(world.player_directs(gov) && !world.player_directs(USA));
         let eligible: Vec<_> = world.technologies().keys()
             .filter(|id| world.research_available(gov, id)).take(2).cloned().collect();

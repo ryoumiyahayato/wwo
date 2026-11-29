@@ -2,6 +2,27 @@ use super::*;
 use crate::map_release;
 
 #[test]
+fn historical_source_year_preserves_numeric_dates_and_descriptive_provenance() {
+    for (json, expected) in [
+        (r#"{"year":1900}"#, Some(1900)),
+        (r#"{"year":"1905"}"#, Some(1905)),
+        (r#"{"year":"retrospective; events 1796, 1878, 1964"}"#, None),
+        (r#"{"year":null}"#, None),
+        (r#"{}"#, None),
+    ] {
+        let source: HistoricalAdminSourceMetadata = serde_json::from_str(json).unwrap();
+        assert_eq!(source.year, expected);
+    }
+    for invalid in [r#"{"year":-1}"#, r#"{"year":70000}"#, r#"{"year":{}}"#] {
+        assert!(serde_json::from_str::<HistoricalAdminSourceMetadata>(invalid).is_err());
+    }
+    let directory: HistoricalAdminDirectory = serde_json::from_str(include_str!(
+        "../../../../data/world_map/historical/france_administrative_identity_1900.json"
+    )).unwrap();
+    assert!(directory.sources.iter().any(|s| s.access_metadata.year.is_some()));
+}
+
+#[test]
 fn historical_map_display_and_pick() {
     let data = std::env::var_os("WWO_DATA_DIR")
         .map(PathBuf::from)

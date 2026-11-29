@@ -1317,7 +1317,7 @@ mod tests {
         let maritime: Vec<Maritime> =
             records(table.maritime_field_order, table.maritime_rows).unwrap();
         let river: Vec<River> = records(table.river_field_order, table.river_rows).unwrap();
-        assert_eq!((domestic.len(), maritime.len(), river.len()), (50, 30, 13));
+        assert_eq!((domestic.len(), maritime.len(), river.len()), (50, 58, 13));
         for row in domestic {
             assert_eq!(
                 net.domestic_statistics(&row.entity_id).unwrap().waterway_km,
@@ -1371,7 +1371,7 @@ mod tests {
             result
         }
         let groups = [
-            (MapIdentityKind::Place, 175),
+            (MapIdentityKind::Place, 180),
             (MapIdentityKind::Reference, 6),
             (MapIdentityKind::Polity, 148),
             (MapIdentityKind::DisplayPolity, 15),
@@ -1402,7 +1402,7 @@ mod tests {
             .map(|u| format!("market:legacy_aggregate:{u}"))
             .collect();
         assert_eq!(counts(&net, markets.iter().map(String::as_str)), c);
-        assert_eq!(c.iter().sum::<usize>(), 50);
+        assert_eq!(c.iter().sum::<usize>(), 61);
         let opening = sources.historical_population.as_ref().unwrap();
         let leaf_counts = counts(&net, opening.partition_identities().map(|(id, _, _)| id));
         let root_counts = counts(&net, opening.standalone_ids());
@@ -1454,12 +1454,12 @@ mod tests {
         }
         for (id, leaf) in [
             ("water:mexican_republic:veracruz", "mx_veracruz"),
-            ("place:st_louis", "us_state_missouri"),
-            ("landing:united_states_1900:st_louis", "us_state_missouri"),
+            ("place:st_louis", "us_city_missouri_st_louis"),
+            ("landing:united_states_1900:st_louis", "us_city_missouri_st_louis"),
         ] {
             assert_eq!(opening.unit_at(id), Some(leaf), "{id}");
         }
-        assert_eq!(net.population_at("place:port_new_york"), Some(dest));
+        assert_eq!(net.population_at("place:port_new_york"), Some("us_city_new_york_new_york"));
         let formal: Vec<_> = sources
             .polities()
             .values()
@@ -1521,7 +1521,7 @@ mod tests {
         let mut net = super::super::map_data::load_world_network(world.sources(), 0).unwrap();
         let areas = &net.catalogue.areas;
         for (unit, area) in areas {
-            let stats = &net.catalogue.domestic[unit];
+            let stats = net.catalogue.domestic.get(unit);
             let mut access = Vec::new();
             let mut port = Vec::new();
             for s in net.segments() {
@@ -1529,6 +1529,12 @@ mod tests {
                 if s.mode == TransportMode::PortTransfer && (s.to.starts_with("water:") || s.prototype_only)
                     && net.unit_at(&s.from) == Some(unit.as_str()) { port.push(s.profile.capacity_units); }
             }
+            let Some(stats) = stats else {
+                // Population-only additions have no measured domestic transport
+                // allocation. Verify absence rather than inventing capacity.
+                assert!(access.is_empty() && port.is_empty(), "{unit}: unregistered domestic capacity");
+                continue;
+            };
             let land = match stats.network_class.as_str() {
                 "continental_dense" => 120, "national_dense" => 90, "developing_trunk" => 60, _ => 24,
             };

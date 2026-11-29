@@ -1,0 +1,2001 @@
+{
+  "schema_version": 1,
+  "snapshot_date": "1900-01-01",
+  "metadata": {
+    "basis": "historically_informed_gameplay_prior_not_polling",
+    "scope": "Exactly the 53 independent_state records active on 1900-01-01 in political_units_1900.json; this is the repository roster, not a new adjudication of historical sovereignty. Includes its Bulgaria, Zanzibar and Congo Free State classifications. Dependencies and belligerent_state are excluded. No independent Oceania entry exists in this roster.",
+    "interpretation": "Relative initial receptivity to five gameplay currents across society, not party vote shares, ethnicity, universal personal beliefs, ruling-party power or a census. Ideologies overlap in history; a fixed 10000-bps composition is a modeling simplification. One bps = 0.01 percentage point. All values are author estimates in coarse 100-bps steps, not measurements inferred from sources.",
+    "uncertainty": "Country and district rationales describe qualitative context, not evidence for exact percentages. Registry-only and broad regional sources imply low confidence. National baselines are independently calibrated fallback priors, not population-weighted means reconstructed from selected overrides.",
+    "date_cutoff": "1900-01-01. Excludes later 1900 events, the 1905 Russian Revolution, 1906 Iranian constitution, 1907 Bhutan monarchy, 1910 Mexican Revolution and 1930s Japanese militarism. Russian serfdom was abolished in 1861.",
+    "district_scope": "Exact registered ID lookup only; no inheritance, spatial interpolation or guessed IDs. UK historic counties, German provinces (not absent Berlin/Ruhr subdistricts), Russian provinces, Qing provincial references and Japanese prefectural reference areas retain their source granularity. The Qing Jiangsu/Guangdong rows are province-wide estimates influenced by treaty ports, not separate port or concession statistics.",
+    "query_rules": "Exact same-polity district override wins; absent or unconfigured district falls back to the requested polity baseline; an override belonging to another polity returns that requested polity baseline. Unknown polity returns no result. state: polity prefix is accepted at the Rust query boundary. Equal maxima use conservative, liberal, nationalist, socialist, militarist order.",
+    "ideology_definitions": {
+      "conservative": "保守：传统王权、地主、宗教与既有建制",
+      "liberal": "自由：立宪、议会、民权与自由贸易；各国具体立场不同",
+      "nationalist": "民族：独立、统一、自主与排外／反殖民；也概括前民族国家的地方自主抵抗，不假定统一民族党",
+      "socialist": "社会主义：社会主义、工团、革命左翼的相对接受度；不等于所有工会成员",
+      "militarist": "军国：军政威权、强军和扩张思想的权重；不等于军人比例或现代法西斯主义"
+    },
+    "policy_reference_path": "data/vnext/politics/state_politics_1900.json",
+    "policy_reference_scale": {
+      "minimum": -100,
+      "maximum": 100,
+      "note": "Signed policy positions, never bps or probabilities. Copy the five existing reference-force values verbatim. They are compatibility examples, not universal ideology laws; conservative trade remains +45 just as in the source."
+    },
+    "policy_axis_semantics": {
+      "trade": "Positive: trade openness; negative: protection (source protection policy position -55).",
+      "tax": "Preserve source signed fiscal alignment: balanced-budget policy -20, labor reference -40, conservative +35. The catalogue does not define a universal tax-rate axis; do not reinterpret these as marginal tax rates or reverse the signs.",
+      "labor": "Positive: labor and wage protection/relief; negative: weaker labor intervention.",
+      "social_spending": "Positive: more social relief spending; negative: less.",
+      "public_order": "Positive: stronger public-order enforcement; negative: less coercive order emphasis."
+    },
+    "policy_reference_mapping": {
+      "conservative": {
+        "reference_force_kind": "conservative",
+        "policy_preferences": {
+          "trade": 45,
+          "tax": 35,
+          "labor": -45,
+          "social_spending": -20,
+          "public_order": 65
+        }
+      },
+      "liberal": {
+        "reference_force_kind": "liberal",
+        "policy_preferences": {
+          "trade": 40,
+          "tax": -20,
+          "labor": 20,
+          "social_spending": 55,
+          "public_order": 10
+        }
+      },
+      "nationalist": {
+        "reference_force_kind": "regional",
+        "policy_preferences": {
+          "trade": 20,
+          "tax": 0,
+          "labor": 10,
+          "social_spending": 30,
+          "public_order": 20
+        }
+      },
+      "socialist": {
+        "reference_force_kind": "labor",
+        "policy_preferences": {
+          "trade": -10,
+          "tax": -40,
+          "labor": 80,
+          "social_spending": 85,
+          "public_order": -20
+        }
+      },
+      "militarist": {
+        "reference_force_kind": "military",
+        "policy_preferences": {
+          "trade": 0,
+          "tax": 20,
+          "labor": -15,
+          "social_spending": -25,
+          "public_order": 80
+        }
+      }
+    },
+    "policy_mapping_note": "Nationalist uses the regional reference solely for five-axis compatibility; it is not interchangeable with liberal, anti-colonial or expansionist movements. The source also has military_mobilization; it is deliberately outside this five-axis mapping. This metadata does not execute policy or AI changes.",
+    "global_mean_method": "Unweighted arithmetic mean of the 53 polity_defaults, excluding district_overrides to avoid double-counting; not a global population estimate.",
+    "sources": {
+      "de_dhm": {
+        "title": "Deutsches Historisches Museum: Kaiserreich / Arbeiterbewegung",
+        "url": "https://www.dhm.de/lemo/kapitel/kaiserreich/innenpolitik/arbeiterbewegung",
+        "scope": "German industrial labour and imperial political tensions before 1900; not survey percentages."
+      },
+      "uk_labour": {
+        "title": "People’s History Museum: First minutes of the Labour Representation Committee",
+        "url": "https://phm.org.uk/collection/first-labour-government/",
+        "scope": "Pre-existing TUC, ILP, SDF and Fabian movement. LRC founded after the snapshot; not treated as already founded."
+      },
+      "uk_ireland": {
+        "title": "UK Parliament: Two home rule Bills",
+        "url": "https://www.parliament.uk/about/living-heritage/evolutionofparliament/legislativescrutiny/parliamentandireland/overview/two-home-rule-bills/",
+        "scope": "Home Rule controversies of 1886 and 1893, not the later independence settlement."
+      },
+      "fr_dreyfus": {
+        "title": "Assemblée nationale: L’affaire Dreyfus 1894–1906",
+        "url": "https://www.assemblee-nationale.fr/dyn/histoire-et-patrimoine/troisieme-republique/l-affaire-dreyfus",
+        "scope": "Republican, nationalist and military tensions through 1899; regional weights remain estimates."
+      },
+      "ru_loc": {
+        "title": "Library of Congress: Soviet Union, a country study — historical setting before 1917",
+        "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/so/sovietunioncount00zick/sovietunioncount00zick.pdf",
+        "scope": "Rural majority and industrial concentration in Moscow, St Petersburg, Poland and Baltic areas; no 1905/1917 outcome projected backwards."
+      },
+      "qing_columbia": {
+        "title": "Columbia University: From Reform to Revolution, 1842 to 1911",
+        "url": "https://afe.easia.columbia.edu/special/china_1750_reform.htm",
+        "scope": "Self-strengthening, 1895 defeat and failed 1898 reform; not post-Boxer New Policies or the 1911 revolution."
+      },
+      "jp_ndl": {
+        "title": "National Diet Library: Evolution of the Meiji State",
+        "url": "https://www.ndl.go.jp/modern/e/cha2/index.html",
+        "scope": "1889 constitution, 1890 Diet, 1894–95 war and 1898 party cabinet. Not 1930s mass militarism or Seiyukai founded later in 1900."
+      },
+      "us_loc": {
+        "title": "Library of Congress: Work in the Late 19th Century",
+        "url": "https://www.loc.gov/classroom-materials/united-states-history-primary-source-timeline/rise-of-industrial-america-1876-1900/work-in-late-19th-century/",
+        "scope": "Industrial workforce and unions; union membership is not equated with socialist adherence."
+      },
+      "latin_sep": {
+        "title": "Stanford Encyclopedia of Philosophy: Liberalism in Latin America",
+        "url": "https://plato.stanford.edu/entries/liberalism-latin-america/",
+        "scope": "Distinct liberal traditions and conservative opponents; numerical and local allocations are design estimates."
+      },
+      "latin_cambridge": {
+        "title": "Cambridge History of Latin America: Political and social ideas, 1870–1930",
+        "url": "https://www.cambridge.org/core/books/abs/cambridge-history-of-latin-america/political-and-social-ideas-in-latin-america-18701930/88E17B123D9528E662845A71FB5E227E",
+        "scope": "Export-era liberalism and social currents; only pre-1900 context is used."
+      },
+      "europe_text": {
+        "title": "BCcampus: Political Ideologies and Movements",
+        "url": "https://pressbooks.bccampus.ca/europesince1600revised/chapter/chapter-10-the-politics-of-the-nineteenth-century/",
+        "scope": "Nineteenth-century conservatism, liberalism, nationalism and socialism; country-specific weights are estimates."
+      },
+      "habsburg": {
+        "title": "Habsburger.net: Party of the masses",
+        "url": "https://ww1.habsburger.net/en/chapters/party-masses",
+        "scope": "Hainfeld unification in 1888/89; later suffrage gains are excluded."
+      },
+      "iranica": {
+        "title": "Encyclopaedia Iranica: Constitutional Revolution, intellectual background",
+        "url": "https://www.iranicaonline.org/articles/constitutional-revolution-i/",
+        "scope": "1891–92 Tobacco Protest and pre-revolution intellectual currents, not the 1906 parliament."
+      },
+      "ethiopia_loc": {
+        "title": "Library of Congress: Ethiopia, a country study",
+        "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/et/ethiopiacountrys00ofca_0/ethiopiacountrys00ofca_0.pdf",
+        "scope": "Menelik and the 1896 victory at Adwa; proportions are not ethnic or religious statistics."
+      },
+      "africa_crs": {
+        "title": "Congressional Research Service: Africa Backgrounder",
+        "url": "https://www.everycrsreport.com/reports/RL30029.html",
+        "scope": "Colonial expansion and indigenous resistance, used as broad background only."
+      },
+      "registry": {
+        "title": "WWO dated political and administrative catalogues",
+        "url": "https://github.com/ryoumiyahayato/wwo/tree/main/data/world_map/historical",
+        "scope": "Authoritative IDs, sovereignty roster and administrative granularity, not measured political beliefs. Less documented countries are low-confidence design priors."
+      }
+    }
+  },
+  "polity_defaults": [
+    {
+      "polity_id": "united_states_1900",
+      "name_zh": "美利坚合众国",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 3600,
+        "nationalist": 1700,
+        "socialist": 1100,
+        "militarist": 800
+      },
+      "rationale": "共和宪制与商业自由传统占优；工运存在但不能将全部工会视为社会主义。",
+      "source_ids": [
+        "us_loc"
+      ]
+    },
+    {
+      "polity_id": "haiti_1900",
+      "name_zh": "海地共和国",
+      "bps": {
+        "conservative": 3800,
+        "liberal": 1800,
+        "nationalist": 2400,
+        "socialist": 200,
+        "militarist": 1800
+      },
+      "rationale": "地方精英、农村传统和军事政治并存，独立认同强。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "dominican_republic_1900",
+      "name_zh": "多米尼加共和国",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 2200,
+        "nationalist": 2200,
+        "socialist": 200,
+        "militarist": 2400
+      },
+      "rationale": "1899年政局变化后的地方派系和军事竞争。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "mexican_republic",
+      "name_zh": "墨西哥合众国",
+      "bps": {
+        "conservative": 3400,
+        "liberal": 2700,
+        "nationalist": 1500,
+        "socialist": 600,
+        "militarist": 1800
+      },
+      "rationale": "波菲里奥时期秩序、自由经济精英与地方传统并存，未预置1910年革命。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "guatemala_1900",
+      "name_zh": "危地马拉共和国",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 3000,
+        "nationalist": 1300,
+        "socialist": 200,
+        "militarist": 2500
+      },
+      "rationale": "咖啡出口自由派政权与强制统治并存。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "honduras_1900",
+      "name_zh": "洪都拉斯共和国",
+      "bps": {
+        "conservative": 3400,
+        "liberal": 2700,
+        "nationalist": 1500,
+        "socialist": 200,
+        "militarist": 2200
+      },
+      "rationale": "保守地方网络、自由派改革与军事竞争交织。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "el_salvador_1900",
+      "name_zh": "萨尔瓦多共和国",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 3400,
+        "nationalist": 1400,
+        "socialist": 300,
+        "militarist": 1700
+      },
+      "rationale": "咖啡地主精英与自由派制度并存，工人政治尚小。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "nicaragua_1900",
+      "name_zh": "尼加拉瓜共和国",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 3400,
+        "nationalist": 1500,
+        "socialist": 300,
+        "militarist": 2000
+      },
+      "rationale": "塞拉亚自由派改革与威权军政并行。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "costa_rica_1900",
+      "name_zh": "哥斯达黎加共和国",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 4300,
+        "nationalist": 1400,
+        "socialist": 500,
+        "militarist": 800
+      },
+      "rationale": "咖啡共和国的文官与自由制度较强。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "republic_of_colombia_1900",
+      "name_zh": "哥伦比亚共和国",
+      "bps": {
+        "conservative": 4200,
+        "liberal": 2500,
+        "nationalist": 1400,
+        "socialist": 300,
+        "militarist": 1600
+      },
+      "rationale": "千日战争已经开始，保守党与自由党分裂鲜明。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "venezuela_1900",
+      "name_zh": "委内瑞拉合众国",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 2400,
+        "nationalist": 1800,
+        "socialist": 300,
+        "militarist": 2700
+      },
+      "rationale": "1899年卡斯特罗夺权，军事地方主义强。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "ecuador_1900",
+      "name_zh": "厄瓜多尔共和国",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 3500,
+        "nationalist": 1600,
+        "socialist": 300,
+        "militarist": 1400
+      },
+      "rationale": "1895年自由革命与教会保守力量竞争。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "peru_1900",
+      "name_zh": "秘鲁共和国",
+      "bps": {
+        "conservative": 4000,
+        "liberal": 2900,
+        "nationalist": 1500,
+        "socialist": 400,
+        "militarist": 1200
+      },
+      "rationale": "寡头共和国与文官精英占优，地方传统仍强。",
+      "source_ids": [
+        "latin_cambridge"
+      ]
+    },
+    {
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西合众国",
+      "bps": {
+        "conservative": 3600,
+        "liberal": 3300,
+        "nationalist": 1300,
+        "socialist": 800,
+        "militarist": 1000
+      },
+      "rationale": "第一共和国的州寡头与出口自由主义，城市工运萌芽。",
+      "source_ids": [
+        "latin_cambridge"
+      ]
+    },
+    {
+      "polity_id": "bolivia_1900",
+      "name_zh": "玻利维亚共和国",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 3400,
+        "nationalist": 1700,
+        "socialist": 300,
+        "militarist": 1400
+      },
+      "rationale": "1899年联邦战争后自由派上升，传统社会结构延续。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "paraguay_1900",
+      "name_zh": "巴拉圭共和国",
+      "bps": {
+        "conservative": 3800,
+        "liberal": 2300,
+        "nationalist": 1800,
+        "socialist": 200,
+        "militarist": 1900
+      },
+      "rationale": "红党建制、战后民族记忆与军政网络。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "chile_1900",
+      "name_zh": "智利共和国",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 3700,
+        "nationalist": 1500,
+        "socialist": 1000,
+        "militarist": 800
+      },
+      "rationale": "议会寡头制与矿业工人组织形成张力。",
+      "source_ids": [
+        "latin_cambridge"
+      ]
+    },
+    {
+      "polity_id": "argentina_1900",
+      "name_zh": "阿根廷共和国",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 3900,
+        "nationalist": 1300,
+        "socialist": 1400,
+        "militarist": 600
+      },
+      "rationale": "出口自由派精英与移民城市社会主义、无政府工运并存。",
+      "source_ids": [
+        "latin_cambridge"
+      ]
+    },
+    {
+      "polity_id": "uruguay_1900",
+      "name_zh": "乌拉圭东岸共和国",
+      "bps": {
+        "conservative": 2900,
+        "liberal": 3800,
+        "nationalist": 1600,
+        "socialist": 1000,
+        "militarist": 700
+      },
+      "rationale": "红白两党竞争与城市劳动组织，未预置后来的巴特列改革。",
+      "source_ids": [
+        "latin_cambridge"
+      ]
+    },
+    {
+      "polity_id": "british_isles_1900",
+      "name_zh": "大不列颠及爱尔兰联合王国",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 3400,
+        "nationalist": 1500,
+        "socialist": 1200,
+        "militarist": 700
+      },
+      "rationale": "保守与自由议会传统、工业工运、爱尔兰自治诉求并存。",
+      "source_ids": [
+        "uk_labour",
+        "uk_ireland"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_netherlands",
+      "name_zh": "尼德兰王国",
+      "bps": {
+        "conservative": 3900,
+        "liberal": 3300,
+        "nationalist": 1200,
+        "socialist": 1100,
+        "militarist": 500
+      },
+      "rationale": "宗教建制与自由议会传统并存，工人组织成长。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_belgium",
+      "name_zh": "比利时王国",
+      "bps": {
+        "conservative": 3500,
+        "liberal": 2900,
+        "nationalist": 1000,
+        "socialist": 2200,
+        "militarist": 400
+      },
+      "rationale": "天主教建制与工业区社会主义形成强烈分化。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "grand_duchy_of_luxembourg",
+      "name_zh": "卢森堡大公国",
+      "bps": {
+        "conservative": 4300,
+        "liberal": 2800,
+        "nationalist": 1200,
+        "socialist": 1200,
+        "militarist": 500
+      },
+      "rationale": "天主教乡村与钢铁工人、自由精英并存。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "country_fra",
+      "name_zh": "法兰西第三共和国",
+      "bps": {
+        "conservative": 2500,
+        "liberal": 3400,
+        "nationalist": 1800,
+        "socialist": 1700,
+        "militarist": 600
+      },
+      "rationale": "第三共和国自由共和派、工人左翼与民族保守阵营竞争。",
+      "source_ids": [
+        "fr_dreyfus"
+      ]
+    },
+    {
+      "polity_id": "swiss_confederation",
+      "name_zh": "瑞士联邦",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 4000,
+        "nationalist": 1400,
+        "socialist": 1500,
+        "militarist": 300
+      },
+      "rationale": "联邦自由制度、地方保守传统与工业工运并存。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_spain",
+      "name_zh": "西班牙王国",
+      "bps": {
+        "conservative": 3800,
+        "liberal": 2300,
+        "nationalist": 1700,
+        "socialist": 1600,
+        "militarist": 600
+      },
+      "rationale": "复辟王朝建制、1898年危机及地区民族和工人运动。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_portugal",
+      "name_zh": "葡萄牙王国",
+      "bps": {
+        "conservative": 3800,
+        "liberal": 2800,
+        "nationalist": 1700,
+        "socialist": 1000,
+        "militarist": 700
+      },
+      "rationale": "君主立宪轮政与共和反对派、有限工运竞争。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "german_empire",
+      "name_zh": "德意志帝国",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 1900,
+        "nationalist": 1600,
+        "socialist": 1700,
+        "militarist": 1600
+      },
+      "rationale": "君主地主建制和军事制度强，社会民主工运亦已成形。",
+      "source_ids": [
+        "de_dhm"
+      ]
+    },
+    {
+      "polity_id": "austria_hungary",
+      "name_zh": "奥匈帝国",
+      "bps": {
+        "conservative": 2900,
+        "liberal": 2000,
+        "nationalist": 2900,
+        "socialist": 1400,
+        "militarist": 800
+      },
+      "rationale": "多民族自治诉求、王朝保守建制与工业社会主义竞争。",
+      "source_ids": [
+        "habsburg"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_italy",
+      "name_zh": "意大利王国",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 2700,
+        "nationalist": 1800,
+        "socialist": 1600,
+        "militarist": 700
+      },
+      "rationale": "自由君主制、天主教农村、北部工运与统一民族认同。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_serbia",
+      "name_zh": "塞尔维亚王国",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 2100,
+        "nationalist": 3100,
+        "socialist": 500,
+        "militarist": 1300
+      },
+      "rationale": "农业社会、王朝派系与民族统一诉求。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "principality_of_montenegro",
+      "name_zh": "黑山公国",
+      "bps": {
+        "conservative": 3800,
+        "liberal": 1000,
+        "nationalist": 3400,
+        "socialist": 100,
+        "militarist": 1700
+      },
+      "rationale": "宗族君主建制与独立战争传统。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_greece",
+      "name_zh": "希腊王国",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 2700,
+        "nationalist": 3200,
+        "socialist": 400,
+        "militarist": 900
+      },
+      "rationale": "立宪派系与民族领土诉求，1897年战败仍有影响。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "principality_of_bulgaria",
+      "name_zh": "保加利亚公国",
+      "bps": {
+        "conservative": 2700,
+        "liberal": 2400,
+        "nationalist": 3300,
+        "socialist": 700,
+        "militarist": 900
+      },
+      "rationale": "民族建国与地区统一诉求，按仓库主权分类收录。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_romania",
+      "name_zh": "罗马尼亚王国",
+      "bps": {
+        "conservative": 3400,
+        "liberal": 2600,
+        "nationalist": 2500,
+        "socialist": 600,
+        "militarist": 900
+      },
+      "rationale": "地主宪政建制与民族国家整合，农民社会为主。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "russian_empire",
+      "name_zh": "俄罗斯帝国",
+      "bps": {
+        "conservative": 4500,
+        "liberal": 1000,
+        "nationalist": 1800,
+        "socialist": 1200,
+        "militarist": 1500
+      },
+      "rationale": "专制地主建制和农村村社为主；1861年已废农奴制，工人和边疆异质。",
+      "source_ids": [
+        "ru_loc"
+      ]
+    },
+    {
+      "polity_id": "sweden_norway_union",
+      "name_zh": "瑞典—挪威联合王国",
+      "bps": {
+        "conservative": 3100,
+        "liberal": 2800,
+        "nationalist": 2500,
+        "socialist": 1200,
+        "militarist": 400
+      },
+      "rationale": "王室与议会竞争，挪威自治民族诉求上升但尚未1905年解体。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_denmark",
+      "name_zh": "丹麦王国",
+      "bps": {
+        "conservative": 3400,
+        "liberal": 3200,
+        "nationalist": 1200,
+        "socialist": 1800,
+        "militarist": 400
+      },
+      "rationale": "保守政府、自由农民与社会民主工运竞争，未预置1901年转折。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "republic_of_liberia",
+      "name_zh": "利比里亚共和国",
+      "bps": {
+        "conservative": 4100,
+        "liberal": 2200,
+        "nationalist": 2500,
+        "socialist": 200,
+        "militarist": 1000
+      },
+      "rationale": "定居者共和国建制与本地社会自治并存，分类为低置信度倾向估计。",
+      "source_ids": [
+        "africa_crs"
+      ]
+    },
+    {
+      "polity_id": "congo_free_state",
+      "name_zh": "刚果自由邦",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 500,
+        "nationalist": 4500,
+        "socialist": 200,
+        "militarist": 1800
+      },
+      "rationale": "殖民强制统治下的本地抵抗归入民族自主维度，不表示统一民族党或民众支持殖民军。",
+      "source_ids": [
+        "africa_crs"
+      ]
+    },
+    {
+      "polity_id": "sultanate_of_zanzibar",
+      "name_zh": "桑给巴尔苏丹国",
+      "bps": {
+        "conservative": 5000,
+        "liberal": 1200,
+        "nationalist": 2600,
+        "socialist": 100,
+        "militarist": 1100
+      },
+      "rationale": "苏丹与地方宗教传统及受保护国处境；沿用仓库主权分类，不否认英国保护关系。",
+      "source_ids": [
+        "africa_crs"
+      ]
+    },
+    {
+      "polity_id": "ethiopian_empire",
+      "name_zh": "埃塞俄比亚帝国",
+      "bps": {
+        "conservative": 4200,
+        "liberal": 800,
+        "nationalist": 3500,
+        "socialist": 100,
+        "militarist": 1400
+      },
+      "rationale": "帝国传统与阿杜瓦胜利后的独立防卫认同，非现代政党支持率。",
+      "source_ids": [
+        "ethiopia_loc"
+      ]
+    },
+    {
+      "polity_id": "moroccan_sultanate",
+      "name_zh": "摩洛哥苏丹国",
+      "bps": {
+        "conservative": 5700,
+        "liberal": 700,
+        "nationalist": 2600,
+        "socialist": 100,
+        "militarist": 900
+      },
+      "rationale": "苏丹宗教权威、地方传统与外部压力下的自主诉求。",
+      "source_ids": [
+        "africa_crs"
+      ]
+    },
+    {
+      "polity_id": "persia_qajar",
+      "name_zh": "卡扎尔波斯",
+      "bps": {
+        "conservative": 5200,
+        "liberal": 1500,
+        "nationalist": 2400,
+        "socialist": 200,
+        "militarist": 700
+      },
+      "rationale": "卡扎尔王权与宗教建制、烟草抗议后的改革和自主诉求。",
+      "source_ids": [
+        "iranica"
+      ]
+    },
+    {
+      "polity_id": "ottoman_empire",
+      "name_zh": "奥斯曼帝国",
+      "bps": {
+        "conservative": 4200,
+        "liberal": 1200,
+        "nationalist": 2900,
+        "socialist": 500,
+        "militarist": 1200
+      },
+      "rationale": "哈米德专制、宗教建制与多民族自治及立宪反对派。",
+      "source_ids": [
+        "europe_text"
+      ]
+    },
+    {
+      "polity_id": "sultanate_of_muscat_oman",
+      "name_zh": "马斯喀特和阿曼苏丹国",
+      "bps": {
+        "conservative": 6000,
+        "liberal": 800,
+        "nationalist": 2000,
+        "socialist": 100,
+        "militarist": 1100
+      },
+      "rationale": "苏丹、内陆宗教和地方权威并存；低置信度传统与自主倾向估计。",
+      "source_ids": [
+        "registry"
+      ]
+    },
+    {
+      "polity_id": "emirate_of_afghanistan",
+      "name_zh": "阿富汗酋长国",
+      "bps": {
+        "conservative": 6000,
+        "liberal": 400,
+        "nationalist": 2200,
+        "socialist": 100,
+        "militarist": 1300
+      },
+      "rationale": "阿布杜尔拉赫曼的王权集中、地方传统与抗外来控制诉求。",
+      "source_ids": [
+        "registry"
+      ]
+    },
+    {
+      "polity_id": "qing_empire",
+      "name_zh": "大清帝国",
+      "bps": {
+        "conservative": 4900,
+        "liberal": 1200,
+        "nationalist": 2800,
+        "socialist": 100,
+        "militarist": 1000
+      },
+      "rationale": "帝制乡绅建制、戊戌改革余波与反外来压迫并存；不提前赋予成熟社会主义组织。",
+      "source_ids": [
+        "qing_columbia"
+      ]
+    },
+    {
+      "polity_id": "korean_empire",
+      "name_zh": "大韩帝国",
+      "bps": {
+        "conservative": 4500,
+        "liberal": 1500,
+        "nationalist": 3000,
+        "socialist": 100,
+        "militarist": 900
+      },
+      "rationale": "大韩帝国传统、自主独立与1890年代改革压力并存。",
+      "source_ids": [
+        "registry"
+      ]
+    },
+    {
+      "polity_id": "empire_of_japan",
+      "name_zh": "大日本帝国",
+      "bps": {
+        "conservative": 3500,
+        "liberal": 1900,
+        "nationalist": 2100,
+        "socialist": 400,
+        "militarist": 2100
+      },
+      "rationale": "明治天皇制与军政寡头较强，保留民权议会和早期工运，非1930年代分布。",
+      "source_ids": [
+        "jp_ndl"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_bhutan",
+      "name_zh": "不丹王国",
+      "bps": {
+        "conservative": 7600,
+        "liberal": 200,
+        "nationalist": 1500,
+        "socialist": 0,
+        "militarist": 700
+      },
+      "rationale": "1900年政教与地方领主传统；沿用仓库ID，不把1907年王朝提前建立。",
+      "source_ids": [
+        "registry"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_nepal",
+      "name_zh": "尼泊尔王国",
+      "bps": {
+        "conservative": 6900,
+        "liberal": 300,
+        "nationalist": 1600,
+        "socialist": 0,
+        "militarist": 1200
+      },
+      "rationale": "拉纳家族军政贵族与传统秩序，现代工人思潮极弱。",
+      "source_ids": [
+        "registry"
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_siam",
+      "name_zh": "暹罗王国",
+      "bps": {
+        "conservative": 6000,
+        "liberal": 1300,
+        "nationalist": 2000,
+        "socialist": 100,
+        "militarist": 600
+      },
+      "rationale": "朱拉隆功王权改革与保持独立的诉求；低置信度估计。",
+      "source_ids": [
+        "registry"
+      ]
+    }
+  ],
+  "district_overrides": [
+    {
+      "polity_id": "british_isles_1900",
+      "district_id": "administrative_region:gb_historic_middlesex",
+      "name_zh": "米德尔塞克斯（伦敦周边历史郡）",
+      "bps": {
+        "conservative": 2400,
+        "liberal": 4200,
+        "nationalist": 1200,
+        "socialist": 1700,
+        "militarist": 500
+      },
+      "rationale": "商业与议会中心影响；不是伦敦行政郡或工人街区统计。",
+      "source_ids": [
+        "uk_labour",
+        "uk_ireland"
+      ]
+    },
+    {
+      "polity_id": "british_isles_1900",
+      "district_id": "administrative_region:gb_historic_lancashire",
+      "name_zh": "兰开夏历史郡",
+      "bps": {
+        "conservative": 2400,
+        "liberal": 3400,
+        "nationalist": 1100,
+        "socialist": 2600,
+        "militarist": 500
+      },
+      "rationale": "棉纺工业、自由贸易与工会组织并存。",
+      "source_ids": [
+        "uk_labour",
+        "uk_ireland"
+      ]
+    },
+    {
+      "polity_id": "british_isles_1900",
+      "district_id": "administrative_region:gb_historic_glamorgan",
+      "name_zh": "格拉摩根历史郡",
+      "bps": {
+        "conservative": 2000,
+        "liberal": 2900,
+        "nationalist": 1400,
+        "socialist": 3200,
+        "militarist": 500
+      },
+      "rationale": "南威尔士矿区与非国教自由传统。",
+      "source_ids": [
+        "uk_labour",
+        "uk_ireland"
+      ]
+    },
+    {
+      "polity_id": "british_isles_1900",
+      "district_id": "administrative_region:gb_historic_lanarkshire",
+      "name_zh": "拉纳克历史郡",
+      "bps": {
+        "conservative": 2500,
+        "liberal": 2900,
+        "nationalist": 1200,
+        "socialist": 2900,
+        "militarist": 500
+      },
+      "rationale": "克莱德工业带与工人组织；全郡平均估计。",
+      "source_ids": [
+        "uk_labour",
+        "uk_ireland"
+      ]
+    },
+    {
+      "polity_id": "british_isles_1900",
+      "district_id": "administrative_region:gb_historic_kent",
+      "name_zh": "肯特历史郡",
+      "bps": {
+        "conservative": 4400,
+        "liberal": 3000,
+        "nationalist": 1300,
+        "socialist": 600,
+        "militarist": 700
+      },
+      "rationale": "英格兰东南农业与建制传统。",
+      "source_ids": [
+        "uk_labour",
+        "uk_ireland"
+      ]
+    },
+    {
+      "polity_id": "british_isles_1900",
+      "district_id": "administrative_region:uk_constituent_ireland",
+      "name_zh": "爱尔兰组成地域",
+      "bps": {
+        "conservative": 2200,
+        "liberal": 1500,
+        "nationalist": 5200,
+        "socialist": 600,
+        "militarist": 500
+      },
+      "rationale": "自治与土地问题突出，包含内部宗教和联合派差异。",
+      "source_ids": [
+        "uk_labour",
+        "uk_ireland"
+      ]
+    },
+    {
+      "polity_id": "british_isles_1900",
+      "district_id": "administrative_region:ireland_census_antrim",
+      "name_zh": "安特里姆郡",
+      "bps": {
+        "conservative": 3800,
+        "liberal": 2200,
+        "nationalist": 2200,
+        "socialist": 1000,
+        "militarist": 800
+      },
+      "rationale": "贝尔法斯特工业、联合主义与民族自治对立；不代表全爱尔兰。",
+      "source_ids": [
+        "uk_labour",
+        "uk_ireland"
+      ]
+    },
+    {
+      "polity_id": "british_isles_1900",
+      "district_id": "administrative_region:gb_historic_yorkshire",
+      "name_zh": "约克郡历史参考区",
+      "bps": {
+        "conservative": 2700,
+        "liberal": 3200,
+        "nationalist": 1100,
+        "socialist": 2500,
+        "militarist": 500
+      },
+      "rationale": "工业城镇提高工运权重，农业地区稀释。",
+      "source_ids": [
+        "uk_labour",
+        "uk_ireland"
+      ]
+    },
+    {
+      "polity_id": "country_fra",
+      "district_id": "administrative_region:france_seine",
+      "name_zh": "塞纳省（含巴黎）",
+      "bps": {
+        "conservative": 1500,
+        "liberal": 3500,
+        "nationalist": 1800,
+        "socialist": 2700,
+        "militarist": 500
+      },
+      "rationale": "首都共和激进派、工人左翼与民族主义竞争。",
+      "source_ids": [
+        "fr_dreyfus"
+      ]
+    },
+    {
+      "polity_id": "country_fra",
+      "district_id": "administrative_region:france_nord",
+      "name_zh": "北部省",
+      "bps": {
+        "conservative": 2300,
+        "liberal": 2800,
+        "nationalist": 1300,
+        "socialist": 3100,
+        "militarist": 500
+      },
+      "rationale": "纺织矿业与社会主义组织，保留天主教建制。",
+      "source_ids": [
+        "fr_dreyfus"
+      ]
+    },
+    {
+      "polity_id": "country_fra",
+      "district_id": "administrative_region:france_pas_de_calais",
+      "name_zh": "加来海峡省",
+      "bps": {
+        "conservative": 2500,
+        "liberal": 2600,
+        "nationalist": 1400,
+        "socialist": 3000,
+        "militarist": 500
+      },
+      "rationale": "煤矿工运与乡村传统并存。",
+      "source_ids": [
+        "fr_dreyfus"
+      ]
+    },
+    {
+      "polity_id": "country_fra",
+      "district_id": "administrative_region:france_vendee",
+      "name_zh": "旺代省",
+      "bps": {
+        "conservative": 5500,
+        "liberal": 2100,
+        "nationalist": 1400,
+        "socialist": 600,
+        "militarist": 400
+      },
+      "rationale": "天主教与王党农村传统较强。",
+      "source_ids": [
+        "fr_dreyfus"
+      ]
+    },
+    {
+      "polity_id": "country_fra",
+      "district_id": "administrative_region:france_finistere",
+      "name_zh": "菲尼斯泰尔省",
+      "bps": {
+        "conservative": 4600,
+        "liberal": 2400,
+        "nationalist": 1500,
+        "socialist": 1000,
+        "militarist": 500
+      },
+      "rationale": "布列塔尼传统与港口共和、工运的混合。",
+      "source_ids": [
+        "fr_dreyfus"
+      ]
+    },
+    {
+      "polity_id": "country_fra",
+      "district_id": "administrative_region:france_rhone",
+      "name_zh": "罗讷省",
+      "bps": {
+        "conservative": 2000,
+        "liberal": 3600,
+        "nationalist": 1400,
+        "socialist": 2500,
+        "militarist": 500
+      },
+      "rationale": "里昂工业和共和激进传统。",
+      "source_ids": [
+        "fr_dreyfus"
+      ]
+    },
+    {
+      "polity_id": "country_fra",
+      "district_id": "administrative_region:france_bouches_du_rhone",
+      "name_zh": "罗讷河口省",
+      "bps": {
+        "conservative": 1800,
+        "liberal": 3600,
+        "nationalist": 1800,
+        "socialist": 2300,
+        "militarist": 500
+      },
+      "rationale": "马赛港口商业与劳动组织。",
+      "source_ids": [
+        "fr_dreyfus"
+      ]
+    },
+    {
+      "polity_id": "country_fra",
+      "district_id": "administrative_region:france_cotes_du_nord",
+      "name_zh": "北滨省",
+      "bps": {
+        "conservative": 5100,
+        "liberal": 2300,
+        "nationalist": 1500,
+        "socialist": 700,
+        "militarist": 400
+      },
+      "rationale": "布列塔尼农村宗教建制占优。",
+      "source_ids": [
+        "fr_dreyfus"
+      ]
+    },
+    {
+      "polity_id": "german_empire",
+      "district_id": "administrative_region:germany_prussia_brandenburg",
+      "name_zh": "勃兰登堡省参考范围",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 2300,
+        "nationalist": 1400,
+        "socialist": 2100,
+        "militarist": 1200
+      },
+      "rationale": "都市工业提高自由和社会主义权重，但此注册范围不等于柏林独立区。",
+      "source_ids": [
+        "de_dhm"
+      ]
+    },
+    {
+      "polity_id": "german_empire",
+      "district_id": "administrative_region:germany_prussia_rheinprovinz",
+      "name_zh": "莱茵省",
+      "bps": {
+        "conservative": 2700,
+        "liberal": 2400,
+        "nationalist": 1300,
+        "socialist": 2700,
+        "militarist": 900
+      },
+      "rationale": "莱茵鲁尔工业提高工运权重，天主教农村保持保守份额。",
+      "source_ids": [
+        "de_dhm"
+      ]
+    },
+    {
+      "polity_id": "german_empire",
+      "district_id": "administrative_region:germany_prussia_westfalen",
+      "name_zh": "威斯特伐利亚省",
+      "bps": {
+        "conservative": 3100,
+        "liberal": 2000,
+        "nationalist": 1300,
+        "socialist": 2600,
+        "militarist": 1000
+      },
+      "rationale": "鲁尔矿区与乡村传统并存；不假定全省都是矿工。",
+      "source_ids": [
+        "de_dhm"
+      ]
+    },
+    {
+      "polity_id": "german_empire",
+      "district_id": "administrative_region:germany_prussia_ostpreussen",
+      "name_zh": "东普鲁士省",
+      "bps": {
+        "conservative": 4600,
+        "liberal": 1000,
+        "nationalist": 1500,
+        "socialist": 800,
+        "militarist": 2100
+      },
+      "rationale": "地主贵族与军事建制强。",
+      "source_ids": [
+        "de_dhm"
+      ]
+    },
+    {
+      "polity_id": "german_empire",
+      "district_id": "administrative_region:germany_sachsen",
+      "name_zh": "萨克森王国",
+      "bps": {
+        "conservative": 2500,
+        "liberal": 2200,
+        "nationalist": 1300,
+        "socialist": 3000,
+        "militarist": 1000
+      },
+      "rationale": "工业密集与社会民主工运。",
+      "source_ids": [
+        "de_dhm"
+      ]
+    },
+    {
+      "polity_id": "german_empire",
+      "district_id": "administrative_region:germany_hamburg",
+      "name_zh": "汉堡自由市",
+      "bps": {
+        "conservative": 1800,
+        "liberal": 3400,
+        "nationalist": 1300,
+        "socialist": 2800,
+        "militarist": 700
+      },
+      "rationale": "港口自由商业与码头工人组织。",
+      "source_ids": [
+        "de_dhm"
+      ]
+    },
+    {
+      "polity_id": "german_empire",
+      "district_id": "administrative_region:germany_prussia_posen",
+      "name_zh": "波森省",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 1200,
+        "nationalist": 4200,
+        "socialist": 800,
+        "militarist": 800
+      },
+      "rationale": "波兰民族认同与普鲁士同化政策形成张力。",
+      "source_ids": [
+        "de_dhm"
+      ]
+    },
+    {
+      "polity_id": "german_empire",
+      "district_id": "administrative_region:germany_elsass_lothringen",
+      "name_zh": "阿尔萨斯—洛林直辖领",
+      "bps": {
+        "conservative": 2700,
+        "liberal": 2300,
+        "nationalist": 3000,
+        "socialist": 1300,
+        "militarist": 700
+      },
+      "rationale": "边疆身份、地方自治与工业劳动组织。",
+      "source_ids": [
+        "de_dhm"
+      ]
+    },
+    {
+      "polity_id": "russian_empire",
+      "district_id": "administrative_region:ristat_province_2",
+      "name_zh": "圣彼得堡省",
+      "bps": {
+        "conservative": 2400,
+        "liberal": 2300,
+        "nationalist": 1300,
+        "socialist": 2600,
+        "militarist": 1400
+      },
+      "rationale": "首都工业工人与知识界提高左翼自由份额；全省而非纯工人区。",
+      "source_ids": [
+        "ru_loc"
+      ]
+    },
+    {
+      "polity_id": "russian_empire",
+      "district_id": "administrative_region:ristat_province_48",
+      "name_zh": "莫斯科省",
+      "bps": {
+        "conservative": 3100,
+        "liberal": 1800,
+        "nationalist": 1400,
+        "socialist": 2500,
+        "militarist": 1200
+      },
+      "rationale": "工业、商人和乡村混合，社会主义高于全国。",
+      "source_ids": [
+        "ru_loc"
+      ]
+    },
+    {
+      "polity_id": "russian_empire",
+      "district_id": "administrative_region:ristat_province_29",
+      "name_zh": "华沙省",
+      "bps": {
+        "conservative": 2300,
+        "liberal": 1500,
+        "nationalist": 3800,
+        "socialist": 1800,
+        "militarist": 600
+      },
+      "rationale": "波兰自主认同与工业社会主义并存。",
+      "source_ids": [
+        "ru_loc"
+      ]
+    },
+    {
+      "polity_id": "russian_empire",
+      "district_id": "administrative_region:ristat_group_finland",
+      "name_zh": "芬兰大公国",
+      "bps": {
+        "conservative": 2500,
+        "liberal": 2500,
+        "nationalist": 3600,
+        "socialist": 1000,
+        "militarist": 400
+      },
+      "rationale": "1899年俄化压力下宪制与民族自主诉求。",
+      "source_ids": [
+        "ru_loc"
+      ]
+    },
+    {
+      "polity_id": "russian_empire",
+      "district_id": "administrative_region:ristat_province_13",
+      "name_zh": "特维尔省",
+      "bps": {
+        "conservative": 5400,
+        "liberal": 800,
+        "nationalist": 1500,
+        "socialist": 1200,
+        "militarist": 1100
+      },
+      "rationale": "内陆村社与传统结构占优；不是仍存在农奴制。",
+      "source_ids": [
+        "ru_loc"
+      ]
+    },
+    {
+      "polity_id": "russian_empire",
+      "district_id": "administrative_region:ristat_province_56",
+      "name_zh": "坦波夫省",
+      "bps": {
+        "conservative": 5800,
+        "liberal": 500,
+        "nationalist": 1700,
+        "socialist": 1000,
+        "militarist": 1000
+      },
+      "rationale": "农业传统与土地诉求，现代工人组织有限。",
+      "source_ids": [
+        "ru_loc"
+      ]
+    },
+    {
+      "polity_id": "russian_empire",
+      "district_id": "administrative_region:ristat_province_67",
+      "name_zh": "巴库省",
+      "bps": {
+        "conservative": 2500,
+        "liberal": 1500,
+        "nationalist": 2700,
+        "socialist": 2400,
+        "militarist": 900
+      },
+      "rationale": "石油工人、城市商人与多族群政治张力。",
+      "source_ids": [
+        "ru_loc"
+      ]
+    },
+    {
+      "polity_id": "russian_empire",
+      "district_id": "administrative_region:ristat_province_20",
+      "name_zh": "利沃尼亚省",
+      "bps": {
+        "conservative": 2900,
+        "liberal": 1900,
+        "nationalist": 3000,
+        "socialist": 1500,
+        "militarist": 700
+      },
+      "rationale": "德裔地主、地方民族认同与城市工运。",
+      "source_ids": [
+        "ru_loc"
+      ]
+    },
+    {
+      "polity_id": "qing_empire",
+      "district_id": "administrative_region:qing_reference_jiangsu",
+      "name_zh": "江苏省参考区（含上海腹地）",
+      "bps": {
+        "conservative": 3700,
+        "liberal": 2500,
+        "nationalist": 2700,
+        "socialist": 200,
+        "militarist": 900
+      },
+      "rationale": "通商商业与改革传播提高自由份额，数值覆盖全省而非上海租界。",
+      "source_ids": [
+        "qing_columbia"
+      ]
+    },
+    {
+      "polity_id": "qing_empire",
+      "district_id": "administrative_region:qing_reference_guangdong",
+      "name_zh": "广东省参考区",
+      "bps": {
+        "conservative": 3500,
+        "liberal": 2200,
+        "nationalist": 3400,
+        "socialist": 100,
+        "militarist": 800
+      },
+      "rationale": "岭南商贸、侨民网络和改革革命思想传播。",
+      "source_ids": [
+        "qing_columbia"
+      ]
+    },
+    {
+      "polity_id": "qing_empire",
+      "district_id": "administrative_region:qing_reference_zhili",
+      "name_zh": "直隶省参考区",
+      "bps": {
+        "conservative": 4800,
+        "liberal": 1000,
+        "nationalist": 2800,
+        "socialist": 100,
+        "militarist": 1300
+      },
+      "rationale": "帝都官僚与北方反外来压力并存；1900年全年事态未预置。",
+      "source_ids": [
+        "qing_columbia"
+      ]
+    },
+    {
+      "polity_id": "qing_empire",
+      "district_id": "administrative_region:qing_reference_sichuan",
+      "name_zh": "四川省参考区",
+      "bps": {
+        "conservative": 5900,
+        "liberal": 800,
+        "nationalist": 2500,
+        "socialist": 0,
+        "militarist": 800
+      },
+      "rationale": "内陆乡绅与地方传统，保留自主诉求。",
+      "source_ids": [
+        "qing_columbia"
+      ]
+    },
+    {
+      "polity_id": "qing_empire",
+      "district_id": "administrative_region:qing_reference_guangxi",
+      "name_zh": "广西省参考区",
+      "bps": {
+        "conservative": 5400,
+        "liberal": 700,
+        "nationalist": 3000,
+        "socialist": 0,
+        "militarist": 900
+      },
+      "rationale": "地方宗族传统与边境自主紧张。",
+      "source_ids": [
+        "qing_columbia"
+      ]
+    },
+    {
+      "polity_id": "qing_empire",
+      "district_id": "administrative_region:qing_reference_gansu",
+      "name_zh": "甘肃省参考区",
+      "bps": {
+        "conservative": 6200,
+        "liberal": 400,
+        "nationalist": 2400,
+        "socialist": 0,
+        "militarist": 1000
+      },
+      "rationale": "多社群内陆传统秩序和地方自主诉求。",
+      "source_ids": [
+        "qing_columbia"
+      ]
+    },
+    {
+      "polity_id": "qing_empire",
+      "district_id": "administrative_region:qing_reference_fengtian",
+      "name_zh": "奉天参考区",
+      "bps": {
+        "conservative": 5000,
+        "liberal": 1000,
+        "nationalist": 2300,
+        "socialist": 100,
+        "militarist": 1600
+      },
+      "rationale": "清廷发祥地建制与军政、外部压力并存。",
+      "source_ids": [
+        "qing_columbia"
+      ]
+    },
+    {
+      "polity_id": "qing_empire",
+      "district_id": "administrative_region:qing_reference_xinjiang",
+      "name_zh": "新疆省参考区",
+      "bps": {
+        "conservative": 4900,
+        "liberal": 500,
+        "nationalist": 3400,
+        "socialist": 0,
+        "militarist": 1200
+      },
+      "rationale": "边疆地方自主和帝国军政并存；民族维度不是单一民族党。",
+      "source_ids": [
+        "qing_columbia"
+      ]
+    },
+    {
+      "polity_id": "empire_of_japan",
+      "district_id": "administrative_region:codh_jp_13",
+      "name_zh": "东京府参考区",
+      "bps": {
+        "conservative": 2700,
+        "liberal": 2800,
+        "nationalist": 2000,
+        "socialist": 700,
+        "militarist": 1800
+      },
+      "rationale": "官僚军政与议会报刊、早期劳工思想同处。",
+      "source_ids": [
+        "jp_ndl"
+      ]
+    },
+    {
+      "polity_id": "empire_of_japan",
+      "district_id": "administrative_region:codh_jp_27",
+      "name_zh": "大阪府参考区",
+      "bps": {
+        "conservative": 2700,
+        "liberal": 3200,
+        "nationalist": 1700,
+        "socialist": 900,
+        "militarist": 1500
+      },
+      "rationale": "商业工业与早期劳动组织提高自由和左翼份额。",
+      "source_ids": [
+        "jp_ndl"
+      ]
+    },
+    {
+      "polity_id": "empire_of_japan",
+      "district_id": "administrative_region:codh_jp_14",
+      "name_zh": "神奈川县参考区",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 3000,
+        "nationalist": 1800,
+        "socialist": 600,
+        "militarist": 1800
+      },
+      "rationale": "横滨港口商业与海军影响。",
+      "source_ids": [
+        "jp_ndl"
+      ]
+    },
+    {
+      "polity_id": "empire_of_japan",
+      "district_id": "administrative_region:codh_jp_35",
+      "name_zh": "山口县参考区",
+      "bps": {
+        "conservative": 3900,
+        "liberal": 1200,
+        "nationalist": 1900,
+        "socialist": 200,
+        "militarist": 2800
+      },
+      "rationale": "长州军政精英影响，仍保留地方社会。",
+      "source_ids": [
+        "jp_ndl"
+      ]
+    },
+    {
+      "polity_id": "empire_of_japan",
+      "district_id": "administrative_region:codh_jp_46",
+      "name_zh": "鹿儿岛县参考区",
+      "bps": {
+        "conservative": 4300,
+        "liberal": 1000,
+        "nationalist": 2000,
+        "socialist": 200,
+        "militarist": 2500
+      },
+      "rationale": "萨摩传统与军政网络。",
+      "source_ids": [
+        "jp_ndl"
+      ]
+    },
+    {
+      "polity_id": "empire_of_japan",
+      "district_id": "administrative_region:codh_jp_01",
+      "name_zh": "北海道参考区",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 1500,
+        "nationalist": 2400,
+        "socialist": 400,
+        "militarist": 2500
+      },
+      "rationale": "殖民开拓与军事边疆特征，不表示被统治社群支持扩张。",
+      "source_ids": [
+        "jp_ndl"
+      ]
+    },
+    {
+      "polity_id": "empire_of_japan",
+      "district_id": "administrative_region:codh_jp_39",
+      "name_zh": "高知县参考区",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 3200,
+        "nationalist": 2100,
+        "socialist": 300,
+        "militarist": 1400
+      },
+      "rationale": "土佐民权运动传统。",
+      "source_ids": [
+        "jp_ndl"
+      ]
+    },
+    {
+      "polity_id": "empire_of_japan",
+      "district_id": "administrative_region:codh_jp_40",
+      "name_zh": "福冈县参考区",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 2100,
+        "nationalist": 2000,
+        "socialist": 900,
+        "militarist": 2000
+      },
+      "rationale": "筑丰煤矿工人与区域民族军政网络。",
+      "source_ids": [
+        "jp_ndl"
+      ]
+    },
+    {
+      "polity_id": "united_states_1900",
+      "district_id": "administrative_region:newberry_us_ny_state",
+      "name_zh": "纽约州",
+      "bps": {
+        "conservative": 2300,
+        "liberal": 3900,
+        "nationalist": 1400,
+        "socialist": 1800,
+        "militarist": 600
+      },
+      "rationale": "商业金融和移民工业劳动组织并存。",
+      "source_ids": [
+        "us_loc"
+      ]
+    },
+    {
+      "polity_id": "united_states_1900",
+      "district_id": "administrative_region:newberry_us_pa_state",
+      "name_zh": "宾夕法尼亚州",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 2900,
+        "nationalist": 1400,
+        "socialist": 2100,
+        "militarist": 600
+      },
+      "rationale": "煤钢工人和企业建制并存。",
+      "source_ids": [
+        "us_loc"
+      ]
+    },
+    {
+      "polity_id": "united_states_1900",
+      "district_id": "administrative_region:newberry_us_il_state",
+      "name_zh": "伊利诺伊州",
+      "bps": {
+        "conservative": 2300,
+        "liberal": 3400,
+        "nationalist": 1500,
+        "socialist": 2200,
+        "militarist": 600
+      },
+      "rationale": "芝加哥工运与农业腹地混合。",
+      "source_ids": [
+        "us_loc"
+      ]
+    },
+    {
+      "polity_id": "united_states_1900",
+      "district_id": "administrative_region:newberry_us_ma_state",
+      "name_zh": "马萨诸塞州",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 3800,
+        "nationalist": 1200,
+        "socialist": 1600,
+        "militarist": 600
+      },
+      "rationale": "工业商业、改革与传统精英并存。",
+      "source_ids": [
+        "us_loc"
+      ]
+    },
+    {
+      "polity_id": "united_states_1900",
+      "district_id": "administrative_region:newberry_us_sc_state",
+      "name_zh": "南卡罗来纳州",
+      "bps": {
+        "conservative": 5200,
+        "liberal": 1900,
+        "nationalist": 1700,
+        "socialist": 500,
+        "militarist": 700
+      },
+      "rationale": "种族压迫下的地主建制强；权力结构不等于所有居民自愿支持。",
+      "source_ids": [
+        "us_loc"
+      ]
+    },
+    {
+      "polity_id": "united_states_1900",
+      "district_id": "administrative_region:newberry_us_ks_state",
+      "name_zh": "堪萨斯州",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 3300,
+        "nationalist": 1900,
+        "socialist": 1400,
+        "militarist": 600
+      },
+      "rationale": "农业民粹改革与共和传统，民粹不全等于社会主义。",
+      "source_ids": [
+        "us_loc"
+      ]
+    },
+    {
+      "polity_id": "united_states_1900",
+      "district_id": "administrative_region:newberry_us_ca_state",
+      "name_zh": "加利福尼亚州",
+      "bps": {
+        "conservative": 2400,
+        "liberal": 3400,
+        "nationalist": 2500,
+        "socialist": 1100,
+        "militarist": 600
+      },
+      "rationale": "太平洋商业、排外民族主义与劳动组织。",
+      "source_ids": [
+        "us_loc"
+      ]
+    },
+    {
+      "polity_id": "united_states_1900",
+      "district_id": "administrative_region:newberry_us_wi_state",
+      "name_zh": "威斯康星州",
+      "bps": {
+        "conservative": 2600,
+        "liberal": 3400,
+        "nationalist": 1300,
+        "socialist": 2200,
+        "militarist": 500
+      },
+      "rationale": "移民工业社群与改革、社会主义传统。",
+      "source_ids": [
+        "us_loc"
+      ]
+    },
+    {
+      "polity_id": "brazil_1900",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "name_zh": "圣保罗州",
+      "bps": {
+        "conservative": 2900,
+        "liberal": 3600,
+        "nationalist": 1200,
+        "socialist": 1600,
+        "militarist": 700
+      },
+      "rationale": "咖啡商业精英与移民工人；不是后来的大规模工业人口结构。",
+      "source_ids": [
+        "latin_cambridge"
+      ]
+    },
+    {
+      "polity_id": "brazil_1900",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "name_zh": "联邦区（里约）",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 3500,
+        "nationalist": 1500,
+        "socialist": 1200,
+        "militarist": 1000
+      },
+      "rationale": "首都共和机构、港口工人与军人影响。",
+      "source_ids": [
+        "latin_cambridge"
+      ]
+    },
+    {
+      "polity_id": "brazil_1900",
+      "district_id": "administrative_region:ibge_br_bahia",
+      "name_zh": "巴伊亚州",
+      "bps": {
+        "conservative": 5000,
+        "liberal": 2400,
+        "nationalist": 1400,
+        "socialist": 500,
+        "militarist": 700
+      },
+      "rationale": "农村寡头与地方传统强。",
+      "source_ids": [
+        "latin_cambridge"
+      ]
+    },
+    {
+      "polity_id": "brazil_1900",
+      "district_id": "administrative_region:ibge_br_rio_grande_do_sul",
+      "name_zh": "南里奥格兰德州",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 2900,
+        "nationalist": 1800,
+        "socialist": 800,
+        "militarist": 1500
+      },
+      "rationale": "边疆军事传统与共和派系竞争。",
+      "source_ids": [
+        "latin_cambridge"
+      ]
+    },
+    {
+      "polity_id": "mexican_republic",
+      "district_id": "administrative_region:jhu_mx_distrito_federal",
+      "name_zh": "墨西哥联邦区",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 3300,
+        "nationalist": 1600,
+        "socialist": 900,
+        "militarist": 1400
+      },
+      "rationale": "中央建制、报刊知识界与城市劳动组织。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "mexican_republic",
+      "district_id": "administrative_region:jhu_mx_nuevo_leon",
+      "name_zh": "新莱昂州",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 3400,
+        "nationalist": 1400,
+        "socialist": 1000,
+        "militarist": 1400
+      },
+      "rationale": "蒙特雷工业商业与雇佣劳动发展。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "mexican_republic",
+      "district_id": "administrative_region:jhu_mx_morelos",
+      "name_zh": "莫雷洛斯州",
+      "bps": {
+        "conservative": 4000,
+        "liberal": 1400,
+        "nationalist": 3000,
+        "socialist": 300,
+        "militarist": 1300
+      },
+      "rationale": "庄园扩张与村社土地自主冲突，不提前建立萨帕塔组织。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    },
+    {
+      "polity_id": "mexican_republic",
+      "district_id": "administrative_region:jhu_mx_yucatan",
+      "name_zh": "尤卡坦州",
+      "bps": {
+        "conservative": 4100,
+        "liberal": 2400,
+        "nationalist": 2300,
+        "socialist": 200,
+        "militarist": 1000
+      },
+      "rationale": "种植园寡头与地方社群自主诉求。",
+      "source_ids": [
+        "latin_sep"
+      ]
+    }
+  ]
+}

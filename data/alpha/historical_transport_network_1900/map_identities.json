@@ -1,5 +1,5 @@
 {
-  "source": "WWO regional-2026-11-14 world.json places and polities. Dated CShapes 1900 snapshot supplies optional jurisdiction for matching independently named gateways.",
+  "source": "WWO regional-2026-11-14 world.json places and polities. Dated CShapes 1900 snapshot supplies optional jurisdiction for matching independently named gateways. Five existing capital hub identities are aligned from political_units_1900.json and government_offices_1900.json for population v45 residence binding; no transport edges or capacities are added.",
   "place_fields": ["id", "name", "label", "lon_lat", "kind", "from_date", "to_date_exclusive", "historical_polity"],
   "polity_fields": ["id", "label", "kind", "from_date", "to_date_exclusive"],
   "places": [
@@ -183,7 +183,12 @@
     ["transport_reference:pont_iena", "耶拿桥", "耶拿桥", [2.2929, 48.8598], "reference", "1900-01-01", "9999-12-31", null],
     ["map_reference:barbizon", "Barbizon", "巴比松", [2.607752, 48.445751], "reference", "1900-01-01", "1901-01-01", null],
     ["map_reference:ganne_inn", "Ganne Inn", "加讷旅馆", [2.602464, 48.446181], "reference", "1900-01-01", "1901-01-01", null],
-    ["map_reference:fontainebleau_palace", "Palace of Fontainebleau", "枫丹白露宫", [2.700856, 48.40168], "reference", "1900-01-01", "1901-01-01", null]
+    ["map_reference:fontainebleau_palace", "Palace of Fontainebleau", "枫丹白露宫", [2.700856, 48.40168], "reference", "1900-01-01", "1901-01-01", null],
+    ["hub:kingdom_of_denmark:copenhagen", "Copenhagen", "哥本哈根", [12.567, 55.677], "place", "1900-01-01", "1901-01-01", "kingdom_of_denmark"],
+    ["hub:kingdom_of_portugal:lisbon", "Lisbon", "里斯本", [-9.13333, 38.7167], "place", "1900-01-01", "1901-01-01", "kingdom_of_portugal"],
+    ["hub:kingdom_of_spain:madrid", "Madrid", "马德里", [-3.68333, 40.4], "place", "1900-01-01", "1901-01-01", "kingdom_of_spain"],
+    ["hub:republic_of_colombia_1900:bogota", "Bogota", "波哥大", [-74.0833, 4.6], "place", "1900-01-01", "1901-01-01", "republic_of_colombia_1900"],
+    ["hub:sultanate_of_zanzibar:zanzibar_city", "Zanzibar City", "桑给巴尔城", [39.1956, -6.16698], "place", "1900-01-01", "1901-01-01", "sultanate_of_zanzibar"]
   ],
   "polities": [
     ["state:united_states_1900", "美利坚合众国", "polity", "1886-01-01", "1959-01-02"],

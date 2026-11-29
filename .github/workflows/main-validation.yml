@@ -69,6 +69,12 @@ jobs:
                           raise SystemExit(f'Population v{version} asset {asset} changed; add a new version')
           print('Changed Python/JSON syntax and diff whitespace passed')
           PY
+      - name: Validate formal civic opening data
+        run: |
+          python -m pip install jsonschema==4.26.0
+          python tools/validate_civic_organizations_1900.py --check schema
+          python tools/validate_civic_organizations_1900.py --check ids
+          python -m unittest discover -s tests -p test_civic_organizations_1900.py
       - name: Check Actions syntax
         shell: bash
         run: |
@@ -79,10 +85,78 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes=
 
+  python-tests:
+    name: Python tests and opening data
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install event schema test dependency
+        run: python -m pip install jsonschema==4.26.0
+      - name: Test world-data tools and merged Wave 1 data
+        run: |
+          python -m unittest discover -s tests/tools -v
+          python tools/test_wave1_b_events.py
+          python tools/world_data/test_audit_wave1_d_diplomacy.py
+          python tools/world_data/test_audit_wave1_e_tech.py
+      - name: Audit opening data and historical provenance
+        run: |
+          python tools/audit_wave1_a.py --require-targets
+          python tools/audit_1900_world_economy_compact.py
+          python tools/audit_1900_commodity_economy.py
+          python tools/audit_1900_economy_integration.py
+          python tools/provenance/generate_historical_provenance.py --check
+
+  rust-tests:
+    name: Rust library tests (bootstrap and historical industry)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RUST_BACKTRACE: full
+      CARGO_PROFILE_TEST_DEBUG: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reuse official map test resources
+        uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - name: Restore the official pages needed by binary map tests
+        run: python tools/restore_map_test_resources.py --data rust/data
+      - name: Test bootstrap, historical industry and library regressions
+        shell: pwsh
+        env:
+          WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
+        run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
+          if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
+      - name: Test character core independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml --lib
+          if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
+      - name: Retain the native private-credit stress series
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave3-b-credit-series
+          path: ${{ runner.temp }}/wwo-credit-audit/wave3_b_credit_stress.json
+          if-no-files-found: error
+          retention-days: 7
+
   rust-windows:
     name: Build Rust Windows game
     runs-on: windows-latest
-    timeout-minutes: 25
+    # Cold release + test builds now include several native 180-day scenarios.
+    timeout-minutes: 40
     permissions:
       contents: write
     steps:
@@ -98,6 +172,14 @@ jobs:
           . ./tools/wwo-build-context.ps1
           Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation:($env:GITHUB_REF -ne 'refs/heads/main')
           cargo +stable build --release --locked --bin wwo-map-lab --bin wwo-formal-state
+      - name: Test formal bootstrap and organization registration
+        working-directory: rust/strategic-host
+        shell: pwsh
+        run: |
+          . ./tools/wwo-build-context.ps1
+          Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation
+          cargo +stable test --locked --lib formal_bootstrap -- --test-threads=2
+          if ($LASTEXITCODE) { throw 'Formal bootstrap tests failed.' }
       - name: Stage the offline Windows build
         if: github.ref == 'refs/heads/main'
         shell: pwsh

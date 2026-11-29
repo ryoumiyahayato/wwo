@@ -135,11 +135,11 @@ impl InitialWorld {
             return None;
         }
         let unit = self.market_unit_at(&org.place)?;
-        let price = self.macro_economy.markets().get(unit)?.commodities.get(good)?.price_centimes;
-        if price <= 0 { return None; }
+        let center = self.stock_center(unit, &org.place);
+        let price = self.retail_quote_at(unit, &center, good, 1).ok()?.unit_centimes;
         let qty = quantity_milli.unwrap_or_else(|| (1000 + price - 1) / price);
         self.macro_economy.freight_mass(good).ok()?.slots_milli(qty).ok()?;
-        let amount = self.macro_economy.quote(unit, good, qty).ok()?;
+        let amount = self.retail_quote_at(unit, &center, good, qty).ok()?.amount_centimes;
         (self.ledger.default_account(org.firm.as_deref()?)?.available >= amount).then_some((qty, price, amount))
     }
 
@@ -193,12 +193,11 @@ impl InitialWorld {
             u32::try_from(self.clock.current_day()).map_err(|_| invalid("正式日期超出范围。"))?;
         let minute = self.clock.snapshot().total_minutes;
         let center = self.stock_center(&unit, &lot.origin);
+        let quote = self.retail_quote_at(&unit, &center, good, quantity_milli)?;
         let (paid, character) = self.macro_economy.sell_existing_stock(
             &unit,
             &market,
-            &center,
-            good,
-            quantity_milli,
+            quote,
             quoted_unit_price,
             |amount| {
                 let character = (lot.owner == self.player).then(|| formal_character::assess_purchase(
@@ -335,15 +334,14 @@ impl InitialWorld {
     /// A market can draw on its finite reserve for goods it needs to restock.
     pub fn freight_sale_quote(&self, id: u64) -> io::Result<(i64, i64)> {
         let lot = self.owned_lot(id)?;
-        let unit = self.market_unit_at(lot.delivery()?)
+        let destination = lot.delivery()?;
+        let unit = self.market_unit_at(destination)
             .ok_or_else(|| invalid("交割地没有统计市场。"))?;
-        let bid = self
-            .macro_economy
-            .freight_bid(unit, &lot.good, lot.quantity_milli)?;
-        if self.macro_economy.bid_budget(unit, &lot.good, &self.ledger) < bid.1 {
+        let bid = self.freight_bid_at(unit, &self.stock_center(unit, destination), &lot.good, lot.quantity_milli)?;
+        if self.macro_economy.bid_budget(unit, &lot.good, &self.ledger) < bid.amount_centimes {
             return Err(invalid("交割市场的实收资金和可用补货预算不足。"));
         }
-        Ok(bid)
+        Ok((bid.unit_centimes, bid.amount_centimes))
     }
 
     pub fn sell_freight(&mut self, id: u64, quoted_unit_price: i64) -> io::Result<i64> {
@@ -355,10 +353,9 @@ impl InitialWorld {
         let reference = format!("freight-lot:{id}:{destination}");
         let duties = self.freight_duties(&lot.origin, &destination, &unit, value)?;
         let center = self.stock_center(&unit, &destination);
+        let bid = self.freight_bid_at(&unit, &center, &lot.good, lot.quantity_milli)?;
         let revenue = self.macro_economy.receive_player_freight(
-            &unit, &center,
-            &lot.good,
-            lot.quantity_milli,
+            &unit, bid,
             quoted_unit_price,
             &mut self.ledger, &lot.owner, &reference, self.clock.snapshot().total_minutes,
         )?;
@@ -549,7 +546,7 @@ mod tests {
         let from = "place:paris";
         let to = "place:rouen";
         let quote = |world: &mut InitialWorld, good| {
-            let price = world.macro_economy.markets()[FRANCE].commodities[good].price_centimes;
+            let price = world.quote_stock(good, 200).unwrap().unit_centimes;
             let lot = world.buy_freight(good, 200, price).unwrap();
             (lot, world.quote_freight(lot, to, rail).unwrap())
         };
@@ -583,9 +580,10 @@ mod tests {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create(FRANCE).unwrap();
         let before = world.macro_economy.markets()[FRANCE].commodities[GOOD];
+        let purchase = world.quote_stock(GOOD, 1000).unwrap().unit_centimes;
         let cash = world.balance().unwrap().cash;
         let id = world
-            .buy_freight(GOOD, 1000, before.price_centimes)
+            .buy_freight(GOOD, 1000, purchase)
             .unwrap();
         assert_eq!(
             world.macro_economy.markets()[FRANCE].commodities[GOOD].inventory,
@@ -609,21 +607,35 @@ mod tests {
             .advance_migrated_domains(plan.arrival_minute(), &BTreeMap::new())
             .unwrap();
         assert_eq!(world.player_current_place(), Some("place:paris"));
+        // The local purchase can cost less than the destination's local bid.
+        // Top up actual market receipts with a second purchase from existing cash.
+        let market = world.macro_economy.markets()[FRANCE].id.clone();
+        let destination = world.stock_center(FRANCE, "place:rouen");
+        let bid = world.freight_bid_at(FRANCE, &destination, GOOD, 1000).unwrap();
+        let missing = (bid.amount_centimes - world.macro_economy.bid_budget(FRANCE, GOOD, &world.ledger)).max(0);
+        let (funding_quantity, funding_paid) = if missing > 0 {
+            assert!(world.freight_sale_quote(id).is_err());
+            let price = world.quote_stock(GOOD, 1).unwrap().unit_centimes;
+            let quantity = (missing * 1000 + price - 1) / price;
+            let cash = world.balance().unwrap().cash;
+            let paid = world.buy_local_stock(&market, GOOD, quantity, price, "freight-buyer-stock").unwrap();
+            assert_eq!(world.balance().unwrap().cash, cash - paid);
+            assert!(paid >= missing);
+            (quantity, paid)
+        } else { (0, 0) };
+        let (sale_price, revenue) = world.freight_sale_quote(id).unwrap();
+        assert_eq!((sale_price, revenue), (bid.unit_centimes, bid.amount_centimes));
+        assert!(world.sell_freight(id, sale_price + 1).is_err());
         assert_eq!(
-            world.freight_sale_quote(id).unwrap(),
-            (before.price_centimes, before.price_centimes)
-        );
-        assert!(world.sell_freight(id, before.price_centimes + 1).is_err());
-        assert_eq!(
-            world.sell_freight(id, before.price_centimes).unwrap(),
-            -fare
+            world.sell_freight(id, sale_price).unwrap(),
+            revenue - purchase - fare
         );
         let mut world = restore(&bootstrap, &world);
-        assert!(world.sell_freight(id, before.price_centimes).is_err());
-        assert_eq!(world.balance().unwrap().cash, cash - fare);
+        assert!(world.sell_freight(id, sale_price).is_err());
+        assert_eq!(world.balance().unwrap().cash, cash + revenue - purchase - fare - funding_paid);
         assert_eq!(
             world.macro_economy.markets()[FRANCE].commodities[GOOD].inventory,
-            before.inventory
+            before.inventory - funding_quantity as f64 / 1000.
         );
         assert_eq!(
             world
@@ -639,7 +651,7 @@ mod tests {
     fn transport_freight_interruption_returns_untraveled_fare_and_one_lot_resumes_at_the_stop() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create(FRANCE).unwrap();
-        let price = world.macro_economy.markets()[FRANCE].commodities[GOOD].price_centimes;
+        let price = world.quote_stock(GOOD, 1000).unwrap().unit_centimes;
         let id = world.buy_freight(GOOD, 1000, price).unwrap();
         let rail = ModeSet::only(TransportMode::Rail);
         let plan = world.quote_freight(id, "place:le_havre", rail).unwrap();
@@ -701,20 +713,36 @@ mod tests {
         let seller = world.macro_economy.markets()[source].id.clone();
         let buyer = world.macro_economy.markets()[destination].id.clone();
         let from_stock = world.macro_economy.markets()[source].commodities[good];
+        let purchase = world.quote_stock(good, 1000).unwrap().unit_centimes;
         let seller_cash = world.ledger.market_cash(&seller);
         let player_cash = world.balance().unwrap().cash;
-        let lot = world.buy_freight(good, 1000, from_stock.price_centimes).unwrap();
+        let lot = world.buy_freight(good, 1000, purchase).unwrap();
         assert_eq!(world.macro_economy.markets()[source].commodities[good].inventory, from_stock.inventory - 1.0);
-        assert_eq!(world.ledger.market_cash(&seller), seller_cash + from_stock.price_centimes);
+        assert_eq!(world.ledger.market_cash(&seller), seller_cash + purchase);
         let plan = world.quote_freight(lot, "area:qing_empire", ModeSet::ALL).unwrap();
         let arrival = plan.arrival_minute();
         let fee = plan.fare_centimes();
         assert!(plan.route().legs.iter().any(|leg| leg.mode == TransportMode::Shipping));
         world.dispatch_quoted_freight(lot, plan).unwrap();
-        assert_eq!(world.balance().unwrap().cash, player_cash - from_stock.price_centimes - fee);
+        assert_eq!(world.balance().unwrap().cash, player_cash - purchase - fee);
         let mut world = restore(&bootstrap, &world);
         world.advance_migrated_domains(arrival - world.clock.snapshot().total_minutes, &managed).unwrap();
         let stock_at_delivery = world.macro_economy.markets()[destination].commodities[good].inventory;
+        // The 58-route network can spend the buyer's reserve before this lot
+        // lands. Establish a funded-buyer scenario using existing player cash,
+        // rather than assuming an untouched market or creating free money.
+        let center = world.stock_center(destination, "area:qing_empire");
+        let sale = world.freight_bid_at(destination, &center, good, 1000).unwrap().amount_centimes;
+        let funding = (sale - world.macro_economy.bid_budget(destination, good, &world.ledger)).max(0);
+        if funding > 0 {
+            let payer = world.balance().unwrap().account_id.to_owned();
+            world.ledger.ensure_market_seller(&buyer).unwrap();
+            let account = world.ledger.default_account(&buyer).unwrap().account_id.to_owned();
+            let before = world.balance().unwrap().cash;
+            world.ledger.transfer("fixture:tea_buyer", &payer, &account, funding,
+                world.clock.snapshot().total_minutes, "loan_issue", "fixture:tea_buyer").unwrap();
+            assert_eq!(world.balance().unwrap().cash, before - funding);
+        }
         let reserve = world.macro_economy.markets()[destination].gold_reserve_units;
         let local_cash = world.ledger.market_cash(&buyer);
         let cash_at_delivery = world.balance().unwrap().cash;
@@ -725,11 +753,11 @@ mod tests {
         let redeemed = reserve - world.macro_economy.markets()[destination].gold_reserve_units;
         assert_eq!(redeemed, (amount - local_cash).max(0) as f64);
         assert_eq!(world.ledger.market_cash(&buyer), local_cash + redeemed as i64 - amount);
-        assert_eq!(net, amount - from_stock.price_centimes - fee);
+        assert_eq!(net, amount - purchase - fee);
         let mut world = restore(&bootstrap, &world);
         assert!(world.sell_freight(lot, price).is_err());
         println!("Japanese tea: source {:.3} -> {:.3}; Qing {:.3} -> {:.3}; buy {}, sale {amount}, freight {fee}, net {net}, reserve redeemed {redeemed}",
-            from_stock.inventory, from_stock.inventory - 1.0, stock_at_delivery, stock_at_delivery + 1.0, from_stock.price_centimes);
+            from_stock.inventory, from_stock.inventory - 1.0, stock_at_delivery, stock_at_delivery + 1.0, purchase);
     }
 
     #[test]
@@ -741,7 +769,8 @@ mod tests {
         let target = "british_isles_1900";
         let good = "wool";
         let origin = world.macro_economy.markets()[source].commodities[good];
-        let lot = world.buy_freight(good, 1000, origin.price_centimes).unwrap();
+        let purchase = world.quote_stock(good, 1000).unwrap().unit_centimes;
+        let lot = world.buy_freight(good, 1000, purchase).unwrap();
         assert_eq!(world.macro_economy.markets()[source].commodities[good].inventory, origin.inventory - 1.0);
         let plan = world.quote_freight(lot, "place:london", ModeSet::ALL).unwrap();
         assert!(plan.route().legs.iter().any(|leg| leg.segment_id == "sea:011"));
@@ -751,14 +780,36 @@ mod tests {
         let mut world = restore(&bootstrap, &world);
         world.advance_migrated_domains(journey, &managed).unwrap();
         let destination = world.macro_economy.markets()[target].commodities[good].inventory;
+        // This is a funded-buyer transport scenario, like the tea route above.
+        // Income-sensitive textile orders need not leave a replenishment bid
+        // after the voyage. Use existing cash and retain the unfunded rejection.
+        let buyer = world.macro_economy.markets()[target].id.clone();
+        let center = world.stock_center(target, "place:london");
+        let arrival_value = world.freight_bid_at(target, &center, good, 1000).unwrap().amount_centimes;
+        let funding = (arrival_value - world.macro_economy.bid_budget(target, good, &world.ledger)).max(0);
+        if funding > 0 {
+            assert!(world.freight_sale_quote(lot).is_err());
+            let payer = world.balance().unwrap().account_id.to_owned();
+            world.ledger.ensure_market_seller(&buyer).unwrap();
+            let account = world.ledger.default_account(&buyer).unwrap().account_id.to_owned();
+            let before = world.balance().unwrap().cash;
+            world.ledger.transfer("fixture:wool_buyer", &payer, &account, funding,
+                world.clock.snapshot().total_minutes, "loan_issue", "fixture:wool_buyer").unwrap();
+            assert_eq!(world.balance().unwrap().cash, before - funding);
+        }
+        let reserve = world.macro_economy.markets()[target].gold_reserve_units;
+        let local_cash = world.ledger.market_cash(&buyer);
         let cash = world.balance().unwrap().cash;
         let (bid, sale) = world.freight_sale_quote(lot).unwrap();
         let net = world.sell_freight(lot, bid).unwrap();
         assert_eq!(world.macro_economy.markets()[target].commodities[good].inventory, destination + 1.0);
         assert_eq!(world.balance().unwrap().cash, cash + sale);
-        assert_eq!(net, sale - origin.price_centimes - fare);
+        let redeemed = reserve - world.macro_economy.markets()[target].gold_reserve_units;
+        assert_eq!(redeemed, (sale - local_cash).max(0) as f64);
+        assert_eq!(world.ledger.market_cash(&buyer), local_cash + redeemed as i64 - sale);
+        assert_eq!(net, sale - purchase - fare);
         println!("Australian wool 1 t: source {:.3} -> {:.3}; London {:.3} -> {:.3}; buy {} sale {sale} fare {fare} net {net} arrival minute {journey}",
-            origin.inventory, origin.inventory - 1.0, destination, destination + 1.0, origin.price_centimes);
+            origin.inventory, origin.inventory - 1.0, destination, destination + 1.0, purchase);
         assert!(restore(&bootstrap, &world).sell_freight(lot, bid).is_err());
     }
 
@@ -766,7 +817,7 @@ mod tests {
     fn transport_freight_unfunded_destination_preserves_ownership_and_can_forward_the_lot() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create(FRANCE).unwrap();
-        let price = world.macro_economy.markets()[FRANCE].commodities[GOOD].price_centimes;
+        let price = world.quote_stock(GOOD, 1000).unwrap().unit_centimes;
         let id = world.buy_freight(GOOD, 1000, price).unwrap();
         let plan = world
             .quote_freight(id, "place:london", ModeSet::ALL)
@@ -776,6 +827,23 @@ mod tests {
         world
             .advance_migrated_domains(arrival, &BTreeMap::new())
             .unwrap();
+        // Today's formal market can use both receipts and its finite reserve.
+        // Make the intended unfunded buyer explicit in this saved test scenario.
+        let market = world.macro_economy.markets()["british_isles_1900"].id.clone();
+        let available = world.ledger.market_cash(&market);
+        if available > 0 {
+            let account = world.ledger.default_account(&market).unwrap().account_id.to_owned();
+            world.ledger.reserve("fixture:unfunded_buyer", &account, available).unwrap();
+        }
+        let mut save = world.snapshot();
+        let states = &mut save["markets"][1].as_array_mut().unwrap().iter_mut()
+            .find(|row| row[0] == "market_states").unwrap()[1][1];
+        let state = &mut states.as_array_mut().unwrap().iter_mut()
+            .find(|row| row[0] == market).unwrap()[1][1];
+        state.as_array_mut().unwrap().iter_mut().find(|row| row[0] == "gold_reserve_units").unwrap()[1]
+            = crate::legacy_variant::encode_number(0.);
+        let mut world = bootstrap.restore_native(serde_json::from_value(save).unwrap()).unwrap();
+        assert_eq!(world.macro_economy.bid_budget("british_isles_1900", GOOD, &world.ledger), 0);
         let cash = world.balance().unwrap().cash;
         assert!(world.freight_sale_quote(id).is_err());
         assert!(world.sell_freight(id, price).is_err());

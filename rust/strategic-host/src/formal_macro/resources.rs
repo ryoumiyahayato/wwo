@@ -21,6 +21,8 @@ pub(crate) struct DistrictSlots {
     pub point: [f64; 2],
     land: f64,
     limits: Vec<(usize, f64)>,
+    /// Geological/suitability ceiling, including undeveloped deposits.
+    pub eligible_limits_milli: BTreeMap<usize, u64>,
 }
 
 pub(crate) struct ResourceOpening {
@@ -53,6 +55,20 @@ impl ResourceOpening {
             // Multiple sources for a deposit describe one slot per district and commodity.
             sites.entry(district).or_default().insert(good, cap);
         }
+        let calibration = crate::resource_geography::endowments::calibration();
+        for row in &calibration.minerals {
+            let id = AdminId::from_pixel(row.admin_id).ok_or_else(|| invalid("invalid calibrated district"))?;
+            if !ids.contains(&id) || !catalog.indexes.contains_key(&row.commodity_id)
+                || row.capacity_ceiling_milli == 0 || row.available_1900_bp > 10000
+                || row.opening_output_milli != 0 || row.source.is_empty()
+                || !data.districts.iter().any(|r| r.0 == id && r.1 == row.market_polity)
+            { return Err(invalid("invalid calibrated resource binding")); }
+            let cap = row.capacity_ceiling_milli * u64::from(row.available_1900_bp) / 10000;
+            // Explicit historical calibration can also close a legacy occurrence
+            // that was incorrectly treated as a working mine. Eligibility is
+            // retained separately below; this never allocates opening output.
+            sites.entry(id).or_default().insert(row.commodity_id.clone(), cap as f64 / 1000.);
+        }
         let mut parents = BTreeMap::new();
         for (region, children) in &data.census_regions {
             let parent = Arc::<str>::from(region.as_str());
@@ -74,63 +90,27 @@ impl ResourceOpening {
                 return Err(invalid("invalid district resource areas"));
             }
             let mut quantities = sites.remove(&id).unwrap_or_default();
-            let mut grant = |good: &str, cap: f64| {
-                if cap > 0. {
-                    *quantities.entry(good.into()).or_default() += cap;
-                }
-            };
-            let latitude = lat.abs();
-            // Cultivated area bounds the crop mix. These are scenario yields in catalogue units per day.
-            if latitude < 67. {
-                if latitude > 23. {
-                    grant("wheat", crops * 0.32);
-                }
-                if latitude > 34. {
-                    grant("rye", crops * 0.12);
-                }
-                if latitude > 18. {
-                    grant("potatoes", crops * 1.2);
-                }
-                if latitude < 48. {
-                    grant("maize", crops * 0.38);
-                }
-                if latitude < 43. {
-                    grant(
-                        "rice",
-                        crops * if lon > 60. && lon < 150. { 0.85 } else { 0.15 },
-                    );
-                }
-                grant("pulses", crops * 0.12);
-                grant("oilseeds", crops * 0.15);
-                grant("sugar", crops * if latitude < 35. { 0.48 } else { 0.12 });
-                if latitude < 40. {
-                    grant("raw_cotton", crops * 0.09);
-                    grant("tobacco", crops * 0.045);
-                }
-                if latitude < 42. && (65. ..145.).contains(&lon) {
-                    grant("raw_silk", crops * 0.012);
-                }
-                if latitude < 32. && (60. ..130.).contains(&lon) {
-                    grant("jute", crops * 0.075);
-                    grant("tea", crops * 0.045);
-                }
-                if latitude < 24. {
-                    grant("coffee", crops * 0.075);
-                }
-                if latitude < 16. {
-                    grant("cocoa", crops * 0.04);
-                    grant("natural_rubber", forest * 0.004);
-                }
+            let mut eligible_limits_milli: BTreeMap<_, _> = quantities.iter()
+                .filter_map(|(good, cap)| catalog.indexes.get(good).map(|&i| (i, (cap * 1000.).round() as u64)))
+                .collect();
+            for row in calibration.minerals.iter().filter(|r| usize::from(r.admin_id) == id.index()) {
+                let good = catalog.indexes[&row.commodity_id];
+                let limit = eligible_limits_milli.entry(good).or_default();
+                *limit = (*limit).max(row.capacity_ceiling_milli);
             }
-            grant("timber", forest * 0.22);
-            grant("livestock", pasture * 0.016);
-            grant("wool", pasture * 0.045);
-            grant("fish", coast * 3.);
-            if latitude < 45. {
-                grant("salt", coast * 3.);
+            let renewable = crate::resource_geography::endowments::renewable_limits(
+                id.index() as u16, (lon * 1000.).round() as i32,
+                (lat * 1000.).round() as i32,
+                [crops, forest, pasture, coast].map(|area| (area * 100.).round() as u64),
+            );
+            for (good, (potential, available)) in renewable {
+                let index = *catalog.indexes.get(good).ok_or_else(|| invalid("unregistered renewable"))?;
+                *eligible_limits_milli.entry(index).or_default() += potential;
+                *quantities.entry(good.into()).or_default() += available as f64 / 1000.;
             }
             let limits = quantities
                 .into_iter()
+                .filter(|(_, cap)| *cap > 0.)
                 .map(|(good, cap)| {
                     catalog
                         .indexes
@@ -145,7 +125,7 @@ impl ResourceOpening {
                     id,
                     Arc::new(DistrictSlots {
                         id,
-                        polity,
+                        polity: calibration.market_aliases.get(&polity).cloned().unwrap_or(polity),
                         parent: parents.remove(&id),
                         point: [lon, lat],
                         land: (crops + forest + pasture + coast).max(if limits.is_empty() {
@@ -154,6 +134,7 @@ impl ResourceOpening {
                             1.
                         }),
                         limits,
+                        eligible_limits_milli,
                     }),
                 )
                 .is_some()
@@ -211,6 +192,7 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
 pub(crate) struct ResourceDay {
     slots: CatchmentSlots,
     hours: Vec<f64>,
+    non_extractive_hours: f64,
     used: BTreeMap<(AdminId, usize), f64>,
 }
 
@@ -222,13 +204,10 @@ impl ResourceDay {
         census: &BTreeMap<AdminId, u64>,
         available: impl Fn(AdminId) -> bool,
     ) -> Self {
-        // Known resident pools supply their own district. Allocate the remaining
-        // catchment workforce across productive unpartitioned land.
-        let recorded = slots
-            .districts
-            .iter()
-            .filter_map(|s| census.get(&s.id))
-            .sum::<u64>();
+        // Known residents supply only their own district, including districts
+        // without resource slots. Only genuinely unlocated labor is distributed
+        // across productive unpartitioned land.
+        let recorded = census.values().copied().sum::<u64>();
         let remaining = annual_hours.saturating_sub(recorded) as f64 * share;
         let land: f64 = slots
             .districts
@@ -236,30 +215,53 @@ impl ResourceDay {
             .filter(|s| !census.contains_key(&s.id))
             .map(|s| s.land)
             .sum();
+        let unpartitioned = slots.districts.iter()
+            .filter(|s| !census.contains_key(&s.id)).count();
+        let mut without_resources = census.clone();
+        let mut unlocated_available = slots.districts.is_empty() && census.is_empty();
         let weights = slots
             .districts
             .iter()
             .map(|slot| {
+                let known_hours = without_resources.remove(&slot.id);
                 if !available(slot.id) {
                     return 0.;
                 }
-                census.get(&slot.id).map_or_else(
+                unlocated_available = true;
+                known_hours.map_or_else(
                     || {
                         if land > 0. {
                             remaining * (slot.land / land)
+                        } else if unpartitioned > 0 {
+                            remaining / unpartitioned as f64
                         } else {
                             0.
                         }
                     },
-                    |&h| h as f64 * share,
+                    |h| h as f64 * share,
                 )
             })
             .collect();
+        let non_extractive_hours = without_resources.into_iter()
+            .map(|(id, hours)| {
+                if available(id) {
+                    unlocated_available = true;
+                    hours as f64 * share
+                } else { 0. }
+            }).sum::<f64>();
         Self {
             slots: Arc::clone(slots),
             hours: weights,
+            // Missing extraction rights do not close ordinary workshops, but
+            // their located workforce is still subject to the district contest.
+            non_extractive_hours: non_extractive_hours
+                + if unpartitioned == 0 && unlocated_available { remaining } else { 0. },
             used: BTreeMap::new(),
         }
+    }
+
+    pub fn available_labor_hours(&self) -> f64 {
+        self.hours.iter().sum::<f64>() + self.non_extractive_hours
     }
 
     fn remaining(&self, i: usize, cap: f64, good: usize, hours_per_unit: f64) -> f64 {
@@ -311,4 +313,89 @@ impl ResourceDay {
         }
         requested - left
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn unlocated_labor_remains_available_to_non_extractive_work() {
+        let day = ResourceDay::new(&Arc::default(), 3_650, 1. / 365., &BTreeMap::new(), |_| true);
+        assert_eq!(day.available_labor_hours(), 10.);
+        assert_eq!(day.capacity(0, 1., None), 0.);
+    }
+
+    #[test]
+    fn contested_census_without_resource_slots_is_not_unlocated_or_redistributed() {
+        let extraction = AdminId::from_pixel(1).unwrap();
+        let external = AdminId::from_pixel(2).unwrap();
+        let slots = Arc::new(Catchment::from(vec![Arc::new(DistrictSlots {
+            id: extraction, polity: "fixture".into(), parent: None, point: [0., 0.],
+            land: 1., limits: vec![(0, 1_000.)], eligible_limits_milli: BTreeMap::new(),
+        })]));
+
+        // Ten located extraction hours, twenty located workshop hours, and
+        // five genuinely unlocated hours. Contest closes only the twenty.
+        let census = BTreeMap::from([(extraction, 3_650), (external, 7_300)]);
+        let open = ResourceDay::new(&slots, 12_775, 1. / 365., &census, |_| true);
+        assert_eq!(open.available_labor_hours(), 35.);
+        assert_eq!(open.capacity(0, 1., None), 10.);
+        let closed = ResourceDay::new(&slots, 12_775, 1. / 365., &census, |id| id != external);
+        assert_eq!(closed.available_labor_hours(), 15.);
+        assert_eq!(closed.capacity(0, 1., None), 10.);
+
+        // Without a census for the resource district, only the five unlocated
+        // hours may move there; the twenty contested hours cannot be reassigned.
+        let census = BTreeMap::from([(external, 7_300)]);
+        let closed = ResourceDay::new(&slots, 9_125, 1. / 365., &census, |id| id != external);
+        assert_eq!(closed.available_labor_hours(), 5.);
+        assert_eq!(closed.capacity(0, 1., None), 5.);
+        let closed = ResourceDay::new(&Arc::default(), 7_300, 1. / 365., &census, |_| false);
+        assert_eq!(closed.available_labor_hours(), 0.);
+        // Known workshops are all closed: the five unlocated hours have no
+        // operating district, even though this market has no extraction slots.
+        let closed = ResourceDay::new(&Arc::default(), 9_125, 1. / 365., &census, |_| false);
+        assert_eq!(closed.available_labor_hours(), 0.);
+    }
+
+    #[test]
+    fn calibrated_geology_is_not_opening_output_or_unlimited_extraction() {
+        let catalog = MarketInputs::load(BTreeMap::new()).unwrap();
+        let registry = serde_json::from_str(include_str!("../../../../data/world_map/historical/admin_id_registry.json")).unwrap();
+        let opening = ResourceOpening::load(&catalog, &registry).unwrap();
+        for row in &crate::resource_geography::endowments::calibration().minerals {
+            let id = AdminId::from_pixel(row.admin_id).unwrap();
+            let good = catalog.indexes[&row.commodity_id];
+            let slot = &opening.districts[&id];
+            assert!(slot.eligible_limits_milli[&good] >= row.capacity_ceiling_milli);
+            let catchment = Arc::new(Catchment::from(vec![Arc::clone(slot)]));
+            assert_eq!(catchment.produces(good),row.available_1900_bp > 0,"{} supplier eligibility",row.name);
+            let mut idle = ResourceDay::new(&catchment, 0, 1., &BTreeMap::new(), |_| true);
+            assert_eq!(idle.extract(good, 100., 1., None),0.);
+            let mut staffed = ResourceDay::new(&catchment, 10, 1., &BTreeMap::new(), |_| true);
+            let expected = if row.available_1900_bp == 0 {0.} else {10.};
+            assert_eq!(staffed.extract(good, 100., 1., None),expected,"{}",row.name);
+            assert_eq!(staffed.extract(good, 100., 1., None),0.);
+            let mut closed = ResourceDay::new(&catchment, 1000, 1., &BTreeMap::new(), |_| false);
+            assert_eq!(closed.extract(good, 100., 1., None),0.);
+        }
+    }
+    #[test]
+    fn export_resource_capacities_on_request() {
+        let catalog = MarketInputs::load(BTreeMap::new()).unwrap();
+        let registry = serde_json::from_str(include_str!("../../../../data/world_map/historical/admin_id_registry.json")).unwrap();
+        let opening = ResourceOpening::load(&catalog,&registry).unwrap();
+        let rows: Vec<_> = opening.districts.values().map(|slot| {
+            let eligible: BTreeMap<_,_> = slot.eligible_limits_milli.iter().map(|(&i,&cap)| (catalog.commodities[i].commodity_id.as_str(),cap)).collect();
+            let available: BTreeMap<_,_> = slot.limits.iter().map(|&(i,cap)| (catalog.commodities[i].commodity_id.as_str(),(cap*1000.).round() as u64)).collect();
+            for (good,cap) in &available { assert!(*cap <= eligible[good], "{} {good}",slot.id.index()); }
+            serde_json::json!({"admin_id":slot.id.index(),"market_polity":slot.polity,"point":slot.point,
+                "eligible_milli":eligible,"available_milli":available})
+        }).collect();
+        assert_eq!(rows.len(),8722);
+        if let Ok(path) = std::env::var("WWO_RESOURCE_AUDIT_PATH") {
+            std::fs::write(path,serde_json::to_vec(&rows).unwrap()).unwrap();
+        }
+    }
+
 }

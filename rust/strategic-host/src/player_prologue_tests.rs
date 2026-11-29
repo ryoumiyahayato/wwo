@@ -12,6 +12,26 @@ fn prologue() -> Prologue {
     }
 }
 
+// Failure-only context: keep the production opening and its acceptance assertions unchanged.
+fn opening_failure_context(bootstrap: &WorldBootstrap, source: &str, site: &str, opening: Prologue,
+    health: Option<wwo_character_core::OpeningHealth>) -> String {
+    let mut world = match bootstrap.base_opening_version_at(source, Some(site), Some(opening), health,
+        Some(bootstrap.historical_population.version())) {
+        Ok(world) => world,
+        Err(error) => return format!("base_opening: {error}"),
+    };
+    let context = format!("player={}; home={}; pool={:?}; can_reside={}; node_kind={:?}; routing_node={:?}",
+        world.player, world.player_home(), world.residence_unit_at(site), world.can_reside_at(site),
+        world.transport.network().node(site).map(|node| node.kind), world.transport.network().routing_node(site));
+    if let Err(error) = world.initialize_organization_members() { return format!("{context}; organization_members: {error}"); }
+    if let Err(error) = world.initialize_historical_offices() { return format!("{context}; historical_offices: {error}"); }
+    if let Err(error) = world.initialize_governance() { return format!("{context}; governance: {error}"); }
+    if let Err(error) = world.settle_will_succession() { return format!("{context}; will_succession: {error}"); }
+    if let Err(error) = world.plan_household_orders() { return format!("{context}; household_orders: {error}"); }
+    if let Err(error) = world.settle_organization_employment() { return format!("{context}; employment: {error}"); }
+    context
+}
+
 fn person_state(world: &InitialWorld) -> Value {
     let state: Value = serde_json::from_str(&world.character.state).unwrap();
     state["people"][&world.player].clone()
@@ -21,6 +41,27 @@ fn advance(world: &mut InitialWorld, days: i64) {
     world
         .advance_migrated_domains(days * MINUTES_PER_DAY, &BTreeMap::new())
         .unwrap();
+}
+
+#[test]
+fn dated_birthplaces_register_residents_without_opening_reference_nodes() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let opening = Prologue { age: 20, ..prologue() };
+    for (source, site) in [("country_fra", "place:abbeville"), ("argentina_1900", "place:cordoba")] {
+        assert!(bootstrap.opening_sites(source).iter().any(|s| s.id == site && s.unavailable.is_none()));
+        let mut world = bootstrap.create_at_with_prologue(source, site, opening, None).unwrap();
+        assert_eq!(world.transport.network().node(site).unwrap().kind, crate::transport::NodeKind::Identity);
+        assert!(world.can_reside_at(site));
+        let deputy = world.will_deputy().unwrap();
+        assert_eq!(world.person_home(deputy), Some(site));
+        assert_eq!(world.population.unit_for_person(deputy), world.residence_unit_at(site));
+        for invalid in [format!("area:{source}"), "map_reference:barbizon".into(), "place:unknown_residence".into()] {
+            assert!(!world.can_reside_at(&invalid));
+            assert!(world.materialize_resident("person:invalid_residence", "Invalid".into(), &invalid, 1870, None).is_err());
+        }
+        let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+        assert!(world.snapshot() == restored.snapshot());
+    }
 }
 
 #[test]
@@ -48,7 +89,7 @@ fn player_prologue_selected_birthplace_survives_native_restore() {
     for site in [paris, alternate] {
         let world = bootstrap
             .create_at_with_prologue(source, &site.id, opening, health)
-            .unwrap();
+            .unwrap_or_else(|error| panic!("source={source}, birthplace={}: {error}; {}", site.id, opening_failure_context(&bootstrap, source, &site.id, opening, health)));
         assert_eq!(world.player().place_id, site.id);
         assert_eq!(world.player_current_place(), Some(site.id.as_str()));
         assert_eq!(world.player_home(), site.id);
@@ -124,7 +165,7 @@ fn player_prologue_without_reading_language_has_no_invented_literacy() {
     };
     let world = bootstrap
         .create_at_with_prologue(source, &site.id, opening, None)
-        .unwrap();
+        .unwrap_or_else(|error| panic!("source={source}, birthplace={}: {error}; {}", site.id, opening_failure_context(&bootstrap, source, &site.id, opening, None)));
     assert_eq!(world.player().place_id, site.id);
     assert_eq!(world.player_birth_year(), 1880);
     assert!(!world.can_read_opening_language());
@@ -384,8 +425,7 @@ fn player_prologue_real_injury_recovery_and_death_settle_with_population_and_wor
     assert_eq!(before["health"]["permanent_loss"], 31);
     assert_eq!(person_state(&ordinary)["health"]["permanent_loss"], 38);
     let market = "market:legacy_aggregate:country_fra";
-    let price =
-        robust.macro_economy().markets()["country_fra"].commodities["potatoes"].price_centimes;
+    let price = robust.quote_stock("potatoes", 1000).unwrap().unit_centimes;
     robust
         .buy_local_stock(market, "potatoes", 1000, price, "meal")
         .unwrap();

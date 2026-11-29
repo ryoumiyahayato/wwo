@@ -1,6 +1,6 @@
 {
   "date": "1900-01-01",
-  "calibration": "厂址与企业身份据所列史料。每处登记一条生产线，日产能两批，备料十四天；均为开局设定。日结按商品表投入产出与人口表劳力上限计算。先用厂内备料，再从厂址所在中心市场采购；产物计入该节点现货。塞得港缺少独立人口账户，使用埃及统计范围。 1899 年《巴黎评论》记载运河公司工人逾两千、主要工场在塞得港。开局为运河经营配置其中 1300 名统计工人，计入年龄未分类人口的可用上限。 采集企业的生产线使用本区资源上限。棉田佃作、农场和矿场雇工统一按投入的当地劳动计量，工时和批量为场景参数。",
+  "calibration": "厂址与企业身份据所列史料。原有八处每处登记一条生产线，日产能两批，备料十四天；均为开局设定。日结按商品表投入产出与人口表劳力上限计算。先用厂内备料，再从厂址所在中心市场采购；产物计入该节点现货。塞得港缺少独立人口账户，使用埃及统计范围。 1899 年《巴黎评论》记载运河公司工人逾两千、主要工场在塞得港。开局为运河经营配置其中 1300 名统计工人，计入年龄未分类人口的可用上限。 本 PR 新增厂址统一按每日1批、14日投入库存校准，不是历史产能或雇员数。铁路/航运记录为机车工场或运输经营站；矿业记录只表达有投入的冶炼、炼油业务，农产只表达加工业务。银行不在本波范围。 同步 main #363 的六处采集厂址保持原数据；采集生产线使用本区资源上限，工时和批量为场景参数。",
   "sites": [
     {
       "key": "fried_krupp",
@@ -128,6 +128,911 @@
       "source": "https://www.suezcanal.gov.eg/English/About/SuezCanal/Pages/CanalHistory.aspx",
       "crew_from_unclassified": 1300,
       "crew_source": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Revue_de_Paris_-_1899_-_Tome_6.pdf"
+    },
+    {
+      "key": "thyssen_deutscher_kaiser",
+      "name": "德意志皇帝矿业公司",
+      "site_name": "汉博恩平炉炼钢厂",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-1572:german_empire",
+      "labor_pool": "administrative_region:germany_preussen",
+      "recipe": "steelworks",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "pig_iron": 112000,
+        "coke": 28000,
+        "limestone": 14000
+      },
+      "source": "https://www.thyssenkrupp-steel.com/en/company/history/chronology/chronology.html"
+    },
+    {
+      "key": "dillinger_hutte",
+      "name": "迪林根冶金公司",
+      "site_name": "迪林根钢厂",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-1581:german_empire",
+      "labor_pool": "administrative_region:germany_preussen",
+      "recipe": "steelworks",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "pig_iron": 112000,
+        "coke": 28000,
+        "limestone": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/Dillinger_H%C3%BCtte"
+    },
+    {
+      "key": "hoesch",
+      "name": "赫施钢铁公司",
+      "site_name": "多特蒙德威斯特法伦钢厂",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-1572:german_empire",
+      "labor_pool": "administrative_region:germany_preussen",
+      "recipe": "steelworks",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "pig_iron": 112000,
+        "coke": 28000,
+        "limestone": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/Hoesch_AG"
+    },
+    {
+      "key": "rheinmetall",
+      "name": "莱茵金属公司",
+      "site_name": "杜塞尔多夫德伦多夫兵工厂",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-1572:german_empire",
+      "labor_pool": "administrative_region:germany_preussen",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Rheinmetall"
+    },
+    {
+      "key": "mauser",
+      "name": "毛瑟公司",
+      "site_name": "奥伯恩多夫枪械厂",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-1573:german_empire",
+      "labor_pool": "administrative_region:germany_wuerttemberg",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Mauser"
+    },
+    {
+      "key": "basf",
+      "name": "巴登苯胺与纯碱厂",
+      "site_name": "路德维希港化工厂",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-1573:german_empire",
+      "labor_pool": "administrative_region:germany_bayern",
+      "recipe": "chemical_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "sulfur": 28000,
+        "nitrates": 28000,
+        "phosphate_guano": 28000,
+        "coal": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/BASF"
+    },
+    {
+      "key": "bayer",
+      "name": "弗里德里希·拜耳公司",
+      "site_name": "勒沃库森化工厂",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-1572:german_empire",
+      "labor_pool": "administrative_region:germany_preussen",
+      "recipe": "chemical_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "sulfur": 28000,
+        "nitrates": 28000,
+        "phosphate_guano": 28000,
+        "coal": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/Bayer"
+    },
+    {
+      "key": "siemens_halske",
+      "name": "西门子与哈尔斯克公司",
+      "site_name": "柏林夏洛滕堡电机厂",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-3487:german_empire",
+      "labor_pool": "administrative_region:germany_preussen",
+      "recipe": "machine_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 42000,
+        "copper": 4200,
+        "coal": 7000
+      },
+      "source": "https://press.siemens.com/global/en/feature/siemens-celebrating-200th-birthday-companys-founder"
+    },
+    {
+      "key": "henschel",
+      "name": "亨舍尔父子公司",
+      "site_name": "卡塞尔机车厂",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-1574:german_empire",
+      "labor_pool": "administrative_region:germany_preussen",
+      "recipe": "railway_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 168000,
+        "lumber": 28000,
+        "machinery": 8400
+      },
+      "source": "https://en.wikipedia.org/wiki/Henschel_%26_Son"
+    },
+    {
+      "key": "borsig",
+      "name": "博尔西希公司",
+      "site_name": "柏林泰格尔机车厂",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-3487:german_empire",
+      "labor_pool": "administrative_region:germany_preussen",
+      "recipe": "railway_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 168000,
+        "lumber": 28000,
+        "machinery": 8400
+      },
+      "source": "https://en.wikipedia.org/wiki/Borsig"
+    },
+    {
+      "key": "armstrong_whitworth",
+      "name": "阿姆斯特朗·惠特沃思公司",
+      "site_name": "纽卡斯尔埃尔斯威克兵工厂",
+      "polity": "british_isles_1900",
+      "district": "administrative_region:gb_historic_northumberland",
+      "labor_pool": "administrative_region:gb_historic_northumberland",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Armstrong_Whitworth"
+    },
+    {
+      "key": "great_western_railway",
+      "name": "大西部铁路公司",
+      "site_name": "斯温登铁路工场",
+      "polity": "british_isles_1900",
+      "district": "administrative_region:gb_historic_wiltshire",
+      "labor_pool": "administrative_region:gb_historic_wiltshire",
+      "recipe": "railway_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 168000,
+        "lumber": 28000,
+        "machinery": 8400
+      },
+      "source": "https://en.wikipedia.org/wiki/Swindon_Works"
+    },
+    {
+      "key": "midland_railway",
+      "name": "米德兰铁路公司",
+      "site_name": "德比铁路工场",
+      "polity": "british_isles_1900",
+      "district": "administrative_region:gb_historic_derbyshire",
+      "labor_pool": "administrative_region:gb_historic_derbyshire",
+      "recipe": "railway_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 168000,
+        "lumber": 28000,
+        "machinery": 8400
+      },
+      "source": "https://en.wikipedia.org/wiki/Derby_Works"
+    },
+    {
+      "key": "cunard",
+      "name": "丘纳德轮船公司",
+      "site_name": "利物浦航运经营站",
+      "polity": "british_isles_1900",
+      "district": "administrative_region:gb_historic_lancashire",
+      "labor_pool": "administrative_region:gb_historic_lancashire",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Cunard_Line"
+    },
+    {
+      "key": "p_and_o",
+      "name": "半岛东方轮船公司",
+      "site_name": "伦敦航运经营站",
+      "polity": "british_isles_1900",
+      "district": "administrative_region:gb_historic_surrey",
+      "labor_pool": "uk_ancient_kent_middlesex_surrey",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/P%26O"
+    },
+    {
+      "key": "horrockses",
+      "name": "霍罗克斯棉业公司",
+      "site_name": "普雷斯顿棉纺织厂",
+      "polity": "british_isles_1900",
+      "district": "administrative_region:gb_historic_lancashire",
+      "labor_pool": "administrative_region:gb_historic_lancashire",
+      "recipe": "cotton_mill",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "raw_cotton": 70000,
+        "coal": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/Horrockses"
+    },
+    {
+      "key": "salts",
+      "name": "萨尔特父子公司",
+      "site_name": "索尔泰尔毛纺织厂",
+      "polity": "british_isles_1900",
+      "district": "administrative_region:gb_historic_yorkshire",
+      "labor_pool": "administrative_region:gb_historic_yorkshire",
+      "recipe": "wool_mill",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "wool": 70000,
+        "coal": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/Salts_Mill"
+    },
+    {
+      "key": "lever_brothers",
+      "name": "利华兄弟公司",
+      "site_name": "阳光港肥皂厂",
+      "polity": "british_isles_1900",
+      "district": "administrative_region:gb_historic_cheshire",
+      "labor_pool": "administrative_region:gb_historic_cheshire",
+      "recipe": "soap_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "vegetable_oil": 42000,
+        "industrial_chemicals": 7000,
+        "coal": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Port_Sunlight"
+    },
+    {
+      "key": "saint_gobain",
+      "name": "圣戈班公司",
+      "site_name": "圣戈班玻璃厂",
+      "polity": "country_fra",
+      "district": "administrative_region:france_arrondissement_22",
+      "labor_pool": "administrative_region:france_aisne",
+      "recipe": "glassworks",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "limestone": 56000,
+        "coal": 42000,
+        "industrial_chemicals": 4200
+      },
+      "source": "https://en.wikipedia.org/wiki/Saint-Gobain"
+    },
+    {
+      "key": "fives_lille",
+      "name": "菲沃-里尔公司",
+      "site_name": "里尔机车制造厂",
+      "polity": "country_fra",
+      "district": "administrative_region:france_arrondissement_593",
+      "labor_pool": "administrative_region:france_nord",
+      "recipe": "railway_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 168000,
+        "lumber": 28000,
+        "machinery": 8400
+      },
+      "source": "https://archives-nationales-travail.culture.gouv.fr/Decouvrir/Dossiers-du-mois/Des-hommes-des-trains-une-histoire-d-invention-et-de-construction"
+    },
+    {
+      "key": "hotchkiss",
+      "name": "霍奇基斯公司",
+      "site_name": "圣但尼枪械厂",
+      "polity": "country_fra",
+      "district": "administrative_region:france_arrondissement_752",
+      "labor_pool": "administrative_region:france_arrondissement_752",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Hotchkiss_et_Cie"
+    },
+    {
+      "key": "skoda",
+      "name": "斯柯达工厂",
+      "site_name": "比尔森兵工厂",
+      "polity": "austria_hungary",
+      "district": "modern_admin1_fallback:CZE-10369:austria_hungary",
+      "labor_pool": "ah_bohemia",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/%C5%A0koda_Works"
+    },
+    {
+      "key": "steyr_arms",
+      "name": "奥地利武器工厂公司",
+      "site_name": "施泰尔枪械厂",
+      "polity": "austria_hungary",
+      "district": "modern_admin1_fallback:AUT-2326:austria_hungary",
+      "labor_pool": "ah_upper_austria",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Steyr_Arms"
+    },
+    {
+      "key": "bofors",
+      "name": "博福斯公司",
+      "site_name": "卡尔斯库加兵工厂",
+      "polity": "sweden_norway_union",
+      "district": "modern_admin1_fallback:SWE-183:sweden_norway_union",
+      "labor_pool": "ft_sweden",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Bofors"
+    },
+    {
+      "key": "sulzer",
+      "name": "苏尔寿兄弟公司",
+      "site_name": "温特图尔机械厂",
+      "polity": "swiss_confederation",
+      "district": "modern_admin1_fallback:CHE-176:swiss_confederation",
+      "labor_pool": "ch_canton_zh",
+      "recipe": "machine_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 42000,
+        "copper": 4200,
+        "coal": 7000
+      },
+      "source": "https://en.wikipedia.org/wiki/Sulzer_(manufacturer)"
+    },
+    {
+      "key": "branobel",
+      "name": "诺贝尔兄弟石油公司",
+      "site_name": "巴库炼油厂",
+      "polity": "russian_empire",
+      "district": "modern_admin1_fallback:AZE-1689:russian_empire",
+      "labor_pool": "administrative_region:ristat_province_67",
+      "recipe": "oil_refinery",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "crude_petroleum": 140000,
+        "coal": 7000
+      },
+      "source": "https://en.wikipedia.org/wiki/Branobel"
+    },
+    {
+      "key": "putilov",
+      "name": "普梯洛夫工厂",
+      "site_name": "圣彼得堡钢厂",
+      "polity": "russian_empire",
+      "district": "modern_admin1_fallback:RUS-2337:russian_empire",
+      "labor_pool": "administrative_region:ristat_province_2",
+      "recipe": "steelworks",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "pig_iron": 112000,
+        "coke": 28000,
+        "limestone": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/Kirov_Plant"
+    },
+    {
+      "key": "tula_arms",
+      "name": "图拉帝国兵工厂",
+      "site_name": "图拉枪械厂",
+      "polity": "russian_empire",
+      "district": "modern_admin1_fallback:RUS-2368:russian_empire",
+      "labor_pool": "administrative_region:ristat_province_49",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Tula_Arms_Plant"
+    },
+    {
+      "key": "jiangnan_arsenal",
+      "name": "江南制造总局",
+      "site_name": "上海江南兵工厂",
+      "polity": "qing_empire",
+      "district": "modern_admin1_fallback:CHN-1819:qing_empire",
+      "labor_pool": "qing_hist_jiangsu",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Jiangnan_Arsenal"
+    },
+    {
+      "key": "foochoo_arsenal",
+      "name": "福州船政局",
+      "site_name": "马尾轮机制造厂",
+      "polity": "qing_empire",
+      "district": "modern_admin1_fallback:CHN-1178:qing_empire",
+      "labor_pool": "qing_hist_fujian",
+      "recipe": "machine_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 42000,
+        "copper": 4200,
+        "coal": 7000
+      },
+      "source": "https://en.wikipedia.org/wiki/Foochow_Arsenal"
+    },
+    {
+      "key": "sumitomo_besshi",
+      "name": "住友别子矿业",
+      "site_name": "新居滨炼铜厂",
+      "polity": "empire_of_japan",
+      "district": "administrative_region:codh_jp_38",
+      "labor_pool": "jp_otsu_pref_ehime",
+      "recipe": "copper_smelter",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "copper_ore": 140000,
+        "coal": 28000
+      },
+      "source": "https://en.wikipedia.org/wiki/Besshi_copper_mine"
+    },
+    {
+      "key": "kawasaki_dockyard",
+      "name": "川崎造船所",
+      "site_name": "神户轮机工场",
+      "polity": "empire_of_japan",
+      "district": "administrative_region:codh_jp_28",
+      "labor_pool": "jp_otsu_pref_hyogo",
+      "recipe": "machine_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 42000,
+        "copper": 4200,
+        "coal": 7000
+      },
+      "source": "https://en.wikipedia.org/wiki/Kawasaki_Heavy_Industries"
+    },
+    {
+      "key": "ishikawajima",
+      "name": "石川岛造船所",
+      "site_name": "东京轮机工场",
+      "polity": "empire_of_japan",
+      "district": "administrative_region:codh_jp_13",
+      "labor_pool": "jp_otsu_pref_tokyo",
+      "recipe": "machine_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 42000,
+        "copper": 4200,
+        "coal": 7000
+      },
+      "source": "https://en.wikipedia.org/wiki/IHI_Corporation"
+    },
+    {
+      "key": "tata_empress_mills",
+      "name": "中央印度纺织制造公司",
+      "site_name": "那格浦尔女皇棉纺织厂",
+      "polity": "cshapes_gw_750",
+      "district": "modern_admin1_fallback:IND-2447:cshapes_gw_750",
+      "labor_pool": "cshapes_gw_750",
+      "recipe": "cotton_mill",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "raw_cotton": 70000,
+        "coal": 14000
+      },
+      "source": "https://www.tata.com/newsroom/heritage/jamsetji-empress-mills-nagpur"
+    },
+    {
+      "key": "bombay_dyeing",
+      "name": "孟买染织公司",
+      "site_name": "孟买棉织厂",
+      "polity": "cshapes_gw_750",
+      "district": "political_unit_fallback:cshapes_gw_750",
+      "labor_pool": "cshapes_gw_750",
+      "recipe": "cotton_mill",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "raw_cotton": 70000,
+        "coal": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/Bombay_Dyeing"
+    },
+    {
+      "key": "china_merchants",
+      "name": "轮船招商局",
+      "site_name": "上海航运经营站",
+      "polity": "qing_empire",
+      "district": "modern_admin1_fallback:CHN-1819:qing_empire",
+      "labor_pool": "qing_hist_jiangsu",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/China_Merchants_Group"
+    },
+    {
+      "key": "nippon_yusen",
+      "name": "日本邮船会社",
+      "site_name": "东京航运经营站",
+      "polity": "empire_of_japan",
+      "district": "administrative_region:codh_jp_13",
+      "labor_pool": "jp_otsu_pref_tokyo",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Nippon_Yusen"
+    },
+    {
+      "key": "bethlehem_steel",
+      "name": "伯利恒钢铁公司",
+      "site_name": "南伯利恒钢厂",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_pa_state",
+      "labor_pool": "us_state_pennsylvania_outside_selected_cities",
+      "recipe": "steelworks",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "pig_iron": 112000,
+        "coke": 28000,
+        "limestone": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/Bethlehem_Steel"
+    },
+    {
+      "key": "baldwin_locomotive",
+      "name": "鲍尔温机车厂",
+      "site_name": "费城机车制造厂",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_pa_state",
+      "labor_pool": "us_city_pennsylvania_philadelphia",
+      "recipe": "railway_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 168000,
+        "lumber": 28000,
+        "machinery": 8400
+      },
+      "source": "https://en.wikipedia.org/wiki/Baldwin_Locomotive_Works"
+    },
+    {
+      "key": "pullman",
+      "name": "普尔曼宫车公司",
+      "site_name": "芝加哥普尔曼车辆厂",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_il_state",
+      "labor_pool": "us_city_illinois_chicago",
+      "recipe": "railway_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 168000,
+        "lumber": 28000,
+        "machinery": 8400
+      },
+      "source": "https://en.wikipedia.org/wiki/Pullman_Company"
+    },
+    {
+      "key": "remington_arms",
+      "name": "雷明顿军械公司",
+      "site_name": "伊利昂枪械厂",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_ny_state",
+      "labor_pool": "us_state_new_york_outside_selected_cities",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Remington_Arms"
+    },
+    {
+      "key": "colt",
+      "name": "柯尔特制造公司",
+      "site_name": "哈特福德枪械厂",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_ct_state",
+      "labor_pool": "us_city_connecticut_hartford",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Colt%27s_Manufacturing_Company"
+    },
+    {
+      "key": "winchester",
+      "name": "温彻斯特连发武器公司",
+      "site_name": "纽黑文枪械厂",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_ct_state",
+      "labor_pool": "us_city_connecticut_new_haven",
+      "recipe": "arms_factory",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "steel": 28000,
+        "machinery": 2800,
+        "lumber": 5600
+      },
+      "source": "https://en.wikipedia.org/wiki/Winchester_Repeating_Arms_Company"
+    },
+    {
+      "key": "amoskeag",
+      "name": "阿莫斯基格制造公司",
+      "site_name": "曼彻斯特棉纺织厂",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_nh_state",
+      "labor_pool": "us_city_new_hampshire_manchester",
+      "recipe": "cotton_mill",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "raw_cotton": 70000,
+        "coal": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/Amoskeag_Manufacturing_Company"
+    },
+    {
+      "key": "canadian_pacific",
+      "name": "加拿大太平洋铁路公司",
+      "site_name": "蒙特利尔铁路经营站",
+      "polity": "dominion_of_canada",
+      "district": "modern_admin1_fallback:CAN-683:dominion_of_canada",
+      "labor_pool": "ca_quebec_and_unorganized_territories",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Canadian_Pacific_Railway"
+    },
+    {
+      "key": "ogilvie",
+      "name": "奥吉尔维父子面粉企业",
+      "site_name": "蒙特利尔皇家面粉厂",
+      "polity": "dominion_of_canada",
+      "district": "modern_admin1_fallback:CAN-683:dominion_of_canada",
+      "labor_pool": "ca_quebec_and_unorganized_territories",
+      "recipe": "flour_mill",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "wheat": 140000,
+        "coal": 5600
+      },
+      "source": "https://archives.lib.umanitoba.ca/collections/complete_holdings/ead/html/Ogilvie.shtml"
+    },
+    {
+      "key": "buenos_aires_great_southern",
+      "name": "布宜诺斯艾利斯大南方铁路公司",
+      "site_name": "布宜诺斯艾利斯铁路经营站",
+      "polity": "argentina_1900",
+      "district": "modern_admin1_fallback:ARG-5493:argentina_1900",
+      "labor_pool": "ar_capital_federal",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Buenos_Aires_Great_Southern_Railway"
+    },
+    {
+      "key": "central_argentine",
+      "name": "阿根廷中央铁路公司",
+      "site_name": "罗萨里奥铁路经营站",
+      "polity": "argentina_1900",
+      "district": "modern_admin1_fallback:ARG-1310:argentina_1900",
+      "labor_pool": "ar_central_chaco_comparable",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Central_Argentine_Railway"
+    },
+    {
+      "key": "bangu",
+      "name": "巴西工业进步公司",
+      "site_name": "里约热内卢班古棉纺织厂",
+      "polity": "brazil_1900",
+      "district": "modern_admin1_fallback:BRA-627:brazil_1900",
+      "labor_pool": "br_federal_district_1900",
+      "recipe": "cotton_mill",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "raw_cotton": 70000,
+        "coal": 14000
+      },
+      "source": "https://pt.wikipedia.org/wiki/F%C3%A1brica_de_Tecidos_Bangu"
+    },
+    {
+      "key": "chilean_state_railways",
+      "name": "智利国家铁路公司",
+      "site_name": "圣地亚哥铁路经营站",
+      "polity": "chile_1900",
+      "district": "modern_admin1_fallback:CHL-2698:chile_1900",
+      "labor_pool": "chile_1900",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Empresa_de_los_Ferrocarriles_del_Estado"
+    },
+    {
+      "key": "peruvian_corporation",
+      "name": "秘鲁公司",
+      "site_name": "卡亚俄铁路经营站",
+      "polity": "peru_1900",
+      "district": "modern_admin1_fallback:PER-3505:peru_1900",
+      "labor_pool": "peru_1900",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Peruvian_Corporation"
+    },
+    {
+      "key": "union_steamship_nz",
+      "name": "新西兰联合轮船公司",
+      "site_name": "达尼丁航运经营站",
+      "polity": "cshapes_gw_920",
+      "district": "modern_admin1_fallback:NZL-3407:cshapes_gw_920",
+      "labor_pool": "cshapes_gw_920",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://nzhistory.govt.nz/media/photo/former-union-steam-ship-company-headquarters"
+    },
+    {
+      "key": "kaiapoi_woollen",
+      "name": "凯阿波伊毛纺织公司",
+      "site_name": "凯阿波伊毛纺织厂",
+      "polity": "cshapes_gw_920",
+      "district": "modern_admin1_fallback:NZL-3400:cshapes_gw_920",
+      "labor_pool": "cshapes_gw_920",
+      "recipe": "wool_mill",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "wool": 70000,
+        "coal": 14000
+      },
+      "source": "https://landmarks.waimakariri.govt.nz/kaiapoi-heritage"
+    },
+    {
+      "key": "mosgiel_woollen",
+      "name": "莫斯吉尔毛纺织公司",
+      "site_name": "莫斯吉尔毛纺织厂",
+      "polity": "cshapes_gw_920",
+      "district": "modern_admin1_fallback:NZL-3407:cshapes_gw_920",
+      "labor_pool": "cshapes_gw_920",
+      "recipe": "wool_mill",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "wool": 70000,
+        "coal": 14000
+      },
+      "source": "https://en.wikipedia.org/wiki/Mosgiel_Woollen_Mill"
+    },
+    {
+      "key": "northern_steamship_nz",
+      "name": "北方轮船公司",
+      "site_name": "奥克兰航运经营站",
+      "polity": "cshapes_gw_920",
+      "district": "modern_admin1_fallback:NZL-3398:cshapes_gw_920",
+      "labor_pool": "cshapes_gw_920",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Northern_Steamship_Company"
+    },
+    {
+      "key": "nz_refrigerating",
+      "name": "新西兰冷藏公司",
+      "site_name": "达尼丁伯恩赛德肉类加工厂",
+      "polity": "cshapes_gw_920",
+      "district": "modern_admin1_fallback:NZL-3407:cshapes_gw_920",
+      "labor_pool": "cshapes_gw_920",
+      "recipe": "meat_processing",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "livestock": 14000,
+        "salt": 2800
+      },
+      "source": "https://teara.govt.nz/mi/1966/lamb-and-mutton-production"
+    },
+    {
+      "key": "egyptian_state_railways",
+      "name": "埃及国家铁路",
+      "site_name": "开罗铁路经营站",
+      "polity": "khedivate_of_egypt",
+      "district": "modern_admin1_fallback:EGY-1533:khedivate_of_egypt",
+      "labor_pool": "egy_madina_cairo",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Egyptian_National_Railways"
+    },
+    {
+      "key": "congo_railway_company",
+      "name": "刚果铁路公司",
+      "site_name": "马塔迪铁路经营站",
+      "polity": "congo_free_state",
+      "district": "modern_admin1_fallback:COD-1883:congo_free_state",
+      "labor_pool": "congo_free_state",
+      "recipe": "freight_network",
+      "daily_capacity": 1,
+      "opening_stock_milli": {
+        "coal": 28000,
+        "lumber": 2800
+      },
+      "source": "https://en.wikipedia.org/wiki/Matadi%E2%80%93Kinshasa_Railway"
     },
     {
       "key": "zollverein_colliery",

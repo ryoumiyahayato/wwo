@@ -5,6 +5,7 @@ pub(crate) struct OrganizationDirectory {
     pub(in crate::formal_bootstrap) rows: BTreeMap<String, Organization>,
     pub(in crate::formal_bootstrap) governments: territory::OpeningGovernments,
     pub(in crate::formal_bootstrap) office_seats: BTreeMap<&'static str, (crate::administrative::AdminId, &'static str, Option<&'static str>)>,
+    pub(super) civic: BTreeMap<String, CivicOrganization>,
     opening_ids: BTreeSet<String>,
     candidates: BTreeMap<String, Vec<String>>,
 }
@@ -58,7 +59,7 @@ impl OrganizationDirectory {
         let paris: ParisOpening = serde_json::from_slice(include_bytes!("../../../../data/formal/paris_employment_opening_r1.json"))?;
         let mut directory = Self {
             rows: BTreeMap::new(), governments: territory::OpeningGovernments::load(world),
-            office_seats: BTreeMap::new(), opening_ids: BTreeSet::new(), candidates: BTreeMap::new(),
+            office_seats: BTreeMap::new(), civic: BTreeMap::new(), opening_ids: BTreeSet::new(), candidates: BTreeMap::new(),
         };
         let mut existing = BTreeSet::new();
         for firm in &paris.firms {
@@ -183,6 +184,29 @@ impl OrganizationDirectory {
                 officer: Some(Officer { person: office.person.into(), name: office.name.into(), role: OrganizationRole::Officeholder }),
             })?;
             directory.opening_ids.insert(office.organization.into());
+        }
+        for civic in civic::load(world, districts)? {
+            // Resolve only existing transport anchors. Never invent a city or change routing.
+            let place = civic.seat.clone().or_else(|| {
+                (civic.location.basis == "capital_district_anchor")
+                    .then(|| network.capital_node(&civic.polity).map(str::to_owned)).flatten()
+            }).or_else(|| network.nodes().find(|node| {
+                let polity = world.place_polity(&node.id).map(|p| p.id.as_str())
+                    .or_else(|| world.dated_place_jurisdiction(&node.id))
+                    .or_else(|| network.unit_at(&node.id));
+                polity == Some(civic.polity.as_str()) && network.node_coordinates(&node.id).is_some_and(|[lon, lat]|
+                    (lon - civic.location.longitude).abs() < 0.15 && (lat - civic.location.latitude).abs() < 0.15)
+            }).map(|node| node.id.clone())).unwrap_or_else(|| civic.district.clone());
+            directory.insert(Organization {
+                id: civic.id.clone(), name: civic.name_zh.clone(),
+                place,
+                unit: world.polity_population_bindings().get(&civic.polity).cloned().unwrap_or_else(|| civic.polity.clone()),
+                kind: civic.organization_kind, basis: "1900 年 1 月 1 日历史社会组织；成员数为开局估计",
+                firm: None, site: None, account: None, goods: Vec::new(), jobs: Vec::new(), terms: None,
+                officer: None, opening_member: None, historical_office: None,
+            })?;
+            directory.opening_ids.insert(civic.id.clone());
+            directory.civic.insert(civic.id.clone(), civic);
         }
         Ok(directory)
     }

@@ -25,13 +25,14 @@ fn three_continents_review_cash_flows_and_resume_from_a_midcycle_slot() {
         let good = org.goods[0].clone();
         let market = &w.macro_economy.markets()[unit];
         let market_id = market.id.clone();
-        let price = market.commodities[&good].price_centimes;
+        let price = w.retail_quote_at(unit, &market_id, &good, 1).unwrap().unit_centimes;
         // Cover an input purchase with a loan. Financing is excluded from operating profit.
         let quantity = (200_000 / price).max(1);
-        let cost = w.macro_economy.quote(unit, &good, quantity).unwrap();
+        let quote = w.retail_quote_at(unit, &market_id, &good, quantity).unwrap();
+        let cost = quote.amount_centimes;
         w.ledger.transfer(&format!("loan:{city}"), lender, &account, cost, 0, "loan_issue", &id).unwrap();
         w.macro_economy
-            .sell_existing_stock(unit, &market_id, &market_id, &good, quantity, price, |cost| {
+            .sell_existing_stock(unit, &market_id, quote, price, |cost| {
                 w.ledger.buy_from_market(&firm, &market_id, &id, cost, 0)
             })
             .unwrap();

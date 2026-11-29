@@ -26,6 +26,86 @@ mod tests {
         bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap()
     }
 
+    // Explicit staffing keeps handover tests about orders and wages, independent
+    // of the expanded roster's next daily automatic hiring review.
+    fn book_counter_worker(world: &mut InitialWorld, city: &str, shop: &str) {
+        let worker = format!("person:opening_{city}_association_jobseeker");
+        let job = world.organization(shop).unwrap().jobs[0].clone();
+        world.consult_local_work(&worker).unwrap();
+        world.apply_for_work_as(&worker, &job).unwrap();
+        world.book_work_as(&worker).unwrap();
+    }
+
+    // Fixed settled local stock and prices isolate rounding and payment from daily consumption.
+    fn posted_coal_price(world: &mut InitialWorld, price: i64) -> String {
+        let center = world.stock_center(LONDON, "place:london");
+        world.macro_economy.set_test_local_inventory(&center, "coal", 1.0);
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().price_centimes = price;
+        let quote = world.administrative_market_book.as_mut().unwrap().nodes.get_mut(&center).unwrap()
+            .quotes.get_mut("coal").unwrap();
+        let quote = std::sync::Arc::make_mut(quote);
+        quote.unit_centimes = price;
+        quote.allocated_stock_units = 1.0;
+        center
+    }
+
+    #[test]
+    fn counter_handover_uses_the_posted_local_price_instead_of_the_national_average() {
+        let mut world = WorldBootstrap::load().unwrap().create(LONDON).unwrap();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let center = posted_coal_price(&mut world, 2500);
+        let national = world.macro_economy.markets()[LONDON].commodities["coal"].price_centimes;
+        assert_ne!(national, 2500);
+        let stock = world.macro_economy.local[&center].goods["coal"].inventory;
+        assert_eq!(stock, 1.0);
+        let receipts = world.macro_economy.local[&center].receipts_due;
+        let cash = world.balance().unwrap().cash;
+        let offer = world.organization_counter_offer(SHOP, "coal").unwrap();
+        assert_eq!((offer.quantity_milli, offer.goods_centimes), (1, 3));
+        let id = world.next_living_record;
+        world.order_at_counter(SHOP, "coal", 3 + offer.service_centimes).unwrap();
+        let order = world.counters.orders.remove(&id).unwrap();
+        assert_eq!(world.hand_over(id, &order, MINUTES_PER_DAY).unwrap(), 3);
+        assert_eq!(world.balance().unwrap().cash, cash - 3 - offer.service_centimes);
+        assert_eq!(world.balance().unwrap().reserved, 0);
+        assert_eq!(world.holding_milli("coal"), 1);
+        assert!((world.macro_economy.local[&center].goods["coal"].inventory - (stock - 0.001)).abs() < 1e-9);
+        assert_eq!(world.macro_economy.local[&center].receipts_due, receipts + 3);
+        assert_eq!(world.macro_economy.local[&center].goods["coal"].price_centimes, 2500);
+        assert_eq!(world.macro_economy.markets()[LONDON].commodities["coal"].price_centimes, national);
+    }
+
+    #[test]
+    fn effective_local_quotes_reject_stale_prices_and_charge_stock_and_freight_once() {
+        let mut world = WorldBootstrap::load().unwrap().create(LONDON).unwrap();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let center = posted_coal_price(&mut world, 2000);
+        assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory, 1.0);
+        let old = world.quote_stock("coal", 4).unwrap();
+        assert_eq!((old.unit_centimes, old.amount_centimes), (2000, 8));
+        // A new local price invalidates the customer-held old unit price.
+        posted_coal_price(&mut world, 2500);
+        let cash = world.balance().unwrap().cash;
+        let stock = world.macro_economy.local[&center].goods["coal"].inventory;
+        let receipts = world.macro_economy.local[&center].receipts_due;
+        let market = world.macro_economy.markets()[LONDON].id.clone();
+        assert!(world.buy_quoted_stock(&market, "coal", 4, old.unit_centimes).is_err());
+        assert_eq!(world.balance().unwrap().cash, cash);
+        assert_eq!(world.holding_milli("coal"), 0);
+        assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory, stock);
+        let quote = world.quote_stock("coal", 4).unwrap();
+        assert_eq!((quote.unit_centimes, quote.amount_centimes), (2500, 10));
+        assert_eq!(world.buy_quoted_stock(&market, "coal", 4, quote.unit_centimes).unwrap(), 10);
+        let freight = world.buy_freight("coal", 2, 2500).unwrap();
+        assert_eq!(world.freight_lots().find(|lot| lot.id == freight).unwrap().purchase_centimes, 5);
+        assert_eq!(world.balance().unwrap().cash, cash - 15);
+        assert_eq!(world.holding_milli("coal"), 4);
+        assert!((world.macro_economy.local[&center].goods["coal"].inventory - (stock - 0.006)).abs() < 1e-9);
+        assert_eq!(world.macro_economy.local[&center].receipts_due, receipts + 15);
+        assert_eq!(world.macro_economy.local[&center].goods["coal"].price_centimes, 2500);
+        assert_eq!(world.quote_stock("coal", 4).unwrap().amount_centimes, 10);
+    }
+
     #[test]
     fn paper_and_clothing_orders_use_the_local_market_and_counter_shift() {
         let bootstrap = WorldBootstrap::load().unwrap();
@@ -36,14 +116,15 @@ mod tests {
             let total = offer.goods_centimes + offer.service_centimes;
             let cash = world.balance().unwrap().cash;
             world.order_at_counter(&shop, good, total).unwrap();
+            book_counter_worker(&mut world, city, &shop);
             world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
             let firm = world.organization(&shop).unwrap().firm.as_deref().unwrap();
-            assert_eq!(world.holding_milli(good), offer.quantity_milli);
+            assert_eq!(world.holding_milli(good), offer.quantity_milli, "counter={:?}", world.counter_status(&shop));
             assert_eq!(world.balance().unwrap().cash, cash - total);
             assert!(world.ledger.personal_receipts(firm).any(|r| r.incoming && r.kind == "service_fee" && r.amount == offer.service_centimes));
             assert!(world.ledger.personal_receipts(&world.macro_economy.markets()[unit].id)
                 .any(|r| r.incoming && r.kind == "purchase" && r.amount == offer.goods_centimes));
-            assert!(!world.wages.completed_firm_work(firm, 2).is_empty());
+            assert!(!world.wages.completed_firm_work(firm, 1).is_empty());
         }
     }
 
@@ -62,13 +143,14 @@ mod tests {
         assert_eq!(world.macro_economy.markets()[LONDON].commodities["coal"].inventory, before);
         assert!(world.order_at_counter(SHOP, "coal", total).is_err());
         assert!(world.set_counter_open(SHOP, false).is_err());
+        book_counter_worker(&mut world, "london", SHOP);
         let mut world = resume(&bootstrap, &world);
         world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-        assert_eq!(world.holding_milli("coal"), offer.quantity_milli);
+        assert_eq!(world.holding_milli("coal"), offer.quantity_milli, "counter={:?}", world.counter_status(SHOP));
         assert_eq!(world.balance().unwrap().cash, cash - total);
         assert_eq!(world.balance().unwrap().reserved, 0);
         assert!(world.ledger.personal_receipts(FIRM).any(|r| r.incoming && r.kind == "service_fee" && r.amount == offer.service_centimes));
-        let work = world.completed_firm_work(FIRM, 2).unwrap();
+        let work = world.completed_firm_work(FIRM, 1).unwrap();
         assert!(!work.is_empty());
         let worker = work[0].worker.to_owned();
         world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
@@ -92,18 +174,31 @@ mod tests {
         let shop = world.organization("organization:opening_st_petersburg_merchant").unwrap();
         let good = "flour";
         assert!(shop.goods.iter().any(|item| item == good));
-        let rate = world.macro_economy.resident_daily_milli(&shop.unit, good);
+        let unit = shop.unit.clone();
+        let rate = world.macro_economy.resident_daily_milli(&unit, good);
         assert!(rate > 0.0 && rate < 1.0);
-        let first_due = (1.0 / rate).ceil() as i64;
-        assert!((2..=20).contains(&first_due));
-        world.advance_migrated_domains((first_due - 1) * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-        assert_eq!(world.livelihood.retail_shortfall(&person, good), 0);
-        assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);
-        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-        assert_eq!(world.livelihood.retail_shortfall(&person, good), 1);
-
+        // Daily demand now follows actual population/industry settlement. Check
+        // each day's catalogue increment instead of freezing the opening rate.
+        // The tiered basket can substitute cheaper staples: fourteen calendar
+        // days need not accrue one milli-unit of flour. Wait for the first due
+        // lot, with a bounded horizon, without changing or funding the demand.
+        let mut expected = 0;
+        let mut cumulative_bp = 0u64;
+        let mut daily_rates = Vec::new();
+        for day in 1..=60 {
+            world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            let current_rate = world.macro_economy.resident_daily_milli(&unit, good);
+            daily_rates.push(current_rate);
+            cumulative_bp += (current_rate * 10000.).floor() as u64;
+            expected = (cumulative_bp / 10000) as i64;
+            assert_eq!(world.livelihood.retail_shortfall(&person, good), expected);
+            assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);
+            if day == 1 { assert_eq!(expected, 0); }
+            if expected > 0 { break; }
+        }
+        assert!(expected > 0, "daily catalogue rates: {daily_rates:?}");
         let world = resume(&bootstrap, &world);
-        assert_eq!(world.livelihood.retail_shortfall(&person, good), 1);
+        assert_eq!(world.livelihood.retail_shortfall(&person, good), expected);
         assert_eq!(world.person_holding_milli(&person, good), 0);
         let account = world.ledger.default_account(&person).unwrap();
         assert_eq!((account.cash, account.reserved), (0, 0));
@@ -130,14 +225,20 @@ mod tests {
         let place = world.current_place(&worker).unwrap().to_owned();
         world.work.book(&world.work_opening, &worker, Some(&place), world.clock()).unwrap();
         world.advance_migrated_domains(30, &BTreeMap::new()).unwrap();
-        let late = world.organization_counter_offer(SHOP, "coal").unwrap();
+        // Coal may have sold out after the first day. The expiry contract applies
+        // to any stocked durable good; no stock is granted to the shop.
+        let late = world.organization(SHOP).unwrap().goods.iter()
+            .filter(|good| !world.macro_economy.is_consumable(good))
+            .find_map(|good| world.organization_counter_offer(SHOP, good)).expect("stocked durable good");
+        let late_good = late.good.clone();
+        let late_quantity = world.holding_milli(&late_good);
         let total = late.goods_centimes + late.service_centimes;
         let id = world.next_living_record;
-        world.order_at_counter(SHOP, "coal", total).unwrap();
+        world.order_at_counter(SHOP, &late_good, total).unwrap();
         world.advance_migrated_domains(MINUTES_PER_DAY - 30, &BTreeMap::new()).unwrap();
         assert_eq!(world.completed_firm_work(FIRM, 2).unwrap()[0].hours, 1);
         assert!(world.counters.orders.contains_key(&id));
-        assert_eq!(world.holding_milli("coal"), quantity);
+        assert_eq!(world.holding_milli(&late_good), late_quantity);
         let cash = world.balance().unwrap().cash;
         assert_eq!(world.balance().unwrap().reserved, total);
 
@@ -151,7 +252,7 @@ mod tests {
         assert_eq!(failed.placed, MINUTES_PER_DAY + 30);
         assert_eq!(failed.minute, 3 * MINUTES_PER_DAY);
         assert!(matches!(&failed.settlement, CounterSettlement::Released { reason } if reason.contains("工时")));
-        assert_eq!(world.holding_milli("coal"), quantity);
+        assert_eq!(world.holding_milli(&late_good), late_quantity);
         assert_eq!((world.balance().unwrap().reserved, world.balance().unwrap().available), (0, cash));
         assert!(world.ledger.payment_minute(&format!("purchase:personal_life:{id}")).is_none());
         assert!(world.ledger.payment_minute(&format!("service:counter:{id}")).is_none());
@@ -163,10 +264,18 @@ mod tests {
         let mut world = bootstrap.create(LONDON).unwrap();
         assert!(world.organization_freight_offer(SHOP, "coal", None).is_none());
         world.accept_organization_partnership(SHOP).unwrap();
-        let cash = world.balance().unwrap().cash;
         world.set_counter_open(SHOP, false).unwrap();
         assert!(world.organization_counter_offer(SHOP, "coal").is_none());
-        let (qty, price, cost) = world.organization_freight_offer(SHOP, "kerosene", None).unwrap();
+        // Ship one catalogue unit: a one-centime minimum purchase can legitimately
+        // round down to zero at a cheaper destination. Existing personal cash funds it.
+        let purchase = world.quote_stock("kerosene", 1000).unwrap().amount_centimes;
+        let capital = (purchase - world.ledger.default_account(FIRM).unwrap().available).max(0);
+        let personal_cash = world.balance().unwrap().cash;
+        if capital > 0 { world.contribute_to_business(SHOP, capital).unwrap(); }
+        let cash = world.balance().unwrap().cash;
+        assert_eq!(cash, personal_cash - capital);
+        let (qty, price, cost) = world.organization_freight_offer(SHOP, "kerosene", Some(1000)).unwrap();
+        assert_eq!(qty, 1000);
         let company_cash = world.ledger.default_account(FIRM).unwrap().cash;
         let before = world.macro_economy.markets()[LONDON].commodities["kerosene"].inventory;
         let lot = world.buy_organization_freight(SHOP, "kerosene", qty, price).unwrap();
@@ -187,12 +296,25 @@ mod tests {
         world.dispatch_freight(lot, "place:paris", ModeSet::ALL).unwrap();
         assert_eq!(world.ledger.default_account(FIRM).unwrap().available, remaining + contribution - fare);
         let mut world = resume(&bootstrap, &world);
-        // The destination only has cash actually received from a local customer's purchase.
-        let market = world.macro_economy.markets()["country_fra"].id.clone();
-        let price = world.macro_economy.markets()["country_fra"].commodities["potatoes"].price_centimes;
-        world.buy_statistical_stock("person:formal_generated_country_fra_0001", &market, "potatoes", 100, price, "paris-household").unwrap();
         world.advance_migrated_domains(arrival, &BTreeMap::new()).unwrap();
+        // The destination only has cash actually received from a local customer's purchase.
+        // Pay after arrival: earlier receipts fund intervening production, and
+        // an unneeded shipment cannot assume access to the replenishment reserve.
+        let market = world.macro_economy.markets()["country_fra"].id.clone();
+        let center = world.stock_center("country_fra", "place:paris");
+        let value = world.freight_bid_at("country_fra", &center, "kerosene", 1000).unwrap().amount_centimes;
+        let missing = (value - world.ledger.market_cash(&market)).max(0);
+        if missing > 0 {
+            let customer = "person:formal_generated_country_fra_0001";
+            let price = world.quote_person_stock(customer, "potatoes", 1).unwrap().unit_centimes;
+            let quantity = (missing * 1000 + price - 1) / price;
+            let cash = world.ledger.default_account(customer).unwrap().cash;
+            let paid = world.buy_statistical_stock(customer, &market, "potatoes", quantity, price, "paris-household").unwrap();
+            assert_eq!(world.ledger.default_account(customer).unwrap().cash, cash - paid);
+            assert!(paid >= missing);
+        }
         let (bid, revenue) = world.freight_sale_quote(lot).unwrap();
+        assert!(world.ledger.market_cash(&market) >= revenue);
         let available = world.ledger.default_account(FIRM).unwrap().cash;
         let stock = world.macro_economy.markets()["country_fra"].commodities["kerosene"].inventory;
         world.sell_freight(lot, bid).unwrap();
@@ -282,7 +404,7 @@ impl InitialWorld {
         let job = self.work_opening.entry_job(org.jobs.first()?)?;
         // A counter handles one smallest transferable household lot (one thousandth of a catalogue unit).
         let quantity_milli = 1;
-        let goods_centimes = self.macro_economy.retail_quote(&org.unit,&self.stock_center(&org.unit,&org.place), good, quantity_milli).ok()?;
+        let goods_centimes = self.retail_quote_at(&org.unit, &self.stock_center(&org.unit, &org.place), good, quantity_milli).ok()?.amount_centimes;
         Some(CounterOffer { good: good.into(), quantity_milli, goods_centimes, service_centimes: job.wage_per_hour })
     }
 
@@ -341,18 +463,19 @@ impl InitialWorld {
         let firm = org.firm.clone().ok_or_else(|| invalid("缺少结算企业。"))?;
         let unit = org.unit.clone();
         let market = &self.macro_economy.markets()[&unit];
-        let price = market.commodities[&order.good].price_centimes;
         let market_id = market.id.clone();
         let center = self.stock_center(&unit,&org.place);
-        if self.macro_economy.retail_quote(&unit, &center, &order.good, order.quantity_milli)? > order.maximum_goods {
+        let quote = self.retail_quote_at(&unit, &center, &order.good, order.quantity_milli)?;
+        if quote.amount_centimes > order.maximum_goods {
             return Err(invalid("现价高于订单限价。"));
         }
+        let price = quote.unit_centimes;
         if let Some(holding) = self.holdings.get(&order.customer).and_then(|goods| goods.get(&order.good)) {
             holding.check_purchase(order.quantity_milli)?;
         }
         let record = format!("personal_life:{id}");
         let hold = format!("counter:{id}");
-        let (goods_cost, ()) = self.macro_economy.sell_existing_stock(&unit, &market_id, &center, &order.good, order.quantity_milli, price,
+        let (goods_cost, ()) = self.macro_economy.sell_existing_stock(&unit, &market_id, quote, price,
             |amount| self.ledger.settle_counter_purchase(&order.customer, &market_id, &firm, &hold, &record, amount, order.service_fee, minute))?;
         self.holdings.entry(order.customer.clone()).or_default().entry(order.good.clone()).or_default()
             .record_purchase(record, order.quantity_milli);
@@ -398,6 +521,11 @@ impl InitialWorld {
     }
 
     pub(crate) fn plan_household_orders(&mut self) -> io::Result<()> {
+        // Opening registration changes the population; later AI recruitment can
+        // invalidate catchments. Refresh once before quoting for all households.
+        if self.administrative_market_book.is_none() || self.macro_economy.last_settlement_hour() == 0 {
+            self.refresh_administrative_markets();
+        }
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
         let mut local = BTreeMap::new();
@@ -417,16 +545,16 @@ impl InitialWorld {
             let meal = (self.activities.meal_milli_for_recovery - needs.food_held_milli - needs.food_received_today_milli).max(0);
             // A delivery can take two days. Preserve the budget for the next immediate meal.
             let meal_budget = if meal == 0 { Some(0) } else {
-                crate::formal_livelihood::STAPLES.iter().filter_map(|good| self.macro_economy.retail_quote(unit, &center, good, meal).ok()).min()
+                crate::formal_livelihood::STAPLES.iter().filter_map(|good| self.retail_quote_at(unit, &center, good, meal).ok().map(|quote| quote.amount_centimes)).min()
             };
             let mut choices = Vec::new();
             for (good, shops) in goods {
                 let food = counts_as_food(good);
                 let due = if food { meal } else {
                     let rate = self.macro_economy.resident_daily_milli(unit, good);
-                    let increment = if day == 0 { 0 } else {
-                        ((day as f64 * rate).floor() - ((day - 1) as f64 * rate).floor()) as i64
-                    };
+                    let increment = self.livelihood.accrue_retail_need(
+                        &person, good, day, (rate.max(0.) * 10000.).floor() as u64,
+                    )?;
                     self.settle_retail_need(&person, good, increment)?
                 };
                 if due <= 0 || meal_budget.is_none() { continue; }
@@ -435,8 +563,8 @@ impl InitialWorld {
                 if can_shop_direct {
                     // The livelihood settlement already buys and consumes familiar staples.
                     if !food {
-                        if let Ok(price) = self.macro_economy.retail_quote(unit, &center, good, 1) {
-                            choices.push((!food, price, good.as_str(), None));
+                        if let Ok(quote) = self.retail_quote_at(unit, &center, good, 1) {
+                            choices.push((!food, quote.amount_centimes, good.as_str(), None));
                         }
                     }
                 } else {
@@ -455,8 +583,8 @@ impl InitialWorld {
                     self.place_counter_order(shop, &person, good, price)?;
                 } else {
                     let market = &self.macro_economy.markets()[unit];
-                    let unit_price = market.commodities[good].price_centimes;
                     let market = market.id.clone();
+                    let unit_price = self.retail_quote_at(unit, &center, good, 1)?.unit_centimes;
                     self.buy_livelihood_stock(&person, &market, good, 1, unit_price, minute, false)?;
                     self.settle_retail_need(&person, good, 0)?;
                 }
