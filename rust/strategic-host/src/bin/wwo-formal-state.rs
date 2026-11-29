@@ -8,6 +8,31 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args_os().skip(1);
     let command = args.next();
     match command.as_deref().and_then(|arg| arg.to_str()) {
+        Some("inspect-credit") => {
+            let input = args.next().ok_or_else(usage)?;
+            if args.next().is_some() { return Err(usage().into()); }
+            let bootstrap = WorldBootstrap::load()?;
+            let world = read_native_slot(Path::new(&input), &bootstrap)?;
+            println!("{}", serde_json::to_string_pretty(world.private_credit())?);
+        }
+        Some("credit-order") | Some("credit-run") => {
+            let input = args.next().ok_or_else(usage)?;
+            let order = args.next().ok_or_else(usage)?;
+            let output = args.next().ok_or_else(usage)?;
+            if args.next().is_some() { return Err(usage().into()); }
+            let bootstrap = WorldBootstrap::load()?;
+            let mut world = read_native_slot(Path::new(&input), &bootstrap)?;
+            if command.as_deref().and_then(|s| s.to_str()) == Some("credit-order") {
+                let order = serde_json::from_slice(&std::fs::read(Path::new(&order))?)?;
+                world.apply_private_finance_order(order)?;
+            } else {
+                let days: i64 = order.to_str().ok_or_else(usage)?.parse()?;
+                if !(1..=365).contains(&days) { return Err(usage().into()); }
+                world.advance_migrated_domains(days * wwo_map_lab::formal_clock::MINUTES_PER_DAY, &Default::default())?;
+            }
+            wwo_map_lab::formal_save::write_native_slot(Path::new(&output), &world)?;
+            println!("{}", serde_json::to_string_pretty(world.private_credit())?);
+        }
         Some("export-city-transport-nodes") => {
             if args.next().is_some() { return Err(usage().into()); }
             export_city_transport_nodes()?;
@@ -342,5 +367,5 @@ fn show(saved: &SavedWorld) {
 
 fn usage() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput,
-        "use export-city-transport-nodes, new-france, buy-rouen-grain <input> <quantity> <request-id> <output>, inspect, inspect-markets, inspect-character, inspect-pop <id> [<native-save>], inspect-population <world|unit-id|city:city-key|history:unit-id> [<native-save>], inspect-population-structure <world|region:Asia|unit-id>, inspect-age-range <world|unit-id> <youngest> <oldest> [<native-save>], inspect-market-livelihood <unit-id> [<native-save>], inspect-intake <native-save> <person-id>, inspect-food-history [<case-id>], inspect-wages, inspect-firm-work <native-save> <firm-id> <day>, copy, clock, clock-control, or military-terrain <region-root> [<x-m> <z-m> ...]")
+        "use inspect-credit <native-save>, credit-order <input> <order.json> <output>, credit-run <input> <days:1..365> <output>, export-city-transport-nodes, new-france, buy-rouen-grain <input> <quantity> <request-id> <output>, inspect, inspect-markets, inspect-character, inspect-pop <id> [<native-save>], inspect-population <world|unit-id|city:city-key|history:unit-id> [<native-save>], inspect-population-structure <world|region:Asia|unit-id>, inspect-age-range <world|unit-id> <youngest> <oldest> [<native-save>], inspect-market-livelihood <unit-id> [<native-save>], inspect-intake <native-save> <person-id>, inspect-food-history [<case-id>], inspect-wages, inspect-firm-work <native-save> <firm-id> <day>, copy, clock, clock-control, or military-terrain <region-root> [<x-m> <z-m> ...]")
 }
