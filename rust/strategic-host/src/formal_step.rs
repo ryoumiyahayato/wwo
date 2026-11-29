@@ -131,6 +131,7 @@ impl InitialWorld {
         self.player_day.food_milli = 0;
         self.settle_research_day(boundary);
         self.clock = boundary;
+        self.diplomacy.expire(boundary.current_day());
         self.settle_transport_arrivals(minute)?;
         self.advance_commute(minute);
         self.review_background_migration(managed_population);

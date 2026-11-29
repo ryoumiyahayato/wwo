@@ -20,6 +20,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     organization_members: Option<OrganizationMembers>,
     #[serde(default)]
+    diplomacy: Vec<organization_diplomacy::DiplomaticEvent>,
+    #[serde(default)]
     activity: OrganizationActivity,
     #[serde(default)]
     historical_events: Vec<events::Occurrence>,
@@ -92,6 +94,7 @@ impl InitialWorld {
             "opening_place": self.player().place_id,
             "organization_members": self.organization_members,
             "activity": self.activity,
+            "diplomacy": self.diplomacy.events(),
             "historical_events": self.historical_event_log(),
             "counters": self.counters,
             "clock": self.clock.snapshot(),
@@ -276,6 +279,7 @@ impl WorldBootstrap {
         world.counters = saved.counters;
         if migrate_organizations { world.initialize_organization_members()?; }
         world.validate_organization_members()?;
+        world.restore_diplomacy(saved.diplomacy)?;
         world.restore_research(saved.technology)?;
         world.validate_organization_activity()?;
         world.validate_enterprise_construction()?;

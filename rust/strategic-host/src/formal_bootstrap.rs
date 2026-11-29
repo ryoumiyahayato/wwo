@@ -44,6 +44,8 @@ pub use battle::WorldLandBattle;
 pub mod organization_registration;
 #[path = "formal_organization_activity.rs"]
 pub mod organization_activity;
+#[path = "formal_organization_diplomacy.rs"]
+pub mod organization_diplomacy;
 #[path = "formal_counter.rs"]
 pub mod counter;
 use organization_registration::{OrganizationDirectory, OrganizationMembers};
@@ -296,6 +298,7 @@ pub struct InitialWorld {
     administrative_market_book: Option<administration::MarketBook>,
     organization_directory: Arc<OrganizationDirectory>,
     organization_members: OrganizationMembers,
+    diplomacy: organization_diplomacy::Diplomacy,
     historical_events: events::EventBook,
     activity: OrganizationActivity,
     counters: CounterBook,
