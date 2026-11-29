@@ -143,6 +143,95 @@ fn restrict(w: &mut InitialWorld, from: &str, to: &str, treaty: TreatyKind, end:
 }
 
 #[test]
+fn embargoed_cargo_keeps_ownership_but_leaves_fulfillable_inbound() {
+    let (b, mut w) = opening(false);
+    let origin = w.market_unit_at(NEW_YORK).unwrap().to_owned();
+    let receiver = w.market_unit_at(BERLIN).unwrap().to_owned();
+    let source = w.stock_center(&origin, NEW_YORK);
+    let destination = w.stock_center(&receiver, BERLIN);
+    let before = w.macro_economy.local[&source].goods[SUGAR].inventory;
+    let plan = w.transport.quote_service(NEW_YORK, BERLIN, ModeSet::ALL, 10, 1, Traffic::Trade).unwrap();
+    w.macro_economy.book_trade(&origin, &receiver, SUGAR, 10., 3000, plan,
+        Some([NEW_YORK.into(), BERLIN.into()]), Some([source.clone(), destination.clone()]),
+        &mut w.transport, &mut w.ledger, 0).unwrap();
+    let key = (destination.clone(), SUGAR.to_owned());
+    assert_eq!(w.bulk_inbound().get(&key), Some(&10.));
+    let shipment = w.macro_economy.shipments()[0].id.clone();
+
+    restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
+
+    let row = w.trade_shipments().find(|row| row.shipment.id == shipment).unwrap();
+    assert!(row.shipment.carriage.as_ref().unwrap().held);
+    assert_eq!(row.shipment.units, 10.);
+    assert!(row.goods_payment.is_some());
+    assert_eq!(w.macro_economy.local[&source].goods[SUGAR].inventory, before - 10.);
+    assert_eq!(w.macro_economy.local[&destination].goods[SUGAR].inventory, 0.);
+    assert!(!w.bulk_inbound().contains_key(&key));
+
+    let loaded = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    assert_eq!(loaded.macro_economy.shipments(), w.macro_economy.shipments());
+    assert!(!loaded.bulk_inbound().contains_key(&key));
+}
+
+#[test]
+fn held_aggregate_order_does_not_suppress_third_country_replenishment() {
+    let b = three_continent_bootstrap();
+    let mut w = b.create("german_empire").unwrap();
+    let origin = w.market_unit_at(NEW_YORK).unwrap().to_owned();
+    let receiver = w.market_unit_at(BERLIN).unwrap().to_owned();
+    let third_country = "swiss_confederation";
+    let source = w.macro_economy.markets()[&origin].id.clone();
+    let destination = w.macro_economy.markets()[&receiver].id.clone();
+    let alternative = w.macro_economy.markets()[third_country].id.clone();
+    // One buyer needs one tonne over the next two days. One paid tonne is held;
+    // a third country can supply it. No other good competes in this matching pass.
+    for node in w.macro_economy.local.values_mut() {
+        node.input_orders.clear();
+        for good in node.goods.values_mut() {
+            good.inventory = 0.;
+            good.demanded = 0.;
+            good.produced = 0.;
+            good.unmet = 0.;
+        }
+    }
+    for id in [&source, &alternative] {
+        let good = w.macro_economy.local.get_mut(id).unwrap().goods.get_mut(SUGAR).unwrap();
+        good.inventory = 1.;
+        good.price_centimes = 1;
+    }
+    let buyer = w.macro_economy.local.get_mut(&destination).unwrap();
+    buyer.producer_cash = 100_000.;
+    let demand = buyer.goods.get_mut(SUGAR).unwrap();
+    demand.demanded = 0.5;
+    demand.price_centimes = 10_000;
+    let from = w.transport.network().area_node(&origin).unwrap().to_owned();
+    let to = w.transport.network().area_node(&receiver).unwrap().to_owned();
+    let plan = w.transport.quote_service(&from, &to, ModeSet::ALL, 1, 1, Traffic::Trade).unwrap();
+    w.macro_economy.book_trade(&origin, &receiver, SUGAR, 1., 1, plan, None, None,
+        &mut w.transport, &mut w.ledger, 0).unwrap();
+    let held_id = w.macro_economy.shipments()[0].id.clone();
+    restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
+    assert!(w.macro_economy.shipments()[0].carriage.as_ref().unwrap().held);
+
+    let policy = w.trade_policy();
+    w.macro_economy.dispatch_shortages(0, &mut w.transport, &mut w.ledger,
+        &policy, &BTreeSet::new(), 0).unwrap();
+
+    let paid = w.macro_economy.shipments().iter().find(|row| row.id == held_id).unwrap();
+    assert_eq!(paid.units, 1.);
+    assert!(paid.carriage.as_ref().unwrap().held);
+    let replacement: Vec<_> = w.macro_economy.fulfillable_shipments().collect();
+    assert_eq!(replacement.len(), 1);
+    assert_eq!(replacement[0].origin, third_country);
+    assert_eq!(replacement[0].destination, receiver);
+    assert_eq!(replacement[0].commodity, SUGAR);
+    assert_eq!(replacement[0].units, 1.);
+    assert_eq!(w.bulk_inbound().get(&(destination, SUGAR.to_owned())), Some(&1.));
+    assert_eq!(w.macro_economy.local[&alternative].goods[SUGAR].inventory, 0.);
+    assert!(w.trade_shipments().all(|row| row.goods_payment.is_some()));
+}
+
+#[test]
 fn daily_orders_pay_and_book_intercontinental_shipping_and_rail() {
     let (b, mut w) = opening(true);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();

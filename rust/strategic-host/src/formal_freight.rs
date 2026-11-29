@@ -1,6 +1,7 @@
 //! Personally owned and company-owned merchandise stays in one lot from market purchase through delivery and sale.
 use super::InitialWorld;
 use crate::{
+    formal_bootstrap::bulk_trade::TradePolicy,
     formal_character,
     formal_ledger::{MAX_AMOUNT, TRANSPORT_ACCOUNT},
     formal_save::invalid,
@@ -231,14 +232,25 @@ impl InitialWorld {
         Ok((from, self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?))
     }
 
+    fn freight_trade_modes(&self, lot: &FreightLot, from: &str, to: &str, policy: &TradePolicy) -> Option<ModeSet> {
+        let network = self.transport.network();
+        let origin = network.routing_node(&lot.origin)?;
+        let from = network.routing_node(from)?;
+        let to = network.routing_node(to)?;
+        // Forwarding the same owned lot cannot erase its original trading source.
+        Some(policy.modes(origin, to, None)?.intersection(policy.modes(from, to, None)?))
+    }
+
     pub fn quote_freight(&mut self, id: u64, to: &str, modes: ModeSet) -> io::Result<Plan> {
         let (from, units) = self.freight_departure(id)?;
-        if from == to {
+        if self.transport.network().routing_node(from) == self.transport.network().routing_node(to) {
             return Err(invalid("货运目的地须不同于出发地。"));
         }
+        let allowed = self.freight_trade_modes(&self.freight.lots[&id], from, to, &self.trade_policy())
+            .ok_or_else(|| invalid("现行贸易限制禁止本批货物发运。"))?;
         let from = from.to_owned();
         self.transport
-            .quote_service(&from, to, modes, units, self.clock.snapshot().total_minutes, Traffic::PlayerFreight)
+            .quote_service(&from, to, modes.intersection(allowed), units, self.clock.snapshot().total_minutes, Traffic::PlayerFreight)
     }
 
     pub fn dispatch_freight(&mut self, id: u64, to: &str, modes: ModeSet) -> io::Result<u64> {
@@ -248,8 +260,12 @@ impl InitialWorld {
 
     pub fn dispatch_quoted_freight(&mut self, id: u64, plan: Plan) -> io::Result<u64> {
         let (location, units) = self.freight_departure(id)?;
-        if location != plan.route().from || units != plan.load_units() {
+        if self.transport.network().routing_node(location) != Some(plan.route().from.as_str()) || units != plan.load_units() {
             return Err(invalid("运输报价与本批货物的所在地或载荷不符。"));
+        }
+        let allowed = self.freight_trade_modes(&self.freight.lots[&id], location, &plan.route().to, &self.trade_policy());
+        if allowed.is_none_or(|modes| plan.route().legs.iter().any(|leg| !modes.contains(leg.mode))) {
+            return Err(invalid("现行贸易限制禁止本批货物发运，请重新查询。"));
         }
         let from = plan.route().from.clone();
         let to = plan.route().to.clone();
@@ -284,7 +300,21 @@ impl InitialWorld {
         Ok(reservation_id)
     }
 
+    pub(super) fn hold_restricted_freight(&mut self, policy: &TradePolicy) -> io::Result<()> {
+        for (&reservation, &id) in &self.freight.moving {
+            let lot = &self.freight.lots[&id];
+            let dispatch = lot.dispatches.last().expect("dispatched freight lot");
+            let allowed = self.freight_trade_modes(lot, &dispatch.from, &dispatch.to, policy);
+            if allowed.is_none_or(|modes| self.transport.remaining_modes(reservation).any(|mode| !modes.contains(mode))) {
+                self.transport.stop(reservation)?;
+            }
+        }
+        self.settle_freight()
+    }
+
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
+        if self.freight.moving.is_empty() { return Ok(()); }
+        let policy = self.trade_policy();
         let stopped: Vec<_> = self
             .freight
             .moving
@@ -292,6 +322,16 @@ impl InitialWorld {
             .filter_map(|(&reservation, &lot)| {
                 self.transport
                     .completed(reservation)
+                    .filter(|_| {
+                        let lot = &self.freight.lots[&lot];
+                        let plan = self.transport.plan(reservation).expect("completed freight reservation");
+                        // stop() takes effect at the next station. On the final leg
+                        // that is the destination: keep custody until delivery is allowed.
+                        // A blockade does not retroactively restrict a sea leg already
+                        // completed before it took effect, when only inland travel remained.
+                        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, &policy)
+                            .is_some_and(|modes| plan.route().legs.last().is_some_and(|leg| modes.contains(leg.mode)))
+                    })
                     .map(|place| (reservation, lot, place.to_owned(), None))
                     .or_else(|| {
                         self.transport.held(reservation).map(|place| {
@@ -335,6 +375,12 @@ impl InitialWorld {
     pub fn freight_sale_quote(&self, id: u64) -> io::Result<(i64, i64)> {
         let lot = self.owned_lot(id)?;
         let destination = lot.delivery()?;
+        let from = &lot.dispatches.last().expect("delivered freight lot").from;
+        // No transport remains after permitted delivery; an embargo still bars
+        // sale of the original source's goods even when a previous leg forwarded them.
+        if self.freight_trade_modes(lot, from, destination, &self.trade_policy()).is_none() {
+            return Err(invalid("现行贸易限制禁止本批货物交割。"));
+        }
         let unit = self.market_unit_at(destination)
             .ok_or_else(|| invalid("交割地没有统计市场。"))?;
         let bid = self.freight_bid_at(unit, &self.stock_center(unit, destination), &lot.good, lot.quantity_milli)?;
@@ -414,21 +460,24 @@ impl InitialWorld {
             {
                 return Err(invalid("货批与正式购货凭证不符。"));
             }
-            let mut place = Some(lot.origin.as_str());
+            let node = |place: &str| self.transport.network().routing_node(place);
+            let mut place = node(&lot.origin);
             let mut total = 0_i64;
             for dispatch in &lot.dispatches {
                 let reservation = dispatch.reservation_id;
                 let payment_ref = format!("transport:{reservation}");
+                let from = node(&dispatch.from);
+                let to = node(&dispatch.to);
                 if dispatch.mass_slots.is_some_and(|slots| mass.slots_milli(lot.quantity_milli).ok() != Some(slots))
                     || reservation == 0
                     || !used.insert(reservation)
-                    || place != Some(dispatch.from.as_str())
-                    || dispatch.from == dispatch.to
-                    || !self.transport.contains_node(&dispatch.to)
+                    || from.is_none() || to.is_none()
+                    || place != from
+                    || from == to
                     || dispatch
                         .landed
                         .as_ref()
-                        .is_some_and(|p| !self.transport.contains_node(p))
+                        .is_some_and(|p| node(p).is_none())
                     || !(1..=MAX_AMOUNT).contains(&dispatch.fare_centimes)
                     || !(0..=dispatch.fare_centimes).contains(&dispatch.refund_centimes)
                     || !self.ledger.has_payment(
@@ -449,7 +498,7 @@ impl InitialWorld {
                             &payment_ref,
                         )
                     || dispatch.landed.is_none() && dispatch.refund_centimes != 0
-                    || dispatch.landed.as_deref() == Some(dispatch.to.as_str())
+                    || dispatch.landed.as_deref().and_then(node).is_some_and(|landed| Some(landed) == to)
                         && dispatch.refund_centimes != 0
                 {
                     return Err(invalid("货批行程或运费凭证不符。"));
@@ -458,7 +507,7 @@ impl InitialWorld {
                     .checked_add(dispatch.fare_centimes - dispatch.refund_centimes)
                     .filter(|n| *n <= MAX_AMOUNT)
                     .ok_or_else(|| invalid("货批累计费用超限。"))?;
-                place = dispatch.landed.as_deref();
+                place = dispatch.landed.as_deref().and_then(node);
             }
             let last = lot.dispatches.last();
             let valid = match &lot.state {
@@ -473,19 +522,19 @@ impl InitialWorld {
                         && self.transport.traffic(*reservation_id) == Some(Traffic::PlayerFreight)
                         && last.zip(plan).is_some_and(|(dispatch, plan)| {
                             *reservation_id == dispatch.reservation_id
-                                && destination == &dispatch.to
-                                && plan.route().from == dispatch.from
-                                && plan.route().to == *destination
+                                && node(destination) == node(&dispatch.to)
+                                && Some(plan.route().from.as_str()) == node(&dispatch.from)
+                                && Some(plan.route().to.as_str()) == node(destination)
                                 && plan.fare_centimes() == dispatch.fare_centimes
                                 && i64::from(plan.load_units()) == dispatch.mass_slots.map_or((lot.quantity_milli + 999) / 1000, i64::from)
                         })
                 }
                 FreightState::Interrupted { place: held } => {
-                    place == Some(held.as_str()) && last.is_some_and(|d| d.to != *held)
+                    place == node(held) && place.is_some() && last.is_some_and(|d| node(&d.to) != place)
                 }
                 FreightState::Delivered { destination } => {
-                    place == Some(destination.as_str())
-                        && last.is_some_and(|d| d.to == *destination)
+                    place == node(destination) && place.is_some()
+                        && last.is_some_and(|d| node(&d.to) == place)
                 }
                 FreightState::Sold {
                     destination,
@@ -496,8 +545,8 @@ impl InitialWorld {
                     let buyer = self.market_unit_at(destination)
                         .and_then(|unit| self.macro_economy.markets().get(unit));
                     let sale_ref = format!("freight-lot:{id}:{destination}");
-                    place == Some(destination.as_str())
-                        && last.is_some_and(|d| d.to == *destination)
+                    place == node(destination) && place.is_some()
+                        && last.is_some_and(|d| node(&d.to) == place)
                         && (1..=MAX_AMOUNT).contains(revenue_centimes)
                         && *net_centimes == *revenue_centimes - lot.purchase_centimes - total
                         && buyer.is_some_and(|market| {
@@ -523,6 +572,10 @@ impl InitialWorld {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "formal_freight/policy_tests.rs"]
+mod policy_tests;
 
 #[cfg(test)]
 mod tests {
