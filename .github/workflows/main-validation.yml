@@ -69,6 +69,11 @@ jobs:
                           raise SystemExit(f'Population v{version} asset {asset} changed; add a new version')
           print('Changed Python/JSON syntax and diff whitespace passed')
           PY
+      - name: Validate 1900 ideology schema, shares and registered IDs
+        shell: bash
+        run: |
+          python3 -m pip install 'jsonschema>=4.18,<5'
+          python3 tools/world_data/audit_wave2_b_ideology.py
       - name: Check Actions syntax
         shell: bash
         run: |
@@ -98,6 +103,10 @@ jobs:
           . ./tools/wwo-build-context.ps1
           Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation:($env:GITHUB_REF -ne 'refs/heads/main')
           cargo +stable build --release --locked --bin wwo-map-lab --bin wwo-formal-state
+      - name: Test read-only 1900 ideology catalogue
+        working-directory: rust/strategic-host
+        shell: pwsh
+        run: cargo +stable test --release --locked --lib ideology
       - name: Stage the offline Windows build
         if: github.ref == 'refs/heads/main'
         shell: pwsh
