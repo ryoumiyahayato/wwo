@@ -134,11 +134,11 @@ fn fund_bank(w: &mut InitialWorld) {
                 .filter(|b| b.available >= 2000)
                 .map(|_| id.to_owned())
         })
-        .take(12)
+        .take(6)
         .collect();
-    assert_eq!(people.len(), 12);
+    assert_eq!(people.len(), 6);
     for (i, p) in people.iter().enumerate() {
-        if i < 7 {
+        if i < 4 {
             w.subscribe_bank_capital(&format!("wave6_capital_{i}"), BANK, p, 2000)
                 .unwrap();
         } else {
@@ -162,7 +162,7 @@ fn fund_bank(w: &mut InitialWorld) {
             id: format!("wave6_loan_{i}"),
             lender: BANK.into(),
             borrower: format!("organization:{key}"),
-            principal: 2800,
+            principal: 1600,
             annual_rate_bp: 500,
             period_days: 90,
             periods: 4,
@@ -170,9 +170,59 @@ fn fund_bank(w: &mut InitialWorld) {
         })
         .unwrap();
     }
-    for p in &people[7..] {
+    for p in &people[4..] {
         w.request_bank_withdrawal(BANK, p, 2000).unwrap();
     }
+}
+
+#[test]
+fn crisis_commands_require_current_authority_and_cannot_apply_twice() {
+    let b = three_continent_bootstrap();
+    let mut w = b.create("german_empire").unwrap();
+    w.advance_migrated_domains(5 * MINUTES_PER_DAY, &BTreeMap::new())
+        .unwrap();
+    let district = AdminId::from_pixel(573).unwrap();
+    let mut signal = w
+        .dynamic_crisis_signals()
+        .into_iter()
+        .find(|s| s.kind == CrisisKind::Famine && s.scope == Scope::District(district))
+        .unwrap();
+    // Command adjudication fixture, separate from the native pressure scenario.
+    signal.stressed = true;
+    signal.recovered = false;
+    w.dynamic_crises = CrisisBook::default();
+    w.initialize_crisis_technology();
+    for day in 1..=5 {
+        w.dynamic_crises.observe(day, signal.clone());
+    }
+    w.dynamic_crises.last_day = Some(5);
+    let before = w.ledger.snapshot();
+    assert!(w
+        .choose_dynamic_crisis(1, US, Decision::DutyHoliday)
+        .is_err());
+    assert!(w.choose_dynamic_crisis(1, DE, Decision::PriceCap).is_err());
+    assert!(w
+        .choose_player_dynamic_crisis(1, Decision::DutyHoliday)
+        .is_err());
+    assert_eq!(before, w.ledger.snapshot());
+    let center = signal.center.unwrap();
+    let stock = w.macro_economy.local[&center].goods["wheat"].inventory;
+    w.choose_dynamic_crisis(
+        1,
+        DE,
+        Decision::Requisition {
+            good: "wheat".into(),
+            quantity_milli: 1000,
+        },
+    )
+    .unwrap();
+    assert!((w.macro_economy.local[&center].goods["wheat"].inventory - stock + 1.).abs() < 1e-8);
+    assert!(w
+        .choose_dynamic_crisis(1, DE, Decision::DutyHoliday)
+        .is_err());
+    assert_eq!(before, w.ledger.snapshot());
+    let restored = reload(&b, &w);
+    assert_eq!(restored.dynamic_crisis_log(), w.dynamic_crisis_log());
 }
 /// 180 observed days after 30 genuine warm-up days. A dated supply interruption
 /// is an external scenario input; all crisis detection and recovery use native state.
@@ -295,7 +345,9 @@ fn dynamic_crises_180_day_native_multiscenario() {
         }
         let signals = w.dynamic_crisis_signals();
         let daily:Vec<_>=CrisisKind::ALL.iter().map(|&kind|json!({"kind":kind,
-            "raw":signals.iter().filter(|s|s.kind==kind && s.stressed).count(),
+            "raw":if kind==CrisisKind::TechFirstBreakthrough {
+                w.global_technology_completions().values().filter(|(d,_)|*d>0).count()
+            } else {signals.iter().filter(|s|s.kind==kind && s.stressed).count()},
             "triggered":w.dynamic_crisis_log().iter().filter(|r|r.signal.kind==kind && r.opened_day==day+30).count(),
             "active":w.active_dynamic_crises().filter(|r|r.signal.kind==kind).count()})).collect();
         let selected: Vec<_> = signals
@@ -327,7 +379,11 @@ fn dynamic_crises_180_day_native_multiscenario() {
     if let Some(path) = std::env::var_os("WWO_CRISIS_AUDIT_DIR") {
         let path = std::path::PathBuf::from(path);
         std::fs::create_dir_all(&path).unwrap();
-        std::fs::write(path.join("wave6_a_dynamic_crises.json"),serde_json::to_vec(&json!({"days":180,"warmup_days":30,
+        let timing:Vec<_>=CrisisKind::ALL.iter().map(|kind| {
+            let (entry,recovery,cooldown)=kind.timing();
+            json!({"kind":kind,"entry_days":entry,"recovery_days":recovery,"cooldown_days":cooldown})
+        }).collect();
+        std::fs::write(path.join("wave6_a_dynamic_crises.json"),serde_json::to_vec(&json!({"days":180,"warmup_days":30,"timing":timing,
             "basis":"native world; external supply shutdown days 15-54; funded deposit run; threshold-only counts resample the same observed state",
             "rows":rows,"decisions":decisions,"occurrences":w.dynamic_crisis_log()})).unwrap()).unwrap();
     }
@@ -366,4 +422,10 @@ fn dynamic_crises_180_day_native_multiscenario() {
     let mut restored = reload(&b, &w);
     restored.inspect_dynamic_crises().unwrap();
     assert_eq!(count, restored.dynamic_crisis_log().len());
+    restored.restore_dynamic_crises(None).unwrap();
+    assert!(restored
+        .dynamic_crises
+        .technology_seen
+        .contains("mendelian_breeding"));
+    assert!(restored.dynamic_crisis_log().is_empty());
 }

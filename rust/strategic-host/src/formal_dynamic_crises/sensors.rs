@@ -1,4 +1,4 @@
-use super::super::finance::private_credit::{BankStatus, EnterpriseStatus};
+use super::super::finance::private_credit::BankStatus;
 use super::*;
 fn bp(n: f64, d: f64) -> u32 {
     if d > 0. {
@@ -26,6 +26,31 @@ impl InitialWorld {
             return out;
         };
         let mut national = BTreeMap::<String, (f64, f64, f64)>::new();
+        let mut labor_activity = BTreeMap::<AdminId, u32>::new();
+        for action in self.character_action_records() {
+            use super::super::character_actions::{ActionOutcome, CharacterAction};
+            if action.outcome != ActionOutcome::Succeeded
+                || !action.completed_minute.is_some_and(|minute| {
+                    (0..14 * 1440).contains(&(self.clock.snapshot().total_minutes - minute))
+                })
+            {
+                continue;
+            }
+            let CharacterAction::Organize { organization } = &action.order else {
+                continue;
+            };
+            let Some(civic) = self.civic_organization(organization) else {
+                continue;
+            };
+            if civic.organization_kind
+                == super::super::organization_registration::OrganizationKind::LaborUnion
+                || ["socialist", "syndicalist", "anarchist"].contains(&civic.ideology_tag.as_str())
+            {
+                if let Some(district) = civic.district_id {
+                    *labor_activity.entry(district).or_default() += 1;
+                }
+            }
+        }
         let mut firms = BTreeMap::<AdminId, u32>::new();
         for (p, _) in self
             .industrial_plants()
@@ -65,6 +90,7 @@ impl InitialWorld {
                 unrest_bp: unrest,
                 real_wage_bp: real,
                 socialist_bp: ideology.map_or(0, |v| v[3]),
+                labor_actions_14d: labor_activity.get(&district).copied().unwrap_or(0),
                 firms: firms.get(&district).copied().unwrap_or(0),
                 ..Default::default()
             };
@@ -86,8 +112,8 @@ impl InitialWorld {
                 leader: None,
                 stressed: indicators.firms >= 2
                     && unrest >= 6000
-                    && (real < 9000 || indicators.socialist_bp >= 4500),
-                recovered: unrest <= 3500 && (real >= 10_500 || indicators.socialist_bp <= 3000),
+                    && (real < 9000 || indicators.labor_actions_14d >= 3),
+                recovered: unrest <= 3500 || (real >= 10_500 && indicators.labor_actions_14d <= 1),
                 indicators,
             });
             // Unknown ideology is not invented as zero radicalism.
@@ -184,27 +210,21 @@ impl InitialWorld {
                         && b.status == BankStatus::Operating,
             });
         }
-        // Compare operator groups against all registered capacity AND the whole
-        // commodity's current output, so unnamed producers cannot disappear.
-        let mut capacity = BTreeMap::<(String, String), BTreeMap<String, f64>>::new();
+        // Compare actual output with the WHOLE national output, including unnamed
+        // producers. Idle nominal capacity cannot create apparent market power.
+        let mut supply = BTreeMap::<(String, String), BTreeMap<String, f64>>::new();
         for (plant, _) in self.industrial_plants() {
-            if self.enterprises.stopped.contains(&plant.firm()) {
-                continue;
-            }
             let financed = self
                 .private_credit()
                 .sites()
                 .find(|s| s.firm == plant.firm());
-            if financed.is_some_and(|s| {
-                !matches!(
-                    s.status,
-                    EnterpriseStatus::Operating | EnterpriseStatus::Acquired
-                )
-            }) {
-                continue;
-            }
             let owner = financed.map_or_else(|| plant.organization(), |s| s.operator.clone());
-            let batches = financed.map_or(plant.daily_capacity, |s| s.daily_capacity) as f64;
+            let batches = self
+                .enterprises
+                .industry_daily_batches
+                .get(&plant.firm())
+                .copied()
+                .unwrap_or(0) as f64;
             for (good, q) in &plant.outputs {
                 if ![
                     "steel",
@@ -220,14 +240,14 @@ impl InitialWorld {
                 {
                     continue;
                 }
-                *capacity
+                *supply
                     .entry((plant.polity.clone(), good.clone()))
                     .or_default()
                     .entry(owner.clone())
                     .or_default() += batches * *q as f64 / 1000.;
             }
         }
-        for ((unit, good), owners) in capacity {
+        for ((unit, good), owners) in supply {
             let Some(government) = self.crisis_government_for_unit(&unit) else {
                 continue;
             };

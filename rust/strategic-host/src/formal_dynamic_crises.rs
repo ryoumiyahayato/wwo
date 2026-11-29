@@ -64,6 +64,7 @@ pub struct Indicators {
     pub unrest_bp: u16,
     pub real_wage_bp: u32,
     pub socialist_bp: u16,
+    pub labor_actions_14d: u32,
     pub firms: u32,
     pub npl_bp: u16,
     pub reserve_cover_bp: u32,
@@ -157,6 +158,20 @@ pub(super) struct CrisisBook {
     pub(super) last_day: Option<i64>,
 }
 impl CrisisBook {
+    pub(super) fn industry_bonus(&self, owner: &str) -> f64 {
+        if self.log.iter().any(|r| {
+            r.active()
+                && r.signal.kind == CrisisKind::TechFirstBreakthrough
+                && r.signal
+                    .leader
+                    .as_ref()
+                    .is_some_and(|s| s.split('|').any(|o| o == owner))
+        }) {
+            0.05
+        } else {
+            0.
+        }
+    }
     fn observe(&mut self, day: i64, signal: Signal) -> Option<usize> {
         let key = signal.key();
         let watch = self.watches.entry(key).or_default();
@@ -349,18 +364,7 @@ impl InitialWorld {
             * 100
     }
     pub(crate) fn crisis_industry_bonus(&self, owner: &str) -> f64 {
-        if self.dynamic_crises.log.iter().any(|r| {
-            r.active()
-                && r.signal.kind == CrisisKind::TechFirstBreakthrough
-                && r.signal
-                    .leader
-                    .as_ref()
-                    .is_some_and(|s| s.split('|').any(|o| o == owner))
-        }) {
-            0.05
-        } else {
-            0.
-        }
+        self.dynamic_crises.industry_bonus(owner)
     }
     pub fn technology_catch_up_signals<'a>(
         &'a self,

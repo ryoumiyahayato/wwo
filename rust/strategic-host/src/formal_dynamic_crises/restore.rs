@@ -6,7 +6,10 @@ impl InitialWorld {
         saved: Option<CrisisBook>,
     ) -> io::Result<()> {
         let Some(book) = saved else {
+            // Re-seed from restored research, not the opening-only baseline.
+            self.dynamic_crises = CrisisBook::default();
             self.initialize_crisis_technology();
+            self.dynamic_crises.last_day = Some(self.clock.current_day());
             return Ok(());
         };
         let day = self.clock.current_day();
