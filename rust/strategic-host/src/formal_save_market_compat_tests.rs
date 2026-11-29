@@ -182,7 +182,7 @@ fn assert_legacy_state_is_preserved(before: &Value, after: &Value, world: &Initi
     enterprises["equity"] = serde_json::json!({});
     let mut finance = before["finance"].clone();
     finance["private_credit"] = serde_json::to_value(
-        crate::formal_finance::private_credit::PrivateCredit::default(),
+        crate::formal_bootstrap::finance::private_credit::PrivateCredit::default(),
     ).unwrap();
     let upgraded = BTreeMap::from([("armies", armies), ("enterprises", enterprises), ("finance", finance)]);
     for (key, value) in before.as_object().unwrap() {
