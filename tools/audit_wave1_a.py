@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only Wave 1-A ID preflight. Does not approve historical accuracy or bootstrap.
+"""Read-only Wave 1-A data acceptance audit. Does not claim actual Rust bootstrap.
 
 Run before changing either opening data file. --require-targets also fails when
 the numeric expansion targets are unmet. Prototype country IDs and profile
@@ -10,9 +10,12 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 from collections import Counter
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from wave1_a_contracts import (schema_errors, binding_errors, population_contract,
+    CONTINENTS, SECTORS, META, ECONOMY)
 
 ROOT = Path(__file__).resolve().parents[1]
 HISTORICAL = "data/world_map/historical/"
@@ -22,7 +25,14 @@ WORKFORCE = "rust/strategic-host/src/formal_population/workforce.rs"
 
 
 def read_json(root, path):
-    return json.loads((root / path).read_text(encoding="utf-8"))
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate JSON key: " + key)
+            result[key] = value
+        return result
+    return json.loads((root / path).read_text(encoding="utf-8"), object_pairs_hook=unique_object)
 
 
 def registries(root=ROOT):
@@ -74,7 +84,9 @@ def registries(root=ROOT):
 
 
 def validate_ids(roster, enterprises, registry):
-    errors, counts = [], Counter()
+    errors, counts = schema_errors(roster, enterprises), Counter()
+    if errors:
+        return errors, dict(counts)
 
     def check(kind, value, allowed, location):
         counts[kind] += 1
@@ -85,9 +97,16 @@ def validate_ids(roster, enterprises, registry):
         errors.append("Opening date must be 1900-01-01")
     people = {row["person"] for row in registry["legacy"]}
     titles = {(row["organization"], row["title"]) for row in registry["legacy"]}
+    government_polities = set()
     for i, row in enumerate(roster["governments"]):
         where = f"governments[{i}]"
+        if row["polity"] in government_polities:
+            errors.append(where + ": duplicate government polity")
+        government_polities.add(row["polity"])
         check("polity", row["polity"], registry["polities"], where)
+        polity = registry["polities"].get(row["polity"])
+        if polity and not polity["valid_from"] <= "1900-01-01" <= polity["valid_to"]:
+            errors.append(where + ": inactive polity on opening date")
         check("organization", row["organization"], registry["governments"], where)
         check("district", row["district"], registry["districts"], where)
         if row["organization"] != "organization:gov_" + row["polity"]:
@@ -109,6 +128,9 @@ def validate_ids(roster, enterprises, registry):
     for i, row in enumerate(enterprises["sites"]):
         where = f"sites[{i}]"
         check("polity", row["polity"], registry["polities"], where)
+        polity = registry["polities"].get(row["polity"])
+        if polity and not polity["valid_from"] <= "1900-01-01" <= polity["valid_to"]:
+            errors.append(where + ": inactive polity on opening date")
         check("district", row["district"], registry["districts"], where)
         check("recipe", row["recipe"], registry["recipes"], where)
         if row["key"] in sites:
@@ -118,6 +140,12 @@ def validate_ids(roster, enterprises, registry):
         inputs = {x["commodity_id"] for x in recipe["inputs"]} if recipe else set()
         if recipe and (not recipe["inputs"] or not recipe["outputs"]):
             errors.append(where + ": industrial loader rejects empty input/output recipe")
+        if recipe and not 1 <= recipe["workers_per_batch"] <= 1_000_000:
+            errors.append(where + ": invalid recipe workforce")
+        if recipe and inputs & {x["commodity_id"] for x in recipe["outputs"]}:
+            errors.append(where + ": overlapping recipe inputs and outputs")
+        if set(row["opening_stock_milli"]) != inputs:
+            errors.append(where + ": missing or surplus opening input stock")
         for good, amount in row["opening_stock_milli"].items():
             check("commodity", good, registry["goods"], where)
             if recipe and good not in inputs:
@@ -129,11 +157,68 @@ def validate_ids(roster, enterprises, registry):
     return errors, dict(counts)
 
 
+def validate_metadata(roster, enterprises, registry, metadata):
+    if not metadata:
+        return ["Missing acceptance metadata"]
+    errors = []
+    expected_people = {m["person"] for g in roster["governments"] for m in g["members"]} | {m["person"] for m in registry["legacy"]}
+    if set(metadata["people_sources"]) != expected_people:
+        errors.append("Person-level source coverage mismatch")
+    if any(not u.startswith("https://") for u in metadata["people_sources"].values()):
+        errors.append("Missing person-level HTTPS source")
+    if set(metadata["polities"]) != {g["polity"] for g in roster["governments"]}:
+        errors.append("Polity chart metadata coverage mismatch")
+    if set(metadata["sites"]) != {s["key"] for s in enterprises["sites"]}:
+        errors.append("Enterprise chart metadata coverage mismatch")
+    recipes_by_sector = {
+        "矿冶": {"blast_furnace", "steelworks", "copper_smelter", "oil_refinery", "coke_works"},
+        "铁路": {"freight_network", "railway_works"}, "航运": {"freight_network"},
+        "军工": {"arms_factory", "ammunition_factory"}, "纺织": {"cotton_mill", "wool_mill"},
+        "农产加工": {"flour_mill", "meat_processing", "preserving", "oil_press"},
+        "化工与机械": {"chemical_works", "soap_works", "glassworks", "machine_works"},
+    }
+    for site in enterprises["sites"]:
+        m = metadata["sites"].get(site["key"])
+        if not m: continue
+        if m["continent"] not in CONTINENTS or m["sector"] not in SECTORS:
+            errors.append(site["key"] + ": unknown chart classification")
+        if site["recipe"] not in recipes_by_sector.get(m["sector"], set()):
+            errors.append(site["key"] + ": misleading industry classification")
+        if not -180 <= m["lon"] <= 180 or not -90 <= m["lat"] <= 90:
+            errors.append(site["key"] + ": invalid coordinates")
+        if m["operating_by_year"] > 1899 or m["source"] != site["source"]:
+            errors.append(site["key"] + ": invalid historical cutoff or source mismatch")
+    if {m["continent"] for m in metadata["sites"].values()} != set(CONTINENTS):
+        errors.append("Enterprises do not cover all six continents")
+    if {m["sector"] for m in metadata["sites"].values()} != set(SECTORS):
+        errors.append("Enterprises do not cover all seven real-industry categories")
+    return errors
+
+
 def audit(root=ROOT):
     registry = registries(root)
     roster = read_json(root, HISTORICAL + "government_offices_1900.json")
     enterprises = read_json(root, HISTORICAL + "industrial_enterprises_1900.json")
     errors, checked = validate_ids(roster, enterprises, registry)
+    schema = schema_errors(roster, enterprises)
+    provenance = {
+        "baseline_main_commit": "f9768c2d0d76ea7b382ad5e66c103079d6131475",
+        "audit_input": "working-tree file bytes (not a claim of a committed tree)",
+        "input_files": [HISTORICAL + "government_offices_1900.json",
+                        HISTORICAL + "industrial_enterprises_1900.json", ECONOMY, META],
+    }
+    if schema:
+        return {"status": "FAIL_DATA_AUDIT", "provenance": provenance,
+                "id_validation": {"passed": False, "checked_references": checked,
+                    "illegal_id_count": 0,
+                    "missing_field_count": sum("missing field" in e for e in schema),
+                    "schema_errors": schema, "errors": errors},
+                "registry_counts": {}, "coverage": {}, "numeric_targets_met": False,
+                "not_verified": ["ID lookup and binding checks skipped because schema is invalid"]}
+    bindings = [] if schema else binding_errors(root, roster, enterprises)
+    metadata = read_json(root, META) if (root / META).exists() else None
+    metadata_errors = validate_metadata(roster, enterprises, registry, metadata) if metadata else ["Missing acceptance metadata"]
+    errors.extend(bindings + metadata_errors)
     figures = Counter()
     for row in roster["governments"]:
         figures[row["polity"]] += len(row["members"])
@@ -142,14 +227,10 @@ def audit(root=ROOT):
     sovereign = {key for key, row in registry["polities"].items() if row["status"] == "sovereign"}
     missing = sorted(sovereign - figures.keys())
     total = sum(figures.values())
-    try:
-        base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-    except (FileNotFoundError, subprocess.CalledProcessError):
-        base = None
     return {
-        "status": "PREFLIGHT_ONLY_NOT_ACCEPTANCE", "source_commit": base,
+        "status": "PASS_DATA_AUDIT_CARGO_NOT_RUN" if not errors else "FAIL_DATA_AUDIT", "provenance": provenance,
         "opening_date": roster["date"], "political_snapshot_date": registry["snapshot_date"],
-        "id_validation": {"passed": not errors, "checked_references": checked, "errors": errors},
+        "id_validation": {"passed": not errors, "checked_references": checked, "illegal_id_count": sum("unknown " in e for e in errors), "missing_field_count": sum("missing field" in e for e in schema), "schema_errors": schema, "binding_errors": bindings, "metadata_errors": metadata_errors, "errors": errors},
         "authorities": {
             "polity": HISTORICAL + "political_units_1900.json",
             "organization": TERRITORY,
@@ -177,15 +258,14 @@ def audit(root=ROOT):
             "sovereign_polities": len(sovereign), "covered_sovereign_polities": len(sovereign & figures.keys()),
             "non_sovereign_roster_polities": sorted(figures.keys() - sovereign),
             "missing_sovereign_polities": missing, "figures_by_polity": dict(sorted(figures.items())),
-            "enterprises": len(enterprises["sites"])},
-        "numeric_targets_met": len(sovereign) == 53 and not missing and 150 <= total <= 200 and 50 <= len(enterprises["sites"]) <= 80,
-        "unresolved": [
-            "The roster loader only accepts government organizations and assigns Officeholder roles; opposition and industrialist memberships require a different runtime contract.",
-            "The runtime catalogue has no banking recipe or financial-service commodity; using an unrelated manufacturing recipe would misrepresent a bank.",
-            "Keep the existing South African Republic (belligerent_state) separate from the registry's 53 sovereign polities; retaining it means at least 54 covered polities.",
-        ],
-        "not_verified": ["historical source accuracy", "geographic jurisdiction and labor-pool bindings",
-            "complete bootstrap", "cargo tests", "six-continent seven-industry acceptance", "acceptance PNGs"],
+            "enterprises": len(enterprises["sites"]),
+            "enterprises_by_continent": dict(Counter(x["continent"] for x in metadata["sites"].values())) if metadata else {},
+            "enterprises_by_sector": dict(Counter(x["sector"] for x in metadata["sites"].values())) if metadata else {}},
+        "numeric_targets_met": len(sovereign) == 53 and not missing and set(figures) == sovereign | {"south_african_republic"} and 150 <= total <= 200 and 50 <= len(enterprises["sites"]) <= 80,
+        "accepted_scope": ["government-associated incumbents only", "53 sovereigns plus South African Republic", "existing recipes and goods only; no banks"],
+        "not_verified": ["cargo is not installed: Rust tests and actual bootstrap/settlement were not executed", "historical quantities are calibrated abstractions, not measured factory capacity", "11 supplemental population anchors have documented uncertainty; Bhutan and Oman use low-confidence backcasts"],
+        "baseline": metadata["baseline"] if metadata else None,
+
     }
 
 
@@ -199,7 +279,7 @@ def main():
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({key: report[key] for key in ["status", "source_commit", "id_validation", "registry_counts", "coverage", "numeric_targets_met", "unresolved"]}, ensure_ascii=False, indent=2))
+    print(json.dumps({key: report[key] for key in ["status", "provenance", "id_validation", "registry_counts", "coverage", "numeric_targets_met", "not_verified"]}, ensure_ascii=False, indent=2))
     return int(not report["id_validation"]["passed"] or (args.require_targets and not report["numeric_targets_met"]))
 
 

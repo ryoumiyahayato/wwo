@@ -68,12 +68,17 @@ def main() -> None:
     fields = countries_table["field_order"]
     countries = [dict(zip(fields, row, strict=True)) for row in countries_table["rows"]]
     expected = {str(value["entity_id"]) for value in profiles["profiles"]}
-    assert countries and len(countries) == len(expected)
-    assert {str(value["entity_id"]) for value in countries} == expected
+    # Population bindings for the remaining sovereign governments are not
+    # promoted to the 50 high-detail economies or transport calibrations.
+    supplemental = load(HISTORICAL / "wave1_a_audit_metadata.json")["population_prerequisites"]
+    assert len(supplemental) == 11 and not expected.intersection(supplemental)
+    assert countries and len(countries) == len(expected) + len(supplemental)
+    assert {str(value["entity_id"]) for value in countries} == expected.union(supplemental)
     assert sorted(int(value["rank"]) for value in countries) == list(range(1, len(countries) + 1))
 
     unit_ids = {str(value["id"]) for value in political_units["units"]}
     assert int(political_units["unit_count"]) == len(unit_ids) == len(political_units["units"])
+    assert set(supplemental) <= {u["id"] for u in political_units["units"] if u["status"] == "sovereign"}
     crosswalk_polity_ids = audit_crosswalk(expected, unit_ids, crosswalk)
     direct_ids = expected.intersection(unit_ids)
     detailed_polity_ids = direct_ids.union(crosswalk_polity_ids)
@@ -99,7 +104,16 @@ def main() -> None:
         assert str(country["household_budget_template_id"]) in templates
         confidence = int(country["overall_confidence_bp"])
         assert bool(country["formal_simulation_allowed"]) == (confidence >= threshold)
-        population_total += int(country["population_value"])
+        if country["entity_id"] in supplemental:
+            anchor = supplemental[country["entity_id"]]
+            assert country["formal_simulation_allowed"] is False
+            assert country["population_value"] == anchor["population_anchor"]
+            assert country["population_lower"] == anchor["lower"]
+            assert country["population_upper"] == anchor["upper"]
+            assert anchor["source"].startswith("https://") and anchor["method"]
+            assert anchor["nonpopulation_fields"]
+        else:
+            population_total += int(country["population_value"])
 
     summary = world["coverage_summary"]
     residual_population = sum(int(value["population_estimate"]) for value in world["world_residual_aggregates"])
@@ -123,6 +137,7 @@ def main() -> None:
     assert {"maddison_2023", "cow_nmc_v7", "cepii_tradhist", "bls_1901_family_budget"} <= source_ids
     print({
         "major_economies": len(expected),
+        "supplemental_government_population_bindings": len(supplemental),
         "world_political_units": len(unit_ids),
         "detailed_polity_units": len(detailed_polity_ids),
         "background_polity_units": len(unit_ids - detailed_polity_ids),

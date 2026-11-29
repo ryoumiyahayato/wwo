@@ -23,7 +23,7 @@ fn all_six_openings_select_a_person_in_the_same_world_sources() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let france = bootstrap.create("country_fra").unwrap();
     assert_eq!(france.sources.polities().len(), 146);
-    assert_eq!(france.population_units().len(), 50);
+    assert_eq!(france.population_units().len(), 61);
     for (id, city, flag, population) in [
         ("country_fra", "paris", "france_tricolour_1794", 38_852_748),
         ("british_isles_1900", "london", "uk_union_1801", 41_500_000),
@@ -45,11 +45,11 @@ fn all_six_openings_select_a_person_in_the_same_world_sources() {
         assert_eq!(world.character().age_years, 30);
         assert!(world.sources.places()[&place].lon_lat.is_some());
         assert_eq!(world.sources.polities()[id].flag_id, flag);
-        let named = match id {
-            "country_fra" => 6,
-            "british_isles_1900" | "empire_of_japan" => 5,
-            _ => 4,
-        };
+        // Two generated residents per opening country, two additional French
+        // residents, plus every current JSON/embedded historical officeholder.
+        let historical = crate::formal_organization_registration::historical_offices()
+            .unwrap().into_iter().filter(|office| office.polity == id).count() as u64;
+        let named = 2 + historical + if id == "country_fra" { 2 } else { 0 };
         assert_eq!(world.population.named_counts()[id], named);
         let estimate = world.population.admitted_opening(id).map_or(population, |row| row.population_value);
         assert_eq!(world.background_population(id), Some(estimate - named));
@@ -1439,7 +1439,7 @@ fn historical_population_structure_and_old_openings_restore() {
     let old = bootstrap.base_opening_version("country_fra", None, Some(1)).unwrap();
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
-    assert_eq!(restored.population().global_total(), 1_455_178_503);
+    assert_eq!(restored.population().global_total(), 1_462_659_479);
     assert_eq!(restored.population().structure(None, clock).unwrap().cohort_residents, 0);
     assert_eq!(restored.snapshot(), old_saved);
 
@@ -1447,14 +1447,14 @@ fn historical_population_structure_and_old_openings_restore() {
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     let structure = restored.population().structure(None, clock).unwrap();
-    assert_eq!(structure.population_total, 1_457_759_052);
+    assert_eq!(structure.population_total, 1_465_240_028);
     assert_eq!(structure.residents_with_cohort_age_and_sex, 150_314_640);
     assert_eq!(restored.snapshot(), old_saved);
 
     let old = bootstrap.base_opening_version("country_fra", None, Some(3)).unwrap();
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
-    assert_eq!(restored.population().global_total(), 1_458_689_022);
+    assert_eq!(restored.population().global_total(), 1_466_169_998);
     assert_eq!(restored.residence_unit_at("place:cairo"), Some("egy_madina_cairo"));
     assert_eq!(restored.population().population_total("java_madoera_colonial_population"), None);
     assert_eq!(restored.snapshot(), old_saved);
@@ -1462,28 +1462,28 @@ fn historical_population_structure_and_old_openings_restore() {
     let old = bootstrap.base_opening_version("country_fra", None, Some(4)).unwrap();
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
-    assert_eq!(restored.population().global_total(), 1_460_954_578);
+    assert_eq!(restored.population().global_total(), 1_468_435_554);
     assert_eq!(restored.population().population_total("java_madoera_colonial_population"), Some(28_092_332));
     assert_eq!(restored.snapshot(), old_saved);
 
     let old = bootstrap.base_opening_version("country_fra", None, Some(5)).unwrap();
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
-    assert_eq!(restored.population().global_total(), 1_463_599_198);
+    assert_eq!(restored.population().global_total(), 1_471_080_174);
     assert_eq!(restored.population().population_total("ft_panama"), None);
     assert_eq!(restored.snapshot(), old_saved);
 
     let old = bootstrap.base_opening_version("country_fra", None, Some(6)).unwrap();
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
-    assert_eq!(restored.population().global_total(), 1_465_392_190);
+    assert_eq!(restored.population().global_total(), 1_472_873_166);
     assert_eq!(restored.population().population_total("qing_hist_zhejiang"), None);
     assert_eq!(restored.snapshot(), old_saved);
 
     let old = bootstrap.base_opening_version("country_fra", None, Some(7)).unwrap();
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
-    assert_eq!(restored.population().global_total(), 1_465_392_190);
+    assert_eq!(restored.population().global_total(), 1_472_873_166);
     assert_eq!(restored.population().population_total("qing_hist_guangxi"), None);
     assert_eq!(restored.snapshot(), old_saved);
 
@@ -1498,7 +1498,7 @@ fn historical_population_structure_and_old_openings_restore() {
     let old = bootstrap.base_opening_version("country_fra", None, Some(9)).unwrap();
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
-    assert_eq!(restored.population().global_total(), 1_465_392_190);
+    assert_eq!(restored.population().global_total(), 1_472_873_166);
     assert_eq!(restored.residence_unit_at("place:moscow"), Some("ft_russia_empire_ussr"));
     assert_eq!(restored.population().structure(None, clock).unwrap().residents_with_cohort_age_and_sex, 325_734_333);
     assert_eq!(restored.population().social_distribution(None).unwrap().residents_with_any_attribute_minimum, 0);
@@ -1509,7 +1509,7 @@ fn historical_population_structure_and_old_openings_restore() {
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
     let port_louis = restored.transport().capital_node("cshapes_gw_590").unwrap();
     assert_eq!(restored.residence_unit_at(port_louis), Some("mu_main_island"));
-    assert_eq!(restored.population().global_total(), 1_465_392_190);
+    assert_eq!(restored.population().global_total(), 1_472_873_166);
     assert_eq!(restored.population().population_total("qing_hist_shandong"), None);
     assert_eq!(restored.population().social_distribution(None).unwrap().residents_with_any_attribute_minimum, 309_272_209);
     assert_eq!(restored.snapshot(), old_saved);
@@ -1517,7 +1517,7 @@ fn historical_population_structure_and_old_openings_restore() {
     let old = bootstrap.base_opening_version("country_fra", None, Some(11)).unwrap();
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
-    assert_eq!(restored.population().global_total(), 1_465_392_189);
+    assert_eq!(restored.population().global_total(), 1_472_873_165);
     assert_eq!(restored.population().population_total(netherlands), Some(5_141_915));
     assert_eq!(restored.population().population_total("nl1899_pv2700"), None);
     assert_eq!(restored.snapshot(), old_saved);
@@ -1525,7 +1525,7 @@ fn historical_population_structure_and_old_openings_restore() {
     let old = bootstrap.base_opening_version("country_fra", None, Some(12)).unwrap();
     let old_saved = old.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(old_saved.clone()).unwrap()).unwrap();
-    assert_eq!(restored.population().global_total(), 1_465_354_411);
+    assert_eq!(restored.population().global_total(), 1_472_835_387);
     assert_eq!(restored.population().resident_pool(orne), Some(329_951));
     assert_eq!(restored.population().population_total(argentan), None);
     assert_eq!(restored.residence_unit_at("place:rouen"), Some("administrative_region:france_seine_inferieure"));
@@ -1613,7 +1613,7 @@ fn macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock() {
     assert_eq!(france.macro_economy().last_settlement_hour(), 0);
     france.advance_migrated_domains(1, &managed).unwrap();
     assert_eq!(france.macro_economy().last_settlement_hour(), 24);
-    assert_eq!(france.macro_economy().markets().len(), 50);
+    assert_eq!(france.macro_economy().markets().len(), 61);
     assert!(france.macro_economy().markets().values().all(|market| market.commodities["potatoes"].demanded > 0.0));
     assert!(france.macro_economy().markets()["qing_empire"].commodities["potatoes"].inventory < grain_before);
     let mut flows = BTreeMap::<String, (f64, f64, f64, i64)>::new();
