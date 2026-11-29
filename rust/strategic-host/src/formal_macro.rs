@@ -1,3 +1,5 @@
+#[path = "formal_enterprise/market_production.rs"]
+mod market_production;
 use crate::{
     formal_bootstrap::{columns, local_id},
     formal_clock::{GameClock, MINUTES_PER_DAY, MINUTES_PER_HOUR},
@@ -94,6 +96,7 @@ pub struct MacroEconomy {
     last_settlement_hour: i64,
     next_shipment: u64,
     stock_revision: u64,
+    industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
 }
 
 pub(crate) struct DistrictCommodity<'a> {
@@ -230,7 +233,7 @@ impl MacroEconomy {
                 supply_baseline: None,
             });
         }
-        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0 }
+        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, industrial_output_milli: BTreeMap::new() }
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
@@ -594,6 +597,7 @@ impl MacroEconomy {
             let country = &self.inputs.countries[unit];
             let managed = managed_population.get(unit).copied().unwrap_or(0);
             let population = population[unit] - managed;
+            let industrial_output = self.industrial_output_milli.remove(unit).unwrap_or_default();
             let mut totals = DailyTotals::default();
             for commodity in &self.inputs.commodities {
                 let state = market.commodities.get_mut(&commodity.commodity_id).unwrap();
@@ -601,7 +605,8 @@ impl MacroEconomy {
                 let calibrated_supply = market.supply_baseline.map_or(demand, |baseline| {
                     commodity.daily_demand(baseline.saturating_sub(managed), country.income)
                 });
-                let produced = calibrated_supply * country.production_factor(commodity);
+                let plant_output = industrial_output.get(&commodity.commodity_id).copied().unwrap_or(0);
+                let produced = calibrated_supply * country.production_factor(commodity) + plant_output as f64 / 1000.;
                 let consumed = demand.min(state.inventory + produced);
                 let unmet = demand - consumed;
                 let shortage_bp = if demand > 0.0 { (unmet / demand * 5500.0).round() as i64 } else { 0 };

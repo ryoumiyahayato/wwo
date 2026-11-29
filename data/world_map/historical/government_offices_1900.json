@@ -1,0 +1,186 @@
+{
+  "date": "1900-01-01",
+  "location_basis": "各国政府所在地为开局驻地。政区使用仓库已登记的历史层或明确标注的回退层。",
+  "governments": [
+    {
+      "polity": "united_states_1900", "organization": "organization:gov_united_states_1900", "organization_name": "美国联邦政府",
+      "seat": "place:washington", "district": "administrative_region:newberry_us_dc",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_john_hay","name":"约翰·海","birth_year":1838,"sex":"male","title":"国务卿"},
+        {"person":"person:historical_lyman_gage","name":"莱曼·盖奇","birth_year":1836,"sex":"male","title":"财政部长"}
+      ]
+    },
+    {
+      "polity": "british_isles_1900", "organization": "organization:gov_british_isles_1900", "organization_name": "英国政府",
+      "seat": "place:london", "district": "administrative_region:gb_historic_surrey",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_arthur_balfour","name":"阿瑟·贝尔福","birth_year":1848,"sex":"male","title":"第一财政大臣"},
+        {"person":"person:historical_joseph_chamberlain","name":"约瑟夫·张伯伦","birth_year":1836,"sex":"male","title":"殖民地事务大臣"}
+      ]
+    },
+    {
+      "polity": "empire_of_japan", "organization": "organization:gov_empire_of_japan", "organization_name": "日本政府",
+      "seat": "place:tokyo", "district": "administrative_region:codh_jp_13",
+      "source": "https://japan.kantei.go.jp/past_cabinet/009.html",
+      "members": [
+        {"person":"person:historical_meiji","name":"睦仁","birth_year":1852,"sex":"male","title":"天皇"},
+        {"person":"person:historical_aoki_shuzo","name":"青木周藏","birth_year":1844,"sex":"male","title":"外务大臣"}
+      ]
+    },
+    {
+      "polity": "country_fra", "organization": "organization:gov_country_fra", "organization_name": "法兰西第三共和国政府",
+      "seat": "place:paris", "district": "administrative_region:france_arrondissement_751",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_emile_loubet","name":"埃米尔·卢贝","birth_year":1838,"sex":"male","title":"共和国总统"},
+        {"person":"person:historical_waldeck_rousseau","name":"皮埃尔·瓦尔德克-卢梭","birth_year":1846,"sex":"male","title":"部长会议主席兼内政部长"}
+      ]
+    },
+    {
+      "polity": "german_empire", "organization": "organization:gov_german_empire", "organization_name": "德意志帝国政府",
+      "seat": "place:berlin", "district": "administrative_region:germany_prussia_brandenburg",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_wilhelm_ii","name":"威廉二世","birth_year":1859,"sex":"male","title":"德意志皇帝"},
+        {"person":"person:historical_hohenlohe_schillingsfurst","name":"克洛德维希·霍恩洛厄-席灵斯菲斯特","birth_year":1819,"sex":"male","title":"帝国宰相"}
+      ]
+    },
+    {
+      "polity": "russian_empire", "organization": "organization:gov_russian_empire", "organization_name": "俄罗斯帝国政府",
+      "seat": "place:st_petersburg", "district": "administrative_region:ristat_district_832",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_nicholas_ii","name":"尼古拉二世","birth_year":1868,"sex":"male","title":"全俄罗斯皇帝"},
+        {"person":"person:historical_sergei_witte","name":"谢尔盖·维特","birth_year":1849,"sex":"male","title":"财政大臣"}
+      ]
+    },
+    {
+      "polity": "austria_hungary", "organization": "organization:gov_austria_hungary", "organization_name": "奥匈帝国共同政府",
+      "seat": "place:vienna", "residence_pool": "ah_lower_austria", "district": "modern_admin1_fallback:AUT-2331:austria_hungary",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_franz_joseph_i","name":"弗朗茨·约瑟夫一世","birth_year":1830,"sex":"male","title":"奥地利皇帝兼匈牙利国王"},
+        {"person":"person:historical_agenor_goluchowski","name":"阿格诺尔·戈武霍夫斯基","birth_year":1849,"sex":"male","title":"共同外交大臣"}
+      ]
+    },
+    {
+      "polity": "kingdom_of_italy", "organization": "organization:gov_kingdom_of_italy", "organization_name": "意大利王国政府",
+      "seat": "place:rome", "residence_pool": "it_1901_lazio", "district": "modern_admin1_fallback:ITA-5422:kingdom_of_italy",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_umberto_i","name":"翁贝托一世","birth_year":1844,"sex":"male","title":"意大利国王"},
+        {"person":"person:historical_luigi_pelloux","name":"路易吉·佩卢","birth_year":1839,"sex":"male","title":"大臣会议主席"}
+      ]
+    },
+    {
+      "polity": "kingdom_of_belgium", "organization": "organization:gov_kingdom_of_belgium", "organization_name": "比利时政府",
+      "seat": "place:brussels", "residence_pool": "be_census_brabant", "district": "modern_admin1_fallback:BEL-3474:kingdom_of_belgium",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_leopold_ii","name":"利奥波德二世","birth_year":1835,"sex":"male","title":"比利时人之王"},
+        {"person":"person:historical_paul_de_smet_de_naeyer","name":"保罗·德斯梅特·德纳耶尔","birth_year":1843,"sex":"male","title":"内阁首席大臣兼财政大臣"}
+      ]
+    },
+    {
+      "polity": "qing_empire", "organization": "organization:gov_qing_empire", "organization_name": "清朝政府",
+      "seat": "place:beijing", "district": "administrative_region:qing_reference_zhili",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_guangxu","name":"载湉","birth_year":1871,"sex":"male","title":"光绪皇帝"},
+        {"person":"person:historical_cixi","name":"慈禧","birth_year":1835,"sex":"female","title":"训政皇太后"}
+      ]
+    },
+    {
+      "polity": "mexican_republic", "organization": "organization:gov_mexican_republic", "organization_name": "墨西哥联邦政府",
+      "seat": "hub:mexican_republic:mexico_city", "residence_pool": "mx_distrito_federal", "district": "administrative_region:jhu_mx_distrito_federal",
+      "source": "https://www.apartados.hacienda.gob.mx/galeria_secretarios/html2/dos.html",
+      "members": [
+        {"person":"person:historical_porfirio_diaz","name":"波菲里奥·迪亚斯","birth_year":1830,"sex":"male","title":"共和国总统"},
+        {"person":"person:historical_jose_limantour","name":"何塞·伊夫·利曼图尔","birth_year":1854,"sex":"male","title":"财政部长"}
+      ]
+    },
+    {
+      "polity": "argentina_1900", "organization": "organization:gov_argentina_1900", "organization_name": "阿根廷共和国政府",
+      "seat": "place:buenos_aires", "residence_pool": "ar_capital_federal", "district": "modern_admin1_fallback:ARG-5493:argentina_1900",
+      "source": "https://www.casarosada.gob.ar/nuestro-pais/presidentes/93-nuestro-pais/presidentes/47113-julio-argentino-roca-1898-1904",
+      "members": [
+        {"person":"person:historical_julio_argentino_roca","name":"胡利奥·阿根蒂诺·罗卡","birth_year":1843,"sex":"male","title":"共和国总统"},
+        {"person":"person:historical_norberto_quirno_costa","name":"诺韦托·基尔诺·科斯塔","birth_year":1844,"sex":"male","title":"共和国副总统"}
+      ]
+    },
+    {
+      "polity": "brazil_1900", "organization": "organization:gov_brazil_1900", "organization_name": "巴西联邦政府",
+      "seat": "place:rio_de_janeiro", "residence_pool": "br_federal_district_1900", "district": "administrative_region:ibge_br_districto_federal",
+      "source": "https://www25.senado.leg.br/web/senadores/senador/-/perfil/1660",
+      "members": [
+        {"person":"person:historical_campos_sales","name":"曼努埃尔·坎波斯·萨莱斯","birth_year":1841,"sex":"male","title":"共和国总统"},
+        {"person":"person:historical_rosa_e_silva","name":"弗朗西斯科·罗萨·席尔瓦","birth_year":1856,"sex":"male","title":"共和国副总统"}
+      ]
+    },
+    {
+      "polity": "south_african_republic", "organization": "organization:gov_south_african_republic", "organization_name": "南非共和国政府",
+      "seat": "place:pretoria", "district": "modern_admin1_fallback:ZAF-1208:south_african_republic",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_paul_kruger","name":"保罗·克鲁格","birth_year":1825,"sex":"male","title":"国家总统"},
+        {"person":"person:historical_francis_william_reitz","name":"弗朗西斯·威廉·赖茨","birth_year":1844,"sex":"male","title":"国务秘书"}
+      ]
+    },
+    {
+      "polity": "kingdom_of_spain", "organization": "organization:gov_kingdom_of_spain", "organization_name": "西班牙王国政府",
+      "seat": "hub:kingdom_of_spain:madrid", "residence_pool": "es_census_1900_province_29", "district": "modern_admin1_fallback:ESP-5833:kingdom_of_spain",
+      "source": "https://www.boe.es/gazeta/dias/1900/01/18/pdfs/GMD-1900-18.pdf",
+      "members": [
+        {"person":"person:historical_maria_cristina","name":"玛丽亚·克里斯蒂娜","birth_year":1858,"sex":"female","title":"摄政王太后"},
+        {"person":"person:historical_francisco_silvela","name":"弗朗西斯科·西尔韦拉","birth_year":1843,"sex":"male","title":"大臣会议主席"}
+      ]
+    },
+    {
+      "polity": "kingdom_of_portugal", "organization": "organization:gov_kingdom_of_portugal", "organization_name": "葡萄牙王国政府",
+      "seat": "hub:kingdom_of_portugal:lisbon", "residence_pool": "pt1900_lisboa", "district": "modern_admin1_fallback:PRT-746",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_carlos_i","name":"卡洛斯一世","birth_year":1863,"sex":"male","title":"葡萄牙国王"},
+        {"person":"person:historical_jose_luciano_de_castro","name":"若泽·卢西亚诺·德卡斯特罗","birth_year":1834,"sex":"male","title":"大臣会议主席"}
+      ]
+    },
+    {
+      "polity": "kingdom_of_denmark", "organization": "organization:gov_kingdom_of_denmark", "organization_name": "丹麦王国政府",
+      "seat": "hub:kingdom_of_denmark:copenhagen", "residence_pool": "dk1905_zealand", "district": "modern_admin1_fallback:DNK-3419",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_christian_ix","name":"克里斯蒂安九世","birth_year":1818,"sex":"male","title":"丹麦国王"},
+        {"person":"person:historical_hugo_horring","name":"胡戈·赫林","birth_year":1842,"sex":"male","title":"大臣会议主席"}
+      ]
+    },
+    {
+      "polity": "kingdom_of_romania", "organization": "organization:gov_kingdom_of_romania", "organization_name": "罗马尼亚王国政府",
+      "seat": "hub:kingdom_of_romania:bucharest", "residence_pool": "ro_1899_county_ilfov", "district": "modern_admin1_fallback:ROU-128:kingdom_of_romania",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_carol_i","name":"卡罗尔一世","birth_year":1839,"sex":"male","title":"罗马尼亚国王"},
+        {"person":"person:historical_gheorghe_cantacuzino","name":"格奥尔基·格里戈雷·坎塔库齐诺","birth_year":1832,"sex":"male","title":"大臣会议主席"}
+      ]
+    },
+    {
+      "polity": "kingdom_of_siam", "organization": "organization:gov_kingdom_of_siam", "organization_name": "暹罗王国政府",
+      "seat": "hub:kingdom_of_siam:bangkok", "district": "modern_admin1_fallback:THA-416:kingdom_of_siam",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_chulalongkorn","name":"朱拉隆功","birth_year":1853,"sex":"male","title":"暹罗国王"},
+        {"person":"person:historical_damrong_rajanubhab","name":"丹龙·拉差努帕","birth_year":1862,"sex":"male","title":"内务大臣"}
+      ]
+    },
+    {
+      "polity": "swiss_confederation", "organization": "organization:gov_swiss_confederation", "organization_name": "瑞士联邦委员会",
+      "seat": "hub:swiss_confederation:bern", "residence_pool": "ch_canton_be", "district": "modern_admin1_fallback:CHE-3424:swiss_confederation",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC",
+      "members": [
+        {"person":"person:historical_walter_hauser","name":"瓦尔特·豪泽尔","birth_year":1837,"sex":"male","title":"联邦主席"},
+        {"person":"person:historical_adolf_deucher","name":"阿道夫·多伊歇尔","birth_year":1831,"sex":"male","title":"联邦委员（工商农业部）"}
+      ]
+    }
+  ]
+}

@@ -108,7 +108,10 @@ use std::{
     sync::Arc,
 };
 
-const START_DATE: &str = "1900-01-01";
+#[path = "formal_enterprise/settlement.rs"]
+mod industrial_settlement;
+
+pub(crate) const START_DATE: &str = "1900-01-01";
 
 // Player selection only chooses a place and identity. Every opening uses the
 // same dated world sources, statistical bindings, and population totals.
@@ -440,6 +443,14 @@ impl InitialWorld {
         if let Some(partition) = self.population.partition_at(place) {
             return Some(partition);
         }
+        if let Some(&(_, polity, pool)) = self.organization_directory.office_seats.get(place) {
+            if let Some(pool) = pool.or_else(|| self.transport.network().population_at(place)) {
+                if self.population.parent_unit(pool) == Some(polity) { return Some(pool); }
+            }
+            if let Some(parent) = self.sources.polity_population_bindings().get(polity) {
+                if let Some(pool) = self.population.residence_parent(parent) { return Some(pool); }
+            }
+        }
         let parent = self.sources.population_unit_at(place)
             .or_else(|| self.transport.network().unit_at(place))
             .or_else(|| self.sources.opening_parent_at(place))?;
@@ -479,7 +490,7 @@ impl InitialWorld {
 
     fn can_reside_at(&self, place: &str) -> bool {
         self.residence_unit_at(place).is_some() && !place.starts_with("area:")
-            && (self.sources.places.contains_key(place)
+            && (self.organization_directory.office_seats.contains_key(place) || self.sources.places.contains_key(place)
                 || self.transport.network().node(place).is_some_and(|node| node.kind == crate::transport::NodeKind::City))
     }
 
@@ -969,13 +980,14 @@ impl InitialWorld {
     }
 
     fn materialization_cohort(
-        &self, population: &Population, unit: &str, birth_year: u16,
+        &self, population: &Population, unit: &str, birth_year: u16, sex: Option<crate::formal_population::CohortSex>,
     ) -> Option<Option<CohortId>> {
         if population.unclassified(unit)? > self.migration_reserved_at(unit) {
             return Some(None);
         }
         population.cohorts_in(unit)
-            .filter(|(id, _, members)| *members > self.migration_reserved_cohort(unit, Some(id))
+            .filter(|(id, definition, members)| (definition.sex.is_none() || sex.is_none() || definition.sex == sex)
+                && *members > self.migration_reserved_cohort(unit, Some(id))
                 && self.service.cohort_serving(unit, id) == 0
                 && population.cohort_can_materialize(id, i64::from(birth_year)))
             .max_by_key(|(_, definition, members)| (definition.birth_years.is_some(), *members))
@@ -994,7 +1006,8 @@ impl InitialWorld {
             return Err(invalid("invalid new formal resident"));
         }
         let selected = if born_day.is_none() && cohort.is_none() {
-            self.materialization_cohort(&self.population, &unit, birth_year)
+            let sex = organization_registration::opening_office_for(id).map(|office| office.sex);
+            self.materialization_cohort(&self.population, &unit, birth_year, sex)
                 .ok_or_else(|| invalid("没有可具名的未预约背景居民。"))?
         } else {
             None

@@ -52,7 +52,7 @@ impl Calendar {
         admin: &AdministrativeOpening,
         models: &Path,
     ) -> io::Result<Self> {
-        let firms: Vec<_> = directory.rows.values().filter(|o| o.kind == OrganizationKind::Enterprise).collect();
+        let firms: Vec<_> = directory.rows.values().filter(|o| o.kind == OrganizationKind::Enterprise && o.principal().is_some()).collect();
         let mut days: [Batch; PERIOD] = Default::default();
         let mut jurisdictions: BTreeMap<String, Assessment> = sources
             .population_units()
@@ -151,7 +151,7 @@ impl InitialWorld {
         }
         for id in &batch.enterprises {
             let Some(org) = self.organization(id) else { continue };
-            if self.player_directs(id) || !self.organization_can_manage(id, org.principal()) {
+            if self.player_directs(id) || !org.principal().is_some_and(|actor| self.organization_can_manage(id, actor)) {
                 continue;
             }
             if let Some(order) = self.evaluate_enterprise(org) {
@@ -277,7 +277,7 @@ impl InitialWorld {
 
     fn execute_enterprise(&mut self, id: &str, order: EnterpriseOrder) -> io::Result<()> {
         let Some(org) = self.organization(id) else { return Ok(()) };
-        let actor = org.principal().to_owned();
+        let Some(actor) = org.principal().map(str::to_owned) else { return Ok(()) };
         if self.player_directs(id) || !self.organization_can_manage(id, &actor) {
             return Ok(());
         }
@@ -385,7 +385,7 @@ impl InitialWorld {
     pub(super) fn validate_ai_accounts(&self) -> io::Result<()> {
         if self.ledger.treasuries().any(|id| self.political_organization(id).is_none())
             || self.enterprises.stopped.iter().any(|firm| {
-                self.work_opening
+                !self.enterprise_opening.industry.contains_key(firm) && self.work_opening
                     .organization(firm)
                     .and_then(|id| self.organization(id))
                     .is_none_or(|org| org.firm.as_ref() != Some(firm))

@@ -2,12 +2,16 @@ use crate::{formal_bootstrap::ConstructionBook, formal_ledger::Ledger, formal_sa
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io, path::PathBuf};
 mod material;
+mod industry;
+pub use industry::IndustrialPlant;
 pub(crate) use material::MaterialOrder;
 
 #[derive(Default, Deserialize)]
 pub(crate) struct EnterpriseOpening {
     #[serde(skip)]
     pub(crate) city_models: PathBuf,
+    #[serde(skip)]
+    pub(crate) industry: BTreeMap<String, IndustrialPlant>,
     production_enabled: bool,
     firms: Vec<Firm>,
     retail_sites: Vec<Retail>,
@@ -54,6 +58,8 @@ struct Retail {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Enterprises {
     settled_day: i64,
+    #[serde(default)]
+    pub(crate) industry_batches: Option<BTreeMap<String, i64>>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub(crate) stopped: std::collections::BTreeSet<String>,
     sites: BTreeMap<String, SiteStock>,
@@ -105,10 +111,12 @@ impl EnterpriseOpening {
             let valid_recipe = site.activities.len() == 1 && site.activities.iter().all(|recipe| {
                 (1..=24).contains(&recipe.hours)
                     && (1..=site.capacity).contains(&recipe.capacity_units)
-                    && (1..=10_000).contains(&quantity(&recipe.materials, "grain"))
-                    && (1..=10_000).contains(&quantity(&recipe.outputs, "bread"))
-                    && recipe.materials.iter().all(|(id, &n)| id == "grain" || n == 0)
-                    && recipe.outputs.iter().all(|(id, &n)| id == "bread" || n == 0)
+                    && [&recipe.materials, &recipe.outputs].into_iter().all(|goods| {
+                        goods.values().any(|&n| n > 0) && goods.iter().all(|(id, &n)|
+                            (site.stock.contains_key(id) || site.prices.contains_key(id)) && (0..=10_000).contains(&n))
+                    })
+                    && quantity(&recipe.materials, "bread") == 0 // bread stock is sold by the retail counter
+                    && recipe.materials.iter().all(|(id, &n)| n == 0 || quantity(&recipe.outputs, id) == 0)
             });
             let valid_retail = opening.retail(&firm.id, &site.id).is_some_and(|retail| {
                 (1..=24).contains(&retail.hours_per_day)
@@ -128,18 +136,21 @@ impl EnterpriseOpening {
     pub(crate) fn batch_margin(&self, firm: &str, hourly_wage: i64) -> Option<i128> {
         let (_, site) = self.sites().find(|(f, _)| f.id == firm)?;
         let recipe = site.activities.first()?;
-        let grain = site.prices.get("grain").copied()
-            .or_else(|| self.grain_budget_price(firm))?;
-        Some(i128::from(*site.prices.get("bread")?) * i128::from(quantity(&recipe.outputs, "bread"))
-            - i128::from(grain) * i128::from(quantity(&recipe.materials, "grain"))
-            - i128::from(hourly_wage) * i128::from(recipe.hours))
+        let value = |goods: &BTreeMap<String, i64>| -> Option<i128> {
+            goods.iter().filter(|(_, n)| **n > 0).try_fold(0, |sum, (good, &units)| {
+                let price = site.prices.get(good).copied()
+                    .or_else(|| (good == "grain").then(|| self.grain_budget_price(firm)).flatten())?;
+                Some(sum + i128::from(price) * i128::from(units))
+            })
+        };
+        Some(value(&recipe.outputs)? - value(&recipe.materials)? - i128::from(hourly_wage) * i128::from(recipe.hours))
     }
 
     fn sites(&self) -> impl Iterator<Item = (&Firm, &Site)> {
         self.firms.iter().flat_map(|firm| firm.sites.iter().map(move |site| (firm, site)))
     }
 
-    pub(crate) fn has_firm(&self, firm: &str) -> bool { self.firms.iter().any(|row| row.id == firm) }
+    pub(crate) fn has_firm(&self, firm: &str) -> bool { self.industry.contains_key(firm) || self.firms.iter().any(|row| row.id == firm) }
 
     fn retail(&self, firm: &str, site: &str) -> Option<&Retail> {
         self.retail_sites.iter().find(|row| row.firm_id == firm && row.site_id == site)
@@ -148,20 +159,20 @@ impl EnterpriseOpening {
 
 impl Enterprises {
     pub(crate) fn initialize(opening: &EnterpriseOpening, day: i64) -> Self {
-        Self { settled_day: day, sites: opening.sites().map(|(_, site)| (site.id.clone(), SiteStock::default())).collect(),
+        Self { settled_day: day, industry_batches: Some(BTreeMap::new()), sites: opening.sites().map(|(_, site)| (site.id.clone(), SiteStock::default())).collect(),
             ..Self::default() }
     }
 
     pub(crate) fn validate(&self, opening: &EnterpriseOpening, day: i64) -> bool {
         self.settled_day == day
+            && self.valid_industry_batches(opening, day)
             && self.valid_delivery_bounds(opening)
             && self.sites.len() == opening.sites().count()
             && opening.sites().all(|(firm, site)| {
                 let recipe = &site.activities[0];
                 let retail = opening.retail(&firm.id, &site.id).expect("validated retail site");
                 self.sites.get(&site.id).is_some_and(|stock| {
-                    let total_grain = quantity(&site.stock, "grain") + self.received_grain(&firm.id) - self.shipped_grain(&firm.id);
-                    let max_batches = total_grain / quantity(&recipe.materials, "grain");
+                    let max_batches = self.material_capacity(firm, site);
                     (0..=max_batches.min(day.saturating_mul(recipe.capacity_units))).contains(&stock.batches)
                         && (0..=quantity(&site.stock, "bread") + stock.batches * quantity(&recipe.outputs, "bread")).contains(&stock.sold)
                         && (0..=if day == 0 { 0 } else { retail.daily_limit }).contains(&stock.retail_remaining)
@@ -169,11 +180,18 @@ impl Enterprises {
             })
     }
 
+    fn material_capacity(&self, firm: &Firm, site: &Site) -> i64 {
+        site.activities[0].materials.iter().filter(|(_, per_batch)| **per_batch > 0).map(|(good, per_batch)| {
+            let deliveries = if good == "grain" { self.received_grain(&firm.id) - self.shipped_grain(&firm.id) } else { 0 };
+            (quantity(&site.stock, good) + deliveries) / per_batch
+        }).min().unwrap_or(0)
+    }
+
     pub(crate) fn settle(&mut self, opening: &EnterpriseOpening, wages: &WageClaims, day: i64) {
         debug_assert_eq!(self.settled_day + 1, day);
         self.settled_day = day;
         for (firm, site) in opening.sites() {
-            let grain = self.site_goods(opening, &firm.id).expect("registered site").0;
+            let material_capacity = self.material_capacity(firm, site);
             let stock = self.sites.get_mut(&site.id).expect("registered site");
             let recipe = &site.activities[0];
             let retail = opening.retail(&firm.id, &site.id).expect("validated retail site");
@@ -181,8 +199,8 @@ impl Enterprises {
             let sales_hours = if site.enabled { hours.min(retail.hours_per_day) } else { 0 };
             stock.retail_remaining = (sales_hours * retail.units_per_hour).min(retail.daily_limit);
             if !self.stopped.contains(&firm.id) && opening.production_enabled && site.enabled && site.production_enabled && recipe.enabled {
-                let material_per_batch = quantity(&recipe.materials, "grain");
-                stock.batches += ((hours - sales_hours) / recipe.hours).min(recipe.capacity_units).min(grain / material_per_batch);
+                stock.batches += ((hours - sales_hours) / recipe.hours).min(recipe.capacity_units)
+                    .min((material_capacity - stock.batches).max(0));
             }
         }
     }
