@@ -1129,7 +1129,7 @@ pub(crate) fn arc_de_triomphe() -> ModelMesh {
     for x in [-15., 15.] {
         for z in [-1., 1.] {
             m.block([x, z * 10.7], [7.3, 1.4], 4., 11., STONE);
-            m.dome([x, z * 10.45], 14., 1.8, 3.8, 8, LIMESTONE);
+            m.dome([x, z * 10.15], 14., 1.8, 3.8, 8, LIMESTONE);
         }
     }
     m.0
