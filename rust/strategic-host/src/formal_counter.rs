@@ -109,17 +109,24 @@ mod tests {
         assert!(rate > 0.0 && rate < 1.0);
         // Daily demand now follows actual population/industry settlement. Check
         // each day's catalogue increment instead of freezing the opening rate.
+        // The tiered basket can substitute cheaper staples: fourteen calendar
+        // days need not accrue one milli-unit of flour. Wait for the first due
+        // lot, with a bounded horizon, without changing or funding the demand.
         let mut expected = 0;
-        for day in 1..=14 {
+        let mut cumulative_bp = 0u64;
+        let mut daily_rates = Vec::new();
+        for day in 1..=60 {
             world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
             let current_rate = world.macro_economy.resident_daily_milli(&unit, good);
-            expected += ((day as f64 * current_rate).floor()
-                - ((day - 1) as f64 * current_rate).floor()) as i64;
+            daily_rates.push(current_rate);
+            cumulative_bp += (current_rate * 10000.).floor() as u64;
+            expected = (cumulative_bp / 10000) as i64;
             assert_eq!(world.livelihood.retail_shortfall(&person, good), expected);
             assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);
             if day == 1 { assert_eq!(expected, 0); }
+            if expected > 0 { break; }
         }
-        assert!(expected > 0);
+        assert!(expected > 0, "daily catalogue rates: {daily_rates:?}");
         let world = resume(&bootstrap, &world);
         assert_eq!(world.livelihood.retail_shortfall(&person, good), expected);
         assert_eq!(world.person_holding_milli(&person, good), 0);
@@ -211,12 +218,15 @@ mod tests {
         world.dispatch_freight(lot, "place:paris", ModeSet::ALL).unwrap();
         assert_eq!(world.ledger.default_account(FIRM).unwrap().available, remaining + contribution - fare);
         let mut world = resume(&bootstrap, &world);
+        world.advance_migrated_domains(arrival, &BTreeMap::new()).unwrap();
         // The destination only has cash actually received from a local customer's purchase.
+        // Pay after arrival: earlier receipts fund intervening production, and
+        // an unneeded shipment cannot assume access to the replenishment reserve.
         let market = world.macro_economy.markets()["country_fra"].id.clone();
         let price = world.macro_economy.markets()["country_fra"].commodities["potatoes"].price_centimes;
         world.buy_statistical_stock("person:formal_generated_country_fra_0001", &market, "potatoes", 100, price, "paris-household").unwrap();
-        world.advance_migrated_domains(arrival, &BTreeMap::new()).unwrap();
         let (bid, revenue) = world.freight_sale_quote(lot).unwrap();
+        assert!(world.ledger.market_cash(&market) >= revenue);
         let available = world.ledger.default_account(FIRM).unwrap().cash;
         let stock = world.macro_economy.markets()["country_fra"].commodities["kerosene"].inventory;
         world.sell_freight(lot, bid).unwrap();
@@ -448,9 +458,9 @@ impl InitialWorld {
                 let food = counts_as_food(good);
                 let due = if food { meal } else {
                     let rate = self.macro_economy.resident_daily_milli(unit, good);
-                    let increment = if day == 0 { 0 } else {
-                        ((day as f64 * rate).floor() - ((day - 1) as f64 * rate).floor()) as i64
-                    };
+                    let increment = self.livelihood.accrue_retail_need(
+                        &person, good, day, (rate.max(0.) * 10000.).floor() as u64,
+                    )?;
                     self.settle_retail_need(&person, good, increment)?
                 };
                 if due <= 0 || meal_budget.is_none() { continue; }

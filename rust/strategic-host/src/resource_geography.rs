@@ -4,6 +4,7 @@ use serde::Deserialize;
 use std::{collections::HashMap, sync::OnceLock};
 
 pub mod agriculture;
+pub mod endowments;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Category {

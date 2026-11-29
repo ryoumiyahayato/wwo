@@ -765,11 +765,32 @@ mod tests {
         let mut world = restore(&bootstrap, &world);
         world.advance_migrated_domains(journey, &managed).unwrap();
         let destination = world.macro_economy.markets()[target].commodities[good].inventory;
+        // This is a funded-buyer transport scenario, like the tea route above.
+        // Income-sensitive textile orders need not leave a replenishment bid
+        // after the voyage. Use existing cash and retain the unfunded rejection.
+        let buyer = world.macro_economy.markets()[target].id.clone();
+        let (_, arrival_value) = world.macro_economy.freight_bid(target, good, 1000).unwrap();
+        let funding = (arrival_value - world.macro_economy.bid_budget(target, good, &world.ledger)).max(0);
+        if funding > 0 {
+            assert!(world.freight_sale_quote(lot).is_err());
+            let payer = world.balance().unwrap().account_id.to_owned();
+            world.ledger.ensure_market_seller(&buyer).unwrap();
+            let account = world.ledger.default_account(&buyer).unwrap().account_id.to_owned();
+            let before = world.balance().unwrap().cash;
+            world.ledger.transfer("fixture:wool_buyer", &payer, &account, funding,
+                world.clock.snapshot().total_minutes, "loan_issue", "fixture:wool_buyer").unwrap();
+            assert_eq!(world.balance().unwrap().cash, before - funding);
+        }
+        let reserve = world.macro_economy.markets()[target].gold_reserve_units;
+        let local_cash = world.ledger.market_cash(&buyer);
         let cash = world.balance().unwrap().cash;
         let (bid, sale) = world.freight_sale_quote(lot).unwrap();
         let net = world.sell_freight(lot, bid).unwrap();
         assert_eq!(world.macro_economy.markets()[target].commodities[good].inventory, destination + 1.0);
         assert_eq!(world.balance().unwrap().cash, cash + sale);
+        let redeemed = reserve - world.macro_economy.markets()[target].gold_reserve_units;
+        assert_eq!(redeemed, (sale - local_cash).max(0) as f64);
+        assert_eq!(world.ledger.market_cash(&buyer), local_cash + redeemed as i64 - sale);
         assert_eq!(net, sale - origin.price_centimes - fare);
         println!("Australian wool 1 t: source {:.3} -> {:.3}; London {:.3} -> {:.3}; buy {} sale {sale} fare {fare} net {net} arrival minute {journey}",
             origin.inventory, origin.inventory - 1.0, destination, destination + 1.0, origin.price_centimes);

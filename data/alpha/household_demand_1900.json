@@ -1,0 +1,82 @@
+{
+  "basis": "Scenario demand parameters, not historical estimates. Cash and income are centimes; quantities are catalogue milli-units. Income is already in cash. A 30-day savings draw funds discretionary demand only after survival is fulfilled. Profiles follow existing population class order. No new commodity IDs; the optional last survival quote loads from older saves without changing cash or stock.",
+  "price_elasticity_bp": [
+    0,
+    6500,
+    12000
+  ],
+  "profiles": [
+    {
+      "preference_bp": 8100,
+      "reserve_days": 7,
+      "affluent_threshold_bp": 10000,
+      "class": "manual"
+    },
+    {
+      "preference_bp": 9000,
+      "reserve_days": 10,
+      "affluent_threshold_bp": 10000,
+      "class": "smallholder"
+    },
+    {
+      "preference_bp": 12000,
+      "reserve_days": 14,
+      "affluent_threshold_bp": 7500,
+      "class": "salaried"
+    },
+    {
+      "preference_bp": 15200,
+      "reserve_days": 21,
+      "affluent_threshold_bp": 5000,
+      "class": "proprietor"
+    },
+    {
+      "preference_bp": 10000,
+      "reserve_days": 10,
+      "affluent_threshold_bp": 10000,
+      "class": "unclassified"
+    }
+  ],
+  "commodities": {
+    "wheat": "survival",
+    "rye": "survival",
+    "maize": "survival",
+    "rice": "survival",
+    "potatoes": "survival",
+    "pulses": "survival",
+    "flour": "survival",
+    "bread": "survival",
+    "salt": "survival",
+    "coal": "survival",
+    "timber": "survival",
+    "clothing": "survival",
+    "meat": "ordinary",
+    "fish": "ordinary",
+    "milk": "ordinary",
+    "butter": "ordinary",
+    "preserved_food": "ordinary",
+    "sugar": "ordinary",
+    "coffee": "ordinary",
+    "tea": "ordinary",
+    "vegetable_oil": "survival",
+    "kerosene": "ordinary",
+    "cotton_cloth": "ordinary",
+    "wool_cloth": "ordinary",
+    "leather_goods": "ordinary",
+    "candles_matches": "ordinary",
+    "soap": "ordinary",
+    "paper": "ordinary",
+    "cocoa": "affluent",
+    "tobacco": "affluent",
+    "glass": "affluent",
+    "copper": "affluent",
+    "electricity_service": "affluent",
+    "fine_clothing": "affluent",
+    "silk_goods": "affluent",
+    "perfume_cosmetics": "affluent",
+    "jewelry_watches": "affluent",
+    "porcelain_fine_glass": "affluent",
+    "fine_wine_spirits": "affluent",
+    "cigars": "affluent"
+  }
+}
