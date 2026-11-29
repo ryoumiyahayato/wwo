@@ -427,4 +427,3 @@ mod tests {
         assert!(restored.diplomatic_events().is_empty());
     }
 }
-
