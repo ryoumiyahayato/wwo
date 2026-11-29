@@ -193,6 +193,9 @@ impl WorldBootstrap {
         world.macro_economy.restore_arrivals(saved.last_arrivals, clock.snapshot().total_minutes)?;
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
         ledger.ensure_transport_account()?;
+        if saved.enterprises.as_ref().is_none_or(|enterprises| enterprises.industry_batches.is_none()) {
+            self.enterprise_opening.open_industry_accounts(&mut ledger)?;
+        }
         self.work.ensure_market_accounts(&mut ledger)?;
         if saved.organization_members.is_none() { self.work.ensure_regional_accounts(&mut ledger)?; }
         if ledger.last_minute() > saved.clock.total_minutes || world.identities.keys().any(|id| ledger.default_account(id).is_none()) {
@@ -225,12 +228,13 @@ impl WorldBootstrap {
         world.work = saved.work;
         world.player_day = saved.player_day;
         world.enterprises = saved.enterprises.unwrap_or_else(|| Enterprises::initialize(&self.enterprise_opening, i64::from(day)));
+        world.enterprises.industry_batches.get_or_insert_with(Default::default);
         world.livelihood = saved.livelihood;
         world.households = saved.households;
         let minute = clock.snapshot().total_minutes;
         world.transport = Operations::restore(&world.sources, minute, saved.transport)?;
         for (route, availability) in saved.transport_restrictions {
-            world.apply_segment_availability(&route, availability)?;
+            world.transport.apply_access(&route, availability)?;
         }
         match saved.travel {
             Some(TravelSnapshot::Current(travel)) => world.travel = travel,

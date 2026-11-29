@@ -54,12 +54,14 @@ impl InitialWorld {
     }
 
     pub fn character_location_at<'a>(&'a self, place: &'a str) -> CharacterLocation<'a> {
-        let admin_id = self.administrative_opening.places.get(place).copied();
+        let seat = self.organization_directory.office_seats.get(place);
+        let admin_id = self.administrative_opening.places.get(place).copied().or_else(|| seat.map(|row| row.0));
         let polity_id = admin_id.and_then(|id| self.administration().get(id))
             .and_then(|row| row.legal_polity_id.as_deref())
             .map(|id| id.strip_prefix("state:").unwrap_or(id))
             .or_else(|| self.sources.dated_place_jurisdiction(place))
-            .or_else(|| self.sources.place_polity(place).map(|row| row.id.as_str()));
+            .or_else(|| self.sources.place_polity(place).map(|row| row.id.as_str()))
+            .or_else(|| seat.map(|row| row.1));
         CharacterLocation { place, admin_id, polity_id }
     }
     pub(super) fn present_at<'a>(&'a self, person: &str, opening: &'a str) -> Option<&'a str> {
@@ -212,7 +214,9 @@ impl InitialWorld {
     }
 
     pub fn close_transport_segment(&mut self, segment: &str, closed: bool) -> io::Result<()> {
-        self.transport.set_closed(segment, closed)
+        self.transport.set_closed(segment, closed)?;
+        self.refresh_administrative_markets();
+        Ok(())
     }
 
     pub fn quote_player_travel(&mut self, to: &str, modes: ModeSet) -> io::Result<Plan> {

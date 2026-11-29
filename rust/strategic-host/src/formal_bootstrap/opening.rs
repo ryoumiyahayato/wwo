@@ -122,7 +122,12 @@ impl WorldBootstrap {
                 .or_else(|| network.node_label(id)).unwrap_or(id);
             (person.opening_source_id.clone(), label.to_owned())
         }).collect();
-        let organization_directory = OrganizationDirectory::load(&world, &cities, &populations, &markets)?;
+        let districts = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/admin_id_registry.json"))?;
+        enterprise_opening.load_industry(&districts, &administrative_opening, &markets, |polity, pool| {
+            world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
+                .any(|(id, parent, _)| id == pool && parent == polity))
+        })?;
+        let organization_directory = OrganizationDirectory::load(&world, &cities, &populations, &markets, &network, &districts, &administrative_opening, &enterprise_opening)?;
         let technology_catalog = super::tech::TechnologyCatalog::load(&organization_directory)?;
         administrative_opening.bind_opening_governments(
             |polity| organization_directory.governments.for_polity(polity),
@@ -292,6 +297,7 @@ impl WorldBootstrap {
             (person, cash)
         }))?;
         self.work.open_accounts(&mut ledger)?;
+        self.enterprise_opening.open_industry_accounts(&mut ledger)?;
         ledger.ensure_transport_account()?;
         let mut population = if version.is_some() {
             Population::initialize_historical(&self.populations, Arc::clone(
