@@ -524,8 +524,12 @@ mod tests {
     fn same_tick_stock_changes_reprice_local_asks_and_empty_market_bids() {
         let unit = "british_isles_1900";
         let mut world = WorldBootstrap::load().unwrap().create(unit).unwrap();
+        // Opening registration can invalidate population inputs after the first
+        // market publication. Settle that revision before installing this fixture.
+        world.refresh_administrative_markets();
         let center = world.stock_center(unit, "place:london");
         let market = world.macro_economy.markets()[unit].id.clone();
+        let cash = world.balance().unwrap().cash;
         // Coal's catalogue base is 85. This opening has demand 10, no output,
         // and stock 10; the independent rounded prices are 115, 138 and 162
         // with stock 10, 5 and 0 respectively.
@@ -538,6 +542,8 @@ mod tests {
         book.nodes.get_mut(&center).unwrap().population.household_demand.insert("coal", 10.);
         book.stamp = None;
         world.refresh_administrative_markets();
+        let inputs = world.local_market_quote(unit, &center, "coal").unwrap();
+        assert_eq!((inputs.demand_units_per_day, inputs.production_units_per_day, inputs.allocated_stock_units), (10., 0., 10.));
         let national = world.macro_economy.markets()[unit].commodities["coal"].price_centimes;
         assert_ne!(national, 162);
         let quote = world.quote_stock("coal", 5000).unwrap();
@@ -564,7 +570,7 @@ mod tests {
             &owner, "local-arrival", 0).unwrap(), 4);
         assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory, 0.025);
         assert_eq!(world.macro_economy.markets()[unit].commodities["coal"].inventory, national_inventory + 0.025);
-        assert_eq!(world.balance().unwrap().cash, 1239);
+        assert_eq!(world.balance().unwrap().cash, cash - 1261);
         assert_eq!(world.clock().snapshot().total_minutes, 0);
         // A separate empty-warehouse quote has neither residents nor demand.
         // It may receive coal at the fixed catalogue base 85, but cannot sell it.
