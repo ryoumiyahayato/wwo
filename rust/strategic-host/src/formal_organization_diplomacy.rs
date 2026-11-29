@@ -567,6 +567,102 @@ mod tests {
     const USA: &str = "organization:gov_united_states_1900";
 
     #[test]
+    fn opening_data_covers_all_registered_governments_without_invalid_pairs() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let source: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../data/world_map/historical/diplomacy_1900.json"
+        )).unwrap();
+        assert_eq!(source["date"], super::super::START_DATE);
+        let rows: Vec<OpeningRow> = serde_json::from_value(source["relations"].clone()).unwrap();
+        let expected: BTreeSet<_> = bootstrap.sources().polities().values()
+            .filter(|p| p.relationship == "independent_state")
+            .map(|p| format!("organization:gov_{}", p.id)).collect();
+        assert_eq!(expected.len(), 53);
+        let mut pairs = BTreeSet::new();
+        let mut covered = BTreeSet::new();
+        let opening = Diplomacy::opening(&bootstrap.organization_directory).unwrap();
+        for row in &rows {
+            let [a, b] = &row.parties;
+            assert_ne!(a, b, "self loop");
+            assert!(pairs.insert(sorted(a, b)), "duplicate pair: {a} / {b}");
+            assert!((-100..=100).contains(&row.score));
+            assert!(row.source.contains("https://") && !row.source.trim().is_empty());
+            for party in [a, b] {
+                assert!(bootstrap.organization_directory.governments.contains(party), "{party}");
+                covered.insert(party.clone());
+            }
+            let pair = opening.relation(a, b);
+            assert_eq!(pair, opening.relation(b, a));
+            assert_eq!(pair.score, row.score);
+            match row.tie {
+                OpeningTie::War => {
+                    assert_eq!(pair.conflict, Conflict::War);
+                    assert_eq!(row.score, -100);
+                }
+                OpeningTie::Suzerainty => assert_eq!(pair.suzerain.as_ref(), Some(a)),
+                OpeningTie::Alliance | OpeningTie::TradeAgreement => {
+                    let kind = if matches!(row.tie, OpeningTie::Alliance) {
+                        TreatyKind::Alliance
+                    } else { TreatyKind::TradeAgreement };
+                    assert!(pair.treaties.iter().any(|t| t.kind == kind));
+                    assert_eq!(pair.conflict, Conflict::Peace);
+                }
+                OpeningTie::Rivalry => {
+                    assert!(row.score < 0);
+                    assert_eq!(pair.conflict, Conflict::Peace);
+                    assert!(pair.treaties.is_empty() && pair.suzerain.is_none());
+                }
+            }
+        }
+        assert!(expected.is_subset(&covered));
+        assert_eq!(covered.difference(&expected).cloned().collect::<BTreeSet<_>>(), [
+            "organization:gov_south_african_republic".to_owned(),
+            "organization:gov_orange_free_state".to_owned(),
+        ].into());
+    }
+
+    #[test]
+    fn opening_does_not_import_later_alliances_protectorates_or_wars() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let opening = Diplomacy::opening(&bootstrap.organization_directory).unwrap();
+        let relation = |a, b| opening.relation(a, b);
+        let uk = "organization:gov_british_isles_1900";
+        let china = "organization:gov_qing_empire";
+        let korea = "organization:gov_korean_empire";
+        for (a, b) in [(uk, JAPAN), (uk, "organization:gov_country_fra"),
+            (uk, "organization:gov_russian_empire"),
+            ("organization:gov_austria_hungary", "organization:gov_kingdom_of_serbia")] {
+            assert!(!relation(a, b).treaties.iter().any(|t| t.kind == TreatyKind::Alliance));
+            assert_eq!(relation(a, b).conflict, Conflict::Peace);
+        }
+        for peer in [china, JAPAN, "organization:gov_russian_empire"] {
+            assert!(relation(korea, peer).suzerain.is_none());
+            assert_eq!(relation(korea, peer).conflict, Conflict::Peace);
+        }
+        for peer in [uk, JAPAN, USA, "organization:gov_country_fra", "organization:gov_german_empire"] {
+            assert_eq!(relation(china, peer).conflict, Conflict::Peace);
+        }
+        assert_eq!(relation(USA, "organization:gov_kingdom_of_spain").conflict, Conflict::Peace);
+        assert_eq!(relation("organization:gov_ethiopian_empire", "organization:gov_kingdom_of_italy").conflict, Conflict::Peace);
+        for neutral in ["swiss_confederation", "kingdom_of_belgium", "kingdom_of_netherlands",
+            "grand_duchy_of_luxembourg", "kingdom_of_denmark", "sweden_norway_union"] {
+            let neutral = format!("organization:gov_{neutral}");
+            for a in opening.pairs.keys().chain(opening.pairs.values().flat_map(|r| r.keys())) {
+                assert!(!opening.relation(&neutral, a).treaties.iter().any(|t| t.kind == TreatyKind::Alliance));
+            }
+        }
+    }
+
+    // These proposal tests need an unconcluded trade pact. The historical opening
+    // now includes the 1864 US-Haiti treaty, so terminate it through the real API.
+    fn end_haiti_trade(world: &mut InitialWorld) {
+        world.apply_diplomatic_order(DiplomaticOrder {
+            id: "fixture_end_haiti_trade".into(), issuer: "organization:gov_haiti_1900".into(),
+            counterparty: USA.into(), decision: Terminate { treaty: TreatyKind::TradeAgreement },
+        }).unwrap();
+    }
+
+    #[test]
     fn negotiation_balance_placement_controls_execution_and_cession() {
         use crate::administrative::AdministrativeOpening;
         use serde_json::json;
@@ -610,6 +706,7 @@ mod tests {
     #[test]
     fn negotiation_balance_rejects_demands_and_executes_the_same_treaty_when_offered() {
         let mut world = WorldBootstrap::load().unwrap().create_sovereign("haiti_1900").unwrap();
+        end_haiti_trade(&mut world);
         let representative = world.negotiating_officer(USA).unwrap();
         let office = super::super::organization_registration::opening_office_for(representative.person).unwrap();
         assert_eq!(office.polity, "united_states_1900");
@@ -647,7 +744,9 @@ mod tests {
         assert_eq!(world.bilateral_relation("organization:gov_principality_of_bulgaria", ottoman)
             .unwrap().suzerain.as_deref(), Some(ottoman));
         assert!(world.bilateral_relation(JAPAN, USA).unwrap().treaties.iter().any(|t| t.kind == TreatyKind::TradeAgreement));
-        assert!(world.bilateral_relation(JAPAN, uk).unwrap().treaties.is_empty());
+        let anglo_japanese = world.bilateral_relation(JAPAN, uk).unwrap();
+        assert!(anglo_japanese.treaties.iter().any(|t| t.kind == TreatyKind::TradeAgreement));
+        assert!(!anglo_japanese.treaties.iter().any(|t| t.kind == TreatyKind::Alliance));
         let rival = world.bilateral_relation(JAPAN, "organization:gov_russian_empire").unwrap();
         assert!(rival.score < 0 && rival.conflict == Conflict::Peace);
     }
@@ -690,6 +789,7 @@ mod tests {
     fn sovereign_officer_can_research_negotiate_and_resume() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create_sovereign("haiti_1900").unwrap();
+        end_haiti_trade(&mut world);
         let gov = "organization:gov_haiti_1900";
         assert_eq!(world.appointed_government(), Some(gov));
         assert_eq!(world.character_for_player().name, "玛丽·约瑟夫");
@@ -718,7 +818,7 @@ mod tests {
         assert_eq!(restored.appointed_government(), Some(gov));
         assert_eq!(restored.player().id,world.player().id);
         assert_eq!(restored.opening_source(), "haiti_1900");
-        assert_eq!(restored.diplomatic_events().iter().filter(|e| e.order.issuer == gov).count(), 1);
+        assert_eq!(restored.diplomatic_events().iter().filter(|e| e.order.issuer == gov).count(), 2);
         assert_eq!(restored.bilateral_relation(gov, USA), world.bilateral_relation(gov, USA));
     }
 
