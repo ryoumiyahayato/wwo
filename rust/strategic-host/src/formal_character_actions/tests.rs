@@ -348,7 +348,7 @@ fn character_actions_npc_death_cancels_work_and_releases_reserved_capital() {
     advance(&mut world, 37);
     assert_eq!(world.ledger.default_account(npc).unwrap().reserved, 100);
     let character = crate::formal_character::political_death(&world.player, &world.identities,
-        world.character.day, &world.character.state, npc, "regression: named casualty").unwrap();
+        world.character.day, &world.character, npc, "regression: named casualty").unwrap();
     world.settle_person_death(npc, 37).unwrap();
     world.character = character;
     assert_eq!(world.character_action(id).unwrap().outcome, ActionOutcome::Cancelled);

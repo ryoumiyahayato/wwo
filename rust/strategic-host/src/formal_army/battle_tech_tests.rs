@@ -174,6 +174,10 @@ fn three_continents_completed_military_research_changes_equal_battle_and_resumes
                 .is_some());
         }
     }
+    // This deliberately edits research history. Its breakthrough journal must
+    // also be re-seeded as a pre-crisis save; keeping deleted discoveries would
+    // correctly fail native consistency checks.
+    control.as_object_mut().unwrap().remove("dynamic_crises");
     let mut control = bootstrap
         .restore_native(serde_json::from_value(control).unwrap())
         .unwrap();

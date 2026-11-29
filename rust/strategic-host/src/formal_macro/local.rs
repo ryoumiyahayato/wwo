@@ -21,9 +21,11 @@ pub(crate) struct LocalInputs {
     pub technology: Productivity,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LocalMarket {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub relief_food: BTreeMap<String,f64>,
     pub unit: String,
     pub goods: BTreeMap<String, CommodityState>,
     #[serde(default)]
@@ -213,6 +215,7 @@ impl MacroEconomy {
             self.local.insert(
                 id.into(),
                 LocalMarket {
+                    relief_food: BTreeMap::new(),
                     unit: unit.into(),
                     goods,
                     input_orders: BTreeMap::new(),
@@ -234,14 +237,22 @@ impl MacroEconomy {
         }
     }
 
-    pub(crate) fn restore_local(&mut self, local: BTreeMap<String, LocalMarket>) -> io::Result<()> {
+    pub(crate) fn restore_local(&mut self, mut local: BTreeMap<String, LocalMarket>, migration: CatalogMigration) -> io::Result<()> {
+        // Seed only catchments belonging to the explicit catalogue additions.
+        // Existing stocks and working capital must come entirely from the slot.
+        for (id, node) in self.local.iter().filter(|(_, node)| migration.added_units().contains(&node.unit.as_str())) {
+            if local.insert(id.clone(), node.clone()).is_some() {
+                return Err(invalid("legacy slot already contains an added market catchment"));
+            }
+        }
         if self.local.keys().ne(local.keys()) {
             return Err(invalid("saved market catchments differ"));
         }
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         for (id, node) in &local {
             let expected = &self.local[id];
-            if node.class_accounts.is_some_and(|accounts| {
+            if node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
+                || node.class_accounts.is_some_and(|accounts| {
                 accounts.iter().any(|a| {
                     a.basic_cost_centimes.is_some_and(|q| q > MAX_AMOUNT as u64)
                         || [a.cash, a.income, a.spending]
@@ -387,7 +398,7 @@ impl MacroEconomy {
     }
 }
 
-fn energy(id: &str) -> f64 {
+pub(super) fn energy(id: &str) -> f64 {
     match id {
         "bread" => 2570.,
         "flour" | "maize" => 3640.,
@@ -506,13 +517,18 @@ impl LocalMarket {
         self.residents_served = pop.people;
         let goods = &catalog.commodities;
         let mut household = Vec::with_capacity(goods.len());
+        let mut free_meals = Vec::with_capacity(goods.len());
         for (row, g) in rows.iter_mut().zip(goods) {
             let quantity = pop
                 .basket
                 .get(g.commodity_id.as_str())
                 .copied()
                 .unwrap_or(0.);
-            household.push(quantity);
+            let store=self.relief_food.entry(g.commodity_id.clone()).or_default();
+            let ration=quantity.min(*store);
+            *store-=ration;
+            free_meals.push(ration);
+            household.push(quantity-ration);
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
             row.inventory += row.produced;
         }
@@ -594,22 +610,24 @@ impl LocalMarket {
             wages,
             proprietor_income,
         );
+        self.relief_food.retain(|_,q|*q>0.);
         self.input_orders.clear();
         let mut food = [0.; 2];
         let mut basic = [0.; 2];
         for (i, (row, g)) in rows.iter_mut().zip(goods).enumerate() {
-            let q = effective[i];
-            let unmet = (q - consumed[i]).max(0.);
+            let q = effective[i]+free_meals[i];
+            let eaten=consumed[i]+free_meals[i];
+            let unmet = (q - eaten).max(0.);
             row.demanded = q;
-            row.consumed = consumed[i];
+            row.consumed = eaten;
             row.unmet = unmet;
             if staple(&g.commodity_id) {
                 let kcal = f64::from(g.unit_mass_kg) * energy(&g.commodity_id);
-                food[0] += consumed[i] * kcal;
+                food[0] += eaten * kcal;
                 food[1] += q * kcal;
             }
             if essential(&g.commodity_id) {
-                basic[0] += consumed[i] * g.base_price_centimes as f64;
+                basic[0] += eaten * g.base_price_centimes as f64;
                 basic[1] += q * g.base_price_centimes as f64;
             }
             if input_orders[i] > 0. {
@@ -868,6 +886,7 @@ mod migration_cash_tests {
     #[test]
     fn household_purchases_cannot_spend_departed_families_savings() {
         let mut market = LocalMarket {
+            relief_food: BTreeMap::new(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(),
             producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,

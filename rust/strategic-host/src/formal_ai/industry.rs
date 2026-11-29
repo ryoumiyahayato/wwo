@@ -34,13 +34,15 @@ impl InitialWorld {
         let mut gap = 0.0_f64;
         let mut premium = 0.0_f64;
         let mut glut = true;
-        let mut value = -self.macro_economy.industrial_wage_bill(plant, plant.workers_per_batch);
+        let day = self.clock.current_day();
+        let wage_bp = self.dynamic_crises.wage_bp(plant.district_id, day);
+        let mut value = -self.macro_economy.industrial_wage_bill(plant, plant.workers_per_batch, wage_bp);
         let batches = plant.daily_capacity as f64 * REVIEW_DAYS as f64;
         let mut working_cost = -value * batches;
         let mut feasible = !self
             .administration()
             .get(plant.district_id)
-            .is_some_and(|s| s.contested);
+            .is_some_and(|s| s.contested) && !self.dynamic_crises.strikes(plant.district_id, day);
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
             let orders = row.demanded

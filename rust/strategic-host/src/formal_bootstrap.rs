@@ -27,6 +27,8 @@ mod step;
 pub mod tech;
 #[path = "formal_events.rs"]
 pub mod events;
+#[path = "formal_dynamic_crises.rs"]
+pub mod dynamic_crises;
 #[path = "formal_save_native.rs"]
 mod save;
 mod historical_places;
@@ -322,6 +324,7 @@ pub struct InitialWorld {
     diplomacy: organization_diplomacy::Diplomacy,
     finance: finance::Finance,
     historical_events: events::EventBook,
+    dynamic_crises: dynamic_crises::CrisisBook,
     character_actions: character_actions::CharacterActions,
     runtime_organizations: BTreeMap<String, organization_registration::Organization>,
     activity: OrganizationActivity,
@@ -553,7 +556,7 @@ impl InitialWorld {
         let place = self.current_place(host)
             .filter(|&place| Some(place) == host_home && self.current_place(guest) == Some(place))
             .ok_or_else(|| invalid("共同生活的申请需要双方到场。"))?;
-        if self.person_profile(host)?.age_years < 18 || self.person_profile(guest)?.age_years < 18 {
+        if self.person_age_years(host)? < 18 || self.person_age_years(guest)? < 18 {
             return Err(invalid("共同生活协议需要成年当事人。"));
         }
         Ok(place.to_owned())
@@ -608,7 +611,7 @@ impl InitialWorld {
         &mut self, person: &str, target: ServiceTarget, volunteered: bool,
     ) -> io::Result<()> {
         if !known_service_target(&target) || !self.eligible_for_civil_work(person)
-            || self.person_profile(person)?.age_years < 18 || self.current_place(person).is_none()
+            || self.person_age_years(person)? < 18 || self.current_place(person).is_none()
             || (person == self.player && self.has_committed_player_day())
         {
             return Err(invalid("person or target is unavailable for formal service"));
@@ -638,7 +641,7 @@ impl InitialWorld {
     }
 
     pub fn can_consult_player_work(&self) -> bool {
-        self.eligible_for_civil_work(&self.player) && self.character().age_years >= 18
+        self.eligible_for_civil_work(&self.player) && self.person_age_years(&self.player).is_ok_and(|age| age >= 18)
             && !self.work.has_contract(&self.player) && self.player_current_place().is_some_and(|place| {
                 self.work.has_unseen_entry_jobs(&self.work_opening, &self.player, place, self.clock.current_day())
             })
@@ -646,7 +649,7 @@ impl InitialWorld {
 
     /// An adult can discover existing entry-level jobs by visiting the employer's town.
     pub fn consult_local_work(&mut self, person: &str) -> io::Result<()> {
-        if !self.eligible_for_civil_work(person) || self.person_profile(person)?.age_years < 18 {
+        if !self.eligible_for_civil_work(person) || self.person_age_years(person)? < 18 {
             return Err(invalid("当前人物无法咨询当地入门岗位。"));
         }
         let place = self.current_place(person).ok_or_else(|| invalid("人物不在当地。"))?.to_owned();
@@ -701,24 +704,20 @@ impl InitialWorld {
     pub fn player_alive(&self) -> bool { self.population.unit_for_person(&self.player).is_some() }
 
     pub fn can_read_opening_language(&self) -> bool {
-        self.character.development.as_ref().is_none_or(|player| player.language().is_some_and(|language| player.can_read(language)))
+        self.opening_language().is_some_and(|language| self.can_read_language(language))
     }
 
     pub fn can_read_language(&self, language: Language) -> bool {
-        self.character.development.as_ref().is_none_or(|player| player.can_read(language))
+        self.character.system.can_read(&self.player, language)
     }
 
     pub fn can_read_polity_record(&self, id: &str) -> bool {
-        self.character.development.as_ref().is_none_or(|player| {
-            self.activities.openings.get(id).is_some_and(|&language| player.can_read(language))
-        })
+        self.activities.openings.get(id).is_some_and(|&language| self.can_read_language(language))
     }
 
     pub fn can_read_place_record(&self, id: &str) -> bool {
-        self.character.development.as_ref().is_none_or(|_| {
-            self.sources.places.get(id).is_some_and(|place| self.can_read_polity_record(historical_place_polity(place)))
-                || self.population_unit_at(id).is_some_and(|unit| self.can_read_polity_record(unit))
-        })
+        self.sources.places.get(id).is_some_and(|place| self.can_read_polity_record(historical_place_polity(place)))
+            || self.population_unit_at(id).is_some_and(|unit| self.can_read_polity_record(unit))
     }
 
     pub fn regimental_opening_stations(&self, place_id: &str) -> &[RegimentalOpeningStation] {
@@ -729,7 +728,7 @@ impl InitialWorld {
     }
 
     pub fn opening_language(&self) -> Option<Language> {
-        self.character.development.as_ref().and_then(|player| player.language())
+        self.character.system.language(&self.player)
     }
 
     pub fn scheduled_activity(&self) -> Option<PersonalActivity> {
@@ -750,8 +749,9 @@ impl InitialWorld {
 
     pub fn can_schedule_personal_activity(&self, kind: PersonalActivity) -> bool {
         if self.passenger_in_transit() || self.character_action_busy(&self.player) { return false; }
-        self.opening_language().is_some() && self.player_alive() && self.player_day.booking.is_none()
+        self.player_alive() && self.player_day.booking.is_none()
             && self.work.booking(&self.player).is_none()
+            && self.service.named_target(&self.player).is_none()
             && self.activity_available(kind, self.clock.snapshot().total_minutes)
     }
 
@@ -765,7 +765,8 @@ impl InitialWorld {
         let today = minute.rem_euclid(MINUTES_PER_DAY);
         match kind {
             PersonalActivity::Lesson | PersonalActivity::ReadNotice => {
-                let reachable = self.player_current_place() == Some(self.player().place_id.as_str())
+                let reachable = self.opening_language().is_some()
+                    && self.player_current_place() == Some(self.player().place_id.as_str())
                     && OPENINGS.iter().any(|&(source, place)| {
                         self.player().opening_source_id == source
                             && self.player().place_id.strip_prefix("place:") == Some(place)
@@ -887,13 +888,13 @@ impl InitialWorld {
         let (amount, viewed_character) = self.macro_economy.sell_existing_stock(
             &local_unit, market, quote, quoted_unit_price, |amount| {
                 let player_view = if explicit_action {
-                    let character = formal_character::assess_purchase(
-                        person, &self.identities, day, &self.character.state, market, amount as u64, available as u64,
+                    let mut character = formal_character::assess_purchase(
+                        person, &self.identities, day, &self.character, market, amount as u64, available as u64,
                     ).map_err(io::Error::other)?;
-                    Some(if person == self.player { character } else {
-                        formal_character::opening_profile(&self.player, &self.identities, day, &character.state)
-                            .map_err(io::Error::other)?
-                    })
+                    if person != self.player {
+                        character.refresh_player(&self.player).map_err(io::Error::other)?;
+                    }
+                    Some(character)
                 } else { None };
                 self.ledger.buy_from_market(person, market, &record_id, amount, minute)?;
                 Ok(player_view)
@@ -933,7 +934,7 @@ impl InitialWorld {
         let day = self.character.day;
         let viewed = if person == self.player {
             Some(formal_character::assess_purchase(
-                person, &self.identities, day, &self.character.state, offer.site, price as u64, available as u64,
+                person, &self.identities, day, &self.character, offer.site, price as u64, available as u64,
             ).map_err(io::Error::other)?)
         } else { None };
         let paid = self.enterprises.sell_bread(offer, &mut self.ledger, person, qty, &record, minute)?;
@@ -1081,7 +1082,7 @@ impl InitialWorld {
         let row = RuntimePerson::at(id, name, place, &unit, birth_year, born_day);
         let mut people = self.identities.clone();
         people.insert(id.to_owned(), row.identity()?);
-        let character = formal_character::register_native_person(&self.player, &people, id, self.character.day, &self.character.state)
+        let character = formal_character::register_native_person(&self.player, &people, id, self.character.day, &self.character)
             .map_err(io::Error::other)?;
         let minute = self.clock.snapshot().total_minutes;
         if born_day.is_some() {
@@ -1100,14 +1101,18 @@ impl InitialWorld {
         if person == self.player {
             return Ok(self.character_for_player());
         }
-        let mut profile = formal_character::opening_profile(
-            person, &self.identities, self.character.day, &self.character.state,
-        ).map_err(io::Error::other)?.profile;
+        let mut profile = self.character.person_profile(person, wwo_character_core::SocialFacts::default())
+            .map_err(io::Error::other)?;
         self.apply_organization_profile(&mut profile);
         if let Some(office) = organization_registration::opening_office_for(person) {
             profile.social.nationality = self.sources.polities.get(office.polity).map(|row| row.name_zh.clone());
         }
         Ok(profile)
+    }
+
+    /// The same host-calendar age is used by runtime permissions and save validation.
+    pub fn person_age_years(&self, person: &str) -> io::Result<u32> {
+        self.character.age_years(person).map_err(io::Error::other)
     }
 
     /// Age-range bounds and actual service assignments for statistical residents.
@@ -1137,7 +1142,7 @@ impl InitialWorld {
             }
             let serving = self.service.named_target(person).is_some();
             result.named_in_active_service_all_ages += u64::from(serving);
-            if range.contains(&self.person_profile(person)?.age_years) {
+            if range.contains(&self.person_age_years(person)?) {
                 result.named_in_age_range += 1;
                 result.named_in_age_range_in_active_service += u64::from(serving);
                 result.named_in_age_range_eligible_for_civilian_work +=
@@ -1216,6 +1221,9 @@ pub(crate) fn local_id(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod character_lifecycle_tests;
 
 #[cfg(test)]
 #[path = "player_prologue_tests.rs"]

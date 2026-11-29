@@ -34,7 +34,7 @@ impl InitialWorld {
                             * weight
                     };
                     tech.efficiency += bonus(ProductionEfficiency);
-                    tech.industry += bonus(IndustrialCapacity);
+                    tech.industry += bonus(IndustrialCapacity) + self.crisis_industry_bonus(&owner) * n as f64 / count;
                     tech.crops += bonus(CropYield);
                     tech.health += bonus(PopulationHealth);
                     tech.tax += self.tax_rates(&owner).map_or(0., |r| {
@@ -124,7 +124,8 @@ impl InitialWorld {
                     * node.nutrition
                     * node.satisfaction.sqrt(),
                 0.023 * 30. / 365. / health,
-                0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health,
+                0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
+                    * if self.crisis_famine_at(center) {1.25} else {1.},
             ];
             let carry = self
                 .macro_economy

@@ -6,6 +6,7 @@ use std::io;
 
 pub mod map_data;
 mod historical;
+mod profile_history;
 pub(crate) use historical::opening_place_jurisdictions;
 pub use historical::{DomesticStatistics, MapIdentity, MapIdentityKind, NetworkLayer, NodeCoverage, SegmentEvidence};
 pub mod models;
@@ -61,6 +62,10 @@ impl ModeSet {
 
     pub const fn without(self, mode: TransportMode) -> Self {
         Self(self.0 & !Self::only(mode).0)
+    }
+
+    pub const fn intersection(self, other: Self) -> Self {
+        Self(self.0 & other.0)
     }
 
     pub const fn contains(self, mode: TransportMode) -> bool {

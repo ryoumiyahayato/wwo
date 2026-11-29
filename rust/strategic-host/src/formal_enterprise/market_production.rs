@@ -25,7 +25,7 @@ impl MacroEconomy {
         self.inputs.commodity_index(id)
     }
 
-    pub(crate) fn industrial_wage_bill(&self, plant: &IndustrialPlant, crew: i64) -> f64 {
+    pub(crate) fn industrial_wage_bill(&self, plant: &IndustrialPlant, crew: i64, wage_bp: u16) -> f64 {
         let standard = |rows: &std::collections::BTreeMap<String, i64>| {
             rows.iter()
                 .map(|(id, q)| {
@@ -35,7 +35,7 @@ impl MacroEconomy {
                 })
                 .sum::<f64>()
         };
-        0.72 * crew as f64 / plant.workers_per_batch as f64
+        f64::from(wage_bp) / 10_000. * 0.72 * crew as f64 / plant.workers_per_batch as f64
             * (standard(&plant.outputs) - standard(&plant.inputs))
                 .max(0.10 * standard(&plant.outputs))
     }
@@ -52,7 +52,11 @@ impl MacroEconomy {
         ledger: &mut crate::formal_ledger::Ledger,
         minute: i64,
     ) -> std::io::Result<i64> {
-        let wages = self.industrial_wage_bill(plant, crew);
+        self.process_industrial_materials_with_wages(plant,center,prior,capacity,crew,10_000,ledger,minute)
+    }
+    pub(crate) fn process_industrial_materials_with_wages(&mut self,plant:&IndustrialPlant,center:&str,
+        prior:i64,capacity:i64,crew:i64,wage_bp:u16,ledger:&mut crate::formal_ledger::Ledger,minute:i64)->std::io::Result<i64> {
+        let wages = self.industrial_wage_bill(plant, crew, wage_bp);
         let Some(market) = self.markets.get_mut(&plant.polity) else {
             return Ok(0);
         };

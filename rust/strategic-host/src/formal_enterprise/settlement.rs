@@ -41,6 +41,7 @@ impl InitialWorld {
         boundary: GameClock,
         local: &mut BTreeMap<String, crate::formal_macro::LocalInputs>,
     ) -> std::io::Result<()> {
+        self.enterprises.industry_daily_batches.clear();
         let mut hours: BTreeMap<_, _> = local
             .iter()
             .map(|(id, node)| (id.clone(), node.hours))
@@ -99,13 +100,15 @@ impl InitialWorld {
             let inputs = local.get_mut(&center).expect("industrial market");
             let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
             let technology = &inputs.technology;
+            let operator = credit.as_ref().map_or_else(|| plant.organization(), |s| s.operator.clone());
+            let organization_bonus = self.dynamic_crises.industry_bonus(&operator);
             let productivity = (1. + technology.efficiency)
                 * if crop {
                     1. + technology.crops
                 } else if extraction {
                     1.
                 } else {
-                    1. + technology.industry
+                    1. + technology.industry + organization_bonus
                 };
             let crew = (plant.workers_per_batch as f64 / productivity)
                 .ceil()
@@ -138,12 +141,14 @@ impl InitialWorld {
                         .floor() as i64,
                 );
             }
-            let completed = self.macro_economy.process_industrial_materials(
+            if self.dynamic_crises.strikes(plant.district_id,boundary.current_day()) {capacity/=2;}
+            let completed = self.macro_economy.process_industrial_materials_with_wages(
                 plant,
                 &center,
                 prior,
                 capacity,
                 crew,
+                self.dynamic_crises.wage_bp(plant.district_id,boundary.current_day()),
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
             )?;
@@ -165,6 +170,7 @@ impl InitialWorld {
                 }
             }
             if completed > 0 {
+                self.enterprises.industry_daily_batches.insert(firm.clone(), completed);
                 self.enterprises.industry_staffed_positions.insert(firm.clone(), completed * crew);
                 if let Some((good, units)) = primary {
                     inputs.resources.extract(

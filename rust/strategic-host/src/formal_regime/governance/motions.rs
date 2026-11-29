@@ -33,8 +33,7 @@ impl GovernmentProposal {
 impl InitialWorld {
     fn eligible_resident(&self, government: &str, cabinet: &Cabinet, person: &str) -> bool {
         let Some(unit) = self.population.unit_for_person(person) else { return false };
-        let Some(origin) = self.person(person) else { return false };
-        if self.clock.current_date().year - i64::from(origin.birth_year) < 18 { return false; }
+        if !self.person_age_years(person).is_ok_and(|age| age >= 18) { return false; }
         if cabinet.contains(person) { return true; }
         if self.regime_office_for(person).is_some() { return false; }
         // A rival's electorate is drawn from the districts under its actual control.
@@ -144,6 +143,24 @@ impl InitialWorld {
             }
         }
         self.remember_player_office();
+        Ok(())
+    }
+}
+
+impl InitialWorld {
+    /// A crisis concession enters the same constitutional procedure as any other
+    /// amendment. It never manufactures votes for a cabinet or popular electorate.
+    pub(in crate::formal_bootstrap) fn propose_crisis_reform(&mut self,id:&str)->io::Result<()> {
+        let gov=self.regime_government(id).ok_or_else(||invalid("unknown reform government"))?;
+        let leader=gov.cabinet().leader.clone().ok_or_else(||invalid("government has no serving leader"))?;
+        let article=if gov.clauses().central!=CentralDecision::ParliamentaryMajority {
+            Amendment::Central(CentralDecision::ParliamentaryMajority)
+        } else if gov.clauses().local!=LocalGovernance::ElectedCouncils {
+            Amendment::Local(LocalGovernance::ElectedCouncils)
+        } else {return Err(invalid("parliamentary and local elections already established"));};
+        self.propose_government_change(id,&leader,GovernmentProposal::Amend(article))?;
+        let motion=self.regime_government(id).unwrap().motion.as_ref().unwrap();
+        if motion.approvals.len()>motion.electorate.len()/2 {self.enact_government_change(id,&leader)?;}
         Ok(())
     }
 }

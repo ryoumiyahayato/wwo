@@ -3,7 +3,7 @@ use crate::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SNAPSHOT_SCHEMA: &str = "wwo_character_core_v1";
+pub const SNAPSHOT_SCHEMA: &str = "wwo_character_core_v2";
 pub const MAX_NAMED_PERSONS: usize = 10_000;
 pub const MAX_ADVANCE_DAYS: u32 = 366;
 pub const MAX_SNAPSHOT_BYTES: usize = 32 * 1024 * 1024;
@@ -70,6 +70,24 @@ impl CharacterSystem {
     pub fn person_count(&self) -> usize {
         self.people.len()
     }
+    pub fn identity(&self, id: &str) -> Result<&PersonSeed> {
+        Ok(&self.record(id)?.identity)
+    }
+    pub fn birth_day(&self, id: &str) -> Result<i64> {
+        Ok(self.identity(id)?.birth_day)
+    }
+    pub fn records(&self) -> impl Iterator<Item = &PersonRecord> {
+        self.people.values()
+    }
+    pub fn literacy(&self, id: &str) -> Result<&Literacy> {
+        Ok(&self.record(id)?.literacy)
+    }
+    pub fn can_read(&self, id: &str, language: Language) -> bool {
+        self.people.get(id).is_some_and(|person| person.literacy.can_read(language))
+    }
+    pub fn language(&self, id: &str) -> Option<Language> {
+        self.people.get(id)?.literacy.language()
+    }
     pub(crate) fn record(&self, id: &str) -> Result<&PersonRecord> {
         self.people
             .get(id)
@@ -91,6 +109,7 @@ impl CharacterSystem {
             health: Health::default(),
             experiences: BTreeMap::new(),
             event_sequence: 0,
+            literacy: Literacy::default(),
             player: None,
         };
         person.health.recovery_ceiling = self.rules.ceiling(&person, self.day);
@@ -99,7 +118,7 @@ impl CharacterSystem {
         Ok(())
     }
 
-    pub fn create_player(&mut self, id: &str, player: PlayerDevelopment) -> Result<()> {
+    pub fn create_player(&mut self, id: &str, mut player: PlayerDevelopment) -> Result<()> {
         require(self.day == 0 && self.people.values().all(|record| record.player.is_none()),
             "player prologue must be applied once at opening")?;
         let mut person = self.record(id)?.clone();
@@ -124,6 +143,7 @@ impl CharacterSystem {
             person.health.recovery_ceiling = self.rules.ceiling(&person, self.day);
         }
         person.health.current = person.health.recovery_ceiling.saturating_sub(player.initial_fatigue());
+        person.literacy = player.take_literacy();
         person.player = Some(player);
         person.validate(self.day)?;
         self.people.insert(id.into(), person);
@@ -154,9 +174,14 @@ impl CharacterSystem {
     pub fn completed_reading_lesson(&mut self, id: &str, language: Language, effort: u16, source: &str) -> Result<()> {
         let mut person = self.record(id)?.clone();
         require(person.health.death.is_none() && (1..=SCALE).contains(&effort), "invalid reading lesson")?;
-        let player = person.player.as_mut().ok_or_else(|| Error("missing player development".into()))?;
-        let rate = player.study_rate();
-        player.reading_lesson(language, effort, source)?;
+        let rate = if let Some(player) = person.player.as_mut() {
+            let rate = player.study_rate();
+            player.reading_lesson(&mut person.literacy, language, effort, source)?;
+            rate
+        } else {
+            person.literacy.reading_lesson(language, effort, 1.0, source)?;
+            1.0
+        };
         let capability = person.identity.capabilities.entry("literacy".into()).or_default();
         capability.knowledge = learn_with_rate(capability.knowledge, effort, capability.learning, rate);
         person.experiences.entry("learning:literacy".into()).or_insert_with(|| Experience {
@@ -354,16 +379,15 @@ impl CharacterSystem {
     /// Returns deaths exactly once. Host must adopt them with population/identity
     /// changes in the same candidate-world transaction (see README).
     pub fn advance_to(&mut self, day: u32, host: &impl CharacterHost) -> Result<Vec<DeathNotice>> {
-        self.advance(day, host, true, None)
+        self.advance(day, host, false)
     }
 
     /// Native host provides observed conditions and adopts every returned death.
-    pub fn advance_observed(&mut self, day: u32, host: &impl CharacterHost,
-        mortality_person: Option<&str>) -> Result<Vec<DeathNotice>> {
-        self.advance(day, host, false, mortality_person)
+    pub fn advance_observed(&mut self, day: u32, host: &impl CharacterHost) -> Result<Vec<DeathNotice>> {
+        self.advance(day, host, true)
     }
 
-    fn advance(&mut self, day: u32, host: &impl CharacterHost, mortality: bool, mortality_person: Option<&str>) -> Result<Vec<DeathNotice>> {
+    fn advance(&mut self, day: u32, host: &impl CharacterHost, observed: bool) -> Result<Vec<DeathNotice>> {
         require(
             day >= self.day && day - self.day <= MAX_ADVANCE_DAYS,
             "backwards or oversized time advance",
@@ -381,7 +405,7 @@ impl CharacterSystem {
                         host.person_exists(&person.identity.id),
                         "host person disappeared",
                     )?;
-                    let conditions = if mortality {
+                    let conditions = if !observed {
                         let conditions = host.living_conditions(&person.identity.id, current_day)
                             .ok_or_else(|| Error("missing historical living conditions".into()))?;
                         conditions.validate()?;
@@ -396,7 +420,7 @@ impl CharacterSystem {
                         person,
                         current_day,
                         &conditions,
-                        (mortality || mortality_person == Some(person.identity.id.as_str())).then(|| mortality_roll(self.seed, &person.identity.id, current_day)),
+                        Some(mortality_roll(self.seed, &person.identity.id, current_day)),
                     );
                     person.validate(current_day)?;
                 } else if person.health.disease.as_ref().is_some_and(|d| d.until_day <= current_day) {
@@ -514,7 +538,26 @@ impl CharacterSystem {
         host: &impl CharacterHost,
     ) -> Result<Self> {
         require(bytes.len() <= MAX_SNAPSHOT_BYTES, "snapshot byte limit")?;
-        let snapshot = serde_json::from_slice(bytes).map_err(|e| Error(e.to_string()))?;
+        let mut value: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| Error(e.to_string()))?;
+        if value.get("schema").and_then(serde_json::Value::as_str) == Some("wwo_character_core_v1") {
+            let people = value.get_mut("people").and_then(serde_json::Value::as_array_mut)
+                .ok_or_else(|| Error("invalid legacy character people".into()))?;
+            for person in people {
+                let record = person.as_object_mut().ok_or_else(|| Error("invalid legacy character record".into()))?;
+                require(!record.contains_key("literacy"), "legacy snapshot contains current literacy state")?;
+                let mut player: Option<PlayerDevelopment> = serde_json::from_value(
+                    record.get("player").cloned().unwrap_or(serde_json::Value::Null),
+                ).map_err(|e| Error(e.to_string()))?;
+                let literacy = player.as_mut().map(PlayerDevelopment::migrate_legacy_literacy)
+                    .transpose()?.unwrap_or_default();
+                record.insert("literacy".into(), serde_json::to_value(literacy).map_err(|e| Error(e.to_string()))?);
+                if let Some(player) = player {
+                    record.insert("player".into(), serde_json::to_value(player).map_err(|e| Error(e.to_string()))?);
+                }
+            }
+            value["schema"] = SNAPSHOT_SCHEMA.into();
+        }
+        let snapshot = serde_json::from_value(value).map_err(|e| Error(e.to_string()))?;
         Self::from_snapshot(snapshot, world_id, host_day, host)
     }
 }

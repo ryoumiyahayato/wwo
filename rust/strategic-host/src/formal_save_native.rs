@@ -32,6 +32,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     historical_events: Vec<events::Occurrence>,
     #[serde(default)]
+    dynamic_crises: Option<dynamic_crises::CrisisBook>,
+    #[serde(default)]
     counters: CounterBook,
     opening: String,
     #[serde(default)]
@@ -110,6 +112,7 @@ impl InitialWorld {
             "character_actions": self.character_actions,
             "diplomacy": self.diplomacy.events(),
             "historical_events": self.historical_event_log(),
+            "dynamic_crises": self.dynamic_crises,
             "counters": self.counters,
             "clock": self.clock.snapshot(),
             "population": self.population.snapshot(),
@@ -117,7 +120,7 @@ impl InitialWorld {
             "markets": typed_map(self.macro_economy.persistent_fields(self.clock)),
             "last_arrivals": self.macro_economy.last_arrivals(),
             "ledger": self.ledger.snapshot(),
-            "character": self.character.state,
+            "character": self.character.save_state().expect("validated character state is serializable"),
             "runtime_people": self.runtime_people,
             "holdings": self.holdings,
             "next_living_record": self.next_living_record,
@@ -158,6 +161,12 @@ impl WorldBootstrap {
             NativePopulation::Versioned(snapshot) => snapshot.opening_version,
             NativePopulation::Legacy(_) => None,
         };
+        let catalog_migration = crate::formal_macro::CatalogMigration::for_snapshot(&saved.markets)?;
+        if catalog_migration == crate::formal_macro::CatalogMigration::Expand50To61
+            && version.is_some_and(|version| version > 44)
+        {
+            return Err(invalid("legacy market catalogue conflicts with the population opening version"));
+        }
         let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
             saved.opening_appointment.is_some())?;
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
@@ -205,6 +214,7 @@ impl WorldBootstrap {
         world.macro_economy.restore_arrivals(saved.last_arrivals, clock.snapshot().total_minutes)?;
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
         ledger.ensure_transport_account()?;
+        catalog_migration.open_accounts(&self.enterprise_opening, &mut ledger)?;
         if saved.enterprises.as_ref().is_none_or(|enterprises| enterprises.industry_batches.is_none()) {
             self.enterprise_opening.open_industry_accounts(&mut ledger)?;
         } else {
@@ -245,10 +255,12 @@ impl WorldBootstrap {
             let original = world.player.clone();
             world.restore_will_controller()?;
             if world.player != original {
-                world.character = formal_character::opening_profile(&world.player, &world.identities, day, &saved.character)
-                    .map_err(io::Error::other)?;
+                world.character.refresh_player(&world.player).map_err(io::Error::other)?;
             }
         }
+        // Keep the input slot's header migration evidence before other domain
+        // migrations register residents and replace the typed character state.
+        let legacy_written_access = world.character.legacy_written_access();
         world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor))?;
         world.ledger = ledger;
         world.holdings = saved.holdings;
@@ -312,18 +324,22 @@ impl WorldBootstrap {
         world.restore_land_battles(saved.land_battle, saved.land_battle_history)?;
         let invalid_booking = world.player_day.booking.is_some_and(|booking| {
             !world.player_alive() || world.work.booking(&world.player).is_some()
+                || world.service.named_target(&world.player).is_some() || world.passenger_in_transit()
                 || !(clock.current_day() * MINUTES_PER_DAY..=minute).contains(&booking.minute)
                 || !world.activity_available(booking.kind, booking.minute)
         });
-        if world.opening_language().is_some_and(|language| self.opening_language(&saved.opening) != Some(language))
+        if world.character.development.as_ref().is_some_and(|_| {
+            world.opening_language().is_some_and(|language| self.opening_language(&saved.opening) != Some(language))
+        })
             || !(0..=1000).contains(&world.player_day.food_milli)
             || invalid_booking
             || world.player_day.written_job_notice && (world.opening_language().is_none() || world.player_written_job().is_none())
             || world.player_day.last_read_notice.is_some_and(|notice| {
                 !(MINUTES_PER_DAY..=minute).contains(&notice) || notice % MINUTES_PER_DAY != 0
             })
-            || world.opening_language().is_none() && (world.player_day.booking.is_some()
-                || world.player_day.food_milli > 0 || world.player_day.last_read_notice.is_some())
+            || world.opening_language().is_none() && (world.player_day.booking.is_some_and(|booking| {
+                matches!(booking.kind, PersonalActivity::Lesson | PersonalActivity::ReadNotice)
+            }) || world.player_day.last_read_notice.is_some())
         { return Err(invalid("invalid saved personal activity")); }
         world.activity = saved.activity;
         world.counters = saved.counters;
@@ -345,7 +361,8 @@ impl WorldBootstrap {
         world.validate_counters()?;
         world.restore_historical_events(saved.historical_events, &saved.ledger)?;
         // The header belongs to the saved controller, including a deceased player in pre-succession slots.
-        if written_access.is_some_and(|access| access != world.can_read_opening_language()) {
+        if written_access.is_some_and(|access| access != world.can_read_opening_language()
+            && legacy_written_access != Some(access)) {
             return Err(invalid("native slot header and saved character literacy differ"));
         }
         if migrate_regime { world.settle_will_succession()?; }
@@ -353,7 +370,7 @@ impl WorldBootstrap {
         world.administrative_market_book = None;
         world.refresh_administrative_markets();
         if let Some(local) = saved.local_markets {
-            world.macro_economy.restore_local(local)?;
+            world.macro_economy.restore_local(local, catalog_migration)?;
             world.refresh_administrative_markets();
         }
         world.restore_migration_funds()?;
@@ -370,6 +387,12 @@ impl WorldBootstrap {
             }
         }
         world.validate_character_actions()?;
+        world.restore_dynamic_crises(saved.dynamic_crises)?;
+        world.refresh_administrative_markets();
         Ok(world)
     }
 }
+
+#[cfg(test)]
+#[path = "formal_save_market_compat_tests.rs"]
+mod market_compat_tests;

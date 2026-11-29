@@ -58,7 +58,8 @@ impl InitialWorld {
             .map_or(0, |age| ((42 - age) * 8) as u16)
     }
     pub(in crate::formal_bootstrap) fn effective_district_unrest(&self, district: AdminId, market: u16) -> u16 {
-        let base = market.saturating_add(self.war_unrest_bp(district)).min(10_000);
+        let base = (i32::from(market) + i32::from(self.war_unrest_bp(district))
+            + self.crisis_unrest_bp(district)).clamp(0, 10_000) as u16;
         match self.security_age(district) {
             Some(age @ 0..=6) => base - (base / 4).min(((7 - age) * 120) as u16),
             Some(7..=41) => base.saturating_add(self.district_backlash(district)).min(10_000),

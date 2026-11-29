@@ -91,6 +91,9 @@ impl InitialWorld {
     }
 
     pub fn request_enterprise_loan(&mut self, order: LoanOrder) -> io::Result<()> {
+        if !self.finance.private_credit.loans.contains_key(&order.id) && self.crisis_bank_restricted(&order.lender) {
+            return Err(invalid("active banking panic freezes new risk exposure"));
+        }
         let plant = self.credit_plant(&order.borrower)?.clone();
         self.credit_center(&plant)?;
         let newly_enrolled = self.enroll_plant(&order.borrower, &plant)?;
