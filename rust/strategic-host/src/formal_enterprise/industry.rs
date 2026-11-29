@@ -6,7 +6,7 @@ use crate::{
     formal_population::workforce::{production_recipe, RecipeOutput},
     formal_save::invalid,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
 #[derive(Deserialize)]
@@ -26,9 +26,10 @@ struct SiteRecord {
     source: String,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct IndustrialPlant {
-    key: String,
+    pub(super) key: String,
     pub name: String,
     pub site_name: String,
     pub polity: String,
@@ -42,7 +43,7 @@ pub struct IndustrialPlant {
     pub(crate) crew_from_unclassified: u32,
     pub inputs: BTreeMap<String, i64>,
     pub outputs: BTreeMap<String, i64>,
-    opening_stock_milli: BTreeMap<String, i64>,
+    pub(super) opening_stock_milli: BTreeMap<String, i64>,
 }
 
 impl IndustrialPlant {
@@ -68,7 +69,7 @@ impl IndustrialPlant {
     }
 }
 
-fn recipe_amounts(rows: &[RecipeOutput]) -> io::Result<BTreeMap<String, i64>> {
+pub(super) fn recipe_amounts(rows: &[RecipeOutput]) -> io::Result<BTreeMap<String, i64>> {
     let mut amounts = BTreeMap::new();
     for row in rows {
         let milli = row.units * 1000.;
@@ -183,7 +184,7 @@ impl Enterprises {
     pub(super) fn valid_industry_batches(&self, opening: &EnterpriseOpening, day: i64) -> bool {
         self.industry_batches.as_ref().is_some_and(|rows| {
             rows.iter().all(|(firm, &batches)| {
-                opening.industry.get(firm).is_some_and(|plant| {
+                opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant)).is_some_and(|plant| {
                     (1..=day.saturating_mul(plant.daily_capacity)).contains(&batches)
                 })
             })
