@@ -9,7 +9,12 @@ const INVESTOR: &str = "person:formal_generated_country_fra_0001";
 #[test]
 fn private_credit_resolution_freezes_character_management_and_dividends() {
     let (_, mut world) = funded_world();
-    let owner = world.organization(BORROWER).unwrap().principal().unwrap().to_owned();
+    // Isolate management authority with an explicit share-register fixture;
+    // historical plant registrations need not name an individual proprietor.
+    let owner = world.player.clone();
+    world.enterprises.equity.insert(BORROWER.into(), crate::formal_enterprise::EnterpriseEquity {
+        manager: owner.clone(), shares: BTreeMap::from([(owner.clone(), 10_000)]),
+    });
     assert!(world.organization_can_manage(BORROWER, &owner));
     world.request_enterprise_loan(terms("rights", BORROWER, 1_000)).unwrap();
     // Exercise authority at each state independently of the default timer.

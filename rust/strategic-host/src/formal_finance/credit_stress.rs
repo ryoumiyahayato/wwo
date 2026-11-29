@@ -23,10 +23,12 @@ fn continent(unit: &str) -> Option<u8> {
     match unit {
         "united_states_1900" | "dominion_of_canada" | "mexico_1900" => Some(1),
         "british_isles_1900" | "german_empire" | "country_fra" | "belgium_1900" | "swiss_confederation" | "austria_hungary" => Some(2),
-        "empire_of_japan" | "qing_empire" | "cshapes_gw_750" | "russian_empire" => Some(3),
+        "empire_of_japan" | "qing_empire" | "cshapes_gw_750" => Some(3),
         "argentina_1900" | "brazil_1900" | "chile_1900" | "peru_1900" => Some(4),
         "khedivate_of_egypt" | "congo_free_state" => Some(5),
         "cshapes_gw_920" => Some(6),
+        // Omit transcontinental/unknown national aggregates (notably Russia)
+        // instead of claiming that every shipment to them crosses a continent.
         _ => None,
     }
 }
