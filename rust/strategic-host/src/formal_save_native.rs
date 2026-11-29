@@ -31,6 +31,8 @@ pub(crate) struct WorldSnapshot {
     counters: CounterBook,
     opening: String,
     #[serde(default)]
+    government: bool,
+    #[serde(default)]
     opening_place: Option<String>,
     clock: ClockSnapshot,
     population: NativePopulation,
@@ -93,8 +95,8 @@ impl InitialWorld {
         let mut snapshot = serde_json::json!({
             "finance": self.finance,
             "technology": self.technology.research,
-            "opening": self.player().opening_source_id,
-            "opening_place": self.player().place_id,
+            "opening": self.opening_source(),
+            "opening_place": self.resident().map(|p| &p.place_id),
             "organization_members": self.organization_members,
             "activity": self.activity,
             "diplomacy": self.diplomacy.events(),
@@ -125,6 +127,7 @@ impl InitialWorld {
             "land_battle": self.land_battle,
             "land_battle_history": self.land_battle_history,
         });
+        if self.governs() { snapshot["government"] = Value::Bool(true); }
         if !self.administrative_state.is_empty() {
             snapshot["admin_state"] = serde_json::json!(self.administrative_opening.records(&self.administrative_state));
         }
@@ -138,7 +141,9 @@ impl WorldBootstrap {
             NativePopulation::Versioned(snapshot) => snapshot.opening_version,
             NativePopulation::Legacy(_) => None,
         };
-        let mut world = self.base_opening_version_at(&saved.opening, saved.opening_place.as_deref(), None, None, version)?;
+        if saved.government && !self.sovereign_opening(&saved.opening) { return Err(invalid("unknown opening government")); }
+        let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
+            saved.government)?;
         if let Some(members) = &saved.organization_members {
             world.restore_organization_jobs(members)?;
         }
@@ -206,8 +211,8 @@ impl WorldBootstrap {
         world.clock = clock;
         world.character = formal_character::opening_profile(&world.player, &world.identities, day, &saved.character)
             .map_err(io::Error::other)?;
-        if let Some(development) = &world.character.development {
-            Arc::make_mut(&mut world.player_origin).birth_year = development.birth_year();
+        if let (Some(development), Some(origin)) = (&world.character.development, &mut world.player_origin) {
+            Arc::make_mut(origin).birth_year = development.birth_year();
         }
         world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor))?;
         world.ledger = ledger;

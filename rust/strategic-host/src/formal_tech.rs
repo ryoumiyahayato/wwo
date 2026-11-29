@@ -204,11 +204,37 @@ impl InitialWorld {
     }
 
     pub(super) fn order_research(&mut self, owner: &str, id: &str, pay_market: Option<&str>) -> io::Result<()> {
+        self.assign_research(owner, id, pay_market, false)
+    }
+
+    pub fn research_available(&self, owner: &str, id: &str) -> bool {
+        let Some(owner) = self.research_owner(owner) else { return false };
+        self.political_successor(owner).is_none() && self.technology.catalog.eligible(
+            owner, self.technology.research.get(owner).unwrap_or(&OwnerResearch::default()), id,
+            self.clock.current_day(), self.clock.current_date().year,
+        )
+    }
+
+    /// Invalid replacements leave the active project intact. Unfinished days do not transfer.
+    pub fn switch_research(&mut self, owner: &str, id: &str) -> io::Result<()> {
+        if self.research_progress(owner).is_some_and(|p| p.technology == id) { return Ok(()) }
+        self.assign_research(owner, id, None, true)
+    }
+
+    pub fn cancel_research(&mut self, owner: &str) -> io::Result<()> {
+        let owner = self.research_owner(owner).ok_or_else(|| invalid("unknown research owner"))?.to_owned();
+        if self.political_successor(&owner).is_some() { return Err(invalid("research organization has merged")); }
+        self.technology.research.get_mut(&owner).and_then(|state| state.active.take())
+            .ok_or_else(|| invalid("no active research project"))?;
+        Ok(())
+    }
+
+    fn assign_research(&mut self, owner: &str, id: &str, pay_market: Option<&str>, replace: bool) -> io::Result<()> {
         let owner = self.research_owner(owner).ok_or_else(|| invalid("unknown research owner"))?;
         if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
         let empty = OwnerResearch::default();
         let state = self.technology.research.get(owner).unwrap_or(&empty);
-        if state.active.is_some() || !self.technology.catalog.eligible(
+        if (!replace && state.active.is_some()) || !self.technology.catalog.eligible(
             owner, state, id, self.clock.current_day(), self.clock.current_date().year,
         ) {
             return Err(invalid("research slot occupied or technology unavailable"));

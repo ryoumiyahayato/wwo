@@ -165,6 +165,22 @@ impl WorldBootstrap {
         })
     }
 
+    pub fn sovereign_opening(&self, source: &str) -> bool {
+        self.world.polities.get(source).is_some_and(|p| self.organization_directory.governments.for_polity(&p.runtime_id()).is_some())
+    }
+
+    pub fn create_sovereign(&self, source: &str) -> io::Result<InitialWorld> {
+        if !self.sovereign_opening(source) { return Err(invalid("请选择开局日已登记的主权政府")); }
+        let sites = self.opening_sites(source);
+        let default = self.opening_people.get(source);
+        let site = sites.iter().filter(|site| site.unavailable.is_none())
+            .find(|site| default.is_some_and(|p| p.place_id == site.id))
+            .or_else(|| sites.iter().find(|site| site.unavailable.is_none()));
+        let world = self.opening_with_controller(source, site.map(|s| s.id.as_str()), None, None,
+            Some(self.historical_population.version()), true)?;
+        Self::finish_opening(world)
+    }
+
     pub fn opening_language(&self, source: &str) -> Option<Language> {
         self.activities.openings.get(source).copied()
     }
@@ -222,6 +238,11 @@ impl WorldBootstrap {
 
     pub(super) fn base_opening_version_at(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>) -> io::Result<InitialWorld> {
+        self.opening_with_controller(source_id, place, prologue, health, version, false)
+    }
+
+    pub(super) fn opening_with_controller(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
+        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, government: bool) -> io::Result<InitialWorld> {
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
             &self.world
@@ -243,25 +264,28 @@ impl WorldBootstrap {
             }
         };
         let transport = Operations::restore(sources, 0, OperationsState::default())?;
-        let default_origin = self.opening_people.get(source_id)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "unknown formal opening"))?;
-        let alternate = place.filter(|&place| place != default_origin.place_id);
-        let mut player_origin = if let Some(place) = alternate {
-            if !self.opening_sites(source_id).iter().any(|site| site.id == place) {
-                return Err(invalid("开局地点不属于所选政治实体。"));
+        let mut player_origin = if !government || place.is_some() {
+            let default = self.opening_people.get(source_id).ok_or_else(|| invalid("unknown formal opening"))?;
+            match place.filter(|&place| place != default.place_id) {
+                Some(place) if self.opening_sites(source_id).iter().any(|site| site.id == place) =>
+                    Some(Arc::new(OpeningPerson { place_id: place.to_owned(), ..default.as_ref().clone() })),
+                Some(_) => return Err(invalid("开局地点不属于所选政治实体。")),
+                None => Some(Arc::clone(default)),
             }
-            Arc::new(OpeningPerson { place_id: place.to_owned(), ..default_origin.as_ref().clone() })
         } else {
-            Arc::clone(default_origin)
+            if !self.sovereign_opening(source_id) || place.is_some() || prologue.is_some() {
+                return Err(invalid("invalid government opening"));
+            }
+            None
         };
-        let player = player_origin.id.clone();
+        let player = player_origin.as_ref().map(|p| p.id.clone()).unwrap_or_default();
         let development = prologue.map(|opening| {
             opening.build_with_health(self.opening_language(source_id), health).map_err(io::Error::other)
         }).transpose()?;
-        if let Some(development) = &development {
-            Arc::make_mut(&mut player_origin).birth_year = development.birth_year();
+        if let (Some(development), Some(origin)) = (&development, &mut player_origin) {
+            Arc::make_mut(origin).birth_year = development.birth_year();
         }
-        let extra = (!self.world.people.contains_key(&player)).then_some(player_origin.as_ref());
+        let extra = player_origin.as_deref().filter(|p| !self.world.people.contains_key(&p.id));
         let mut ledger = Ledger::initialize_people(self.residents.iter().map(|(person, &cash)| (person.as_str(), cash))
             .chain(extra.into_iter().map(|person| (person.id.as_str(), self.opening_cash))).map(|(person, cash)| {
             let cash = prologue.filter(|_| person == player).map_or(cash, |opening| opening.family.opening_cash(cash));
@@ -278,9 +302,9 @@ impl WorldBootstrap {
         };
         let mut identities = BTreeMap::new();
         let residents = self.world.people.values().filter(|person| person.id != player);
-        for person in residents.chain(std::iter::once(player_origin.as_ref())) {
+        for person in residents.chain(player_origin.as_deref()) {
             let parent = &sources.polity_population_bindings[&person.opening_source_id];
-            let unit = if person.id == player && alternate.is_some() {
+            let unit = if person.id == player && ((government && extra.is_some()) || self.opening_people.get(source_id).is_some_and(|p| p.place_id != person.place_id)) {
                 opening_residence(sources, transport.network(), &population, &person.place_id)
                     .filter(|unit| population.parent_unit(unit) == Some(parent))
                     .ok_or_else(|| invalid("出生地没有有效的正式人口归属。"))?
@@ -299,11 +323,11 @@ impl WorldBootstrap {
         }.map_err(io::Error::other)?;
         let mut work = WorkState::default();
         work.book_automatic(&self.work, GameClock::default(), |person| {
-            if person == player { Some(player_origin.place_id.as_str()) }
+            if person == player { player_origin.as_deref().map(|p| p.place_id.as_str()) }
             else { self.world.people.get(person).map(|row| row.place_id.as_str()) }
         });
         let written_job_notice = prologue.is_some() && self.activities.written_job_notices.get(source_id).is_some_and(|job| {
-            self.work.jobs(&player, Some(&player_origin.place_id), 0).any(|row| row.id == *job)
+            self.work.jobs(&player, player_origin.as_deref().map(|p| p.place_id.as_str()), 0).any(|row| row.id == *job)
         });
         let fixed_market_supply = version.is_some_and(|version| version >= 5);
         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
@@ -327,6 +351,8 @@ impl WorldBootstrap {
             clock: GameClock::default(),
             player,
             player_origin,
+            opening_source: source_id.to_owned(),
+            government_control: government,
             identities,
             runtime_people: BTreeMap::new(),
             population,
@@ -410,7 +436,7 @@ fn opening_sites(
         let root = sources.polity_population_bindings.get(owner);
         let pool = opening_residence(sources, network, &population, id);
         let default = defaults.get(owner);
-        let unavailable = if default.is_some_and(|person| person.place_id == id) {
+        let unavailable = if default.is_some_and(|person| population.unit_for_person(&person.id).is_some() && person.place_id == id) {
             None
         } else if root.is_none() {
             Some("无正式人口账户")

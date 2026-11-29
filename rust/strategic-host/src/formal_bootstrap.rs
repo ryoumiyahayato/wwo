@@ -311,7 +311,9 @@ pub struct InitialWorld {
     counters: CounterBook,
     sources: Arc<WorldSources>,
     pub(crate) player: String,
-    player_origin: Arc<OpeningPerson>,
+    player_origin: Option<Arc<OpeningPerson>>,
+    opening_source: String,
+    government_control: bool,
     identities: BTreeMap<String, formal_character::Identity>,
     runtime_people: BTreeMap<String, RuntimePerson>,
     clock: GameClock,
@@ -388,7 +390,7 @@ impl InitialWorld {
     pub fn player_current_place(&self) -> Option<&str> { self.current_place(&self.player) }
 
     pub fn player_home(&self) -> &str {
-        self.person_home(&self.player).unwrap_or(&self.player().place_id)
+        self.person_home(&self.player).or_else(|| self.resident().map(|p| p.place_id.as_str())).unwrap_or_default()
     }
 
     pub fn person_home(&self, person: &str) -> Option<&str> {
@@ -744,8 +746,18 @@ impl InitialWorld {
         &self.sources
     }
 
+    pub fn opening_source(&self) -> &str { &self.opening_source }
+
+    pub fn governs(&self) -> bool { self.government_control }
+
+    pub fn domestic_market(&self) -> Option<&str> {
+        self.sources.polity_population_bindings.get(self.opening_source()).map(String::as_str)
+    }
+
+    pub fn resident(&self) -> Option<&OpeningPerson> { self.player_origin.as_deref() }
+
     pub fn player(&self) -> &OpeningPerson {
-        &self.player_origin
+        self.resident().expect("personal operation requires a resident")
     }
 
     pub fn clock(&self) -> GameClock {
@@ -757,11 +769,11 @@ impl InitialWorld {
     }
 
     pub fn character(&self) -> &wwo_character_core::PersonView {
-        &self.character.profile
+        self.character.profile.as_ref().expect("personal view requires a resident")
     }
 
     pub fn character_for_player(&self) -> wwo_character_core::PersonView {
-        let mut profile = self.character.profile.clone();
+        let mut profile = self.character().clone();
         profile.social.nationality = self.sources.polities.get(&self.player().opening_source_id).map(|row| row.name_zh.clone());
         self.apply_organization_profile(&mut profile);
         profile.history.splice(..0, self.player_referral_contacts());
@@ -950,7 +962,7 @@ impl InitialWorld {
     }
 
     pub fn person(&self, person: &str) -> Option<&OpeningPerson> {
-        if person == self.player { return Some(self.player()); }
+        if person == self.player { return self.resident(); }
         self.sources.people.get(person).or_else(|| self.runtime_people.get(person).map(|row| &row.origin))
     }
 
@@ -1032,12 +1044,12 @@ impl InitialWorld {
     }
 
     pub fn person_profile(&self, person: &str) -> io::Result<wwo_character_core::PersonView> {
-        if person == self.player {
+        if person == self.player && self.resident().is_some() {
             return Ok(self.character_for_player());
         }
         let mut profile = formal_character::opening_profile(
             person, &self.identities, self.character.day, &self.character.state,
-        ).map_err(io::Error::other)?.profile;
+        ).map_err(io::Error::other)?.profile.ok_or_else(|| invalid("unknown resident"))?;
         self.apply_organization_profile(&mut profile);
         if let Some(office) = organization_registration::opening_office_for(person) {
             profile.social.nationality = self.sources.polities.get(office.polity).map(|row| row.name_zh.clone());

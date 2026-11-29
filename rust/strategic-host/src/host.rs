@@ -2,6 +2,7 @@ mod config;
 mod events;
 mod map;
 mod menus;
+mod gameplay;
 mod observe;
 
 use self::{config::Config, observe::{Observation, Trial}};
@@ -118,11 +119,13 @@ fn hud_type_atlas(path: &Path) -> io::Result<Raster> {
     let mut base = font(path)?;
     let supplemental = decode_rgba(&include_bytes!("../../../data/character/hud-glyphs.png")[..])?;
     if base.size != [HUD_TYPE_WIDTH, HUD_TYPE_BASE_HEIGHT]
-        || supplemental.size != [HUD_TYPE_WIDTH, HUD_TYPE_HEIGHT - HUD_TYPE_BASE_HEIGHT]
+        || supplemental.size != [HUD_TYPE_WIDTH, crate::formal_ui::PACKED_TYPE_HEIGHT - HUD_TYPE_BASE_HEIGHT]
     {
         return Err(io::Error::other("invalid HUD glyph atlas dimensions"));
     }
     base.pixels.extend(supplemental.pixels);
+    base.pixels.resize((HUD_TYPE_WIDTH * HUD_TYPE_HEIGHT * 4) as usize, 0);
+    crate::formal_ui::system_glyphs::reset_uploads();
     base.size[1] = HUD_TYPE_HEIGHT;
     Ok(base)
 }
@@ -242,6 +245,7 @@ impl Host {
     fn market_command(&mut self,verb:&'static str,index:usize){
         if self.state.session.is_none(){self.feedback="正式世界未连接".into();return;}
         if verb=="open"{
+            if self.hud.native_desk && self.mode!=Mode::Economic { self.action(Action::Mode(Mode::Economic)); }
             if self.mode!=Mode::Economic || self.hud.page==HudPage::Market{return;}
             let selected=self.selected.filter(|o|matches!(o,Object::Polity(i) if !self.world.polities[*i].display_only));
             let id=selected.map(|o|self.id(o)).unwrap_or_default();

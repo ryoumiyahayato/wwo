@@ -38,6 +38,7 @@ impl Host {
 
     pub(super) fn hud_action(&mut self,command:HudCommand) {
         match command {
+            HudCommand::Gameplay(control) => self.gameplay_action(control),
             HudCommand::PlaceFilters(mode) => {
                 if self.hud.place_filters_open == Some(mode) {
                     self.hud.place_filters_open = None;
@@ -83,6 +84,10 @@ impl Host {
             }
             HudCommand::PortraitAction(_,page)=>self.hud_action(HudCommand::Page(page)),
             HudCommand::RelationDrawer(id)=>{
+                if self.hud.desk.drawer == formal_ui::gameplay::Drawer::People {
+                    self.hud.desk.people_tab=formal_ui::gameplay::PeopleTab::Organizations;
+                }
+                self.hud.desk.offset=0;
                 self.hud.market_offset=0;
                 self.emit(Request::Relations{verb:"drawer",id});
             }
@@ -119,6 +124,7 @@ impl Host {
                 }
             }
             HudCommand::Relation(index)=>{
+                self.hud.desk.offset=0;
                 self.hud.market_offset=0;
                 let id=index.and_then(|i|self.state.session.as_ref()?.relations.as_ref()?.rows.get(i))
                     .map(|row|row.id.clone());
@@ -579,6 +585,12 @@ impl Host {
             Command::ToggleOpeningMotion => {
                 self.hud.reduce_opening_motion = !self.hud.reduce_opening_motion;
                 self.save_preferences();
+            }
+            Command::Govern => {
+                if self.lobby_page!=Page::Selection || self.opening_nav.stage!=SelectionStage::Profile || self.lobby_request {return}
+                if let Some(id)=self.opening_choice().filter(|o|o.sovereign).map(|o|o.id.clone()) {
+                    self.emit(Request::Lobby{verb:"government",polity:&id,slot:0});
+                }
             }
             Command::Enter => {
                 if self.lobby_page != Page::Selection || self.lobby_request || self.opening_nav.stage != SelectionStage::Profile

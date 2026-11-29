@@ -167,7 +167,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn military_reserve_district(&self, city: &str) -> io::Result<crate::administrative::AdminId> {
+    pub(super) fn military_reserve_district(&self, city: &str) -> io::Result<crate::administrative::AdminId> {
         #[derive(Deserialize)]
         struct CityRef { city_id: String, #[serde(default)] existing_place_ids: Vec<String> }
         static PLACES: std::sync::OnceLock<io::Result<BTreeMap<String, Vec<String>>>> = std::sync::OnceLock::new();
@@ -381,15 +381,15 @@ impl InitialWorld {
             }
             let held = self.has_partnership(org);
             if org.is_merchant() {
-                let partner = self.ledger.default_account(&self.player).unwrap();
+                let partner = self.ledger.default_account(&self.player);
                 let mut subscribed = false;
                 for receipt in self.ledger.personal_receipts(firm).filter(|r| r.incoming && r.kind == "equity_issue") {
                     if held && receipt.id == format!("partnership:{}", org.id) {
                         subscribed = true;
                     } else if subscribed || !held || receipt.reference != org.id || !receipt.id.strip_prefix("contribution:")
                         .is_some_and(|suffix| suffix.parse::<u64>().is_ok_and(|n| (1..self.next_living_record).contains(&n) && n.to_string() == suffix))
-                        || !self.ledger.has_payment(receipt.id, partner.account_id, org.account.as_deref().unwrap(),
-                                                    receipt.amount, "equity_issue", &org.id) {
+                        || !partner.as_ref().is_some_and(|p| self.ledger.has_payment(receipt.id, p.account_id, org.account.as_deref().unwrap(),
+                                                    receipt.amount, "equity_issue", &org.id)) {
                         return Err(invalid("capital payment has no matching subscription or contribution"));
                     }
                 }
@@ -460,7 +460,7 @@ impl InitialWorld {
         org.kind == OrganizationKind::MutualAid && self.organization_role(org, &self.player).is_none()
             && self.player_current_place() == Some(&org.place)
             && self.active_coordinator(id).is_some()
-            && self.character.profile.age_years >= 18
+            && self.character.profile.as_ref().is_some_and(|p| p.age_years >= 18)
     }
 
     pub fn join_local_association(&mut self, id: &str) -> io::Result<()> {
@@ -485,7 +485,7 @@ impl InitialWorld {
         let investment = terms.hours * terms.wage_per_hour;
         let firm = org.firm.as_deref()?;
         (self.player_current_place() == Some(&org.place) && self.eligible_for_civil_work(&self.player)
-            && self.character.profile.age_years >= 18 && !self.has_committed_player_day()
+            && self.character.profile.as_ref().is_some_and(|p| p.age_years >= 18) && !self.has_committed_player_day()
             && !self.work.has_contract(&self.player)
             && !self.organizations().any(|other| self.has_partnership(other))
             && self.organization_members.appointments.contains(id)

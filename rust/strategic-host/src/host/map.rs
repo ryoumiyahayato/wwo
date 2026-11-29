@@ -434,6 +434,28 @@ impl Host {
         }
         let [x,y]=p.map(|v|v as f32);
         let contains=|[a,b,w,h]:[f32;4]| x>=a&&x<=a+w&&y>=b&&y<=b+h;
+        if self.gameplay_visible() {
+            if let Some(hit)=self.hits.iter().rev().find(|h| contains(h.area) && !matches!(h.action,Action::Select(_))) {
+                self.action(hit.action); return;
+            }
+            if self.is_panel(p) { return; }
+            if self.hud.page==HudPage::Travel && self.pick_transport_destination(p,None) { return; }
+            if let Some(point)=self.camera.vector(p,self.size).map(camera::geographic) {
+                self.click_military_cell(point);
+                let region=self.political_page_at(point).and_then(|(tile,page)| {
+                    let (owner, pixel)=page.ids_at(tile,point);
+                    if self.renderer.as_ref().is_some_and(|r|r.political_water_at(point)==Some(true)) {return None}
+                    self.world.admin_from_pixel(pixel,owner)
+                });
+                if let Some(i)=region {
+                    if self.hud.page!=HudPage::Map { self.hud_action(HudCommand::Page(HudPage::Map)); }
+                    self.hud.menu=HudMenu::None;
+                    self.select(Some(Object::Administration(i)));
+                    self.hud.desk.open(formal_ui::gameplay::Drawer::Region(i));
+                    return;
+                }
+            }
+        }
         let resource_map=self.resources_available()&&self.resources.open;
         let in_menu=self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size));
         if self.hud.menu==HudMenu::MapModes&&in_menu {
@@ -607,6 +629,10 @@ impl Host {
                     || lobby::contains([12., h - 44., 124., 30.], p),
                 _=>true,
             };
+        }
+        if self.gameplay_visible() {
+            return self.gameplay_modal() || self.hud.menu.modal() || p[1] <= 69. || ((self.hud.page!=HudPage::Map || self.hud.menu!=HudMenu::None || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed)
+                && contains(formal_ui::gameplay::drawer_rect(self.size)));
         }
         let modal=self.hud.menu.modal();
         modal||self.search.is_some()||self.details||self.transport_panel_at(p)||

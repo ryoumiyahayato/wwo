@@ -44,7 +44,7 @@ pub struct CharacterLocation<'a> {
 
 impl InitialWorld {
     pub fn last_station(&self) -> &str {
-        self.travel.place.as_deref().unwrap_or(&self.player().place_id)
+        self.travel.place.as_deref().or_else(|| self.resident().map(|p| p.place_id.as_str())).unwrap_or_default()
     }
 
     pub fn residence(&self) -> &str { self.player_home() }
@@ -492,7 +492,12 @@ impl InitialWorld {
         }) && self.travel.stations.iter().all(|(person, place)| {
             person != &self.player && self.population.unit_for_person(person).is_some() && known_place(place)
         });
-        if !known_place(self.last_station()) || !valid_player || !valid_named
+        let valid_station = if self.resident().is_some() {
+            known_place(self.last_station())
+        } else {
+            self.travel.place.is_none() && self.travel.passenger.is_none() && self.travel.commute.is_none()
+        };
+        if !valid_station || !valid_player || !valid_named
             || !self.macro_economy.reservation_ids().all(|id| reservations.insert(id))
             || !self.validate_migrations(&mut reservations)
             || !self.transport.reservation_ids().eq(reservations)

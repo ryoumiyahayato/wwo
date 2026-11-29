@@ -414,6 +414,7 @@ pub struct Renderer {
     flag_art:wgpu::BindGroup,
     hud_art:wgpu::BindGroup,
     hud_type:wgpu::BindGroup,
+    hud_type_texture:wgpu::Texture,
     menu_art:wgpu::BindGroup,
     prologue_art:wgpu::BindGroup,
     prologue_texture:wgpu::Texture,
@@ -1659,11 +1660,11 @@ impl Renderer {
         let font=create_texture(&device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
         write_texture(&queue,&font,[w,h,1],4,&atlas.pixels);
         let font=bind(&device,&font_layout,&[tex_resource(0,&font.create_view(&Default::default())),sampler_resource(1,&linear)]);
-        let [hud_art,hud_type,menu_art,prologue_paper,opening_cloud]=hud.map(|image|{
+        let [(hud_art,_),(hud_type,hud_type_texture),(menu_art,_),(prologue_paper,_),(opening_cloud,_)]=hud.map(|image|{
             let [w,h]=image.size;
             let texture=create_texture(&device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
             write_texture(&queue,&texture,[w,h,1],4,&image.pixels);
-            bind(&device,&font_layout,&[tex_resource(0,&texture.create_view(&Default::default())),sampler_resource(1,&linear)])
+            (bind(&device,&font_layout,&[tex_resource(0,&texture.create_view(&Default::default())),sampler_resource(1,&linear)]), texture)
         });
         let [width, height] = crate::prologue_ui::SCENE_SIZE;
         let prologue_texture = create_texture(&device, [width, height, 1], wgpu::TextureFormat::Rgba8Unorm);
@@ -1723,7 +1724,7 @@ impl Renderer {
                 frame_acquire_ms:0.,view,globals,pages,palette,flag_poses,fallback,
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
                 globe,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
-                solid,text,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,menu_art,
+                solid,text,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
                 prologue_art,prologue_texture,prologue_scene:None,prologue_paper,opening_cloud,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,
                 battle:None,landscape:None,map_layout:glob,landscape_shader:globe_shader,surface,survey_stencil,city_plan:None,city_plan_active:false,transport_network:None,
@@ -2235,6 +2236,10 @@ impl Renderer {
                   city_plan:Option<PlanDraw<'_>>,transport:Option<TransportOverlay<'_>>,
                   (camera,landscape_enabled,now):(&Camera,bool,Instant),
                   battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
+        crate::formal_ui::system_glyphs::upload(|[x,y], pixels| {
+            let cell = crate::formal_ui::system_glyphs::CELL;
+            write_texture_region(&self.queue, &self.hud_type_texture, [cell,cell,1], 4, pixels, 0, wgpu::Origin3d { x, y, z: 0 });
+        });
         let acquire_start = timing_frame.map(|_| Instant::now());
         let frame=if let RenderTarget::Window(surface,config)=&self.target {
             match surface.get_current_texture() {

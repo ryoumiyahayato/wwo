@@ -71,7 +71,7 @@ pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<I
     let clock = summary.validate()?;
     let saved: WorldSnapshot = serde_json::from_reader(reader)?;
     let world = bootstrap.restore_native(saved)?;
-    if world.clock() != clock || world.player().opening_source_id != summary.opening
+    if world.clock() != clock || world.opening_source() != summary.opening
         || summary.written_access.unwrap_or(true) != world.can_read_opening_language() {
         return Err(invalid("native slot header and world do not match"));
     }
@@ -80,7 +80,7 @@ pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<I
 
 pub fn write_native_slot(path: &Path, world: &InitialWorld) -> io::Result<()> {
     let summary = NativeSlotSummary {
-        opening: world.player().opening_source_id.clone(),
+        opening: world.opening_source().to_owned(),
         clock: world.clock().snapshot(),
         written_access: Some(world.can_read_opening_language()),
     };
@@ -280,8 +280,9 @@ impl SavedWorld {
         let opening = opening.filter(|id| !id.is_empty()).ok_or_else(|| invalid("missing formal person opening scope"))?;
         let mut restored = formal_character::restore(opening, &self.player_id, people, day, self.character_state().unwrap_or_default())
             .map_err(io::Error::other)?;
-        restored.profile.social = self.player_social(snapshot)?;
-        Ok(restored.profile)
+        let mut profile = restored.profile.take().ok_or_else(|| invalid("missing personal profile"))?;
+        profile.social = self.player_social(snapshot)?;
+        Ok(profile)
     }
 
     fn player_social(&self, snapshot: &[Value]) -> io::Result<SocialFacts> {
