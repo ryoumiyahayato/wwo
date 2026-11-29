@@ -197,6 +197,8 @@ impl InitialWorld {
                 signal.gap * (1. + signal.premium) * projected / price as f64,
                 id.clone(),
                 plant.polity.clone(),
+                signal.center,
+                price,
                 principal,
                 annual_rate_bp,
             ));
@@ -213,42 +215,24 @@ impl InitialWorld {
                 banks.entry(org.unit.clone()).or_default().push(org.id.clone());
             }
         }
-        for (_, borrower, unit, principal, annual_rate_bp) in candidates {
+        for (_, borrower, unit, center, price, principal, annual_rate_bp) in candidates {
+            // Earlier orders in this batch may already have bought the last machine.
+            let Ok((_, invoice)) = self.macro_economy.credit_spot_quote(&unit, &center, "machinery", 1000) else {
+                continue;
+            };
+            let plant = &self.enterprise_opening.industry[self.organization(&borrower).unwrap().firm.as_ref().unwrap()];
+            let site = self.private_credit().sites.get(&borrower);
+            if invoice != price || site.map_or(plant.daily_capacity, |s| s.daily_capacity) >= 1000
+                || site.is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - invoice)
+            {
+                continue;
+            }
             let key = format!("ai_{}_{}", borrower.trim_start_matches("organization:"), day);
             if principal == 0 {
-                if self
-                    .private_credit()
-                    .sites
-                    .get(&borrower)
-                    .is_none_or(|s| s.daily_capacity < 1000)
-                {
-                    self.expand_with_retained_earnings(&format!("machine:{key}"), &borrower)?;
-                }
+                self.expand_with_retained_earnings(&format!("machine:{key}"), &borrower)?;
                 continue;
             }
             for lender in banks.get(&unit).into_iter().flatten() {
-                if self.private_credit().loans.contains_key(&key) {
-                    break;
-                }
-                let plant =
-                    &self.enterprise_opening.industry[self.organization(&borrower).unwrap().firm.as_ref().unwrap()];
-                let center = self.credit_center(plant)?;
-                if self
-                    .macro_economy
-                    .credit_spot_quote(&unit, &center, "machinery", 1000)
-                    .is_err()
-                {
-                    break;
-                }
-                if self
-                    .private_credit()
-                    .sites
-                    .get(&borrower)
-                    .is_some_and(|s| s.daily_capacity >= 1000)
-                    || plant.daily_capacity >= 1000
-                {
-                    break;
-                }
                 let order = LoanOrder {
                     id: key.clone(),
                     lender: lender.clone(),

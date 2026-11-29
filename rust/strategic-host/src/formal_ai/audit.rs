@@ -99,21 +99,22 @@ fn wave7_native_year() {
         .collect();
     for (unit, gov, _, _) in &cases {
         let account = w.ledger.treasury_account(gov).unwrap();
-        w.macro_economy
-            .remit_levy(
-                unit,
-                &mut w.ledger,
-                &account,
-                0,
-                if gov == de {
-                    400_000
-                } else if gov == jp {
-                    1000
-                } else {
-                    8000
-                },
-            )
-            .unwrap();
+        let market = &w.macro_economy.markets()[*unit];
+        let reserves = w.ledger.market_cash(&market.id) + market.gold_reserve_units.floor() as i64;
+        let target = if gov == de { 400_000 } else if gov == jp { 1_000 } else { 8_000 };
+        w.macro_economy.remit_levy(unit, &mut w.ledger, &account, 0, target.min(reserves / 2)).unwrap();
+    }
+    // A paid merchant contract and a depleted Swiss raw-material reserve are opening conditions.
+    let merchant = "organization:opening_london_merchant";
+    let recipient = w.organization(merchant).unwrap().account.clone().unwrap();
+    w.ledger.transfer("wave7_london_service", "account:opening_paris_workshop", &recipient,
+        400, 0, "service_fee", merchant).unwrap();
+    let swiss_centers: Vec<_> = w.macro_economy.local.iter()
+        .filter(|(_, n)| n.unit == "swiss_confederation").map(|(id, _)| id.clone()).collect();
+    for center in swiss_centers {
+        for good in ["coal", "iron_ore"] {
+            w.macro_economy.set_test_local_inventory(&center, good, 0.);
+        }
     }
     w.recruit_army("army:wave7_berlin", de, "place:berlin", 100, 5).unwrap();
     w.recruit_army("army:wave7_tokyo", jp, "place:tokyo", 100, 5).unwrap();
@@ -215,7 +216,7 @@ fn wave7_native_year() {
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. One-time paid treasury levies. London parcel fixture in source-only builds."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. One paid London merchant contract. One-time paid treasury levies. London parcel fixture in source-only builds."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }

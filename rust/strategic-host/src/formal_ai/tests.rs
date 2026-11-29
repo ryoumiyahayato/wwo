@@ -194,7 +194,7 @@ fn a_booked_shift_produces_only_while_the_factory_operates() {
 fn wave7_review_timing() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("empire_of_japan").unwrap();
-    world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    world.advance_migrated_domains(2 * REVIEW_DAYS * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     let mut elapsed = Vec::new();
     for _ in 0..REVIEW_DAYS {
         world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();

@@ -74,9 +74,12 @@ ax=axes[0,0]
 actions=["reform","relief","police","peace"]
 labels=["Ratified reform","Grain relief / tax cut","Public order","Truce / peace"]
 for j,(c,color) in enumerate(zip(countries,colors)):
+    shares = series[c][0]["ideology_bp"]
+    ideologies = ["conservative", "liberal", "nationalist", "socialist", "militarist"]
+    dominant = ideologies[max(range(len(shares)), key=shares.__getitem__)] if shares else "unobserved"
     values=[sum(e["unit"]==c and (e["kind"]==a or a=="relief" and e["kind"]=="tax" and
            e["to"]["domestic_bp"]<e["from"]["domestic_bp"]) for e in events) for a in actions]
-    ax.bar([i+(j-1.5)*.18 for i in range(4)],values,width=.18,color=color,label=names[c])
+    ax.bar([i+(j-1.5)*.18 for i in range(4)],values,width=.18,color=color,label=f"{names[c]} · {dominant}")
 ax.set_xticks(range(4),labels,fontsize=8);ax.set(title="Executed decisions by government", ylabel="Orders")
 ax.yaxis.set_major_locator(MaxNLocator(integer=True))
 ax.legend(frameon=False,fontsize=8,ncol=2)

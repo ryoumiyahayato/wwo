@@ -48,6 +48,27 @@ struct Batch {
     groups: Vec<String>,
 }
 
+#[derive(Default)]
+struct ReservedParcels {
+    occupied: BTreeMap<String, BTreeSet<[i32; 2]>>,
+    active: BTreeSet<String>,
+}
+
+impl ReservedParcels {
+    fn observe(&mut self, project: &ConstructionStart, active: bool) {
+        self.occupied.entry(project.parcel.city_id.clone()).or_default().insert(project.parcel.parcel_id);
+        if active { self.active.insert(project.organization.clone()); }
+    }
+
+    fn current(world: &InitialWorld) -> Self {
+        let mut reservations = Self::default();
+        for row in world.construction_records().filter(|r| r.phase().holds_parcel()) {
+            reservations.observe(&row.project, matches!(row.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended));
+        }
+        reservations
+    }
+}
+
 pub(super) struct Calendar {
     days: [Batch; PERIOD],
     borders: diplomacy::Borders,
@@ -187,12 +208,17 @@ impl InitialWorld {
             // A multi-day advance must observe the same center quotes as individual day advances.
             self.refresh_administrative_markets();
         }
+        let mut reservations = None;
         for id in &batch.enterprises {
             let Some(org) = self.organization(id) else { continue };
             if self.player_directs(id) || !org.principal().is_some_and(|actor| self.organization_can_manage(id, actor)) {
                 continue;
             }
-            if let Some(order) = self.evaluate_enterprise(org) {
+            let book = reservations.get_or_insert_with(|| ReservedParcels::current(self));
+            if let Some(order) = self.enterprise_intent(org, self.market_signal(org), book) {
+                if let EnterpriseOrder::Build { project, .. } = &order {
+                    book.observe(project, true);
+                }
                 self.execute_enterprise(id, order)?;
             }
         }
@@ -245,11 +271,17 @@ impl InitialWorld {
         signal
     }
 
+    #[cfg(test)]
     fn evaluate_enterprise(&self, org: &Organization) -> Option<EnterpriseOrder> {
         self.evaluate_enterprise_at_prices(org, self.market_signal(org))
     }
 
+    #[cfg(test)]
     fn evaluate_enterprise_at_prices(&self, org: &Organization, signal: Signal) -> Option<EnterpriseOrder> {
+        self.enterprise_intent(org, signal, &ReservedParcels::current(self))
+    }
+
+    fn enterprise_intent(&self, org: &Organization, signal: Signal, parcels: &ReservedParcels) -> Option<EnterpriseOrder> {
         let firm = org.firm.as_deref()?;
         let account = org.account.as_deref()?;
         let cash = self.ledger.default_account(firm)?.available;
@@ -270,20 +302,12 @@ impl InitialWorld {
         }
         let mut choices = self.ai_calendar.industrial_places.get(&org.unit).cloned().unwrap_or_default();
         if !choices.contains(&org.place) { choices.push(org.place.clone()); }
-        let mut occupied = BTreeMap::<&str, BTreeSet<[i32;2]>>::new();
-        for r in self.construction_records().filter(|r| r.phase().holds_parcel()) {
-            if r.project.organization == org.id
-                && matches!(r.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)
-            {
-                return None;
-            }
-            occupied.entry(&r.project.parcel.city_id).or_default().insert(r.project.parcel.parcel_id);
-        }
+        if parcels.active.contains(&org.id) { return None; }
         let (place, city, parcel_id, capacity, _) = choices.iter().filter_map(|place| {
             let city = self.ai_calendar.sites.places.get(place)?;
             let slots = self.ai_calendar.sites.slots.get(city)?;
             let (&parcel, &area) = slots.iter().find(|(id, a)| **a >= 36
-                && occupied.get(city.as_str()).is_none_or(|used| !used.contains(*id)))?;
+                && parcels.occupied.get(city.as_str()).is_none_or(|used| !used.contains(*id)))?;
             let district = self.administrative_opening.places.get(place);
             if district.and_then(|d| self.administration().get(*d)).is_some_and(|s| s.contested) {return None}
             let book = self.administrative_market_book()?;

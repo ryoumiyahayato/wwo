@@ -287,18 +287,22 @@ mod tests {
                 quantity_milli: 1000,
             },
         };
-        let before = w.ledger.cash_conservation();
+        let unfunded = w.ledger.cash_conservation();
         assert!(w.apply_district_order(order.clone()).is_err());
+        assert_eq!(w.ledger.cash_conservation(), unfunded);
         assert_eq!(w.macro_economy.local[&c].goods["wheat"].inventory, 10.);
         fund(&mut w);
+        let before = w.ledger.cash_conservation();
         let cash = w.ledger.default_account(OWNER).unwrap().available;
         let goods = w.macro_economy.local[&c].goods["wheat"];
         w.macro_economy.set_test_local_inventory(&c, "wheat", 0.);
         assert!(w.apply_district_order(order.clone()).is_err());
         assert_eq!(w.ledger.default_account(OWNER).unwrap().available, cash);
         w.macro_economy.set_test_local_inventory(&c, "wheat", 10.);
+        let national = w.macro_economy.markets()["empire_of_japan"].commodities["wheat"].inventory;
         w.apply_district_order(order.clone()).unwrap();
         w.apply_district_order(order).unwrap();
+        assert_eq!(national - 1., w.macro_economy.markets()["empire_of_japan"].commodities["wheat"].inventory);
         let local = &w.macro_economy.local[&c];
         assert_eq!(local.goods["wheat"].inventory, 9.);
         assert_eq!(local.goods["wheat"].consumed, goods.consumed + 1.);
@@ -324,12 +328,14 @@ mod tests {
                 army: "army:guard".into(),
             },
         };
-        let before = w.ledger.cash_conservation();
+        let unfunded = w.ledger.cash_conservation();
         assert!(w.apply_district_order(order.clone()).is_err());
+        assert_eq!(w.ledger.cash_conservation(), unfunded);
         w.recruit_army("army:guard", OWNER, "place:tokyo", 75, 5).unwrap();
         w.refresh_administrative_markets();
         assert!(w.apply_district_order(order.clone()).is_err());
         fund(&mut w);
+        let before = w.ledger.cash_conservation();
         let inventory = w.macro_economy.local[&c].goods.clone();
         let cash = w.ledger.default_account(OWNER).unwrap().available;
         let initial = w.effective_district_unrest(d, 5000);

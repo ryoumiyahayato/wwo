@@ -30,6 +30,7 @@ impl InitialWorld {
             "steel",
             "machinery",
             "ammunition",
+            "small_arms",
         ] {
             if let Some(row) = market.commodities.get(good).filter(|r| r.demanded > 0.) {
                 let gap =
@@ -75,7 +76,12 @@ impl InitialWorld {
         let tired = self.war_exhaustion(owner).is_some_and(|w| w.war_exhaustion >= 6000);
         let rates = self.tax_rates(owner).unwrap();
         // The domestic levy is per four-week assessment. Keep the opening 10 bp as its neutral rate.
-        let consumer_stress = food > 0.25 || unrest >= 3500;
+        let household_stress = district.and_then(|id| self.administration().get(id)).is_some_and(|row| {
+            row.price_index_bp.is_some_and(|index| index >= 12_500)
+                || row.market_id.as_ref().and_then(|id| self.macro_economy.local.get(id))
+                    .is_some_and(|local| local.nutrition < 0.70 || local.satisfaction < 0.65)
+        });
+        let consumer_stress = household_stress || food > 0.25 || unrest >= 3500;
         let target: u16 = if consumer_stress {
             5
         } else if strain || cash == 0 || war {
