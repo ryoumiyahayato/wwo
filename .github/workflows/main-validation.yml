@@ -122,6 +122,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
       - name: Reuse official map test resources
         uses: actions/cache@v4
@@ -151,6 +152,14 @@ jobs:
           path: ${{ runner.temp }}/wave7/
           if-no-files-found: error
           retention-days: 7
+      - name: Compare the checked-in decision journal with the native run
+        shell: pwsh
+        run: |
+          $path = 'local-artifacts/world-data-audit/wave7/wave7_a_ai_decisions.json'
+          if (-not (git diff --name-only HEAD^1 HEAD -- $path)) { exit 0 }
+          $saved = Get-FileHash $path
+          $native = Get-FileHash "${{ runner.temp }}/wave7/wave7_a_ai_decisions.json"
+          if ($saved.Hash -ne $native.Hash) { throw 'Regenerate the Wave 7 annual decision journal and plots.' }
       - name: Test bootstrap, historical industry and library regressions
         if: ${{ !cancelled() }}
         shell: pwsh
@@ -165,6 +174,15 @@ jobs:
         run: |
           cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml --lib
           if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
+      - name: Compare native review costs for AI changes
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $changed = git diff --name-only HEAD^1 HEAD -- rust/strategic-host/src/formal_ai.rs rust/strategic-host/src/formal_ai
+          if ($changed) {
+            python tools/world_data/bench_wave7_a.py --base HEAD^1 --output "${{ runner.temp }}/wave7-timing.json"
+            if ($LASTEXITCODE) { throw 'Paired AI review benchmark failed.' }
+          }
       - name: Retain the native private-credit stress series
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
