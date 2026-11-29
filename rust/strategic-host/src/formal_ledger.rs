@@ -142,6 +142,15 @@ impl Ledger {
         }
         Ok(())
     }
+    pub(crate) fn open_private_bank(&mut self, organization: &str) -> io::Result<()> {
+        let account = format!("account:private_bank:{organization}");
+        self.open_firm(&format!("firm:private_bank:{organization}"), &account, 0)?;
+        self.accounts.get_mut(&account).unwrap().role = "commercial_bank".into();
+        Ok(())
+    }
+    pub(crate) fn private_bank_owners(&self) -> impl Iterator<Item = &str> {
+        self.accounts.values().filter(|a| a.role == "commercial_bank").map(|a| a.owner.as_str())
+    }
 
     pub fn personal_receipts(&self, owner: &str) -> impl Iterator<Item = PersonalReceipt<'_>> {
         let account = self.default_account(owner).map(|balance| balance.account_id);
@@ -651,6 +660,9 @@ impl Ledger {
                 if !(matches!(role, "personal_cash" | "background_payer" | "market_receipts")
                     || role == TRANSPORT_ROLE && id == TRANSPORT_ACCOUNT && owner == TRANSPORT_OWNER && currency == CURRENCY
                     || native && role == "public_treasury" && currency == CURRENCY && id == format!("account:treasury:{owner}")
+                    || native && role == "commercial_bank" && currency == CURRENCY
+                        && owner.strip_prefix("firm:private_bank:organization:")
+                            .is_some_and(|key| id == format!("account:private_bank:organization:{key}"))
                     || native && matches!(role, "r1_firm" | "r1_cohort" | "r1_carrier"))
                 {
                     return Err(invalid("unknown ledger account role"));
@@ -850,7 +862,7 @@ fn valid_kind(kind: &str, regional: bool) -> bool {
         || regional && matches!(kind, "producer_receipts" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
-            | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bank_rescue" | "bank_liquidation")
+            | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bank_rescue" | "bank_liquidation" | "bank_equity_return")
 }
 
 fn amount(value: &Value) -> io::Result<i64> {

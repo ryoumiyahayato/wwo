@@ -63,7 +63,7 @@ fn initial_world(bootstrap: &WorldBootstrap) -> InitialWorld {
     for (index, key) in FIRMS.iter().enumerate() {
         let plant = world.enterprise_opening.industry[&format!("firm:{key}")].clone();
         let purpose = if index < 3 { LoanPurpose::WorkingCapital } else { LoanPurpose::Expansion };
-        let order = LoanOrder { id: format!("stress:{key}"), lender: BANKS[index / 3].into(), borrower: plant.organization(),
+        let order = LoanOrder { id: format!("stress_{key}"), lender: BANKS[index / 3].into(), borrower: plant.organization(),
             principal: 5_000, annual_rate_bp: 1_000, period_days: 30, periods: 6, purpose };
         world.request_enterprise_loan(order.clone()).unwrap();
         let center = world.credit_center(&plant).unwrap();

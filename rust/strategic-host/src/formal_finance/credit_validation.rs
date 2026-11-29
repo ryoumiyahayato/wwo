@@ -9,11 +9,15 @@ impl InitialWorld {
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
         if credit.banks.values().any(|b| {
-            [b.capital_paid, b.interest_received, b.principal_written_off, b.deposit_haircuts].iter().any(|n| !(0..=MAX_AMOUNT).contains(n))
+            [b.capital_paid, b.interest_received, b.principal_written_off, b.deposit_haircuts, b.equity_returned].iter().any(|n| !(0..=MAX_AMOUNT).contains(n))
                 || b.deposits.values().chain(b.deposit_haircut_claims.values()).any(|n| !(0..=MAX_AMOUNT).contains(n))
                 || b.deposits.values().map(|n| i128::from(*n)).sum::<i128>() > i128::from(MAX_AMOUNT)
                 || b.deposit_haircut_claims.values().map(|n| i128::from(*n)).sum::<i128>() != i128::from(b.deposit_haircuts)
         }) { return Err(invalid("bank liabilities exceed fixed-point bounds")); }
+        let bank_owners: BTreeSet<_> = self.ledger.private_bank_owners().collect();
+        if bank_owners.len() != credit.banks.len() || credit.banks.values().any(|b| !bank_owners.contains(b.owner().as_str())) {
+            return Err(invalid("commercial bank accounts differ from their registered institutions"));
+        }
         if credit.settled_day != day && !(credit.settled_day == 0 && credit.banks.is_empty() && credit.loans.is_empty() && credit.flows.is_empty()) {
             return Err(invalid("private credit day does not match the native clock"));
         }
@@ -26,7 +30,7 @@ impl InitialWorld {
         for flow in credit.flows.values() {
             let linked = match flow.kind.as_str() {
                 "loan_issue" | "loan_repayment" | "private_loan_interest" => credit.loans.contains_key(&flow.reference),
-                "bank_capital" | "bank_deposit" | "bank_withdrawal" | "bank_liquidation" | "bank_rescue" => credit.banks.contains_key(&flow.reference),
+                "bank_capital" | "bank_deposit" | "bank_withdrawal" | "bank_liquidation" | "bank_rescue" | "bank_equity_return" => credit.banks.contains_key(&flow.reference),
                 "capital_equipment" => credit.investments.contains_key(&flow.reference),
                 "goods" => credit.investments.contains_key(&flow.reference) || credit.cases.contains_key(&flow.reference),
                 "asset_trade" => credit.cases.contains_key(&flow.reference),
@@ -48,11 +52,12 @@ impl InitialWorld {
             let net: i128 = credit.flows.values().map(|f| if f.to == bank.account { i128::from(f.amount) }
                 else if f.from == bank.account { -i128::from(f.amount) } else { 0 }).sum();
             let loss: i128 = credit.loans.values().filter(|l| l.order.lender == *id).map(|l| i128::from(l.written_off)).sum();
-            let expected_reserve = if bank.status == BankStatus::Closed { 0 } else { bank.required_reserve().min(cash.cash) };
+            let expected_reserve = if bank.status == BankStatus::Closed { 0 } else { bank.reserve_commitment().min(cash.cash) };
             if net != i128::from(cash.cash) || cash.reserved != expected_reserve
                 || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")
                 || i128::from(bank.interest_received) != inflow("private_loan_interest")
                 || i128::from(bank.principal_written_off) != loss
+                || i128::from(bank.equity_returned) != outflow("bank_equity_return")
                 || i128::from(bank.deposit_total()) + i128::from(bank.deposit_haircuts)
                     != inflow("bank_deposit") - outflow("bank_withdrawal") - outflow("bank_liquidation")
                 || bank.withdrawal_requests.iter().any(|(owner, n)| *n <= 0 || *n > bank.deposits.get(owner).copied().unwrap_or(0)) {
@@ -62,8 +67,8 @@ impl InitialWorld {
                 .fold((0i128, 0i128), |(all, late), l| (all + i128::from(l.remaining_principal),
                     late + if l.first_overdue_day.is_some() { i128::from(l.remaining_principal) } else { 0 }));
             let expected = if bank.capital() < 0 { BankStatus::Insolvent }
-                else if cash.cash < bank.required_reserve() || !bank.withdrawal_requests.is_empty()
-                    || portfolio > 0 && late * 10_000 > portfolio * 2_500 { BankStatus::LiquidityCrisis }
+                else if cash.cash < bank.reserve_commitment() { BankStatus::LiquidityCrisis }
+                else if portfolio > 0 && late * 10_000 > portfolio * 2_500 { BankStatus::CreditRestricted }
                 else { BankStatus::Operating };
             let unfunded_license = bank.capital_paid == 0 && cash.cash == 0 && bank.deposit_total() == 0 && portfolio == 0;
             if !unfunded_license && !matches!(bank.status, BankStatus::Closed | BankStatus::WindingDown) && bank.status != expected

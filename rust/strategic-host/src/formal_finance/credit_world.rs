@@ -34,7 +34,7 @@ impl InitialWorld {
             self.clock.snapshot().total_minutes, true, false)
     }
     pub fn request_bank_withdrawal(&mut self, bank: &str, depositor: &str, amount: i64) -> io::Result<()> {
-        self.finance.private_credit.request_withdrawal(bank, depositor, amount)
+        self.finance.private_credit.request_withdrawal(&mut self.ledger, bank, depositor, amount)
     }
     pub fn rescue_commercial_bank(&mut self, id: &str, bank: &str, government: &str, amount: i64) -> io::Result<()> {
         if self.political_organization(government).is_none() { return Err(invalid("unknown rescue treasury")); }
@@ -205,9 +205,9 @@ impl InitialWorld {
         if day <= self.finance.private_credit.settled_day { return Ok(()); }
         // A deposit is an asset, not spendable cash. Request funded withdrawal before
         // declaring an otherwise solvent depositor late on its enterprise debt.
-        let sites: Vec<_> = self.finance.private_credit.sites.values().filter(|s| s.status == EnterpriseStatus::Operating)
-            .map(|s| (s.organization.clone(), s.firm.clone())).collect();
-        for (org, firm) in sites {
+        let sites: Vec<_> = self.finance.private_credit.sites.values()
+            .map(|s| (s.organization.clone(), s.firm.clone(), s.status)).collect();
+        for (org, firm, status) in sites {
             let due: i128 = self.finance.private_credit.loans.values().filter(|l| l.order.borrower == org && !l.closed
                 && day >= l.issued_day + i64::from(l.order.period_days)).map(|l| {
                     i128::from((l.scheduled_principal(day) - l.paid_principal).max(0))
@@ -215,14 +215,18 @@ impl InitialWorld {
                         + (i128::from(l.remaining_principal) * i128::from(l.order.annual_rate_bp) + 3_649_999) / 3_650_000
                 }).sum();
             let cash = self.ledger.default_account(&firm).unwrap().available;
-            let mut needed = (due - i128::from(cash)).max(0);
+            let mut needed = if status == EnterpriseStatus::Operating { (due - i128::from(cash)).max(0) }
+                else { i128::from(crate::formal_ledger::MAX_AMOUNT) };
             let claims: Vec<_> = self.finance.private_credit.banks.iter().filter_map(|(id, b)| b.deposits.get(&firm)
                 .filter(|n| **n > 0).map(|n| (id.clone(), *n))).collect();
             for (bank, claim) in claims {
-                let amount = needed.min(i128::from(claim)) as i64;
+                let accessible = if status == EnterpriseStatus::Operating {
+                    self.finance.private_credit.withdrawal_capacity(&self.ledger, &bank, &firm)
+                } else { claim };
+                let amount = needed.min(i128::from(claim.min(accessible))) as i64;
                 if amount > 0 {
                     let existing = self.finance.private_credit.banks[&bank].withdrawal_requests.get(&firm).copied().unwrap_or(0);
-                    self.finance.private_credit.request_withdrawal(&bank, &firm, amount.max(existing))?;
+                    self.finance.private_credit.request_withdrawal(&mut self.ledger, &bank, &firm, amount.max(existing))?;
                     needed -= i128::from(amount);
                 }
             }
@@ -231,6 +235,7 @@ impl InitialWorld {
         for bank in banks { self.finance.private_credit.settle_withdrawals(&mut self.ledger, &bank, day)?; }
         self.finance.private_credit.service(&mut self.ledger, day)?;
         self.finance.private_credit.open_insolvencies(&self.ledger, day);
+        self.finance.private_credit.sweep_resolved_estates(&mut self.ledger, day)?;
         let cases: Vec<_> = self.finance.private_credit.cases.keys().cloned().collect();
         for borrower in cases {
             let case = &self.finance.private_credit.cases[&borrower];

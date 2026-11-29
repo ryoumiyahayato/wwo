@@ -92,8 +92,8 @@ fn private_credit_deposits_and_withdrawals_do_not_create_a_second_cash_balance()
     let before = ledger.cash_conservation();
     credit.fund(&mut ledger, "deposit", BANK, INVESTOR, 10_000, 0, true, false).unwrap();
     assert_eq!(credit.banks[BANK].required_reserve(), 2_000);
-    credit.request_withdrawal(BANK, INVESTOR, 10_001).unwrap_err();
-    credit.request_withdrawal(BANK, INVESTOR, 10_000).unwrap();
+    credit.request_withdrawal(&mut ledger, BANK, INVESTOR, 10_001).unwrap_err();
+    credit.request_withdrawal(&mut ledger, BANK, INVESTOR, 10_000).unwrap();
     credit.settle_withdrawals(&mut ledger, BANK, 1).unwrap();
     assert_eq!(credit.banks[BANK].deposit_total(), 0);
     assert_eq!(ledger.default_account(&credit.banks[BANK].owner()).unwrap().cash, 20_000);
@@ -115,6 +115,7 @@ fn funded_world() -> (WorldBootstrap, InitialWorld) {
 #[test]
 fn private_credit_native_expansion_is_paid_and_roundtrips() {
     let (bootstrap, mut world) = funded_world();
+    for _ in 0..14 { world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap(); }
     let before = world.ledger.cash_conservation();
     world.request_enterprise_loan(terms("native_expansion", BORROWER, 2_800)).unwrap();
     let plant = world.enterprise_opening.industry["firm:carnegie_steel"].clone();
@@ -171,7 +172,7 @@ fn insolvent_bank() -> (PrivateCredit, Ledger) {
 fn private_credit_bank_crisis_propagates_and_funded_rescue_restores_withdrawals() {
     let (mut credit, mut ledger) = insolvent_bank();
     let before = ledger.cash_conservation();
-    credit.request_withdrawal(BANK, INVESTOR, 20_000).unwrap();
+    credit.request_withdrawal(&mut ledger, BANK, INVESTOR, 20_000).unwrap();
     credit.settle_withdrawals(&mut ledger, BANK, 60).unwrap();
     assert_eq!(credit.banks[BANK].deposit_total(), 20_000);
     credit.fund(&mut ledger, "rescue", BANK, INVESTOR, 6_000, 60 * MINUTES_PER_DAY, false, true).unwrap();
@@ -212,6 +213,151 @@ fn private_credit_rejects_native_phantom_principal_assets_and_deposits() {
     saved["finance"]["private_credit"]["banks"][BANK]["deposits"] = serde_json::json!({INVESTOR: 500});
     assert!(bootstrap.restore_native(serde_json::from_value(saved).unwrap()).is_err());
     let mut saved = world.snapshot();
-    saved["finance"]["private_credit"]["loans"]["native"]["annual_rate_bp"] = serde_json::json!(10001);
+    saved["finance"]["private_credit"]["loans"]["native"]["order"]["annual_rate_bp"] = serde_json::json!(10001);
     assert!(bootstrap.restore_native(serde_json::from_value(saved).unwrap()).is_err());
+}
+
+#[test]
+fn private_credit_late_estate_recovery_compensates_haircut_depositors() {
+    let (mut credit, mut ledger) = insolvent_bank();
+    credit.banks.get_mut(BANK).unwrap().status = BankStatus::WindingDown;
+    credit.settle_withdrawals(&mut ledger, BANK, 61).unwrap();
+    let before = ledger.cash_conservation();
+    let customer = ledger.default_account("person:customer").unwrap().account_id.to_owned();
+    ledger.transfer("late_asset_sale", &customer, "account:carnegie_steel", 1_000,
+        62 * MINUTES_PER_DAY, "asset_trade", "site:carnegie_steel").unwrap();
+    credit.distribute_estate(&mut ledger, BORROWER, 62, true).unwrap();
+    assert_eq!(ledger.default_account(&credit.banks[BANK].owner()).unwrap().cash, 1_000);
+    credit.settle_withdrawals(&mut ledger, BANK, 63).unwrap();
+    assert_eq!(credit.banks[BANK].deposit_haircuts, 3_000);
+    assert_eq!(credit.banks[BANK].deposit_haircut_claims[INVESTOR], 3_000);
+    assert_eq!(credit.banks[BANK].capital(), 0);
+    assert_eq!(ledger.default_account(&credit.banks[BANK].owner()).unwrap().cash, 0);
+    assert_eq!(ledger.cash_conservation(), before);
+}
+#[test]
+fn private_credit_native_withdraws_owned_deposits_before_default() {
+    let (bootstrap, mut world) = funded_world();
+    let mut order = terms("deposited_loan", BORROWER, 1_000);
+    order.period_days = 1;
+    order.periods = 2;
+    world.request_enterprise_loan(order).unwrap();
+    world.deposit_in_bank("parked_working_cash", BANK, "firm:carnegie_steel", 1_000).unwrap();
+    world.enterprises.stopped.insert("firm:carnegie_steel".into());
+    for _ in 0..2 { world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap(); }
+    assert_eq!(world.private_credit().loans["deposited_loan"].paid_principal, 1_000);
+    assert!(world.private_credit().loans["deposited_loan"].closed);
+    assert!(world.private_credit().cases.is_empty());
+    assert_eq!(world.private_credit().banks[BANK].deposit_total(), 0);
+    world.validate_private_credit().unwrap();
+    bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+}
+#[test]
+fn private_credit_working_materials_are_registered_paid_owned_and_idempotent() {
+    let (bootstrap, mut world) = funded_world();
+    let mut order = terms("working_materials", BORROWER, 2_000);
+    order.purpose = LoanPurpose::WorkingCapital;
+    world.request_enterprise_loan(order).unwrap();
+    let plant = world.enterprise_opening.industry["firm:carnegie_steel"].clone();
+    let center = world.credit_center(&plant).unwrap();
+    let before = world.ledger.snapshot();
+    assert!(world.invest_enterprise_loan("wrong_purpose", "working_materials", "machinery", 1_000).is_err());
+    assert!(world.invest_enterprise_loan("fake_good", "working_materials", "unregistered_credit_goods", 100).is_err());
+    assert!(world.subscribe_bank_capital("borrowed_equity", BANK, "firm:carnegie_steel", 1).is_err());
+    assert_eq!(world.ledger.snapshot(), before);
+    let stock = world.macro_economy.local[&center].goods["pig_iron"].inventory;
+    world.invest_enterprise_loan("pig_iron_order", "working_materials", "pig_iron", 100).unwrap();
+    let paid = world.ledger.snapshot();
+    world.invest_enterprise_loan("pig_iron_order", "working_materials", "pig_iron", 100).unwrap();
+    assert_eq!(world.ledger.snapshot(), paid);
+    assert!((world.macro_economy.local[&center].goods["pig_iron"].inventory - (stock - 0.1)).abs() < 1e-9);
+    assert_eq!(world.private_credit().sites[BORROWER].prepaid_materials_milli["pig_iron"], 100);
+    bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+}
+#[test]
+fn private_credit_old_native_save_defaults_and_new_orders_reject_unknown_fields() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("united_states_1900").unwrap();
+    world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let mut old = world.snapshot();
+    old["finance"].as_object_mut().unwrap().remove("private_credit");
+    let mut restored = bootstrap.restore_native(serde_json::from_value(old).unwrap()).unwrap();
+    restored.register_commercial_bank(BANK, BankPolicy::default()).unwrap();
+    restored.validate_private_credit().unwrap();
+    assert!(serde_json::from_value::<PrivateFinanceOrder>(serde_json::json!({
+        "kind":"withdraw", "bank":BANK, "depositor":INVESTOR, "amount":1, "create_cash":true
+    })).is_err());
+}
+
+#[test]
+fn private_credit_pending_withdrawal_reserves_cash_and_roundtrips_immediately() {
+    let (bootstrap, mut world) = funded_world();
+    let depositor = world.player.clone();
+    world.deposit_in_bank("pending_deposit", BANK, &depositor, 100).unwrap();
+    world.request_bank_withdrawal(BANK, &depositor, 100).unwrap();
+    assert_eq!(world.private_credit().banks[BANK].status, BankStatus::Operating);
+    assert_eq!(world.ledger.default_account(&world.private_credit().banks[BANK].owner()).unwrap().reserved, 200);
+    let mut restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    restored.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    assert_eq!(restored.private_credit().banks[BANK].deposit_total(), 0);
+    restored.validate_private_credit().unwrap();
+}
+#[test]
+fn private_credit_funded_estate_pays_accrued_interest_before_residual_equity() {
+    let (mut credit, mut ledger) = fixture();
+    credit.issue(&mut ledger, terms("estate", BORROWER, 3_000), 0).unwrap();
+    let customer = ledger.default_account("person:customer").unwrap().account_id.to_owned();
+    ledger.transfer("spent_equipment", "account:carnegie_steel", &customer, 3_000, 0, "capital_equipment", "equipment").unwrap();
+    for day in 1..=60 {
+        credit.service(&mut ledger, day).unwrap();
+        credit.open_insolvencies(&ledger, day);
+    }
+    ledger.transfer("estate_purchase", &customer, "account:carnegie_steel", 5_000, 60 * MINUTES_PER_DAY, "asset_trade", BORROWER).unwrap();
+    let before = ledger.cash_conservation();
+    credit.distribute_estate(&mut ledger, BORROWER, 60, true).unwrap();
+    assert_eq!(credit.loans["estate"].paid_principal, 3_000);
+    assert_eq!(credit.loans["estate"].paid_interest, 49);
+    assert_eq!(credit.banks[BANK].capital(), 20_049);
+    assert_eq!(ledger.default_account("firm:carnegie_steel").unwrap().cash, 1_951);
+    assert_eq!(ledger.cash_conservation(), before);
+}
+#[test]
+fn private_credit_resolved_estate_keeps_sweeping_late_deposit_returns() {
+    let (mut credit, mut ledger) = fixture();
+    credit.issue(&mut ledger, terms("late_deposit", BORROWER, 3_000), 0).unwrap();
+    let customer = ledger.default_account("person:customer").unwrap().account_id.to_owned();
+    ledger.transfer("operating_expense", "account:carnegie_steel", &customer, 3_000, 0, "service_fee", "operations").unwrap();
+    for day in 1..=60 {
+        credit.service(&mut ledger, day).unwrap();
+        credit.open_insolvencies(&ledger, day);
+    }
+    credit.distribute_estate(&mut ledger, BORROWER, 60, true).unwrap();
+    credit.cases.get_mut(BORROWER).unwrap().resolved_day = Some(60);
+    credit.sites.get_mut(BORROWER).unwrap().status = EnterpriseStatus::Closed;
+    // The depositor bank's actual payout has reached this already closed estate.
+    ledger.transfer("returned_frozen_deposit", &customer, "account:carnegie_steel", 1_000,
+        61 * MINUTES_PER_DAY, "bank_withdrawal", "frozen_deposit").unwrap();
+    let before = ledger.cash_conservation();
+    credit.sweep_resolved_estates(&mut ledger, 61).unwrap();
+    assert_eq!(credit.loans["late_deposit"].written_off, 2_000);
+    assert_eq!(credit.cases[BORROWER].principal_recovered, 1_000);
+    assert_eq!(credit.banks[BANK].capital(), 18_000);
+    assert_eq!(ledger.default_account("firm:carnegie_steel").unwrap().cash, 0);
+    assert_eq!(ledger.cash_conservation(), before);
+}
+
+#[test]
+fn private_credit_solvent_bank_wind_down_returns_shareholder_capital() {
+    let (mut credit, mut ledger) = fixture();
+    credit.fund(&mut ledger, "deposit", BANK, INVESTOR, 10_000, 0, true, false).unwrap();
+    let before = ledger.cash_conservation();
+    assert!(ledger.bond_investor(&credit.banks[BANK].owner()).is_none(), "bank cash cannot bypass its regulated credit book");
+    credit.banks.get_mut(BANK).unwrap().status = BankStatus::WindingDown;
+    credit.settle_withdrawals(&mut ledger, BANK, 1).unwrap();
+    assert_eq!(credit.banks[BANK].status, BankStatus::Closed);
+    assert_eq!(credit.banks[BANK].equity_returned, 20_000);
+    assert_eq!(credit.banks[BANK].capital(), 0);
+    assert_eq!(ledger.default_account(INVESTOR).unwrap().cash, 100_000);
+    assert_eq!(ledger.default_account(&credit.banks[BANK].owner()).unwrap().cash, 0);
+    assert_eq!(ledger.cash_conservation(), before);
 }

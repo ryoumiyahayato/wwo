@@ -29,7 +29,7 @@ impl BankPolicy {
 }
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum BankStatus { Operating, LiquidityCrisis, Insolvent, WindingDown, Closed }
+pub enum BankStatus { Operating, CreditRestricted, LiquidityCrisis, Insolvent, WindingDown, Closed }
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CommercialBank {
@@ -43,14 +43,19 @@ pub struct CommercialBank {
     pub withdrawal_requests: BTreeMap<String, i64>,
     pub deposit_haircuts: i64,
     pub deposit_haircut_claims: BTreeMap<String, i64>,
+    pub equity_returned: i64,
     pub status: BankStatus,
     pub ever_in_crisis: bool,
 }
 impl CommercialBank {
     pub fn deposit_total(&self) -> i64 { self.deposits.values().sum() }
-    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received - self.principal_written_off + self.deposit_haircuts }
+    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received - self.principal_written_off + self.deposit_haircuts - self.equity_returned }
     pub fn required_reserve(&self) -> i64 {
         self.policy.minimum_cash.max(ceil_fraction(self.deposit_total(), i64::from(self.policy.reserve_bp), BP))
+    }
+    pub(crate) fn reserve_commitment(&self) -> i64 {
+        let requests: i64 = self.withdrawal_requests.values().sum();
+        requests + self.policy.minimum_cash.max(ceil_fraction(self.deposit_total() - requests, i64::from(self.policy.reserve_bp), BP))
     }
     pub(crate) fn owner(&self) -> String { format!("firm:private_bank:{}", self.organization) }
     fn hold(&self) -> String { format!("private_credit:reserve:{}", self.organization) }
@@ -205,10 +210,11 @@ impl PrivateCredit {
     pub(crate) fn register_bank(&mut self, ledger: &mut Ledger, org: &str, policy: BankPolicy) -> io::Result<()> {
         if !policy.valid() || self.banks.contains_key(org) { return Err(invalid("invalid or duplicate commercial bank")); }
         let account = format!("account:private_bank:{org}");
-        ledger.open_firm(&format!("firm:private_bank:{org}"), &account, 0)?;
+        ledger.open_private_bank(org)?;
         self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: 0,
             interest_received: 0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
-            deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), status: BankStatus::Operating, ever_in_crisis: false });
+            deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0,
+            status: BankStatus::Operating, ever_in_crisis: false });
         Ok(())
     }
     pub(crate) fn update_reserve(&mut self, ledger: &mut Ledger, bank: &str) -> io::Result<()> {
@@ -222,12 +228,13 @@ impl PrivateCredit {
         let hold = row.hold();
         // Reserve is recomputed only inside bank operations; other buyers cannot spend it.
         if balance.reserved > 0 { ledger.release(&hold, balance.reserved)?; }
-        let amount = row.required_reserve().min(cash);
+        let amount = row.reserve_commitment().min(cash);
         if amount > 0 && row.status != BankStatus::Closed { ledger.reserve(&hold, &row.account, amount)?; }
         let row = self.banks.get_mut(bank).unwrap();
         if !matches!(row.status, BankStatus::WindingDown | BankStatus::Closed) {
             row.status = if row.capital() < 0 { BankStatus::Insolvent }
-                else if impaired || cash < row.required_reserve() || !row.withdrawal_requests.is_empty() { BankStatus::LiquidityCrisis }
+                else if cash < row.reserve_commitment() { BankStatus::LiquidityCrisis }
+                else if impaired { BankStatus::CreditRestricted }
                 else { BankStatus::Operating };
         }
         row.ever_in_crisis |= row.status != BankStatus::Operating;
@@ -280,7 +287,8 @@ impl PrivateCredit {
             maturity_day: day + duration, remaining_principal: order.principal, paid_principal: 0, paid_interest: 0, written_off: 0,
             accrued_interest: 0, interest_remainder: 0, last_accrual_day: day, first_overdue_day: None,
             credit_rating: if exposure + order.principal <= site.equipment_value / 2 { 800 } else { 600 },
-            collateral_coverage_bp: fraction(site.equipment_value, BP, exposure + order.principal), closed: false, order: order.clone() };
+            collateral_coverage_bp: (i128::from(site.equipment_value) * i128::from(BP) / i128::from(exposure + order.principal))
+                .min(i128::from(MAX_AMOUNT)) as i64, closed: false, order: order.clone() };
         let from = bank.account.clone();
         self.pay(ledger, &format!("issue:{}", order.id), &from, &loan.borrower_account,
             order.principal, minute, "loan_issue", &order.id)?;
@@ -343,8 +351,12 @@ pub(crate) fn ceil_fraction(value: i64, numerator: i64, denominator: i64) -> i64
 /// Largest remainders, stable ID tie-break: never destroys the last minor unit.
 pub(crate) fn apportion(claims: &BTreeMap<String, i64>, available: i64) -> BTreeMap<String, i64> {
     let total: i128 = claims.values().map(|&n| i128::from(n)).sum();
+    weighted_split(claims, i128::from(available.max(0)).min(total) as i64)
+}
+pub(crate) fn weighted_split(claims: &BTreeMap<String, i64>, available: i64) -> BTreeMap<String, i64> {
+    let total: i128 = claims.values().map(|&n| i128::from(n)).sum();
     if total == 0 { return claims.keys().map(|id| (id.clone(), 0)).collect(); }
-    let budget = i128::from(available.max(0)).min(total);
+    let budget = i128::from(available.max(0));
     let mut result = BTreeMap::new();
     let mut remainders = Vec::new();
     for (id, &claim) in claims {

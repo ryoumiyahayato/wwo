@@ -47,6 +47,21 @@ impl PrivateCredit {
                 self.cases.get_mut(borrower).unwrap().principal_recovered += amount;
             }
         }
+        // Principal is pari passu; accrued contractual interest follows before
+        // any residual working cash can pass to the asset acquirer.
+        let interest_claims: BTreeMap<_, _> = self.loans.iter().filter(|(_, l)| l.order.borrower == borrower)
+            .map(|(id, l)| (id.clone(), l.accrued_interest - l.paid_interest)).filter(|(_, n)| *n > 0).collect();
+        let residual = ledger.default_account(&self.sites[borrower].firm).unwrap().available;
+        for (id, amount) in apportion(&interest_claims, residual) {
+            if amount == 0 { continue; }
+            let lender = self.loans[&id].order.lender.clone();
+            let to = self.banks[&lender].account.clone();
+            if self.pay(ledger, &format!("estate_interest:{id}:{day}"), &from, &to, amount,
+                minute, "private_loan_interest", &id)? {
+                self.loans.get_mut(&id).unwrap().paid_interest += amount;
+                self.banks.get_mut(&lender).unwrap().interest_received += amount;
+            }
+        }
         if finalize {
             for loan in self.loans.values_mut().filter(|l| l.order.borrower == borrower && !l.closed) {
                 let loss = loan.remaining_principal;
@@ -62,13 +77,42 @@ impl PrivateCredit {
         for bank in banks { self.update_reserve(ledger, &bank)?; }
         Ok(())
     }
-    pub(crate) fn request_withdrawal(&mut self, bank: &str, owner: &str, amount: i64) -> io::Result<()> {
-        let bank = self.banks.get_mut(bank).ok_or_else(|| invalid("unknown bank"))?;
-        if amount <= 0 || amount > bank.deposits.get(owner).copied().unwrap_or(0) || bank.status == BankStatus::Closed {
+    pub(crate) fn request_withdrawal(&mut self, ledger: &mut Ledger, bank: &str, owner: &str, amount: i64) -> io::Result<()> {
+        let row = self.banks.get_mut(bank).ok_or_else(|| invalid("unknown bank"))?;
+        if amount <= 0 || amount > row.deposits.get(owner).copied().unwrap_or(0) || row.status == BankStatus::Closed {
             return Err(invalid("withdrawal exceeds the depositor's claim"));
         }
         // A request replaces this owner's outstanding request; repeated calls cannot multiply it.
-        bank.withdrawal_requests.insert(owner.into(), amount);
+        row.withdrawal_requests.insert(owner.into(), amount);
+        self.update_reserve(ledger, bank)
+    }
+    pub(crate) fn withdrawal_capacity(&self, ledger: &Ledger, bank: &str, owner: &str) -> i64 {
+        let row = &self.banks[bank];
+        if matches!(row.status, BankStatus::Insolvent | BankStatus::Closed | BankStatus::WindingDown) { return 0; }
+        let cash = ledger.default_account(&row.owner()).unwrap().cash;
+        let others = row.withdrawal_requests.values().sum::<i64>() - row.withdrawal_requests.get(owner).copied().unwrap_or(0);
+        let mut lo = 0;
+        let mut hi = row.deposits.get(owner).copied().unwrap_or(0);
+        while lo < hi {
+            let amount = lo + (hi - lo + 1) / 2;
+            let requests = others + amount;
+            let reserve = row.policy.minimum_cash.max(ceil_fraction(row.deposit_total() - requests, i64::from(row.policy.reserve_bp), 10_000));
+            if requests + reserve <= cash { lo = amount; } else { hi = amount - 1; }
+        }
+        lo
+    }
+    pub(crate) fn sweep_resolved_estates(&mut self, ledger: &mut Ledger, day: i64) -> io::Result<()> {
+        let estates: Vec<_> = self.cases.iter().filter(|(_, c)| c.resolved_day.is_some()).map(|(id, _)| id.clone()).collect();
+        for borrower in estates {
+            self.distribute_estate(ledger, &borrower, day, true)?;
+            let site = &self.sites[&borrower];
+            let balance = ledger.default_account(&site.firm).unwrap();
+            if self.cases[&borrower].acquirer.is_some() && balance.available > 0 && balance.account_id != site.settlement_account {
+                let (from, to, amount) = (balance.account_id.to_owned(), site.settlement_account.clone(), balance.available);
+                self.pay(ledger, &format!("acquired_cash:{borrower}:{day}"), &from, &to, amount,
+                    day * MINUTES_PER_DAY, "asset_trade", &borrower)?;
+            }
+        }
         Ok(())
     }
     pub(crate) fn settle_withdrawals(&mut self, ledger: &mut Ledger, bank: &str, day: i64) -> io::Result<()> {
@@ -88,7 +132,7 @@ impl PrivateCredit {
                     row.deposit_haircuts -= amount;
                 }
             }
-            return Ok(());
+            return self.return_closed_bank_equity(ledger, bank, day);
         }
         if row.status == BankStatus::Insolvent { return self.update_reserve(ledger, bank); }
         let balance = ledger.default_account(&row.owner()).unwrap();
@@ -124,9 +168,27 @@ impl PrivateCredit {
             row.deposit_haircut_claims = row.deposits.clone();
             row.deposits.clear();
             row.withdrawal_requests.clear();
-            // Residual cash remains legally owned by shareholders; it is never deleted.
             row.status = BankStatus::Closed;
         }
-        self.update_reserve(ledger, bank)
+        self.update_reserve(ledger, bank)?;
+        self.return_closed_bank_equity(ledger, bank, day)
+    }
+    fn return_closed_bank_equity(&mut self, ledger: &mut Ledger, bank: &str, day: i64) -> io::Result<()> {
+        let row = &self.banks[bank];
+        if row.status != BankStatus::Closed || row.deposit_haircuts != 0 { return Ok(()); }
+        let cash = ledger.default_account(&row.owner()).unwrap().available;
+        if cash == 0 { return Ok(()); }
+        let from = row.account.clone();
+        let mut shares = BTreeMap::new();
+        for flow in self.flows.values().filter(|f| f.to == from && matches!(f.kind.as_str(), "bank_capital" | "bank_rescue")) {
+            *shares.entry(flow.from.clone()).or_default() += flow.amount;
+        }
+        for (to, amount) in weighted_split(&shares, cash) {
+            if amount > 0 && self.pay(ledger, &format!("bank_equity:{bank}:{to}:{day}"), &from, &to,
+                amount, day * MINUTES_PER_DAY, "bank_equity_return", bank)? {
+                self.banks.get_mut(bank).unwrap().equity_returned += amount;
+            }
+        }
+        Ok(())
     }
 }
