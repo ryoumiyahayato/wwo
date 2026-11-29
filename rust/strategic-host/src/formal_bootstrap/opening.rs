@@ -123,6 +123,7 @@ impl WorldBootstrap {
             (person.opening_source_id.clone(), label.to_owned())
         }).collect();
         let organization_directory = OrganizationDirectory::load(&world, &cities, &populations, &markets)?;
+        let technology_catalog = super::tech::TechnologyCatalog::load(&organization_directory)?;
         administrative_opening.bind_opening_governments(
             |polity| organization_directory.governments.for_polity(polity),
             |id| organization_directory.governments.contains(id),
@@ -141,6 +142,7 @@ impl WorldBootstrap {
             .map(|version| (version, std::sync::OnceLock::new()))
             .collect();
         Ok(Self {
+            technology_catalog: Arc::new(technology_catalog),
             administrative_opening: Arc::new(administrative_opening),
             world: Arc::new(world),
             population_assets,
@@ -305,6 +307,7 @@ impl WorldBootstrap {
         let mut macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
         if fixed_market_supply { macro_economy.use_opening_supply(market_seed); }
         let mut world = InitialWorld {
+            technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
             administrative_opening: Arc::clone(&self.administrative_opening),
             administrative_state: Arc::clone(&self.administrative_opening.initial),
             administrative_markets: None,

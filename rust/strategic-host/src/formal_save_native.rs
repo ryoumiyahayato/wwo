@@ -14,6 +14,8 @@ use crate::{
 #[serde(deny_unknown_fields)]
 pub(crate) struct WorldSnapshot {
     #[serde(default)]
+    technology: tech::ResearchBook,
+    #[serde(default)]
     admin_state: Vec<crate::administrative::AdminStateRecord>,
     #[serde(default)]
     organization_members: Option<OrganizationMembers>,
@@ -83,6 +85,7 @@ enum NativePopulation {
 impl InitialWorld {
     pub(crate) fn snapshot(&self) -> Value {
         let mut snapshot = serde_json::json!({
+            "technology": self.technology.research,
             "opening": self.player().opening_source_id,
             "opening_place": self.player().place_id,
             "organization_members": self.organization_members,
@@ -270,6 +273,7 @@ impl WorldBootstrap {
         world.counters = saved.counters;
         if migrate_organizations { world.initialize_organization_members()?; }
         world.validate_organization_members()?;
+        world.restore_research(saved.technology)?;
         world.validate_organization_activity()?;
         world.validate_enterprise_construction()?;
         world.validate_counters()?;

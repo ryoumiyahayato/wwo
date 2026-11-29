@@ -17,6 +17,8 @@ use crate::{
 };
 #[path = "formal_step.rs"]
 mod step;
+#[path = "formal_tech.rs"]
+pub mod tech;
 #[path = "formal_save_native.rs"]
 mod save;
 mod historical_places;
@@ -236,6 +238,7 @@ pub struct OpeningSite {
 }
 
 pub struct WorldBootstrap {
+    technology_catalog: Arc<tech::TechnologyCatalog>,
     administrative_opening: Arc<AdministrativeOpening>,
     organization_directory: Arc<OrganizationDirectory>,
     world: Arc<WorldSources>,
@@ -284,6 +287,7 @@ pub struct RegimentalOpeningStation {
 }
 
 pub struct InitialWorld {
+    technology: tech::TechnologySystem,
     administrative_opening: Arc<AdministrativeOpening>,
     administrative_state: Arc<AdminStateTable>,
     administrative_markets: Option<BTreeMap<AdminId, Arc<MarketStatus>>>,
