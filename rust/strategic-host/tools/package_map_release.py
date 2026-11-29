@@ -91,7 +91,15 @@ def release_tiles(world):
     return world["tiles"]
 
 
-def package(source, data, administrative_sources=None, registry=None):
+def package(source, data, administrative_sources=None, registry=None, water_geometry=None):
+    if administrative_sources is None:
+        return package_tiles(source, data)
+    path = water_geometry or source.parent.parent / "worldcrs84quad-15s-v2-hydrology/water-geometry.qwg"
+    with path.open("rb") as water:
+        return package_tiles(source, data, administrative_sources, registry, water)
+
+
+def package_tiles(source, data, administrative_sources=None, registry=None, water=None):
     world = read_json(source / "world.json")
     tiles = release_tiles(world)
     visuals = read_json(source / "political-flags.json")
@@ -100,7 +108,7 @@ def package(source, data, administrative_sources=None, registry=None):
     administrative = None
     if administrative_sources is not None:
         from historical_admin_raster import AdministrativeLayer, build_political_block
-        administrative = AdministrativeLayer(world, administrative_sources, read_json(registry) if registry else world)
+        administrative = AdministrativeLayer(world, administrative_sources, read_json(registry) if registry else world, water)
 
     maps = data / "maps"
     maps.mkdir(parents=True, exist_ok=True)
@@ -278,17 +286,19 @@ if __name__ == "__main__":
     parser.add_argument("game_data", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--administrative-sources", type=Path, metavar="WORLD_MAP_DIRECTORY",
-                      help="reuse the repository's historical geography and modern admin-1 fallback")
+                      help="reuse the repository's historical geography and sourced province/state references")
     mode.add_argument("--write-admin-delta", type=Path, metavar="ZIP",
                       help="write the administrative blocks from game_data against the installed regional base")
     mode.add_argument("--install-admin-delta", type=Path, metavar="ZIP",
                       help="merge the blocks into a full regional map in game_data; close the game first")
     parser.add_argument("--admin-registry", type=Path, metavar="PREVIOUS_WORLD_JSON",
                         help="carry forward the previous administrative ID registry")
+    parser.add_argument("--water-geometry", type=Path, metavar="QWG",
+                        help="mask administrative IDs with the released water geometry")
     args = parser.parse_args()
     if args.write_admin_delta:
         print(write_administrative_delta(args.retained_map_data, args.game_data, args.write_admin_delta))
     elif args.install_admin_delta:
         print(install_administrative_delta(args.retained_map_data, args.game_data, args.install_admin_delta))
     else:
-        print(package(args.retained_map_data, args.game_data, args.administrative_sources, args.admin_registry))
+        print(package(args.retained_map_data, args.game_data, args.administrative_sources, args.admin_registry, args.water_geometry))

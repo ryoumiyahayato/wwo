@@ -78,3 +78,143 @@ fn historical_map_display_and_pick() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires installed global administrative WCM and opening population"]
+fn global_level_two_picks_refresh_district_markets() {
+    use wwo_map_lab::{
+        administrative::{CommodityState, MarketLevel},
+        formal_bootstrap::WorldBootstrap,
+    };
+
+    let data = PathBuf::from(std::env::var_os("WWO_DATA_DIR").expect("installed game data"));
+    let root = map_release::root(&data);
+    let map = map_release::open(&root).unwrap();
+    let mut world = WorldBootstrap::load_from(&data)
+        .unwrap()
+        .create("german_empire")
+        .unwrap();
+    let cases = [
+        (
+            "place:chicago",
+            [-87.68, 41.85],
+            "administrative_region:newberry_us_il_state",
+            1900,
+            "united_states_1900",
+        ),
+        (
+            "place:sao_paulo",
+            [-46.63, -23.55],
+            "administrative_region:ibge_br_sao_paulo",
+            1900,
+            "brazil_1900",
+        ),
+        (
+            "place:cairo",
+            [31.27, 30.05],
+            "modern_admin1_fallback:EGY-1533:khedivate_of_egypt",
+            2022,
+            "khedivate_of_egypt",
+        ),
+        (
+            "place:melbourne",
+            [144.97, -37.81],
+            "administrative_region:colony_gw_904",
+            1900,
+            "australia_colonies_1900",
+        ),
+        (
+            "place:tokyo",
+            [139.75, 35.69],
+            "administrative_region:codh_jp_13",
+            1920,
+            "empire_of_japan",
+        ),
+        (
+            "place:beijing",
+            [116.39, 39.90],
+            "administrative_region:qing_reference_zhili",
+            2022,
+            "qing_empire",
+        ),
+    ];
+    let overview = Pixels::read_version(
+        &root,
+        &map.tiles[0],
+        Some(map_release::TILE_SIGNATURE),
+        true,
+    )
+    .unwrap();
+    let berlin = AdminId::from_pixel(573).unwrap();
+    assert_eq!(
+        map.admin[map.fixed_admin_index(berlin).unwrap()].id,
+        "administrative_region:germany_prussia_brandenburg"
+    );
+    let mut picked = Vec::new();
+    for (place, point, key, year, unit) in cases {
+        let (owner, pixel) = overview.ids.point_at(&map.tiles[0], point);
+        let index = map.admin_from_pixel(pixel, owner).expect(place);
+        let area = &map.admin[index];
+        assert_eq!(area.id, key, "{place}");
+        assert_eq!(area.level, Some(2));
+        assert_eq!(area.registration().unwrap().source_year, Some(year));
+        if let Some(tile) = map
+            .tiles
+            .iter()
+            .rev()
+            .find(|t| t.ids && t.level > 0 && crate::camera::inside(point, t.core))
+        {
+            let page =
+                Pixels::read_version(&root, tile, Some(map_release::TILE_SIGNATURE), true).unwrap();
+            let (owner, regional) = page.ids.point_at(tile, point);
+            assert_eq!(
+                map.admin_from_pixel(regional, owner),
+                Some(index),
+                "{}",
+                tile.path
+            );
+        }
+        picked.push((place, area.admin_id.unwrap(), unit));
+    }
+    for point in [[-140., 0.], [0., -84.]] {
+        assert_eq!(
+            overview.ids.point_at(&map.tiles[0], point).1,
+            AdministrativePixel::Unmapped
+        );
+    }
+    let previous = world.administration().clone();
+    for commodity in ["bread", "coal"] {
+        world.select_administrative_commodity(commodity);
+        world.refresh_administrative_markets();
+        assert_eq!(world.administration().commodity_id(), Some(commodity));
+        for &(place, id, unit) in &picked {
+            let state = world.administration().get(id).unwrap();
+            let scope = state.market_scope.as_ref().expect(place);
+            assert_eq!(
+                scope.domestic_market_id,
+                world.macro_economy().markets()[unit].id,
+                "{place}"
+            );
+            assert_eq!(scope.level, MarketLevel::District, "{place}");
+            let center = if place == "place:sao_paulo" {
+                "place:santos"
+            } else {
+                place
+            };
+            assert_eq!(scope.center_place.as_deref(), Some(center), "{place}");
+            assert_eq!(
+                state.market_id.as_deref(),
+                Some(format!("market:center:{center}").as_str())
+            );
+            assert!(
+                matches!(&state.commodity, CommodityState::Quoted { commodity_id, .. } if commodity_id == commodity),
+                "{place} {:?}",
+                state.commodity
+            );
+            assert_eq!(
+                previous.get(id).unwrap().commodity,
+                CommodityState::Unselected
+            );
+        }
+    }
+}

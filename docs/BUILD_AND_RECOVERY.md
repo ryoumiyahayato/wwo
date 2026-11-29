@@ -29,6 +29,15 @@ cargo build --release --locked --manifest-path rust/strategic-host/Cargo.toml --
 - 正式地图按 [水文资源恢复步骤](../rust/strategic-host/README.md#正式水文资源) 装入同一 `data/`。
 - 历史 Godot 资源按 [R57 归档与恢复清单](archive/main-wwo-r57-g21-20261024/inventory.json) 及 [恢复工具](../tools/archive/restore_main_resources.py) 处理。
 
+### 全球玩法二级政区
+
+从私有草稿归档下载 `global-admin2-1900-political-blocks.zip`。使用正式区域底座恢复新版目录和 WCM 政治块。在已有行政增量的安装中，第二条命令的输入改用备份的 `regional-2026-11-14-pre-administrative`，输出指向新的数据目录。
+
+```powershell
+gh release download wwo-global-admin2-1900-20261129 --repo ryoumiyahayato/wwo --pattern global-admin2-1900-political-blocks.zip --dir "$assets"
+python rust/strategic-host/tools/package_map_release.py "$data/maps/regional-2026-11-14" "$data" --install-admin-delta "$assets/global-admin2-1900-political-blocks.zip"
+```
+
 ### #297 R8 地图候选
 
 在独立 `data/` 恢复正式界面、旗纹、人口和水文资源。区域底座为未装行政增量的 `data/maps/regional-2026-11-14/`，来自上面的基础运行 TAR。可复用正式恢复点已恢复的地图和界面，人口使用当前源码打包的版本。[正式恢复点](https://github.com/ryoumiyahayato/wwo/releases/tag/wwo-rust-archive-20261124-97ebaf1003)

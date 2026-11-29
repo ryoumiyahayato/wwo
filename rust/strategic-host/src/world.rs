@@ -219,6 +219,9 @@ pub struct AdminRegistration {
 #[serde(rename_all = "snake_case")]
 pub enum AdministrativeCoverage {
     HistoricalLevel2,
+    ModernLevel2Reference,
+    DatedLevel2Reference,
+    CensusLevel2Reference,
     HistoricalLevel1Fallback,
     HistoricalReferenceFallback,
     ModernLevel1Fallback,
@@ -228,6 +231,9 @@ pub enum AdministrativeCoverage {
 impl AdministrativeCoverage {
     pub fn label(self) -> (&'static str, &'static str) {
         match self {
+            Self::ModernLevel2Reference => ("现代省州参考二级（近似）", "Level 2 · modern boundary proxy"),
+            Self::DatedLevel2Reference => ("邻近年份参考二级（近似）", "Level 2 · dated boundary proxy"),
+            Self::CensusLevel2Reference => ("普查年份参考二级（近似）", "Level 2 · census-year boundary proxy"),
             Self::HistoricalLevel2 => ("1900 年历史二级", "1900 historical level 2"),
             Self::HistoricalLevel1Fallback => ("历史一级兜底", "Historical level 1 fallback"),
             Self::HistoricalReferenceFallback => ("邻近年份历史兜底", "Historical reference fallback"),
@@ -593,7 +599,7 @@ impl World {
 
     pub fn admin_for<'a>(&'a self, polity: &'a Polity) -> impl Iterator<Item = (usize, &'a Admin)> {
         self.admin.iter().enumerate().filter(move |(_, admin)| admin.belongs_to(polity)
-            && matches!(admin.coverage, None | Some(AdministrativeCoverage::HistoricalLevel2 | AdministrativeCoverage::HistoricalLevel1Fallback)))
+            && (admin.level == Some(2) || matches!(admin.coverage, None | Some(AdministrativeCoverage::HistoricalLevel1Fallback))))
     }
 
     pub fn admin_parent(&self, admin: &Admin) -> Option<&Polity> {

@@ -95,7 +95,7 @@ impl MarketBook {
                 .administration()
                 .get(id)
                 .and_then(|state| state.legal_polity_id.as_deref())
-                .or_else(|| region.polity());
+                .or_else(|| region.market_polity());
             let unit = polity
                 .and_then(|id| {
                     world
@@ -427,19 +427,22 @@ mod tests {
         let mut world = bootstrap.create("german_empire").unwrap();
         world.select_administrative_commodity("bread");
         for (&id, region) in &world.administrative_opening.market_regions {
-            if region.level == 2 {
+            let has_market = region.market_polity().is_some_and(|polity| {
+                world.sources.polity_population_bindings().contains_key(polity.trim_start_matches("state:"))
+            });
+            if region.level == 2 && has_market {
                 let row = world.administration().get(id).unwrap();
                 assert!(
                     row.market_id.is_some() && row.price_index_bp.is_some(),
-                    "unbound level-two region {:?}",
+                    "unbound registered level-two region {:?}",
                     world.administrative_opening.region_id(id)
                 );
             }
         }
         let mut prices = BTreeSet::new();
-        for (id, place, _, level, _) in samples {
-            let id = AdminId::from_pixel(id).unwrap();
-            assert_eq!(world.administrative_opening.places.get(place), Some(&id));
+        for (_, place, ..) in samples {
+            let id = world.administrative_opening.places[place];
+            let level = world.administrative_opening.market_regions[&id].level;
             let row = world.administration().get(id).unwrap();
             let scope = row.market_scope.as_ref().unwrap();
             assert_eq!(scope.center_place.as_deref(), Some(place));
@@ -479,8 +482,8 @@ mod tests {
             "prices across the three continents must differ"
         );
 
-        let washington = AdminId::from_pixel(8964).unwrap();
-        let new_york = AdminId::from_pixel(8969).unwrap();
+        let washington = world.administrative_opening.places["place:washington"];
+        let new_york = world.administrative_opening.places["place:new_york"];
         let source = world
             .residence_unit_at("place:washington")
             .unwrap()
