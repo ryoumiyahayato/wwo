@@ -3,7 +3,7 @@ use crate::{
     administrative::AdministrativeOpening,
     formal_bootstrap::{organization_diplomacy::{DiplomaticAction, DiplomaticOrder, TreatyKind}, WorldBootstrap},
     legacy_variant::encode_number,
-    transport::{InterruptionCause, SegmentAvailability},
+    transport::{operations::Traffic, InterruptionCause, SegmentAvailability},
 };
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -19,7 +19,7 @@ fn entry<'a>(map: &'a mut Value, key: &str) -> &'a mut Value {
     &mut map[1].as_array_mut().unwrap().iter_mut().find(|p| p[0] == key).unwrap()[1]
 }
 
-fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
+pub(in crate::formal_bootstrap) fn three_continent_bootstrap() -> WorldBootstrap {
     let mut b = WorldBootstrap::load().unwrap();
     // Source-only tests use the same place/admin bindings as the global archive.
     if b.administrative_opening.places.is_empty() {
@@ -42,11 +42,17 @@ fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
         admin.bind_opening_governments(|p| governments.for_polity(p), |g| governments.contains(g)).unwrap();
         b.administrative_opening = Arc::new(admin);
     }
+    b
+}
+
+fn legacy_opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
+    let b = three_continent_bootstrap();
     let w = b.create("german_empire").unwrap();
     // Set the exporting markets' sugar surplus and deplete import stocks. Keep the opening's population,
     // production, budgets, route profiles and every other commodity.
     let sellers = [w.market_unit_at(NEW_YORK).unwrap(), "swiss_confederation"];
     let mut save = w.snapshot();
+    save.as_object_mut().unwrap().remove("local_markets");
     for pair in entry(&mut save["markets"], "market_states")[1].as_array_mut().unwrap() {
         let market = &mut pair[1];
         let unit = entry(market, "source_economic_aggregate_id").as_str().unwrap();
@@ -57,12 +63,44 @@ fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
     (b, w)
 }
 
+// Exercise a physical surplus in the exporting cities and a shortage in the three
+// receiving cities. Other catchments keep their normal stock and compete for freight.
+fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
+    let b = three_continent_bootstrap();
+    let w = b.create("german_empire").unwrap();
+    let swiss = "swiss_confederation";
+    let mut stocks = vec![(swiss.to_owned(),w.macro_economy.markets()[swiss].id.clone(),if rail_supply {100_000_000.} else {0.})];
+    for (place,units) in [(NEW_YORK,100_000_000.),(ROME,0.),(BERLIN,0.),(TOKYO,0.)] {
+        let unit = w.market_unit_at(place).unwrap();
+        stocks.push((unit.to_owned(),w.stock_center(unit,place),units));
+    }
+    let mut save = w.snapshot();
+    for (unit,center,units) in &stocks {
+        let change = units - w.macro_economy.local[center].goods[SUGAR].inventory;
+        save["local_markets"][center]["goods"][SUGAR]["inventory"] = (*units).into();
+        for pair in entry(&mut save["markets"], "market_states")[1].as_array_mut().unwrap() {
+            let market = &mut pair[1];
+            if entry(market, "source_economic_aggregate_id").as_str() == Some(unit) {
+                *entry(entry(market,"inventory"),SUGAR) = encode_number(w.macro_economy.markets()[unit].commodities[SUGAR].inventory + change);
+            }
+        }
+    }
+    let mut w = b.restore_native(serde_json::from_value(save).unwrap()).unwrap();
+    for (_,center,_) in stocks {
+        if let Some(quote) = w.administrative_market_book().unwrap().nodes[&center].quotes.get(SUGAR) {
+            let price = quote.unit_centimes;
+            w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(SUGAR).unwrap().price_centimes = price;
+        }
+    }
+    (b,w)
+}
+
 fn price(w: &InitialWorld, place: &str) -> i64 {
     w.administrative_market_quote(w.administrative_opening.places[place], SUGAR).unwrap().unit_centimes
 }
 
-fn sugar_to<'a>(w: &'a InitialWorld, place: &str) -> Option<&'a crate::formal_macro::Shipment> {
-    w.macro_economy.shipments().iter().find(|s| s.commodity == SUGAR
+fn sugar_to<'a>(w: &'a InitialWorld, origin: &str, place: &str) -> Option<&'a crate::formal_macro::Shipment> {
+    w.macro_economy.shipments().iter().find(|s| s.commodity == SUGAR && s.origin == origin
         && s.carriage.as_ref().and_then(|c| c.centers.as_ref()).is_some_and(|[_,to]| to == place))
 }
 
@@ -85,7 +123,7 @@ fn daily_orders_pay_and_book_intercontinental_shipping_and_rail() {
             let Some(c) = &s.carriage else { return false };
             s.commodity == SUGAR && s.origin == exporting_unit && c.centers.as_ref().is_some_and(|[_,to]| to == place)
                 && w.transport.plan(c.reservation).unwrap().route().legs.iter().any(|leg| leg.mode == mode)
-        }).unwrap_or_else(|| panic!("missing {mode:?} order for {place}"));
+        }).unwrap_or_else(|| panic!("missing {mode:?} order from {exporting_unit} to {place}"));
         let c = row.carriage.as_ref().unwrap();
         let plan = w.transport.plan(c.reservation).unwrap();
         assert!(plan.route().legs.iter().any(|leg| leg.mode == mode), "{place}: {:?}",plan.route().legs);
@@ -104,7 +142,14 @@ fn daily_orders_pay_and_book_intercontinental_shipping_and_rail() {
     crate::formal_save::write_native_slot(&path, &w).unwrap();
     let restored = crate::formal_save::read_native_slot(&path, &b);
     std::fs::remove_file(path).unwrap();
-    assert_eq!(w.macro_economy.shipments(), restored.unwrap().macro_economy.shipments());
+    let restored = restored.unwrap();
+    assert_eq!(w.macro_economy.shipments(), restored.macro_economy.shipments());
+    let expected = w.snapshot();
+    let actual = restored.snapshot();
+    assert_eq!(actual.as_object().unwrap().len(),expected.as_object().unwrap().len());
+    for (field,value) in expected.as_object().unwrap() {
+        assert!(actual.get(field)==Some(value),"native round-trip changed {field}");
+    }
 }
 
 #[test]
@@ -119,8 +164,8 @@ fn directional_blockade_and_embargo_reprice_and_stop_imports() {
     let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
     assert_eq!(price(&restored, BERLIN), blocked);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-    assert!(sugar_to(&w, BERLIN).is_none());
-    let asia = sugar_to(&w, TOKYO).unwrap();
+    assert!(sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), BERLIN).is_none());
+    let asia = sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), TOKYO).unwrap();
     let shipment = asia.id.clone();
     let reservation = asia.carriage.as_ref().unwrap().reservation;
     restrict(&mut w, NEW_YORK, TOKYO, TreatyKind::Embargo, false);
@@ -133,14 +178,14 @@ fn directional_blockade_and_embargo_reprice_and_stop_imports() {
     restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Blockade, true);
     restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-    assert!(sugar_to(&w, BERLIN).is_none());
+    assert!(sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), BERLIN).is_none());
 }
 
 #[test]
 fn broken_bridge_reprices_rail_import_and_preserves_paid_custody() {
     let (b, mut w) = opening(true);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-    let row = sugar_to(&w, ROME).unwrap();
+    let row = sugar_to(&w, "swiss_confederation", ROME).unwrap();
     let id = row.id.clone();
     let c = row.carriage.as_ref().unwrap();
     let reservation = c.reservation;
@@ -163,4 +208,257 @@ fn broken_bridge_reprices_rail_import_and_preserves_paid_custody() {
     } else {
         assert!(restored.macro_economy.last_arrivals().iter().any(|s| s.id == id));
     }
+}
+
+#[test]
+fn autonomous_cycle_two_months_and_native_slot() {
+    let b = three_continent_bootstrap();
+    let mut w = b.create("german_empire").unwrap();
+    let ids = [BERLIN, TOKYO, NEW_YORK].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
+    let opening = ids
+        .each_ref()
+        .map(|id| w.macro_economy.local[id].goods["bread"]);
+    let start = w.population.global_total();
+    let mut shipped = false;
+    let mut arrived = false;
+    for day in 1..=60 {
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+            .unwrap();
+        assert_eq!(w.clock.current_day(), day);
+        shipped |= w.macro_economy.shipments().iter().any(|s| {
+            s.carriage
+                .as_ref()
+                .is_some_and(|c| c.stock_markets.is_some())
+        });
+        arrived |= !w.macro_economy.last_arrivals().is_empty();
+        if day % 30 == 0 {
+            let markets = &w.macro_economy.local;
+            let residents: f64 = markets.values().map(|n| n.residents_served).sum();
+            let nutrition = markets
+                .values()
+                .map(|n| n.nutrition * n.residents_served)
+                .sum::<f64>()
+                / residents;
+            let earning = markets
+                .values()
+                .filter(|n| n.worked_hours > 0. && n.income > 0.)
+                .map(|n| n.residents_served)
+                .sum::<f64>()
+                / residents;
+            assert!(
+                nutrition > 0.8 && earning > 0.95,
+                "day {day} global nutrition {nutrition}, share in earning catchments {earning}"
+            );
+            eprintln!("day {day}: global nutritional fulfillment {nutrition:.3}, residents in earning catchments {earning:.3}");
+            for (id, old) in ids.iter().zip(opening) {
+                let n = &w.macro_economy.local[id];
+                let bread = n.goods["bread"];
+                assert!(
+                    n.worked_hours > 0. && n.income > 0. && n.sales > 0. && n.producer_cash > 0.,
+                    "{id} day {day}"
+                );
+                assert!(
+                    bread.inventory != old.inventory && bread.price_centimes != old.price_centimes
+                );
+                assert!(
+                    n.nutrition > 0.80,
+                    "{id} day {day} nutrition {} income {} sales {}",
+                    n.nutrition,
+                    n.income,
+                    n.sales
+                );
+            }
+        }
+    }
+    assert!(shipped && arrived);
+    let end = w.population.global_total();
+    assert!(end != start && end > start * 99 / 100, "{start} -> {end}");
+    let path = std::env::temp_dir().join(format!("wwo-local-cycle-{}.json", std::process::id()));
+    crate::formal_save::write_native_slot(&path, &w).unwrap();
+    let loaded = crate::formal_save::read_native_slot(&path, &b);
+    std::fs::remove_file(path).unwrap();
+    let loaded = loaded.unwrap();
+    assert_eq!(loaded.population.global_total(), end);
+    assert_eq!(
+        loaded.macro_economy.shipments(),
+        w.macro_economy.shipments()
+    );
+    assert_eq!(
+        serde_json::to_value(&loaded.macro_economy.local).unwrap(),
+        serde_json::to_value(&w.macro_economy.local).unwrap()
+    );
+}
+
+#[test]
+fn autonomous_cycle_shutdown_famine_and_reopening() {
+    use crate::administrative::AdminStateTable;
+    let b = three_continent_bootstrap();
+    let mut w = b.create("german_empire").unwrap();
+    let managed = BTreeMap::new();
+    w.advance_migrated_domains(MINUTES_PER_DAY, &managed)
+        .unwrap();
+    let ids = [BERLIN, TOKYO, NEW_YORK].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
+    let income = ids.each_ref().map(|id| w.macro_economy.local[id].income);
+    let districts: Vec<_> = w
+        .administrative_market_book()
+        .unwrap()
+        .districts
+        .iter()
+        .filter(|(_, (center, _))| ids.contains(center))
+        .map(|(&id, _)| id)
+        .collect();
+    let mut migrants = [0; 3];
+    let mut shortages = [false; 3];
+    for &district in &districts {
+        AdminStateTable::set_contested(&mut w.administrative_state, district, true);
+    }
+    for day in 2..=30 {
+        w.advance_migrated_domains(MINUTES_PER_DAY, &managed)
+            .unwrap();
+        for (i, center) in ids.iter().enumerate() {
+            let n = &w.macro_economy.local[center];
+            assert_eq!(n.worked_hours, 0., "{center}");
+            let basket = ["bread", "rice", "potatoes"];
+            shortages[i] |= n.income < income[i]
+                && basket.iter().any(|&g| {
+                    n.goods[g].unmet > 0.
+                        && n.goods[g].price_centimes
+                            > match g {
+                                "bread" => 265,
+                                "rice" => 135,
+                                _ => 60,
+                            }
+                });
+            if day % 7 == 0 {
+                let book = w.administrative_market_book().unwrap();
+                migrants[i] += w
+                    .background_migrations()
+                    .filter(|m| book.pool_markets.get(m.source) == Some(center))
+                    .map(|m| m.members)
+                    .sum::<u32>();
+            }
+        }
+    }
+    let distressed = ids.each_ref().map(|id| w.macro_economy.local[id].nutrition);
+    for (i, center) in ids.iter().enumerate() {
+        let n = &w.macro_economy.local[center];
+        assert!(
+            shortages[i] && n.famine_deaths > 0 && n.nutrition < 0.8,
+            "{center} price/shortage {} deaths {} nutrition {}",
+            shortages[i],
+            n.famine_deaths,
+            n.nutrition
+        );
+        assert!(
+            migrants[i] > 0,
+            "{center} did not dispatch famine migrants from {:?}",
+            w.administrative_market_book()
+                .unwrap()
+                .pool_markets
+                .iter()
+                .filter(|(_, m)| *m == center)
+                .map(|(p, _)| (p, w.transport.network().population_node(p)))
+                .collect::<Vec<_>>()
+        );
+        let district = w.administrative_opening.places[[BERLIN, TOKYO, NEW_YORK][i]];
+        assert!(w.administration().get(district).unwrap().unrest_bp > 2000);
+        let days = w.population.recorded_population_days(None, w.clock, 1);
+        assert!(days[0].deaths >= n.famine_deaths);
+        eprintln!(
+            "{}: nutrition {:.3}, excess deaths {}, passengers observed in weekly migration reservations {}",
+            center, n.nutrition, n.famine_deaths, migrants[i]
+        );
+    }
+    for &district in &districts {
+        AdminStateTable::set_contested(&mut w.administrative_state, district, false);
+    }
+    let first_losses = ids
+        .each_ref()
+        .map(|id| w.macro_economy.local[id].famine_deaths);
+    w.advance_migrated_domains(30 * MINUTES_PER_DAY, &managed)
+        .unwrap();
+    for (i, center) in ids.iter().enumerate() {
+        let n = &w.macro_economy.local[center];
+        assert!(
+            n.famine_deaths - first_losses[i] < first_losses[i],
+            "{center} continued famine after reopening"
+        );
+        assert!(
+            n.worked_hours > 0. && n.income > 0. && n.nutrition > distressed[i] + 0.20,
+            "{center} reopening {}",
+            n.nutrition
+        );
+    }
+}
+
+#[test]
+fn autonomous_cycle_physical_delivery_and_legacy_stock() {
+    let (b, mut w) = legacy_opening(true);
+    let good = SUGAR;
+    let from = NEW_YORK;
+    let to = BERLIN;
+    let origin = w.market_unit_at(from).unwrap().to_owned();
+    let receiver = w.market_unit_at(to).unwrap().to_owned();
+    let source = w.stock_center(&origin, from);
+    let destination = w.stock_center(&receiver, to);
+    let before = w.macro_economy.local[&source].goods[good].inventory;
+    let at_destination = w.macro_economy.local[&destination].goods[good].inventory;
+    let other = w.macro_economy.markets()[&origin].id.clone();
+    let elsewhere = w.macro_economy.local[&other].goods[good].inventory;
+    let plan = w
+        .transport
+        .quote_service(from, to, ModeSet::ALL, 1, 0, Traffic::Trade)
+        .unwrap();
+    let arrival = plan.arrival_minute();
+    w.macro_economy
+        .book_trade(
+            &origin,
+            &receiver,
+            good,
+            1.,
+            300,
+            plan,
+            Some([from.into(), to.into()]),
+            Some([source.clone(), destination.clone()]),
+            &mut w.transport,
+            &mut w.ledger,
+            0,
+        )
+        .unwrap();
+    assert_eq!(
+        w.macro_economy.local[&source].goods[good].inventory,
+        before - 1.
+    );
+    assert_eq!(
+        w.macro_economy.local[&other].goods[good].inventory,
+        elsewhere
+    );
+    assert_eq!(
+        w.macro_economy.local[&destination].goods[good].inventory,
+        at_destination
+    );
+    let mut loaded = b
+        .restore_native(serde_json::from_value(w.snapshot()).unwrap())
+        .unwrap();
+    loaded.transport.advance(arrival);
+    loaded
+        .macro_economy
+        .settle_transport(&mut loaded.transport, &mut loaded.ledger, arrival)
+        .unwrap();
+    assert_eq!(
+        loaded.macro_economy.local[&destination].goods[good].inventory,
+        at_destination + 1.
+    );
+    assert_eq!(
+        loaded.macro_economy.local[&source].goods[good].inventory,
+        before - 1.
+    );
+    loaded
+        .macro_economy
+        .settle_transport(&mut loaded.transport, &mut loaded.ledger, arrival)
+        .unwrap();
+    assert_eq!(
+        loaded.macro_economy.local[&destination].goods[good].inventory,
+        at_destination + 1.
+    );
 }

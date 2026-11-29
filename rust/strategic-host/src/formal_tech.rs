@@ -324,6 +324,81 @@ mod tests {
     use crate::formal_save::{read_native_slot, write_native_slot};
 
     #[test]
+    fn autonomous_cycle_technology_and_price_elasticity() {
+        use crate::formal_bootstrap::bulk_trade::tests::three_continent_bootstrap;
+        let b = three_continent_bootstrap();
+        let mut advanced = b.create("german_empire").unwrap();
+        let mut expensive = b.create("german_empire").unwrap();
+        let ids = ["place:berlin", "place:tokyo", "place:new_york"]
+            .map(|p| advanced.stock_center(advanced.market_unit_at(p).unwrap(), p));
+        let crops = ["potatoes", "rice", "potatoes"];
+        for (id, crop) in ids.iter().zip(crops) {
+            expensive
+                .macro_economy
+                .local
+                .get_mut(id)
+                .unwrap()
+                .goods
+                .get_mut(crop)
+                .unwrap()
+                .price_centimes *= 2;
+        }
+        // Identical opening, workers, money and inventories. Remove just the production bonuses in the control.
+        let mut b = three_continent_bootstrap();
+        for row in Arc::get_mut(&mut b.technology_catalog)
+            .unwrap()
+            .technologies
+            .values_mut()
+        {
+            for kind in [
+                Modifier::CropYield,
+                Modifier::ProductionEfficiency,
+                Modifier::IndustrialCapacity,
+            ] {
+                row.modifiers.remove(&kind);
+            }
+        }
+        let mut control = b.create("german_empire").unwrap();
+        for w in [&mut advanced, &mut expensive, &mut control] {
+            // Compare staffed bakeries with retail orders and sufficient inputs in all three catchments.
+            for (id, crop) in ids.iter().zip(crops) {
+                let node = w.macro_economy.local.get_mut(id).unwrap();
+                node.goods.get_mut(crop).unwrap().inventory = 0.;
+                node.goods.get_mut("bread").unwrap().inventory = 0.;
+                let order = node.residents_served * 0.001;
+                for good in ["flour", "coal"] {
+                    node.goods.get_mut(good).unwrap().inventory += order;
+                }
+            }
+            w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+                .unwrap();
+        }
+        for (id, crop) in ids.into_iter().zip(crops) {
+            let a = &advanced.macro_economy.local[&id];
+            let p = &expensive.macro_economy.local[&id];
+            let c = &control.macro_economy.local[&id];
+            assert!(
+                p.goods[crop].produced > a.goods[crop].produced,
+                "{id} {crop} price response {:?} vs {:?}",
+                p.goods[crop],
+                a.goods[crop]
+            );
+            assert!(
+                a.goods[crop].produced > c.goods[crop].produced,
+                "{id} {crop} tech response {:?} vs {:?}",
+                a.goods[crop],
+                c.goods[crop]
+            );
+            assert!(
+                a.goods["bread"].produced > c.goods["bread"].produced,
+                "{id} industrial efficiency {:?} vs {:?}",
+                a.goods["bread"],
+                c.goods["bread"]
+            );
+        }
+    }
+
+    #[test]
     fn opening_technology_and_modifiers_follow_registered_governments() {
         let world = WorldBootstrap::load().unwrap().create("empire_of_japan").unwrap();
         let cases = [

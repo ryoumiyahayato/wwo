@@ -14,7 +14,7 @@ gltf = { version = "1.4.1", default-features = false, features = ["names", "util
 png = "0.17"
 pollster = "0.4"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 wwo-character-core = { path = "../character-core" }
 zstd = { version = "0.13", default-features = false }
 
@@ -25,6 +25,10 @@ incremental = false
 [profile.test]
 debug = 0
 incremental = false
+
+# Exercise the simulation at gameplay speed while retaining test assertions and overflow checks.
+[profile.test.package.wwo-map-lab]
+opt-level = 2
 
 [profile.dev-debug]
 inherits = "dev"

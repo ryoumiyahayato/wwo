@@ -412,9 +412,10 @@ impl InitialWorld {
                 let price =
                     market.commodities.get(good).ok_or_else(|| invalid("event supplies unavailable"))?.price_centimes;
                 let market = market.id.clone();
+                let center = self.stock_center(&unit,&org.place);
                 let ledger = &mut self.ledger;
                 let (amount, ()) =
-                    self.macro_economy.sell_existing_stock(&unit, &market, good, *quantity_milli, price, |amount| {
+                    self.macro_economy.sell_existing_stock(&unit, &market, &center, good, *quantity_milli, price, |amount| {
                         ledger.buy_from_market(&firm, &market, &reference, amount, at)
                     })?;
                 amount

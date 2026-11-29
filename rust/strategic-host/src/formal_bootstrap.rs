@@ -30,6 +30,7 @@ mod save;
 mod historical_places;
 mod opening;
 mod administration;
+mod economic_population;
 pub(crate) mod bulk_trade;
 pub(crate) use save::WorldSnapshot;
 #[cfg(test)]
@@ -862,8 +863,9 @@ impl InitialWorld {
             .ok_or_else(|| invalid("person is not present at an accessible market"))?.to_owned();
         let day = self.character.day;
         let record_id = format!("personal_life:{}", self.next_living_record);
+        let center = self.stock_center(&local_unit, self.current_place(person).unwrap_or(""));
         let (amount, viewed_character) = self.macro_economy.sell_existing_stock(
-            &local_unit, market, good, quantity_milli, quoted_unit_price, |amount| {
+            &local_unit, market, &center, good, quantity_milli, quoted_unit_price, |amount| {
                 let player_view = if explicit_action {
                     let character = formal_character::assess_purchase(
                         person, &self.identities, day, &self.character.state, market, amount as u64, available as u64,

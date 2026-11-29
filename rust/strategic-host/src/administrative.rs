@@ -26,6 +26,8 @@ pub struct AdminState {
     pub occupation: Occupation,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub contested: bool,
+    #[serde(default)]
+    pub unrest_bp: u16,
     pub market_id: Option<String>,
     /// Fixed-basket market price index, rebuilt on restore. The baseline is 10,000.
     #[serde(skip)]
@@ -207,6 +209,7 @@ impl MarketRegion {
 
 #[derive(PartialEq)]
 pub(crate) struct MarketStatus {
+    pub(crate) unrest_bp: u16,
     pub(crate) quote_expired: bool,
     pub(crate) market_id: String,
     pub(crate) commodity: CommodityState,
@@ -505,7 +508,8 @@ impl AdminStateTable {
         let index = market.and_then(|market| market.price_index_bp);
         let quote = market.and_then(|market| market.quote.as_ref());
         let quote_expired = market.is_some_and(|market| market.quote_expired);
-        if state.market_id.as_deref() == market.map(|market| market.market_id.as_str())
+        let unrest = market.map_or(0,|m| m.unrest_bp);
+        if state.unrest_bp == unrest && state.market_id.as_deref() == market.map(|market| market.market_id.as_str())
             && same_commodity && state.market_observation.as_ref() == observation
             && state.market_scope.as_ref() == scope && state.price_index_bp == index
             && state.market_quote.as_ref() == quote && state.quote_expired == quote_expired
@@ -514,6 +518,7 @@ impl AdminStateTable {
         }
 
         let state = Arc::make_mut(state);
+        state.unrest_bp = unrest;
         state.market_id = market.map(|market| market.market_id.clone());
         state.commodity = market.map(|market| market.commodity.clone()).unwrap_or_else(|| {
             commodity.map_or(CommodityState::Unselected, |id| CommodityState::NoCoverage { commodity_id: id.to_owned() })
@@ -653,6 +658,7 @@ mod tests {
         let markets = BTreeMap::from([(
             id,
             Arc::new(MarketStatus {
+                unrest_bp: 0,
                 market_id: "market:test".into(),
                 quote_expired: false,
                 commodity: quoted.clone(),
@@ -671,6 +677,7 @@ mod tests {
         let updated = BTreeMap::from([(
             id,
             Arc::new(MarketStatus {
+                unrest_bp: 0,
                 market_id: "market:test".into(), commodity: no_quote.clone(), observation: None,
                 quote_expired: false,
                 scope: None, price_index_bp: None, quote: None,

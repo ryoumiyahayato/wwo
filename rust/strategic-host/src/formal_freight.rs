@@ -192,9 +192,11 @@ impl InitialWorld {
         let day =
             u32::try_from(self.clock.current_day()).map_err(|_| invalid("正式日期超出范围。"))?;
         let minute = self.clock.snapshot().total_minutes;
+        let center = self.stock_center(&unit, &lot.origin);
         let (paid, character) = self.macro_economy.sell_existing_stock(
             &unit,
             &market,
+            &center,
             good,
             quantity_milli,
             quoted_unit_price,
@@ -352,8 +354,9 @@ impl InitialWorld {
             .expect("quoted destination market").to_owned();
         let reference = format!("freight-lot:{id}:{destination}");
         let duties = self.freight_duties(&lot.origin, &destination, &unit, value)?;
+        let center = self.stock_center(&unit, &destination);
         let revenue = self.macro_economy.receive_player_freight(
-            &unit,
+            &unit, &center,
             &lot.good,
             lot.quantity_milli,
             quoted_unit_price,

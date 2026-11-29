@@ -134,8 +134,13 @@ impl InitialWorld {
         self.transport.advance(minute);
         self.settle_background_migrations(minute)?;
         let managed = self.managed_residents(managed_population)?;
-        let first_arrival = self.macro_economy.settle(boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger)?;
+        let local = self.local_economic_inputs(&managed);
+        self.settle_industrial_plants(boundary,&local);
+        let first_arrival = self.macro_economy.settle(boundary, self.population.totals(), &managed, &local, &mut self.transport, &mut self.ledger)?;
         self.assess_arrivals(first_arrival)?;
+        if boundary.current_day() % 30 == 0 {
+            self.settle_population_month(boundary, managed_population, &local)?;
+        }
         #[cfg(test)]
         day_measurement::mark(&mut measure, 4);
         self.work.complete();

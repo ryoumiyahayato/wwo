@@ -10,6 +10,14 @@ pub(in crate::formal_bootstrap) use markets::MarketBook;
 pub use markets::MarketPopulation;
 
 impl InitialWorld {
+    pub(crate) fn stock_center(&self, unit: &str, place: &str) -> String {
+        let domestic = &self.macro_economy.markets()[unit].id;
+        let Some(book) = self.administrative_market_book() else { return domestic.clone() };
+        self.administrative_opening.places.get(place).and_then(|id| book.districts.get(id))
+            .map(|(id,_)| id).or_else(|| self.residence_unit_at(place).and_then(|p| book.pool_markets.get(p)))
+            .filter(|id| book.nodes[*id].unit == unit).unwrap_or(domestic).clone()
+    }
+
     pub fn administration(&self) -> &Arc<AdminStateTable> {
         &self.administrative_state
     }
@@ -32,15 +40,22 @@ impl InitialWorld {
     }
 
     fn publish_market_status(&mut self, selected: Option<&str>) {
-        if self.administrative_opening.market_regions.is_empty()
-            && self.administrative_state.is_empty()
-        {
-            return;
-        }
         let mut book = self
             .administrative_market_book
             .take()
             .unwrap_or_else(|| MarketBook::open(self));
+        if self.macro_economy.local.is_empty() {
+            book.collect_population(self);
+            let seeds = book.nodes.iter().map(|(id,n)| (id.as_str(), n.unit.as_str(), n.population.residents));
+            self.macro_economy.open_local(seeds);
+            if self.macro_economy.last_settlement_hour() == 0 {
+                book.refresh(self);
+                for (id,node) in &book.nodes {
+                    let stock = &mut self.macro_economy.local.get_mut(id).unwrap().goods;
+                    for (good,quote) in &node.quotes { stock.get_mut(good).unwrap().price_centimes = quote.unit_centimes; }
+                }
+            }
+        }
         if book.refresh(self)
             || self.administrative_state.commodity_id() != selected
             || self.administrative_markets.is_none()
@@ -93,6 +108,7 @@ impl InitialWorld {
                 (
                     id,
                     Arc::new(MarketStatus {
+                        unrest_bp: self.macro_economy.local[market_id].unrest_bp(),
                         quote_expired: quote.as_ref().is_some_and(|q| !q.valid_at(self.clock().snapshot().total_minutes)),
                         market_id: market_id.clone(),
                         commodity,

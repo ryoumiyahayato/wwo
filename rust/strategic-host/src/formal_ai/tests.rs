@@ -31,7 +31,7 @@ fn three_continents_review_cash_flows_and_resume_from_a_midcycle_slot() {
         let cost = w.macro_economy.quote(unit, &good, quantity).unwrap();
         w.ledger.transfer(&format!("loan:{city}"), lender, &account, cost, 0, "loan_issue", &id).unwrap();
         w.macro_economy
-            .sell_existing_stock(unit, &market_id, &good, quantity, price, |cost| {
+            .sell_existing_stock(unit, &market_id, &market_id, &good, quantity, price, |cost| {
                 w.ledger.buy_from_market(&firm, &market_id, &id, cost, 0)
             })
             .unwrap();

@@ -26,6 +26,7 @@ type CohortAssignments = BTreeMap<ServiceTarget, u64>;
 
 #[derive(Default)]
 pub struct ServiceRoster {
+    cohort_revision: u64,
     named: BTreeMap<String, ServiceTarget>,
     cohorts: BTreeMap<String, BTreeMap<CohortId, CohortAssignments>>,
 }
@@ -56,6 +57,8 @@ struct CohortAssignment {
 }
 
 impl ServiceRoster {
+    pub(crate) fn cohort_revision(&self) -> u64 { self.cohort_revision }
+
     pub(crate) fn assigned_cohorts<'a>(&'a self, unit: &str, target: &'a ServiceTarget)
         -> impl Iterator<Item = (&'a CohortId, u64)> {
         self.cohorts.get(unit).into_iter().flatten().filter_map(move |(id, assignments)|
@@ -126,6 +129,7 @@ impl ServiceRoster {
         }
         let assigned = self.cohorts.entry(row.unit).or_default().entry(row.cohort).or_default();
         *assigned.entry(row.target).or_default() += row.members;
+        self.cohort_revision += 1;
         Ok(())
     }
 
@@ -165,6 +169,7 @@ impl ServiceRoster {
         let assignments = cohorts.get_mut(cohort).expect("validated service cohort");
         let assigned = assignments.get_mut(target).expect("validated service assignment");
         *assigned -= members;
+        self.cohort_revision += 1;
         if *assigned == 0 { assignments.remove(target); }
         if assignments.is_empty() { cohorts.remove(cohort); }
         if cohorts.is_empty() { self.cohorts.remove(unit); }

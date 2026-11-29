@@ -40,6 +40,8 @@ pub(crate) struct WorldSnapshot {
     population: NativePopulation,
     markets: Value,
     #[serde(default)]
+    local_markets: Option<BTreeMap<String, crate::formal_macro::LocalMarket>>,
+    #[serde(default)]
     last_arrivals: Vec<Shipment>,
     ledger: Value,
     character: String,
@@ -108,6 +110,7 @@ impl InitialWorld {
             "counters": self.counters,
             "clock": self.clock.snapshot(),
             "population": self.population.snapshot(),
+            "local_markets": self.macro_economy.local,
             "markets": typed_map(self.macro_economy.persistent_fields(self.clock)),
             "last_arrivals": self.macro_economy.last_arrivals(),
             "ledger": self.ledger.snapshot(),
@@ -196,9 +199,6 @@ impl WorldBootstrap {
             return Err(invalid("population and character death dates differ"));
         }
         world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), world.population.totals(), &saved.markets, clock)?;
-        if version.is_some_and(|version| version >= 5) {
-            world.macro_economy.use_opening_supply(&self.market_opening_population);
-        }
         world.macro_economy.restore_arrivals(saved.last_arrivals, clock.snapshot().total_minutes)?;
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
         ledger.ensure_transport_account()?;
@@ -332,7 +332,24 @@ impl WorldBootstrap {
         }
         if migrate_regime { world.settle_will_succession()?; }
         world.validate_will_succession(&deaths)?;
+        world.administrative_market_book = None;
         world.refresh_administrative_markets();
+        if let Some(local) = saved.local_markets {
+            world.macro_economy.restore_local(local)?;
+            world.refresh_administrative_markets();
+        }
+        for row in world.macro_economy.shipments().iter().chain(world.macro_economy.last_arrivals()) {
+            if let Some(c) = &row.carriage {
+                if let Some(ids) = &c.stock_markets {
+                    let places = c.centers.as_ref().ok_or_else(|| invalid("missing stock endpoints"))?;
+                    for ((id,place),unit) in ids.iter().zip(places).zip([&row.origin,&row.destination]) {
+                        let node = world.macro_economy.local.get(id).ok_or_else(|| invalid("unknown stock endpoint"))?;
+                        let station = id.strip_prefix("market:center:").or_else(|| world.transport.network().area_node(unit));
+                        if &node.unit != unit || station != Some(place) { return Err(invalid("incorrect stock endpoint")); }
+                    }
+                }
+            }
+        }
         Ok(world)
     }
 }
