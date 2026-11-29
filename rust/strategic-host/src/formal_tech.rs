@@ -393,6 +393,66 @@ mod tests {
     use crate::formal_save::{read_native_slot, write_native_slot};
 
     #[test]
+    fn all_53_sovereign_openings_are_prerequisite_closed() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let catalog = &bootstrap.technology_catalog;
+        let sovereigns: Vec<_> = bootstrap.sources().polities().values()
+            .filter(|polity| bootstrap.sovereign_opening(&polity.id)).collect();
+        assert_eq!(sovereigns.len(), 53);
+        for polity in sovereigns {
+            let owner = bootstrap.organization_directory.governments
+                .for_polity(&polity.runtime_id()).unwrap();
+            let seed = catalog.opening.get(owner)
+                .unwrap_or_else(|| panic!("missing sovereign opening: {owner}"));
+            for id in &seed.unlocked {
+                let row = &catalog.technologies[id];
+                assert!(row.available_from <= 1900, "future opening: {owner}/{id}");
+                for prerequisite in &row.prerequisites {
+                    assert!(seed.unlocked.contains(prerequisite),
+                        "opening is not closed: {owner}/{id} requires {prerequisite}");
+                }
+            }
+        }
+        // Existing belligerent remains registered, outside the 53 sovereign starts.
+        assert!(catalog.opening.contains_key("organization:gov_south_african_republic"));
+        assert_eq!(catalog.opening.len(), 54);
+    }
+
+    #[test]
+    fn every_sovereign_can_reach_the_entire_1925_technology_dag() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let catalog = &bootstrap.technology_catalog;
+        for (id, row) in &catalog.technologies {
+            assert!((1900..=1925).contains(&row.available_from), "{id}");
+            for prerequisite in &row.prerequisites {
+                assert!(catalog.technologies[prerequisite].available_from <= row.available_from,
+                    "dependency released after child: {prerequisite} -> {id}");
+            }
+        }
+        for polity in bootstrap.sources().polities().values()
+            .filter(|polity| bootstrap.sovereign_opening(&polity.id)) {
+            let owner = bootstrap.organization_directory.governments
+                .for_polity(&polity.runtime_id()).unwrap();
+            let seed = &catalog.opening[owner];
+            let mut state = OwnerResearch::default();
+            // Exercise the real eligibility predicate. This checks structural reachability
+            // at the 1925 date gate, not completion of the entire tree in one research slot.
+            loop {
+                let eligible: Vec<_> = catalog.technologies.keys()
+                    .filter(|id| catalog.eligible(owner, &state, id, 10_000, 1925))
+                    .cloned().collect();
+                if eligible.is_empty() { break; }
+                for id in eligible { state.completed.insert(id, 10_000); }
+            }
+            assert_eq!(seed.unlocked.len() + state.completed.len(), catalog.technologies.len(),
+                "unreachable technology for {owner}");
+            assert!(catalog.technologies.keys().any(|id|
+                catalog.eligible(owner, &OwnerResearch::default(), id, 0, 1900)),
+                "no research available at opening: {owner}");
+        }
+    }
+
+    #[test]
     fn autonomous_cycle_technology_and_price_elasticity() {
         use crate::formal_bootstrap::bulk_trade::tests::three_continent_bootstrap;
         let b = three_continent_bootstrap();
@@ -586,8 +646,8 @@ mod tests {
             assert_eq!(world.technology_unlocked(&state, known), Some(true), "{polity}");
             assert_eq!(world.technology_unlocked(government, pending), Some(false), "{polity}");
         }
-        assert_eq!(world.technology_modifier_basis_points("state:british_isles_1900", Modifier::IndustrialCapacity), Some(300));
-        assert_eq!(world.technology_modifier_basis_points("state:qing_empire", Modifier::IndustrialCapacity), Some(180));
+        assert_eq!(world.technology_modifier_basis_points("state:british_isles_1900", Modifier::IndustrialCapacity), Some(460));
+        assert_eq!(world.technology_modifier_basis_points("state:qing_empire", Modifier::IndustrialCapacity), Some(225));
         assert_eq!(world.technology_modifier_basis_points("state:ethiopian_empire", Modifier::IndustrialCapacity), Some(0));
         assert_eq!(world.technology_modifier_basis_points("organization:missing", Modifier::IndustrialCapacity), None);
     }

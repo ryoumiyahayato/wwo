@@ -1,15 +1,51 @@
 {
   "date": "1900-01-01",
-  "score_basis": "关系分值是开局模拟设定，范围为 -100 到 100。未列关系从 0 起算。条约类别和方向依据各行史料；同盟表示签约关系，具体参战义务取决于原约。",
+  "score_basis": "1900-01-01快照；关系分值是模拟设定而非史料量化，范围-100至100。战争=-100；强同盟通常50至85；一般通商5至35；政治/边疆竞争通常-15至-65。tie表示当日有依据的一项主要关系，不是关系分值的别名：alliance为有效军事同盟；trade_agreement为有效通商、通航或商业过境安排（可能伴随负面政治评价）；rivalry为和平时期竞争；war仅为当日尚在进行的国家间战争；suzerainty按parties[0]为宗主、[1]为受约束方，朝贡/保护的具体限制见source，不等于领土实控。每无序对只存一条，优先保留战争、同盟、宗藩等强约束；不能据此认为同一对不存在其他条约。未列关系由引擎从0起算，表示本表未编码，不是史证中立。覆盖political_units_1900名册的53个independent_state，另保留2个belligerent_state布尔政府；不凭空添加名册外国家。保留中立国通商身份，不以中立保证代替军事同盟。",
   "relations": [
     {
       "parties": [
-        "organization:gov_russian_empire",
-        "organization:gov_empire_of_japan"
+        "organization:gov_argentina_1900",
+        "organization:gov_brazil_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1856年3月7日阿巴友好通商航海条约；1895年边界裁决后不再据旧争议设战争。 https://www.argentina.gob.ar/normativa/nacional/ley-65-199448/texto"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_argentina_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 30,
+      "source": "1853年阿根廷与英国订立河流自由航行条约，促进拉普拉塔流域商业。 https://history.state.gov/historicaldocuments/frus1875v01/d15"
+    },
+    {
+      "parties": [
+        "organization:gov_argentina_1900",
+        "organization:gov_chile_1900"
       ],
       "tie": "rivalry",
-      "score": -45,
-      "source": "1895年三国干涉还辽，1898年俄国租借旅顺、大连。日本亚洲历史资料中心。https://www.jacar.go.jp/english/exhibition/jacarbl-fsjwar-e/about/p004.html"
+      "score": -40,
+      "source": "1899年边界争议仍待英国仲裁；不提前写入1902年五月协定。 https://history.state.gov/historicaldocuments/frus1899/d1"
+    },
+    {
+      "parties": [
+        "organization:gov_country_fra",
+        "organization:gov_argentina_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1853年阿根廷与法国订立河流自由航行条约。 https://history.state.gov/historicaldocuments/frus1875v01/d15"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_argentina_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1853年美阿友好通商航海条约。 https://avalon.law.yale.edu/19th_century/argen02.asp"
     },
     {
       "parties": [
@@ -18,15 +54,6 @@
       ],
       "tie": "alliance",
       "score": 80,
-      "source": "1891年5月6日三国同盟续约。Pribram 编，The Secret Treaties of Austria-Hungary, vol. I, pp. 150–165. https://mek.oszk.hu/07100/07162/pdf/secret01pribuoft.pdf"
-    },
-    {
-      "parties": [
-        "organization:gov_german_empire",
-        "organization:gov_kingdom_of_italy"
-      ],
-      "tie": "alliance",
-      "score": 65,
       "source": "1891年5月6日三国同盟续约。Pribram 编，The Secret Treaties of Austria-Hungary, vol. I, pp. 150–165. https://mek.oszk.hu/07100/07162/pdf/secret01pribuoft.pdf"
     },
     {
@@ -40,12 +67,192 @@
     },
     {
       "parties": [
-        "organization:gov_country_fra",
-        "organization:gov_russian_empire"
+        "organization:gov_austria_hungary",
+        "organization:gov_kingdom_of_romania"
       ],
       "tie": "alliance",
-      "score": 75,
-      "source": "1892年法俄军事协定。https://avalon.law.yale.edu/19th_century/frrumil.asp"
+      "score": 55,
+      "source": "1883年奥罗秘密防御同盟及1896年续约；Pribram, Secret Treaties, vol. I, 第二次罗马尼亚同盟。 https://mek.oszk.hu/07100/07162/pdf/secret01pribuoft.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_austria_hungary",
+        "organization:gov_kingdom_of_serbia"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1892年奥塞通商条约至1906年有效；不提前写入1906年关税战争或1914年战争。 https://www.cambridge.org/core/journals/journal-of-economic-history/article/vanishing-borders-ethnicity-and-trade-costs-at-the-origin-of-the-yugoslav-market/7021468C4D546BDBA285DF52D5281EED"
+    },
+    {
+      "parties": [
+        "organization:gov_austria_hungary",
+        "organization:gov_ottoman_empire"
+      ],
+      "tie": "rivalry",
+      "score": -20,
+      "source": "柏林条约第二十五条授权奥匈占领管理波斯尼亚与黑塞哥维那，保留奥斯曼名义权利；尚非1908年吞并。 https://history.state.gov/historicaldocuments/frus1878/d523"
+    },
+    {
+      "parties": [
+        "organization:gov_principality_of_montenegro",
+        "organization:gov_austria_hungary"
+      ],
+      "tie": "rivalry",
+      "score": -15,
+      "source": "柏林条约第二十九条对黑山海岸、航海和奥匈监督权的限制，构成利益冲突。 https://history.state.gov/historicaldocuments/frus1878/d523"
+    },
+    {
+      "parties": [
+        "organization:gov_austria_hungary",
+        "organization:gov_russian_empire"
+      ],
+      "tie": "rivalry",
+      "score": -15,
+      "source": "巴尔干利益竞争受1897年奥俄维持现状谅解缓和；不是军事同盟。 https://mek.oszk.hu/07100/07162/pdf/secret01pribuoft.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_brazil_1900",
+        "organization:gov_bolivia_1900"
+      ],
+      "tie": "rivalry",
+      "score": -15,
+      "source": "1899年阿克里税关及移民危机，联邦政府尚未按1903年条约取得阿克里；低负分而非两国战争。 https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/TRATADO%20DE%20PETR%C3%93POLIS.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_bolivia_1900",
+        "organization:gov_chile_1900"
+      ],
+      "tie": "rivalry",
+      "score": -45,
+      "source": "1884年停战后玻利维亚失去海岸实控；1904年和平条约尚未签订。现有开局枚举无armistice，以和平竞争近似，不重启战争。 https://www.britannica.com/event/War-of-the-Pacific"
+    },
+    {
+      "parties": [
+        "organization:gov_paraguay_1900",
+        "organization:gov_bolivia_1900"
+      ],
+      "tie": "rivalry",
+      "score": -25,
+      "source": "19世纪后半叶查科边界争议；不提前使用1932年查科战争。 https://www.britannica.com/event/Chaco-War"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_bolivia_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1858年美玻和平友好通商航海条约，1862年生效。 https://avalon.law.yale.edu/19th_century/bolivia01.asp"
+    },
+    {
+      "parties": [
+        "organization:gov_brazil_1900",
+        "organization:gov_country_fra"
+      ],
+      "tie": "rivalry",
+      "score": -20,
+      "source": "阿马帕边界争议1897年约定提交瑞士仲裁；1900年底裁决在开局尚未发生。 https://history.state.gov/historicaldocuments/frus1897/d47"
+    },
+    {
+      "parties": [
+        "organization:gov_brazil_1900",
+        "organization:gov_uruguay_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1851年10月12日巴西—乌拉圭通商航海条约；不把三国同盟战争时的联盟延长为1900年联盟。 https://history.state.gov/historicaldocuments/frus1874/d53"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_congo_free_state"
+      ],
+      "tie": "trade_agreement",
+      "score": 10,
+      "source": "1884年英刚果协定及1885年柏林总议定书的商业准入义务；不表示殖民统治获得道德认可。 https://hansard.parliament.uk/commons/1908-02-26/debates/417ecaa4-9241-4c3a-8196-8cfed9246ab4/CongoFreeState"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_country_fra"
+      ],
+      "tie": "rivalry",
+      "score": -30,
+      "source": "1898年法绍达危机及1899年3月非洲划界后的殖民竞争；尚非1904年协约。 https://www.onwar.com/data/fashoda1898.html"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_el_salvador_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1862年英萨尔瓦多友好通商航海条约。 https://www.treaties.mfat.govt.nz/search/details/t/2429/c_1"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_emirate_of_afghanistan"
+      ],
+      "tie": "suzerainty",
+      "score": -10,
+      "source": "1879年甘达马克条约的对外关系约束及随后对阿卜杜勒·拉赫曼的安排；仅表示外事受限，不表示英国统治其内政。 https://www.nam.ac.uk/explore/second-afghan-war"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_empire_of_japan"
+      ],
+      "tie": "trade_agreement",
+      "score": 35,
+      "source": "1894年英日通商航海条约于1899年生效；1902年英日同盟尚不存在。 https://worldjpn.net/documents/texts/pw/18940716.T1E.html"
+    },
+    {
+      "parties": [
+        "organization:gov_ethiopian_empire",
+        "organization:gov_british_isles_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1897年5月英埃条约规定双边通商及边境安排；不推定军事同盟。 https://tile.loc.gov/storage-services/service/gdc/gdclccn/a2/20/00/98/6/a22000986/a22000986.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_german_empire"
+      ],
+      "tie": "rivalry",
+      "score": -15,
+      "source": "1899年萨摩亚竞争经英德协定局部解决；记为低强度殖民竞争，不推定已结盟。 https://history.state.gov/historicaldocuments/frus1899/d625"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_guatemala_1900"
+      ],
+      "tie": "rivalry",
+      "score": -20,
+      "source": "1859年英属洪都拉斯边界条约及未履行交通补偿义务争议；不是新战争。 https://history.state.gov/historicaldocuments/frus1939v05/d265"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_honduras_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1887年1月21日英洪都拉斯友好通商航海条约，1910年仍延续。 https://treaties.fcdo.gov.uk/data/Library2/pdf/TS0027.1910.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_kingdom_of_bhutan"
+      ],
+      "tie": "trade_agreement",
+      "score": 5,
+      "source": "1865年辛楚拉条约第八条约定自由通商；不提前使用1910年普那卡保护安排。 https://dl.tufts.edu/downloads/f7623q75r?filename=q811kw83k.pdf"
     },
     {
       "parties": [
@@ -58,21 +265,93 @@
     },
     {
       "parties": [
-        "organization:gov_russian_empire",
-        "organization:gov_qing_empire"
+        "organization:gov_british_isles_1900",
+        "organization:gov_kingdom_of_serbia"
       ],
-      "tie": "alliance",
-      "score": 35,
-      "source": "1896年中俄密约，针对日本进攻的防御同盟。日本亚洲历史资料中心。https://www.jacar.go.jp/english/exhibition/nichiro/18960603.htm"
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1879年临时通商安排建立最惠国待遇，后续1880年条约延续；不推定军事同盟。 https://history.state.gov/historicaldocuments/frus1879/d46"
     },
     {
       "parties": [
-        "organization:gov_south_african_republic",
+        "organization:gov_british_isles_1900",
+        "organization:gov_kingdom_of_siam"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1855年4月18日鲍林条约确立通商与领事安排；积极通商分值不代表条约平等或英国保护国。 https://worldjpn.net/documents/texts/docs/18550418.T1E.html"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_mexican_republic"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1888年英墨友好通商航海条约。 https://www.treaties.mfat.govt.nz/search/details/t/3104/3050"
+    },
+    {
+      "parties": [
+        "organization:gov_moroccan_sultanate",
+        "organization:gov_british_isles_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1856年英摩通商条约，维持商业准入；不推定英国保护国。 https://upload.wikimedia.org/wikipedia/commons/9/93/Parliamentary_Papers_-_1857_-_Volume_18.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
         "organization:gov_orange_free_state"
       ],
-      "tie": "alliance",
-      "score": 85,
-      "source": "1899年两布尔共和国议会关于联盟义务和对英战争的决议。https://www.gutenberg.org/ebooks/17136"
+      "tie": "war",
+      "score": -100,
+      "source": "美国国务院史料，Orange Free State，记载1899年两共和国对英作战。https://history.state.gov/countries/orange-free-state"
+    },
+    {
+      "parties": [
+        "organization:gov_persia_qajar",
+        "organization:gov_british_isles_1900"
+      ],
+      "tie": "rivalry",
+      "score": -20,
+      "source": "1890年代烟草特许权危机及英国商业金融特权引发波斯反感；不使用1901年石油特许权。 https://www.iranicaonline.org/articles/concessions/concessions-ii-in-the-qajar-period/"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_principality_of_bulgaria"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1897年7月英保商业协定。 https://api.parliament.uk/historic-hansard/commons/1898/mar/16/treaty-series-no-4-1898"
+    },
+    {
+      "parties": [
+        "organization:gov_qing_empire",
+        "organization:gov_british_isles_1900"
+      ],
+      "tie": "rivalry",
+      "score": -30,
+      "source": "1898年租借与势力范围竞争，1899年美国门户开放照会涉及英国在华特权；未提前设庚子战争。 https://history.state.gov/historicaldocuments/frus1899/papers"
+    },
+    {
+      "parties": [
+        "organization:gov_republic_of_liberia",
+        "organization:gov_british_isles_1900"
+      ],
+      "tie": "rivalry",
+      "score": -15,
+      "source": "1885年边界安排后利比里亚与塞拉利昂方向殖民压力仍存。 https://www.britannica.com/place/Liberia/History"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_russian_empire"
+      ],
+      "tie": "rivalry",
+      "score": -40,
+      "source": "英俄在阿富汗及中亚的战略竞争；不提前使用1907年英俄协约。 https://blogs.loc.gov/maps/2019/07/the-great-game-and-the-boundaries-of-afghanistan/"
     },
     {
       "parties": [
@@ -86,11 +365,560 @@
     {
       "parties": [
         "organization:gov_british_isles_1900",
+        "organization:gov_sultanate_of_muscat_oman"
+      ],
+      "tie": "rivalry",
+      "score": -20,
+      "source": "1899年班达尔吉萨煤站危机，英国以军舰施压要求苏丹遵守1891年不割让领土承诺；不误写为英国宗主权。 https://hansard.parliament.uk/lords/1899-02-24/debates/0b31aac2-7a44-4a9b-a536-73606658b2d4/Muscat"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_sultanate_of_zanzibar"
+      ],
+      "tie": "suzerainty",
+      "score": -10,
+      "source": "1890年英国保护关系及1896年英桑战争后的受限外交地位；名册独立开局资格不等于完整外交自主。 https://history.state.gov/historicaldocuments/frus1890/d292"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_british_isles_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 30,
+      "source": "1815年英美商业公约及1818、1827年延续安排；Bevans, vol.12；非军事同盟。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_uruguay_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1885年11月13日英乌拉圭友好通商航海条约。 https://www.treaties.mfat.govt.nz/search/results/3200"
+    },
+    {
+      "parties": [
+        "organization:gov_peru_1900",
+        "organization:gov_chile_1900"
+      ],
+      "tie": "rivalry",
+      "score": -50,
+      "source": "1883年安孔条约结束战争，塔克纳—阿里卡归属待决；未设开局战争。 https://www.britannica.com/event/Treaty-of-Ancon"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_congo_free_state"
+      ],
+      "tie": "trade_agreement",
+      "score": 10,
+      "source": "1891年美刚果自由邦友好通商航海条约；Bevans, vol.6。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_costa_rica_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1851年美哥斯达黎加友好通商航海条约；Bevans, vol.6。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_empire_of_japan",
+        "organization:gov_country_fra"
+      ],
+      "tie": "rivalry",
+      "score": -15,
+      "source": "1895年法国参与三国干涉还辽，导致日本对法国的地区政策不信任。 https://www.jacar.go.jp/english/exhibition/jacarbl-fsjwar-e/about/p004.html"
+    },
+    {
+      "parties": [
+        "organization:gov_ethiopian_empire",
+        "organization:gov_country_fra"
+      ],
+      "tie": "trade_agreement",
+      "score": 30,
+      "source": "1897年1月29、30日拉加德与拉斯·马康南的吉布提商业出口及免税转运协定；边界条约本身不等于通商条约。Marcus, The Foreign Policy of the Emperor Menelik 1896–1898: a Rejoinder, 注16，所引DDF XIII p.147。 https://www.cambridge.org/core/journals/journal-of-african-history/article/abs/foreign-policy-of-the-emperor-menelik-18961898-a-rejoinder/62D8BBCD219DAA1CBAE6D56DB975BF35"
+    },
+    {
+      "parties": [
+        "organization:gov_country_fra",
+        "organization:gov_german_empire"
+      ],
+      "tie": "rivalry",
+      "score": -65,
+      "source": "1892年法俄军事协定第一至三条以德国攻击和动员为主要防范对象；开局仍为和平。 https://avalon.law.yale.edu/19th_century/frrumil.asp"
+    },
+    {
+      "parties": [
+        "organization:gov_kingdom_of_italy",
+        "organization:gov_country_fra"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1898年法意商业协定结束关税冲突，关系改善；尚非1902年秘密中立安排。 https://www2.assemblee-nationale.fr/sycomore/fiche/2283"
+    },
+    {
+      "parties": [
+        "organization:gov_country_fra",
+        "organization:gov_kingdom_of_siam"
+      ],
+      "tie": "rivalry",
+      "score": -45,
+      "source": "1893年法暹危机与条约割让湄公河左岸，1900年仍有法国占领尖竹汶。 https://www.thesiamsociety.org/wp-content/uploads/1994/03/JSS_082_0k_Meyers_SiamUnderSiege1893to1902.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_country_fra",
+        "organization:gov_mexican_republic"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1886年法墨友好通商航海条约于1888年交换批准。 https://history.state.gov/historicaldocuments/frus1888p2/d75"
+    },
+    {
+      "parties": [
+        "organization:gov_moroccan_sultanate",
+        "organization:gov_country_fra"
+      ],
+      "tie": "rivalry",
+      "score": -25,
+      "source": "法属阿尔及利亚方向边疆与商业竞争；不提前使用1905年摩洛哥危机。 https://www.gutenberg.org/cache/epub/78609/pg78609-images.html"
+    },
+    {
+      "parties": [
+        "organization:gov_qing_empire",
+        "organization:gov_country_fra"
+      ],
+      "tie": "rivalry",
+      "score": -30,
+      "source": "1898年租借与势力范围竞争，1899年上海法租界扩张争议；未提前设庚子战争。 https://history.state.gov/historicaldocuments/frus1899/papers"
+    },
+    {
+      "parties": [
+        "organization:gov_republic_of_liberia",
+        "organization:gov_country_fra"
+      ],
+      "tie": "rivalry",
+      "score": -25,
+      "source": "1892年法利边界协定下的领土压力；不提前使用1907年进一步划界。 https://www.britannica.com/place/Liberia/History"
+    },
+    {
+      "parties": [
+        "organization:gov_country_fra",
+        "organization:gov_russian_empire"
+      ],
+      "tie": "alliance",
+      "score": 75,
+      "source": "1892年法俄军事协定。https://avalon.law.yale.edu/19th_century/frrumil.asp"
+    },
+    {
+      "parties": [
+        "organization:gov_country_fra",
+        "organization:gov_swiss_confederation"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1895年结束关税冲突并恢复商业安排；后续1906年协定不是开局依据。 https://www.worldcourts.com/pcij/eng/decisions/1932.06.07_savoy_gex.htm"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_dominican_republic_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 10,
+      "source": "1867年美多友好通商航海条约；Bevans, vol.7, p.162；不提前使用1905年海关接管。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_peru_1900",
+        "organization:gov_ecuador_1900"
+      ],
+      "tie": "rivalry",
+      "score": -35,
+      "source": "19世纪末亚马孙流域边界争议仍未解决；不提前写入1941年战争。 https://history.state.gov/historicaldocuments/frus1895p1/d248"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_emirate_of_afghanistan"
+      ],
+      "tie": "rivalry",
+      "score": -30,
+      "source": "1885年潘杰德事件和其后边界调整留下中亚边疆竞争；不设开局战争。 https://blogs.loc.gov/maps/2019/07/the-great-game-and-the-boundaries-of-afghanistan/"
+    },
+    {
+      "parties": [
+        "organization:gov_empire_of_japan",
+        "organization:gov_german_empire"
+      ],
+      "tie": "rivalry",
+      "score": -20,
+      "source": "1895年德国参与三国干涉还辽，导致日本对德国的地区政策不信任。 https://www.jacar.go.jp/english/exhibition/jacarbl-fsjwar-e/about/p004.html"
+    },
+    {
+      "parties": [
+        "organization:gov_empire_of_japan",
+        "organization:gov_kingdom_of_siam"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1898年2月25日日暹友好通商航海条约。 https://worldjpn.net/documents/texts/docs/18980225.T1E.html"
+    },
+    {
+      "parties": [
+        "organization:gov_empire_of_japan",
+        "organization:gov_korean_empire"
+      ],
+      "tie": "rivalry",
+      "score": -35,
+      "source": "1895年王后遇害、1896年国王俄馆播迁后，朝鲜防范日本干预；尚非1905年保护国。 https://contents.history.go.kr/resources/common/pdf/A%20History%20of%20Korea_The%20Understanding%20Korea%20Series.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_empire_of_japan",
+        "organization:gov_mexican_republic"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1888年日墨修好通商航海条约，平等条约关系。 https://www.mofa.go.jp/region/latin/mexico/data.html"
+    },
+    {
+      "parties": [
+        "organization:gov_qing_empire",
+        "organization:gov_empire_of_japan"
+      ],
+      "tie": "rivalry",
+      "score": -45,
+      "source": "1895年甲午战争和马关条约后的赔款、割地与通商压力；开局战争已经结束。 https://worldjpn.net/documents/texts/pw/18950417.T1E.html"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_empire_of_japan"
+      ],
+      "tie": "rivalry",
+      "score": -45,
+      "source": "1895年三国干涉还辽，1898年俄国租借旅顺、大连。日本亚洲历史资料中心。https://www.jacar.go.jp/english/exhibition/jacarbl-fsjwar-e/about/p004.html"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_empire_of_japan"
+      ],
+      "tie": "trade_agreement",
+      "score": 30,
+      "source": "1894年日美通商航海条约，1899年7月17日生效。https://history.state.gov/historicaldocuments/frus1899/message-of-the-president"
+    },
+    {
+      "parties": [
+        "organization:gov_ethiopian_empire",
+        "organization:gov_kingdom_of_italy"
+      ],
+      "tie": "rivalry",
+      "score": -35,
+      "source": "1896年阿杜瓦战后亚的斯亚贝巴条约承认埃塞俄比亚独立；乌西阿利保护条款失效，开局已和平。 https://www.britannica.com/event/Battle-of-Adwa"
+    },
+    {
+      "parties": [
+        "organization:gov_german_empire",
+        "organization:gov_grand_duchy_of_luxembourg"
+      ],
+      "tie": "trade_agreement",
+      "score": 35,
+      "source": "1842年加入德意志关税同盟，至1918年底仍在；卢森堡中立，不是德国军事盟国。 https://history.state.gov/historicaldocuments/frus1919Parisv13/ch12subch2"
+    },
+    {
+      "parties": [
+        "organization:gov_german_empire",
+        "organization:gov_kingdom_of_belgium"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1891年12月6日德比通商关税条约；比利时中立，不推定军事同盟。 https://history.state.gov/historicaldocuments/frus1906p1/d542"
+    },
+    {
+      "parties": [
+        "organization:gov_german_empire",
+        "organization:gov_kingdom_of_denmark"
+      ],
+      "tie": "rivalry",
+      "score": -20,
+      "source": "1864年战争后的石勒苏益格问题；以低强度未解决民族与边疆摩擦表示，不设战争。 https://www.dhm.de/lemo/kapitel/reaktionszeit/deutscherbund/schleswigholstein"
+    },
+    {
+      "parties": [
+        "organization:gov_german_empire",
+        "organization:gov_kingdom_of_italy"
+      ],
+      "tie": "alliance",
+      "score": 65,
+      "source": "1891年5月6日三国同盟续约。Pribram 编，The Secret Treaties of Austria-Hungary, vol. I, pp. 150–165. https://mek.oszk.hu/07100/07162/pdf/secret01pribuoft.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_german_empire",
+        "organization:gov_kingdom_of_romania"
+      ],
+      "tie": "alliance",
+      "score": 55,
+      "source": "德国加入奥罗秘密防御同盟，1896年续约继续有效；同书第二次罗马尼亚同盟。 https://mek.oszk.hu/07100/07162/pdf/secret01pribuoft.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_german_empire",
+        "organization:gov_ottoman_empire"
+      ],
+      "tie": "trade_agreement",
+      "score": 35,
+      "source": "1890年8月26日德奥斯曼友好通商航海条约，1891年公布；不提前设为1914年军事同盟。Reichsgesetzblatt 1891 Nr.17, pp.117–260。 https://pbc.gda.pl/Content/76552/Nr_17.pdf?handler=pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_qing_empire",
+        "organization:gov_german_empire"
+      ],
+      "tie": "rivalry",
+      "score": -40,
+      "source": "胶州湾租借与1899年山东教案、德国干预形成强烈摩擦；未提前设庚子战争。 https://history.state.gov/historicaldocuments/frus1899/papers"
+    },
+    {
+      "parties": [
+        "organization:gov_german_empire",
+        "organization:gov_russian_empire"
+      ],
+      "tie": "rivalry",
+      "score": -25,
+      "source": "1892年法俄军事协定防范德国及其盟国；不能将1890年已失效的再保险条约当开局同盟。 https://avalon.law.yale.edu/19th_century/frrumil.asp"
+    },
+    {
+      "parties": [
+        "organization:gov_german_empire",
+        "organization:gov_swiss_confederation"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1891年12月10日德瑞通商关税条约；中立国通商，不推定军事同盟。 https://history.state.gov/historicaldocuments/frus1906p1/d542"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_haiti_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 5,
+      "source": "1864年美海友好通商航海条约；Bevans, vol.8, p.614；通商不表示保护国。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_kingdom_of_belgium"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1858年通商航海条约；Heyking, Russian Consular Guide, p.50；只采用1900年前已缔结条约，不提前使用1906年续约。 https://runeberg.org/consular/0070.html"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_kingdom_of_denmark"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1895年俄丹通商协定；同书p.51。 https://runeberg.org/consular/0071.html"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_kingdom_of_denmark"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1826年美丹通商航海公约；Bevans, vol.7。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_kingdom_of_greece",
+        "organization:gov_ottoman_empire"
+      ],
+      "tie": "rivalry",
+      "score": -55,
+      "source": "1897年希土战争后的和平与赔款安排，克里特争端仍在；不将已结束的战争设为war。 https://history.state.gov/historicaldocuments/frus1897/message-of-the-president"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_kingdom_of_greece"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1850年通商航海条约；Heyking, Russian Consular Guide, p.50；只采用1900年前已缔结条约，不提前使用1906年续约。 https://runeberg.org/consular/0070.html"
+    },
+    {
+      "parties": [
+        "organization:gov_kingdom_of_italy",
+        "organization:gov_kingdom_of_romania"
+      ],
+      "tie": "alliance",
+      "score": 45,
+      "source": "意大利1888年加入罗马尼亚同盟，1896年续约继续有效；同书第二次罗马尼亚同盟。 https://mek.oszk.hu/07100/07162/pdf/secret01pribuoft.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_qing_empire",
+        "organization:gov_kingdom_of_nepal"
+      ],
+      "tie": "suzerainty",
+      "score": 10,
+      "source": "1792年后尼泊尔向清廷周期遣使纳贡；此处仅编码名义朝贡关系，不表示中国对尼泊尔内政或领土的实际统治。 https://countrystudies.us/nepal/69.htm"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_kingdom_of_netherlands"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1846年通商航海条约；Heyking, Russian Consular Guide, p.50；只采用1900年前已缔结条约，不提前使用1906年续约。 https://runeberg.org/consular/0070.html"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_kingdom_of_netherlands"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1839年美荷通商航海条约；Bevans, vol.10。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_kingdom_of_romania",
+        "organization:gov_russian_empire"
+      ],
+      "tie": "rivalry",
+      "score": -25,
+      "source": "柏林条约第四十五条使罗马尼亚交还南比萨拉比亚，形成持续边疆不信任。 https://history.state.gov/historicaldocuments/frus1878/d523"
+    },
+    {
+      "parties": [
+        "organization:gov_kingdom_of_serbia",
+        "organization:gov_ottoman_empire"
+      ],
+      "tie": "trade_agreement",
+      "score": -10,
+      "source": "1888年通商条约于1898年续订，1899年另有最惠国安排；政治竞争以轻微负分表达，不使用1900年2月新约。 https://makale.isam.org.tr/server/api/core/bitstreams/6134b27c-9f21-43a2-a32c-2bb164d9f455/content"
+    },
+    {
+      "parties": [
+        "organization:gov_kingdom_of_serbia",
+        "organization:gov_principality_of_bulgaria"
+      ],
+      "tie": "rivalry",
+      "score": -15,
+      "source": "1885年塞保战争虽已结束，巴尔干地区利益竞争延续；非1900年战争。 https://www.britannica.com/event/Serbo-Bulgarian-War"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_kingdom_of_serbia"
+      ],
+      "tie": "trade_agreement",
+      "score": 5,
+      "source": "1893年俄塞通商条约；同书p.51；通商框架不等于奥布雷诺维奇王朝与俄国结盟。 https://runeberg.org/consular/0071.html"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_kingdom_of_siam"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1856年美暹友好通商航海条约；Bevans, vol.11。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_moroccan_sultanate",
+        "organization:gov_kingdom_of_spain"
+      ],
+      "tie": "rivalry",
+      "score": -25,
+      "source": "1893年梅利利亚冲突及1894年赔款安排后的边疆摩擦；开局和平。 https://www.dur.ac.uk/media/durham-university/research-/research-centres/ibru-centre-for-borders-research/maps-and-databases/publications-database/Boundary--Territory-Briefings-%28Vol.-1-no.-2%29.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_kingdom_of_spain"
+      ],
+      "tie": "rivalry",
+      "score": -30,
+      "source": "1898年战争已由巴黎和约结束，1899年恢复邦交；保留战后不信任，不能设为war。 https://history.state.gov/historicaldocuments/frus1899/message-of-the-president"
+    },
+    {
+      "parties": [
+        "organization:gov_qing_empire",
+        "organization:gov_korean_empire"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1899年平等通商条约已于12月交换；清韩恢复邦交，不恢复1895年前的宗藩关系。 https://history.state.gov/historicaldocuments/frus1899/d504"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_korean_empire"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1884年俄韩通商条约；同书p.51；与日本竞争不等于俄罗斯拥有朝鲜宗主权。 https://runeberg.org/consular/0071.html"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_korean_empire"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1882年美韩友好通商航海条约；Bevans, vol.9, p.470。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_mexican_republic"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1853年盖兹登条约第八条的地峡商业过境权；以既有通航/过境安排编码，不虚构未生效的1883年互惠条约。 https://avalon.law.yale.edu/19th_century/mx1853.asp"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_moroccan_sultanate"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1836年美摩和平友好条约的通商航海条款；Bevans, vol.9, p.1286。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_nicaragua_1900"
+      ],
+      "tie": "rivalry",
+      "score": -20,
+      "source": "1899年布卢菲尔兹重征关税争议及美国军舰保护商业利益；不套用后来军事占领。 https://history.state.gov/historicaldocuments/frus1899/papers"
+    },
+    {
+      "parties": [
+        "organization:gov_south_african_republic",
         "organization:gov_orange_free_state"
       ],
-      "tie": "war",
-      "score": -100,
-      "source": "美国国务院史料，Orange Free State，记载1899年两共和国对英作战。https://history.state.gov/countries/orange-free-state"
+      "tie": "alliance",
+      "score": 85,
+      "source": "1899年两布尔共和国议会关于联盟义务和对英战争的决议。https://www.gutenberg.org/ebooks/17136"
     },
     {
       "parties": [
@@ -103,12 +931,156 @@
     },
     {
       "parties": [
+        "organization:gov_principality_of_montenegro",
+        "organization:gov_ottoman_empire"
+      ],
+      "tie": "rivalry",
+      "score": -35,
+      "source": "柏林条约承认黑山独立并重划边界；边疆矛盾延续，未设定开局战争。 https://history.state.gov/historicaldocuments/frus1878/d523"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_ottoman_empire"
+      ],
+      "tie": "rivalry",
+      "score": -35,
+      "source": "1878年柏林条约重新安排俄土战争后的领土和巴尔干地位；开局和平但地区利益相冲。 https://history.state.gov/historicaldocuments/frus1878/d523"
+    },
+    {
+      "parties": [
         "organization:gov_united_states_1900",
-        "organization:gov_empire_of_japan"
+        "organization:gov_paraguay_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1859年美巴拉圭友好通商航海条约。 https://www.govinfo.gov/content/pkg/STATUTE-12/pdf/STATUTE-12-Pg1091.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_persia_qajar",
+        "organization:gov_russian_empire"
+      ],
+      "tie": "rivalry",
+      "score": -25,
+      "source": "19世纪末俄国在波斯的金融、交通与商业特权压力；不使用1900年以后贷款或1907年势力范围协定。 https://www.iranicaonline.org/articles/concessions/concessions-ii-in-the-qajar-period/"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_persia_qajar"
+      ],
+      "tie": "trade_agreement",
+      "score": 10,
+      "source": "1856年美波友好通商条约；Bevans, vol.8, p.1254。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_peru_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1887年美秘友好通商航海条约；Bevans, vol.10。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_principality_of_bulgaria"
       ],
       "tie": "trade_agreement",
       "score": 30,
-      "source": "1894年日美通商航海条约，1899年7月17日生效。https://history.state.gov/historicaldocuments/frus1899/message-of-the-president"
+      "source": "1897年7月俄保通商协定；同书p.51；不用1902年的军事协定。 https://runeberg.org/consular/0071.html"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_qing_empire"
+      ],
+      "tie": "alliance",
+      "score": 35,
+      "source": "1896年中俄密约，针对日本进攻的防御同盟。日本亚洲历史资料中心。https://www.jacar.go.jp/english/exhibition/nichiro/18960603.htm"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_qing_empire"
+      ],
+      "tie": "trade_agreement",
+      "score": 5,
+      "source": "1858年美清天津条约的通商框架；Bevans, vol.6；低正分不否认排华与条约不平等。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_republic_of_colombia_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 15,
+      "source": "1846年美新格拉纳达通商航海条约；Bevans, vol.6；巴拿马仍为哥伦比亚部分。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_republic_of_liberia"
+      ],
+      "tie": "trade_agreement",
+      "score": 30,
+      "source": "1862年美利比里亚通商航海条约；Bevans, vol.9；不表示美国宗主权。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_sweden_norway_union"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1838年通商航海条约；Heyking, Russian Consular Guide, p.50；只采用1900年前已缔结条约，不提前使用1906年续约。 https://runeberg.org/consular/0070.html"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_swiss_confederation"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1872年俄瑞通商条约；Heyking, Russian Consular Guide, p.51。 https://runeberg.org/consular/0071.html"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_united_states_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1832年通商航海条约；Heyking, Russian Consular Guide, p.50；只采用1900年前已缔结条约，不提前使用1906年续约。 https://runeberg.org/consular/0070.html"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_sultanate_of_muscat_oman"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1833年美马斯喀特通商航海条约；Bevans, vol.9, p.1291。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_sweden_norway_union"
+      ],
+      "tie": "trade_agreement",
+      "score": 20,
+      "source": "1827年美瑞典—挪威通商航海条约；Bevans, vol.11。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_venezuela_1900"
+      ],
+      "tie": "trade_agreement",
+      "score": 25,
+      "source": "1860年美委友好通商航海条约；Bevans, vol.12, p.1068；门罗主义非军事同盟。 https://tile.loc.gov/storage-services/service/ll/lltreaties/lltreaties-ustbv013/lltreaties-ustbv013.pdf"
     }
   ]
 }

@@ -54,8 +54,16 @@ fn three_continents_conclude_alliances_and_directional_embargoes() {
             seed(&mut w, a, b, SetRelation { score });
         }
         assert!(!borders[PAIRS[0].0].contains(PAIRS[2].0));
-        let days = PAIRS.map(|(a, _)| due(&w, a)).into();
-        reviews(&mut w, days);
+        let days: BTreeSet<_> = PAIRS.map(|(a, _)| due(&w, a)).into();
+        reviews(&mut w, days.clone());
+        if expected == Embargo {
+            // The historical opening now gives Germany a stronger French rivalry
+            // (-65) than this Dutch fixture (-60). Production AI chooses one action
+            // per review: verify that priority, then let it address the Dutch pair.
+            assert!(has(&w, PAIRS[0].0, "organization:gov_country_fra", Embargo));
+            assert!(!has(&w, PAIRS[0].0, PAIRS[0].1, Embargo));
+            reviews(&mut w, days.iter().map(|day| day + REVIEW_DAYS).collect());
+        }
         for (a, b) in PAIRS {
             assert!(has(&w, a, b, expected), "{a} / {b} / {expected:?}");
             assert!(w.diplomatic_events().iter().any(|e| e.order.id.starts_with("ai_diplomacy_")

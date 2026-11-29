@@ -1,0 +1,314 @@
+{
+  "date": "1900-01-01",
+  "relations": 120,
+  "legal_ties": [
+    "alliance",
+    "rivalry",
+    "suzerainty",
+    "trade_agreement",
+    "war"
+  ],
+  "independent_states": 53,
+  "covered_independent_states": 53,
+  "coverage_percent": 100,
+  "belligerent_states": 2,
+  "covered_governments": 55,
+  "isolated_governments": [],
+  "duplicate_unordered_pairs": 0,
+  "self_loops": 0,
+  "invalid_ids": 0,
+  "ties": {
+    "alliance": 10,
+    "rivalry": 42,
+    "suzerainty": 4,
+    "trade_agreement": 62,
+    "war": 2
+  },
+  "score_range": [
+    -100,
+    85
+  ],
+  "minimum_independent_degree": 1,
+  "connected_component_sizes": [
+    55
+  ],
+  "degree_definition": "Distinct incident pairs, including ties to the two belligerent governments.",
+  "governments": {
+    "organization:gov_argentina_1900": {
+      "name": "阿根廷共和国",
+      "relationship": "independent_state",
+      "degree": 5
+    },
+    "organization:gov_austria_hungary": {
+      "name": "奥匈帝国",
+      "relationship": "independent_state",
+      "degree": 7
+    },
+    "organization:gov_bolivia_1900": {
+      "name": "玻利维亚共和国",
+      "relationship": "independent_state",
+      "degree": 4
+    },
+    "organization:gov_brazil_1900": {
+      "name": "巴西合众国",
+      "relationship": "independent_state",
+      "degree": 4
+    },
+    "organization:gov_british_isles_1900": {
+      "name": "大不列颠及爱尔兰联合王国",
+      "relationship": "independent_state",
+      "degree": 27
+    },
+    "organization:gov_chile_1900": {
+      "name": "智利共和国",
+      "relationship": "independent_state",
+      "degree": 3
+    },
+    "organization:gov_congo_free_state": {
+      "name": "刚果自由邦",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_costa_rica_1900": {
+      "name": "哥斯达黎加共和国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_country_fra": {
+      "name": "法兰西第三共和国",
+      "relationship": "independent_state",
+      "degree": 14
+    },
+    "organization:gov_dominican_republic_1900": {
+      "name": "多米尼加共和国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_ecuador_1900": {
+      "name": "厄瓜多尔共和国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_el_salvador_1900": {
+      "name": "萨尔瓦多共和国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_emirate_of_afghanistan": {
+      "name": "阿富汗酋长国",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_empire_of_japan": {
+      "name": "大日本帝国",
+      "relationship": "independent_state",
+      "degree": 9
+    },
+    "organization:gov_ethiopian_empire": {
+      "name": "埃塞俄比亚帝国",
+      "relationship": "independent_state",
+      "degree": 3
+    },
+    "organization:gov_german_empire": {
+      "name": "德意志帝国",
+      "relationship": "independent_state",
+      "degree": 13
+    },
+    "organization:gov_grand_duchy_of_luxembourg": {
+      "name": "卢森堡大公国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_guatemala_1900": {
+      "name": "危地马拉共和国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_haiti_1900": {
+      "name": "海地共和国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_honduras_1900": {
+      "name": "洪都拉斯共和国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_kingdom_of_belgium": {
+      "name": "比利时王国",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_kingdom_of_bhutan": {
+      "name": "不丹王国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_kingdom_of_denmark": {
+      "name": "丹麦王国",
+      "relationship": "independent_state",
+      "degree": 3
+    },
+    "organization:gov_kingdom_of_greece": {
+      "name": "希腊王国",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_kingdom_of_italy": {
+      "name": "意大利王国",
+      "relationship": "independent_state",
+      "degree": 5
+    },
+    "organization:gov_kingdom_of_nepal": {
+      "name": "尼泊尔王国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_kingdom_of_netherlands": {
+      "name": "尼德兰王国",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_kingdom_of_portugal": {
+      "name": "葡萄牙王国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_kingdom_of_romania": {
+      "name": "罗马尼亚王国",
+      "relationship": "independent_state",
+      "degree": 4
+    },
+    "organization:gov_kingdom_of_serbia": {
+      "name": "塞尔维亚王国",
+      "relationship": "independent_state",
+      "degree": 5
+    },
+    "organization:gov_kingdom_of_siam": {
+      "name": "暹罗王国",
+      "relationship": "independent_state",
+      "degree": 4
+    },
+    "organization:gov_kingdom_of_spain": {
+      "name": "西班牙王国",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_korean_empire": {
+      "name": "大韩帝国",
+      "relationship": "independent_state",
+      "degree": 4
+    },
+    "organization:gov_mexican_republic": {
+      "name": "墨西哥合众国",
+      "relationship": "independent_state",
+      "degree": 4
+    },
+    "organization:gov_moroccan_sultanate": {
+      "name": "摩洛哥苏丹国",
+      "relationship": "independent_state",
+      "degree": 4
+    },
+    "organization:gov_nicaragua_1900": {
+      "name": "尼加拉瓜共和国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_orange_free_state": {
+      "name": "奥兰治自由邦",
+      "relationship": "belligerent_state",
+      "degree": 2
+    },
+    "organization:gov_ottoman_empire": {
+      "name": "奥斯曼帝国",
+      "relationship": "independent_state",
+      "degree": 7
+    },
+    "organization:gov_paraguay_1900": {
+      "name": "巴拉圭共和国",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_persia_qajar": {
+      "name": "卡扎尔波斯",
+      "relationship": "independent_state",
+      "degree": 3
+    },
+    "organization:gov_peru_1900": {
+      "name": "秘鲁共和国",
+      "relationship": "independent_state",
+      "degree": 3
+    },
+    "organization:gov_principality_of_bulgaria": {
+      "name": "保加利亚公国",
+      "relationship": "independent_state",
+      "degree": 4
+    },
+    "organization:gov_principality_of_montenegro": {
+      "name": "黑山公国",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_qing_empire": {
+      "name": "大清帝国",
+      "relationship": "independent_state",
+      "degree": 8
+    },
+    "organization:gov_republic_of_colombia_1900": {
+      "name": "哥伦比亚共和国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_republic_of_liberia": {
+      "name": "利比里亚共和国",
+      "relationship": "independent_state",
+      "degree": 3
+    },
+    "organization:gov_russian_empire": {
+      "name": "俄罗斯帝国",
+      "relationship": "independent_state",
+      "degree": 20
+    },
+    "organization:gov_south_african_republic": {
+      "name": "南非共和国",
+      "relationship": "belligerent_state",
+      "degree": 2
+    },
+    "organization:gov_sultanate_of_muscat_oman": {
+      "name": "马斯喀特和阿曼苏丹国",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_sultanate_of_zanzibar": {
+      "name": "桑给巴尔苏丹国",
+      "relationship": "independent_state",
+      "degree": 1
+    },
+    "organization:gov_sweden_norway_union": {
+      "name": "瑞典—挪威联合王国",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_swiss_confederation": {
+      "name": "瑞士联邦",
+      "relationship": "independent_state",
+      "degree": 3
+    },
+    "organization:gov_united_states_1900": {
+      "name": "美利坚合众国",
+      "relationship": "independent_state",
+      "degree": 26
+    },
+    "organization:gov_uruguay_1900": {
+      "name": "乌拉圭东岸共和国",
+      "relationship": "independent_state",
+      "degree": 2
+    },
+    "organization:gov_venezuela_1900": {
+      "name": "委内瑞拉合众国",
+      "relationship": "independent_state",
+      "degree": 1
+    }
+  },
+  "rust_literal_ids_checked": 24
+}
