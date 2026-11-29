@@ -492,6 +492,8 @@ impl InitialWorld {
             && (self.army_contact_between(&order.issuer, &order.counterparty)
                 || self.land_battle_record().and_then(|b| b.active_parties()).is_some_and(|(a, b, ..)|
                     sorted(a, b) == sorted(&order.issuer, &order.counterparty)));
+        let demobilize = matches!(order.decision, DiplomaticAction::MakePeace { .. } | DiplomaticAction::MakePeaceWithReparations { .. });
+        let parties = [order.issuer.clone(), order.counterparty.clone()];
         self.finance.record_peace(&order, minute);
         let trade_changed = matches!(order.decision,
             DiplomaticAction::Conclude { treaty: TreatyKind::Embargo | TreatyKind::Blockade, .. }
@@ -502,6 +504,7 @@ impl InitialWorld {
             self.refresh_administrative_markets();
         }
         if disengage { self.finish_land_battle(); }
+        if demobilize { self.demobilize_after_peace(&parties)?; }
         Ok(())
     }
 

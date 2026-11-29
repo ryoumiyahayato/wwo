@@ -324,6 +324,12 @@ impl InitialWorld {
                 // members while shots are still in flight.
                 for (side, team) in modifiers.iter_mut().zip([LandTeam::Friendly, LandTeam::Opposing]) {
                     side.readiness = self.battle_army(team).map_or(BASIS_POINTS, |army| army.combat_readiness_bp());
+                    if let Some(army) = self.battle_army(team) {
+                        let formation = army.formation_modifiers();
+                        side.cavalry = formation.cavalry; side.artillery = formation.artillery;
+                        side.armor = formation.armor; side.rail = formation.rail;
+                        side.mobility_readiness = formation.mobility_readiness;
+                    }
                 }
                 controls = self.apply_land_step(terrain, controls, modifiers);
                 self.apply_army_losses()?;
@@ -353,7 +359,7 @@ impl InitialWorld {
                 communications: bonus(Modifier::MilitaryCommunications),
                 observation: bonus(Modifier::MilitaryObservation),
                 protection: bonus(Modifier::MilitaryProtection),
-                ..LandCombatModifiers::default()
+                ..army.map_or_else(LandCombatModifiers::default, |a| a.formation_modifiers())
             }
         })
     }

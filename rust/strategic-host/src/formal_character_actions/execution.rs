@@ -260,7 +260,7 @@ impl InitialWorld {
             self.character_actions.publications.get_mut(&id).unwrap().closed = true;
             return Ok(());
         }
-        let before = self.district_ideology_bps(p.district)?;
+        let before = self.district_civic_ideology_bps(p.district)?;
         let mut issue = PublicationIssue { minute: now, paper_milli: 0, paid: 0, exposure: 0, shift_bps: 0,
             reason: String::new(), before, after: before };
         let result = self.print_character_issue(&p, &mut issue);

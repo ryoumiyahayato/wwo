@@ -45,17 +45,47 @@ pub(crate) struct LandCombatModifiers {
     pub observation: u64,
     pub protection: u64,
     pub readiness: u64,
+    pub cavalry: u64,
+    pub artillery: u64,
+    pub armor: u64,
+    pub rail: bool,
+    pub mobility_readiness: u64,
 }
 
 impl Default for LandCombatModifiers {
     fn default() -> Self {
-        Self { communications: 0, observation: 0, protection: 0, readiness: BASIS_POINTS }
+        Self { communications: 0, observation: 0, protection: 0, readiness: BASIS_POINTS, cavalry: 0, artillery: 0, armor: 0, rail: false, mobility_readiness: BASIS_POINTS }
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub enum FormationTerrain { Open, Rough, Urban }
 impl LandCombatModifiers {
+    pub(crate) fn mobility_bp(self, terrain: FormationTerrain) -> u64 {
+        let heavy = if self.rail { 0 } else { self.artillery * 3 / 10 };
+        let base = 10_000 + self.cavalry / 2 - heavy - self.armor / 5;
+        let terrain_rate = match terrain {
+            FormationTerrain::Open => base,
+            FormationTerrain::Rough => base * (9000 - (self.cavalry + self.artillery) / 4 - self.armor * 4 / 10) / 10_000,
+            FormationTerrain::Urban => base * (10_000 - self.cavalry / 2 - self.armor / 3) / 10_000,
+        };
+        terrain_rate * self.mobility_readiness / 10_000
+    }
+    pub(crate) fn firepower_bp(self, terrain: FormationTerrain) -> u64 {
+        let artillery = self.artillery * if self.rail { 3 } else { 2 };
+        match terrain {
+            FormationTerrain::Open => 10_000 + artillery + self.armor * 3,
+            FormationTerrain::Rough => 9000 + artillery / 2 + self.armor / 2 - self.cavalry / 4,
+            FormationTerrain::Urban => 10_000 + artillery * 2 + self.armor - self.cavalry / 2,
+        }
+    }
+    fn on_terrain(mut self, terrain: FormationTerrain) -> Self {
+        self.readiness = self.readiness * self.firepower_bp(terrain) / 10_000;
+        self
+    }
+
     fn observation_factor(self) -> f32 {
-        1.0 + self.observation as f32 / BASIS_POINTS as f32
+        1.0 + (self.observation + self.cavalry / 3) as f32 / BASIS_POINTS as f32
     }
 
     fn command_factor(self) -> f32 {
@@ -66,8 +96,8 @@ impl LandCombatModifiers {
     fn hit_damage(self, defender: Self, previous_hits: u8) -> u8 {
         let basis = u128::from(BASIS_POINTS);
         let numerator = u128::from(HIT_DAMAGE) * (basis + u128::from(self.observation))
-            * u128::from(self.readiness);
-        let denominator = basis * (basis + u128::from(defender.protection));
+            * u128::from(self.readiness) * (basis + u128::from(self.artillery * defender.cavalry / 10_000));
+        let denominator = basis * (basis + u128::from(defender.protection + defender.armor / 2)) * basis;
         // Spread fractional HP over successive confirmed hits. The shooter's hit
         // count already survives saves, including a save while a shot is in flight.
         let cumulative = |hits| (hits * numerator + denominator / 2) / denominator;
@@ -328,7 +358,7 @@ impl LandBattle {
                     && in_region(unit.position)
                     && unit.heading.is_finite()
                     && unit.turret_heading.is_finite()
-                    && (-REVERSE_SPEED..=FORWARD_SPEED).contains(&unit.speed)
+                    && (-REVERSE_SPEED * 1.5..=FORWARD_SPEED * 1.5).contains(&unit.speed)
                     && unit.health <= HEALTH
                     && unit.ammo <= AMMO
                     && unit.hits <= AMMO - unit.ammo
@@ -501,7 +531,7 @@ impl LandBattle {
         } else {
             FORWARD_SPEED
         };
-        let target_speed = order.throttle * maximum;
+        let target_speed = order.throttle * maximum * modifiers.mobility_bp(formation_terrain(terrain, unit.position)) as f32 / 10_000.;
         let speed = approach(unit.speed, target_speed, 7.0 * STEP);
         let next = position + direction(heading) * speed * STEP;
         let ground_clear = terrain.is_passable(f64::from(next.x), f64::from(next.y))
@@ -605,6 +635,7 @@ impl LandBattle {
                 if units[index].team != shot.team {
                     let shooter = shot.source.0 as usize - 1;
                     let damage = modifiers[shot.team.index()]
+                        .on_terrain(formation_terrain(terrain, units[shooter].position))
                         .hit_damage(modifiers[units[index].team.index()], units[shooter].hits);
                     let target = &mut units[index];
                     target.health = target.health.saturating_sub(damage);
@@ -625,6 +656,20 @@ impl LandBattle {
             obstruction > 1.0 && shot.remaining > 0.0
         });
     }
+}
+
+fn formation_terrain(terrain: &BattlefieldTerrain, [x,z]: [f32;2]) -> FormationTerrain {
+    use crate::battlefield_terrain::{BuildingState, GameGround};
+    if terrain.parcel_at(f64::from(x),f64::from(z)).is_some_and(|p|
+        p.ground == GameGround::Street || matches!(p.building, BuildingState::Standing | BuildingState::Damaged)) {
+        return FormationTerrain::Urban;
+    }
+    let height = |a,b| terrain.sample(a,b).map(|s| s.height_m);
+    if let Some(h) = height(f64::from(x),f64::from(z)) {
+        if [(100.,0.),(-100.,0.),(0.,100.),(0.,-100.)].into_iter().any(|(dx,dz)|
+            height(f64::from(x)+dx,f64::from(z)+dz).is_some_and(|n| (n-h).abs()>15.)) { return FormationTerrain::Rough; }
+    }
+    FormationTerrain::Open
 }
 
 fn formation_team(index: usize) -> LandTeam {

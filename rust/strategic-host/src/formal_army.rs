@@ -20,6 +20,15 @@ mod condition;
 #[path = "formal_army/supply.rs"]
 mod supply;
 pub use condition::ArmyCondition;
+#[path = "formal_army/composition.rs"]
+mod composition;
+#[path = "formal_army/ordnance.rs"]
+mod ordnance;
+#[path = "formal_army/exhaustion.rs"]
+mod exhaustion;
+pub use composition::ArmyComposition;
+pub use ordnance::{ArmyOrdnance, MILITARY_GOODS};
+pub use exhaustion::{WarExhaustion, DistrictWarEffects};
 
 #[cfg(test)]
 #[path = "formal_army/tests.rs"]
@@ -44,6 +53,10 @@ pub struct StrategicArmy {
     pub district: AdminId,
     pub pool: String,
     pub strength: u64,
+    #[serde(default)]
+    pub composition: Option<ArmyComposition>,
+    #[serde(default)]
+    pub ordnance: ArmyOrdnance,
     pub morale: u8,
     pub supply: ArmySupply,
     #[serde(default)]
@@ -73,6 +86,10 @@ pub(super) struct Contact {
 #[serde(deny_unknown_fields)]
 pub(super) struct ArmyBook {
     units: BTreeMap<String, StrategicArmy>,
+    #[serde(default)]
+    war: exhaustion::WarBook,
+    #[serde(default)]
+    depots: BTreeMap<String, BTreeMap<String, i64>>,
     pending: VecDeque<String>,
     contact: Option<Contact>,
     #[serde(skip)]
@@ -298,8 +315,9 @@ impl InitialWorld {
             let committed = self.migration_reserved_cohort(&pool, Some(cohort));
             let take = self
                 .service
-                .civilian_available(&self.population, &pool, cohort, count, committed)?
-                .min(remaining);
+                .civilian_available(&self.population, &pool, cohort, count, committed)?;
+            let responding = (u128::from(count) * u128::from(self.recruitment_response_bp(owner, district)) / 10_000) as u64;
+            let take = take.min(responding.saturating_sub(count - take)).min(remaining);
             if take > 0 {
                 assignments.push((cohort.clone(), take, committed));
                 remaining -= take;
@@ -333,6 +351,8 @@ impl InitialWorld {
                 district,
                 pool,
                 strength: members,
+                composition: Some(ArmyComposition::infantry(members)),
+                ordnance: ArmyOrdnance::default(),
                 morale: 100,
                 supply: ArmySupply::Connected,
                 condition: ArmyCondition::default(),
@@ -427,10 +447,12 @@ impl InitialWorld {
 
     pub(super) fn advance_army_day(&mut self) -> io::Result<()> {
         if self.armies.units.is_empty() {
+            self.settle_war_exhaustion()?;
             return Ok(());
         }
         let sites = self.army_sites()?;
         let ids: Vec<_> = self.armies.units.keys().cloned().collect();
+        for id in &ids { self.procure_army_day(id, &sites)?; }
         for id in &ids {
             let army = &self.armies.units[id];
             if army.strength == 0
@@ -446,13 +468,11 @@ impl InitialWorld {
                     Modifier::MilitaryCommunications,
                 )
                 .unwrap_or(0);
-            let steps = self
-                .armies
-                .units
-                .get_mut(id)
-                .unwrap()
-                .condition
-                .march_steps(communications);
+            let army = self.armies.units.get_mut(id).unwrap();
+            let mobility = army.formation_modifiers()
+                .mobility_bp(crate::land_battle::FormationTerrain::Open);
+            let base_steps = army.condition.march_steps(communications);
+            let steps = army.ordnance.march_steps(mobility * base_steps);
             for _ in 0..steps {
                 let army = &self.armies.units[id];
                 if army.destination.is_none()
@@ -486,6 +506,7 @@ impl InitialWorld {
                 self.armies.pending.push_back(id);
             }
         }
+        self.settle_war_exhaustion()?;
         self.start_pending_army_battle()
     }
 
@@ -654,6 +675,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_armies(&self) -> io::Result<()> {
+        self.validate_war_state()?;
         let bad = || invalid("invalid strategic army, service assignment or contact");
         if self.named_people().any(|p| {
             self.service
@@ -680,6 +702,8 @@ impl InitialWorld {
                 || id.len() > 128
                 || a.morale > 100
                 || !a.condition.valid()
+                || a.composition.is_some_and(|c| c.total() != Some(a.strength) || c.armor > 0 && !self.armor_available(&a.organization))
+                || !a.ordnance.valid(self.clock.current_day())
                 || matches!(a.supply, ArmySupply::HomeDistrict | ArmySupply::InField)
                 || self.political_organization(&a.organization).is_none()
                 || self.army_recruitment_site(&a.recruiting_place) != Some((a.district, &a.pool))
