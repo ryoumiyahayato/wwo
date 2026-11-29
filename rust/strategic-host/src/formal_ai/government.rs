@@ -1,7 +1,7 @@
 use super::super::{
     army::ArmySupply,
     finance::{BondOrder, BondPurpose, TaxRates},
-    regime::{Amendment, DistrictAction, DistrictOrder, GovernmentProposal, LocalGovernance},
+    regime::{Amendment, CentralDecision, DistrictAction, DistrictOrder, GovernmentProposal, LocalGovernance},
 };
 use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY, transport::TransportMode};
@@ -14,7 +14,7 @@ impl InitialWorld {
         (cash - due.min(cash)).saturating_sub(spending.saturating_mul(7)).max(0)
     }
 
-    pub(super) fn review_government(&mut self, owner: &str, area: &Assessment) -> io::Result<()> {
+    pub(super) fn review_government(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<()> {
         let day = self.clock.current_day();
         let now = self.clock.snapshot().total_minutes;
         let market = &self.macro_economy.markets()[&area.unit];
@@ -41,15 +41,9 @@ impl InitialWorld {
                 strategic += gap;
             }
         }
-        let district = area
-            .districts
-            .iter()
-            .filter_map(|&id| {
-                let row = self.administration().get(id)?;
-                (row.controlling_government_org_id.as_deref() == Some(owner) && !row.contested)
-                    .then_some((row.unrest_bp, id))
-            })
-            .max();
+        let district = districts.iter().filter_map(|&id| {
+            self.administration().get(id).map(|row| (row.unrest_bp, id))
+        }).max();
         let (unrest, district) = district.map_or((0, None), |(u, id)| (u, Some(id)));
         let cash = self.ledger.default_account(owner).map_or(0, |a| a.available);
         let mut income = 0_i64;
@@ -198,7 +192,7 @@ impl InitialWorld {
             }
         }
         if war {
-            self.protect_transport(owner, area)?;
+            self.protect_transport(owner, districts)?;
         }
         Ok(())
     }
@@ -207,10 +201,9 @@ impl InitialWorld {
         let book = self.administrative_market_book()?;
         let center = &book.districts.get(&district)?.0;
         let cash = self.discretionary_cash(owner) / 4;
-        self.macro_economy
-            .local
-            .get(center)?
-            .goods
+        let market = self.macro_economy.local.get(center)?;
+        if market.nutrition >= 0.8 { return None; }
+        market.goods
             .iter()
             .filter_map(|(good, row)| {
                 let supply = self.macro_economy.relief_limit(center, good);
@@ -239,10 +232,16 @@ impl InitialWorld {
         } else {
             LocalGovernance::ElectedCouncils
         };
-        if gov.clauses().local == desired || gov.motion.is_some() {
+        if gov.motion.is_some() { return Ok(()); }
+        let clauses = gov.clauses();
+        let amendment = if clauses.local != desired {
+            Amendment::Local(desired)
+        } else if !labor && clauses.central == CentralDecision::Monarch {
+            Amendment::Central(CentralDecision::ParliamentaryMajority)
+        } else {
             return Ok(());
-        }
-        self.propose_government_change(owner, &actor, GovernmentProposal::Amend(Amendment::Local(desired)))?;
+        };
+        self.propose_government_change(owner, &actor, GovernmentProposal::Amend(amendment))?;
         let motion = self.regime_government(owner).unwrap().motion.as_ref().unwrap();
         // An autocrat may ratify directly; never manufacture electors' votes.
         if motion.approvals.len() > motion.electorate.len() / 2 {
@@ -251,7 +250,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn protect_transport(&mut self, owner: &str, area: &Assessment) -> io::Result<()> {
+    fn protect_transport(&mut self, owner: &str, districts: &[AdminId]) -> io::Result<()> {
         // Choose one idle army and one controlled, operating terminal. Keep any current march.
         let army = self
             .armies()
@@ -262,12 +261,8 @@ impl InitialWorld {
             .max_by_key(|(_, a)| (a.supply == ArmySupply::CutOff, a.strength));
         let Some((id, a)) = army else { return Ok(()) };
         let net = self.transport.network();
-        let target = area
-            .districts
-            .iter()
-            .filter_map(|d| self.administration().get(*d).map(|s| (d, s)))
-            .filter(|(_, s)| s.controlling_government_org_id.as_deref() == Some(owner) && !s.contested)
-            .flat_map(|(d, _)| self.ai_calendar.terminals.get(d).into_iter().flatten())
+        let target = districts.iter()
+            .flat_map(|d| self.ai_calendar.terminals.get(d).into_iter().flatten())
             .filter_map(|place| {
                 let mut rail = 0;
                 let mut port = false;

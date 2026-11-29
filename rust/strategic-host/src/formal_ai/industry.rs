@@ -10,6 +10,7 @@ pub(super) struct Opportunity {
     pub margin: f64,
     pub feasible: bool,
     pub glut: bool,
+    pub working_reserve: i64,
 }
 
 impl InitialWorld {
@@ -34,6 +35,8 @@ impl InitialWorld {
         let mut premium = 0.0_f64;
         let mut glut = true;
         let mut value = -self.macro_economy.industrial_wage_bill(plant, plant.workers_per_batch);
+        let batches = plant.daily_capacity as f64 * REVIEW_DAYS as f64;
+        let mut working_cost = -value * batches;
         let mut feasible = !self
             .administration()
             .get(plant.district_id)
@@ -56,19 +59,16 @@ impl InitialWorld {
                 .first()?
                 .commodity_id;
             let good = self.macro_economy.commodity_index(primary)?;
-            let capacity = self
-                .district_resources
-                .districts
-                .get(&plant.district_id)
-                .and_then(|d| d.eligible_limits_milli.get(&good))
-                .copied()
-                .unwrap_or(0);
-            feasible &= u128::from(capacity) >= plant.outputs[primary] as u128 * (1 + plant.daily_capacity) as u128;
+            let required = (plant.outputs[primary] * (1 + plant.daily_capacity)) as u64;
+            feasible &= self.district_resources.districts.get(&plant.district_id)
+                .is_some_and(|d| d.supports_working_capacity(good, required));
         }
         for (good, qty) in &plant.inputs {
             let row = local.goods.get(good)?;
             let stock = row.inventory * 1000. + plant.remaining_material_milli(good, completed) as f64;
             feasible &= stock >= *qty as f64 * (plant.daily_capacity + 1) as f64;
+            let prepaid = plant.remaining_material_milli(good, completed) as f64;
+            working_cost += row.price_centimes as f64 * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
             value -= row.price_centimes as f64 * *qty as f64 / 1000.;
         }
         Some(Opportunity {
@@ -76,6 +76,7 @@ impl InitialWorld {
             gap,
             premium,
             margin: value,
+            working_reserve: working_cost.ceil() as i64,
             feasible,
             glut,
         })
@@ -149,7 +150,9 @@ impl InitialWorld {
             };
             let firm = plant.firm();
             let result = self.ledger.operating_result(&plant.account(), day - REVIEW_DAYS + 1);
-            if signal.glut || result < 0 && signal.margin < 0. {
+            let repeated_loss = result < 0 && day >= 2 * REVIEW_DAYS
+                && self.ledger.operating_result(&plant.account(), day - 2 * REVIEW_DAYS + 1) < result;
+            if signal.glut || result < 0 && signal.margin < 0. || repeated_loss {
                 self.enterprises.set_operating(&firm, false);
                 continue;
             }
@@ -173,23 +176,12 @@ impl InitialWorld {
                 continue;
             };
             let cash = self.ledger.default_account(&firm).map_or(0, |b| b.available);
-            // Keep one review of operating inputs and wages liquid. Debt covers only the
-            // shortfall after the firm's available contribution, never idle cash.
-            let reserve = (self.macro_economy.industrial_wage_bill(plant, plant.workers_per_batch) * REVIEW_DAYS as f64)
-                .ceil() as i64;
-            let contribution = (cash - reserve).max(0).min(cash / 2);
-            let principal = (price - contribution).max(0);
-            // One incremental batch/day, capped by observed cash earnings. Four 28-day installments.
+            // One incremental batch per day, capped by earnings actually received.
             let projected = signal.margin.min(result as f64 / REVIEW_DAYS as f64);
             let annual_rate_bp = 800;
-            let interest = principal as f64 * f64::from(annual_rate_bp) / 10_000. * REVIEW_DAYS as f64 / 365.;
-            let service = principal as f64 / 4. + interest;
-            if projected * 365. / (price as f64) < 2. * f64::from(annual_rate_bp) / 10_000.
-                || projected * (REVIEW_DAYS as f64) < 1.5 * service
-                || ((cash + principal - price) as f64) < service
-            {
+            let Some(principal) = expansion_principal(price, cash, signal.working_reserve, projected, annual_rate_bp) else {
                 continue;
-            }
+            };
             if principal > 0 && self.private_credit().banks.is_empty() {
                 continue;
             }
@@ -250,5 +242,32 @@ impl InitialWorld {
             }
         }
         Ok(())
+    }
+}
+
+
+/// Four equal principal installments. Keep operating funds liquid and require both
+/// trailing earnings and the marginal batch to cover the first payment with headroom.
+fn expansion_principal(price: i64, cash: i64, reserve: i64, daily_profit: f64, annual_rate_bp: u16) -> Option<i64> {
+    let contribution = (cash - reserve).max(0).min(cash / 2);
+    let principal = (price - contribution).max(0);
+    let rate = f64::from(annual_rate_bp) / 10_000.;
+    let service = principal as f64 * (0.25 + rate * REVIEW_DAYS as f64 / 365.);
+    let affordable = daily_profit * 365. > 2. * rate * price as f64
+        && daily_profit * REVIEW_DAYS as f64 >= 1.5 * service
+        && (cash + principal - price) as f64 >= service;
+    affordable.then_some(principal)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn expansion_borrows_only_a_covered_shortfall_at_a_supported_return() {
+        assert_eq!(expansion_principal(1000, 3000, 1000, 20., 800), Some(0));
+        assert_eq!(expansion_principal(1000, 800, 500, 20., 800), Some(700));
+        assert_eq!(expansion_principal(1000, 800, 500, 0.1, 800), None);
+        assert_eq!(expansion_principal(1000, 800, 500, 5., 800), None);
+        assert_eq!(expansion_principal(1000, 100, 500, 20., 800), None);
     }
 }

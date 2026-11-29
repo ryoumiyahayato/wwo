@@ -192,9 +192,17 @@ impl InitialWorld {
         }
         let mut reviewed = BTreeSet::new();
         for unit in &batch.taxes {
-            for owner in self.collect_domestic_tax(&calendar.jurisdictions[unit], day)? {
+            let area = &calendar.jurisdictions[unit];
+            let mut controlled = BTreeMap::<String, Vec<AdminId>>::new();
+            for &id in &area.districts {
+                if let Some(owner) = self.administration().get(id).filter(|s| !s.contested)
+                    .and_then(|s| s.controlling_government_org_id.as_deref()) {
+                    controlled.entry(owner.to_owned()).or_default().push(id);
+                }
+            }
+            for owner in self.collect_domestic_tax(area, day)? {
                 if !self.player_directs(&owner) && reviewed.insert(owner.clone()) {
-                    self.review_government(&owner, &calendar.jurisdictions[unit])?;
+                    self.review_government(&owner, area, controlled.get(&owner).map(Vec::as_slice).unwrap_or_default())?;
                     if let Some(project) = self.evaluate_research(&owner, unit) {
                         let market = self.macro_economy.markets()[unit].id.clone();
                         self.order_research(&owner, &project, Some(&market))?;

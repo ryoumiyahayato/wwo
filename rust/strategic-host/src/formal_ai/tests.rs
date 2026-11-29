@@ -192,7 +192,9 @@ fn a_booked_shift_produces_only_while_the_factory_operates() {
 #[test]
 #[ignore = "manual matched four-week review timing"]
 fn wave7_review_timing() {
-    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut bootstrap = super::super::bulk_trade::tests::three_continent_bootstrap();
+    bootstrap.ai_calendar = Arc::new(Calendar::open(&bootstrap.organization_directory, &bootstrap.world,
+        &bootstrap.administrative_opening, &bootstrap.enterprise_opening.city_models).unwrap());
     let mut world = bootstrap.create("empire_of_japan").unwrap();
     world.advance_migrated_domains(2 * REVIEW_DAYS * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     let mut elapsed = Vec::new();

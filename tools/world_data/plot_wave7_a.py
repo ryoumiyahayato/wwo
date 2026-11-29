@@ -7,7 +7,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import MaxNLocator
+from matplotlib.ticker import MaxNLocator, FuncFormatter
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--directory", type=Path, default=Path("local-artifacts/world-data-audit/wave7"))
@@ -45,8 +45,10 @@ ax.set(title="Factory / premises siting · reviewed market gap", ylim=(0,103), y
 starts=[e["day"] for e in parcels]
 if starts:
     daily=sorted(set(starts))
-    ax.step(daily, [100*sum(e["hit"] for e in parcels if e["day"]<=d)/sum(v<=d for v in starts) for d in daily],
-            where="post",color=colors[0],lw=2,marker="o",ms=4)
+    rates = [100 * sum(e["hit"] for e in parcels if e["day"] <= d) /
+             sum(v <= d for v in starts) for d in daily]
+    ax.step(daily + [365], rates + [rates[-1]], where="post", color=colors[0], lw=2)
+    ax.scatter(daily, rates, color=colors[0], s=30, zorder=3)
     ax.text(.04,.06,f"{hits} hits / {len(starts)} funded starts",transform=ax.transAxes)
 else:
     ax.text(.5,.48,"No funded parcel starts · rate undefined",ha="center",transform=ax.transAxes)
@@ -63,7 +65,10 @@ if units:
 else: ax.text(.5,.48,"No machinery purchases",ha="center",transform=ax.transAxes)
 ax.set_xlabel("Settled installations");ax.xaxis.set_major_locator(MaxNLocator(integer=True))
 lines(axes[1,0],"treasury","Available treasury · centimes")
-axes[1,0].set_yscale("symlog",linthresh=1000)
+axes[1,0].set_yscale("symlog", linthresh=1000)
+axes[1,0].set_ylim(bottom=0)
+axes[1,0].set_yticks([0, 1000, 10000, 100000])
+axes[1,0].yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:,.0f}"))
 lines(axes[1,1],"tax","Domestic assessment rate · basis points")
 save(fig,"wave7_a_ai_economic_rationality.png",
      "Hit = at least one listed good had a shortage and a local quote at or above its domestic benchmark.   |   Loan counts use settled equipment invoices.")
@@ -82,6 +87,7 @@ for j,(c,color) in enumerate(zip(countries,colors)):
     ax.bar([i+(j-1.5)*.18 for i in range(4)],values,width=.18,color=color,label=f"{names[c]} · {dominant}")
 ax.set_xticks(range(4),labels,fontsize=8);ax.set(title="Executed decisions by government", ylabel="Orders")
 ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+ax.margins(y=.32)
 ax.legend(frameon=False,fontsize=8,ncol=2)
 lines(axes[0,1],"fatigue","National war fatigue · basis points")
 lines(axes[1,0],"unrest","Observed district unrest · basis points")

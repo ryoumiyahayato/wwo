@@ -80,9 +80,28 @@ const CASES: [(&str, &str); 4] = [
 #[ignore = "annual native acceptance run; set WWO_WAVE7_EXPORT to retain the decision log"]
 fn wave7_native_year() {
     let mut b = audit_bootstrap();
-    let _plan = crate::formal_bootstrap::enterprise_construction::tests::london_plan(&mut b, "wave7_audit");
+    let plans = crate::formal_bootstrap::enterprise_construction::tests::london_plan(&mut b, "wave7_audit");
+    if plans.is_some() {
+        let root = &b.enterprise_opening.city_models;
+        let path = root.join("catalogue.json");
+        let mut catalogue: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        // City IDs come from the formal candidate crosswalk. Only reserve geometry is synthetic.
+        for (name, city) in [("berlin", "reba:chandler:162"), ("tokyo", "reba:chandler:1429"),
+                             ("new_york", "reba:chandler:996")] {
+            let file = format!("{name}.geojson");
+            let reserve = json!({"type":"reserved_industrial","parcel_id":[1,1],
+                "availability":"unallocated","capacity_m2":400});
+            fs::write(root.join(&file), json!({"wwo":{"city_id":city,"reserves":[reserve]}}).to_string()).unwrap();
+            catalogue["cities"].as_array_mut().unwrap().push(json!({"id":city,"plan":file}));
+        }
+        fs::write(path, catalogue.to_string()).unwrap();
+        b.ai_calendar = Arc::new(Calendar::open(&b.organization_directory, &b.world,
+            &b.administrative_opening, root).unwrap());
+    }
     let mut w = b.create("country_fra").unwrap();
-    w.register_arrival_organizations("place:new_york").unwrap();
+    for place in ["place:new_york", "place:berlin", "place:tokyo"] {
+        w.register_arrival_organizations(place).unwrap();
+    }
     w.refresh_administrative_markets();
     let de = "organization:gov_german_empire";
     let jp = "organization:gov_empire_of_japan";
@@ -105,10 +124,12 @@ fn wave7_native_year() {
         w.macro_economy.remit_levy(unit, &mut w.ledger, &account, 0, target.min(reserves / 2)).unwrap();
     }
     // A paid merchant contract and a depleted Swiss raw-material reserve are opening conditions.
-    let merchant = "organization:opening_london_merchant";
-    let recipient = w.organization(merchant).unwrap().account.clone().unwrap();
-    w.ledger.transfer("wave7_london_service", "account:opening_paris_workshop", &recipient,
-        400, 0, "service_fee", merchant).unwrap();
+    for (city, fee) in [("london", 400), ("new_york", 160), ("berlin", 160), ("tokyo", 160)] {
+        let merchant = format!("organization:opening_{city}_merchant");
+        let recipient = w.organization(&merchant).unwrap().account.clone().unwrap();
+        w.ledger.transfer(&format!("wave7_service_{city}"), "account:opening_paris_workshop", &recipient,
+            fee, 0, "service_fee", &merchant).unwrap();
+    }
     let swiss_centers: Vec<_> = w.macro_economy.local.iter()
         .filter(|(_, n)| n.unit == "swiss_confederation").map(|(id, _)| id.clone()).collect();
     for center in swiss_centers {
@@ -144,6 +165,30 @@ fn wave7_native_year() {
     let mut seen = BTreeSet::new();
     LOG.with_borrow_mut(|r| *r = Some(Vec::new()));
     for day in 1..=365 {
+        if day == 21 {
+            // Non-food purchasing-power shock in Berlin after the emergency ration has covered meals.
+            // The normal market settlement computes unrest and the government chooses its own response.
+            let center = &cases[0].3;
+            let node = w.macro_economy.local.get_mut(center).unwrap();
+            node.nutrition = 0.85;
+            node.satisfaction = 0.05;
+            events.push(json!({"day":day,"unit":cases[0].0,"kind":"scenario","shock":"basic_consumption"}));
+        }
+        if day == 81 {
+            // The US forestry firm exchanges liquid retained earnings for long-term bank equity.
+            // It must subsequently meet the ordinary bank reserve and debt-service tests to expand.
+            let bank = "organization:civic_us_morgan";
+            let owner = "firm:finch_pruyn_forest";
+            if !w.private_credit().banks.contains_key(bank) {
+                w.register_commercial_bank(bank, Default::default()).unwrap();
+            }
+            let liquid = w.ledger.default_account(owner).unwrap().available;
+            let subscribed = (liquid - 450).max(0);
+            if subscribed > 0 {
+                w.subscribe_bank_capital("wave7_illiquid_forestry_equity", bank, owner, subscribed).unwrap();
+                events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"equity_subscription","paid":subscribed}));
+            }
+        }
         let before = w.diplomatic_events().len();
         let fiscals: Vec<_> = cases.iter().map(|(_, g, _, _)| w.tax_rates(g).unwrap()).collect();
         let motions: Vec<_> = cases
@@ -216,7 +261,7 @@ fn wave7_native_year() {
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. One paid London merchant contract. One-time paid treasury levies. London parcel fixture in source-only builds."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Four paid merchant contracts in London, New York, Berlin and Tokyo. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use one industrial reserve at each of four registered historical cities."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }
