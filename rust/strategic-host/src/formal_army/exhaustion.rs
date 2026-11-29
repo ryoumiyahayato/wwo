@@ -121,11 +121,16 @@ impl InitialWorld {
             let war = self.active_opponent(&owner).is_some();
             let soldiers = self.armies.units.values().filter(|a| a.organization == owner).map(|a| u128::from(a.strength)).sum::<u128>();
             let short = self.armies.units.values().any(|a| a.organization == owner && a.strength > 0
-                && (a.supply == ArmySupply::CutOff || a.ordnance.ammunition_bp < 5000 || a.ordnance.equipment_bp < 5000));
+                && (a.supply == ArmySupply::CutOff || a.ordnance.ammunition_bp < 5000
+                    || a.ordnance.equipment_bp < 5000 || a.ordnance.maintenance_bp < 5000));
             let spending = self.armies.units.values().filter(|a| a.organization == owner && a.ordnance.last_day == Some(day))
                 .fold(0i64, |n,a| n.saturating_add(a.ordnance.last_spending).min(MAX_AMOUNT));
             let state = self.armies.war.countries.entry(owner.clone()).or_default();
             state.daily_spending = spending;
+            let cash = self.ledger.default_account(&owner).map_or(0, |a| a.available);
+            // Many individually small purchases can still exhaust the national budget.
+            state.fiscal_pressure |= spending > 0
+                && i128::from(spending) * 10 >= i128::from(cash) + i128::from(spending);
             let loss = (u128::from(state.pending_deaths) * 2000 / (soldiers + u128::from(state.pending_deaths)).max(1)).min(500) as u16;
             // Daily scenario calibration: duration + bereavement + shortages + fiscal strain.
             if war {
