@@ -2,7 +2,7 @@
 
 WWO 从 1900 年开局。当前 Windows 正式入口是 `wwo-map-lab --play`。玩家可以从个人序章找工作、买口粮、乘车迁居，也可以从任职开局处理科研和外交。两种开局进入同一个人界面。世界时钟、人口、货批、组织权限和存档由 Rust 宿主管理。[游戏介绍](../../README.md) · [启动与资源恢复](../BUILD_AND_RECOVERY.md)
 
-**主线快照为 2026 年 11 月 29 日 17:44（UTC+8），截至 [#364](https://github.com/ryoumiyahayato/wwo/pull/364)。** 时间线从本地 Git 留存的 7 月 12 日记录起。截图注明当时的构建或场景。后续候选列在计划中。文末可按月份展开截至该快照的全部 PR，并进入旧版本、直接提交和本机工作线的记录。[固定版本](https://github.com/ryoumiyahayato/wwo/tree/8758f5472b56691839229d80dbba0771f92223bc)
+**主线快照为 2026 年 11 月 29 日 18:00（UTC+8），截至 [#368](https://github.com/ryoumiyahayato/wwo/pull/368)。** 17:44 的首稿以外交扩充 #364 为界；发布前历史事件和科技两项也已合入。 时间线从本地 Git 留存的 7 月 12 日记录起。截图注明当时的构建或场景。后续候选列在计划中。文末可按月份展开截至该快照的全部 PR，并进入旧版本、直接提交和本机工作线的记录。[固定版本](https://github.com/ryoumiyahayato/wwo/tree/623bfadcd72dcf8e242367cb7213d03968d080cf)
 
 [更新沿革](#更新沿革) · [当前功能与覆盖](#当前功能与覆盖) · [实机截图](#实机截图) · [下一步方向](#下一步方向) · [本机工作线和资料](#本机工作线和资料) · [原始更新记录](#原始更新记录)
 
@@ -32,7 +32,7 @@ WWO 从 1900 年开局。当前 Windows 正式入口是 `wwo-map-lab --play`。�
 | 企业、生产与消费 | 67 种商品、48 条配方和 14 家登记工业企业进入当前目录。8,722 个行政区域登记资源条件，民间生产者与企业共用当地开采上限。家庭优先采购生存品。 | 14 家指工业企业目录。六城开局的商号与互助会另有登记。局部用例中，加工厂可因跨区货物到达而复工，也可因加工亏损而停工。[商品与配方](../../data/alpha/commodity_market_1900.json) · [工业企业](../../data/world_map/historical/industrial_enterprises_1900.json) · [#363](https://github.com/ryoumiyahayato/wwo/pull/363) |
 | 市场、客运与货运 | 旅行与发货共用路网。订单占用运力，货物按运单到站。政区中心市场有商品报价、时限及上级市场。桥断、封锁、关税和运费会改变路线或收益。 | 伦敦商行的一吨煤到巴黎，已付货款 85、运费 144 生丁，目的市场现金不足，未能卖出。运输成功与成交分别记账。[交易实机记录](../organization-life/README.md) · [#331](https://github.com/ryoumiyahayato/wwo/pull/331) · [#339](https://github.com/ryoumiyahayato/wwo/pull/339) · [#352](https://github.com/ryoumiyahayato/wwo/pull/352) |
 | 组织、政治与财政 | 政府的持续身份与任职人分开。可修正政体条款、处理继承、征收税费、支付债息和赔款。地图保留法理与实控两种归属。 | 奉天同档对照保留清国法理归属并显示大韩帝国实控。修正案与继承另有定向用例。[#333](https://github.com/ryoumiyahayato/wwo/pull/333) · [#348](https://github.com/ryoumiyahayato/wwo/pull/348) · [#358](https://github.com/ryoumiyahayato/wwo/pull/358) · [#359](https://github.com/ryoumiyahayato/wwo/pull/359) |
-| 外交、AI、科技与事件 | 双边谈判按物质、权力、理念和威胁估值，成交后登记条约或变更领土。开局 120 条关系连接 53 个独立国家和 2 个交战政体。主线有 88 项科技、28 个政府科技开局，以及 1900–1914 年的 92 项事件和 203 个选项。 | 外交关系强度是模拟估计；未列关系没有历史中立认定。AI 的外交评估按周期推进。俄美贸易协定有正式客户端成交记录。[#346](https://github.com/ryoumiyahayato/wwo/pull/346) · [#347](https://github.com/ryoumiyahayato/wwo/pull/347) · [#349](https://github.com/ryoumiyahayato/wwo/pull/349) · [#354](https://github.com/ryoumiyahayato/wwo/pull/354) · [#357](https://github.com/ryoumiyahayato/wwo/pull/357) · [#364](https://github.com/ryoumiyahayato/wwo/pull/364) |
+| 外交、AI、科技与事件 | 双边谈判按物质、权力、理念和威胁估值，成交后登记条约或变更领土。开局 120 条关系连接 53 个独立国家和 2 个交战政体。主线有 109 项科技、54 个政府科技开局，以及 1900–1925 年的 300 项事件和 628 个选项。[科技开局](https://github.com/ryoumiyahayato/wwo/pull/365) · [事件分支](https://github.com/ryoumiyahayato/wwo/pull/367) | 外交关系强度是模拟估计；未列关系没有历史中立认定。AI 的外交评估按周期推进。俄美贸易协定有正式客户端成交记录。[#346](https://github.com/ryoumiyahayato/wwo/pull/346) · [#347](https://github.com/ryoumiyahayato/wwo/pull/347) · [#349](https://github.com/ryoumiyahayato/wwo/pull/349) · [#354](https://github.com/ryoumiyahayato/wwo/pull/354) · [#357](https://github.com/ryoumiyahayato/wwo/pull/357) · [#364](https://github.com/ryoumiyahayato/wwo/pull/364) |
 | 地貌、政区与城市 | 四种地图共用底座。政区目录有 8,713 条二级政区，8,318 个 ID 有实际可拾取像素。300 城共用生成入口，41 处奇观另加 4 处独立地标。 | 部分边界用现代省州参考裁回 1900 政体。R12/R13 的交通接入除巴黎、纽约外新增 45 城，其余 253 城沿名录主轴布置。程序生成数量不能证明街道均有历史测绘。[#336](https://github.com/ryoumiyahayato/wwo/pull/336) · [#343](https://github.com/ryoumiyahayato/wwo/pull/343) · [#356](https://github.com/ryoumiyahayato/wwo/pull/356) |
 | 军事与存档 | 世界地图使用 50、25、5、1 公里格。正式军团可征募、行军、占领；演习可退出、重入和读档。铁路与港运影响补给状态。 | 特鲁瓦实机记录涵盖选格、进入演习、推进、返回世界及重启恢复。补给通断与科技修正有定向用例；更多单位和跨场景交接仍见 [#316](https://github.com/ryoumiyahayato/wwo/issues/316)。[Windows 实跑与归档](../RUST_HOST_RUNTIME_REVIEW.md) · [#332](https://github.com/ryoumiyahayato/wwo/pull/332) · [#350](https://github.com/ryoumiyahayato/wwo/pull/350) · [#360](https://github.com/ryoumiyahayato/wwo/pull/360) |
 
@@ -87,15 +87,15 @@ WWO 从 1900 年开局。当前 Windows 正式入口是 `wwo-map-lab --play`。�
 | 军事与世界结算 | 格网、占领、地块损毁与修复已有正式接口。 | 接通边缘格补给运单、持续单位身份和普通士兵晋升权限。空战有独立 Rust 研究线，海上交战还需载具、水面行为及状态接口。[#316](https://github.com/ryoumiyahayato/wwo/issues/316) · [迁移范围](../RUST_SANDBOX_MIGRATION_BASELINE.md) · [宿主施工依赖](../RUST_HOST_RUNTIME_REVIEW.md) |
 | 地图、城市和史料 | 300 城及第十批联调已经入库，沙兰湖和马赛等地有同机位实拍。 | 优先补有来源的交通端点、缺统计城市和约 1900 年的行政界线。七洲抽样只覆盖记录所列机位、实际分片与回退。巴黎三轮性能条件已按第六批收口决定撤销；现有引擎提交间隔不代表所有城市的前台显示帧时。[#297](https://github.com/ryoumiyahayato/wwo/issues/297) · [#303](https://github.com/ryoumiyahayato/wwo/pull/303) · [#336](https://github.com/ryoumiyahayato/wwo/pull/336) · [#343](https://github.com/ryoumiyahayato/wwo/pull/343) · [全球地图验收口径](../../rust/strategic-host/README.md#全球地图验收) |
 
-**11 月 29 日首波资料扩充。** 以 [#364](https://github.com/ryoumiyahayato/wwo/pull/364) 为主线分界。外交开局已合入。同日随后出现的候选列在下表，链接可查后续合并状态。
+**11 月 29 日首波资料扩充。** 17:44 合入外交关系，17:54 合入事件链，17:55 合入科技目录。截至 18:00，人物与企业、远洋运输仍在各自分支。
 
 | 方向 | 已提出的范围 | 该阶段的缺口 |
 | --- | --- | --- |
-| 1-A 历史人物与企业 · [#362](https://github.com/ryoumiyahayato/wwo/pull/362) | 目标为 53 个主权政体、150–200 人、50–80 家企业。已提出正式 ID 和加载规则预检。 | 当前人物加载器要求政府任职；银行缺金融服务商品及适当配方。人物扩容和银行经营尚待实现。 |
-| 1-B 历史事件 · [#367](https://github.com/ryoumiyahayato/wwo/pull/367) | 候选覆盖 1900–1925 年，300 项事件、628 个选项，增加前置条件及互斥分支。 | 目录可调用的效果类型有限。已发生的旧事件如何映射到新目录仍有兼容缺口。 |
+| 1-A 历史人物与企业 · [#362](https://github.com/ryoumiyahayato/wwo/pull/362) | 从正式 ID 预检推进到数据候选。分支登记 159 位人物、66 个企业或厂址，人物覆盖 53 个主权政体及南非共和国。 | 新增人物限政府任职者，银行仍缺业务商品与配方。66 个厂址为该分支口径，正式主线工业目录此时为 14 家。 |
+| 1-B 历史事件 · [#367](https://github.com/ryoumiyahayato/wwo/pull/367) | 已合入。从 92 项事件、203 个选项增至 300 项、628 个，覆盖 1900–1925 年，含 246 条前置关系和 8 处互斥选择。 | 事件效果限记事、实控移交、采购和市场周转金预留。已发生的旧事件如受新条件影响，可能需要重新开局。 |
 | 1-C 海运 · [#366](https://github.com/ryoumiyahayato/wwo/pull/366) | 候选从 30 条远洋服务扩到 58 条，涉及 46 港、六洲。 | 四条旧线缺坐标。该稿尚需处理原有定向用例的线路数假设，并补运行核对。 |
-| 1-D 外交 · [#364](https://github.com/ryoumiyahayato/wwo/pull/364) | 主线关系从 12 条扩到 120 条，保留原有关系、方向与史料来源。 | 分值记录为模拟估计；资料覆盖不能代替各国 AI 的长期行为记录。[关系资料图与统计](../../local-artifacts/world-data-audit/wave1/) |
-| 1-E 科技 · [#365](https://github.com/ryoumiyahayato/wwo/pull/365) | 候选从 88 项扩到 109 项、114 条前置依赖，政府开局从 28 个增至 54 个。 | 新增前置可能影响已解锁的旧档；候选的科技目录与当前主线数据分别计数。 |
+| 1-D 外交 · [#364](https://github.com/ryoumiyahayato/wwo/pull/364) | 已合入。关系从 12 条扩到 120 条，保留原有关系、方向与史料来源。 | 分值记录为模拟估计；资料覆盖不能代替各国 AI 的长期行为记录。[关系资料图与统计](../../local-artifacts/world-data-audit/wave1/) |
+| 1-E 科技 · [#365](https://github.com/ryoumiyahayato/wwo/pull/365) | 已合入。科技从 88 项扩到 109 项，共 114 条前置依赖；53 个独立国家和 1 个交战政体均有科技开局。 | 新增前置可能使部分已解锁的旧档无法恢复。本次扩容沿用原研究引擎，未加入旧档迁移。 |
 
 ### 更长期的玩法设想
 
@@ -123,13 +123,13 @@ WWO 从 1900 年开局。当前 Windows 正式入口是 `wwo-map-lab --play`。�
 
 ## 原始更新记录
 
-- **直接提交与归档。** [主线截至本快照的逐提交历史](https://github.com/ryoumiyahayato/wwo/commits/8758f5472b56691839229d80dbba0771f92223bc/)可按提交检索。11 月 25 日的三个例子可与 [#275](https://github.com/ryoumiyahayato/wwo/pull/275)、[#276](https://github.com/ryoumiyahayato/wwo/pull/276)、[#277](https://github.com/ryoumiyahayato/wwo/pull/277) 对读，分别为[伦敦与巴黎城市重建](https://github.com/ryoumiyahayato/wwo/commit/26c008846)、[中尺度街区](https://github.com/ryoumiyahayato/wwo/commit/11ffdfc9a)、[地图标识与地点索引](https://github.com/ryoumiyahayato/wwo/commit/70f378afa)。
+- **直接提交与归档。** [主线截至本快照的逐提交历史](https://github.com/ryoumiyahayato/wwo/commits/623bfadcd72dcf8e242367cb7213d03968d080cf/)可按提交检索。11 月 25 日的三个例子可与 [#275](https://github.com/ryoumiyahayato/wwo/pull/275)、[#276](https://github.com/ryoumiyahayato/wwo/pull/276)、[#277](https://github.com/ryoumiyahayato/wwo/pull/277) 对读，分别为[伦敦与巴黎城市重建](https://github.com/ryoumiyahayato/wwo/commit/26c008846)、[中尺度街区](https://github.com/ryoumiyahayato/wwo/commit/11ffdfc9a)、[地图标识与地点索引](https://github.com/ryoumiyahayato/wwo/commit/70f378afa)。
 - **旧 Godot 记录。** [P0-R1 与 V2.1.2 更新日志](https://github.com/ryoumiyahayato/wwo/blob/e5ad57d882e33debc367b1f5154948e888ef3c2a/CHANGELOG.md)、[清理前的历史文档目录](https://github.com/ryoumiyahayato/wwo/tree/898ccb7073e2ee002f98eff69606bef349c03d93/docs)、[R57 归档](../archive/main-wwo-r57-g21-20261024/)、[R68 固定源码](https://github.com/ryoumiyahayato/wwo/tree/archive/godot-r68-source-20261120)保留各阶段的实现、失败和回退。
 - **运行与发布。** [Rust 宿主](../../rust/strategic-host/README.md)、[经济/军事迁移来源](../RUST_SANDBOX_MIGRATION_BASELINE.md)、[Windows 交通阶段预览](https://github.com/ryoumiyahayato/wwo/releases/tag/global-transport-1900-20261121)分别记录当前运行入口、隔离研究线及有版本号的可恢复程序。
 
 ### 按月查阅 PR
 
-以下按建单月份收录截至 #364 的全部 344 个 PR，包含已合并、未合并关闭和当时仍开放的条目。状态取上述快照时点。点标题可查看原说明、提交、讨论和后续状态。
+以下按建单月份收录截至 #368 的全部 348 个 PR，包含已合并、未合并关闭和当时仍开放的条目。状态取上述快照时点。点标题可查看原说明、提交、讨论和后续状态。
 
 <details>
 <summary>2026-07 · 35 项</summary>
@@ -289,7 +289,7 @@ WWO 从 1900 年开局。当前 Windows 正式入口是 `wwo-map-lab --play`。�
 </details>
 
 <details>
-<summary>2026-11 · 219 项</summary>
+<summary>2026-11 · 223 项</summary>
 
 | 建单日 | 快照状态 | PR 与原始标题 |
 | --- | --- | --- |
@@ -509,8 +509,12 @@ WWO 从 1900 年开局。当前 Windows 正式入口是 `wwo-map-lab --play`。�
 | 11-29 | 已合并 | [#359 按实控政权连通国土统一政治视图旗面](https://github.com/ryoumiyahayato/wwo/pull/359) |
 | 11-29 | 已合并 | [#360 军团补给线与交通、军事科技结算](https://github.com/ryoumiyahayato/wwo/pull/360) |
 | 11-29 | 已合并 | [#361 接通地方劳动、节点库存与人口演进，修复拥堵货运排期](https://github.com/ryoumiyahayato/wwo/pull/361) |
-| 11-29 | 开放 | [#362 WWO 1-A 预检：提取正式 ID 并明确历史人物与银行扩容阻塞](https://github.com/ryoumiyahayato/wwo/pull/362) |
+| 11-29 | 开放 | [#362 WWO 1-A：53 国 + 南非共和国、159 位人物与 66 家实体企业扩容](https://github.com/ryoumiyahayato/wwo/pull/362) |
 | 11-29 | 已合并 | [#363 接通政区资源、雇工生产与阶层消费](https://github.com/ryoumiyahayato/wwo/pull/363) |
 | 11-29 | 已合并 | [#364 WWO 第1波 1-D：补全1900年53国外交关系网](https://github.com/ryoumiyahayato/wwo/pull/364) |
+| 11-29 | 已合并 | [#365 WWO 第1波·1-E：补全53国科技开局，深化109项科技依赖](https://github.com/ryoumiyahayato/wwo/pull/365) |
+| 11-29 | 开放 | [#366 WWO 任务 1-C-海运：扩充 1900 年正式远洋网络至 58 条服务](https://github.com/ryoumiyahayato/wwo/pull/366) |
+| 11-29 | 已合并 | [#367 WWO Wave 1-B: expand 1900–1925 history to 300 branching events](https://github.com/ryoumiyahayato/wwo/pull/367) |
+| 11-29 | 已合并 | [#368 汇总 WWO 开发沿革、实机截图与后续方向](https://github.com/ryoumiyahayato/wwo/pull/368) |
 
 </details>

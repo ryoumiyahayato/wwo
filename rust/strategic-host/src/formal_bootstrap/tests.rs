@@ -1708,7 +1708,7 @@ fn macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock() {
 }
 
 #[test]
-fn each_opening_pays_for_aggregate_stock_and_learns_only_once() {
+fn each_opening_pays_for_local_stock_and_learns_only_once() {
     let bootstrap = WorldBootstrap::load().unwrap();
     for &(source, _) in OPENINGS {
         let mut world = bootstrap.create(source).unwrap();
@@ -1716,21 +1716,22 @@ fn each_opening_pays_for_aggregate_stock_and_learns_only_once() {
         let good = "potatoes";
         let current = |world: &InitialWorld| world.macro_economy().markets()[source].commodities[good];
         let before = current(&world);
+        let price = world.quote_stock(good, 1000).unwrap().unit_centimes;
         assert_eq!(world.balance().unwrap().cash, 2500);
-        assert!(world.buy_local_stock("market:legacy_aggregate:ottoman_empire", good, 1000, before.price_centimes, "buy-1").is_err());
-        assert!(world.buy_local_stock(&market, good, 1000, before.price_centimes + 1, "buy-1").is_err());
+        assert!(world.buy_local_stock("market:legacy_aggregate:ottoman_empire", good, 1000, price, "buy-1").is_err());
+        assert!(world.buy_local_stock(&market, good, 1000, price + 1, "buy-1").is_err());
         assert!(world.buy_local_stock(&market, "electricity_service", 1000, 75, "buy-1").is_err());
-        assert!(world.buy_local_stock(&market, good, MAX_AMOUNT, before.price_centimes, "buy-1").is_err());
+        assert!(world.buy_local_stock(&market, good, MAX_AMOUNT, price, "buy-1").is_err());
         assert_eq!(current(&world), before);
         assert!(world.character().history.is_empty());
         let payment_reference = format!("personal_life:{}", world.next_living_record);
-        let cost = world.buy_local_stock(&market, good, 1000, before.price_centimes, "buy-1").unwrap();
-        assert_eq!(cost, before.price_centimes);
+        let cost = world.buy_local_stock(&market, good, 1000, price, "buy-1").unwrap();
+        assert_eq!(cost, price);
         assert_eq!(world.holding_milli(good), 1000);
         assert_eq!(current(&world).inventory, before.inventory - 1.0);
         assert_eq!(world.balance().unwrap().available, 2500 - cost);
         assert_eq!(world.ledger.default_account(&market).unwrap().cash, cost);
-        assert!(world.buy_local_stock(&market, good, 1000, before.price_centimes, "buy-1").is_err());
+        assert!(world.buy_local_stock(&market, good, 1000, price, "buy-1").is_err());
         assert_eq!(world.balance().unwrap().cash, 2500 - cost);
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert_eq!(world.character().history, ["完成正式市场下单"]);
@@ -1807,7 +1808,7 @@ fn consumption_uses_purchased_lots_without_charging_again() {
     let mut world = WorldBootstrap::load().unwrap().create("russian_empire").unwrap();
     let market = "market:legacy_aggregate:russian_empire";
     let good = "potatoes";
-    let price = world.macro_economy().markets()["russian_empire"].commodities[good].price_centimes;
+    let price = world.quote_stock(good, 2000).unwrap().unit_centimes;
     let first_record = world.next_living_record;
     world.buy_local_stock(market, good, 1000, price, "first").unwrap();
     world.buy_local_stock(market, good, 2000, price, "second").unwrap();
@@ -1833,7 +1834,7 @@ fn people_in_other_countries_can_transact_in_the_active_world() {
     let qing = "person:formal_generated_qing_empire_0001";
     let market = "market:legacy_aggregate:qing_empire";
     let good = "potatoes";
-    let price = world.macro_economy().markets()["qing_empire"].commodities[good].price_centimes;
+    let price = world.quote_person_stock(qing, good, 1000).unwrap().unit_centimes;
     assert_eq!(world.buy_statistical_stock(qing, market, good, 1000, price, "first").unwrap(), price);
     assert_eq!(world.ledger().default_account(qing).unwrap().cash, 2500 - price);
     assert_eq!(world.balance().unwrap().cash, 2500);
@@ -1876,7 +1877,7 @@ fn population_world_household_consumes_owned_surplus_and_restores() {
     let donor = world.player.clone();
     let good = "potatoes";
     let market = "market:legacy_aggregate:country_fra";
-    let price = world.macro_economy().markets()["country_fra"].commodities[good].price_centimes;
+    let price = world.quote_person_stock(&donor, good, 2).unwrap().unit_centimes;
     let opening_total = world.population_units()["country_fra"];
     world.buy_statistical_stock(&donor, market, good, 2, price, "fixture-family-meals").unwrap();
     world.invite_to_household(&donor, recipient).unwrap();

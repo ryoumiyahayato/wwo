@@ -289,7 +289,7 @@ impl WorldBootstrap {
         world.service = ServiceRoster::restore(saved.service, &world.population, |target|
             world.armies.contains_target(target) || known_service_target(target))?;
         world.validate_travel()?;
-        if !world.enterprises.validate(&self.enterprise_opening, i64::from(day))
+        if !world.enterprises.validate(&self.enterprise_opening, i64::from(day), &saved.finance.private_credit)
             || !world.validate_livelihood(day, world.activities.meal_milli_for_recovery)
             || !world.households.validate(clock.snapshot().total_minutes,
                 |person| world.population.unit_for_person(person).is_some(),
@@ -336,6 +336,7 @@ impl WorldBootstrap {
         world.restore_army_supply()?;
         world.validate_armies()?;
         world.restore_finance(saved.finance)?;
+        world.validate_private_credit()?;
         world.validate_organization_activity()?;
         world.validate_enterprise_construction()?;
         world.validate_military_reserves()?;
@@ -354,6 +355,7 @@ impl WorldBootstrap {
             world.macro_economy.restore_local(local)?;
             world.refresh_administrative_markets();
         }
+        world.restore_migration_funds()?;
         for row in world.macro_economy.shipments().iter().chain(world.macro_economy.last_arrivals()) {
             if let Some(c) = &row.carriage {
                 if let Some(ids) = &c.stock_markets {

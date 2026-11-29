@@ -834,7 +834,18 @@ impl InitialWorld {
         self.holdings.get(person).and_then(|stock| stock.get(good)).map_or(0, PersonalHolding::available)
     }
 
-    /// Existing aggregate stock for residents outside the detailed business system.
+    pub fn quote_stock(&self, good: &str, quantity_milli: i64) -> io::Result<crate::formal_macro::RetailQuote> {
+        self.quote_person_stock(&self.player, good, quantity_milli)
+    }
+
+    pub(crate) fn quote_person_stock(&self, person: &str, good: &str, quantity_milli: i64) -> io::Result<crate::formal_macro::RetailQuote> {
+        let unit = self.market_unit_for_person(person)
+            .ok_or_else(|| invalid("person is not present at an accessible market"))?;
+        let place = self.current_place(person).ok_or_else(|| invalid("person is not at a local stock center"))?;
+        self.retail_quote_at(unit, &self.stock_center(unit, place), good, quantity_milli)
+    }
+
+    /// Existing local stock for residents outside the detailed business system.
     pub fn buy_local_stock(
         &mut self, market: &str, good: &str, quantity_milli: i64, quoted_unit_price: i64, request: &str,
     ) -> io::Result<i64> {
@@ -872,8 +883,9 @@ impl InitialWorld {
         let day = self.character.day;
         let record_id = format!("personal_life:{}", self.next_living_record);
         let center = self.stock_center(&local_unit, self.current_place(person).unwrap_or(""));
+        let quote = self.retail_quote_at(&local_unit, &center, good, quantity_milli)?;
         let (amount, viewed_character) = self.macro_economy.sell_existing_stock(
-            &local_unit, market, &center, good, quantity_milli, quoted_unit_price, |amount| {
+            &local_unit, market, quote, quoted_unit_price, |amount| {
                 let player_view = if explicit_action {
                     let character = formal_character::assess_purchase(
                         person, &self.identities, day, &self.character.state, market, amount as u64, available as u64,
