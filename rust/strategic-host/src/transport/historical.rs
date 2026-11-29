@@ -1454,7 +1454,7 @@ mod tests {
         }
         for (id, leaf) in [
             ("water:mexican_republic:veracruz", "mx_veracruz"),
-            ("place:st_louis", "us_state_missouri"),
+            ("place:st_louis", "us_city_missouri_st_louis"),
             ("landing:united_states_1900:st_louis", "us_state_missouri"),
         ] {
             assert_eq!(opening.unit_at(id), Some(leaf), "{id}");
