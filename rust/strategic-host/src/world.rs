@@ -269,7 +269,21 @@ struct HistoricalAdminSource {
 #[derive(Deserialize)]
 struct HistoricalAdminSourceMetadata {
     doi: Option<String>,
+    #[serde(default, deserialize_with = "historical_source_year")]
     year: Option<u16>,
+}
+
+// Provenance may describe several event dates instead of a single source year.
+// Preserve that distinction instead of rejecting the whole historical directory.
+fn historical_source_year<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<u16>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Year { Number(u16), Description(String) }
+    Ok(match Option::<Year>::deserialize(deserializer)? {
+        Some(Year::Number(year)) => Some(year),
+        Some(Year::Description(description)) => description.parse().ok(),
+        None => None,
+    })
 }
 
 impl Admin {
