@@ -1,0 +1,276 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "snapshot_date",
+    "scope",
+    "coverage_policy",
+    "interpretation",
+    "organizations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "snapshot_date": {
+      "const": "1900-01-01"
+    },
+    "scope": {
+      "const": "formal_civic_opening"
+    },
+    "coverage_policy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "interpretation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "members",
+        "location",
+        "legality",
+        "factions",
+        "routes",
+        "sources"
+      ],
+      "properties": {
+        "members": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1
+        },
+        "legality": {
+          "type": "string",
+          "minLength": 1
+        },
+        "factions": {
+          "type": "string",
+          "minLength": 1
+        },
+        "routes": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sources": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "organizations": {
+      "type": "array",
+      "minItems": 180,
+      "maxItems": 260,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name_zh",
+          "polity",
+          "continent",
+          "seat",
+          "district",
+          "district_basis",
+          "organization_kind",
+          "ideology_tag",
+          "legality",
+          "career_track",
+          "initial_members_estimate",
+          "membership_basis",
+          "leader_person_id",
+          "leader_binding",
+          "location",
+          "entity_form",
+          "opening_note",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^organization:civic_[a-z0-9_]+$"
+          },
+          "name_zh": {
+            "type": "string",
+            "minLength": 1
+          },
+          "polity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "continent": {
+            "enum": [
+              "Europe",
+              "Asia",
+              "Africa",
+              "North America",
+              "South America",
+              "Oceania"
+            ]
+          },
+          "seat": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "district": {
+            "type": "string",
+            "minLength": 1
+          },
+          "district_basis": {
+            "enum": [
+              "registered_polity_fallback",
+              "registered_administrative_region"
+            ]
+          },
+          "organization_kind": {
+            "enum": [
+              "PoliticalParty",
+              "LaborUnion",
+              "Conglomerate",
+              "Syndicate",
+              "ParliamentaryFaction",
+              "SecretSociety",
+              "Underground"
+            ]
+          },
+          "ideology_tag": {
+            "enum": [
+              "conservative",
+              "liberal",
+              "nationalist",
+              "socialist",
+              "militarist",
+              "reformist",
+              "republican",
+              "anarchist",
+              "syndicalist",
+              "agrarian"
+            ]
+          },
+          "legality": {
+            "enum": [
+              "legal",
+              "semi_legal",
+              "underground"
+            ]
+          },
+          "career_track": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "party_leader",
+                "industrialist",
+                "revolutionary"
+              ]
+            }
+          },
+          "initial_members_estimate": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000
+          },
+          "membership_basis": {
+            "enum": [
+              "affiliated_members_estimate",
+              "core_participants_estimate"
+            ]
+          },
+          "leader_person_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^person:historical_[a-z0-9_]+$"
+          },
+          "leader_binding": {
+            "enum": [
+              "existing_historical_person",
+              "not_bound_no_verified_roster_leader"
+            ]
+          },
+          "location": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "longitude",
+              "latitude",
+              "basis"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "basis": {
+                "enum": [
+                  "activity_city_anchor",
+                  "capital_district_anchor"
+                ]
+              }
+            }
+          },
+          "entity_form": {
+            "enum": [
+              "informal_political_network",
+              "association_network",
+              "business_network",
+              "organized_association"
+            ]
+          },
+          "opening_note": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "url",
+                "claim"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "format": "uri",
+                  "pattern": "^https://"
+                },
+                "claim": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "civic_organizations_1900.schema.json",
+  "title": "WWO formal civic organizations on 1900-01-01"
+}
