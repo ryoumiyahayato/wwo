@@ -164,8 +164,6 @@ impl Host {
             HudCommand::FinancePage(page)=>self.emit(Request::FinancePage{page}),
             HudCommand::Clock(mut speed)=>{
                 if self.state.session.is_some(){
-                    // A saved battle and the world clock advance together.
-                    if speed != 0 && self.suspended_battle().is_some() { speed = 0; }
                     // The archived comparison bridge only accepts the original four speeds.
                     if speed == 3 && self.config.requests.is_some() { speed = 4; }
                     let index=formal_ui::CLOCK_SPEEDS.iter().position(|v|*v==speed).unwrap_or(0);

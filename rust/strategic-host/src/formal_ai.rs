@@ -123,7 +123,7 @@ impl InitialWorld {
         self.political_organization(owner).map(|g| g.identity.id.as_str())
     }
 
-    fn player_directs(&self, id: &str) -> bool {
+    pub(super) fn player_directs(&self, id: &str) -> bool {
         if self.governs() && self.organization_directory.governments.for_polity(&format!("state:{}", self.opening_source())) == Some(id) {
             return true;
         }

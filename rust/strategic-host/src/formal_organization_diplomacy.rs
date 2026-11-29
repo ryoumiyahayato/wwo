@@ -391,8 +391,9 @@ impl InitialWorld {
             self.apply_territorial_order(transfer)?;
         }
         let disengage = matches!(order.decision, DiplomaticAction::Armistice { .. } | DiplomaticAction::MakePeace { .. } | DiplomaticAction::MakePeaceWithReparations { .. })
-            && self.land_battle_record().and_then(|b| b.active_parties()).is_some_and(|(a, b, ..)|
-                sorted(a, b) == sorted(&order.issuer, &order.counterparty));
+            && (self.army_contact_between(&order.issuer, &order.counterparty)
+                || self.land_battle_record().and_then(|b| b.active_parties()).is_some_and(|(a, b, ..)|
+                    sorted(a, b) == sorted(&order.issuer, &order.counterparty)));
         self.finance.record_peace(&order, minute);
         self.diplomacy.commit(DiplomaticEvent { minute, territorial_events_before, order }, pair);
         if disengage { self.finish_land_battle(); }
@@ -527,6 +528,7 @@ mod tests {
         let mut world = bootstrap.create_sovereign("haiti_1900").unwrap();
         let gov = "organization:gov_haiti_1900";
         assert!(world.governs() && world.resident().is_none());
+        assert!(world.player_directs(gov) && !world.player_directs(USA));
         let eligible: Vec<_> = world.technologies().keys()
             .filter(|id| world.research_available(gov, id)).take(2).cloned().collect();
         world.switch_research(gov, &eligible[0]).unwrap();

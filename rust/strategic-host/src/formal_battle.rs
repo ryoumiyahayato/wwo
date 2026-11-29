@@ -213,6 +213,11 @@ impl InitialWorld {
     }
 
     pub fn start_land_battle(&mut self, cell: MilitaryCell, battle: LandBattle) -> io::Result<()> {
+        if !self.needs_land_deployment(cell) { return Err(invalid("land exercise already deployed")); }
+        self.deploy_land_battle(cell, battle, None)
+    }
+
+    pub(super) fn start_army_field_battle(&mut self, cell: MilitaryCell, battle: LandBattle) -> io::Result<()> {
         self.deploy_land_battle(cell, battle, None)
     }
 
@@ -245,7 +250,6 @@ impl InitialWorld {
         &mut self, cell: MilitaryCell, battle: LandBattle, engagement: Option<LandEngagement>,
     ) -> io::Result<()> {
         if !cell.is_valid() || !cell.region().is_valid() || self.land_battle_in_progress()
-            || (engagement.is_none() && !self.needs_land_deployment(cell))
             || !battle.validate() || battle.elapsed_steps() != 0 || battle.outcome.is_some()
         {
             return Err(io::Error::other("invalid land exercise deployment"));
@@ -275,6 +279,7 @@ impl InitialWorld {
                 state.battle.conclude();
                 state.record_end(self.clock);
                 Self::clear_battle_contests(state, &mut self.administrative_state);
+                self.end_army_contact(LandBattleOutcome::Disengaged);
             }
         }
     }
@@ -283,9 +288,19 @@ impl InitialWorld {
         &mut self, steps: u64, terrain: Option<(MilitaryCell, &BattlefieldTerrain)>, mut controls: LandBattleControls,
     ) -> io::Result<()> {
         let Some(active) = self.land_battle.as_ref().filter(|state| state.battle.outcome.is_none()) else { return Ok(()); };
-        let (_, terrain) = terrain.filter(|(cell, _)| *cell == active.region)
-            .ok_or_else(|| io::Error::other("active land exercise terrain unavailable"))?;
-        if active.engagement.is_some() && !terrain.has_world_sites() {
+        let region = active.region;
+        let active_id = active.id;
+        let objective = active.engagement.as_ref().map(|e| (e.objective, e.admin_id));
+        let board;
+        let terrain = match terrain {
+            Some((cell, terrain)) if cell == region => terrain,
+            Some(_) => return Err(invalid("battle terrain belongs to another region")),
+            None => {
+                board = self.army_board(region, objective)?;
+                &board
+            }
+        };
+        if objective.is_some() && !terrain.has_world_sites() {
             return Err(io::Error::other("active land engagement world sites unavailable"));
         }
         for _ in 0..steps {
@@ -298,8 +313,14 @@ impl InitialWorld {
                 self.advance_migrated_domains_to(target, &BTreeMap::new())
             };
             if self.clock == target {
+                if self.land_battle_record().is_none_or(|b| b.id != active_id || b.battle.outcome.is_some()) {
+                    return result;
+                }
                 controls = self.apply_land_step(terrain, controls);
-                if !self.land_battle_in_progress() {
+                self.apply_army_losses()?;
+                if let Some(outcome) = self.land_battle().and_then(|b| b.outcome) {
+                    self.end_army_contact(outcome);
+                    self.start_pending_army_battle()?;
                     return result;
                 }
             }
