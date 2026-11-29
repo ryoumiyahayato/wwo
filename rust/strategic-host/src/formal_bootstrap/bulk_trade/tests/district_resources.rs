@@ -334,3 +334,77 @@ fn class_income_bid_price_and_native_legacy() {
         assert!(rich.macro_economy.local[id].goods["silk_goods"].demanded <= before);
     }
 }
+
+#[test]
+fn wave3_resource_bindings_and_old_class_accounts_round_trip() {
+    let bootstrap = three_continent_bootstrap();
+    let mut world = bootstrap.create("german_empire").unwrap();
+    let book = world.administrative_market_book().unwrap();
+    for site in &crate::resource_geography::endowments::calibration().minerals {
+        let id = crate::administrative::AdminId::from_pixel(site.admin_id).unwrap();
+        if let Some(unit) = world.sources.polity_population_bindings().get(&site.market_polity) {
+            let center = book.resource_centers.get(&id).expect("registered economy receives its resource slot");
+            assert_eq!(&world.macro_economy.local[center].unit,unit);
+        } else {
+            // Existing colony geography without a statistical market must stay
+            // dormant, never be assigned to an unrelated metropolitan population.
+            assert!(!book.resource_centers.contains_key(&id));
+        }
+    }
+    let oman = world.sources.polity_population_bindings().get("sultanate_of_muscat_oman").unwrap();
+    let id = crate::administrative::AdminId::from_pixel(6686).unwrap();
+    let center = &book.resource_centers[&id];
+    assert_eq!(&world.macro_economy.local[center].unit,oman);
+    let opening = world.snapshot();
+    let restored = bootstrap.restore_native(serde_json::from_value(opening.clone()).unwrap()).unwrap();
+    assert_eq!(restored.snapshot(),opening);
+    world.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new()).unwrap();
+    assert!(world.macro_economy.household_demand_scales(Some("german_empire")).is_some());
+    let mut old = world.snapshot();
+    for node in old["local_markets"].as_object_mut().unwrap().values_mut() {
+        if let Some(accounts) = node["class_accounts"].as_array_mut() {
+            for account in accounts {account.as_object_mut().unwrap().remove("basic_cost_centimes");}
+        }
+    }
+    let mut old_world = bootstrap.restore_native(serde_json::from_value(old).unwrap()).unwrap();
+    assert!(old_world.macro_economy.household_demand_scales(Some("german_empire")).is_none());
+    for current in [&mut world,&mut old_world] {
+        current.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new()).unwrap();
+    }
+    assert_eq!(world.snapshot(),old_world.snapshot());
+}
+
+#[test]
+fn household_wealth_report_preserves_regional_staples_and_service_identity() {
+    let mut world = three_continent_bootstrap().create("german_empire").unwrap();
+    world.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new()).unwrap();
+    let mut survival = Vec::new();
+    for rich in [false,true] {
+        for node in world.macro_economy.local.values_mut() {
+            if let Some(accounts) = &mut node.class_accounts {
+                for account in accounts {
+                    account.cash = if rich {100_000.} else {0.};
+                    account.income = if rich {500.} else {0.};
+                    account.spending = 0.;
+                    account.basic_cost_centimes = Some(100);
+                }
+            }
+        }
+        let mut rice = Vec::new();
+        for scope in ["empire_of_japan","united_states_1900"] {
+            let report = world.inspect_population_brief(scope).unwrap();
+            let needs = world.population_household_needs(&report).unwrap();
+            assert!(needs.basis.contains("income and savings"));
+            let get = |id| needs.needs.iter().find(|r| r.id == id).unwrap();
+            rice.push(get("rice").quantity / needs.residents as f64);
+            for id in ["household_furnishings","cultural_visits"] {
+                assert_eq!(get(id).commodity_id,None);
+                assert_eq!(get(id).quantity > 0.,rich);
+            }
+            assert_eq!(get("fine_clothing").quantity > 0.,rich);
+            survival.push(get("rice").quantity);
+        }
+        assert!(rice[0] > 8. * rice[1]);
+    }
+    assert_eq!(&survival[..2],&survival[2..]);
+}

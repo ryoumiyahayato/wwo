@@ -1,0 +1,765 @@
+{
+  "status": "PASS",
+  "districts": 8722,
+  "sovereigns_covered": 53,
+  "mineral_records_before": 75,
+  "calibrated_mineral_records": 23,
+  "new_mineral_records": 20,
+  "renewable_district_bindings": 810,
+  "enterprise_recipe_chains_checked": 72,
+  "global_resource_district_counts": {
+    "coal": {
+      "eligible_districts": 14,
+      "available_1900_districts": 14
+    },
+    "iron_ore": {
+      "eligible_districts": 9,
+      "available_1900_districts": 8
+    },
+    "copper_ore": {
+      "eligible_districts": 9,
+      "available_1900_districts": 7
+    },
+    "crude_petroleum": {
+      "eligible_districts": 12,
+      "available_1900_districts": 9
+    },
+    "natural_rubber": {
+      "eligible_districts": 370,
+      "available_1900_districts": 366
+    },
+    "raw_cotton": {
+      "eligible_districts": 4430,
+      "available_1900_districts": 4430
+    },
+    "wheat": {
+      "eligible_districts": 4689,
+      "available_1900_districts": 4689
+    },
+    "timber": {
+      "eligible_districts": 3919,
+      "available_1900_districts": 3919
+    },
+    "fish": {
+      "eligible_districts": 2334,
+      "available_1900_districts": 2334
+    }
+  },
+  "continent_district_counts": {
+    "North America": {
+      "coal": 1,
+      "iron_ore": 2,
+      "copper_ore": 2,
+      "crude_petroleum": 3,
+      "natural_rubber": 0,
+      "raw_cotton": 530,
+      "wheat": 204,
+      "timber": 430,
+      "fish": 424
+    },
+    "South America": {
+      "coal": 1,
+      "iron_ore": 1,
+      "copper_ore": 1,
+      "crude_petroleum": 1,
+      "natural_rubber": 82,
+      "raw_cotton": 469,
+      "wheat": 144,
+      "timber": 363,
+      "fish": 193
+    },
+    "Europe": {
+      "coal": 5,
+      "iron_ore": 3,
+      "copper_ore": 3,
+      "crude_petroleum": 2,
+      "natural_rubber": 0,
+      "raw_cotton": 231,
+      "wheat": 3124,
+      "timber": 1480,
+      "fish": 554
+    },
+    "Africa": {
+      "coal": 1,
+      "iron_ore": 1,
+      "copper_ore": 1,
+      "crude_petroleum": 0,
+      "natural_rubber": 186,
+      "raw_cotton": 1678,
+      "wheat": 502,
+      "timber": 413,
+      "fish": 416
+    },
+    "Asia": {
+      "coal": 4,
+      "iron_ore": 1,
+      "copper_ore": 1,
+      "crude_petroleum": 5,
+      "natural_rubber": 102,
+      "raw_cotton": 1474,
+      "wheat": 671,
+      "timber": 1186,
+      "fish": 682
+    },
+    "Oceania": {
+      "coal": 2,
+      "iron_ore": 1,
+      "copper_ore": 1,
+      "crude_petroleum": 1,
+      "natural_rubber": 0,
+      "raw_cotton": 48,
+      "wheat": 44,
+      "timber": 47,
+      "fish": 65
+    }
+  },
+  "sovereign_district_counts": {
+    "united_states_1900": {
+      "coal": 1,
+      "iron_ore": 2,
+      "copper_ore": 1,
+      "crude_petroleum": 2,
+      "natural_rubber": 0,
+      "raw_cotton": 52,
+      "wheat": 107,
+      "timber": 74,
+      "fish": 37
+    },
+    "haiti_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 21,
+      "wheat": 0,
+      "timber": 16,
+      "fish": 12
+    },
+    "dominican_republic_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 47,
+      "wheat": 0,
+      "timber": 38,
+      "fish": 24
+    },
+    "mexican_republic": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 63,
+      "wheat": 19,
+      "timber": 19,
+      "fish": 20
+    },
+    "guatemala_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 35,
+      "wheat": 0,
+      "timber": 32,
+      "fish": 8
+    },
+    "honduras_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 34,
+      "wheat": 0,
+      "timber": 34,
+      "fish": 6
+    },
+    "el_salvador_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 25,
+      "wheat": 0,
+      "timber": 26,
+      "fish": 6
+    },
+    "nicaragua_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 25,
+      "wheat": 0,
+      "timber": 25,
+      "fish": 12
+    },
+    "costa_rica_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 9,
+      "wheat": 0,
+      "timber": 10,
+      "fish": 2
+    },
+    "republic_of_colombia_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 24,
+      "raw_cotton": 68,
+      "wheat": 0,
+      "timber": 62,
+      "fish": 26
+    },
+    "venezuela_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 6,
+      "raw_cotton": 41,
+      "wheat": 0,
+      "timber": 19,
+      "fish": 15
+    },
+    "ecuador_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 4,
+      "raw_cotton": 35,
+      "wheat": 0,
+      "timber": 28,
+      "fish": 5
+    },
+    "peru_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 12,
+      "raw_cotton": 40,
+      "wheat": 0,
+      "timber": 18,
+      "fish": 11
+    },
+    "brazil_1900": {
+      "coal": 0,
+      "iron_ore": 1,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 28,
+      "raw_cotton": 54,
+      "wheat": 17,
+      "timber": 55,
+      "fish": 23
+    },
+    "bolivia_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 8,
+      "raw_cotton": 20,
+      "wheat": 0,
+      "timber": 11,
+      "fish": 0
+    },
+    "paraguay_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 24,
+      "wheat": 19,
+      "timber": 19,
+      "fish": 0
+    },
+    "chile_1900": {
+      "coal": 1,
+      "iron_ore": 0,
+      "copper_ore": 1,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 15,
+      "wheat": 16,
+      "timber": 9,
+      "fish": 1
+    },
+    "argentina_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 38,
+      "wheat": 43,
+      "timber": 19,
+      "fish": 1
+    },
+    "uruguay_1900": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 29,
+      "wheat": 29,
+      "timber": 26,
+      "fish": 9
+    },
+    "british_isles_1900": {
+      "coal": 1,
+      "iron_ore": 1,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 315,
+      "timber": 202,
+      "fish": 122
+    },
+    "kingdom_of_netherlands": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 21,
+      "timber": 6,
+      "fish": 5
+    },
+    "kingdom_of_belgium": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 21,
+      "timber": 6,
+      "fish": 1
+    },
+    "grand_duchy_of_luxembourg": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 8,
+      "timber": 8,
+      "fish": 0
+    },
+    "country_fra": {
+      "coal": 1,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 469,
+      "timber": 190,
+      "fish": 64
+    },
+    "swiss_confederation": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 53,
+      "timber": 50,
+      "fish": 0
+    },
+    "kingdom_of_spain": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 1,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 33,
+      "wheat": 90,
+      "timber": 32,
+      "fish": 32
+    },
+    "kingdom_of_portugal": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 16,
+      "wheat": 31,
+      "timber": 15,
+      "fish": 12
+    },
+    "german_empire": {
+      "coal": 2,
+      "iron_ore": 0,
+      "copper_ore": 1,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 97,
+      "timber": 34,
+      "fish": 11
+    },
+    "austria_hungary": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 1,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 374,
+      "timber": 282,
+      "fish": 9
+    },
+    "kingdom_of_italy": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 35,
+      "wheat": 185,
+      "timber": 71,
+      "fish": 78
+    },
+    "kingdom_of_serbia": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 34,
+      "timber": 7,
+      "fish": 0
+    },
+    "principality_of_montenegro": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 22,
+      "timber": 19,
+      "fish": 6
+    },
+    "kingdom_of_greece": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 15,
+      "wheat": 15,
+      "timber": 2,
+      "fish": 3
+    },
+    "principality_of_bulgaria": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 38,
+      "timber": 0,
+      "fish": 3
+    },
+    "kingdom_of_romania": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 52,
+      "timber": 17,
+      "fish": 0
+    },
+    "russian_empire": {
+      "coal": 1,
+      "iron_ore": 1,
+      "copper_ore": 0,
+      "crude_petroleum": 1,
+      "natural_rubber": 0,
+      "raw_cotton": 47,
+      "wheat": 766,
+      "timber": 340,
+      "fish": 119
+    },
+    "sweden_norway_union": {
+      "coal": 0,
+      "iron_ore": 1,
+      "copper_ore": 1,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 65,
+      "timber": 55,
+      "fish": 15
+    },
+    "kingdom_of_denmark": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 0,
+      "wheat": 9,
+      "timber": 6,
+      "fish": 4
+    },
+    "republic_of_liberia": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 27,
+      "raw_cotton": 28,
+      "wheat": 0,
+      "timber": 28,
+      "fish": 9
+    },
+    "congo_free_state": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 38,
+      "raw_cotton": 64,
+      "wheat": 0,
+      "timber": 43,
+      "fish": 6
+    },
+    "sultanate_of_zanzibar": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 10,
+      "wheat": 0,
+      "timber": 0,
+      "fish": 8
+    },
+    "ethiopian_empire": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 25,
+      "wheat": 0,
+      "timber": 6,
+      "fish": 0
+    },
+    "moroccan_sultanate": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 24,
+      "wheat": 25,
+      "timber": 0,
+      "fish": 9
+    },
+    "persia_qajar": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 1,
+      "natural_rubber": 0,
+      "raw_cotton": 60,
+      "wheat": 60,
+      "timber": 0,
+      "fish": 6
+    },
+    "ottoman_empire": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 1,
+      "natural_rubber": 0,
+      "raw_cotton": 174,
+      "wheat": 393,
+      "timber": 73,
+      "fish": 90
+    },
+    "sultanate_of_muscat_oman": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 16,
+      "wheat": 14,
+      "timber": 1,
+      "fish": 6
+    },
+    "emirate_of_afghanistan": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 44,
+      "wheat": 46,
+      "timber": 8,
+      "fish": 0
+    },
+    "qing_empire": {
+      "coal": 1,
+      "iron_ore": 1,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 50,
+      "wheat": 78,
+      "timber": 89,
+      "fish": 16
+    },
+    "korean_empire": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 36,
+      "wheat": 46,
+      "timber": 40,
+      "fish": 19
+    },
+    "empire_of_japan": {
+      "coal": 2,
+      "iron_ore": 0,
+      "copper_ore": 1,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 113,
+      "wheat": 120,
+      "timber": 90,
+      "fish": 57
+    },
+    "kingdom_of_bhutan": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 23,
+      "wheat": 25,
+      "timber": 25,
+      "fish": 0
+    },
+    "kingdom_of_nepal": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 19,
+      "wheat": 19,
+      "timber": 20,
+      "fish": 0
+    },
+    "kingdom_of_siam": {
+      "coal": 0,
+      "iron_ore": 0,
+      "copper_ore": 0,
+      "crude_petroleum": 0,
+      "natural_rubber": 0,
+      "raw_cotton": 121,
+      "wheat": 0,
+      "timber": 79,
+      "fish": 27
+    }
+  },
+  "geography_only_new_sites_without_existing_market": [
+    "Bahrain Gulf geology",
+    "Pangkalan Brandan / Sumatra petroleum",
+    "Okiep / Namaqualand copper",
+    "Mokta el Hadid iron",
+    "Kennecott geological occurrence"
+  ],
+  "unchanged_unassigned_geographic_rows": 1034,
+  "class_parameters": [
+    {
+      "preference_bp": 8100,
+      "reserve_days": 7,
+      "affluent_threshold_bp": 10000,
+      "class": "manual"
+    },
+    {
+      "preference_bp": 9000,
+      "reserve_days": 10,
+      "affluent_threshold_bp": 10000,
+      "class": "smallholder"
+    },
+    {
+      "preference_bp": 12000,
+      "reserve_days": 14,
+      "affluent_threshold_bp": 7500,
+      "class": "salaried"
+    },
+    {
+      "preference_bp": 15200,
+      "reserve_days": 21,
+      "affluent_threshold_bp": 5000,
+      "class": "proprietor"
+    },
+    {
+      "preference_bp": 10000,
+      "reserve_days": 10,
+      "affluent_threshold_bp": 10000,
+      "class": "unclassified"
+    }
+  ],
+  "price_elasticity_bp": [
+    0,
+    6500,
+    12000
+  ],
+  "engel_endpoints_bp": {
+    "manual": [
+      7138,
+      1315
+    ],
+    "smallholder": [
+      7138,
+      1381
+    ],
+    "salaried": [
+      7138,
+      1604
+    ],
+    "proprietor": [
+      7138,
+      1841
+    ]
+  },
+  "basis": "Resource ceilings exported by Rust; zero output grants. Geographic coverage is distinct from active markets. All quantity/currency logic is fixed-point at the existing floating-market adapter. Curves use standardized baskets and ample supply, not historical observations."
+}

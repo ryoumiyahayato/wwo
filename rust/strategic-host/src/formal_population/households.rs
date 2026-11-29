@@ -316,6 +316,7 @@ fn regional_basket<'a>(
     service("basic_care", "visits", Year, Ordinary, 0.72 * total + 0.6 * (people.age_dist[0] + people.age_dist[5]), people.total);
     service("primary_school_places", "places", Occupancy, Ordinary, school_age * if urban { 0.73 } else { 0.52 }, school_age.round() as u64);
     service("local_passenger_trips", "trips", Year, Ordinary, adults * if urban { 51. } else { 14. }, adults.round() as u64);
+    service("cultural_visits", "visits", Year, Improvement, 1.2 * urban_factor * total, people.total);
     service("household_furnishings", "items", Year, Improvement, total / household_size * 0.6, people.total);
     rows
 }
@@ -337,7 +338,37 @@ impl InitialWorld {
         &self, report: &PopulationInspection<'_>, social: Option<&SocialDistribution<'_>>,
     ) -> Option<HouseholdNeeds> {
         let structure = report.structure.as_ref()?;
-        Some(self.population().household_needs_for(report.account_id, structure, social,
-            |good| self.macro_economy().household_catalogue_rate(good)))
+        let mut needs = self.population().household_needs_for(report.account_id, structure, social,
+            |good| self.macro_economy().household_catalogue_rate(good));
+        let market = report.account_id.and_then(|id| self.population().parent_unit(id));
+        if let Some(scales) = self.macro_economy().household_demand_scales(market) {
+            use crate::formal_household::demand::{mul_div, BP};
+            for class in &mut needs.by_class {
+                let c = match class.class.as_str() {
+                    "Manual and service households" => 0,
+                    "Smallholder and self-employed households" => 1,
+                    "Salaried and professional households" => 2,
+                    "Proprietor and rentier households" => 3,
+                    _ => 4,
+                };
+                for row in &mut class.needs {
+                    let factor = match row.tier { NeedTier::Survival => BP,
+                        NeedTier::Ordinary => scales[c][0], NeedTier::Improvement => scales[c][1] };
+                    let base = (row.quantity / household_class_factor(&class.class,row.tier) * 1000.).round().max(0.) as u64;
+                    row.quantity = mul_div(base,factor,BP) as f64 / 1000.;
+                }
+            }
+            for row in &mut needs.unclassified_needs {
+                let factor = match row.tier { NeedTier::Survival => BP,
+                    NeedTier::Ordinary => scales[4][0], NeedTier::Improvement => scales[4][1] };
+                row.quantity = mul_div((row.quantity*1000.).round().max(0.) as u64,factor,BP) as f64 / 1000.;
+            }
+            for row in &mut needs.needs {
+                row.quantity = needs.by_class.iter().flat_map(|c| &c.needs)
+                    .chain(&needs.unclassified_needs).filter(|n| n.id == row.id).map(|n| n.quantity).sum();
+            }
+            needs.basis = "regional diet; last settled market class income and savings; fixed-point affordability; non-market furniture/care/cultural needs are desired services, not recorded purchases";
+        }
+        Some(needs)
     }
 }

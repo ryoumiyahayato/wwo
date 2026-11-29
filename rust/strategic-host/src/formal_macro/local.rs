@@ -51,6 +51,9 @@ pub(crate) struct ClassAccount {
     pub cash: f64,
     pub income: f64,
     pub spending: f64,
+    /// Last quoted survival basket, centimes. Older native saves omit it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basic_cost_centimes: Option<u64>,
 }
 
 pub(super) struct Process {
@@ -128,6 +131,29 @@ pub(super) fn processes(
 }
 
 impl MacroEconomy {
+    pub(crate) fn household_demand_scales(&self, unit: Option<&str>) -> Option<[[u64;2];5]> {
+        use crate::formal_household::demand::{self,Tier};
+        let mut totals = [[0u64;3];5];
+        let mut observed = false;
+        for node in self.local.values().filter(|n| unit.is_none_or(|u| n.unit == u)) {
+            let Some(accounts) = node.class_accounts else {continue};
+            for (c,a) in accounts.iter().enumerate() {
+                let Some(basic) = a.basic_cost_centimes else {continue};
+                observed = true;
+                for (sum,value) in totals[c].iter_mut().zip([
+                    // Reconstruct cash immediately before this day's purchases.
+                    (a.cash+a.spending).floor().clamp(0.,MAX_AMOUNT as f64) as u64,
+                    a.income.floor().clamp(0.,MAX_AMOUNT as f64) as u64, basic]) {
+                    *sum = sum.saturating_add(value);
+                }
+            }
+        }
+        observed.then(|| std::array::from_fn(|c| {
+            let [cash,income,basic] = totals[c];
+            [Tier::Ordinary,Tier::Affluent].map(|tier| demand::scale_bp(&demand::parameters().profiles[c],tier,cash,income,basic,100,100))
+        }))
+    }
+
     pub(crate) fn local_good(&self, center: &str, good: &str) -> Option<&CommodityState> {
         self.local.get(center)?.goods.get(good)
     }
@@ -208,7 +234,8 @@ impl MacroEconomy {
             let expected = &self.local[id];
             if node.class_accounts.is_some_and(|accounts| {
                 accounts.iter().any(|a| {
-                    [a.cash, a.income, a.spending]
+                    a.basic_cost_centimes.is_some_and(|q| q > MAX_AMOUNT as u64)
+                        || [a.cash, a.income, a.spending]
                         .iter()
                         .any(|q| !q.is_finite() || *q < 0.)
                 }) || (accounts.iter().map(|a| a.cash).sum::<f64>() - node.household_cash).abs()
@@ -772,9 +799,6 @@ impl LocalMarket {
             shares[c] * (wages_by_class[c] * wages + sales_by_class[c] * proprietor_income)
         });
         let claimed: f64 = claims.iter().sum();
-        let mut bought = vec![0.; goods.len()];
-        let mut demand = vec![0.; goods.len()];
-        let mut basic_cost = [0.; 5];
         for (c, a) in accounts.iter_mut().enumerate() {
             a.income = if claimed > 0. {
                 self.income * claims[c] / claimed
@@ -790,99 +814,36 @@ impl LocalMarket {
             affordable_staples(goods, rows, &mut basket, &shelf, accounts[c].cash);
             basket
         });
-        // Equal shares of scarce necessities within a class's affordable order.
-        // A class with outstanding basic needs withholds its discretionary orders.
-        for tier in 0..3 {
-            let discretionary = tier == 2;
-            let mut orders = vec![[0.; 5]; goods.len()];
-            let mut cost = [0.; 5];
-            for (i, (g, row)) in goods.iter().zip(rows.iter()).enumerate() {
-                let priority = if staple(&g.commodity_id) {
-                    0
-                } else if essential(&g.commodity_id) {
-                    1
-                } else {
-                    2
-                };
-                if priority != tier {
-                    continue;
-                }
-                for (c, a) in accounts.iter().enumerate() {
-                    let mut q = class_needs[c][i];
-                    if discretionary {
-                        if basic_cost[c] <= 0. || a.spending + basic_cost[c] * 1e-8 < basic_cost[c]
-                        {
-                            continue;
-                        }
-                        let disposable = (a.income + a.cash / 30. - basic_cost[c])
-                            .max(0.)
-                            .min(a.cash);
-                        let means = disposable / basic_cost[c];
-                        let preference = [0.81, 0.90, 1.20, 1.52, 1.][c];
-                        let scale = if g.category == "luxury" {
-                            (means * preference - 0.50).max(0.)
-                        } else {
-                            means * preference
-                        };
-                        q *= scale.ln_1p();
-                    }
-                    orders[i][c] = q;
-                    cost[c] += q * row.price_centimes as f64;
-                }
-            }
-            if !discretionary {
-                for c in 0..5 {
-                    basic_cost[c] += cost[c];
-                }
-                // A missing necessity remains on the order book, but cannot tie up
-                // the family's cash at the expense of food actually on the shelf.
-                cost.fill(0.);
-                for (i, order) in orders.iter_mut().enumerate() {
-                    let requested = order.iter().sum::<f64>();
-                    if requested == 0. {
-                        continue;
-                    }
-                    demand[i] += requested;
-                    let available = (rows[i].inventory / requested).min(1.);
-                    for (c, q) in order.iter_mut().enumerate() {
-                        *q *= available;
-                        cost[c] += *q * rows[i].price_centimes as f64;
-                    }
-                }
-            }
-            let budgets = std::array::from_fn::<_, 5, _>(|c| {
-                let available = if discretionary {
-                    accounts[c]
-                        .cash
-                        .min(accounts[c].income + accounts[c].cash / 30.)
-                } else {
-                    accounts[c].cash
-                };
-                if cost[c] > 0. {
-                    (available / cost[c]).min(1.)
-                } else {
-                    0.
-                }
-            });
-            for (i, row) in rows.iter_mut().enumerate() {
-                let funded = std::array::from_fn::<_, 5, _>(|c| orders[i][c] * budgets[c]);
-                let total: f64 = funded.iter().sum();
-                if discretionary {
-                    demand[i] += total;
-                }
-                if total == 0. {
-                    continue;
-                }
-                let quantity = total.min(row.inventory);
-                row.inventory -= quantity;
-                bought[i] += quantity;
-                for (c, a) in accounts.iter_mut().enumerate() {
-                    let payment = funded[c] / total * quantity * row.price_centimes as f64;
-                    a.spending += payment;
-                    a.cash = (a.cash - payment).max(0.);
-                }
-            }
+        // The old native market stores doubles. Quantize once at this boundary;
+        // all new demand, budgets, stock allocation and payments are integer.
+        // Keep existing sub-centime / sub-milli residues in their original owner.
+        use crate::formal_household::demand::{self, Account, Good, Tier};
+        let quantize = |value: f64| value.floor().clamp(0., MAX_AMOUNT as f64) as u64;
+        let fixed_goods: Vec<_> = goods.iter().zip(rows.iter()).map(|(g, r)| Good {
+            tier: demand::tier(&g.commodity_id).unwrap_or(Tier::Affluent),
+            staple: staple(&g.commodity_id),
+            price: r.price_centimes.max(1) as u64,
+            reference_price: g.base_price_centimes.max(1) as u64,
+        }).collect();
+        let baskets = class_needs.map(|basket| basket.into_iter().map(|q| quantize(q * 1000.)).collect());
+        let basic: [u64;5] = std::array::from_fn(|c| fixed_goods.iter().zip(&baskets[c])
+            .filter(|(g,_)| g.tier == Tier::Survival)
+            .fold(0u64, |sum,(g,&q)| sum.saturating_add(demand::expense(q,g.price))));
+        let mut stock: Vec<_> = rows.iter().map(|r| quantize(r.inventory * 1000.)).collect();
+        let mut fixed_accounts = accounts.map(|a| Account {
+            cash: quantize(a.cash), income: quantize(a.income), spending: 0,
+        });
+        let purchases = demand::settle(&fixed_goods, &baskets, &mut stock, &mut fixed_accounts);
+        for (i, row) in rows.iter_mut().enumerate() {
+            row.inventory -= purchases.bought[i] as f64 / 1000.;
         }
+        for (c, (a, fixed)) in accounts.iter_mut().zip(fixed_accounts).enumerate() {
+            a.basic_cost_centimes = Some(basic[c]);
+            a.spending = fixed.spending as f64;
+            a.cash -= a.spending;
+        }
+        let bought = purchases.bought.into_iter().map(|q| q as f64 / 1000.).collect();
+        let demand = purchases.demand.into_iter().map(|q| q as f64 / 1000.).collect();
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
         (demand, bought, accounts.iter().map(|a| a.spending).sum())
     }
