@@ -27,6 +27,8 @@ mod step;
 pub mod tech;
 #[path = "formal_events.rs"]
 pub mod events;
+#[path = "formal_dynamic_crises.rs"]
+pub mod dynamic_crises;
 #[path = "formal_save_native.rs"]
 mod save;
 mod historical_places;
@@ -322,6 +324,7 @@ pub struct InitialWorld {
     diplomacy: organization_diplomacy::Diplomacy,
     finance: finance::Finance,
     historical_events: events::EventBook,
+    dynamic_crises: dynamic_crises::CrisisBook,
     character_actions: character_actions::CharacterActions,
     runtime_organizations: BTreeMap<String, organization_registration::Organization>,
     activity: OrganizationActivity,

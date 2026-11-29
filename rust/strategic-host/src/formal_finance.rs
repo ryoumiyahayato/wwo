@@ -239,7 +239,11 @@ impl Finance {
 impl InitialWorld {
     pub fn tax_rates(&self, government: &str) -> Option<TaxRates> {
         self.diplomatic_actor(government)
-            .then(|| self.finance.rates.get(government).copied().unwrap_or_default())
+            .then(|| {
+                let mut rates=self.finance.rates.get(government).copied().unwrap_or_default();
+                if self.crisis_import_holiday(government) {rates.import_bp=0;}
+                rates
+            })
     }
 
     /// Concluded government policy command, like apply_diplomatic_order.

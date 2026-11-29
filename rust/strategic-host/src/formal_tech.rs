@@ -727,3 +727,20 @@ mod tests {
         assert!(migrated.research_progress(owner).is_some() || migrated.technology_unlocked(owner, "field_trials") == Some(true));
     }
 }
+
+impl InitialWorld {
+    /// Earliest actual completion, with all simultaneous discoverers. Opening
+    /// knowledge is dated zero and is baseline, never a new global announcement.
+    pub(super) fn global_technology_completions(&self) -> BTreeMap<String,(i64,Vec<String>)> {
+        let mut result=BTreeMap::<String,(i64,Vec<String>)>::new();
+        for (owner,state) in &self.technology.research {
+            for id in self.technologies().keys() {
+                let Some(day)=self.technology.catalog.unlocked_on(owner,state,id) else {continue;};
+                let row=result.entry(id.clone()).or_insert_with(||(day,Vec::new()));
+                if day<row.0 {row.0=day;row.1.clear();}
+                if day==row.0 {row.1.push(owner.clone());}
+            }
+        }
+        result
+    }
+}

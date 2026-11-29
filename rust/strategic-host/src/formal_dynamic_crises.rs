@@ -1,0 +1,380 @@
+//! State-driven crises on the formal daily clock. Thresholds are simulation
+//! assumptions, expressed in days and basis points, not historical estimates.
+use super::{invalid, InitialWorld};
+use crate::administrative::AdminId;
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io,
+};
+
+#[path = "formal_dynamic_crises/decisions.rs"]
+mod decisions;
+#[path = "formal_dynamic_crises/restore.rs"]
+mod restore;
+#[path = "formal_dynamic_crises/sensors.rs"]
+mod sensors;
+#[cfg(test)]
+#[path = "formal_dynamic_crises/tests.rs"]
+mod tests;
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CrisisKind {
+    Famine,
+    GeneralStrike,
+    BankingPanic,
+    IndustrialMonopoly,
+    TechFirstBreakthrough,
+    RevolutionaryUpheaval,
+}
+impl CrisisKind {
+    pub const ALL: [Self; 6] = [
+        Self::Famine,
+        Self::GeneralStrike,
+        Self::BankingPanic,
+        Self::IndustrialMonopoly,
+        Self::TechFirstBreakthrough,
+        Self::RevolutionaryUpheaval,
+    ];
+    /// Consecutive entry days, consecutive recovery days, cooldown after recovery.
+    pub fn timing(self) -> (u16, u16, u16) {
+        match self {
+            Self::Famine => (5, 7, 45),
+            Self::GeneralStrike => (3, 7, 30),
+            Self::BankingPanic => (3, 7, 60),
+            Self::IndustrialMonopoly => (7, 10, 90),
+            Self::TechFirstBreakthrough => (1, 1, u16::MAX),
+            Self::RevolutionaryUpheaval => (7, 10, 120),
+        }
+    }
+}
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub enum Scope {
+    District(AdminId),
+    Bank(String),
+    Commodity { unit: String, good: String },
+    Technology(String),
+    Government(String),
+}
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Indicators {
+    pub stock_days: f64,
+    pub price_bp: u32,
+    #[serde(default)]
+    pub nutrition_bp: u16,
+    pub unrest_bp: u16,
+    pub real_wage_bp: u32,
+    pub socialist_bp: u16,
+    pub labor_actions_14d: u32,
+    pub firms: u32,
+    pub npl_bp: u16,
+    pub reserve_cover_bp: u32,
+    pub bankruptcies: u32,
+    pub concentration_bp: u16,
+    pub war_exhaustion_bp: u16,
+    pub radical_bp: u16,
+}
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Signal {
+    pub kind: CrisisKind,
+    pub scope: Scope,
+    pub government: String,
+    pub center: Option<String>,
+    pub leader: Option<String>,
+    pub indicators: Indicators,
+    pub stressed: bool,
+    pub recovered: bool,
+}
+impl Signal {
+    pub fn key(&self) -> String {
+        format!(
+            "{:?}:{}",
+            self.kind,
+            serde_json::to_string(&self.scope).expect("serializable scope")
+        )
+    }
+}
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub enum Decision {
+    Relief { good: String, quantity_milli: i64 },
+    DutyHoliday,
+    Requisition { good: String, quantity_milli: i64 },
+    MediateWages,
+    LimitedConcession,
+    Suppress,
+    Rescue { centimes: i64 },
+    WindDown,
+    PriceCap,
+    Charter { centimes: i64 },
+    ParliamentaryReform,
+    MartialLaw,
+}
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Choice {
+    pub day: i64,
+    pub decision: Decision,
+    pub paid_centimes: i64,
+}
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Occurrence {
+    pub id: u64,
+    pub opened_day: i64,
+    pub resolved_day: Option<i64>,
+    pub signal: Signal,
+    pub choice: Option<Choice>,
+}
+impl Occurrence {
+    pub fn active(&self) -> bool {
+        self.resolved_day.is_none()
+    }
+    pub fn reference(&self) -> String {
+        format!("dynamic_crisis:{}", self.id)
+    }
+    pub(super) fn policy(&self, day: i64) -> Option<&Decision> {
+        self.choice
+            .as_ref()
+            .filter(|c| day >= c.day && day < c.day + 60)
+            .map(|c| &c.decision)
+    }
+}
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct Watch {
+    pub bad_days: u16,
+    pub good_days: u16,
+    pub next_allowed_day: i64,
+    pub active: Option<usize>,
+    pub last_day: Option<i64>,
+}
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct CrisisBook {
+    pub(super) watches: BTreeMap<String, Watch>,
+    pub(super) log: Vec<Occurrence>,
+    pub(super) technology_seen: BTreeSet<String>,
+    pub(super) technology_initialized: bool,
+    pub(super) last_day: Option<i64>,
+}
+impl CrisisBook {
+    pub(super) fn industry_bonus(&self, owner: &str) -> f64 {
+        if self.log.iter().any(|r| {
+            r.active()
+                && r.signal.kind == CrisisKind::TechFirstBreakthrough
+                && r.signal
+                    .leader
+                    .as_ref()
+                    .is_some_and(|s| s.split('|').any(|o| o == owner))
+        }) {
+            0.05
+        } else {
+            0.
+        }
+    }
+    fn observe(&mut self, day: i64, signal: Signal) -> Option<usize> {
+        let key = signal.key();
+        let watch = self.watches.entry(key).or_default();
+        if watch.last_day.is_some_and(|d| day <= d) {
+            return None;
+        }
+        if watch.last_day.is_some_and(|d| day != d + 1) {
+            watch.bad_days = 0;
+            watch.good_days = 0;
+        }
+        watch.last_day = Some(day);
+        let (entry, exit, cooldown) = signal.kind.timing();
+        if let Some(i) = watch.active {
+            watch.good_days = if signal.recovered {
+                watch.good_days.saturating_add(1)
+            } else {
+                0
+            };
+            if watch.good_days >= exit {
+                self.log[i].resolved_day = Some(day);
+                watch.active = None;
+                watch.bad_days = 0;
+                watch.good_days = 0;
+                watch.next_allowed_day = day + i64::from(cooldown);
+            }
+            return None;
+        }
+        watch.bad_days = if signal.stressed && day >= watch.next_allowed_day {
+            watch.bad_days.saturating_add(1)
+        } else {
+            0
+        };
+        if watch.bad_days < entry {
+            return None;
+        }
+        watch.bad_days = 0;
+        watch.good_days = 0;
+        let i = self.log.len();
+        self.log.push(Occurrence {
+            id: i as u64 + 1,
+            opened_day: day,
+            resolved_day: None,
+            signal,
+            choice: None,
+        });
+        watch.active = Some(i);
+        Some(i)
+    }
+    pub(super) fn strikes(&self, district: AdminId, day: i64) -> bool {
+        self.log.iter().any(|r| {
+            r.active()
+                && r.signal.kind == CrisisKind::GeneralStrike
+                && r.signal.scope == Scope::District(district)
+                && !matches!(
+                    r.policy(day),
+                    Some(Decision::MediateWages | Decision::LimitedConcession | Decision::Suppress)
+                )
+        })
+    }
+    pub(super) fn wage_bp(&self, district: AdminId, day: i64) -> u16 {
+        self.log
+            .iter()
+            .filter(|r| r.signal.scope == Scope::District(district))
+            .map(|r| match r.policy(day) {
+                Some(Decision::MediateWages) => 12_000,
+                Some(Decision::LimitedConcession) => 11_000,
+                _ => 10_000,
+            })
+            .max()
+            .unwrap_or(10_000)
+    }
+}
+impl InitialWorld {
+    pub fn dynamic_crisis_log(&self) -> &[Occurrence] {
+        &self.dynamic_crises.log
+    }
+    pub fn active_dynamic_crises(&self) -> impl Iterator<Item = &Occurrence> {
+        self.dynamic_crises.log.iter().filter(|r| r.active())
+    }
+    pub(super) fn initialize_crisis_technology(&mut self) {
+        if !self.dynamic_crises.technology_initialized {
+            self.dynamic_crises.technology_seen =
+                self.global_technology_completions().into_keys().collect();
+            self.dynamic_crises.technology_initialized = true;
+        }
+    }
+    pub(super) fn inspect_dynamic_crises(&mut self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        if self.dynamic_crises.last_day.is_some_and(|d| day <= d) {
+            return Ok(());
+        }
+        self.initialize_crisis_technology();
+        let signals = self.dynamic_crisis_signals();
+        for signal in signals {
+            if let Some(i) = self.dynamic_crises.observe(day, signal) {
+                let row = &self.dynamic_crises.log[i];
+                if let Scope::Bank(bank) = &row.signal.scope {
+                    // A confidence run requests existing deposits, never destroys money.
+                    let bank = bank.clone();
+                    let claims: Vec<_> = self.finance.private_credit.banks[&bank]
+                        .deposits
+                        .iter()
+                        .filter(|(_, n)| **n >= 5)
+                        .map(|(owner, n)| (owner.clone(), *n / 5))
+                        .collect();
+                    for (owner, amount) in claims {
+                        let existing = self.finance.private_credit.banks[&bank]
+                            .withdrawal_requests
+                            .get(&owner)
+                            .copied()
+                            .unwrap_or(0);
+                        self.request_bank_withdrawal(&bank, &owner, existing.max(amount))?;
+                    }
+                }
+            }
+        }
+        for (tech, (completed, owners)) in self.global_technology_completions() {
+            if !self.dynamic_crises.technology_seen.insert(tech.clone()) {
+                continue;
+            }
+            // Co-discoverers share one global bulletin; deterministic owner order.
+            let government = owners.first().cloned().unwrap_or_default();
+            self.dynamic_crises.observe(
+                day,
+                Signal {
+                    kind: CrisisKind::TechFirstBreakthrough,
+                    scope: Scope::Technology(tech),
+                    government,
+                    center: None,
+                    leader: Some(owners.join("|")),
+                    indicators: Indicators::default(),
+                    stressed: true,
+                    recovered: false,
+                },
+            );
+            debug_assert!(completed <= day);
+        }
+        let expire: Vec<_> = self
+            .dynamic_crises
+            .log
+            .iter()
+            .filter(|r| {
+                r.active()
+                    && r.signal.kind == CrisisKind::TechFirstBreakthrough
+                    && day >= r.opened_day + 30
+            })
+            .map(|r| r.signal.clone())
+            .collect();
+        for mut s in expire {
+            s.stressed = false;
+            s.recovered = true;
+            self.dynamic_crises.observe(day, s);
+        }
+        self.apply_crisis_price_caps();
+        self.dynamic_crises.last_day = Some(day);
+        self.administrative_markets = None;
+        self.refresh_administrative_markets();
+        Ok(())
+    }
+    pub(crate) fn crisis_unrest_bp(&self, district: AdminId) -> i32 {
+        let owner = self
+            .administration()
+            .get(district)
+            .and_then(|r| r.controlling_government_org_id.as_deref());
+        self.dynamic_crises.log.iter().filter(|r| r.signal.scope==Scope::District(district)
+            || matches!(&r.signal.scope,Scope::Government(g) if Some(g.as_str())==owner)
+            || matches!(&r.signal.scope,Scope::Commodity{..} if Some(r.signal.government.as_str())==owner))
+            .map(|r| {
+                let active=if r.active() {match r.signal.kind {CrisisKind::Famine=>1000,CrisisKind::IndustrialMonopoly=>800,
+                    CrisisKind::RevolutionaryUpheaval=>1200,_=>0}} else {0};
+                active+match r.policy(self.clock.current_day()) {
+                    Some(Decision::Requisition{..})=>2000,Some(Decision::MediateWages)=>-3000,
+                    Some(Decision::LimitedConcession)=>-1500,Some(Decision::Suppress|Decision::MartialLaw)=>-4000,
+                    Some(Decision::ParliamentaryReform)=>-3000,Some(Decision::Charter{..})=>1000,_=>0,
+                }
+            }).sum::<i32>().clamp(-5000,5000)
+    }
+    pub fn scientific_prestige(&self, owner: &str) -> u32 {
+        self.dynamic_crises
+            .log
+            .iter()
+            .filter(|r| {
+                r.signal.kind == CrisisKind::TechFirstBreakthrough
+                    && r.signal
+                        .leader
+                        .as_ref()
+                        .is_some_and(|s| s.split('|').any(|o| o == owner))
+            })
+            .count() as u32
+            * 100
+    }
+    pub(crate) fn crisis_industry_bonus(&self, owner: &str) -> f64 {
+        self.dynamic_crises.industry_bonus(owner)
+    }
+    pub fn technology_catch_up_signals<'a>(
+        &'a self,
+        owner: &'a str,
+    ) -> impl Iterator<Item = &'a Occurrence> {
+        self.dynamic_crises.log.iter().filter(move |r| {
+            matches!(&r.signal.scope,Scope::Technology(t)
+            if self.technology_unlocked(owner,t)==Some(false))
+        })
+    }
+}
