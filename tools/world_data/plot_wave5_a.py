@@ -18,7 +18,8 @@ campaign = json.loads((root / "campaign.json").read_text())
 rows = campaign["rows"]
 assert len(rows) == 180 and [r["day"] for r in rows] == list(range(1, 181))
 assert campaign["basis"] == "GENERATED_SIMULATION_ASSUMPTION"
-fonts = [f for f in font_manager.findSystemFonts() if "CJK" in f or "cjk" in f]
+fonts = sorted([f for f in font_manager.findSystemFonts() if "CJK" in f or "cjk" in f],
+               key=lambda f: ("SansCJK-Regular" not in f, f))
 if fonts:
     font_manager.fontManager.addfont(fonts[0])
     plt.rcParams["font.family"] = font_manager.FontProperties(fname=fonts[0]).get_name()
@@ -39,7 +40,7 @@ def decorate(fig, title, subtitle, footer):
     fig.text(.065, .02, footer, fontsize=10, color="#536678")
 
 fig = plt.figure(figsize=(18, 10), facecolor="#F9FAFC")
-outer = fig.add_gridspec(1, 2, left=.065, right=.94, top=.855, bottom=.12, wspace=.28, width_ratios=[1, 1.15])
+outer = fig.add_gridspec(1, 2, left=.065, right=.94, top=.855, bottom=.17, wspace=.28, width_ratios=[1, 1.15])
 ax = fig.add_subplot(outer[0])
 ax.set_facecolor("white")
 ax.set_title("A  同等 1,000 人：编制与地形", loc="left", pad=18)
@@ -110,9 +111,14 @@ b.axhline(30,color="#83919A",ls=":",lw=1)
 b.text(3,31,"疲惫超过 30% 开始推高动荡",fontsize=10,color="#6D7478")
 b.set_ylabel("百分比 / 百分点"); b.set_ylim(0,105); b.legend(ncol=2,frameon=False,loc="upper right")
 c.step(day,series("returned"),where="post",label="累计回流原人口池的退伍人数",color=COLORS[0],lw=2.5)
-c.plot(day,series("civilian_adults")-series("civilian_adults")[0],label="原池可用适龄平民人数的净变化",color=COLORS[3],lw=1.8)
-c.set_ylabel("人"); c.set_xlabel("正式世界日（第 90 天和约生效）")
-c.legend(ncol=2,frameon=False,loc="upper left")
+labor = c.twinx()
+labor.plot(day,series("civilian_adults")-series("civilian_adults")[0],label="适龄平民净变化（右轴）",color=COLORS[3],lw=1.8)
+labor.set_ylabel("适龄平民净变化（人）",color=COLORS[3]); labor.grid(False)
+c.set_ylabel("复员释放的劳动力（人）"); c.set_xlabel("正式世界日（第 90 天和约生效）")
+c.set_ylim(0,max(series("returned"))*1.5)
+c.legend(frameon=False,loc="upper left"); labor.legend(frameon=False,loc="upper right")
+c.annotate(f"和约释放 +{series('returned')[89]:,} 人",xy=(90,series("returned")[89]),
+           xytext=(103,max(series("returned"))*1.2),arrowprops={"arrowstyle":"->","color":COLORS[0]},color=COLORS[0])
 c.text(.98,.08,"回流只释放服役预留；阵亡者不回流。\n平民净变化另含同期人口与迁移变化。",ha="right",transform=c.transAxes,fontsize=10,color="#536678")
 decorate(fig,"WWO · 第 5 波 / 5-A   战争疲惫与复员", "180 天正式时钟推演 · 战时累积 → 动荡与征募抑制 → 和约释放原队列 → 战后疲惫下降",
          "来源：campaign.json。伤亡由正式战术接触结算；采购经 Ledger 付款。第 45 / 95 天原生存档恢复，继续同一推演。")

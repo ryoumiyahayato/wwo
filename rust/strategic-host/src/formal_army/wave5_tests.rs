@@ -162,7 +162,8 @@ fn wave5_campaign_180_days_exports_formal_market_war_and_demobilization() {
     w.refresh_administrative_markets();
     let unit=w.market_unit_at(place).unwrap().to_owned();
     let center=w.stock_center(&unit,place);
-    for (good,n) in [("small_arms",20.),("ammunition",20.),("coal",200.),("coke",100.),("pig_iron",100.),("steel",200.),("crude_petroleum",100.),("machinery",20.)] {
+    // Cover opening civilian coal demand so the first shortage isolates ammunition.
+    for (good,n) in [("small_arms",20.),("ammunition",20.),("coal",100_000.),("coke",100.),("pig_iron",100.),("steel",200.),("crude_petroleum",100.),("machinery",20.)] {
         w.macro_economy.set_test_local_inventory(&center,good,n);
     }
     diplomacy(&mut w,"wave5_war",owner,enemy,DiplomaticAction::DeclareWar);
@@ -214,6 +215,9 @@ fn wave5_campaign_180_days_exports_formal_market_war_and_demobilization() {
         if day%15==0 { eprintln!("wave5 campaign: day {day}, exhaustion {}, deaths {}",rows.last().unwrap()["war_exhaustion"],rows.last().unwrap()["deaths"]); }
     }
     assert!(peace_labor_gain>0);
+    assert!(rows[0]["readiness_bp"].as_u64().unwrap()>8000);
+    assert_eq!(rows[5]["ammo_bp"],0);
+    assert!(rows[5]["readiness_bp"].as_u64().unwrap()<2000);
     assert!(rows[89]["deaths"].as_u64().unwrap()>0);
     assert!(rows.iter().any(|r|r["war_unrest"].as_u64().unwrap()>0));
     assert!(rows[179]["war_exhaustion"].as_u64()<rows[89]["war_exhaustion"].as_u64());
