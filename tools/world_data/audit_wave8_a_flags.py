@@ -206,17 +206,17 @@ def map_plot(out,owners,water,rows,pieces):
     fig=plt.figure(figsize=(17.5,9.6),facecolor='#f8f7f1')
     fig.text(.037,.94,'全球政区旗帜归属',fontsize=28,weight='bold',color='#1c3838')
     fig.text(.038,.902,'1900-01-01   /   正式发布的 4096 × 2048 全球政治栅格；按开局政体与旗面来源逐格归类。',fontsize=12,color='#47605d')
-    ax=fig.add_axes([.036,.18,.928,.69]);ax.imshow(img,extent=(-180,180,-90,90),interpolation='nearest',aspect='auto');ax.set_ylim(-62,85)
+    ax=fig.add_axes([.036,.18,.928,.69]);ax.imshow(img,extent=(-180,180,-90,90),interpolation='nearest',aspect='auto');ax.set_ylim(-90,90)
     ax.set_xticks(range(-180,181,60));ax.set_yticks(range(-60,81,30));ax.tick_params(labelsize=8,length=2,colors='#687c7a');ax.spines[:].set_color('#aab7b5')
     largest={}
     for p in pieces:
         if p['formerly_plain_union'] and p['status'] in ('canton','absence'):
             if p['slot'] not in largest or p['pixels']>largest[p['slot']]['pixels']:largest[p['slot']]=p
     for p in largest.values():ax.plot(p['anchor_lon'],p['anchor_lat'],'o',ms=4,mfc='none',mec='#037451',mew=1.15)
-    handles=[Patch(color=palette[k],label=l) for k,l in [('union','英国本旗／控制识别旗'),('canton','带米字旗角的本地旗或行政旗'),('corrected','解除英国本旗误绑'),('absence','有据可查的缺旗'),('other','其他已登记旗面'),('unmapped','无适用映射')]]
-    handles.append(Line2D([],[],marker='o',ls='none',mfc='none',mec='#037451',label='改为当地米字旗角旗或斜线'))
+    handles=[Patch(color=palette[k],label=l) for k,l in [('union','英国本旗／控制识别旗'),('canton','米字旗角／加徽米字旗'),('corrected','解除英国本旗误绑'),('absence','有据可查的缺旗'),('other','其他已登记旗面'),('unmapped','无适用映射')]]
+    handles.append(Line2D([],[],marker='o',ls='none',mfc='none',mec='#037451',label='改为当地旗面或中性斜线'))
     fig.legend(handles=handles,loc='lower left',bbox_to_anchor=(.031,.07),frameon=False,ncol=4,fontsize=10)
-    fig.text(.038,.032,f'海域为浅蓝。共核对 {len(rows)} 个发布政体槽位、{len(pieces):,} 个总览陆地四连通分量。分量清单与固定二级政区渲染编号分别导出。',fontsize=10,color='#4d6562')
+    fig.text(.038,.032,f'海域为浅蓝。共核对 {len(rows)} 个发布政体槽位、{len(pieces):,} 个总览陆地四连通分量。编号取自本图，不等同于固定二级政区渲染编号。',fontsize=10,color='#4d6562')
     fig.savefig(out/'wave8_a_flag_mapping_audit_map.png',dpi=190,facecolor=fig.get_facecolor());plt.close(fig)
 
 def main():
