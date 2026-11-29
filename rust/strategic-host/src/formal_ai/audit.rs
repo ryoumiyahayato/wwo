@@ -1,6 +1,6 @@
 //! Observations are recorded after accepted domain orders; ordinary play has no telemetry.
 use super::super::{
-    bulk_trade::tests::three_continent_bootstrap,
+    bulk_trade::tests::three_continent_markets,
     organization_diplomacy::{DiplomaticAction, DiplomaticOrder},
     regime::{DistrictAction, GovernmentAction},
     WorldBootstrap, MINUTES_PER_DAY,
@@ -19,6 +19,27 @@ pub(super) fn record(event: Option<Value>) {
         });
     }
 }
+pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
+    if !LOG.with_borrow(|r| r.is_some()) || w.clock.current_day() > 2 * REVIEW_DAYS
+        || !matches!(org.place.as_str(), "place:washington" | "place:new_york") { return; }
+    let candidates: Vec<_> = w.ai_calendar.industrial_places.get(&org.unit).into_iter().flatten().map(|place| {
+        let center = w.stock_center(&org.unit, place);
+        let node = &w.macro_economy.local[&center];
+        let national = &w.macro_economy.markets()[&org.unit].commodities;
+        let goods: Vec<_> = org.goods.iter().filter_map(|id| {
+            let row = node.goods.get(id)?;
+            Some(json!({"good":id,"ask":row.price_centimes,"benchmark":national[id].price_centimes,
+                "stock":row.inventory,"demand":row.demanded,"unmet":row.unmet,"output":row.produced}))
+        }).collect();
+        let city = &w.ai_calendar.sites.places[place];
+        json!({"place":place,"center":center,"installed_parcels":w.ai_calendar.sites.slots.get(city).map_or(0, |p| p.len()),"goods":goods})
+    }).collect();
+    record(Some(json!({"kind":"site_review","day":w.clock.current_day(),"unit":org.unit,"org":org.id,
+        "authorized":org.principal().is_some_and(|actor| w.organization_can_manage(&org.id, actor)),
+        "cash":org.firm.as_deref().and_then(|f| w.ledger.default_account(f)).map(|a| a.available),
+        "candidates":candidates})));
+}
+
 pub(super) fn construction_observation(
     w: &InitialWorld,
     org: &Organization,
@@ -57,7 +78,9 @@ pub(super) fn construction_observation(
 }
 
 fn audit_bootstrap() -> WorldBootstrap {
-    let mut b = three_continent_bootstrap();
+    // Same official DC binding used by the administrative-market regression.
+    let mut b = three_continent_markets(&[(8964, "place:washington",
+        "modern_admin1_fallback:USA-3556:united_states_1900", "united_states_1900", 1)]);
     b.ai_calendar = Arc::new(
         Calendar::open(
             &b.organization_directory,
@@ -87,11 +110,16 @@ fn wave7_native_year() {
         let mut catalogue: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         // City IDs come from the formal candidate crosswalk. Only reserve geometry is synthetic.
         for (name, city) in [("berlin", "reba:chandler:162"), ("tokyo", "reba:chandler:1429"),
-                             ("new_york", "reba:chandler:996")] {
+                             ("new_york", "reba:chandler:996"), ("washington", "reba:chandler:1528")] {
             let file = format!("{name}.geojson");
             let reserve = |id: i32| json!({"type":"reserved_industrial","parcel_id":[1,id],
                 "availability":"unallocated","capacity_m2":400});
-            let reserves = if name == "new_york" { vec![reserve(1), reserve(2)] } else { vec![reserve(1)] };
+            // New York's opening lot is already occupied. Both firms may bid for Washington's two lots.
+            let reserves = match name {
+                "new_york" => Vec::new(),
+                "washington" => vec![reserve(1), reserve(2)],
+                _ => vec![reserve(1)],
+            };
             fs::write(root.join(&file), json!({"wwo":{"city_id":city,"reserves":reserves}}).to_string()).unwrap();
             catalogue["cities"].as_array_mut().unwrap().push(json!({"id":city,"plan":file}));
         }
@@ -272,7 +300,7 @@ fn wave7_native_year() {
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. Washington can open an out-of-town site in the New York market and receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use industrial reserves at four registered historical cities including two parcels bidding independently in New York."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }

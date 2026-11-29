@@ -219,6 +219,8 @@ impl InitialWorld {
         let mut reservations = None;
         for id in &batch.enterprises {
             let Some(org) = self.organization(id) else { continue };
+            #[cfg(test)]
+            audit::record_site_review(self, org);
             if self.player_directs(id) || !org.principal().is_some_and(|actor| self.organization_can_manage(id, actor)) {
                 continue;
             }
