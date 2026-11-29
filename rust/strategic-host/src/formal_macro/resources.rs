@@ -110,6 +110,7 @@ impl ResourceOpening {
             }
             let limits = quantities
                 .into_iter()
+                .filter(|(_, cap)| *cap > 0.)
                 .map(|(good, cap)| {
                     catalog
                         .indexes
@@ -307,6 +308,7 @@ mod tests {
             let slot = &opening.districts[&id];
             assert!(slot.eligible_limits_milli[&good] >= row.capacity_ceiling_milli);
             let catchment = Arc::new(Catchment::from(vec![Arc::clone(slot)]));
+            assert_eq!(catchment.produces(good),row.available_1900_bp > 0,"{} supplier eligibility",row.name);
             let mut idle = ResourceDay::new(&catchment, 0, 1., &BTreeMap::new(), |_| true);
             assert_eq!(idle.extract(good, 100., 1., None),0.);
             let mut staffed = ResourceDay::new(&catchment, 10, 1., &BTreeMap::new(), |_| true);

@@ -194,6 +194,21 @@ pub fn audit_curves() -> Vec<CurvePoint> {
 mod tests {
     use super::*;
     #[test]
+    fn replacement_oil_remains_affordable_with_only_a_survival_budget() {
+        let oil = Good { tier: tier("vegetable_oil").unwrap(), staple: true, price: 1, reference_price: 1 };
+        assert_eq!(oil.tier,Tier::Survival);
+        // The staple-substitution path may replace grain calories with oil.
+        // A household with exactly the oil cost must not need disposable income.
+        let baskets = std::array::from_fn(|c| vec![if c == 0 {1000} else {0}]);
+        let mut accounts = [Account::default();5];
+        accounts[0].cash = 1;
+        let mut stock = [1000];
+        let result = settle(&[oil],&baskets,&mut stock,&mut accounts);
+        assert_eq!(result.bought,[1000]);
+        assert_eq!(accounts[0].cash,0);
+        assert_eq!(accounts[0].spending,1);
+    }
+    #[test]
     fn income_savings_threshold_prices_and_overflow() {
         for p in &parameters().profiles {
             assert_eq!(scale_bp(p, Tier::Survival, 0, 0, 100, 100, 100), BP);

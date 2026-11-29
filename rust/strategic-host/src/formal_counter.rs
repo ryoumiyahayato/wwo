@@ -218,12 +218,15 @@ mod tests {
         world.dispatch_freight(lot, "place:paris", ModeSet::ALL).unwrap();
         assert_eq!(world.ledger.default_account(FIRM).unwrap().available, remaining + contribution - fare);
         let mut world = resume(&bootstrap, &world);
+        world.advance_migrated_domains(arrival, &BTreeMap::new()).unwrap();
         // The destination only has cash actually received from a local customer's purchase.
+        // Pay after arrival: earlier receipts fund intervening production, and
+        // an unneeded shipment cannot assume access to the replenishment reserve.
         let market = world.macro_economy.markets()["country_fra"].id.clone();
         let price = world.macro_economy.markets()["country_fra"].commodities["potatoes"].price_centimes;
         world.buy_statistical_stock("person:formal_generated_country_fra_0001", &market, "potatoes", 100, price, "paris-household").unwrap();
-        world.advance_migrated_domains(arrival, &BTreeMap::new()).unwrap();
         let (bid, revenue) = world.freight_sale_quote(lot).unwrap();
+        assert!(world.ledger.market_cash(&market) >= revenue);
         let available = world.ledger.default_account(FIRM).unwrap().cash;
         let stock = world.macro_economy.markets()["country_fra"].commodities["kerosene"].inventory;
         world.sell_freight(lot, bid).unwrap();

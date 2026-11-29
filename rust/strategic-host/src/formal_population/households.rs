@@ -72,6 +72,16 @@ impl Residents {
 }
 
 impl Population {
+    fn household_market_root(&self, unit: &str) -> Option<&str> {
+        let mut scope = unit;
+        let mut seen = std::collections::BTreeSet::new();
+        loop {
+            if let Some(root) = self.parent_unit(scope) { return Some(root); }
+            if !seen.insert(scope) { return None; }
+            scope = self.statistical_parent(scope)?;
+        }
+    }
+
     pub(crate) fn market_household_inputs<'a>(
         &self,
         pool: &str,
@@ -340,8 +350,13 @@ impl InitialWorld {
         let structure = report.structure.as_ref()?;
         let mut needs = self.population().household_needs_for(report.account_id, structure, social,
             |good| self.macro_economy().household_catalogue_rate(good));
-        let market = report.account_id.and_then(|id| self.population().parent_unit(id));
-        if let Some(scales) = self.macro_economy().household_demand_scales(market) {
+        let scales = if report.scope_relation == "world" {
+            self.macro_economy().household_demand_scales(None)
+        } else {
+            report.account_id.and_then(|id| self.population().household_market_root(id))
+                .and_then(|market| self.macro_economy().household_demand_scales(Some(market)))
+        };
+        if let Some(scales) = scales {
             use crate::formal_household::demand::{mul_div, BP};
             for class in &mut needs.by_class {
                 let c = match class.class.as_str() {

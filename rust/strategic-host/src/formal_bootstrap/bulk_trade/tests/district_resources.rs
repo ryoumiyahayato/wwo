@@ -408,3 +408,30 @@ fn household_wealth_report_preserves_regional_staples_and_service_identity() {
     }
     assert_eq!(&survival[..2],&survival[2..]);
 }
+
+#[test]
+fn household_aggregate_uses_its_country_means_instead_of_world_wealth() {
+    let mut world = three_continent_bootstrap().create("german_empire").unwrap();
+    world.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new()).unwrap();
+    let scope = "ar_census_represented_opening";
+    let parent = world.inspect_population_brief(scope).unwrap().parent_id.unwrap().to_owned();
+    assert!(world.population().parent_unit(scope).is_none());
+    for country_rich in [false,true] {
+        for node in world.macro_economy.local.values_mut() {
+            let rich = (node.unit == parent) == country_rich;
+            if let Some(accounts) = &mut node.class_accounts {
+                for account in accounts {
+                    account.cash = if rich {100_000.} else {0.};
+                    account.income = if rich {500.} else {0.};
+                    account.spending = 0.;
+                    account.basic_cost_centimes = Some(100);
+                }
+            }
+        }
+        let report = world.inspect_population_brief(scope).unwrap();
+        let needs = world.population_household_needs(&report).unwrap();
+        assert!(needs.basis.contains("income and savings"));
+        let affluent = needs.needs.iter().find(|n| n.id == "fine_clothing").unwrap();
+        assert_eq!(affluent.quantity > 0.,country_rich);
+    }
+}
