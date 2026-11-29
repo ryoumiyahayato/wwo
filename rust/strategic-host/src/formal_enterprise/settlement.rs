@@ -138,12 +138,14 @@ impl InitialWorld {
                         .floor() as i64,
                 );
             }
-            let completed = self.macro_economy.process_industrial_materials(
+            if self.dynamic_crises.strikes(plant.district_id,boundary.current_day()) {capacity/=2;}
+            let completed = self.macro_economy.process_industrial_materials_with_wages(
                 plant,
                 &center,
                 prior,
                 capacity,
                 crew,
+                self.dynamic_crises.wage_bp(plant.district_id,boundary.current_day()),
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
             )?;

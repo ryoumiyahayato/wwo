@@ -3,6 +3,7 @@ mod market_production;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
 mod local;
+mod crises;
 pub(crate) mod resources;
 pub(crate) use local::{LocalMarket, LocalInputs, Productivity};
 use crate::{

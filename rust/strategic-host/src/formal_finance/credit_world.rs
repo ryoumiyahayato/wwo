@@ -70,6 +70,9 @@ impl InitialWorld {
             .ok_or_else(|| invalid("plant has no registered local market"))
     }
     pub fn request_enterprise_loan(&mut self, order: LoanOrder) -> io::Result<()> {
+        if !self.finance.private_credit.loans.contains_key(&order.id) && self.crisis_bank_restricted(&order.lender) {
+            return Err(invalid("active banking panic freezes new risk exposure"));
+        }
         let plant = self.credit_plant(&order.borrower)?.clone();
         self.credit_center(&plant)?;
         let day = self.clock.current_day();

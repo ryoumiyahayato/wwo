@@ -134,6 +134,7 @@ jobs:
         shell: pwsh
         env:
           WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
+          WWO_CRISIS_AUDIT_DIR: ${{ runner.temp }}/wwo-crisis-audit
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
           if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
@@ -149,6 +150,15 @@ jobs:
         with:
           name: wave3-b-credit-series
           path: ${{ runner.temp }}/wwo-credit-audit/wave3_b_credit_stress.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Retain the native dynamic-crisis series
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave6-a-crisis-series
+          path: ${{ runner.temp }}/wwo-crisis-audit/wave6_a_dynamic_crises.json
           if-no-files-found: error
           retention-days: 7
 
