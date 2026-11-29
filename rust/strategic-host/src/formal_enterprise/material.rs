@@ -52,6 +52,8 @@ impl EnterpriseOpening {
         self.sites().find(|(firm, _)| firm.id == firm_id).map(|(_, site)| site)
     }
 
+    pub(super) fn grain_budget_price(&self, firm: &str) -> Option<i64> { self.terms(firm, "PROCURE").map(|terms| terms.price) }
+
     fn terms(&self, firm: &str, operation: &str) -> Option<&TradeTerms> {
         let terms = &self.opening_organizations.iter().find(|row| row.firm_id == firm)?.material_trade;
         (terms.enabled && terms.operation == operation && terms.good == "grain").then_some(terms)

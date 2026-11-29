@@ -78,6 +78,8 @@ pub(crate) struct RegionalJobTerms {
 }
 
 impl Organization {
+    pub(super) fn principal(&self) -> &str { &self.officer.person }
+
     pub fn is_merchant(&self) -> bool { self.terms.is_some() }
 
     fn title(&self, role: OrganizationRole) -> &'static str {
@@ -499,7 +501,9 @@ impl InitialWorld {
         let from = self.ledger.default_account(&self.player).unwrap().account_id.to_owned();
         let to = self.organization(id).unwrap().account.clone().unwrap();
         self.ledger.transfer(&format!("partnership:{id}"), &from, &to, amount,
-                             self.clock.snapshot().total_minutes, "equity_issue", id)
+                             self.clock.snapshot().total_minutes, "equity_issue", id)?;
+        if let Some(firm) = self.organization(id).and_then(|org| org.firm.clone()) { self.enterprises.stopped.remove(&firm); }
+        Ok(())
     }
 
     pub fn can_contribute_to_business(&self, shop: &str, amount: i64) -> bool {

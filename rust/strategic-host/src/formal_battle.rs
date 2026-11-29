@@ -78,6 +78,12 @@ pub struct WorldLandBattle {
 }
 
 impl WorldLandBattle {
+    pub(super) fn active_parties(&self) -> Option<(&str, &str, LandTeam, MilitaryCell, AdminId)> {
+        if self.battle.outcome.is_some() { return None; }
+        let e = self.engagement.as_ref()?;
+        Some((&e.attacking_government_org_id, &e.defending_government_org_id, e.attacking_team, e.objective, e.admin_id))
+    }
+
     pub fn cell(&self) -> MilitaryCell { self.deployment_cell.unwrap_or(self.region) }
 
     pub fn control_change(&self) -> Option<&BattleControlChange> { self.control_change.as_ref() }
@@ -303,6 +309,7 @@ impl InitialWorld {
     }
 
     fn apply_land_step(&mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls) -> LandBattleControls {
+        self.review_active_engagement(controls.manual);
         let state = self.land_battle.as_mut().expect("active land battle");
         let mut impacts = Vec::new();
         let administrative = &mut self.administrative_state;
@@ -437,7 +444,10 @@ mod tests {
         ];
         let mut regions = Vec::new();
         let mut rows = Vec::new();
-        let attacker = "government:attacker";
+        let attacker = "organization:gov_empire_of_japan";
+        // Keep legacy unregistered controllers in the other three fixture districts.
+        let defender = |city: &str| if city == "new_york" { "organization:gov_united_states_1900".into() }
+            else { format!("government:{city}") };
         let mut register = |name: &str, id: u16, government: &str| {
             regions.push(serde_json::json!({ "id": name, "admin_id": id }));
             rows.push(serde_json::json!({ "region_id": name, "admin_id": id, "state": {
@@ -446,7 +456,7 @@ mod tests {
             }}));
         };
         register("attacker_home", 1, attacker);
-        for (city, _, id, _) in cases { register(city, id, &format!("government:{city}")); }
+        for (city, _, id, _) in cases { register(city, id, &defender(city)); }
         let asset = serde_json::json!({ "admin": regions, "admin_state": rows });
         let path = std::env::temp_dir().join(format!("wwo-land-engagement-{}.json", std::process::id()));
         std::fs::write(&path, serde_json::to_vec(&asset).unwrap()).unwrap();
@@ -482,6 +492,25 @@ mod tests {
             battle.units[loser].ammo = 0;
             world.start_land_engagement(cell, target, LandTeam::Friendly, attacker, &terrain, battle).unwrap();
 
+            if city == "new_york" {
+                use crate::formal_bootstrap::organization_diplomacy::{DiplomaticAction, DiplomaticOrder};
+                let order = |id: &str, decision| DiplomaticOrder {
+                    id: id.into(), issuer: attacker.into(), counterparty: defender(city), decision,
+                };
+                let goals = |w: &InitialWorld| serde_json::to_value(w.land_battle().unwrap()).unwrap()["destinations"].clone();
+                let initial = goals(&world);
+                world.review_active_engagement(false);
+                assert_eq!(goals(&world), initial);
+                world.apply_diplomatic_order(order("fixture_war", DiplomaticAction::DeclareWar)).unwrap();
+                world.review_active_engagement(false);
+                assert_ne!(goals(&world), initial);
+                assert_eq!(world.active_opponent(attacker), Some(defender(city).as_str()));
+                let mut ceasefire = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+                ceasefire.apply_diplomatic_order(order("fixture_pause", DiplomaticAction::Armistice { until_day: None })).unwrap();
+                assert_eq!(ceasefire.land_battle().unwrap().outcome, Some(LandBattleOutcome::Disengaged));
+                assert!(ceasefire.land_battle_record().unwrap().control_change().is_none());
+                assert!(ceasefire.active_opponent(attacker).is_none());
+            }
             let idle = LandBattleControls { manual: true, ..Default::default() };
             world.advance_active_land_battle(1, Some((region, &terrain)), idle).unwrap();
             assert!(world.administration().get(id).unwrap().contested, "{city}");
@@ -507,7 +536,7 @@ mod tests {
             assert_eq!(record.battle.outcome, Some(LandBattleOutcome::FriendlyVictory));
             let changed = record.control_change().unwrap().clone();
             assert_eq!((changed.admin_id, changed.objective), (id, objective));
-            assert_eq!(changed.previous_government_org_id, format!("government:{city}"));
+            assert_eq!(changed.previous_government_org_id, defender(city));
             assert_eq!(record.parcel_events().len(), 1);
             let damage = world.city_parcel_battle_event(&parcel).unwrap();
             assert_eq!(damage.building, BuildingState::Damaged);

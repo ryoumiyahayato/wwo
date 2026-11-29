@@ -199,6 +199,15 @@ impl LandBattle {
         }
     }
 
+    /// Fill unassigned game formations. A player-issued destination takes precedence.
+    pub(crate) fn assign_objective(&mut self, team: LandTeam, at: [f32; 2], manual: bool) {
+        if self.outcome.is_some() || !in_region(at) { return; }
+        let selected = self.selected_unit().filter(|_| manual).map(|u| usize::from(u.formation));
+        for (i, destination) in self.destinations.iter_mut().enumerate() {
+            if formation_team(i) == team && destination.is_none() && Some(i) != selected { *destination = Some(at); }
+        }
+    }
+
     pub fn elapsed_steps(&self) -> u64 { self.elapsed_steps }
 
     pub fn elapsed_seconds(&self) -> f64 { self.elapsed_steps as f64 / f64::from(STEPS_PER_SECOND) }

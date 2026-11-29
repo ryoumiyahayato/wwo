@@ -50,6 +50,11 @@ impl InitialWorld {
             }
             self.apply_scheduled_territorial_orders();
             self.settle_historical_events()?;
+            if Some(minute) == day_boundary {
+                self.review_ai_day()?;
+                self.plan_household_orders()?;
+                self.settle_organization_employment()?;
+            }
         }
         self.clock = target;
         self.refresh_administrative_markets();
@@ -135,8 +140,6 @@ impl InitialWorld {
         self.settle_transport_arrivals(minute)?;
         self.advance_commute(minute);
         self.review_background_migration(managed_population);
-        self.plan_household_orders()?;
-        self.settle_organization_employment()?;
         Ok(())
     }
 

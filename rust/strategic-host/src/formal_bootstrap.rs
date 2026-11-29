@@ -15,6 +15,8 @@ use crate::{
     formal_work::{Job, WorkOpening, WorkState},
     transport::{operations::{Operations, OperationsState}, SegmentAvailability, TransportNetwork},
 };
+#[path = "formal_ai.rs"]
+pub mod ai;
 #[path = "formal_step.rs"]
 mod step;
 #[path = "formal_tech.rs"]
@@ -242,6 +244,7 @@ pub struct OpeningSite {
 }
 
 pub struct WorldBootstrap {
+    ai_calendar: Arc<ai::Calendar>,
     technology_catalog: Arc<tech::TechnologyCatalog>,
     administrative_opening: Arc<AdministrativeOpening>,
     organization_directory: Arc<OrganizationDirectory>,
@@ -291,6 +294,7 @@ pub struct RegimentalOpeningStation {
 }
 
 pub struct InitialWorld {
+    ai_calendar: Arc<ai::Calendar>,
     technology: tech::TechnologySystem,
     administrative_opening: Arc<AdministrativeOpening>,
     administrative_state: Arc<AdminStateTable>,

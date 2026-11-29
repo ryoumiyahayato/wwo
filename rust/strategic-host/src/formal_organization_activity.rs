@@ -165,6 +165,7 @@ impl InitialWorld {
             self.complete_material_order(&order, boundary)?;
         }
         for order in self.enterprises.material_requests(&self.enterprise_opening, &self.wages, day) {
+            if self.enterprises.stopped.contains(&order.buyer) { continue; }
             let buyer = self.work_opening.organization(&order.buyer).ok_or_else(|| invalid("采购方组织缺失"))?;
             let seller = self.work_opening.organization(&order.seller).ok_or_else(|| invalid("供方组织缺失"))?;
             let start = self.work.booking(&order.worker).unwrap_or(boundary.snapshot().total_minutes);
@@ -208,7 +209,8 @@ impl InitialWorld {
 
     pub(crate) fn can_take_organization_job(&self, person: &str, job: &Job) -> bool {
         let Some(id) = self.work_opening.organization(&job.employer) else { return false };
-        !self.organization_can_manage(id, person)
+        !self.enterprises.stopped.contains(&job.employer)
+            && !self.organization_can_manage(id, person)
             && (self.work_opening.market_employer(&job.employer) || self.enterprise_opening.has_firm(&job.employer)
                 || self.merchant_needs_worker(&job.employer))
             && self.employer_current(person, job)

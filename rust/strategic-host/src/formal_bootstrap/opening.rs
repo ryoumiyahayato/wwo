@@ -141,7 +141,9 @@ impl WorldBootstrap {
             .filter(|&version| version != historical_population.version())
             .map(|version| (version, std::sync::OnceLock::new()))
             .collect();
+        let ai_calendar = Arc::new(super::ai::Calendar::open(&organization_directory, &world, &administrative_opening, &enterprise_opening.city_models)?);
         Ok(Self {
+            ai_calendar,
             technology_catalog: Arc::new(technology_catalog),
             administrative_opening: Arc::new(administrative_opening),
             world: Arc::new(world),
@@ -308,6 +310,7 @@ impl WorldBootstrap {
         let mut macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
         if fixed_market_supply { macro_economy.use_opening_supply(market_seed); }
         let mut world = InitialWorld {
+            ai_calendar: Arc::clone(&self.ai_calendar),
             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
             administrative_opening: Arc::clone(&self.administrative_opening),
             administrative_state: Arc::clone(&self.administrative_opening.initial),

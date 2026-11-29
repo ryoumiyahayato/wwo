@@ -244,7 +244,8 @@ pub struct CounterOffer {
 
 impl InitialWorld {
     pub fn counter_open(&self, shop: &str) -> bool {
-        self.organization(shop).is_some_and(|org| org.is_merchant()) && !self.counters.closed.contains(shop)
+        self.organization(shop).is_some_and(|org| org.is_merchant()
+            && org.firm.as_ref().is_some_and(|firm| !self.enterprises.stopped.contains(firm))) && !self.counters.closed.contains(shop)
     }
 
     pub fn set_counter_open(&mut self, shop: &str, open: bool) -> io::Result<()> {
