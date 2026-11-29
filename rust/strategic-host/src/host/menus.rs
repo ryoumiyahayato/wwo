@@ -38,6 +38,7 @@ impl Host {
 
     pub(super) fn hud_action(&mut self,command:HudCommand) {
         match command {
+            HudCommand::Gameplay(control) => self.gameplay_action(control),
             HudCommand::PlaceFilters(mode) => {
                 if self.hud.place_filters_open == Some(mode) {
                     self.hud.place_filters_open = None;
@@ -63,6 +64,7 @@ impl Host {
                 }
             }
             HudCommand::Page(page)=>{
+                self.hud.desk.open(formal_ui::gameplay::Drawer::Closed);
                 if page!=HudPage::Map { self.population_debug=None; }
                 if let (true,Some(window))=(self.hud.market_search.is_some() || self.hud.transport_directory.is_some(),&self.window) {
                     window.set_ime_allowed(false);
@@ -577,6 +579,12 @@ impl Host {
             Command::ToggleOpeningMotion => {
                 self.hud.reduce_opening_motion = !self.hud.reduce_opening_motion;
                 self.save_preferences();
+            }
+            Command::Officeholder => {
+                if self.lobby_page!=Page::Selection || self.opening_nav.stage!=SelectionStage::Profile || self.lobby_request {return}
+                if let Some(id)=self.opening_choice().filter(|o|o.sovereign).map(|o|o.id.clone()) {
+                    self.emit(Request::Lobby{verb:"officeholder",polity:&id,slot:0});
+                }
             }
             Command::Enter => {
                 if self.lobby_page != Page::Selection || self.lobby_request || self.opening_nav.stage != SelectionStage::Profile

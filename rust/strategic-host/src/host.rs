@@ -2,6 +2,7 @@ mod config;
 mod events;
 mod map;
 mod menus;
+mod gameplay;
 mod observe;
 
 use self::{config::Config, observe::{Observation, Trial}};
@@ -119,11 +120,13 @@ fn hud_type_atlas(path: &Path) -> io::Result<Raster> {
     let mut base = font(path)?;
     let supplemental = decode_rgba(&include_bytes!("../../../data/character/hud-glyphs.png")[..])?;
     if base.size != [HUD_TYPE_WIDTH, HUD_TYPE_BASE_HEIGHT]
-        || supplemental.size != [HUD_TYPE_WIDTH, HUD_TYPE_HEIGHT - HUD_TYPE_BASE_HEIGHT]
+        || supplemental.size != [HUD_TYPE_WIDTH, crate::formal_ui::PACKED_TYPE_HEIGHT - HUD_TYPE_BASE_HEIGHT]
     {
         return Err(io::Error::other("invalid HUD glyph atlas dimensions"));
     }
     base.pixels.extend(supplemental.pixels);
+    base.pixels.resize((HUD_TYPE_WIDTH * HUD_TYPE_HEIGHT * 4) as usize, 0);
+    crate::formal_ui::system_glyphs::reset_uploads();
     base.size[1] = HUD_TYPE_HEIGHT;
     Ok(base)
 }
@@ -875,6 +878,15 @@ impl Host {
             labels:self.labels,formal,
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
         },&mut self.shown_markers)};
+        let mut hits=hits;
+        let mut journal = Vec::new();
+        if !loading && !self.in_lobby() && self.gameplay_visible() {
+            if let Some(world) = written_world {
+                let (mut surface,mut text)=(crate::overlay::Mesh::default(),crate::overlay::Mesh::default());
+                formal.gameplay(&self.world,world,&mut surface,&mut text,&mut hits);
+                journal.extend([(surface,ui::Ink::Solid),(text,ui::Ink::HudText)]);
+            }
+        }
         if let Some(panel)=self.population_debug.as_ref().filter(|_|!loading&&!self.in_lobby()) {
             let (layers,text)=meshes.split_at_mut(12);
             panel.draw(self.size,&self.skin,&mut layers[11].0,&mut text[0].0);
@@ -992,7 +1004,7 @@ impl Host {
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
             catalogue.plan_mesh(&date,&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
-        if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
+        if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
             #[cfg(windows)]
             if !loading && self.config.native.is_some() {
@@ -1058,7 +1070,7 @@ impl Host {
             .map(PathBuf::as_path);
         let has_capture=capture.is_some();
         let timing_frame=self.trial.timing_frame(has_capture);
-        if let Some(result) = renderer.render(&map_view, self.base.as_ref().unwrap(), &[], &meshes, None,
+        if let Some(result) = renderer.render(&map_view, self.base.as_ref().unwrap(), &[], &meshes, &[], None,
             self.started.elapsed().as_secs_f32(), false, capture, &[], None, None,
             (&self.camera, false, now), Some(battle_frame),timing_frame)?
         {

@@ -14,6 +14,10 @@ impl InitialWorld {
         &self.administrative_state
     }
 
+    pub fn parcel_district(&self, parcel: &super::CityParcel) -> Option<crate::administrative::AdminId> {
+        self.military_reserve_district(&parcel.city_id).ok()
+    }
+
     pub fn select_administrative_commodity(&mut self, commodity: &str) {
         self.publish_market_status(Some(commodity));
     }

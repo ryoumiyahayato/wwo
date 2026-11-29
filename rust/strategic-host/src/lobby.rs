@@ -18,6 +18,7 @@ pub struct Opening {
     pub label: String,
     #[serde(default)] pub language: Option<wwo_character_core::Language>,
     #[serde(default)] pub sites: Vec<OpeningSite>,
+    #[serde(default)] pub sovereign: bool,
     #[serde(default)] pub native: bool,
 }
 
@@ -42,7 +43,7 @@ impl Lobby {
     }
 
     pub fn can_open(&self, opening: &Opening) -> bool {
-        !self.native || opening.sites.iter().any(|site| site.unavailable.is_none())
+        !self.native || opening.sovereign || opening.sites.iter().any(|site| site.unavailable.is_none())
     }
 
     pub fn opening(&self, polity: &Polity) -> Option<&Opening> {
@@ -55,7 +56,7 @@ pub enum Page {#[default] Home,Selection,Cloud,Prologue,Load,Settings,Themes}
 #[derive(Clone,Copy)]
 pub enum Command {
     Page(Page), Country(usize), Back, Drawer, Area(usize, usize), MapArea(usize), Site(usize),
-    Up, Search, ClearSearch, ChangePainting, FixPainting(bool), Enter, PrologueChoice(usize),
+    Up, Search, ClearSearch, ChangePainting, FixPainting(bool), Enter, Officeholder, PrologueChoice(usize),
     PrologueNext, PrologueBack, ToggleOpeningMotion, Load(u8), Exit,
 }
 
@@ -684,6 +685,10 @@ impl Display<'_> {
         let field_text = field.as_deref().unwrap_or(say("出生地：点击地图或选择行政区", "Birthplace: click the map or choose a district"));
         self.skin.paragraph(text, field_text, 0, [fx + 8., fy + 4., fw - 36., fh - 4.], IVORY, 0.9);
         if has_sites { self.skin.text(text, if nav.drawer { "−" } else { "+" }, 0, [fx + fw - 19., fy + 4.], 14., MUTED); }
+        if opening.is_some_and(|o|o.sovereign) {
+            self.row(panels,text,hits,[x+14.,y+h-40.,(w*0.46).min(200.),29.],
+                say("以任职人物开局","Play as officeholder"),(!busy).then_some(action(Command::Officeholder)),true);
+        }
         let can_enter = !busy && (nav.site.is_some() || legacy);
         let begin = if legacy {
             say("开始", "Start")
@@ -694,7 +699,9 @@ impl Display<'_> {
         self.row(panels, text, hits, [x + w - 14. - button_width, y + h - 40., button_width, 29.],
             begin, can_enter.then_some(action(Command::Enter)), can_enter);
         if !can_enter {
-            let status = if !has_sites { say("没有已登记的地点", "No places in the opening directory") }
+            let status = if opening.is_some_and(|o|o.sovereign && o.sites.iter().all(|s|s.unavailable.is_some())) {
+                say("可使用本国任职人物开局", "An officeholder is available")
+            } else if !has_sites { say("没有已登记的地点", "No places in the opening directory") }
                 else if opening.is_some_and(|row| row.sites.iter().all(|site| site.unavailable.is_some())) {
                     say("尚无符合居住条件的地点", "No place has eligible residents")
                 } else { say("请选择可登记居民的城镇", "Choose a town with eligible residents") };

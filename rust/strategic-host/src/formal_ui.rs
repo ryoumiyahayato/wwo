@@ -1,5 +1,7 @@
 use crate::{overlay::Mesh, ui::{Action,CountryAction,CountryPanel,CountryView,Hit,Mode}, camera::Camera,
     world::{Admin,Polity,World}};
+pub(crate) mod gameplay;
+pub(crate) mod system_glyphs;
 use serde::Deserialize;
 use wwo_map_lab::formal_bootstrap::PersonalActivity;
 use std::{collections::HashMap, fs::File, io, path::Path};
@@ -154,7 +156,8 @@ impl Session {
 }
 pub(crate) const HUD_TYPE_WIDTH: u32 = 2048;
 pub(crate) const HUD_TYPE_BASE_HEIGHT: u32 = 2048;
-pub(crate) const HUD_TYPE_HEIGHT: u32 = HUD_TYPE_BASE_HEIGHT + 160;
+pub(crate) const PACKED_TYPE_HEIGHT: u32 = HUD_TYPE_BASE_HEIGHT + 160;
+pub(crate) const HUD_TYPE_HEIGHT: u32 = PACKED_TYPE_HEIGHT + system_glyphs::CELL * 32;
 
 pub struct Skin {
     art:HashMap<String,[f32;4]>,
@@ -315,6 +318,7 @@ impl Skin {
         let key=format!("{font}:{ch}");
         self.glyphs.get(&key).copied().or_else(|| (font > 0)
             .then(|| self.glyphs.get(&format!("0:{ch}")).copied()).flatten())
+            .or_else(|| system_glyphs::lookup(ch))
             .unwrap_or_else(||self.glyphs[&format!("{}:?",font.min(2))])
     }
     pub(crate) fn width(&self,s:&str,font:usize)->f32 {self.localized(s).chars().map(|c|self.glyph(font,c)[4]).sum()}
@@ -373,6 +377,7 @@ impl Menu {
 pub enum Tech {#[default] Capacity,Chronicle,Public}
 #[derive(Default)]
 pub struct Hud {
+    pub desk: gameplay::Desk,
     pub page:Page,pub menu:Menu,pub messages:bool,pub message_offset:usize,pub tech:Tech,pub milestone:usize,
     pub place_filters:[PlaceFilter;4],
     pub place_filters_open:Option<Mode>,
@@ -399,6 +404,7 @@ impl Hud {
 }
 #[derive(Clone,Copy)]
 pub enum Command {
+    Gameplay(gameplay::Control),
     Page(Page),Menu(Menu),PlaceFilters(Mode),PlaceFilterScroll(i32),Messages,MessageScroll(i32),Technology(Tech),Milestone(usize),
     FinancePage(usize),Clock(u32),Player,LocatePlayer,PlayerCountry,Slot(u8),ConfirmSlot(u8),MessageLink(usize),
     Labels,Fullscreen,MilitaryGrid,Quit,PlayerMarker,Volume(u8),Language(bool),
@@ -1295,7 +1301,10 @@ impl Display<'_> {
             self.skin.text(t,&entry.title,0,[left+9.,start+99.],width-18.,IVORY);
             self.skin.text(t,&entry.description,0,[left+9.,start+123.],width-18.,MUTED);
         }
-        if !public {
+        if !public && self.written_world.is_some() {
+            self.row(m,t,hits,[x+22.,y+h-48.,156.,28.],self.skin.choose("打开科技研发","Research"),
+                Some(Action::Hud(Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Research)))),false);
+        } else if !public {
             self.skin.text(t,if p.project_active{"工程项目操作尚未迁移。"}else{"本局暂无可查看的工程项目。"},0,[x+22.,y+h-48.],w-44.,MUTED);
         }
     }

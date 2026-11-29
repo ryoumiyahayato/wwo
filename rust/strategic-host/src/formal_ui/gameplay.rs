@@ -1,0 +1,323 @@
+use super::{panel, Command, Display, BRASS, IVORY, MUTED};
+use crate::{
+    overlay::Mesh,
+    ui::{Action, Hit, Mode},
+    world::World,
+};
+use std::collections::BTreeSet;
+use wwo_map_lab::{
+    administrative::AdminId,
+    formal_bootstrap::{
+        organization_diplomacy::{DiplomaticAction, DiplomaticOrder, ProposalAssessment, TreatyKind},
+        InitialWorld,
+    },
+};
+
+mod decisions;
+mod pages;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Drawer {
+    #[default]
+    Closed,
+    Region(usize),
+    Economy,
+    Research,
+    Diplomacy,
+    Register,
+    Events,
+}
+
+#[derive(Clone, Copy)]
+pub enum Control {
+    Open(Drawer),
+    Category(usize),
+    Scroll(usize),
+    Research(usize),
+    CancelResearch,
+    Partner(usize),
+    Partners,
+    Propose(Terms),
+    Submit,
+    Dismiss,
+    War,
+    Blockade,
+    CessionList,
+    Cede(AdminId),
+    Later(usize),
+    Reopen(usize),
+    Choose(usize, usize),
+}
+#[derive(Clone, Copy)]
+pub enum Terms {
+    Alliance,
+    Trade,
+    NonAggression,
+    Armistice,
+    Peace(Option<AdminId>),
+}
+
+#[derive(Default)]
+pub struct Desk {
+    pub drawer: Drawer,
+    pub offset: usize,
+    pub category: usize,
+    pub partner: Option<usize>,
+    pub select_cession: bool,
+    pub proposal: Option<(DiplomaticOrder, ProposalAssessment)>,
+    pub deferred: BTreeSet<usize>,
+    pub message: String,
+}
+
+impl Desk {
+    pub fn open(&mut self, drawer: Drawer) {
+        self.drawer = drawer;
+        self.proposal = None;
+        self.offset = 0;
+        self.select_cession = false;
+        self.message.clear();
+    }
+
+    pub fn pending(&self, world: &InitialWorld) -> Option<usize> {
+        world
+            .historical_event_log()
+            .iter()
+            .enumerate()
+            .position(|(i, row)| row.outcome.is_none() && !self.deferred.contains(&i) && world.player_event(&row.event))
+    }
+}
+
+pub fn owner(world: &InitialWorld) -> String {
+    format!("organization:gov_{}", world.opening_source())
+}
+
+pub fn order(
+    world: &InitialWorld,
+    map: &World,
+    partner: usize,
+    decision: DiplomaticAction,
+) -> Option<DiplomaticOrder> {
+    let target = format!("organization:gov_{}", map.polities.get(partner)?.id);
+    let issuer = owner(world);
+    world.bilateral_relation(&issuer, &target)?;
+    Some(DiplomaticOrder {
+        id: format!("player_diplomacy_{}", world.diplomatic_events().len()),
+        issuer,
+        counterparty: target,
+        decision,
+    })
+}
+
+impl Terms {
+    pub fn decision(self) -> DiplomaticAction {
+        match self {
+            Self::Alliance | Self::Trade | Self::NonAggression => DiplomaticAction::Conclude {
+                treaty: match self {
+                    Self::Alliance => TreatyKind::Alliance,
+                    Self::Trade => TreatyKind::TradeAgreement,
+                    _ => TreatyKind::NonAggression,
+                },
+                until_day: None,
+            },
+            Self::Armistice => DiplomaticAction::Armistice { until_day: None },
+            Self::Peace(id) => DiplomaticAction::MakePeace {
+                cede: id.into_iter().collect(),
+            },
+        }
+    }
+}
+
+const FACE: [u8; 4] = [12, 22, 31, 249];
+const BLUE: [u8; 4] = [66, 80, 96, 255];
+const GREEN: [u8; 4] = [99, 133, 107, 255];
+fn act(c: Control) -> Action {
+    Action::Hud(Command::Gameplay(c))
+}
+pub fn drawer_rect([w, h]: [u32; 2]) -> [f32; 4] {
+    let width = 416_f32.min(w as f32 - 16.);
+    [w as f32 - width - 43., 124., width, (h as f32 - 222.).max(125.)]
+}
+
+enum Entry {
+    Text(String, [u8; 4]),
+    Button(String, Action),
+    Progress(String, f32),
+}
+struct List(Vec<Entry>);
+impl List {
+    fn text(&mut self, v: impl Into<String>) {
+        self.0.push(Entry::Text(v.into(), IVORY));
+    }
+    fn note(&mut self, v: impl Into<String>) {
+        self.0.push(Entry::Text(v.into(), MUTED));
+    }
+    fn heading(&mut self, v: impl Into<String>) {
+        self.0.push(Entry::Text(v.into(), BRASS));
+    }
+    fn button(&mut self, v: impl Into<String>, c: Control) {
+        self.0.push(Entry::Button(v.into(), act(c)));
+    }
+    fn link(&mut self, v: impl Into<String>, cmd: Command) {
+        self.0.push(Entry::Button(v.into(), Action::Hud(cmd)));
+    }
+}
+
+impl Display<'_> {
+    fn desk_button(
+        &self,
+        m: &mut Mesh,
+        t: &mut Mesh,
+        hits: &mut Vec<Hit>,
+        a: [f32; 4],
+        label: &str,
+        action: Action,
+        active: bool,
+    ) {
+        let [x, y, w, h] = a;
+        self.row(m, t, hits, a, "", Some(action), active);
+        let margin = if w < 65. { 4. } else { 9. };
+        let width = w - 2. * margin;
+        let scale = (width / self.skin.width(label, 0).max(1.)).min(1.);
+        self.skin.paragraph(t, label, 0, [x + margin, y + (h - 18. * scale) * 0.5, width + 0.1, h], IVORY, scale);
+    }
+
+    pub(crate) fn gameplay(
+        &self,
+        map: &World,
+        world: &InitialWorld,
+        m: &mut Mesh,
+        t: &mut Mesh,
+        hits: &mut Vec<Hit>,
+    ) {
+        let desk = &self.hud.desk;
+        if let Some(event) = desk.pending(world) {
+            self.event_dialog(world,event,m,t,hits);
+            return;
+        }
+        self.desk_button(m, t, hits, [105., 47., 66., 26.], self.skin.choose("政务簿", "Affairs"),
+            act(Control::Open(Drawer::Register)), desk.drawer == Drawer::Register);
+        if desk.drawer == Drawer::Closed { return; }
+        let mut list = List(Vec::new());
+        let title = match desk.drawer {
+            Drawer::Closed => return,
+            Drawer::Region(i) => {
+                self.district(&mut list, map, world, i);
+                "政区与经济"
+            }
+            Drawer::Economy => {
+                self.economy(&mut list, world);
+                "财政与市场"
+            }
+            Drawer::Research => {
+                self.research(&mut list, world);
+                "科技研发"
+            }
+            Drawer::Diplomacy => {
+                if let Some((order, assessment)) = &desk.proposal {
+                    self.proposal_terms(&mut list,world,map,order,assessment);
+                } else { self.diplomacy(&mut list, map, world); }
+                "外交与条约"
+            }
+            Drawer::Register => {
+                list.heading(&world.sources().polities()[world.opening_source()].name_zh);
+                list.text(&world.character().name);
+                list.button("科技研发", Control::Open(Drawer::Research));
+                list.button("外交与条约", Control::Open(Drawer::Diplomacy));
+                list.link("人物档案", Command::Page(super::Page::Character));
+                list.link("组织与任职", Command::Page(super::Page::Relations));
+                list.link("赴任与通勤", Command::Page(super::Page::Travel));
+                list.button("历史事件日志", Control::Open(Drawer::Events));
+                list.button("财政与市场", Control::Open(Drawer::Economy));
+                "政务簿"
+            }
+            Drawer::Events => {
+                self.events(&mut list, world);
+                "事件日志"
+            }
+        };
+        self.desk_list(title, list, m, t, hits);
+    }
+
+    fn desk_list(&self, title: &str, list: List, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
+        let [x, y, w, h] = drawer_rect(self.size);
+        panel(m, [x, y, w, h], FACE);
+        self.skin
+            .text(t, title, 1, [x + 16., y + 9.], w - 70., IVORY);
+        self.desk_button(
+            m,
+            t,
+            hits,
+            [x + w - 50., y + 8., 39., 25.],
+            "关闭",
+            act(Control::Open(Drawer::Closed)),
+            false,
+        );
+        let width = w - 32.;
+        let msg = &self.hud.desk.message;
+        let bottom = y + h - if msg.is_empty() { 40. } else { 80. };
+        let mut entries = Vec::new();
+        for row in list.0 {
+            match row {
+                Entry::Text(s, color) => {
+                    for line in self.skin.wrapped_lines(&s, 0, width, 1.) {
+                        entries.push(Entry::Text(line, color));
+                    }
+                }
+                other => entries.push(other),
+            }
+        }
+        let offset = self.hud.desk.offset.min(entries.len().saturating_sub(1));
+        let mut yy = y + 47.;
+        let mut end = offset;
+        for entry in &entries[offset..] {
+            let height = match entry {
+                Entry::Text(_, _) => 24.,
+                _ => 34.,
+            };
+            if yy + height > bottom {
+                break;
+            }
+            match entry {
+                Entry::Text(s, c) => self.skin.text(t, s, 0, [x + 16., yy], width + 1., *c),
+                Entry::Button(s, a) => {
+                    self.desk_button(m, t, hits, [x + 16., yy, width, 29.], s, *a, false)
+                }
+                Entry::Progress(s, frac) => {
+                    self.skin.text(t, s, 0, [x + 16., yy], width, IVORY);
+                    m.rect(x + 16., yy + 23., width, 4., BLUE);
+                    m.rect(x + 16., yy + 23., width * frac.clamp(0., 1.), 4., GREEN);
+                }
+            }
+            yy += height;
+            end += 1;
+        }
+        if !msg.is_empty() {
+            self.skin
+                .paragraph(t, msg, 0, [x + 16., bottom + 2., width, 40.], BRASS, 0.84);
+        }
+        if offset > 0 {
+            self.desk_button(
+                m,
+                t,
+                hits,
+                [x + 16., y + h - 33., 92., 26.],
+                "上一页",
+                act(Control::Scroll(
+                    offset.saturating_sub((end - offset).max(1)),
+                )),
+                false,
+            );
+        }
+        if end < entries.len() {
+            self.desk_button(
+                m,
+                t,
+                hits,
+                [x + w - 108., y + h - 33., 92., 26.],
+                "下一页",
+                act(Control::Scroll(end)),
+                false,
+            );
+        }
+    }
+}

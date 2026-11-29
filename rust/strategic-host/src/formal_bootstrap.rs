@@ -318,6 +318,10 @@ pub struct InitialWorld {
     sources: Arc<WorldSources>,
     pub(crate) player: String,
     player_origin: Arc<OpeningPerson>,
+    opening_source: String,
+    opening_appointment: Option<String>,
+    opening_avatar_pool: Option<String>,
+    avatar_office: Option<organization_registration::Organization>,
     identities: BTreeMap<String, formal_character::Identity>,
     runtime_people: BTreeMap<String, RuntimePerson>,
     clock: GameClock,
@@ -377,10 +381,9 @@ impl InitialWorld {
         })
     }
 
-    pub fn player_market_unit(&self) -> &str {
-        self.market_unit_for_person(&self.player).unwrap_or_else(|| {
-            self.population_unit_at(&self.player().place_id).expect("opening has a formal market")
-        })
+    pub fn player_market_unit(&self) -> Option<&str> {
+        self.market_unit_for_person(&self.player).or_else(|| self.population_unit_at(&self.player().place_id))
+            .or_else(||self.domestic_market()).filter(|id|self.macro_economy.markets().contains_key(*id))
     }
 
     pub(crate) fn named_people(&self) -> impl Iterator<Item = &str> {
@@ -448,6 +451,9 @@ impl InitialWorld {
 
     /// An administrative parent can record a residence when its opening has an exclusive pool.
     pub fn residence_unit_at(&self, place: &str) -> Option<&str> {
+        if let Some(pool) = self.opening_avatar_pool.as_deref().filter(|_| self.player().place_id == place) {
+            return Some(pool);
+        }
         if let Some(partition) = self.population.partition_at(place) {
             return Some(partition);
         }
@@ -498,7 +504,8 @@ impl InitialWorld {
 
     fn can_reside_at(&self, place: &str) -> bool {
         self.residence_unit_at(place).is_some() && !place.starts_with("area:")
-            && (self.organization_directory.office_seats.contains_key(place) || self.sources.places.contains_key(place)
+            && (self.opening_avatar_pool.is_some() && self.player().place_id == place
+                || self.organization_directory.office_seats.contains_key(place) || self.sources.places.contains_key(place)
                 || self.transport.network().node(place).is_some_and(|node| node.kind == crate::transport::NodeKind::City))
     }
 
@@ -763,6 +770,16 @@ impl InitialWorld {
         &self.sources
     }
 
+    pub fn opening_source(&self) -> &str { &self.opening_source }
+
+    pub fn appointed_government(&self) -> Option<&str> {
+        self.opening_appointment.as_deref().filter(|id| self.player_alive() && self.political_successor(id).is_none())
+    }
+
+    pub fn domestic_market(&self) -> Option<&str> {
+        self.sources.polity_population_bindings.get(self.opening_source()).map(String::as_str)
+    }
+
     pub fn player(&self) -> &OpeningPerson {
         &self.player_origin
     }
@@ -780,7 +797,7 @@ impl InitialWorld {
     }
 
     pub fn character_for_player(&self) -> wwo_character_core::PersonView {
-        let mut profile = self.character.profile.clone();
+        let mut profile = self.character().clone();
         profile.social.nationality = self.sources.polities.get(&self.player().opening_source_id).map(|row| row.name_zh.clone());
         self.apply_organization_profile(&mut profile);
         profile.history.splice(..0, self.player_referral_contacts());

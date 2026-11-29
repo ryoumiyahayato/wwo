@@ -35,6 +35,12 @@ impl Host {
         self.country=None;
         self.details=false;
         self.selected=object.filter(|o|self.available(*o));
+        if self.gameplay_visible() {
+            self.hud.desk.open(match self.selected {
+                Some(Object::Administration(i)) => formal_ui::gameplay::Drawer::Region(i),
+                _ => formal_ui::gameplay::Drawer::Closed,
+            });
+        }
         if let Some(object)=self.selected {
             let display_only=match object {
                 Object::Polity(i)=>self.world.polities[i].display_only,
@@ -434,6 +440,12 @@ impl Host {
         }
         let [x,y]=p.map(|v|v as f32);
         let contains=|[a,b,w,h]:[f32;4]| x>=a&&x<=a+w&&y>=b&&y<=b+h;
+        if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(formal_ui::gameplay::drawer_rect(self.size))) {
+            if let Some(hit)=self.hits.iter().rev().find(|hit| contains(hit.area) && matches!(hit.action, Action::Hud(HudCommand::Gameplay(_)|HudCommand::Page(_)|HudCommand::Market(_, _)|HudCommand::MilitaryGrid))) {
+                self.action(hit.action);
+            }
+            return;
+        }
         let resource_map=self.resources_available()&&self.resources.open;
         let in_menu=self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size));
         if self.hud.menu==HudMenu::MapModes&&in_menu {
@@ -608,6 +620,7 @@ impl Host {
                 _=>true,
             };
         }
+        if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(formal_ui::gameplay::drawer_rect(self.size))) { return true; }
         let modal=self.hud.menu.modal();
         modal||self.search.is_some()||self.details||self.transport_panel_at(p)||
             (self.resources_available()&&self.resources.open&&contains(crate::resource_map::bounds(self.size)))||

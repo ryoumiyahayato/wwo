@@ -61,7 +61,7 @@ impl InitialWorld {
             .map(|id| id.strip_prefix("state:").unwrap_or(id))
             .or_else(|| self.sources.dated_place_jurisdiction(place))
             .or_else(|| self.sources.place_polity(place).map(|row| row.id.as_str()))
-            .or_else(|| seat.map(|row| row.1));
+            .or_else(|| seat.map(|row| row.1)).or_else(|| self.sources.polities().get(place.strip_prefix("place:government_seat_")?).map(|p|p.id.as_str()));
         CharacterLocation { place, admin_id, polity_id }
     }
     pub(super) fn present_at<'a>(&'a self, person: &str, opening: &'a str) -> Option<&'a str> {
@@ -203,14 +203,19 @@ impl InitialWorld {
         }.to_owned())
     }
 
+    fn opening_capital(&self,place:&str) -> Option<&super::PolityCapital> {
+        let polity=place.strip_prefix("place:government_seat_")?;
+        self.sources.polities().get(polity)?.capital.as_ref()
+    }
+
     pub fn place_name<'a>(&'a self, id: &'a str) -> &'a str {
         self.sources.places().get(id).map(|place| place.name.as_str())
-            .or_else(|| self.transport.network().node_label(id)).unwrap_or(id)
+            .or_else(|| self.transport.network().node_label(id)).or_else(||self.opening_capital(id).map(|c|c.name.as_str())).unwrap_or(id)
     }
 
     pub fn place_coordinates(&self, id: &str) -> Option<[f64; 2]> {
         self.sources.places().get(id).and_then(|place| place.lon_lat)
-            .or_else(|| self.transport.network().node_coordinates(id))
+            .or_else(|| self.transport.network().node_coordinates(id)).or_else(||self.opening_capital(id).map(|c|[c.lon,c.lat]))
     }
 
     pub fn close_transport_segment(&mut self, segment: &str, closed: bool) -> io::Result<()> {
@@ -467,7 +472,8 @@ impl InitialWorld {
     pub(super) fn validate_travel(&self) -> io::Result<()> {
         let now = self.clock.snapshot().total_minutes;
         let known_place = |place: &str| self.sources.places().contains_key(place)
-            || self.transport.contains_node(place);
+            || self.transport.contains_node(place) || self.organization_directory.office_seats.contains_key(place)
+            || place.strip_prefix("place:government_seat_")==Some(self.opening_source()) && self.opening_appointment.is_some();
         let valid_ticket = |person: &str, p: &Passenger, station: &str| {
             self.population.unit_for_person(person).is_some() && self.transport.traffic(p.id) == Some(Traffic::Passenger)
                 && self.transport.location(p.id).is_some_and(|place| {
@@ -801,7 +807,7 @@ mod tests {
                 }
             };
             assert!(world.place_coordinates(world.player_home()).is_some());
-            assert!(world.macro_economy().markets().contains_key(world.player_market_unit()));
+            assert!(world.macro_economy().markets().contains_key(world.player_market_unit().unwrap()));
             assert_eq!(&world.player().opening_source_id, polity);
             let restored = resume(&bootstrap, &world);
             assert_eq!(restored.population.totals(), world.population.totals(), "{polity}");
@@ -824,7 +830,7 @@ mod tests {
             restored_openings += 1;
             if world.transport().coverage(world.player_home()) == crate::transport::NodeCoverage::Connected {
                 reachable_openings += 1;
-                reachable_units.insert(world.player_market_unit().to_owned());
+                reachable_units.insert(world.player_market_unit().unwrap().to_owned());
             }
         }
         println!("formal_openings={} connected_openings={reachable_openings} connected_opening_regions={} restored_openings={restored_openings} organization_members_verified={registered_members}",

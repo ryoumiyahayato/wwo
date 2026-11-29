@@ -162,7 +162,7 @@ impl NativeSession {
         self.slots = (0..=4).map(|slot| {
             let name = if slot == 0 { "自动存档".into() } else { format!("手动存档 {slot}") };
             let (empty, can_read, description) = match native_slot_summary(&self.slot_path(slot)) {
-                Ok(row) if self.bootstrap.opening_cash(&row.opening, wwo_character_core::Family::Ordinary).is_some() => {
+                Ok(row) if self.bootstrap.sovereign_opening(&row.opening) || self.bootstrap.opening_cash(&row.opening, wwo_character_core::Family::Ordinary).is_some() => {
                     let date = GameClock::restore(row.clock).expect("slot header was validated").current_date();
                     let country = &self.bootstrap.sources().polities()[&row.opening].name_zh;
                     let preview = if row.written_access == Some(false) {
@@ -204,6 +204,8 @@ impl NativeSession {
                 self.lobby_status.clear();
                 let result = match verb {
                     "load" if slot <= 4 => self.load(slot),
+                    "officeholder" => self.bootstrap.create_sovereign(polity.strip_prefix("state:").unwrap_or(polity))
+                        .map(|world| self.install(world)),
                     "new" => self.bootstrap.create(polity.strip_prefix("state:").unwrap_or(polity))
                         .map(|world| self.install(world)),
                     "slots" => { self.refresh_slots(); Ok(()) },
@@ -488,7 +490,7 @@ impl NativeSession {
         if verb == "close" { self.market = None; return Ok(()); }
         if verb == "open" {
             let selected = market_unit_for_view(world, id);
-            let unit = selected.unwrap_or_else(|| world.player_market_unit());
+            let Some(unit) = selected.or_else(|| world.player_market_unit()) else { self.market=None; return Ok(()); };
             let result = if !id.is_empty() && selected.is_none() {
                 "所选地区暂无正式市场。当前显示人物可查询的市场。".into()
             } else { String::new() };
@@ -611,6 +613,7 @@ impl NativeSession {
                         id: polity.runtime_id(), label: polity.name_zh.clone(),
                         language: self.bootstrap.opening_language(id),
                         sites: self.bootstrap.opening_sites(id).to_vec(), native: true,
+                        sovereign: self.bootstrap.sovereign_opening(id),
                     }).collect(),
                 },
             };

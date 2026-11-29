@@ -1,0 +1,213 @@
+use super::pages::{instant, treaty_name};
+use super::*;
+use wwo_map_lab::formal_bootstrap::{
+    events::{Effect, Outcome},
+    organization_registration::TerritorialChange,
+};
+
+fn effect_label(w: &InitialWorld, e: &Effect) -> String {
+    match e {
+        Effect::Record => "记入历史日志".into(),
+        Effect::Procurement {
+            organization,
+            good,
+            quantity_milli,
+        } => format!(
+            "{}采购并使用 {:.3} 单位{}",
+            w.organization(organization)
+                .map_or(organization, |o| &o.name),
+            *quantity_milli as f64 / 1000.,
+            w.macro_economy()
+                .commodity_info(good)
+                .map_or(good.as_str(), |c| c.0)
+        ),
+        Effect::MarketReserve {
+            unit,
+            centimes,
+            days,
+        } => format!(
+            "{}市场预留 {} 生丁，{} 天",
+            w.sources()
+                .polities()
+                .get(unit)
+                .map_or(unit, |p| &p.name_zh),
+            centimes,
+            days
+        ),
+        Effect::Territory { change, .. } => match change {
+            TerritorialChange::Transfer { regions, to, .. } => format!(
+                "将 {} 个政区移交{}",
+                regions.len(),
+                w.political_organization(to)
+                    .map_or(to.as_str(), |o| &o.identity.name)
+            ),
+            TerritorialChange::Initialize { regions, .. } => {
+                format!("登记 {} 个政区的实控政府", regions.len())
+            }
+            TerritorialChange::Secede {
+                regions, founded, ..
+            } => format!("{} 个政区独立，成立{}", regions.len(), founded.name),
+            TerritorialChange::Merge { from, into } => format!(
+                "{}并入{}",
+                w.political_organization(from)
+                    .map_or(from.as_str(), |o| &o.identity.name),
+                w.political_organization(into)
+                    .map_or(into.as_str(), |o| &o.identity.name)
+            ),
+        },
+    }
+}
+
+impl Display<'_> {
+    pub(super) fn events(&self, list: &mut List, w: &InitialWorld) {
+        if w.historical_event_log().is_empty() {
+            list.note("尚无已发生的历史事件");
+        }
+        for (i, r) in w.historical_event_log().iter().enumerate().rev() {
+            let Some(d) = w.historical_event_definition(&r.event) else {
+                continue;
+            };
+            list.heading(format!("{}   {}", instant(r.opened), d.title));
+            match &r.outcome {
+                None if w.player_event(&r.event) => list.button("待决 · 阅读并选择", Control::Reopen(i)),
+                None => { list.note("世界事件 · 当地待决"); list.text(&d.background); }
+                Some(Outcome::Chosen { option, at, .. }) => {
+                    if let Some(o) = d.options.iter().find(|o| &o.id == option) {
+                        list.text(format!("{} · {}", instant(*at), o.label));
+                        list.note(effect_label(w, &o.effect));
+                    }
+                }
+                Some(Outcome::Lapsed { reason, .. }) => {
+                    list.note(reason.as_deref().unwrap_or("期限已过"))
+                }
+            }
+        }
+    }
+
+    pub(super) fn event_dialog(
+        &self,
+        w: &InitialWorld,
+        i: usize,
+        m: &mut Mesh,
+        t: &mut Mesh,
+        hits: &mut Vec<Hit>,
+    ) {
+        let r = &w.historical_event_log()[i];
+        let Some(d) = w.historical_event_definition(&r.event) else {
+            return;
+        };
+        let [sw, sh] = self.size.map(|s| s as f32);
+        let width = 660_f32.min(sw - 32.);
+        let inner = width - 40.;
+        let mut blocks = vec![(&d.title[..], 1usize), (&d.background[..], 0)];
+        let options: Vec<_> = d
+            .options
+            .iter()
+            .map(|o| format!("{}  ·  {}", o.label, effect_label(w, &o.effect)))
+            .collect();
+        blocks.extend(options.iter().map(|s| (s.as_str(), 0)));
+        let available = (sh - 52.).max(100.);
+        let mut scale = 1.;
+        let layout = |scale: f32| {
+            blocks
+                .iter()
+                .map(|(s, f)| self.skin.wrapped_lines(s, *f, inner - 16., scale))
+                .collect::<Vec<_>>()
+        };
+        let mut lines = layout(scale);
+        let height = |lines: &Vec<Vec<String>>, scale: f32| {
+            82. + lines
+                .iter()
+                .map(|v| v.len() as f32 * 25. * scale + 8.)
+                .sum::<f32>()
+        };
+        while height(&lines, scale) > available && scale > 0.52 {
+            scale -= 0.04;
+            lines = layout(scale);
+        }
+        let h = height(&lines, scale);
+        let x = (sw - width) * 0.5;
+        let y = (sh - h) * 0.5;
+        hits.clear();
+        panel(m, [x, y, width, h], FACE);
+        self.skin.text(
+            t,
+            &format!("待决历史事件   ·   {}", instant(r.opened)),
+            0,
+            [x + 20., y + 12.],
+            inner - 72.,
+            BRASS,
+        );
+        self.desk_button(
+            m,
+            t,
+            hits,
+            [x + width - 78., y + 10., 58., 25.],
+            "稍后",
+            act(Control::Later(i)),
+            false,
+        );
+        let mut yy = y + 48.;
+        for (j, rows) in lines.iter().enumerate() {
+            let font = blocks[j].1;
+            let block_h = rows.len() as f32 * 25. * scale + 6.;
+            if j >= 2 {
+                let a = [x + 17., yy, width - 34., block_h];
+                panel(m, a, BLUE);
+                hits.push(Hit {
+                    area: a,
+                    action: act(Control::Choose(i, j - 2)),
+                });
+            }
+            for (k, line) in rows.iter().enumerate() {
+                self.skin.paragraph(
+                    t,
+                    line,
+                    font,
+                    [
+                        x + 26.,
+                        yy + 2. + k as f32 * 25. * scale,
+                        inner,
+                        30. * scale,
+                    ],
+                    IVORY,
+                    scale,
+                );
+            }
+            yy += block_h + 2.;
+        }
+        if !self.hud.desk.message.is_empty() {
+            self.skin.paragraph(
+                t,
+                &self.hud.desk.message,
+                0,
+                [x + 20., yy, inner, 25.],
+                MUTED,
+                0.8,
+            );
+        }
+    }
+
+    pub(super) fn proposal_terms(&self,list:&mut List,w:&InitialWorld,map:&World,order:&DiplomaticOrder,a:&ProposalAssessment) {
+        let target = w
+            .political_organization(&order.counterparty)
+            .map_or("政府", |o| o.identity.name.as_str());
+        let terms = match &order.decision {
+            DiplomaticAction::Conclude { treaty, .. } => treaty_name(*treaty).to_string(),
+            DiplomaticAction::Armistice { .. } => "停战".into(),
+            DiplomaticAction::MakePeace { cede } => cede
+                .first()
+                .and_then(|&id| map.fixed_admin_index(id))
+                .map_or("和平".into(), |i| {
+                    format!("和平 · 割让{}", self.skin.division_name(&map.admin[i]))
+                }),
+            _ => return,
+        };
+        list.heading(format!("向{target}提案"));
+        list.text(terms);
+        for chip in &a.chips { list.note(format!("{}   {:.1}", chip.label, a.value(chip))); }
+        list.text(format!("对方估值 {:.1}   /   接受门槛 {:.1}", a.total(), a.threshold));
+        list.button("提交提案",Control::Submit);
+        list.button("返回外交",Control::Dismiss);
+    }
+}

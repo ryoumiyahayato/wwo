@@ -258,7 +258,82 @@ impl Diplomacy {
     pub(super) fn has_order(&self, id: &str) -> bool { self.by_id.contains_key(id) }
 }
 
+/// Negotiation weights are game rules. Both the preview and the response are
+/// derived from current relations and the actual terms submitted to the world.
+pub struct ProposalAssessment {
+    pub chips: Vec<crate::negotiation_balance::Chip>,
+    pub threshold: f64,
+    recipient: crate::negotiation_balance::ChipSensitivity,
+}
+
+impl ProposalAssessment {
+    pub fn value(&self, chip: &crate::negotiation_balance::Chip) -> f64 {
+        self.recipient.multiplier(chip.kind) * chip.weight
+    }
+
+    pub fn total(&self) -> f64 {
+        self.chips.iter().map(|chip| self.value(chip)).sum()
+    }
+
+    pub fn accepted(&self) -> bool {
+        self.recipient.accepts(self.chips.iter().map(|chip| (chip.kind, chip.weight)), self.threshold)
+    }
+
+    pub fn balance(&self) -> io::Result<crate::negotiation_balance::Balance> {
+        use crate::negotiation_balance::{Balance, Chip, ChipKind, Pan};
+        let mut balance = Balance::new();
+        for chip in &self.chips {
+            balance.add(Pan::Left, Chip { weight: self.value(chip), ..chip.clone() }).map_err(io::Error::other)?;
+        }
+        balance.add(Pan::Right, Chip { kind: ChipKind::PowerPromissory, weight: self.threshold,
+            label: "对方接受条件".into() }).map_err(io::Error::other)?;
+        balance.set_reduced_motion(true);
+        Ok(balance)
+    }
+}
+
 impl InitialWorld {
+    pub fn assess_proposal(&self, order: &DiplomaticOrder) -> io::Result<ProposalAssessment> {
+        use crate::negotiation_balance::{Chip, ChipKind::*};
+        let pair = self.bilateral_relation(&order.issuer, &order.counterparty)
+            .ok_or_else(|| invalid("交涉双方须为有效政府"))?;
+        self.diplomacy.next(order, self.clock.snapshot().total_minutes)?;
+        let (material, promise, threshold) = match &order.decision {
+            DiplomaticAction::Armistice { .. } => (0., 30., 42.),
+            DiplomaticAction::MakePeace { cede } => {
+                for id in cede {
+                    if self.administration().get(*id).and_then(|a| a.controlling_government_org_id.as_deref())
+                        != Some(&order.issuer) { return Err(invalid("割让地区须由提案方实控")); }
+                }
+                ((cede.len() as f64 * 25.).min(75.), 24., 50.)
+            }
+            DiplomaticAction::Conclude { treaty: TreatyKind::TradeAgreement, .. } => (24., 12., 50.),
+            DiplomaticAction::Conclude { treaty: TreatyKind::NonAggression, .. } => (0., 26., 48.),
+            DiplomaticAction::Conclude { treaty: TreatyKind::Alliance, .. } => (0., 32., 68.),
+            _ => return Err(invalid("该决定不是双边提案")),
+        };
+        let affinity = f64::from(pair.score + 100) / 4.;
+        let leverage = if pair.suzerain.as_ref() == Some(&order.issuer) { 22. }
+            else if self.trade_restrictions(&order.issuer, &order.counterparty).is_some_and(|r| r.blockade) { 16. }
+            else if pair.conflict == Conflict::War { 12. } else { 0. };
+        let chips = [(Material, material, "物质 · 领土或贸易"), (PowerPromissory, promise, "承诺 · 条约义务"),
+            (IdeologyResonance, affinity, "认同 · 双边关系"), (LeverageThreat, leverage, "压力 · 交战或封锁")]
+            .map(|(kind, weight, label)| Chip { kind, weight, label: label.into() }).into();
+        let recipient = self.negotiation_sensitivity(&order.counterparty, &order.issuer)
+            .ok_or_else(|| invalid("交涉双方须为有效政府"))?;
+        Ok(ProposalAssessment { chips, threshold, recipient })
+    }
+
+    pub fn submit_proposal(&mut self, order: DiplomaticOrder) -> io::Result<bool> {
+        if let Some(&index) = self.diplomacy.by_id.get(&order.id) {
+            return if self.diplomacy.log[index].order == order { Ok(true) }
+                else { Err(invalid("外交决定编号已占用")) };
+        }
+        if !self.assess_proposal(&order)?.accepted() { return Ok(false); }
+        self.apply_diplomatic_order(order)?;
+        Ok(true)
+    }
+
     pub(super) fn diplomatic_actor(&self, id: &str) -> bool {
         self.political_organization(id).is_some() && self.political_successor(id).is_none()
     }
@@ -461,6 +536,70 @@ mod tests {
         resumed.apply_diplomatic_order(order("trade", Conclude { treaty: TreatyKind::TradeAgreement, until_day: None })).unwrap();
         resumed.apply_diplomatic_order(order("end-trade", Terminate { treaty: TreatyKind::TradeAgreement })).unwrap();
         assert!(resumed.bilateral_relation(USA, JAPAN).unwrap().treaties.is_empty());
+    }
+
+    #[test]
+    fn sovereign_officer_can_research_negotiate_and_resume() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create_sovereign("haiti_1900").unwrap();
+        let gov = "organization:gov_haiti_1900";
+        assert_eq!(world.appointed_government(), Some(gov));
+        assert_eq!(world.character_for_player().name, "玛丽·约瑟夫");
+        assert!(world.organization_members(gov).iter().any(|member| member.person == world.player().id));
+        assert!(!world.player_event("tokyo_exhibition_catalogue"));
+        assert!(world.balance().is_some());
+        assert!(world.organizations().any(|org| org.id == gov));
+        assert!(world.player_alive() && world.character_for_player().social.positions.unwrap().iter().any(|s|s.contains("政务代表")));
+        assert!(world.player_directs(gov) && !world.player_directs(USA));
+        let eligible: Vec<_> = world.technologies().keys()
+            .filter(|id| world.research_available(gov, id)).take(2).cloned().collect();
+        world.switch_research(gov, &eligible[0]).unwrap();
+        world.switch_research(gov, &eligible[1]).unwrap();
+        assert!(world.switch_research(gov, "absent_project").is_err());
+        assert_eq!(world.research_progress(gov).unwrap().technology, eligible[1]);
+        world.cancel_research(gov).unwrap();
+        assert!(world.research_progress(gov).is_none());
+        let propose = |id: &str, treaty| DiplomaticOrder {
+            issuer: gov.into(), counterparty: USA.into(), id: id.into(),
+            decision: Conclude { treaty, until_day: None },
+        };
+        assert!(!world.submit_proposal(propose("alliance", TreatyKind::Alliance)).unwrap());
+        assert!(world.submit_proposal(propose("trade", TreatyKind::TradeAgreement)).unwrap());
+        world.advance_migrated_domains(1440, &BTreeMap::new()).unwrap();
+        let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+        assert_eq!(restored.appointed_government(), Some(gov));
+        assert_eq!(restored.player().id,world.player().id);
+        assert_eq!(restored.opening_source(), "haiti_1900");
+        assert_eq!(restored.diplomatic_events().iter().filter(|e| e.order.issuer == gov).count(), 1);
+        assert_eq!(restored.bilateral_relation(gov, USA), world.bilateral_relation(gov, USA));
+    }
+
+    #[test]
+    fn sovereign_officer_exists_for_each_registered_start() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        for polity in bootstrap.sources().polities().values().filter(|p| bootstrap.sovereign_opening(&p.id)) {
+            let world = bootstrap.create_sovereign(&polity.id).unwrap_or_else(|e| panic!("{}: {e}", polity.id));
+            assert!(world.player_alive() && !world.character().name.is_empty(), "{}", polity.id);
+            assert_eq!(world.player().polity_id, polity.runtime_id());
+            let government = world.appointed_government().unwrap();
+            assert!(world.organization_members(government).iter().any(|m| m.person == world.player().id), "{government}");
+        }
+    }
+
+    #[test]
+    fn sovereign_officer_receives_only_related_events() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let tokyo = "tokyo_exhibition_catalogue";
+        let denmark = bootstrap.create_sovereign("kingdom_of_denmark").unwrap();
+        assert_eq!(denmark.character_for_player().name, "克里斯蒂安九世");
+        assert!(denmark.pending_historical_events().any(|(row, _)| row.event == tokyo));
+        assert!(!denmark.player_event(tokyo));
+        let restored = bootstrap.restore_native(serde_json::from_value(denmark.snapshot()).unwrap()).unwrap();
+        assert_eq!(restored.player().id, denmark.player().id);
+        assert_eq!(restored.appointed_government(), denmark.appointed_government());
+        let japan = bootstrap.create_sovereign("empire_of_japan").unwrap();
+        assert!(japan.player_event(tokyo));
+        assert!(!japan.player_event("us_census_preparation"));
     }
 
     #[test]

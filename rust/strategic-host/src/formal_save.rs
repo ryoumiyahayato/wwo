@@ -71,7 +71,7 @@ pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<I
     let clock = summary.validate()?;
     let saved: WorldSnapshot = serde_json::from_reader(reader)?;
     let world = bootstrap.restore_native(saved)?;
-    if world.clock() != clock || world.player().opening_source_id != summary.opening
+    if world.clock() != clock || world.opening_source() != summary.opening
         || summary.written_access.unwrap_or(true) != world.can_read_opening_language() {
         return Err(invalid("native slot header and world do not match"));
     }
@@ -80,7 +80,7 @@ pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<I
 
 pub fn write_native_slot(path: &Path, world: &InitialWorld) -> io::Result<()> {
     let summary = NativeSlotSummary {
-        opening: world.player().opening_source_id.clone(),
+        opening: world.opening_source().to_owned(),
         clock: world.clock().snapshot(),
         written_access: Some(world.can_read_opening_language()),
     };

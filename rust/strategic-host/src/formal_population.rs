@@ -163,6 +163,16 @@ impl Population {
         &self.totals
     }
 
+    /// A simulated opening person without a statistical pool has one individual
+    /// residence. This adds no national estimate or market account.
+    pub(crate) fn add_opening_avatar_pool(&mut self, polity: &str) -> String {
+        let pool=format!("opening_avatar:{polity}");
+        self.standalone.insert(pool.clone(),1);
+        self.pools.insert(pool.clone(),1);
+        self.global_total+=1;
+        pool
+    }
+
     pub fn standalone_totals(&self) -> &BTreeMap<String, u64> { &self.standalone }
 
     pub fn population_total(&self, unit: &str) -> Option<u64> {

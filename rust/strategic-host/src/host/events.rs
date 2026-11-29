@@ -45,6 +45,19 @@ impl Host {
             return;
         }
         if self.loading(){return;}
+        if self.gameplay_visible() {
+            use formal_ui::gameplay::{Control,Drawer};
+            if self.gameplay_modal() {
+                if key==Key::Named(NamedKey::Escape) {
+                    let pending=self.written_world().and_then(|w|self.hud.desk.pending(w));
+                    self.gameplay_action(pending.map_or(Control::Dismiss,Control::Later));
+                }
+                return;
+            }
+            if key==Key::Named(NamedKey::Escape) && self.hud.desk.drawer!=Drawer::Closed {
+                self.gameplay_action(Control::Open(Drawer::Closed));return;
+            }
+        }
         if key==Key::Named(NamedKey::F7) && !self.in_lobby() && self.written_world().is_some() && !self.hud.menu.modal() {
             if self.population_debug.take().is_none() {
                 self.population_debug=Some(pop_debug_ui::Panel::default());
@@ -819,12 +832,12 @@ impl ApplicationHandler<HostEvent> for Host {
                     if button==MouseButton::Left&&self.volume_slider().is_some_and(|[x,y,w,h]|{
                         self.cursor[0]>=x&&self.cursor[0]<=x+w&&self.cursor[1]>=y&&self.cursor[1]<=y+h
                     }) {self.hud.volume_drag=true;self.slide_volume();return;}
-                    if button==MouseButton::Left&&self.hud.menu==HudMenu::None&&formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle){
+                    if button==MouseButton::Left&&self.hud.menu==HudMenu::None&&self.hud_clock_hit(){
                         self.hud.clock_origin=Some(self.cursor);
                         self.hud.clock_drag=Some(self.hud.mechanical.angle.unwrap_or(formal_ui::clock_angle(self.cursor,self.size[0])));
                         self.dirty=true;return;
                     }
-                    let clock_surface=formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle);
+                    let clock_surface=self.hud_clock_hit();
                     self.drag=(!clock_surface&&!self.is_panel(self.cursor)).then(||Drag{
                         at:self.cursor,origin:self.cursor,last:Instant::now(),bearing:button==MouseButton::Right,moved:false});
                 } else if self.population_debug.is_some() {
@@ -853,7 +866,7 @@ impl ApplicationHandler<HostEvent> for Host {
                     self.moved_at=Instant::now();
                     if d.last.elapsed()>Duration::from_millis(140)||!d.moved {self.velocity=[0.;2];}
                     if !d.moved&&!d.bearing{self.click(self.cursor);}
-                } else if button==MouseButton::Left && !formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle) {self.click(self.cursor);}
+                } else if button==MouseButton::Left && !self.hud_clock_hit() {self.click(self.cursor);}
             }
             WindowEvent::MouseWheel{delta,..}=>{
                 if self.opening_transition_active() {return;}
