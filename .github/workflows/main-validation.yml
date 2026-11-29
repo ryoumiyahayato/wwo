@@ -126,13 +126,13 @@ jobs:
       - name: Test bootstrap, historical industry and library regressions
         shell: pwsh
         run: |
-          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
           if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
       - name: Test character core independently
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml --lib
+          cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml
           if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
 
   rust-windows:
