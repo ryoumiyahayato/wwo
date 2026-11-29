@@ -32,6 +32,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     historical_events: Vec<events::Occurrence>,
     #[serde(default)]
+    dynamic_crises: Option<dynamic_crises::CrisisBook>,
+    #[serde(default)]
     counters: CounterBook,
     opening: String,
     #[serde(default)]
@@ -112,6 +114,7 @@ impl InitialWorld {
             "character_actions": self.character_actions,
             "diplomacy": self.diplomacy.events(),
             "historical_events": self.historical_event_log(),
+            "dynamic_crises": self.dynamic_crises,
             "counters": self.counters,
             "clock": self.clock.snapshot(),
             "population": self.population.snapshot(),
@@ -389,6 +392,8 @@ impl WorldBootstrap {
             }
         }
         world.validate_character_actions()?;
+        world.restore_dynamic_crises(saved.dynamic_crises)?;
+        world.refresh_administrative_markets();
         Ok(world)
     }
 }

@@ -34,6 +34,7 @@ impl InitialWorld {
         }
         let through = target.snapshot().total_minutes;
         self.open_historical_events();
+        self.initialize_crisis_technology();
         while self.clock.snapshot().total_minutes != through {
             let day_boundary = next_day_boundary(self.clock);
             let minute = self.next_travel_event().into_iter().chain(day_boundary)
@@ -70,6 +71,7 @@ impl InitialWorld {
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
                 self.advance_army_day()?;
+                self.inspect_dynamic_crises()?;
                 if !already_fighting && self.land_battle_in_progress() {
                     // Return at contact. The next host tick uses the battle clock.
                     self.refresh_administrative_markets();

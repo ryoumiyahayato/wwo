@@ -138,6 +138,7 @@ jobs:
         env:
           WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
           WWO_NAVY_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave5
+          WWO_CRISIS_AUDIT_DIR: ${{ runner.temp }}/wwo-crisis-audit
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
           if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
@@ -171,6 +172,26 @@ jobs:
         with:
           name: wave5-b-naval-series
           path: local-artifacts/world-data-audit/wave5/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Plot the native dynamic-crisis acceptance series
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          python -m pip install matplotlib numpy
+          if ($LASTEXITCODE) { throw 'Could not install the requested plotting dependencies.' }
+          python tools/world_data/audit_wave6_a_dynamic_crises.py --input '${{ runner.temp }}/wwo-crisis-audit/wave6_a_dynamic_crises.json'
+          if ($LASTEXITCODE) { throw 'Native crisis acceptance plotting failed.' }
+
+      - name: Retain the native dynamic-crisis series
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave6-a-crisis-series
+          path: |
+            ${{ runner.temp }}/wwo-crisis-audit/wave6_a_dynamic_crises.json
+            local-artifacts/world-data-audit/wave6/*.png
           if-no-files-found: error
           retention-days: 7
 

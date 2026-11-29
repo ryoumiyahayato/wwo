@@ -4,6 +4,7 @@ mod catalog;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
 mod local;
+mod crises;
 pub(crate) mod resources;
 pub(crate) use catalog::CatalogMigration;
 pub(crate) use local::{LocalMarket, LocalInputs, Productivity};

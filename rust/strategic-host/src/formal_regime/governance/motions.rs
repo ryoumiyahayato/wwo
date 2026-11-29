@@ -146,3 +146,21 @@ impl InitialWorld {
         Ok(())
     }
 }
+
+impl InitialWorld {
+    /// A crisis concession enters the same constitutional procedure as any other
+    /// amendment. It never manufactures votes for a cabinet or popular electorate.
+    pub(in crate::formal_bootstrap) fn propose_crisis_reform(&mut self,id:&str)->io::Result<()> {
+        let gov=self.regime_government(id).ok_or_else(||invalid("unknown reform government"))?;
+        let leader=gov.cabinet().leader.clone().ok_or_else(||invalid("government has no serving leader"))?;
+        let article=if gov.clauses().central!=CentralDecision::ParliamentaryMajority {
+            Amendment::Central(CentralDecision::ParliamentaryMajority)
+        } else if gov.clauses().local!=LocalGovernance::ElectedCouncils {
+            Amendment::Local(LocalGovernance::ElectedCouncils)
+        } else {return Err(invalid("parliamentary and local elections already established"));};
+        self.propose_government_change(id,&leader,GovernmentProposal::Amend(article))?;
+        let motion=self.regime_government(id).unwrap().motion.as_ref().unwrap();
+        if motion.approvals.len()>motion.electorate.len()/2 {self.enact_government_change(id,&leader)?;}
+        Ok(())
+    }
+}
