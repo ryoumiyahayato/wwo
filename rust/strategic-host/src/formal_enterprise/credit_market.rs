@@ -35,10 +35,16 @@ impl MacroEconomy {
         let price = node.goods.get(good).ok_or_else(|| invalid("unknown liquidation commodity"))?.price_centimes;
         if price <= 0 || offered_milli < 0 { return Err(invalid("invalid liquidation quote")); }
         // 70% of the local quote. A cash-short market buys only the funded part.
-        let quantity = i128::from(offered_milli).min(i128::from(budget) * 10_000 / (i128::from(price) * 7)) as i64;
+        let dust = offered_milli > 0 && i128::from(offered_milli) * i128::from(price) * 7 < 10_000;
+        let quantity = if dust { offered_milli } else {
+            i128::from(offered_milli).min(i128::from(budget.max(0)) * 10_000 / (i128::from(price) * 7)) as i64
+        };
         let amount = (i128::from(quantity) * i128::from(price) * 7 / 10_000) as i64;
-        if quantity == 0 || amount == 0 { return Ok((0, 0)); }
-        pay(amount)?;
+        if quantity == 0 || amount == 0 && !dust { return Ok((0, 0)); }
+        // The final sub-minor-unit lot passes to the market at zero cash value.
+        // It still leaves the estate's physical inventory; no zero-value receipt
+        // or perpetual liquidation is created for unsellable rounding dust.
+        if amount > 0 { pay(amount)?; }
         self.local.get_mut(center).unwrap().goods.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
         self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
         self.stock_revision += 1;

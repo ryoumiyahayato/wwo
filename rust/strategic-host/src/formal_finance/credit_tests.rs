@@ -375,3 +375,18 @@ fn private_credit_enrollment_retains_observed_preloan_workers() {
     invalid["enterprises"]["industry_staffed_positions"]["firm:carnegie_steel"] = serde_json::json!(i64::MAX);
     assert!(bootstrap.restore_native(serde_json::from_value(invalid).unwrap()).is_err());
 }
+
+#[test]
+fn private_credit_liquidation_clears_sub_minor_unit_stock_without_minting_cash() {
+    let (_, mut world) = funded_world();
+    let plant = world.enterprise_opening.industry["firm:carnegie_steel"].clone();
+    let center = world.credit_center(&plant).unwrap();
+    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("pig_iron").unwrap().price_centimes = 100;
+    let before = world.ledger.cash_conservation();
+    let stock = world.macro_economy.local[&center].goods["pig_iron"].inventory;
+    let result = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "pig_iron", 1, 0,
+        |_| panic!("a sub-minor-unit lot cannot create a cash receipt")).unwrap();
+    assert_eq!(result, (1, 0)); // One thousandth at a 70-minor-unit price is below one minor unit.
+    assert!((world.macro_economy.local[&center].goods["pig_iron"].inventory - stock - 0.001).abs() < 1e-9);
+    assert_eq!(world.ledger.cash_conservation(), before);
+}
