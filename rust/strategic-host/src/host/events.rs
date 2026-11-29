@@ -374,7 +374,7 @@ impl Host {
                 self.loading_status = "正在安装地图".into();
             }
             self.prologue = None;
-            self.hud=Hud{native_desk: connected && self.written_world().is_some(), fullscreen:self.hud.fullscreen,volume:self.hud.volume,english:self.hud.english,reduce_opening_motion:self.hud.reduce_opening_motion,..Hud::default()};
+            self.hud=Hud{fullscreen:self.hud.fullscreen,volume:self.hud.volume,english:self.hud.english,reduce_opening_motion:self.hud.reduce_opening_motion,..Hud::default()};
             self.selected=None;self.details=false;self.country=None;self.country_click=None;
             self.search=None;self.history.clear();self.focus=None;self.velocity=[0.;2];self.hits.clear();
             self.mode=Mode::Political;
@@ -832,12 +832,12 @@ impl ApplicationHandler<HostEvent> for Host {
                     if button==MouseButton::Left&&self.volume_slider().is_some_and(|[x,y,w,h]|{
                         self.cursor[0]>=x&&self.cursor[0]<=x+w&&self.cursor[1]>=y&&self.cursor[1]<=y+h
                     }) {self.hud.volume_drag=true;self.slide_volume();return;}
-                    if button==MouseButton::Left&&self.hud.menu==HudMenu::None&&self.old_clock_hit(){
+                    if button==MouseButton::Left&&self.hud.menu==HudMenu::None&&self.hud_clock_hit(){
                         self.hud.clock_origin=Some(self.cursor);
                         self.hud.clock_drag=Some(self.hud.mechanical.angle.unwrap_or(formal_ui::clock_angle(self.cursor,self.size[0])));
                         self.dirty=true;return;
                     }
-                    let clock_surface=self.old_clock_hit();
+                    let clock_surface=self.hud_clock_hit();
                     self.drag=(!clock_surface&&!self.is_panel(self.cursor)).then(||Drag{
                         at:self.cursor,origin:self.cursor,last:Instant::now(),bearing:button==MouseButton::Right,moved:false});
                 } else if self.population_debug.is_some() {
@@ -866,7 +866,7 @@ impl ApplicationHandler<HostEvent> for Host {
                     self.moved_at=Instant::now();
                     if d.last.elapsed()>Duration::from_millis(140)||!d.moved {self.velocity=[0.;2];}
                     if !d.moved&&!d.bearing{self.click(self.cursor);}
-                } else if button==MouseButton::Left && !self.old_clock_hit() {self.click(self.cursor);}
+                } else if button==MouseButton::Left && !self.hud_clock_hit() {self.click(self.cursor);}
             }
             WindowEvent::MouseWheel{delta,..}=>{
                 if self.opening_transition_active() {return;}

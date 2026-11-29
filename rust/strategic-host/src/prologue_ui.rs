@@ -249,8 +249,8 @@ const SCENES: [Scene; 6] = [
 ];
 
 pub const SCENE_SIZE: [u32; 2] = [1672, 941];
-const INK: [u8; 4] = formal_ui::IVORY;
-const FAINT_INK: [u8; 4] = formal_ui::MUTED;
+const INK: [u8; 4] = [54, 33, 22, 255];
+const FAINT_INK: [u8; 4] = [94, 67, 48, 255];
 
 struct Art {
     data: &'static [u8],
@@ -311,8 +311,11 @@ fn paper_choice(
     area: [f32; 4], label: &str, command: Option<Command>, selected: bool, scale: f32,
 ) {
     let [x, y, w, h] = area;
-    let fill = if selected { [66, 80, 96, 255] } else { [37, 39, 43, 255] };
-    formal_ui::panel(surface, area, fill);
+    let fill = if selected { [190, 133, 70, 98] }
+        else if command.is_some() { [245, 222, 177, 59] }
+        else { [235, 219, 190, 45] };
+    surface.rect(x, y, w, h, fill);
+    if selected { surface.rect(x, y, 3., h, [112, 63, 31, 148]); }
     skin.paragraph(text, label, 0, [x + 9., y + 3., w - 18., h - 3.],
         if command.is_some() { INK } else { FAINT_INK }, scale);
     if let Some(command) = command { hits.push(Hit { area, action: lobby::action(command) }); }
@@ -331,14 +334,14 @@ impl Display<'_> {
         };
         let width = self.skin.width(label, 0) + 20.;
         let y = self.size[1] as f32 - 27.;
-        surface.rect(14., y, width, 21., formal_ui::FACE);
+        surface.rect(14., y, width, 21., [52, 36, 25, 209]);
         self.skin.text(text, label, 0, [23., y + 2.], width - 16., formal_ui::IVORY);
     }
 
     pub(crate) fn draw_prologue(
         &self,
         art: &mut Mesh,
-        _paper: &mut Mesh,
+        paper: &mut Mesh,
         surface: &mut Mesh,
         text: &mut Mesh,
         hits: &mut Vec<Hit>,
@@ -374,7 +377,9 @@ impl Display<'_> {
         let option_count = [3, 2, 4, EXPERIENCES.len(), 4][draft.stage];
         let card_h = header_height + prompt_height + option_count as f32 * stride + 57. * scale;
         let card_y = (height * vertical - card_h * 0.5).clamp(12., (height - card_h - 28.).max(12.));
-        formal_ui::panel(surface, [card_x, card_y, card_w, card_h], formal_ui::FACE);
+        paper.image([card_x, card_y, card_w, card_h], [0., 0., 1., 1.], [255, 255, 255, 148]);
+        surface.rect(card_x + 7., card_y + 4., card_w - 14., 1., [120, 82, 51, 73]);
+        surface.rect(card_x + 7., card_y + card_h - 5., card_w - 14., 1., [120, 82, 51, 73]);
         let left = card_x + 21.;
         let (zh, en) = STAGES[draft.stage];
         skin.paragraph(text, say(zh, en), 1, [left, card_y + 16. * scale, text_width, 36. * scale], INK, 1.08 * scale);
@@ -574,7 +579,7 @@ impl Display<'_> {
             Some(Command::PrologueNext), true, scale);
         let progress_x = (back[0] + back[2] + next[0]) * 0.5 - 29.;
         for i in 0..STAGES.len() {
-            let color = if i <= draft.stage { formal_ui::BRASS } else { formal_ui::MUTED };
+            let color = if i <= draft.stage { [107, 65, 31, 255] } else { [152, 125, 92, 141] };
             surface.rect(progress_x + i as f32 * 13., foot + 13. * scale, 8., 3., color);
         }
     }

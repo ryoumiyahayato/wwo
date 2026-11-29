@@ -24,14 +24,13 @@ pub enum Drawer {
     Economy,
     Research,
     Diplomacy,
-    People,
+    Register,
     Events,
 }
 
 #[derive(Clone, Copy)]
 pub enum Control {
     Open(Drawer),
-    People(PeopleTab),
     Category(usize),
     Scroll(usize),
     Research(usize),
@@ -58,23 +57,12 @@ pub enum Terms {
     Peace(Option<AdminId>),
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub enum PeopleTab {
-    #[default]
-    Profile,
-    Organizations,
-    Attendance,
-    Finance,
-    Property,
-}
-
 #[derive(Default)]
 pub struct Desk {
     pub drawer: Drawer,
     pub offset: usize,
     pub category: usize,
     pub partner: Option<usize>,
-    pub people_tab: PeopleTab,
     pub select_cession: bool,
     pub proposal: Option<(DiplomaticOrder, ProposalAssessment)>,
     pub deferred: BTreeSet<usize>,
@@ -84,6 +72,7 @@ pub struct Desk {
 impl Desk {
     pub fn open(&mut self, drawer: Drawer) {
         self.drawer = drawer;
+        self.proposal = None;
         self.offset = 0;
         self.select_cession = false;
         self.message.clear();
@@ -94,7 +83,7 @@ impl Desk {
             .historical_event_log()
             .iter()
             .enumerate()
-            .position(|(i, row)| row.outcome.is_none() && !self.deferred.contains(&i))
+            .position(|(i, row)| row.outcome.is_none() && !self.deferred.contains(&i) && world.player_event(&row.event))
     }
 }
 
@@ -138,16 +127,15 @@ impl Terms {
     }
 }
 
-const FACE: [u8; 4] = [24, 26, 31, 251];
+const FACE: [u8; 4] = [12, 22, 31, 249];
 const BLUE: [u8; 4] = [66, 80, 96, 255];
 const GREEN: [u8; 4] = [99, 133, 107, 255];
-const RED: [u8; 4] = [166, 113, 104, 255];
 fn act(c: Control) -> Action {
     Action::Hud(Command::Gameplay(c))
 }
 pub fn drawer_rect([w, h]: [u32; 2]) -> [f32; 4] {
     let width = 416_f32.min(w as f32 - 16.);
-    [w as f32 - width - 8., 77., width, (h as f32 - 85.).max(50.)]
+    [w as f32 - width - 43., 124., width, (h as f32 - 222.).max(125.)]
 }
 
 enum Entry {
@@ -186,19 +174,11 @@ impl Display<'_> {
         active: bool,
     ) {
         let [x, y, w, h] = a;
-        panel(m, a, if active { BLUE } else { [37, 39, 43, 255] });
-        let scale = (w - 12.).max(1.).min(self.skin.width(label, 0).max(1.))
-            / self.skin.width(label, 0).max(1.);
-        let span = self.skin.width(label, 0) * scale;
-        self.skin.paragraph(
-            t,
-            label,
-            0,
-            [x + (w - span) * 0.5, y + (h - 22. * scale) * 0.5, w + 1., h],
-            IVORY,
-            scale,
-        );
-        hits.push(Hit { area: a, action });
+        self.row(m, t, hits, a, "", Some(action), active);
+        let margin = if w < 65. { 4. } else { 9. };
+        let width = w - 2. * margin;
+        let scale = (width / self.skin.width(label, 0).max(1.)).min(1.);
+        self.skin.paragraph(t, label, 0, [x + margin, y + (h - 18. * scale) * 0.5, width + 0.1, h], IVORY, scale);
     }
 
     pub(crate) fn gameplay(
@@ -206,165 +186,17 @@ impl Display<'_> {
         map: &World,
         world: &InitialWorld,
         m: &mut Mesh,
-        art: &mut Mesh,
         t: &mut Mesh,
         hits: &mut Vec<Hit>,
     ) {
-        let [w, _] = self.size.map(|n| n as f32);
         let desk = &self.hud.desk;
-        panel(m, [0., 0., w, 69.], FACE);
-        let country = &world.sources().polities()[world.opening_source()].name_zh;
-        let treasury = world
-            .ledger()
-            .default_account(&owner(world))
-            .map_or("未建账".into(), |a| format!("{} 生丁", a.available));
-        let market = if world.governs() {
-            world.domestic_market()
-        } else {
-            world
-                .player_current_place()
-                .and_then(|p| world.market_unit_at(p))
-        };
-        let title = if world.governs() {
-            self.session.and_then(|s| s.character.as_ref()).map_or_else(
-                || format!("{country}  ·  政府"),
-                |c| format!("{country}  ·  政府  ·  {}", c.profile.name),
-            )
-        } else {
-            format!("{country}  ·  {}", world.character().name)
-        };
-        self.skin
-            .paragraph(t, &title, 1, [10., 4., w * 0.30 - 12., 24.], IVORY, 0.83);
-        let session = self.session.expect("native desk has session");
-        let date = format!("{}  {:02}:{:02}", self.date, session.hour, session.minute);
-        self.skin.text(t, &date, 0, [w * 0.30, 4.], 174., BRASS);
-        let mut finance = format!(
-            "国库 {treasury}   ·   市场 {}",
-            market.map_or("无记录", |unit| world
-                .sources()
-                .polities()
-                .get(unit)
-                .map_or(unit, |p| p.name_zh.as_str()))
-        );
-        if let Some(m) = market.and_then(|unit| world.macro_economy().markets().get(unit)) {
-            finance.push_str(&format!(
-                "   ·   贸易差额 {:+} 生丁",
-                m.trade_balance_centimes
-            ));
-        }
-        self.skin.paragraph(
-            t,
-            &finance,
-            0,
-            [w * 0.30 + 178., 4., (w * 0.70 - 190.).max(1.), 23.],
-            MUTED,
-            0.9,
-        );
-        hits.push(Hit {
-            area: [w * 0.30 + 178., 0., (w * 0.70 - 178.).max(1.), 31.],
-            action: act(Control::Open(Drawer::Economy)),
-        });
-        let mut buttons = Vec::from([
-            (
-                "地理",
-                Action::Mode(Mode::Geographic),
-                self.mode == Mode::Geographic,
-            ),
-            (
-                "政治",
-                Action::Mode(Mode::Political),
-                self.mode == Mode::Political,
-            ),
-            (
-                "经济",
-                Action::Mode(Mode::Economic),
-                self.mode == Mode::Economic,
-            ),
-            (
-                "军事",
-                Action::Mode(Mode::Military),
-                self.mode == Mode::Military,
-            ),
-        ]);
-        for (name, d) in [
-            ("科技", Drawer::Research),
-            ("外交", Drawer::Diplomacy),
-            ("人物", Drawer::People),
-            ("事件日志", Drawer::Events),
-        ] {
-            buttons.push((name, act(Control::Open(d)), desk.drawer == d));
-        }
-        for (index, name) in ["暂停", "1×", "2×", "3×", "4×"].into_iter().enumerate() {
-            buttons.push((
-                name,
-                Action::Hud(Command::Clock(index as u32)),
-                if session.paused {
-                    index == 0
-                } else {
-                    index as u32 == session.speed
-                },
-            ));
-        }
-        buttons.push((
-            "系统",
-            Action::Hud(Command::Menu(super::Menu::System)),
-            false,
-        ));
-        let unit = (w - 14.) / buttons.len() as f32;
-        for (i, (label, action, on)) in buttons.into_iter().enumerate() {
-            self.desk_button(
-                m,
-                t,
-                hits,
-                [7. + i as f32 * unit, 34., unit - 3., 28.],
-                label,
-                action,
-                on,
-            );
-        }
         if let Some(event) = desk.pending(world) {
-            self.event_dialog(world, event, m, t, hits);
+            self.event_dialog(world,event,m,t,hits);
             return;
         }
-        if let Some(proposal) = &desk.proposal {
-            self.negotiation_dialog(world, map, proposal, m, t, hits);
-            return;
-        }
-        if self.hud.menu != super::Menu::None {
-            self.menu(m, t, hits);
-            return;
-        }
-        match self.hud.page {
-            super::Page::Travel => {
-                self.travel_page(m, art, t, hits);
-                return;
-            }
-            super::Page::Market => {
-                self.market(m, art, t, hits);
-                return;
-            }
-            super::Page::Map => {}
-            super::Page::Finance => {
-                self.finance(m, art, t, hits);
-                return;
-            }
-            super::Page::Relations => {
-                self.relations(m, t, hits);
-                return;
-            }
-            super::Page::Character => {
-                self.character(m, art, t, hits);
-                return;
-            }
-            super::Page::Property => {
-                self.property(m, art, t, hits);
-                return;
-            }
-            super::Page::Technology => {}
-        }
-        if desk.drawer == Drawer::Closed {
-            return;
-        }
+        self.desk_button(m, t, hits, [105., 47., 66., 26.], self.skin.choose("政务簿", "Affairs"),
+            act(Control::Open(Drawer::Register)), desk.drawer == Drawer::Register);
+        if desk.drawer == Drawer::Closed { return; }
         let mut list = List(Vec::new());
         let title = match desk.drawer {
             Drawer::Closed => return,
@@ -381,12 +213,22 @@ impl Display<'_> {
                 "科技研发"
             }
             Drawer::Diplomacy => {
-                self.diplomacy(&mut list, map, world);
+                if let Some((order, assessment)) = &desk.proposal {
+                    self.proposal_terms(&mut list,world,map,order,assessment);
+                } else { self.diplomacy(&mut list, map, world); }
                 "外交与条约"
             }
-            Drawer::People => {
-                self.people(&mut list, world);
-                "人物与组织"
+            Drawer::Register => {
+                list.heading(&world.sources().polities()[world.opening_source()].name_zh);
+                list.text(&world.character().name);
+                list.button("科技研发", Control::Open(Drawer::Research));
+                list.button("外交与条约", Control::Open(Drawer::Diplomacy));
+                list.link("人物档案", Command::Page(super::Page::Character));
+                list.link("组织与任职", Command::Page(super::Page::Relations));
+                list.link("赴任与通勤", Command::Page(super::Page::Travel));
+                list.button("历史事件日志", Control::Open(Drawer::Events));
+                list.button("财政与市场", Control::Open(Drawer::Economy));
+                "政务簿"
             }
             Drawer::Events => {
                 self.events(&mut list, world);

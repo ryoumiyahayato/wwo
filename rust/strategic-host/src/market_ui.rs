@@ -101,12 +101,6 @@ impl Market {
     }
 }
 
-impl Holding {
-    pub(crate) fn summary(&self) -> String {
-        format!("{}   {} {}", self.label, format_quantity(self.quantity,self.scale), self.unit)
-    }
-}
-
 pub fn format_quantity(value:i64,scale:i64)->String {
     if scale<=1 {return value.to_string();}
     format!("{:.3}", value as f64/scale as f64).trim_end_matches('0').trim_end_matches('.').to_owned()

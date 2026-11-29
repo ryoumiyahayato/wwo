@@ -86,7 +86,7 @@ struct Incumbent<'a> {
     sex: CohortSex,
 }
 
-pub(super) fn historical_offices() -> io::Result<&'static [OpeningOffice]> {
+pub(crate) fn historical_offices() -> io::Result<&'static [OpeningOffice]> {
     #[derive(Deserialize)]
     struct Roster<'a> {
         date: &'a str,

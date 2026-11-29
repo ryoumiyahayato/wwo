@@ -196,7 +196,7 @@ impl Display<'_> {
                 f64::from(r.import_bp) / 100.
             ));
         }
-        let unit = if w.governs() {
+        let unit = if w.appointed_government().is_some() {
             w.domestic_market()
         } else {
             w.player_current_place().and_then(|p| w.market_unit_at(p))
@@ -223,7 +223,7 @@ impl Display<'_> {
                 format!("{} / {} 天", p.elapsed_days, p.required_days),
                 p.elapsed_days as f32 / f32::from(p.required_days),
             ));
-            list.button("取消研究并放弃未完成进度", Control::CancelResearch);
+            if w.appointed_government()==Some(gov.as_str()) { list.button("取消研究并放弃未完成进度", Control::CancelResearch); }
         } else {
             list.note("当前研究槽空闲");
         }
@@ -267,7 +267,7 @@ impl Display<'_> {
                 let active = w
                     .research_progress(&gov)
                     .is_some_and(|p| p.technology == id);
-                if !active && w.research_available(&gov, id) {
+                if !active && w.appointed_government()==Some(gov.as_str()) && w.research_available(&gov, id) {
                     list.button(
                         format!(
                             "{} · {} 天 · {}",
@@ -381,6 +381,7 @@ impl Display<'_> {
         if pair.treaties.is_empty() {
             list.note("暂无生效条约");
         }
+        if w.appointed_government()!=Some(issuer.as_str()) { list.note("外交决定须由本国任职人物办理"); return; }
         if desk.select_cession {
             list.heading("选择本国实控的割让政区");
             for r in &map.admin {
@@ -436,222 +437,4 @@ impl Display<'_> {
         );
     }
 
-    pub(super) fn people(&self, list: &mut List, w: &InitialWorld) {
-        let s = self.session.unwrap();
-        let Some(c) = &s.character else {
-            list.heading("政府档案");
-            list.text("该国尚无可登记的开局居民。");
-            let gov = &w.sources().polities()[w.opening_source()];
-            if let Some(capital) = &gov.capital {
-                list.text(format!("首都   {}", capital.name));
-            }
-            for org in w.organizations().filter(|o| o.kind == wwo_map_lab::formal_bootstrap::organization_registration::OrganizationKind::Government
-                && w.sources().place_polity(&o.place).is_some_and(|p|p.id==w.opening_source())) {
-                list.heading(&org.name);
-                for member in w.organization_members(&org.id) {
-                    if let Ok(profile) = w.person_profile(member.person) {list.text(format!("{}   {}", member.title, profile.name));}
-                }
-            }
-            list.note(if w.domestic_market().is_some() {
-                "已有正式国内市场"
-            } else {
-                "尚无正式国内市场账户"
-            });
-            return;
-        };
-        let tab = self.hud.desk.people_tab;
-        for (label, section) in [
-            ("人物履历", PeopleTab::Profile),
-            ("组织与任职", PeopleTab::Organizations),
-            ("赴任与出勤", PeopleTab::Attendance),
-            ("个人财政", PeopleTab::Finance),
-            ("持有财产", PeopleTab::Property),
-        ] {
-            if tab != section {
-                list.button(label, Control::People(section));
-            }
-        }
-        match tab {
-            PeopleTab::Profile => {
-                list.heading(format!(
-                    "{}   ·   {} 岁",
-                    c.profile.name, c.profile.age_years
-                ));
-                if let Some(place) = &c.location {
-                    list.text(place);
-                }
-                list.text(&c.profile.health_status);
-                for position in c.profile.social.positions.iter().flatten() {
-                    list.text(position);
-                }
-                if c.profile
-                    .social
-                    .positions
-                    .as_ref()
-                    .is_none_or(Vec::is_empty)
-                {
-                    list.note("没有登记的任职或头衔");
-                }
-                for past in &c.profile.history {
-                    list.note(past);
-                }
-                if let Some(a) = &s.activities {
-                    use wwo_map_lab::formal_bootstrap::PersonalActivity::*;
-                    for (kind, label, enabled) in [
-                        (Lesson, "去识字课堂", a.lesson),
-                        (Rest, "休息", a.rest),
-                        (ReadNotice, "阅读告示", a.read_notice),
-                    ] {
-                        if enabled {
-                            list.link(label, Command::PersonalActivity(kind));
-                        }
-                    }
-                    if let Some(oral) = &a.oral_work {
-                        if a.oral_work_action(oral.revision).is_some() {
-                            list.link(&oral.employer, Command::OralWorkAction(oral.revision));
-                        }
-                        if matches!(
-                            oral.state,
-                            super::super::OralWorkState::Offer {
-                                confirming: true,
-                                ..
-                            }
-                        ) {
-                            list.link("确认接受工作", Command::WorkConfirm(true));
-                            list.link("取消", Command::WorkConfirm(false));
-                        }
-                    }
-                    if let Some(referral) = &c.oral_referral {
-                        list.link(&referral.label, Command::OralReferral);
-                    }
-                }
-            }
-            PeopleTab::Organizations => {
-                let Some(v) = &s.relations else {
-                    list.button("打开组织名册", Control::People(PeopleTab::Organizations));
-                    return;
-                };
-                if !v.work_feedback.is_empty() {
-                    list.note(&v.work_feedback);
-                }
-                if let Some(confirmation) = &v.confirmation {
-                    list.heading(&confirmation.title);
-                    list.text(&confirmation.body);
-                    list.link("确认", Command::WorkConfirm(true));
-                    list.link("取消", Command::WorkConfirm(false));
-                    return;
-                }
-                if v.selected.is_empty() {
-                    for (id, label, enabled) in [
-                        ("relations", "我的组织", true),
-                        ("local", "当地组织", v.has_local),
-                        ("work", "工作与经营", v.has_work),
-                    ] {
-                        if enabled && id != v.drawer {
-                            list.link(label, Command::RelationDrawer(id));
-                        }
-                    }
-                    if v.drawer != "work" {
-                        for (i, row) in v.rows.iter().enumerate() {
-                            list.link(
-                                format!("{}   {}", row.label, row.role),
-                                Command::Relation(Some(i)),
-                            );
-                        }
-                        if v.rows.is_empty() {
-                            list.note("没有可查阅的组织记录");
-                        }
-                    }
-                } else {
-                    list.link("返回组织名册", Command::Relation(None));
-                    if let Some(row) = v.rows.iter().find(|row| row.id == v.selected) {
-                        list.heading(&row.label);
-                        for line in [&row.kind, &row.role, &row.place, &row.basis] {
-                            if !line.is_empty() {list.text(line);}
-                        }
-                    }
-                }
-                for (i, row) in v.work.iter().enumerate() {
-                    list.heading(&row.label);
-                    for line in &row.details {
-                        list.note(line);
-                    }
-                    for (j, action) in row.actions.iter().enumerate() {
-                        if action.enabled {
-                            list.link(&action.label, Command::WorkAction(i, j, v.work_revision));
-                        } else {
-                            list.note(&action.label);
-                        }
-                    }
-                }
-            }
-            PeopleTab::Attendance => {
-                if let Some((job, booked, _)) = w.employment() {
-                    list.text(format!(
-                        "工作地   {} · {}",
-                        w.place_name(&job.place),
-                        if booked {
-                            "已登记出勤"
-                        } else {
-                            "待出勤"
-                        }
-                    ));
-                } else {
-                    list.note("当前没有劳动合同");
-                }
-                list.link("岗位、合同与出勤登记", Command::RelationDrawer("work"));
-                if let Some(v) = &s.transport {
-                    for line in &v.passenger_lines {
-                        list.note(line);
-                    }
-                    if !v.passenger_notice.is_empty() {
-                        list.note(&v.passenger_notice);
-                    }
-                    if v.can_plan_work_trip && !v.travel_confirm {
-                        list.link("查询赴任路线", Command::Transport("work_trip", 0));
-                    }
-                    if v.travel_confirm && v.report_for_work {
-                        list.link(
-                            "购票赴任并登记每日出勤",
-                            Command::Transport("report_for_work", 0),
-                        );
-                    }
-                    if v.can_commute {
-                        list.link("设置或停止每日通勤", Command::Transport("commute", 0));
-                    }
-                }
-                list.link(
-                    "查找其他旅行目的地",
-                    Command::Page(super::super::Page::Travel),
-                );
-            }
-            PeopleTab::Finance => {
-                list.heading(&s.finance.summary);
-                for r in &s.finance.rows {
-                    list.text(format!("{}   {}", r.description, r.amount));
-                }
-                if s.finance.page > 0 {
-                    list.link("较新收支", Command::FinancePage(s.finance.page - 1));
-                }
-                if s.finance.more {
-                    list.link("较早收支", Command::FinancePage(s.finance.page + 1));
-                }
-            }
-            PeopleTab::Property => {
-                for (i, row) in s.property.iter().enumerate() {
-                    list.text(row.summary());
-                    if row.consume_quantity.is_some() {
-                        list.link("消费此项商品", Command::Consume(i));
-                    }
-                }
-                if s.property.is_empty() {
-                    list.note("暂无持有商品");
-                }
-                if !s.property_feedback.is_empty() {
-                    list.note(&s.property_feedback);
-                }
-                list.link("进入商品市场", Command::Market("open", 0));
-            }
-        }
-    }
 }

@@ -69,7 +69,8 @@ impl Display<'_> {
             };
             list.heading(format!("{}   {}", instant(r.opened), d.title));
             match &r.outcome {
-                None => list.button("待决 · 阅读并选择", Control::Reopen(i)),
+                None if w.player_event(&r.event) => list.button("待决 · 阅读并选择", Control::Reopen(i)),
+                None => { list.note("世界事件 · 当地待决"); list.text(&d.background); }
                 Some(Outcome::Chosen { option, at, .. }) => {
                     if let Some(o) = d.options.iter().find(|o| &o.id == option) {
                         list.text(format!("{} · {}", instant(*at), o.label));
@@ -187,22 +188,7 @@ impl Display<'_> {
         }
     }
 
-    pub(super) fn negotiation_dialog(
-        &self,
-        w: &InitialWorld,
-        map: &World,
-        (order, a): &(DiplomaticOrder, ProposalAssessment),
-        m: &mut Mesh,
-        t: &mut Mesh,
-        hits: &mut Vec<Hit>,
-    ) {
-        let [sw, sh] = self.size.map(|v| v as f32);
-        let width = 700_f32.min(sw - 24.);
-        let height = 550_f32.min(sh - 88.);
-        let [x, y] = [(sw - width) * 0.5, (sh - height) * 0.5];
-        let inner = width - 36.;
-        hits.clear();
-        panel(m, [x, y, width, height], FACE);
+    pub(super) fn proposal_terms(&self,list:&mut List,w:&InitialWorld,map:&World,order:&DiplomaticOrder,a:&ProposalAssessment) {
         let target = w
             .political_organization(&order.counterparty)
             .map_or("政府", |o| o.identity.name.as_str());
@@ -217,69 +203,11 @@ impl Display<'_> {
                 }),
             _ => return,
         };
-        self.skin.paragraph(
-            t,
-            &format!("{} · {}", target, terms),
-            1,
-            [x + 18., y + 10., inner, 36.],
-            IVORY,
-            0.92,
-        );
-        if let Ok(balance) = a.balance() {
-            crate::bargaining_balance_ui::draw(
-                &balance,
-                [x + 18., y + 47., inner, height - 172.],
-                self.skin,
-                m,
-                t,
-            );
-        }
-        for (i, chip) in a.chips.iter().enumerate() {
-            let col = i % 2;
-            let row = i / 2;
-            self.skin.paragraph(
-                t,
-                &format!("{}   {:.1}", chip.label, a.value(chip)),
-                0,
-                [
-                    x + 18. + col as f32 * inner * 0.5,
-                    y + height - 120. + row as f32 * 23.,
-                    inner * 0.5,
-                    23.,
-                ],
-                MUTED,
-                0.88,
-            );
-        }
-        self.skin.text(
-            t,
-            &format!(
-                "对方估值 {:.1}   /   接受门槛 {:.1}",
-                a.total(),
-                a.threshold
-            ),
-            0,
-            [x + 18., y + height - 69.],
-            inner,
-            BRASS,
-        );
-        self.desk_button(
-            m,
-            t,
-            hits,
-            [x + width - 157., y + height - 39., 140., 28.],
-            "提交提案",
-            act(Control::Submit),
-            true,
-        );
-        self.desk_button(
-            m,
-            t,
-            hits,
-            [x + 18., y + height - 39., 110., 28.],
-            "返回外交",
-            act(Control::Dismiss),
-            false,
-        );
+        list.heading(format!("向{target}提案"));
+        list.text(terms);
+        for chip in &a.chips { list.note(format!("{}   {:.1}", chip.label, a.value(chip))); }
+        list.text(format!("对方估值 {:.1}   /   接受门槛 {:.1}", a.total(), a.threshold));
+        list.button("提交提案",Control::Submit);
+        list.button("返回外交",Control::Dismiss);
     }
 }

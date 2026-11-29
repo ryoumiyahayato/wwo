@@ -56,7 +56,7 @@ pub enum Page {#[default] Home,Selection,Cloud,Prologue,Load,Settings,Themes}
 #[derive(Clone,Copy)]
 pub enum Command {
     Page(Page), Country(usize), Back, Drawer, Area(usize, usize), MapArea(usize), Site(usize),
-    Up, Search, ClearSearch, ChangePainting, FixPainting(bool), Enter, Govern, PrologueChoice(usize),
+    Up, Search, ClearSearch, ChangePainting, FixPainting(bool), Enter, Officeholder, PrologueChoice(usize),
     PrologueNext, PrologueBack, ToggleOpeningMotion, Load(u8), Exit,
 }
 
@@ -490,7 +490,7 @@ impl Display<'_> {
         match page {
             Page::Home=>{
                 let x=48.;let y=(h-326.)*0.5;let width=350.;
-                formal_ui::panel(&mut panels,[x,y,width,326.], formal_ui::FACE);
+                formal_ui::panel(&mut panels,[x,y,width,326.],[6,14,23,241]);
                 self.skin.text(&mut text,"1900",2,[x+24.,y+27.],width-48.,IVORY);
                 let rows=[("开始",ready.then_some(action(Command::Page(Page::Selection)))),("加载",ready.then_some(action(Command::Page(Page::Load)))),
                     row("主题管理",Page::Themes),row("设置",Page::Settings),
@@ -502,7 +502,7 @@ impl Display<'_> {
                 if let Some(status)=state.map(|state|state.status.as_str()).filter(|status|!status.is_empty()) {
                     let lines=self.skin.wrapped_lines(status,0,width-36.,1.);
                     let height=18.+lines.len() as f32*17.;
-                    formal_ui::panel(&mut panels,[x,y+334.,width,height], formal_ui::FACE);
+                    formal_ui::panel(&mut panels,[x,y+334.,width,height],[6,14,23,241]);
                     for (i,line) in lines.iter().enumerate(){
                         self.skin.text(&mut text,line,0,[x+18.,y+341.+i as f32*17.],width-36.,IVORY);
                     }
@@ -561,7 +561,7 @@ impl Display<'_> {
             }
             Page::Load=>{
                 let width=500.;let x=(w-width)*0.5;let y=(h-400.)*0.5;
-                formal_ui::panel(&mut panels,[x,y,width,400.], formal_ui::FACE);
+                formal_ui::panel(&mut panels,[x,y,width,400.],[6,14,23,247]);
                 self.skin.text(&mut text,"加载",1,[x+22.,y+15.],width-44.,IVORY);
                 if let Some(s)=state {
                     for (i,slot) in s.slots.iter().enumerate(){
@@ -577,7 +577,7 @@ impl Display<'_> {
             Page::Settings|Page::Themes=>{
                 let height=if page==Page::Settings{SETTINGS_HEIGHT}else{228.};
                 let width=365.;let x=(w-width)*0.5;let y=(h-height)*0.5;
-                formal_ui::panel(&mut panels,[x,y,width,height], formal_ui::FACE);
+                formal_ui::panel(&mut panels,[x,y,width,height],[6,14,23,247]);
                 self.skin.text(&mut text,if page==Page::Settings{"设置"}else{"主题管理"},1,[x+22.,y+15.],width-44.,IVORY);
                 if page==Page::Settings {
                     self.settings(&mut panels,&mut text,&mut hits,[x,y,width,height],formal_ui::Command::Lobby(Command::Page(Page::Home)),true);
@@ -603,7 +603,7 @@ impl Display<'_> {
             let status=state.map(|s|s.status.as_str()).filter(|s|!s.is_empty()).unwrap_or(if busy{"正在进入世界。"}else if !ready{"正在读取地图资料。"}else{""});
             let status=if self.feedback.is_empty(){status}else{self.feedback};
             if !status.is_empty(){
-                formal_ui::panel(&mut panels,[(w-550.)*0.5,h-55.,550.,41.], formal_ui::FACE);
+                formal_ui::panel(&mut panels,[(w-550.)*0.5,h-55.,550.,41.],[6,14,23,245]);
                 self.skin.text(&mut text,status,0,[(w-515.)*0.5,h-45.],515.,IVORY);
             }
         }
@@ -648,11 +648,11 @@ impl Display<'_> {
                 }
             }
             if nav.drawer {
-                formal_ui::panel(panels, layout.drawer, formal_ui::FACE);
+                formal_ui::panel(panels, layout.drawer, [12, 22, 33, 252]);
                 self.birthplace_drawer(panels, text, hits, opening, directory, view, &layout, busy);
             }
         }
-        formal_ui::panel(panels, layout.card, formal_ui::FACE);
+        formal_ui::panel(panels, layout.card, [9, 19, 30, 251]);
         if let Some(slot) = self.flags {
             let flag_area = [x + 16., y + 13., 60., 33.];
             if self.hud.reduce_opening_motion {
@@ -687,7 +687,7 @@ impl Display<'_> {
         if has_sites { self.skin.text(text, if nav.drawer { "−" } else { "+" }, 0, [fx + fw - 19., fy + 4.], 14., MUTED); }
         if opening.is_some_and(|o|o.sovereign) {
             self.row(panels,text,hits,[x+14.,y+h-40.,(w*0.46).min(200.),29.],
-                say("以政权身份开局","Play as government"),(!busy).then_some(action(Command::Govern)),true);
+                say("以任职人物开局","Play as officeholder"),(!busy).then_some(action(Command::Officeholder)),true);
         }
         let can_enter = !busy && (nav.site.is_some() || legacy);
         let begin = if legacy {
@@ -700,7 +700,7 @@ impl Display<'_> {
             begin, can_enter.then_some(action(Command::Enter)), can_enter);
         if !can_enter {
             let status = if opening.is_some_and(|o|o.sovereign && o.sites.iter().all(|s|s.unavailable.is_some())) {
-                say("可直接以政府身份开局，暂无可登记居民", "Government opening available; no eligible resident")
+                say("可使用本国任职人物开局", "An officeholder is available")
             } else if !has_sites { say("没有已登记的地点", "No places in the opening directory") }
                 else if opening.is_some_and(|row| row.sites.iter().all(|site| site.unavailable.is_some())) {
                     say("尚无符合居住条件的地点", "No place has eligible residents")
@@ -773,7 +773,7 @@ impl Display<'_> {
         let [x,y,w,_] = area;
         let compact = self.size[1] < 560;
         let (heading_font, search_top, search_height) = if compact { (0, 28., 28.) } else { (1, 40., 30.) };
-        formal_ui::panel(panels,area, formal_ui::FACE);
+        formal_ui::panel(panels,area,[12,22,31,249]);
         self.skin.text(text,self.skin.choose("国家目录", "Countries"),heading_font,[x+18.,y+6.],w-36.,IVORY);
         let hint=if directory.query.is_empty() { self.skin.choose("搜索国家或地区", "Search countries") } else { &directory.query };
         let search_width=if directory.query.is_empty(){w-24.}else{w-74.};
@@ -843,7 +843,7 @@ pub fn cloud_cover(size: [u32; 2], coverage: f32, travel: f32, skin: &crate::for
     }
     let rect = cloud_skip_rect(size);
     let [x, y, width, _] = rect;
-    formal_ui::panel(&mut layers[2].0, rect, formal_ui::FACE);
+    formal_ui::panel(&mut layers[2].0, rect, [6, 14, 23, 247]);
     layers[3].1 = Ink::HudText;
     skin.text(&mut layers[3].0, skin.choose("跳过过场 · Esc", "Skip transition · Esc"), 0,
         [x + 11., y + 8.], width - 22., IVORY);

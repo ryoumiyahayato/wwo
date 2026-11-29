@@ -280,9 +280,8 @@ impl SavedWorld {
         let opening = opening.filter(|id| !id.is_empty()).ok_or_else(|| invalid("missing formal person opening scope"))?;
         let mut restored = formal_character::restore(opening, &self.player_id, people, day, self.character_state().unwrap_or_default())
             .map_err(io::Error::other)?;
-        let mut profile = restored.profile.take().ok_or_else(|| invalid("missing personal profile"))?;
-        profile.social = self.player_social(snapshot)?;
-        Ok(profile)
+        restored.profile.social = self.player_social(snapshot)?;
+        Ok(restored.profile)
     }
 
     fn player_social(&self, snapshot: &[Value]) -> io::Result<SocialFacts> {

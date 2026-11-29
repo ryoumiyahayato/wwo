@@ -176,13 +176,7 @@ impl WorldBootstrap {
 
     pub fn create_sovereign(&self, source: &str) -> io::Result<InitialWorld> {
         if !self.sovereign_opening(source) { return Err(invalid("请选择开局日已登记的主权政府")); }
-        let sites = self.opening_sites(source);
-        let default = self.opening_people.get(source);
-        let site = sites.iter().filter(|site| site.unavailable.is_none())
-            .find(|site| default.is_some_and(|p| p.place_id == site.id))
-            .or_else(|| sites.iter().find(|site| site.unavailable.is_none()));
-        let world = self.opening_with_controller(source, site.map(|s| s.id.as_str()), None, None,
-            Some(self.historical_population.version()), true)?;
+        let world = self.opening_with_controller(source, None, None, None, Some(self.historical_population.version()), true)?;
         Self::finish_opening(world)
     }
 
@@ -226,6 +220,10 @@ impl WorldBootstrap {
     pub(super) fn finish_opening(mut world: InitialWorld) -> io::Result<InitialWorld> {
         world.initialize_organization_members()?;
         world.initialize_historical_offices()?;
+        if world.bind_historical_officer()? {
+            world.character = formal_character::opening_profile(&world.player, &world.identities, 0, &world.character.state)
+                .map_err(io::Error::other)?;
+        }
         world.plan_household_orders()?;
         world.settle_organization_employment()?;
         world.open_historical_events();
@@ -247,7 +245,7 @@ impl WorldBootstrap {
     }
 
     pub(super) fn opening_with_controller(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
-        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, government: bool) -> io::Result<InitialWorld> {
+        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool) -> io::Result<InitialWorld> {
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
             &self.world
@@ -269,28 +267,39 @@ impl WorldBootstrap {
             }
         };
         let transport = Operations::restore(sources, 0, OperationsState::default())?;
-        let mut player_origin = if !government || place.is_some() {
+        let political = sources.polities.get(source_id).ok_or_else(|| invalid("unknown opening polity"))?;
+        let appointment = office.then(|| self.organization_directory.governments.for_polity(&political.runtime_id())
+            .map(str::to_owned).ok_or_else(|| invalid("unknown opening government"))).transpose()?;
+        let historical = office && super::organization_registration::historical_offices()?.iter().any(|o| o.polity == source_id);
+        let mut player_origin = if historical {
+            // Materializing the historical roster uses a resident from the shared opening.
+            // The selected incumbent takes control before this world is exposed to the host.
+            Arc::new(sources.people.values().next().cloned().ok_or_else(|| invalid("opening resident register is empty"))?)
+        } else if office {
+            let seat = self.opening_sites(source_id).iter().find(|site| site.unavailable.is_none()).map(|s| s.id.as_str())
+                .or_else(|| transport.network().capital_node(source_id))
+                .or_else(|| sources.places.keys().find(|id| sources.place_polity(id).is_some_and(|p| p.id==source_id)).map(String::as_str))
+                .map(str::to_owned).unwrap_or_else(|| format!("place:government_seat_{source_id}"));
+            let id=format!("person:opening_envoy_{source_id}");
+            Arc::new(OpeningPerson {claim_id:format!("formal_population_claim:{id}"),id,
+                opening_source_id:source_id.into(),polity_id:political.runtime_id(),place_id:seat,birth_year:1870})
+        } else {
             let default = self.opening_people.get(source_id).ok_or_else(|| invalid("unknown formal opening"))?;
             match place.filter(|&place| place != default.place_id) {
                 Some(place) if self.opening_sites(source_id).iter().any(|site| site.id == place) =>
-                    Some(Arc::new(OpeningPerson { place_id: place.to_owned(), ..default.as_ref().clone() })),
+                    Arc::new(OpeningPerson { place_id: place.to_owned(), ..default.as_ref().clone() }),
                 Some(_) => return Err(invalid("开局地点不属于所选政治实体。")),
-                None => Some(Arc::clone(default)),
+                None => Arc::clone(default),
             }
-        } else {
-            if !self.sovereign_opening(source_id) || place.is_some() || prologue.is_some() {
-                return Err(invalid("invalid government opening"));
-            }
-            None
         };
-        let player = player_origin.as_ref().map(|p| p.id.clone()).unwrap_or_default();
+        let player = player_origin.id.clone();
         let development = prologue.map(|opening| {
             opening.build_with_health(self.opening_language(source_id), health).map_err(io::Error::other)
         }).transpose()?;
-        if let (Some(development), Some(origin)) = (&development, &mut player_origin) {
-            Arc::make_mut(origin).birth_year = development.birth_year();
+        if let Some(development) = &development {
+            Arc::make_mut(&mut player_origin).birth_year = development.birth_year();
         }
-        let extra = player_origin.as_deref().filter(|p| !self.world.people.contains_key(&p.id));
+        let extra = (!self.world.people.contains_key(&player)).then_some(player_origin.as_ref());
         let mut ledger = Ledger::initialize_people(self.residents.iter().map(|(person, &cash)| (person.as_str(), cash))
             .chain(extra.into_iter().map(|person| (person.id.as_str(), self.opening_cash))).map(|(person, cash)| {
             let cash = prologue.filter(|_| person == player).map_or(cash, |opening| opening.family.opening_cash(cash));
@@ -308,20 +317,35 @@ impl WorldBootstrap {
         };
         let mut identities = BTreeMap::new();
         let residents = self.world.people.values().filter(|person| person.id != player);
-        for person in residents.chain(player_origin.as_deref()) {
-            let parent = &sources.polity_population_bindings[&person.opening_source_id];
-            let unit = if person.id == player && ((government && extra.is_some()) || self.opening_people.get(source_id).is_some_and(|p| p.place_id != person.place_id)) {
+        for person in residents.chain(std::iter::once(player_origin.as_ref())) {
+            let parent = sources.polity_population_bindings.get(&person.opening_source_id).map(String::as_str).unwrap_or(person.opening_source_id.as_str());
+            let unit = if person.id == player && office && !historical {
+                let residence = opening_residence(sources,transport.network(),&population,&person.place_id)
+                    .filter(|pool| population.parent_unit(pool)==Some(parent) && population.unclassified(pool).unwrap_or(0)>0)
+                    .map(str::to_owned).or_else(|| (population.unclassified(parent).unwrap_or(0)>0).then(||parent.to_owned()))
+                    .or_else(||population.partitions(parent).find(|(id,_,_)|population.unclassified(id).unwrap_or(0)>0).map(|(id,_,_)|id.to_owned()));
+                residence.unwrap_or_else(||population.add_opening_avatar_pool(source_id))
+            } else if person.id == player && !historical && self.opening_people.get(source_id).is_some_and(|p| p.place_id != person.place_id) {
                 opening_residence(sources, transport.network(), &population, &person.place_id)
                     .filter(|unit| population.parent_unit(unit) == Some(parent))
-                    .ok_or_else(|| invalid("出生地没有有效的正式人口归属。"))?
+                    .ok_or_else(|| invalid("出生地没有有效的正式人口归属。"))?.to_owned()
             } else {
-                population.partition_at(&person.place_id).unwrap_or(parent.as_str())
-            }.to_owned();
+                population.partition_at(&person.place_id).unwrap_or(parent).to_owned()
+            };
             population.claim(&person.id, &unit)?;
             let year = development.as_ref().filter(|_| person.id == player).map_or(person.birth_year, |player| player.birth_year());
-            let identity = formal_character::opening_identity(year).map_err(io::Error::other)?;
+            let identity = if person.id == player && office && !historical {
+                formal_character::Identity::new(i64::from(year), avatar_name(source_id).into(),
+                    "generated_simulation_assumption".into(), true)
+            } else { formal_character::opening_identity(year) }.map_err(io::Error::other)?;
             identities.insert(person.id.clone(), identity);
         }
+        let opening_avatar_pool = if office && !historical {
+            population.unit_for_person(&player).map(str::to_owned)
+        } else { None };
+        let avatar_office = appointment.as_deref().filter(|id| !historical && !self.organization_directory.rows.contains_key(*id))
+            .map(|id| super::organization_registration::Organization::avatar_office(id, &political.name_zh,
+                &player_origin.place_id, opening_avatar_pool.as_deref().unwrap_or(source_id)));
         population.seed_opening_demography()?;
         let character = match development {
             Some(development) => formal_character::opening_with_prologue(&player, &identities, development),
@@ -329,11 +353,11 @@ impl WorldBootstrap {
         }.map_err(io::Error::other)?;
         let mut work = WorkState::default();
         work.book_automatic(&self.work, GameClock::default(), |person| {
-            if person == player { player_origin.as_deref().map(|p| p.place_id.as_str()) }
+            if person == player { Some(player_origin.place_id.as_str()) }
             else { self.world.people.get(person).map(|row| row.place_id.as_str()) }
         });
         let written_job_notice = prologue.is_some() && self.activities.written_job_notices.get(source_id).is_some_and(|job| {
-            self.work.jobs(&player, player_origin.as_deref().map(|p| p.place_id.as_str()), 0).any(|row| row.id == *job)
+            self.work.jobs(&player, Some(player_origin.place_id.as_str()), 0).any(|row| row.id == *job)
         });
         let fixed_market_supply = version.is_some_and(|version| version >= 5);
         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
@@ -358,7 +382,9 @@ impl WorldBootstrap {
             player,
             player_origin,
             opening_source: source_id.to_owned(),
-            government_control: government,
+            opening_appointment: appointment,
+            opening_avatar_pool,
+            avatar_office,
             identities,
             runtime_people: BTreeMap::new(),
             population,
@@ -393,6 +419,42 @@ impl WorldBootstrap {
         };
         world.refresh_administrative_markets();
         Ok(world)
+    }
+}
+
+impl InitialWorld {
+    pub(super) fn bind_historical_officer(&mut self) -> io::Result<bool> {
+        if self.opening_appointment.is_none() { return Ok(false); }
+        let Some(office) = super::organization_registration::historical_offices()?.iter().find(|o| o.polity==self.opening_source()) else { return Ok(false); };
+        let row=self.runtime_people.get(office.person).ok_or_else(||invalid("opening officeholder is missing from the resident register"))?;
+        let mut origin=row.origin.clone();
+        origin.opening_source_id=self.opening_source.clone();
+        origin.polity_id=self.sources.polities[&self.opening_source].runtime_id();
+        self.player=origin.id.clone();
+        self.player_origin=Arc::new(origin);
+        Ok(true)
+    }
+}
+// Fictional names for generated residents. Historical officeholders use their registered identity.
+fn avatar_name(polity: &str) -> &'static str {
+    match polity {
+        "haiti_1900" => "玛丽·约瑟夫",
+        "kingdom_of_netherlands" => "扬·德弗里斯",
+        "grand_duchy_of_luxembourg" => "保罗·韦伯",
+        "kingdom_of_serbia" | "principality_of_montenegro" => "米兰·彼得罗维奇",
+        "kingdom_of_greece" => "尼科斯·安德烈乌",
+        "principality_of_bulgaria" => "伊万·彼得罗夫",
+        "sweden_norway_union" => "卡尔·安德森",
+        "republic_of_liberia" => "詹姆斯·科尔",
+        "congo_free_state" => "卡隆吉",
+        "ethiopian_empire" => "特斯法耶",
+        "moroccan_sultanate" | "sultanate_of_muscat_oman" | "sultanate_of_zanzibar" => "赛义德·阿里",
+        "ottoman_empire" => "哈桑",
+        "emirate_of_afghanistan" | "persia_qajar" => "法里德",
+        "korean_empire" => "金正洙",
+        "kingdom_of_bhutan" => "多吉",
+        "kingdom_of_nepal" => "拉姆·夏尔马",
+        _ => "托马斯·里奥斯",
     }
 }
 

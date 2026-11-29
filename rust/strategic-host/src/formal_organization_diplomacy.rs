@@ -539,11 +539,17 @@ mod tests {
     }
 
     #[test]
-    fn sovereign_without_resident_can_research_negotiate_and_resume() {
+    fn sovereign_officer_can_research_negotiate_and_resume() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create_sovereign("haiti_1900").unwrap();
         let gov = "organization:gov_haiti_1900";
-        assert!(world.governs() && world.resident().is_none());
+        assert_eq!(world.appointed_government(), Some(gov));
+        assert_eq!(world.character_for_player().name, "玛丽·约瑟夫");
+        assert!(world.organization_members(gov).iter().any(|member| member.person == world.player().id));
+        assert!(!world.player_event("tokyo_exhibition_catalogue"));
+        assert!(world.balance().is_some());
+        assert!(world.organizations().any(|org| org.id == gov));
+        assert!(world.player_alive() && world.character_for_player().social.positions.unwrap().iter().any(|s|s.contains("政务代表")));
         assert!(world.player_directs(gov) && !world.player_directs(USA));
         let eligible: Vec<_> = world.technologies().keys()
             .filter(|id| world.research_available(gov, id)).take(2).cloned().collect();
@@ -561,10 +567,39 @@ mod tests {
         assert!(world.submit_proposal(propose("trade", TreatyKind::TradeAgreement)).unwrap());
         world.advance_migrated_domains(1440, &BTreeMap::new()).unwrap();
         let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
-        assert!(restored.governs() && restored.resident().is_none());
+        assert_eq!(restored.appointed_government(), Some(gov));
+        assert_eq!(restored.player().id,world.player().id);
         assert_eq!(restored.opening_source(), "haiti_1900");
         assert_eq!(restored.diplomatic_events().iter().filter(|e| e.order.issuer == gov).count(), 1);
         assert_eq!(restored.bilateral_relation(gov, USA), world.bilateral_relation(gov, USA));
+    }
+
+    #[test]
+    fn sovereign_officer_exists_for_each_registered_start() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        for polity in bootstrap.sources().polities().values().filter(|p| bootstrap.sovereign_opening(&p.id)) {
+            let world = bootstrap.create_sovereign(&polity.id).unwrap_or_else(|e| panic!("{}: {e}", polity.id));
+            assert!(world.player_alive() && !world.character().name.is_empty(), "{}", polity.id);
+            assert_eq!(world.player().polity_id, polity.runtime_id());
+            let government = world.appointed_government().unwrap();
+            assert!(world.organization_members(government).iter().any(|m| m.person == world.player().id), "{government}");
+        }
+    }
+
+    #[test]
+    fn sovereign_officer_receives_only_related_events() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let tokyo = "tokyo_exhibition_catalogue";
+        let denmark = bootstrap.create_sovereign("kingdom_of_denmark").unwrap();
+        assert_eq!(denmark.character_for_player().name, "克里斯蒂安九世");
+        assert!(denmark.pending_historical_events().any(|(row, _)| row.event == tokyo));
+        assert!(!denmark.player_event(tokyo));
+        let restored = bootstrap.restore_native(serde_json::from_value(denmark.snapshot()).unwrap()).unwrap();
+        assert_eq!(restored.player().id, denmark.player().id);
+        assert_eq!(restored.appointed_government(), denmark.appointed_government());
+        let japan = bootstrap.create_sovereign("empire_of_japan").unwrap();
+        assert!(japan.player_event(tokyo));
+        assert!(!japan.player_event("us_census_preparation"));
     }
 
     #[test]

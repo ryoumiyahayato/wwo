@@ -150,7 +150,7 @@ struct Assessment { explanation: Vec<String> }
 
 impl Session {
     pub fn valid(&self)->bool {
-        (self.player.starts_with("person:") || self.polity.strip_prefix("state:").is_some_and(|source| self.player.strip_prefix("organization:gov_") == Some(source))) && self.hour<24 && self.minute<60 && (1..=4).contains(&self.speed)
+        self.player.starts_with("person:") && self.hour<24 && self.minute<60 && (1..=4).contains(&self.speed)
             && (self.coordinates.is_empty() || (self.coordinates.len()==2 && self.coordinates[0].abs()<=180. && self.coordinates[1].abs()<=90.))
     }
 }
@@ -378,7 +378,6 @@ pub enum Tech {#[default] Capacity,Chronicle,Public}
 #[derive(Default)]
 pub struct Hud {
     pub desk: gameplay::Desk,
-    pub native_desk: bool,
     pub page:Page,pub menu:Menu,pub messages:bool,pub message_offset:usize,pub tech:Tech,pub milestone:usize,
     pub place_filters:[PlaceFilter;4],
     pub place_filters_open:Option<Mode>,
@@ -420,11 +419,11 @@ pub enum Command {
     PersonalActivity(PersonalActivity),
     Lobby(crate::lobby::Command),Departure(&'static str),
 }
-pub const BRASS:[u8;4]=[184,155,94,255];
-const RIM:[u8;4]=BRASS;
-pub(crate) const IVORY:[u8;4]=[237,230,214,255];
-pub(crate) const MUTED:[u8;4]=[158,152,137,255];
-pub(crate) const FACE:[u8;4]=[24,26,31,251];
+pub const BRASS:[u8;4]=[167,137,81,255];
+const RIM:[u8;4]=[89,64,34,255];
+pub(crate) const IVORY:[u8;4]=[237,227,202,255];
+pub(crate) const MUTED:[u8;4]=[166,186,183,255];
+const FACE:[u8;4]=[33,33,36,220];
 
 fn polity_status<'a>(skin:&Skin,p:&'a Polity)->&'a str {
     let (zh,en)=match p.status.as_str() {
@@ -455,8 +454,10 @@ fn rim(m:&mut Mesh,area:[f32;4],r:f32,width:f32,color:[u8;4]){
     for i in 0..8 {m.line(points[i],points[(i+1)%8],width,color);}
 }
 pub(crate) fn panel(m:&mut Mesh,area:[f32;4],fill:[u8;4]){
-    m.shape(&cornered(area,3.), fill);
-    rim(m,area,3.,1.,BRASS);
+    m.shape(&cornered(area,13.),fill);
+    rim(m,area,13.,5.,RIM);
+    rim(m,area,13.,2.,BRASS);
+    rim(m,inset(area,5.),10.,1.,BRASS);
 }
 pub(crate) fn close_button(m: &mut Mesh, hits: &mut Vec<Hit>, [right, top]: [f32; 2], action: Action) {
     let area = [right - 28., top, 28., 26.];
@@ -918,14 +919,11 @@ impl Display<'_> {
         self.skin.text(t,label,font,[x-self.skin.width(label,font).min(limit)*0.5,y],limit,color);
     }
     pub(crate) fn row(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],label:&str,action:Option<Action>,active:bool){
-        let [x,y,w,h]=a;
-        m.shape(&cornered(a,5.),if active{[66,80,96,255]}else{[37,39,43,255]});
+        let [x,y,w,_]=a;
+        m.shape(&cornered(a,5.),if active{[63,66,60,255]}else{[9,14,20,245]});
         rim(m,a,5.,1.,if active{BRASS}else{RIM});
-        let available=if w<40.{w-4.}else{w-18.};
-        let length=self.skin.width(label,0);
-        let scale=(available/length.max(1.)).clamp(0.4,1.);
-        let tx=if w<40.{x+(w-length*scale)*0.5}else{x+9.};
-        self.skin.paragraph(t,label,0,[tx,y+(h-22.*scale)*0.5,available+1.,h],if action.is_some(){IVORY}else{MUTED},scale);
+        let tx=if w<40.{x+(w-self.skin.width(label,0))*0.5}else{x+9.};
+        self.skin.text(t,label,0,[tx,y+4.],if w<40.{w}else{w-18.},if action.is_some(){IVORY}else{MUTED});
         if let Some(action)=action{hits.push(Hit{area:a,action});}
     }
     pub(crate) fn settings(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,[x,y,width,_]:[f32;4],back:Command,slider:bool){
@@ -974,7 +972,7 @@ impl Display<'_> {
     pub(crate) fn decorated_folio(&self,m:&mut Mesh,art:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],title:&str,crest:&str){
         let [x,y,w,h]=a;
         panel(m,a,FACE);
-        if !self.hud.native_desk {self.skin.sprite(art,crest,[x+w*0.5-97.,y-49.,194.,55.]);}
+        self.skin.sprite(art,crest,[x+w*0.5-97.,y-49.,194.,55.]);
         rim(m,[x+15.,y+8.,w-30.,38.],10.,1.7,BRASS);
         m.line([x+13.,y+52.],[x+w-13.,y+52.],1.4,BRASS);
         arc(m,[x+w*0.5,y+h-5.],13.,3.142,6.283,5.,BRASS);
@@ -1303,7 +1301,10 @@ impl Display<'_> {
             self.skin.text(t,&entry.title,0,[left+9.,start+99.],width-18.,IVORY);
             self.skin.text(t,&entry.description,0,[left+9.,start+123.],width-18.,MUTED);
         }
-        if !public {
+        if !public && self.written_world.is_some() {
+            self.row(m,t,hits,[x+22.,y+h-48.,156.,28.],self.skin.choose("打开科技研发","Research"),
+                Some(Action::Hud(Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Research)))),false);
+        } else if !public {
             self.skin.text(t,if p.project_active{"工程项目操作尚未迁移。"}else{"本局暂无可查看的工程项目。"},0,[x+22.,y+h-48.],w-44.,MUTED);
         }
     }
@@ -1353,7 +1354,7 @@ impl Display<'_> {
         let [px,py]=self.cursor.map(|value|value as f32);
         let hovered=px>=x && px<=x+w && py>=y && py<=y+h;
         let active=self.search_open || hovered;
-        m.shape(&cornered(area,6.),if active{[66,80,96,255]}else{[37,39,43,255]});
+        m.shape(&cornered(area,6.),if active{[63,66,60,255]}else{[9,14,20,245]});
         rim(m,area,6.,1.,if active{BRASS}else{RIM});
         arc(m,[x+15.,y+14.],6.,0.,std::f32::consts::TAU,1.7,IVORY);
         m.line([x+19.,y+18.],[x+25.,y+24.],2.,IVORY);
@@ -1415,13 +1416,13 @@ impl Display<'_> {
         let [w,h]=self.size.map(|v|v as f32);
         let menu=self.hud.menu;
         if menu==Menu::None{return;}
-        let dark=FACE;
+        let dark=[8,13,20,if menu==Menu::MapModes{255}else{249}];
         let area=menu_rect(self.hud,self.size);
         let [x,y,width,height]=area;
-        if menu.modal() && !self.hud.native_desk {
+        if menu.modal(){
             m.rect(0.,0.,w,h,[0,0,0,130]);hits.clear();
         }
-        if menu==Menu::Settings && !self.hud.native_desk {
+        if menu==Menu::Settings {
             m.shape(&cornered(inset([x,y,width,height],4.),12.),dark);
             rim(m,inset([x,y,width,height],4.),12.,4.,RIM);
             rim(m,inset([x,y,width,height],4.),12.,1.5,[189,152,88,255]);
@@ -1467,7 +1468,7 @@ impl Display<'_> {
             Menu::Departure=>{
                 let pending=self.session.is_some_and(|s|s.saving);
                 for (i,(label,verb)) in [("取消","departure:cancel"),("不保存","departure:discard"),("保存并离开","departure:save")].into_iter().enumerate(){
-                    self.row(m,t,hits,[x+14.+i as f32*(width-24.)/3.,y+67.,(width-30.)/3.-4.,29.],label,(!pending).then_some(Action::Hud(Command::Departure(verb))),false);
+                    self.row(m,t,hits,[x+14.+i as f32*137.,y+67.,128.,29.],label,(!pending).then_some(Action::Hud(Command::Departure(verb))),false);
                 }
                 if let Some(s)=self.session {
                     let error = if self.can_read_world() || s.slot_error.is_empty() { &s.slot_error } else { "存档操作失败" };
@@ -1518,7 +1519,6 @@ pub fn portrait_action_hit(index:usize,height:f32,[x,y]:[f64;2])->bool {
     (x-f64::from(cx)).hypot(y-f64::from(cy))<=19.
 }
 pub fn page_rect(hud:&Hud,size:[u32;2])->Option<[f32;4]>{
-    if hud.native_desk && hud.page!=Page::Map { return Some(gameplay::drawer_rect(size)); }
     let [w,h]=size.map(|v|v as f32);
     match hud.page {
         Page::Map=>None,
@@ -1546,7 +1546,6 @@ pub fn page_rect(hud:&Hud,size:[u32;2])->Option<[f32;4]>{
     }
 }
 pub fn menu_rect(hud:&Hud,size:[u32;2])->[f32;4]{
-    if hud.native_desk && hud.menu!=Menu::MapModes { return gameplay::drawer_rect(size); }
     let [w,h]=size.map(|v|v as f32);
     match hud.menu {
         Menu::MapModes=>map_modes_rect(size,hud.place_filters_open),

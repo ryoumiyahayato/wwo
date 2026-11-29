@@ -199,15 +199,12 @@ impl NativeSession {
     }
 
     pub fn dispatch(&mut self, request: Request<'_>) -> io::Result<()> {
-        if self.world.as_ref().is_some_and(|w| w.resident().is_none()) && matches!(&request,
-            Request::PersonalActivity { .. } | Request::Consume { .. } | Request::Market { .. } |
-            Request::Relations { .. } | Request::Transport { .. }) { return Ok(()); }
         match request {
             Request::Lobby { verb, polity, slot } if self.world.is_none() => {
                 self.lobby_status.clear();
                 let result = match verb {
                     "load" if slot <= 4 => self.load(slot),
-                    "government" => self.bootstrap.create_sovereign(polity.strip_prefix("state:").unwrap_or(polity))
+                    "officeholder" => self.bootstrap.create_sovereign(polity.strip_prefix("state:").unwrap_or(polity))
                         .map(|world| self.install(world)),
                     "new" => self.bootstrap.create(polity.strip_prefix("state:").unwrap_or(polity))
                         .map(|world| self.install(world)),
@@ -493,7 +490,7 @@ impl NativeSession {
         if verb == "close" { self.market = None; return Ok(()); }
         if verb == "open" {
             let selected = market_unit_for_view(world, id);
-            let unit = selected.unwrap_or_else(|| world.player_market_unit());
+            let Some(unit) = selected.or_else(|| world.player_market_unit()) else { self.market=None; return Ok(()); };
             let result = if !id.is_empty() && selected.is_none() {
                 "所选地区暂无正式市场。当前显示人物可查询的市场。".into()
             } else { String::new() };
@@ -628,24 +625,6 @@ impl NativeSession {
         };
         let clock = world.clock();
         let date = clock.current_date();
-        if world.resident().is_none() {
-            let polity = &world.sources().polities()[world.opening_source()];
-            let session = serde_json::from_value(json!({
-                "player":format!("organization:gov_{}",polity.id), "polity":polity.runtime_id(),
-                "coordinates":polity.capital.as_ref().map(|p| vec![p.lon,p.lat]).unwrap_or_default(), "place":"",
-                "hour":date.hour,"minute":date.minute,"paused":self.control.paused,"speed":self.control.speed,
-                "clock_ack":self.clock_ack,"total_minutes":clock.snapshot().total_minutes,
-                "finance":{"summary":"","page":0,"more":false,"rows":[]},
-                "technology":{"country":polity.name_zh,"public_country":"","foundation":[],"public_foundation":[],"project_active":false,"milestones":[]},
-                "messages":[],"slots":self.slots,"slot_open":self.slot_open,"slot_error":self.slot_error,
-                "departure":self.departure.map_or("", |quit| if quit {"quit"} else {"main_menu"})
-            }))?;
-            state.date=Date::new(i32::try_from(date.year).map_err(io::Error::other)?, date.month,date.day);
-            state.install_native_administration(world);
-            state.session=Some(session);
-            state.lobby=None;
-            return Ok(());
-        }
         let player = world.player();
         let place = world.player_current_place();
         let coordinates = place.and_then(|place| world.place_coordinates(place));
@@ -745,12 +724,6 @@ impl NativeSession {
         if let Some(view) = state.session.as_mut() {
             let minute = clock.snapshot().total_minutes as u64;
             if view.total_minutes == minute { return Ok(()); }
-            if world.resident().is_none() {
-                let date=clock.current_date();
-                view.hour=date.hour as u32; view.minute=date.minute as u32; view.total_minutes=minute;
-                state.date=Date::new(i32::try_from(date.year).map_err(io::Error::other)?,date.month,date.day);
-                return Ok(());
-            }
             let transport = serde_json::from_value(self.transport.view(world))?;
             if view.total_minutes / MINUTES_PER_DAY as u64 == clock.current_day() as u64
                 && view.place == world.player_current_place().unwrap_or_default()

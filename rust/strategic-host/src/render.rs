@@ -427,7 +427,7 @@ pub struct Renderer {
     instrument_view:wgpu::BindGroup,
     screen:wgpu::BindGroup,
     screen_size:wgpu::Buffer,
-    meshes:[MeshBuffers;26],
+    meshes:[MeshBuffers;28],
 }
 
 pub struct BattleFrame<'a> {
@@ -2232,7 +2232,7 @@ impl Renderer {
     }
 
     pub fn render(&mut self, view:&View,base:&Page,pages:&[(&Page,&Tile,[u32;4],f32)],
-                  meshes:&crate::ui::Layers,fade:Option<&crate::ui::Layers>,seconds:f32,show_map:bool,capture:Option<&Path>,models:&[VisibleModel],
+                  meshes:&crate::ui::Layers,journal:&[(Mesh,Ink)],fade:Option<&crate::ui::Layers>,seconds:f32,show_map:bool,capture:Option<&Path>,models:&[VisibleModel],
                   city_plan:Option<PlanDraw<'_>>,transport:Option<TransportOverlay<'_>>,
                   (camera,landscape_enabled,now):(&Camera,bool,Instant),
                   battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
@@ -2326,7 +2326,7 @@ impl Renderer {
             }
             self.queue.write_buffer(&page.uniform,0,bytemuck::bytes_of(&TileState::new(tile,*opacity,edges,edge_ready,page.ids.admin_domain)));
         }
-        let layers=||meshes.iter().chain(fade.into_iter().flatten());
+        let layers=||meshes.iter().chain(journal).chain(fade.into_iter().flatten());
         for ((mesh,_),draw) in layers().zip(self.meshes.iter_mut()) {draw.upload(&self.device,&self.queue,mesh);}
         let image=texture.create_view(&Default::default());
         let gpu_slot = timing_frame.and_then(|frame| {

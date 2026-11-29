@@ -81,7 +81,7 @@ pub(crate) fn opening_identity(year: u16) -> Result<Identity> {
 #[derive(Serialize)]
 pub(crate) struct CharacterOutput {
     pub state: String,
-    pub profile: Option<PersonView>,
+    pub profile: PersonView,
     pub day: u32,
     assessment: Option<wwo_character_core::ActionAssessment>,
     pub able_to_work: bool,
@@ -195,7 +195,6 @@ impl Request {
 
     fn initialize(world: String, player: &str, people: BTreeMap<String, Identity>, day: u32, state: &str) -> Self {
         Self {
-            government_observer: world == SHARED_WORLD && player.is_empty(),
             operation: "restore".into(),
             world,
             day,
@@ -216,8 +215,6 @@ impl Request {
 
 #[derive(Deserialize)]
 struct Request {
-    #[serde(skip)]
-    government_observer: bool,
     operation: String,
     world: String,
     day: u32,
@@ -300,7 +297,7 @@ fn learning(system: &mut CharacterSystem, person: &str, domain: &str, label: &st
 }
 
 fn run(input: Request) -> Result<CharacterOutput> {
-    if !input.government_observer && !input.people.contains_key(&input.player) {
+    if !input.people.contains_key(&input.player) {
         return Err(Error("selected player is missing from the formal world".into()));
     }
     let newcomer = input.newcomer.as_deref();
@@ -423,8 +420,8 @@ fn run(input: Request) -> Result<CharacterOutput> {
     }
     let able_to_work = work_eligible.contains(&input.player);
     let development = system.player_development(&input.player).cloned();
-    let mut profile = (!input.government_observer).then(|| system.view(&input.player, input.social)).transpose()?;
-    if let (Some(player), Some(profile)) = (&development, profile.as_mut()) {
+    let mut profile = system.view(&input.player, input.social)?;
+    if let Some(player) = &development {
         let origin = player.opening();
         profile.age_years = formal_age(player.birth_year(), input.day, &system, &input.player);
         profile.social.family_background = Some(origin.family.label().into());

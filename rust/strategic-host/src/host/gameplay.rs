@@ -7,26 +7,15 @@ use crate::formal_ui::{
 
 impl Host {
     pub(super) fn gameplay_visible(&self) -> bool {
-        self.written_world().is_some()
-            && self.hud.menu != Menu::MapModes
-            && self.search.is_none()
-            && !self.hud.market_map
-            && self.population_debug.is_none()
+        self.written_world().is_some() && self.hud.page == Page::Map && self.hud.menu == Menu::None
+            && !self.hud.messages && self.country.is_none() && self.search.is_none() && !self.details
+            && !self.hud.market_map && self.population_debug.is_none()
     }
     pub(super) fn gameplay_modal(&self) -> bool {
-        self.hud.desk.proposal.is_some()
-            || self
-                .written_world()
-                .is_some_and(|w| self.hud.desk.pending(w).is_some())
+        self.written_world().is_some_and(|w| self.hud.desk.pending(w).is_some())
     }
-    pub(super) fn old_clock_hit(&self) -> bool {
-        !self.gameplay_visible()
-            && formal_ui::clock_hit(
-                self.cursor,
-                self.size[0],
-                self.state.session.as_ref(),
-                self.hud.mechanical.angle,
-            )
+    pub(super) fn hud_clock_hit(&self) -> bool {
+        !(self.gameplay_visible() && self.gameplay_modal()) && formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle)
     }
     pub(super) fn gameplay_action(&mut self, control: Control) {
         if matches!(control, Control::Open(_)) {
@@ -36,20 +25,6 @@ impl Host {
             if self.hud.menu != Menu::None {
                 self.hud_action(formal_ui::Command::Menu(Menu::None));
             }
-        }
-        if let Control::People(tab) = control {
-            self.hud.desk.people_tab = tab;
-            self.hud.desk.offset = 0;
-            self.emit(super::Request::Relations {
-                verb: if tab == gameplay::PeopleTab::Organizations {
-                    "open"
-                } else {
-                    "close"
-                },
-                id: "",
-            });
-            self.dirty = true;
-            return;
         }
         #[cfg(windows)]
         if let Err(e) = self.apply_gameplay(control) {
@@ -71,12 +46,16 @@ impl Host {
         let desk = &mut self.hud.desk;
         let gov = gameplay::owner(w);
         let invalid = |s| std::io::Error::other(s);
+        if matches!(control,Control::Research(_)|Control::CancelResearch|Control::War|Control::Blockade|Control::Propose(_)|Control::Cede(_)|Control::Submit)
+            && w.player_organization_role(&gov) != Some(wwo_map_lab::formal_bootstrap::organization_registration::OrganizationRole::Officeholder) {
+            return Err(invalid("此举须以本国政府任职人物办理"));
+        }
         match control {
-            Control::People(_) => unreachable!(),
             Control::Open(d) => {
                 self.country = None;
                 self.country_click = None;
                 self.details = false;
+                self.hud.messages = false;
                 self.transport_detail = None;
                 desk.open(if desk.drawer == d { Drawer::Closed } else { d });
             }
@@ -163,13 +142,14 @@ impl Host {
                 desk.message.clear();
             }
             Control::Reopen(i) => {
-                desk.deferred.remove(&i);
+                if w.historical_event_log().get(i).is_some_and(|r| w.player_event(&r.event)) { desk.deferred.remove(&i); }
             }
             Control::Choose(i, j) => {
                 let row = w
                     .historical_event_log()
                     .get(i)
                     .ok_or_else(|| invalid("事件已失效"))?;
+                if !w.player_event(&row.event) { return Err(invalid("该事件由当地当事方决定")); }
                 let id = row.event.clone();
                 let opened = row.opened;
                 let d = w

@@ -253,6 +253,51 @@ impl InitialWorld {
         self.historical_events.defs.get(id)
     }
 
+    /// World history is shared. Only parties to an event may answer it from the personal HUD.
+    pub fn player_event(&self, event: &str) -> bool {
+        let Some(polity) = self.sources.polities.get(self.opening_source()) else { return false };
+        let polity_id = polity.runtime_id();
+        let government = self.organization_directory.governments.for_polity(&polity_id);
+        let party = |id: &str| {
+            government == Some(id) || self.player_organization_role(id).is_some()
+                || self.organization(id).is_some_and(|org| {
+                    self.character_location_at(&org.place).polity_id == Some(polity.id.as_str())
+                })
+        };
+        let district = |id: &AdminId| self.administration().get(*id).is_some_and(|row| {
+            row.legal_polity_id.as_deref() == Some(&polity_id)
+                || row.controlling_government_org_id.as_deref().is_some_and(&party)
+        });
+        let mut pending = vec![event];
+        let mut seen = BTreeSet::new();
+        while let Some(id) = pending.pop() {
+            if !seen.insert(id) { continue; }
+            let Some(def) = self.historical_event_definition(id) else { continue };
+            for condition in &def.conditions {
+                match condition {
+                    Condition::OrganizationActive { id } if party(id) => return true,
+                    Condition::PersonAlive { id, .. } if id == &self.player => return true,
+                    Condition::Controller { admin, government } if district(admin)
+                        || government.as_deref().is_some_and(&party) => return true,
+                    Condition::Chosen { event, .. } => pending.push(event),
+                    _ => {}
+                }
+            }
+            if def.options.iter().any(|option| match &option.effect {
+                Effect::Procurement { organization, .. } => party(organization),
+                Effect::MarketReserve { unit, .. } => unit == &polity.id || self.domestic_market() == Some(unit.as_str()),
+                Effect::Territory { change, .. } => match change {
+                    TerritorialChange::Initialize { regions, .. } => regions.iter().any(&district),
+                    TerritorialChange::Transfer { from, to, regions } => party(from) || party(to) || regions.iter().any(&district),
+                    TerritorialChange::Secede { from, regions, .. } => party(from) || regions.iter().any(&district),
+                    TerritorialChange::Merge { from, into } => party(from) || party(into),
+                },
+                Effect::Record => false,
+            }) { return true; }
+        }
+        false
+    }
+
     pub fn pending_historical_events(&self) -> impl Iterator<Item = (&Occurrence, &'static Definition)> {
         self.historical_event_log()
             .iter()

@@ -317,9 +317,11 @@ pub struct InitialWorld {
     counters: CounterBook,
     sources: Arc<WorldSources>,
     pub(crate) player: String,
-    player_origin: Option<Arc<OpeningPerson>>,
+    player_origin: Arc<OpeningPerson>,
     opening_source: String,
-    government_control: bool,
+    opening_appointment: Option<String>,
+    opening_avatar_pool: Option<String>,
+    avatar_office: Option<organization_registration::Organization>,
     identities: BTreeMap<String, formal_character::Identity>,
     runtime_people: BTreeMap<String, RuntimePerson>,
     clock: GameClock,
@@ -379,10 +381,9 @@ impl InitialWorld {
         })
     }
 
-    pub fn player_market_unit(&self) -> &str {
-        self.market_unit_for_person(&self.player).unwrap_or_else(|| {
-            self.population_unit_at(&self.player().place_id).expect("opening has a formal market")
-        })
+    pub fn player_market_unit(&self) -> Option<&str> {
+        self.market_unit_for_person(&self.player).or_else(|| self.population_unit_at(&self.player().place_id))
+            .or_else(||self.domestic_market()).filter(|id|self.macro_economy.markets().contains_key(*id))
     }
 
     pub(crate) fn named_people(&self) -> impl Iterator<Item = &str> {
@@ -397,7 +398,7 @@ impl InitialWorld {
     pub fn player_current_place(&self) -> Option<&str> { self.current_place(&self.player) }
 
     pub fn player_home(&self) -> &str {
-        self.person_home(&self.player).or_else(|| self.resident().map(|p| p.place_id.as_str())).unwrap_or_default()
+        self.person_home(&self.player).unwrap_or(&self.player().place_id)
     }
 
     pub fn person_home(&self, person: &str) -> Option<&str> {
@@ -450,6 +451,9 @@ impl InitialWorld {
 
     /// An administrative parent can record a residence when its opening has an exclusive pool.
     pub fn residence_unit_at(&self, place: &str) -> Option<&str> {
+        if let Some(pool) = self.opening_avatar_pool.as_deref().filter(|_| self.player().place_id == place) {
+            return Some(pool);
+        }
         if let Some(partition) = self.population.partition_at(place) {
             return Some(partition);
         }
@@ -500,7 +504,8 @@ impl InitialWorld {
 
     fn can_reside_at(&self, place: &str) -> bool {
         self.residence_unit_at(place).is_some() && !place.starts_with("area:")
-            && (self.organization_directory.office_seats.contains_key(place) || self.sources.places.contains_key(place)
+            && (self.opening_avatar_pool.is_some() && self.player().place_id == place
+                || self.organization_directory.office_seats.contains_key(place) || self.sources.places.contains_key(place)
                 || self.transport.network().node(place).is_some_and(|node| node.kind == crate::transport::NodeKind::City))
     }
 
@@ -767,16 +772,16 @@ impl InitialWorld {
 
     pub fn opening_source(&self) -> &str { &self.opening_source }
 
-    pub fn governs(&self) -> bool { self.government_control }
+    pub fn appointed_government(&self) -> Option<&str> {
+        self.opening_appointment.as_deref().filter(|id| self.player_alive() && self.political_successor(id).is_none())
+    }
 
     pub fn domestic_market(&self) -> Option<&str> {
         self.sources.polity_population_bindings.get(self.opening_source()).map(String::as_str)
     }
 
-    pub fn resident(&self) -> Option<&OpeningPerson> { self.player_origin.as_deref() }
-
     pub fn player(&self) -> &OpeningPerson {
-        self.resident().expect("personal operation requires a resident")
+        &self.player_origin
     }
 
     pub fn clock(&self) -> GameClock {
@@ -788,7 +793,7 @@ impl InitialWorld {
     }
 
     pub fn character(&self) -> &wwo_character_core::PersonView {
-        self.character.profile.as_ref().expect("personal view requires a resident")
+        &self.character.profile
     }
 
     pub fn character_for_player(&self) -> wwo_character_core::PersonView {
@@ -981,7 +986,7 @@ impl InitialWorld {
     }
 
     pub fn person(&self, person: &str) -> Option<&OpeningPerson> {
-        if person == self.player { return self.resident(); }
+        if person == self.player { return Some(self.player()); }
         self.sources.people.get(person).or_else(|| self.runtime_people.get(person).map(|row| &row.origin))
     }
 
@@ -1065,12 +1070,12 @@ impl InitialWorld {
     }
 
     pub fn person_profile(&self, person: &str) -> io::Result<wwo_character_core::PersonView> {
-        if person == self.player && self.resident().is_some() {
+        if person == self.player {
             return Ok(self.character_for_player());
         }
         let mut profile = formal_character::opening_profile(
             person, &self.identities, self.character.day, &self.character.state,
-        ).map_err(io::Error::other)?.profile.ok_or_else(|| invalid("unknown resident"))?;
+        ).map_err(io::Error::other)?.profile;
         self.apply_organization_profile(&mut profile);
         if let Some(office) = organization_registration::opening_office_for(person) {
             profile.social.nationality = self.sources.polities.get(office.polity).map(|row| row.name_zh.clone());

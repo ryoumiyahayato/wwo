@@ -31,7 +31,7 @@ pub(crate) struct WorldSnapshot {
     counters: CounterBook,
     opening: String,
     #[serde(default)]
-    government: bool,
+    opening_appointment: Option<String>,
     #[serde(default)]
     opening_place: Option<String>,
     clock: ClockSnapshot,
@@ -98,7 +98,7 @@ impl InitialWorld {
             "finance": self.finance,
             "technology": self.technology.research,
             "opening": self.opening_source(),
-            "opening_place": self.resident().map(|p| &p.place_id),
+            "opening_place": &self.player().place_id,
             "organization_members": self.organization_members,
             "activity": self.activity,
             "diplomacy": self.diplomacy.events(),
@@ -130,7 +130,7 @@ impl InitialWorld {
             "armies": self.armies,
             "land_battle_history": self.land_battle_history,
         });
-        if self.governs() { snapshot["government"] = Value::Bool(true); }
+        if let Some(id)=&self.opening_appointment { snapshot["opening_appointment"] = Value::String(id.clone()); }
         if !self.administrative_state.is_empty() {
             snapshot["admin_state"] = serde_json::json!(self.administrative_opening.records(&self.administrative_state));
         }
@@ -144,9 +144,9 @@ impl WorldBootstrap {
             NativePopulation::Versioned(snapshot) => snapshot.opening_version,
             NativePopulation::Legacy(_) => None,
         };
-        if saved.government && !self.sovereign_opening(&saved.opening) { return Err(invalid("unknown opening government")); }
         let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
-            saved.government)?;
+            saved.opening_appointment.is_some())?;
+        if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
         if let Some(members) = &saved.organization_members {
             world.restore_organization_jobs(members)?;
         }
@@ -168,6 +168,7 @@ impl WorldBootstrap {
             }
         }
         world.runtime_people = saved.runtime_people;
+        world.bind_historical_officer()?;
         let deaths = formal_character::restore_native_identities(&world.player, &mut world.identities, day, &saved.character)
             .map_err(io::Error::other)?;
         let dead = deaths.iter().map(|notice| notice.person_id.as_str()).collect::<BTreeSet<_>>();
@@ -217,8 +218,8 @@ impl WorldBootstrap {
         world.clock = clock;
         world.character = formal_character::opening_profile(&world.player, &world.identities, day, &saved.character)
             .map_err(io::Error::other)?;
-        if let (Some(development), Some(origin)) = (&world.character.development, &mut world.player_origin) {
-            Arc::make_mut(origin).birth_year = development.birth_year();
+        if let Some(development) = &world.character.development {
+            Arc::make_mut(&mut world.player_origin).birth_year = development.birth_year();
         }
         world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor))?;
         world.ledger = ledger;

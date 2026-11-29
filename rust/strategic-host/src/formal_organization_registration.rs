@@ -8,8 +8,8 @@ mod directory;
 pub(crate) use directory::OrganizationDirectory;
 #[path = "formal_organization_registration/historical_offices.rs"]
 mod historical_offices;
-pub(super) use historical_offices::opening_office_for;
-use historical_offices::{historical_offices, OpeningOffice};
+pub(super) use historical_offices::{opening_office_for, historical_offices};
+use historical_offices::OpeningOffice;
 use historical_offices::OPENING_OFFICES;
 #[path = "formal_organization_registration/territory.rs"]
 mod territory;
@@ -80,6 +80,15 @@ pub(crate) struct RegionalJobTerms {
 }
 
 impl Organization {
+    pub(super) fn avatar_office(id: &str, country: &str, place: &str, unit: &str) -> Self {
+        Self {
+            id: id.into(), name: country.into(), place: place.into(), unit: unit.into(),
+            kind: OrganizationKind::Government, basis: "开局模拟任职", firm: None, site: None,
+            account: None, goods: Vec::new(), jobs: Vec::new(), officer: None, opening_member: None,
+            historical_office: None, terms: None,
+        }
+    }
+
     pub(super) fn principal(&self) -> Option<&str> { self.officer.as_ref().map(|officer| officer.person.as_str()) }
 
     pub fn is_merchant(&self) -> bool { self.terms.is_some() }
@@ -87,6 +96,9 @@ impl Organization {
     fn title(&self, person: &str, role: OrganizationRole) -> &'static str {
         if role == OrganizationRole::Officeholder {
             if let Some(office) = opening_office_for(person) { return office.title; }
+        }
+        if role == OrganizationRole::Officeholder && person.starts_with("person:opening_envoy_") {
+            return "政务代表";
         }
         role.label()
     }
@@ -226,13 +238,13 @@ impl OrganizationMembers {
 
 impl InitialWorld {
     pub fn organizations(&self) -> impl Iterator<Item = &Organization> {
-        self.organization_directory.opening().chain(self.organization_members.visited_cities.iter()
+        self.organization_directory.opening().chain(self.avatar_office.iter()).chain(self.organization_members.visited_cities.iter()
             .flat_map(|place| self.organization_directory.at(place)))
     }
 
     pub fn organization(&self, id: &str) -> Option<&Organization> {
         self.organization_directory.rows.get(id).filter(|org| self.organization_directory.is_opening(id)
-            || self.organization_members.visited_cities.contains(&org.place))
+            || self.organization_members.visited_cities.contains(&org.place)).or_else(|| self.avatar_office.as_ref().filter(|org| org.id == id))
     }
 
     pub(crate) fn appointed_officers(&self) -> impl Iterator<Item = &str> {
@@ -421,6 +433,9 @@ impl InitialWorld {
 
     fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
+        if person == self.player && self.appointed_government() == Some(org.id.as_str()) {
+            return Some(OrganizationRole::Officeholder);
+        }
         if let Some(officer) = org.officer.as_ref().filter(|o| o.person == person && self.organization_members.appointments.contains(&org.id)) {
             return Some(officer.role);
         }
@@ -442,14 +457,21 @@ impl InitialWorld {
     }
 
     pub fn organization_members(&self, id: &str) -> Vec<OrganizationMember<'_>> {
-        let Some(org) = self.organization(id) else { return Vec::new() };
-        self.named_people().filter_map(|person| {
-            let role = self.organization_role(org, person)?;
-            Some(OrganizationMember { person, role, title: org.title(person, role) })
-        }).collect()
+        let mut members: Vec<_> = self.organization(id).into_iter().flat_map(|org| {
+            self.named_people().filter_map(move |person| {
+                let role = self.organization_role(org, person)?;
+                Some(OrganizationMember { person, role, title: org.title(person, role) })
+            })
+        }).collect();
+        if self.appointed_government() == Some(id) && !members.iter().any(|m| m.person == self.player) {
+            let title = opening_office_for(&self.player).map_or("政务代表", |office| office.title);
+            members.push(OrganizationMember { person: &self.player, role: OrganizationRole::Officeholder, title });
+        }
+        members
     }
 
     pub fn player_organization_role(&self, id: &str) -> Option<OrganizationRole> {
+        if self.appointed_government() == Some(id) { return Some(OrganizationRole::Officeholder); }
         self.organization_role(self.organization(id)?, &self.player)
     }
 
@@ -479,7 +501,7 @@ impl InitialWorld {
         org.kind == OrganizationKind::MutualAid && self.organization_role(org, &self.player).is_none()
             && self.player_current_place() == Some(&org.place)
             && self.active_coordinator(id).is_some()
-            && self.character.profile.as_ref().is_some_and(|p| p.age_years >= 18)
+            && self.character.profile.age_years >= 18
     }
 
     pub fn join_local_association(&mut self, id: &str) -> io::Result<()> {
@@ -504,7 +526,7 @@ impl InitialWorld {
         let investment = terms.hours * terms.wage_per_hour;
         let firm = org.firm.as_deref()?;
         (self.player_current_place() == Some(&org.place) && self.eligible_for_civil_work(&self.player)
-            && self.character.profile.as_ref().is_some_and(|p| p.age_years >= 18) && !self.has_committed_player_day()
+            && self.character.profile.age_years >= 18 && !self.has_committed_player_day()
             && !self.work.has_contract(&self.player)
             && !self.organizations().any(|other| self.has_partnership(other))
             && self.organization_members.appointments.contains(id)

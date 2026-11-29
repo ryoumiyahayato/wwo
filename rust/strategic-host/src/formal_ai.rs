@@ -124,9 +124,6 @@ impl InitialWorld {
     }
 
     pub(super) fn player_directs(&self, id: &str) -> bool {
-        if self.governs() && self.organization_directory.governments.for_polity(&format!("state:{}", self.opening_source())) == Some(id) {
-            return true;
-        }
         matches!(
             self.player_organization_role(id),
             Some(OrganizationRole::Officeholder | OrganizationRole::Owner | OrganizationRole::Manager)

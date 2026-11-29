@@ -64,6 +64,7 @@ impl Host {
                 }
             }
             HudCommand::Page(page)=>{
+                self.hud.desk.open(formal_ui::gameplay::Drawer::Closed);
                 if page!=HudPage::Map { self.population_debug=None; }
                 if let (true,Some(window))=(self.hud.market_search.is_some() || self.hud.transport_directory.is_some(),&self.window) {
                     window.set_ime_allowed(false);
@@ -84,10 +85,6 @@ impl Host {
             }
             HudCommand::PortraitAction(_,page)=>self.hud_action(HudCommand::Page(page)),
             HudCommand::RelationDrawer(id)=>{
-                if self.hud.desk.drawer == formal_ui::gameplay::Drawer::People {
-                    self.hud.desk.people_tab=formal_ui::gameplay::PeopleTab::Organizations;
-                }
-                self.hud.desk.offset=0;
                 self.hud.market_offset=0;
                 self.emit(Request::Relations{verb:"drawer",id});
             }
@@ -124,7 +121,6 @@ impl Host {
                 }
             }
             HudCommand::Relation(index)=>{
-                self.hud.desk.offset=0;
                 self.hud.market_offset=0;
                 let id=index.and_then(|i|self.state.session.as_ref()?.relations.as_ref()?.rows.get(i))
                     .map(|row|row.id.clone());
@@ -584,10 +580,10 @@ impl Host {
                 self.hud.reduce_opening_motion = !self.hud.reduce_opening_motion;
                 self.save_preferences();
             }
-            Command::Govern => {
+            Command::Officeholder => {
                 if self.lobby_page!=Page::Selection || self.opening_nav.stage!=SelectionStage::Profile || self.lobby_request {return}
                 if let Some(id)=self.opening_choice().filter(|o|o.sovereign).map(|o|o.id.clone()) {
-                    self.emit(Request::Lobby{verb:"government",polity:&id,slot:0});
+                    self.emit(Request::Lobby{verb:"officeholder",polity:&id,slot:0});
                 }
             }
             Command::Enter => {

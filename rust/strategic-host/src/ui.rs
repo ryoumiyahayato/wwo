@@ -241,11 +241,11 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
             hits.push(Hit { area, action: Action::Select(Object::Place(i)) });
         }
     }
-    if let Some([lon,lat])=ui.formal.session.filter(|s|s.player.starts_with("person:")).map(|s|s.coordinates.as_slice()) {
+    if let Some([lon,lat])=ui.formal.session.map(|s|s.coordinates.as_slice()) {
         if let Some([x,y])=ui.camera.project([*lon,*lat],ui.size).map(|p|p.map(|n|n as f32)) {
             if x>=0.&&x<w&&y>=0.&&y<h {
                 let cy=y-17.;
-                let blue=[68,91,112,255];
+                let blue=[67,143,227,255];
                 let white=[255;4];
                 map.shape(&[[x,y],[x-8.,cy+4.],[x+8.,cy+4.]],white);
                 map.shape(&[[x,y-3.],[x-6.,cy+3.],[x+6.,cy+3.]],blue);
@@ -282,20 +282,12 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     let mut marker_art=Mesh::default();
     let mut marker_type=Mesh::default();
     let mut hits=Vec::new();
-    let desk = ui.formal.written_world.filter(|_| ui.search.is_none() && ui.formal.hud.menu!=crate::formal_ui::Menu::MapModes
-        && !ui.formal.hud.market_map && !ui.formal.population_debug);
-    if ui.formal.hud.menu.modal() && desk.is_none() {
+    if ui.formal.hud.menu.modal() {
         ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits);
         return ([(map,Ink::Solid),(labels_mesh,Ink::Text),(instrument,Ink::Instrument),(Mesh::default(),Ink::HistoryLight),
             (marker_art,Ink::HudArt),(marker_type,Ink::HudText),(panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits);
     }
     let mut occupied=vec![[0.,0.,w,55.],[0.,h-51.,w,51.]];
-    if desk.is_some() {
-        occupied.push([0.,0.,w,70.]);
-        if ui.formal.hud.desk.drawer!=crate::formal_ui::gameplay::Drawer::Closed {
-            occupied.push(crate::formal_ui::gameplay::drawer_rect(ui.size));
-        }
-    }
     if ui.formal.population_debug {occupied.push(crate::pop_debug_ui::bounds(ui.size));}
     if matches!(ui.selected,Some(Object::Place(_)|Object::Administration(_))){occupied.push([17.,73.,300.,213.]);}
     if let Some(rect)=ui.formal.page_rect(){occupied.push(rect);}
@@ -338,12 +330,6 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         hits.push(Hit{area,action:Action::Select(label.object)});
     }
     place_symbols(world,&ui,&mut occupied,markers,&mut marker_art,&mut marker_type,&mut map,&mut hits);
-    if let Some(host)=desk {
-        ui.formal.gameplay(world,host,&mut panels,&mut hud_art,&mut hud_type,&mut hits);
-        return ([(map,Ink::Solid),(labels_mesh,Ink::Text),(instrument,Ink::Instrument),(Mesh::default(),Ink::HistoryLight),
-            (marker_art,Ink::HudArt),(marker_type,Ink::HudText),(panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),
-            (Mesh::default(),Ink::ClockGears),(hud_art,Ink::HudArt),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits);
-    }
     let skin=ui.formal.skin;
     if let Some(object)=ui.selected.filter(|o|ui.formal.hud.page==crate::formal_ui::Page::Map&&!matches!(o,Object::Polity(_))) {
         let x=17.;let y=73.;let width=300.;
