@@ -28,10 +28,12 @@ impl InitialWorld {
             self.macro_economy.check_responsibility(self.population.totals(), &self.managed_residents(managed_population)?)?;
         }
         let through = target.snapshot().total_minutes;
+        self.open_historical_events();
         while self.clock.snapshot().total_minutes != through {
             let day_boundary = next_day_boundary(self.clock);
             let minute = self.next_travel_event().into_iter().chain(day_boundary)
                 .chain(self.next_territorial_minute())
+                .chain(self.next_historical_boundary())
                 .min().map_or(through, |event| event.min(through));
             let mut boundary = self.clock;
             boundary.advance_minutes(minute - boundary.snapshot().total_minutes)?;
@@ -47,6 +49,7 @@ impl InitialWorld {
                 self.settle_day(boundary, managed_population)?;
             }
             self.apply_scheduled_territorial_orders();
+            self.settle_historical_events()?;
         }
         self.clock = target;
         self.refresh_administrative_markets();

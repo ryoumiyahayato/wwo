@@ -205,6 +205,7 @@ impl WorldBootstrap {
         world.initialize_historical_offices()?;
         world.plan_household_orders()?;
         world.settle_organization_employment()?;
+        world.open_historical_events();
         Ok(world)
     }
 
@@ -314,6 +315,7 @@ impl WorldBootstrap {
             administrative_market_book: None,
             organization_directory: Arc::clone(&self.organization_directory),
             organization_members: OrganizationMembers::default(),
+            historical_events: super::events::EventBook::open()?,
             activity: OrganizationActivity::default(),
             counters: CounterBook::default(),
             sources: Arc::clone(sources),
