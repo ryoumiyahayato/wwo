@@ -13,11 +13,59 @@
       "history": "帕森斯1884年汽轮发电机现藏于英国科学博物馆。",
       "source": "https://collection.sciencemuseumgroup.org.uk/objects/co51109/parsons-steam-turbine-generator-1884"
     },
+    "metric_standards": {
+      "name": "公制长度基准传递", "category": "industry", "available_from": 1900, "research_days": 75,
+      "prerequisites": [], "modifiers": {"production_efficiency":40},
+      "history": "1889年国际计量大会用铂铱米原器定义米，各地可按同一基准校准长度。",
+      "source": "https://www.bipm.org/en/history-si/metre"
+    },
+    "abrasive_wheels": {
+      "name": "碳化硅磨料加工", "category": "industry", "available_from": 1900, "research_days": 105,
+      "prerequisites": [], "modifiers": {"production_efficiency":65},
+      "history": "艾奇逊在19世纪末制得碳化硅，用作砂轮和砂纸的磨料。",
+      "source": "https://www.sciencehistory.org/education/scientific-biographies/edward-goodrich-acheson/"
+    },
+    "synthetic_graphite": {
+      "name": "电炉人造石墨", "category": "industry", "available_from": 1900, "research_days": 135,
+      "prerequisites": ["abrasive_wheels"], "modifiers": {"industrial_capacity":70},
+      "history": "艾奇逊在试制碳化硅时发现人造石墨，随后将其投入生产。",
+      "source": "https://www.sciencehistory.org/education/scientific-biographies/edward-goodrich-acheson/"
+    },
+    "electrolytic_aluminium": {
+      "name": "电解炼铝", "category": "industry", "available_from": 1900, "research_days": 180,
+      "prerequisites": [], "modifiers": {"industrial_capacity":105},
+      "history": "霍尔于1886年用电解法制得铝，随后将工艺用于工业生产。",
+      "source": "https://www.acs.org/content/dam/acsorg/education/whatischemistry/landmarks/aluminumprocess/hall-process-aluminum-by-electrochemistry-commemorative-booklet.pdf"
+    },
+    "gauge_blocks": {
+      "name": "组合量块校准", "category": "industry", "available_from": 1901, "research_days": 90,
+      "prerequisites": ["metric_standards","abrasive_wheels"], "modifiers": {"production_efficiency":70},
+      "history": "瑞典机械师约翰松于1896年提出组合量块，用少量标准块校验多种尺寸。",
+      "source": "https://www.nist.gov/system/files/documents/calibrations/mono180.pdf"
+    },
     "process_air_control": {
       "name": "车间空气调湿", "category": "industry", "available_from": 1902, "research_days": 90,
       "prerequisites": [], "modifiers": {"production_efficiency":70},
       "history": "1902年纽约印刷厂采用开利的湿度控制系统。",
       "source": "https://www.carrier.com/us/en/residential/hvac-resources/air-conditioners/who-invented-air-conditioning/"
+    },
+    "thermionic_diode": {
+      "name": "热电子整流管", "category": "industry", "available_from": 1904, "research_days": 120,
+      "prerequisites": [], "modifiers": {"industrial_capacity":45},
+      "history": "英国科学博物馆保存有弗莱明在1904年使用的二极电子管。",
+      "source": "https://collection.sciencemuseumgroup.org.uk/objects/co8362001"
+    },
+    "froth_flotation": {
+      "name": "泡沫浮选选矿", "category": "industry", "available_from": 1905, "research_days": 150,
+      "prerequisites": [], "modifiers": {"production_efficiency":90},
+      "history": "20世纪初，澳大利亚布罗肯希尔矿区将泡沫浮选用于工业选矿。",
+      "source": "https://www.csiro.au/en/news/all/articles/2024/april/plumbian-orthoclase"
+    },
+    "foundry_reference_samples": {
+      "name": "铸铁成分标准样品", "category": "industry", "available_from": 1906, "research_days": 100,
+      "prerequisites": ["ironworks"], "modifiers": {"production_efficiency":55},
+      "history": "1906年美国标准局接手铸铁标准样品的配制和分发，供铸造厂比对分析结果。",
+      "source": "https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nbsspecialpublication260e1981.pdf"
     },
     "phenolic_moulding": {
       "name": "酚醛树脂模塑", "category": "industry", "available_from": 1907, "research_days": 150,
@@ -25,17 +73,65 @@
       "history": "贝克兰在1907年制得酚醛树脂。",
       "source": "https://www.sciencehistory.org/education/scientific-biographies/leo-hendrik-baekeland/"
     },
+    "self_aligning_bearings": {
+      "name": "调心球轴承", "category": "industry", "available_from": 1907, "research_days": 130,
+      "prerequisites": ["gauge_blocks"], "modifiers": {"production_efficiency":75},
+      "history": "瑞典工程师温奎斯特于1907年发明调心球轴承。",
+      "source": "https://cdn.skfmediahub.skf.com/api/public/0901d19680185ce1/pdf_preview_medium/The_evolution_of_railway_axlebox_technology_2011_E1_EN_pdf_preview_medium.pdf"
+    },
+    "electrostatic_collection": {
+      "name": "工业烟尘静电捕集", "category": "industry", "available_from": 1907, "research_days": 140,
+      "prerequisites": ["turbine_generation"], "modifiers": {"production_efficiency":60},
+      "history": "科特雷尔于1907年取得静电捕集悬浮颗粒的专利。",
+      "source": "https://archives.sciencehistory.org/repositories/3/resources/416"
+    },
     "moving_assembly": {
       "name": "移动装配线", "category": "industry", "available_from": 1913, "research_days": 180,
       "prerequisites": [], "modifiers": {"production_efficiency":220},
       "history": "福特在1913年将移动装配用于飞轮磁电机。",
       "source": "https://www.thehenryford.org/collections/explore/artifact/355174"
     },
+    "stainless_steel": {
+      "name": "耐蚀铬钢冶炼", "category": "industry", "available_from": 1913, "research_days": 175,
+      "prerequisites": ["foundry_reference_samples"], "modifiers": {"industrial_capacity":90},
+      "history": "1913年，布雷尔利在英国谢菲尔德研制出马氏体不锈钢。",
+      "source": "https://worldstainless.org/wp-content/uploads/2025/02/History_of_Stainless_Steels.pdf"
+    },
+    "refinery_cracking": {
+      "name": "炼油厂热裂化", "category": "industry", "available_from": 1913, "research_days": 200,
+      "prerequisites": [], "modifiers": {"industrial_capacity":100},
+      "history": "伯顿的热裂化工艺于1913年用于提高原油的汽油产出。",
+      "source": "https://www.acs.org/education/whatischemistry/landmarks/houdry.html"
+    },
+    "telephone_repeaters": {
+      "name": "长途电话电子管中继", "category": "industry", "available_from": 1914, "research_days": 145,
+      "prerequisites": ["thermionic_diode"], "modifiers": {"production_efficiency":55},
+      "history": "美国电话电报公司于1914年用三极电子管放大信号，使跨大陆电话线路得以建成。",
+      "source": "https://www.att.com/Common/files/pdf/Heritage11-17.pdf"
+    },
     "crystal_analysis": {
       "name": "X射线晶体结构分析", "category": "industry", "available_from": 1915, "research_days": 180,
       "prerequisites": [], "modifiers": {"production_efficiency":50},
       "history": "布拉格父子的晶体结构分析工作获1915年诺贝尔物理学奖。",
       "source": "https://www.nobelprize.org/uploads/2018/06/wl-bragg-lecture.pdf"
+    },
+    "centrifugal_chillers": {
+      "name": "离心式集中制冷", "category": "industry", "available_from": 1922, "research_days": 180,
+      "prerequisites": ["process_air_control"], "modifiers": {"industrial_capacity":85},
+      "history": "开利于1922年推出离心式冷水机组，用于大型建筑集中制冷。",
+      "source": "https://www.carrier.com/commercial/en/us/about/history"
+    },
+    "statistical_process_control": {
+      "name": "生产质量控制图", "category": "industry", "available_from": 1924, "research_days": 120,
+      "prerequisites": ["gauge_blocks"], "modifiers": {"production_efficiency":95},
+      "history": "休哈特于1924年在贝尔系统的技术备忘录中绘出控制图，用于辨别生产波动。",
+      "source": "https://asq.org/quality-resources/articles/the-100th-anniversary-of-the-control-chart?id=92b2947cc47545989622c3fc45fc15b7"
+    },
+    "electrical_recording": {
+      "name": "唱片电气录音", "category": "industry", "available_from": 1925, "research_days": 135,
+      "prerequisites": ["telephone_repeaters"], "modifiers": {"industrial_capacity":50},
+      "history": "哥伦比亚唱片公司在1925年采用西部电气的录音系统，开始常规电气录音。",
+      "source": "https://lcweb2.loc.gov/static/programs/national-recording-preservation-board/documents/Adeste-Fideles_Winstead.pdf"
     },
     "field_trials": {
       "name": "农事试验站与田间对照", "category": "agriculture_population", "available_from": 1900, "research_days": 90,
@@ -55,6 +151,60 @@
       "history": "1900年三位植物学家分别发表了印证孟德尔遗传规律的研究。",
       "source": "https://www.genome.gov/25520238/online-education-kit-1900-rediscovery-of-mendels-work"
     },
+    "qanat_irrigation": {
+      "name": "坎儿井自流灌溉", "category": "agriculture_population", "available_from": 1900, "research_days": 150,
+      "prerequisites": [], "modifiers": {"crop_yield":95},
+      "history": "波斯的坎儿井利用地下暗渠和地势落差供水，长期支撑干旱地区的农田与聚落。",
+      "source": "https://whc.unesco.org/en/list/1506"
+    },
+    "soil_survey": {
+      "name": "农业土壤调查制图", "category": "agriculture_population", "available_from": 1900, "research_days": 115,
+      "prerequisites": ["field_trials"], "modifiers": {"crop_yield":75},
+      "history": "美国农业部在1899年完成首批四项土壤调查，绘制地图供农业选地使用。",
+      "source": "https://www.nrcs.usda.gov/conservation-basics/soil/celebrate-soil-survey"
+    },
+    "crop_reporting": {
+      "name": "农情通讯员月报", "category": "agriculture_population", "available_from": 1900, "research_days": 80,
+      "prerequisites": [], "modifiers": {"census_efficiency":60},
+      "history": "美国农业部于1863年开始通过各地通讯员按月汇总作物长势。",
+      "source": "https://www.nass.usda.gov/About_NASS/pdf/The%20Story%20of%20U.S.%20Agricultural%20Estimates.pdf"
+    },
+    "vital_registers": {
+      "name": "死亡登记与人口统计", "category": "agriculture_population", "available_from": 1900, "research_days": 85,
+      "prerequisites": [], "modifiers": {"census_efficiency":85},
+      "history": "美国人口普查局在19世纪已汇集部分州和城市的死亡登记，计算死亡率。",
+      "source": "https://www2.census.gov/library/publications/1928/compendia/statab/50ed/1928-03.pdf"
+    },
+    "seed_testing": {
+      "name": "种子纯度与发芽检验", "category": "agriculture_population", "available_from": 1900, "research_days": 90,
+      "prerequisites": [], "modifiers": {"crop_yield":65},
+      "history": "诺贝于1869年在萨克森塔兰特设立农业种子检验站。",
+      "source": "https://www.seedtest.org/en/informations-footer/about-us/history-of-ista.html"
+    },
+    "cream_separator": {
+      "name": "乳品离心分离", "category": "agriculture_population", "available_from": 1900, "research_days": 95,
+      "prerequisites": [], "modifiers": {"production_efficiency":70},
+      "history": "瑞典的德拉瓦尔与拉姆于1878年为乳脂分离机取得专利。",
+      "source": "https://www.alfalaval.com/about-us/where-we-come-from/"
+    },
+    "butterfat_testing": {
+      "name": "收奶乳脂定量检验", "category": "agriculture_population", "available_from": 1900, "research_days": 65,
+      "prerequisites": [], "modifiers": {"production_efficiency":40},
+      "history": "威斯康星大学的巴布科克于1890年开发乳脂含量测定法。",
+      "source": "https://research.wisc.edu/research-highlights-1848-1899/"
+    },
+    "early_wheat": {
+      "name": "短生育期春小麦选育", "category": "agriculture_population", "available_from": 1906, "research_days": 165,
+      "prerequisites": ["mendelian_breeding","seed_testing"], "modifiers": {"crop_yield":95},
+      "history": "加拿大试验农场的桑德斯选育出侯爵小麦，早熟特性适合草原地区较短的生长季。",
+      "source": "https://parks.canada.ca/lhn-nhs/sk/motherwell/culture/histoire-history"
+    },
+    "meat_inspection": {
+      "name": "屠宰与肉品卫生检验", "category": "agriculture_population", "available_from": 1906, "research_days": 100,
+      "prerequisites": [], "modifiers": {"population_health":80},
+      "history": "美国1906年通过《肉品检验法》，将屠宰与肉品加工纳入联邦卫生检查。",
+      "source": "https://www.fda.gov/about-fda/fda-history/milestones-us-food-and-drug-law"
+    },
     "municipal_disinfection": {
       "name": "城市供水常规消毒", "category": "agriculture_population", "available_from": 1908, "research_days": 120,
       "prerequisites": [], "modifiers": {"population_health":130},
@@ -72,6 +222,48 @@
       "prerequisites": ["field_trials"], "modifiers": {"crop_yield":95},
       "history": "美国1914年《史密斯－利弗法》确立合作推广体系。",
       "source": "https://www.nifa.usda.gov/about-nifa/how-we-work/extension/cooperative-extension-history"
+    },
+    "birth_statistics": {
+      "name": "跨地区出生登记汇编", "category": "agriculture_population", "available_from": 1915, "research_days": 110,
+      "prerequisites": ["vital_registers"], "modifiers": {"census_efficiency":90},
+      "history": "1915年美国十个州与哥伦比亚特区组成出生登记统计区。",
+      "source": "https://www2.census.gov/prod2/decennial/documents/11522832p1881-1921ch7.pdf"
+    },
+    "grain_grading": {
+      "name": "商品谷物统一分级", "category": "agriculture_population", "available_from": 1916, "research_days": 105,
+      "prerequisites": ["seed_testing"], "modifiers": {"production_efficiency":65},
+      "history": "美国1916年通过《谷物标准法》，建立统一的谷物等级标准。",
+      "source": "https://www.ams.usda.gov/sites/default/files/media/GrainHistory.pdf"
+    },
+    "farm_tractors": {
+      "name": "批量制造农用拖拉机", "category": "agriculture_population", "available_from": 1917, "research_days": 160,
+      "prerequisites": ["moving_assembly"], "modifiers": {"crop_yield":110},
+      "history": "福特森拖拉机于1917年在美国投产。",
+      "source": "https://www.si.edu/object/fordson-tractor%3Anmah_857083"
+    },
+    "double_cross_maize": {
+      "name": "玉米双交制种", "category": "agriculture_population", "available_from": 1918, "research_days": 170,
+      "prerequisites": ["mendelian_breeding","seed_testing"], "modifiers": {"crop_yield":120},
+      "history": "康涅狄格农业试验站于1917年进行玉米双交制种，并在1918年公布方法。",
+      "source": "https://portal.ct.gov/-/media/CAES/DOCUMENTS/Publications/Bulletins/B532pdf.pdf"
+    },
+    "row_crop_tractors": {
+      "name": "中耕作物通用拖拉机", "category": "agriculture_population", "available_from": 1924, "research_days": 140,
+      "prerequisites": ["farm_tractors"], "modifiers": {"crop_yield":85},
+      "history": "国际收割机公司于1924年推出 Farmall 拖拉机，可用于中耕作物田间作业。",
+      "source": "https://www.thehenryford.org/collections/explore/artifact/230038"
+    },
+    "milk_hygiene": {
+      "name": "市售乳品卫生规程", "category": "agriculture_population", "available_from": 1924, "research_days": 105,
+      "prerequisites": ["meat_inspection","butterfat_testing"], "modifiers": {"population_health":85},
+      "history": "美国公共卫生署于1924年制定示范乳品条例，供地方监管乳品生产和流通。",
+      "source": "https://www.fda.gov/inspections-compliance-enforcement-and-criminal-investigations/inspection-guides/dairy-product-manufacturers-495"
+    },
+    "experimental_plot_statistics": {
+      "name": "田间试验方差分析", "category": "agriculture_population", "available_from": 1925, "research_days": 145,
+      "prerequisites": ["field_trials","soil_survey"], "modifiers": {"crop_yield":80},
+      "history": "费希尔在洛桑试验站研究田间变异，并在1925年的统计著作中说明如何用方差分析比较试验结果。",
+      "source": "https://repository.rothamsted.ac.uk/download/a0d3855debd4b0bfb1895670a8f18f6a57de5a07df87ec20bcad31d9d1bea678/1618460/Fisher%2520Introduction%2520Arrangement%2520Field%2520Experiments%2520by%2520Speed%2520Technical%2520Report%2520253.pdf"
     },
     "steam_railway": {
       "name": "蒸汽铁路运营", "category": "transport", "available_from": 1900, "research_days": 150,
@@ -91,11 +283,47 @@
       "history": "巴黎地铁首线于1900年开通。伦敦开局已有电力地下铁路。",
       "source": "https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/78/76/2020717876/2020717876.pdf"
     },
+    "rail_air_brakes": {
+      "name": "列车自动空气制动", "category": "transport", "available_from": 1900, "research_days": 115,
+      "prerequisites": ["steam_railway"], "modifiers": {"transport_capacity":80},
+      "history": "威斯汀豪斯的自动空气制动系统于1872年装上宾夕法尼亚铁路的列车。",
+      "source": "https://www.asme.org/about-asme/engineering-history/landmarks/273-westinghouse-automatic-air-brake"
+    },
+    "rail_standard_time": {
+      "name": "铁路标准时刻制", "category": "transport", "available_from": 1900, "research_days": 75,
+      "prerequisites": ["steam_railway"], "modifiers": {"transport_capacity":55},
+      "history": "1883年北美铁路按时区统一车站钟表，使跨线时刻表可以衔接。",
+      "source": "https://guides.loc.gov/this-month-in-business-history/november/day-of-two-noons"
+    },
+    "railway_post": {
+      "name": "铁路邮车途中分拣", "category": "transport", "available_from": 1900, "research_days": 85,
+      "prerequisites": ["steam_railway"], "modifiers": {"transport_capacity":50},
+      "history": "美国在19世纪60年代使用铁路邮车，邮务员在两站之间分拣邮件。",
+      "source": "https://about.usps.com/who/profile/history/universal-service-postal-monopoly-history.htm"
+    },
+    "refrigerated_shipping": {
+      "name": "冷藏船舱运输", "category": "transport", "available_from": 1900, "research_days": 145,
+      "prerequisites": [], "modifiers": {"transport_capacity":80},
+      "history": "1882年但尼丁号把新西兰冻肉运至英国，验证了远洋冷藏运输。",
+      "source": "https://nzhistory.govt.nz/first-shipment-of-frozen-meat-leaves-nz"
+    },
+    "coastal_lights": {
+      "name": "沿岸透镜灯塔", "category": "transport", "available_from": 1900, "research_days": 95,
+      "prerequisites": [], "modifiers": {"transport_capacity":55},
+      "history": "1823年法国科尔杜昂灯塔点亮菲涅耳透镜灯，为船舶提供远距离航标。",
+      "source": "https://www.trinityhouse.co.uk/asset/5135/download?1696411434="
+    },
     "powered_flight": {
       "name": "可控动力飞行", "category": "transport", "available_from": 1903, "research_days": 180,
       "prerequisites": [], "modifiers": {"transport_capacity":15},
       "history": "莱特兄弟1903年完成有动力、可控的载人飞行。",
       "source": "https://www.si.edu/object/1903-wright-flyer%3Anasm_A19610048000"
+    },
+    "maritime_radio": {
+      "name": "船岸无线电互通", "category": "transport", "available_from": 1906, "research_days": 125,
+      "prerequisites": [], "modifiers": {"transport_capacity":75},
+      "history": "1906年柏林国际无线电报会议规定编制海岸台和船台名录，统一海上遇险信号。",
+      "source": "https://www.itu.int/hub/2022/06/seafarer-day-itu-maritime-publications/"
     },
     "ac_mainline": {
       "name": "交流干线铁路电气化", "category": "transport", "available_from": 1907, "research_days": 210,
@@ -103,11 +331,71 @@
       "history": "纽约至纽罗谢尔的交流电力列车于1907年投入定班服务。",
       "source": "https://www.asme.org/about-asme/engineering-history/landmarks/76-ac-electrification-new-york-new-haven-hartford"
     },
+    "road_inventory": {
+      "name": "公路里程与路面调查", "category": "transport", "available_from": 1907, "research_days": 100,
+      "prerequisites": [], "modifiers": {"transport_capacity":55},
+      "history": "美国公路部门于1907年公布全国道路调查，记录1904年的路网状况。",
+      "source": "https://www.fhwa.dot.gov/candc/candc2016.pdf"
+    },
+    "marine_gyrocompass": {
+      "name": "船用陀螺罗盘", "category": "transport", "available_from": 1908, "research_days": 150,
+      "prerequisites": ["gauge_blocks"], "modifiers": {"transport_capacity":65},
+      "history": "安许茨的陀螺罗盘于1908年通过船上试验，随后用于导航。",
+      "source": "https://repository.si.edu/bitstream/handle/10088/2411/SSHT-0012_Lo_res.pdf?isAllowed=y&sequence=2"
+    },
     "ocean_diesel": {
       "name": "远洋柴油机货轮", "category": "transport", "available_from": 1912, "research_days": 210,
       "prerequisites": [], "modifiers": {"transport_capacity":155},
       "history": "远洋柴油机船西兰迪亚号于1912年首航。",
       "source": "https://dieselhouse.dk/en/videnom/"
+    },
+    "electric_canal_locks": {
+      "name": "大型运河电动船闸", "category": "transport", "available_from": 1913, "research_days": 220,
+      "prerequisites": ["turbine_generation"], "modifiers": {"transport_capacity":125},
+      "history": "巴拿马运河加通船闸于1913年试航，闸门、阀门和岸上牵引机车使用电力。",
+      "source": "https://pancanal.com/en/design-of-the-locks/"
+    },
+    "flying_boat_service": {
+      "name": "水上飞机定期客运", "category": "transport", "available_from": 1914, "research_days": 145,
+      "prerequisites": ["powered_flight"], "modifiers": {"transport_capacity":55},
+      "history": "1914年圣彼得斯堡至坦帕的水上飞机开始按班次载客。",
+      "source": "https://airandspace.si.edu/stories/editorial/early-airlines-you-might-not-have-heard"
+    },
+    "scheduled_airmail": {
+      "name": "定班航空邮运", "category": "transport", "available_from": 1918, "research_days": 125,
+      "prerequisites": ["powered_flight","railway_post"], "modifiers": {"transport_capacity":65},
+      "history": "1918年美国开办定班航空邮运，后来以昼间飞行和夜间铁路接力运送邮件。",
+      "source": "https://about.usps.com/who/profile/history/universal-service-postal-monopoly-history.htm"
+    },
+    "civil_air_navigation": {
+      "name": "国际民航技术标准", "category": "transport", "available_from": 1919, "research_days": 110,
+      "prerequisites": ["powered_flight"], "modifiers": {"transport_capacity":45},
+      "history": "1919年巴黎《空中航行公约》为国际民航制定初步技术标准。",
+      "source": "https://www.icao.int/milestones-international-civil-aviation"
+    },
+    "aerodrome_control": {
+      "name": "机场塔台调度", "category": "transport", "available_from": 1920, "research_days": 120,
+      "prerequisites": ["civil_air_navigation"], "modifiers": {"transport_capacity":60},
+      "history": "英国航空部于1920年批准在克罗伊登机场兴建专用塔台，集中指挥进出港航班。",
+      "source": "https://www.historiccroydonairport.org.uk/interesting-topics/air-traffic-control/"
+    },
+    "interregional_highways": {
+      "name": "跨区干线公路衔接", "category": "transport", "available_from": 1921, "research_days": 185,
+      "prerequisites": ["road_inventory"], "modifiers": {"transport_capacity":100},
+      "history": "美国1921年联邦公路法要求受资助路网中一定比例的道路跨州衔接。",
+      "source": "https://www.fhwa.dot.gov/candc/timeline.cfm"
+    },
+    "lighted_airways": {
+      "name": "灯标航路与夜间邮航", "category": "transport", "available_from": 1924, "research_days": 150,
+      "prerequisites": ["scheduled_airmail"], "modifiers": {"transport_capacity":75},
+      "history": "美国邮政于1923年开始建设灯标航路，1924年开办昼夜连续的跨大陆邮航。",
+      "source": "https://about.usps.com/who-we-are/postal-history/airmail.pdf"
+    },
+    "uniform_road_signs": {
+      "name": "干线公路编号与标志", "category": "transport", "available_from": 1925, "research_days": 95,
+      "prerequisites": ["interregional_highways"], "modifiers": {"transport_capacity":50},
+      "history": "美国公路联席委员会于1925年确定干线编号方案及停车、弯道和道口标志。",
+      "source": "https://highways.fhwa.dot.gov/sites/fhwa.dot.gov/files/vast.pdf"
     },
     "field_telegraph": {
       "name": "军用有线电报", "category": "military", "available_from": 1900, "research_days": 60,
@@ -127,6 +415,36 @@
       "history": "美国军方在1899年建设气球库。",
       "source": "https://www.army.mil/article/241308/joint_base_vital_part_of_aviation_history"
     },
+    "triangulation_mapping": {
+      "name": "军用三角测绘", "category": "military", "available_from": 1900, "research_days": 125,
+      "prerequisites": [], "modifiers": {"military_observation":65},
+      "history": "英国军械测量局采用三角网编制地形图，19世纪已出版全国主要三角测量成果。",
+      "source": "https://www.ordnancesurvey.co.uk/about/history"
+    },
+    "hospital_ships": {
+      "name": "海上医院船", "category": "military", "available_from": 1900, "research_days": 130,
+      "prerequisites": ["field_hospital"], "modifiers": {"military_medical_support":80},
+      "history": "美国海军于1898年将商船改装为慰藉号医院船。",
+      "source": "https://www.history.navy.mil/research/histories/ship-histories/danfs/s/solace-i.html"
+    },
+    "field_telephone": {
+      "name": "军用有线电话", "category": "military", "available_from": 1900, "research_days": 80,
+      "prerequisites": ["field_telegraph"], "modifiers": {"military_communications":65},
+      "history": "美西战争期间，美国陆军通信兵已使用有线电话联系部队。",
+      "source": "https://www.army.mil/article/286427/transforming_during_transition_the_signal_corps_in_the_spanish_american_war"
+    },
+    "military_nursing": {
+      "name": "常设军队护理队", "category": "military", "available_from": 1901, "research_days": 95,
+      "prerequisites": ["field_hospital"], "modifiers": {"military_medical_support":65},
+      "history": "1901年美国陆军将护士队列为军医部门的常设编制。",
+      "source": "https://achh.army.mil/history/highlights/"
+    },
+    "naval_wireless": {
+      "name": "海军舰岸无线电报", "category": "military", "available_from": 1903, "research_days": 125,
+      "prerequisites": ["field_telegraph"], "modifiers": {"military_communications":75},
+      "history": "日本于1903年研制成三六式无线电信机，随后装备舰艇和岸上设施。",
+      "source": "https://www.jacar.go.jp/wp/newsletter/newsletter_047j/newsletter_etc2_047j/"
+    },
     "military_aviation": {
       "name": "军用飞机与飞行员训练", "category": "military", "available_from": 1909, "research_days": 180,
       "prerequisites": ["powered_flight"], "modifiers": {"military_observation":145},
@@ -145,49 +463,185 @@
       "history": "居里夫人于1914年组织流动X射线诊断。",
       "source": "https://www.mariecurie.org.uk/about-us/our-history/marie-curie-the-scientist"
     },
+    "ambulance_trains": {
+      "name": "铁路伤员后送", "category": "military", "available_from": 1914, "research_days": 120,
+      "prerequisites": ["steam_railway","field_hospital"], "modifiers": {"military_medical_support":85},
+      "history": "第一次世界大战中，救护列车将伤员从救护站送往后方基地医院。",
+      "source": "https://www.iwm.org.uk/sites/default/files/fwwc/2021-02/Harleston%20WW1%20Tablecloth%20%28updated%2014th%20May%2020%29.pdf"
+    },
     "steel_helmet": {
       "name": "制式钢盔", "category": "military", "available_from": 1915, "research_days": 90,
       "prerequisites": ["ironworks"], "modifiers": {"military_protection":115},
       "history": "英军于1915年末开始配发布罗迪钢盔。",
       "source": "https://www.iwm.org.uk/sites/default/files/files/2023-10/first_world_war_large_print_guide.pdf"
+    },
+    "aerial_survey_photography": {
+      "name": "航空摄影测图", "category": "military", "available_from": 1915, "research_days": 145,
+      "prerequisites": ["triangulation_mapping","military_aviation"], "modifiers": {"military_observation":90},
+      "history": "第一次世界大战中，测绘人员用航空照片更新战前地形图。",
+      "source": "https://www.iwm.org.uk/sites/default/files/fwwc/2020-07/EC4600%20Messines%20Model%20-%20FINAL%20REPORT.pdf"
+    },
+    "fracture_splints": {
+      "name": "伤员转运骨折固定", "category": "military", "available_from": 1915, "research_days": 80,
+      "prerequisites": ["field_hospital"], "modifiers": {"military_medical_support":60},
+      "history": "一战军医于1915年引入托马斯夹板，用于骨折伤员转运。",
+      "source": "https://www.nam.ac.uk/press/100-years-first-front-line-blood-transfusion"
+    },
+    "service_weather": {
+      "name": "军用气象观测勤务", "category": "military", "available_from": 1917, "research_days": 130,
+      "prerequisites": ["field_telegraph"], "modifiers": {"military_observation":70},
+      "history": "美国陆军通信兵于1917年设立气象部门，为远征军提供气象服务。",
+      "source": "https://www.army.mil/article-amp/275596/signal_corps_predicts_the_weather"
+    },
+    "military_switchboards": {
+      "name": "军用交换台与接线勤务", "category": "military", "available_from": 1918, "research_days": 100,
+      "prerequisites": ["field_telephone"], "modifiers": {"military_communications":85},
+      "history": "1918年美国陆军电话接线员抵达法国，在英法双语电话网值勤。",
+      "source": "https://www.army.mil/article/234046/hello_girls_of_world_war_i"
+    },
+    "military_rehabilitation": {
+      "name": "军医院伤后功能康复", "category": "military", "available_from": 1918, "research_days": 115,
+      "prerequisites": ["military_nursing"], "modifiers": {"military_medical_support":75},
+      "history": "1918年美国陆军医院组织康复人员，为伤员提供物理治疗和作业训练。",
+      "source": "https://history.army.mil/Portals/143/Images/Publications/Publication%20By%20Title%20Images/A%20Titles%20PDF/CMH_30-10-1.pdf"
+    },
+    "aircrew_parachutes": {
+      "name": "飞行员背负式救生伞", "category": "military", "available_from": 1919, "research_days": 130,
+      "prerequisites": ["military_aviation"], "modifiers": {"military_protection":85},
+      "history": "1919年麦库克机场完成了背负式自由降落伞的飞机跳伞试验。",
+      "source": "https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196345/1919-back-parachute/"
+    },
+    "aviation_medicine": {
+      "name": "航空军医与飞行体检", "category": "military", "available_from": 1921, "research_days": 155,
+      "prerequisites": ["military_aviation","field_hospital"], "modifiers": {"military_medical_support":70},
+      "history": "美国陆军设立航空医学校，培训飞行军医和负责飞行体检的医务人员。",
+      "source": "https://achh.army.mil/history/book-wwii-medtrain-ch1/"
+    },
+    "air_medical_transport": {
+      "name": "航空医疗后送", "category": "military", "available_from": 1923, "research_days": 160,
+      "prerequisites": ["aviation_medicine","motor_ambulance"], "modifiers": {"military_medical_support":95},
+      "history": "1923年英国皇家空军用运输机将伊拉克北部的病员送往巴格达。",
+      "source": "https://www.rafmuseum.org.uk/documents/Research/RAF-Historical-Society-Journals/Journal_43_Seminar_Aviation_Medicine.pdf"
+    },
+    "naval_echo_survey": {
+      "name": "海军水道回声测深", "category": "military", "available_from": 1925, "research_days": 165,
+      "prerequisites": ["marine_gyrocompass"], "modifiers": {"military_observation":80},
+      "history": "德国流星号在1925年开始的大西洋考察中使用回声测深仪，系统测绘南大西洋海底地形。",
+      "source": "https://oceanexplorer.noaa.gov/history/timeline-the-age-or-electronics-1-1923-1945/"
     }
   },
   "opening": {
     "organization:gov_british_isles_1900": {
       "unlocked": ["ironworks","turbine_generation","field_trials","steam_railway","electric_tramway","electric_metro","field_telegraph","field_hospital","observation_balloon"],
-      "agenda": ["mendelian_breeding","ac_mainline","ocean_diesel","motor_ambulance","steel_helmet"]
+      "agenda": ["mendelian_breeding","ac_mainline","ocean_diesel","motor_ambulance","steel_helmet","maritime_radio","naval_wireless","hospital_ships","military_nursing","powered_flight","military_aviation","aviation_medicine","air_medical_transport","railway_post","scheduled_airmail","lighted_airways"]
     },
     "organization:gov_country_fra": {
       "unlocked": ["ironworks","field_trials","steam_railway","electric_tramway","field_telegraph","field_hospital","observation_balloon"],
-      "agenda": ["electric_metro","mendelian_breeding","powered_flight","military_aviation","mobile_radiology","steel_helmet"]
+      "agenda": ["electric_metro","mendelian_breeding","powered_flight","military_aviation","mobile_radiology","steel_helmet","triangulation_mapping","aerial_survey_photography","fracture_splints","civil_air_navigation","aerodrome_control"]
     },
     "organization:gov_german_empire": {
       "unlocked": ["ironworks","turbine_generation","field_trials","steam_railway","electric_tramway","field_telegraph","field_hospital","observation_balloon"],
-      "agenda": ["mendelian_breeding","phenolic_moulding","ac_mainline","synthetic_nitrogen","crystal_analysis"]
+      "agenda": ["mendelian_breeding","phenolic_moulding","ac_mainline","synthetic_nitrogen","crystal_analysis","foundry_reference_samples","stainless_steel","metric_standards","abrasive_wheels","gauge_blocks","marine_gyrocompass","naval_echo_survey","synthetic_graphite","electrostatic_collection"]
     },
     "organization:gov_united_states_1900": {
       "unlocked": ["ironworks","field_trials","census_tabulation","steam_railway","electric_tramway","field_telegraph","field_hospital","observation_balloon"],
-      "agenda": ["electric_metro","process_air_control","powered_flight","municipal_disinfection","military_aviation","moving_assembly","farm_extension"]
+      "agenda": ["electric_metro","process_air_control","powered_flight","municipal_disinfection","military_aviation","moving_assembly","farm_extension","railway_post","field_telephone","military_switchboards","farm_tractors","row_crop_tractors","scheduled_airmail","lighted_airways","metric_standards","abrasive_wheels","gauge_blocks","statistical_process_control","thermionic_diode","telephone_repeaters","electrical_recording","centrifugal_chillers"]
     },
     "organization:gov_russian_empire": {
       "unlocked": ["ironworks","field_trials","census_tabulation","steam_railway","electric_tramway","field_telegraph","field_hospital"],
-      "agenda": ["observation_balloon","mendelian_breeding","ac_mainline","motor_ambulance"]
+      "agenda": ["observation_balloon","mendelian_breeding","ac_mainline","motor_ambulance","rail_standard_time","rail_air_brakes","ambulance_trains","field_telephone","service_weather"]
     },
     "organization:gov_empire_of_japan": {
       "unlocked": ["ironworks","field_trials","steam_railway","electric_tramway","field_telegraph","field_hospital"],
-      "agenda": ["turbine_generation","mendelian_breeding","ac_mainline","ocean_diesel"]
+      "agenda": ["turbine_generation","mendelian_breeding","ac_mainline","ocean_diesel","naval_wireless","maritime_radio","metric_standards","abrasive_wheels","gauge_blocks","marine_gyrocompass","powered_flight","military_aviation","aircrew_parachutes"]
     },
     "organization:gov_qing_empire": {
       "unlocked": ["ironworks","steam_railway","field_telegraph","field_hospital"],
-      "agenda": ["field_trials","electric_tramway","mendelian_breeding","municipal_disinfection"]
+      "agenda": ["field_trials","electric_tramway","mendelian_breeding","municipal_disinfection","seed_testing","soil_survey","crop_reporting","vital_registers","birth_statistics","farm_extension","experimental_plot_statistics"]
     },
     "organization:gov_argentina_1900": {
       "unlocked": ["steam_railway","electric_tramway","field_hospital"],
-      "agenda": ["field_trials","mendelian_breeding","ac_mainline","farm_extension"]
+      "agenda": ["field_trials","mendelian_breeding","ac_mainline","farm_extension","refrigerated_shipping","meat_inspection","seed_testing","grain_grading","early_wheat"]
     },
     "organization:gov_ethiopian_empire": {
       "unlocked": ["field_hospital"],
-      "agenda": ["field_telegraph","steam_railway","motor_ambulance"]
+      "agenda": ["field_telegraph","steam_railway","motor_ambulance","military_nursing","fracture_splints","ambulance_trains","military_rehabilitation"]
+    },
+    "organization:gov_austria_hungary": {
+      "unlocked": ["ironworks","steam_railway","electric_tramway","electric_metro","metric_standards","field_hospital"],
+      "agenda": ["rail_air_brakes","abrasive_wheels","gauge_blocks","self_aligning_bearings","ac_mainline","ambulance_trains"]
+    },
+    "organization:gov_kingdom_of_italy": {
+      "unlocked": ["ironworks","steam_railway","electric_tramway","field_telegraph","coastal_lights","metric_standards"],
+      "agenda": ["turbine_generation","naval_wireless","powered_flight","maritime_radio","military_aviation","electric_canal_locks","aircrew_parachutes"]
+    },
+    "organization:gov_kingdom_of_spain": {
+      "unlocked": ["ironworks","steam_railway","electric_tramway","coastal_lights","metric_standards"],
+      "agenda": ["railway_post","meat_inspection","road_inventory","interregional_highways","uniform_road_signs"]
+    },
+    "organization:gov_kingdom_of_netherlands": {
+      "unlocked": ["steam_railway","coastal_lights","cream_separator","metric_standards"],
+      "agenda": ["butterfat_testing","turbine_generation","maritime_radio","meat_inspection","ocean_diesel","electric_canal_locks","milk_hygiene"]
+    },
+    "organization:gov_kingdom_of_belgium": {
+      "unlocked": ["ironworks","steam_railway","electric_tramway","metric_standards","field_trials"],
+      "agenda": ["rail_air_brakes","abrasive_wheels","gauge_blocks","foundry_reference_samples","ac_mainline","stainless_steel","statistical_process_control"]
+    },
+    "organization:gov_sweden_norway_union": {
+      "unlocked": ["ironworks","steam_railway","cream_separator","metric_standards","vital_registers"],
+      "agenda": ["abrasive_wheels","butterfat_testing","gauge_blocks","self_aligning_bearings","ocean_diesel","birth_statistics"]
+    },
+    "organization:gov_swiss_confederation": {
+      "unlocked": ["steam_railway","electric_tramway","metric_standards","field_hospital","electrolytic_aluminium"],
+      "agenda": ["abrasive_wheels","gauge_blocks","military_nursing","ac_mainline","self_aligning_bearings","military_rehabilitation"]
+    },
+    "organization:gov_kingdom_of_denmark": {
+      "unlocked": ["steam_railway","cream_separator","field_trials","coastal_lights"],
+      "agenda": ["butterfat_testing","seed_testing","refrigerated_shipping","meat_inspection","grain_grading","milk_hygiene"]
+    },
+    "organization:gov_kingdom_of_portugal": {
+      "unlocked": ["steam_railway","coastal_lights","metric_standards"],
+      "agenda": ["railway_post","powered_flight","maritime_radio","road_inventory","ocean_diesel","civil_air_navigation"]
+    },
+    "organization:gov_ottoman_empire": {
+      "unlocked": ["steam_railway","field_telegraph","field_hospital","coastal_lights"],
+      "agenda": ["railway_post","field_telephone","military_nursing","ambulance_trains","military_switchboards"]
+    },
+    "organization:gov_kingdom_of_siam": {
+      "unlocked": ["steam_railway","electric_tramway"],
+      "agenda": ["railway_post","field_trials","soil_survey","crop_reporting","road_inventory","municipal_disinfection","farm_extension"]
+    },
+    "organization:gov_persia_qajar": {
+      "unlocked": ["qanat_irrigation","steam_railway"],
+      "agenda": ["field_trials","soil_survey","seed_testing","crop_reporting","road_inventory","refinery_cracking"]
+    },
+    "organization:gov_korean_empire": {
+      "unlocked": ["steam_railway","electric_tramway"],
+      "agenda": ["railway_post","field_telegraph","census_tabulation","rail_standard_time","vital_registers","ac_mainline","birth_statistics"]
+    },
+    "organization:gov_mexican_republic": {
+      "unlocked": ["steam_railway","metric_standards"],
+      "agenda": ["rail_air_brakes","field_trials","soil_survey","froth_flotation","road_inventory","refinery_cracking","interregional_highways"]
+    },
+    "organization:gov_brazil_1900": {
+      "unlocked": ["steam_railway","electric_tramway","field_trials"],
+      "agenda": ["railway_post","seed_testing","mendelian_breeding","municipal_disinfection","farm_extension","double_cross_maize"]
+    },
+    "organization:gov_chile_1900": {
+      "unlocked": ["steam_railway","coastal_lights","metric_standards"],
+      "agenda": ["rail_air_brakes","froth_flotation","maritime_radio","road_inventory","ocean_diesel","interregional_highways"]
+    },
+    "organization:gov_peru_1900": {
+      "unlocked": ["steam_railway","coastal_lights"],
+      "agenda": ["railway_post","field_trials","soil_survey","seed_testing","froth_flotation","road_inventory","grain_grading"]
+    },
+    "organization:gov_south_african_republic": {
+      "unlocked": ["steam_railway","field_hospital"],
+      "agenda": ["rail_air_brakes","field_telegraph","military_nursing","froth_flotation","ambulance_trains","fracture_splints"]
+    },
+    "organization:gov_moroccan_sultanate": {
+      "unlocked": ["qanat_irrigation"],
+      "agenda": ["field_trials","soil_survey","seed_testing","crop_reporting","vital_registers","municipal_disinfection"]
     }
   }
 }
