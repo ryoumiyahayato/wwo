@@ -354,6 +354,7 @@ impl WorldBootstrap {
             world.macro_economy.restore_local(local)?;
             world.refresh_administrative_markets();
         }
+        world.restore_migration_funds()?;
         for row in world.macro_economy.shipments().iter().chain(world.macro_economy.last_arrivals()) {
             if let Some(c) = &row.carriage {
                 if let Some(ids) = &c.stock_markets {

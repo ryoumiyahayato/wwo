@@ -907,7 +907,7 @@ mod tests {
         WorkOpening::load(|unit, place| (unit == "country_fra").then(|| place.to_owned())).unwrap().open_accounts(&mut old.ledger).unwrap();
         old.ledger.ensure_transport_account().unwrap();
         old.advance_migrated_domains(60, &BTreeMap::new()).unwrap();
-        let price = old.macro_economy().markets()["german_empire"].commodities["bread"].price_centimes;
+        let price = old.quote_stock("bread", 1).unwrap().unit_centimes;
         old.buy_local_stock("market:legacy_aggregate:german_empire", "bread", 1, price, "old-purchase").unwrap();
         assert!(old.ledger.default_account("firm:opening_berlin_merchant").is_none());
         let mut old_snapshot = old.snapshot();

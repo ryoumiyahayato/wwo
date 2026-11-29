@@ -183,6 +183,15 @@ fn directional_blockade_and_embargo_reprice_and_stop_imports() {
     restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Blockade, false);
     let blocked = price(&w, BERLIN);
     assert!(blocked > base, "{blocked} <= {base}");
+    // The same active-policy quote reaches the retail boundary. Supply a small
+    // spot lot only for this query, then restore the depleted-import fixture.
+    let unit = w.market_unit_at(BERLIN).unwrap().to_owned();
+    let center = w.stock_center(&unit, BERLIN);
+    let stock = w.macro_economy.local[&center].goods[SUGAR].inventory;
+    w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(SUGAR).unwrap().inventory = 1.;
+    let retail = w.retail_quote_at(&unit, &center, SUGAR, 1000).unwrap();
+    assert_eq!((retail.unit_centimes, retail.amount_centimes), (blocked, blocked));
+    w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(SUGAR).unwrap().inventory = stock;
     let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
     assert_eq!(price(&restored, BERLIN), blocked);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();

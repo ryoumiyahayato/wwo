@@ -270,7 +270,7 @@ impl InitialWorld {
         publication.issues.push(issue);
         Ok(())
     }
-    fn print_character_issue(&mut self, p: &Publication, issue: &mut PublicationIssue) -> io::Result<()> {
+    pub(super) fn print_character_issue(&mut self, p: &Publication, issue: &mut PublicationIssue) -> io::Result<()> {
         if self.current_place(&p.editor) != Some(p.place.as_str()) || !self.character_is_member(&p.organization, &p.editor) {
             return Err(invalid("editor is absent or lacks organization access"));
         }
@@ -282,10 +282,11 @@ impl InitialWorld {
         let unit = self.market_unit_at(&p.place).ok_or_else(|| invalid("press has no local market"))?.to_owned();
         let center = self.stock_center(&unit, &p.place);
         let market = self.macro_economy.markets()[&unit].id.clone();
-        let price = self.macro_economy.markets()[&unit].commodities.get("paper").ok_or_else(|| invalid("paper is not listed"))?.price_centimes;
+        let quote = self.retail_quote_at(&unit, &center, "paper", p.paper_milli)?;
+        let price = quote.unit_centimes;
         let reference = format!("character-press:{}:{}", p.action_id, issue.minute);
         let ledger = &mut self.ledger;
-        let (paid, ()) = self.macro_economy.sell_existing_stock(&unit, &market, &center, "paper", p.paper_milli, price,
+        let (paid, ()) = self.macro_economy.sell_existing_stock(&unit, &market, quote, price,
             |amount| ledger.buy_from_market(&p.editor, &market, &reference, amount, issue.minute))?;
         // No fallible mutations after the atomic purchase.
         let after = shift_ideology(issue.before, p.ideology, publication_shift(p.paper_milli)).expect("validated distribution");

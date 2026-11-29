@@ -74,8 +74,20 @@ pub struct Account { pub cash: u64, pub income: u64, pub spending: u64 }
 pub struct Purchases {
     pub demand: Vec<u64>, pub bought: Vec<u64>, pub by_class: Vec<[u64; 5]>,
 }
+fn allocate_stock(stock: u64, requested: [u64; 5]) -> [u64; 5] {
+    let total: u128 = requested.iter().map(|&q| u128::from(q)).sum();
+    if total <= u128::from(stock) { return requested; }
+    let weighted = requested.map(|q| u128::from(q) * u128::from(stock));
+    let mut allocated = weighted.map(|q| (q / total) as u64);
+    let mut remainders = std::array::from_fn::<_, 5, _>(|c| (weighted[c] % total, c));
+    remainders.sort_unstable_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let leftover = stock - allocated.iter().sum::<u64>();
+    // There are five classes, so fewer than five transferable milli-units remain.
+    for &(_, c) in remainders.iter().take(leftover as usize) { allocated[c] += 1; }
+    allocated
+}
 /// One stock, five purses. Every purchase is funded; scarce goods are allocated
-/// proportionately, with sub-milli remainders left on the shelf.
+/// proportionately, with whole milli-unit remainders assigned by largest remainder.
 pub fn settle(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accounts: &mut [Account; 5]) -> Purchases {
     assert_eq!(goods.len(), stock.len());
     assert!(baskets.iter().all(|b| b.len() == goods.len()));
@@ -100,44 +112,64 @@ pub fn settle(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accoun
             }
             if !discretionary { result.demand[i] = orders[i].iter().copied().fold(0, u64::saturating_add); }
         }
-        // Necessities are budgeted against available stock, so missing heating
-        // does not consume money needed for food or basic clothes.
+        // Missing necessities must not reserve cash. Cap each buyer's offer at
+        // physical stock, but do not allot that stock until the orders are funded.
         let mut offered = orders.clone();
         if !discretionary {
             for (i, row) in offered.iter_mut().enumerate() {
-                let total = row.iter().copied().fold(0, u64::saturating_add);
-                if total > stock[i] { for q in row { *q = mul_div(*q, stock[i], total); } }
+                for q in row { *q = (*q).min(stock[i]); }
             }
         }
         let costs: [u64; 5] = std::array::from_fn(|c| goods.iter().enumerate()
             .fold(0u64, |sum, (i, g)| sum.saturating_add(expense(offered[i][c], g.price))));
-        let budgets: [u64; 5] = std::array::from_fn(|c| {
+        let mut remaining: [u64; 5] = std::array::from_fn(|c| {
             let daily = initial[c].income.saturating_add(initial[c].cash.saturating_sub(initial[c].income) / SAVINGS_DAYS);
-            let available = if discretionary { accounts[c].cash.min(daily.saturating_sub(basic[c]).saturating_sub(discretionary_spent[c])) }
-                            else { accounts[c].cash };
-            available.min(costs[c])
+            if discretionary { accounts[c].cash.min(daily.saturating_sub(basic[c]).saturating_sub(discretionary_spent[c])) }
+            else { accounts[c].cash }
         });
-        let mut remaining = budgets;
-        for (i, g) in goods.iter().enumerate() {
-            let priority = match g.tier { Tier::Survival => usize::from(!g.staple), Tier::Ordinary => 2, Tier::Affluent => 3 };
-            if priority != stage || g.price == 0 { continue; }
-            let funded: [u64; 5] = std::array::from_fn(|c| mul_div(offered[i][c], budgets[c], costs[c].max(1)));
-            let total = funded.iter().copied().fold(0, u64::saturating_add);
-            if discretionary { result.demand[i] = total; }
-            let before_bought = result.bought[i];
-            for c in 0..5 {
-                let q = if total > stock[i] { mul_div(funded[c], stock[i], total) } else { funded[c] };
-                let q = q.min(mul_div(accounts[c].cash.min(remaining[c]), 1000, g.price));
-                let paid = expense(q, g.price);
-                remaining[c] -= paid;
-                accounts[c].cash -= paid;
-                accounts[c].spending = accounts[c].spending.saturating_add(paid);
-                if discretionary { discretionary_spent[c] = discretionary_spent[c].saturating_add(paid); }
-                if !discretionary && q < orders[i][c] { basic_fulfilled[c] = false; }
-                result.bought[i] = result.bought[i].saturating_add(q);
-                result.by_class[i][c] = q;
+        let budgets: [u64; 5] = std::array::from_fn(|c| remaining[c].min(costs[c]));
+        // One proportional pass, then one pass to spend money released by
+        // scarcity/rounding. Both share a stage budget; neither loops over units.
+        for refill in [false, true] {
+            for (i, g) in goods.iter().enumerate() {
+                let priority = match g.tier { Tier::Survival => usize::from(!g.staple), Tier::Ordinary => 2, Tier::Affluent => 3 };
+                if priority != stage || g.price == 0 || refill && stock[i] == 0 { continue; }
+                let wanted: [u64; 5] = std::array::from_fn(|c| if refill {
+                    orders[i][c] - result.by_class[i][c]
+                } else {
+                    mul_div(offered[i][c], budgets[c], costs[c].max(1))
+                });
+                if discretionary && !refill { result.demand[i] = wanted.iter().copied().fold(0, u64::saturating_add); }
+                let funded = std::array::from_fn(|c| {
+                    let bought = result.by_class[i][c];
+                    let paid = expense(bought, g.price);
+                    let affordable = mul_div(paid.saturating_add(remaining[c].min(accounts[c].cash)), 1000, g.price);
+                    wanted[c].min(affordable.saturating_sub(bought))
+                });
+                let allocated = allocate_stock(stock[i], funded);
+                for (c, q) in allocated.into_iter().enumerate() {
+                    let bought = result.by_class[i][c];
+                    // Refill the same invoice, rather than charging two rounded-up bills.
+                    let paid = expense(bought + q, g.price) - expense(bought, g.price);
+                    remaining[c] -= paid;
+                    accounts[c].cash -= paid;
+                    accounts[c].spending = accounts[c].spending.saturating_add(paid);
+                    if discretionary { discretionary_spent[c] = discretionary_spent[c].saturating_add(paid); }
+                    result.bought[i] += q;
+                    result.by_class[i][c] += q;
+                    stock[i] -= q;
+                }
+                // Unfunded basic needs remain visible; discretionary demand
+                // still counts funded orders, including any additional purchases.
+                if discretionary { result.demand[i] = result.demand[i].max(result.bought[i]); }
             }
-            stock[i] -= result.bought[i] - before_bought;
+        }
+        if !discretionary {
+            for (i, row) in orders.iter().enumerate() {
+                for c in 0..5 {
+                    if result.by_class[i][c] < row[c] { basic_fulfilled[c] = false; }
+                }
+            }
         }
     }
     result
@@ -207,6 +239,94 @@ mod tests {
         assert_eq!(result.bought,[1000]);
         assert_eq!(accounts[0].cash,0);
         assert_eq!(accounts[0].spending,1);
+    }
+    #[test]
+    fn scarce_coal_is_sold_to_the_class_that_can_pay() {
+        let coal = Good { tier: Tier::Survival, staple: false, price: 100, reference_price: 100 };
+        let baskets = [vec![1000], vec![1000], vec![0], vec![0], vec![0]];
+        let mut accounts = [Account::default(); 5];
+        accounts[1].cash = 100;
+        let mut stock = [1000];
+
+        let result = settle(&[coal], &baskets, &mut stock, &mut accounts);
+
+        assert_eq!(result.demand, [2000]);
+        assert_eq!(result.bought, [1000]);
+        assert_eq!(result.by_class, [[0, 1000, 0, 0, 0]]);
+        assert_eq!(stock, [0]);
+        assert_eq!(accounts.map(|a| a.cash), [0, 0, 0, 0, 0]);
+        assert_eq!(accounts.map(|a| a.spending), [0, 100, 0, 0, 0]);
+    }
+    #[test]
+    fn goods_in_the_same_stage_share_one_cash_budget() {
+        let goods = [Good { tier: Tier::Survival, staple: false, price: 100, reference_price: 100 }; 2];
+        let baskets = [vec![1000, 1000], vec![1000, 1000], vec![0, 0], vec![0, 0], vec![0, 0]];
+        let mut accounts = [Account::default(); 5];
+        accounts[1].cash = 100;
+        let mut stock = [1000, 1000];
+
+        let result = settle(&goods, &baskets, &mut stock, &mut accounts);
+
+        assert_eq!(result.demand, [2000, 2000]);
+        assert_eq!(result.bought, [500, 500]);
+        assert_eq!(result.by_class, [[0, 500, 0, 0, 0], [0, 500, 0, 0, 0]]);
+        assert_eq!(stock, [500, 500]);
+        assert_eq!(accounts[1], Account { cash: 0, income: 0, spending: 100 });
+        assert_eq!(accounts[0], Account::default());
+    }
+    #[test]
+    fn refill_spends_released_cash_without_rounding_the_invoice_twice() {
+        let goods = [Good { tier: Tier::Survival, staple: false, price: 101, reference_price: 101 }; 2];
+        let baskets = [vec![1000, 1000], vec![1000, 0], vec![0, 0], vec![0, 0], vec![0, 0]];
+        let mut accounts = [Account::default(); 5];
+        accounts[0].cash = 101;
+        accounts[1].cash = 101;
+        let mut stock = [1000, 1000];
+
+        let result = settle(&goods, &baskets, &mut stock, &mut accounts);
+
+        // The first class pays 34 for 333 milli-units of the scarce good.
+        // Its remaining 67 buys 663 of the other good, in one cumulative invoice.
+        assert_eq!(result.demand, [2000, 1000]);
+        assert_eq!(result.bought, [1000, 663]);
+        assert_eq!(result.by_class, [[333, 667, 0, 0, 0], [663, 0, 0, 0, 0]]);
+        assert_eq!(stock, [0, 337]);
+        assert_eq!(accounts[0], Account { cash: 0, income: 0, spending: 101 });
+        assert_eq!(accounts[1], Account { cash: 33, income: 0, spending: 68 });
+    }
+    #[test]
+    fn scarce_integer_lots_are_allocated_without_overflow_or_disappearing() {
+        let good = Good { tier: Tier::Survival, staple: true, price: 1000, reference_price: 1000 };
+        let baskets = std::array::from_fn(|_| vec![1]);
+        let mut accounts = [Account { cash: 1, income: 0, spending: 0 }; 5];
+        let mut stock = [3];
+
+        let result = settle(&[good], &baskets, &mut stock, &mut accounts);
+
+        assert_eq!(result.demand, [5]);
+        assert_eq!(result.bought, [3]);
+        assert_eq!(result.by_class, [[1, 1, 1, 0, 0]]);
+        assert_eq!(stock, [0]);
+        assert_eq!(accounts.map(|a| a.cash), [0, 0, 0, 1, 1]);
+        assert_eq!(accounts.map(|a| a.spending), [1, 1, 1, 0, 0]);
+        assert_eq!(allocate_stock(u64::MAX, [u64::MAX; 5]), [3_689_348_814_741_910_323; 5]);
+    }
+    #[test]
+    fn staple_priority_precedes_other_basics_and_discretionary_purchases() {
+        let goods = [Good { tier: Tier::Survival, staple: false, price: 100, reference_price: 100 },
+                     Good { tier: Tier::Survival, staple: true, price: 100, reference_price: 100 },
+                     Good { tier: Tier::Affluent, staple: false, price: 100, reference_price: 100 }];
+        let baskets = std::array::from_fn(|c| if c == 0 { vec![1000; 3] } else { vec![0; 3] });
+        let mut accounts = [Account::default(); 5];
+        accounts[0].cash = 100;
+        let mut stock = [1000; 3];
+
+        let result = settle(&goods, &baskets, &mut stock, &mut accounts);
+
+        assert_eq!(result.demand, [1000, 1000, 0]);
+        assert_eq!(result.bought, [0, 1000, 0]);
+        assert_eq!(stock, [1000, 0, 1000]);
+        assert_eq!(accounts[0], Account { cash: 0, income: 0, spending: 100 });
     }
     #[test]
     fn income_savings_threshold_prices_and_overflow() {
