@@ -86,7 +86,7 @@ def main():
     cape = next(x for x in geometry if x["service"] == "shipping_cape_bombay")
     pts = np.array(cape["points"])
     world.plot(pts[:, 0], pts[:, 1], color=teal, linewidth=2.5, zorder=3)
-    labels = {"channel": ("Channel", -37, 70), "gibraltar": ("Gibraltar", -45, 29),
+    labels = {"channel": ("Channel", -37, 70), "north_sea": ("North Sea", 7, 73), "gibraltar": ("Gibraltar", -45, 29),
               "suez": ("Suez", 37, 16), "bosporus": ("Turkish straits", 39, 57),
               "malacca": ("Malacca", 94, -13), "tsushima": ("Tsushima", 131, 49),
               "cape_horn": ("Cape Horn", -103, -58), "cape_good_hope": ("Cape of Good Hope", 28, -47),
@@ -96,7 +96,7 @@ def main():
             continue
         label, x, y = labels[zone["id"]]
         point = zone["lon_lat"]
-        color = red if zone["id"] in ("channel", "suez") else muted
+        color = red if zone["id"] in ("channel", "north_sea", "suez") else muted
         world.scatter(*point, s=38, marker="x" if zone["id"] == "panama" else "D", color=color, zorder=5)
         world.annotate(label, point, xytext=(x, y), fontsize=9, color=color,
                        arrowprops={"arrowstyle": "-", "color": color, "lw": .7}, zorder=6)

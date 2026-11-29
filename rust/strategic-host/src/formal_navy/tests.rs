@@ -411,7 +411,25 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     let mut rescued = false;
     let mut second_ordered = false;
     let start_day = w.clock.current_day();
+    let mut sea_lots = BTreeSet::new();
     for day in 1..=120 {
+        // Completed reservations leave the transport book. Remember their actual
+        // sea legs before settlement; do not count domestic rail lots as ships.
+        for lot in w.macro_economy.shipments() {
+            if lot
+                .carriage
+                .as_ref()
+                .and_then(|c| w.transport.plan(c.reservation))
+                .is_some_and(|p| {
+                    p.route()
+                        .legs
+                        .iter()
+                        .any(|l| l.mode == TransportMode::Shipping)
+                })
+            {
+                sea_lots.insert(lot.id.clone());
+            }
+        }
         let target = (start_day + day) * 1440;
         w.advance_migrated_domains(target - w.clock.snapshot().total_minutes, &BTreeMap::new())
             .unwrap();
@@ -459,7 +477,6 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
                 .push(json!({"day":day,"event":"Channel fleet retreats; army sea supply reopens"}));
         }
         if rescued && !second_ordered && w.navy.fleets["fleet:royal_home"].voyage.is_none() {
-            stock(&mut w, "port_london", 1_000_000.);
             w.order_amphibious_landing(
                 UK,
                 "second_beachhead",
@@ -486,6 +503,8 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             .iter()
             .filter(|s| {
                 s.destination == uk_unit
+                    && (sea_lots.contains(&s.id)
+                        || catalogue().unwrap().routes.contains_key(&s.route_id))
                     && s.carriage.as_ref().is_some_and(|c| {
                         c.centers
                             .as_ref()
@@ -508,10 +527,43 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             let restored = b
                 .restore_native(serde_json::from_value(saved.clone()).unwrap())
                 .unwrap();
-            assert!(
-                saved == restored.snapshot(),
-                "naval campaign save diverged on day {day}"
-            );
+            let actual = restored.snapshot();
+            if saved != actual {
+                fn differences(
+                    path: &str,
+                    a: &serde_json::Value,
+                    b: &serde_json::Value,
+                    n: &mut usize,
+                ) {
+                    if a == b || *n >= 20 {
+                        return;
+                    }
+                    if let (Some(a), Some(b)) = (a.as_object(), b.as_object()) {
+                        for key in a.keys().chain(b.keys()).collect::<BTreeSet<_>>() {
+                            differences(
+                                &format!("{path}.{key}"),
+                                &a.get(key).unwrap_or(&serde_json::Value::Null),
+                                &b.get(key).unwrap_or(&serde_json::Value::Null),
+                                n,
+                            );
+                        }
+                    } else if let (Some(a), Some(b)) = (a.as_array(), b.as_array()) {
+                        if a.len() == b.len() {
+                            for (i, (x, y)) in a.iter().zip(b).enumerate() {
+                                differences(&format!("{path}[{i}]"), x, y, n);
+                            }
+                        } else {
+                            eprintln!("{path}: lengths {} != {}", a.len(), b.len());
+                            *n += 1;
+                        }
+                    } else {
+                        eprintln!("{path}: {a} != {b}");
+                        *n += 1;
+                    }
+                }
+                differences("save", &saved, &actual, &mut 0);
+                panic!("naval campaign save diverged on day {day}");
+            }
             w = restored;
         }
         if day % 20 == 0 {
@@ -535,6 +587,32 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         .iter()
         .any(|r| r["supply"] == "CutOff" || r["supply"] == "cut_off"));
     assert!(rows[55]["morale"].as_u64() < rows[15]["morale"].as_u64());
+    let before: u64 = rows[10..20]
+        .iter()
+        .map(|r| r["arriving_cargo_lots"].as_u64().unwrap())
+        .sum();
+    let during: u64 = rows[30..60]
+        .iter()
+        .map(|r| r["arriving_cargo_lots"].as_u64().unwrap())
+        .sum();
+    assert!(
+        before > 0 && during < before * 3 / 2,
+        "blockade must halve daily sea arrivals"
+    );
+    let peak = rows[25..60]
+        .iter()
+        .map(|r| r["sugar_price"].as_u64().unwrap())
+        .max()
+        .unwrap();
+    let baseline = rows[19]["sugar_price"].as_u64().unwrap();
+    assert!(
+        peak > baseline * 11 / 10,
+        "scarcity quote must rise after blockade: {peak} vs {baseline}"
+    );
+    assert_eq!(
+        rows[110]["supply"], "Connected",
+        "sea relief must restore army supply"
+    );
     let summary = json!({"schema":"wwo-wave5-b-native-120-days-v1","rows":rows,"events":events,
         "naval_encounters":w.naval_encounters(),"landings":w.amphibious_landings(),
         "opening_fleets":catalogue().unwrap().fleets});

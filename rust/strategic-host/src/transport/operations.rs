@@ -637,8 +637,14 @@ impl Operations {
                 if r.status == Status::Moving {
                     if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
                     r.leg += 1;
+                    // Hold at the safe terminal as soon as the next sea leg is
+                    // blocked, including a future sailing. Restoring the same
+                    // blockade must not change Scheduled into Held later.
+                    let blocked_next = r.plan.route.legs.get(r.leg).is_some_and(|leg|
+                        self.network.blocked_for_trip(r.plan.naval_origin.as_deref().unwrap_or(&r.plan.route.from), &r.plan.route.to)
+                            .contains(&leg.segment_id));
                     r.status = if r.leg == r.plan.windows.len() { Status::Arrived }
-                        else if r.stop_at_next { Status::Held } else { Status::Scheduled };
+                        else if r.stop_at_next || blocked_next { Status::Held } else { Status::Scheduled };
                     r.stop_at_next = false;
                     if r.traffic == Traffic::Trade && matches!(r.status, Status::Held | Status::Arrived) { self.trade_event = true; }
                     self.release_unused(id);
@@ -992,4 +998,30 @@ mod tests {
         ops.advance(arrival + 1);
         assert_eq!(ops.occupied_units(edge), 0);
     }
+    #[test]
+    fn naval_blockade_holds_a_future_sailing_at_transfer_and_restores_identically() {
+        let b = WorldBootstrap::load().unwrap();
+        let mut ops = Operations::restore(b.sources(), 0, OperationsState::default()).unwrap();
+        let mut plan = ops.quote_service("place:le_havre", "place:london", ModeSet::ALL, 1, 0, Traffic::Trade).unwrap();
+        let sea = plan.route.legs.iter().position(|l| l.mode == TransportMode::Shipping).unwrap();
+        assert!(sea > 0);
+        let edge = plan.route.legs[sea].segment_id.clone();
+        let terminal = plan.route.legs[sea].from.clone();
+        let at = plan.windows[sea-1].ends;
+        // A later scheduled sailing, after the cargo has reached its port.
+        for window in plan.windows.iter_mut().skip(sea) { window.starts += 1440; window.ends += 1440; }
+        let lot = ops.reserve_trade(plan).unwrap();
+        let owners = BTreeMap::from([("place:london".into(), vec!["organization:gov_british_isles_1900".into()])]);
+        let blocked = BTreeMap::from([("organization:gov_british_isles_1900".into(), BTreeSet::from([edge]))]);
+        ops.set_naval_access(owners.clone(), blocked.clone()).unwrap();
+        ops.advance(at);
+        assert_eq!(ops.held(lot), Some(terminal.as_str()));
+        assert!(ops.unused_fare(lot).unwrap() > 0);
+        let saved = serde_json::to_value(ops.state()).unwrap();
+        let mut restored = Operations::restore(b.sources(), at, serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        restored.set_naval_access(owners, blocked).unwrap();
+        assert_eq!(saved, serde_json::to_value(restored.state()).unwrap());
+        assert_eq!(ops.unused_fare(lot), restored.unused_fare(lot));
+    }
+
 }
