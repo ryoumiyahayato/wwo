@@ -46,7 +46,7 @@ fn london_lot(bootstrap: &WorldBootstrap, company: bool) -> (InitialWorld, u64) 
         assert_eq!(quantity, QUANTITY);
         world.buy_organization_freight(SHOP, GOOD, quantity, price).unwrap()
     } else {
-        let price = world.macro_economy.markets()[LONDON].commodities[GOOD].price_centimes;
+        let price = world.quote_stock(GOOD, QUANTITY).unwrap().unit_centimes;
         world.buy_freight(GOOD, QUANTITY, price).unwrap()
     };
     assert_eq!(world.freight.lots[&id].owner(), if company { COMPANY } else { &world.player });
@@ -80,7 +80,7 @@ fn freight_boston_alias_dispatches_and_restores_without_relaxing_the_saved_chain
     };
     let mut world = bootstrap.create_at_with_prologue("united_states_1900", "place:boston", prologue, None).unwrap();
     assert_eq!(world.player_current_place(), Some("place:boston"));
-    let price = world.macro_economy.markets()["united_states_1900"].commodities["potatoes"].price_centimes;
+    let price = world.quote_stock("potatoes", 1000).unwrap().unit_centimes;
     let id = world.buy_freight("potatoes", 1000, price).unwrap();
     let plan = world.quote_freight(id, "place:new_york", ModeSet::ALL).unwrap();
     assert_eq!(plan.route().from, "hub:united_states_1900:boston");
@@ -292,7 +292,7 @@ fn embargo_blocks_sale_of_delivered_personal_and_company_goods_without_losing_ow
 fn blockade_keeps_non_maritime_freight_open() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create(FRANCE).unwrap();
-    let price = world.macro_economy.markets()[FRANCE].commodities["potatoes"].price_centimes;
+    let price = world.quote_stock("potatoes", 1000).unwrap().unit_centimes;
     let id = world.buy_freight("potatoes", 1000, price).unwrap();
     restriction(&mut world, FRENCH_GOVERNMENT, "organization:gov_kingdom_of_belgium", TreatyKind::Blockade, false);
     let plan = world.quote_freight(id, "place:brussels", ModeSet::ALL).unwrap();
