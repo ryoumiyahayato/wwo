@@ -93,6 +93,63 @@ def mapping(map_root,units,flags):
                          final_visual=final,status=kind,formerly_plain_union=int(old==UK and final!=UK and bool(final))))
     return rows
 
+def fixed_directory(opening):
+    """Resolve the published stable district keys using the packer's region sources.
+
+    Existence of a save key alone does not indicate a raster footprint. In particular, an
+    unsuffixed modern coastal remainder only has a market parent, never a flag parent.
+    """
+    registry=read(HIST/'admin_id_registry.json')
+    by_name={r['polity_id']:r for r in opening}
+    sources={}
+    for name in ('france_lower_1900_identity','german_administration_1900_identity',
+                 'russian_empire_1897_identity','britain_historic_counties_identity','france_administrative_identity_1900'):
+        for unit in read(HIST/(name+'.json'))['units']:
+            sources[unit['id']]=(unit['polity_id'].removeprefix('state:'),name)
+    for region in read(HIST/'global_admin2_1900.json')['regions']:
+        sources[region['id']]=(region['polity'],'global_admin2_1900')
+    for group in read(HIST/'qing_admin2_reference.json'):
+        sources['administrative_region:qing_reference_'+group['id']]=('qing_empire','qing_admin2_reference')
+    for gw in range(901,907):
+        sources[f'administrative_region:colony_gw_{gw}']=(f'cshapes_gw_{gw}','CShapes 2.0 colonial boundaries')
+    result=[]
+    for region,identifier in sorted(registry.items(),key=lambda t:t[1]):
+        if region.startswith('modern_admin1_fallback:'):
+            polity=region.split(':',2)[2] if region.count(':')>=2 else ''
+            origin='historical intersection' if polity else 'unassigned physical remainder'
+        elif region.startswith('political_unit_fallback:'):
+            polity=region.removeprefix('political_unit_fallback:')
+            origin='political unit coverage'
+        else:
+            polity,origin=sources[region]
+        # Match the packer's historical_regions() check for registrations absent from world.json.
+        record=by_name.get(polity,{})
+        result.append(dict(admin_id=identifier,region_id=region,registration_source=origin,
+                           source_polity=polity,registered_polity=record.get('polity_id',''),
+                           expected_opening_visual=record.get('final_visual',''),status=record.get('status','unassigned')))
+    if len({r['admin_id'] for r in result})!=len(result):raise ValueError('duplicate fixed ID')
+    return result
+
+
+def sovereign_sources(units,flags):
+    absence_evidence={
+        'austria_hungary':'https://www.crwflags.com/FotW/FLAGS/ah.html',
+        'sweden_norway_union':'https://heraldik.org/wp-content/uploads/2025/03/HT-106.pdf',
+        'kingdom_of_bhutan':'https://fid4sa-repository.ub.uni-heidelberg.de/314/1/NationalFlag.pdf',
+    }
+    result=[]
+    for unit in units:
+        if unit['status']!='sovereign':continue
+        key=unit['flag_id'];record=flags[key]
+        result.append(dict(polity_id=unit['id'],name_zh=unit['name_zh'],flag_id=key,
+                           role=record['flag_type'],render_mode=record['render_mode'],confidence=record['confidence'],
+                           evidence=absence_evidence.get(unit['id']) or record['source_page'],
+                           additional_evidence=' '.join(record.get('evidence',[])),
+                           asset_path=record['asset_path'],sha256=record.get('asset_sha256',''),
+                           historical_note=unit['flag_absence_reason'] if key==ABSENT else record['heraldic_zh']))
+    return result
+
+
 def raster(path):
     import numpy as np
     raw=(path/'world.wcm').read_bytes()
@@ -228,6 +285,8 @@ def main():
     owners,water=raster(args.map_root); pieces=components(owners,rows)
     write_csv(args.out/'wave8_a_opening_flag_mapping.csv',rows)
     write_csv(args.out/'wave8_a_overview_flag_pieces.csv',pieces)
+    write_csv(args.out/'wave8_a_fixed_district_registry.csv',fixed_directory(rows))
+    write_csv(args.out/'wave8_a_53_sovereign_flag_sources.csv',sovereign_sources(units,flags))
     configure();grid(args.out,units,flags);map_plot(args.out,owners,water,rows,pieces)
     print(len(units),len(rows),len(pieces),Counter(r['status'] for r in rows))
 

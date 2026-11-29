@@ -18,5 +18,10 @@ class OpeningFlags(unittest.TestCase):
                          'empire_of_japan':'japan_1870','ottoman_empire':'ottoman_1844','khedivate_of_egypt':'egypt_1882',
                          'sultanate_of_brunei':'brunei_yellow_pre1906','dominion_of_canada':'canada_red_ensign_1892'}.items():
             self.assertEqual(by_id[name]['flag_id'],key)
+        image_hash = flags[audit.UK]['asset_sha256']
+        for unit in units:
+            art = flags[unit['flag_id']]
+            if unit['gwcode'] not in audit.BRITISH:
+                self.assertNotEqual(art.get('asset_sha256'), image_hash, unit['id'])
         for name,key in [('ecuador_1860','Civil flag and ensign of Ecuador.svg'),('bulgaria_tricolour_1879','Flag of Bulgaria.svg')]:
             self.assertEqual(flags[name]['source_title'],'File:'+key)
