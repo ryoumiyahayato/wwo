@@ -71,6 +71,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     land_battle: Option<WorldLandBattle>,
     #[serde(default)]
+    armies: army::ArmyBook,
+    #[serde(default)]
     land_battle_history: Vec<WorldLandBattle>,
 }
 
@@ -123,6 +125,7 @@ impl InitialWorld {
             "migration": self.migration,
             "freight": self.freight,
             "land_battle": self.land_battle,
+            "armies": self.armies,
             "land_battle_history": self.land_battle_history,
         });
         if !self.administrative_state.is_empty() {
@@ -238,9 +241,9 @@ impl WorldBootstrap {
         world.homes = saved.homes;
         world.validate_freight()?;
         world.macro_economy.validate_transport(&world.transport, &world.ledger)?;
-        // Main has no admitted strategic or tactical unit roster. Scenario tests may
-        // bind a unit to this domain without adding an order to a historical opening.
-        world.service = ServiceRoster::restore(saved.service, &world.population, known_service_target)?;
+        world.armies = saved.armies;
+        world.service = ServiceRoster::restore(saved.service, &world.population, |target|
+            world.armies.contains_target(target) || known_service_target(target))?;
         world.validate_travel()?;
         if !world.enterprises.validate(&self.enterprise_opening, i64::from(day))
             || !world.validate_livelihood(day, world.activities.meal_milli_for_recovery)
@@ -283,6 +286,7 @@ impl WorldBootstrap {
         if migrate_organizations { world.initialize_organization_members()?; }
         world.validate_organization_members()?;
         world.restore_diplomacy(saved.diplomacy)?;
+        world.validate_armies()?;
         world.restore_finance(saved.finance)?;
         world.restore_research(saved.technology)?;
         world.validate_organization_activity()?;

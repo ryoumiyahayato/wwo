@@ -118,7 +118,7 @@ impl InitialWorld {
         self.political_organization(owner).map(|g| g.identity.id.as_str())
     }
 
-    fn player_directs(&self, id: &str) -> bool {
+    pub(super) fn player_directs(&self, id: &str) -> bool {
         matches!(
             self.player_organization_role(id),
             Some(OrganizationRole::Officeholder | OrganizationRole::Owner | OrganizationRole::Manager)

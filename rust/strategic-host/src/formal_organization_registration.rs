@@ -167,7 +167,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn military_reserve_district(&self, city: &str) -> io::Result<crate::administrative::AdminId> {
+    pub(super) fn military_reserve_district(&self, city: &str) -> io::Result<crate::administrative::AdminId> {
         #[derive(Deserialize)]
         struct CityRef { city_id: String, #[serde(default)] existing_place_ids: Vec<String> }
         static PLACES: std::sync::OnceLock<io::Result<BTreeMap<String, Vec<String>>>> = std::sync::OnceLock::new();

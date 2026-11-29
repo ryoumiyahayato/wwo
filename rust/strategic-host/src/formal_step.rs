@@ -15,6 +15,11 @@ impl InitialWorld {
     ) -> io::Result<()> {
         let mut target = self.clock;
         target.advance_minutes(minutes)?;
+        if self.land_battle_in_progress() && minutes > 0 {
+            return Err(invalid("advance the active battle on the fixed-step clock"));
+        }
+        self.start_pending_army_battle()?;
+        if self.land_battle_in_progress() { return Ok(()); }
         self.advance_migrated_domains_to(target, managed_population)
     }
 
@@ -56,6 +61,13 @@ impl InitialWorld {
                 self.service_government_debt()?;
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
+                let already_fighting = self.land_battle_in_progress();
+                self.advance_army_day()?;
+                if !already_fighting && self.land_battle_in_progress() {
+                    // Return at contact. The next host tick uses the battle clock.
+                    self.refresh_administrative_markets();
+                    return Ok(());
+                }
             }
         }
         self.clock = target;
