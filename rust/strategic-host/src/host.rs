@@ -99,6 +99,7 @@ struct Host {
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
+    selected_army:Option<String>,
     battle_terrain:Option<(MilitaryCell,BattlefieldTerrain)>,
     battle_view:Option<battle_view::View>,
 }
@@ -213,7 +214,7 @@ impl Host {
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
-            military_pick:None,battle_terrain:None,battle_view:None})
+            military_pick:None,selected_army:None,battle_terrain:None,battle_view:None})
     }
     fn emit(&mut self,request:Request<'_>) {
         #[cfg(windows)]
@@ -555,22 +556,42 @@ impl Host {
         Some(SelectedMilitaryCell { cell, coordinates })
     }
 
-    fn battlefield_wait_message(&self) -> &str {
-        self.skin.choose("等待正式战场接口", "Awaiting the game battlefield interface")
-    }
-
     fn military_selection_feedback(&self) -> Option<String> {
         if !self.feedback.is_empty() {
             return None;
         }
         let selection = self.visible_military_selection()?;
-        Some(format!("{}  {}", selection.cell.id(), self.battlefield_wait_message()))
+        let mut message = selection.cell.id();
+        if selection.cell.size_km > 1 {
+            message.push_str(self.skin.choose("  J 征募 100 人 · K 选择军团 · M 行军", "  J Recruit 100 · K Select army · M March"));
+            if let Some((id, army)) = self.selected_army.as_ref().and_then(|id| Some((id, self.written_world()?.armies().get(id)?))) {
+                message.push_str(&format!("  {id} ({})", army.strength));
+            }
+        }
+        Some(message)
     }
 
-    fn suspended_battle(&self) -> Option<MilitaryCell> {
-        self.written_world()
-            .filter(|world| world.land_battle_in_progress())?
-            .land_battle_region()
+    #[cfg(windows)]
+    fn army_key(&mut self, key: &str, selection: SelectedMilitaryCell) -> bool {
+        let Some(world) = self.config.native.as_mut().and_then(native_start::NativeSession::active_world_mut) else { return false; };
+        let result = match key {
+            "j" => world.recruit_player_army(selection.coordinates, selection.cell, 100).map(Some),
+            "k" => Ok(world.next_player_army(selection.cell, self.selected_army.as_deref()).map(str::to_owned)),
+            "m" => self.selected_army.as_deref().ok_or_else(|| std::io::Error::other("select an army first"))
+                .and_then(|id| world.march_player_army(id, selection.cell)).map(|()| self.selected_army.clone()),
+            _ => return false,
+        };
+        match result {
+            Ok(id) => {
+                self.selected_army = id;
+                self.feedback = if key == "m" { self.skin.choose("已下达行军令", "March ordered").into() }
+                    else if self.selected_army.is_none() { self.skin.choose("此格没有可指挥军团", "No army under your command in this cell").into() }
+                    else { String::new() };
+            }
+            Err(error) => self.feedback = error.to_string(),
+        }
+        self.dirty = true;
+        true
     }
 
     fn saved_battle_feedback(&self) -> Option<String> {
@@ -582,7 +603,7 @@ impl Host {
         let world = self.written_world()?;
         let record = world.land_battle_record()?;
         let (state, clock) = if record.battle.outcome.is_none() {
-            (self.skin.choose("待恢复", "Awaiting resume"), Some(world.clock()))
+            (self.skin.choose("进行中", "In progress"), Some(world.clock()))
         } else {
             let ended = record.ended_minute.and_then(|minute| GameClock::restore(ClockSnapshot {
                 total_minutes: minute,
@@ -591,7 +612,7 @@ impl Host {
             }).ok());
             (self.skin.choose("已结束", "Ended"), ended)
         };
-        let label = self.skin.choose("存档训练", "Saved exercise");
+        let label = self.skin.choose("陆战记录", "Land battle");
         let mut text = format!("{label} #{} · {state} · {}", record.id, record.cell().id());
         if let Some(clock) = clock {
             use std::fmt::Write;

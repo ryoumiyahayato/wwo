@@ -56,6 +56,16 @@ struct CohortAssignment {
 }
 
 impl ServiceRoster {
+    pub(crate) fn assigned_cohorts<'a>(&'a self, unit: &str, target: &'a ServiceTarget)
+        -> impl Iterator<Item = (&'a CohortId, u64)> {
+        self.cohorts.get(unit).into_iter().flatten().filter_map(move |(id, assignments)|
+            Some((id, *assignments.get(target)?)))
+    }
+
+    pub(crate) fn strategic_assignments(&self) -> impl Iterator<Item = (&str, &ServiceTarget, u64)> {
+        self.cohorts.iter().flat_map(|(pool, rows)| rows.values().flat_map(move |assignments|
+            assignments.iter().map(move |(target, count)| (pool.as_str(), target, *count))))
+    }
     pub fn named_target(&self, person: &str) -> Option<&ServiceTarget> {
         self.named.get(person)
     }

@@ -235,6 +235,26 @@ struct Reserve {
     parcel_id: [i32; 2],
     availability: String,
     capacity_m2: u32,
+    #[serde(default)]
+    point: Option<[f64; 2]>,
+}
+
+/// Coordinates emitted by the procedural city generator for its game parcels.
+pub(super) fn allocated_reserve_points(root: &Path, cities: &BTreeSet<&str>)
+    -> io::Result<Vec<(CityParcel, [f64; 2])>> {
+    let mut points = Vec::new();
+    if cities.is_empty() { return Ok(points); }
+    let catalogue: Catalogue = read_asset(&root.join("catalogue.json"), 32 * 1024 * 1024)?;
+    for city in catalogue.cities {
+        let (Some(id), Some(plan)) = (city.id, city.plan) else { continue; };
+        if !cities.contains(id.as_str()) { continue; }
+        for reserve in plan_reserves(root, &id, &plan)? {
+            if let Some(point) = reserve.point {
+                points.push((CityParcel { city_id: id.clone(), parcel_id: reserve.parcel_id }, point));
+            }
+        }
+    }
+    Ok(points)
 }
 
 fn plan_reserves(root: &Path, city: &str, file: &str) -> io::Result<Vec<Reserve>> {
@@ -385,7 +405,7 @@ pub(super) mod tests {
             ]}).to_string()).unwrap();
             fs::write(plans.0.join("london.geojson"), json!({"wwo": {"city_id": LONDON, "reserves": [
                 {"type": "reserved_industrial", "parcel_id": [-108, -1], "availability": "unallocated", "capacity_m2": 4940},
-                {"type": "reserved_military", "parcel_id": [-108, -10], "availability": "unallocated", "capacity_m2": 4940}
+                {"type": "reserved_military", "parcel_id": [-108, -10], "point": [0.4, 2.1], "availability": "unallocated", "capacity_m2": 4940}
             ]}}).to_string()).unwrap();
             Arc::get_mut(&mut bootstrap.enterprise_opening).unwrap().city_models = plans.0.clone();
             bootstrap.ai_calendar = Arc::new(super::super::ai::Calendar::open(
