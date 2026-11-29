@@ -7,7 +7,7 @@ use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, RwLock}};
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Plan {
     route: Route,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     naval_origin: Option<String>,
     load: u32,
     departure: i64,
