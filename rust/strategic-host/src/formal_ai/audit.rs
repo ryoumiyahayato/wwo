@@ -295,6 +295,20 @@ fn wave7_native_year() {
     events.sort_by_key(|v| v["day"].as_i64());
     assert_eq!(days.len(), 365 * cases.len());
     assert!(events.iter().any(|e| e["kind"] == "tax"));
+    if plans.is_some() {
+        // This is the controlled source-only scenario. Installed city plans may offer different sites.
+        assert!(events.iter().any(|e| e["construction_kind"] == "new_factory"
+            && e["home"] != e["place"] && e["hit"] == true));
+        for financed in [false, true] {
+            assert!(events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed));
+        }
+        for action in ["relief", "police", "reform", "peace"] {
+            assert!(events.iter().any(|e| e["kind"] == action), "missing settled {action}");
+        }
+        for city in ["berlin", "tokyo", "new_york", "washington"] {
+            fs::remove_file(b.enterprise_opening.city_models.join(format!("{city}.geojson"))).unwrap();
+        }
+    }
     w.validate_private_credit().unwrap();
     assert_eq!(w.ledger.cash_conservation().0, w.ledger.cash_conservation().1);
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
