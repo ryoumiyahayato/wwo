@@ -393,6 +393,66 @@ mod tests {
     use crate::formal_save::{read_native_slot, write_native_slot};
 
     #[test]
+    fn all_53_sovereign_openings_are_prerequisite_closed() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let catalog = &bootstrap.technology_catalog;
+        let sovereigns: Vec<_> = bootstrap.sources().polities().values()
+            .filter(|polity| bootstrap.sovereign_opening(&polity.id)).collect();
+        assert_eq!(sovereigns.len(), 53);
+        for polity in sovereigns {
+            let owner = bootstrap.organization_directory.governments
+                .for_polity(&polity.runtime_id()).unwrap();
+            let seed = catalog.opening.get(owner)
+                .unwrap_or_else(|| panic!("missing sovereign opening: {owner}"));
+            for id in &seed.unlocked {
+                let row = &catalog.technologies[id];
+                assert!(row.available_from <= 1900, "future opening: {owner}/{id}");
+                for prerequisite in &row.prerequisites {
+                    assert!(seed.unlocked.contains(prerequisite),
+                        "opening is not closed: {owner}/{id} requires {prerequisite}");
+                }
+            }
+        }
+        // Existing belligerent remains registered, outside the 53 sovereign starts.
+        assert!(catalog.opening.contains_key("organization:gov_south_african_republic"));
+        assert_eq!(catalog.opening.len(), 54);
+    }
+
+    #[test]
+    fn every_sovereign_can_reach_the_entire_1925_technology_dag() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let catalog = &bootstrap.technology_catalog;
+        for (id, row) in &catalog.technologies {
+            assert!((1900..=1925).contains(&row.available_from), "{id}");
+            for prerequisite in &row.prerequisites {
+                assert!(catalog.technologies[prerequisite].available_from <= row.available_from,
+                    "dependency released after child: {prerequisite} -> {id}");
+            }
+        }
+        for polity in bootstrap.sources().polities().values()
+            .filter(|polity| bootstrap.sovereign_opening(&polity.id)) {
+            let owner = bootstrap.organization_directory.governments
+                .for_polity(&polity.runtime_id()).unwrap();
+            let seed = &catalog.opening[owner];
+            let mut state = OwnerResearch::default();
+            // Exercise the real eligibility predicate. This checks structural reachability
+            // at the 1925 date gate, not completion of the entire tree in one research slot.
+            loop {
+                let eligible: Vec<_> = catalog.technologies.keys()
+                    .filter(|id| catalog.eligible(owner, &state, id, 10_000, 1925))
+                    .cloned().collect();
+                if eligible.is_empty() { break; }
+                for id in eligible { state.completed.insert(id, 10_000); }
+            }
+            assert_eq!(seed.unlocked.len() + state.completed.len(), catalog.technologies.len(),
+                "unreachable technology for {owner}");
+            assert!(catalog.technologies.keys().any(|id|
+                catalog.eligible(owner, &OwnerResearch::default(), id, 0, 1900)),
+                "no research available at opening: {owner}");
+        }
+    }
+
+    #[test]
     fn autonomous_cycle_technology_and_price_elasticity() {
         use crate::formal_bootstrap::bulk_trade::tests::three_continent_bootstrap;
         let b = three_continent_bootstrap();
@@ -400,8 +460,11 @@ mod tests {
         let mut expensive = b.create("german_empire").unwrap();
         let ids = ["place:berlin", "place:tokyo", "place:new_york"]
             .map(|p| advanced.stock_center(advanced.market_unit_at(p).unwrap(), p));
-        let crops = ["potatoes", "rice", "potatoes"];
-        for (id, crop) in ids.iter().zip(crops) {
+        let mut farms = ids.clone();
+        // Compare the potato crop in staffed catchments with spare land. Rice in Tokyo reaches its land ceiling at opening.
+        farms[1] = advanced.macro_economy.markets()["empire_of_japan"].id.clone();
+        let crops = ["potatoes"; 3];
+        for (id, crop) in farms.iter().zip(crops) {
             expensive
                 .macro_economy
                 .local
@@ -430,9 +493,9 @@ mod tests {
         let mut control = b.create("german_empire").unwrap();
         for w in [&mut advanced, &mut expensive, &mut control] {
             // Compare staffed bakeries with retail orders and sufficient inputs in all three catchments.
-            for (id, crop) in ids.iter().zip(crops) {
+            for ((id,farm), crop) in ids.iter().zip(&farms).zip(crops) {
+                w.macro_economy.local.get_mut(farm).unwrap().goods.get_mut(crop).unwrap().inventory = 0.;
                 let node = w.macro_economy.local.get_mut(id).unwrap();
-                node.goods.get_mut(crop).unwrap().inventory = 0.;
                 node.goods.get_mut("bread").unwrap().inventory = 0.;
                 let order = node.residents_served * 0.001;
                 for good in ["flour", "coal"] {
@@ -442,7 +505,7 @@ mod tests {
             w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
                 .unwrap();
         }
-        for (id, crop) in ids.into_iter().zip(crops) {
+        for ((id,city), crop) in farms.into_iter().zip(ids).zip(crops) {
             let a = &advanced.macro_economy.local[&id];
             let p = &expensive.macro_economy.local[&id];
             let c = &control.macro_economy.local[&id];
@@ -459,10 +522,10 @@ mod tests {
                 c.goods[crop]
             );
             assert!(
-                a.goods["bread"].produced > c.goods["bread"].produced,
+                advanced.macro_economy.local[&city].goods["bread"].produced > control.macro_economy.local[&city].goods["bread"].produced,
                 "{id} industrial efficiency {:?} vs {:?}",
-                a.goods["bread"],
-                c.goods["bread"]
+                advanced.macro_economy.local[&city].goods["bread"],
+                control.macro_economy.local[&city].goods["bread"]
             );
         }
     }
@@ -583,8 +646,8 @@ mod tests {
             assert_eq!(world.technology_unlocked(&state, known), Some(true), "{polity}");
             assert_eq!(world.technology_unlocked(government, pending), Some(false), "{polity}");
         }
-        assert_eq!(world.technology_modifier_basis_points("state:british_isles_1900", Modifier::IndustrialCapacity), Some(300));
-        assert_eq!(world.technology_modifier_basis_points("state:qing_empire", Modifier::IndustrialCapacity), Some(180));
+        assert_eq!(world.technology_modifier_basis_points("state:british_isles_1900", Modifier::IndustrialCapacity), Some(460));
+        assert_eq!(world.technology_modifier_basis_points("state:qing_empire", Modifier::IndustrialCapacity), Some(225));
         assert_eq!(world.technology_modifier_basis_points("state:ethiopian_empire", Modifier::IndustrialCapacity), Some(0));
         assert_eq!(world.technology_modifier_basis_points("organization:missing", Modifier::IndustrialCapacity), None);
     }

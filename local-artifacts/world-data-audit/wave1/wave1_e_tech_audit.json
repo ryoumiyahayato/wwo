@@ -1,0 +1,1050 @@
+{
+  "technology_count": 109,
+  "dependency_edges": 114,
+  "sovereign_count": 53,
+  "opening_count": 54,
+  "preserved_belligerents": [
+    "organization:gov_south_african_republic"
+  ],
+  "categories": [
+    "agriculture_population",
+    "industry",
+    "military",
+    "transport"
+  ],
+  "modifiers": [
+    "census_efficiency",
+    "crop_yield",
+    "industrial_capacity",
+    "military_communications",
+    "military_medical_support",
+    "military_observation",
+    "military_protection",
+    "population_health",
+    "production_efficiency",
+    "transport_capacity"
+  ],
+  "checks": {
+    "dag": "PASS",
+    "opening_closure": "PASS",
+    "agenda_closure": "PASS",
+    "legal_ids_and_fields": "PASS",
+    "year_order": "PASS",
+    "all_sovereigns_have_opening_research": "PASS",
+    "structural_reachability_at_1925": "PASS"
+  },
+  "tier_summary": {
+    "1": {
+      "countries": 4,
+      "min": 35,
+      "max": 41
+    },
+    "2": {
+      "countries": 10,
+      "min": 19,
+      "max": 28
+    },
+    "3": {
+      "countries": 12,
+      "min": 8,
+      "max": 17
+    },
+    "4": {
+      "countries": 27,
+      "min": 0,
+      "max": 8
+    }
+  },
+  "countries": [
+    {
+      "id": "organization:gov_argentina_1900",
+      "name": "阿根廷共和国",
+      "tier": 3,
+      "total": 16,
+      "categories": {
+        "industry": 2,
+        "agriculture_population": 4,
+        "transport": 9,
+        "military": 1
+      }
+    },
+    {
+      "id": "organization:gov_austria_hungary",
+      "name": "奥匈帝国",
+      "tier": 2,
+      "total": 27,
+      "categories": {
+        "industry": 6,
+        "agriculture_population": 8,
+        "transport": 10,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_bolivia_1900",
+      "name": "玻利维亚共和国",
+      "tier": 4,
+      "total": 5,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 2,
+        "transport": 2,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_brazil_1900",
+      "name": "巴西合众国",
+      "tier": 3,
+      "total": 14,
+      "categories": {
+        "industry": 3,
+        "agriculture_population": 4,
+        "transport": 6,
+        "military": 1
+      }
+    },
+    {
+      "id": "organization:gov_british_isles_1900",
+      "name": "大不列颠及爱尔兰联合王国",
+      "tier": 1,
+      "total": 36,
+      "categories": {
+        "industry": 9,
+        "agriculture_population": 9,
+        "transport": 12,
+        "military": 6
+      }
+    },
+    {
+      "id": "organization:gov_chile_1900",
+      "name": "智利共和国",
+      "tier": 3,
+      "total": 14,
+      "categories": {
+        "industry": 3,
+        "agriculture_population": 2,
+        "transport": 6,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_congo_free_state",
+      "name": "刚果自由邦",
+      "tier": 4,
+      "total": 2,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 0,
+        "transport": 2,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_costa_rica_1900",
+      "name": "哥斯达黎加共和国",
+      "tier": 4,
+      "total": 7,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 2,
+        "transport": 4,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_country_fra",
+      "name": "法兰西第三共和国",
+      "tier": 1,
+      "total": 35,
+      "categories": {
+        "industry": 9,
+        "agriculture_population": 10,
+        "transport": 10,
+        "military": 6
+      }
+    },
+    {
+      "id": "organization:gov_dominican_republic_1900",
+      "name": "多米尼加共和国",
+      "tier": 4,
+      "total": 4,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 0,
+        "transport": 4,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_ecuador_1900",
+      "name": "厄瓜多尔共和国",
+      "tier": 4,
+      "total": 5,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 2,
+        "transport": 3,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_el_salvador_1900",
+      "name": "萨尔瓦多共和国",
+      "tier": 4,
+      "total": 6,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 2,
+        "transport": 3,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_emirate_of_afghanistan",
+      "name": "阿富汗酋长国",
+      "tier": 4,
+      "total": 2,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 0,
+        "transport": 0,
+        "military": 1
+      }
+    },
+    {
+      "id": "organization:gov_empire_of_japan",
+      "name": "大日本帝国",
+      "tier": 2,
+      "total": 24,
+      "categories": {
+        "industry": 4,
+        "agriculture_population": 7,
+        "transport": 10,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_ethiopian_empire",
+      "name": "埃塞俄比亚帝国",
+      "tier": 4,
+      "total": 1,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 0,
+        "transport": 0,
+        "military": 1
+      }
+    },
+    {
+      "id": "organization:gov_german_empire",
+      "name": "德意志帝国",
+      "tier": 1,
+      "total": 38,
+      "categories": {
+        "industry": 10,
+        "agriculture_population": 11,
+        "transport": 11,
+        "military": 6
+      }
+    },
+    {
+      "id": "organization:gov_grand_duchy_of_luxembourg",
+      "name": "卢森堡大公国",
+      "tier": 2,
+      "total": 19,
+      "categories": {
+        "industry": 4,
+        "agriculture_population": 5,
+        "transport": 7,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_guatemala_1900",
+      "name": "危地马拉共和国",
+      "tier": 4,
+      "total": 6,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 2,
+        "transport": 3,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_haiti_1900",
+      "name": "海地共和国",
+      "tier": 4,
+      "total": 3,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 0,
+        "transport": 3,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_honduras_1900",
+      "name": "洪都拉斯共和国",
+      "tier": 4,
+      "total": 3,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 0,
+        "transport": 3,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_belgium",
+      "name": "比利时王国",
+      "tier": 2,
+      "total": 26,
+      "categories": {
+        "industry": 6,
+        "agriculture_population": 8,
+        "transport": 9,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_bhutan",
+      "name": "不丹王国",
+      "tier": 4,
+      "total": 0,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 0,
+        "transport": 0,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_denmark",
+      "name": "丹麦王国",
+      "tier": 2,
+      "total": 26,
+      "categories": {
+        "industry": 3,
+        "agriculture_population": 11,
+        "transport": 9,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_greece",
+      "name": "希腊王国",
+      "tier": 3,
+      "total": 11,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 3,
+        "transport": 5,
+        "military": 2
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_italy",
+      "name": "意大利王国",
+      "tier": 2,
+      "total": 24,
+      "categories": {
+        "industry": 6,
+        "agriculture_population": 6,
+        "transport": 9,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_nepal",
+      "name": "尼泊尔王国",
+      "tier": 4,
+      "total": 1,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 0,
+        "transport": 0,
+        "military": 1
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_netherlands",
+      "name": "尼德兰王国",
+      "tier": 2,
+      "total": 26,
+      "categories": {
+        "industry": 4,
+        "agriculture_population": 10,
+        "transport": 9,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_portugal",
+      "name": "葡萄牙王国",
+      "tier": 3,
+      "total": 14,
+      "categories": {
+        "industry": 3,
+        "agriculture_population": 4,
+        "transport": 5,
+        "military": 2
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_romania",
+      "name": "罗马尼亚王国",
+      "tier": 3,
+      "total": 15,
+      "categories": {
+        "industry": 5,
+        "agriculture_population": 3,
+        "transport": 4,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_serbia",
+      "name": "塞尔维亚王国",
+      "tier": 4,
+      "total": 7,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 2,
+        "transport": 2,
+        "military": 2
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_siam",
+      "name": "暹罗王国",
+      "tier": 3,
+      "total": 10,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 2,
+        "transport": 5,
+        "military": 2
+      }
+    },
+    {
+      "id": "organization:gov_kingdom_of_spain",
+      "name": "西班牙王国",
+      "tier": 3,
+      "total": 17,
+      "categories": {
+        "industry": 4,
+        "agriculture_population": 4,
+        "transport": 6,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_korean_empire",
+      "name": "大韩帝国",
+      "tier": 4,
+      "total": 5,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 0,
+        "transport": 3,
+        "military": 1
+      }
+    },
+    {
+      "id": "organization:gov_mexican_republic",
+      "name": "墨西哥合众国",
+      "tier": 3,
+      "total": 13,
+      "categories": {
+        "industry": 4,
+        "agriculture_population": 2,
+        "transport": 5,
+        "military": 2
+      }
+    },
+    {
+      "id": "organization:gov_moroccan_sultanate",
+      "name": "摩洛哥苏丹国",
+      "tier": 4,
+      "total": 2,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 1,
+        "transport": 1,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_nicaragua_1900",
+      "name": "尼加拉瓜共和国",
+      "tier": 4,
+      "total": 5,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 2,
+        "transport": 3,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_ottoman_empire",
+      "name": "奥斯曼帝国",
+      "tier": 3,
+      "total": 12,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 3,
+        "transport": 5,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_paraguay_1900",
+      "name": "巴拉圭共和国",
+      "tier": 4,
+      "total": 4,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 2,
+        "transport": 2,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_persia_qajar",
+      "name": "卡扎尔波斯",
+      "tier": 4,
+      "total": 4,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 1,
+        "transport": 3,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_peru_1900",
+      "name": "秘鲁共和国",
+      "tier": 4,
+      "total": 8,
+      "categories": {
+        "industry": 2,
+        "agriculture_population": 2,
+        "transport": 4,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_principality_of_bulgaria",
+      "name": "保加利亚公国",
+      "tier": 4,
+      "total": 7,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 2,
+        "transport": 2,
+        "military": 2
+      }
+    },
+    {
+      "id": "organization:gov_principality_of_montenegro",
+      "name": "黑山公国",
+      "tier": 4,
+      "total": 3,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 0,
+        "transport": 1,
+        "military": 2
+      }
+    },
+    {
+      "id": "organization:gov_qing_empire",
+      "name": "大清帝国",
+      "tier": 3,
+      "total": 8,
+      "categories": {
+        "industry": 3,
+        "agriculture_population": 0,
+        "transport": 3,
+        "military": 2
+      }
+    },
+    {
+      "id": "organization:gov_republic_of_colombia_1900",
+      "name": "哥伦比亚共和国",
+      "tier": 4,
+      "total": 7,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 2,
+        "transport": 4,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_republic_of_liberia",
+      "name": "利比里亚共和国",
+      "tier": 4,
+      "total": 1,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 0,
+        "transport": 1,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_russian_empire",
+      "name": "俄罗斯帝国",
+      "tier": 2,
+      "total": 23,
+      "categories": {
+        "industry": 6,
+        "agriculture_population": 6,
+        "transport": 8,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_sultanate_of_muscat_oman",
+      "name": "马斯喀特和阿曼苏丹国",
+      "tier": 4,
+      "total": 1,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 1,
+        "transport": 0,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_sultanate_of_zanzibar",
+      "name": "桑给巴尔苏丹国",
+      "tier": 4,
+      "total": 2,
+      "categories": {
+        "industry": 0,
+        "agriculture_population": 0,
+        "transport": 2,
+        "military": 0
+      }
+    },
+    {
+      "id": "organization:gov_sweden_norway_union",
+      "name": "瑞典—挪威联合王国",
+      "tier": 2,
+      "total": 28,
+      "categories": {
+        "industry": 6,
+        "agriculture_population": 11,
+        "transport": 8,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_swiss_confederation",
+      "name": "瑞士联邦",
+      "tier": 2,
+      "total": 27,
+      "categories": {
+        "industry": 7,
+        "agriculture_population": 8,
+        "transport": 9,
+        "military": 3
+      }
+    },
+    {
+      "id": "organization:gov_united_states_1900",
+      "name": "美利坚合众国",
+      "tier": 1,
+      "total": 41,
+      "categories": {
+        "industry": 11,
+        "agriculture_population": 12,
+        "transport": 12,
+        "military": 6
+      }
+    },
+    {
+      "id": "organization:gov_uruguay_1900",
+      "name": "乌拉圭东岸共和国",
+      "tier": 3,
+      "total": 13,
+      "categories": {
+        "industry": 2,
+        "agriculture_population": 4,
+        "transport": 6,
+        "military": 1
+      }
+    },
+    {
+      "id": "organization:gov_venezuela_1900",
+      "name": "委内瑞拉合众国",
+      "tier": 4,
+      "total": 7,
+      "categories": {
+        "industry": 1,
+        "agriculture_population": 2,
+        "transport": 4,
+        "military": 0
+      }
+    }
+  ],
+  "opening_bonus_basis_points": {
+    "organization:gov_argentina_1900": {
+      "census_efficiency": 170,
+      "crop_yield": 65,
+      "industrial_capacity": 45,
+      "military_medical_support": 160,
+      "production_efficiency": 40,
+      "transport_capacity": 730
+    },
+    "organization:gov_austria_hungary": {
+      "census_efficiency": 445,
+      "crop_yield": 165,
+      "industrial_capacity": 225,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 220,
+      "transport_capacity": 850
+    },
+    "organization:gov_bolivia_1900": {
+      "census_efficiency": 85,
+      "production_efficiency": 40,
+      "transport_capacity": 275
+    },
+    "organization:gov_brazil_1900": {
+      "census_efficiency": 170,
+      "crop_yield": 100,
+      "industrial_capacity": 45,
+      "military_medical_support": 160,
+      "production_efficiency": 100,
+      "transport_capacity": 515
+    },
+    "organization:gov_british_isles_1900": {
+      "census_efficiency": 265,
+      "crop_yield": 295,
+      "industrial_capacity": 460,
+      "military_communications": 215,
+      "military_medical_support": 240,
+      "military_observation": 155,
+      "production_efficiency": 220,
+      "transport_capacity": 985
+    },
+    "organization:gov_chile_1900": {
+      "census_efficiency": 85,
+      "industrial_capacity": 45,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 100,
+      "transport_capacity": 495
+    },
+    "organization:gov_congo_free_state": {
+      "transport_capacity": 275
+    },
+    "organization:gov_costa_rica_1900": {
+      "census_efficiency": 85,
+      "industrial_capacity": 45,
+      "transport_capacity": 410
+    },
+    "organization:gov_country_fra": {
+      "census_efficiency": 265,
+      "crop_yield": 295,
+      "industrial_capacity": 445,
+      "military_communications": 215,
+      "military_medical_support": 240,
+      "military_observation": 155,
+      "production_efficiency": 290,
+      "transport_capacity": 765
+    },
+    "organization:gov_dominican_republic_1900": {
+      "transport_capacity": 365
+    },
+    "organization:gov_ecuador_1900": {
+      "census_efficiency": 85,
+      "transport_capacity": 330
+    },
+    "organization:gov_el_salvador_1900": {
+      "census_efficiency": 85,
+      "industrial_capacity": 45,
+      "transport_capacity": 310
+    },
+    "organization:gov_emirate_of_afghanistan": {
+      "military_medical_support": 160,
+      "production_efficiency": 60
+    },
+    "organization:gov_empire_of_japan": {
+      "census_efficiency": 265,
+      "crop_yield": 165,
+      "industrial_capacity": 225,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 100,
+      "transport_capacity": 765
+    },
+    "organization:gov_ethiopian_empire": {
+      "military_medical_support": 160
+    },
+    "organization:gov_german_empire": {
+      "census_efficiency": 325,
+      "crop_yield": 295,
+      "industrial_capacity": 510,
+      "military_communications": 215,
+      "military_medical_support": 240,
+      "military_observation": 155,
+      "production_efficiency": 350,
+      "transport_capacity": 810
+    },
+    "organization:gov_grand_duchy_of_luxembourg": {
+      "census_efficiency": 265,
+      "industrial_capacity": 225,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 100,
+      "transport_capacity": 530
+    },
+    "organization:gov_guatemala_1900": {
+      "census_efficiency": 85,
+      "industrial_capacity": 45,
+      "transport_capacity": 310
+    },
+    "organization:gov_haiti_1900": {
+      "transport_capacity": 125
+    },
+    "organization:gov_honduras_1900": {
+      "transport_capacity": 330
+    },
+    "organization:gov_kingdom_of_belgium": {
+      "census_efficiency": 265,
+      "crop_yield": 230,
+      "industrial_capacity": 225,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 220,
+      "transport_capacity": 710
+    },
+    "organization:gov_kingdom_of_bhutan": {},
+    "organization:gov_kingdom_of_denmark": {
+      "census_efficiency": 265,
+      "crop_yield": 295,
+      "industrial_capacity": 45,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 210,
+      "transport_capacity": 705
+    },
+    "organization:gov_kingdom_of_greece": {
+      "census_efficiency": 135,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 40,
+      "transport_capacity": 415
+    },
+    "organization:gov_kingdom_of_italy": {
+      "census_efficiency": 265,
+      "crop_yield": 100,
+      "industrial_capacity": 225,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 220,
+      "transport_capacity": 705
+    },
+    "organization:gov_kingdom_of_nepal": {
+      "military_medical_support": 160
+    },
+    "organization:gov_kingdom_of_netherlands": {
+      "census_efficiency": 265,
+      "crop_yield": 230,
+      "industrial_capacity": 45,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 265,
+      "transport_capacity": 705
+    },
+    "organization:gov_kingdom_of_portugal": {
+      "census_efficiency": 220,
+      "industrial_capacity": 45,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 100,
+      "transport_capacity": 415
+    },
+    "organization:gov_kingdom_of_romania": {
+      "census_efficiency": 130,
+      "industrial_capacity": 100,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 155,
+      "transport_capacity": 410
+    },
+    "organization:gov_kingdom_of_serbia": {
+      "census_efficiency": 85,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "production_efficiency": 40,
+      "transport_capacity": 275
+    },
+    "organization:gov_kingdom_of_siam": {
+      "census_efficiency": 85,
+      "industrial_capacity": 45,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "transport_capacity": 460
+    },
+    "organization:gov_kingdom_of_spain": {
+      "census_efficiency": 180,
+      "industrial_capacity": 225,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 100,
+      "transport_capacity": 515
+    },
+    "organization:gov_korean_empire": {
+      "industrial_capacity": 45,
+      "military_medical_support": 160,
+      "transport_capacity": 375
+    },
+    "organization:gov_mexican_republic": {
+      "census_efficiency": 85,
+      "industrial_capacity": 225,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 100,
+      "transport_capacity": 440
+    },
+    "organization:gov_moroccan_sultanate": {
+      "crop_yield": 95,
+      "transport_capacity": 55
+    },
+    "organization:gov_nicaragua_1900": {
+      "census_efficiency": 85,
+      "transport_capacity": 310
+    },
+    "organization:gov_ottoman_empire": {
+      "census_efficiency": 135,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 60,
+      "transport_capacity": 415
+    },
+    "organization:gov_paraguay_1900": {
+      "census_efficiency": 85,
+      "transport_capacity": 275
+    },
+    "organization:gov_persia_qajar": {
+      "crop_yield": 95,
+      "transport_capacity": 330
+    },
+    "organization:gov_peru_1900": {
+      "census_efficiency": 85,
+      "industrial_capacity": 45,
+      "production_efficiency": 40,
+      "transport_capacity": 365
+    },
+    "organization:gov_principality_of_bulgaria": {
+      "census_efficiency": 85,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "production_efficiency": 40,
+      "transport_capacity": 275
+    },
+    "organization:gov_principality_of_montenegro": {
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "transport_capacity": 35
+    },
+    "organization:gov_qing_empire": {
+      "industrial_capacity": 225,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "production_efficiency": 60,
+      "transport_capacity": 330
+    },
+    "organization:gov_republic_of_colombia_1900": {
+      "census_efficiency": 85,
+      "industrial_capacity": 45,
+      "transport_capacity": 365
+    },
+    "organization:gov_republic_of_liberia": {
+      "transport_capacity": 55
+    },
+    "organization:gov_russian_empire": {
+      "census_efficiency": 350,
+      "crop_yield": 165,
+      "industrial_capacity": 280,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 155,
+      "transport_capacity": 650
+    },
+    "organization:gov_south_african_republic": {
+      "industrial_capacity": 45,
+      "military_medical_support": 160,
+      "transport_capacity": 355
+    },
+    "organization:gov_sultanate_of_muscat_oman": {
+      "crop_yield": 95
+    },
+    "organization:gov_sultanate_of_zanzibar": {
+      "transport_capacity": 90
+    },
+    "organization:gov_sweden_norway_union": {
+      "census_efficiency": 445,
+      "crop_yield": 230,
+      "industrial_capacity": 225,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 330,
+      "transport_capacity": 625
+    },
+    "organization:gov_swiss_confederation": {
+      "census_efficiency": 265,
+      "crop_yield": 165,
+      "industrial_capacity": 210,
+      "military_communications": 150,
+      "military_medical_support": 160,
+      "military_observation": 65,
+      "production_efficiency": 290,
+      "transport_capacity": 710
+    },
+    "organization:gov_united_states_1900": {
+      "census_efficiency": 460,
+      "crop_yield": 370,
+      "industrial_capacity": 515,
+      "military_communications": 215,
+      "military_medical_support": 240,
+      "military_observation": 155,
+      "production_efficiency": 325,
+      "transport_capacity": 890
+    },
+    "organization:gov_uruguay_1900": {
+      "census_efficiency": 170,
+      "crop_yield": 65,
+      "industrial_capacity": 45,
+      "military_medical_support": 160,
+      "production_efficiency": 40,
+      "transport_capacity": 495
+    },
+    "organization:gov_venezuela_1900": {
+      "census_efficiency": 85,
+      "industrial_capacity": 45,
+      "transport_capacity": 365
+    }
+  }
+}

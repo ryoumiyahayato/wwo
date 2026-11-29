@@ -1886,6 +1886,202 @@
         }
       ],
       "workers_per_batch": 650
+    },
+    {
+      "recipe_id": "oil_well",
+      "name_zh": "油田",
+      "inputs": [],
+      "outputs": [
+        {
+          "commodity_id": "crude_petroleum",
+          "units": 20
+        }
+      ],
+      "workers_per_batch": 680
+    },
+    {
+      "recipe_id": "margarine_works",
+      "name_zh": "人造奶油厂",
+      "inputs": [
+        {
+          "commodity_id": "vegetable_oil",
+          "units": 0.88
+        },
+        {
+          "commodity_id": "milk",
+          "units": 0.14
+        }
+      ],
+      "outputs": [
+        {
+          "commodity_id": "butter",
+          "units": 1
+        }
+      ],
+      "workers_per_batch": 220
+    },
+    {
+      "recipe_id": "match_and_candle_works",
+      "name_zh": "灯烛火柴作坊",
+      "inputs": [
+        {
+          "commodity_id": "vegetable_oil",
+          "units": 0.7
+        },
+        {
+          "commodity_id": "timber",
+          "units": 0.35
+        }
+      ],
+      "outputs": [
+        {
+          "commodity_id": "candles_matches",
+          "units": 1
+        }
+      ],
+      "workers_per_batch": 70
+    },
+    {
+      "recipe_id": "silk_weaving",
+      "name_zh": "丝织作坊",
+      "inputs": [
+        {
+          "commodity_id": "raw_silk",
+          "units": 0.15
+        }
+      ],
+      "outputs": [
+        {
+          "commodity_id": "silk_goods",
+          "units": 1
+        }
+      ],
+      "workers_per_batch": 150
+    },
+    {
+      "recipe_id": "perfumery",
+      "name_zh": "香料作坊",
+      "inputs": [
+        {
+          "commodity_id": "vegetable_oil",
+          "units": 0.06
+        },
+        {
+          "commodity_id": "industrial_chemicals",
+          "units": 0.04
+        },
+        {
+          "commodity_id": "glass",
+          "units": 0.04
+        }
+      ],
+      "outputs": [
+        {
+          "commodity_id": "perfume_cosmetics",
+          "units": 1
+        }
+      ],
+      "workers_per_batch": 155
+    },
+    {
+      "recipe_id": "watchmakers",
+      "name_zh": "钟表作坊",
+      "inputs": [
+        {
+          "commodity_id": "copper",
+          "units": 0.025
+        },
+        {
+          "commodity_id": "steel",
+          "units": 0.02
+        },
+        {
+          "commodity_id": "glass",
+          "units": 0.008
+        }
+      ],
+      "outputs": [
+        {
+          "commodity_id": "jewelry_watches",
+          "units": 1
+        }
+      ],
+      "workers_per_batch": 220
+    },
+    {
+      "recipe_id": "fine_glassworks",
+      "name_zh": "精细玻璃工场",
+      "inputs": [
+        {
+          "commodity_id": "glass",
+          "units": 0.28
+        },
+        {
+          "commodity_id": "coal",
+          "units": 0.12
+        }
+      ],
+      "outputs": [
+        {
+          "commodity_id": "porcelain_fine_glass",
+          "units": 1
+        }
+      ],
+      "workers_per_batch": 115
+    },
+    {
+      "recipe_id": "distillery",
+      "name_zh": "蒸馏酒工场",
+      "inputs": [
+        {
+          "commodity_id": "maize",
+          "units": 2.2
+        },
+        {
+          "commodity_id": "sugar",
+          "units": 0.2
+        },
+        {
+          "commodity_id": "coal",
+          "units": 0.12
+        }
+      ],
+      "outputs": [
+        {
+          "commodity_id": "fine_wine_spirits",
+          "units": 1
+        }
+      ],
+      "workers_per_batch": 135
+    },
+    {
+      "recipe_id": "cigar_rolling",
+      "name_zh": "卷烟作坊",
+      "inputs": [
+        {
+          "commodity_id": "tobacco",
+          "units": 4.7
+        }
+      ],
+      "outputs": [
+        {
+          "commodity_id": "cigars",
+          "units": 1
+        }
+      ],
+      "workers_per_batch": 90
+    },
+    {
+      "recipe_id": "cotton_plantation",
+      "name_zh": "棉花种植园",
+      "inputs": [],
+      "outputs": [
+        {
+          "commodity_id": "raw_cotton",
+          "units": 1
+        }
+      ],
+      "workers_per_batch": 55
     }
   ],
   "production_sites": [

@@ -21,6 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 HISTORICAL = "data/world_map/historical/"
 OFFICES = "rust/strategic-host/src/formal_organization_registration/historical_offices.rs"
 TERRITORY = "rust/strategic-host/src/formal_organization_registration/territory.rs"
+# These six sites arrived independently on main in PR #363. They remain subject
+# to ID, schema and population checks; the Wave 1-A charts cover their original 66.
+UPSTREAM_SITES = frozenset({"zollverein_colliery", "bradford_oil_producers",
+    "daye_iron_mine", "dalrymple_farm", "finch_pruyn_forest", "magnolia_plantation"})
 WORKFORCE = "rust/strategic-host/src/formal_population/workforce.rs"
 
 
@@ -138,8 +142,8 @@ def validate_ids(roster, enterprises, registry):
         sites.add(row["key"])
         recipe = registry["recipes"].get(row["recipe"])
         inputs = {x["commodity_id"] for x in recipe["inputs"]} if recipe else set()
-        if recipe and (not recipe["inputs"] or not recipe["outputs"]):
-            errors.append(where + ": industrial loader rejects empty input/output recipe")
+        if recipe and not recipe["outputs"]:
+            errors.append(where + ": industrial loader rejects empty output recipe")
         if recipe and not 1 <= recipe["workers_per_batch"] <= 1_000_000:
             errors.append(where + ": invalid recipe workforce")
         if recipe and inputs & {x["commodity_id"] for x in recipe["outputs"]}:
@@ -168,7 +172,7 @@ def validate_metadata(roster, enterprises, registry, metadata):
         errors.append("Missing person-level HTTPS source")
     if set(metadata["polities"]) != {g["polity"] for g in roster["governments"]}:
         errors.append("Polity chart metadata coverage mismatch")
-    if set(metadata["sites"]) != {s["key"] for s in enterprises["sites"]}:
+    if set(metadata["sites"]) != {s["key"] for s in enterprises["sites"]} - UPSTREAM_SITES:
         errors.append("Enterprise chart metadata coverage mismatch")
     recipes_by_sector = {
         "矿冶": {"blast_furnace", "steelworks", "copper_smelter", "oil_refinery", "coke_works"},
@@ -259,6 +263,8 @@ def audit(root=ROOT):
             "non_sovereign_roster_polities": sorted(figures.keys() - sovereign),
             "missing_sovereign_polities": missing, "figures_by_polity": dict(sorted(figures.items())),
             "enterprises": len(enterprises["sites"]),
+            "wave1_a_chart_enterprises": len(metadata["sites"]) if metadata else 0,
+            "upstream_enterprises": sorted({s["key"] for s in enterprises["sites"]} & UPSTREAM_SITES),
             "enterprises_by_continent": dict(Counter(x["continent"] for x in metadata["sites"].values())) if metadata else {},
             "enterprises_by_sector": dict(Counter(x["sector"] for x in metadata["sites"].values())) if metadata else {}},
         "numeric_targets_met": len(sovereign) == 53 and not missing and set(figures) == sovereign | {"south_african_republic"} and 150 <= total <= 200 and 50 <= len(enterprises["sites"]) <= 80,

@@ -1,5 +1,5 @@
 {
-  "basis": "1900年1月1日情景。available_from 为可开始采用的游戏年份，1900 包含此前已出现的技术。开局列表选取已有实践，未收录的能力可在局中研究。前置关系、国家议程、研发天数和可相加的基点均为游戏设定。100 基点等于 1%。",
+  "basis": "1900年1月1日情景。available_from 为可开始采用的游戏年份，1900 包含此前已出现的技术。开局列表选取已有实践，未收录的能力可在局中研究。前置关系、国家议程、研发天数和可相加的基点均为游戏设定。100 基点等于 1%。 第1-E波：完整覆盖政治登记中开局日53个independent_state，另保留原有南非共和国belligerent_state。分层是历史能力的游戏抽象，并非人均工业化指数；采用可包含进口设备或特定城市实践，不代表全国普及。财政行政统一使用agriculture_population及census_efficiency，不增加引擎字段。1900年内稍晚的首次应用不计入1月1日开局；传统知识未被目录收录不等于不存在。分层依据和逐国取舍见tools/world_data/wave1_e_opening_profiles.json。",
   "technologies": {
     "ironworks": {
       "name": "近代高炉炼铁", "category": "industry", "available_from": 1900, "research_days": 120,
@@ -9,7 +9,7 @@
     },
     "turbine_generation": {
       "name": "汽轮发电机组", "category": "industry", "available_from": 1900, "research_days": 150,
-      "prerequisites": [], "modifiers": {"industrial_capacity":120},
+      "prerequisites": ["electric_generators","machine_tools"], "modifiers": {"industrial_capacity":120},
       "history": "帕森斯1884年汽轮发电机现藏于英国科学博物馆。",
       "source": "https://collection.sciencemuseumgroup.org.uk/objects/co51109/parsons-steam-turbine-generator-1884"
     },
@@ -21,7 +21,7 @@
     },
     "abrasive_wheels": {
       "name": "碳化硅磨料加工", "category": "industry", "available_from": 1900, "research_days": 105,
-      "prerequisites": [], "modifiers": {"production_efficiency":65},
+      "prerequisites": ["electric_generators"], "modifiers": {"production_efficiency":65},
       "history": "艾奇逊在19世纪末制得碳化硅，用作砂轮和砂纸的磨料。",
       "source": "https://www.sciencehistory.org/education/scientific-biographies/edward-goodrich-acheson/"
     },
@@ -33,7 +33,7 @@
     },
     "electrolytic_aluminium": {
       "name": "电解炼铝", "category": "industry", "available_from": 1900, "research_days": 180,
-      "prerequisites": [], "modifiers": {"industrial_capacity":105},
+      "prerequisites": ["electric_generators"], "modifiers": {"industrial_capacity":105},
       "history": "霍尔于1886年用电解法制得铝，随后将工艺用于工业生产。",
       "source": "https://www.acs.org/content/dam/acsorg/education/whatischemistry/landmarks/aluminumprocess/hall-process-aluminum-by-electrochemistry-commemorative-booklet.pdf"
     },
@@ -45,19 +45,19 @@
     },
     "process_air_control": {
       "name": "车间空气调湿", "category": "industry", "available_from": 1902, "research_days": 90,
-      "prerequisites": [], "modifiers": {"production_efficiency":70},
+      "prerequisites": ["machine_tools"], "modifiers": {"production_efficiency":70},
       "history": "1902年纽约印刷厂采用开利的湿度控制系统。",
       "source": "https://www.carrier.com/us/en/residential/hvac-resources/air-conditioners/who-invented-air-conditioning/"
     },
     "thermionic_diode": {
       "name": "热电子整流管", "category": "industry", "available_from": 1904, "research_days": 120,
-      "prerequisites": [], "modifiers": {"industrial_capacity":45},
+      "prerequisites": ["electric_generators"], "modifiers": {"industrial_capacity":45},
       "history": "英国科学博物馆保存有弗莱明在1904年使用的二极电子管。",
       "source": "https://collection.sciencemuseumgroup.org.uk/objects/co8362001"
     },
     "froth_flotation": {
       "name": "泡沫浮选选矿", "category": "industry", "available_from": 1905, "research_days": 150,
-      "prerequisites": [], "modifiers": {"production_efficiency":90},
+      "prerequisites": ["chemical_processing"], "modifiers": {"production_efficiency":90},
       "history": "20世纪初，澳大利亚布罗肯希尔矿区将泡沫浮选用于工业选矿。",
       "source": "https://www.csiro.au/en/news/all/articles/2024/april/plumbian-orthoclase"
     },
@@ -69,7 +69,7 @@
     },
     "phenolic_moulding": {
       "name": "酚醛树脂模塑", "category": "industry", "available_from": 1907, "research_days": 150,
-      "prerequisites": [], "modifiers": {"industrial_capacity":90},
+      "prerequisites": ["chemical_processing"], "modifiers": {"industrial_capacity":90},
       "history": "贝克兰在1907年制得酚醛树脂。",
       "source": "https://www.sciencehistory.org/education/scientific-biographies/leo-hendrik-baekeland/"
     },
@@ -87,7 +87,7 @@
     },
     "moving_assembly": {
       "name": "移动装配线", "category": "industry", "available_from": 1913, "research_days": 180,
-      "prerequisites": [], "modifiers": {"production_efficiency":220},
+      "prerequisites": ["machine_tools"], "modifiers": {"production_efficiency":220},
       "history": "福特在1913年将移动装配用于飞轮磁电机。",
       "source": "https://www.thehenryford.org/collections/explore/artifact/355174"
     },
@@ -99,19 +99,19 @@
     },
     "refinery_cracking": {
       "name": "炼油厂热裂化", "category": "industry", "available_from": 1913, "research_days": 200,
-      "prerequisites": [], "modifiers": {"industrial_capacity":100},
+      "prerequisites": ["petroleum_distillation"], "modifiers": {"industrial_capacity":100},
       "history": "伯顿的热裂化工艺于1913年用于提高原油的汽油产出。",
       "source": "https://www.acs.org/education/whatischemistry/landmarks/houdry.html"
     },
     "telephone_repeaters": {
       "name": "长途电话电子管中继", "category": "industry", "available_from": 1914, "research_days": 145,
-      "prerequisites": ["thermionic_diode"], "modifiers": {"production_efficiency":55},
+      "prerequisites": ["thermionic_triode","civil_telephone"], "modifiers": {"production_efficiency":55},
       "history": "美国电话电报公司于1914年用三极电子管放大信号，使跨大陆电话线路得以建成。",
       "source": "https://www.att.com/Common/files/pdf/Heritage11-17.pdf"
     },
     "crystal_analysis": {
       "name": "X射线晶体结构分析", "category": "industry", "available_from": 1915, "research_days": 180,
-      "prerequisites": [], "modifiers": {"production_efficiency":50},
+      "prerequisites": ["chemical_processing"], "modifiers": {"production_efficiency":50},
       "history": "布拉格父子的晶体结构分析工作获1915年诺贝尔物理学奖。",
       "source": "https://www.nobelprize.org/uploads/2018/06/wl-bragg-lecture.pdf"
     },
@@ -207,13 +207,13 @@
     },
     "municipal_disinfection": {
       "name": "城市供水常规消毒", "category": "agriculture_population", "available_from": 1908, "research_days": 120,
-      "prerequisites": [], "modifiers": {"population_health":130},
+      "prerequisites": ["chemical_processing"], "modifiers": {"population_health":130},
       "history": "1908年泽西城开始常规消毒公共供水。",
       "source": "https://archive.cdc.gov/www_cdc_gov/healthywater/drinking/history.html"
     },
     "synthetic_nitrogen": {
       "name": "合成氨氮肥工业", "category": "agriculture_population", "available_from": 1913, "research_days": 240,
-      "prerequisites": ["field_trials"], "modifiers": {"crop_yield":240,"industrial_capacity":50},
+      "prerequisites": ["field_trials","high_pressure_catalysis"], "modifiers": {"crop_yield":240,"industrial_capacity":50},
       "history": "1913年奥堡合成氨厂投产。",
       "source": "https://www.basf.com/global/en/who-we-are/history/chronology/1902-1924/1913"
     },
@@ -237,7 +237,7 @@
     },
     "farm_tractors": {
       "name": "批量制造农用拖拉机", "category": "agriculture_population", "available_from": 1917, "research_days": 160,
-      "prerequisites": ["moving_assembly"], "modifiers": {"crop_yield":110},
+      "prerequisites": ["moving_assembly","internal_combustion","mechanical_reaping"], "modifiers": {"crop_yield":110},
       "history": "福特森拖拉机于1917年在美国投产。",
       "source": "https://www.si.edu/object/fordson-tractor%3Anmah_857083"
     },
@@ -273,13 +273,13 @@
     },
     "electric_tramway": {
       "name": "城市有轨电车", "category": "transport", "available_from": 1900, "research_days": 120,
-      "prerequisites": [], "modifiers": {"transport_capacity":100},
+      "prerequisites": ["electric_generators"], "modifiers": {"transport_capacity":100},
       "history": "京都电气铁道于1895年开始营业。",
       "source": "https://dl.ndl.go.jp/view/prepareDownload?contentNo=1&itemId=info%3Andljp%2Fpid%2F10403497"
     },
     "electric_metro": {
       "name": "电力地下铁路", "category": "transport", "available_from": 1900, "research_days": 240,
-      "prerequisites": ["steam_railway"], "modifiers": {"transport_capacity":140},
+      "prerequisites": ["steam_railway","electric_generators"], "modifiers": {"transport_capacity":140},
       "history": "巴黎地铁首线于1900年开通。伦敦开局已有电力地下铁路。",
       "source": "https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/78/76/2020717876/2020717876.pdf"
     },
@@ -315,25 +315,25 @@
     },
     "powered_flight": {
       "name": "可控动力飞行", "category": "transport", "available_from": 1903, "research_days": 180,
-      "prerequisites": [], "modifiers": {"transport_capacity":15},
+      "prerequisites": ["internal_combustion"], "modifiers": {"transport_capacity":15},
       "history": "莱特兄弟1903年完成有动力、可控的载人飞行。",
       "source": "https://www.si.edu/object/1903-wright-flyer%3Anasm_A19610048000"
     },
     "maritime_radio": {
       "name": "船岸无线电互通", "category": "transport", "available_from": 1906, "research_days": 125,
-      "prerequisites": [], "modifiers": {"transport_capacity":75},
+      "prerequisites": ["civil_telegraph"], "modifiers": {"transport_capacity":75},
       "history": "1906年柏林国际无线电报会议规定编制海岸台和船台名录，统一海上遇险信号。",
       "source": "https://www.itu.int/hub/2022/06/seafarer-day-itu-maritime-publications/"
     },
     "ac_mainline": {
       "name": "交流干线铁路电气化", "category": "transport", "available_from": 1907, "research_days": 210,
-      "prerequisites": ["steam_railway","electric_tramway"], "modifiers": {"transport_capacity":190},
+      "prerequisites": ["steam_railway","electric_tramway","ac_distribution"], "modifiers": {"transport_capacity":190},
       "history": "纽约至纽罗谢尔的交流电力列车于1907年投入定班服务。",
       "source": "https://www.asme.org/about-asme/engineering-history/landmarks/76-ac-electrification-new-york-new-haven-hartford"
     },
     "road_inventory": {
       "name": "公路里程与路面调查", "category": "transport", "available_from": 1907, "research_days": 100,
-      "prerequisites": [], "modifiers": {"transport_capacity":55},
+      "prerequisites": ["triangulation_mapping"], "modifiers": {"transport_capacity":55},
       "history": "美国公路部门于1907年公布全国道路调查，记录1904年的路网状况。",
       "source": "https://www.fhwa.dot.gov/candc/candc2016.pdf"
     },
@@ -345,7 +345,7 @@
     },
     "ocean_diesel": {
       "name": "远洋柴油机货轮", "category": "transport", "available_from": 1912, "research_days": 210,
-      "prerequisites": [], "modifiers": {"transport_capacity":155},
+      "prerequisites": ["compression_ignition"], "modifiers": {"transport_capacity":155},
       "history": "远洋柴油机船西兰迪亚号于1912年首航。",
       "source": "https://dieselhouse.dk/en/videnom/"
     },
@@ -369,7 +369,7 @@
     },
     "civil_air_navigation": {
       "name": "国际民航技术标准", "category": "transport", "available_from": 1919, "research_days": 110,
-      "prerequisites": ["powered_flight"], "modifiers": {"transport_capacity":45},
+      "prerequisites": ["powered_flight","triangulation_mapping"], "modifiers": {"transport_capacity":45},
       "history": "1919年巴黎《空中航行公约》为国际民航制定初步技术标准。",
       "source": "https://www.icao.int/milestones-international-civil-aviation"
     },
@@ -399,7 +399,7 @@
     },
     "field_telegraph": {
       "name": "军用有线电报", "category": "military", "available_from": 1900, "research_days": 60,
-      "prerequisites": [], "modifiers": {"military_communications":150},
+      "prerequisites": ["civil_telegraph"], "modifiers": {"military_communications":150},
       "history": "19世纪军队已用有线电报联系野外部队与指挥机构。",
       "source": "https://www.ikn.army.mil/apps/MIPBW/MIPB_Issues/MIPB%20Jul_Sep12%20smallest.pdf"
     },
@@ -429,7 +429,7 @@
     },
     "field_telephone": {
       "name": "军用有线电话", "category": "military", "available_from": 1900, "research_days": 80,
-      "prerequisites": ["field_telegraph"], "modifiers": {"military_communications":65},
+      "prerequisites": ["field_telegraph","civil_telephone"], "modifiers": {"military_communications":65},
       "history": "美西战争期间，美国陆军通信兵已使用有线电话联系部队。",
       "source": "https://www.army.mil/article/286427/transforming_during_transition_the_signal_corps_in_the_spanish_american_war"
     },
@@ -453,13 +453,13 @@
     },
     "motor_ambulance": {
       "name": "汽车救护车队", "category": "military", "available_from": 1914, "research_days": 90,
-      "prerequisites": ["field_hospital"], "modifiers": {"military_medical_support":110},
+      "prerequisites": ["field_hospital","internal_combustion"], "modifiers": {"military_medical_support":110},
       "history": "英国红十字会在1914年组织汽车救护运输。",
       "source": "https://vad.redcross.org.uk/medical-care-during-ww1/british-red-cross-transport-during-the-first-world-war"
     },
     "mobile_radiology": {
       "name": "流动放射诊断车", "category": "military", "available_from": 1914, "research_days": 120,
-      "prerequisites": ["field_hospital"], "modifiers": {"military_medical_support":80},
+      "prerequisites": ["field_hospital","electric_generators"], "modifiers": {"military_medical_support":80},
       "history": "居里夫人于1914年组织流动X射线诊断。",
       "source": "https://www.mariecurie.org.uk/about-us/our-history/marie-curie-the-scientist"
     },
@@ -525,123 +525,353 @@
     },
     "naval_echo_survey": {
       "name": "海军水道回声测深", "category": "military", "available_from": 1925, "research_days": 165,
-      "prerequisites": ["marine_gyrocompass"], "modifiers": {"military_observation":80},
+      "prerequisites": ["marine_gyrocompass","thermionic_triode"], "modifiers": {"military_observation":80},
       "history": "德国流星号在1925年开始的大西洋考察中使用回声测深仪，系统测绘南大西洋海底地形。",
       "source": "https://oceanexplorer.noaa.gov/history/timeline-the-age-or-electronics-1-1923-1945/"
+    },
+    "machine_tools": {
+      "name": "机床与互换零件", "category": "industry", "available_from": 1900, "research_days": 100,
+      "prerequisites": [], "modifiers": {"production_efficiency":60},
+      "history": "19世纪金属切削机床改进了重复加工精度；此节点表示机床与维修能力的采用，不要求本国先有完整钢铁产业。",
+      "source": "https://collection.sciencemuseumgroup.org.uk/objects/co46284/henry-maudslays-original-screw-cutting-lathe-c-1800"
+    },
+    "electric_generators": {
+      "name": "发电机与城市供电", "category": "industry", "available_from": 1900, "research_days": 110,
+      "prerequisites": [], "modifiers": {"industrial_capacity":45},
+      "history": "西门子1866年的自励发电机推动实用供电。采用可以依靠进口机组；解锁不等于全国电气化。",
+      "source": "https://www.siemens.com/en-us/company/history-heritage/history-timeline/"
+    },
+    "ac_distribution": {
+      "name": "交流输配电", "category": "industry", "available_from": 1900, "research_days": 140,
+      "prerequisites": ["electric_generators"], "modifiers": {"industrial_capacity":60},
+      "history": "1891年劳芬至法兰克福三相输电展示了远距离电力输送；本节点表示输配电系统的采用。",
+      "source": "https://aeg-ie.com/en/company/translate-to-english-geschichte/translate-to-english-1891-aeg-bringt-strom-von-lauffen-bis-frankfurt-am/"
+    },
+    "chemical_processing": {
+      "name": "基础化工与染料工艺", "category": "industry", "available_from": 1900, "research_days": 140,
+      "prerequisites": [], "modifiers": {"production_efficiency":55},
+      "history": "19世纪煤焦油染料和酸碱原料工业形成关联生产体系，巴斯夫1865年创立是代表案例。",
+      "source": "https://www.basf.com/global/en/who-we-are/history/chronology/1865-1901/1865"
+    },
+    "petroleum_distillation": {
+      "name": "石油分馏炼制", "category": "industry", "available_from": 1900, "research_days": 130,
+      "prerequisites": ["chemical_processing"], "modifiers": {"industrial_capacity":55},
+      "history": "19世纪中叶已有商业石油蒸馏设备，先分馏后裂化的技术关系用于本树的炼油链。",
+      "source": "https://www.acs.org/education/whatischemistry/landmarks/pennsylvaniaoilindustry.html"
+    },
+    "internal_combustion": {
+      "name": "四冲程内燃机", "category": "industry", "available_from": 1900, "research_days": 140,
+      "prerequisites": ["machine_tools"], "modifiers": {"production_efficiency":65},
+      "history": "奥托1876年四冲程发动机为后续活塞内燃机提供了基础。节点涵盖采用和维护，可使用进口燃料，不强制本地炼油。",
+      "source": "https://collection.sciencemuseumgroup.org.uk/objects/co8405692/replica-otto-four-stroke-engine"
+    },
+    "compression_ignition": {
+      "name": "实用压燃柴油机", "category": "industry", "available_from": 1900, "research_days": 160,
+      "prerequisites": ["internal_combustion"], "modifiers": {"production_efficiency":60},
+      "history": "1897年柴油机实现实用运行；作为船用柴油机的基础，但不把固定式柴油机等同于远洋船舶系统。",
+      "source": "https://www.deutsches-museum.de/museum/pressemappe/museumsinsel/ausstellungen/energie-motoren"
+    },
+    "thermionic_triode": {
+      "name": "三极管信号放大", "category": "industry", "available_from": 1906, "research_days": 140,
+      "prerequisites": ["thermionic_diode"], "modifiers": {"production_efficiency":45},
+      "history": "德福雷斯特1906年引入栅极，三极管成为后来电话中继和无线电放大的基础。",
+      "source": "https://collection.sciencemuseumgroup.org.uk/objects/co30819/de-forest-audion-1906-1915"
+    },
+    "high_pressure_catalysis": {
+      "name": "工业高压催化设备", "category": "industry", "available_from": 1913, "research_days": 180,
+      "prerequisites": ["chemical_processing","machine_tools"], "modifiers": {"production_efficiency":55},
+      "history": "博施团队将实验室合成氨放大为1913年工业生产，高压设备与催化剂工程是关键条件。肥料应用另需农业试验。",
+      "source": "https://www.basf.com/global/en/who-we-are/history/chronology/1902-1924/1913"
+    },
+    "mechanical_reaping": {
+      "name": "畜力收割与脱粒机械", "category": "agriculture_population", "available_from": 1900, "research_days": 100,
+      "prerequisites": [], "modifiers": {"crop_yield":65},
+      "history": "麦考密克1831年收割机代表19世纪农业机械化。采用进口或本地机器不强制解锁本国高炉；不等于内燃机拖拉机。",
+      "source": "https://americanhistory.si.edu/collections/object/nmah_861231"
+    },
+    "superphosphate": {
+      "name": "过磷酸钙施肥", "category": "agriculture_population", "available_from": 1900, "research_days": 110,
+      "prerequisites": ["field_trials"], "modifiers": {"crop_yield":65},
+      "history": "劳斯1842年取得过磷酸钙专利。此节点是田间施用技术，肥料可进口，因此不强制解锁国内化工制造。",
+      "source": "https://www.nature.com/articles/007199a0"
+    },
+    "cadastral_survey": {
+      "name": "近代地籍测绘", "category": "agriculture_population", "available_from": 1900, "research_days": 120,
+      "prerequisites": ["triangulation_mapping"], "modifiers": {"census_efficiency":45},
+      "history": "法国1807年地籍制度是近代地块测绘用于财税管理的代表。节点不是土地私有制或一般传统田赋的同义词。",
+      "source": "https://www.data.gouv.fr/datasets/cadastre-napoleonien"
+    },
+    "professional_civil_service": {
+      "name": "专业文官与行政文书", "category": "agriculture_population", "available_from": 1900, "research_days": 120,
+      "prerequisites": [], "modifiers": {"census_efficiency":40},
+      "history": "19世纪专业文官、考试任用与常设行政文书制度扩展；美国1883年彭德尔顿法提供一例。不同国家制度并不相同。",
+      "source": "https://www.archives.gov/milestone-documents/pendleton-act"
+    },
+    "budget_audit": {
+      "name": "年度决算与财政审计", "category": "agriculture_population", "available_from": 1900, "research_days": 130,
+      "prerequisites": ["professional_civil_service"], "modifiers": {"census_efficiency":50},
+      "history": "英国1866年改革要求部门编制年度拨款账目并强化公共审计；游戏仅映射到现有统计效率，不创设税率或财政收入加成。",
+      "source": "https://www.nao.org.uk/about-us/our-history/"
+    },
+    "tax_assessment": {
+      "name": "近代税籍与征收记录", "category": "agriculture_population", "available_from": 1900, "research_days": 120,
+      "prerequisites": ["professional_civil_service"], "modifiers": {"census_efficiency":45},
+      "history": "美国1862年建立常设国内税征收机构和分区记录体系。此处抽象税籍管理，不等同于1900年已有联邦所得税。",
+      "source": "https://www.archives.gov/chicago/finding-aids/irs"
+    },
+    "executive_budget": {
+      "name": "统一行政预算编制", "category": "agriculture_population", "available_from": 1921, "research_days": 160,
+      "prerequisites": ["budget_audit","tax_assessment","census_tabulation"], "modifiers": {"census_efficiency":65},
+      "history": "美国1921年预算与会计法要求统一年度预算并设预算机构。1921为本节点的游戏采用窗口，并非所有国家预算制度的发明年份。",
+      "source": "https://www.cbo.gov/about/history"
+    },
+    "civil_telegraph": {
+      "name": "有线电报网络", "category": "transport", "available_from": 1900, "research_days": 90,
+      "prerequisites": [], "modifiers": {"transport_capacity":35},
+      "history": "19世纪电报沿铁路和跨地区干线扩展，为调度、行政与军用电报提供人员和线路基础。",
+      "source": "https://www.nps.gov/articles/000/the-transcontinental-telegraph.htm"
+    },
+    "rail_block_signalling": {
+      "name": "铁路闭塞与联锁", "category": "transport", "available_from": 1900, "research_days": 120,
+      "prerequisites": ["steam_railway","civil_telegraph"], "modifiers": {"transport_capacity":60},
+      "history": "19世纪铁路采用电报闭塞设备；英国铁路博物馆保存了1854年的克拉克闭塞电报仪。",
+      "source": "https://collection.sciencemuseumgroup.org.uk/objects/co27011/clarks-block-signalling-telegraph-instrument-1854-block-instrument"
+    },
+    "rail_dispatch": {
+      "name": "铁路时刻表与电报调度", "category": "transport", "available_from": 1900, "research_days": 110,
+      "prerequisites": ["rail_standard_time","civil_telegraph"], "modifiers": {"transport_capacity":55},
+      "history": "19世纪铁路时刻和电报网络使跨站行车协调成为可能。它与闭塞安全设备并列，不以现代集中调度冒充早期电报调度。",
+      "source": "https://www.nps.gov/articles/000/the-transcontinental-telegraph.htm"
+    },
+    "civil_telephone": {
+      "name": "人工交换电话网", "category": "transport", "available_from": 1900, "research_days": 100,
+      "prerequisites": ["civil_telegraph"], "modifiers": {"transport_capacity":35},
+      "history": "19世纪末人工交换电话网已在欧美及部分亚洲城市使用；本树将共同的有线通信基础设置为采用前置。",
+      "source": "https://www.ericsson.com/en/about-us/history/shaping-history"
+    },
+    "automatic_exchange": {
+      "name": "步进式自动电话交换", "category": "transport", "available_from": 1900, "research_days": 120,
+      "prerequisites": ["civil_telephone"], "modifiers": {"transport_capacity":45},
+      "history": "1892年美国拉波特投入斯特罗杰自动交换系统；早期局部采用与全国自动化分开处理。",
+      "source": "https://www.hnf.de/en/permanent-exhibition/exhibition-areas/the-mechanization-of-information-technology/automatic-telephone-exchange-electromechanical-switching-replaces-the-operator.html"
     }
   },
   "opening": {
+    "organization:gov_argentina_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","coastal_lights","electric_generators","electric_tramway","field_hospital","mechanical_reaping","metric_standards","professional_civil_service","rail_air_brakes","rail_standard_time","railway_post","refrigerated_shipping","steam_railway","tax_assessment","vital_registers"],
+      "agenda": ["field_trials","mendelian_breeding","ac_distribution","ac_mainline","farm_extension","meat_inspection","seed_testing","grain_grading","early_wheat","rail_dispatch","budget_audit","machine_tools","internal_combustion"]
+    },
+    "organization:gov_austria_hungary": {
+      "unlocked": ["budget_audit","cadastral_survey","census_tabulation","chemical_processing","civil_telegraph","civil_telephone","electric_generators","electric_metro","electric_tramway","field_hospital","field_telegraph","field_trials","internal_combustion","ironworks","machine_tools","metric_standards","professional_civil_service","rail_air_brakes","rail_block_signalling","rail_dispatch","rail_standard_time","railway_post","steam_railway","superphosphate","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["abrasive_wheels","gauge_blocks","self_aligning_bearings","ac_distribution","ac_mainline","ambulance_trains","compression_ignition","executive_budget"]
+    },
+    "organization:gov_bolivia_1900": {
+      "unlocked": ["civil_telegraph","metric_standards","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_hospital","field_trials"]
+    },
+    "organization:gov_brazil_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","coastal_lights","electric_generators","electric_tramway","field_hospital","field_trials","machine_tools","metric_standards","professional_civil_service","railway_post","steam_railway","tax_assessment","vital_registers"],
+      "agenda": ["seed_testing","mendelian_breeding","chemical_processing","municipal_disinfection","farm_extension","double_cross_maize","rail_standard_time","rail_dispatch","budget_audit","internal_combustion"]
+    },
     "organization:gov_british_isles_1900": {
-      "unlocked": ["ironworks","turbine_generation","field_trials","steam_railway","electric_tramway","electric_metro","field_telegraph","field_hospital","observation_balloon"],
-      "agenda": ["mendelian_breeding","ac_mainline","ocean_diesel","motor_ambulance","steel_helmet","maritime_radio","naval_wireless","hospital_ships","military_nursing","powered_flight","military_aviation","aviation_medicine","air_medical_transport","railway_post","scheduled_airmail","lighted_airways"]
+      "unlocked": ["ac_distribution","budget_audit","cadastral_survey","chemical_processing","civil_telegraph","civil_telephone","coastal_lights","electric_generators","electric_metro","electric_tramway","field_hospital","field_telegraph","field_telephone","field_trials","hospital_ships","internal_combustion","ironworks","machine_tools","mechanical_reaping","metric_standards","observation_balloon","petroleum_distillation","professional_civil_service","rail_air_brakes","rail_block_signalling","rail_dispatch","rail_standard_time","railway_post","refrigerated_shipping","seed_testing","steam_railway","superphosphate","tax_assessment","triangulation_mapping","turbine_generation","vital_registers"],
+      "agenda": ["mendelian_breeding","ac_mainline","compression_ignition","ocean_diesel","motor_ambulance","steel_helmet","maritime_radio","naval_wireless","military_nursing","powered_flight","military_aviation","aviation_medicine","air_medical_transport","scheduled_airmail","lighted_airways","thermionic_diode","thermionic_triode","high_pressure_catalysis","synthetic_nitrogen","moving_assembly","farm_tractors","census_tabulation","executive_budget"]
+    },
+    "organization:gov_chile_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","coastal_lights","electric_generators","field_hospital","field_telegraph","machine_tools","metric_standards","professional_civil_service","rail_air_brakes","railway_post","steam_railway","tax_assessment","triangulation_mapping"],
+      "agenda": ["chemical_processing","froth_flotation","maritime_radio","road_inventory","internal_combustion","compression_ignition","ocean_diesel","interregional_highways","rail_standard_time","rail_dispatch","budget_audit","field_trials"]
+    },
+    "organization:gov_congo_free_state": {
+      "unlocked": ["civil_telegraph","steam_railway"],
+      "agenda": ["field_hospital","field_trials","professional_civil_service","tax_assessment"]
+    },
+    "organization:gov_costa_rica_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","electric_generators","electric_tramway","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_hospital","field_trials"]
     },
     "organization:gov_country_fra": {
-      "unlocked": ["ironworks","field_trials","steam_railway","electric_tramway","field_telegraph","field_hospital","observation_balloon"],
-      "agenda": ["electric_metro","mendelian_breeding","powered_flight","military_aviation","mobile_radiology","steel_helmet","triangulation_mapping","aerial_survey_photography","fracture_splints","civil_air_navigation","aerodrome_control"]
+      "unlocked": ["ac_distribution","budget_audit","cadastral_survey","chemical_processing","civil_telegraph","civil_telephone","coastal_lights","cream_separator","electric_generators","electric_tramway","electrolytic_aluminium","field_hospital","field_telegraph","field_telephone","field_trials","hospital_ships","internal_combustion","ironworks","machine_tools","mechanical_reaping","metric_standards","observation_balloon","petroleum_distillation","professional_civil_service","rail_air_brakes","rail_block_signalling","rail_dispatch","rail_standard_time","railway_post","seed_testing","steam_railway","superphosphate","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["electric_metro","mendelian_breeding","powered_flight","military_aviation","mobile_radiology","steel_helmet","aerial_survey_photography","fracture_splints","civil_air_navigation","aerodrome_control","thermionic_diode","thermionic_triode","high_pressure_catalysis","synthetic_nitrogen","moving_assembly","farm_tractors","census_tabulation","executive_budget"]
     },
-    "organization:gov_german_empire": {
-      "unlocked": ["ironworks","turbine_generation","field_trials","steam_railway","electric_tramway","field_telegraph","field_hospital","observation_balloon"],
-      "agenda": ["mendelian_breeding","phenolic_moulding","ac_mainline","synthetic_nitrogen","crystal_analysis","foundry_reference_samples","stainless_steel","metric_standards","abrasive_wheels","gauge_blocks","marine_gyrocompass","naval_echo_survey","synthetic_graphite","electrostatic_collection"]
+    "organization:gov_dominican_republic_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","coastal_lights","steam_railway"],
+      "agenda": ["field_hospital","field_trials","professional_civil_service","tax_assessment"]
     },
-    "organization:gov_united_states_1900": {
-      "unlocked": ["ironworks","field_trials","census_tabulation","steam_railway","electric_tramway","field_telegraph","field_hospital","observation_balloon"],
-      "agenda": ["electric_metro","process_air_control","powered_flight","municipal_disinfection","military_aviation","moving_assembly","farm_extension","railway_post","field_telephone","military_switchboards","farm_tractors","row_crop_tractors","scheduled_airmail","lighted_airways","metric_standards","abrasive_wheels","gauge_blocks","statistical_process_control","thermionic_diode","telephone_repeaters","electrical_recording","centrifugal_chillers"]
+    "organization:gov_ecuador_1900": {
+      "unlocked": ["civil_telegraph","coastal_lights","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_hospital","field_trials"]
     },
-    "organization:gov_russian_empire": {
-      "unlocked": ["ironworks","field_trials","census_tabulation","steam_railway","electric_tramway","field_telegraph","field_hospital"],
-      "agenda": ["observation_balloon","mendelian_breeding","ac_mainline","motor_ambulance","rail_standard_time","rail_air_brakes","ambulance_trains","field_telephone","service_weather"]
+    "organization:gov_el_salvador_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","electric_generators","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_hospital","field_trials"]
+    },
+    "organization:gov_emirate_of_afghanistan": {
+      "unlocked": ["field_hospital","machine_tools"],
+      "agenda": ["civil_telegraph","field_trials","steam_railway","professional_civil_service","tax_assessment"]
     },
     "organization:gov_empire_of_japan": {
-      "unlocked": ["ironworks","field_trials","steam_railway","electric_tramway","field_telegraph","field_hospital"],
-      "agenda": ["turbine_generation","mendelian_breeding","ac_mainline","ocean_diesel","naval_wireless","maritime_radio","metric_standards","abrasive_wheels","gauge_blocks","marine_gyrocompass","powered_flight","military_aviation","aircrew_parachutes"]
-    },
-    "organization:gov_qing_empire": {
-      "unlocked": ["ironworks","steam_railway","field_telegraph","field_hospital"],
-      "agenda": ["field_trials","electric_tramway","mendelian_breeding","municipal_disinfection","seed_testing","soil_survey","crop_reporting","vital_registers","birth_statistics","farm_extension","experimental_plot_statistics"]
-    },
-    "organization:gov_argentina_1900": {
-      "unlocked": ["steam_railway","electric_tramway","field_hospital"],
-      "agenda": ["field_trials","mendelian_breeding","ac_mainline","farm_extension","refrigerated_shipping","meat_inspection","seed_testing","grain_grading","early_wheat"]
+      "unlocked": ["budget_audit","cadastral_survey","civil_telegraph","civil_telephone","coastal_lights","electric_generators","electric_tramway","field_hospital","field_telegraph","field_trials","ironworks","machine_tools","metric_standards","professional_civil_service","rail_air_brakes","rail_block_signalling","rail_dispatch","rail_standard_time","railway_post","seed_testing","steam_railway","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["turbine_generation","mendelian_breeding","ac_distribution","ac_mainline","internal_combustion","compression_ignition","ocean_diesel","naval_wireless","maritime_radio","abrasive_wheels","gauge_blocks","marine_gyrocompass","powered_flight","military_aviation","aircrew_parachutes","superphosphate","census_tabulation","executive_budget"]
     },
     "organization:gov_ethiopian_empire": {
       "unlocked": ["field_hospital"],
-      "agenda": ["field_telegraph","steam_railway","motor_ambulance","military_nursing","fracture_splints","ambulance_trains","military_rehabilitation"]
+      "agenda": ["civil_telegraph","field_telegraph","steam_railway","machine_tools","internal_combustion","motor_ambulance","military_nursing","fracture_splints","ambulance_trains","military_rehabilitation","field_trials","professional_civil_service","tax_assessment"]
     },
-    "organization:gov_austria_hungary": {
-      "unlocked": ["ironworks","steam_railway","electric_tramway","electric_metro","metric_standards","field_hospital"],
-      "agenda": ["rail_air_brakes","abrasive_wheels","gauge_blocks","self_aligning_bearings","ac_mainline","ambulance_trains"]
+    "organization:gov_german_empire": {
+      "unlocked": ["ac_distribution","automatic_exchange","budget_audit","cadastral_survey","chemical_processing","civil_telegraph","civil_telephone","coastal_lights","compression_ignition","cream_separator","crop_reporting","electric_generators","electric_tramway","electrolytic_aluminium","field_hospital","field_telegraph","field_telephone","field_trials","hospital_ships","internal_combustion","ironworks","machine_tools","mechanical_reaping","metric_standards","observation_balloon","professional_civil_service","rail_air_brakes","rail_block_signalling","rail_dispatch","rail_standard_time","railway_post","seed_testing","steam_railway","superphosphate","tax_assessment","triangulation_mapping","turbine_generation","vital_registers"],
+      "agenda": ["mendelian_breeding","phenolic_moulding","ac_mainline","high_pressure_catalysis","synthetic_nitrogen","crystal_analysis","foundry_reference_samples","stainless_steel","abrasive_wheels","gauge_blocks","marine_gyrocompass","thermionic_diode","thermionic_triode","naval_echo_survey","synthetic_graphite","electrostatic_collection","moving_assembly","farm_tractors","census_tabulation","executive_budget"]
     },
-    "organization:gov_kingdom_of_italy": {
-      "unlocked": ["ironworks","steam_railway","electric_tramway","field_telegraph","coastal_lights","metric_standards"],
-      "agenda": ["turbine_generation","naval_wireless","powered_flight","maritime_radio","military_aviation","electric_canal_locks","aircrew_parachutes"]
+    "organization:gov_grand_duchy_of_luxembourg": {
+      "unlocked": ["budget_audit","cadastral_survey","civil_telegraph","civil_telephone","electric_generators","field_hospital","field_telegraph","ironworks","machine_tools","metric_standards","professional_civil_service","rail_block_signalling","rail_dispatch","rail_standard_time","railway_post","steam_railway","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["ac_distribution","internal_combustion","compression_ignition","field_trials","superphosphate","census_tabulation","executive_budget"]
     },
-    "organization:gov_kingdom_of_spain": {
-      "unlocked": ["ironworks","steam_railway","electric_tramway","coastal_lights","metric_standards"],
-      "agenda": ["railway_post","meat_inspection","road_inventory","interregional_highways","uniform_road_signs"]
+    "organization:gov_guatemala_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","electric_generators","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_hospital","field_trials"]
     },
-    "organization:gov_kingdom_of_netherlands": {
-      "unlocked": ["steam_railway","coastal_lights","cream_separator","metric_standards"],
-      "agenda": ["butterfat_testing","turbine_generation","maritime_radio","meat_inspection","ocean_diesel","electric_canal_locks","milk_hygiene"]
+    "organization:gov_haiti_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","coastal_lights"],
+      "agenda": ["field_hospital","field_trials","steam_railway","professional_civil_service","tax_assessment"]
+    },
+    "organization:gov_honduras_1900": {
+      "unlocked": ["civil_telegraph","coastal_lights","steam_railway"],
+      "agenda": ["field_hospital","field_trials","professional_civil_service","tax_assessment"]
     },
     "organization:gov_kingdom_of_belgium": {
-      "unlocked": ["ironworks","steam_railway","electric_tramway","metric_standards","field_trials"],
-      "agenda": ["rail_air_brakes","abrasive_wheels","gauge_blocks","foundry_reference_samples","ac_mainline","stainless_steel","statistical_process_control"]
+      "unlocked": ["budget_audit","cadastral_survey","chemical_processing","civil_telegraph","civil_telephone","electric_generators","electric_tramway","field_hospital","field_telegraph","field_trials","internal_combustion","ironworks","machine_tools","metric_standards","professional_civil_service","rail_air_brakes","rail_block_signalling","rail_dispatch","rail_standard_time","railway_post","seed_testing","steam_railway","superphosphate","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["abrasive_wheels","gauge_blocks","foundry_reference_samples","ac_distribution","ac_mainline","stainless_steel","statistical_process_control","compression_ignition","census_tabulation","executive_budget"]
     },
-    "organization:gov_sweden_norway_union": {
-      "unlocked": ["ironworks","steam_railway","cream_separator","metric_standards","vital_registers"],
-      "agenda": ["abrasive_wheels","butterfat_testing","gauge_blocks","self_aligning_bearings","ocean_diesel","birth_statistics"]
-    },
-    "organization:gov_swiss_confederation": {
-      "unlocked": ["steam_railway","electric_tramway","metric_standards","field_hospital","electrolytic_aluminium"],
-      "agenda": ["abrasive_wheels","gauge_blocks","military_nursing","ac_mainline","self_aligning_bearings","military_rehabilitation"]
+    "organization:gov_kingdom_of_bhutan": {
+      "unlocked": [],
+      "agenda": ["civil_telegraph","field_hospital","field_trials","steam_railway","professional_civil_service","tax_assessment"]
     },
     "organization:gov_kingdom_of_denmark": {
-      "unlocked": ["steam_railway","cream_separator","field_trials","coastal_lights"],
-      "agenda": ["butterfat_testing","seed_testing","refrigerated_shipping","meat_inspection","grain_grading","milk_hygiene"]
+      "unlocked": ["budget_audit","butterfat_testing","cadastral_survey","civil_telegraph","civil_telephone","coastal_lights","cream_separator","electric_generators","electric_tramway","field_hospital","field_telegraph","field_trials","machine_tools","mechanical_reaping","metric_standards","professional_civil_service","rail_dispatch","rail_standard_time","railway_post","refrigerated_shipping","seed_testing","steam_railway","superphosphate","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["meat_inspection","grain_grading","milk_hygiene","ac_distribution","internal_combustion","compression_ignition","rail_block_signalling","census_tabulation","executive_budget"]
+    },
+    "organization:gov_kingdom_of_greece": {
+      "unlocked": ["budget_audit","civil_telegraph","civil_telephone","coastal_lights","field_hospital","metric_standards","professional_civil_service","railway_post","steam_railway","tax_assessment","triangulation_mapping"],
+      "agenda": ["rail_standard_time","rail_dispatch","field_trials","machine_tools","electric_generators","internal_combustion"]
+    },
+    "organization:gov_kingdom_of_italy": {
+      "unlocked": ["budget_audit","cadastral_survey","chemical_processing","civil_telegraph","civil_telephone","coastal_lights","electric_generators","electric_tramway","field_hospital","field_telegraph","field_trials","internal_combustion","ironworks","machine_tools","metric_standards","professional_civil_service","rail_air_brakes","rail_dispatch","rail_standard_time","railway_post","steam_railway","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["turbine_generation","naval_wireless","powered_flight","maritime_radio","military_aviation","electric_canal_locks","aircrew_parachutes","ac_distribution","compression_ignition","rail_block_signalling","superphosphate","census_tabulation","executive_budget"]
+    },
+    "organization:gov_kingdom_of_nepal": {
+      "unlocked": ["field_hospital"],
+      "agenda": ["civil_telegraph","field_trials","steam_railway","professional_civil_service","tax_assessment"]
+    },
+    "organization:gov_kingdom_of_netherlands": {
+      "unlocked": ["budget_audit","butterfat_testing","cadastral_survey","chemical_processing","civil_telegraph","civil_telephone","coastal_lights","cream_separator","electric_generators","electric_tramway","field_hospital","field_telegraph","field_trials","machine_tools","metric_standards","professional_civil_service","rail_dispatch","rail_standard_time","railway_post","refrigerated_shipping","seed_testing","steam_railway","superphosphate","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["turbine_generation","maritime_radio","meat_inspection","internal_combustion","compression_ignition","ocean_diesel","electric_canal_locks","milk_hygiene","ac_distribution","rail_block_signalling","census_tabulation","executive_budget"]
     },
     "organization:gov_kingdom_of_portugal": {
-      "unlocked": ["steam_railway","coastal_lights","metric_standards"],
-      "agenda": ["railway_post","powered_flight","maritime_radio","road_inventory","ocean_diesel","civil_air_navigation"]
+      "unlocked": ["budget_audit","civil_telegraph","civil_telephone","coastal_lights","electric_generators","field_hospital","machine_tools","metric_standards","professional_civil_service","railway_post","steam_railway","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["internal_combustion","powered_flight","maritime_radio","road_inventory","compression_ignition","ocean_diesel","civil_air_navigation","rail_standard_time","rail_dispatch","field_trials"]
     },
-    "organization:gov_ottoman_empire": {
-      "unlocked": ["steam_railway","field_telegraph","field_hospital","coastal_lights"],
-      "agenda": ["railway_post","field_telephone","military_nursing","ambulance_trains","military_switchboards"]
+    "organization:gov_kingdom_of_romania": {
+      "unlocked": ["cadastral_survey","chemical_processing","civil_telegraph","civil_telephone","electric_generators","electric_tramway","field_hospital","field_telegraph","machine_tools","metric_standards","petroleum_distillation","professional_civil_service","steam_railway","tax_assessment","triangulation_mapping"],
+      "agenda": ["rail_standard_time","rail_dispatch","budget_audit","field_trials","internal_combustion"]
+    },
+    "organization:gov_kingdom_of_serbia": {
+      "unlocked": ["civil_telegraph","field_hospital","field_telegraph","metric_standards","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_trials"]
     },
     "organization:gov_kingdom_of_siam": {
-      "unlocked": ["steam_railway","electric_tramway"],
-      "agenda": ["railway_post","field_trials","soil_survey","crop_reporting","road_inventory","municipal_disinfection","farm_extension"]
+      "unlocked": ["civil_telegraph","civil_telephone","electric_generators","electric_tramway","field_hospital","field_telegraph","professional_civil_service","railway_post","steam_railway","tax_assessment"],
+      "agenda": ["field_trials","soil_survey","crop_reporting","triangulation_mapping","road_inventory","chemical_processing","municipal_disinfection","farm_extension","rail_standard_time","rail_dispatch","budget_audit","machine_tools","internal_combustion"]
     },
-    "organization:gov_persia_qajar": {
-      "unlocked": ["qanat_irrigation","steam_railway"],
-      "agenda": ["field_trials","soil_survey","seed_testing","crop_reporting","road_inventory","refinery_cracking"]
+    "organization:gov_kingdom_of_spain": {
+      "unlocked": ["budget_audit","cadastral_survey","civil_telegraph","civil_telephone","coastal_lights","electric_generators","electric_tramway","field_hospital","field_telegraph","ironworks","machine_tools","metric_standards","professional_civil_service","railway_post","steam_railway","tax_assessment","triangulation_mapping"],
+      "agenda": ["meat_inspection","road_inventory","interregional_highways","uniform_road_signs","rail_standard_time","rail_dispatch","field_trials","internal_combustion"]
     },
     "organization:gov_korean_empire": {
-      "unlocked": ["steam_railway","electric_tramway"],
-      "agenda": ["railway_post","field_telegraph","census_tabulation","rail_standard_time","vital_registers","ac_mainline","birth_statistics"]
+      "unlocked": ["civil_telegraph","electric_generators","electric_tramway","field_hospital","steam_railway"],
+      "agenda": ["railway_post","field_telegraph","census_tabulation","rail_standard_time","vital_registers","ac_distribution","ac_mainline","birth_statistics","field_trials","professional_civil_service","tax_assessment"]
     },
     "organization:gov_mexican_republic": {
-      "unlocked": ["steam_railway","metric_standards"],
-      "agenda": ["rail_air_brakes","field_trials","soil_survey","froth_flotation","road_inventory","refinery_cracking","interregional_highways"]
-    },
-    "organization:gov_brazil_1900": {
-      "unlocked": ["steam_railway","electric_tramway","field_trials"],
-      "agenda": ["railway_post","seed_testing","mendelian_breeding","municipal_disinfection","farm_extension","double_cross_maize"]
-    },
-    "organization:gov_chile_1900": {
-      "unlocked": ["steam_railway","coastal_lights","metric_standards"],
-      "agenda": ["rail_air_brakes","froth_flotation","maritime_radio","road_inventory","ocean_diesel","interregional_highways"]
-    },
-    "organization:gov_peru_1900": {
-      "unlocked": ["steam_railway","coastal_lights"],
-      "agenda": ["railway_post","field_trials","soil_survey","seed_testing","froth_flotation","road_inventory","grain_grading"]
-    },
-    "organization:gov_south_african_republic": {
-      "unlocked": ["steam_railway","field_hospital"],
-      "agenda": ["rail_air_brakes","field_telegraph","military_nursing","froth_flotation","ambulance_trains","fracture_splints"]
+      "unlocked": ["civil_telegraph","civil_telephone","electric_generators","field_hospital","ironworks","machine_tools","metric_standards","professional_civil_service","rail_air_brakes","railway_post","steam_railway","tax_assessment","triangulation_mapping"],
+      "agenda": ["field_trials","soil_survey","chemical_processing","froth_flotation","road_inventory","petroleum_distillation","refinery_cracking","interregional_highways","rail_standard_time","rail_dispatch","budget_audit","internal_combustion"]
     },
     "organization:gov_moroccan_sultanate": {
+      "unlocked": ["coastal_lights","qanat_irrigation"],
+      "agenda": ["field_trials","soil_survey","seed_testing","crop_reporting","vital_registers","chemical_processing","municipal_disinfection","civil_telegraph","field_hospital","steam_railway","professional_civil_service","tax_assessment"]
+    },
+    "organization:gov_nicaragua_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_hospital","field_trials"]
+    },
+    "organization:gov_ottoman_empire": {
+      "unlocked": ["budget_audit","civil_telegraph","civil_telephone","coastal_lights","field_hospital","field_telegraph","machine_tools","professional_civil_service","railway_post","steam_railway","tax_assessment","triangulation_mapping"],
+      "agenda": ["field_telephone","military_nursing","ambulance_trains","military_switchboards","rail_standard_time","rail_dispatch","field_trials","electric_generators","internal_combustion"]
+    },
+    "organization:gov_paraguay_1900": {
+      "unlocked": ["civil_telegraph","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_hospital","field_trials"]
+    },
+    "organization:gov_persia_qajar": {
+      "unlocked": ["civil_telegraph","coastal_lights","qanat_irrigation","steam_railway"],
+      "agenda": ["field_trials","soil_survey","seed_testing","crop_reporting","triangulation_mapping","road_inventory","chemical_processing","petroleum_distillation","refinery_cracking","field_hospital","professional_civil_service","tax_assessment"]
+    },
+    "organization:gov_peru_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","coastal_lights","electric_generators","metric_standards","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["railway_post","field_trials","soil_survey","seed_testing","chemical_processing","froth_flotation","triangulation_mapping","road_inventory","grain_grading","field_hospital"]
+    },
+    "organization:gov_principality_of_bulgaria": {
+      "unlocked": ["civil_telegraph","field_hospital","field_telegraph","metric_standards","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_trials"]
+    },
+    "organization:gov_principality_of_montenegro": {
+      "unlocked": ["civil_telegraph","field_hospital","field_telegraph"],
+      "agenda": ["field_trials","steam_railway","professional_civil_service","tax_assessment"]
+    },
+    "organization:gov_qing_empire": {
+      "unlocked": ["civil_telegraph","coastal_lights","electric_generators","field_hospital","field_telegraph","ironworks","machine_tools","steam_railway"],
+      "agenda": ["field_trials","electric_tramway","mendelian_breeding","chemical_processing","municipal_disinfection","seed_testing","soil_survey","crop_reporting","vital_registers","birth_statistics","farm_extension","experimental_plot_statistics","rail_standard_time","rail_dispatch","professional_civil_service","budget_audit","internal_combustion"]
+    },
+    "organization:gov_republic_of_colombia_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","coastal_lights","electric_generators","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_hospital","field_trials"]
+    },
+    "organization:gov_republic_of_liberia": {
+      "unlocked": ["coastal_lights"],
+      "agenda": ["civil_telegraph","field_hospital","field_trials","steam_railway","professional_civil_service","tax_assessment"]
+    },
+    "organization:gov_russian_empire": {
+      "unlocked": ["census_tabulation","chemical_processing","civil_telegraph","civil_telephone","electric_generators","electric_tramway","field_hospital","field_telegraph","field_trials","ironworks","machine_tools","mechanical_reaping","metric_standards","petroleum_distillation","professional_civil_service","rail_air_brakes","rail_dispatch","rail_standard_time","railway_post","steam_railway","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["observation_balloon","mendelian_breeding","ac_distribution","ac_mainline","internal_combustion","motor_ambulance","ambulance_trains","field_telephone","service_weather","compression_ignition","rail_block_signalling","superphosphate","budget_audit","executive_budget"]
+    },
+    "organization:gov_south_african_republic": {
+      "unlocked": ["civil_telegraph","electric_generators","field_hospital","rail_air_brakes","steam_railway"],
+      "agenda": ["field_telegraph","military_nursing","chemical_processing","froth_flotation","ambulance_trains","fracture_splints","field_trials","professional_civil_service","tax_assessment"]
+    },
+    "organization:gov_sultanate_of_muscat_oman": {
       "unlocked": ["qanat_irrigation"],
-      "agenda": ["field_trials","soil_survey","seed_testing","crop_reporting","vital_registers","municipal_disinfection"]
+      "agenda": ["civil_telegraph","field_hospital","field_trials","steam_railway","professional_civil_service","tax_assessment"]
+    },
+    "organization:gov_sultanate_of_zanzibar": {
+      "unlocked": ["civil_telegraph","coastal_lights"],
+      "agenda": ["field_hospital","field_trials","steam_railway","professional_civil_service","tax_assessment"]
+    },
+    "organization:gov_sweden_norway_union": {
+      "unlocked": ["budget_audit","butterfat_testing","cadastral_survey","census_tabulation","chemical_processing","civil_telegraph","civil_telephone","coastal_lights","cream_separator","electric_generators","electric_tramway","field_hospital","field_telegraph","field_trials","internal_combustion","ironworks","machine_tools","metric_standards","professional_civil_service","rail_dispatch","rail_standard_time","railway_post","seed_testing","steam_railway","superphosphate","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["abrasive_wheels","gauge_blocks","self_aligning_bearings","compression_ignition","ocean_diesel","birth_statistics","ac_distribution","rail_block_signalling","executive_budget"]
+    },
+    "organization:gov_swiss_confederation": {
+      "unlocked": ["ac_distribution","budget_audit","cadastral_survey","chemical_processing","civil_telegraph","civil_telephone","cream_separator","electric_generators","electric_tramway","electrolytic_aluminium","field_hospital","field_telegraph","field_trials","internal_combustion","machine_tools","metric_standards","professional_civil_service","rail_air_brakes","rail_block_signalling","rail_dispatch","rail_standard_time","railway_post","seed_testing","steam_railway","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["abrasive_wheels","gauge_blocks","military_nursing","ac_mainline","self_aligning_bearings","military_rehabilitation","compression_ignition","superphosphate","census_tabulation","executive_budget"]
+    },
+    "organization:gov_united_states_1900": {
+      "unlocked": ["abrasive_wheels","ac_distribution","automatic_exchange","budget_audit","butterfat_testing","census_tabulation","chemical_processing","civil_telegraph","civil_telephone","coastal_lights","crop_reporting","electric_generators","electric_tramway","electrolytic_aluminium","field_hospital","field_telegraph","field_telephone","field_trials","hospital_ships","internal_combustion","ironworks","machine_tools","mechanical_reaping","metric_standards","observation_balloon","petroleum_distillation","professional_civil_service","rail_air_brakes","rail_block_signalling","rail_dispatch","rail_standard_time","railway_post","refrigerated_shipping","seed_testing","soil_survey","steam_railway","superphosphate","synthetic_graphite","tax_assessment","triangulation_mapping","vital_registers"],
+      "agenda": ["electric_metro","process_air_control","powered_flight","municipal_disinfection","military_aviation","moving_assembly","farm_extension","military_switchboards","farm_tractors","row_crop_tractors","scheduled_airmail","lighted_airways","gauge_blocks","statistical_process_control","thermionic_diode","thermionic_triode","telephone_repeaters","electrical_recording","centrifugal_chillers","high_pressure_catalysis","synthetic_nitrogen","executive_budget"]
+    },
+    "organization:gov_uruguay_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","coastal_lights","electric_generators","field_hospital","mechanical_reaping","metric_standards","professional_civil_service","rail_air_brakes","railway_post","steam_railway","tax_assessment","vital_registers"],
+      "agenda": ["rail_standard_time","rail_dispatch","budget_audit","field_trials","machine_tools","internal_combustion"]
+    },
+    "organization:gov_venezuela_1900": {
+      "unlocked": ["civil_telegraph","civil_telephone","coastal_lights","electric_generators","professional_civil_service","steam_railway","tax_assessment"],
+      "agenda": ["field_hospital","field_trials"]
     }
   }
 }

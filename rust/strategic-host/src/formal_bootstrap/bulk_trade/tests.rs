@@ -63,33 +63,55 @@ fn legacy_opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
     (b, w)
 }
 
-// Exercise a physical surplus in the exporting cities and a shortage in the three
-// receiving cities. Other catchments keep their normal stock and compete for freight.
+// Isolate two exporters of sugar on a common opening date. All other goods,
+// routes, capacities and buyers still compete for freight.
 fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
     let b = three_continent_bootstrap();
     let w = b.create("german_empire").unwrap();
     let swiss = "swiss_confederation";
-    let mut stocks = vec![(swiss.to_owned(),w.macro_economy.markets()[swiss].id.clone(),if rail_supply {100_000_000.} else {0.})];
-    for (place,units) in [(NEW_YORK,100_000_000.),(ROME,0.),(BERLIN,0.),(TOKYO,0.)] {
-        let unit = w.market_unit_at(place).unwrap();
-        stocks.push((unit.to_owned(),w.stock_center(unit,place),units));
-    }
+    let swiss_stock = &w.macro_economy.markets()[swiss].id;
+    let us_stock = w.stock_center(w.market_unit_at(NEW_YORK).unwrap(),NEW_YORK);
+    let buyers = [ROME, BERLIN, TOKYO].map(|p| w.stock_center(w.market_unit_at(p).unwrap(),p));
+    let stocks: Vec<_> = w.macro_economy.local.iter().map(|(center,node)| {
+        let surplus = center == &us_stock || (rail_supply && center == swiss_stock);
+        (node.unit.clone(),center.clone(),if surplus {100_000_000.} else {0.})
+    }).collect();
     let mut save = w.snapshot();
+    let mut changes = BTreeMap::<(String, &str),f64>::new();
     for (unit,center,units) in &stocks {
-        let change = units - w.macro_economy.local[center].goods[SUGAR].inventory;
-        save["local_markets"][center]["goods"][SUGAR]["inventory"] = (*units).into();
+        let node = &w.macro_economy.local[center];
+        let mut replace = |good: &'static str, next: f64| {
+            save["local_markets"][center]["goods"][good]["inventory"] = next.into();
+            *changes.entry((unit.clone(),good)).or_default() += next - node.goods[good].inventory;
+        };
+        replace(SUGAR,*units);
+        // These orders exercise discretionary sugar imports from solvent households with food in stock.
+        if buyers.contains(center) {
+            for good in ["salt","bread","flour","wheat","rice","rye","maize","potatoes","pulses","vegetable_oil","clothing","coal","timber"] {
+                replace(good,node.goods[good].inventory + node.residents_served * 0.01);
+            }
+            save["local_markets"][center]["household_cash"] = (node.household_cash + node.residents_served * 10.).into();
+        }
+    }
+    for ((unit,good),delta) in changes {
         for pair in entry(&mut save["markets"], "market_states")[1].as_array_mut().unwrap() {
             let market = &mut pair[1];
-            if entry(market, "source_economic_aggregate_id").as_str() == Some(unit) {
-                *entry(entry(market,"inventory"),SUGAR) = encode_number(w.macro_economy.markets()[unit].commodities[SUGAR].inventory + change);
+            if entry(market,"source_economic_aggregate_id").as_str() == Some(&unit) {
+                *entry(entry(market,"inventory"),good) = encode_number((w.macro_economy.markets()[&unit].commodities[good].inventory + delta).max(0.));
             }
         }
     }
     let mut w = b.restore_native(serde_json::from_value(save).unwrap()).unwrap();
-    for (_,center,_) in stocks {
+    for (_,center,stock) in stocks {
         if let Some(quote) = w.administrative_market_book().unwrap().nodes[&center].quotes.get(SUGAR) {
-            let price = quote.unit_centimes;
-            w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(SUGAR).unwrap().price_centimes = price;
+            // On this date only the two exporting warehouses have sugar. The new
+            // buy orders precede the next harvest; other freight retains its prices.
+            let price = if stock > 0. { (quote.unit_centimes / 4).max(1) }
+                else if buyers.contains(&center) { 2 * quote.unit_centimes }
+                else { quote.unit_centimes };
+            let row = w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(SUGAR).unwrap();
+            row.price_centimes = price;
+            row.demanded = 0.;
         }
     }
     (b,w)
@@ -215,9 +237,10 @@ fn autonomous_cycle_two_months_and_native_slot() {
     let b = three_continent_bootstrap();
     let mut w = b.create("german_empire").unwrap();
     let ids = [BERLIN, TOKYO, NEW_YORK].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
-    let opening = ids
-        .each_ref()
-        .map(|id| w.macro_economy.local[id].goods["bread"]);
+    let staples = ["bread", "rice", "bread"];
+    let mut previous: [_; 3] = std::array::from_fn(|i| w.macro_economy.local[&ids[i]].goods[staples[i]]);
+    let mut stock_moved = [false; 3];
+    let mut price_moved = [false; 3];
     let start = w.population.global_total();
     let mut shipped = false;
     let mut arrived = false;
@@ -231,6 +254,12 @@ fn autonomous_cycle_two_months_and_native_slot() {
                 .is_some_and(|c| c.stock_markets.is_some())
         });
         arrived |= !w.macro_economy.last_arrivals().is_empty();
+        for (i, id) in ids.iter().enumerate() {
+            let current = w.macro_economy.local[id].goods[staples[i]];
+            stock_moved[i] |= current.inventory != previous[i].inventory;
+            price_moved[i] |= current.price_centimes != previous[i].price_centimes;
+            previous[i] = current;
+        }
         if day % 30 == 0 {
             let markets = &w.macro_economy.local;
             let residents: f64 = markets.values().map(|n| n.residents_served).sum();
@@ -247,27 +276,25 @@ fn autonomous_cycle_two_months_and_native_slot() {
                 / residents;
             assert!(
                 nutrition > 0.8 && earning > 0.95,
-                "day {day} global nutrition {nutrition}, share in earning catchments {earning}"
+                "day {day} global nutrition {nutrition}, residents in earning catchments {earning}"
             );
             eprintln!("day {day}: global nutritional fulfillment {nutrition:.3}, residents in earning catchments {earning:.3}");
-            for (id, old) in ids.iter().zip(opening) {
+            for (i,id) in ids.iter().enumerate() {
                 let n = &w.macro_economy.local[id];
-                let bread = n.goods["bread"];
                 assert!(
                     n.worked_hours > 0. && n.income > 0. && n.sales > 0. && n.producer_cash > 0.,
                     "{id} day {day}"
                 );
                 assert!(
-                    bread.inventory != old.inventory && bread.price_centimes != old.price_centimes
+                    stock_moved[i] && price_moved[i], "{id} {day} {} {:?}",staples[i],previous[i]
                 );
                 assert!(
                     n.nutrition > 0.80,
-                    "{id} day {day} nutrition {} income {} sales {}",
-                    n.nutrition,
-                    n.income,
-                    n.sales
+                    "{id} day {day} nutrition {} income {} hours {}", n.nutrition, n.income, n.worked_hours
                 );
             }
+            stock_moved.fill(false);
+            price_moved.fill(false);
         }
     }
     assert!(shipped && arrived);
@@ -462,3 +489,6 @@ fn autonomous_cycle_physical_delivery_and_legacy_stock() {
         at_destination + 1.
     );
 }
+
+#[path = "tests/district_resources.rs"]
+mod district_resources;

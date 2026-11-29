@@ -79,6 +79,47 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes=
 
+  python-tests:
+    name: Python tests and opening data
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test world-data tools and merged Wave 1 data
+        run: |
+          python -m unittest discover -s tests/tools -v
+          python tools/test_wave1_b_events.py
+          python tools/world_data/test_audit_wave1_d_diplomacy.py
+          python tools/world_data/test_audit_wave1_e_tech.py
+      - name: Audit opening data and historical provenance
+        run: |
+          python tools/audit_wave1_a.py --require-targets
+          python tools/audit_1900_world_economy_compact.py
+          python tools/audit_1900_commodity_economy.py
+          python tools/audit_1900_economy_integration.py
+          python tools/provenance/generate_historical_provenance.py --check
+
+  rust-tests:
+    name: Rust library tests (bootstrap and historical industry)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test bootstrap, historical industry and library regressions
+        shell: pwsh
+        run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib
+          if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
+          cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml --lib
+          if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
+
   rust-windows:
     name: Build Rust Windows game
     runs-on: windows-latest

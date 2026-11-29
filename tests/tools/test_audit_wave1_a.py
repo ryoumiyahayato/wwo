@@ -79,7 +79,9 @@ class Wave1AIds(unittest.TestCase):
         self.assertEqual(report['coverage']['government_polities'], 54)
         self.assertEqual(report['coverage']['covered_sovereign_polities'], 53)
         self.assertEqual(report['coverage']['total_figures'], 159)
-        self.assertEqual(report['coverage']['enterprises'], 66)
+        self.assertEqual(report['coverage']['enterprises'], 66 + 6)
+        self.assertEqual(report['coverage']['wave1_a_chart_enterprises'], 66)
+        self.assertEqual(set(report['coverage']['upstream_enterprises']), audit.UPSTREAM_SITES)
         self.assertEqual(len(report['coverage']['enterprises_by_continent']), 6)
         self.assertEqual(len(report['coverage']['enterprises_by_sector']), 7)
 
@@ -99,12 +101,16 @@ class Wave1AIds(unittest.TestCase):
             errors, _ = audit.validate_ids(roster, self.enterprises, self.registry)
             self.assertTrue(any('missing field ' + field in e for e in errors))
 
-    def test_registered_primary_extraction_recipe_is_rejected_by_industrial_contract(self):
+    def test_primary_extraction_accepts_no_inputs_but_requires_outputs(self):
         sites = copy.deepcopy(self.enterprises)
         sites['sites'][0]['recipe'] = 'coal_mine'
         sites['sites'][0]['opening_stock_milli'] = {}
         errors, _ = audit.validate_ids(self.roster, sites, self.registry)
-        self.assertTrue(any('empty input/output recipe' in e for e in errors))
+        self.assertEqual(errors, [])
+        registry = copy.deepcopy(self.registry)
+        registry['recipes']['coal_mine']['outputs'] = []
+        errors, _ = audit.validate_ids(self.roster, sites, registry)
+        self.assertTrue(any('empty output recipe' in e for e in errors))
 
     def test_wrong_parent_labor_pool_and_unregistered_seat_rejected(self):
         sites = copy.deepcopy(self.enterprises)

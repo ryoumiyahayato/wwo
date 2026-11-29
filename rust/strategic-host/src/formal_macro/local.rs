@@ -12,7 +12,9 @@ pub(crate) struct Productivity {
 }
 
 pub(crate) struct LocalInputs {
+    pub resources: resources::ResourceDay,
     pub people: f64,
+    pub classes: [f64; 5],
     pub hours: f64,
     pub basket: BTreeMap<&'static str, f64>,
     pub technology: Productivity,
@@ -25,9 +27,13 @@ pub(crate) struct LocalMarket {
     pub goods: BTreeMap<String, CommodityState>,
     #[serde(default)]
     pub input_orders: BTreeMap<String, f64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub export_bids: BTreeMap<String, f64>,
     pub producer_cash: f64,
     pub receipts_due: i64,
     pub household_cash: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class_accounts: Option<[ClassAccount; 5]>,
     pub residents_served: f64,
     pub worked_hours: f64,
     pub income: f64,
@@ -36,6 +42,15 @@ pub(crate) struct LocalMarket {
     pub satisfaction: f64,
     pub famine_deaths: u64,
     pub demographic_remainders: BTreeMap<String, [f64; 3]>,
+}
+
+/// Class order follows the population module: manual, smallholder, salaried, proprietor, unclassified.
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ClassAccount {
+    pub cash: f64,
+    pub income: f64,
+    pub spending: f64,
 }
 
 pub(super) struct Process {
@@ -166,9 +181,11 @@ impl MacroEconomy {
                     unit: unit.into(),
                     goods,
                     input_orders: BTreeMap::new(),
-                    producer_cash: till,
+                    export_bids: BTreeMap::new(),
+                    producer_cash: till * 6. / 7.,
                     receipts_due: 0,
-                    household_cash: 0.,
+                    household_cash: till / 7.,
+                    class_accounts: None,
                     residents_served: n as f64,
                     income: 0.,
                     worked_hours: 0.,
@@ -189,7 +206,14 @@ impl MacroEconomy {
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         for (id, node) in &local {
             let expected = &self.local[id];
-            if !(0..=MAX_AMOUNT).contains(&node.receipts_due)
+            if node.class_accounts.is_some_and(|accounts| {
+                accounts.iter().any(|a| {
+                    [a.cash, a.income, a.spending]
+                        .iter()
+                        .any(|q| !q.is_finite() || *q < 0.)
+                }) || (accounts.iter().map(|a| a.cash).sum::<f64>() - node.household_cash).abs()
+                    > node.household_cash.max(1.) * 1e-9
+            }) || !(0..=MAX_AMOUNT).contains(&node.receipts_due)
                 || node
                     .demographic_remainders
                     .values()
@@ -198,6 +222,7 @@ impl MacroEconomy {
                 || node
                     .input_orders
                     .iter()
+                    .chain(&node.export_bids)
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
                 || expected.unit != node.unit
                 || node.goods.keys().ne(expected.goods.keys())
@@ -267,12 +292,20 @@ impl MacroEconomy {
                 .map(|g| node.goods[&g.commodity_id])
                 .collect();
             let crew = self.industrial_hours.remove(id).unwrap_or(0.);
-            let (commission, withholding) =
-                node.settle(catalog, population, &mut rows, &plant, crew);
+            let (commission, withholding) = node.settle(
+                catalog,
+                population,
+                &mut rows,
+                &plant,
+                crew,
+                self.industrial_payroll.remove(id).unwrap_or(0.),
+                self.industrial_orders.remove(id).unwrap_or_default(),
+            );
             // Surplus wholesale float returns to the producers who supplied this market.
             let reserve_target = 7. * node.sales;
             let rebate = commission.min((market.gold_reserve_units - reserve_target).max(0.));
             node.producer_cash += rebate;
+            node.sales += rebate;
             market.gold_reserve_units -= rebate;
             market.gold_reserve_units += commission + withholding;
             *weighted.entry(node.unit.clone()).or_default() += population.people;
@@ -318,11 +351,105 @@ impl MacroEconomy {
     }
 }
 
+fn energy(id: &str) -> f64 {
+    match id {
+        "bread" => 2570.,
+        "flour" | "maize" => 3640.,
+        "rice" => 3560.,
+        "rye" => 3380.,
+        "potatoes" => 770.,
+        "vegetable_oil" => 8840.,
+        "wheat" | "pulses" => 3400.,
+        _ => 0.,
+    }
+}
+
 fn staple(id: &str) -> bool {
-    matches!(
-        id,
-        "bread" | "flour" | "rice" | "maize" | "potatoes" | "rye" | "pulses" | "vegetable_oil"
-    )
+    energy(id) > 0.
+}
+
+/// Replace shortages using local, physically obtainable equivalents. The
+/// preferred basket persists when none of its alternatives can be supplied. Unavailable fats or pulses can also be replaced on a calorie basis.
+fn substitute(catalog: &MarketInputs, rows: &[CommodityState], needs: &mut [f64], supply: &[f64]) {
+    let mut foods: Vec<_> = catalog
+        .commodities
+        .iter()
+        .enumerate()
+        .filter_map(|(i, g)| {
+            let kcal = energy(&g.commodity_id) * f64::from(g.unit_mass_kg);
+            (kcal > 0.).then_some((i, kcal))
+        })
+        .collect();
+    foods.sort_by(|&(a, x), &(b, y)| {
+        (rows[a].price_centimes as f64 / x).total_cmp(&(rows[b].price_centimes as f64 / y))
+    });
+    for &(i, kcal) in foods.iter().rev() {
+        let mut deficit = (needs[i] - supply[i]).max(0.) * kcal;
+        for &(other, equivalent) in &foods {
+            if deficit <= 0. {
+                break;
+            }
+            let replaced = deficit.min((supply[other] - needs[other]).max(0.) * equivalent);
+            needs[i] = (needs[i] - replaced / kcal).max(0.);
+            needs[other] += replaced / equivalent;
+            deficit -= replaced;
+        }
+    }
+    let coal = catalog.indexes["coal"];
+    let wood = catalog.indexes["timber"];
+    // Air-dry wood provides roughly half the heat per tonne of coal.
+    let replacement = (needs[coal] - supply[coal])
+        .max(0.)
+        .min((supply[wood] - needs[wood]).max(0.) / 2.);
+    needs[coal] -= replacement;
+    needs[wood] += 2. * replacement;
+}
+
+/// When the preferred diet exceeds a family's purse, switch food purchases
+/// toward cheaper calories on the same shelf before reducing meals.
+fn affordable_staples(
+    goods: &[Commodity],
+    rows: &[CommodityState],
+    needs: &mut [f64],
+    supply: &[f64],
+    cash: f64,
+) {
+    let expenditure: f64 = goods
+        .iter()
+        .zip(rows)
+        .zip(needs.iter())
+        .filter(|((g, _), _)| essential(&g.commodity_id))
+        .map(|((_, r), &q)| q * r.price_centimes as f64)
+        .sum();
+    let mut shortfall = expenditure - cash;
+    if shortfall <= 0. {
+        return;
+    }
+    let mut alternatives: Vec<_> = goods
+        .iter()
+        .enumerate()
+        .filter_map(|(i, g)| {
+            let energy = energy(&g.commodity_id) * f64::from(g.unit_mass_kg);
+            (energy > 0.).then_some((i, energy, rows[i].price_centimes as f64 / energy))
+        })
+        .collect();
+    alternatives.sort_by(|a, b| a.2.total_cmp(&b.2));
+    for &(from, kcal, price) in alternatives.iter().rev() {
+        for &(to, other, cheaper) in &alternatives {
+            if cheaper >= price || needs[from] <= 0. {
+                break;
+            }
+            let switched = (shortfall / (price - cheaper))
+                .min(needs[from] * kcal)
+                .min((supply[to] - needs[to]).max(0.) * other);
+            needs[from] = (needs[from] - switched / kcal).max(0.);
+            needs[to] += switched / other;
+            shortfall -= switched * (price - cheaper);
+            if shortfall <= 1e-8 {
+                return;
+            }
+        }
+    }
 }
 
 impl LocalMarket {
@@ -337,6 +464,8 @@ impl LocalMarket {
         rows: &mut [CommodityState],
         plant: &BTreeMap<String, i64>,
         plant_hours: f64,
+        plant_wages: f64,
+        material_orders: BTreeMap<String, [f64; 2]>,
     ) -> (f64, f64) {
         self.residents_served = pop.people;
         let goods = &catalog.commodities;
@@ -351,40 +480,98 @@ impl LocalMarket {
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
             row.inventory += row.produced;
         }
-        let (wages, input_orders, inputs_used) =
-            self.produce(catalog, pop, rows, &household, plant_hours);
+        // Yesterday's funded discretionary orders guide the next shift and its upstream purchases.
+        let mut forecast = rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                let local = if staple(&goods[i].commodity_id)
+                    || matches!(goods[i].commodity_id.as_str(), "timber" | "coal")
+                {
+                    pop.resources.capacity(i, 1., None)
+                } else {
+                    0.
+                };
+                r.inventory + r.produced.max(local)
+            })
+            .collect::<Vec<_>>();
+        for process in catalog.processes.iter().filter(|p| !p.inputs.is_empty()) {
+            let (i, qty) = process.outputs[0];
+            if staple(&goods[i].commodity_id) {
+                let batches = process
+                    .inputs
+                    .iter()
+                    .map(|&(j, q)| forecast[j] / q)
+                    .fold(f64::INFINITY, f64::min);
+                forecast[i] += qty * batches.min(pop.hours / process.hours);
+            }
+        }
+        let mut planned = household.clone();
+        substitute(catalog, rows, &mut planned, &forecast);
+
+        let orders: Vec<_> = rows
+            .iter()
+            .zip(goods)
+            .zip(&planned)
+            .map(|((row, good), &q)| {
+                let households = if essential(&good.commodity_id) {
+                    q
+                } else {
+                    row.demanded
+                };
+                households
+                    + self
+                        .export_bids
+                        .get(&good.commodity_id)
+                        .copied()
+                        .unwrap_or(0.)
+                    + material_orders.get(&good.commodity_id).map_or(0., |q| q[0])
+            })
+            .collect();
+        let (smallholder_wages, mut input_orders, mut inputs_used) =
+            self.produce(catalog, pop, rows, &orders, plant_hours, plant_wages);
+        for (id, [ordered, bought]) in material_orders {
+            let i = catalog.indexes[&id];
+            input_orders[i] += ordered;
+            inputs_used[i] += bought;
+        }
         // A wage share of realized work plus smallholders' draw on yesterday's sales.
         // Both are funded by the same till that receives today's retail payments.
-        let gross = (wages + 0.28 * self.sales).min(self.producer_cash);
+        let wages = smallholder_wages + plant_wages;
+        let proprietor_income = if self.worked_hours > 0. {
+            (self.sales - wages).max(0.)
+        } else {
+            0.
+        };
+        let gross = (wages + proprietor_income).min(self.producer_cash);
         let withholding = gross * pop.technology.tax;
         self.income = gross - withholding;
         self.producer_cash -= gross;
-        self.household_cash += self.income;
-        let (consumed, spending) = self.buy_household_basket(goods, rows, &household);
+        let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
+        substitute(catalog, rows, &mut household, &shelf);
+        let (effective, consumed, spending) = self.settle_class_purchases(
+            goods,
+            rows,
+            &household,
+            pop.classes,
+            wages,
+            proprietor_income,
+        );
         self.input_orders.clear();
         let mut food = [0.; 2];
         let mut basic = [0.; 2];
         for (i, (row, g)) in rows.iter_mut().zip(goods).enumerate() {
-            let q = household[i];
+            let q = effective[i];
             let unmet = (q - consumed[i]).max(0.);
             row.demanded = q;
             row.consumed = consumed[i];
             row.unmet = unmet;
             if staple(&g.commodity_id) {
-                let kcal = f64::from(g.unit_mass_kg)
-                    * match g.commodity_id.as_str() {
-                        "bread" => 2570.,
-                        "flour" | "maize" => 3640.,
-                        "rice" => 3560.,
-                        "rye" => 3380.,
-                        "potatoes" => 770.,
-                        "vegetable_oil" => 8840.,
-                        _ => 3400.,
-                    };
+                let kcal = f64::from(g.unit_mass_kg) * energy(&g.commodity_id);
                 food[0] += consumed[i] * kcal;
                 food[1] += q * kcal;
             }
-            if g.category != "luxury" {
+            if essential(&g.commodity_id) {
                 basic[0] += consumed[i] * g.base_price_centimes as f64;
                 basic[1] += q * g.base_price_centimes as f64;
             }
@@ -431,6 +618,7 @@ impl LocalMarket {
         rows: &mut [CommodityState],
         household: &[f64],
         plant_hours: f64,
+        plant_wages: f64,
     ) -> (f64, Vec<f64>, Vec<f64>) {
         let goods = &catalog.commodities;
         let country = &catalog.countries[&self.unit];
@@ -439,6 +627,7 @@ impl LocalMarket {
             .zip(rows.iter_mut())
             .map(|(q, row)| q + std::mem::take(&mut row.exports))
             .collect();
+        let mut resources = pop.resources.clone();
         let mut plans = vec![(0., 0.); catalog.processes.len()];
         let mut labor = 0.;
         let mut payroll = 0.;
@@ -446,7 +635,18 @@ impl LocalMarket {
         for (process, plan) in catalog.processes.iter().zip(&mut plans).rev() {
             let (i, _) = process.outputs[0];
             let g = &goods[i];
-            let capacity = country.production_factor(g)
+            // Geological availability is entirely district-local. Historical
+            // national output of a mineral is not a limit on its workers' efficiency.
+            let productivity = if process.inputs.is_empty()
+                && matches!(g.category.as_str(), "mineral_raw" | "energy_raw")
+            {
+                (country.industry as f64 / 100.).max(0.03)
+            } else if g.commodity_id == "timber" {
+                (country.agriculture as f64 / 100.).max(0.05)
+            } else {
+                country.production_factor(g)
+            };
+            let capacity = productivity
                 * (1. + pop.technology.efficiency)
                 * (1.
                     + if process.inputs.is_empty() && g.category.starts_with("agricultural") {
@@ -490,7 +690,13 @@ impl LocalMarket {
                     requirements[j] * (1.4 - 0.4 * coverage).clamp(0., 1.6) / qty
                 })
                 .fold(0., f64::max);
-            let batches = orders * capacity.sqrt() * margin.sqrt();
+            let mut batches = orders * capacity.sqrt() * margin.sqrt();
+            if process.inputs.is_empty() {
+                let (primary, units) = process.outputs[0];
+                batches = batches.min(
+                    resources.capacity(primary, process.hours / (capacity * units), None) / units,
+                );
+            }
             let hours = batches * process.hours / capacity;
             *plan = (batches, hours);
             labor += hours;
@@ -505,17 +711,14 @@ impl LocalMarket {
             0.
         };
         let share = if payroll > 0. {
-            labor_share.min(self.producer_cash / payroll)
+            labor_share.min((self.producer_cash - plant_wages).max(0.) / payroll)
         } else {
             labor_share
         };
         let mut input_orders = vec![0.; goods.len()];
         let mut inputs_used = vec![0.; goods.len()];
         self.worked_hours = plant_hours;
-        let mut wages = rows
-            .iter()
-            .map(|r| r.produced * r.price_centimes as f64 * 0.72)
-            .sum::<f64>();
+        let mut wages = 0.;
         for (process, (batches, hours)) in catalog.processes.iter().zip(plans) {
             if batches <= 0. {
                 continue;
@@ -524,6 +727,12 @@ impl LocalMarket {
             for &(i, q) in &process.inputs {
                 input_orders[i] += batches * share * q;
                 actual = actual.min(rows[i].inventory / q);
+            }
+            if process.inputs.is_empty() {
+                let (primary, units) = process.outputs[0];
+                actual =
+                    resources.extract(primary, actual * units, hours / (batches * units), None)
+                        / units;
             }
             let mut added_value = 0.;
             for &(i, q) in &process.inputs {
@@ -542,38 +751,143 @@ impl LocalMarket {
         (wages, input_orders, inputs_used)
     }
 
-    fn buy_household_basket(
+    fn settle_class_purchases(
         &mut self,
         goods: &[Commodity],
         rows: &mut [CommodityState],
-        household: &[f64],
-    ) -> (Vec<f64>, f64) {
-        let mut spending = 0.;
-        let mut consumed = vec![0.; goods.len()];
-        // Ration the cash budget within each tier, paying for physically available goods only.
-        for essential in [true, false] {
-            let cost: f64 = goods
-                .iter()
-                .enumerate()
-                .filter(|(_, g)| staple(&g.commodity_id) == essential)
-                .map(|(i, _)| household[i].min(rows[i].inventory) * rows[i].price_centimes as f64)
-                .sum();
-            let fraction = if cost > 0. {
-                (self.household_cash / cost).min(1.)
+        needs: &[f64],
+        shares: [f64; 5],
+        wages: f64,
+        proprietor_income: f64,
+    ) -> (Vec<f64>, Vec<f64>, f64) {
+        let accounts = self.class_accounts.get_or_insert_with(|| {
+            shares.map(|s| ClassAccount {
+                cash: s * self.household_cash,
+                ..ClassAccount::default()
+            })
+        });
+        let wages_by_class = [1., 0.85, 1.8, 1.5, 1.];
+        let sales_by_class = [0.18, 1.8, 0.55, 7., 1.];
+        let claims = std::array::from_fn::<_, 5, _>(|c| {
+            shares[c] * (wages_by_class[c] * wages + sales_by_class[c] * proprietor_income)
+        });
+        let claimed: f64 = claims.iter().sum();
+        let mut bought = vec![0.; goods.len()];
+        let mut demand = vec![0.; goods.len()];
+        let mut basic_cost = [0.; 5];
+        for (c, a) in accounts.iter_mut().enumerate() {
+            a.income = if claimed > 0. {
+                self.income * claims[c] / claimed
             } else {
                 0.
             };
-            for (i, _) in goods
-                .iter()
-                .enumerate()
-                .filter(|(_, g)| staple(&g.commodity_id) == essential)
-            {
-                consumed[i] = household[i].min(rows[i].inventory) * fraction;
-                rows[i].inventory -= consumed[i];
-            }
-            spending += cost * fraction;
-            self.household_cash = (self.household_cash - cost * fraction).max(0.);
+            a.cash += a.income;
+            a.spending = 0.;
         }
-        (consumed, spending)
+        let class_needs = std::array::from_fn::<_, 5, _>(|c| {
+            let mut basket: Vec<_> = needs.iter().map(|q| q * shares[c]).collect();
+            let shelf: Vec<_> = rows.iter().map(|r| r.inventory * shares[c]).collect();
+            affordable_staples(goods, rows, &mut basket, &shelf, accounts[c].cash);
+            basket
+        });
+        // Equal shares of scarce necessities within a class's affordable order.
+        // A class with outstanding basic needs withholds its discretionary orders.
+        for tier in 0..3 {
+            let discretionary = tier == 2;
+            let mut orders = vec![[0.; 5]; goods.len()];
+            let mut cost = [0.; 5];
+            for (i, (g, row)) in goods.iter().zip(rows.iter()).enumerate() {
+                let priority = if staple(&g.commodity_id) {
+                    0
+                } else if essential(&g.commodity_id) {
+                    1
+                } else {
+                    2
+                };
+                if priority != tier {
+                    continue;
+                }
+                for (c, a) in accounts.iter().enumerate() {
+                    let mut q = class_needs[c][i];
+                    if discretionary {
+                        if basic_cost[c] <= 0. || a.spending + basic_cost[c] * 1e-8 < basic_cost[c]
+                        {
+                            continue;
+                        }
+                        let disposable = (a.income + a.cash / 30. - basic_cost[c])
+                            .max(0.)
+                            .min(a.cash);
+                        let means = disposable / basic_cost[c];
+                        let preference = [0.81, 0.90, 1.20, 1.52, 1.][c];
+                        let scale = if g.category == "luxury" {
+                            (means * preference - 0.50).max(0.)
+                        } else {
+                            means * preference
+                        };
+                        q *= scale.ln_1p();
+                    }
+                    orders[i][c] = q;
+                    cost[c] += q * row.price_centimes as f64;
+                }
+            }
+            if !discretionary {
+                for c in 0..5 {
+                    basic_cost[c] += cost[c];
+                }
+                // A missing necessity remains on the order book, but cannot tie up
+                // the family's cash at the expense of food actually on the shelf.
+                cost.fill(0.);
+                for (i, order) in orders.iter_mut().enumerate() {
+                    let requested = order.iter().sum::<f64>();
+                    if requested == 0. {
+                        continue;
+                    }
+                    demand[i] += requested;
+                    let available = (rows[i].inventory / requested).min(1.);
+                    for (c, q) in order.iter_mut().enumerate() {
+                        *q *= available;
+                        cost[c] += *q * rows[i].price_centimes as f64;
+                    }
+                }
+            }
+            let budgets = std::array::from_fn::<_, 5, _>(|c| {
+                let available = if discretionary {
+                    accounts[c]
+                        .cash
+                        .min(accounts[c].income + accounts[c].cash / 30.)
+                } else {
+                    accounts[c].cash
+                };
+                if cost[c] > 0. {
+                    (available / cost[c]).min(1.)
+                } else {
+                    0.
+                }
+            });
+            for (i, row) in rows.iter_mut().enumerate() {
+                let funded = std::array::from_fn::<_, 5, _>(|c| orders[i][c] * budgets[c]);
+                let total: f64 = funded.iter().sum();
+                if discretionary {
+                    demand[i] += total;
+                }
+                if total == 0. {
+                    continue;
+                }
+                let quantity = total.min(row.inventory);
+                row.inventory -= quantity;
+                bought[i] += quantity;
+                for (c, a) in accounts.iter_mut().enumerate() {
+                    let payment = funded[c] / total * quantity * row.price_centimes as f64;
+                    a.spending += payment;
+                    a.cash = (a.cash - payment).max(0.);
+                }
+            }
+        }
+        self.household_cash = accounts.iter().map(|a| a.cash).sum();
+        (demand, bought, accounts.iter().map(|a| a.spending).sum())
     }
+}
+
+fn essential(id: &str) -> bool {
+    staple(id) || matches!(id, "salt" | "coal" | "timber" | "clothing")
 }

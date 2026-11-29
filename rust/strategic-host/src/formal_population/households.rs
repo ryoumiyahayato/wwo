@@ -283,13 +283,15 @@ fn regional_basket<'a>(
         ("fine_wine_spirits", 0.012 * urban_factor * (1. - restricted * 0.61), Improvement),
         ("coal", (0.24 + cold * 0.42) * (marketed_fuel * urban_factor).min(0.92), Survival),
         ("kerosene", 0.016 * (1. - marketed_fuel * 0.40), Ordinary),
+        ("cotton_cloth", 0.005 * urban_factor, Ordinary), ("wool_cloth", 0.002 * cold, Ordinary),
+        ("glass", 0.003 * urban_factor, Improvement), ("copper", 0.0004 * urban_factor, Improvement),
         ("candles_matches", 0.0025, Ordinary),
         ("soap", 0.0085 * urban_factor, Ordinary), ("paper", 0.0066 * urban_factor, Ordinary),
     ] {
         commodity(id, Day, tier, kg * food, true);
     }
     for (id, rate, items_per_unit, tier) in [
-        ("clothing", 1.55 + cold * 0.55, 1000., Ordinary), ("leather_goods", 0.55 + cold * 0.10, 1000., Ordinary),
+        ("clothing", 1.55 + cold * 0.55, 1000., Survival), ("leather_goods", 0.55 + cold * 0.10, 1000., Ordinary),
         ("fine_clothing", 0.12 * urban_factor, 100., Improvement), ("silk_goods", 0.025 * urban_factor, 100., Improvement),
         ("jewelry_watches", 0.022, 100., Improvement), ("porcelain_fine_glass", 0.14, 100., Improvement),
         ("perfume_cosmetics", 0.092, 100., Improvement), ("cigars", 0.62 * urban_factor, 1_000_000., Improvement),

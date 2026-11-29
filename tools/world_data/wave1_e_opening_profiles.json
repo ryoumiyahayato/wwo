@@ -1,0 +1,271 @@
+{
+  "basis": "分层、选项和基点为历史约束下的游戏建模判断，不是可直接从统计年鉴读取的评级。小型高工业化国家置于第二层不表示技术落后。国家地位完全沿用既有政治登记。各科技source对应其历史起点，逐国rationale说明开局取舍；具体数量由科技文件计算。",
+  "reference_sources": [
+    "https://sourcebooks.fordham.edu/Mod/indrevtabs1.asp",
+    "https://openstax.org/books/world-history-volume-2/pages/9-1-the-second-industrial-revolution",
+    "https://lup.lub.lu.se/search/ws/files/23687955/LPED_2017_1.pdf"
+  ],
+  "tiers": {
+    "1": "一线工业列强",
+    "2": "二线欧陆／新兴工业国",
+    "3": "半工业化区域国家",
+    "4": "传统农业／边缘主权国"
+  },
+  "profiles": {
+    "british_isles_1900": {
+      "tier": 1,
+      "rationale": "煤铁、机床、海运、铁路与财政审计成熟；保留伦敦电气地铁和汽轮机，不把少量柴油试验视为成熟柴油产业。"
+    },
+    "german_empire": {
+      "tier": 1,
+      "rationale": "电气、化工和机械制造领先，柴油机已实用；自动交换只代表1899年柏林试点，合成氨尚未解锁。",
+      "sources": [
+        "https://onlinesammlung.museumsstiftung.de/detail/collection/f0dab93b-4438-4b30-ae12-76a91edcf6e8",
+        "https://www.deutsches-museum.de/museum/pressemappe/museumsinsel/ausstellungen/energie-motoren"
+      ]
+    },
+    "united_states_1900": {
+      "tier": 1,
+      "rationale": "大型工业、机械化农业和铁路物流成熟，具有穿孔卡人口制表与早期自动电话局；不提前解锁1913年流水线。"
+    },
+    "country_fra": {
+      "tier": 1,
+      "rationale": "成熟工业、汽车、电气和财政行政并存；巴黎地铁1900年中开通，1月1日仍留作研究。"
+    },
+    "kingdom_of_belgium": {
+      "tier": 2,
+      "rationale": "煤钢与铁路高度工业化的小国；归第二层仅区分全球规模，不能把比利时当农业国。"
+    },
+    "swiss_confederation": {
+      "tier": 2,
+      "rationale": "高水准机械、化工、水电和铁路，缺少大型本土高炉不妨碍技术采用；内陆国不赠送海运能力。"
+    },
+    "sweden_norway_union": {
+      "tier": 2,
+      "rationale": "联合王国按现有单一ID处理，结合瑞典钢铁机械和挪威航运；不拆出1905年挪威。 开局穿孔卡制表依据1891年前后奥地利、挪威普查采用。",
+      "sources": [
+        "https://fi.edu/en/electric-tabulation-machine"
+      ]
+    },
+    "kingdom_of_netherlands": {
+      "tier": 2,
+      "rationale": "贸易、港口、农业加工与专业行政突出；不因航运发达自动授予高炉钢铁。"
+    },
+    "kingdom_of_denmark": {
+      "tier": 2,
+      "rationale": "乳业机械、农业试验与合作出口突出，工业规模小但行政和运输能力较强。"
+    },
+    "austria_hungary": {
+      "tier": 2,
+      "rationale": "波希米亚与奥地利工业核心较强，匈牙利和边缘地区农业占比大；保留布达佩斯地铁。 开局穿孔卡制表依据1891年前后奥地利、挪威普查采用。",
+      "sources": [
+        "https://fi.edu/en/electric-tabulation-machine"
+      ]
+    },
+    "kingdom_of_italy": {
+      "tier": 2,
+      "rationale": "北部工业、电气与海军技术发展，南北差异明显；汽轮发电仍在议程。"
+    },
+    "russian_empire": {
+      "tier": 2,
+      "rationale": "钢铁、石油、铁路和1897年普查形成技术节点；农村制度与基础设施覆盖仍落后西欧。",
+      "sources": [
+        "https://www.census.gov/about/history/stories/monthly/2025/december-2025.html"
+      ]
+    },
+    "empire_of_japan": {
+      "tier": 2,
+      "rationale": "明治铁路、造船、兵工与地税文官改革形成新兴工业体系；保留汽轮机与远洋柴油机发展空间。"
+    },
+    "grand_duchy_of_luxembourg": {
+      "tier": 2,
+      "rationale": "钢铁和铁路专业化小国，行政制度较成熟；不以国土小为理由降到传统农业层。"
+    },
+    "kingdom_of_spain": {
+      "tier": 3,
+      "rationale": "区域钢铁、纺织和铁路体系并存，电车与专业财税已存在，工业化分布不均。"
+    },
+    "kingdom_of_portugal": {
+      "tier": 3,
+      "rationale": "港口铁路和有限城市供电，未把1901年里斯本电车提前到开局。"
+    },
+    "kingdom_of_romania": {
+      "tier": 3,
+      "rationale": "石油炼制、铁路与农业出口并存；不把炼油能力等同于完整重工业。"
+    },
+    "kingdom_of_greece": {
+      "tier": 3,
+      "rationale": "铁路、港航与财政行政已有基础，但工农业现代化覆盖有限。"
+    },
+    "ottoman_empire": {
+      "tier": 3,
+      "rationale": "坦志麦特以来行政与电报铁路改革形成区域网络，工业基础有限。"
+    },
+    "qing_empire": {
+      "tier": 3,
+      "rationale": "洋务兵工、汉阳铁厂、铁路电报与少量电厂是局部能力；不把传统科举直接等同近代专业文官体系。保留田间试验首项议程。"
+    },
+    "mexican_republic": {
+      "tier": 3,
+      "rationale": "波菲里奥时期铁路、采矿冶金和城市供电发展；墨西哥城电车1900年稍晚通车，不算1月1日开局。"
+    },
+    "brazil_1900": {
+      "tier": 3,
+      "rationale": "咖啡经济、铁路与城市电车并行，农业研究已有局部基础；不赠予20世纪大型钢铁能力。"
+    },
+    "argentina_1900": {
+      "tier": 3,
+      "rationale": "铁路、冷藏出口和进口农机发达，但重化工业薄弱；不把出口繁荣等同西欧工业技术全套。"
+    },
+    "chile_1900": {
+      "tier": 3,
+      "rationale": "矿业出口、铁路和军政现代化较强；1900年稍晚的电车不提前解锁。"
+    },
+    "uruguay_1900": {
+      "tier": 3,
+      "rationale": "港口、铁路、畜牧出口和民事登记较强，未提前解锁1906年蒙得维的亚电车。"
+    },
+    "kingdom_of_siam": {
+      "tier": 3,
+      "rationale": "朱拉隆功改革、曼谷电车和初期铁路代表区域现代化，未假定成熟重工业或全国普查。"
+    },
+    "korean_empire": {
+      "tier": 4,
+      "rationale": "1899年京仁铁路与汉城电车已运行，但仍是有限线路，行政和工业基础薄弱。"
+    },
+    "persia_qajar": {
+      "tier": 4,
+      "rationale": "坎儿井与有限电报、德黑兰短铁路并存；1908年石油发现和后续炼油不能前置。"
+    },
+    "kingdom_of_serbia": {
+      "tier": 4,
+      "rationale": "铁路与军政机构已建立，农业仍占主导；不给完整电气机械链。"
+    },
+    "principality_of_bulgaria": {
+      "tier": 4,
+      "rationale": "按仓库主权登记覆盖，保留铁路、电报和军政基础；不改变宗主关系模型。"
+    },
+    "principality_of_montenegro": {
+      "tier": 4,
+      "rationale": "山地农业和小规模军政体系；1908年前没有普通营业铁路。"
+    },
+    "peru_1900": {
+      "tier": 4,
+      "rationale": "矿业与沿海铁路、供电为局部能力，安第斯内陆覆盖有限。"
+    },
+    "republic_of_colombia_1900": {
+      "tier": 4,
+      "rationale": "分散铁路、城市电力和电报并存，千日战争限制整合；不另建1903年才独立的巴拿马。"
+    },
+    "venezuela_1900": {
+      "tier": 4,
+      "rationale": "局部铁路与城市供电，主要出口仍是农业品；不提前赋予20世纪石油工业。"
+    },
+    "ecuador_1900": {
+      "tier": 4,
+      "rationale": "沿海初期铁路与电报，安第斯贯通线仍待建设。"
+    },
+    "bolivia_1900": {
+      "tier": 4,
+      "rationale": "矿业出口铁路连接但内陆网络分散，不等同钢铁制造。"
+    },
+    "paraguay_1900": {
+      "tier": 4,
+      "rationale": "战后恢复中的短铁路与税务文书基础，工业能力有限。"
+    },
+    "costa_rica_1900": {
+      "tier": 4,
+      "rationale": "咖啡出口铁路和圣何塞早期电力、电车形成小型现代化节点。"
+    },
+    "guatemala_1900": {
+      "tier": 4,
+      "rationale": "咖啡出口铁路与首都电力、电话为局部设施。"
+    },
+    "el_salvador_1900": {
+      "tier": 4,
+      "rationale": "咖啡出口短铁路与城市电力、通信已有局部采用。"
+    },
+    "nicaragua_1900": {
+      "tier": 4,
+      "rationale": "太平洋侧铁路与通信网络，尚无全国工业化。"
+    },
+    "honduras_1900": {
+      "tier": 4,
+      "rationale": "加勒比海岸短铁路与电报，内陆联系薄弱。"
+    },
+    "haiti_1900": {
+      "tier": 4,
+      "rationale": "保守配置港口航标与通信；不将1900年稍晚或后续铁路推广提前至1月1日。"
+    },
+    "dominican_republic_1900": {
+      "tier": 4,
+      "rationale": "出口短铁路、电话与电报已有采用，财政控制与工业规模有限。"
+    },
+    "congo_free_state": {
+      "tier": 4,
+      "rationale": "按仓库登记覆盖，并非认可殖民统治的主权叙事；马塔迪—利奥波德维尔铁路1898年通车，采运飞地不等于普遍工业化。"
+    },
+    "sultanate_of_zanzibar": {
+      "tier": 4,
+      "rationale": "按仓库independent_state收录，不改英国保护关系；海缆与港务是局部采用，不赠予后期电网。"
+    },
+    "republic_of_liberia": {
+      "tier": 4,
+      "rationale": "港口导向的传统经济，保守保留海岸助航，尚无铁路和成熟工业。"
+    },
+    "ethiopian_empire": {
+      "tier": 4,
+      "rationale": "保留阿杜瓦战争后医院能力；铁路尚未进入可稳定运营的本国网络，电话电报不按后续扩展倒填。"
+    },
+    "moroccan_sultanate": {
+      "tier": 4,
+      "rationale": "传统水利和沿海航标，铁路与近代财政改革留待研究。"
+    },
+    "sultanate_of_muscat_oman": {
+      "tier": 4,
+      "rationale": "阿曼传统aflaj水利归入已有同类地下引水节点，不由港口接触推断现代工业。"
+    },
+    "emirate_of_afghanistan": {
+      "tier": 4,
+      "rationale": "喀布尔宫廷兵工与有限医务能力是局部进口采用，不能据此给出铁路电网。"
+    },
+    "kingdom_of_nepal": {
+      "tier": 4,
+      "rationale": "保留加德满都1889年医院这一局部现代医务能力；铁路、水电与电话推广属于开局后。",
+      "sources": [
+        "https://www.birhospital.gov.np/public/en/pages/about"
+      ]
+    },
+    "kingdom_of_bhutan": {
+      "tier": 4,
+      "rationale": "该目录主要刻画近代工业技术，未找到足够依据授予目录内现代节点；零项不表示缺少传统农业、工艺和制度知识。"
+    },
+    "south_african_republic": {
+      "tier": 4,
+      "rationale": "保留原开局的交战政府，矿业铁路与城市供电有实际基础；不计入53个independent_state。"
+    }
+  },
+  "new_technology_ids": [
+    "machine_tools",
+    "electric_generators",
+    "ac_distribution",
+    "chemical_processing",
+    "petroleum_distillation",
+    "internal_combustion",
+    "compression_ignition",
+    "thermionic_triode",
+    "high_pressure_catalysis",
+    "mechanical_reaping",
+    "superphosphate",
+    "cadastral_survey",
+    "professional_civil_service",
+    "budget_audit",
+    "tax_assessment",
+    "executive_budget",
+    "civil_telegraph",
+    "rail_block_signalling",
+    "rail_dispatch",
+    "civil_telephone",
+    "automatic_exchange"
+  ]
+}
