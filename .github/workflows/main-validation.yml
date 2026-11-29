@@ -155,7 +155,8 @@ jobs:
   rust-windows:
     name: Build Rust Windows game
     runs-on: windows-latest
-    timeout-minutes: 25
+    # Cold release + test builds now include several native 180-day scenarios.
+    timeout-minutes: 40
     permissions:
       contents: write
     steps:
