@@ -391,7 +391,7 @@ impl InitialWorld {
     pub(super) fn validate_ai_accounts(&self) -> io::Result<()> {
         if self.ledger.treasuries().any(|id| self.political_organization(id).is_none())
             || self.enterprises.stopped.iter().any(|firm| {
-                !self.enterprise_opening.industry.contains_key(firm) && self.work_opening
+                !self.enterprise_opening.industry.contains_key(firm) && !self.enterprises.workshops.contains_key(firm) && self.work_opening
                     .organization(firm)
                     .and_then(|id| self.organization(id))
                     .is_none_or(|org| org.firm.as_ref() != Some(firm))

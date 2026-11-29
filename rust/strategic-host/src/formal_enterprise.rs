@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io, path::PathBuf};
 mod material;
 mod industry;
+mod ventures;
+pub use ventures::{Workshop, EnterpriseEquity};
 pub use industry::IndustrialPlant;
 pub(crate) use material::MaterialOrder;
 
@@ -58,6 +60,10 @@ struct Retail {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Enterprises {
     settled_day: i64,
+    #[serde(default)]
+    pub(crate) workshops: BTreeMap<String, Workshop>,
+    #[serde(default)]
+    pub(crate) equity: BTreeMap<String, EnterpriseEquity>,
     #[serde(default)]
     pub(crate) industry_batches: Option<BTreeMap<String, i64>>,
     /// Last observed staffed positions, including production before credit enrollment.

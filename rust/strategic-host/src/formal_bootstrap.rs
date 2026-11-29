@@ -19,6 +19,8 @@ use crate::{
 pub mod finance;
 #[path = "formal_ai.rs"]
 pub mod ai;
+#[path = "formal_character_actions.rs"]
+pub mod character_actions;
 #[path = "formal_step.rs"]
 mod step;
 #[path = "formal_tech.rs"]
@@ -320,6 +322,8 @@ pub struct InitialWorld {
     diplomacy: organization_diplomacy::Diplomacy,
     finance: finance::Finance,
     historical_events: events::EventBook,
+    character_actions: character_actions::CharacterActions,
+    runtime_organizations: BTreeMap<String, organization_registration::Organization>,
     activity: OrganizationActivity,
     counters: CounterBook,
     sources: Arc<WorldSources>,
@@ -479,7 +483,7 @@ impl InitialWorld {
     }
 
     fn has_committed_player_day(&self) -> bool {
-        self.player_day.booking.is_some() || self.work.booking(&self.player).is_some()
+        self.player_day.booking.is_some() || self.work.booking(&self.player).is_some() || self.character_action_busy(&self.player)
     }
 
     pub fn travel_player(&mut self, route: &str, destination: &str) -> io::Result<()> {
@@ -663,7 +667,7 @@ impl InitialWorld {
     }
 
     pub fn can_book_work(&self) -> bool {
-        self.eligible_for_civil_work(&self.player) && !self.on_regime_strike(&self.player) && self.player_day.booking.is_none()
+        !self.character_action_busy(&self.player) && self.eligible_for_civil_work(&self.player) && !self.on_regime_strike(&self.player) && self.player_day.booking.is_none()
             && self.work.contract(&self.work_opening, &self.player).is_some_and(|job| self.can_take_organization_job(&self.player, job))
             && self.work.can_book(&self.work_opening, &self.player, self.player_current_place(), self.clock)
     }
@@ -673,6 +677,7 @@ impl InitialWorld {
     }
 
     pub fn book_work_as(&mut self, person: &str) -> io::Result<()> {
+        if self.character_action_busy(person) { return Err(invalid("人物正在进行主动行动。")); }
         if self.on_regime_strike(person) { return Err(invalid("人物正在罢工，不能登记新班次。")); }
         if !self.work.contract(&self.work_opening, person).is_some_and(|job| self.can_take_organization_job(person, job)) {
             return Err(invalid("当前没有可登记的经营班次。"));
@@ -744,7 +749,7 @@ impl InitialWorld {
     }
 
     pub fn can_schedule_personal_activity(&self, kind: PersonalActivity) -> bool {
-        if self.passenger_in_transit() { return false; }
+        if self.passenger_in_transit() || self.character_action_busy(&self.player) { return false; }
         self.opening_language().is_some() && self.player_alive() && self.player_day.booking.is_none()
             && self.work.booking(&self.player).is_none()
             && self.activity_available(kind, self.clock.snapshot().total_minutes)

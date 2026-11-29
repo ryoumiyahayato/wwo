@@ -6,6 +6,24 @@ const BANK: &str = "organization:civic_us_morgan";
 const BORROWER: &str = "organization:carnegie_steel";
 const INVESTOR: &str = "person:formal_generated_country_fra_0001";
 
+#[test]
+fn private_credit_resolution_freezes_character_management_and_dividends() {
+    let (_, mut world) = funded_world();
+    let owner = world.organization(BORROWER).unwrap().principal().unwrap().to_owned();
+    assert!(world.organization_can_manage(BORROWER, &owner));
+    world.request_enterprise_loan(terms("rights", BORROWER, 1_000)).unwrap();
+    // Exercise authority at each state independently of the default timer.
+    for status in [EnterpriseStatus::Administration, EnterpriseStatus::Acquired,
+        EnterpriseStatus::Liquidating, EnterpriseStatus::Closed] {
+        world.finance.private_credit.sites.get_mut(BORROWER).unwrap().status = status;
+        let prior = world.ledger.snapshot();
+        assert!(!world.organization_can_manage(BORROWER, &owner));
+        assert!(world.distribute_character_dividend(&owner, BORROWER, 1).is_err());
+        assert!(world.offer_character_equity(&owner, INVESTOR, BORROWER, 1, 1).is_err());
+        assert_eq!(world.ledger.snapshot(), prior);
+    }
+}
+
 fn terms(id: &str, borrower: &str, principal: i64) -> LoanOrder {
     LoanOrder { id: id.into(), lender: BANK.into(), borrower: borrower.into(), principal,
         annual_rate_bp: 1_000, period_days: 30, periods: 6, purpose: LoanPurpose::Expansion }

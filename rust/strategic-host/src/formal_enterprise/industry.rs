@@ -6,7 +6,7 @@ use crate::{
     formal_population::workforce::{production_recipe, RecipeOutput},
     formal_save::invalid,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
 #[derive(Deserialize)]
@@ -26,10 +26,12 @@ struct SiteRecord {
     source: String,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct IndustrialPlant {
-    settlement_account: Option<String>,
-    key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) settlement_account: Option<String>,
+    pub(super) key: String,
     pub name: String,
     pub site_name: String,
     pub polity: String,
@@ -43,7 +45,7 @@ pub struct IndustrialPlant {
     pub(crate) crew_from_unclassified: u32,
     pub inputs: BTreeMap<String, i64>,
     pub outputs: BTreeMap<String, i64>,
-    opening_stock_milli: BTreeMap<String, i64>,
+    pub(super) opening_stock_milli: BTreeMap<String, i64>,
 }
 
 impl IndustrialPlant {
@@ -87,7 +89,7 @@ impl IndustrialPlant {
     }
 }
 
-fn recipe_amounts(rows: &[RecipeOutput]) -> io::Result<BTreeMap<String, i64>> {
+pub(super) fn recipe_amounts(rows: &[RecipeOutput]) -> io::Result<BTreeMap<String, i64>> {
     let mut amounts = BTreeMap::new();
     for row in rows {
         let milli = row.units * 1000.;
@@ -204,12 +206,12 @@ impl Enterprises {
         credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> bool {
         self.industry_batches.as_ref().is_some_and(|rows| {
             self.industry_staffed_positions.iter().all(|(firm, &workers)| {
-                rows.contains_key(firm) && opening.industry.get(firm).is_some_and(|plant| {
+                rows.contains_key(firm) && opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant)).is_some_and(|plant| {
                     let capacity = credit.sites().find(|s| s.firm == *firm).map_or(plant.daily_capacity, |s| s.peak_capacity);
                     (1..=capacity * plant.workers_per_batch).contains(&workers)
                 })
             }) && rows.iter().all(|(firm, &batches)| {
-                opening.industry.get(firm).is_some_and(|plant| {
+                opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant)).is_some_and(|plant| {
                     let capacity = credit.sites().find(|s| s.firm == *firm).map_or(plant.daily_capacity, |s| s.peak_capacity);
                     (1..=day.saturating_mul(capacity)).contains(&batches)
                 })

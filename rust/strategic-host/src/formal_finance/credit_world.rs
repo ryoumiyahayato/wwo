@@ -186,6 +186,7 @@ impl InitialWorld {
         site.employed = site.employed * 6 / 10;
         site.original_equity_extinguished = true;
         site.status = EnterpriseStatus::Acquired;
+        self.enterprises.equity.remove(borrower);
         let case = credit.cases.get_mut(borrower).unwrap();
         case.acquirer = Some(acquirer.into());
         case.resolved_day = Some(day);
@@ -260,6 +261,7 @@ impl InitialWorld {
                 site.employed = 0;
                 site.staffed_positions = 0;
                 site.original_equity_extinguished = true;
+                self.enterprises.equity.remove(&borrower);
                 self.enterprises.stopped.insert(site.firm.clone());
                 let case = self.finance.private_credit.cases.get_mut(&borrower).unwrap();
                 case.workers_released = case.workers_at_filing;

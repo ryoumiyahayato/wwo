@@ -258,6 +258,12 @@ impl Ledger {
         Ok((to, created))
     }
 
+    pub(crate) fn character_action_holds(&self) -> impl Iterator<Item = (&str, &str, i64)> {
+        self.regional.iter().flat_map(|r| r.reservations.iter())
+            .filter(|(id, _)| id.starts_with("character-action-capital:"))
+            .map(|(id, row)| (id.as_str(), row.account_id.as_str(), row.amount))
+    }
+
     pub(crate) fn counter_holds(&self) -> impl Iterator<Item = (&str, &str, i64)> {
         self.regional.iter().flat_map(|r| r.reservations.range("counter:".to_owned()..))
             .take_while(|(id, _)| id.starts_with("counter:"))

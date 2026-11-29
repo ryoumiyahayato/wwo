@@ -372,3 +372,17 @@ Z7 水文按复杂度加密。QWG 含边界的单元、Natural Earth 的岸线�
 ## R68 对照
 
 按 [R68 源码恢复步骤](../../docs/BUILD_AND_RECOVERY.md#恢复-r68-源码) 获取旧项目。`--r68` 使用独立对照模式和旧项目自己的存档。将本目录 `tools/` 下的两个 `formal_*_bridge.gd` 放到 EXE 旁的 `tools/`。通过 `WWO_R68_PROJECT` 和 `WWO_GODOT_EXE` 指定对照项目和 Godot 4.6.3。Godot/R68 旧存档兼容已取消要求。`--play` 使用 Rust 原生槽位。
+
+### 第 4 波：具体人物主动行动
+
+`formal_bootstrap::character_actions` 提供 `quote_character_action`、`start_character_action`、`cancel_character_action`、`character_action_records`、`character_resources` 与 `publications`。玩家与具名 NPC 使用同一入口；行动占用正式分钟时间，和工作、个人预约、旅行互斥。六种 `CharacterTrait` 可通过有成本、有失败概率的训练解锁，修正耗时、费用、成功率和暴露消耗。参数是开发假设，非历史测量值。
+
+组织入会/秘密渗透、组织活动、竞选和游说写入正式成员、领导者或政策倾向；`civic_leader`、`organization_control_bps`、`organization_policy_bps` 可供后端读取。公开旧式入会仍只授予原有会员身份，不自动赠送行动影响力。地下会员与公开名册分离。议会派系的领导权不等于政府公职，改制仍须经过既有 `formal_regime` 权限。
+
+办报指定政区、目标思潮、合法/地下形式和每期 `paper_milli`（商品目录的一千分之一单位，纸张为公斤），每七天从当地正式库存购买纸张。缺钱、缺纸、编辑离开或风险过高时停刊一期并记录原因，不扣资源、不增加影响；下期重试。`district_ideology_bps` 返回动态五系份额，顺序为 conservative/liberal/nationalist/socialist/militarist，始终合计 10000。印量影响传播量，不能以低印量获得大印量的效果。
+
+新工坊按标准工业配方的 1/100 批次/日加工，原料向上取整、产品向下取整；无免费库存或劳动力，仍受正式市场需求、材料、工时与工资结算约束。`offer_character_equity` 要求当前所有者明确同意指定投资人、资本和股份，`Invest` 完成后把预留资本划入企业。旧式合伙没有明确股比时拒绝推断股份，保留其原有权利。`enterprise_equity` 记录股份与经营者，`distribute_character_dividend` 仅能分配已实现留存收益，不能把投入资本当利润。
+
+原生存档沿用 `wwo_rust_formal_world_v1`，新增 `character_actions`、`enterprises.workshops/equity` 均有 serde 缺省值。恢复时校验行动时序、冻结资本、费用收据、股份、报刊和思潮历史；旧存档无需补字段。
+
+验收数据由 `character_actions_180_day_lifecycle_exports_real_metrics` 测试输出：设置 `WWO_WAVE4_EXPORT` 为绝对输出目录，然后运行该测试；`python tools/world_data/plot_wave4_a.py` 将 `local-artifacts/world-data-audit/wave4/wave4_a_metrics.json` 绘制为两张 PNG。巴黎贫寒工人和伦敦 NPC 使用真实开局资金与市场，包含随机失败、第 45/90 天读档续跑；图表展示后端推演，不代表前端实机验收。

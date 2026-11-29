@@ -386,6 +386,8 @@ impl WorldBootstrap {
             finance: Default::default(),
             diplomacy: super::organization_diplomacy::Diplomacy::opening(&self.organization_directory)?,
             historical_events: super::events::EventBook::open()?,
+            character_actions: Default::default(),
+            runtime_organizations: BTreeMap::new(),
             activity: OrganizationActivity::default(),
             counters: CounterBook::default(),
             sources: Arc::clone(sources),
