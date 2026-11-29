@@ -12,10 +12,16 @@ use super::InitialWorld;
 #[derive(Default)]
 pub struct MarketPopulation {
     pub residents: u64,
+    pub(in crate::formal_bootstrap) background: u64,
     pub annual_civilian_labor_hours: u64,
+    pub worked_hours_last_day: f64,
+    pub disposable_income_centimes_last_day: f64,
+    pub nutrition_bp: u16,
+    pub basic_needs_fulfilled_bp: u16,
+    pub cumulative_famine_deaths: u64,
     pub pending_arrivals: u64,
     pub pending_departures: u64,
-    household_demand: BTreeMap<&'static str, f64>,
+    pub(in crate::formal_bootstrap) household_demand: BTreeMap<&'static str, f64>,
 }
 
 pub(in crate::formal_bootstrap) struct Node {
@@ -41,8 +47,9 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     pub(in crate::formal_bootstrap) nodes: BTreeMap<String, Node>,
     pub(super) readable: BTreeSet<String>,
     pub(super) domestic_prices: BTreeMap<String, i64>,
-    pool_markets: BTreeMap<String, String>,
-    stamp: Option<(i64, usize, u64, usize, u64, usize, usize)>,
+    pub(in crate::formal_bootstrap) pool_markets: BTreeMap<String, String>,
+    population_stamp: Option<(i64, bool, bool, usize, u64, u64)>,
+    stamp: Option<(i64, usize, u64, u64, u64, u64, usize, usize)>,
 }
 
 struct Center<'a> {
@@ -91,8 +98,8 @@ impl MarketBook {
         // The political crosswalk limits the catchment. A unique place binding
         // can provide the market unit when that crosswalk is absent.
         for (&id, region) in &opening.market_regions {
-            let polity = world
-                .administration()
+            let polity = opening
+                .initial
                 .get(id)
                 .and_then(|state| state.legal_polity_id.as_deref())
                 .or_else(|| region.market_polity());
@@ -177,10 +184,14 @@ impl MarketBook {
                 let (market_id, _) = districts.get(&id)?;
                 (nodes[market_id].unit == unit).then_some(market_id.as_str())
             });
-            pool_markets.insert(
-                pool.to_owned(),
-                local_market.unwrap_or(&economy[unit].id).to_owned(),
-            );
+            let center = local_market.map(str::to_owned).or_else(|| {
+                let station = network.population_node(pool)?;
+                let route = network.routing_node(station)?;
+                (pool != unit && network.node(route)?.kind == NodeKind::City && network.unit_at(route) == Some(unit))
+                    .then(|| format!("market:center:{route}"))
+            }).unwrap_or_else(|| economy[unit].id.clone());
+            nodes.entry(center.clone()).or_insert_with(|| Node::new(unit));
+            pool_markets.insert(pool.to_owned(), center);
         }
         Self {
             districts,
@@ -188,6 +199,7 @@ impl MarketBook {
             pool_markets,
             readable: BTreeSet::new(),
             domestic_prices: BTreeMap::new(),
+            population_stamp: None,
             stamp: None,
         }
     }
@@ -199,7 +211,8 @@ impl MarketBook {
             clock.current_day(),
             world.population.journal_revision(),
             economy.stock_revision(),
-            world.market_migrations().len(),
+            world.migration.revision,
+            world.service.cohort_revision(),
             world.transport.network().availability_revision(),
             world.diplomatic_events().len(),
             world.territorial_events().len(),
@@ -224,27 +237,17 @@ impl MarketBook {
         changed || new_access
     }
 
-    fn recalculate(&mut self, world: &InitialWorld) {
-        let economy = &world.macro_economy;
+    pub(in crate::formal_bootstrap) fn collect_population(&mut self, world: &InitialWorld) {
         let clock = world.clock();
-        let minute = clock.snapshot().total_minutes;
-        let valid_until = minute.saturating_add(MINUTES_PER_DAY - minute % MINUTES_PER_DAY);
-        self.domestic_prices = economy
-            .markets()
-            .iter()
-            .filter_map(|(unit, market)| {
-                let (mut cost, mut base_cost) = (0.0, 0.0);
-                for good in economy.district_commodities(unit, world.population.totals()[unit]) {
-                    cost += good.basket_weight * market.commodities[good.id].price_centimes as f64;
-                    base_cost += good.basket_weight * good.base_price_centimes as f64;
-                }
-                price_index(cost, base_cost).map(|index| (unit.clone(), index))
-            })
-            .collect();
+        let date = clock.current_date();
+        // The two cohort age models change at New Year and on the last day of the year.
+        let stamp = (date.year, (date.month, date.day) == (1, 1), (date.month, date.day) == (12, 31),
+            world.population.journal_revision(), world.service.cohort_revision(), world.migration.revision);
+        if self.population_stamp == Some(stamp) { return; }
+        self.population_stamp = Some(stamp);
+        let economy = &world.macro_economy;
         for node in self.nodes.values_mut() {
             node.population = MarketPopulation::default();
-            node.quotes.clear();
-            node.index = None;
         }
         for (pool, residents) in world.population.resident_pools() {
             let Some(market_id) = self.pool_markets.get(pool) else {
@@ -258,10 +261,12 @@ impl MarketBook {
                 pool,
                 residents,
                 clock,
-                |id| world.service.cohort_serving(pool, id),
+                world.migration_reserved_at(pool),
+                |id| world.service.cohort_serving(pool, id) + world.migration_reserved_cohort(pool,Some(id)),
                 |id| economy.household_catalogue_rate(id),
             );
             population.residents += residents;
+            population.background += residents - world.population.named_in_pool(pool);
             population.annual_civilian_labor_hours += hours;
             for need in needs {
                 let Some(good) = need.commodity_id else {
@@ -291,71 +296,70 @@ impl MarketBook {
                 self.nodes.get_mut(id).unwrap().population.pending_arrivals += members;
             }
         }
-        let mut supply_weights = BTreeMap::new();
-        for node in self.nodes.values() {
-            let (residents, hours) = supply_weights.entry(node.unit.clone()).or_insert((0, 0));
-            *residents += node.population.residents;
-            *hours += node.population.annual_civilian_labor_hours;
-        }
-        // Credit recent deliveries at their actual receiving center. After consumption,
-        // the total credited stock cannot exceed the quantity still on the market's books.
-        let mut arrivals = BTreeMap::<_, BTreeMap<&str, f64>>::new();
-        let mut imported = BTreeMap::<_, BTreeMap<&str, f64>>::new();
-        for row in economy.last_arrivals() {
-            let Some([_, to]) = row.carriage.as_ref().and_then(|c| c.centers.as_ref()) else { continue };
-            let center = if world.transport.network().area_node(&row.destination) == Some(to.as_str()) {
-                economy.markets()[&row.destination].id.clone()
-            } else { format!("market:center:{to}") };
-            if self.nodes.get(&center).is_some_and(|node| node.population.residents > 0) {
-                *arrivals.entry(center).or_default().entry(&row.commodity).or_default() += row.units;
-                *imported.entry(row.destination.as_str()).or_default().entry(&row.commodity).or_default() += row.units;
-            }
-        }
-        // Use the macro stock and production once across disjoint catchments.
-        // Stock follows resident share. Production follows labor where age evidence exists.
+    }
+
+    fn recalculate(&mut self, world: &InitialWorld) {
+        self.collect_population(world);
+        let economy = &world.macro_economy;
+        let clock = world.clock();
+        let minute = clock.snapshot().total_minutes;
+        let valid_until = minute.saturating_add(MINUTES_PER_DAY - minute % MINUTES_PER_DAY);
+        self.domestic_prices = economy
+            .markets()
+            .iter()
+            .filter_map(|(unit, market)| {
+                let (mut cost, mut base_cost) = (0.0, 0.0);
+                for good in economy.district_commodities() {
+                    cost += good.basket_weight * market.commodities[good.id].price_centimes as f64;
+                    base_cost += good.basket_weight * good.base_price_centimes as f64;
+                }
+                price_index(cost, base_cost).map(|index| (unit.clone(), index))
+            })
+            .collect();
         for (center, node) in &mut self.nodes {
-            let population = &node.population;
-            if population.residents == 0 {
-                continue;
-            }
-            let (residents, hours) = supply_weights[&node.unit];
-            let resident_share = population.residents as f64 / residents as f64;
-            let labor_share = if hours > 0 {
-                population.annual_civilian_labor_hours as f64 / hours as f64
-            } else {
-                resident_share
-            };
-            let (mut cost, mut base_cost) = (0.0, 0.0);
-            for good in economy.district_commodities(&node.unit, residents) {
-                let demand = population
-                    .household_demand
-                    .get(good.id)
-                    .copied()
-                    .unwrap_or(good.demand_per_resident * population.residents as f64);
-                let total = imported.get(node.unit.as_str()).and_then(|goods| goods.get(good.id)).copied().unwrap_or(0.);
-                let delivered = arrivals.get(center).and_then(|goods| goods.get(good.id)).copied().unwrap_or(0.);
-                let stock = if total > 0. {
-                    (good.stock - total).max(0.) * resident_share + delivered * (good.stock / total).min(1.)
-                } else { good.stock * resident_share };
-                let production = good.production * labor_share;
-                let (price, unmet) = good.price(demand, production, stock);
+            node.index = None;
+            let settled = &economy.local[center];
+            let population = &mut node.population;
+            population.worked_hours_last_day = settled.worked_hours;
+            population.disposable_income_centimes_last_day = settled.income;
+            population.nutrition_bp = (settled.nutrition * 10_000.).round() as u16;
+            population.basic_needs_fulfilled_bp = (settled.satisfaction * 10_000.).round() as u16;
+            population.cumulative_famine_deaths = settled.famine_deaths;
+            let mut cost = 0.;
+            let mut base_cost = 0.;
+            for good in economy.district_commodities() {
+                let row = &settled.goods[good.id];
+                let stock = row.inventory;
+                if population.residents == 0 && stock == 0. { node.quotes.remove(good.id); continue; }
+                let demand = population.household_demand.get(good.id).copied().unwrap_or_else(|| {
+                    if economy.last_settlement_hour() == 0 { good.demand_per_resident * population.residents as f64 } else { 0. }
+                });
+                let demand = demand + settled.input_orders.get(good.id).copied().unwrap_or(0.);
+                let production = row.produced;
+                let (price, unmet) = if economy.last_settlement_hour() == 0 {
+                    good.price(demand, production, stock)
+                } else { (row.price_centimes, row.unmet) };
                 cost += good.basket_weight * price as f64;
                 base_cost += good.basket_weight * good.base_price_centimes as f64;
-                node.quotes.insert(
-                    good.id.into(),
-                    Arc::new(DistrictMarketQuote {
-                        observed_minute: minute,
-                        valid_until_minute: valid_until,
-                        unit: good.unit.into(),
-                        demand_units_per_day: demand,
-                        production_units_per_day: production,
-                        allocated_stock_units: stock,
-                        unmet_units_per_day: unmet,
-                        unit_centimes: price,
-                        price_index_bp: (price as f64 / good.base_price_centimes as f64 * 10_000.0)
-                            .round() as i64,
-                    }),
-                );
+                let price_index = (price as f64 / good.base_price_centimes as f64 * 10_000.).round() as i64;
+                if let Some(previous) = node.quotes.get_mut(good.id) {
+                    let q = Arc::make_mut(previous);
+                    q.observed_minute = minute;
+                    q.valid_until_minute = valid_until;
+                    q.demand_units_per_day = demand;
+                    q.production_units_per_day = production;
+                    q.allocated_stock_units = stock;
+                    q.unmet_units_per_day = unmet;
+                    q.unit_centimes = price;
+                    q.price_index_bp = price_index;
+                } else {
+                    node.quotes.insert(good.id.into(), Arc::new(DistrictMarketQuote {
+                        observed_minute: minute, valid_until_minute: valid_until, unit: good.unit.into(),
+                        demand_units_per_day: demand, production_units_per_day: production,
+                        allocated_stock_units: stock, unmet_units_per_day: unmet, unit_centimes: price,
+                        price_index_bp: price_index,
+                    }));
+                }
             }
             node.index = price_index(cost, base_cost);
         }
@@ -366,7 +370,7 @@ impl MarketBook {
             for (center, changes) in premiums {
                 let node = self.nodes.get_mut(&center).expect("quoted center");
                 let (mut cost, mut base) = (0., 0.);
-                for good in economy.district_commodities(&node.unit, supply_weights[&node.unit].0) {
+                for good in economy.district_commodities() {
                     let Some(q) = node.quotes.get_mut(good.id) else { continue };
                     if let Some(premium) = changes.get(good.id) {
                         let q = Arc::make_mut(q);
@@ -508,7 +512,7 @@ mod tests {
             assert!(reading.annual_civilian_labor_hours > 0, "{place}");
             let quote = world.administrative_market_quote(id, "bread").unwrap();
             assert!(
-                quote.demand_units_per_day > 0.0 && quote.production_units_per_day > 0.0,
+                quote.demand_units_per_day > 0.0 && quote.production_units_per_day == 0.0,
                 "{place}"
             );
             assert!(quote.allocated_stock_units > 0.0, "{place}");

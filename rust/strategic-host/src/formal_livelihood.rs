@@ -452,11 +452,12 @@ impl InitialWorld {
             });
         };
         let market_id = market.id.clone();
+        let center = self.stock_center(self.market_unit_for_person(person).unwrap(),self.current_place(person).unwrap_or(""));
         let mut offers = STAPLES
             .iter()
             .filter_map(|&good| {
                 let state = market.commodities.get(good)?;
-                let quantity = (state.inventory * 1000.0).floor() as i64;
+                let quantity = (self.macro_economy().local_good(&center,good)?.inventory * 1000.).floor() as i64;
                 (quantity > 0 && state.price_centimes > 0).then_some((
                     state.price_centimes,
                     good,

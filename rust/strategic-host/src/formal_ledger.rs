@@ -21,6 +21,7 @@ struct Account {
     reserved: i64,
     // Derived from posted operating receipts, indexed by firm and settlement day.
     operating: BTreeMap<i64, i128>,
+    receipts: Vec<usize>,
 }
 
 pub struct Ledger {
@@ -144,10 +145,11 @@ impl Ledger {
 
     pub fn personal_receipts(&self, owner: &str) -> impl Iterator<Item = PersonalReceipt<'_>> {
         let account = self.default_account(owner).map(|balance| balance.account_id);
-        self.transactions.iter().rev().filter_map(move |row| {
+        let indices = account.map_or(&[][..], |id| self.accounts[id].receipts.as_slice());
+        indices.iter().rev().filter_map(move |&index| {
+            let row = &self.transactions[index];
             let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
             let incoming = Some(receipt.to) == account;
-            if !incoming && Some(receipt.from) != account { return None; }
             Some(PersonalReceipt {
                 id: receipt.id, reference: string(map(row).ok()?, "reference_id").ok()?,
                 incoming, kind: string(map(row).ok()?, "kind").ok()?, minute: receipt.minute, amount: receipt.amount,
@@ -283,6 +285,8 @@ impl Ledger {
         }
         if let Err(error) = pay(self, market) {
             self.transactions.pop();
+            self.accounts.get_mut(SOURCE).unwrap().receipts.pop();
+            self.accounts.get_mut(&account).unwrap().receipts.pop();
             self.transaction_indexes.remove(&id);
             self.last_minute = previous_minute;
             self.budget -= reserve;
@@ -294,6 +298,17 @@ impl Ledger {
             return Err(error);
         }
         Ok(())
+    }
+
+    /// Redeem posted market receipts into the background producers' physical cashbook.
+    /// The scenario clearing account holds the matching ledger leg.
+    pub(crate) fn redeem_producer_receipts(&mut self, market:&str, center:&str, due:i64, minute:i64) -> io::Result<i64> {
+        let paid = due.min(self.market_cash(market));
+        if paid > 0 {
+            self.transfer(&format!("producer-receipts:{center}:{minute}"), &format!("account:market_receipts:{market}"),
+                SOURCE,paid,minute,"producer_receipts",center)?;
+        }
+        Ok(paid)
     }
 
     pub(crate) fn ensure_market_seller(&mut self, market: &str) -> io::Result<()> {
@@ -442,8 +457,14 @@ impl Ledger {
         Ok(())
     }
 
+    fn index_receipt(&mut self, receipt: &Receipt<'_>, index: usize, kind: &str) {
+        self.accounts.get_mut(receipt.from).unwrap().receipts.push(index);
+        self.accounts.get_mut(receipt.to).unwrap().receipts.push(index);
+        self.index_operating(receipt, kind);
+    }
+
     fn append_receipt(&mut self, receipt: Receipt<'_>, kind: &str, reference: &str) {
-        self.index_operating(&receipt, kind);
+        self.index_receipt(&receipt, self.transactions.len(), kind);
         self.transaction_indexes.insert(receipt.id.to_owned(), self.transactions.len());
         self.last_minute = receipt.minute;
         self.transactions.push(receipt.snapshot(kind, reference));
@@ -622,7 +643,7 @@ impl Ledger {
                 0
             };
             accounts.insert(id.to_owned(), Account {
-                owner: owner.to_owned(), denomination: currency.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(),
+                owner: owner.to_owned(), denomination: currency.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(), receipts: Vec::new(),
             });
         }
         if sources.values().any(|(id, _)| !accounts.contains_key(id)) { return Err(invalid("missing scenario source account")); }
@@ -701,7 +722,7 @@ impl Ledger {
             return Err(invalid("balances do not match recorded transactions"));
         }
         ledger.last_minute = previous_minute;
-        for (row, receipt) in transactions.iter().zip(&receipts) { ledger.index_operating(receipt, string(map(row)?, "kind")?); }
+        for (i, (row, receipt)) in transactions.iter().zip(&receipts).enumerate() { ledger.index_receipt(receipt, i, string(map(row)?, "kind")?); }
         ledger.transactions = transactions.to_vec();
         Ok(ledger)
     }
@@ -773,7 +794,7 @@ impl Ledger {
 
 impl Account {
     fn new(owner: &str, role: &str, balance: i64) -> Self {
-        Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new() }
+        Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(), receipts: Vec::new() }
     }
 }
 
@@ -811,7 +832,7 @@ impl<'a> Receipt<'a> {
 
 fn valid_kind(kind: &str, regional: bool) -> bool {
     matches!(kind, "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
-        || regional && matches!(kind, "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
+        || regional && matches!(kind, "producer_receipts" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction")
 }

@@ -302,6 +302,10 @@ impl Population {
         self.deceased.get(person).copied().flatten()
     }
 
+    pub(crate) fn named_in_pool(&self, pool: &str) -> u64 {
+        self.pool_named_counts.get(pool).copied().unwrap_or_default()
+    }
+
     pub fn named_counts(&self) -> &BTreeMap<String, u64> {
         &self.named_counts
     }

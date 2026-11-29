@@ -50,6 +50,10 @@ fn catalogue() -> &'static ProductionCatalogue {
     })
 }
 
+pub(crate) fn production_recipes() -> &'static [WorkforceRecipe] {
+    &catalogue().recipes
+}
+
 pub fn production_recipe(id: &str) -> Option<&'static WorkforceRecipe> {
     catalogue().recipes.iter().find(|row| row.recipe_id == id)
 }

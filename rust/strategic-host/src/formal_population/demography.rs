@@ -378,6 +378,12 @@ impl Population {
         self.global_total
     }
 
+    pub(crate) fn reproductive_share(&self, id: &CohortId, definition: &CohortDefinition, clock: GameClock) -> f64 {
+        let female = match definition.sex { Some(CohortSex::Male) => 0., Some(CohortSex::Female) => 1., None => 0.5 };
+        female * self.cohort_age_at(id, definition, clock).map_or(0.46, |age|
+            super::households::age_share(age.youngest, age.oldest, 15, 49))
+    }
+
     pub(super) fn cohort_age_at(&self, id: &CohortId, definition: &CohortDefinition, clock: GameClock) -> Option<AgeYears> {
         match self.cohort_sources.get(id) {
             Some(source) => source.ages_at(clock),
@@ -392,7 +398,7 @@ impl Population {
         self.structure_for_inspection(unit, clock, true)
     }
 
-    pub(super) fn structure_for_inspection(
+    pub(crate) fn structure_for_inspection(
         &self, unit: Option<&str>, clock: GameClock, include_needs: bool,
     ) -> Option<PopulationStructure<'_>> {
         let population_total = match unit {

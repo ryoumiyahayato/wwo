@@ -77,13 +77,15 @@ impl Population {
         pool: &str,
         residents: u64,
         clock: GameClock,
+        reserved_unclassified: u64,
         serving: impl Fn(&super::CohortId) -> u64,
         catalogue: impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
     ) -> (u64, Vec<HouseholdNeed>) {
         let mut people = Residents { total: residents, ..Residents::default() };
         let mut civilian_adults = 0.0;
+        let mut unknown_reserved = reserved_unclassified;
         for (id, definition, members) in self.cohorts_in(pool) {
-            let Some(age) = self.cohort_age_at(id, definition, clock) else { continue; };
+            let Some(age) = self.cohort_age_at(id, definition, clock) else { unknown_reserved += serving(id); continue; };
             for ((first, last), count) in [(0, 4), (5, 12), (13, 17), (18, 34), (35, 64), (65, 150)]
                 .into_iter().zip(&mut people.age_dist)
             {
@@ -92,6 +94,9 @@ impl Population {
             civilian_adults += age_share(age.youngest, age.oldest, 18, 64)
                 * members.saturating_sub(serving(id)) as f64;
         }
+        // Modeled working-age share only for anonymous residents without an age band.
+        let unknown = residents.saturating_sub(self.pool_named_counts.get(pool).copied().unwrap_or(0)) as f64 - people.age_known();
+        civilian_adults += 0.55 * (unknown - unknown_reserved as f64).max(0.);
         let (region, urban) = self.household_profile(pool);
         let (_, labor_hours) = super::workforce::potential_labor(region, urban, civilian_adults);
         let basket = regional_basket(region, urban, &people, (1., 0.), &catalogue);

@@ -369,8 +369,7 @@ impl WorldBootstrap {
         });
         let fixed_market_supply = version.is_some_and(|version| version >= 5);
         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
-        let mut macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
-        if fixed_market_supply { macro_economy.use_opening_supply(market_seed); }
+        let macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
         let mut world = InitialWorld {
             ai_calendar: Arc::clone(&self.ai_calendar),
             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),

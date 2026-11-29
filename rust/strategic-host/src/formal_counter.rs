@@ -282,7 +282,7 @@ impl InitialWorld {
         let job = self.work_opening.entry_job(org.jobs.first()?)?;
         // A counter handles one smallest transferable household lot (one thousandth of a catalogue unit).
         let quantity_milli = 1;
-        let goods_centimes = self.macro_economy.quote(&org.unit, good, quantity_milli).ok()?;
+        let goods_centimes = self.macro_economy.retail_quote(&org.unit,&self.stock_center(&org.unit,&org.place), good, quantity_milli).ok()?;
         Some(CounterOffer { good: good.into(), quantity_milli, goods_centimes, service_centimes: job.wage_per_hour })
     }
 
@@ -343,7 +343,8 @@ impl InitialWorld {
         let market = &self.macro_economy.markets()[&unit];
         let price = market.commodities[&order.good].price_centimes;
         let market_id = market.id.clone();
-        if self.macro_economy.quote(&unit, &order.good, order.quantity_milli)? > order.maximum_goods {
+        let center = self.stock_center(&unit,&org.place);
+        if self.macro_economy.retail_quote(&unit, &center, &order.good, order.quantity_milli)? > order.maximum_goods {
             return Err(invalid("现价高于订单限价。"));
         }
         if let Some(holding) = self.holdings.get(&order.customer).and_then(|goods| goods.get(&order.good)) {
@@ -351,7 +352,7 @@ impl InitialWorld {
         }
         let record = format!("personal_life:{id}");
         let hold = format!("counter:{id}");
-        let (goods_cost, ()) = self.macro_economy.sell_existing_stock(&unit, &market_id, &order.good, order.quantity_milli, price,
+        let (goods_cost, ()) = self.macro_economy.sell_existing_stock(&unit, &market_id, &center, &order.good, order.quantity_milli, price,
             |amount| self.ledger.settle_counter_purchase(&order.customer, &market_id, &firm, &hold, &record, amount, order.service_fee, minute))?;
         self.holdings.entry(order.customer.clone()).or_default().entry(order.good.clone()).or_default()
             .record_purchase(record, order.quantity_milli);
@@ -410,12 +411,13 @@ impl InitialWorld {
         let customers = self.named_people().filter(|&id| id != self.player).map(str::to_owned).collect::<Vec<_>>();
         for person in customers {
             let Some((unit, goods)) = self.current_place(&person).and_then(|p| local.get(p)) else { continue };
+            let center = self.stock_center(unit,self.current_place(&person).unwrap());
             let needs = self.person_livelihood(&person).expect("named resident");
             let available = needs.budget.map_or(0, |account| account.available);
             let meal = (self.activities.meal_milli_for_recovery - needs.food_held_milli - needs.food_received_today_milli).max(0);
             // A delivery can take two days. Preserve the budget for the next immediate meal.
             let meal_budget = if meal == 0 { Some(0) } else {
-                crate::formal_livelihood::STAPLES.iter().filter_map(|good| self.macro_economy.quote(unit, good, meal).ok()).min()
+                crate::formal_livelihood::STAPLES.iter().filter_map(|good| self.macro_economy.retail_quote(unit, &center, good, meal).ok()).min()
             };
             let mut choices = Vec::new();
             for (good, shops) in goods {
@@ -433,7 +435,7 @@ impl InitialWorld {
                 if can_shop_direct {
                     // The livelihood settlement already buys and consumes familiar staples.
                     if !food {
-                        if let Ok(price) = self.macro_economy.quote(unit, good, 1) {
+                        if let Ok(price) = self.macro_economy.retail_quote(unit, &center, good, 1) {
                             choices.push((!food, price, good.as_str(), None));
                         }
                     }
