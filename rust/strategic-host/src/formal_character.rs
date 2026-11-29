@@ -177,6 +177,15 @@ pub(crate) fn opening_profile(
     run(Request::initialize(SHARED_WORLD.to_owned(), player, people.clone(), day, state))
 }
 
+pub(crate) fn political_death(
+    controller: &str, people: &BTreeMap<String, Identity>, day: u32, state: &str, person: &str, cause: &str,
+) -> Result<CharacterOutput> {
+    let mut input = Request::initialize(SHARED_WORLD.into(), controller, people.clone(), day, state);
+    input.operation = "political_death".into();
+    input.political_death = Some((person.to_owned(), cause.to_owned()));
+    run(input)
+}
+
 pub(crate) fn register_native_person(
     player: &str, people: &BTreeMap<String, Identity>, person: &str, day: u32, previous_state: &str,
 ) -> Result<CharacterOutput> {
@@ -209,6 +218,7 @@ impl Request {
             prologue: None,
             quote: None,
             newcomer: None,
+            political_death: None,
         }
     }
 }
@@ -235,6 +245,8 @@ struct Request {
     prologue: Option<PlayerDevelopment>,
     #[serde(skip)]
     newcomer: Option<String>,
+    #[serde(skip)]
+    political_death: Option<(String, String)>,
 }
 
 #[derive(Deserialize)]
@@ -356,6 +368,11 @@ fn run(input: Request) -> Result<CharacterOutput> {
             }
         }
         "register" if input.day == system.day() => {}
+        "political_death" if input.day == system.day() => {
+            let (person, cause) = input.political_death.as_ref().ok_or_else(|| Error("missing political outcome".into()))?;
+            deaths.push(system.apply_next_event(person, LifeEvent::Death { cause: cause.clone() })?
+                .ok_or_else(|| Error("political death produced no mortality record".into()))?);
+        }
         "day" if system.day().checked_add(1) == Some(input.day) => {
             let active = system.player_development(&input.player).is_some();
             if let Some(activity) = &input.activity {

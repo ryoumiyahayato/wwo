@@ -413,21 +413,21 @@ fn player_prologue_real_injury_recovery_and_death_settle_with_population_and_wor
         .restore_native(serde_json::from_value(saved).unwrap())
         .unwrap();
     let before = world.population_units()["country_fra"];
+    let patient = world.player.clone();
+    let deputy = world.will_deputy().unwrap().to_owned();
     advance(&mut world, 1);
-    assert!(!world.player_alive());
+    assert!(world.player_alive());
+    assert_eq!(world.player, deputy);
     assert_eq!(world.population_units()["country_fra"], before - 1);
-    assert_eq!(person_state(&world)["health"]["current"], 0);
-    assert_eq!(world.character().health_status, "已去世");
-    assert!(world.employment().is_none());
-    assert!(world.book_work().is_err());
-    assert!(
-        world
-            .schedule_personal_activity(PersonalActivity::Lesson)
-            .is_err()
-    );
+    let characters: Value = serde_json::from_str(&world.character.state).unwrap();
+    assert_eq!(characters["people"][&patient]["health"]["current"], 0);
+    assert_eq!(world.person_profile(&patient).unwrap().health_status, "已去世");
+    assert!(!world.work.has_contract(&patient));
     let restored = bootstrap
         .restore_native(serde_json::from_value(world.snapshot()).unwrap())
         .unwrap();
-    assert!(!restored.player_alive());
+    assert!(restored.player_alive());
+    assert_eq!(restored.player, deputy);
+    assert!(restored.population.known_dead(&patient));
     assert_eq!(restored.population_units()["country_fra"], before - 1);
 }

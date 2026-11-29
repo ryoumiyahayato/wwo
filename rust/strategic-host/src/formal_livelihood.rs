@@ -234,6 +234,7 @@ impl InitialWorld {
 
     pub(crate) fn validate_livelihood(&self, current_day: u32, target: i64) -> bool {
         self.livelihood.people.iter().all(|(person, needs)| {
+            let died = self.population.death_minute(person);
             let valid_portions = |portions: &[FoodPortion]| {
                 food_quantity(portions).is_some()
                     && portions.iter().all(|portion| {
@@ -245,6 +246,9 @@ impl InitialWorld {
                                     && self
                                         .ledger()
                                         .has_purchase(portion.donor.as_deref().unwrap_or(person), &allocation.purchase_record_id)
+                                    && died.is_none_or(|end| self.ledger().payment_minute(
+                                        &format!("purchase:{}", allocation.purchase_record_id),
+                                    ).is_some_and(|minute| minute <= end))
                             })
                     })
             };
@@ -252,7 +256,8 @@ impl InitialWorld {
                 && needs.retail_shortfalls.iter().all(|(good, amount)| !counts_as_food(good)
                     && self.macro_economy().purchasable(good) && (1..=MAX_AMOUNT).contains(amount))
                 && valid_portions(&needs.today)
-                && (needs.today.is_empty() || self.population.unit_for_person(person).is_some())
+                // A death between midnights preserves the final, partly settled day's receipts.
+                && (needs.today.is_empty() || died.is_some() || self.population.unit_for_person(person).is_some())
                 && needs.last_day.as_ref().is_none_or(|last_day| {
                     (1..=current_day).contains(&last_day.day)
                         && last_day.food_required_milli == target

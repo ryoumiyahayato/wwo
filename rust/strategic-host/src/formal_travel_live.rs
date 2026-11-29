@@ -4,8 +4,8 @@ use crate::{
     transport::{operations::{ActiveVehicle, Plan, Traffic}, ModeSet, TransportMode},
 };
 
-#[derive(Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
-enum Purpose { Personal, Workbound, Homebound }
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub enum Purpose { Personal, Workbound, Homebound }
 
 #[derive(Deserialize, Serialize)]
 struct Passenger {
@@ -494,7 +494,9 @@ impl InitialWorld {
         let valid_player = self.travel.passenger.as_ref()
             .is_none_or(|ticket| reservations.insert(ticket.id) && valid_ticket(&self.player, ticket, self.last_station()));
         let valid_named = self.travel.named.iter().all(|(person, ticket)| {
-            person != &self.player && ticket.purpose == Purpose::Personal && reservations.insert(ticket.id)
+            let former_commuter = || self.ledger.payment_minute(&format!("transport:fare:{}", ticket.id))
+                .is_some_and(|minute| self.was_controller_at(person, minute));
+            person != &self.player && (ticket.purpose == Purpose::Personal || former_commuter()) && reservations.insert(ticket.id)
                 && self.person(person).is_some_and(|row| {
                     let station = self.travel.stations.get(person).map_or(row.place_id.as_str(), String::as_str);
                     valid_ticket(person, ticket, station)
@@ -514,8 +516,39 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(super) fn current_final_journey(&self) -> regime::FinalJourney {
+        let ticket = self.travel.passenger.as_ref().and_then(|ticket| {
+            let plan = self.transport.plan(ticket.id)?;
+            Some(regime::ClosedTicket {
+                reservation: ticket.id, purpose: ticket.purpose, legacy: ticket.legacy, route: plan.route().clone(),
+                departure: plan.departure_minute(), arrival: plan.arrival_minute(),
+                fare: if ticket.legacy { 0 } else { plan.fare_centimes() },
+            })
+        });
+        regime::FinalJourney { station: self.last_station().to_owned(), ticket }
+    }
+
+    pub(super) fn valid_final_journey(&self, person: &str, minute: i64, journey: &regime::FinalJourney) -> bool {
+        let station = journey.station.as_str();
+        if !self.sources.places().contains_key(station) && !self.transport.contains_node(station)
+            && !self.organization_directory.office_seats.contains_key(station)
+            && self.person(person).is_none_or(|origin| origin.place_id != station) { return false; }
+        journey.ticket.as_ref().is_none_or(|ticket| {
+            let route = &ticket.route;
+            let receipt = format!("transport:fare:{}", ticket.reservation);
+            let booked = self.ledger.payment_minute(&receipt).is_some_and(|paid| paid <= minute)
+                && self.ledger.default_account(person).is_some_and(|payer| self.ledger.has_payment(
+                &receipt, payer.account_id, TRANSPORT_ACCOUNT,
+                ticket.fare, "transport_fare", &format!("transport:{}", ticket.reservation)));
+            ticket.reservation > 0 && ticket.departure >= 0 && ticket.arrival >= ticket.departure && !route.legs.is_empty()
+                && self.transport.plan(ticket.reservation).is_none()
+                && if ticket.legacy { ticket.fare == 0 && ticket.purpose == Purpose::Personal } else { booked }
+        })
+    }
+
     pub(super) fn stop_transport_on_death(&mut self, person: &str) {
         let ticket = if person == self.player {
+            self.preserve_final_journey();
             self.travel.commute = None;
             self.travel.passenger.take()
         } else {
@@ -529,6 +562,20 @@ impl InitialWorld {
 }
 
 impl TravelState {
+    /// Passenger reservations and station records belong to the traveler.
+    pub(super) fn hand_over_player(&mut self, previous: &str, next: &str, previous_alive: bool) {
+        if let Some(place) = self.place.take().filter(|_| previous_alive) {
+            self.stations.insert(previous.to_owned(), place);
+        }
+        if let Some(ticket) = self.passenger.take() {
+            self.named.insert(previous.to_owned(), ticket);
+        }
+        self.place = self.stations.remove(next);
+        self.passenger = self.named.remove(next);
+        self.commute = None;
+        self.notice.clear();
+    }
+
     pub(super) fn present_at<'a>(&'a self, person: &str, player: &str, opening: &'a str) -> Option<&'a str> {
         if person == player {
             self.passenger.is_none().then(|| self.place.as_deref().unwrap_or(opening))
@@ -571,6 +618,24 @@ mod tests {
     const PARIS: &str = "place:paris";
     const ROUEN: &str = "place:rouen";
     const RAIL: ModeSet = ModeSet::only(TransportMode::Rail);
+
+    #[test]
+    fn formal_regime_heir_keeps_its_own_ticket_and_station() {
+        let mut travel = TravelState {
+            place: Some("place:berlin".into()),
+            passenger: Some(Passenger { id: 7, purpose: Purpose::Homebound, legacy: false }),
+            stations: [("person:heir".into(), "place:hamburg".into())].into(),
+            named: [("person:heir".into(), Passenger { id: 8, purpose: Purpose::Personal, legacy: false })].into(),
+            ..Default::default()
+        };
+        travel.hand_over_player("person:former", "person:heir", true);
+        assert_eq!(travel.passenger.as_ref().unwrap().id, 8);
+        assert_eq!(travel.named["person:former"].id, 7);
+        assert!(travel.named["person:former"].purpose == Purpose::Homebound);
+        assert_eq!(travel.place.as_deref(), Some("place:hamburg"));
+        assert_eq!(travel.stations["person:former"], "place:berlin");
+        assert!(!travel.named.contains_key("person:heir") && !travel.stations.contains_key("person:heir"));
+    }
 
     fn resume(bootstrap: &WorldBootstrap, world: &InitialWorld) -> InitialWorld {
         bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap()
