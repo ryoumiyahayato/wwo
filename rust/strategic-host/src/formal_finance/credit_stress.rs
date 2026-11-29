@@ -6,7 +6,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 const BANKS: [&str; 2] = ["organization:civic_us_morgan", "organization:civic_jp_mitsui"];
-const FIRMS: [&str; 6] = ["amoskeag", "salts", "bombay_dyeing", "baldwin_locomotive", "henschel", "kawasaki_dockyard"];
+const FIRMS: [&str; 6] = ["amoskeag", "salts", "bombay_dyeing", "finch_pruyn_forest", "henschel", "kawasaki_dockyard"];
 const DAYS: i64 = 180;
 
 #[derive(Serialize)]
@@ -32,7 +32,7 @@ fn continent(unit: &str) -> Option<u8> {
 fn initial_world(bootstrap: &WorldBootstrap) -> InitialWorld {
     let mut world = bootstrap.create("united_states_1900").unwrap();
     // Established earnings precede subscriptions. This is a test scenario, not an opening grant.
-    for _ in 0..14 { world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap(); }
+    for _ in 0..7 { world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap(); }
     for bank in BANKS { world.register_commercial_bank(bank, BankPolicy::default()).unwrap(); }
     let excluded: BTreeSet<_> = FIRMS.iter().map(|s| format!("firm:{s}")).collect();
     let donors: Vec<_> = world.enterprise_opening.industry.keys().filter(|f| !excluded.contains(*f)).cloned().collect();
@@ -60,6 +60,14 @@ fn initial_world(bootstrap: &WorldBootstrap) -> InitialWorld {
         }
         assert_eq!(remaining, 0);
     }
+    // The three industrial owners subscribe their retained earnings as long-term
+    // bank equity before borrowing. Both scenarios share this paid portfolio:
+    // equity remains an illiquid investment, not a second spendable cash balance.
+    for key in &FIRMS[..3] {
+        let owner = format!("firm:{key}");
+        let cash = world.ledger.default_account(&owner).unwrap().available;
+        if cash > 0 { world.subscribe_bank_capital(&format!("industrial_equity:{key}"), BANKS[0], &owner, cash).unwrap(); }
+    }
     for (index, key) in FIRMS.iter().enumerate() {
         let plant = world.enterprise_opening.industry[&format!("firm:{key}")].clone();
         let purpose = if index < 3 { LoanPurpose::WorkingCapital } else { LoanPurpose::Expansion };
@@ -70,7 +78,10 @@ fn initial_world(bootstrap: &WorldBootstrap) -> InitialWorld {
         if purpose == LoanPurpose::Expansion {
             world.invest_enterprise_loan(&format!("machine:{key}"), &order.id, "machinery", 1_000).unwrap();
         } else {
-            let good = plant.inputs.keys().next().unwrap();
+            let good = plant.inputs.keys().max_by_key(|g| {
+                let stock = world.macro_economy.local[&center].goods[*g];
+                (stock.inventory * 1000.).floor() as i64 * stock.price_centimes
+            }).unwrap();
             let stock = world.macro_economy.local[&center].goods[good];
             let cash = world.ledger.default_account(&plant.firm()).unwrap().available;
             let quantity = ((i128::from(cash) * 1000 / i128::from(stock.price_centimes)) as i64)

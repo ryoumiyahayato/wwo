@@ -115,16 +115,15 @@ fn funded_world() -> (WorldBootstrap, InitialWorld) {
 #[test]
 fn private_credit_native_expansion_is_paid_and_roundtrips() {
     let (bootstrap, mut world) = funded_world();
-    for _ in 0..14 { world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap(); }
     let before = world.ledger.cash_conservation();
-    world.request_enterprise_loan(terms("native_expansion", BORROWER, 2_800)).unwrap();
-    let plant = world.enterprise_opening.industry["firm:carnegie_steel"].clone();
+    world.request_enterprise_loan(terms("native_expansion", "organization:fried_krupp", 2_800)).unwrap();
+    let plant = world.enterprise_opening.industry["firm:fried_krupp"].clone();
     let center = world.credit_center(&plant).unwrap();
     let stock = world.macro_economy.local[&center].goods["machinery"].inventory;
     let quote = world.macro_economy.credit_spot_quote(&plant.polity, &center, "machinery", 1_000).unwrap();
     println!("native machinery {:?}, registered named owners {}, stock {}", quote, world.named_people().count(), stock);
     world.invest_enterprise_loan("native_machine", "native_expansion", "machinery", 1_000).unwrap();
-    assert_eq!(world.finance.private_credit.sites[BORROWER].daily_capacity, 3);
+    assert_eq!(world.finance.private_credit.sites["organization:fried_krupp"].daily_capacity, 3);
     assert_eq!(world.macro_economy.local[&center].goods["machinery"].inventory, stock - 1.);
     assert_eq!(world.ledger.cash_conservation(), before);
     world.validate_private_credit().unwrap();
