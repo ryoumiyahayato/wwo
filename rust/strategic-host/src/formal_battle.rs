@@ -1,9 +1,9 @@
-use super::{invalid, InitialWorld};
+use super::{invalid, tech::Modifier, InitialWorld};
 use crate::{
     administrative::{AdminId, AdminStateTable, BattleControlChange},
     battlefield_terrain::{BattlefieldTerrain, BattleWorldSite, BuildingState, CityParcelBattleEvent, CityParcelId},
     formal_clock::{ClockSnapshot, GameClock, MINUTES_PER_HOUR},
-    land_battle::{LandBattle, LandBattleActivity, LandBattleControls, LandBattleOutcome, LandTeam},
+    land_battle::{LandBattle, LandBattleActivity, LandBattleControls, LandBattleOutcome, LandCombatModifiers, LandTeam, BASIS_POINTS},
     military_grid::MilitaryCell,
 };
 use serde::{Deserialize, Serialize};
@@ -303,6 +303,7 @@ impl InitialWorld {
         if objective.is_some() && !terrain.has_world_sites() {
             return Err(io::Error::other("active land engagement world sites unavailable"));
         }
+        let mut modifiers = self.land_combat_modifiers();
         for _ in 0..steps {
             let previous = self.clock;
             let target = previous.after_fixed_steps(1)?;
@@ -316,7 +317,15 @@ impl InitialWorld {
                 if self.land_battle_record().is_none_or(|b| b.id != active_id || b.battle.outcome.is_some()) {
                     return result;
                 }
-                controls = self.apply_land_step(terrain, controls);
+                if previous.current_day() != self.clock.current_day() {
+                    modifiers = self.land_combat_modifiers();
+                }
+                // A prior hit in this batch can remove an army's last effective
+                // members while shots are still in flight.
+                for (side, team) in modifiers.iter_mut().zip([LandTeam::Friendly, LandTeam::Opposing]) {
+                    side.readiness = self.battle_army(team).map_or(BASIS_POINTS, |army| army.combat_readiness_bp());
+                }
+                controls = self.apply_land_step(terrain, controls, modifiers);
                 self.apply_army_losses()?;
                 if let Some(outcome) = self.land_battle().and_then(|b| b.outcome) {
                     self.end_army_contact(outcome);
@@ -329,7 +338,27 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn apply_land_step(&mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls) -> LandBattleControls {
+    fn land_combat_modifiers(&self) -> [LandCombatModifiers; 2] {
+        let parties = self.land_battle_record().and_then(WorldLandBattle::active_parties);
+        [LandTeam::Friendly, LandTeam::Opposing].map(|team| {
+            let army = self.battle_army(team);
+            let owner = army.map(|army| army.organization.as_str()).or_else(|| {
+                parties.map(|(attacker, defender, attacking_team, _, _)| {
+                    if team == attacking_team { attacker } else { defender }
+                })
+            });
+            let Some(owner) = owner else { return LandCombatModifiers::default(); };
+            let bonus = |target| self.technology_modifier_basis_points(owner, target).unwrap_or(0);
+            LandCombatModifiers {
+                communications: bonus(Modifier::MilitaryCommunications),
+                observation: bonus(Modifier::MilitaryObservation),
+                protection: bonus(Modifier::MilitaryProtection),
+                ..LandCombatModifiers::default()
+            }
+        })
+    }
+
+    fn apply_land_step(&mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls, modifiers: [LandCombatModifiers; 2]) -> LandBattleControls {
         self.review_active_engagement(controls.manual);
         let state = self.land_battle.as_mut().expect("active land battle");
         let mut impacts = Vec::new();
@@ -337,7 +366,7 @@ impl InitialWorld {
         let region = state.region;
         let contests = &mut state.contested;
         let formal = state.engagement.is_some();
-        let controls = state.battle.advance_reporting(1, terrain, controls, |activity| {
+        let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
             if !formal { return; }
             let (position, impact) = match activity {
                 LandBattleActivity::Fired(position) => (position, false),
@@ -355,6 +384,7 @@ impl InitialWorld {
                 }
             }
         });
+        let mut control_changed = false;
         if let Some(outcome) = state.battle.outcome {
             if let Some(engagement) = state.engagement.as_ref().filter(|engagement| {
                 engagement.attacker_won(outcome) && engagement.objective_is_held(&state.battle, terrain)
@@ -368,6 +398,7 @@ impl InitialWorld {
                 };
                 if AdminStateTable::apply_battle_control(administrative, &change) {
                     state.control_change = Some(change);
+                    control_changed = true;
                 }
             }
             state.record_end(self.clock);
@@ -384,6 +415,7 @@ impl InitialWorld {
                 self.record_parcel_event(parcel, BuildingState::Damaged);
             }
         }
+        if control_changed { self.refresh_transport_technology(); }
         controls
     }
 
@@ -449,6 +481,10 @@ impl InitialWorld {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "formal_army/battle_tech_tests.rs"]
+mod battle_tech_tests;
 
 #[cfg(test)]
 mod tests {

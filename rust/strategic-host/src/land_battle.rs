@@ -33,6 +33,49 @@ pub enum LandTeam {
     Opposing,
 }
 
+impl LandTeam {
+    fn index(self) -> usize { usize::from(self == Self::Opposing) }
+}
+
+pub(crate) const BASIS_POINTS: u64 = 10_000;
+
+#[derive(Clone, Copy)]
+pub(crate) struct LandCombatModifiers {
+    pub communications: u64,
+    pub observation: u64,
+    pub protection: u64,
+    pub readiness: u64,
+}
+
+impl Default for LandCombatModifiers {
+    fn default() -> Self {
+        Self { communications: 0, observation: 0, protection: 0, readiness: BASIS_POINTS }
+    }
+}
+
+impl LandCombatModifiers {
+    fn observation_factor(self) -> f32 {
+        1.0 + self.observation as f32 / BASIS_POINTS as f32
+    }
+
+    fn command_factor(self) -> f32 {
+        (1.0 + self.communications as f32 / BASIS_POINTS as f32)
+            * (self.readiness as f32 / BASIS_POINTS as f32)
+    }
+
+    fn hit_damage(self, defender: Self, previous_hits: u8) -> u8 {
+        let basis = u128::from(BASIS_POINTS);
+        let numerator = u128::from(HIT_DAMAGE) * (basis + u128::from(self.observation))
+            * u128::from(self.readiness);
+        let denominator = basis * (basis + u128::from(defender.protection));
+        // Spread fractional HP over successive confirmed hits. The shooter's hit
+        // count already survives saves, including a save while a shot is in flight.
+        let cumulative = |hits| (hits * numerator + denominator / 2) / denominator;
+        let previous = u128::from(previous_hits);
+        (cumulative(previous + 1) - cumulative(previous)).min(u128::from(u8::MAX)) as u8
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct LandUnit {
     pub id: UnitId,
@@ -226,7 +269,7 @@ impl LandBattle {
     pub(crate) fn advance_steps(
         &mut self, steps: u64, terrain: &BattlefieldTerrain, controls: LandBattleControls,
     ) -> LandBattleControls {
-        self.advance_reporting(steps, terrain, controls, |_| {})
+        self.advance_reporting(steps, terrain, controls, [LandCombatModifiers::default(); 2], |_| {})
     }
 
     pub(crate) fn advance_reporting(
@@ -234,13 +277,14 @@ impl LandBattle {
         steps: u64,
         terrain: &BattlefieldTerrain,
         mut controls: LandBattleControls,
+        modifiers: [LandCombatModifiers; 2],
         mut activity: impl FnMut(LandBattleActivity),
     ) -> LandBattleControls {
         let fire_source = controls.fire_once.then(|| self.selected_ammunition()).flatten();
         for _ in 0..steps {
             if self.outcome.is_some() { break; }
             self.elapsed_steps += 1;
-            self.step(terrain, controls, &mut activity);
+            self.step(terrain, controls, modifiers, &mut activity);
             if controls.fire_once && (fire_source.is_none() || fire_source != self.selected_ammunition()) {
                 controls.fire_once = false;
             }
@@ -333,6 +377,7 @@ impl LandBattle {
 
     fn step(
         &mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls,
+        modifiers: [LandCombatModifiers; 2],
         activity: &mut impl FnMut(LandBattleActivity),
     ) {
         let mut orders = [UnitOrder::default(); UNIT_COUNT];
@@ -342,14 +387,14 @@ impl LandBattle {
             .enumerate()
             .filter(|(_, unit)| unit.health > 0)
         {
-            orders[index] = self.unit_order(index, unit, terrain, controls);
+            orders[index] = self.unit_order(index, unit, terrain, controls, modifiers[unit.team.index()]);
         }
         let mut moved = false;
         for (index, order) in orders.into_iter().enumerate() {
             if self.units[index].health == 0 {
                 continue;
             }
-            moved |= self.move_unit(index, order, terrain);
+            moved |= self.move_unit(index, order, terrain, modifiers[self.units[index].team.index()]);
             if self.fire(index, order, terrain) {
                 activity(LandBattleActivity::Fired(self.units[index].position));
             }
@@ -359,7 +404,7 @@ impl LandBattle {
         } else {
             self.idle_steps + 1
         };
-        self.update_projectiles(terrain, activity);
+        self.update_projectiles(terrain, modifiers, activity);
         if self.selected_unit().is_none() {
             self.select_next();
         }
@@ -387,6 +432,7 @@ impl LandBattle {
         unit: &LandUnit,
         terrain: &BattlefieldTerrain,
         controls: LandBattleControls,
+        modifiers: LandCombatModifiers,
     ) -> UnitOrder {
         let position = Vec2::from_array(unit.position);
         let formation = unit.formation as usize;
@@ -404,7 +450,8 @@ impl LandBattle {
                 .filter(|point| point.distance_squared(position) > 0.25)
                 .map(|point| bearing(point - position))
                 .or_else(|| {
-                    Some(unit.turret_heading + axis(controls.turret) * TURRET_TURN_RATE * STEP)
+                    Some(unit.turret_heading + axis(controls.turret) * TURRET_TURN_RATE * STEP
+                        * modifiers.observation_factor())
                 });
             let mut order = if axis(controls.throttle) != 0.0 || axis(controls.turn) != 0.0 {
                 UnitOrder {
@@ -433,7 +480,8 @@ impl LandBattle {
         let Some(target) = target else {
             return ordered.map_or_else(UnitOrder::default, |point| drive_toward(unit, point));
         };
-        let visible = position.distance_squared(target) < ENGAGE_DISTANCE * ENGAGE_DISTANCE
+        let range = ENGAGE_DISTANCE * modifiers.observation_factor();
+        let visible = position.distance_squared(target) < range * range
             && clear_shot(terrain, position, target);
         let destination = ordered.or_else(|| (!visible).then_some(target + offset));
         let mut order =
@@ -444,7 +492,7 @@ impl LandBattle {
         order
     }
 
-    fn move_unit(&mut self, index: usize, order: UnitOrder, terrain: &BattlefieldTerrain) -> bool {
+    fn move_unit(&mut self, index: usize, order: UnitOrder, terrain: &BattlefieldTerrain, modifiers: LandCombatModifiers) -> bool {
         let unit = &self.units[index];
         let position = Vec2::from_array(unit.position);
         let heading = wrap(unit.heading + order.turn * BODY_TURN_RATE * STEP);
@@ -473,7 +521,7 @@ impl LandBattle {
         });
         let unit = &mut self.units[index];
         unit.heading = heading;
-        unit.reload = (unit.reload - STEP).max(0.0);
+        unit.reload = (unit.reload - STEP * modifiers.command_factor()).max(0.0);
         if ground_clear && body_clear {
             unit.position = next.to_array();
             unit.speed = speed;
@@ -481,8 +529,8 @@ impl LandBattle {
             unit.speed = 0.0;
         }
         if let Some(aim) = order.aim_heading {
-            let turn = wrap(aim - unit.turret_heading)
-                .clamp(-TURRET_TURN_RATE * STEP, TURRET_TURN_RATE * STEP);
+            let tracking_step = TURRET_TURN_RATE * STEP * modifiers.observation_factor();
+            let turn = wrap(aim - unit.turret_heading).clamp(-tracking_step, tracking_step);
             unit.turret_heading = wrap(unit.turret_heading + turn);
         }
         unit.position != position.to_array()
@@ -526,7 +574,8 @@ impl LandBattle {
     }
 
     fn update_projectiles(
-        &mut self, terrain: &BattlefieldTerrain, activity: &mut impl FnMut(LandBattleActivity),
+        &mut self, terrain: &BattlefieldTerrain, modifiers: [LandCombatModifiers; 2],
+        activity: &mut impl FnMut(LandBattleActivity),
     ) {
         let units = &mut self.units;
         self.projectiles.retain_mut(|shot| {
@@ -553,13 +602,16 @@ impl LandBattle {
             if let Some((index, impact)) = target {
                 let point = from.lerp(to, impact);
                 activity(LandBattleActivity::Impact([point.x, point.z]));
-                let target = &mut units[index];
-                if target.team != shot.team {
-                    target.health = target.health.saturating_sub(HIT_DAMAGE);
+                if units[index].team != shot.team {
+                    let shooter = shot.source.0 as usize - 1;
+                    let damage = modifiers[shot.team.index()]
+                        .hit_damage(modifiers[units[index].team.index()], units[shooter].hits);
+                    let target = &mut units[index];
+                    target.health = target.health.saturating_sub(damage);
                     if target.health == 0 {
                         target.speed = 0.0;
                     }
-                    units[shot.source.0 as usize - 1].hits += 1;
+                    units[shooter].hits += 1;
                 }
                 return false;
             }
@@ -695,6 +747,40 @@ fn approach(value: f32, target: f32, step: f32) -> f32 {
 mod tests {
     use super::*;
 
+    #[test]
+    fn military_modifiers_change_detection_fire_timing_and_confirmed_damage() {
+        let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap();
+        let neutral = LandCombatModifiers::default();
+        let observe = LandCombatModifiers { observation: 90, ..neutral };
+        let protect = LandCombatModifiers { protection: 115, ..neutral };
+        let command = LandCombatModifiers { communications: 150, ..neutral };
+        let depleted = LandCombatModifiers { readiness: 6_000, ..neutral };
+        let shots = |distance, reload, attacker| {
+            let mut battle = LandBattle::new([0., 0.]);
+            for unit in &mut battle.units { unit.health = 0; }
+            battle.units[0].health = HEALTH;
+            battle.units[0].position = [0., 0.];
+            battle.units[0].reload = reload;
+            let enemy = &mut battle.units[UNIT_COUNT / 2];
+            enemy.health = HEALTH;
+            enemy.position = [0., distance];
+            battle.advance_reporting(1, &terrain, Default::default(), [attacker, neutral], |_| {});
+            battle.report(LandTeam::Friendly).shots
+        };
+        assert_eq!(shots(312., 0., neutral), 0);
+        assert_eq!(shots(312., 0., observe), 1);
+        assert_eq!(shots(30., STEP * 1.01, neutral), 0);
+        assert_eq!(shots(30., STEP * 1.01, command), 1);
+        assert_eq!(shots(30., STEP * 0.9, depleted), 0);
+        let volley = |attacker: LandCombatModifiers, defender| -> u16 {
+            (0..AMMO).map(|n| u16::from(attacker.hit_damage(defender, n))).sum()
+        };
+        assert_eq!(volley(neutral, neutral), 360);
+        assert_eq!(volley(observe, neutral), 363);
+        assert_eq!(volley(neutral, protect), 356);
+        assert_eq!(volley(depleted, neutral), 216);
+    }
+
     fn battle_with_projectile() -> (LandBattle, BattlefieldTerrain) {
         let terrain =
             BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap();
@@ -710,7 +796,7 @@ mod tests {
         let (mut battle, terrain) = battle_with_projectile();
         battle.units[1].position = [0., 3.];
 
-        battle.update_projectiles(&terrain, &mut |_| {});
+        battle.update_projectiles(&terrain, [LandCombatModifiers::default(); 2], &mut |_| {});
 
         assert_eq!(battle.units[1].health, HEALTH);
         assert_eq!(battle.units[0].hits, 0);
@@ -723,7 +809,7 @@ mod tests {
         battle.units[1].position = [0., 3.];
         battle.units[UNIT_COUNT / 2].position = [0., 8.];
 
-        battle.update_projectiles(&terrain, &mut |_| {});
+        battle.update_projectiles(&terrain, [LandCombatModifiers::default(); 2], &mut |_| {});
 
         assert_eq!(battle.units[1].health, HEALTH);
         assert_eq!(battle.units[UNIT_COUNT / 2].health, HEALTH);
@@ -737,7 +823,7 @@ mod tests {
         battle.units[UNIT_COUNT / 2].position = [0., 8.];
 
         let mut impacts = Vec::new();
-        battle.update_projectiles(&terrain, &mut |event| {
+        battle.update_projectiles(&terrain, [LandCombatModifiers::default(); 2], &mut |event| {
             if let LandBattleActivity::Impact(point) = event { impacts.push(point); }
         });
 
