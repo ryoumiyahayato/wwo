@@ -1,0 +1,332 @@
+{
+  "simulation_basis": "来源对应史实背景。响应窗口、默认选项、资金数额、物资用量和冷却天数为模拟设定；领土选项只变更正式底图的实控状态。",
+  "events": [
+    {
+      "id": "us_census_preparation",
+      "title": "美国第十二次人口普查筹备",
+      "region": "北美洲·华盛顿",
+      "background": "1899 年普查法确定 1900 年 6 月 1 日为普查基准日。开局至普查前可分批核对表册。",
+      "source": "https://www.census.gov/programs-surveys/decennial-census/decade/decennial-publications.1900.html",
+      "first_day": "1900-01-01",
+      "last_day": "1900-05-31",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"},
+        {"type": "person_alive", "id": "person:historical_william_mckinley", "alive": true}
+      ],
+      "options": [
+        {"id": "review", "label": "登记本批表册复核", "effect": {"type": "record"}},
+        {"id": "reserve", "label": "从美国市场实收款中暂留 60 分，三天后解除", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 60, "days": 3}}
+      ],
+      "cooldown_days": 30
+    },
+    {
+      "id": "tokyo_exhibition_catalogue",
+      "title": "东京商号筹备巴黎世博会展品目录",
+      "region": "亚洲·东京",
+      "background": "日本参加 1900 年巴黎世博会。东京商号可在开展前用本地现货印制展品目录。",
+      "source": "https://www.ndl.go.jp/exposition/e/s1/1900.html",
+      "first_day": "1900-01-01",
+      "last_day": "1900-04-13",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:opening_tokyo_merchant"},
+        {"type": "organization_active", "id": "organization:gov_empire_of_japan"}
+      ],
+      "options": [
+        {"id": "print", "label": "商号购用十公斤纸张编印目录", "effect": {"type": "procurement", "organization": "organization:opening_tokyo_merchant", "good": "paper", "quantity_milli": 10}},
+        {"id": "reuse", "label": "沿用既有目录", "effect": {"type": "record"}}
+      ],
+      "default_option": "reuse"
+    },
+    {
+      "id": "us_census_enumeration",
+      "title": "美国第十二次人口普查登记",
+      "region": "北美洲·华盛顿",
+      "background": "普查以 6 月 1 日为基准。已复核表册的地区可在登记期核对回报。",
+      "source": "https://www.census.gov/programs-surveys/decennial-census/decade/decennial-publications.1900.html",
+      "first_day": "1900-06-01",
+      "last_day": "1900-06-30",
+      "conditions": [
+        {"type": "chosen", "event": "us_census_preparation", "option": "review"}
+      ],
+      "options": [
+        {"id": "tabulate", "label": "登记表册与回报核对结果", "effect": {"type": "record"}},
+        {"id": "file", "label": "按原回报归档", "effect": {"type": "record"}}
+      ],
+      "default_option": "file"
+    },
+    {
+      "id": "galveston_relief",
+      "title": "加尔维斯顿飓风后的救济周转",
+      "region": "北美洲·得克萨斯",
+      "background": "9 月 8 日飓风登陆加尔维斯顿。商贸结算可暂留一笔现款应付救济。",
+      "source": "https://www.weather.gov/abr/This_Day_in_Weather_History_Sep_08",
+      "first_day": "1900-09-08",
+      "last_day": "1900-09-22",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"}
+      ],
+      "options": [
+        {"id": "relief", "label": "预留 500 分救济周转金，七天后释放", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 500, "days": 7}},
+        {"id": "normal", "label": "维持日常结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "normal"
+    },
+    {
+      "id": "australian_federation",
+      "title": "澳大利亚联邦成立",
+      "region": "大洋洲·悉尼",
+      "background": "1901 年元旦，六个殖民地组成联邦。可为随后召开的首届议会登记议程。",
+      "source": "https://www.nma.gov.au/defining-moments/resources/federation",
+      "first_day": "1901-01-01",
+      "last_day": "1901-01-07",
+      "conditions": [],
+      "options": [
+        {"id": "prepare", "label": "登记首届议会筹备议程", "effect": {"type": "record"}},
+        {"id": "proclaim", "label": "仅刊载联邦成立公告", "effect": {"type": "record"}}
+      ],
+      "default_option": "prepare"
+    },
+    {
+      "id": "british_census",
+      "title": "英国 1901 年人口普查夜",
+      "region": "欧洲·伦敦",
+      "background": "3 月 31 日为普查基准夜。伦敦商号可购纸抄录住所登记表。",
+      "source": "https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/census-records/",
+      "first_day": "1901-03-31",
+      "last_day": "1901-04-02",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_british_isles_1900"},
+        {"type": "organization_active", "id": "organization:opening_london_merchant"}
+      ],
+      "options": [
+        {"id": "copy", "label": "商号购用十公斤纸张抄录登记表", "effect": {"type": "procurement", "organization": "organization:opening_london_merchant", "good": "paper", "quantity_milli": 10}},
+        {"id": "file", "label": "使用既有表册登记", "effect": {"type": "record"}}
+      ],
+      "default_option": "file"
+    },
+    {
+      "id": "melbourne_parliament",
+      "title": "墨尔本首届联邦议会开幕筹办",
+      "region": "大洋洲·墨尔本",
+      "background": "5 月 9 日首届联邦议会在皇家展览馆开幕。已列入议程的会务可为临时开支保留结算资金。",
+      "source": "https://www.nma.gov.au/defining-moments/resources/federation",
+      "first_day": "1901-05-09",
+      "last_day": "1901-05-12",
+      "conditions": [
+        {"type": "chosen", "event": "australian_federation", "option": "prepare"}
+      ],
+      "options": [
+        {"id": "hold", "label": "为会务周转预留 120 分，为期两天", "effect": {"type": "market_reserve", "unit": "australia_colonies_1900", "centimes": 120, "days": 2}},
+        {"id": "file", "label": "登记开幕记录", "effect": {"type": "record"}}
+      ],
+      "default_option": "file"
+    },
+    {
+      "id": "beijing_protocol",
+      "title": "北京《辛丑条约》签订后的结算",
+      "region": "亚洲·北京",
+      "background": "9 月 7 日签署的议定书规定了赔款。北京商号可复制条款，市场也可暂留现金应对结算。",
+      "source": "https://www.mofa.go.jp/mofaj/annai/honsho/shiryo/qa/meiji_05.html",
+      "first_day": "1901-09-07",
+      "last_day": "1901-09-14",
+      "conditions": [
+        {"type": "controller", "admin": 2442, "government": "organization:gov_qing_empire"}
+      ],
+      "options": [
+        {"id": "print", "label": "商号购用二十公斤纸张抄印条款", "effect": {"type": "procurement", "organization": "organization:opening_beijing_merchant", "good": "paper", "quantity_milli": 20}},
+        {"id": "hold", "label": "七天内预留 400 分结算现金", "effect": {"type": "market_reserve", "unit": "qing_empire", "centimes": 400, "days": 7}},
+        {"id": "file", "label": "登记条款", "effect": {"type": "record"}}
+      ],
+      "default_option": "file"
+    },
+    {
+      "id": "first_nobel_prizes",
+      "title": "首届诺贝尔奖颁发",
+      "region": "欧洲·斯德哥尔摩和克里斯蒂安尼亚",
+      "background": "首届颁奖于 12 月 10 日举行，和平奖在克里斯蒂安尼亚颁发，其余奖项在斯德哥尔摩颁发。",
+      "source": "https://www.nobelprize.org/prizes/facts/nobel-prize-facts/",
+      "first_day": "1901-12-10",
+      "last_day": "1901-12-13",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_sweden_norway_union"}
+      ],
+      "options": [
+        {"id": "hold", "label": "为典礼结算暂留 100 分，三天后释放", "effect": {"type": "market_reserve", "unit": "sweden_norway_union", "centimes": 100, "days": 3}},
+        {"id": "publish", "label": "刊载获奖消息", "effect": {"type": "record"}}
+      ],
+      "default_option": "publish"
+    },
+    {
+      "id": "anglo_japanese_alliance",
+      "title": "第一次英日同盟协定",
+      "region": "亚洲·东京／欧洲·伦敦",
+      "background": "1902 年 1 月 30 日双方在伦敦签署协定。两地商号可各自决定是否购纸分送协定文本。",
+      "source": "https://www.jacar.go.jp/exhibition/nichiro/uk-japan.htm",
+      "first_day": "1902-01-30",
+      "last_day": "1902-02-10",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_british_isles_1900"},
+        {"type": "organization_active", "id": "organization:gov_empire_of_japan"}
+      ],
+      "options": [
+        {"id": "tokyo", "label": "东京商号购用二十公斤纸张印发文本", "effect": {"type": "procurement", "organization": "organization:opening_tokyo_merchant", "good": "paper", "quantity_milli": 20}},
+        {"id": "london", "label": "伦敦商号购用二十公斤纸张印发文本", "effect": {"type": "procurement", "organization": "organization:opening_london_merchant", "good": "paper", "quantity_milli": 20}},
+        {"id": "file", "label": "登记签约消息", "effect": {"type": "record"}}
+      ],
+      "default_option": "file"
+    },
+    {
+      "id": "cuban_inauguration",
+      "title": "古巴共和国政府就职",
+      "region": "北美洲·哈瓦那",
+      "background": "5 月 20 日美国军事占领结束，古巴共和国政府就职。可在正式底图仍缺实控记录的古巴分区登记新政府。",
+      "source": "https://history.state.gov/historicaldocuments/frus1902/d6",
+      "first_day": "1902-05-20",
+      "last_day": "1902-05-20",
+      "conditions": [
+        {"type": "controller", "admin": 2792, "government": null}
+      ],
+      "options": [
+        {"id": "implement", "label": "登记共和国政府接掌古巴分区", "effect": {"type": "territory", "change": {"action": "initialize", "regions": [2770,2772,2774,2776,2778,2780,2782,2784,2786,2788,2790,2792,2794,2796,2798,2800], "controller": {"founded": {"id": "organization:gov_cuba_republic_1902", "name": "古巴共和国政府", "kind": "government"}}}, "occupation": "unoccupied"}},
+        {"id": "defer", "label": "暂缓登记交接", "effect": {"type": "record"}}
+      ],
+      "default_option": "implement"
+    },
+    {
+      "id": "vereeniging_peace",
+      "title": "南非和约与民间复市",
+      "region": "非洲·比勒陀利亚",
+      "background": "5 月 31 日和约签署，南非战争结束。当地贸易可为复市保留短期结算资金。",
+      "source": "https://www.nationalarchives.gov.za/node/2189117",
+      "first_day": "1902-05-31",
+      "last_day": "1902-06-14",
+      "conditions": [],
+      "options": [
+        {"id": "reopen", "label": "从德兰士瓦市场实收款中预留 300 分，为期七天", "effect": {"type": "market_reserve", "unit": "south_african_republic", "centimes": 300, "days": 7}},
+        {"id": "resume", "label": "恢复普通结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "resume"
+    },
+    {
+      "id": "edward_coronation",
+      "title": "爱德华七世加冕",
+      "region": "欧洲·伦敦",
+      "background": "因国王手术而推迟的加冕礼于 8 月 9 日举行。伦敦商号可购用布料布置临街店面。",
+      "source": "https://www.westminster-abbey.org/abbey-commemorations/royals/edward-vii/",
+      "first_day": "1902-08-09",
+      "last_day": "1902-08-10",
+      "conditions": [
+        {"type": "controller", "admin": 1254, "government": "organization:gov_british_isles_1900"}
+      ],
+      "options": [
+        {"id": "decorate", "label": "商号购用五公斤棉布布置店面", "effect": {"type": "procurement", "organization": "organization:opening_london_merchant", "good": "cotton_cloth", "quantity_milli": 5}},
+        {"id": "observe", "label": "照常营业", "effect": {"type": "record"}}
+      ],
+      "default_option": "observe"
+    },
+    {
+      "id": "panama_separation",
+      "title": "巴拿马脱离哥伦比亚",
+      "region": "北美洲·巴拿马地峡",
+      "background": "1903 年 11 月 3 日巴拿马宣布独立。可将仍由哥伦比亚实控的地峡分区交予新政府。",
+      "source": "https://history.state.gov/historicaldocuments/frus1906p1/d368",
+      "first_day": "1903-11-03",
+      "last_day": "1903-11-05",
+      "conditions": [
+        {"type": "controller", "admin": 6720, "government": "organization:gov_republic_of_colombia_1900"}
+      ],
+      "options": [
+        {"id": "implement", "label": "由新政府接管地峡分区", "effect": {"type": "territory", "change": {"action": "secede", "regions": [6711,6713,6715,6716,6718,6720,6722,6724,6726,6729,6731,6733], "from": "organization:gov_republic_of_colombia_1900", "founded": {"id": "organization:gov_panama_republic_1903", "name": "巴拿马共和国政府", "kind": "government"}}, "occupation": "unoccupied"}},
+        {"id": "defer", "label": "暂缓承认分离", "effect": {"type": "record"}}
+      ],
+      "default_option": "implement"
+    },
+    {
+      "id": "acre_handover",
+      "title": "《彼得罗波利斯条约》生效",
+      "region": "南美洲·阿克里",
+      "background": "巴西与玻利维亚于 1903 年 11 月 17 日签约。1904 年 3 月 10 日条约生效，可办理阿克里分区的实控交接。",
+      "source": "https://concordia.itamaraty.gov.br/acordo/243",
+      "first_day": "1904-03-10",
+      "last_day": "1904-03-15",
+      "conditions": [
+        {"type": "controller", "admin": 2095, "government": "organization:gov_bolivia_1900"},
+        {"type": "organization_active", "id": "organization:gov_brazil_1900"}
+      ],
+      "options": [
+        {"id": "implement", "label": "将玻利维亚所控的阿克里分区移交巴西", "effect": {"type": "territory", "change": {"action": "transfer", "regions": [2095], "from": "organization:gov_bolivia_1900", "to": "organization:gov_brazil_1900"}, "occupation": "unoccupied"}},
+        {"id": "defer", "label": "推迟地方交接", "effect": {"type": "record"}}
+      ],
+      "default_option": "implement"
+    },
+    {
+      "id": "st_louis_exposition",
+      "title": "圣路易斯世博会开幕",
+      "region": "北美洲·密苏里",
+      "background": "1904 年 4 月 30 日路易斯安那购地纪念博览会正式开放。商贸活动可在会期预留票款清算资金。",
+      "source": "https://guides.loc.gov/chronicling-america-worlds-fair-st-louis",
+      "first_day": "1904-04-30",
+      "last_day": "1904-05-07",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_united_states_1900"}
+      ],
+      "options": [
+        {"id": "clear", "label": "预留 200 分票款周转，为期三天", "effect": {"type": "market_reserve", "unit": "united_states_1900", "centimes": 200, "days": 3}},
+        {"id": "open", "label": "按普通账期结算", "effect": {"type": "record"}}
+      ],
+      "default_option": "open"
+    },
+    {
+      "id": "rio_vaccine_revolt",
+      "title": "里约热内卢疫苗起义",
+      "region": "南美洲·里约热内卢",
+      "background": "1904 年 11 月里约热内卢因强制接种政策爆发抗议。市场可短期保留流动资金。",
+      "source": "https://oswaldocruz.fiocruz.br/linha-do-tempo/index.html",
+      "first_day": "1904-11-10",
+      "last_day": "1904-11-16",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_brazil_1900"}
+      ],
+      "options": [
+        {"id": "reserve", "label": "暂留 300 分应急现款，为期四天", "effect": {"type": "market_reserve", "unit": "brazil_1900", "centimes": 300, "days": 4}},
+        {"id": "normal", "label": "保留日常交易额度", "effect": {"type": "record"}}
+      ],
+      "default_option": "normal"
+    },
+    {
+      "id": "norway_union",
+      "title": "挪威议会宣布解除瑞挪联盟",
+      "region": "欧洲·克里斯蒂安尼亚",
+      "background": "1905 年 6 月 7 日挪威议会宣布联盟解除。挪威分区可登记独立的实控政府。",
+      "source": "https://www.stortinget.no/en/In-English/About-the-Storting/historical-highlights/milestones-in-norways-democratic-history/",
+      "first_day": "1905-06-07",
+      "last_day": "1905-06-10",
+      "conditions": [
+        {"type": "controller", "admin": 6560, "government": "organization:gov_sweden_norway_union"}
+      ],
+      "options": [
+        {"id": "implement", "label": "登记挪威政府接管原联盟内的挪威分区", "effect": {"type": "territory", "change": {"action": "secede", "regions": [6532,6534,6537,6540,6542,6544,6546,6548,6550,6552,6554,6556,6557,6558,6560,6562,6564,6566,6568], "from": "organization:gov_sweden_norway_union", "founded": {"id": "organization:gov_norway_1905", "name": "挪威政府", "kind": "government"}}, "occupation": "unoccupied"}},
+        {"id": "defer", "label": "等待进一步协商", "effect": {"type": "record"}}
+      ],
+      "default_option": "implement"
+    },
+    {
+      "id": "portsmouth_treaty",
+      "title": "《朴次茅斯和约》签订",
+      "region": "亚洲·东京／北美洲·朴次茅斯",
+      "background": "1905 年 9 月 5 日日俄签署和约。东京商号可在战后购纸分送通商消息。",
+      "source": "https://history.state.gov/historicaldocuments/frus1905/d915",
+      "first_day": "1905-09-05",
+      "last_day": "1905-09-12",
+      "conditions": [
+        {"type": "organization_active", "id": "organization:gov_empire_of_japan"},
+        {"type": "organization_active", "id": "organization:gov_russian_empire"}
+      ],
+      "options": [
+        {"id": "circular", "label": "商号购用二十公斤纸张印发通报", "effect": {"type": "procurement", "organization": "organization:opening_tokyo_merchant", "good": "paper", "quantity_milli": 20}},
+        {"id": "file", "label": "登记和约消息", "effect": {"type": "record"}}
+      ],
+      "default_option": "file"
+    }
+  ]
+}

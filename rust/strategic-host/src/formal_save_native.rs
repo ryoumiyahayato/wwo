@@ -22,6 +22,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     activity: OrganizationActivity,
     #[serde(default)]
+    historical_events: Vec<events::Occurrence>,
+    #[serde(default)]
     counters: CounterBook,
     opening: String,
     #[serde(default)]
@@ -90,6 +92,7 @@ impl InitialWorld {
             "opening_place": self.player().place_id,
             "organization_members": self.organization_members,
             "activity": self.activity,
+            "historical_events": self.historical_event_log(),
             "counters": self.counters,
             "clock": self.clock.snapshot(),
             "population": self.population.snapshot(),
@@ -277,6 +280,7 @@ impl WorldBootstrap {
         world.validate_organization_activity()?;
         world.validate_enterprise_construction()?;
         world.validate_counters()?;
+        world.restore_historical_events(saved.historical_events, &saved.ledger)?;
         world.refresh_administrative_markets();
         Ok(world)
     }

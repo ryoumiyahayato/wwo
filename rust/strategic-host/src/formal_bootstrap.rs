@@ -19,6 +19,8 @@ use crate::{
 mod step;
 #[path = "formal_tech.rs"]
 pub mod tech;
+#[path = "formal_events.rs"]
+pub mod events;
 #[path = "formal_save_native.rs"]
 mod save;
 mod historical_places;
@@ -294,6 +296,7 @@ pub struct InitialWorld {
     administrative_market_book: Option<administration::MarketBook>,
     organization_directory: Arc<OrganizationDirectory>,
     organization_members: OrganizationMembers,
+    historical_events: events::EventBook,
     activity: OrganizationActivity,
     counters: CounterBook,
     sources: Arc<WorldSources>,
