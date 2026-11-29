@@ -21,7 +21,7 @@ use wwo_map_lab::{
     formal_bootstrap::InitialWorld,
     transport::{
         models::{ModelLod, TransportModel, TRACK_RAILHEAD_M},
-        NetworkLayer, NodeKind, Route, TransportMode, TransportNetwork,
+        InterruptionCause, NetworkLayer, NodeKind, Route, TransportMode, TransportNetwork,
     },
 };
 
@@ -652,6 +652,9 @@ impl TransportScene {
             }
             let mut path_hits = VisiblePath { id: id.clone(), fragments: Vec::new(), dash_strokes: schematic.then(Vec::new) };
             draw_path(&mut self.overlay, camera, size, &view_reach, path, width, ink, &mut path_hits);
+            if mode == Mode::Economic {
+                draw_interruption(&mut self.overlay, &path_hits, availability.cause, ink);
+            }
             if !path_hits.strokes().is_empty() {
                 self.paths.push(path_hits);
             }
@@ -669,9 +672,19 @@ impl TransportScene {
             let mut path_hits = VisiblePath { id: id.clone(), fragments: Vec::new(), dash_strokes: Some(Vec::new()) };
             let (width, ink) = if highlight { (1.5, with_alpha(SEA_RELATION_INK, 198)) }
                 else { (0.95, SEA_RELATION_INK) };
+            let (width, ink) = if mode == Mode::Economic {
+                match network.segment(id).zip(network.availability(id)) {
+                    Some((_, a)) if !a.open || a.capacity_units == 0 => (1.8, BLOCKED),
+                    Some((edge, a)) if a.capacity_units < edge.profile.capacity_units => (1.6, RESTRICTED),
+                    _ => (width, ink),
+                }
+            } else { (width, ink) };
             draw_path(&mut self.overlay, camera, size, &view_reach, path, width, ink, &mut path_hits);
             if camera.mpp <= 1200. && mode != Mode::Military && geometry.navigation_path().is_some() {
                 self.vehicle_segments.push(id.clone());
+            }
+            if mode == Mode::Economic {
+                draw_interruption(&mut self.overlay, &path_hits, network.availability(id).and_then(|a| a.cause), ink);
             }
             if !path_hits.strokes().is_empty() {
                 self.paths.push(path_hits);
@@ -877,7 +890,7 @@ impl TransportScene {
             return;
         }
         for path in &self.paths {
-            if self.sea.contains_key(&path.id) { continue; }
+            if self.sea.get(&path.id).is_some_and(|sea| sea.navigation_path().is_none()) { continue; }
             if let Some(&directed) = self.flow_by_segment.get(&path.id) {
                 draw_flow(&mut self.flow_overlay, &path.fragments, directed);
             }
@@ -1331,6 +1344,27 @@ fn draw_path(
             }
             previous = next;
         }
+    }
+}
+
+// Label the visible line. A segment interruption does not specify an incident location.
+fn draw_interruption(mesh: &mut Mesh, path: &VisiblePath, cause: Option<InterruptionCause>, ink: [u8; 4]) {
+    let Some(cause) = cause else { return; };
+    let Some(&(a, b)) = path.fragments.get(path.fragments.len() / 2) else { return; };
+    let Some(along) = (b - a).try_normalize() else { return; };
+    let center = (a + b) * 0.5;
+    let cross = along.perp() * 4.;
+    let mut bar = |from: Vec2, to: Vec2| {
+        mesh.line(from.to_array(), to.to_array(), 3.8, DARK);
+        mesh.line(from.to_array(), to.to_array(), 2., ink);
+    };
+    for offset in [-3., 3.] {
+        let base = center + along * offset;
+        let skew = match cause {
+            InterruptionCause::Blockade => Vec2::ZERO,
+            InterruptionCause::BrokenBridge => along * -offset,
+        };
+        bar(base - cross - skew, base + cross + skew);
     }
 }
 

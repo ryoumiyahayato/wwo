@@ -303,6 +303,7 @@ impl Host {
                 MarketDisplay::NoAssociation => self.skin.choose("市场归属未知", "Market association unknown"),
                 MarketDisplay::NoCommodity => self.skin.choose("缺商品记录", "Commodity record missing"),
                 MarketDisplay::NoQuote => self.skin.choose("无可用报价", "No quote"),
+                MarketDisplay::Expired => self.skin.choose("报价已过期", "Expired quote"),
                 MarketDisplay::ReferenceOnly => self.skin.choose("存档报价引用 · 时效未知", "Saved quote ref. / age unknown"),
                 MarketDisplay::BidOnly => self.skin.choose("仅有收购价", "Bid only"),
                 MarketDisplay::Modeled(_) => self.skin.choose("有市场估价", "Market estimate available"),
@@ -329,6 +330,9 @@ impl Host {
                 self.written_world().map(|world| world.place_name(id))
             });
             details.push(center.map_or_else(|| level.to_owned(), |place| format!("{level} · {place}")));
+            if state.market_id.as_deref().is_some_and(|market| market != scope.domestic_market_id) {
+                details.push(format!("{}  {}", self.skin.choose("上级国内市场", "Parent domestic market"), scope.domestic_market_id));
+            }
         }
         let currency = self.skin.choose("生丁", "centimes");
         if let Some(quote) = &state.market_quote {

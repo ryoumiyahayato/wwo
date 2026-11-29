@@ -14,6 +14,9 @@ use std::{
     time::Instant,
 };
 use winit::event_loop::EventLoopProxy;
+use wwo_map_lab::{
+    formal_bootstrap::{CityParcel, ConstructionPhase, InitialWorld},
+};
 
 const PLAN_BYTES: usize = 128 * 1024 * 1024;
 const BUFFERED_PLAN_LIMIT: usize = 32 * 1024 * 1024;
@@ -199,6 +202,7 @@ impl PendingPlan {
 
 #[derive(PartialEq)]
 struct PlanView {
+    parcel_revision: Option<u64>,
     projection: ([camera::V3; 3], Point),
     size: [u32; 2],
     mpp: f64,
@@ -353,6 +357,7 @@ impl Plans {
         geographic: bool,
         roads: bool,
         opacity: f32,
+        world: Option<&InitialWorld>,
         events: &EventLoopProxy<HostEvent>,
         loads: Option<&Arc<ActiveCityLoads>>,
         query_ms: &mut Option<f64>,
@@ -361,6 +366,7 @@ impl Plans {
             return None;
         }
         let view = PlanView {
+            parcel_revision: world.map(InitialWorld::city_parcel_revision),
             projection: camera.projection(size),
             size,
             mpp: camera.mpp,
@@ -401,13 +407,14 @@ impl Plans {
             let plans: Vec<_> = self.wanted.iter().filter_map(|index| self.cache.get(index))
                 .map(|(plan, _)| Arc::clone(plan)).collect();
             let camera = camera.clone();
+            let facilities = world.map(|world| active_facilities(world, &plans)).unwrap_or_default();
             let proxy = events.clone();
             let job = PendingPlan::new(PLAN_MESH_BYTES, loads);
             let cancelled = Arc::clone(&job.cancelled);
             let memory = job.memory.clone();
             self.building = Some(job);
             if let Err(error) = std::thread::Builder::new().name("WWO city plan geometry".into()).spawn(move || {
-                let result = build_plan_mesh(&plans, &camera, size, geographic, roads, opacity, &cancelled, memory.as_deref());
+                let result = build_plan_mesh(&plans, &facilities, &camera, size, geographic, roads, opacity, &cancelled, memory.as_deref());
                 drop(plans);
                 if let Some(memory) = &memory { memory.queued(result.as_ref().map_or(0, mesh_bytes)); }
                 let _ = proxy.send_event(HostEvent::CityPlanGeometry(catalogue_revision, revision, result));
@@ -569,11 +576,95 @@ struct PlanIdentity {
     city_id: String,
     origin: Point,
     transport: Option<PlanTransport>,
+    #[serde(default)]
+    reserves: Vec<ReserveSite>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct ReserveSite {
+    parcel_id: ParcelId,
+    point: Point,
+    heading_degrees: f64,
+    capacity_m2: u32,
+}
+
+#[derive(Clone, Copy)]
+enum FacilityUse { Industrial(ConstructionPhase), Military }
+
+struct Facility {
+    replaces_survey_ink: bool,
+    site: ReserveSite,
+    area_m2: u32,
+    use_: FacilityUse,
+    damaged: bool,
+}
+
+fn active_facilities(world: &InitialWorld, plans: &[Arc<Plan>]) -> Vec<Facility> {
+    let mut facilities = Vec::new();
+    let mut add = |parcel: &CityParcel, area: Option<u32>, use_| {
+        let Some(plan) = plans.iter().find(|plan| plan.city_id == parcel.city_id) else { return; };
+        let Some(site) = plan.reserves.iter().find(|site| site.parcel_id == parcel.parcel_id) else { return; };
+        facilities.push(Facility { site: *site, area_m2: area.unwrap_or(site.capacity_m2), use_,
+            damaged: world.city_parcel_is_damaged(parcel), replaces_survey_ink: plan.replaces_survey_ink });
+    };
+    for record in world.construction_records().filter(|record| record.phase().holds_parcel()) {
+        add(&record.project.parcel, Some(record.project.footprint_m2), FacilityUse::Industrial(record.phase()));
+    }
+    for (_, allocation) in world.military_reserve_uses().filter(|(_, row)| row.released.is_none()) {
+        add(&allocation.parcel, None, FacilityUse::Military);
+    }
+    facilities
+}
+
+impl Facility {
+    fn draw(&self, mesh: &mut Mesh, camera: &Camera, size: [u32; 2], opacity: f32, query_bytes: usize) -> io::Result<()> {
+        let [lon, lat] = self.site.point;
+        let (sin, cos) = self.site.heading_degrees.to_radians().sin_cos();
+        let side = f64::from(self.area_m2).sqrt();
+        let project = |east: f64, north: f64| {
+            camera.project([
+                lon + side * (east * cos + north * sin) / (METRES_PER_DEGREE * lat.to_radians().cos().max(0.01)),
+                lat + side * (north * cos - east * sin) / METRES_PER_DEGREE,
+            ], size).map(|p| p.map(|v| v as f32))
+        };
+        let mut footprint = |bounds: [f64; 4], mut color: [u8; 4]| -> io::Result<()> {
+            let [w, s, e, n] = bounds;
+            if let [Some(a), Some(b), Some(c), Some(d)] = [project(w,s), project(e,s), project(e,n), project(w,n)] {
+                color[3] = (f32::from(color[3]) * opacity) as u8;
+                if !quad_fits(mesh, query_bytes) { return Err(plan_over_budget()); }
+                let start = mesh.vertices.len();
+                mesh.shape(&[a,b,c,d], color);
+                if self.replaces_survey_ink {
+                    for vertex in &mut mesh.vertices[start..] { vertex.uv[0] = opacity; }
+                }
+            }
+            Ok(())
+        };
+        footprint([-0.5,-0.5,0.5,0.5], [95,84,73,195])?;
+        if self.damaged {
+            footprint([-0.38,-0.35,0.0,0.12], [67,62,57,255])?;
+            return footprint([0.10,0.17,0.39,0.37], [119,104,89,255]);
+        }
+        match self.use_ {
+            FacilityUse::Military => {
+                for south in [-0.36, 0.0, 0.27] { footprint([-0.38,south,0.38,south+0.13], [121,133,106,255])?; }
+            }
+            FacilityUse::Industrial(ConstructionPhase::Completed) => {
+                footprint([-0.40,-0.33,0.37,0.18], [174,132,100,255])?;
+                footprint([-0.40,0.22,-0.08,0.38], [126,111,99,255])?;
+            }
+            FacilityUse::Industrial(phase) => {
+                let color = if phase == ConstructionPhase::Suspended { [130,127,119,255] } else { [204,172,119,255] };
+                for west in [-0.36,-0.06,0.24] { footprint([west,-0.30,west+0.08,0.32], color)?; }
+            }
+        }
+        Ok(())
+    }
 }
 
 impl PlanIdentity {
     fn transport_bytes(&self) -> usize {
-        self.transport.as_ref().map_or(0, |transport| {
+        vec_bytes(&self.reserves) + self.transport.as_ref().map_or(0, |transport| {
             vec_bytes(&transport.civilian_ports)
                 + vec_bytes(&transport.network_nodes)
                 + transport.civilian_ports.iter().chain(&transport.network_nodes)
@@ -730,6 +821,7 @@ enum Feature {
 }
 
 pub(crate) struct Plan {
+    reserves: Vec<ReserveSite>,
     replaces_survey_ink: bool,
     pub(crate) city_id: String,
     longitude: f64,
@@ -764,7 +856,11 @@ impl Plan {
 
         let metadata_bytes = wwo.transport_bytes();
         let transport = wwo.transport;
+        if wwo.reserves.iter().any(|s| !valid_point(s.point) || !s.heading_degrees.is_finite() || s.capacity_m2 == 0) {
+            return Err(invalid(format!("Invalid reserve in {file}")));
+        }
         let mut plan = Self {
+            reserves: wwo.reserves,
             city_id: wwo.city_id,
             replaces_survey_ink: source.replaces_survey_ink,
             longitude: wwo.origin[0],
@@ -874,7 +970,7 @@ impl Plan {
     }
 
     fn payload_bytes(&self) -> usize {
-        size_of::<Self>() + self.city_id.capacity()
+        size_of::<Self>() + self.city_id.capacity() + vec_bytes(&self.reserves)
             + vec_bytes(&self.features) + vec_bytes(&self.feature_bounds) + vec_bytes(&self.word_bounds)
             + vec_bytes(&self.wide) + map_bytes(&self.parcels)
             + map_bytes(&self.cells) + map_bytes(&self.streets) + map_bytes(&self.junctions)
@@ -1424,7 +1520,7 @@ fn check_cancelled(cancelled: &AtomicBool) -> io::Result<()> {
     Ok(())
 }
 
-fn build_plan_mesh(plans: &[Arc<Plan>], camera: &Camera, size: [u32; 2], geographic: bool, roads: bool,
+fn build_plan_mesh(plans: &[Arc<Plan>], facilities: &[Facility], camera: &Camera, size: [u32; 2], geographic: bool, roads: bool,
     opacity: f32, cancelled: &AtomicBool, memory: Option<&CityLoadMemory>) -> io::Result<Mesh>
 {
     let mut mesh = Mesh::default();
@@ -1450,6 +1546,10 @@ fn build_plan_mesh(plans: &[Arc<Plan>], camera: &Camera, size: [u32; 2], geograp
             plan.append(&mut mesh, camera, size, visibility, geographic, opacity, blocks,
                 cancelled, memory, query_bytes)?;
         }
+    }
+    for facility in facilities {
+        check_cancelled(cancelled)?;
+        facility.draw(&mut mesh, camera, size, opacity, query_bytes)?;
     }
     Ok(mesh)
 }

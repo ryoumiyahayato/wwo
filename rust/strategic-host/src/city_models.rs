@@ -954,14 +954,14 @@ impl Catalogue {
     }
 
     pub(crate) fn plan_mesh(&mut self, date:&str, camera:&Camera, size:[u32;2], geographic:bool, roads:bool,
-        events:&EventLoopProxy<HostEvent>) -> Option<PlanDraw<'_>>
+        world:Option<&wwo_map_lab::formal_bootstrap::InitialWorld>, events:&EventLoopProxy<HostEvent>) -> Option<PlanDraw<'_>>
     {
         if camera.mpp >= MAX_MPP || !("1891-01-01".."1915-01-01").contains(&date) {
             self.idle_plans();
             return None;
         }
         let opacity = (1. - camera::smooth(115., MAX_MPP, camera.mpp)) as f32;
-        self.plans.mesh(&self.root, self.revision, camera, size, geographic, roads, opacity, events,
+        self.plans.mesh(&self.root, self.revision, camera, size, geographic, roads, opacity, world, events,
             self.measured_loads.as_ref(), &mut self.view_query.plan_index_ms)
     }
 

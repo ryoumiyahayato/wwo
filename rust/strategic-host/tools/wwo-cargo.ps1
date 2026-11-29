@@ -24,7 +24,11 @@ $worktree = (Resolve-Path -LiteralPath (Join-Path $hostRoot '../..')).Path
 $workspace = Split-Path -Parent $worktree
 $formalWorktree = Join-Path $workspace 'wwo-population-foundation-v32'
 if ($worktree -ne $formalWorktree) {
-    throw "Run local builds from the fixed worktree: $formalWorktree"
+    $common = & git -C $worktree rev-parse --path-format=absolute --git-common-dir
+    $formalCommon = & git -C $formalWorktree rev-parse --path-format=absolute --git-common-dir
+    if ($Restart -or !$common -or !$formalCommon -or $common -ne $formalCommon) {
+        throw "Use a linked WWO worktree for local validation and the fixed worktree for restart: $formalWorktree"
+    }
 }
 
 $target = Get-Item -LiteralPath (Join-Path $workspace '.wwo-historical-population-v31-target')

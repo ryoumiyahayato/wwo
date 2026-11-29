@@ -97,6 +97,114 @@ pub(crate) struct OrganizationMembers {
     territory: territory::TerritorialHistory,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     territorial_schedule: BTreeMap<i64, Vec<TerritorialOrder>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    military_reserves: BTreeMap<String, MilitaryReserveUse>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct MilitaryReserveUse {
+    #[serde(default)]
+    pub(crate) prior_parcel_events: usize,
+    pub parcel: super::CityParcel,
+    pub organization: String,
+    pub actor: String,
+    pub occupied_minute: i64,
+    pub released: Option<(String, i64)>,
+}
+
+impl InitialWorld {
+    pub fn military_reserve_uses(&self) -> impl Iterator<Item = (&str, &MilitaryReserveUse)> {
+        self.organization_members.military_reserves.iter().map(|(id, row)| (id.as_str(), row))
+    }
+
+    fn reserve_office(&self, organization: &str, actor: &str) -> io::Result<&OpeningOffice> {
+        let org = self.organization(organization).ok_or_else(|| invalid("unknown reserve authority"))?;
+        org.historical_office.filter(|_| self.organization_role(org, actor) == Some(OrganizationRole::Officeholder))
+            .ok_or_else(|| invalid("military reserve requires a serving government officer"))
+    }
+
+    pub fn occupy_military_reserve(&mut self, id: &str, organization: &str, actor: &str, parcel: super::CityParcel) -> io::Result<()> {
+        let office = self.reserve_office(organization, actor)?;
+        let uses = &self.organization_members.military_reserves;
+        if let Some(row) = uses.get(id) {
+            return if row.parcel == parcel && row.organization == organization && row.actor == actor {
+                Ok(())
+            } else { Err(invalid("military reserve allocation ID already used")) };
+        }
+        if !local_id(id) || id.len() > 240 || uses.values().any(|row| row.parcel == parcel && row.released.is_none()) {
+            return Err(invalid("invalid allocation ID or military parcel already occupied"));
+        }
+        // Only the current controller of an identified opening city can allocate its reserve.
+        let polity = self.sources.polities().get(office.polity).ok_or_else(|| invalid("unknown office polity"))?;
+        let controller = self.organization_directory.governments.for_polity(&polity.runtime_id())
+            .ok_or_else(|| invalid("office has no registered government"))?;
+        let district = self.military_reserve_district(&parcel.city_id)?;
+        if self.administration().get(district).and_then(|row| row.controlling_government_org_id.as_deref()) != Some(controller) {
+            return Err(invalid("reserve city is outside the government's control"));
+        }
+        super::enterprise_construction::reserve_capacity(&self.enterprise_opening.city_models, &parcel, "reserved_military")?;
+        let occupied_minute = self.clock().snapshot().total_minutes;
+        let prior_parcel_events = self.city_parcel_battle_events(&parcel).count();
+        self.organization_members.military_reserves.insert(id.to_owned(), MilitaryReserveUse {
+            parcel, organization: organization.into(), actor: actor.into(), occupied_minute, prior_parcel_events, released: None,
+        });
+        self.parcel_revision = super::next_parcel_revision();
+        Ok(())
+    }
+
+    pub fn release_military_reserve(&mut self, id: &str, actor: &str) -> io::Result<()> {
+        let row = self.organization_members.military_reserves.get(id).ok_or_else(|| invalid("unknown military allocation"))?;
+        self.reserve_office(&row.organization, actor)?;
+        if let Some((previous, _)) = &row.released {
+            return if previous == actor { Ok(()) } else { Err(invalid("reserve was already released")) };
+        }
+        let now = self.clock().snapshot().total_minutes;
+        self.organization_members.military_reserves.get_mut(id).unwrap().released = Some((actor.into(), now));
+        self.parcel_revision = super::next_parcel_revision();
+        Ok(())
+    }
+
+    fn military_reserve_district(&self, city: &str) -> io::Result<crate::administrative::AdminId> {
+        #[derive(Deserialize)]
+        struct CityRef { city_id: String, #[serde(default)] existing_place_ids: Vec<String> }
+        static PLACES: std::sync::OnceLock<io::Result<BTreeMap<String, Vec<String>>>> = std::sync::OnceLock::new();
+        let places = PLACES.get_or_init(|| {
+            include_str!("../../../data/world_map/historical/city_landscape_1900/candidates.jsonl").lines()
+                .map(|line| {
+                    let city: CityRef = serde_json::from_str(line)?;
+                    Ok((city.city_id, city.existing_place_ids))
+                }).collect()
+        }).as_ref().map_err(|err| invalid(err.to_string()))?;
+        let districts: BTreeSet<_> = places.get(city).into_iter().flatten()
+            .filter_map(|id| self.administrative_opening.places.get(id).copied()).collect();
+        if districts.len() != 1 { return Err(invalid("reserve city has no unambiguous formal district")); }
+        Ok(*districts.first().unwrap())
+    }
+
+    pub(super) fn validate_military_reserves(&self) -> io::Result<()> {
+        let now = self.clock().snapshot().total_minutes;
+        let mut intervals: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for (id, row) in self.military_reserve_uses() {
+            let office = self.organization(&row.organization).and_then(|org| org.historical_office);
+            if !local_id(id) || id.len() > 240 || office.is_none_or(|office| row.actor != office.person)
+                || !(0..=now).contains(&row.occupied_minute)
+                || row.prior_parcel_events > self.city_parcel_battle_events(&row.parcel).take_while(|e| e.at.total_minutes <= row.occupied_minute).count()
+                || row.released.as_ref().is_some_and(|(actor, end)| actor != &row.actor || !(row.occupied_minute..=now).contains(end)) {
+                return Err(invalid("invalid saved military parcel allocation"));
+            }
+            intervals.entry((&row.parcel.city_id, row.parcel.parcel_id)).or_default()
+                .push((row.occupied_minute, row.released.as_ref().map_or(i64::MAX, |(_, end)| *end)));
+        }
+        for ((city, parcel), mut uses) in intervals {
+            uses.sort_unstable();
+            if uses.windows(2).any(|w| w[0].1 > w[1].0) { return Err(invalid("overlapping military allocations")); }
+            self.military_reserve_district(city)?;
+            super::enterprise_construction::reserve_capacity(&self.enterprise_opening.city_models,
+                &super::CityParcel { city_id: city.clone(), parcel_id: parcel }, "reserved_military")?;
+        }
+        Ok(())
+    }
 }
 
 impl OrganizationMembers {

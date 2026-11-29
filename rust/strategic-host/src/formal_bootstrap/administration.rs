@@ -89,6 +89,7 @@ impl InitialWorld {
                 (
                     id,
                     Arc::new(MarketStatus {
+                        quote_expired: quote.as_ref().is_some_and(|q| !q.valid_at(self.clock().snapshot().total_minutes)),
                         market_id: market_id.clone(),
                         commodity,
                         observation,

@@ -204,7 +204,7 @@ impl Operations {
                     access.capacity_units = access.capacity_units.min(operations.network.segment(id).unwrap().profile.capacity_units);
                 }
             }
-            operations.network.set_availability(id, access.open, access.capacity_units).map_err(io::Error::other)?;
+            operations.network.apply_availability(id, *access).map_err(io::Error::other)?;
         }
         for reservation in operations.state.reservations.values_mut() {
             if reservation.freight && reservation.traffic == Traffic::Passenger { reservation.traffic = Traffic::PlayerFreight; }
@@ -437,13 +437,17 @@ impl Operations {
     }
 
     pub(crate) fn set_access(&mut self, segment: &str, open: bool, capacity_units: u32) -> io::Result<()> {
-        self.network.set_availability(segment, open, capacity_units).map_err(io::Error::other)?;
+        self.apply_access(segment, SegmentAvailability { open, capacity_units, cause: None })
+    }
+
+    pub(crate) fn apply_access(&mut self, segment: &str, access: SegmentAvailability) -> io::Result<()> {
+        self.network.apply_availability(segment, access).map_err(io::Error::other)?;
         let segment = self.network.segment(segment).expect("known segment").id.as_str();
         self.state.closed.remove(segment);
-        if open && self.network.segment(segment).is_some_and(|s| s.profile.capacity_units == capacity_units) {
+        if access.open && self.network.segment(segment).is_some_and(|s| s.profile.capacity_units == access.capacity_units) {
             self.state.restrictions.remove(segment);
         } else {
-            self.state.restrictions.insert(segment.into(), SegmentAvailability { open, capacity_units });
+            self.state.restrictions.insert(segment.into(), access);
         }
         Ok(())
     }
