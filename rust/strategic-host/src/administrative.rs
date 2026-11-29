@@ -191,11 +191,12 @@ pub(crate) struct MarketRegion {
 struct RegionRegistration {
     #[serde(default)]
     polity_id: String,
+    market_polity_id: Option<String>,
 }
 
 impl MarketRegion {
-    pub(crate) fn polity(&self) -> Option<&str> {
-        let id = self.registration.polity_id.as_str();
+    pub(crate) fn market_polity(&self) -> Option<&str> {
+        let id = self.registration.market_polity_id.as_deref().unwrap_or(&self.registration.polity_id);
         (!id.is_empty()).then_some(id)
     }
 }

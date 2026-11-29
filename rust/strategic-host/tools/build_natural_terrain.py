@@ -1747,6 +1747,37 @@ def water_payload_cells(kind, payload):
     return cells
 
 
+def water_samples(cell, px, py, paired=False):
+    """Evaluate QWG parity at quantized page coordinates (land 1, ocean 2, inland water 3)."""
+    shape = (len(py),) if paired else (len(py), len(px))
+    if isinstance(cell, int):
+        return np.full(shape, cell, dtype=np.uint8)
+    seed, bands = cell
+    bit_values = np.full(shape, seed, dtype=np.uint32)
+    for band, edges in enumerate(bands):
+        indices = np.flatnonzero(((py * (WATER_GRID * WATER_BANDS) / WATER_QUANTIZATION)
+                                 .astype(int) % WATER_BANDS) == band)
+        if not len(indices) or not len(edges):
+            continue
+        a, b, flags = edges.T
+        lo, hi = a >> 16, b >> 16
+        y = py[indices, None]
+        active = (lo <= y) & (y < hi)
+        ax, bx = (a & 65535).astype(float), (b & 65535).astype(float)
+        crossing = ax + (bx - ax) * (y - lo) / (hi - lo)
+        if paired:
+            crosses = active & (px[indices, None] < crossing)
+        else:
+            crosses = active[:, None, :] & (px[None, :, None] < crossing[:, None, :])
+        bit_values[indices] ^= np.bitwise_xor.reduce(np.where(crosses, flags, 0), axis=-1)
+    return np.select(
+        (bit_values >> 4 != 0, bit_values & 8 != 0, bit_values & 4 != 0,
+         bit_values & 2 != 0, bit_values & 1 != 0),
+        (np.where(bit_values & 1, 3, 2), 3, 1, 3, 1),
+        default=2,
+    ).astype(np.uint8)
+
+
 class WaterGeometry:
     """Read the formal QWG classes and shoreline geometry on demand."""
 

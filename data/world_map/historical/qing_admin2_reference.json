@@ -1,0 +1,85 @@
+[
+  {
+    "id": "zhili",
+    "name": "直隶省",
+    "admin1": [
+      "CHN-1811",
+      "CHN-1816",
+      "CHN-1155"
+    ]
+  },
+  {
+    "id": "jiangsu",
+    "name": "江苏省",
+    "admin1": [
+      "CHN-1818",
+      "CHN-1819"
+    ]
+  },
+  {
+    "id": "sichuan",
+    "name": "四川省",
+    "admin1": [
+      "CHN-1809",
+      "CHN-1154"
+    ]
+  },
+  {
+    "id": "guangdong",
+    "name": "广东省",
+    "admin1": [
+      "CHN-1180",
+      "CHN-1775"
+    ]
+  },
+  {
+    "id": "gansu",
+    "name": "甘肃省",
+    "admin1": [
+      "CHN-1150",
+      "CHN-1803"
+    ]
+  },
+  {
+    "id": "guangxi",
+    "name": "广西省",
+    "admin1": [
+      "CHN-1152"
+    ]
+  },
+  {
+    "id": "xinjiang",
+    "name": "新疆省",
+    "admin1": [
+      "CHN-1756"
+    ]
+  },
+  {
+    "id": "fengtian",
+    "name": "奉天将军辖区",
+    "admin1": [
+      "CHN-1813"
+    ]
+  },
+  {
+    "id": "jilin",
+    "name": "吉林将军辖区",
+    "admin1": [
+      "CHN-1828"
+    ]
+  },
+  {
+    "id": "heilongjiang",
+    "name": "黑龙江将军辖区",
+    "admin1": [
+      "CHN-1839"
+    ]
+  },
+  {
+    "id": "tibet",
+    "name": "西藏地方",
+    "admin1": [
+      "CHN-1662"
+    ]
+  }
+]

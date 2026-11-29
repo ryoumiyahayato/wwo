@@ -27,7 +27,7 @@ from build_natural_terrain import (
     COMPACT_VERSION, GUTTER, LAND_COVER_CODES, PACK_MAX_LEVEL, RIVER_MAGIC, RIVER_SEGMENT, TILE,
     WATER_BANDS, WATER_COLUMNS, WATER_GRID, WATER_QUANTIZATION, WATER_ROWS,
     WATER_STEP, LandCover, LevelPack, physical_shapes, polygon_parts, shoreline_sources,
-    water_pack_index, water_payload_cells,
+    water_pack_index, water_payload_cells, water_samples,
 )
 from patrol_water_geometry import WaterProbes
 
@@ -84,35 +84,9 @@ def cover_at(worldcover, lon, lat):
 
 
 def sampled_qwg_cell(cell, texel_x, texel_y, paired=False):
-    shape = (len(texel_y),) if paired else (len(texel_y), len(texel_x))
-    if isinstance(cell, int):
-        return np.full(shape, cell, dtype=np.uint8)
-    seed, bands = cell
     px = (texel_x + .5) * (WATER_QUANTIZATION / TILE)
     py = (TILE - texel_y - .5) * (WATER_QUANTIZATION / TILE)
-    bit_values = np.full(shape, seed, dtype=np.uint32)
-    for band, edges in enumerate(bands):
-        indices = np.flatnonzero(((py * (WATER_GRID * WATER_BANDS) / WATER_QUANTIZATION)
-                                 .astype(int) % WATER_BANDS) == band)
-        if not len(indices) or not len(edges):
-            continue
-        a, b, flags = edges.T
-        lo, hi = a >> 16, b >> 16
-        y = py[indices, None]
-        active = (lo <= y) & (y < hi)
-        ax, bx = (a & 65535).astype(float), (b & 65535).astype(float)
-        crossing = ax + (bx - ax) * (y - lo) / (hi - lo)
-        if paired:
-            crosses = active & (px[indices, None] < crossing)
-        else:
-            crosses = active[:, None, :] & (px[None, :, None] < crossing[:, None, :])
-        bit_values[indices] ^= np.bitwise_xor.reduce(np.where(crosses, flags, 0), axis=-1)
-    return np.select(
-        (bit_values >> 4 != 0, bit_values & 8 != 0, bit_values & 4 != 0,
-         bit_values & 2 != 0, bit_values & 1 != 0),
-        (np.where(bit_values & 1, INLAND, OCEAN), INLAND, LAND, INLAND, LAND),
-        default=OCEAN,
-    ).astype(np.uint8)
+    return water_samples(cell, px, py, paired)
 
 
 def refinement_side(cell, flag, neighbour_count):
