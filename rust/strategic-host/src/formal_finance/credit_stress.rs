@@ -200,8 +200,9 @@ fn simulate(bootstrap: &WorldBootstrap, saved: &serde_json::Value, shock: bool) 
         assert!(rejections > 0, "bank losses did not propagate into credit supply");
     } else {
         assert_eq!(world.private_credit().bankruptcies().count(), 0);
-        assert!(world.private_credit().loans().all(|l| l.closed && l.written_off == 0));
-        assert!(world.private_credit().banks().all(|b| b.capital() > b.capital_paid), "each bank must earn a funded profit");
+        assert!(world.private_credit().loans().all(|l| l.written_off == 0));
+        assert!(world.private_credit().loans().filter(|l| l.maturity_day <= world.clock.current_day()).all(|l| l.closed));
+        assert!(BANKS.iter().all(|id| { let b = &world.private_credit().banks[*id]; b.capital() > b.capital_paid }), "both banks in the original portfolio must earn a funded profit");
     }
     rows
 }

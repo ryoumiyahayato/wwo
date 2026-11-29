@@ -188,3 +188,21 @@ fn a_booked_shift_produces_only_while_the_factory_operates() {
     paused.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(batches(&paused) > 0);
 }
+
+#[test]
+#[ignore = "manual matched four-week review timing"]
+fn wave7_review_timing() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("empire_of_japan").unwrap();
+    world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let mut elapsed = Vec::new();
+    for _ in 0..REVIEW_DAYS {
+        world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        let start = std::time::Instant::now();
+        world.review_ai_day().unwrap();
+        elapsed.push(start.elapsed().as_micros());
+    }
+    elapsed.sort();
+    println!("wave7 28 batches: total_us={} median_us={} p95_us={}",
+        elapsed.iter().sum::<u128>(), elapsed[elapsed.len()/2], elapsed[26]);
+}

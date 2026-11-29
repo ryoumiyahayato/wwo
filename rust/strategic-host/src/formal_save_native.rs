@@ -337,6 +337,7 @@ impl WorldBootstrap {
         world.validate_armies()?;
         world.restore_finance(saved.finance)?;
         world.validate_private_credit()?;
+        world.restore_district_policy()?;
         world.validate_organization_activity()?;
         world.validate_enterprise_construction()?;
         world.validate_military_reserves()?;

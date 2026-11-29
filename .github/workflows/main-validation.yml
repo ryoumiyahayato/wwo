@@ -143,6 +143,20 @@ jobs:
         run: |
           cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml --lib
           if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
+      - name: Run the Wave 7 annual decision audit
+        shell: pwsh
+        env:
+          WWO_WAVE7_EXPORT: ${{ runner.temp }}/wave7
+        run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib wave7_native_year -- --ignored --nocapture
+          if ($LASTEXITCODE) { throw 'Annual AI audit failed.' }
+      - name: Retain the annual AI decisions
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave7-a-ai-decisions
+          path: ${{ runner.temp }}/wave7/wave7_a_ai_decisions.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Retain the native private-credit stress series
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

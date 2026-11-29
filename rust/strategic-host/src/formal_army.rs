@@ -101,7 +101,7 @@ impl ArmyBook {
         matches!(target, ServiceTarget::Strategic(id) if self.units.contains_key(id))
     }
 
-    fn engaged(&self, id: &str) -> bool {
+    pub(super) fn engaged(&self, id: &str) -> bool {
         self.contact
             .as_ref()
             .is_some_and(|c| c.attacker.id == id || c.defender.as_ref().is_some_and(|d| d.id == id))
@@ -165,6 +165,13 @@ fn march(army: &mut StrategicArmy) {
 }
 
 impl InitialWorld {
+    pub(super) fn deployed_district(&self, army: &StrategicArmy) -> Option<AdminId> {
+        self.administrative_opening.district_at(army.point).or_else(|| {
+            let origin = self.place_coordinates(&army.recruiting_place)?;
+            (MilitaryCell::at(origin, 5)? == MilitaryCell::at(army.point, 5)?).then_some(army.district)
+        })
+    }
+
     pub fn armies(&self) -> &BTreeMap<String, StrategicArmy> {
         &self.armies.units
     }

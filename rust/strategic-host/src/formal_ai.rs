@@ -22,6 +22,10 @@ use std::{
     sync::Arc,
 };
 
+#[path = "formal_ai/industry.rs"]
+mod industry;
+#[path = "formal_ai/government.rs"]
+mod government;
 #[path = "formal_ai/diplomacy.rs"]
 mod diplomacy;
 
@@ -40,6 +44,8 @@ pub(super) struct Assessment {
 struct Batch {
     taxes: Vec<String>,
     enterprises: Vec<String>,
+    plants: Vec<String>,
+    groups: Vec<String>,
 }
 
 pub(super) struct Calendar {
@@ -47,6 +53,9 @@ pub(super) struct Calendar {
     borders: diplomacy::Borders,
     pub(super) jurisdictions: BTreeMap<String, Assessment>,
     pub(super) sites: IndustrialSites,
+    investors: BTreeMap<String, Vec<String>>,
+    terminals: BTreeMap<AdminId, Vec<String>>,
+    industrial_places: BTreeMap<String, Vec<String>>,
 }
 
 impl Calendar {
@@ -92,9 +101,29 @@ impl Calendar {
         for (i, org) in firms.iter().enumerate() {
             days[i % PERIOD].enterprises.push(org.id.clone());
         }
+        let mut investors = BTreeMap::<String, Vec<String>>::new();
+        for (i, org) in directory.rows.values().filter(|o| o.kind == OrganizationKind::Enterprise
+            && o.principal().is_none() && o.firm.is_some()).enumerate() {
+            days[i % PERIOD].plants.push(org.id.clone());
+            investors.entry(org.unit.clone()).or_default().push(org.id.clone());
+        }
+        for (i, group) in directory.rows.values().filter(|o| o.kind == OrganizationKind::Conglomerate).enumerate() {
+            days[i % PERIOD].groups.push(group.id.clone());
+        }
         let places = firms.iter().map(|o| o.place.as_str()).collect();
         let borders = diplomacy::Borders::open(sources, admin, models)?;
-        Ok(Self { days, jurisdictions, borders, sites: IndustrialSites::load(models, &places)? })
+        let mut terminals = BTreeMap::<AdminId, Vec<String>>::new();
+        for (place, district) in &admin.places {
+            terminals.entry(*district).or_default().push(place.clone());
+        }
+        let sites = IndustrialSites::load(models, &places)?;
+        let mut industrial_places = BTreeMap::<String, Vec<String>>::new();
+        for place in sites.places.keys() {
+            if let Some(unit) = sources.population_unit_at(place) {
+                industrial_places.entry(unit.to_owned()).or_default().push(place.clone());
+            }
+        }
+        Ok(Self { days, jurisdictions, borders, investors, terminals, sites, industrial_places })
     }
 }
 
@@ -140,10 +169,12 @@ impl InitialWorld {
         if batch.taxes.iter().any(|unit| !calendar.jurisdictions[unit].districts.is_empty()) {
             self.refresh_administrative_markets();
         }
+        let mut reviewed = BTreeSet::new();
         for unit in &batch.taxes {
             for owner in self.collect_domestic_tax(&calendar.jurisdictions[unit], day)? {
-                if !self.player_directs(&owner) {
-                    if let Some(project) = self.evaluate_research(&owner) {
+                if !self.player_directs(&owner) && reviewed.insert(owner.clone()) {
+                    self.review_government(&owner, &calendar.jurisdictions[unit])?;
+                    if let Some(project) = self.evaluate_research(&owner, unit) {
                         let market = self.macro_economy.markets()[unit].id.clone();
                         self.order_research(&owner, &project, Some(&market))?;
                     }
@@ -151,6 +182,7 @@ impl InitialWorld {
             }
         }
         self.review_diplomacy(day)?;
+        self.review_industrial_capital(batch)?;
         if batch.enterprises.iter().any(|id| self.organization(id).is_some()) {
             // A multi-day advance must observe the same center quotes as individual day advances.
             self.refresh_administrative_markets();
@@ -167,14 +199,20 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn evaluate_research(&self, owner: &str) -> Option<String> {
-        let available = self.ledger.default_account(owner)?.available;
+    fn evaluate_research(&self, owner: &str, unit: &str) -> Option<String> {
+        let available = self.discretionary_cash(owner);
         let conflict = self.active_opponent(owner).is_some();
+        let market = &self.macro_economy.markets().get(unit)?.commodities;
+        let gap = |goods: &[&str]| goods.iter().filter_map(|g| market.get(*g)).any(|r|
+            r.demanded > 0. && (r.unmet > 0.1 * r.demanded || r.inventory < r.demanded && r.produced < 0.75 * r.demanded));
+        let target = if conflict { Some(Category::Military) } else if gap(&["wheat","rice","maize"]) {
+            Some(Category::AgriculturePopulation)
+        } else if gap(&["coal","iron_ore","steel","machinery"]) { Some(Category::Industry) } else { None };
         // Simulation appropriation: one centime per project-day; retain half of the free balance.
         self.eligible_research(owner)
             .filter(|(_, t, _)| i64::from(t.research_days) <= available / 2)
             .min_by_key(|(id, t, priority)| {
-                (conflict && t.category != Category::Military, *priority, t.research_days, *id)
+                (target.is_some_and(|c| t.category != c), *priority, t.research_days, *id)
             })
             .map(|(id, _, _)| id.to_owned())
     }
@@ -230,34 +268,54 @@ impl InitialWorld {
         if !signal.offered || !signal.shortage && !(profit > 0 && signal.firm_price_supported) {
             return None;
         }
-        let city = self.ai_calendar.sites.places.get(&org.place)?;
-        let slots = self.ai_calendar.sites.slots.get(city)?;
-        let mut occupied = BTreeSet::new();
+        let mut choices = self.ai_calendar.industrial_places.get(&org.unit).cloned().unwrap_or_default();
+        if !choices.contains(&org.place) { choices.push(org.place.clone()); }
+        let mut occupied = BTreeMap::<&str, BTreeSet<[i32;2]>>::new();
         for r in self.construction_records().filter(|r| r.phase().holds_parcel()) {
             if r.project.organization == org.id
                 && matches!(r.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)
             {
                 return None;
             }
-            if r.project.parcel.city_id == *city {
-                occupied.insert(r.project.parcel.parcel_id);
-            }
+            occupied.entry(&r.project.parcel.city_id).or_default().insert(r.project.parcel.parcel_id);
         }
-        let (&parcel_id, &capacity) = slots.iter().find(|(id, area)| **area >= 36 && !occupied.contains(*id))?;
+        let (place, city, parcel_id, capacity, _) = choices.iter().filter_map(|place| {
+            let city = self.ai_calendar.sites.places.get(place)?;
+            let slots = self.ai_calendar.sites.slots.get(city)?;
+            let (&parcel, &area) = slots.iter().find(|(id, a)| **a >= 36
+                && occupied.get(city.as_str()).is_none_or(|used| !used.contains(*id)))?;
+            let district = self.administrative_opening.places.get(place);
+            if district.and_then(|d| self.administration().get(*d)).is_some_and(|s| s.contested) {return None}
+            let book = self.administrative_market_book()?;
+            let home = place == &org.place;
+            let center = district.and_then(|id| book.districts.get(id)).map(|p|p.0.as_str())
+                .unwrap_or(&self.macro_economy.markets()[&org.unit].id);
+            let market = self.macro_economy.local.get(center)?;
+            let score = org.goods.iter().filter_map(|g| {
+                let local = market.goods.get(g)?;
+                let domestic = &self.macro_economy.markets()[&org.unit].commodities[g];
+                let gap = (local.unmet.max(local.demanded - local.produced - local.inventory / 7.) / local.demanded.max(1.)).clamp(0.,1.);
+                // These registered merchants expand distribution premises. A new branch needs
+                // both an unsatisfied market and actual merchandise available to stock it.
+                let premium = local.price_centimes as f64 / domestic.price_centimes.max(1) as f64;
+                (home || gap > 0. && premium >= 1. && local.inventory >= 1.).then_some(gap * premium)
+            }).max_by(f64::total_cmp)?;
+            Some((place,city,parcel,area,(score,home)))
+        }).max_by(|a,b| a.4.0.total_cmp(&b.4.0).then(a.4.1.cmp(&b.4.1)))?;
         // One workshop bay per order, budgeted at one centime per square metre (simulation terms).
         let maximum = i64::from(capacity.min(200));
         let market = &self.macro_economy.markets().get(&org.unit)?.id;
         let opening = self
             .sources
-            .place_polity(&org.place)
+            .place_polity(place)
             .and_then(|p| self.organization_directory.governments.for_polity(&p.runtime_id()));
         let public = self
-            .government_at(Some(&org.place), opening)
+            .government_at(Some(place), opening)
             .filter(|g| signal.shortage && !self.player_directs(g))
-            .and_then(|g| self.ledger.default_account(g))
-            .filter(|a| (a.available / 2).min(maximum) >= 36);
-        let (from, to, funded, funds) = if let Some(budget) = public {
-            (budget.account_id.to_owned(), account.to_owned(), true, budget.available)
+            .and_then(|g| Some((self.ledger.default_account(g)?, self.discretionary_cash(g))))
+            .filter(|(_, free)| (free / 2).min(maximum) >= 36);
+        let (from, to, funded, funds) = if let Some((budget, free)) = public {
+            (budget.account_id.to_owned(), account.to_owned(), true, free)
         } else if profit > 0 && (cash / 2).min(maximum) >= 36 && signal.firm_price_supported {
             (account.to_owned(), format!("account:market_receipts:{market}"), false, cash)
         } else {
@@ -270,7 +328,7 @@ impl InitialWorld {
             project: ConstructionStart {
                 id: format!("construction:ai_{key}_{}", self.clock.current_day()),
                 organization: org.id.clone(),
-                kind: ConstructionKind::Expansion,
+                kind: if place == &org.place { ConstructionKind::Expansion } else { ConstructionKind::NewFactory },
                 parcel: CityParcel { city_id: city.clone(), parcel_id },
                 footprint_m2: footprint,
             },
@@ -308,13 +366,11 @@ impl InitialWorld {
                 for project in projects {
                     self.change_enterprise_construction(&actor, &project, phases.0, phases.1)?;
                 }
-                if open {
-                    self.enterprises.stopped.remove(&firm);
-                } else {
-                    self.enterprises.stopped.insert(firm);
-                }
+                self.enterprises.set_operating(&firm, open);
             }
             EnterpriseOrder::Build { project, from, to, cost, public } => {
+                #[cfg(test)]
+                let audit = audit::construction_observation(self, org, &project, public);
                 let key = project.id.clone();
                 if self.construction_records().any(|r| r.project.id == key) {
                     return Ok(());
@@ -331,6 +387,8 @@ impl InitialWorld {
                     self.enterprises.construction.undo_new(&key);
                     return Err(e);
                 }
+                #[cfg(test)]
+                audit::record(audit);
             }
         }
         Ok(())
@@ -406,3 +464,7 @@ impl InitialWorld {
 #[cfg(test)]
 #[path = "formal_ai/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "formal_ai/audit.rs"]
+mod audit;

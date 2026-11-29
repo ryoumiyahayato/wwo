@@ -167,6 +167,10 @@ impl EnterpriseOpening {
 }
 
 impl Enterprises {
+    pub(crate) fn set_operating(&mut self, firm: &str, open: bool) {
+        if open { self.stopped.remove(firm); } else { self.stopped.insert(firm.to_owned()); }
+    }
+
     pub(crate) fn initialize(opening: &EnterpriseOpening, day: i64) -> Self {
         Self { settled_day: day, industry_batches: Some(BTreeMap::new()), sites: opening.sites().map(|(_, site)| (site.id.clone(), SiteStock::default())).collect(),
             ..Self::default() }
