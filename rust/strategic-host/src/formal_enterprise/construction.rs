@@ -4,7 +4,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::File,
-    io::{self, BufReader, Read},
+    io::{self, BufRead, BufReader, Read},
     path::{Component, Path},
 };
 
@@ -80,6 +80,8 @@ impl ConstructionRecord {
 pub(crate) struct ConstructionBook(BTreeMap<String, ConstructionRecord>);
 
 impl ConstructionBook {
+    pub(in crate::formal_bootstrap) fn undo_new(&mut self, id: &str) { self.0.remove(id); }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -108,7 +110,8 @@ impl InitialWorld {
         {
             return Err(invalid("invalid construction ID, footprint or occupied industrial parcel"));
         }
-        let capacity = industrial_capacity(&self.enterprise_opening.city_models, &project.parcel)?;
+        let capacity = self.ai_calendar.sites.capacity(&project.parcel)
+            .unwrap_or_else(|| industrial_capacity(&self.enterprise_opening.city_models, &project.parcel))?;
         if project.footprint_m2 > capacity {
             return Err(invalid("construction footprint exceeds the industrial parcel capacity"));
         }
@@ -193,7 +196,8 @@ impl InitialWorld {
             let capacity = match capacities.get(&parcel_key) {
                 Some(&capacity) => capacity,
                 None => {
-                    let capacity = industrial_capacity(&self.enterprise_opening.city_models, &project.parcel)?;
+                    let capacity = self.ai_calendar.sites.capacity(&project.parcel)
+                        .unwrap_or_else(|| industrial_capacity(&self.enterprise_opening.city_models, &project.parcel))?;
                     capacities.insert(parcel_key, capacity);
                     capacity
                 }
@@ -212,47 +216,118 @@ fn valid_project_id(id: &str) -> bool {
     id.strip_prefix("construction:").is_some_and(crate::formal_bootstrap::local_id) && id.len() <= 240
 }
 
-fn industrial_capacity(root: &Path, parcel: &CityParcel) -> io::Result<u32> {
-    reserve_capacity(root, parcel, "reserved_industrial")
+#[derive(Deserialize)]
+struct Catalogue { cities: Vec<City> }
+#[derive(Deserialize)]
+struct City { id: Option<String>, plan: Option<String> }
+#[derive(Deserialize)]
+struct Plan { wwo: PlanMetadata }
+#[derive(Deserialize)]
+struct PlanMetadata {
+    city_id: String,
+    #[serde(default)]
+    reserves: Vec<Reserve>,
+}
+#[derive(Deserialize)]
+struct Reserve {
+    #[serde(rename = "type")]
+    kind: String,
+    parcel_id: [i32; 2],
+    availability: String,
+    capacity_m2: u32,
 }
 
-pub(super) fn reserve_capacity(root: &Path, parcel: &CityParcel, kind: &str) -> io::Result<u32> {
-    #[derive(Deserialize)]
-    struct Catalogue { cities: Vec<City> }
-    #[derive(Deserialize)]
-    struct City { id: Option<String>, plan: Option<String> }
-    #[derive(Deserialize)]
-    struct Plan { wwo: PlanMetadata }
-    #[derive(Deserialize)]
-    struct PlanMetadata {
-        city_id: String,
-        #[serde(default)]
-        reserves: Vec<Reserve>,
-    }
-    #[derive(Deserialize)]
-    struct Reserve {
-        #[serde(rename = "type")]
-        kind: String,
-        parcel_id: [i32; 2],
-        availability: String,
-        capacity_m2: u32,
-    }
-
-    let catalogue: Catalogue = read_asset(&root.join("catalogue.json"), 32 * 1024 * 1024)?;
-    let mut cities = catalogue.cities.iter().filter(|city| city.id.as_deref() == Some(parcel.city_id.as_str()));
-    let file = cities.next().and_then(|city| city.plan.as_deref())
-        .filter(|_| cities.next().is_none())
-        .ok_or_else(|| invalid("construction city has no unique installed plan"))?;
+fn plan_reserves(root: &Path, city: &str, file: &str) -> io::Result<Vec<Reserve>> {
     let path = Path::new(file);
     let mut path_parts = path.components();
     if !matches!(path_parts.next(), Some(Component::Normal(_))) || path_parts.next().is_some() {
         return Err(invalid("invalid city plan path"));
     }
-    let plan: Plan = read_asset(&root.join(path), 128 * 1024 * 1024)?;
-    if plan.wwo.city_id != parcel.city_id {
+    let path = root.join(path);
+    const MAX_PLAN: u64 = 128 * 1024 * 1024;
+    // Published GeoJSON puts wwo before features. Read just its metadata, even for
+    // a city with millions of geometry coordinates. Older layouts use the full reader.
+    const HEADER: &[u8] = br#"{"type":"FeatureCollection","wwo":"#;
+    let file = open_asset(&path, MAX_PLAN)?;
+    let mut reader = BufReader::new(file.take(MAX_PLAN));
+    let metadata = if reader.fill_buf()?.starts_with(HEADER) {
+        reader.consume(HEADER.len());
+        PlanMetadata::deserialize(&mut serde_json::Deserializer::from_reader(reader))?
+    } else {
+        read_asset::<Plan>(&path, MAX_PLAN)?.wwo
+    };
+    if metadata.city_id != city {
         return Err(invalid("city plan identity differs from the construction parcel"));
     }
-    let mut matches = plan.wwo.reserves.iter().filter(|reserve| reserve.parcel_id == parcel.parcel_id);
+    Ok(metadata.reserves)
+}
+
+// Keep only industrial IDs and capacities for economic sites in this opening.
+// The simulation reads this index without opening the city plan on a day boundary.
+#[derive(Default)]
+pub(super) struct IndustrialSites {
+    pub(super) places: BTreeMap<String, String>,
+    pub(super) slots: BTreeMap<String, BTreeMap<[i32; 2], u32>>,
+}
+
+impl IndustrialSites {
+    pub(super) fn load(root: &Path, firms: &BTreeSet<&str>) -> io::Result<Self> {
+        let mut sites = Self::default();
+        let catalogue: Catalogue = match read_asset(&root.join("catalogue.json"), 32 * 1024 * 1024) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(sites),
+            result => result?,
+        };
+        #[derive(Deserialize)]
+        struct Identity { city_id: String, existing_place_ids: Vec<String> }
+        let mut places = BTreeMap::new();
+        for line in include_str!("../../../../data/world_map/historical/city_landscape_1900/candidates.jsonl").lines() {
+            let row: Identity = serde_json::from_str(line)?;
+            for place in row.existing_place_ids.into_iter().filter(|p| firms.contains(p.as_str())) {
+                places.entry(row.city_id.clone()).or_insert_with(Vec::new).push(place);
+            }
+        }
+        for row in catalogue.cities {
+            let (Some(city), Some(file)) = (row.id, row.plan) else { continue };
+            let Some(bound) = places.get(&city) else { continue };
+            let mut slots = BTreeMap::new();
+            let mut seen = BTreeSet::new();
+            let reserves = match plan_reserves(root, &city, &file) {
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                result => result?,
+            };
+            for reserve in reserves {
+                if !seen.insert(reserve.parcel_id) { return Err(invalid("duplicate city reserve")); }
+                if reserve.kind == "reserved_industrial" && reserve.availability == "unallocated" && reserve.capacity_m2 > 0 {
+                    slots.insert(reserve.parcel_id, reserve.capacity_m2);
+                }
+            }
+            if sites.slots.insert(city.clone(), slots).is_some() { return Err(invalid("duplicate economic site plan")); }
+            for place in bound {
+                // Several historical city identities may share a formal place. Skip ambiguous sites.
+                sites.places.entry(place.clone()).and_modify(|id| id.clear()).or_insert_with(|| city.clone());
+            }
+        }
+        Ok(sites)
+    }
+
+    fn capacity(&self, parcel: &CityParcel) -> Option<io::Result<u32>> {
+        Some(self.slots.get(&parcel.city_id)?.get(&parcel.parcel_id).copied()
+            .ok_or_else(|| invalid("parcel is not an industrial reserve")))
+    }
+}
+
+fn industrial_capacity(root: &Path, parcel: &CityParcel) -> io::Result<u32> {
+    reserve_capacity(root, parcel, "reserved_industrial")
+}
+
+pub(super) fn reserve_capacity(root: &Path, parcel: &CityParcel, kind: &str) -> io::Result<u32> {
+    let catalogue: Catalogue = read_asset(&root.join("catalogue.json"), 32 * 1024 * 1024)?;
+    let mut cities = catalogue.cities.iter().filter(|city| city.id.as_deref() == Some(parcel.city_id.as_str()));
+    let file = cities.next().and_then(|city| city.plan.as_deref())
+        .filter(|_| cities.next().is_none())
+        .ok_or_else(|| invalid("construction city has no unique installed plan"))?;
+    let reserves = plan_reserves(root, &parcel.city_id, file)?;
+    let mut matches = reserves.iter().filter(|reserve| reserve.parcel_id == parcel.parcel_id);
     matches.next().filter(|reserve| {
         matches.next().is_none() && reserve.kind == kind
             && reserve.availability == "unallocated" && reserve.capacity_m2 > 0
@@ -260,17 +335,25 @@ pub(super) fn reserve_capacity(root: &Path, parcel: &CityParcel, kind: &str) -> 
         .ok_or_else(|| invalid(format!("city plan has no matching unallocated {kind} parcel")))
 }
 
-fn read_asset<T: DeserializeOwned>(path: &Path, max_bytes: u64) -> io::Result<T> {
+fn open_asset(path: &Path, max_bytes: u64) -> io::Result<File> {
     let file = File::open(path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() || metadata.len() > max_bytes {
         return Err(invalid(format!("invalid construction asset size for {}", path.display())));
     }
-    Ok(serde_json::from_reader(BufReader::new(file.take(max_bytes + 1)))?)
+    Ok(file)
+}
+
+fn read_asset<T: DeserializeOwned>(path: &Path, max_bytes: u64) -> io::Result<T> {
+    let file = open_asset(path, max_bytes)?;
+    let mut bytes = Vec::new();
+    file.take(max_bytes + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > max_bytes { return Err(invalid("construction asset grew during read")); }
+    Ok(serde_json::from_slice(&bytes)?)
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
     use serde_json::json;
@@ -280,7 +363,7 @@ mod tests {
     const SHOP: &str = "organization:opening_london_merchant";
     const MANAGER: &str = "person:opening_london_merchant_manager";
 
-    struct TestPlans(PathBuf);
+    pub(in crate::formal_bootstrap) struct TestPlans(PathBuf);
 
     impl Drop for TestPlans {
         fn drop(&mut self) {
@@ -290,14 +373,11 @@ mod tests {
         }
     }
 
-    #[test]
-    fn issue313_records_authorized_construction_on_a_city_parcel() {
-        use ConstructionPhase::*;
-        let mut bootstrap = WorldBootstrap::load().unwrap();
-        let _plans = if bootstrap.enterprise_opening.city_models.join("catalogue.json").is_file() {
+    pub(in crate::formal_bootstrap) fn london_plan(bootstrap: &mut WorldBootstrap, case: &str) -> Option<TestPlans> {
+        if bootstrap.enterprise_opening.city_models.join("catalogue.json").is_file() {
             None
         } else {
-            let path = std::env::temp_dir().join(format!("wwo-construction-test-{}", std::process::id()));
+            let path = std::env::temp_dir().join(format!("wwo-construction-{case}-{}", std::process::id()));
             fs::create_dir(&path).unwrap();
             let plans = TestPlans(path);
             fs::write(plans.0.join("catalogue.json"), json!({"cities": [
@@ -308,8 +388,17 @@ mod tests {
                 {"type": "reserved_military", "parcel_id": [-108, -10], "availability": "unallocated", "capacity_m2": 4940}
             ]}}).to_string()).unwrap();
             Arc::get_mut(&mut bootstrap.enterprise_opening).unwrap().city_models = plans.0.clone();
+            bootstrap.ai_calendar = Arc::new(super::super::ai::Calendar::open(
+                &bootstrap.organization_directory, &bootstrap.world, &bootstrap.administrative_opening, &plans.0).unwrap());
             Some(plans)
-        };
+        }
+    }
+
+    #[test]
+    fn issue313_records_authorized_construction_on_a_city_parcel() {
+        use ConstructionPhase::*;
+        let mut bootstrap = WorldBootstrap::load().unwrap();
+        let _plans = london_plan(&mut bootstrap, "issue313");
         let mut world = bootstrap.create("british_isles_1900").unwrap();
         let player = world.player.clone();
         let mut project = ConstructionStart {

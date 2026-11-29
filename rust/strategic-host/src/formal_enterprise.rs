@@ -54,6 +54,8 @@ struct Retail {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Enterprises {
     settled_day: i64,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub(crate) stopped: std::collections::BTreeSet<String>,
     sites: BTreeMap<String, SiteStock>,
     #[serde(default)]
     deliveries: Vec<material::Delivery>,
@@ -123,6 +125,16 @@ impl EnterpriseOpening {
         Ok(opening)
     }
 
+    pub(crate) fn batch_margin(&self, firm: &str, hourly_wage: i64) -> Option<i128> {
+        let (_, site) = self.sites().find(|(f, _)| f.id == firm)?;
+        let recipe = site.activities.first()?;
+        let grain = site.prices.get("grain").copied()
+            .or_else(|| self.grain_budget_price(firm))?;
+        Some(i128::from(*site.prices.get("bread")?) * i128::from(quantity(&recipe.outputs, "bread"))
+            - i128::from(grain) * i128::from(quantity(&recipe.materials, "grain"))
+            - i128::from(hourly_wage) * i128::from(recipe.hours))
+    }
+
     fn sites(&self) -> impl Iterator<Item = (&Firm, &Site)> {
         self.firms.iter().flat_map(|firm| firm.sites.iter().map(move |site| (firm, site)))
     }
@@ -168,7 +180,7 @@ impl Enterprises {
             let hours = wages.completed_firm_work(&firm.id, day).iter().map(|work| work.hours).sum::<i64>();
             let sales_hours = if site.enabled { hours.min(retail.hours_per_day) } else { 0 };
             stock.retail_remaining = (sales_hours * retail.units_per_hour).min(retail.daily_limit);
-            if opening.production_enabled && site.enabled && site.production_enabled && recipe.enabled {
+            if !self.stopped.contains(&firm.id) && opening.production_enabled && site.enabled && site.production_enabled && recipe.enabled {
                 let material_per_batch = quantity(&recipe.materials, "grain");
                 stock.batches += ((hours - sales_hours) / recipe.hours).min(recipe.capacity_units).min(grain / material_per_batch);
             }

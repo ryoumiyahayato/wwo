@@ -237,6 +237,23 @@ impl MacroEconomy {
         &self.markets
     }
 
+    /// Simulation policy: levy one thousandth of the market's available liquid
+    /// assets per four-week assessment. The existing reserve conversion funds
+    /// just the cash shortfall. Reserved market receipts remain committed.
+    pub(crate) fn assess_levy(&self, unit: &str, ledger: &Ledger) -> i64 {
+        self.markets[unit].trade_budget(ledger) / 1000
+    }
+
+    pub(crate) fn remit_levy(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64) -> io::Result<()> {
+        let market = self.markets.get_mut(unit).ok_or_else(|| invalid("unknown fiscal market"))?;
+        if amount == 0 { return Ok(()); }
+        let id = format!("levy:{unit}:{treasury}:{day}");
+        let minute = day * MINUTES_PER_DAY;
+        market.pay_order(ledger, amount, &id, minute, |ledger, market| {
+            ledger.transfer(&id, &format!("account:market_receipts:{market}"), treasury, amount, minute, "market_levy", unit)
+        })
+    }
+
     pub(crate) fn stock_revision(&self) -> u64 { self.stock_revision }
 
     pub(crate) fn district_commodities<'a>(&'a self, unit: &'a str, residents: u64) -> impl Iterator<Item = DistrictCommodity<'a>> {

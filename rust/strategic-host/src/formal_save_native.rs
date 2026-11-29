@@ -284,6 +284,7 @@ impl WorldBootstrap {
         world.validate_organization_activity()?;
         world.validate_enterprise_construction()?;
         world.validate_military_reserves()?;
+        world.validate_ai_accounts()?;
         world.validate_counters()?;
         world.restore_historical_events(saved.historical_events, &saved.ledger)?;
         world.refresh_administrative_markets();

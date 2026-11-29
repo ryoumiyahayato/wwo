@@ -19,6 +19,8 @@ struct Account {
     role: String,
     balance: i64,
     reserved: i64,
+    // Derived from posted operating receipts, indexed by firm and settlement day.
+    operating: BTreeMap<i64, i128>,
 }
 
 pub struct Ledger {
@@ -309,6 +311,33 @@ impl Ledger {
             .map_or(0, |a| a.balance - a.reserved)
     }
 
+    pub(crate) fn treasury_account(&mut self, government: &str) -> io::Result<String> {
+        let id = format!("account:treasury:{government}");
+        let account = self.accounts.entry(id.clone()).or_insert_with(|| Account::new(government, "public_treasury", 0));
+        if account.owner != government || account.role != "public_treasury" { return Err(invalid("invalid treasury")); }
+        Ok(id)
+    }
+
+    pub(crate) fn treasuries(&self) -> impl Iterator<Item = &str> {
+        self.accounts.values().filter(|a| a.role == "public_treasury").map(|a| a.owner.as_str())
+    }
+
+    pub(crate) fn operating_result(&self, account: &str, since: i64) -> i128 {
+        self.accounts.get(account).map_or(0, |a| a.operating.range(since..).map(|(_, value)| value).sum())
+    }
+
+    fn index_operating(&mut self, r: &Receipt<'_>, kind: &str) {
+        if !matches!(kind, "purchase" | "goods" | "wage" | "freight" | "freight_sale" | "service_fee" | "lease_rent") { return; }
+        let day = r.minute / crate::formal_clock::MINUTES_PER_DAY;
+        for (id, amount) in [(r.from, -r.amount), (r.to, r.amount)] {
+            if let Some(a) = self.accounts.get_mut(id).filter(|a| a.role == "r1_firm") {
+                let cutoff = day - crate::formal_bootstrap::ai::REVIEW_DAYS;
+                while a.operating.first_key_value().is_some_and(|(d, _)| *d <= cutoff) { a.operating.pop_first(); }
+                *a.operating.entry(day).or_default() += i128::from(amount);
+            }
+        }
+    }
+
     pub(crate) fn ensure_transport_account(&mut self) -> io::Result<()> {
         if let Some(account) = self.accounts.get(TRANSPORT_ACCOUNT) {
             return if account.owner == TRANSPORT_OWNER && account.role == TRANSPORT_ROLE && account.denomination == CURRENCY {
@@ -399,6 +428,7 @@ impl Ledger {
     }
 
     fn append_receipt(&mut self, receipt: Receipt<'_>, kind: &str, reference: &str) {
+        self.index_operating(&receipt, kind);
         self.transaction_indexes.insert(receipt.id.to_owned(), self.transactions.len());
         self.last_minute = receipt.minute;
         self.transactions.push(receipt.snapshot(kind, reference));
@@ -569,6 +599,7 @@ impl Ledger {
             } else {
                 if !(matches!(role, "personal_cash" | "background_payer" | "market_receipts")
                     || role == TRANSPORT_ROLE && id == TRANSPORT_ACCOUNT && owner == TRANSPORT_OWNER && currency == CURRENCY
+                    || native && role == "public_treasury" && currency == CURRENCY && id == format!("account:treasury:{owner}")
                     || native && matches!(role, "r1_firm" | "r1_cohort" | "r1_carrier"))
                 {
                     return Err(invalid("unknown ledger account role"));
@@ -576,7 +607,7 @@ impl Ledger {
                 0
             };
             accounts.insert(id.to_owned(), Account {
-                owner: owner.to_owned(), denomination: currency.to_owned(), role: role.to_owned(), balance, reserved: 0,
+                owner: owner.to_owned(), denomination: currency.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(),
             });
         }
         if sources.values().any(|(id, _)| !accounts.contains_key(id)) { return Err(invalid("missing scenario source account")); }
@@ -655,6 +686,7 @@ impl Ledger {
             return Err(invalid("balances do not match recorded transactions"));
         }
         ledger.last_minute = previous_minute;
+        for (row, receipt) in transactions.iter().zip(&receipts) { ledger.index_operating(receipt, string(map(row)?, "kind")?); }
         ledger.transactions = transactions.to_vec();
         Ok(ledger)
     }
@@ -726,7 +758,7 @@ impl Ledger {
 
 impl Account {
     fn new(owner: &str, role: &str, balance: i64) -> Self {
-        Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0 }
+        Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new() }
     }
 }
 
@@ -766,7 +798,7 @@ fn valid_kind(kind: &str, regional: bool) -> bool {
     matches!(kind, "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
         || regional && matches!(kind, "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
-            | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment")
+            | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "research" | "public_construction")
 }
 
 fn amount(value: &Value) -> io::Result<i64> {

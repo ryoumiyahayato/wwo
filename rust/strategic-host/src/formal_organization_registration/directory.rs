@@ -2,7 +2,7 @@ use super::*;
 use crate::formal_ledger::MAX_AMOUNT;
 
 pub(crate) struct OrganizationDirectory {
-    pub(super) rows: BTreeMap<String, Organization>,
+    pub(in crate::formal_bootstrap) rows: BTreeMap<String, Organization>,
     pub(in crate::formal_bootstrap) governments: territory::OpeningGovernments,
     opening_ids: BTreeSet<String>,
     candidates: BTreeMap<String, Vec<String>>,

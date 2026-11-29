@@ -183,8 +183,27 @@ impl InitialWorld {
         })
     }
 
+    pub(super) fn eligible_research<'a>(&'a self, owner: &'a str) -> impl Iterator<Item = (&'a str, &'a Technology, usize)> {
+        let catalog = &self.technology.catalog;
+        let state = self.technology.research.get(owner);
+        let agenda = catalog.opening.get(owner);
+        let day = self.clock.current_day();
+        let year = self.clock.current_date().year;
+        catalog.technologies.iter().filter_map(move |(id, tech)| {
+            let empty = OwnerResearch::default();
+            let s = state.unwrap_or(&empty);
+            if s.active.is_some() || !catalog.eligible(owner, s, id, day, year) { return None; }
+            let priority = agenda.and_then(|a| a.agenda.iter().position(|entry| entry == id)).unwrap_or(usize::MAX);
+            Some((id.as_str(), tech, priority))
+        })
+    }
+
     /// Domain command for simulation callers, using a registered organization or state ID.
     pub fn start_research(&mut self, owner: &str, id: &str) -> io::Result<()> {
+        self.order_research(owner, id, None)
+    }
+
+    pub(super) fn order_research(&mut self, owner: &str, id: &str, pay_market: Option<&str>) -> io::Result<()> {
         let owner = self.research_owner(owner).ok_or_else(|| invalid("unknown research owner"))?;
         if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
         let empty = OwnerResearch::default();
@@ -195,6 +214,12 @@ impl InitialWorld {
             return Err(invalid("research slot occupied or technology unavailable"));
         }
         let owner = owner.to_owned();
+        if let Some(market) = pay_market {
+            let fee = i64::from(self.technologies()[id].research_days);
+            self.ledger.ensure_market_seller(market)?;
+            self.ledger.transfer(&format!("research:{owner}:{id}"), &format!("account:treasury:{owner}"),
+                &format!("account:market_receipts:{market}"), fee, self.clock.snapshot().total_minutes, "research", id)?;
+        }
         let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock) };
         self.technology.research.entry(owner).or_default().active = Some(project);
         Ok(())
@@ -202,7 +227,6 @@ impl InitialWorld {
 
     pub(super) fn settle_research_day(&mut self, boundary: GameClock) {
         let day = boundary.current_day();
-        let year = boundary.current_date().year;
         let retired: BTreeSet<_> = self.technology.research.keys()
             .filter(|owner| self.political_successor(owner).is_some()).cloned().collect();
         let catalog = &self.technology.catalog;
@@ -216,10 +240,6 @@ impl InitialWorld {
                 if day - project.start_day < duration { continue; }
                 let project = state.active.take().expect("active research");
                 state.completed.insert(project.technology, day);
-            }
-            if let Some(next) = catalog.opening.get(owner).and_then(|seed| seed.agenda.iter()
-                .find(|id| catalog.eligible(owner, state, id, day, year))) {
-                state.active = Some(Project { technology: next.clone(), start_day: day });
             }
         }
     }
@@ -265,7 +285,7 @@ impl InitialWorld {
             }
         }
         // Older slots have no research records. Keep opening knowledge and start
-        // the configured agendas at the next settlement on the restored clock.
+        // subsequent projects on the regular funded review schedule.
         self.technology.research.extend(saved);
         Ok(())
     }
@@ -344,7 +364,8 @@ mod tests {
         world.start_research(owner, "field_trials").unwrap();
         let managed = BTreeMap::new();
         world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
-        // Qing's agenda picks tramways before breeding once the first project finishes.
+        // Save an active project independently of the government review date.
+        if world.research_progress(owner).is_none() { world.start_research(owner, "electric_tramway").unwrap(); }
         assert_eq!(world.research_progress(owner).unwrap().technology, "electric_tramway");
         world.advance_migrated_domains(MINUTES_PER_DAY + 7, &managed).unwrap();
         let path = std::env::temp_dir().join(format!("wwo-tech-slot-{}.json", std::process::id()));
@@ -359,17 +380,21 @@ mod tests {
         loaded.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         assert_eq!(loaded.snapshot()["technology"], world.snapshot()["technology"]);
 
-        let mut old = loaded.snapshot();
-        let mut invalid = old.clone();
+        let mut invalid = loaded.snapshot();
         invalid["technology"]["organization:gov_qing_empire"]["completed"]["mendelian_breeding"] = 2.into();
         assert!(bootstrap.restore_native(serde_json::from_value(invalid).unwrap()).is_err());
+        // A pre-research slot also predates research payments and treasury accounts.
+        let mut legacy = bootstrap.create("qing_empire").unwrap();
+        legacy.advance_migrated_domains(7, &managed).unwrap();
+        let mut old = legacy.snapshot();
         old.as_object_mut().unwrap().remove("technology");
+        old["enterprises"].as_object_mut().unwrap().remove("stopped");
         let mut migrated = bootstrap.restore_native(serde_json::from_value(old).unwrap()).unwrap();
         assert_eq!(migrated.technology_unlocked(owner, "ironworks"), Some(true));
         assert_eq!(migrated.technology_unlocked(owner, "field_trials"), Some(false));
         assert!(migrated.research_progress(owner).is_none());
-        migrated.advance_migrated_domains(MINUTES_PER_DAY - 7, &managed).unwrap();
-        let first = migrated.research_progress(owner).unwrap();
-        assert_eq!((first.technology, first.elapsed_days, first.start_day), ("field_trials", 0, 4));
+        migrated.advance_migrated_domains(super::super::ai::REVIEW_DAYS * MINUTES_PER_DAY - 7, &managed).unwrap();
+        assert!(migrated.ledger.personal_receipts("organization:gov_qing_empire").any(|r| r.kind == "research"));
+        assert!(migrated.research_progress(owner).is_some() || migrated.technology_unlocked(owner, "field_trials") == Some(true));
     }
 }

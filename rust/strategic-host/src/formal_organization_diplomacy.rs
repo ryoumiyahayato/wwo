@@ -252,6 +252,18 @@ impl InitialWorld {
         (a != b && self.diplomatic_actor(a) && self.diplomatic_actor(b)).then(|| self.diplomacy.relation(a, b))
     }
 
+    pub(super) fn declared_opponent(&self, government: &str) -> Option<&str> {
+        if !self.diplomatic_actor(government) { return None; }
+        for (left, others) in &self.diplomacy.pairs {
+            if left == government {
+                if let Some((right, _)) = others.iter().find(|(right, pair)|
+                    pair.conflict == Conflict::War && self.diplomatic_actor(right)) { return Some(right); }
+            } else if others.get(government).is_some_and(|pair| pair.conflict == Conflict::War)
+                && self.diplomatic_actor(left) { return Some(left); }
+        }
+        None
+    }
+
     /// Directional read for shipping and market rules. Either party can impose its own restrictions.
     pub fn trade_restrictions(&self, issuer: &str, target: &str) -> Option<TradeRestrictions> {
         if issuer == target { return self.diplomatic_actor(issuer).then(TradeRestrictions::default) }
@@ -288,7 +300,11 @@ impl InitialWorld {
             }
             self.apply_territorial_order(transfer)?;
         }
+        let disengage = matches!(order.decision, DiplomaticAction::Armistice { .. } | DiplomaticAction::MakePeace { .. })
+            && self.land_battle_record().and_then(|b| b.active_parties()).is_some_and(|(a, b, ..)|
+                sorted(a, b) == sorted(&order.issuer, &order.counterparty));
         self.diplomacy.commit(DiplomaticEvent { minute, territorial_events_before, order }, pair);
+        if disengage { self.finish_land_battle(); }
         Ok(())
     }
 
