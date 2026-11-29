@@ -66,8 +66,8 @@ struct Tile {
 
 const PI: f32 = 3.14159265358979;
 const EARTH: f32 = 6371008.8;
-const LAND_DETAIL_MPP: f32 = 760.;
-const LAND_MATERIAL_MPP: f32 = 2220.;
+const LAND_DETAIL_MPP: f32 = 1180.;
+const LAND_MATERIAL_MPP: f32 = 3650.;
 const CITY_INK_MPP: f32 = 180.;
 const CHART_SUN_VIEW: vec3f = vec3f(.100,.970,.222);
 @vertex fn triangle(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
@@ -99,8 +99,11 @@ fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
     var base=mix(vec3f(.12,.20,.23),vec3f(.055,.20,.29),.75)*(1.+variation);
     base+=vec3f(-.010,.012,.020)*variation;
     let polar=select(smoothstep(.91355,.97815,-earth.y)*.46,smoothstep(.95106,.99452,earth.y)*.82,earth.y>0.);
-    let floe=textureSampleLevel(ocean_material,world_sampler,fract(earth.xz*2.2+.5),0.).a;
-    let ice=polar*mix(.93,1.,floe);
+    var ice=0.;
+    if polar>0. {
+        let floe=stochastic_surface(ocean_material,earth.xz*2.2+.5,0.).a;
+        ice=polar*mix(.93,1.,floe);
+    }
     base=mix(base,vec3f(.61,.73,.78),ice);
     let half_vector=normalize(CHART_SUN_VIEW+vec3f(0.,0.,1.));
     let incidence=max(dot(normal,CHART_SUN_VIEW),0.);
@@ -678,18 +681,47 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32) -> 
     return mix(vec4f(fallback,base.a),resolved,w);
 }
 
+// Each lattice vertex owns one rotated, translated copy of the source.
+// Neighbouring triangles share the two copies on their common edge.
+fn material_tap(vertex:vec2i, offset:vec2f, mip:f32, weight:f32) -> vec4f {
+    let key=bitcast<u32>(vertex.x)*116831u+bitcast<u32>(vertex.y)*24571u;
+    let bits=u32(landscape_random(key)*16777216.);
+    let angle=f32(bits&31u)*(2.*PI/32.);
+    let axis=vec2f(cos(angle),sin(angle));
+    let phase=vec2f(f32((bits>>5u)&127u),f32((bits>>12u)&127u))/128.;
+    let bias=mix(-.48,.56,f32(bits>>19u)/31.);
+    let local=vec2f(offset.x+.5*offset.y,.8660254*offset.y)*1.73;
+    let uv=mat2x2f(axis,vec2f(-axis.y,axis.x))*local*exp2(bias)+phase;
+    return vec4f(uv,max(0.,mip+bias),weight);
+}
+
+fn material_triangle(uv:vec2f, mip:f32) -> mat3x4f {
+    let grid=vec2f(uv.x-.5773503*uv.y,1.1547005*uv.y)/1.73;
+    let cell=vec2i(floor(grid));
+    let f=fract(grid);
+    let upper=f.x+f.y>1.;
+    let corner=select(vec2i(0),vec2i(1),upper);
+    let bary=vec3f(abs(1.-f.x-f.y),select(f.x,1.-f.y,upper),select(f.y,1.-f.x,upper));
+    let squared=bary*bary;
+    let w=squared/dot(squared,vec3f(1.));
+    return mat3x4f(material_tap(cell+corner,f-vec2f(corner),mip,w.x),
+        material_tap(cell+vec2i(1,0),f-vec2f(1.,0.),mip,w.y),
+        material_tap(cell+vec2i(0,1),f-vec2f(0.,1.),mip,w.z));
+}
+
+fn stochastic_surface(tex:texture_2d<f32>, uv:vec2f, mip:f32) -> vec4f {
+    let t=material_triangle(uv,mip);
+    return textureSampleLevel(tex,land_repeat,t[0].xy,t[0].z)*t[0].w
+        +textureSampleLevel(tex,land_repeat,t[1].xy,t[1].z)*t[1].w
+        +textureSampleLevel(tex,land_repeat,t[2].xy,t[2].z)*t[2].w;
+}
+
 fn land_material_band(earth:vec3f, planes:vec3f, footprint:f32, period:f32) -> vec4f {
-    let world=earth*(EARTH/period);
-    // Change the phase over a few repeats, in the same coordinates for every LOD.
-    let phase=ground_field(world*vec3f(.33,.28,.36)+vec3f(1.7,4.1,7.3));
-    let cross_phase=ground_field(world*vec3f(.54,.39,.47)+vec3f(7.8,2.3,11.1));
-    let p=world+phase*vec3f(1.12,-.83,.71)+cross_phase*vec3f(-.40,.72,.91);
-    let turn=mat2x2f(vec2f(.8660254,.5),vec2f(-.5,.8660254));
-    // Include the warp in the footprint to suppress grain aliasing during movement.
-    let mip=log2(max(1.,1.18*footprint*f32(textureDimensions(land_surface).x)/period));
-    return textureSampleLevel(land_surface,land_repeat,p.yz,mip)*planes.x
-        +textureSampleLevel(land_surface,land_repeat,turn*p.xz+vec2f(.21,.43),mip)*planes.y
-        +textureSampleLevel(land_surface,land_repeat,p.yx*turn+vec2f(.67,.29),mip)*planes.z;
+    let p=earth*(EARTH/period);
+    let mip=log2(footprint*f32(textureDimensions(land_surface).x)/period);
+    return stochastic_surface(land_surface,p.yz,mip)*planes.x
+        +stochastic_surface(land_surface,p.xz+vec2f(.21,.43),mip)*planes.y
+        +stochastic_surface(land_surface,p.xy+vec2f(.67,.29),mip)*planes.z;
 }
 
 fn landscape_random(seed: u32) -> f32 {
@@ -739,7 +771,29 @@ fn land_palette_weight(chroma:vec2f, reference:vec3f, radius:f32) -> f32 {
     return 1.-smoothstep(.008,radius,distance(chroma,land_chroma(reference)));
 }
 fn ground_material_weight(water: f32, mpp: f32) -> f32 {
-    return (1.-smoothstep(880.,LAND_MATERIAL_MPP,mpp)) * (1.-smoothstep(.04,.65,water));
+    // A fully resident Z6 cover page still shares colour with the QPK.
+    // Its resolved palette takes over gradually through Z7.
+    let detail=1.-smoothstep(log2(230.),log2(LAND_MATERIAL_MPP),log2(mpp));
+    return detail*(1.-smoothstep(.04,.65,water));
+}
+
+fn land_pigment(color:vec3f, earth:vec3f, water:f32, mpp:f32) -> vec3f {
+    // Use the rendered cover hue so soil, forest and shaded relief retain
+    // their boundaries while the parent and child pages share this detail.
+    let dry=1.-smoothstep(.01,.28,water);
+    let chroma=land_chroma(color);
+    let cover=smoothstep(.04,.19,chroma.y)*(1.-smoothstep(.10,.27,-chroma.x));
+    let amount=dry*cover*(1.-smoothstep(2300.,5400.,mpp));
+    if amount<=.001 {return color;}
+    let luma=dot(color,vec3f(.24,.65,.11));
+    var tone=(color-vec3f(luma))*.17;
+    let p=earth*(EARTH/2170.);
+    if mpp<720. {
+        let soil=ground_field(p)*.72
+            +ground_field(p.zxy*3.17+vec3f(3.2,1.7,6.8))*.28*(1.-smoothstep(82.,290.,mpp));
+        tone+=soil*vec3f(.085,.057,.022)*(1.-smoothstep(240.,720.,mpp));
+    }
+    return clamp(color+tone*amount,vec3f(0.),vec3f(1.));
 }
 
 const GRASS:i32=0;
@@ -754,8 +808,17 @@ const GRAVEL:i32=8;
 const SETTS:i32=9;
 
 fn painted_material(earth:vec3f, mpp:f32, layer:i32, period:f32) -> vec3f {
-    let p=earth*(EARTH/period);
-    let mip=log2(max(1.,1.35*mpp*f32(textureDimensions(surface_art).x)/period));
+    var p=earth*(EARTH/period);
+    var filter_width=1.35;
+    if layer<DIRT_ROAD {
+        // Bend the brush strokes in two independent directions before the
+        // plane blend. Every cover layer keeps its own physical brush size.
+        let drift=ground_field(p*.39);
+        let curl=ground_field(p.zxy*.73+vec3f(3.1,7.9,1.7));
+        p+=vec3f(.94,-.77,.61)*drift+vec3f(-.52,.83,1.13)*curl;
+        filter_width=1.75;
+    }
+    let mip=log2(max(1.,filter_width*mpp*f32(textureDimensions(surface_art).x)/period));
     let plane=abs(earth);
     let dominant=max(plane.x,max(plane.y,plane.z));
     let weight=smoothstep(vec3f(dominant-.18),vec3f(dominant),plane);
@@ -827,7 +890,7 @@ fn natural_land_material(terrain:vec4f, earth:vec3f, footprint:f32) -> vec3f {
 }
 
 fn close_terrain(ll:vec2f,footprint:f32,base:vec4f) -> vec4f {
-    let weight=view.close_sample.x;
+    let weight=view.close_sample.x*(1.-smoothstep(460.,LAND_DETAIL_MPP,footprint));
     if weight<=0. || all(base.rgb==vec3f(1.,0.,1.)) {return base;}
     let span=close_extent.zw-close_extent.xy;
     let middle=(close_extent.x+close_extent.z)*.5;
@@ -884,11 +947,10 @@ fn close_terrain(ll:vec2f,footprint:f32,base:vec4f) -> vec4f {
 
 fn water_packets(point:vec3f, planes:vec3f, footprint:f32, period:f32, channel:u32) -> f32 {
     let p=point/period;
-    let mip=log2(max(1.,footprint*f32(textureDimensions(ocean_material).x)/period));
-    let turn=mat2x2f(vec2f(.8,.6),vec2f(-.6,.8));
-    let x=textureSampleLevel(ocean_material,land_repeat,p.zy+vec2f(.16,.39),mip);
-    let y=textureSampleLevel(ocean_material,land_repeat,turn*p.zx+vec2f(.82,.33),mip);
-    let z=textureSampleLevel(ocean_material,land_repeat,p.yx*turn+vec2f(.37,.68),mip);
+    let mip=log2(footprint*f32(textureDimensions(ocean_material).x)/period);
+    let x=stochastic_surface(ocean_material,p.zy+vec2f(.16,.39),mip);
+    let y=stochastic_surface(ocean_material,p.zx+vec2f(.82,.33),mip);
+    let z=stochastic_surface(ocean_material,p.yx+vec2f(.37,.68),mip);
     return dot(vec3f(x[channel],y[channel],z[channel])-.5,planes);
 }
 
@@ -903,7 +965,7 @@ fn natural_water_color(color:vec3f, world:vec3f, depth:f32, coverage:f32, mpp:f3
     var glint = 0.;
     let basin=shore.basin;
     let marine=mix(open,select(0.,1.,basin==2u),water_weight(shore.sample));
-    if view.map_style.z>=5. && mpp<2200. && surface>.001 && (marine>.01 || (basin==3u && mpp<270.)) {
+    if mpp<6400. && surface>.001 && (marine>.01 || (basin==3u && mpp<270.)) {
         // Advect independently seeded crests, with a world-space warp across repeats.
         let time = view.chart_east.w;
         let point=world*EARTH;
@@ -913,7 +975,7 @@ fn natural_water_color(color:vec3f, world:vec3f, depth:f32, coverage:f32, mpp:f3
         if marine>.01 {
             let swells=point+warp*vec3f(47000.,-26000.,71000.)-time*vec3f(2.3,.4,1.3);
             wave=water_packets(swells,planes,mpp,106000.,1u)
-                *marine*mix(1.42,2.05,off_shore)*(1.-smoothstep(720.,2200.,mpp));
+                *marine*mix(1.42,2.05,off_shore)*(1.-smoothstep(720.,6400.,mpp));
         }
         if mpp<270. {
             let chop=point+warp*vec3f(-7200.,9600.,4400.)+time*vec3f(.38,-.22,.64);
@@ -930,20 +992,26 @@ fn natural_water_color(color:vec3f, world:vec3f, depth:f32, coverage:f32, mpp:f3
                 let b=vec3f(-.31,.83,.46);
                 let phase=vec2f(dot(point,a),dot(point,b)*.67)*(2.*PI/spacing);
                 let patch_uv=vec2f(dot(point,a),dot(point,b))/(spacing*12.);
-                let variation=textureSampleLevel(ocean_material,land_repeat,patch_uv,
-                    log2(max(1.,footprint*f32(textureDimensions(ocean_material).x)/(spacing*12.)))).gb-.5;
+                let variation=stochastic_surface(ocean_material,patch_uv,
+                    log2(footprint*f32(textureDimensions(ocean_material).x)/(spacing*12.))).gb-.5;
+                let bend=ground_field(point/(spacing*6.73));
                 let packet=sin(phase.yx*vec2f(.31,.19)+variation*7.+vec2f(.12,-.09)*time);
-                let slope=cos(phase+vec2f(.65,-.47)*time+packet*vec2f(2.8,3.7)+chop_height*vec2f(5.,8.));
+                let slope=cos(phase+vec2f(.65,-.47)*time+packet*vec2f(2.8,3.7)
+                    +chop_height*vec2f(5.,8.)+bend*marine*vec2f(7.3,-4.9));
                 let light=view.east.xyz*CHART_SUN_VIEW.x+view.north.xyz*CHART_SUN_VIEW.y
                     +view.forward.xyz*CHART_SUN_VIEW.z;
                 let eye=normalize(view.chart_forward.xyz+view.chart_north.xyz*sqrt(max(0.,1.-view.chart_origin.z*view.chart_origin.z)));
                 let half_dir=normalize(light+eye);
                 let tangent=half_dir-world*dot(world,half_dir);
-                let tilt=dot(tangent,a*slope.x+b*(.52*slope.y));
+                // Open water carries crossing packets. Vary their strengths
+                // locally so a single crest direction cannot span the view.
+                let crossing=marine*smoothstep(-.32,.32,bend);
+                let crest=mix(vec2f(1.,.52),vec2f(.18,1.12),crossing)*slope;
+                let tilt=dot(tangent,a*crest.x+b*crest.y);
                 glint=resolved*smoothstep(.12,.69,tilt)*smoothstep(-.08,.16,variation.x+variation.y*.5)
                     *smoothstep(-.2,.8,packet.x+packet.y*.45)
                     *smoothstep(.80,1.,coverage);
-                wave+=resolved*(.26*slope.x+.18*slope.y);
+                wave+=resolved*(.26*crest.x+.34*crest.y);
             }
         }
         wave*=smoothstep(.82,1.,coverage);
@@ -1066,7 +1134,7 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
     if use_natural {
         terrain=water_surface(ll,shore,natural_surface(ll),color,max(0.,-z)*data.a);
         color=terrain.rgb;
-        if view.map_style.z>=6. && base_mpp<LAND_DETAIL_MPP {
+        if view.close_sample.x>0. && base_mpp<LAND_DETAIL_MPP {
             let foreshortening=mix(max(.25,dot(normal_world,view.chart_forward.xyz)),1.,view.viewport.w);
             let detail_footprint=base_mpp/(foreshortening*max(.3,view.chart_origin.z));
             terrain=close_terrain(ll,detail_footprint,terrain);
@@ -1076,6 +1144,9 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
             color=landscape_relief(color,ll,normal_world,terrain.a,base_mpp,survey_streets);
         }
         if view.chart_origin.w <= .5 {
+            if view.settings.y<.5 {
+                color=land_pigment(color,normal_world,terrain.a,base_mpp);
+            }
             color=natural_water_color(color,normal_world,max(0.,-z)*data.a,terrain.a,base_mpp,shore);
         }
         relief_light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
