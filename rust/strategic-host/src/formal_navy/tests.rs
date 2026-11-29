@@ -358,15 +358,17 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         },
     )
     .unwrap();
-    // A dated import-dependence fixture: opening sugar stocks are held in New
-    // York. Thereafter real production, consumption, prices and freight run.
+    // Import-dependence fixture: New York holds the opening wholesale coffee
+    // stocks. The registered resource rules cannot grow coffee in Britain
+    // (coffee requires absolute latitude below 24 degrees). Production,
+    // consumption, prices and freight thereafter run without stock injection.
     let us_unit = w.market_unit_at("place:new_york").unwrap().to_owned();
     let us_center = w.stock_center(&us_unit, "place:new_york");
     let centers: Vec<_> = w.macro_economy.local.keys().cloned().collect();
     for center in centers {
         w.macro_economy.set_test_local_inventory(
             &center,
-            "sugar",
+            "coffee",
             if center == us_center {
                 100_000_000.
             } else {
@@ -449,20 +451,20 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             .unwrap();
             w.set_naval_blockade(FR, "fleet:french_mediterranean", Some(UK))
                 .unwrap();
-            // The Channel alone permits the real Rotterdam/Antwerp detour.
-            // A second hostile fleet closes the North Sea port approaches.
-            w.deploy_naval_fleet(FR, "fleet:french_atlantic", "sea:004", "north_sea")
+            // The Channel alone permits a Liverpool diversion. A second
+            // fleet closes the transatlantic approaches of British ports.
+            w.deploy_naval_fleet(FR, "fleet:french_atlantic", "sea:001", "north_atlantic")
                 .unwrap();
             w.set_naval_blockade(FR, "fleet:french_atlantic", Some(UK))
                 .unwrap();
-            events.push(json!({"day":day,"event":"Channel and North Sea blockade ordered"}));
+            events.push(json!({"day":day,"event":"Channel and Atlantic blockade ordered"}));
         }
         if day == 65 {
             w.deploy_naval_fleet(UK, "fleet:royal_home", "shipping_channel", "channel")
                 .unwrap();
-            w.deploy_naval_fleet(UK, "fleet:royal_atlantic", "sea:004", "north_sea")
+            w.deploy_naval_fleet(UK, "fleet:royal_atlantic", "sea:001", "north_atlantic")
                 .unwrap();
-            w.deploy_naval_fleet(UK, "fleet:royal_mediterranean", "sea:004", "north_sea")
+            w.deploy_naval_fleet(UK, "fleet:royal_mediterranean", "sea:001", "north_atlantic")
                 .unwrap();
             events.push(json!({"day":day,"event":"Royal Navy relief sorties"}));
         }
@@ -514,9 +516,9 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             .collect();
         let a = &w.armies()["army:overseas"];
         rows.push(json!({"day":day,"arriving_cargo_lots":arrivals.len(),"arriving_units":arrivals.iter().map(|s|s.units).sum::<f64>(),
-            "sugar_price":w.local_market_quote(&uk_unit,&uk_center,"sugar").unwrap().unit_centimes,
-            "sugar_stock":w.local_market_quote(&uk_unit,&uk_center,"sugar").unwrap().allocated_stock_units,
-            "sugar_demand":w.local_market_quote(&uk_unit,&uk_center,"sugar").unwrap().demand_units_per_day,
+            "coffee_price":w.local_market_quote(&uk_unit,&uk_center,"coffee").unwrap().unit_centimes,
+            "coffee_stock":w.local_market_quote(&uk_unit,&uk_center,"coffee").unwrap().allocated_stock_units,
+            "coffee_demand":w.local_market_quote(&uk_unit,&uk_center,"coffee").unwrap().demand_units_per_day,
             "morale":a.morale,"strength":a.strength,"supply":a.supply,"shortage_days":a.condition.shortage_days,
             "war_exhaustion":w.war_exhaustion(UK).map_or(0,|x|x.war_exhaustion),"blockade":w.transport.network().has_sea_blockade(UK),
             "sea_control":w.sea_control(UK,"channel"),"british_hull":w.navy.fleets["fleet:royal_home"].integrity_bp,
@@ -601,10 +603,10 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     );
     let peak = rows[25..60]
         .iter()
-        .map(|r| r["sugar_price"].as_u64().unwrap())
+        .map(|r| r["coffee_price"].as_u64().unwrap())
         .max()
         .unwrap();
-    let baseline = rows[19]["sugar_price"].as_u64().unwrap();
+    let baseline = rows[19]["coffee_price"].as_u64().unwrap();
     assert!(
         peak > baseline * 11 / 10,
         "scarcity quote must rise after blockade: {peak} vs {baseline}"
