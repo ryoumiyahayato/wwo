@@ -19,13 +19,13 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     out = args.directory
-    campaign = json.loads((out / "wave5_b_naval_campaign.json").read_text())
+    campaign = json.loads((out / "wave5_b_naval_campaign.json").read_text(encoding="utf-8"))
     rows = campaign["rows"]
     assert campaign["schema"] == "wwo-wave5-b-native-120-days-v1"
     assert [r["day"] for r in rows] == list(range(1, 121))
-    opening = json.loads((root / "data/world_map/historical/navies_1900.json").read_text())
-    geometry = json.loads((root / "data/world_map/shipping_geometry.json").read_text())
-    coasts = json.loads((root / "data/world_map/world_coastlines.json").read_text())
+    opening = json.loads((root / "data/world_map/historical/navies_1900.json").read_text(encoding="utf-8"))
+    geometry = json.loads((root / "data/world_map/shipping_geometry.json").read_text(encoding="utf-8"))
+    coasts = json.loads((root / "data/world_map/world_coastlines.json").read_text(encoding="utf-8"))
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 11,
                          "axes.spines.top": False, "axes.spines.right": False,
                          "axes.axisbelow": True, "savefig.dpi": 280,
