@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 impl InitialWorld {
     pub fn industrial_plants(&self) -> impl Iterator<Item = (&IndustrialPlant, i64)> {
-        self.enterprise_opening.industry.iter().map(|(id, plant)| {
+        self.enterprise_opening.industry.iter().chain(self.enterprises.workshops.iter().map(|(id, w)| (id, &w.plant))).map(|(id, plant)| {
             let completed = self
                 .enterprises
                 .industry_batches
@@ -30,7 +30,7 @@ impl InitialWorld {
             .enterprises
             .industry_batches
             .get_or_insert_with(BTreeMap::new);
-        for (firm, plant) in &self.enterprise_opening.industry {
+        for (firm, plant) in self.enterprise_opening.industry.iter().chain(self.enterprises.workshops.iter().map(|(id, w)| (id, &w.plant))) {
             if self.enterprises.stopped.contains(firm)
                 || self
                     .administrative_state

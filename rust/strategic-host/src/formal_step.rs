@@ -38,6 +38,7 @@ impl InitialWorld {
             let day_boundary = next_day_boundary(self.clock);
             let minute = self.next_travel_event().into_iter().chain(day_boundary)
                 .chain(self.next_territorial_minute())
+                .chain(self.next_character_action_minute())
                 .chain(self.next_historical_boundary())
                 .min().map_or(through, |event| event.min(through));
             let mut boundary = self.clock;
@@ -53,6 +54,7 @@ impl InitialWorld {
             } else {
                 self.settle_day(boundary, managed_population)?;
             }
+            self.settle_character_actions()?;
             self.apply_scheduled_territorial_orders();
             self.settle_historical_events()?;
             if Some(minute) == day_boundary {
@@ -121,6 +123,16 @@ impl InitialWorld {
         if self.player_day.food_milli > 0 {
             nutrition_by_person.insert(self.player.clone(), 1000);
         }
+        // A completed or cancelled action still occupied part of this day.
+        // Aggregate once for the roster rather than scanning history per person.
+        let mut action_minutes = BTreeMap::<String, i64>::new();
+        for action in self.character_action_records() {
+            let start = action.start_minute.max(minute - MINUTES_PER_DAY);
+            let end = action.completed_minute.unwrap_or(action.end_minute).min(minute);
+            if end > start {
+                *action_minutes.entry(action.actor.clone()).or_default() += end - start;
+            }
+        }
         // Settle civilians' uncommitted time as rest from this day's actual
         // schedule. Travel and active service have no civilian rest allocation.
         // The current host has no treatment action, so care is known to be zero,
@@ -130,15 +142,14 @@ impl InitialWorld {
                 || self.service.named_target(person).is_some() || self.current_place(person).is_none()
             {
                 0
-            } else if person == &self.player && booking == Some(PersonalActivity::Rest) {
-                1000
             } else {
                 let work_minutes = work.get(person).and_then(|_| self.work.contract(&self.work_opening, person))
                     .map_or(0, |job| job.hours * super::MINUTES_PER_HOUR);
                 let lesson_minutes = if person == &self.player && lesson.is_some() {
                     self.activities.lesson_hours * super::MINUTES_PER_HOUR
                 } else { 0 };
-                ((MINUTES_PER_DAY - work_minutes - lesson_minutes).clamp(0, MINUTES_PER_DAY)
+                let committed_action = action_minutes.get(person).copied().unwrap_or(0);
+                ((MINUTES_PER_DAY - work_minutes - lesson_minutes - committed_action).clamp(0, MINUTES_PER_DAY)
                     * 1000 / MINUTES_PER_DAY) as u16
             };
             (person.clone(), rest)
@@ -183,6 +194,7 @@ impl InitialWorld {
         self.player_day.food_milli = 0;
         self.settle_research_day(boundary);
         self.clock = boundary;
+        self.recover_character_exposure();
         self.settle_will_succession()?;
         self.diplomacy.expire(boundary.current_day());
         self.settle_transport_arrivals(minute)?;
@@ -192,6 +204,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_person_death(&mut self, person: &str, minute: i64) -> io::Result<()> {
+        self.stop_character_actions_on_death(person, minute)?;
         self.population.record_death(person, minute)?;
         self.identities.get_mut(person).expect("registered resident").record_death();
         self.work.forget_actor(person);

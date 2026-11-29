@@ -272,13 +272,13 @@ impl OrganizationMembers {
 
 impl InitialWorld {
     pub fn organizations(&self) -> impl Iterator<Item = &Organization> {
-        self.organization_directory.opening().chain(self.avatar_office.iter()).chain(self.organization_members.visited_cities.iter()
+        self.organization_directory.opening().chain(self.runtime_organizations.values()).chain(self.avatar_office.iter()).chain(self.organization_members.visited_cities.iter()
             .flat_map(|place| self.organization_directory.at(place)))
     }
 
     pub fn organization(&self, id: &str) -> Option<&Organization> {
-        self.organization_directory.rows.get(id).filter(|org| self.organization_directory.is_opening(id)
-            || self.organization_members.visited_cities.contains(&org.place)).or_else(|| self.avatar_office.as_ref().filter(|org| org.id == id))
+        self.runtime_organizations.get(id).or_else(|| self.organization_directory.rows.get(id).filter(|org| self.organization_directory.is_opening(id)
+            || self.organization_members.visited_cities.contains(&org.place)).or_else(|| self.avatar_office.as_ref().filter(|org| org.id == id)))
     }
 
     pub(crate) fn appointed_officers(&self) -> impl Iterator<Item = &str> {
@@ -445,6 +445,14 @@ impl InitialWorld {
                 } else { None };
                 let mut subscribed = false;
                 for receipt in self.ledger.personal_receipts(firm).filter(|r| r.incoming && r.kind == "equity_issue") {
+                    // Timed investments have separate owner consent and full capital validation.
+                    if receipt.id.strip_prefix("character-equity:").and_then(|s| s.parse::<u64>().ok())
+                        .and_then(|id| self.character_action(id)).is_some_and(|r|
+                            r.outcome == super::character_actions::ActionOutcome::Succeeded && r.quote.capital == receipt.amount
+                            && matches!(&r.order, super::character_actions::CharacterAction::Invest { offer }
+                                if self.character_actions.offers.get(offer).is_some_and(|o| o.organization == org.id))) {
+                        continue;
+                    }
                     if payer.is_some() && receipt.id == subscription {
                         subscribed = true;
                     } else if subscribed || receipt.reference != org.id || !receipt.id.strip_prefix("contribution:")
@@ -476,13 +484,17 @@ impl InitialWorld {
 
     fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
-        if self.civic_organization(&org.id).and_then(|row| row.leader_person_id.as_deref()) == Some(person) {
+        if self.civic_leader(&org.id) == Some(person) {
             return Some(OrganizationRole::Coordinator);
         }
         if org.kind == OrganizationKind::Government && self.regime_government(&org.id).is_some() {
             return self.serves_government(&org.id, person).then_some(OrganizationRole::Officeholder);
         }
-        if let Some(officer) = org.officer.as_ref().filter(|o| o.person == person && self.organization_members.appointments.contains(&org.id)) {
+        if let Some(equity) = self.enterprises.equity.get(&org.id) {
+            if equity.manager == person { return Some(OrganizationRole::Manager); }
+            if equity.shares.contains_key(person) { return Some(OrganizationRole::Member); }
+        }
+        if let Some(officer) = org.officer.as_ref().filter(|o| o.person == person && self.organization_members.appointments.contains(&org.id) && !self.enterprises.equity.contains_key(&org.id)) {
             return Some(officer.role);
         }
         if org.kind == OrganizationKind::Government && self.organization_members.appointments.contains(&org.id)
@@ -492,7 +504,7 @@ impl InitialWorld {
         {
             return Some(OrganizationRole::Officeholder);
         }
-        if self.has_partnership_as(org, person) {
+        if !self.enterprises.equity.contains_key(&org.id) && self.has_partnership_as(org, person) {
             return Some(OrganizationRole::Manager);
         }
         if self.work.contract(&self.work_opening, person)
@@ -570,6 +582,7 @@ impl InitialWorld {
         org.kind.accepts_members() && self.organization_role(org, &self.player).is_none()
             && self.organization_is_local(org)
             && (org.kind.is_civic() || self.active_coordinator(id).is_some())
+            && self.civic_organization(id).is_none_or(|c| c.legality != CivicLegality::Underground)
             && self.player_alive() && self.person_age_years(&self.player).is_ok_and(|age| age >= 18)
     }
 
@@ -906,7 +919,7 @@ mod tests {
             person.as_object_mut().unwrap().remove("literacy");
         }
         old_snapshot["character"] = serde_json::to_string(&character).unwrap().into();
-        for name in ["organization_members", "activity", "counters", "regime"] {
+        for name in ["organization_members", "activity", "counters", "regime", "character_actions"] {
             old_snapshot.as_object_mut().unwrap().remove(name);
         }
         old_snapshot["work"].as_object_mut().unwrap().remove("referrals");
@@ -969,5 +982,23 @@ mod tests {
         let resumed = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
         assert!(resumed.snapshot() == saved);
         assert!(resumed.organization_can_manage(shop, &resumed.player));
+    }
+}
+
+impl Organization {
+    pub(super) fn runtime_workshop(workshop: &crate::formal_enterprise::Workshop) -> Self {
+        let plant = &workshop.plant;
+        Self { id: plant.organization(), name: plant.name.clone(), place: workshop.place.clone(), unit: plant.polity.clone(),
+            kind: OrganizationKind::Enterprise, basis: "人物出资设立的生产工坊", firm: Some(plant.firm()), site: Some(plant.site()),
+            account: Some(plant.account()), goods: plant.outputs.keys().cloned().collect(), jobs: Vec::new(),
+            officer: None, opening_member: None, historical_office: None, terms: None }
+    }
+}
+impl InitialWorld {
+    pub(super) fn organization_has_member(&self, id: &str, actor: &str) -> bool {
+        self.organization(id).is_some_and(|org| self.organization_role(org, actor).is_some())
+    }
+    pub(super) fn admit_character_member(&mut self, id: &str, actor: &str) {
+        self.organization_members.volunteers.entry(id.into()).or_default().insert(actor.into());
     }
 }

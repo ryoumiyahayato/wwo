@@ -116,6 +116,56 @@ fn starving_npc_can_recover_physical_employment_after_food_returns() {
 }
 
 #[test]
+fn timed_actions_count_actual_occupied_time_before_rest_and_after_restore() {
+    use super::character_actions::{ActionOutcome, CharacterAction, CharacterTrait};
+
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut opening = bootstrap.create("country_fra").unwrap();
+    let actor = opening.player.clone();
+    let price = opening.macro_economy().markets()["country_fra"].commodities["potatoes"].price_centimes;
+    opening.buy_local_stock("market:legacy_aggregate:country_fra", "potatoes", 6, price,
+        "lifecycle_action_meals").unwrap();
+    let mut saved = opening.snapshot();
+    let mut state = character_file(&saved);
+    state["people"][&actor]["health"]["current"] = 500.into();
+    saved["character"] = serde_json::to_string(&state).unwrap().into();
+    isolate_terminal_mortality(&mut saved);
+
+    for cancel in [true, false] {
+        let mut world = restore_slot(&bootstrap, saved.clone());
+        world.advance_migrated_domains(12 * MINUTES_PER_HOUR, &BTreeMap::new()).unwrap();
+        let id = world.start_character_action(&actor,
+            CharacterAction::Train { trait_id: CharacterTrait::FinancialBroker }).unwrap();
+        assert!(!world.can_schedule_personal_activity(PersonalActivity::Rest));
+        world.advance_migrated_domains(12 * MINUTES_PER_HOUR, &BTreeMap::new()).unwrap();
+        assert_eq!(health(&world, &actor), 503, "half a day remained free before training began");
+        advance_days(&mut world, 1);
+        assert_eq!(health(&world, &actor), 503, "a fully occupied day is not a rest day");
+
+        if cancel {
+            world.advance_migrated_domains(12 * MINUTES_PER_HOUR, &BTreeMap::new()).unwrap();
+            world.cancel_character_action(&actor, id).unwrap();
+            assert_eq!(world.character_action(id).unwrap().outcome, ActionOutcome::Cancelled);
+        } else {
+            let remaining = world.character_action(id).unwrap().end_minute - world.clock().snapshot().total_minutes;
+            world.advance_migrated_domains(remaining, &BTreeMap::new()).unwrap();
+            assert!(matches!(world.character_action(id).unwrap().outcome,
+                ActionOutcome::Succeeded | ActionOutcome::Failed));
+        }
+        assert_eq!(world.clock().current_date().hour, 12);
+        assert_eq!(health(&world, &actor), 503);
+        assert!(world.can_schedule_personal_activity(PersonalActivity::Rest));
+        world.schedule_personal_activity(PersonalActivity::Rest).unwrap();
+        let saved = world.snapshot();
+        let mut resumed = restore_slot(&bootstrap, saved.clone());
+        assert_eq!(resumed.snapshot(), saved);
+        resumed.advance_migrated_domains(12 * MINUTES_PER_HOUR, &BTreeMap::new()).unwrap();
+        assert_eq!(health(&resumed, &actor), 506,
+            "booking rest after noon does not erase the completed or cancelled morning action");
+    }
+}
+
+#[test]
 fn no_language_prologue_can_book_rest_and_resume_the_booking() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create_with_prologue("argentina_1900", Prologue {

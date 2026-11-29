@@ -1,0 +1,5814 @@
+{
+  "actions": [
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 2880,
+      "end_minute": 2880,
+      "id": 1,
+      "order": {
+        "action": "join",
+        "covert": false,
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 2880,
+        "exposure": 80,
+        "fee": 8,
+        "success_bps": 8500
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1000,
+        "exposure": 0,
+        "influence": {},
+        "reputation": 0,
+        "traits": []
+      },
+      "roll_bps": 173,
+      "start_minute": 0
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 2880,
+      "end_minute": 2880,
+      "id": 2,
+      "order": {
+        "action": "join",
+        "covert": false,
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 2880,
+        "exposure": 80,
+        "fee": 8,
+        "success_bps": 8500
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1000,
+        "exposure": 0,
+        "influence": {},
+        "reputation": 0,
+        "traits": []
+      },
+      "roll_bps": 1994,
+      "start_minute": 0
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 10080,
+      "end_minute": 10080,
+      "id": 3,
+      "order": {
+        "action": "train",
+        "trait_id": "clandestine_editor"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 7200,
+        "exposure": 0,
+        "fee": 10,
+        "success_bps": 9000
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1000,
+        "exposure": 30,
+        "influence": {
+          "organization:civic_fr_cgt": 600
+        },
+        "reputation": 120,
+        "traits": []
+      },
+      "roll_bps": 8616,
+      "start_minute": 2880
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 10080,
+      "end_minute": 10080,
+      "id": 4,
+      "order": {
+        "action": "train",
+        "trait_id": "clandestine_editor"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 7200,
+        "exposure": 0,
+        "fee": 10,
+        "success_bps": 9000
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1000,
+        "exposure": 30,
+        "influence": {
+          "organization:civic_uk_tuc": 600
+        },
+        "reputation": 120,
+        "traits": []
+      },
+      "roll_bps": 4149,
+      "start_minute": 2880
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 17136,
+      "end_minute": 17136,
+      "id": 5,
+      "order": {
+        "action": "found_press",
+        "district": 297,
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt",
+        "paper_milli": 10,
+        "underground": true
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 7056,
+        "exposure": 350,
+        "fee": 19,
+        "success_bps": 8872
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1000,
+        "exposure": 0,
+        "influence": {
+          "organization:civic_fr_cgt": 600
+        },
+        "reputation": 240,
+        "traits": [
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 887,
+      "start_minute": 10080
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 17136,
+      "end_minute": 17136,
+      "id": 6,
+      "order": {
+        "action": "found_press",
+        "district": 531,
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc",
+        "paper_milli": 10,
+        "underground": true
+      },
+      "outcome": "failed",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 7056,
+        "exposure": 350,
+        "fee": 19,
+        "success_bps": 8872
+      },
+      "reason": "本次行动未获足够支持",
+      "resources_before": {
+        "contacts": 1000,
+        "exposure": 0,
+        "influence": {
+          "organization:civic_uk_tuc": 600
+        },
+        "reputation": 240,
+        "traits": [
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 9825,
+      "start_minute": 10080
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 24480,
+      "end_minute": 24480,
+      "id": 7,
+      "order": {
+        "action": "train",
+        "trait_id": "orator"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 7200,
+        "exposure": 0,
+        "fee": 10,
+        "success_bps": 8973
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 900,
+        "exposure": 225,
+        "influence": {
+          "organization:civic_fr_cgt": 900
+        },
+        "reputation": 360,
+        "traits": [
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 1370,
+      "start_minute": 17280
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 24336,
+      "end_minute": 24336,
+      "id": 8,
+      "order": {
+        "action": "found_press",
+        "district": 531,
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc",
+        "paper_milli": 10,
+        "underground": true
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 7056,
+        "exposure": 350,
+        "fee": 19,
+        "success_bps": 8827
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 900,
+        "exposure": 225,
+        "influence": {
+          "organization:civic_uk_tuc": 600
+        },
+        "reputation": 240,
+        "traits": [
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 6174,
+      "start_minute": 17280
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 30240,
+      "end_minute": 30240,
+      "id": 9,
+      "order": {
+        "action": "organize",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 5760,
+        "exposure": 120,
+        "fee": 5,
+        "success_bps": 8594
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 900,
+        "exposure": 100,
+        "influence": {
+          "organization:civic_fr_cgt": 900
+        },
+        "reputation": 480,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 7711,
+      "start_minute": 24480
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 31680,
+      "end_minute": 31680,
+      "id": 10,
+      "order": {
+        "action": "train",
+        "trait_id": "orator"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 7200,
+        "exposure": 0,
+        "fee": 10,
+        "success_bps": 8928
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 800,
+        "exposure": 450,
+        "influence": {
+          "organization:civic_uk_tuc": 900
+        },
+        "reputation": 360,
+        "traits": [
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 2403,
+      "start_minute": 24480
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 36000,
+      "end_minute": 36000,
+      "id": 11,
+      "order": {
+        "action": "organize",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 5760,
+        "exposure": 120,
+        "fee": 5,
+        "success_bps": 8633
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1050,
+        "exposure": 295,
+        "influence": {
+          "organization:civic_fr_cgt": 1612
+        },
+        "reputation": 630,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 5193,
+      "start_minute": 30240
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 37440,
+      "end_minute": 37440,
+      "id": 12,
+      "order": {
+        "action": "organize",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 5760,
+        "exposure": 120,
+        "fee": 5,
+        "success_bps": 8549
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 800,
+        "exposure": 325,
+        "influence": {
+          "organization:civic_uk_tuc": 900
+        },
+        "reputation": 480,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 1354,
+      "start_minute": 31680
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 41760,
+      "end_minute": 41760,
+      "id": 13,
+      "order": {
+        "action": "organize",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 5760,
+        "exposure": 120,
+        "fee": 5,
+        "success_bps": 8705
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1200,
+        "exposure": 315,
+        "influence": {
+          "organization:civic_fr_cgt": 2312
+        },
+        "reputation": 750,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 7908,
+      "start_minute": 36000
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 43200,
+      "end_minute": 43200,
+      "id": 14,
+      "order": {
+        "action": "organize",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 5760,
+        "exposure": 120,
+        "fee": 5,
+        "success_bps": 8588
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 950,
+        "exposure": 520,
+        "influence": {
+          "organization:civic_uk_tuc": 1612
+        },
+        "reputation": 630,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 8374,
+      "start_minute": 37440
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 47520,
+      "end_minute": 47520,
+      "id": 15,
+      "order": {
+        "action": "organize",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "failed",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 5760,
+        "exposure": 120,
+        "fee": 5,
+        "success_bps": 8745
+      },
+      "reason": "本次行动未获足够支持",
+      "resources_before": {
+        "contacts": 1350,
+        "exposure": 510,
+        "influence": {
+          "organization:civic_fr_cgt": 3024
+        },
+        "reputation": 900,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 9257,
+      "start_minute": 41760
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 48960,
+      "end_minute": 48960,
+      "id": 16,
+      "order": {
+        "action": "organize",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "failed",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 5760,
+        "exposure": 120,
+        "fee": 5,
+        "success_bps": 8660
+      },
+      "reason": "本次行动未获足够支持",
+      "resources_before": {
+        "contacts": 1100,
+        "exposure": 540,
+        "influence": {
+          "organization:civic_uk_tuc": 2312
+        },
+        "reputation": 750,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 9085,
+      "start_minute": 43200
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 53280,
+      "end_minute": 53280,
+      "id": 17,
+      "order": {
+        "action": "organize",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 5760,
+        "exposure": 120,
+        "fee": 5,
+        "success_bps": 8708
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1350,
+        "exposure": 705,
+        "influence": {
+          "organization:civic_fr_cgt": 3036
+        },
+        "reputation": 930,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 1892,
+      "start_minute": 47520
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 54720,
+      "end_minute": 54720,
+      "id": 18,
+      "order": {
+        "action": "organize",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 5760,
+        "exposure": 120,
+        "fee": 5,
+        "success_bps": 8624
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1100,
+        "exposure": 735,
+        "influence": {
+          "organization:civic_uk_tuc": 2324
+        },
+        "reputation": 780,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 1619,
+      "start_minute": 48960
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 69408,
+      "end_minute": 69408,
+      "id": 19,
+      "order": {
+        "action": "campaign",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "failed",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 250,
+        "duration_minutes": 16128,
+        "exposure": 270,
+        "fee": 30,
+        "success_bps": 7880
+      },
+      "reason": "本次行动未获足够支持",
+      "resources_before": {
+        "contacts": 1500,
+        "exposure": 725,
+        "influence": {
+          "organization:civic_fr_cgt": 3736
+        },
+        "reputation": 1050,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 8553,
+      "start_minute": 53280
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 60480,
+      "end_minute": 60480,
+      "id": 20,
+      "order": {
+        "action": "organize",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 0,
+        "duration_minutes": 5760,
+        "exposure": 120,
+        "fee": 5,
+        "success_bps": 8663
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1250,
+        "exposure": 930,
+        "influence": {
+          "organization:civic_uk_tuc": 3036
+        },
+        "reputation": 930,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 3170,
+      "start_minute": 54720
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 76608,
+      "end_minute": 76608,
+      "id": 21,
+      "order": {
+        "action": "campaign",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "failed",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 250,
+        "duration_minutes": 16128,
+        "exposure": 270,
+        "fee": 30,
+        "success_bps": 7835
+      },
+      "reason": "本次行动未获足够支持",
+      "resources_before": {
+        "contacts": 1400,
+        "exposure": 950,
+        "influence": {
+          "organization:civic_uk_tuc": 3736
+        },
+        "reputation": 1050,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 9076,
+      "start_minute": 60480
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 86688,
+      "end_minute": 86688,
+      "id": 22,
+      "order": {
+        "action": "campaign",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 250,
+        "duration_minutes": 16128,
+        "exposure": 270,
+        "fee": 30,
+        "success_bps": 7822
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1250,
+        "exposure": 1045,
+        "influence": {
+          "organization:civic_fr_cgt": 3760
+        },
+        "reputation": 1110,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 3289,
+      "start_minute": 70560
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 93888,
+      "end_minute": 93888,
+      "id": 23,
+      "order": {
+        "action": "campaign",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 250,
+        "duration_minutes": 16128,
+        "exposure": 270,
+        "fee": 30,
+        "success_bps": 7777
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1150,
+        "exposure": 1270,
+        "influence": {
+          "organization:civic_uk_tuc": 3760
+        },
+        "reputation": 1110,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 1222,
+      "start_minute": 77760
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 93600,
+      "end_minute": 93600,
+      "id": 24,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8829
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 1000,
+        "exposure": 1365,
+        "influence": {
+          "organization:civic_fr_cgt": 4384
+        },
+        "reputation": 1290,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 1689,
+      "start_minute": 87840
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 99360,
+      "end_minute": 99360,
+      "id": 25,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8848
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 900,
+        "exposure": 1400,
+        "influence": {
+          "organization:civic_fr_cgt": 4584
+        },
+        "reputation": 1410,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 3543,
+      "start_minute": 93600
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 100800,
+      "end_minute": 100800,
+      "id": 26,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8784
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 900,
+        "exposure": 1590,
+        "influence": {
+          "organization:civic_uk_tuc": 4384
+        },
+        "reputation": 1290,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 3847,
+      "start_minute": 95040
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 105120,
+      "end_minute": 105120,
+      "id": 27,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8835
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 800,
+        "exposure": 1610,
+        "influence": {
+          "organization:civic_fr_cgt": 4796
+        },
+        "reputation": 1560,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 6802,
+      "start_minute": 99360
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 106560,
+      "end_minute": 106560,
+      "id": 28,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8803
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 800,
+        "exposure": 1625,
+        "influence": {
+          "organization:civic_uk_tuc": 4584
+        },
+        "reputation": 1410,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 8170,
+      "start_minute": 100800
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 110880,
+      "end_minute": 110880,
+      "id": 29,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8854
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 700,
+        "exposure": 1645,
+        "influence": {
+          "organization:civic_fr_cgt": 4996
+        },
+        "reputation": 1680,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 436,
+      "start_minute": 105120
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 112320,
+      "end_minute": 112320,
+      "id": 30,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8790
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 700,
+        "exposure": 1835,
+        "influence": {
+          "organization:civic_uk_tuc": 4796
+        },
+        "reputation": 1560,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 7643,
+      "start_minute": 106560
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 116640,
+      "end_minute": 116640,
+      "id": 31,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8840
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 600,
+        "exposure": 1855,
+        "influence": {
+          "organization:civic_fr_cgt": 5208
+        },
+        "reputation": 1830,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 896,
+      "start_minute": 110880
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 118080,
+      "end_minute": 118080,
+      "id": 32,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "failed",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8809
+      },
+      "reason": "本次行动未获足够支持",
+      "resources_before": {
+        "contacts": 600,
+        "exposure": 1870,
+        "influence": {
+          "organization:civic_uk_tuc": 4996
+        },
+        "reputation": 1680,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 8843,
+      "start_minute": 112320
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 122400,
+      "end_minute": 122400,
+      "id": 33,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "failed",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8859
+      },
+      "reason": "本次行动未获足够支持",
+      "resources_before": {
+        "contacts": 500,
+        "exposure": 1890,
+        "influence": {
+          "organization:civic_fr_cgt": 5408
+        },
+        "reputation": 1950,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 9255,
+      "start_minute": 116640
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 123840,
+      "end_minute": 123840,
+      "id": 34,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8769
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 500,
+        "exposure": 2080,
+        "influence": {
+          "organization:civic_uk_tuc": 5008
+        },
+        "reputation": 1710,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 5227,
+      "start_minute": 118080
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 128160,
+      "end_minute": 128160,
+      "id": 35,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8821
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 400,
+        "exposure": 2100,
+        "influence": {
+          "organization:civic_fr_cgt": 5420
+        },
+        "reputation": 1980,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 8138,
+      "start_minute": 122400
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 129600,
+      "end_minute": 129600,
+      "id": 36,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8788
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 400,
+        "exposure": 2115,
+        "influence": {
+          "organization:civic_uk_tuc": 5208
+        },
+        "reputation": 1830,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 3164,
+      "start_minute": 123840
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 133920,
+      "end_minute": 133920,
+      "id": 37,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8807
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 300,
+        "exposure": 2310,
+        "influence": {
+          "organization:civic_fr_cgt": 5632
+        },
+        "reputation": 2130,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 4826,
+      "start_minute": 128160
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 135360,
+      "end_minute": 135360,
+      "id": 38,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8776
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 300,
+        "exposure": 2325,
+        "influence": {
+          "organization:civic_uk_tuc": 5420
+        },
+        "reputation": 1980,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 603,
+      "start_minute": 129600
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 139680,
+      "end_minute": 139680,
+      "id": 39,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8826
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 200,
+        "exposure": 2345,
+        "influence": {
+          "organization:civic_fr_cgt": 5832
+        },
+        "reputation": 2250,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 5612,
+      "start_minute": 133920
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 141120,
+      "end_minute": 141120,
+      "id": 40,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8762
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 200,
+        "exposure": 2535,
+        "influence": {
+          "organization:civic_uk_tuc": 5632
+        },
+        "reputation": 2130,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 125,
+      "start_minute": 135360
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "completed_minute": 145440,
+      "end_minute": 145440,
+      "id": 41,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_fr_cgt"
+      },
+      "outcome": "succeeded",
+      "place": "place:paris",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8813
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 100,
+        "exposure": 2555,
+        "influence": {
+          "organization:civic_fr_cgt": 6044
+        },
+        "reputation": 2400,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 1526,
+      "start_minute": 139680
+    },
+    {
+      "actor": "person:formal_generated_british_isles_1900_0001",
+      "completed_minute": 146880,
+      "end_minute": 146880,
+      "id": 42,
+      "order": {
+        "action": "lobby",
+        "ideology": "socialist",
+        "organization": "organization:civic_uk_tuc"
+      },
+      "outcome": "succeeded",
+      "place": "place:london",
+      "quote": {
+        "capital": 0,
+        "contacts": 100,
+        "duration_minutes": 5760,
+        "exposure": 135,
+        "fee": 13,
+        "success_bps": 8781
+      },
+      "reason": "行动成功，结果已写回正式世界",
+      "resources_before": {
+        "contacts": 100,
+        "exposure": 2570,
+        "influence": {
+          "organization:civic_uk_tuc": 5832
+        },
+        "reputation": 2250,
+        "traits": [
+          "orator",
+          "clandestine_editor"
+        ]
+      },
+      "roll_bps": 3529,
+      "start_minute": 141120
+    }
+  ],
+  "actor": "person:formal_generated_country_fra_0001",
+  "assumptions": "Game balance assumptions; no injected cash, inventory, influence, traits or forced outcomes.",
+  "days": 180,
+  "district": 297,
+  "npc": "person:formal_generated_british_isles_1900_0001",
+  "organization": "organization:civic_fr_cgt",
+  "publications": [
+    {
+      "action_id": 5,
+      "closed": false,
+      "district": 297,
+      "editor": "person:formal_generated_country_fra_0001",
+      "founded_minute": 17136,
+      "ideology": "socialist",
+      "issues": [
+        {
+          "after": [
+            2498,
+            3397,
+            1799,
+            1706,
+            600
+          ],
+          "before": [
+            2500,
+            3400,
+            1800,
+            1700,
+            600
+          ],
+          "exposure": 175,
+          "minute": 27216,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2496,
+            3394,
+            1798,
+            1712,
+            600
+          ],
+          "before": [
+            2498,
+            3397,
+            1799,
+            1706,
+            600
+          ],
+          "exposure": 175,
+          "minute": 37296,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2494,
+            3391,
+            1797,
+            1718,
+            600
+          ],
+          "before": [
+            2496,
+            3394,
+            1798,
+            1712,
+            600
+          ],
+          "exposure": 175,
+          "minute": 47376,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2492,
+            3388,
+            1796,
+            1724,
+            600
+          ],
+          "before": [
+            2494,
+            3391,
+            1797,
+            1718,
+            600
+          ],
+          "exposure": 175,
+          "minute": 57456,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2490,
+            3385,
+            1795,
+            1730,
+            600
+          ],
+          "before": [
+            2492,
+            3388,
+            1796,
+            1724,
+            600
+          ],
+          "exposure": 175,
+          "minute": 67536,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2488,
+            3382,
+            1794,
+            1736,
+            600
+          ],
+          "before": [
+            2490,
+            3385,
+            1795,
+            1730,
+            600
+          ],
+          "exposure": 175,
+          "minute": 77616,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2486,
+            3379,
+            1793,
+            1742,
+            600
+          ],
+          "before": [
+            2488,
+            3382,
+            1794,
+            1736,
+            600
+          ],
+          "exposure": 175,
+          "minute": 87696,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2484,
+            3376,
+            1792,
+            1748,
+            600
+          ],
+          "before": [
+            2486,
+            3379,
+            1793,
+            1742,
+            600
+          ],
+          "exposure": 175,
+          "minute": 97776,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2482,
+            3373,
+            1791,
+            1754,
+            600
+          ],
+          "before": [
+            2484,
+            3376,
+            1792,
+            1748,
+            600
+          ],
+          "exposure": 175,
+          "minute": 107856,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2480,
+            3370,
+            1790,
+            1760,
+            600
+          ],
+          "before": [
+            2482,
+            3373,
+            1791,
+            1754,
+            600
+          ],
+          "exposure": 175,
+          "minute": 117936,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2478,
+            3367,
+            1789,
+            1766,
+            600
+          ],
+          "before": [
+            2480,
+            3370,
+            1790,
+            1760,
+            600
+          ],
+          "exposure": 175,
+          "minute": 128016,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2476,
+            3364,
+            1788,
+            1772,
+            600
+          ],
+          "before": [
+            2478,
+            3367,
+            1789,
+            1766,
+            600
+          ],
+          "exposure": 175,
+          "minute": 138096,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2474,
+            3361,
+            1787,
+            1778,
+            600
+          ],
+          "before": [
+            2476,
+            3364,
+            1788,
+            1772,
+            600
+          ],
+          "exposure": 175,
+          "minute": 148176,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2472,
+            3358,
+            1786,
+            1784,
+            600
+          ],
+          "before": [
+            2474,
+            3361,
+            1787,
+            1778,
+            600
+          ],
+          "exposure": 175,
+          "minute": 158256,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2470,
+            3355,
+            1785,
+            1790,
+            600
+          ],
+          "before": [
+            2472,
+            3358,
+            1786,
+            1784,
+            600
+          ],
+          "exposure": 175,
+          "minute": 168336,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2468,
+            3352,
+            1784,
+            1796,
+            600
+          ],
+          "before": [
+            2470,
+            3355,
+            1785,
+            1790,
+            600
+          ],
+          "exposure": 175,
+          "minute": 178416,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2466,
+            3349,
+            1783,
+            1802,
+            600
+          ],
+          "before": [
+            2468,
+            3352,
+            1784,
+            1796,
+            600
+          ],
+          "exposure": 175,
+          "minute": 188496,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2464,
+            3346,
+            1782,
+            1808,
+            600
+          ],
+          "before": [
+            2466,
+            3349,
+            1783,
+            1802,
+            600
+          ],
+          "exposure": 175,
+          "minute": 198576,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2462,
+            3343,
+            1781,
+            1814,
+            600
+          ],
+          "before": [
+            2464,
+            3346,
+            1782,
+            1808,
+            600
+          ],
+          "exposure": 175,
+          "minute": 208656,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2460,
+            3340,
+            1780,
+            1820,
+            600
+          ],
+          "before": [
+            2462,
+            3343,
+            1781,
+            1814,
+            600
+          ],
+          "exposure": 175,
+          "minute": 218736,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2458,
+            3337,
+            1779,
+            1826,
+            600
+          ],
+          "before": [
+            2460,
+            3340,
+            1780,
+            1820,
+            600
+          ],
+          "exposure": 175,
+          "minute": 228816,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2456,
+            3334,
+            1778,
+            1832,
+            600
+          ],
+          "before": [
+            2458,
+            3337,
+            1779,
+            1826,
+            600
+          ],
+          "exposure": 175,
+          "minute": 238896,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2454,
+            3331,
+            1777,
+            1838,
+            600
+          ],
+          "before": [
+            2456,
+            3334,
+            1778,
+            1832,
+            600
+          ],
+          "exposure": 175,
+          "minute": 248976,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            2452,
+            3328,
+            1776,
+            1844,
+            600
+          ],
+          "before": [
+            2454,
+            3331,
+            1777,
+            1838,
+            600
+          ],
+          "exposure": 175,
+          "minute": 259056,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        }
+      ],
+      "next_issue_minute": 269136,
+      "organization": "organization:civic_fr_cgt",
+      "paper_milli": 10,
+      "place": "place:paris",
+      "underground": true
+    },
+    {
+      "action_id": 8,
+      "closed": false,
+      "district": 531,
+      "editor": "person:formal_generated_british_isles_1900_0001",
+      "founded_minute": 24336,
+      "ideology": "socialist",
+      "issues": [
+        {
+          "after": [
+            3198,
+            3398,
+            1499,
+            1206,
+            699
+          ],
+          "before": [
+            3200,
+            3400,
+            1500,
+            1200,
+            700
+          ],
+          "exposure": 175,
+          "minute": 34416,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3196,
+            3396,
+            1498,
+            1212,
+            698
+          ],
+          "before": [
+            3198,
+            3398,
+            1499,
+            1206,
+            699
+          ],
+          "exposure": 175,
+          "minute": 44496,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3194,
+            3394,
+            1497,
+            1218,
+            697
+          ],
+          "before": [
+            3196,
+            3396,
+            1498,
+            1212,
+            698
+          ],
+          "exposure": 175,
+          "minute": 54576,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3192,
+            3392,
+            1496,
+            1224,
+            696
+          ],
+          "before": [
+            3194,
+            3394,
+            1497,
+            1218,
+            697
+          ],
+          "exposure": 175,
+          "minute": 64656,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3190,
+            3390,
+            1495,
+            1230,
+            695
+          ],
+          "before": [
+            3192,
+            3392,
+            1496,
+            1224,
+            696
+          ],
+          "exposure": 175,
+          "minute": 74736,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3188,
+            3388,
+            1494,
+            1236,
+            694
+          ],
+          "before": [
+            3190,
+            3390,
+            1495,
+            1230,
+            695
+          ],
+          "exposure": 175,
+          "minute": 84816,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3186,
+            3386,
+            1493,
+            1242,
+            693
+          ],
+          "before": [
+            3188,
+            3388,
+            1494,
+            1236,
+            694
+          ],
+          "exposure": 175,
+          "minute": 94896,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3184,
+            3384,
+            1492,
+            1248,
+            692
+          ],
+          "before": [
+            3186,
+            3386,
+            1493,
+            1242,
+            693
+          ],
+          "exposure": 175,
+          "minute": 104976,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3182,
+            3382,
+            1491,
+            1254,
+            691
+          ],
+          "before": [
+            3184,
+            3384,
+            1492,
+            1248,
+            692
+          ],
+          "exposure": 175,
+          "minute": 115056,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3180,
+            3380,
+            1490,
+            1260,
+            690
+          ],
+          "before": [
+            3182,
+            3382,
+            1491,
+            1254,
+            691
+          ],
+          "exposure": 175,
+          "minute": 125136,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3178,
+            3378,
+            1489,
+            1266,
+            689
+          ],
+          "before": [
+            3180,
+            3380,
+            1490,
+            1260,
+            690
+          ],
+          "exposure": 175,
+          "minute": 135216,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3176,
+            3376,
+            1488,
+            1272,
+            688
+          ],
+          "before": [
+            3178,
+            3378,
+            1489,
+            1266,
+            689
+          ],
+          "exposure": 175,
+          "minute": 145296,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3174,
+            3374,
+            1487,
+            1278,
+            687
+          ],
+          "before": [
+            3176,
+            3376,
+            1488,
+            1272,
+            688
+          ],
+          "exposure": 175,
+          "minute": 155376,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3172,
+            3372,
+            1486,
+            1284,
+            686
+          ],
+          "before": [
+            3174,
+            3374,
+            1487,
+            1278,
+            687
+          ],
+          "exposure": 175,
+          "minute": 165456,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3170,
+            3370,
+            1485,
+            1290,
+            685
+          ],
+          "before": [
+            3172,
+            3372,
+            1486,
+            1284,
+            686
+          ],
+          "exposure": 175,
+          "minute": 175536,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3168,
+            3368,
+            1484,
+            1296,
+            684
+          ],
+          "before": [
+            3170,
+            3370,
+            1485,
+            1290,
+            685
+          ],
+          "exposure": 175,
+          "minute": 185616,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3166,
+            3366,
+            1483,
+            1302,
+            683
+          ],
+          "before": [
+            3168,
+            3368,
+            1484,
+            1296,
+            684
+          ],
+          "exposure": 175,
+          "minute": 195696,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3164,
+            3364,
+            1482,
+            1308,
+            682
+          ],
+          "before": [
+            3166,
+            3366,
+            1483,
+            1302,
+            683
+          ],
+          "exposure": 175,
+          "minute": 205776,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3162,
+            3362,
+            1481,
+            1314,
+            681
+          ],
+          "before": [
+            3164,
+            3364,
+            1482,
+            1308,
+            682
+          ],
+          "exposure": 175,
+          "minute": 215856,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3160,
+            3360,
+            1480,
+            1320,
+            680
+          ],
+          "before": [
+            3162,
+            3362,
+            1481,
+            1314,
+            681
+          ],
+          "exposure": 175,
+          "minute": 225936,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3158,
+            3358,
+            1479,
+            1326,
+            679
+          ],
+          "before": [
+            3160,
+            3360,
+            1480,
+            1320,
+            680
+          ],
+          "exposure": 175,
+          "minute": 236016,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3156,
+            3356,
+            1478,
+            1332,
+            678
+          ],
+          "before": [
+            3158,
+            3358,
+            1479,
+            1326,
+            679
+          ],
+          "exposure": 175,
+          "minute": 246096,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        },
+        {
+          "after": [
+            3154,
+            3354,
+            1477,
+            1338,
+            677
+          ],
+          "before": [
+            3156,
+            3356,
+            1478,
+            1332,
+            678
+          ],
+          "exposure": 175,
+          "minute": 256176,
+          "paid": 3,
+          "paper_milli": 10,
+          "reason": "已印行并传播",
+          "shift_bps": 6
+        }
+      ],
+      "next_issue_minute": 266256,
+      "organization": "organization:civic_uk_tuc",
+      "paper_milli": 10,
+      "place": "place:london",
+      "underground": true
+    }
+  ],
+  "schema": 1,
+  "series": [
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 481,
+      "control": 0,
+      "day": 0,
+      "exposure": 80,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 0,
+      "leader": false,
+      "reputation": 0
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 481,
+      "control": 0,
+      "day": 1,
+      "exposure": 55,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 0,
+      "leader": false,
+      "reputation": 0
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 471,
+      "control": 1935,
+      "day": 2,
+      "exposure": 30,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 600,
+      "leader": false,
+      "reputation": 120
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 471,
+      "control": 1935,
+      "day": 3,
+      "exposure": 5,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 600,
+      "leader": false,
+      "reputation": 120
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 471,
+      "control": 1935,
+      "day": 4,
+      "exposure": 0,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 600,
+      "leader": false,
+      "reputation": 120
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 471,
+      "control": 1935,
+      "day": 5,
+      "exposure": 0,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 600,
+      "leader": false,
+      "reputation": 120
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 471,
+      "control": 1935,
+      "day": 6,
+      "exposure": 0,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 600,
+      "leader": false,
+      "reputation": 120
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 452,
+      "control": 1935,
+      "day": 7,
+      "exposure": 350,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 600,
+      "leader": false,
+      "reputation": 240
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 452,
+      "control": 1935,
+      "day": 8,
+      "exposure": 325,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 600,
+      "leader": false,
+      "reputation": 240
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 452,
+      "control": 1935,
+      "day": 9,
+      "exposure": 300,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 600,
+      "leader": false,
+      "reputation": 240
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 452,
+      "control": 1935,
+      "day": 10,
+      "exposure": 275,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 600,
+      "leader": false,
+      "reputation": 240
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 452,
+      "control": 1935,
+      "day": 11,
+      "exposure": 250,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 600,
+      "leader": false,
+      "reputation": 240
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 442,
+      "control": 2647,
+      "day": 12,
+      "exposure": 225,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 900,
+      "leader": false,
+      "reputation": 360
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 442,
+      "control": 2647,
+      "day": 13,
+      "exposure": 200,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 900,
+      "leader": false,
+      "reputation": 360
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 442,
+      "control": 2647,
+      "day": 14,
+      "exposure": 175,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 900,
+      "leader": false,
+      "reputation": 360
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 442,
+      "control": 2647,
+      "day": 15,
+      "exposure": 150,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 900,
+      "leader": false,
+      "reputation": 360
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 442,
+      "control": 2647,
+      "day": 16,
+      "exposure": 125,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 900,
+      "leader": false,
+      "reputation": 360
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 437,
+      "control": 2647,
+      "day": 17,
+      "exposure": 220,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 900,
+      "leader": false,
+      "reputation": 480
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 437,
+      "control": 2647,
+      "day": 18,
+      "exposure": 195,
+      "ideologies": [
+        2500,
+        3400,
+        1800,
+        1700,
+        600
+      ],
+      "influence": 900,
+      "leader": false,
+      "reputation": 480
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 434,
+      "control": 2672,
+      "day": 19,
+      "exposure": 345,
+      "ideologies": [
+        2498,
+        3397,
+        1799,
+        1706,
+        600
+      ],
+      "influence": 912,
+      "leader": false,
+      "reputation": 510
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 434,
+      "control": 2672,
+      "day": 20,
+      "exposure": 320,
+      "ideologies": [
+        2498,
+        3397,
+        1799,
+        1706,
+        600
+      ],
+      "influence": 912,
+      "leader": false,
+      "reputation": 510
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 429,
+      "control": 3920,
+      "day": 21,
+      "exposure": 415,
+      "ideologies": [
+        2498,
+        3397,
+        1799,
+        1706,
+        600
+      ],
+      "influence": 1612,
+      "leader": false,
+      "reputation": 630
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 429,
+      "control": 3920,
+      "day": 22,
+      "exposure": 390,
+      "ideologies": [
+        2498,
+        3397,
+        1799,
+        1706,
+        600
+      ],
+      "influence": 1612,
+      "leader": false,
+      "reputation": 630
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 429,
+      "control": 3920,
+      "day": 23,
+      "exposure": 365,
+      "ideologies": [
+        2498,
+        3397,
+        1799,
+        1706,
+        600
+      ],
+      "influence": 1612,
+      "leader": false,
+      "reputation": 630
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 429,
+      "control": 3920,
+      "day": 24,
+      "exposure": 340,
+      "ideologies": [
+        2498,
+        3397,
+        1799,
+        1706,
+        600
+      ],
+      "influence": 1612,
+      "leader": false,
+      "reputation": 630
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 424,
+      "control": 4804,
+      "day": 25,
+      "exposure": 435,
+      "ideologies": [
+        2498,
+        3397,
+        1799,
+        1706,
+        600
+      ],
+      "influence": 2312,
+      "leader": false,
+      "reputation": 750
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 421,
+      "control": 4817,
+      "day": 26,
+      "exposure": 585,
+      "ideologies": [
+        2496,
+        3394,
+        1798,
+        1712,
+        600
+      ],
+      "influence": 2324,
+      "leader": false,
+      "reputation": 780
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 421,
+      "control": 4817,
+      "day": 27,
+      "exposure": 560,
+      "ideologies": [
+        2496,
+        3394,
+        1798,
+        1712,
+        600
+      ],
+      "influence": 2324,
+      "leader": false,
+      "reputation": 780
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 421,
+      "control": 4817,
+      "day": 28,
+      "exposure": 535,
+      "ideologies": [
+        2496,
+        3394,
+        1798,
+        1712,
+        600
+      ],
+      "influence": 2324,
+      "leader": false,
+      "reputation": 780
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 416,
+      "control": 5474,
+      "day": 29,
+      "exposure": 630,
+      "ideologies": [
+        2496,
+        3394,
+        1798,
+        1712,
+        600
+      ],
+      "influence": 3024,
+      "leader": false,
+      "reputation": 900
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 416,
+      "control": 5474,
+      "day": 30,
+      "exposure": 605,
+      "ideologies": [
+        2496,
+        3394,
+        1798,
+        1712,
+        600
+      ],
+      "influence": 3024,
+      "leader": false,
+      "reputation": 900
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 416,
+      "control": 5474,
+      "day": 31,
+      "exposure": 580,
+      "ideologies": [
+        2496,
+        3394,
+        1798,
+        1712,
+        600
+      ],
+      "influence": 3024,
+      "leader": false,
+      "reputation": 900
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 416,
+      "control": 5474,
+      "day": 32,
+      "exposure": 555,
+      "ideologies": [
+        2496,
+        3394,
+        1798,
+        1712,
+        600
+      ],
+      "influence": 3024,
+      "leader": false,
+      "reputation": 900
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 408,
+      "control": 5484,
+      "day": 33,
+      "exposure": 825,
+      "ideologies": [
+        2494,
+        3391,
+        1797,
+        1718,
+        600
+      ],
+      "influence": 3036,
+      "leader": false,
+      "reputation": 930
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 408,
+      "control": 5484,
+      "day": 34,
+      "exposure": 800,
+      "ideologies": [
+        2494,
+        3391,
+        1797,
+        1718,
+        600
+      ],
+      "influence": 3036,
+      "leader": false,
+      "reputation": 930
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 408,
+      "control": 5484,
+      "day": 35,
+      "exposure": 775,
+      "ideologies": [
+        2494,
+        3391,
+        1797,
+        1718,
+        600
+      ],
+      "influence": 3036,
+      "leader": false,
+      "reputation": 930
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 408,
+      "control": 5484,
+      "day": 36,
+      "exposure": 750,
+      "ideologies": [
+        2494,
+        3391,
+        1797,
+        1718,
+        600
+      ],
+      "influence": 3036,
+      "leader": false,
+      "reputation": 930
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 378,
+      "control": 5991,
+      "day": 37,
+      "exposure": 995,
+      "ideologies": [
+        2494,
+        3391,
+        1797,
+        1718,
+        600
+      ],
+      "influence": 3736,
+      "leader": false,
+      "reputation": 1050
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 378,
+      "control": 5991,
+      "day": 38,
+      "exposure": 970,
+      "ideologies": [
+        2494,
+        3391,
+        1797,
+        1718,
+        600
+      ],
+      "influence": 3736,
+      "leader": false,
+      "reputation": 1050
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 378,
+      "control": 5991,
+      "day": 39,
+      "exposure": 945,
+      "ideologies": [
+        2494,
+        3391,
+        1797,
+        1718,
+        600
+      ],
+      "influence": 3736,
+      "leader": false,
+      "reputation": 1050
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 375,
+      "control": 5998,
+      "day": 40,
+      "exposure": 1095,
+      "ideologies": [
+        2492,
+        3388,
+        1796,
+        1724,
+        600
+      ],
+      "influence": 3748,
+      "leader": false,
+      "reputation": 1080
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 375,
+      "control": 5998,
+      "day": 41,
+      "exposure": 1070,
+      "ideologies": [
+        2492,
+        3388,
+        1796,
+        1724,
+        600
+      ],
+      "influence": 3748,
+      "leader": false,
+      "reputation": 1080
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 375,
+      "control": 5998,
+      "day": 42,
+      "exposure": 1045,
+      "ideologies": [
+        2492,
+        3388,
+        1796,
+        1724,
+        600
+      ],
+      "influence": 3748,
+      "leader": false,
+      "reputation": 1080
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 375,
+      "control": 5998,
+      "day": 43,
+      "exposure": 1020,
+      "ideologies": [
+        2492,
+        3388,
+        1796,
+        1724,
+        600
+      ],
+      "influence": 3748,
+      "leader": false,
+      "reputation": 1080
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 375,
+      "control": 5998,
+      "day": 44,
+      "exposure": 995,
+      "ideologies": [
+        2492,
+        3388,
+        1796,
+        1724,
+        600
+      ],
+      "influence": 3748,
+      "leader": false,
+      "reputation": 1080
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 375,
+      "control": 5998,
+      "day": 45,
+      "exposure": 970,
+      "ideologies": [
+        2492,
+        3388,
+        1796,
+        1724,
+        600
+      ],
+      "influence": 3748,
+      "leader": false,
+      "reputation": 1080
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 375,
+      "control": 5998,
+      "day": 46,
+      "exposure": 945,
+      "ideologies": [
+        2492,
+        3388,
+        1796,
+        1724,
+        600
+      ],
+      "influence": 3748,
+      "leader": false,
+      "reputation": 1080
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 372,
+      "control": 6006,
+      "day": 47,
+      "exposure": 1095,
+      "ideologies": [
+        2490,
+        3385,
+        1795,
+        1730,
+        600
+      ],
+      "influence": 3760,
+      "leader": false,
+      "reputation": 1110
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 372,
+      "control": 6006,
+      "day": 48,
+      "exposure": 1070,
+      "ideologies": [
+        2490,
+        3385,
+        1795,
+        1730,
+        600
+      ],
+      "influence": 3760,
+      "leader": false,
+      "reputation": 1110
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 342,
+      "control": 6006,
+      "day": 49,
+      "exposure": 1315,
+      "ideologies": [
+        2490,
+        3385,
+        1795,
+        1730,
+        600
+      ],
+      "influence": 3760,
+      "leader": false,
+      "reputation": 1110
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 342,
+      "control": 6006,
+      "day": 50,
+      "exposure": 1290,
+      "ideologies": [
+        2490,
+        3385,
+        1795,
+        1730,
+        600
+      ],
+      "influence": 3760,
+      "leader": false,
+      "reputation": 1110
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 342,
+      "control": 6006,
+      "day": 51,
+      "exposure": 1265,
+      "ideologies": [
+        2490,
+        3385,
+        1795,
+        1730,
+        600
+      ],
+      "influence": 3760,
+      "leader": false,
+      "reputation": 1110
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 342,
+      "control": 6006,
+      "day": 52,
+      "exposure": 1240,
+      "ideologies": [
+        2490,
+        3385,
+        1795,
+        1730,
+        600
+      ],
+      "influence": 3760,
+      "leader": false,
+      "reputation": 1110
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 342,
+      "control": 6006,
+      "day": 53,
+      "exposure": 1215,
+      "ideologies": [
+        2490,
+        3385,
+        1795,
+        1730,
+        600
+      ],
+      "influence": 3760,
+      "leader": false,
+      "reputation": 1110
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 339,
+      "control": 6014,
+      "day": 54,
+      "exposure": 1365,
+      "ideologies": [
+        2488,
+        3382,
+        1794,
+        1736,
+        600
+      ],
+      "influence": 3772,
+      "leader": false,
+      "reputation": 1140
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 339,
+      "control": 6014,
+      "day": 55,
+      "exposure": 1340,
+      "ideologies": [
+        2488,
+        3382,
+        1794,
+        1736,
+        600
+      ],
+      "influence": 3772,
+      "leader": false,
+      "reputation": 1140
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 339,
+      "control": 6014,
+      "day": 56,
+      "exposure": 1315,
+      "ideologies": [
+        2488,
+        3382,
+        1794,
+        1736,
+        600
+      ],
+      "influence": 3772,
+      "leader": false,
+      "reputation": 1140
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 339,
+      "control": 6014,
+      "day": 57,
+      "exposure": 1290,
+      "ideologies": [
+        2488,
+        3382,
+        1794,
+        1736,
+        600
+      ],
+      "influence": 3772,
+      "leader": false,
+      "reputation": 1140
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 339,
+      "control": 6014,
+      "day": 58,
+      "exposure": 1265,
+      "ideologies": [
+        2488,
+        3382,
+        1794,
+        1736,
+        600
+      ],
+      "influence": 3772,
+      "leader": false,
+      "reputation": 1140
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 339,
+      "control": 6014,
+      "day": 59,
+      "exposure": 1240,
+      "ideologies": [
+        2488,
+        3382,
+        1794,
+        1736,
+        600
+      ],
+      "influence": 3772,
+      "leader": false,
+      "reputation": 1140
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 339,
+      "control": 6014,
+      "day": 60,
+      "exposure": 1215,
+      "ideologies": [
+        2488,
+        3382,
+        1794,
+        1736,
+        600
+      ],
+      "influence": 3772,
+      "leader": false,
+      "reputation": 1140
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 323,
+      "control": 10000,
+      "day": 61,
+      "exposure": 1500,
+      "ideologies": [
+        2486,
+        3379,
+        1793,
+        1742,
+        600
+      ],
+      "influence": 4384,
+      "leader": true,
+      "reputation": 1290
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 323,
+      "control": 10000,
+      "day": 62,
+      "exposure": 1475,
+      "ideologies": [
+        2486,
+        3379,
+        1793,
+        1742,
+        600
+      ],
+      "influence": 4384,
+      "leader": true,
+      "reputation": 1290
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 323,
+      "control": 10000,
+      "day": 63,
+      "exposure": 1450,
+      "ideologies": [
+        2486,
+        3379,
+        1793,
+        1742,
+        600
+      ],
+      "influence": 4384,
+      "leader": true,
+      "reputation": 1290
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 323,
+      "control": 10000,
+      "day": 64,
+      "exposure": 1425,
+      "ideologies": [
+        2486,
+        3379,
+        1793,
+        1742,
+        600
+      ],
+      "influence": 4384,
+      "leader": true,
+      "reputation": 1290
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 310,
+      "control": 10000,
+      "day": 65,
+      "exposure": 1535,
+      "ideologies": [
+        2486,
+        3379,
+        1793,
+        1742,
+        600
+      ],
+      "influence": 4584,
+      "leader": true,
+      "reputation": 1410
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 310,
+      "control": 10000,
+      "day": 66,
+      "exposure": 1510,
+      "ideologies": [
+        2486,
+        3379,
+        1793,
+        1742,
+        600
+      ],
+      "influence": 4584,
+      "leader": true,
+      "reputation": 1410
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 310,
+      "control": 10000,
+      "day": 67,
+      "exposure": 1485,
+      "ideologies": [
+        2486,
+        3379,
+        1793,
+        1742,
+        600
+      ],
+      "influence": 4584,
+      "leader": true,
+      "reputation": 1410
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 307,
+      "control": 10000,
+      "day": 68,
+      "exposure": 1635,
+      "ideologies": [
+        2484,
+        3376,
+        1792,
+        1748,
+        600
+      ],
+      "influence": 4596,
+      "leader": true,
+      "reputation": 1440
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 294,
+      "control": 10000,
+      "day": 69,
+      "exposure": 1745,
+      "ideologies": [
+        2484,
+        3376,
+        1792,
+        1748,
+        600
+      ],
+      "influence": 4796,
+      "leader": true,
+      "reputation": 1560
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 294,
+      "control": 10000,
+      "day": 70,
+      "exposure": 1720,
+      "ideologies": [
+        2484,
+        3376,
+        1792,
+        1748,
+        600
+      ],
+      "influence": 4796,
+      "leader": true,
+      "reputation": 1560
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 294,
+      "control": 10000,
+      "day": 71,
+      "exposure": 1695,
+      "ideologies": [
+        2484,
+        3376,
+        1792,
+        1748,
+        600
+      ],
+      "influence": 4796,
+      "leader": true,
+      "reputation": 1560
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 294,
+      "control": 10000,
+      "day": 72,
+      "exposure": 1670,
+      "ideologies": [
+        2484,
+        3376,
+        1792,
+        1748,
+        600
+      ],
+      "influence": 4796,
+      "leader": true,
+      "reputation": 1560
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 281,
+      "control": 10000,
+      "day": 73,
+      "exposure": 1780,
+      "ideologies": [
+        2484,
+        3376,
+        1792,
+        1748,
+        600
+      ],
+      "influence": 4996,
+      "leader": true,
+      "reputation": 1680
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 281,
+      "control": 10000,
+      "day": 74,
+      "exposure": 1755,
+      "ideologies": [
+        2484,
+        3376,
+        1792,
+        1748,
+        600
+      ],
+      "influence": 4996,
+      "leader": true,
+      "reputation": 1680
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 278,
+      "control": 10000,
+      "day": 75,
+      "exposure": 1905,
+      "ideologies": [
+        2482,
+        3373,
+        1791,
+        1754,
+        600
+      ],
+      "influence": 5008,
+      "leader": true,
+      "reputation": 1710
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 278,
+      "control": 10000,
+      "day": 76,
+      "exposure": 1880,
+      "ideologies": [
+        2482,
+        3373,
+        1791,
+        1754,
+        600
+      ],
+      "influence": 5008,
+      "leader": true,
+      "reputation": 1710
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 265,
+      "control": 10000,
+      "day": 77,
+      "exposure": 1990,
+      "ideologies": [
+        2482,
+        3373,
+        1791,
+        1754,
+        600
+      ],
+      "influence": 5208,
+      "leader": true,
+      "reputation": 1830
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 265,
+      "control": 10000,
+      "day": 78,
+      "exposure": 1965,
+      "ideologies": [
+        2482,
+        3373,
+        1791,
+        1754,
+        600
+      ],
+      "influence": 5208,
+      "leader": true,
+      "reputation": 1830
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 265,
+      "control": 10000,
+      "day": 79,
+      "exposure": 1940,
+      "ideologies": [
+        2482,
+        3373,
+        1791,
+        1754,
+        600
+      ],
+      "influence": 5208,
+      "leader": true,
+      "reputation": 1830
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 265,
+      "control": 10000,
+      "day": 80,
+      "exposure": 1915,
+      "ideologies": [
+        2482,
+        3373,
+        1791,
+        1754,
+        600
+      ],
+      "influence": 5208,
+      "leader": true,
+      "reputation": 1830
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 252,
+      "control": 10000,
+      "day": 81,
+      "exposure": 2025,
+      "ideologies": [
+        2482,
+        3373,
+        1791,
+        1754,
+        600
+      ],
+      "influence": 5408,
+      "leader": true,
+      "reputation": 1950
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 249,
+      "control": 10000,
+      "day": 82,
+      "exposure": 2175,
+      "ideologies": [
+        2480,
+        3370,
+        1790,
+        1760,
+        600
+      ],
+      "influence": 5420,
+      "leader": true,
+      "reputation": 1980
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 249,
+      "control": 10000,
+      "day": 83,
+      "exposure": 2150,
+      "ideologies": [
+        2480,
+        3370,
+        1790,
+        1760,
+        600
+      ],
+      "influence": 5420,
+      "leader": true,
+      "reputation": 1980
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 249,
+      "control": 10000,
+      "day": 84,
+      "exposure": 2125,
+      "ideologies": [
+        2480,
+        3370,
+        1790,
+        1760,
+        600
+      ],
+      "influence": 5420,
+      "leader": true,
+      "reputation": 1980
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 236,
+      "control": 10000,
+      "day": 85,
+      "exposure": 2235,
+      "ideologies": [
+        2480,
+        3370,
+        1790,
+        1760,
+        600
+      ],
+      "influence": 5420,
+      "leader": true,
+      "reputation": 1980
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 236,
+      "control": 10000,
+      "day": 86,
+      "exposure": 2210,
+      "ideologies": [
+        2480,
+        3370,
+        1790,
+        1760,
+        600
+      ],
+      "influence": 5420,
+      "leader": true,
+      "reputation": 1980
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 236,
+      "control": 10000,
+      "day": 87,
+      "exposure": 2185,
+      "ideologies": [
+        2480,
+        3370,
+        1790,
+        1760,
+        600
+      ],
+      "influence": 5420,
+      "leader": true,
+      "reputation": 1980
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 236,
+      "control": 10000,
+      "day": 88,
+      "exposure": 2160,
+      "ideologies": [
+        2480,
+        3370,
+        1790,
+        1760,
+        600
+      ],
+      "influence": 5420,
+      "leader": true,
+      "reputation": 1980
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 220,
+      "control": 10000,
+      "day": 89,
+      "exposure": 2445,
+      "ideologies": [
+        2478,
+        3367,
+        1789,
+        1766,
+        600
+      ],
+      "influence": 5632,
+      "leader": true,
+      "reputation": 2130
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 220,
+      "control": 10000,
+      "day": 90,
+      "exposure": 2420,
+      "ideologies": [
+        2478,
+        3367,
+        1789,
+        1766,
+        600
+      ],
+      "influence": 5632,
+      "leader": true,
+      "reputation": 2130
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 220,
+      "control": 10000,
+      "day": 91,
+      "exposure": 2395,
+      "ideologies": [
+        2478,
+        3367,
+        1789,
+        1766,
+        600
+      ],
+      "influence": 5632,
+      "leader": true,
+      "reputation": 2130
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 220,
+      "control": 10000,
+      "day": 92,
+      "exposure": 2370,
+      "ideologies": [
+        2478,
+        3367,
+        1789,
+        1766,
+        600
+      ],
+      "influence": 5632,
+      "leader": true,
+      "reputation": 2130
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 207,
+      "control": 10000,
+      "day": 93,
+      "exposure": 2480,
+      "ideologies": [
+        2478,
+        3367,
+        1789,
+        1766,
+        600
+      ],
+      "influence": 5832,
+      "leader": true,
+      "reputation": 2250
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 207,
+      "control": 10000,
+      "day": 94,
+      "exposure": 2455,
+      "ideologies": [
+        2478,
+        3367,
+        1789,
+        1766,
+        600
+      ],
+      "influence": 5832,
+      "leader": true,
+      "reputation": 2250
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 207,
+      "control": 10000,
+      "day": 95,
+      "exposure": 2430,
+      "ideologies": [
+        2478,
+        3367,
+        1789,
+        1766,
+        600
+      ],
+      "influence": 5832,
+      "leader": true,
+      "reputation": 2250
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 204,
+      "control": 10000,
+      "day": 96,
+      "exposure": 2580,
+      "ideologies": [
+        2476,
+        3364,
+        1788,
+        1772,
+        600
+      ],
+      "influence": 5844,
+      "leader": true,
+      "reputation": 2280
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 191,
+      "control": 10000,
+      "day": 97,
+      "exposure": 2690,
+      "ideologies": [
+        2476,
+        3364,
+        1788,
+        1772,
+        600
+      ],
+      "influence": 6044,
+      "leader": true,
+      "reputation": 2400
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 191,
+      "control": 10000,
+      "day": 98,
+      "exposure": 2665,
+      "ideologies": [
+        2476,
+        3364,
+        1788,
+        1772,
+        600
+      ],
+      "influence": 6044,
+      "leader": true,
+      "reputation": 2400
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 191,
+      "control": 10000,
+      "day": 99,
+      "exposure": 2640,
+      "ideologies": [
+        2476,
+        3364,
+        1788,
+        1772,
+        600
+      ],
+      "influence": 6044,
+      "leader": true,
+      "reputation": 2400
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 191,
+      "control": 10000,
+      "day": 100,
+      "exposure": 2615,
+      "ideologies": [
+        2476,
+        3364,
+        1788,
+        1772,
+        600
+      ],
+      "influence": 6044,
+      "leader": true,
+      "reputation": 2400
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 191,
+      "control": 10000,
+      "day": 101,
+      "exposure": 2590,
+      "ideologies": [
+        2476,
+        3364,
+        1788,
+        1772,
+        600
+      ],
+      "influence": 6244,
+      "leader": true,
+      "reputation": 2520
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 191,
+      "control": 10000,
+      "day": 102,
+      "exposure": 2565,
+      "ideologies": [
+        2476,
+        3364,
+        1788,
+        1772,
+        600
+      ],
+      "influence": 6244,
+      "leader": true,
+      "reputation": 2520
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 188,
+      "control": 10000,
+      "day": 103,
+      "exposure": 2715,
+      "ideologies": [
+        2474,
+        3361,
+        1787,
+        1778,
+        600
+      ],
+      "influence": 6256,
+      "leader": true,
+      "reputation": 2550
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 188,
+      "control": 10000,
+      "day": 104,
+      "exposure": 2690,
+      "ideologies": [
+        2474,
+        3361,
+        1787,
+        1778,
+        600
+      ],
+      "influence": 6256,
+      "leader": true,
+      "reputation": 2550
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 188,
+      "control": 10000,
+      "day": 105,
+      "exposure": 2665,
+      "ideologies": [
+        2474,
+        3361,
+        1787,
+        1778,
+        600
+      ],
+      "influence": 6256,
+      "leader": true,
+      "reputation": 2550
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 188,
+      "control": 10000,
+      "day": 106,
+      "exposure": 2640,
+      "ideologies": [
+        2474,
+        3361,
+        1787,
+        1778,
+        600
+      ],
+      "influence": 6256,
+      "leader": true,
+      "reputation": 2550
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 188,
+      "control": 10000,
+      "day": 107,
+      "exposure": 2615,
+      "ideologies": [
+        2474,
+        3361,
+        1787,
+        1778,
+        600
+      ],
+      "influence": 6256,
+      "leader": true,
+      "reputation": 2550
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 188,
+      "control": 10000,
+      "day": 108,
+      "exposure": 2590,
+      "ideologies": [
+        2474,
+        3361,
+        1787,
+        1778,
+        600
+      ],
+      "influence": 6256,
+      "leader": true,
+      "reputation": 2550
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 188,
+      "control": 10000,
+      "day": 109,
+      "exposure": 2565,
+      "ideologies": [
+        2474,
+        3361,
+        1787,
+        1778,
+        600
+      ],
+      "influence": 6256,
+      "leader": true,
+      "reputation": 2550
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 185,
+      "control": 10000,
+      "day": 110,
+      "exposure": 2715,
+      "ideologies": [
+        2472,
+        3358,
+        1786,
+        1784,
+        600
+      ],
+      "influence": 6268,
+      "leader": true,
+      "reputation": 2580
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 185,
+      "control": 10000,
+      "day": 111,
+      "exposure": 2690,
+      "ideologies": [
+        2472,
+        3358,
+        1786,
+        1784,
+        600
+      ],
+      "influence": 6268,
+      "leader": true,
+      "reputation": 2580
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 185,
+      "control": 10000,
+      "day": 112,
+      "exposure": 2665,
+      "ideologies": [
+        2472,
+        3358,
+        1786,
+        1784,
+        600
+      ],
+      "influence": 6268,
+      "leader": true,
+      "reputation": 2580
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 185,
+      "control": 10000,
+      "day": 113,
+      "exposure": 2640,
+      "ideologies": [
+        2472,
+        3358,
+        1786,
+        1784,
+        600
+      ],
+      "influence": 6268,
+      "leader": true,
+      "reputation": 2580
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 185,
+      "control": 10000,
+      "day": 114,
+      "exposure": 2615,
+      "ideologies": [
+        2472,
+        3358,
+        1786,
+        1784,
+        600
+      ],
+      "influence": 6268,
+      "leader": true,
+      "reputation": 2580
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 185,
+      "control": 10000,
+      "day": 115,
+      "exposure": 2590,
+      "ideologies": [
+        2472,
+        3358,
+        1786,
+        1784,
+        600
+      ],
+      "influence": 6268,
+      "leader": true,
+      "reputation": 2580
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 185,
+      "control": 10000,
+      "day": 116,
+      "exposure": 2565,
+      "ideologies": [
+        2472,
+        3358,
+        1786,
+        1784,
+        600
+      ],
+      "influence": 6268,
+      "leader": true,
+      "reputation": 2580
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 182,
+      "control": 10000,
+      "day": 117,
+      "exposure": 2715,
+      "ideologies": [
+        2470,
+        3355,
+        1785,
+        1790,
+        600
+      ],
+      "influence": 6280,
+      "leader": true,
+      "reputation": 2610
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 182,
+      "control": 10000,
+      "day": 118,
+      "exposure": 2690,
+      "ideologies": [
+        2470,
+        3355,
+        1785,
+        1790,
+        600
+      ],
+      "influence": 6280,
+      "leader": true,
+      "reputation": 2610
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 182,
+      "control": 10000,
+      "day": 119,
+      "exposure": 2665,
+      "ideologies": [
+        2470,
+        3355,
+        1785,
+        1790,
+        600
+      ],
+      "influence": 6280,
+      "leader": true,
+      "reputation": 2610
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 182,
+      "control": 10000,
+      "day": 120,
+      "exposure": 2640,
+      "ideologies": [
+        2470,
+        3355,
+        1785,
+        1790,
+        600
+      ],
+      "influence": 6280,
+      "leader": true,
+      "reputation": 2610
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 182,
+      "control": 10000,
+      "day": 121,
+      "exposure": 2615,
+      "ideologies": [
+        2470,
+        3355,
+        1785,
+        1790,
+        600
+      ],
+      "influence": 6280,
+      "leader": true,
+      "reputation": 2610
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 182,
+      "control": 10000,
+      "day": 122,
+      "exposure": 2590,
+      "ideologies": [
+        2470,
+        3355,
+        1785,
+        1790,
+        600
+      ],
+      "influence": 6280,
+      "leader": true,
+      "reputation": 2610
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 182,
+      "control": 10000,
+      "day": 123,
+      "exposure": 2565,
+      "ideologies": [
+        2470,
+        3355,
+        1785,
+        1790,
+        600
+      ],
+      "influence": 6280,
+      "leader": true,
+      "reputation": 2610
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 179,
+      "control": 10000,
+      "day": 124,
+      "exposure": 2715,
+      "ideologies": [
+        2468,
+        3352,
+        1784,
+        1796,
+        600
+      ],
+      "influence": 6292,
+      "leader": true,
+      "reputation": 2640
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 179,
+      "control": 10000,
+      "day": 125,
+      "exposure": 2690,
+      "ideologies": [
+        2468,
+        3352,
+        1784,
+        1796,
+        600
+      ],
+      "influence": 6292,
+      "leader": true,
+      "reputation": 2640
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 179,
+      "control": 10000,
+      "day": 126,
+      "exposure": 2665,
+      "ideologies": [
+        2468,
+        3352,
+        1784,
+        1796,
+        600
+      ],
+      "influence": 6292,
+      "leader": true,
+      "reputation": 2640
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 179,
+      "control": 10000,
+      "day": 127,
+      "exposure": 2640,
+      "ideologies": [
+        2468,
+        3352,
+        1784,
+        1796,
+        600
+      ],
+      "influence": 6292,
+      "leader": true,
+      "reputation": 2640
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 179,
+      "control": 10000,
+      "day": 128,
+      "exposure": 2615,
+      "ideologies": [
+        2468,
+        3352,
+        1784,
+        1796,
+        600
+      ],
+      "influence": 6292,
+      "leader": true,
+      "reputation": 2640
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 179,
+      "control": 10000,
+      "day": 129,
+      "exposure": 2590,
+      "ideologies": [
+        2468,
+        3352,
+        1784,
+        1796,
+        600
+      ],
+      "influence": 6292,
+      "leader": true,
+      "reputation": 2640
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 179,
+      "control": 10000,
+      "day": 130,
+      "exposure": 2565,
+      "ideologies": [
+        2468,
+        3352,
+        1784,
+        1796,
+        600
+      ],
+      "influence": 6292,
+      "leader": true,
+      "reputation": 2640
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 176,
+      "control": 10000,
+      "day": 131,
+      "exposure": 2715,
+      "ideologies": [
+        2466,
+        3349,
+        1783,
+        1802,
+        600
+      ],
+      "influence": 6304,
+      "leader": true,
+      "reputation": 2670
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 176,
+      "control": 10000,
+      "day": 132,
+      "exposure": 2690,
+      "ideologies": [
+        2466,
+        3349,
+        1783,
+        1802,
+        600
+      ],
+      "influence": 6304,
+      "leader": true,
+      "reputation": 2670
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 176,
+      "control": 10000,
+      "day": 133,
+      "exposure": 2665,
+      "ideologies": [
+        2466,
+        3349,
+        1783,
+        1802,
+        600
+      ],
+      "influence": 6304,
+      "leader": true,
+      "reputation": 2670
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 176,
+      "control": 10000,
+      "day": 134,
+      "exposure": 2640,
+      "ideologies": [
+        2466,
+        3349,
+        1783,
+        1802,
+        600
+      ],
+      "influence": 6304,
+      "leader": true,
+      "reputation": 2670
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 176,
+      "control": 10000,
+      "day": 135,
+      "exposure": 2615,
+      "ideologies": [
+        2466,
+        3349,
+        1783,
+        1802,
+        600
+      ],
+      "influence": 6304,
+      "leader": true,
+      "reputation": 2670
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 176,
+      "control": 10000,
+      "day": 136,
+      "exposure": 2590,
+      "ideologies": [
+        2466,
+        3349,
+        1783,
+        1802,
+        600
+      ],
+      "influence": 6304,
+      "leader": true,
+      "reputation": 2670
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 176,
+      "control": 10000,
+      "day": 137,
+      "exposure": 2565,
+      "ideologies": [
+        2466,
+        3349,
+        1783,
+        1802,
+        600
+      ],
+      "influence": 6304,
+      "leader": true,
+      "reputation": 2670
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 173,
+      "control": 10000,
+      "day": 138,
+      "exposure": 2715,
+      "ideologies": [
+        2464,
+        3346,
+        1782,
+        1808,
+        600
+      ],
+      "influence": 6316,
+      "leader": true,
+      "reputation": 2700
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 173,
+      "control": 10000,
+      "day": 139,
+      "exposure": 2690,
+      "ideologies": [
+        2464,
+        3346,
+        1782,
+        1808,
+        600
+      ],
+      "influence": 6316,
+      "leader": true,
+      "reputation": 2700
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 173,
+      "control": 10000,
+      "day": 140,
+      "exposure": 2665,
+      "ideologies": [
+        2464,
+        3346,
+        1782,
+        1808,
+        600
+      ],
+      "influence": 6316,
+      "leader": true,
+      "reputation": 2700
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 173,
+      "control": 10000,
+      "day": 141,
+      "exposure": 2640,
+      "ideologies": [
+        2464,
+        3346,
+        1782,
+        1808,
+        600
+      ],
+      "influence": 6316,
+      "leader": true,
+      "reputation": 2700
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 173,
+      "control": 10000,
+      "day": 142,
+      "exposure": 2615,
+      "ideologies": [
+        2464,
+        3346,
+        1782,
+        1808,
+        600
+      ],
+      "influence": 6316,
+      "leader": true,
+      "reputation": 2700
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 173,
+      "control": 10000,
+      "day": 143,
+      "exposure": 2590,
+      "ideologies": [
+        2464,
+        3346,
+        1782,
+        1808,
+        600
+      ],
+      "influence": 6316,
+      "leader": true,
+      "reputation": 2700
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 173,
+      "control": 10000,
+      "day": 144,
+      "exposure": 2565,
+      "ideologies": [
+        2464,
+        3346,
+        1782,
+        1808,
+        600
+      ],
+      "influence": 6316,
+      "leader": true,
+      "reputation": 2700
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 170,
+      "control": 10000,
+      "day": 145,
+      "exposure": 2715,
+      "ideologies": [
+        2462,
+        3343,
+        1781,
+        1814,
+        600
+      ],
+      "influence": 6328,
+      "leader": true,
+      "reputation": 2730
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 170,
+      "control": 10000,
+      "day": 146,
+      "exposure": 2690,
+      "ideologies": [
+        2462,
+        3343,
+        1781,
+        1814,
+        600
+      ],
+      "influence": 6328,
+      "leader": true,
+      "reputation": 2730
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 170,
+      "control": 10000,
+      "day": 147,
+      "exposure": 2665,
+      "ideologies": [
+        2462,
+        3343,
+        1781,
+        1814,
+        600
+      ],
+      "influence": 6328,
+      "leader": true,
+      "reputation": 2730
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 170,
+      "control": 10000,
+      "day": 148,
+      "exposure": 2640,
+      "ideologies": [
+        2462,
+        3343,
+        1781,
+        1814,
+        600
+      ],
+      "influence": 6328,
+      "leader": true,
+      "reputation": 2730
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 170,
+      "control": 10000,
+      "day": 149,
+      "exposure": 2615,
+      "ideologies": [
+        2462,
+        3343,
+        1781,
+        1814,
+        600
+      ],
+      "influence": 6328,
+      "leader": true,
+      "reputation": 2730
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 170,
+      "control": 10000,
+      "day": 150,
+      "exposure": 2590,
+      "ideologies": [
+        2462,
+        3343,
+        1781,
+        1814,
+        600
+      ],
+      "influence": 6328,
+      "leader": true,
+      "reputation": 2730
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 170,
+      "control": 10000,
+      "day": 151,
+      "exposure": 2565,
+      "ideologies": [
+        2462,
+        3343,
+        1781,
+        1814,
+        600
+      ],
+      "influence": 6328,
+      "leader": true,
+      "reputation": 2730
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 167,
+      "control": 10000,
+      "day": 152,
+      "exposure": 2715,
+      "ideologies": [
+        2460,
+        3340,
+        1780,
+        1820,
+        600
+      ],
+      "influence": 6340,
+      "leader": true,
+      "reputation": 2760
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 167,
+      "control": 10000,
+      "day": 153,
+      "exposure": 2690,
+      "ideologies": [
+        2460,
+        3340,
+        1780,
+        1820,
+        600
+      ],
+      "influence": 6340,
+      "leader": true,
+      "reputation": 2760
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 167,
+      "control": 10000,
+      "day": 154,
+      "exposure": 2665,
+      "ideologies": [
+        2460,
+        3340,
+        1780,
+        1820,
+        600
+      ],
+      "influence": 6340,
+      "leader": true,
+      "reputation": 2760
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 167,
+      "control": 10000,
+      "day": 155,
+      "exposure": 2640,
+      "ideologies": [
+        2460,
+        3340,
+        1780,
+        1820,
+        600
+      ],
+      "influence": 6340,
+      "leader": true,
+      "reputation": 2760
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 167,
+      "control": 10000,
+      "day": 156,
+      "exposure": 2615,
+      "ideologies": [
+        2460,
+        3340,
+        1780,
+        1820,
+        600
+      ],
+      "influence": 6340,
+      "leader": true,
+      "reputation": 2760
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 167,
+      "control": 10000,
+      "day": 157,
+      "exposure": 2590,
+      "ideologies": [
+        2460,
+        3340,
+        1780,
+        1820,
+        600
+      ],
+      "influence": 6340,
+      "leader": true,
+      "reputation": 2760
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 167,
+      "control": 10000,
+      "day": 158,
+      "exposure": 2565,
+      "ideologies": [
+        2460,
+        3340,
+        1780,
+        1820,
+        600
+      ],
+      "influence": 6340,
+      "leader": true,
+      "reputation": 2760
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 164,
+      "control": 10000,
+      "day": 159,
+      "exposure": 2715,
+      "ideologies": [
+        2458,
+        3337,
+        1779,
+        1826,
+        600
+      ],
+      "influence": 6352,
+      "leader": true,
+      "reputation": 2790
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 164,
+      "control": 10000,
+      "day": 160,
+      "exposure": 2690,
+      "ideologies": [
+        2458,
+        3337,
+        1779,
+        1826,
+        600
+      ],
+      "influence": 6352,
+      "leader": true,
+      "reputation": 2790
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 164,
+      "control": 10000,
+      "day": 161,
+      "exposure": 2665,
+      "ideologies": [
+        2458,
+        3337,
+        1779,
+        1826,
+        600
+      ],
+      "influence": 6352,
+      "leader": true,
+      "reputation": 2790
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 164,
+      "control": 10000,
+      "day": 162,
+      "exposure": 2640,
+      "ideologies": [
+        2458,
+        3337,
+        1779,
+        1826,
+        600
+      ],
+      "influence": 6352,
+      "leader": true,
+      "reputation": 2790
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 164,
+      "control": 10000,
+      "day": 163,
+      "exposure": 2615,
+      "ideologies": [
+        2458,
+        3337,
+        1779,
+        1826,
+        600
+      ],
+      "influence": 6352,
+      "leader": true,
+      "reputation": 2790
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 164,
+      "control": 10000,
+      "day": 164,
+      "exposure": 2590,
+      "ideologies": [
+        2458,
+        3337,
+        1779,
+        1826,
+        600
+      ],
+      "influence": 6352,
+      "leader": true,
+      "reputation": 2790
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 164,
+      "control": 10000,
+      "day": 165,
+      "exposure": 2565,
+      "ideologies": [
+        2458,
+        3337,
+        1779,
+        1826,
+        600
+      ],
+      "influence": 6352,
+      "leader": true,
+      "reputation": 2790
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 161,
+      "control": 10000,
+      "day": 166,
+      "exposure": 2715,
+      "ideologies": [
+        2456,
+        3334,
+        1778,
+        1832,
+        600
+      ],
+      "influence": 6364,
+      "leader": true,
+      "reputation": 2820
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 161,
+      "control": 10000,
+      "day": 167,
+      "exposure": 2690,
+      "ideologies": [
+        2456,
+        3334,
+        1778,
+        1832,
+        600
+      ],
+      "influence": 6364,
+      "leader": true,
+      "reputation": 2820
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 161,
+      "control": 10000,
+      "day": 168,
+      "exposure": 2665,
+      "ideologies": [
+        2456,
+        3334,
+        1778,
+        1832,
+        600
+      ],
+      "influence": 6364,
+      "leader": true,
+      "reputation": 2820
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 161,
+      "control": 10000,
+      "day": 169,
+      "exposure": 2640,
+      "ideologies": [
+        2456,
+        3334,
+        1778,
+        1832,
+        600
+      ],
+      "influence": 6364,
+      "leader": true,
+      "reputation": 2820
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 161,
+      "control": 10000,
+      "day": 170,
+      "exposure": 2615,
+      "ideologies": [
+        2456,
+        3334,
+        1778,
+        1832,
+        600
+      ],
+      "influence": 6364,
+      "leader": true,
+      "reputation": 2820
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 161,
+      "control": 10000,
+      "day": 171,
+      "exposure": 2590,
+      "ideologies": [
+        2456,
+        3334,
+        1778,
+        1832,
+        600
+      ],
+      "influence": 6364,
+      "leader": true,
+      "reputation": 2820
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 161,
+      "control": 10000,
+      "day": 172,
+      "exposure": 2565,
+      "ideologies": [
+        2456,
+        3334,
+        1778,
+        1832,
+        600
+      ],
+      "influence": 6364,
+      "leader": true,
+      "reputation": 2820
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 158,
+      "control": 10000,
+      "day": 173,
+      "exposure": 2715,
+      "ideologies": [
+        2454,
+        3331,
+        1777,
+        1838,
+        600
+      ],
+      "influence": 6376,
+      "leader": true,
+      "reputation": 2850
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 158,
+      "control": 10000,
+      "day": 174,
+      "exposure": 2690,
+      "ideologies": [
+        2454,
+        3331,
+        1777,
+        1838,
+        600
+      ],
+      "influence": 6376,
+      "leader": true,
+      "reputation": 2850
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 158,
+      "control": 10000,
+      "day": 175,
+      "exposure": 2665,
+      "ideologies": [
+        2454,
+        3331,
+        1777,
+        1838,
+        600
+      ],
+      "influence": 6376,
+      "leader": true,
+      "reputation": 2850
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 158,
+      "control": 10000,
+      "day": 176,
+      "exposure": 2640,
+      "ideologies": [
+        2454,
+        3331,
+        1777,
+        1838,
+        600
+      ],
+      "influence": 6376,
+      "leader": true,
+      "reputation": 2850
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 158,
+      "control": 10000,
+      "day": 177,
+      "exposure": 2615,
+      "ideologies": [
+        2454,
+        3331,
+        1777,
+        1838,
+        600
+      ],
+      "influence": 6376,
+      "leader": true,
+      "reputation": 2850
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 158,
+      "control": 10000,
+      "day": 178,
+      "exposure": 2590,
+      "ideologies": [
+        2454,
+        3331,
+        1777,
+        1838,
+        600
+      ],
+      "influence": 6376,
+      "leader": true,
+      "reputation": 2850
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 158,
+      "control": 10000,
+      "day": 179,
+      "exposure": 2565,
+      "ideologies": [
+        2454,
+        3331,
+        1777,
+        1838,
+        600
+      ],
+      "influence": 6376,
+      "leader": true,
+      "reputation": 2850
+    },
+    {
+      "actor": "person:formal_generated_country_fra_0001",
+      "cash": 155,
+      "control": 10000,
+      "day": 180,
+      "exposure": 2715,
+      "ideologies": [
+        2452,
+        3328,
+        1776,
+        1844,
+        600
+      ],
+      "influence": 6388,
+      "leader": true,
+      "reputation": 2880
+    }
+  ],
+  "trait_matrix": [
+    {
+      "effects": [
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 1500,
+          "exposure_reduction_bps": 1000,
+          "success_bonus_bps": 1600,
+          "time_reduction_bps": 2000
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        }
+      ],
+      "trait": "orator"
+    },
+    {
+      "effects": [
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 1000,
+          "exposure_reduction_bps": 4500,
+          "success_bonus_bps": 900,
+          "time_reduction_bps": 2500
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 1000,
+          "exposure_reduction_bps": 4500,
+          "success_bonus_bps": 900,
+          "time_reduction_bps": 2500
+        }
+      ],
+      "trait": "underground_courier"
+    },
+    {
+      "effects": [
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 1000,
+          "exposure_reduction_bps": 2500,
+          "success_bonus_bps": 1000,
+          "time_reduction_bps": 1500
+        },
+        {
+          "cost_reduction_bps": 1000,
+          "exposure_reduction_bps": 2500,
+          "success_bonus_bps": 1000,
+          "time_reduction_bps": 1500
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        }
+      ],
+      "trait": "military_contacts"
+    },
+    {
+      "effects": [
+        {
+          "cost_reduction_bps": 3000,
+          "exposure_reduction_bps": 1000,
+          "success_bonus_bps": 1800,
+          "time_reduction_bps": 2500
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        }
+      ],
+      "trait": "financial_broker"
+    },
+    {
+      "effects": [
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 2500,
+          "exposure_reduction_bps": 5000,
+          "success_bonus_bps": 1800,
+          "time_reduction_bps": 3000
+        }
+      ],
+      "trait": "clandestine_editor"
+    },
+    {
+      "effects": [
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 2000,
+          "exposure_reduction_bps": 2000,
+          "success_bonus_bps": 1400,
+          "time_reduction_bps": 2500
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        },
+        {
+          "cost_reduction_bps": 0,
+          "exposure_reduction_bps": 0,
+          "success_bonus_bps": 0,
+          "time_reduction_bps": 0
+        }
+      ],
+      "trait": "labor_organizer"
+    }
+  ]
+}

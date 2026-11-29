@@ -125,8 +125,8 @@ jobs:
           persist-credentials: false
       - name: Test bootstrap, historical industry and library regressions
         shell: pwsh
-        # All 11 lifecycle regressions are library tests: eight in
-        # character_lifecycle_tests and three in formal_character::tests.
+        # Lifecycle regressions live in the character_lifecycle_tests and
+        # formal_character::tests library modules, not an integration target.
         # The binary map test needs external regional-2026-11-14 assets
         # that are not installed on this runner.
         run: |
