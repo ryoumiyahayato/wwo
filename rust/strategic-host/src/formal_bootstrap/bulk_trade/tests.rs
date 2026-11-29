@@ -176,8 +176,8 @@ fn held_aggregate_order_does_not_suppress_third_country_replenishment() {
     let source = w.macro_economy.markets()[&origin].id.clone();
     let destination = w.macro_economy.markets()[&receiver].id.clone();
     let alternative = w.macro_economy.markets()[third_country].id.clone();
-    // One buyer needs ten tonnes over the next two days. Ten paid tonnes are held;
-    // a third country can supply all ten. No other good competes in this matching pass.
+    // One buyer needs one tonne over the next two days. One paid tonne is held;
+    // a third country can supply it. No other good competes in this matching pass.
     for node in w.macro_economy.local.values_mut() {
         node.input_orders.clear();
         for good in node.goods.values_mut() {
@@ -189,18 +189,18 @@ fn held_aggregate_order_does_not_suppress_third_country_replenishment() {
     }
     for id in [&source, &alternative] {
         let good = w.macro_economy.local.get_mut(id).unwrap().goods.get_mut(SUGAR).unwrap();
-        good.inventory = 10.;
+        good.inventory = 1.;
         good.price_centimes = 1;
     }
     let buyer = w.macro_economy.local.get_mut(&destination).unwrap();
     buyer.producer_cash = 100_000.;
     let demand = buyer.goods.get_mut(SUGAR).unwrap();
-    demand.demanded = 5.;
+    demand.demanded = 0.5;
     demand.price_centimes = 10_000;
     let from = w.transport.network().area_node(&origin).unwrap().to_owned();
     let to = w.transport.network().area_node(&receiver).unwrap().to_owned();
-    let plan = w.transport.quote_service(&from, &to, ModeSet::ALL, 10, 1, Traffic::Trade).unwrap();
-    w.macro_economy.book_trade(&origin, &receiver, SUGAR, 10., 10, plan, None, None,
+    let plan = w.transport.quote_service(&from, &to, ModeSet::ALL, 1, 1, Traffic::Trade).unwrap();
+    w.macro_economy.book_trade(&origin, &receiver, SUGAR, 1., 1, plan, None, None,
         &mut w.transport, &mut w.ledger, 0).unwrap();
     let held_id = w.macro_economy.shipments()[0].id.clone();
     restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
@@ -211,15 +211,17 @@ fn held_aggregate_order_does_not_suppress_third_country_replenishment() {
         &policy, &BTreeSet::new(), 0).unwrap();
 
     let paid = w.macro_economy.shipments().iter().find(|row| row.id == held_id).unwrap();
-    assert_eq!(paid.units, 10.);
+    assert_eq!(paid.units, 1.);
     assert!(paid.carriage.as_ref().unwrap().held);
     let replacement: Vec<_> = w.macro_economy.fulfillable_shipments().collect();
     assert_eq!(replacement.len(), 1);
     assert_eq!(replacement[0].origin, third_country);
     assert_eq!(replacement[0].destination, receiver);
     assert_eq!(replacement[0].commodity, SUGAR);
-    assert_eq!(replacement[0].units, 10.);
-    assert_eq!(w.bulk_inbound().get(&(destination, SUGAR.to_owned())), Some(&10.));
+    assert_eq!(replacement[0].units, 1.);
+    assert_eq!(w.bulk_inbound().get(&(destination, SUGAR.to_owned())), Some(&1.));
+    assert_eq!(w.macro_economy.local[&alternative].goods[SUGAR].inventory, 0.);
+    assert!(w.trade_shipments().all(|row| row.goods_payment.is_some()));
 }
 
 #[test]
