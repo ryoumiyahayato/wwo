@@ -708,7 +708,7 @@ impl NativeSession {
             "departure":self.departure.map_or("", |quit| if quit {"quit"} else {"main_menu"})
         }))?;
         state.date = Date::new(i32::try_from(date.year).map_err(io::Error::other)?, date.month, date.day);
-        state.install_native_administration(world.administration());
+        state.install_native_administration(world);
         state.lobby = None;
         state.session = Some(session);
         Ok(())
@@ -717,7 +717,7 @@ impl NativeSession {
     pub fn update_after_tick(&self, state: &mut State) -> io::Result<()> {
         let world = self.world.as_ref().unwrap();
         let clock = world.clock();
-        state.install_native_administration(world.administration());
+        state.install_native_administration(world);
         if let Some(view) = state.session.as_mut() {
             let minute = clock.snapshot().total_minutes as u64;
             if view.total_minutes == minute { return Ok(()); }

@@ -326,6 +326,7 @@ pub struct InitialWorld {
     freight: freight::FreightBook,
     land_battle: Option<WorldLandBattle>,
     land_battle_history: Vec<WorldLandBattle>,
+    parcel_revision: u64,
 }
 
 #[derive(Serialize)]
@@ -394,6 +395,10 @@ impl InitialWorld {
     /// Apply a route-availability event from the world. In-progress trips retain their committed arrival.
     pub fn set_segment_access(&mut self, route: &str, open: bool, capacity: u32) -> io::Result<()> {
         self.transport.set_access(route, open, capacity)
+    }
+
+    pub fn apply_segment_availability(&mut self, route: &str, access: crate::transport::SegmentAvailability) -> io::Result<()> {
+        self.transport.apply_access(route, access)
     }
 
     pub fn market_unit_for_person(&self, person: &str) -> Option<&str> {
@@ -1118,6 +1123,12 @@ pub(crate) fn columns<const N: usize>(fields: &[String], names: [&str; N]) -> io
 fn read_list<T: DeserializeOwned>(bytes: &[u8], field: &str) -> io::Result<Vec<T>> {
     let mut document: Value = serde_json::from_slice(bytes)?;
     Ok(serde_json::from_value(document[field].take())?)
+}
+
+fn next_parcel_revision() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static REVISION: AtomicU64 = AtomicU64::new(0);
+    REVISION.fetch_add(1, Ordering::Relaxed)
 }
 
 pub(crate) fn local_id(value: &str) -> bool {

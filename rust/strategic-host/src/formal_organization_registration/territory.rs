@@ -428,6 +428,11 @@ mod tests {
 }
 
 impl InitialWorld {
+    pub fn controlling_polities(&self) -> BTreeMap<String, String> {
+        self.organization_directory.governments.by_polity.iter()
+            .map(|(polity, government)| (government.clone(), polity.clone())).collect()
+    }
+
     pub fn political_organization(&self, id: &str) -> Option<&PoliticalOrganization> {
         self.organization_members.territory.founded.get(id)
             .or_else(|| self.organization_directory.governments.rows.get(id))

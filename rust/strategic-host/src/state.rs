@@ -4,24 +4,27 @@ use serde::{Deserialize,Serialize};
 use std::{collections::BTreeMap,io,path::Path,sync::Arc};
 
 const ECON:[[u8;4];5]=[[221,232,188,255],[171,204,155,255],[113,166,131,255],[62,124,105,255],[35,86,84,255]];
+const MARKET_HEAT: [[u8; 4]; 5] = [[63,122,173,255],[133,183,201,255],[228,219,178,255],[223,156,94,255],[182,85,65,255]];
 const STRUCTURE:[[u8;4];5]=[[145,164,119,255],[178,126,89,255],[100,143,166,255],[155,128,167,255],[89,100,99,255]];
 const MAP_SNAPSHOT_BYTES: usize = 2 * 1024 * 1024;
 const ADMIN_STATE_ROW_BYTES: usize = 1024;
 pub const LEGACY_PALETTE_BYTES: usize = 256 * 2 * 4;
 pub const ADMIN_PALETTE_ROW_BYTES: usize = 8 * 4;
-const ADMIN_MARKET_STATUS: [([u8; 4], &str, &str); 6] = [
+const ADMIN_MARKET_STATUS: [([u8; 4], &str, &str); 7] = [
     ([147, 147, 131, 255], "未选商品／状态未知", "No selection / unknown"),
     ([119, 116, 109, 255], "市场归属未知", "Market association unknown"),
     ([153, 134, 120, 255], "缺商品记录", "Commodity record missing"),
     ([173, 146, 110, 255], "无可用报价", "No quote"),
     ([135, 139, 157, 255], "存档报价引用 · 时效未知", "Saved quote ref. / age unknown"),
     ([96, 151, 189, 255], "仅有收购价", "Bid only"),
+    ([129, 114, 139, 255], "报价已过期", "Expired quote"),
 ];
 
-fn price_band_width(range: &MarketPriceRange) -> i128 {
-    let prices = i128::from(range.highest) - i128::from(range.lowest) + 1;
-    let bands = ECON.len() as i128;
-    (prices + bands - 1) / bands
+fn price_band_start(range: &MarketPriceRange, band: usize) -> i128 {
+    let low = i128::from(range.lowest);
+    let span = i128::from(range.highest) - low;
+    let intervals = (MARKET_HEAT.len() - 1) as i128;
+    low + (span * band as i128 + intervals - 1) / intervals
 }
 
 fn administrative_market_color(table: &AdminStateTable, state: &AdminState) -> [u8; 4] {
@@ -32,10 +35,12 @@ fn administrative_market_color(table: &AdminStateTable, state: &AdminState) -> [
         MarketDisplay::NoQuote => 3,
         MarketDisplay::ReferenceOnly => 4,
         MarketDisplay::BidOnly => 5,
+        MarketDisplay::Expired => 6,
         MarketDisplay::Modeled(price) | MarketDisplay::Ask(price) => {
             if let Some(range) = table.market_price_range() {
-                let band = (i128::from(price) - i128::from(range.lowest)) / price_band_width(range);
-                return ECON[band as usize];
+                if range.lowest == range.highest { return MARKET_HEAT[2]; }
+                let band = (1..MARKET_HEAT.len()).take_while(|&i| i128::from(price) >= price_band_start(range, i)).count();
+                return MARKET_HEAT[band];
             }
             0
         }
@@ -138,9 +143,11 @@ impl State {
     }
 
     #[cfg(windows)]
-    pub fn install_native_administration(&mut self, table: &Arc<AdminStateTable>) {
+    pub fn install_native_administration(&mut self, world: &wwo_map_lab::formal_bootstrap::InitialWorld) {
+        let table = world.administration();
         if !Arc::ptr_eq(&self.admin_state, table) {
             if self.admin_state.map_colors_changed(table, administrative_market_color) {
+                self.government_display = world.controlling_polities();
                 self.administration_revision = self.administration_revision.wrapping_add(1);
             }
             self.admin_state = Arc::clone(table);
@@ -219,15 +226,15 @@ impl State {
             let title = self.admin_state.commodity_id().map_or_else(|| title.to_owned(), |id| format!("{title} · {id}"));
             let mut entries = Vec::new();
             if let Some(range) = range {
-                let width = price_band_width(range);
                 let currency = if english { "centimes" } else { "生丁" };
-                let mut lower = i128::from(range.lowest);
-                for color in ECON {
-                    if lower > i128::from(range.highest) { break; }
-                    let upper = (lower + width - 1).min(i128::from(range.highest));
+                for (i, color) in MARKET_HEAT.into_iter().enumerate() {
+                    if range.lowest == range.highest && i != 2 { continue; }
+                    let lower = price_band_start(range, i);
+                    let upper = if i + 1 == MARKET_HEAT.len() || range.lowest == range.highest { i128::from(range.highest) }
+                        else { price_band_start(range, i + 1) - 1 };
+                    if upper < lower { continue; }
                     let label = if lower == upper { lower.to_string() } else { format!("{lower}–{upper}") };
                     entries.push((format!("{label} {currency}/{}", range.unit), color));
-                    lower = upper + 1;
                 }
             }
             entries.extend(ADMIN_MARKET_STATUS.into_iter().map(|(color, zh, en)| {

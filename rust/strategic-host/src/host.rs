@@ -970,7 +970,7 @@ impl Host {
         let mut redraw=false;
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
-            catalogue.plan_mesh(&date,&self.camera,self.size,geographic_detail,view.road_layer[0]<2,&self.events));
+            catalogue.plan_mesh(&date,&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
         if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
             #[cfg(windows)]

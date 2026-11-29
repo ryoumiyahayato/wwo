@@ -61,6 +61,8 @@ pub struct ConstructionTransition {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ConstructionRecord {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) prior_parcel_events: Option<usize>,
     pub project: ConstructionStart,
     pub enterprise_id: String,
     pub expansion_site: Option<String>,
@@ -88,6 +90,8 @@ impl InitialWorld {
         self.enterprises.construction.0.values()
     }
 
+    pub fn city_parcel_revision(&self) -> u64 { self.parcel_revision }
+
     pub fn start_enterprise_construction(
         &mut self, actor: &str, project: ConstructionStart,
     ) -> io::Result<&ConstructionRecord> {
@@ -110,6 +114,7 @@ impl InitialWorld {
         }
         let id = project.id.clone();
         let record = ConstructionRecord {
+            prior_parcel_events: Some(self.city_parcel_battle_events(&project.parcel).count()),
             enterprise_id: enterprise.to_owned(),
             expansion_site: (project.kind == ConstructionKind::Expansion).then(|| site.to_owned()),
             project,
@@ -119,6 +124,7 @@ impl InitialWorld {
                 actor: actor.to_owned(),
             }],
         };
+        self.parcel_revision = super::next_parcel_revision();
         Ok(self.enterprises.construction.0.entry(id).or_insert(record))
     }
 
@@ -135,6 +141,7 @@ impl InitialWorld {
         let minute = self.clock().snapshot().total_minutes;
         let record = self.enterprises.construction.0.get_mut(id).expect("validated project");
         record.transitions.push(ConstructionTransition { phase: next, minute, actor: actor.to_owned() });
+        self.parcel_revision = super::next_parcel_revision();
         Ok(record)
     }
 
@@ -167,6 +174,8 @@ impl InitialWorld {
             if project.id != *id || !valid_project_id(id) || firm != record.enterprise_id
                 || record.expansion_site.as_deref() != (project.kind == ConstructionKind::Expansion).then_some(site)
                 || start.phase != ConstructionPhase::Building || start.minute < 0 || start.minute > minute
+                || record.prior_parcel_events.is_some_and(|count| count >
+                    self.city_parcel_battle_events(&project.parcel).take_while(|e| e.at.total_minutes <= start.minute).count())
                 || self.person(&start.actor).is_none()
             {
                 return Err(invalid("invalid saved construction start or enterprise binding"));
@@ -204,6 +213,10 @@ fn valid_project_id(id: &str) -> bool {
 }
 
 fn industrial_capacity(root: &Path, parcel: &CityParcel) -> io::Result<u32> {
+    reserve_capacity(root, parcel, "reserved_industrial")
+}
+
+pub(super) fn reserve_capacity(root: &Path, parcel: &CityParcel, kind: &str) -> io::Result<u32> {
     #[derive(Deserialize)]
     struct Catalogue { cities: Vec<City> }
     #[derive(Deserialize)]
@@ -241,10 +254,10 @@ fn industrial_capacity(root: &Path, parcel: &CityParcel) -> io::Result<u32> {
     }
     let mut matches = plan.wwo.reserves.iter().filter(|reserve| reserve.parcel_id == parcel.parcel_id);
     matches.next().filter(|reserve| {
-        matches.next().is_none() && reserve.kind == "reserved_industrial"
+        matches.next().is_none() && reserve.kind == kind
             && reserve.availability == "unallocated" && reserve.capacity_m2 > 0
     }).map(|reserve| reserve.capacity_m2)
-        .ok_or_else(|| invalid("construction requires an unallocated industrial reserve in the city plan"))
+        .ok_or_else(|| invalid(format!("city plan has no matching unallocated {kind} parcel")))
 }
 
 fn read_asset<T: DeserializeOwned>(path: &Path, max_bytes: u64) -> io::Result<T> {

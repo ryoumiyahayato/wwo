@@ -178,6 +178,13 @@ impl Context<'_> {
                 else { "运营" };
             let capacity = if access.open { access.capacity_units } else { 0 };
             d.summary.push(format!("{} · {status} · 运力 {capacity}", mode_name(edge.mode)));
+            if let Some(cause) = access.cause {
+                use wwo_map_lab::transport::InterruptionCause;
+                d.summary.push(match cause {
+                    InterruptionCause::BrokenBridge => self.skin.choose("断桥", "Broken bridge"),
+                    InterruptionCause::Blockade => self.skin.choose("封锁", "Blockade"),
+                }.into());
+            }
         }
         if self.mode == Mode::Political {
             let mut names: Vec<_> = [&edge.from, &edge.to].into_iter().filter_map(|id| self.jurisdiction(id)).collect();

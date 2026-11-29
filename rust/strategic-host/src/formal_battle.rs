@@ -352,7 +352,7 @@ impl InitialWorld {
             }
         }
         for parcel in impacts {
-            if self.city_parcel_battle_event(&parcel).is_none_or(|event| event.building != BuildingState::Damaged) {
+            if !self.city_parcel_is_damaged(&parcel) {
                 self.record_parcel_event(parcel, BuildingState::Damaged);
             }
         }
@@ -365,16 +365,29 @@ impl InitialWorld {
         }
     }
 
-    pub fn city_parcel_battle_event(&self, parcel: &CityParcelId) -> Option<&CityParcelBattleEvent> {
-        self.land_battle_history.iter().chain(self.land_battle.iter()).rev()
-            .flat_map(|record| record.parcel_events.iter().rev())
-            .find(|event| &event.parcel == parcel)
+    pub(super) fn city_parcel_battle_events<'a>(&'a self, parcel: &'a CityParcelId) -> impl DoubleEndedIterator<Item = &'a CityParcelBattleEvent> {
+        self.land_battle_history.iter().chain(self.land_battle.iter())
+            .flat_map(|record| record.parcel_events.iter()).filter(move |event| &event.parcel == parcel)
+    }
+
+    pub fn city_parcel_is_damaged(&self, parcel: &CityParcelId) -> bool {
+        let occupancy = self.construction_records().find(|record| &record.project.parcel == parcel && record.phase().holds_parcel())
+            .map(|record| (record.prior_parcel_events.unwrap_or(0), record.transitions[0].minute))
+            .or_else(|| self.military_reserve_uses().find(|(_, row)| &row.parcel == parcel && row.released.is_none())
+                .map(|(_, row)| (row.prior_parcel_events, row.occupied_minute)));
+        let (skip, start) = occupancy.unwrap_or((0, 0));
+        self.city_parcel_battle_events(parcel).skip(skip).last().is_some_and(|event|
+            event.at.total_minutes >= start && event.building == BuildingState::Damaged)
+    }
+
+    pub fn city_parcel_battle_event<'a>(&'a self, parcel: &'a CityParcelId) -> Option<&'a CityParcelBattleEvent> {
+        self.city_parcel_battle_events(parcel).next_back()
     }
 
     /// Called by the formal construction system after repair work completes.
     /// The damage timestamp identifies the work being repaired across retries.
     pub fn record_city_parcel_repair(&mut self, parcel: &CityParcelId, damaged_at: ClockSnapshot) -> bool {
-        if !self.city_parcel_battle_event(parcel).is_some_and(|event| {
+        if !self.city_parcel_is_damaged(parcel) || !self.city_parcel_battle_event(parcel).is_some_and(|event| {
             event.building == BuildingState::Damaged && event.at == damaged_at
         }) {
             return false;
@@ -384,6 +397,7 @@ impl InitialWorld {
     }
 
     fn record_parcel_event(&mut self, parcel: CityParcelId, building: BuildingState) {
+        self.parcel_revision = super::next_parcel_revision();
         let state = self.land_battle.as_mut().expect("land battle with parcel history");
         state.parcel_events.push(CityParcelBattleEvent { parcel, at: self.clock.snapshot(), building });
     }

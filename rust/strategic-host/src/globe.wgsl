@@ -262,7 +262,11 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,id:u32,mpp:f32,
     }
     let legal=country_ink(state.x&65535u);
     let controller=country_ink(state.y);
-    let ink=mix(mix(unknown,legal.rgb,legal.a),controller.rgb,controller.a);
+    var ink=mix(mix(unknown,legal.rgb,legal.a),controller.rgb,controller.a);
+    if state.y==0u && state.z!=0u {
+        let hue=fract(f32(state.z)*.618034);
+        ink=vec3f(.40)+.25*cos(6.283185*(vec3f(hue)+vec3f(0.,.666667,.333333)));
+    }
     let form=mix(1.,relief,mix(.22,1.,regional));
     var color=mix(base,ink*form,mix(.86,.58,regional));
     let show_flag=mpp>300. && controller.a>0.;

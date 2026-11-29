@@ -147,10 +147,19 @@ pub enum RouteError {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InterruptionCause {
+    BrokenBridge,
+    Blockade,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SegmentAvailability {
     pub open: bool,
     pub capacity_units: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<InterruptionCause>,
 }
 
 impl SegmentAvailability {
@@ -262,6 +271,7 @@ impl TransportNetwork {
             availability.push(SegmentAvailability {
                 open: true,
                 capacity_units: segment.profile.capacity_units,
+                cause: None,
             });
         }
         Ok(Self {
@@ -310,18 +320,22 @@ impl TransportNetwork {
         open: bool,
         capacity_units: u32,
     ) -> Result<(), String> {
+        self.apply_availability(id, SegmentAvailability { open, capacity_units, cause: None })
+    }
+
+    pub(crate) fn apply_availability(&mut self, id: &str, current: SegmentAvailability) -> Result<(), String> {
         let &index = self
             .segment_ids
             .get(id)
             .ok_or_else(|| format!("unknown transport segment {id}"))?;
-        if capacity_units > self.segments[index].profile.capacity_units {
+        let nominal = self.segments[index].profile.capacity_units;
+        if current.capacity_units > nominal {
             return Err(format!("availability exceeds nominal capacity on {id}"));
         }
+        if current.cause.is_some() && current.open && current.capacity_units == nominal {
+            return Err(format!("interruption on unrestricted transport segment {id}"));
+        }
         let previous = self.availability[index];
-        let current = SegmentAvailability {
-            open,
-            capacity_units,
-        };
         if previous != current {
             self.availability_revision = self.availability_revision.wrapping_add(1);
             self.availability[index] = current;

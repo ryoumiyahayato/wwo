@@ -38,6 +38,8 @@ pub struct AdminState {
     pub market_scope: Option<Arc<MarketScope>>,
     #[serde(skip)]
     pub market_quote: Option<Arc<DistrictMarketQuote>>,
+    #[serde(skip)]
+    quote_expired: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -143,6 +145,7 @@ pub struct MarketPriceRange {
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub enum MarketDisplay {
+    Expired,
     Unselected,
     NoAssociation,
     NoCommodity,
@@ -199,6 +202,7 @@ impl MarketRegion {
 
 #[derive(PartialEq)]
 pub(crate) struct MarketStatus {
+    pub(crate) quote_expired: bool,
     pub(crate) market_id: String,
     pub(crate) commodity: CommodityState,
     pub(crate) observation: Option<Arc<MarketObservation>>,
@@ -347,6 +351,7 @@ impl AdminStateTable {
             state.price_index_bp = None;
             state.market_scope = None;
             state.market_quote = None;
+            state.quote_expired = false;
             *row = Some(Arc::new(state));
         }
         Ok(Self { rows, commodity_id, ..Self::default() })
@@ -439,6 +444,7 @@ impl AdminStateTable {
         markets: &BTreeMap<AdminId, Arc<MarketStatus>>,
     ) {
         let mut prices = markets.values().filter_map(|market| {
+            if market.quote_expired { return None; }
             if let Some(quote) = &market.quote {
                 return Some((quote.unit_centimes, quote.unit.as_str()));
             }
@@ -493,10 +499,11 @@ impl AdminStateTable {
         let scope = market.and_then(|market| market.scope.as_ref());
         let index = market.and_then(|market| market.price_index_bp);
         let quote = market.and_then(|market| market.quote.as_ref());
+        let quote_expired = market.is_some_and(|market| market.quote_expired);
         if state.market_id.as_deref() == market.map(|market| market.market_id.as_str())
             && same_commodity && state.market_observation.as_ref() == observation
             && state.market_scope.as_ref() == scope && state.price_index_bp == index
-            && state.market_quote.as_ref() == quote
+            && state.market_quote.as_ref() == quote && state.quote_expired == quote_expired
         {
             return;
         }
@@ -510,6 +517,7 @@ impl AdminStateTable {
         state.market_scope = scope.cloned();
         state.price_index_bp = index;
         state.market_quote = quote.cloned();
+        state.quote_expired = quote_expired;
     }
 }
 
@@ -532,6 +540,7 @@ impl AdminState {
             return MarketDisplay::NoAssociation;
         }
         if let Some(quote) = &self.market_quote {
+            if self.quote_expired { return MarketDisplay::Expired; }
             return MarketDisplay::Modeled(quote.unit_centimes);
         }
         if let Some(observation) = &self.market_observation {
@@ -640,6 +649,7 @@ mod tests {
             id,
             Arc::new(MarketStatus {
                 market_id: "market:test".into(),
+                quote_expired: false,
                 commodity: quoted.clone(),
                 observation: None,
                 scope: None,
@@ -657,6 +667,7 @@ mod tests {
             id,
             Arc::new(MarketStatus {
                 market_id: "market:test".into(), commodity: no_quote.clone(), observation: None,
+                quote_expired: false,
                 scope: None, price_index_bp: None, quote: None,
             }),
         )]);
