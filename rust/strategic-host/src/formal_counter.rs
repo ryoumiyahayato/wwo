@@ -51,6 +51,8 @@ mod tests {
         let mut world = WorldBootstrap::load().unwrap().create(LONDON).unwrap();
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let center = posted_coal_price(&mut world, 2500);
+        // Daily household purchases may exhaust coal; this price fixture has one unit for sale.
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().inventory = 1.;
         let national = world.macro_economy.markets()[LONDON].commodities["coal"].price_centimes;
         assert_ne!(national, 2500);
         let stock = world.macro_economy.local[&center].goods["coal"].inventory;
@@ -76,6 +78,8 @@ mod tests {
         let mut world = WorldBootstrap::load().unwrap().create(LONDON).unwrap();
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let center = posted_coal_price(&mut world, 2000);
+        // Supply is explicit so stale-price rejection cannot be caused by an empty shelf.
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().inventory = 1.;
         let old = world.quote_stock("coal", 4).unwrap();
         assert_eq!((old.unit_centimes, old.amount_centimes), (2000, 8));
         // A new local price invalidates the customer-held old unit price.
