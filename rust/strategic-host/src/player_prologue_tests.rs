@@ -12,6 +12,26 @@ fn prologue() -> Prologue {
     }
 }
 
+// Failure-only context: keep the production opening and its acceptance assertions unchanged.
+fn opening_failure_context(bootstrap: &WorldBootstrap, source: &str, site: &str, opening: Prologue,
+    health: Option<wwo_character_core::OpeningHealth>) -> String {
+    let mut world = match bootstrap.base_opening_version_at(source, Some(site), Some(opening), health,
+        Some(bootstrap.historical_population.version())) {
+        Ok(world) => world,
+        Err(error) => return format!("base_opening: {error}"),
+    };
+    let context = format!("player={}; home={}; pool={:?}; can_reside={}; node_kind={:?}; routing_node={:?}",
+        world.player, world.player_home(), world.residence_unit_at(site), world.can_reside_at(site),
+        world.transport.network().node(site).map(|node| node.kind), world.transport.network().routing_node(site));
+    if let Err(error) = world.initialize_organization_members() { return format!("{context}; organization_members: {error}"); }
+    if let Err(error) = world.initialize_historical_offices() { return format!("{context}; historical_offices: {error}"); }
+    if let Err(error) = world.initialize_governance() { return format!("{context}; governance: {error}"); }
+    if let Err(error) = world.settle_will_succession() { return format!("{context}; will_succession: {error}"); }
+    if let Err(error) = world.plan_household_orders() { return format!("{context}; household_orders: {error}"); }
+    if let Err(error) = world.settle_organization_employment() { return format!("{context}; employment: {error}"); }
+    context
+}
+
 fn person_state(world: &InitialWorld) -> Value {
     let state: Value = serde_json::from_str(&world.character.state).unwrap();
     state["people"][&world.player].clone()
@@ -48,7 +68,7 @@ fn player_prologue_selected_birthplace_survives_native_restore() {
     for site in [paris, alternate] {
         let world = bootstrap
             .create_at_with_prologue(source, &site.id, opening, health)
-            .unwrap_or_else(|error| panic!("source={source}, birthplace={}: {error}", site.id));
+            .unwrap_or_else(|error| panic!("source={source}, birthplace={}: {error}; {}", site.id, opening_failure_context(&bootstrap, source, &site.id, opening, health)));
         assert_eq!(world.player().place_id, site.id);
         assert_eq!(world.player_current_place(), Some(site.id.as_str()));
         assert_eq!(world.player_home(), site.id);
@@ -124,7 +144,7 @@ fn player_prologue_without_reading_language_has_no_invented_literacy() {
     };
     let world = bootstrap
         .create_at_with_prologue(source, &site.id, opening, None)
-        .unwrap_or_else(|error| panic!("source={source}, birthplace={}: {error}", site.id));
+        .unwrap_or_else(|error| panic!("source={source}, birthplace={}: {error}; {}", site.id, opening_failure_context(&bootstrap, source, &site.id, opening, None)));
     assert_eq!(world.player().place_id, site.id);
     assert_eq!(world.player_birth_year(), 1880);
     assert!(!world.can_read_opening_language());

@@ -1200,7 +1200,30 @@ fn runtime_population_assets_keep_disk_save_versions() -> io::Result<()> {
         let restored = read?;
         let snapshot = restored.snapshot();
         assert_eq!(snapshot["population"]["opening_version"], version);
-        assert!(snapshot == world.snapshot(), "population v{version} changed after save and restore");
+        let original = world.snapshot();
+        if snapshot != original {
+            fn differences(path: &str, before: &Value, after: &Value, out: &mut Vec<String>) {
+                if before == after || out.len() >= 20 { return; }
+                match (before, after) {
+                    (Value::Object(a), Value::Object(b)) => {
+                        let keys: BTreeSet<_> = a.keys().chain(b.keys()).collect();
+                        for key in keys {
+                            differences(&format!("{path}/{key}"), a.get(key).unwrap_or(&Value::Null), b.get(key).unwrap_or(&Value::Null), out);
+                        }
+                    }
+                    (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
+                        for (index, (a, b)) in a.iter().zip(b).enumerate() {
+                            differences(&format!("{path}/{index}"), a, b, out);
+                        }
+                    }
+                    _ => out.push(format!("{path}: before={} after={}", before.to_string().chars().take(180).collect::<String>(), after.to_string().chars().take(180).collect::<String>())),
+                }
+            }
+            let mut changed = Vec::new();
+            differences("", &original, &snapshot, &mut changed);
+            eprintln!("population v{version} snapshot differences: {changed:#?}");
+        }
+        assert!(snapshot == original, "population v{version} changed after save and restore");
     }
 
     let mut snapshot = bootstrap.create("country_fra")?.snapshot();
@@ -1658,7 +1681,10 @@ fn macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock() {
     let all_markets = france.macro_economy().markets();
     assert_eq!(france.clock(), batch.clock());
     assert!(all_markets.iter().all(|(id, market)| market.commodities == batch.macro_economy().markets()[id].commodities));
-    assert!(france.macro_economy().shipments().iter().all(|shipment| shipment.arrival_hour > 90 * 24));
+    assert!(france.macro_economy().shipments().iter().all(|shipment| shipment.arrival_hour > 90 * 24),
+        "overdue shipments: {:?}", france.macro_economy().shipments().iter().filter(|s| s.arrival_hour <= 90 * 24)
+            .take(10).map(|s| (&s.id, &s.origin, &s.destination, s.arrival_hour, s.carriage.as_ref().map(|c|
+                (c.held, c.reservation, france.transport.held(c.reservation), france.transport.completed(c.reservation).is_some())))).collect::<Vec<_>>());
     assert!(all_markets.values().any(|market| market.trade_balance_centimes > 0));
     assert_eq!(all_markets.values().map(|market| market.trade_balance_centimes).sum::<i64>(), 0);
 }

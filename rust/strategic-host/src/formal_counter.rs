@@ -38,7 +38,7 @@ mod tests {
             world.order_at_counter(&shop, good, total).unwrap();
             world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
             let firm = world.organization(&shop).unwrap().firm.as_deref().unwrap();
-            assert_eq!(world.holding_milli(good), offer.quantity_milli);
+            assert_eq!(world.holding_milli(good), offer.quantity_milli, "counter={:?}", world.counter_status(&shop));
             assert_eq!(world.balance().unwrap().cash, cash - total);
             assert!(world.ledger.personal_receipts(firm).any(|r| r.incoming && r.kind == "service_fee" && r.amount == offer.service_centimes));
             assert!(world.ledger.personal_receipts(&world.macro_economy.markets()[unit].id)
@@ -64,7 +64,7 @@ mod tests {
         assert!(world.set_counter_open(SHOP, false).is_err());
         let mut world = resume(&bootstrap, &world);
         world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-        assert_eq!(world.holding_milli("coal"), offer.quantity_milli);
+        assert_eq!(world.holding_milli("coal"), offer.quantity_milli, "counter={:?}", world.counter_status(SHOP));
         assert_eq!(world.balance().unwrap().cash, cash - total);
         assert_eq!(world.balance().unwrap().reserved, 0);
         assert!(world.ledger.personal_receipts(FIRM).any(|r| r.incoming && r.kind == "service_fee" && r.amount == offer.service_centimes));
@@ -92,12 +92,13 @@ mod tests {
         let shop = world.organization("organization:opening_st_petersburg_merchant").unwrap();
         let good = "flour";
         assert!(shop.goods.iter().any(|item| item == good));
-        let rate = world.macro_economy.resident_daily_milli(&shop.unit, good);
+        let unit = shop.unit.clone();
+        let rate = world.macro_economy.resident_daily_milli(&unit, good);
         assert!(rate > 0.0 && rate < 1.0);
         let first_due = (1.0 / rate).ceil() as i64;
         assert!((2..=20).contains(&first_due));
         world.advance_migrated_domains((first_due - 1) * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-        assert_eq!(world.livelihood.retail_shortfall(&person, good), 0);
+        assert_eq!(world.livelihood.retail_shortfall(&person, good), 0, "person={person}; day={}; opening_rate={rate}; current_rate={}", world.clock.current_day(), world.macro_economy.resident_daily_milli(&unit, good));
         assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert_eq!(world.livelihood.retail_shortfall(&person, good), 1);
@@ -130,7 +131,7 @@ mod tests {
         let place = world.current_place(&worker).unwrap().to_owned();
         world.work.book(&world.work_opening, &worker, Some(&place), world.clock()).unwrap();
         world.advance_migrated_domains(30, &BTreeMap::new()).unwrap();
-        let late = world.organization_counter_offer(SHOP, "coal").unwrap();
+        let late = world.organization_counter_offer(SHOP, "coal").unwrap_or_else(|| panic!("counter={:?}; cash={:?}; retail_quote={:?}", world.counter_status(SHOP), world.balance().map(|b| (b.cash, b.reserved, b.available)), world.macro_economy.retail_quote(LONDON, &world.stock_center(LONDON, "place:london"), "coal", 1)));
         let total = late.goods_centimes + late.service_centimes;
         let id = world.next_living_record;
         world.order_at_counter(SHOP, "coal", total).unwrap();

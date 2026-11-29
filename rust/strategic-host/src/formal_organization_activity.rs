@@ -460,7 +460,7 @@ mod tests {
         world.work.release(worker).unwrap();
         world.materialize_resident(novice, "Applicant".into(), place, 1875, None).unwrap();
         world.consult_local_work(novice).unwrap();
-        let offer = world.organization_counter_offer(shop, "coal").unwrap();
+        let offer = world.organization_counter_offer(shop, "coal").unwrap_or_else(|| panic!("counter={:?}; cash={:?}; retail_quote={:?}", world.counter_status(shop), world.balance().map(|b| (b.cash, b.reserved, b.available)), world.macro_economy.retail_quote("british_isles_1900", &world.stock_center("british_isles_1900", place), "coal", 1)));
         world.order_at_counter(shop, "coal", offer.goods_centimes + offer.service_centimes).unwrap();
         world.fill_local_vacancies(place, None, vec![novice.into(), worker.into()]).unwrap();
         assert_eq!(world.work.contract(&world.work_opening, worker).unwrap().id, job);
