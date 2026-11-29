@@ -134,8 +134,8 @@ impl InitialWorld {
         self.transport.advance(minute);
         self.settle_background_migrations(minute)?;
         let managed = self.managed_residents(managed_population)?;
-        let local = self.local_economic_inputs(&managed);
-        self.settle_industrial_plants(boundary,&local);
+        let mut local = self.local_economic_inputs(&managed);
+        self.settle_industrial_plants(boundary,&mut local)?;
         let first_arrival = self.macro_economy.settle(boundary, self.population.totals(), &managed, &local, &mut self.transport, &mut self.ledger)?;
         self.assess_arrivals(first_arrival)?;
         if boundary.current_day() % 30 == 0 {

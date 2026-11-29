@@ -211,13 +211,7 @@ impl Population {
                     ("Manufacturing and mechanical class", manufacturing * 43),
                     ("Transport", transport * 43), ("Tertiary sector (commerce and services)", services * 43),
                 ];
-                let classes = if urban {
-                    [("Manual and service households", 6200), ("Smallholder and self-employed households", 1500),
-                        ("Salaried and professional households", 1900), ("Proprietor and rentier households", 400)]
-                } else {
-                    [("Manual and service households", 3800), ("Smallholder and self-employed households", 5050),
-                        ("Salaried and professional households", 1000), ("Proprietor and rentier households", 150)]
-                };
+                let classes = household_classes(urban);
                 let (language, culture, religion) = cultural_scenario(root, pool);
                 let mut most = 0;
                 for (key, rows, evidence) in [
@@ -253,6 +247,54 @@ impl Population {
             residents_with_any_attribute_maximum: population_total.min(maximum + modelled_any),
             affected_resident_pools: affected_resident_pools.len() as u64,
         })
+    }
+}
+
+fn household_classes(urban: bool) -> [(&'static str, u64); 4] {
+    if urban {
+                    [("Manual and service households", 6200), ("Smallholder and self-employed households", 1500),
+                        ("Salaried and professional households", 1900), ("Proprietor and rentier households", 400)]
+                } else {
+                    [("Manual and service households", 3800), ("Smallholder and self-employed households", 5050),
+                        ("Salaried and professional households", 1000), ("Proprietor and rentier households", 150)]
+                }
+}
+
+impl Population {
+    /// Class membership used for household accounts. Preserve unidentified households in their own pool.
+    pub(crate) fn market_classes(&self, pool: &str, residents: u64) -> [u64; 5] {
+        let (_, urban) = self.household_profile(pool);
+        let mut counts = [0; 5];
+        let observed = self.opening.as_ref().and_then(|o| o.social.regions.get(pool))
+            .and_then(|r| r.marginal_distributions.get("class"));
+        if let Some(row) = observed {
+            let departures = self.history.social_outflow.get(pool).copied().unwrap_or(0);
+            for (label, &count) in &row.counts {
+                let class = match label.as_str() {
+                    "Other industrial workers and service staff" | "Trained workers and apprentices"
+                    | "Other auxiliary personnel" | "foremen_workers_laborers" => Some(0),
+                    "Participating family workers" | "home_textile_artisans" => Some(1),
+                    "Technical, supervisory and commercial staff" | "Salaried employees"
+                    | "clerks_shop_assistants_commercial_travelers" => Some(2),
+                    "Hacendados" => Some(3),
+                    other => household_classes(urban).iter().position(|(name,_)| *name == other),
+                };
+                if let Some(c) = class { counts[c] += count.saturating_sub(departures); }
+            }
+        }
+        // A census position is evidence for the worker counted. Use the existing
+        // rural/urban household scenario for residents with no identified position.
+        let remaining = residents.saturating_sub(counts.iter().sum());
+        let mut total_bp = 0;
+        let mut assigned = 0;
+        for (i, (_, bp)) in household_classes(urban).into_iter().enumerate() {
+            total_bp += bp;
+            let total = remaining * total_bp / 10_000;
+            counts[i] += total - assigned;
+            assigned = total;
+        }
+        counts[4] = residents.saturating_sub(counts.iter().sum());
+        counts
     }
 }
 

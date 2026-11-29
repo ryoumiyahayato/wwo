@@ -1,6 +1,7 @@
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
 mod local;
+pub(crate) mod resources;
 pub(crate) use local::{LocalMarket, LocalInputs, Productivity};
 use crate::{
     formal_bootstrap::{columns, local_id},
@@ -103,6 +104,8 @@ pub struct MacroEconomy {
     stock_revision: u64,
     pub(crate) local: BTreeMap<String, LocalMarket>,
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
+    industrial_orders: BTreeMap<String,BTreeMap<String,[f64;2]>>,
+    industrial_payroll: BTreeMap<String,f64>,
     industrial_hours: BTreeMap<String,f64>,
 }
 
@@ -243,7 +246,7 @@ impl MacroEconomy {
 
             });
         }
-        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {

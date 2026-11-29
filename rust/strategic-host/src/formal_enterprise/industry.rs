@@ -26,6 +26,7 @@ struct SiteRecord {
     source: String,
 }
 
+#[derive(Clone)]
 pub struct IndustrialPlant {
     key: String,
     pub name: String,
@@ -81,9 +82,6 @@ fn recipe_amounts(rows: &[RecipeOutput]) -> io::Result<BTreeMap<String, i64>> {
             return Err(invalid("invalid industrial recipe quantity"));
         }
     }
-    if amounts.is_empty() {
-        return Err(invalid("empty industrial recipe"));
-    }
     Ok(amounts)
 }
 
@@ -114,7 +112,7 @@ impl EnterpriseOpening {
                 .ok_or_else(|| invalid(format!("unknown recipe {}", row.recipe)))?;
             let inputs = recipe_amounts(&recipe.inputs)?;
             let outputs = recipe_amounts(&recipe.outputs)?;
-            if !local_id(&row.key)
+            if outputs.is_empty() || !local_id(&row.key)
                 || row.name.trim().is_empty()
                 || row.site_name.trim().is_empty()
                 || !(1..=1000).contains(&row.daily_capacity)

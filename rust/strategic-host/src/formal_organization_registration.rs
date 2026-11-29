@@ -629,7 +629,7 @@ mod tests {
         }
         assert!((20..=25).contains(&countries.len()));
         assert!(countries.values().all(|n| *n >= 2));
-        assert_eq!(world.industrial_plants().count(), 8);
+        assert_eq!(world.industrial_plants().count(), 14);
         for (plant, batches) in world.industrial_plants() {
             assert_eq!(batches, 0);
             let org = world.organization(&plant.organization()).unwrap();
@@ -648,7 +648,9 @@ mod tests {
         world.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let mut outputs = BTreeMap::new();
         for (plant, batches) in world.industrial_plants() {
-            assert_eq!(batches, plant.daily_capacity, "{}", plant.firm());
+            assert!((0..=plant.daily_capacity).contains(&batches));
+            assert_eq!(stopped.industrial_plants().find(|(p,_)| p.firm() == plant.firm()).unwrap().1, 0);
+            if batches > 0 { assert!(world.ledger.default_account(&plant.firm()).unwrap().cash > 0); }
             for (good, per_batch) in &plant.outputs {
                 *outputs.entry((&plant.polity, good)).or_insert(0) += per_batch * batches;
             }
@@ -658,12 +660,12 @@ mod tests {
         }
         for ((polity, good), milli) in outputs {
             let produced = world.macro_economy.markets()[polity].commodities[good].produced;
-            let baseline = stopped.macro_economy.markets()[polity].commodities[good].produced;
-            assert!(((produced - baseline) * 1000. - milli as f64).abs() < 0.01, "{polity} {good}");
+            // Background producers compete for the same shifts and extraction ceilings.
+            assert!(produced * 1000. + 0.01 >= milli as f64, "{polity} {good}");
         }
         let snapshot = world.snapshot();
         let restored = bootstrap.restore_native(serde_json::from_value(snapshot.clone()).unwrap()).unwrap();
-        assert_eq!(restored.industrial_plants().count(), 8);
+        assert_eq!(restored.industrial_plants().count(), 14);
         assert!(snapshot == restored.snapshot());
     }
 

@@ -204,6 +204,13 @@ impl WorldBootstrap {
         ledger.ensure_transport_account()?;
         if saved.enterprises.as_ref().is_none_or(|enterprises| enterprises.industry_batches.is_none()) {
             self.enterprise_opening.open_industry_accounts(&mut ledger)?;
+        } else {
+            // Earlier native slots already have processors, but predate extraction firms.
+            for plant in self.enterprise_opening.industry.values().filter(|p| p.inputs.is_empty()) {
+                if ledger.default_account(&plant.firm()).is_none() {
+                    ledger.open_firm(&plant.firm(), &plant.account(), 0)?;
+                }
+            }
         }
         self.work.ensure_market_accounts(&mut ledger)?;
         if saved.organization_members.is_none() { self.work.ensure_regional_accounts(&mut ledger)?; }
