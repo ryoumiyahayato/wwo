@@ -9,7 +9,7 @@ use std::{
 
 use super::InitialWorld;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct MarketPopulation {
     pub residents: u64,
     pub(in crate::formal_bootstrap) classes: [u64; 5],
@@ -26,6 +26,7 @@ pub struct MarketPopulation {
     pub(in crate::formal_bootstrap) household_demand: BTreeMap<&'static str, f64>,
 }
 
+#[derive(Clone)]
 pub(in crate::formal_bootstrap) struct Node {
     pub(in crate::formal_bootstrap) unit: String,
     pub(in crate::formal_bootstrap) population: MarketPopulation,
@@ -46,6 +47,7 @@ impl Node {
     }
 }
 
+#[derive(Clone)]
 pub(in crate::formal_bootstrap) struct MarketBook {
     pub(in crate::formal_bootstrap) districts: BTreeMap<AdminId, (String, Arc<MarketScope>)>,
     pub(in crate::formal_bootstrap) nodes: BTreeMap<String, Node>,
@@ -272,19 +274,22 @@ impl MarketBook {
         }
     }
 
-    pub(super) fn refresh(&mut self, world: &InitialWorld) -> bool {
-        let economy = &world.macro_economy;
-        let clock = world.clock();
-        let stamp = (
-            clock.current_day(),
+    fn current_stamp(world: &InitialWorld) -> (i64, usize, u64, u64, u64, u64, usize, usize) {
+        (
+            world.clock().current_day(),
             world.population.journal_revision(),
-            economy.stock_revision(),
+            world.macro_economy.stock_revision(),
             world.migration.revision,
             world.service.cohort_revision(),
             world.transport.network().availability_revision(),
             world.diplomatic_events().len(),
             world.territorial_events().len(),
-        );
+        )
+    }
+
+    pub(super) fn refresh(&mut self, world: &InitialWorld) -> bool {
+        let economy = &world.macro_economy;
+        let stamp = Self::current_stamp(world);
         let changed = self.stamp != Some(stamp);
         if changed {
             self.recalculate(world);
@@ -305,12 +310,16 @@ impl MarketBook {
         changed || new_access
     }
 
+    fn current_population_stamp(world: &InitialWorld) -> (i64, bool, bool, usize, u64, u64) {
+        let date = world.clock().current_date();
+        // The two cohort age models change at New Year and on the last day of the year.
+        (date.year, (date.month, date.day) == (1, 1), (date.month, date.day) == (12, 31),
+            world.population.journal_revision(), world.service.cohort_revision(), world.migration.revision)
+    }
+
     pub(in crate::formal_bootstrap) fn collect_population(&mut self, world: &InitialWorld) {
         let clock = world.clock();
-        let date = clock.current_date();
-        // The two cohort age models change at New Year and on the last day of the year.
-        let stamp = (date.year, (date.month, date.day) == (1, 1), (date.month, date.day) == (12, 31),
-            world.population.journal_revision(), world.service.cohort_revision(), world.migration.revision);
+        let stamp = Self::current_population_stamp(world);
         if self.population_stamp == Some(stamp) { return; }
         self.population_stamp = Some(stamp);
         let economy = &world.macro_economy;
@@ -368,12 +377,62 @@ impl MarketBook {
         }
     }
 
+    /// The same price inputs serve the published map and an immediate transaction.
+    /// A stale display cache never becomes the transaction's price authority.
+    pub(in crate::formal_bootstrap) fn current_quote(&self, world: &InitialWorld, center: &str, id: &str) -> Option<DistrictMarketQuote> {
+        // After the first settlement, pricing and trade premiums use the local
+        // day's recorded flows. Only opening quotes need reconstructed households.
+        if world.macro_economy.last_settlement_hour() == 0
+            && self.population_stamp != Some(Self::current_population_stamp(world)) {
+            let mut current = self.clone();
+            current.collect_population(world);
+            return current.current_quote(world, center, id);
+        }
+        let node = self.nodes.get(center)?;
+        if self.stamp == Some(Self::current_stamp(world)) {
+            if let Some(quote) = node.quotes.get(id).filter(|q| q.valid_at(world.clock().snapshot().total_minutes)) {
+                return Some((**quote).clone());
+            }
+        }
+        let good = world.macro_economy.district_commodities().find(|good| good.id == id)?;
+        let mut quote = Self::base_quote(world, center, node, &good)?;
+        if world.macro_economy.bulk_terms(id).is_some() {
+            let policy = world.trade_policy();
+            if !policy.is_empty() || world.transport.network().restrictions().next().is_some() {
+                quote.unit_centimes += super::super::bulk_trade::current_premium(world, self, &policy, center, id);
+                quote.price_index_bp = (quote.unit_centimes as f64 / good.base_price_centimes as f64 * 10_000.).round() as i64;
+            }
+        }
+        Some(quote)
+    }
+
+    pub(in crate::formal_bootstrap) fn base_quote(world: &InitialWorld, center: &str, node: &Node,
+        good: &crate::formal_macro::DistrictCommodity<'_>) -> Option<DistrictMarketQuote> {
+        let economy = &world.macro_economy;
+        let settled = economy.local.get(center)?;
+        let row = settled.goods.get(good.id)?;
+        let population = &node.population;
+        let stock = row.inventory;
+        let demand = if economy.last_settlement_hour() == 0 {
+            population.household_demand.get(good.id).copied()
+                .unwrap_or(good.demand_per_resident * population.residents as f64)
+        } else { row.demanded } + settled.input_orders.get(good.id).copied().unwrap_or(0.);
+        let production = row.produced;
+        let (price, unmet) = if economy.last_settlement_hour() == 0 {
+            good.price(demand, production, stock)
+        } else { (row.price_centimes, row.unmet) };
+        let minute = world.clock().snapshot().total_minutes;
+        Some(DistrictMarketQuote {
+            observed_minute: minute, valid_until_minute: minute.saturating_add(MINUTES_PER_DAY - minute % MINUTES_PER_DAY),
+            unit: good.unit.into(), demand_units_per_day: demand, production_units_per_day: production,
+            allocated_stock_units: stock, unmet_units_per_day: unmet, unit_centimes: price,
+            price_index_bp: (price as f64 / good.base_price_centimes as f64 * 10_000.).round() as i64,
+        })
+    }
+
     fn recalculate(&mut self, world: &InitialWorld) {
         self.collect_population(world);
         let economy = &world.macro_economy;
-        let clock = world.clock();
-        let minute = clock.snapshot().total_minutes;
-        let valid_until = minute.saturating_add(MINUTES_PER_DAY - minute % MINUTES_PER_DAY);
         self.domestic_prices = economy
             .markets()
             .iter()
@@ -398,38 +457,17 @@ impl MarketBook {
             let mut cost = 0.;
             let mut base_cost = 0.;
             for good in economy.district_commodities() {
-                let row = &settled.goods[good.id];
-                let stock = row.inventory;
-                if population.residents == 0 && stock == 0. { node.quotes.remove(good.id); continue; }
-                let demand = population.household_demand.get(good.id).copied().unwrap_or_else(|| {
-                    if economy.last_settlement_hour() == 0 { good.demand_per_resident * population.residents as f64 } else { 0. }
-                });
-                let demand = if economy.last_settlement_hour() == 0 { demand } else { row.demanded };
-                let demand = demand + settled.input_orders.get(good.id).copied().unwrap_or(0.);
-                let production = row.produced;
-                let (price, unmet) = if economy.last_settlement_hour() == 0 {
-                    good.price(demand, production, stock)
-                } else { (row.price_centimes, row.unmet) };
-                cost += good.basket_weight * price as f64;
+                if node.population.residents == 0 && settled.goods[good.id].inventory == 0. {
+                    node.quotes.remove(good.id);
+                    continue;
+                }
+                let Some(quote) = Self::base_quote(world, center, node, &good) else { node.quotes.remove(good.id); continue; };
+                cost += good.basket_weight * quote.unit_centimes as f64;
                 base_cost += good.basket_weight * good.base_price_centimes as f64;
-                let price_index = (price as f64 / good.base_price_centimes as f64 * 10_000.).round() as i64;
                 if let Some(previous) = node.quotes.get_mut(good.id) {
-                    let q = Arc::make_mut(previous);
-                    q.observed_minute = minute;
-                    q.valid_until_minute = valid_until;
-                    q.demand_units_per_day = demand;
-                    q.production_units_per_day = production;
-                    q.allocated_stock_units = stock;
-                    q.unmet_units_per_day = unmet;
-                    q.unit_centimes = price;
-                    q.price_index_bp = price_index;
+                    *Arc::make_mut(previous) = quote;
                 } else {
-                    node.quotes.insert(good.id.into(), Arc::new(DistrictMarketQuote {
-                        observed_minute: minute, valid_until_minute: valid_until, unit: good.unit.into(),
-                        demand_units_per_day: demand, production_units_per_day: production,
-                        allocated_stock_units: stock, unmet_units_per_day: unmet, unit_centimes: price,
-                        price_index_bp: price_index,
-                    }));
+                    node.quotes.insert(good.id.into(), Arc::new(quote));
                 }
             }
             node.index = price_index(cost, base_cost);
@@ -498,6 +536,69 @@ mod tests {
         let quote = &district_node(world, id).quotes[good];
         assert!(quote.valid_at(world.clock().snapshot().total_minutes));
         quote
+    }
+
+    #[test]
+    fn same_tick_stock_changes_reprice_local_asks_and_empty_market_bids() {
+        let unit = "british_isles_1900";
+        let mut world = WorldBootstrap::load().unwrap().create(unit).unwrap();
+        // Opening registration can invalidate population inputs after the first
+        // market publication. Settle that revision before installing this fixture.
+        world.refresh_administrative_markets();
+        let center = world.stock_center(unit, "place:london");
+        let market = world.macro_economy.markets()[unit].id.clone();
+        let cash = world.balance().unwrap().cash;
+        // Coal's catalogue base is 85. This opening has demand 10, no output,
+        // and stock 10; the independent rounded prices are 115, 138 and 162
+        // with stock 10, 5 and 0 respectively.
+        let local = world.macro_economy.local.get_mut(&center).unwrap();
+        let coal = local.goods.get_mut("coal").unwrap();
+        coal.inventory = 10.;
+        coal.produced = 0.;
+        local.input_orders.remove("coal");
+        let book = world.administrative_market_book.as_mut().unwrap();
+        book.nodes.get_mut(&center).unwrap().population.household_demand.insert("coal", 10.);
+        book.stamp = None;
+        world.refresh_administrative_markets();
+        let inputs = world.local_market_quote(unit, &center, "coal").unwrap();
+        assert_eq!((inputs.demand_units_per_day, inputs.production_units_per_day, inputs.allocated_stock_units), (10., 0., 10.));
+        let national = world.macro_economy.markets()[unit].commodities["coal"].price_centimes;
+        assert_ne!(national, 162);
+        let quote = world.quote_stock("coal", 5000).unwrap();
+        assert_eq!((quote.unit_centimes, quote.amount_centimes), (115, 575));
+        assert_eq!(world.buy_quoted_stock(&market, "coal", 5000, 115).unwrap(), 575);
+        // No UI refresh or tick intervenes after this inventory change.
+        assert_eq!(world.administrative_market_book.as_ref().unwrap().nodes[&center].quotes["coal"].unit_centimes, 115);
+        let offer = world.market_opportunities("coal").into_iter().find(|offer| offer.unit == unit).unwrap();
+        assert_eq!((offer.stock, offer.ask), (5000, Some(138)));
+        assert!(world.buy_quoted_stock(&market, "coal", 5000, 115).is_err());
+        assert_eq!(world.buy_quoted_stock(&market, "coal", 5000, 138).unwrap(), 690);
+        assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory, 0.);
+        assert!(world.quote_stock("coal", 1).is_err());
+        // An empty destination may buy a delivery. The fixed 25-milli lot at
+        // 162 pays 4 after downward rounding, not the national price's amount.
+        let bid = world.freight_bid_at(unit, &center, "coal", 25).unwrap();
+        assert_eq!((bid.unit_centimes, bid.amount_centimes), (162, 4));
+        let national_inventory = world.macro_economy.markets()[unit].commodities["coal"].inventory;
+        let owner = world.player.clone();
+        assert!(world.macro_economy.receive_player_freight(unit, bid, national, &mut world.ledger,
+            &owner, "local-arrival", 0).is_err());
+        let bid = world.freight_bid_at(unit, &center, "coal", 25).unwrap();
+        assert_eq!(world.macro_economy.receive_player_freight(unit, bid, 162, &mut world.ledger,
+            &owner, "local-arrival", 0).unwrap(), 4);
+        assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory, 0.025);
+        assert_eq!(world.macro_economy.markets()[unit].commodities["coal"].inventory, national_inventory + 0.025);
+        assert_eq!(world.balance().unwrap().cash, cash - 1261);
+        assert_eq!(world.clock().snapshot().total_minutes, 0);
+        // A separate empty-warehouse quote has neither residents nor demand.
+        // It may receive coal at the fixed catalogue base 85, but cannot sell it.
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().inventory = 0.;
+        let population = &mut world.administrative_market_book.as_mut().unwrap().nodes.get_mut(&center).unwrap().population;
+        population.residents = 0;
+        population.household_demand.insert("coal", 0.);
+        let bid = world.freight_bid_at(unit, &center, "coal", 25).unwrap();
+        assert_eq!((bid.unit_centimes, bid.amount_centimes), (85, 2));
+        assert!(world.quote_stock("coal", 1).is_err());
     }
 
     #[test]

@@ -62,6 +62,7 @@ impl InitialWorld {
                 self.settle_customs()?;
                 self.review_ai_day()?;
                 self.service_government_debt()?;
+                self.service_private_credit()?;
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
                 let already_fighting = self.land_battle_in_progress();
@@ -79,9 +80,11 @@ impl InitialWorld {
     }
 
     fn settle_day(&mut self, boundary: GameClock, managed_population: &BTreeMap<String, u64>) -> io::Result<()> {
-        // Recruiting invalidates catchments. Rebuild before counter/livelihood
-        // purchases as well as the economic population read later in this day.
-        if self.administrative_market_book.is_none() {
+        // Recruiting invalidates catchments; opening registrations can also
+        // outdate an existing population snapshot. Refresh once before the first
+        // day's counter/livelihood batch, instead of rebuilding per buyer.
+        if self.administrative_market_book.is_none()
+            || self.macro_economy.last_settlement_hour() == 0 {
             self.refresh_administrative_markets();
         }
         let minute = boundary.snapshot().total_minutes;

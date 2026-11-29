@@ -76,7 +76,7 @@ fn formal_regime_berlin_partners_estate_preserves_payer_and_stock_owner() {
     world.contribute_to_business(shop, 1).unwrap();
     let lot = format!("personal_life:{}", world.next_living_record);
     let market = &world.macro_economy().markets()["german_empire"];
-    let (market_id, quote) = (market.id.clone(), market.commodities["coal"].price_centimes);
+    let (market_id, quote) = (market.id.clone(), world.quote_stock("coal", 200).unwrap().unit_centimes);
     world.buy_local_stock(&market_id, "coal", 1, quote, "berlin-private-coal").unwrap();
     let freight = world.buy_freight("coal", 200, quote).unwrap();
     let cargo = world.freight_lots().find(|lot| lot.id == freight).unwrap();

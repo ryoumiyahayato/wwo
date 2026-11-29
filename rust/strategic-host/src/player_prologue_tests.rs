@@ -427,8 +427,7 @@ fn player_prologue_real_injury_recovery_and_death_settle_with_population_and_wor
     assert_eq!(before["health"]["permanent_loss"], 31);
     assert_eq!(person_state(&ordinary)["health"]["permanent_loss"], 38);
     let market = "market:legacy_aggregate:country_fra";
-    let price =
-        robust.macro_economy().markets()["country_fra"].commodities["potatoes"].price_centimes;
+    let price = robust.quote_stock("potatoes", 1000).unwrap().unit_centimes;
     robust
         .buy_local_stock(market, "potatoes", 1000, price, "meal")
         .unwrap();

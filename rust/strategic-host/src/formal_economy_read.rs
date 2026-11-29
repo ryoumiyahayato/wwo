@@ -102,13 +102,12 @@ impl InitialWorld {
         self.can_read_polity_record(&node.unit).then_some(&node.population)
     }
 
-    pub fn administrative_market_quote(&self, id: AdminId, good: &str) -> Option<&DistrictMarketQuote> {
+    pub fn administrative_market_quote(&self, id: AdminId, good: &str) -> Option<DistrictMarketQuote> {
         let book = self.administrative_market_book()?;
         let (market_id, _) = book.districts.get(&id)?;
         let node = &book.nodes[market_id];
         if !self.can_read_polity_record(&node.unit) { return None; }
-        let quote = node.quotes.get(good)?;
-        quote.valid_at(self.clock().snapshot().total_minutes).then_some(quote)
+        book.current_quote(self, market_id, good)
     }
 
     pub fn market_opportunities<'a>(&'a self, good: &str) -> Vec<MarketOpportunity<'a>> {
@@ -129,19 +128,21 @@ impl InitialWorld {
         }
         if !economy.purchasable(good) { return Vec::new(); }
         let network = self.transport.network();
-        economy.markets().iter().filter_map(|(unit, market)| {
+        economy.markets().keys().filter_map(|unit| {
             if !self.can_read_polity_record(unit) { return None; }
             let local = self.market_unit_for_person(&self.player) == Some(unit.as_str());
             let place = if local { self.player_current_place() } else { network.area_node(unit) }?;
             let point = self.place_coordinates(place)?;
-            let row = market.commodities.get(good)?;
+            let center = self.stock_center(unit, place);
+            let row = economy.local_good(&center, good)?;
             let stock = (row.inventory * 1000.).floor() as i64;
-            let ask = (stock > 0 && economy.quote(unit, good, stock.min(1000)).is_ok())
-                .then_some(row.price_centimes);
+            let quote = self.local_market_quote(unit, &center, good).ok()?;
+            let ask = (stock > 0).then(|| economy.retail_quote(unit, &center, good, stock.min(1000), quote.unit_centimes).ok())
+                .flatten().map(|q| q.unit_centimes);
             let carrier = self.transport.has_cargo_service(place);
-            let bid = economy.freight_bid(unit, good, 1000).ok()
-                .filter(|(_, amount)| economy.bid_budget(unit, good, &self.ledger) >= *amount)
-                .map(|(price, _)| price);
+            let bid = economy.freight_bid(unit, &center, good, 1000, quote.unit_centimes).ok()
+                .filter(|bid| economy.bid_budget(unit, good, &self.ledger) >= bid.amount_centimes)
+                .map(|bid| bid.unit_centimes);
             if (!local && !carrier) || (ask.is_none() && bid.is_none()) { return None; }
             Some(MarketOpportunity { place, point, unit, ask, bid, stock,
                 production: row.produced, demand: row.demanded, carrier, pending_order: 0 })

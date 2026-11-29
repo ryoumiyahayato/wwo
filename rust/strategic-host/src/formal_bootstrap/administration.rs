@@ -12,10 +12,32 @@ pub use markets::MarketPopulation;
 impl InitialWorld {
     pub(crate) fn stock_center(&self, unit: &str, place: &str) -> String {
         let domestic = &self.macro_economy.markets()[unit].id;
-        let Some(book) = self.administrative_market_book() else { return domestic.clone() };
+        let opening;
+        let book = if let Some(book) = self.administrative_market_book() { book }
+            else { opening = MarketBook::open(self); &opening };
         self.administrative_opening.places.get(place).and_then(|id| book.districts.get(id))
             .map(|(id,_)| id).or_else(|| self.residence_unit_at(place).and_then(|p| book.pool_markets.get(p)))
             .filter(|id| book.nodes[*id].unit == unit).unwrap_or(domestic).clone()
+    }
+
+    pub(crate) fn local_market_quote(&self, unit: &str, center: &str, good: &str) -> std::io::Result<crate::administrative::DistrictMarketQuote> {
+        let opening;
+        let book = if let Some(book) = self.administrative_market_book() { book }
+            else { opening = MarketBook::open(self); &opening };
+        if book.nodes.get(center).is_none_or(|node| node.unit != unit) {
+            return Err(crate::formal_save::invalid("该本地市场不属于当前市场辖区。"));
+        }
+        book.current_quote(self, center, good).ok_or_else(|| crate::formal_save::invalid("该本地市场没有有效商品报价。"))
+    }
+
+    pub(crate) fn retail_quote_at(&self, unit: &str, center: &str, good: &str, quantity: i64) -> std::io::Result<crate::formal_macro::RetailQuote> {
+        let price = self.local_market_quote(unit, center, good)?.unit_centimes;
+        self.macro_economy.retail_quote(unit, center, good, quantity, price)
+    }
+
+    pub(crate) fn freight_bid_at(&self, unit: &str, center: &str, good: &str, quantity: i64) -> std::io::Result<crate::formal_macro::FreightBid> {
+        let price = self.local_market_quote(unit, center, good)?.unit_centimes;
+        self.macro_economy.freight_bid(unit, center, good, quantity, price)
     }
 
     pub fn administration(&self) -> &Arc<AdminStateTable> {
@@ -108,7 +130,7 @@ impl InitialWorld {
                 (
                     id,
                     Arc::new(MarketStatus {
-                        unrest_bp: self.macro_economy.local[market_id].unrest_bp(),
+                        unrest_bp: self.macro_economy.local[market_id].unrest_bp().saturating_add(self.war_unrest_bp(id)).min(10_000),
                         quote_expired: quote.as_ref().is_some_and(|q| !q.valid_at(self.clock().snapshot().total_minutes)),
                         market_id: market_id.clone(),
                         commodity,
@@ -148,14 +170,14 @@ impl InitialWorld {
                 unit_centimes: row.price_centimes,
                 amount_centimes,
             });
-        let bid = economy
-            .freight_bid(unit, good, 1000)
-            .ok()
-            .filter(|&(_, amount)| economy.bid_budget(unit, good, &self.ledger) >= amount)
-            .map(|(unit_centimes, amount_centimes)| MarketQuote {
+        // The national observation is a statistical benchmark, not an executable
+        // offer at any particular delivery point.
+        let bid = (economy.purchasable(good) && row.price_centimes > 0
+            && economy.bid_budget(unit, good, &self.ledger) >= row.price_centimes)
+            .then_some(MarketQuote {
                 quantity_milli: 1000,
-                unit_centimes,
-                amount_centimes,
+                unit_centimes: row.price_centimes,
+                amount_centimes: row.price_centimes,
             });
         let last_settlement_hour = economy.last_settlement_hour();
         Some(Arc::new(MarketObservation {

@@ -536,6 +536,8 @@ impl InitialWorld {
     }
 
     pub fn organization_can_manage(&self, id: &str, person: &str) -> bool {
+        if self.finance.private_credit.sites().any(|s| s.organization == id
+            && s.status != super::finance::private_credit::EnterpriseStatus::Operating) { return false; }
         self.organization(id).and_then(|org| self.organization_role(org, person))
             .is_some_and(|role| matches!(role, OrganizationRole::Owner | OrganizationRole::Manager))
     }
@@ -905,7 +907,7 @@ mod tests {
         WorkOpening::load(|unit, place| (unit == "country_fra").then(|| place.to_owned())).unwrap().open_accounts(&mut old.ledger).unwrap();
         old.ledger.ensure_transport_account().unwrap();
         old.advance_migrated_domains(60, &BTreeMap::new()).unwrap();
-        let price = old.macro_economy().markets()["german_empire"].commodities["bread"].price_centimes;
+        let price = old.quote_stock("bread", 1).unwrap().unit_centimes;
         old.buy_local_stock("market:legacy_aggregate:german_empire", "bread", 1, price, "old-purchase").unwrap();
         assert!(old.ledger.default_account("firm:opening_berlin_merchant").is_none());
         let mut old_snapshot = old.snapshot();

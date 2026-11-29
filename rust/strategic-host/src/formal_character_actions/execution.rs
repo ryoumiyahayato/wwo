@@ -260,7 +260,7 @@ impl InitialWorld {
             self.character_actions.publications.get_mut(&id).unwrap().closed = true;
             return Ok(());
         }
-        let before = self.district_ideology_bps(p.district)?;
+        let before = self.district_civic_ideology_bps(p.district)?;
         let mut issue = PublicationIssue { minute: now, paper_milli: 0, paid: 0, exposure: 0, shift_bps: 0,
             reason: String::new(), before, after: before };
         let result = self.print_character_issue(&p, &mut issue);
@@ -270,7 +270,7 @@ impl InitialWorld {
         publication.issues.push(issue);
         Ok(())
     }
-    fn print_character_issue(&mut self, p: &Publication, issue: &mut PublicationIssue) -> io::Result<()> {
+    pub(super) fn print_character_issue(&mut self, p: &Publication, issue: &mut PublicationIssue) -> io::Result<()> {
         if self.current_place(&p.editor) != Some(p.place.as_str()) || !self.character_is_member(&p.organization, &p.editor) {
             return Err(invalid("editor is absent or lacks organization access"));
         }
@@ -282,10 +282,11 @@ impl InitialWorld {
         let unit = self.market_unit_at(&p.place).ok_or_else(|| invalid("press has no local market"))?.to_owned();
         let center = self.stock_center(&unit, &p.place);
         let market = self.macro_economy.markets()[&unit].id.clone();
-        let price = self.macro_economy.markets()[&unit].commodities.get("paper").ok_or_else(|| invalid("paper is not listed"))?.price_centimes;
+        let quote = self.retail_quote_at(&unit, &center, "paper", p.paper_milli)?;
+        let price = quote.unit_centimes;
         let reference = format!("character-press:{}:{}", p.action_id, issue.minute);
         let ledger = &mut self.ledger;
-        let (paid, ()) = self.macro_economy.sell_existing_stock(&unit, &market, &center, "paper", p.paper_milli, price,
+        let (paid, ()) = self.macro_economy.sell_existing_stock(&unit, &market, quote, price,
             |amount| ledger.buy_from_market(&p.editor, &market, &reference, amount, issue.minute))?;
         // No fallible mutations after the atomic purchase.
         let after = shift_ideology(issue.before, p.ideology, publication_shift(p.paper_milli)).expect("validated distribution");
@@ -328,7 +329,8 @@ impl InitialWorld {
         let distributable: i128 = self.ledger.personal_receipts(firm).filter(|r|
             matches!(r.kind, "goods" | "purchase" | "wage" | "freight" | "freight_sale" | "service_fee" | "lease_rent" | "dividend"
                 | "market_levy" | "import_duty" | "bond_interest" | "fx_fee" | "transport_fare" | "transport_refund"
-                | "person_travel" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight" | "research" | "war_reparations"))
+                | "person_travel" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight" | "research" | "war_reparations"
+                | "private_loan_interest"))
             .map(|r| if r.incoming { i128::from(r.amount) } else { -i128::from(r.amount) }).sum();
         if amount <= 0 || i128::from(amount) > distributable || self.ledger.default_account(firm).unwrap().available < amount {
             return Err(invalid("dividend exceeds realized retained profit or available cash"));

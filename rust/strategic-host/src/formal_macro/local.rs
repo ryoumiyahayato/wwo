@@ -15,12 +15,13 @@ pub(crate) struct LocalInputs {
     pub resources: resources::ResourceDay,
     pub people: f64,
     pub classes: [f64; 5],
+    pub reserved_household_cash: [f64; 5],
     pub hours: f64,
     pub basket: BTreeMap<&'static str, f64>,
     pub technology: Productivity,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LocalMarket {
     pub unit: String,
@@ -54,6 +55,14 @@ pub(crate) struct ClassAccount {
     /// Last quoted survival basket, centimes. Older native saves omit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basic_cost_centimes: Option<u64>,
+}
+
+impl LocalMarket {
+    pub(crate) fn initialize_household_accounts(&mut self, shares: [f64; 5]) {
+        self.class_accounts.get_or_insert_with(|| {
+            shares.map(|share| ClassAccount { cash: share * self.household_cash, ..ClassAccount::default() })
+        });
+    }
 }
 
 pub(super) struct Process {
@@ -225,7 +234,14 @@ impl MacroEconomy {
         }
     }
 
-    pub(crate) fn restore_local(&mut self, local: BTreeMap<String, LocalMarket>) -> io::Result<()> {
+    pub(crate) fn restore_local(&mut self, mut local: BTreeMap<String, LocalMarket>, migration: CatalogMigration) -> io::Result<()> {
+        // Seed only catchments belonging to the explicit catalogue additions.
+        // Existing stocks and working capital must come entirely from the slot.
+        for (id, node) in self.local.iter().filter(|(_, node)| migration.added_units().contains(&node.unit.as_str())) {
+            if local.insert(id.clone(), node.clone()).is_some() {
+                return Err(invalid("legacy slot already contains an added market catchment"));
+            }
+        }
         if self.local.keys().ne(local.keys()) {
             return Err(invalid("saved market catchments differ"));
         }
@@ -581,6 +597,7 @@ impl LocalMarket {
             rows,
             &household,
             pop.classes,
+            pop.reserved_household_cash,
             wages,
             proprietor_income,
         );
@@ -784,15 +801,12 @@ impl LocalMarket {
         rows: &mut [CommodityState],
         needs: &[f64],
         shares: [f64; 5],
+        reserved: [f64; 5],
         wages: f64,
         proprietor_income: f64,
     ) -> (Vec<f64>, Vec<f64>, f64) {
-        let accounts = self.class_accounts.get_or_insert_with(|| {
-            shares.map(|s| ClassAccount {
-                cash: s * self.household_cash,
-                ..ClassAccount::default()
-            })
-        });
+        self.initialize_household_accounts(shares);
+        let accounts = self.class_accounts.as_mut().unwrap();
         let wages_by_class = [1., 0.85, 1.8, 1.5, 1.];
         let sales_by_class = [0.18, 1.8, 0.55, 7., 1.];
         let claims = std::array::from_fn::<_, 5, _>(|c| {
@@ -811,7 +825,7 @@ impl LocalMarket {
         let class_needs = std::array::from_fn::<_, 5, _>(|c| {
             let mut basket: Vec<_> = needs.iter().map(|q| q * shares[c]).collect();
             let shelf: Vec<_> = rows.iter().map(|r| r.inventory * shares[c]).collect();
-            affordable_staples(goods, rows, &mut basket, &shelf, accounts[c].cash);
+            affordable_staples(goods, rows, &mut basket, &shelf, (accounts[c].cash - reserved[c]).max(0.));
             basket
         });
         // The old native market stores doubles. Quantize once at this boundary;
@@ -830,8 +844,9 @@ impl LocalMarket {
             .filter(|(g,_)| g.tier == Tier::Survival)
             .fold(0u64, |sum,(g,&q)| sum.saturating_add(demand::expense(q,g.price))));
         let mut stock: Vec<_> = rows.iter().map(|r| quantize(r.inventory * 1000.)).collect();
-        let mut fixed_accounts = accounts.map(|a| Account {
-            cash: quantize(a.cash), income: quantize(a.income), spending: 0,
+        let mut fixed_accounts = std::array::from_fn(|c| Account {
+            cash: quantize((accounts[c].cash - reserved[c]).max(0.)),
+            income: quantize(accounts[c].income), spending: 0,
         });
         let purchases = demand::settle(&fixed_goods, &baskets, &mut stock, &mut fixed_accounts);
         for (i, row) in rows.iter_mut().enumerate() {
@@ -851,4 +866,31 @@ impl LocalMarket {
 
 fn essential(id: &str) -> bool {
     staple(id) || matches!(id, "salt" | "coal" | "timber" | "clothing")
+}
+
+#[cfg(test)]
+mod migration_cash_tests {
+    use super::*;
+
+    #[test]
+    fn household_purchases_cannot_spend_departed_families_savings() {
+        let mut market = LocalMarket {
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(),
+            producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
+            residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
+            famine_deaths: 0, demographic_remainders: BTreeMap::new(),
+        };
+        let coal = Commodity {
+            commodity_id: "coal".into(), name_zh: "煤".into(), category: "fuel".into(), unit_name_zh: "吨".into(),
+            unit_mass_kg: 1000, base_price_centimes: 100, base_daily_units_per_million: 1., income_elasticity_bp: 0,
+            international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
+        };
+        let mut stock = [CommodityState { inventory: 1., price_centimes: 100, ..CommodityState::default() }];
+        let (_, bought, spent) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], 0., 0.);
+        assert_eq!(bought, [0.6]);
+        assert_eq!(spent, 60.);
+        assert_eq!(market.household_cash, 40.);
+        assert_eq!(market.class_accounts.unwrap()[0].cash, 40.);
+        assert_eq!(stock[0].inventory, 0.4);
+    }
 }

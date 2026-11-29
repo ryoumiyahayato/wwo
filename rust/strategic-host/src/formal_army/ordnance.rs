@@ -1,0 +1,163 @@
+//! Only registered commodity IDs; quantities are milli catalogue units and cash
+//! is transferred from the existing treasury to the existing market ledger.
+use super::*;
+use crate::formal_ledger::MAX_AMOUNT;
+
+pub const MILITARY_GOODS: [&str; 8] = ["small_arms", "ammunition", "coal", "coke", "pig_iron", "steel", "crude_petroleum", "machinery"];
+const EQUIPMENT: [&str; 3] = ["small_arms", "steel", "machinery"];
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ArmyOrdnance {
+    pub equipment_milli: BTreeMap<String, i64>,
+    pub equipment_bp: u16,
+    pub ammunition_bp: u16,
+    pub maintenance_bp: u16,
+    pub rail_supported: bool,
+    pub last_day: Option<i64>,
+    pub last_demand_milli: BTreeMap<String, i64>,
+    pub last_bought_milli: BTreeMap<String, i64>,
+    pub last_spending: i64,
+    pub mobilized: bool,
+    pub peacetime: bool,
+    pub demobilized: u64,
+    march_credit: u64,
+}
+impl Default for ArmyOrdnance {
+    fn default() -> Self {
+        Self { equipment_milli: BTreeMap::new(), equipment_bp: 0, ammunition_bp: 0, maintenance_bp: 0,
+            rail_supported: false, last_day: None, last_demand_milli: BTreeMap::new(), last_bought_milli: BTreeMap::new(),
+            last_spending: 0, mobilized: false, peacetime: false, demobilized: 0, march_credit: 0 }
+    }
+}
+impl ArmyOrdnance {
+    pub(super) fn valid(&self, day: i64) -> bool {
+        [self.equipment_bp, self.ammunition_bp, self.maintenance_bp].into_iter().all(|v| v <= 10_000)
+            && self.last_day.is_none_or(|d| (0..=day).contains(&d)) && (0..=MAX_AMOUNT).contains(&self.last_spending)
+            && self.march_credit < 10_000
+            && self.equipment_milli.iter().all(|(g,n)| EQUIPMENT.contains(&g.as_str()) && (0..=MAX_AMOUNT).contains(n))
+            && [&self.last_demand_milli, &self.last_bought_milli].into_iter().all(|m|
+                m.iter().all(|(g,n)| MILITARY_GOODS.contains(&g.as_str()) && (0..=MAX_AMOUNT).contains(n)))
+    }
+    pub(super) fn march_steps(&mut self, rate: u64) -> u64 {
+        self.march_credit += rate;
+        let steps = self.march_credit / 10_000;
+        self.march_credit %= 10_000;
+        steps
+    }
+}
+fn quantity(n: u128) -> i64 { n.min(MAX_AMOUNT as u128) as i64 }
+impl StrategicArmy {
+    pub fn equipment_targets(&self) -> BTreeMap<String, i64> {
+        let c = self.effective_composition();
+        [("small_arms", u128::from(c.infantry) + u128::from(c.cavalry)),
+         ("steel", u128::from(c.artillery) * 30 + u128::from(c.armor) * 200),
+         ("machinery", u128::from(c.artillery) * 2 + u128::from(c.armor) * 10)]
+            .into_iter().filter(|(_,n)| *n > 0).map(|(g,n)| (g.into(),quantity(n))).collect()
+    }
+    pub(super) fn equipment_coverage(&self) -> u16 {
+        self.equipment_targets().iter().map(|(g,n)|
+            (i128::from(self.ordnance.equipment_milli.get(g).copied().unwrap_or(0)) * 10_000 / i128::from(*n)).min(10_000) as u16)
+            .min().unwrap_or(10_000)
+    }
+    /// Balance assumptions, expressed in milli catalogue units per personnel.
+    /// Ammunition's catalogue unit is one million rounds; fuels/metals are tonnes.
+    pub fn daily_military_demand(&self, war: bool) -> BTreeMap<String, i64> {
+        if self.strength == 0 { return BTreeMap::new(); }
+        let c = self.effective_composition();
+        let (i,k,a,t) = (u128::from(c.infantry),u128::from(c.cavalry),u128::from(c.artillery),u128::from(c.armor));
+        let intensity = if war { 10 } else { 1 };
+        [("ammunition", (i * 5 + k * 3 + a * 150 + t * 100) * intensity / 1000),
+         ("coal", (a * 2 + t * 8) * intensity / 10),
+         ("coke", (a + t * 4) * intensity / 20),
+         ("pig_iron", (a + t * 5) * intensity / 20),
+         ("steel", (a + t * 10) * intensity / 20),
+         ("crude_petroleum", t * intensity)]
+            .into_iter().filter(|(g,n)| *n > 0 || *g == "ammunition")
+            .map(|(g,n)| (g.into(), quantity(n.max(1)))).collect()
+    }
+}
+impl InitialWorld {
+    pub(super) fn procure_army_day(&mut self, id: &str, sites: &board::Sites) -> io::Result<()> {
+        let day = self.clock.current_day();
+        if self.armies.units[id].ordnance.last_day == Some(day) { return Ok(()); }
+        let owner = self.armies.units[id].organization.clone();
+        let war = self.active_opponent(&owner).is_some() && !self.armies.units[id].ordnance.peacetime;
+        let mut demand = self.armies.units[id].daily_military_demand(war);
+        let consumables = demand.clone();
+        let targets = self.armies.units[id].equipment_targets();
+        let sources = if self.armies.units[id].strength == 0 { Vec::new() } else { sites.procurement_sources(self, &self.armies.units[id]) };
+        let rail = sources.iter().any(|(_,_,r)| *r);
+        // Sealed government stores are reused, never credited as a market sale.
+        for (good, required) in &targets {
+            let current = self.armies.units[id].ordnance.equipment_milli.get(good).copied().unwrap_or(0);
+            let stores = self.armies.depots.entry(owner.clone()).or_default().entry(good.clone()).or_default();
+            let take = if sources.is_empty() { 0 } else { (*required - current).max(0).min(*stores) };
+            *stores -= take;
+            *self.armies.units.get_mut(id).unwrap().ordnance.equipment_milli.entry(good.clone()).or_default() += take;
+            let missing = (*required - current - take).max(0);
+            let n = demand.entry(good.clone()).or_default();
+            *n = n.saturating_add(missing).min(MAX_AMOUNT);
+        }
+        let payer = self.ledger.treasury_account(&owner)?;
+        let opening_cash = self.ledger.default_account(&owner).unwrap().available;
+        let mut bought = BTreeMap::<String,i64>::new();
+        let mut spending = 0i64;
+        for (source, center, _) in sources {
+            let market = self.macro_economy.markets()[&source].id.clone();
+            for (good, requested) in &demand {
+                let left = *requested - bought.get(good).copied().unwrap_or(0);
+                if left <= 0 { continue; }
+                let Some(stock) = self.macro_economy.local_good(&center, good) else { continue };
+                let available = (stock.inventory * 1000.).floor().clamp(0., MAX_AMOUNT as f64) as i64;
+                let Ok(price) = self.local_market_quote(&source, &center, good).map(|q| q.unit_centimes) else { continue };
+                if price <= 0 { continue; }
+                let cash = self.ledger.default_account(&owner).unwrap().available;
+                let affordable = quantity(i128::from(cash).max(0) as u128 * 1000 / price as u128);
+                // RetailQuote's integer multiplication is bounded before rounding.
+                let n = left.min(available).min(affordable).min((MAX_AMOUNT - 999) / price);
+                if n <= 0 { continue; }
+                let quote = self.retail_quote_at(&source, &center, good, n)?;
+                let reference = format!("ordnance:{id}:{day}:{center}:{good}");
+                self.ledger.ensure_market_seller(&market)?;
+                let to = format!("account:market_receipts:{market}");
+                let ledger = &mut self.ledger;
+                let minute = self.clock.snapshot().total_minutes;
+                let (paid, ()) = self.macro_economy.sell_existing_stock(&source, &market, quote, price, |amount|
+                    ledger.transfer(&reference, &payer, &to, amount, minute, "purchase", id))?;
+                spending += paid;
+                *bought.entry(good.clone()).or_default() += n;
+            }
+        }
+        let army = self.armies.units.get_mut(id).unwrap();
+        let mut ammo = 10_000u16;
+        let mut maintenance = 10_000u16;
+        for (good, n) in &consumables {
+            let got = bought.get(good).copied().unwrap_or(0).min(*n);
+            let ratio = (i128::from(got) * 10_000 / i128::from(*n)) as u16;
+            if good == "ammunition" { ammo = ratio; } else { maintenance = maintenance.min(ratio); }
+        }
+        for good in EQUIPMENT {
+            let received = bought.get(good).copied().unwrap_or(0)
+                .saturating_sub(consumables.get(good).copied().unwrap_or(0)).max(0);
+            *army.ordnance.equipment_milli.entry(good.into()).or_default() += received;
+        }
+        army.ordnance.equipment_bp = army.equipment_coverage();
+        army.ordnance.ammunition_bp = ammo;
+        army.ordnance.maintenance_bp = maintenance;
+        army.ordnance.last_day = Some(day);
+        army.ordnance.rail_supported = rail;
+        army.ordnance.last_demand_milli = demand;
+        army.ordnance.last_bought_milli = bought;
+        army.ordnance.last_spending = spending;
+        army.ordnance.mobilized = war;
+        if army.strength > 0 {
+            let shortage = 10_000 - ammo.min(maintenance).min(army.ordnance.equipment_bp);
+            army.morale = army.morale.min(30 + (u32::from(10_000 - shortage) * 7 / 1000) as u8);
+        }
+        let country = self.armies.war.countries.entry(owner).or_default();
+        country.daily_spending = country.daily_spending.saturating_add(spending).min(MAX_AMOUNT);
+        country.fiscal_pressure |= spending > 0 && i128::from(spending) * 10 >= i128::from(opening_cash);
+        Ok(())
+    }
+}

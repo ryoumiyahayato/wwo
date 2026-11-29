@@ -164,7 +164,7 @@ fn character_actions_180_day_lifecycle_exports_real_metrics() {
     let npc = "person:formal_generated_british_isles_1900_0001".to_owned();
     let mut rows = Vec::new();
     let market = world.macro_economy.markets()["country_fra"].id.clone();
-    let price = world.macro_economy.markets()["country_fra"].commodities["potatoes"].price_centimes;
+    let price = world.quote_stock("potatoes", 180).unwrap().unit_centimes;
     world.buy_local_stock(&market, "potatoes", 180, price, "wave4-food-reserve").unwrap();
     for day in 0..=180 {
         if day % 30 == 0 { eprintln!("wave4 day {day}: cash {}, leader {:?}", world.balance().unwrap().cash, world.civic_leader(org)); }
@@ -217,6 +217,46 @@ fn character_actions_180_day_lifecycle_exports_real_metrics() {
             "publications":world.publications().collect::<Vec<_>>(),"trait_matrix":matrix});
         std::fs::write(path.join("wave4_a_metrics.json"), serde_json::to_vec_pretty(&payload).unwrap()).unwrap();
     }
+}
+
+#[test]
+fn character_publication_pays_the_local_paper_price_and_consumes_stock_once() {
+    let mut world = WorldBootstrap::load().unwrap().create("british_isles_1900").unwrap();
+    advance(&mut world, MINUTES_PER_DAY);
+    let actor = world.player.clone();
+    let organization = "organization:civic_uk_tuc";
+    world.join_local_association(organization).unwrap();
+    let district = world.civic_organization(organization).unwrap().district_id.unwrap();
+    let place = world.current_place(&actor).unwrap().to_owned();
+    let unit = world.market_unit_at(&place).unwrap().to_owned();
+    let center = world.stock_center(&unit, &place);
+    // A fixed paper shelf and settled price isolate the print invoice from daily shortages.
+    world.macro_economy.set_test_local_inventory(&center, "paper", 1.0);
+    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("paper").unwrap().price_centimes = 2500;
+    let market = world.macro_economy.markets()[&unit].id.clone();
+    let national = world.macro_economy.markets()[&unit].commodities["paper"];
+    assert_ne!(national.price_centimes, 2500);
+    assert_eq!(world.macro_economy.local[&center].goods["paper"].inventory, 1.0);
+    let cash = world.balance().unwrap().cash;
+    let market_cash = world.ledger.default_account(&market).unwrap().cash;
+    let receipts = world.macro_economy.local[&center].receipts_due;
+    let minute = world.clock.snapshot().total_minutes;
+    let before = world.district_ideology_bps(district).unwrap();
+    let publication = Publication { action_id: 1, editor: actor, organization: organization.into(), place,
+        district, ideology: Ideology::Socialist, underground: false, paper_milli: 4,
+        founded_minute: minute, next_issue_minute: minute + ISSUE_INTERVAL, closed: false, issues: Vec::new() };
+    let mut issue = PublicationIssue { minute, paper_milli: 0, paid: 0, exposure: 0, shift_bps: 0,
+        reason: String::new(), before, after: before };
+    world.print_character_issue(&publication, &mut issue).unwrap();
+    assert_eq!((issue.paper_milli, issue.paid), (4, 10));
+    assert_eq!(world.balance().unwrap().cash, cash - 10);
+    assert_eq!(world.ledger.default_account(&market).unwrap().cash, market_cash + 10);
+    assert_eq!(world.macro_economy.local[&center].receipts_due, receipts + 10);
+    assert!((world.macro_economy.local[&center].goods["paper"].inventory - 0.996).abs() < 1e-9);
+    assert!((world.macro_economy.markets()[&unit].commodities["paper"].inventory - (national.inventory - 0.004)).abs() < 1e-9);
+    assert_eq!(world.macro_economy.markets()[&unit].commodities["paper"].price_centimes, national.price_centimes);
+    assert!(issue.shift_bps > 0);
+    assert_eq!(world.district_ideology_bps(district).unwrap(), issue.after);
 }
 
 #[test]

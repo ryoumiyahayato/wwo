@@ -1,0 +1,39 @@
+{
+  "next_id": 2,
+  "closed": [],
+  "restrictions": {
+    "transfer:water:empire_of_japan:yokohama": {"open": true, "capacity_units": 37}
+  },
+  "reservations": {
+    "1": {
+      "freight": true,
+      "traffic": "PlayerFreight",
+      "leg": 0,
+      "status": "Moving",
+      "stop_at_next": false,
+      "plan": {
+        "route": {
+          "from": "hub:empire_of_japan:yokohama",
+          "to": "water:empire_of_japan:yokohama",
+          "legs": [{
+            "segment_id": "transfer:water:empire_of_japan:yokohama",
+            "from": "hub:empire_of_japan:yokohama",
+            "to": "water:empire_of_japan:yokohama",
+            "mode": "PortTransfer",
+            "profile": {"travel_minutes": 90, "cost_units": 4, "capacity_units": 37, "risk_points": 1},
+            "prototype_only": false
+          }],
+          "travel_minutes": 90,
+          "cost_units": 4,
+          "capacity_units": 37,
+          "risk_points": 1
+        },
+        "load": 1,
+        "departure": 0,
+        "windows": [{"starts": 0, "ends": 90}],
+        "congestion_tariff": true,
+        "service_limits": true
+      }
+    }
+  }
+}
