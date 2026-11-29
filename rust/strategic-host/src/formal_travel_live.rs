@@ -706,10 +706,7 @@ mod tests {
     fn transport_stop_refund_and_commute_use_work_and_native_save() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("country_fra").unwrap();
-        world.apply_for_work("job:opening_paris_workshop").unwrap_or_else(|error| panic!(
-            "{error}; contract={:?}; workshop_vacancies={:?}",
-            world.work.contract(&world.work_opening, &player).map(|job| job.id.as_str()),
-            world.jobs().find(|(job, _)| job.id == "job:opening_paris_workshop").map(|(_, free)| free)));
+        world.apply_for_work("job:opening_paris_workshop").unwrap();
         let initial_cash = world.balance().unwrap().cash;
         let plan = world.quote_player_travel("place:le_havre", RAIL).unwrap();
         let first = plan.route().legs[0].profile;
@@ -764,7 +761,10 @@ mod tests {
         assert_eq!(world.market_unit_for_person(&player), Some("country_fra"));
         assert_eq!(world.population.unit_for_person(&player), Some("uk_ancient_kent_middlesex_surrey"));
         world.consult_local_work(&player).unwrap();
-        world.apply_for_work("job:opening_paris_workshop").unwrap();
+        world.apply_for_work("job:opening_paris_workshop").unwrap_or_else(|error| panic!(
+            "{error}; contract={:?}; workshop_vacancies={:?}",
+            world.work.contract(&world.work_opening, &world.player).map(|job| job.id.as_str()),
+            world.jobs().find(|(job, _)| job.id == "job:opening_paris_workshop").map(|(_, free)| free)));
 
         let plan = world.quote_player_travel(ROUEN, RAIL).unwrap();
         let arrival = plan.arrival_minute();
