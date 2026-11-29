@@ -513,7 +513,8 @@ impl InitialWorld {
         let index = members.territory.apply(
             &self.organization_directory, &self.administrative_opening.initial, &mut self.administrative_state, order, minute,
         )?;
-        Ok(&members.territory.events[index])
+        self.refresh_transport_technology();
+        Ok(&self.organization_members.territory.events[index])
     }
 
     /// Admit an outcome through the same predicates using the projected political state.
@@ -546,6 +547,7 @@ impl InitialWorld {
                     &mut self.administrative_state, order, minute,
                 );
             }
+            self.refresh_transport_technology();
         }
     }
 
