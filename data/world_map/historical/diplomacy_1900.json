@@ -1,0 +1,114 @@
+{
+  "date": "1900-01-01",
+  "score_basis": "关系分值是开局模拟设定，范围为 -100 到 100。未列关系从 0 起算。条约类别和方向依据各行史料；同盟表示签约关系，具体参战义务取决于原约。",
+  "relations": [
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_empire_of_japan"
+      ],
+      "tie": "rivalry",
+      "score": -45,
+      "source": "1895年三国干涉还辽，1898年俄国租借旅顺、大连。日本亚洲历史资料中心。https://www.jacar.go.jp/english/exhibition/jacarbl-fsjwar-e/about/p004.html"
+    },
+    {
+      "parties": [
+        "organization:gov_german_empire",
+        "organization:gov_austria_hungary"
+      ],
+      "tie": "alliance",
+      "score": 80,
+      "source": "1891年5月6日三国同盟续约。Pribram 编，The Secret Treaties of Austria-Hungary, vol. I, pp. 150–165. https://mek.oszk.hu/07100/07162/pdf/secret01pribuoft.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_german_empire",
+        "organization:gov_kingdom_of_italy"
+      ],
+      "tie": "alliance",
+      "score": 65,
+      "source": "1891年5月6日三国同盟续约。Pribram 编，The Secret Treaties of Austria-Hungary, vol. I, pp. 150–165. https://mek.oszk.hu/07100/07162/pdf/secret01pribuoft.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_austria_hungary",
+        "organization:gov_kingdom_of_italy"
+      ],
+      "tie": "alliance",
+      "score": 50,
+      "source": "1891年5月6日三国同盟续约。Pribram 编，The Secret Treaties of Austria-Hungary, vol. I, pp. 150–165. https://mek.oszk.hu/07100/07162/pdf/secret01pribuoft.pdf"
+    },
+    {
+      "parties": [
+        "organization:gov_country_fra",
+        "organization:gov_russian_empire"
+      ],
+      "tie": "alliance",
+      "score": 75,
+      "source": "1892年法俄军事协定。https://avalon.law.yale.edu/19th_century/frrumil.asp"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_kingdom_of_portugal"
+      ],
+      "tie": "alliance",
+      "score": 70,
+      "source": "1899年10月14日英葡声明重申既有同盟。英国议会记录。https://hansard.parliament.uk/Commons/1938-04-13/debates/0bcb9a3d-f7a9-4edb-9c34-8b6054923e3a/GreatBritainAndPortugal"
+    },
+    {
+      "parties": [
+        "organization:gov_russian_empire",
+        "organization:gov_qing_empire"
+      ],
+      "tie": "alliance",
+      "score": 35,
+      "source": "1896年中俄密约，针对日本进攻的防御同盟。日本亚洲历史资料中心。https://www.jacar.go.jp/english/exhibition/nichiro/18960603.htm"
+    },
+    {
+      "parties": [
+        "organization:gov_south_african_republic",
+        "organization:gov_orange_free_state"
+      ],
+      "tie": "alliance",
+      "score": 85,
+      "source": "1899年两布尔共和国议会关于联盟义务和对英战争的决议。https://www.gutenberg.org/ebooks/17136"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_south_african_republic"
+      ],
+      "tie": "war",
+      "score": -100,
+      "source": "美国国务院史料，Orange Free State，记载1899年两共和国对英作战。https://history.state.gov/countries/orange-free-state"
+    },
+    {
+      "parties": [
+        "organization:gov_british_isles_1900",
+        "organization:gov_orange_free_state"
+      ],
+      "tie": "war",
+      "score": -100,
+      "source": "美国国务院史料，Orange Free State，记载1899年两共和国对英作战。https://history.state.gov/countries/orange-free-state"
+    },
+    {
+      "parties": [
+        "organization:gov_ottoman_empire",
+        "organization:gov_principality_of_bulgaria"
+      ],
+      "tie": "suzerainty",
+      "score": 0,
+      "source": "1878年柏林条约第一条，保加利亚自治并向奥斯曼宗主纳贡。https://history.state.gov/historicaldocuments/frus1879/d502"
+    },
+    {
+      "parties": [
+        "organization:gov_united_states_1900",
+        "organization:gov_empire_of_japan"
+      ],
+      "tie": "trade_agreement",
+      "score": 30,
+      "source": "1894年日美通商航海条约，1899年7月17日生效。https://history.state.gov/historicaldocuments/frus1899/message-of-the-president"
+    }
+  ]
+}

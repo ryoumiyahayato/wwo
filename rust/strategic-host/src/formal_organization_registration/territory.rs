@@ -83,10 +83,14 @@ pub(in crate::formal_bootstrap) struct OpeningGovernments {
 impl OpeningGovernments {
     pub(super) fn load(world: &WorldSources) -> Self {
         let mut governments = Self::default();
-        for polity in world.polities().values().filter(|row| row.relationship == "independent_state") {
+        for polity in world.polities().values().filter(|row|
+            matches!(row.relationship.as_str(), "independent_state" | "belligerent_state")) {
             let id = format!("organization:gov_{}", polity.id);
             let polity_id = polity.runtime_id();
-            governments.by_polity.insert(polity_id.clone(), id.clone());
+            // Diplomatic recognition of belligerents does not establish territorial control.
+            if polity.relationship == "independent_state" {
+                governments.by_polity.insert(polity_id.clone(), id.clone());
+            }
             governments.rows.insert(id.clone(), PoliticalOrganization {
                 identity: PoliticalOrganizationSeed {
                     id,
@@ -388,6 +392,54 @@ mod tests {
         let mut corrupt = slot;
         corrupt["admin_state"].as_array_mut().unwrap().iter_mut().find(|row| row["admin_id"] == 1259).unwrap()
             ["state"]["controlling_government_org_id"] = json!(USA);
+        assert!(bootstrap.restore_native(serde_json::from_value(corrupt).unwrap()).is_err());
+    }
+
+    #[test]
+    fn organization_diplomacy_peace_cession_commits_to_admin_state_and_round_trips_native_slot() {
+        use crate::formal_bootstrap::organization_diplomacy::{Conflict, DiplomaticAction::*, DiplomaticOrder, TreatyKind};
+        use crate::formal_save::{read_native_slot, write_native_slot};
+        let bootstrap = bootstrap();
+        let mut world = bootstrap.create("empire_of_japan").unwrap();
+        let tokyo = AdminId::from_pixel(4957).unwrap();
+        let washington = AdminId::from_pixel(8964).unwrap();
+        let order = |id: &str, decision| DiplomaticOrder {
+            id: id.into(), issuer: JAPAN.into(), counterparty: USA.into(), decision,
+        };
+        world.apply_diplomatic_order(order("war", DeclareWar)).unwrap();
+        world.apply_diplomatic_order(order("blockade", Conclude { treaty: TreatyKind::Blockade, until_day: None })).unwrap();
+        assert!(world.regional_trade_restrictions(tokyo, washington).unwrap().blockade);
+        assert!(!world.regional_trade_restrictions(washington, tokyo).unwrap().blockade);
+        world.apply_diplomatic_order(order("armistice", Armistice { until_day: None })).unwrap();
+
+        let before = Arc::clone(world.administration());
+        let events = world.diplomatic_events().len();
+        assert!(world.apply_diplomatic_order(order("peace", MakePeace { cede: [tokyo, washington].into() })).is_err());
+        assert!(Arc::ptr_eq(&before, world.administration()));
+        assert_eq!(world.diplomatic_events().len(), events);
+        assert_eq!(world.bilateral_relation(JAPAN, USA).unwrap().conflict, Conflict::Armistice { until_day: None });
+
+        let peace = order("peace", MakePeace { cede: [tokyo].into() });
+        world.apply_diplomatic_order(peace.clone()).unwrap();
+        let after = world.administration().get(tokyo).unwrap();
+        assert_eq!(after.controlling_government_org_id.as_deref(), Some(USA));
+        assert_eq!(after.legal_polity_id, before.get(tokyo).unwrap().legal_polity_id);
+        assert_eq!(after.occupation, Occupation::Unoccupied);
+        assert!(!world.regional_trade_restrictions(tokyo, washington).unwrap().blockade);
+        assert!(!world.trade_restrictions(JAPAN, USA).unwrap().blockade);
+
+        let path = std::env::temp_dir().join(format!("wwo-diplomatic-cession-{}.json", std::process::id()));
+        write_native_slot(&path, &world).unwrap();
+        let saved = read_native_slot(&path, &bootstrap);
+        std::fs::remove_file(&path).unwrap();
+        let mut restored = saved.unwrap();
+        restored.apply_diplomatic_order(peace).unwrap();
+        assert_eq!(restored.territorial_events().len(), 1);
+        assert_eq!(restored.diplomatic_events().len(), events + 1);
+        assert_eq!(restored.bilateral_relation(JAPAN, USA).unwrap().conflict, Conflict::Peace);
+        assert_eq!(restored.administration().get(tokyo).unwrap().controlling_government_org_id.as_deref(), Some(USA));
+        let mut corrupt = restored.snapshot();
+        corrupt["diplomacy"][events]["order"]["decision"]["cede"] = json!([8964]);
         assert!(bootstrap.restore_native(serde_json::from_value(corrupt).unwrap()).is_err());
     }
 
