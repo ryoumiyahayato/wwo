@@ -1,0 +1,287 @@
+use super::super::{
+    organization_diplomacy::{BilateralRelation, DiplomaticAction, DiplomaticOrder, TreatyKind},
+    organization_registration::{PoliticalOrganization, PoliticalOrganizationKind},
+    tech::Modifier,
+};
+use super::*;
+use crate::negotiation_balance::{ChipKind, ChipSensitivity};
+
+#[path = "borders.rs"]
+mod borders;
+pub(super) use borders::Borders;
+
+#[cfg(test)]
+#[path = "diplomacy_tests.rs"]
+mod diplomacy_ii;
+
+struct Government {
+    strength: f64,
+    fiscal_pressure: bool,
+    unsecured: bool,
+    warlord: bool,
+    exposed: bool,
+}
+
+impl Government {
+    fn sensitivity(&self, outmatched: bool) -> ChipSensitivity {
+        // Simulation preferences, expressed as percentages of nominal bargaining value.
+        let claimant = self.unsecured || self.warlord;
+        ChipSensitivity {
+            material: if self.fiscal_pressure { 175 } else { 100 },
+            power_promissory: if claimant {
+                165
+            } else if outmatched {
+                140
+            } else {
+                100
+            },
+            ideology_resonance: if self.unsecured {
+                170
+            } else if self.warlord {
+                80
+            } else if outmatched {
+                120
+            } else {
+                100
+            },
+            leverage_threat: if self.exposed || outmatched { 175 } else { 85 },
+        }
+    }
+}
+
+struct Encounter<'a> {
+    issuer: &'a str,
+    relation: &'a BilateralRelation,
+    neighbor: bool,
+    stronger: bool,
+    weaker: bool,
+    pressure: bool,
+    losses: bool,
+    recipient: ChipSensitivity,
+    day: i64,
+}
+
+impl Encounter<'_> {
+    fn proposal(&self, may_consent: bool) -> Option<(u8, DiplomaticAction)> {
+        use ChipKind::*;
+        use DiplomaticAction::*;
+        use TreatyKind::*;
+        let pair = self.relation;
+        let has = |kind| pair.treaty_index(kind, self.issuer).is_some();
+        let treaty = |priority, kind| Some((priority, Conclude { treaty: kind, until_day: None }));
+        let accepts = |terms: &[(ChipKind, f64)], threshold| {
+            may_consent && self.recipient.accepts(terms.iter().copied(), threshold)
+        };
+        let age = self.day - pair.conflict_changed_day.unwrap_or(0);
+        let score = f64::from(pair.score);
+        match pair.conflict {
+            Conflict::War => {
+                // Fatigue accumulates only in this war. Financial strain, inferior forces
+                // and losses in the current engagement each bring talks forward by one review.
+                let strain = i64::from(self.pressure) + i64::from(self.weaker) + i64::from(self.losses);
+                let weary = age >= (3 - strain).max(1) * REVIEW_DAYS;
+                let relief = (age as f64 / REVIEW_DAYS as f64 * 16.).min(64.);
+                if weary && accepts(&[(Material, relief), (LeverageThreat, if self.stronger { 18. } else { 0. })], 42.)
+                {
+                    let until_day = u32::try_from(self.day + 3 * REVIEW_DAYS).ok();
+                    return Some((9, Armistice { until_day }));
+                }
+                if self.stronger && !has(Blockade) {
+                    return treaty(6, Blockade);
+                }
+                if !has(Embargo) {
+                    return treaty(5, Embargo);
+                }
+            }
+            Conflict::Armistice { .. } => {
+                // A full review without fighting makes a negotiated peace possible.
+                if age >= REVIEW_DAYS && accepts(&[(Material, 32.), (PowerPromissory, 16.)], 44.) {
+                    return Some((10, MakePeace { cede: BTreeSet::new() }));
+                }
+            }
+            Conflict::Peace => {
+                let cooling = pair.conflict_changed_day.is_some() && age < 6 * REVIEW_DAYS;
+                let protected = has(Alliance) || has(NonAggression) || pair.suzerain.is_some();
+                if !cooling && !protected && self.neighbor && self.stronger && score <= -75. {
+                    return Some((8, DeclareWar));
+                }
+                if !cooling && !has(Alliance) && score <= -35. && !has(Embargo) {
+                    return treaty(5, Embargo);
+                }
+                if pair.treaties.iter().any(|t| matches!(t.kind, Embargo | Blockade)) {
+                    return None;
+                }
+                let trust = score.max(0.) / 2.;
+                let affinity = (IdeologyResonance, trust);
+                if !has(Alliance)
+                    && (score >= 50. || score >= 25. && has(NonAggression))
+                    && accepts(&[affinity, (PowerPromissory, 20. + if self.neighbor { 8. } else { 0. })], 55.)
+                {
+                    return treaty(7, Alliance);
+                }
+                if !has(NonAggression)
+                    && !has(Alliance)
+                    && score >= 0.
+                    && (self.neighbor || has(TradeAgreement) && score >= 20.)
+                    && accepts(
+                        &[affinity, (PowerPromissory, 16.), (LeverageThreat, if self.stronger { 12. } else { 0. })],
+                        30.,
+                    )
+                {
+                    return treaty(4, NonAggression);
+                }
+                if !has(TradeAgreement)
+                    && (self.neighbor && score >= 0. || score >= 20.)
+                    && accepts(&[affinity, (Material, if self.neighbor { 20. } else { 15. })], 26.)
+                {
+                    return treaty(3, TradeAgreement);
+                }
+            }
+        }
+        None
+    }
+}
+
+impl InitialWorld {
+    fn mobilization_bases(&self) -> BTreeMap<String, f64> {
+        let mut bases = BTreeMap::new();
+        for (unit, population) in self.population.totals() {
+            let shares = self.customs_shares(unit, None);
+            let total: i64 = shares.values().sum();
+            for (owner, count) in shares {
+                if let Some(owner) = owner {
+                    *bases.entry(owner).or_default() += *population as f64 * count as f64 / total as f64;
+                }
+            }
+        }
+        bases
+    }
+
+    fn diplomatic_government(&self, org: &PoliticalOrganization, bases: &BTreeMap<String, f64>) -> Government {
+        let id = &org.identity.id;
+        let fiscal = self.fiscal_standing(id).expect("registered government");
+        let cash = self.ledger.default_account(id);
+        let opening =
+            org.opening_polity_id.as_deref().and_then(|p| self.sources.polities().get(p.strip_prefix("state:")?));
+        let belligerent = opening.is_some_and(|p| p.relationship == "belligerent_state");
+        let protection = self.technology_modifier_basis_points(id, Modifier::MilitaryProtection).unwrap_or(0);
+        let communications = self.technology_modifier_basis_points(id, Modifier::MilitaryCommunications).unwrap_or(0);
+        // Strategic estimate in the absence of a deployed force report. Use mobilization
+        // base and military technology; these are relative capabilities, not recorded troop counts.
+        let strength =
+            bases.get(id).copied().unwrap_or_default() * (1. + (protection + communications) as f64 / 10_000.);
+        Government {
+            strength,
+            fiscal_pressure: fiscal.under_pressure || cash.is_some_and(|a| a.reserved > 0 && a.available <= a.reserved),
+            unsecured: org.predecessor.is_some() || belligerent,
+            warlord: org.identity.kind == PoliticalOrganizationKind::Warlord,
+            exposed: fiscal.credit_bp < 10_000 || self.public_scandal(id),
+        }
+    }
+
+    fn force_balance(&self, a: &str, b: &str, own: &Government, other: &Government) -> (bool, bool, bool) {
+        if let Some(battle) = self.land_battle_record() {
+            if let Some((attacker, defender, team, ..)) = battle.active_parties() {
+                if (a == attacker && b == defender) || (b == attacker && a == defender) {
+                    let opposing = match team {
+                        LandTeam::Friendly => LandTeam::Opposing,
+                        LandTeam::Opposing => LandTeam::Friendly,
+                    };
+                    let (left, right) = if a == attacker { (team, opposing) } else { (opposing, team) };
+                    let (ours, theirs) = (battle.battle.report(left), battle.battle.report(right));
+                    return (
+                        ours.operational > theirs.operational,
+                        ours.operational < theirs.operational,
+                        ours.destroyed > 0,
+                    );
+                }
+            }
+        }
+        if own.strength <= 0. || other.strength <= 0. {
+            return (false, false, false);
+        }
+        (own.strength >= 1.5 * other.strength, other.strength >= 1.5 * own.strength, false)
+    }
+
+    /// Recipient's valuation of terms offered by the other active government.
+    pub fn negotiation_sensitivity(&self, recipient: &str, proposer: &str) -> Option<ChipSensitivity> {
+        self.bilateral_relation(recipient, proposer)?;
+        let bases = self.mobilization_bases();
+        let receiver = self.diplomatic_government(self.political_organization(recipient)?, &bases);
+        let sender = self.diplomatic_government(self.political_organization(proposer)?, &bases);
+        let (_, weaker, _) = self.force_balance(recipient, proposer, &receiver, &sender);
+        Some(receiver.sensitivity(weaker))
+    }
+
+    pub(super) fn review_diplomacy(&mut self, day: i64) -> io::Result<()> {
+        let slot = (day - 1) % REVIEW_DAYS;
+        let roster: Vec<_> = self
+            .government_roster()
+            .enumerate()
+            .filter(|(_, g)| self.diplomatic_actor(&g.identity.id))
+            .map(|(index, g)| {
+                let review = if g.opening_polity_id.is_some() {
+                    index as i64
+                } else {
+                    g.founded_minute / super::super::MINUTES_PER_DAY
+                };
+                (g.identity.id.clone(), index, review % REVIEW_DAYS == slot)
+            })
+            .collect();
+        if !roster.iter().any(|(id, _, due)| *due && !self.player_directs(id)) {
+            return Ok(());
+        }
+        let bases = self.mobilization_bases();
+        let governments: BTreeMap<_, _> = roster
+            .iter()
+            .map(|(id, ..)| (id.as_str(), self.diplomatic_government(self.political_organization(id).unwrap(), &bases)))
+            .collect();
+        let borders = self.ai_calendar.borders.current(self);
+        for (issuer, index, due) in &roster {
+            if !due || self.player_directs(issuer) {
+                continue;
+            }
+            let id = format!("ai_diplomacy_{day}_{index}");
+            if self.diplomacy.has_order(&id) {
+                continue;
+            }
+            let mut best = None;
+            for (other, ..) in &roster {
+                let Some(relation) = self.bilateral_relation(issuer, other) else { continue };
+                let neighbor = borders.get(issuer).is_some_and(|adjacent| adjacent.contains(other));
+                if !neighbor && relation == &BilateralRelation::default() {
+                    continue;
+                }
+                let own = &governments[issuer.as_str()];
+                let target = &governments[other.as_str()];
+                let (stronger, weaker, losses) = self.force_balance(issuer, other, own, target);
+                let encounter = Encounter {
+                    issuer,
+                    relation,
+                    neighbor,
+                    stronger,
+                    weaker,
+                    losses,
+                    pressure: own.fiscal_pressure,
+                    recipient: target.sensitivity(stronger),
+                    day,
+                };
+                if let Some((priority, action)) = encounter.proposal(!self.player_directs(other)) {
+                    let rank = (priority, relation.score.unsigned_abs(), neighbor);
+                    if best.as_ref().is_none_or(|(highest, _, _)| rank > *highest) {
+                        best = Some((rank, other, action));
+                    }
+                }
+            }
+            if let Some((_, other, decision)) = best {
+                self.apply_diplomatic_order(DiplomaticOrder {
+                    id,
+                    issuer: issuer.clone(),
+                    counterparty: other.clone(),
+                    decision,
+                })?;
+            }
+        }
+        Ok(())
+    }
+}

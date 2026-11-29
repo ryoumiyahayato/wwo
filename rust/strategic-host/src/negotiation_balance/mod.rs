@@ -1,4 +1,4 @@
-//! Reusable presentation-only negotiation scale. No money, authority or deal logic.
+//! Negotiation scale and recipient-side valuation of committed terms.
 //! Chip payloads contain only kind, weight and label; the caller selects a pan.
 pub mod dynamics;
 pub mod drawing;
@@ -11,6 +11,33 @@ use tuning::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChipKind { Material, PowerPromissory, IdeologyResonance, LeverageThreat }
+
+/// Percent of nominal value to a particular recipient. The diplomatic AI supplies the coefficients.
+#[derive(Clone, Copy, Debug)]
+pub struct ChipSensitivity {
+    pub material: u16,
+    pub power_promissory: u16,
+    pub ideology_resonance: u16,
+    pub leverage_threat: u16,
+}
+
+impl ChipSensitivity {
+    pub fn multiplier(self, kind: ChipKind) -> f64 {
+        let percent = match kind {
+            ChipKind::Material => self.material,
+            ChipKind::PowerPromissory => self.power_promissory,
+            ChipKind::IdeologyResonance => self.ideology_resonance,
+            ChipKind::LeverageThreat => self.leverage_threat,
+        };
+        f64::from(percent) / 100.
+    }
+
+    /// Positive terms are offered value. Negative terms are concessions requested of the recipient.
+    pub(crate) fn accepts(self, terms: impl IntoIterator<Item = (ChipKind, f64)>, threshold: f64) -> bool {
+        let value: f64 = terms.into_iter().map(|(kind, weight)| self.multiplier(kind) * weight).sum();
+        threshold.is_finite() && threshold > 0. && value.is_finite() && value >= threshold
+    }
+}
 
 impl FromStr for ChipKind {
     type Err = BalanceError;
@@ -57,6 +84,10 @@ impl Error for BalanceError {}
 struct Departure { age: f64, initial: dynamics::Sample, destination: Option<Pan> }
 struct Entry { id: ChipId, chip: Chip, pan: Pan, slot: usize, age: f64, departure: Option<Departure> }
 impl Entry {
+    fn committed_pan(&self) -> Option<Pan> {
+        self.departure.as_ref().map_or(Some(self.pan), |exit| exit.destination)
+    }
+
     fn pose(&self, reduced: bool) -> (dynamics::Sample, f32) {
         let mut sample = if reduced { dynamics::sample(self.chip.kind, dynamics::duration(self.chip.kind)) }
             else { dynamics::sample(self.chip.kind, self.age) };
@@ -171,10 +202,7 @@ impl Balance {
         for e in &self.entries {
             let p = e.pan.index();
             animated_loads[p] += e.chip.weight * e.pose(self.reduced_motion).0.load;
-            match &e.departure {
-                Some(d) => if let Some(pan) = d.destination { totals[pan.index()] += e.chip.weight; },
-                None => totals[p] += e.chip.weight,
-            }
+            if let Some(pan) = e.committed_pan() { totals[pan.index()] += e.chip.weight; }
         }
         let difference = (animated_loads[1] - animated_loads[0]) / WEIGHT_FOR_TILT;
         Frame { totals, animated_loads, angle: MAX_TILT_RADIANS * difference.tanh() as f32 }
@@ -195,6 +223,13 @@ impl Balance {
     }
 
     pub fn clear(&mut self) { self.entries.clear(); }
+
+    pub fn accepts_offer(&self, offered: Pan, recipient: ChipSensitivity, threshold: f64) -> bool {
+        recipient.accepts(self.entries.iter().filter_map(|e| {
+            let pan = e.committed_pan()?;
+            Some((e.chip.kind, if pan == offered { e.chip.weight } else { -e.chip.weight }))
+        }), threshold)
+    }
 
     pub fn chips(&self) -> impl Iterator<Item = (ChipId, Pan, &Chip)> {
         self.entries.iter().map(|e| (e.id, e.pan, &e.chip))
