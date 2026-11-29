@@ -171,6 +171,44 @@ fn four_chip_kinds_change_deals_for_actual_governments() {
 }
 
 #[test]
+fn registered_armies_reverse_the_same_threat_offer_after_recruitment() {
+    use crate::administrative::AdministrativeOpening;
+    use serde_json::json;
+
+    let britain = "organization:gov_british_isles_1900";
+    let usa = PAIRS[2].0;
+    let mut bootstrap = WorldBootstrap::load().unwrap();
+    // The source checkout omits the released regional map. Bind the two recruitment
+    // sites to their opening owners using the same administrative decoder as the game.
+    let regions = json!({
+        "admin": [
+            {"id":"london", "admin_id":257, "level":2},
+            {"id":"new_york", "admin_id":810, "level":2}
+        ],
+        "admin_state": [
+            {"region_id":"london", "admin_id":257, "state":{"controlling_government_org_id":britain, "occupation":"unoccupied"}},
+            {"region_id":"new_york", "admin_id":810, "state":{"controlling_government_org_id":usa, "occupation":"unoccupied"}}
+        ],
+        "administrative_places": {"place:london":257, "place:new_york":810}
+    });
+    bootstrap.administrative_opening =
+        AdministrativeOpening::decode(&serde_json::to_vec(&regions).unwrap()).unwrap().into();
+    let mut w = bootstrap.create("empire_of_japan").unwrap();
+    let accepts = |w: &InitialWorld, target, sender| {
+        single_chip(w.negotiation_sensitivity(target, sender).unwrap(), ChipKind::LeverageThreat)
+    };
+    let opening = accepts(&w, britain, usa);
+    w.recruit_army("army:london", britain, "place:london", 40, 50).unwrap();
+    assert_eq!(accepts(&w, britain, usa), opening);
+    w.recruit_army("army:new_york", usa, "place:new_york", 100, 5).unwrap();
+    assert!(accepts(&w, britain, usa));
+    assert!(!accepts(&w, usa, britain));
+    w.recruit_army("army:london_reserve", britain, "place:london", 115, 50).unwrap();
+    assert!(!accepts(&w, britain, usa));
+    assert!(accepts(&w, usa, britain));
+}
+
+#[test]
 fn recipient_can_decline_the_same_trade_offer_and_pacts_protect_neighbors() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let proposer = "organization:gov_sultanate_of_zanzibar";

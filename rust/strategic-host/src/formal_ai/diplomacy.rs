@@ -14,8 +14,14 @@ pub(super) use borders::Borders;
 #[path = "diplomacy_tests.rs"]
 mod diplomacy_ii;
 
+#[derive(Clone, Copy, Default)]
+struct MilitaryCapacity {
+    mobilization: f64,
+    deployed: Option<u64>,
+}
+
 struct Government {
-    strength: f64,
+    forces: MilitaryCapacity,
     fiscal_pressure: bool,
     unsecured: bool,
     warlord: bool,
@@ -143,21 +149,29 @@ impl Encounter<'_> {
 }
 
 impl InitialWorld {
-    fn mobilization_bases(&self) -> BTreeMap<String, f64> {
-        let mut bases = BTreeMap::new();
+    fn diplomatic_forces(&self) -> BTreeMap<String, MilitaryCapacity> {
+        let mut forces = BTreeMap::<String, MilitaryCapacity>::new();
         for (unit, population) in self.population.totals() {
             let shares = self.customs_shares(unit, None);
             let total: i64 = shares.values().sum();
             for (owner, count) in shares {
                 if let Some(owner) = owner {
-                    *bases.entry(owner).or_default() += *population as f64 * count as f64 / total as f64;
+                    forces.entry(owner).or_default().mobilization += *population as f64 * count as f64 / total as f64;
                 }
             }
         }
-        bases
+        for army in self.armies().values() {
+            let deployed = &mut forces.entry(army.organization.clone()).or_default().deployed;
+            *deployed.get_or_insert(0) += army.strength;
+        }
+        forces
     }
 
-    fn diplomatic_government(&self, org: &PoliticalOrganization, bases: &BTreeMap<String, f64>) -> Government {
+    fn diplomatic_government(
+        &self,
+        org: &PoliticalOrganization,
+        forces: &BTreeMap<String, MilitaryCapacity>,
+    ) -> Government {
         let id = &org.identity.id;
         let fiscal = self.fiscal_standing(id).expect("registered government");
         let cash = self.ledger.default_account(id);
@@ -168,10 +182,10 @@ impl InitialWorld {
         let communications = self.technology_modifier_basis_points(id, Modifier::MilitaryCommunications).unwrap_or(0);
         // Strategic estimate in the absence of a deployed force report. Use mobilization
         // base and military technology; these are relative capabilities, not recorded troop counts.
-        let strength =
-            bases.get(id).copied().unwrap_or_default() * (1. + (protection + communications) as f64 / 10_000.);
+        let mut forces = forces.get(id).copied().unwrap_or_default();
+        forces.mobilization *= 1. + (protection + communications) as f64 / 10_000.;
         Government {
-            strength,
+            forces,
             fiscal_pressure: fiscal.under_pressure || cash.is_some_and(|a| a.reserved > 0 && a.available <= a.reserved),
             unsecured: org.predecessor.is_some() || belligerent,
             warlord: org.identity.kind == PoliticalOrganizationKind::Warlord,
@@ -197,18 +211,24 @@ impl InitialWorld {
                 }
             }
         }
-        if own.strength <= 0. || other.strength <= 0. {
-            return (false, false, false);
-        }
-        (own.strength >= 1.5 * other.strength, other.strength >= 1.5 * own.strength, false)
+        // Compare like with like. An empty army register does not establish that a country's
+        // military strength is zero. A recorded formation with no survivors does.
+        let (ours, theirs) = match (own.forces.deployed, other.forces.deployed) {
+            (Some(a), Some(b)) => (a as f64, b as f64),
+            _ if own.forces.mobilization > 0. && other.forces.mobilization > 0. => {
+                (own.forces.mobilization, other.forces.mobilization)
+            }
+            _ => return (false, false, false),
+        };
+        (ours > 0. && ours >= 1.5 * theirs, theirs > 0. && theirs >= 1.5 * ours, false)
     }
 
     /// Recipient's valuation of terms offered by the other active government.
     pub fn negotiation_sensitivity(&self, recipient: &str, proposer: &str) -> Option<ChipSensitivity> {
         self.bilateral_relation(recipient, proposer)?;
-        let bases = self.mobilization_bases();
-        let receiver = self.diplomatic_government(self.political_organization(recipient)?, &bases);
-        let sender = self.diplomatic_government(self.political_organization(proposer)?, &bases);
+        let forces = self.diplomatic_forces();
+        let receiver = self.diplomatic_government(self.political_organization(recipient)?, &forces);
+        let sender = self.diplomatic_government(self.political_organization(proposer)?, &forces);
         let (_, weaker, _) = self.force_balance(recipient, proposer, &receiver, &sender);
         Some(receiver.sensitivity(weaker))
     }
@@ -231,10 +251,12 @@ impl InitialWorld {
         if !roster.iter().any(|(id, _, due)| *due && !self.player_directs(id)) {
             return Ok(());
         }
-        let bases = self.mobilization_bases();
+        let forces = self.diplomatic_forces();
         let governments: BTreeMap<_, _> = roster
             .iter()
-            .map(|(id, ..)| (id.as_str(), self.diplomatic_government(self.political_organization(id).unwrap(), &bases)))
+            .map(|(id, ..)| {
+                (id.as_str(), self.diplomatic_government(self.political_organization(id).unwrap(), &forces))
+            })
             .collect();
         let borders = self.ai_calendar.borders.current(self);
         for (issuer, index, due) in &roster {
