@@ -712,7 +712,8 @@ mod tests {
 
     fn check_old_native_slot(historical: bool) {
         let bootstrap = WorldBootstrap::load().unwrap();
-        let mut old = bootstrap.base_opening("german_empire", None, historical).unwrap();
+        // These pre-organization slots used either aggregate counts or the v1 census partitions.
+        let mut old = bootstrap.base_opening_version("german_empire", None, historical.then_some(1)).unwrap();
         if historical {
             let seine = old.residence_unit_at("place:paris").unwrap().to_owned();
             let anonymous = old.population.unclassified(&seine).unwrap();
