@@ -107,7 +107,11 @@ pub fn load_world_network(sources: &WorldSources, cache_limit: usize) -> io::Res
     let mut network = super::historical::load(sources, nodes, segments, cache_limit)?;
     for (id, row) in shipping_estimates()? {
         if let Some(distance) = row.former_estimated_distance_km {
-            network.catalogue.former_profiles.insert(id, (prototype_profile(TransportMode::Shipping, distance), true));
+            network.catalogue.remember_profile(id, super::profile_history::HistoricalProfile {
+                version: super::profile_history::ProfileVersion::FormerPrototypeShippingDistance,
+                profile: prototype_profile(TransportMode::Shipping, distance),
+                prototype_only: true,
+            });
         }
     }
     Ok(network)

@@ -38,6 +38,41 @@ const SEA_GEOMETRY: &[u8] = include_bytes!("../../../data/world_map/shipping_geo
 const CELL_COUNT: usize = 12;
 static DRAW_REVISION: AtomicU64 = AtomicU64::new(0);
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wwo_map_lab::{formal_bootstrap::WorldBootstrap, transport::map_data::load_world_network};
+
+    #[test]
+    fn maritime_identity_ports_are_present_in_the_transport_scene() {
+        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let bootstrap = WorldBootstrap::load_from(&data).unwrap();
+        let network = load_world_network(bootstrap.sources(), 0).unwrap();
+        let scene = TransportScene::new(&network).unwrap();
+        for (port, point, services) in [
+            ("water:khedivate_of_egypt:port_said", [32.290008, 31.25999],
+                &["sea:038", "sea:039", "sea:041", "sea:042"][..]),
+            ("water:brazil_1900:santos", [-46.328496, -23.961836],
+                &["sea:054", "sea:055"][..]),
+        ] {
+            let (index, terminal) = scene.terminals.iter().enumerate()
+                .find(|(_, terminal)| terminal.id == port)
+                .unwrap_or_else(|| panic!("operating port {port} is absent from TransportScene"));
+            assert_eq!(terminal.kind, NodeKind::Port);
+            assert_eq!(network.node_coordinates(port), Some(point));
+            assert!(terminal.point.distance(radial(point)) < 1e-12);
+            let cell = cell_index(terminal.point.to_array().map(cell_axis));
+            assert!(scene.terminal_cells[cell].contains(&index), "{port} is absent from the scene's spatial index");
+            for service in services {
+                let segment = network.segment(service).unwrap();
+                assert_eq!(segment.mode, TransportMode::Shipping);
+                assert!(segment.from == port || segment.to == port, "{service} is not attached to {port}");
+                assert!(scene.incident[port].contains(&segment.id), "{service} is absent from {port}'s scene connections");
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GeometryEvidence {
     HistoricalCorridor,

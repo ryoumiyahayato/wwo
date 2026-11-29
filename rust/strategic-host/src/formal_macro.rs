@@ -1,7 +1,9 @@
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
+mod catalog;
 mod local;
 pub(crate) mod resources;
+pub(crate) use catalog::CatalogMigration;
 pub(crate) use local::{LocalMarket, LocalInputs, Productivity};
 use crate::{
     formal_bootstrap::{columns, local_id},
@@ -509,6 +511,7 @@ impl MacroEconomy {
         clock: GameClock,
     ) -> io::Result<Self> {
         let state = map(value)?;
+        let migration = CatalogMigration::for_snapshot(value)?;
         let last_day = integer(field(state, "last_day_index")?)?;
         let expected_day = if clock.current_day() == 0 { -1 } else { clock.current_day() };
         if field(state, "schema_id")?.as_str() != Some("formal_world_economy_state_v6")
@@ -521,7 +524,13 @@ impl MacroEconomy {
         economy.stock_revision = 1;
         economy.last_settlement_hour = last_day.max(0) * HOURS_PER_DAY;
         let markets = map(field(state, "market_states")?)?;
-        if markets.len() != economy.markets.len() {
+        // Only the complete, frozen 50-market catalogue may acquire the eleven
+        // additions. They retain their deterministic opening stock and gold,
+        // with no invented past activity; every old market is restored below.
+        let added = migration.added_units();
+        if markets.len() + added.len() != economy.markets.len()
+            || added.iter().any(|unit| !economy.markets.contains_key(*unit))
+        {
             return Err(invalid("saved market roster differs from the formal world"));
         }
         for pair in markets {
@@ -564,7 +573,7 @@ impl MacroEconomy {
 
     /// Values owned by the daily market simulation, in the original save schema.
     /// The composition root supplies the evidence references and seller accounts.
-    pub fn persistent_fields(&self, clock: GameClock) -> [(&'static str, Value); 6] {
+    pub fn persistent_fields(&self, clock: GameClock) -> [(&'static str, Value); 7] {
         let markets = self.markets.iter().map(|(unit, market)| {
             (market.id.as_str(), market.snapshot(unit, self.last_settlement_hour))
         });
@@ -572,6 +581,7 @@ impl MacroEconomy {
         let last_day = if self.last_settlement_hour == 0 { -1 } else { self.last_settlement_hour / HOURS_PER_DAY };
         [
             ("schema_id", json!("formal_world_economy_state_v6")),
+            ("catalog_version", typed_int(catalog::CURRENT_VERSION)),
             ("total_hour", typed_int(clock.current_hour())),
             ("market_states", typed_map(markets)),
             ("shipments", json!(["array", shipments])),

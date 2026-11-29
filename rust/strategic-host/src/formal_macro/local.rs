@@ -20,7 +20,7 @@ pub(crate) struct LocalInputs {
     pub technology: Productivity,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LocalMarket {
     pub unit: String,
@@ -225,7 +225,14 @@ impl MacroEconomy {
         }
     }
 
-    pub(crate) fn restore_local(&mut self, local: BTreeMap<String, LocalMarket>) -> io::Result<()> {
+    pub(crate) fn restore_local(&mut self, mut local: BTreeMap<String, LocalMarket>, migration: CatalogMigration) -> io::Result<()> {
+        // Seed only catchments belonging to the explicit catalogue additions.
+        // Existing stocks and working capital must come entirely from the slot.
+        for (id, node) in self.local.iter().filter(|(_, node)| migration.added_units().contains(&node.unit.as_str())) {
+            if local.insert(id.clone(), node.clone()).is_some() {
+                return Err(invalid("legacy slot already contains an added market catchment"));
+            }
+        }
         if self.local.keys().ne(local.keys()) {
             return Err(invalid("saved market catchments differ"));
         }
