@@ -42,7 +42,7 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     pub(super) readable: BTreeSet<String>,
     pub(super) domestic_prices: BTreeMap<String, i64>,
     pool_markets: BTreeMap<String, String>,
-    stamp: Option<(i64, usize, u64, usize)>,
+    stamp: Option<(i64, usize, u64, usize, u64, usize, usize)>,
 }
 
 struct Center<'a> {
@@ -200,6 +200,9 @@ impl MarketBook {
             world.population.journal_revision(),
             economy.stock_revision(),
             world.market_migrations().len(),
+            world.transport.network().availability_revision(),
+            world.diplomatic_events().len(),
+            world.territorial_events().len(),
         );
         let changed = self.stamp != Some(stamp);
         if changed {
@@ -294,9 +297,23 @@ impl MarketBook {
             *residents += node.population.residents;
             *hours += node.population.annual_civilian_labor_hours;
         }
+        // Credit recent deliveries at their actual receiving center. After consumption,
+        // the total credited stock cannot exceed the quantity still on the market's books.
+        let mut arrivals = BTreeMap::<_, BTreeMap<&str, f64>>::new();
+        let mut imported = BTreeMap::<_, BTreeMap<&str, f64>>::new();
+        for row in economy.last_arrivals() {
+            let Some([_, to]) = row.carriage.as_ref().and_then(|c| c.centers.as_ref()) else { continue };
+            let center = if world.transport.network().area_node(&row.destination) == Some(to.as_str()) {
+                economy.markets()[&row.destination].id.clone()
+            } else { format!("market:center:{to}") };
+            if self.nodes.get(&center).is_some_and(|node| node.population.residents > 0) {
+                *arrivals.entry(center).or_default().entry(&row.commodity).or_default() += row.units;
+                *imported.entry(row.destination.as_str()).or_default().entry(&row.commodity).or_default() += row.units;
+            }
+        }
         // Use the macro stock and production once across disjoint catchments.
         // Stock follows resident share. Production follows labor where age evidence exists.
-        for node in self.nodes.values_mut() {
+        for (center, node) in &mut self.nodes {
             let population = &node.population;
             if population.residents == 0 {
                 continue;
@@ -315,7 +332,11 @@ impl MarketBook {
                     .get(good.id)
                     .copied()
                     .unwrap_or(good.demand_per_resident * population.residents as f64);
-                let stock = good.stock * resident_share;
+                let total = imported.get(node.unit.as_str()).and_then(|goods| goods.get(good.id)).copied().unwrap_or(0.);
+                let delivered = arrivals.get(center).and_then(|goods| goods.get(good.id)).copied().unwrap_or(0.);
+                let stock = if total > 0. {
+                    (good.stock - total).max(0.) * resident_share + delivered * (good.stock / total).min(1.)
+                } else { good.stock * resident_share };
                 let production = good.production * labor_share;
                 let (price, unmet) = good.price(demand, production, stock);
                 cost += good.basket_weight * price as f64;
@@ -337,6 +358,26 @@ impl MarketBook {
                 );
             }
             node.index = price_index(cost, base_cost);
+        }
+        let policy = world.trade_policy();
+        if !policy.is_empty() || world.transport.network().restrictions().next().is_some() {
+            let mut premiums = BTreeMap::new();
+            super::super::bulk_trade::match_centers(world, self, &policy, None, Some(&mut premiums));
+            for (center, changes) in premiums {
+                let node = self.nodes.get_mut(&center).expect("quoted center");
+                let (mut cost, mut base) = (0., 0.);
+                for good in economy.district_commodities(&node.unit, supply_weights[&node.unit].0) {
+                    let Some(q) = node.quotes.get_mut(good.id) else { continue };
+                    if let Some(premium) = changes.get(good.id) {
+                        let q = Arc::make_mut(q);
+                        q.unit_centimes += premium;
+                        q.price_index_bp = (q.unit_centimes as f64 / good.base_price_centimes as f64 * 10_000.).round() as i64;
+                    }
+                    cost += good.basket_weight * q.unit_centimes as f64;
+                    base += good.basket_weight * good.base_price_centimes as f64;
+                }
+                node.index = price_index(cost, base);
+            }
         }
     }
 }

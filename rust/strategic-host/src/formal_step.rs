@@ -56,6 +56,7 @@ impl InitialWorld {
             self.apply_scheduled_territorial_orders();
             self.settle_historical_events()?;
             if Some(minute) == day_boundary {
+                self.settle_market_orders()?;
                 self.settle_customs()?;
                 self.review_ai_day()?;
                 self.service_government_debt()?;

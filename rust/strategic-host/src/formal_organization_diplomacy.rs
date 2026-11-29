@@ -296,6 +296,15 @@ impl InitialWorld {
             table.get(target)?.controlling_government_org_id.as_deref()?)
     }
 
+    pub(in crate::formal_bootstrap) fn active_trade_restrictions(&self) -> impl Iterator<Item = (&str, &str, TradeRestrictions)> {
+        self.diplomacy.pairs.iter().flat_map(|(a, others)| others.keys().flat_map(move |b| {
+            [(a.as_str(), b.as_str()), (b.as_str(), a.as_str())]
+        })).filter_map(|(a, b)| {
+            let restriction = self.trade_restrictions(a, b)?;
+            (restriction.embargo || restriction.blockade).then_some((a, b, restriction))
+        })
+    }
+
     pub fn diplomatic_events(&self) -> &[DiplomaticEvent] { self.diplomacy.events() }
 
     pub fn apply_diplomatic_order(&mut self, order: DiplomaticOrder) -> io::Result<()> {
@@ -320,7 +329,14 @@ impl InitialWorld {
                 || self.land_battle_record().and_then(|b| b.active_parties()).is_some_and(|(a, b, ..)|
                     sorted(a, b) == sorted(&order.issuer, &order.counterparty)));
         self.finance.record_peace(&order, minute);
+        let trade_changed = matches!(order.decision,
+            DiplomaticAction::Conclude { treaty: TreatyKind::Embargo | TreatyKind::Blockade, .. }
+            | DiplomaticAction::Terminate { treaty: TreatyKind::Embargo | TreatyKind::Blockade });
         self.diplomacy.commit(DiplomaticEvent { minute, territorial_events_before, order }, pair);
+        if trade_changed {
+            self.enforce_trade_restrictions()?;
+            self.refresh_administrative_markets();
+        }
         if disengage { self.finish_land_battle(); }
         Ok(())
     }

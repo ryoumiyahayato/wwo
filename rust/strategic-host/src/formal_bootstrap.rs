@@ -30,6 +30,7 @@ mod save;
 mod historical_places;
 mod opening;
 mod administration;
+pub(crate) mod bulk_trade;
 pub(crate) use save::WorldSnapshot;
 #[cfg(test)]
 use step::day_measurement;
@@ -410,11 +411,15 @@ impl InitialWorld {
 
     /// Apply a route-availability event from the world. In-progress trips retain their committed arrival.
     pub fn set_segment_access(&mut self, route: &str, open: bool, capacity: u32) -> io::Result<()> {
-        self.transport.set_access(route, open, capacity)
+        self.transport.set_access(route, open, capacity)?;
+        self.refresh_administrative_markets();
+        Ok(())
     }
 
     pub fn apply_segment_availability(&mut self, route: &str, access: crate::transport::SegmentAvailability) -> io::Result<()> {
-        self.transport.apply_access(route, access)
+        self.transport.apply_access(route, access)?;
+        self.refresh_administrative_markets();
+        Ok(())
     }
 
     pub fn market_unit_for_person(&self, person: &str) -> Option<&str> {

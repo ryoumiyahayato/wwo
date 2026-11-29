@@ -59,6 +59,10 @@ impl ModeSet {
         Self(self.0 | Self::only(mode).0)
     }
 
+    pub const fn without(self, mode: TransportMode) -> Self {
+        Self(self.0 & !Self::only(mode).0)
+    }
+
     pub const fn contains(self, mode: TransportMode) -> bool {
         self.0 & Self::only(mode).0 != 0
     }
