@@ -61,6 +61,8 @@ pub enum Scope {
 pub struct Indicators {
     pub stock_days: f64,
     pub price_bp: u32,
+    #[serde(default)]
+    pub nutrition_bp: u16,
     pub unrest_bp: u16,
     pub real_wage_bp: u32,
     pub socialist_bp: u16,

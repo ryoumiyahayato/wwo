@@ -94,13 +94,15 @@ impl InitialWorld {
                     .ok_or_else(|| invalid("unknown relief market"))?;
                 let unit = node.unit.clone();
                 let market = self.macro_economy.markets()[&unit].id.clone();
-                let from = self
-                    .ledger
-                    .default_account(government)
-                    .ok_or_else(|| invalid("treasury has no account"))?
-                    .account_id
-                    .to_owned();
-                self.ledger.ensure_market_seller(&market)?;
+                let requisition = matches!(decision, Decision::Requisition { .. });
+                // A physical requisition needs neither a funded treasury nor a
+                // new Ledger account. Paid relief uses the official fiscal owner.
+                let from = if requisition {
+                    String::new()
+                } else {
+                    self.ledger.ensure_market_seller(&market)?;
+                    self.ledger.treasury_account(government)?
+                };
                 let to = format!("account:market_receipts:{market}");
                 let ledger = &mut self.ledger;
                 self.macro_economy.procure_crisis_relief(
@@ -108,7 +110,7 @@ impl InitialWorld {
                     center,
                     good,
                     *quantity_milli,
-                    matches!(decision, Decision::Requisition { .. }),
+                    requisition,
                     |amount| {
                         ledger.transfer(
                             &reference,
@@ -146,12 +148,7 @@ impl InitialWorld {
                     .organization(owner)
                     .and_then(|o| o.account.clone())
                     .ok_or_else(|| invalid("operator has no account"))?;
-                let to = self
-                    .ledger
-                    .default_account(government)
-                    .ok_or_else(|| invalid("treasury missing"))?
-                    .account_id
-                    .to_owned();
+                let to = self.ledger.treasury_account(government)?;
                 self.ledger.transfer(
                     &reference,
                     &from,
@@ -187,12 +184,7 @@ impl InitialWorld {
                     .id
                     .clone();
                 self.ledger.ensure_market_seller(&market)?;
-                let from = self
-                    .ledger
-                    .default_account(government)
-                    .ok_or_else(|| invalid("treasury missing"))?
-                    .account_id
-                    .to_owned();
+                let from = self.ledger.treasury_account(government)?;
                 self.ledger.transfer(
                     &reference,
                     &from,

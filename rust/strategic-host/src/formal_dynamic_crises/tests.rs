@@ -207,16 +207,25 @@ fn crisis_commands_require_current_authority_and_cannot_apply_twice() {
     assert_eq!(before, w.ledger.snapshot());
     let center = signal.center.unwrap();
     let stock = w.macro_economy.local[&center].goods["wheat"].inventory;
-    w.choose_dynamic_crisis(
-        1,
-        DE,
-        Decision::Requisition {
-            good: "wheat".into(),
-            quantity_milli: 1000,
-        },
-    )
-    .unwrap();
-    assert!((w.macro_economy.local[&center].goods["wheat"].inventory - stock + 1.).abs() < 1e-8);
+    assert!(
+        w.choose_dynamic_crisis(
+            1,
+            DE,
+            Decision::Requisition {
+                good: "wheat".into(),
+                quantity_milli: (stock * 1000.).ceil() as i64 + 1000,
+            },
+        )
+        .is_err(),
+        "a shortage must not be bypassed by a crisis command"
+    );
+    assert_eq!(
+        w.macro_economy.local[&center].goods["wheat"].inventory,
+        stock
+    );
+    assert_eq!(before, w.ledger.snapshot());
+    w.choose_dynamic_crisis(1, DE, Decision::DutyHoliday)
+        .unwrap();
     assert!(w
         .choose_dynamic_crisis(1, DE, Decision::DutyHoliday)
         .is_err());
@@ -268,6 +277,9 @@ fn dynamic_crises_180_day_native_multiscenario() {
         w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
             .unwrap();
         assert_eq!(w.clock.current_day(), day + 30);
+        // Count threshold-only notices at detection time, before any policy changes
+        // the observed state; compare notifications on the same native trajectory.
+        let detection_signals = w.dynamic_crisis_signals();
         let pending: Vec<_> = w
             .active_dynamic_crises()
             .filter(|r| r.choice.is_none())
@@ -277,19 +289,18 @@ fn dynamic_crises_180_day_native_multiscenario() {
             let decision = match r.signal.kind {
                 CrisisKind::BankingPanic if w.clock.current_day() - r.opened_day >= 10 => {
                     // Existing enterprise earnings finance a treasury rescue; no opening grant.
-                    let to = w
-                        .ledger
-                        .default_account(&r.signal.government)
-                        .unwrap()
-                        .account_id
-                        .to_owned();
+                    let to = w.ledger.treasury_account(&r.signal.government).unwrap();
                     let mut need = (20_000
                         - w.ledger
                             .default_account(&r.signal.government)
                             .unwrap()
                             .available)
                         .max(0);
-                    let donors: Vec<_> = w.industrial_plants().map(|(p, _)| p.firm()).collect();
+                    let donors: Vec<_> = w
+                        .industrial_plants()
+                        .filter(|(p, _)| p.polity == "united_states_1900")
+                        .map(|(p, _)| p.firm())
+                        .collect();
                     for (i, donor) in donors.iter().enumerate() {
                         let a = w.ledger.default_account(donor).unwrap();
                         let n = a.available.min(need);
@@ -347,7 +358,7 @@ fn dynamic_crises_180_day_native_multiscenario() {
         let daily:Vec<_>=CrisisKind::ALL.iter().map(|&kind|json!({"kind":kind,
             "raw":if kind==CrisisKind::TechFirstBreakthrough {
                 w.global_technology_completions().values().filter(|(d,_)|*d>0).count()
-            } else {signals.iter().filter(|s|s.kind==kind && s.stressed).count()},
+            } else {detection_signals.iter().filter(|s|s.kind==kind && s.stressed).count()},
             "triggered":w.dynamic_crisis_log().iter().filter(|r|r.signal.kind==kind && r.opened_day==day+30).count(),
             "active":w.active_dynamic_crises().filter(|r|r.signal.kind==kind).count()})).collect();
         let selected: Vec<_> = signals

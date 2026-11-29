@@ -87,6 +87,7 @@ impl InitialWorld {
             let indicators = Indicators {
                 stock_days,
                 price_bp,
+                nutrition_bp: (node.nutrition.clamp(0., 1.) * 10_000.) as u16,
                 unrest_bp: unrest,
                 real_wage_bp: real,
                 socialist_bp: ideology.map_or(0, |v| v[3]),
@@ -101,7 +102,11 @@ impl InitialWorld {
                 center: Some(center.clone()),
                 leader: None,
                 stressed: node.residents_served > 0. && stock_days < 2. && price_bp >= 13_500,
-                recovered: stock_days >= 4. && price_bp <= 12_000,
+                // Flow-fed markets can support full rations without accumulating
+                // four days of idle stock. Require sustained actual nourishment
+                // and normalized prices before clearing such a crisis.
+                recovered: (stock_days >= 4. || indicators.nutrition_bp >= 9500)
+                    && price_bp <= 12_000,
                 indicators: indicators.clone(),
             });
             out.push(Signal {

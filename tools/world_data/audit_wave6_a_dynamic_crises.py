@@ -58,15 +58,17 @@ def render(source, output):
     specs = [
         ("Famine", "stock_days", 1, "Food inventory / daily ration", "days", 2, 4),
         ("Famine", "price_bp", .01, "Staple price / opening baseline", "%", 135, 120),
+        ("Famine", "nutrition_bp", .01, "Actual nutrition / full ration (alternative to 4-day stock recovery)", "%", None, 95),
         ("GeneralStrike", "unrest_bp", .01, "Industrial district unrest", "%", 60, 35),
         ("GeneralStrike", "real_wage_bp", .01, "Worker income / survival basket", "%", 90, 105),
         ("BankingPanic", "reserve_cover_bp", .01, "Bank cash / reserves and withdrawal commitments", "%", 100, 125),
         ("BankingPanic", "npl_bp", .01, "Non-performing / outstanding principal", "%", 20, 10)]
-    fig, axes = plt.subplots(7, 1, figsize=(14, 16), sharex=True)
+    fig, axes = plt.subplots(8, 1, figsize=(14, 18), sharex=True)
     for ax, (kind, field, scale, title, unit, entry, recovery) in zip(axes, specs):
         values = series(kind, field) * scale
         ax.plot(days, values, color=BLUE, lw=1.7, label="Native reading")
-        ax.axhline(entry, color=RED, ls="--", lw=1, label=f"Entry: {entry:g}")
+        if entry is not None:
+            ax.axhline(entry, color=RED, ls="--", lw=1, label=f"Entry: {entry:g}")
         ax.axhline(recovery, color=GREEN, ls="--", lw=1, label=f"Recovery: {recovery:g}")
         ax.set_title(title, loc="left", fontsize=11)
         ax.set_ylabel(unit)
@@ -135,7 +137,8 @@ def render(source, output):
         ax.legend(frameon=False, fontsize=8, loc="upper right")
     ax = fig.add_subplot(grid[4, :])
     ax.axis("off")
-    cells = [[LABELS[i], timing[k]["entry_days"], timing[k]["recovery_days"],
+    cells = [[LABELS[i], timing[k]["entry_days"],
+              "30 (bonus ends)" if k == "TechFirstBreakthrough" else timing[k]["recovery_days"],
               "Once globally" if k == "TechFirstBreakthrough" else timing[k]["cooldown_days"],
               int(actual[i].sum())] for i, k in enumerate(KINDS)]
     table = ax.table(cellText=cells, colLabels=["Type", "Entry days", "Recovery days", "Cooldown after recovery", "Native events"],
@@ -166,4 +169,3 @@ if __name__ == "__main__":
     p.add_argument("--output", type=Path, default=Path("local-artifacts/world-data-audit/wave6"))
     a = p.parse_args()
     render(a.input, a.output)
-

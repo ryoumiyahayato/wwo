@@ -45,6 +45,7 @@ impl InitialWorld {
                 || !row.signal.indicators.stock_days.is_finite()
                 || row.signal.indicators.stock_days < 0.
                 || row.signal.indicators.unrest_bp > 10_000
+                || row.signal.indicators.nutrition_bp > 10_000
                 || row.signal.indicators.npl_bp > 10_000
                 || row.signal.indicators.radical_bp > 10_000
                 || row.signal.indicators.concentration_bp > 10_000
