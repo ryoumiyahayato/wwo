@@ -280,6 +280,7 @@ fn private_credit_old_native_save_defaults_and_new_orders_reject_unknown_fields(
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     let mut old = world.snapshot();
     old["finance"].as_object_mut().unwrap().remove("private_credit");
+    old["enterprises"].as_object_mut().unwrap().remove("industry_staffed_positions");
     let mut restored = bootstrap.restore_native(serde_json::from_value(old).unwrap()).unwrap();
     restored.register_commercial_bank(BANK, BankPolicy::default()).unwrap();
     restored.validate_private_credit().unwrap();
@@ -359,4 +360,18 @@ fn private_credit_solvent_bank_wind_down_returns_shareholder_capital() {
     assert_eq!(ledger.default_account(INVESTOR).unwrap().cash, 100_000);
     assert_eq!(ledger.default_account(&credit.banks[BANK].owner()).unwrap().cash, 0);
     assert_eq!(ledger.cash_conservation(), before);
+}
+
+#[test]
+fn private_credit_enrollment_retains_observed_preloan_workers() {
+    let (bootstrap, mut world) = funded_world();
+    world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let staffed = world.enterprises.industry_staffed_positions["firm:carnegie_steel"];
+    assert!(staffed > 0);
+    world.request_enterprise_loan(terms("existing_factory", BORROWER, 1_000)).unwrap();
+    assert_eq!(world.private_credit().sites[BORROWER].staffed_positions, staffed);
+    bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    let mut invalid = world.snapshot();
+    invalid["enterprises"]["industry_staffed_positions"]["firm:carnegie_steel"] = serde_json::json!(i64::MAX);
+    assert!(bootstrap.restore_native(serde_json::from_value(invalid).unwrap()).is_err());
 }

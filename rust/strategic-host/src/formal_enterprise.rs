@@ -60,6 +60,9 @@ pub(crate) struct Enterprises {
     settled_day: i64,
     #[serde(default)]
     pub(crate) industry_batches: Option<BTreeMap<String, i64>>,
+    /// Last observed staffed positions, including production before credit enrollment.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) industry_staffed_positions: BTreeMap<String, i64>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub(crate) stopped: std::collections::BTreeSet<String>,
     sites: BTreeMap<String, SiteStock>,

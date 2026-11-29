@@ -15,6 +15,7 @@ struct Metric {
     bank_cash: i64, deposits: i64, reserve_ratio_bp: i64, npl_bp: i64,
     bank_capital: i64, bank_losses: i64, normal: usize, overdue: usize,
     acquired: usize, bankrupt: usize, liquidating: usize, credit_rejections: usize,
+    workers_retained: i64, workers_released: i64,
     market_liquidity: i64, credit_liquidity: i64, output: i64, world_output: i64,
     cross_continent_arrivals: usize, ledger_total: i128, ledger_budget: i128, ledger_gap: i128,
 }
@@ -162,6 +163,8 @@ fn simulate(bootstrap: &WorldBootstrap, saved: &serde_json::Value, shock: bool) 
             bankrupt: credit.sites().filter(|s| s.status == EnterpriseStatus::Closed).count(),
             liquidating: credit.sites().filter(|s| matches!(s.status, EnterpriseStatus::Administration | EnterpriseStatus::Liquidating)).count(),
             credit_rejections: rejections, market_liquidity,
+            workers_retained: credit.bankruptcies().map(|c| c.workers_retained).sum(),
+            workers_released: credit.bankruptcies().map(|c| c.workers_released).sum(),
             credit_liquidity: credit.banks().filter(|b| b.status == BankStatus::Operating)
                 .map(|b| world.ledger.default_account(&b.owner()).unwrap().available).sum(), output, world_output,
             cross_continent_arrivals: arrived.len(), ledger_total, ledger_budget, ledger_gap: ledger_total - ledger_budget });
@@ -177,11 +180,13 @@ fn simulate(bootstrap: &WorldBootstrap, saved: &serde_json::Value, shock: bool) 
     if shock {
         assert!(world.private_credit().bankruptcies().count() > 0, "commodity shock did not reach enterprise solvency");
         assert!(rows.iter().any(|r| r.npl_bp > 0));
+        assert!(world.private_credit().bankruptcies().any(|c| c.workers_at_filing > 0 && c.workers_released > 0),
+            "resolution must release real previously staffed positions");
         assert!(rejections > 0, "bank losses did not propagate into credit supply");
     } else {
         assert_eq!(world.private_credit().bankruptcies().count(), 0);
         assert!(world.private_credit().loans().all(|l| l.closed && l.written_off == 0));
-        assert!(rows.last().unwrap().bank_capital > 50_000);
+        assert!(world.private_credit().banks().all(|b| b.capital() > b.capital_paid), "each bank must earn a funded profit");
     }
     rows
 }

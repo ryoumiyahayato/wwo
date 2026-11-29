@@ -83,7 +83,9 @@ impl InitialWorld {
                 // Opening equipment book value per documented operating line: a scenario assumption.
                 equipment_value: plant.daily_capacity * 10_000, purchased_materials_milli: BTreeMap::new(),
                 prepaid_materials_milli: BTreeMap::new(), disposed_materials_milli: BTreeMap::new(),
-                retained_workers_bp: 10_000, employed: 0, staffed_positions: 0, original_equity_extinguished: false,
+                retained_workers_bp: 10_000, employed: 0,
+                staffed_positions: self.enterprises.industry_staffed_positions.get(&plant.firm()).copied().unwrap_or(0),
+                original_equity_extinguished: false,
                 status: EnterpriseStatus::Operating, illiquid_days: 0, enrolled_day: day, baseline_batches: batches,
             });
         }

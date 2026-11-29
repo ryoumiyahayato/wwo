@@ -203,7 +203,12 @@ impl Enterprises {
     pub(super) fn valid_industry_batches(&self, opening: &EnterpriseOpening, day: i64,
         credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> bool {
         self.industry_batches.as_ref().is_some_and(|rows| {
-            rows.iter().all(|(firm, &batches)| {
+            self.industry_staffed_positions.iter().all(|(firm, &workers)| {
+                rows.contains_key(firm) && opening.industry.get(firm).is_some_and(|plant| {
+                    let capacity = credit.sites().find(|s| s.firm == *firm).map_or(plant.daily_capacity, |s| s.peak_capacity);
+                    (1..=capacity * plant.workers_per_batch).contains(&workers)
+                })
+            }) && rows.iter().all(|(firm, &batches)| {
                 opening.industry.get(firm).is_some_and(|plant| {
                     let capacity = credit.sites().find(|s| s.firm == *firm).map_or(plant.daily_capacity, |s| s.peak_capacity);
                     (1..=day.saturating_mul(capacity)).contains(&batches)

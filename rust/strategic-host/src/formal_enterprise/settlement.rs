@@ -153,6 +153,7 @@ impl InitialWorld {
                 }
             }
             if completed > 0 {
+                self.enterprises.industry_staffed_positions.insert(firm.clone(), completed * crew);
                 if let Some((good, units)) = primary {
                     inputs.resources.extract(
                         good,
