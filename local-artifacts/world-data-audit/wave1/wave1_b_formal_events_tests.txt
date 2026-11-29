@@ -1,0 +1,16 @@
+   Compiling wwo-map-lab v0.1.0 (/workspace/scratch/3acc07989a40/wwo-wave1-b/rust/strategic-host)
+   Compiling wwo-character-core v0.1.0 (/workspace/scratch/3acc07989a40/wwo-wave1-b/rust/character-core)
+    Finished `test` profile [unoptimized] target(s) in 1m 30s
+     Running unittests src/lib.rs (/workspace/scratch/4c6fb12b8665/wwo/rust/strategic-host/target/debug/build/wwo-map-lab/420e64b78bbbe119/out/wwo_map_lab-420e64b78bbbe119)
+
+running 7 tests
+test formal_bootstrap::events::chain_tests::wave1_b_alternate_choices_gate_war_and_apply_conventionist_branch ... ok
+test formal_bootstrap::events::chain_tests::wave1_b_catalogue_ids_and_topology ... ok
+test formal_bootstrap::events::chain_tests::wave1_b_core_territory_routes_apply_without_dangling_governments ... ok
+test formal_bootstrap::events::tests::historical_events_default_secession_and_stale_control ... ok
+test formal_bootstrap::events::tests::historical_events_market_release_and_cooldown_use_decision_minute ... ok
+test formal_bootstrap::events::tests::historical_events_purchase_pending_and_once_only_survive_native_save ... ok
+test formal_bootstrap::events::tests::historical_events_six_continents_and_territorial_choice ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 196 filtered out; finished in 4.66s
+

@@ -1,0 +1,13 @@
+test_all_reference_categories (test_wave1_b_events.EventAuditTests.test_all_reference_categories) ... ok
+test_catalogue_and_parser_contract (test_wave1_b_events.EventAuditTests.test_catalogue_and_parser_contract) ... ok
+test_cycle_is_rejected_even_when_no_root_reaches_it (test_wave1_b_events.EventAuditTests.test_cycle_is_rejected_even_when_no_root_reaches_it) ... ok
+test_founded_organization_requires_its_creation_branch (test_wave1_b_events.EventAuditTests.test_founded_organization_requires_its_creation_branch) ... ok
+test_future_prerequisite_and_missing_core_edge (test_wave1_b_events.EventAuditTests.test_future_prerequisite_and_missing_core_edge) ... ok
+test_incompatible_ancestor_options (test_wave1_b_events.EventAuditTests.test_incompatible_ancestor_options) ... ok
+test_invalid_calendar_date_and_duplicate_option (test_wave1_b_events.EventAuditTests.test_invalid_calendar_date_and_duplicate_option) ... ok
+test_unknown_effect_and_extra_field (test_wave1_b_events.EventAuditTests.test_unknown_effect_and_extra_field) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 3.634s
+
+OK

@@ -1,0 +1,3404 @@
+{
+  "errors": [],
+  "schema_passed": true,
+  "events": 300,
+  "options": 628,
+  "chain_references": 246,
+  "unique_edges": 246,
+  "linked_events": 251,
+  "chain_components": 16,
+  "split_nodes": 39,
+  "choice_forks": {
+    "boxer_escalation": [
+      "alternative",
+      "proceed"
+    ],
+    "tongmenghui": [
+      "alternative",
+      "proceed"
+    ],
+    "october_manifesto": [
+      "alternative",
+      "proceed"
+    ],
+    "eulsa_treaty": [
+      "alternative",
+      "proceed"
+    ],
+    "july_ultimatum": [
+      "escalate",
+      "mediate"
+    ],
+    "aguascalientes_convention": [
+      "alternative",
+      "proceed"
+    ],
+    "april_theses": [
+      "alternative",
+      "proceed"
+    ],
+    "manchu_restoration": [
+      "alternative",
+      "proceed"
+    ]
+  },
+  "choices_with_followups": 16,
+  "longest_chain_nodes": 40,
+  "effects": {
+    "procurement": 22,
+    "record": 506,
+    "market_reserve": 80,
+    "territory": 20
+  },
+  "linkage_effects": {
+    "territory": 20,
+    "declaration_of_war": 0,
+    "reparations_payment": 0,
+    "person_mutation": 0
+  },
+  "checked_references": {
+    "event_option": 246,
+    "organization": 89,
+    "purchaser": 22,
+    "good": 22,
+    "person": 3,
+    "market": 80,
+    "admin": 131,
+    "government": 79
+  },
+  "founded_organizations": {
+    "organization:gov_cuba_republic_1902": [
+      "cuban_inauguration",
+      "implement"
+    ],
+    "organization:gov_panama_republic_1903": [
+      "panama_separation",
+      "implement"
+    ],
+    "organization:gov_norway_1905": [
+      "norway_union",
+      "implement"
+    ],
+    "organization:gov_morelos_revolutionary_1911": [
+      "morelos_branch",
+      "proceed"
+    ],
+    "organization:gov_beiyang_1912": [
+      "beiyang_control",
+      "proceed"
+    ],
+    "organization:gov_mexican_convention_1914": [
+      "convention_mexico_city",
+      "proceed"
+    ],
+    "organization:gov_mexican_constitutionalist_1915": [
+      "carranza_capital",
+      "proceed"
+    ],
+    "organization:gov_russian_provisional_1917": [
+      "nicholas_abdication",
+      "proceed"
+    ],
+    "organization:gov_russian_soviet_1917": [
+      "october_revolution",
+      "proceed"
+    ],
+    "organization:gov_canton_national_1925": [
+      "canton_national_government",
+      "proceed"
+    ]
+  },
+  "years": {
+    "1900": 14,
+    "1901": 8,
+    "1902": 10,
+    "1903": 4,
+    "1904": 14,
+    "1905": 18,
+    "1906": 11,
+    "1907": 13,
+    "1908": 10,
+    "1909": 5,
+    "1910": 6,
+    "1911": 15,
+    "1912": 13,
+    "1913": 12,
+    "1914": 30,
+    "1915": 12,
+    "1916": 13,
+    "1917": 20,
+    "1918": 18,
+    "1919": 11,
+    "1920": 8,
+    "1921": 6,
+    "1922": 7,
+    "1923": 5,
+    "1924": 8,
+    "1925": 9
+  },
+  "missing_years": [],
+  "default_schedule_reachable": 274,
+  "default_schedule_only_note": "Chosen/date eligibility, not a 26-year simulation or resource guarantee.",
+  "core_groups": {
+    "china": 44,
+    "east_asia": 18,
+    "crises": 20,
+    "wwi": 45,
+    "russia": 32,
+    "mexico": 24,
+    "postwar": 12,
+    "americas": 15,
+    "africa": 7,
+    "asia": 6,
+    "oceania": 6
+  },
+  "graph": {
+    "edges": [
+      [
+        "us_census_preparation",
+        "us_census_enumeration",
+        "review"
+      ],
+      [
+        "boxer_escalation",
+        "boxer_local_restraint",
+        "alternative"
+      ],
+      [
+        "boxer_escalation",
+        "boxer_legation_siege",
+        "proceed"
+      ],
+      [
+        "boxer_legation_siege",
+        "boxer_war_edict",
+        "proceed"
+      ],
+      [
+        "boxer_war_edict",
+        "boxer_southeast_compact",
+        "proceed"
+      ],
+      [
+        "us_census_enumeration",
+        "us_census_tabulation",
+        "tabulate"
+      ],
+      [
+        "boxer_war_edict",
+        "boxer_beijing_fall",
+        "proceed"
+      ],
+      [
+        "boxer_beijing_fall",
+        "boxer_court_flight",
+        "proceed"
+      ],
+      [
+        "boxer_court_flight",
+        "qing_new_policies",
+        "proceed"
+      ],
+      [
+        "qing_new_policies",
+        "qing_reform_office",
+        "collect"
+      ],
+      [
+        "australian_federation",
+        "melbourne_parliament",
+        "prepare"
+      ],
+      [
+        "boxer_beijing_fall",
+        "boxer_protocol_followup",
+        "proceed"
+      ],
+      [
+        "beijing_protocol",
+        "boxer_protocol_followup",
+        "file"
+      ],
+      [
+        "anglo_japanese_alliance",
+        "manchuria_withdrawal",
+        "file"
+      ],
+      [
+        "venezuela_blockade",
+        "venezuela_protocols",
+        "proceed"
+      ],
+      [
+        "manchuria_withdrawal",
+        "japan_russia_negotiations",
+        "proceed"
+      ],
+      [
+        "maori_councils",
+        "maori_inspections",
+        "survey"
+      ],
+      [
+        "qing_reform_office",
+        "qing_school_regulations",
+        "proceed"
+      ],
+      [
+        "japan_russia_negotiations",
+        "russo_japanese_war",
+        "proceed"
+      ],
+      [
+        "russo_japanese_war",
+        "rj_yalu",
+        "hostilities"
+      ],
+      [
+        "panama_separation",
+        "isthmus_works",
+        "implement"
+      ],
+      [
+        "herero_resistance",
+        "waterberg_displacement",
+        "trace"
+      ],
+      [
+        "rj_yalu",
+        "rj_liaoyang",
+        "proceed"
+      ],
+      [
+        "venezuela_protocols",
+        "roosevelt_corollary",
+        "proceed"
+      ],
+      [
+        "rj_liaoyang",
+        "port_arthur_surrender",
+        "proceed"
+      ],
+      [
+        "russo_japanese_war",
+        "bloody_sunday",
+        "hostilities"
+      ],
+      [
+        "port_arthur_surrender",
+        "mukden_battle",
+        "proceed"
+      ],
+      [
+        "entente_cordiale",
+        "tangier_visit",
+        "proceed"
+      ],
+      [
+        "mukden_battle",
+        "tsushima",
+        "proceed"
+      ],
+      [
+        "bloody_sunday",
+        "potemkin_mutiny",
+        "proceed"
+      ],
+      [
+        "tsushima",
+        "portsmouth_negotiations",
+        "proceed"
+      ],
+      [
+        "boxer_protocol_followup",
+        "tongmenghui",
+        "proceed"
+      ],
+      [
+        "qing_reform_office",
+        "tongmenghui",
+        "proceed"
+      ],
+      [
+        "qing_school_regulations",
+        "qing_exams",
+        "proceed"
+      ],
+      [
+        "portsmouth_treaty",
+        "hibiya_riot",
+        "peace"
+      ],
+      [
+        "portsmouth_negotiations",
+        "portsmouth_treaty",
+        "proceed"
+      ],
+      [
+        "bloody_sunday",
+        "october_manifesto",
+        "proceed"
+      ],
+      [
+        "portsmouth_treaty",
+        "eulsa_treaty",
+        "peace"
+      ],
+      [
+        "october_manifesto",
+        "moscow_uprising_1905",
+        "alternative"
+      ],
+      [
+        "tangier_visit",
+        "morocco_port_petition",
+        "conference"
+      ],
+      [
+        "morocco_port_petition",
+        "algeciras_settlement",
+        "public"
+      ],
+      [
+        "october_manifesto",
+        "first_duma",
+        "proceed"
+      ],
+      [
+        "first_duma",
+        "duma_dissolution",
+        "hear"
+      ],
+      [
+        "tongmenghui",
+        "qing_constitution_promise",
+        "alternative"
+      ],
+      [
+        "roosevelt_corollary",
+        "cuba_second_occupation",
+        "proceed"
+      ],
+      [
+        "cuban_inauguration",
+        "cuba_second_occupation",
+        "implement"
+      ],
+      [
+        "cananea_strike",
+        "rio_blanco_strike",
+        "proceed"
+      ],
+      [
+        "eulsa_treaty",
+        "hague_korean_envoys",
+        "alternative"
+      ],
+      [
+        "duma_dissolution",
+        "june_third_law",
+        "proceed"
+      ],
+      [
+        "eulsa_treaty",
+        "korean_army_disbanded",
+        "proceed"
+      ],
+      [
+        "algeciras_settlement",
+        "anglo_russian_convention",
+        "proceed"
+      ],
+      [
+        "commonwealth_arbitration",
+        "harvester_wage",
+        "households"
+      ],
+      [
+        "qing_constitution_promise",
+        "qing_constitution_outline",
+        "proceed"
+      ],
+      [
+        "budi_utomo",
+        "yogyakarta_congress",
+        "delegates"
+      ],
+      [
+        "anglo_russian_convention",
+        "bosnian_annexation",
+        "proceed"
+      ],
+      [
+        "cuba_second_occupation",
+        "cuba_restored_1909",
+        "proceed"
+      ],
+      [
+        "bosnian_annexation",
+        "bosnian_crisis_settlement",
+        "proceed"
+      ],
+      [
+        "qing_constitution_outline",
+        "qing_provincial_assemblies",
+        "proceed"
+      ],
+      [
+        "qing_constitution_outline",
+        "qing_parliament_petitions",
+        "proceed"
+      ],
+      [
+        "qing_provincial_assemblies",
+        "qing_parliament_petitions",
+        "file"
+      ],
+      [
+        "korean_army_disbanded",
+        "korea_annexation",
+        "proceed"
+      ],
+      [
+        "rio_blanco_strike",
+        "madero_call",
+        "proceed"
+      ],
+      [
+        "tongmenghui",
+        "huanghuagang",
+        "proceed"
+      ],
+      [
+        "qing_parliament_petitions",
+        "qing_royal_cabinet",
+        "proceed"
+      ],
+      [
+        "huanghuagang",
+        "sichuan_rail",
+        "proceed"
+      ],
+      [
+        "madero_call",
+        "juarez_accord",
+        "uprising"
+      ],
+      [
+        "algeciras_settlement",
+        "agadir_crisis",
+        "proceed"
+      ],
+      [
+        "sichuan_rail",
+        "sichuan_rail_crisis",
+        "mobilize"
+      ],
+      [
+        "bosnian_crisis_settlement",
+        "italo_turkish_war",
+        "proceed"
+      ],
+      [
+        "sichuan_rail_crisis",
+        "wuchang_rising",
+        "proceed"
+      ],
+      [
+        "agadir_crisis",
+        "agadir_compromise",
+        "dispatch"
+      ],
+      [
+        "juarez_accord",
+        "madero_inauguration",
+        "transition"
+      ],
+      [
+        "madero_inauguration",
+        "plan_ayala",
+        "proceed"
+      ],
+      [
+        "wuchang_rising",
+        "nanjing_capture",
+        "revolt"
+      ],
+      [
+        "plan_ayala",
+        "morelos_branch",
+        "alternative"
+      ],
+      [
+        "nanjing_capture",
+        "republic_inauguration",
+        "proceed"
+      ],
+      [
+        "republic_inauguration",
+        "qing_abdication",
+        "constitute"
+      ],
+      [
+        "qing_abdication",
+        "beiyang_control",
+        "proceed"
+      ],
+      [
+        "beiyang_control",
+        "republic_provisional_constitution",
+        "proceed"
+      ],
+      [
+        "italo_turkish_war",
+        "balkan_league",
+        "proceed"
+      ],
+      [
+        "agadir_compromise",
+        "fez_treaty",
+        "proceed"
+      ],
+      [
+        "june_third_law",
+        "lena_goldfields",
+        "proceed"
+      ],
+      [
+        "balkan_league",
+        "first_balkan_war",
+        "proceed"
+      ],
+      [
+        "madero_inauguration",
+        "tragic_ten_days",
+        "proceed"
+      ],
+      [
+        "republic_provisional_constitution",
+        "song_jiaoren_crisis",
+        "proceed"
+      ],
+      [
+        "tragic_ten_days",
+        "plan_guadalupe",
+        "proceed"
+      ],
+      [
+        "first_balkan_war",
+        "london_balkan_treaty",
+        "proceed"
+      ],
+      [
+        "sannc_founding",
+        "natives_land_act",
+        "testimony"
+      ],
+      [
+        "london_balkan_treaty",
+        "second_balkan_war",
+        "proceed"
+      ],
+      [
+        "song_jiaoren_crisis",
+        "second_revolution",
+        "proceed"
+      ],
+      [
+        "second_balkan_war",
+        "bucharest_treaty",
+        "proceed"
+      ],
+      [
+        "plan_guadalupe",
+        "veracruz_intervention",
+        "proceed"
+      ],
+      [
+        "bucharest_treaty",
+        "sarajevo",
+        "proceed"
+      ],
+      [
+        "agadir_compromise",
+        "sarajevo",
+        "proceed"
+      ],
+      [
+        "sarajevo",
+        "blank_cheque",
+        "register"
+      ],
+      [
+        "plan_guadalupe",
+        "huerta_resigns",
+        "proceed"
+      ],
+      [
+        "sarajevo",
+        "july_ultimatum",
+        "register"
+      ],
+      [
+        "blank_cheque",
+        "july_ultimatum",
+        "proceed"
+      ],
+      [
+        "july_ultimatum",
+        "austria_serbia_war",
+        "escalate"
+      ],
+      [
+        "july_ultimatum",
+        "july_mediation",
+        "mediate"
+      ],
+      [
+        "austria_serbia_war",
+        "russian_mobilization",
+        "proceed"
+      ],
+      [
+        "russian_mobilization",
+        "germany_russia_war",
+        "proceed"
+      ],
+      [
+        "july_mediation",
+        "july_conference",
+        "proceed"
+      ],
+      [
+        "germany_russia_war",
+        "belgium_invasion",
+        "proceed"
+      ],
+      [
+        "panama_separation",
+        "canal_opens",
+        "implement"
+      ],
+      [
+        "belgium_invasion",
+        "brussels_occupation",
+        "proceed"
+      ],
+      [
+        "germany_russia_war",
+        "tannenberg",
+        "proceed"
+      ],
+      [
+        "belgium_invasion",
+        "apia_occupation",
+        "proceed"
+      ],
+      [
+        "belgium_invasion",
+        "qingdao_siege",
+        "proceed"
+      ],
+      [
+        "belgium_invasion",
+        "marne",
+        "proceed"
+      ],
+      [
+        "belgium_invasion",
+        "bita_paka",
+        "proceed"
+      ],
+      [
+        "huerta_resigns",
+        "aguascalientes_convention",
+        "proceed"
+      ],
+      [
+        "brussels_occupation",
+        "belgian_refugees",
+        "proceed"
+      ],
+      [
+        "marne",
+        "first_ypres",
+        "proceed"
+      ],
+      [
+        "belgium_invasion",
+        "ottoman_black_sea",
+        "proceed"
+      ],
+      [
+        "belgium_invasion",
+        "coronel",
+        "proceed"
+      ],
+      [
+        "belgium_invasion",
+        "tanga",
+        "proceed"
+      ],
+      [
+        "qingdao_siege",
+        "qingdao_surrender",
+        "proceed"
+      ],
+      [
+        "ottoman_black_sea",
+        "basra",
+        "proceed"
+      ],
+      [
+        "aguascalientes_convention",
+        "convention_mexico_city",
+        "alternative"
+      ],
+      [
+        "coronel",
+        "falklands_battle",
+        "proceed"
+      ],
+      [
+        "ottoman_black_sea",
+        "sarikamish",
+        "proceed"
+      ],
+      [
+        "convention_mexico_city",
+        "convention_land_branch",
+        "proceed"
+      ],
+      [
+        "aguascalientes_convention",
+        "celaya",
+        "proceed"
+      ],
+      [
+        "ottoman_black_sea",
+        "gallipoli_landings",
+        "proceed"
+      ],
+      [
+        "tannenberg",
+        "gorlice_tarnow",
+        "proceed"
+      ],
+      [
+        "falklands_battle",
+        "lusitania",
+        "proceed"
+      ],
+      [
+        "belgium_invasion",
+        "italy_enters_war",
+        "proceed"
+      ],
+      [
+        "roosevelt_corollary",
+        "haiti_occupation",
+        "proceed"
+      ],
+      [
+        "celaya",
+        "carranza_capital",
+        "proceed"
+      ],
+      [
+        "lena_goldfields",
+        "russian_war_strain",
+        "proceed"
+      ],
+      [
+        "gorlice_tarnow",
+        "russian_war_strain",
+        "proceed"
+      ],
+      [
+        "austria_serbia_war",
+        "serbian_retreat",
+        "proceed"
+      ],
+      [
+        "second_revolution",
+        "yuan_monarchy",
+        "proceed"
+      ],
+      [
+        "yuan_monarchy",
+        "national_protection",
+        "proceed"
+      ],
+      [
+        "gallipoli_landings",
+        "gallipoli_evacuation",
+        "proceed"
+      ],
+      [
+        "first_ypres",
+        "verdun",
+        "proceed"
+      ],
+      [
+        "carranza_capital",
+        "punitive_expedition",
+        "proceed"
+      ],
+      [
+        "national_protection",
+        "yuan_monarchy_cancelled",
+        "proceed"
+      ],
+      [
+        "basra",
+        "kut_surrender",
+        "proceed"
+      ],
+      [
+        "falklands_battle",
+        "jutland",
+        "proceed"
+      ],
+      [
+        "gorlice_tarnow",
+        "brusilov",
+        "proceed"
+      ],
+      [
+        "yuan_monarchy_cancelled",
+        "yuan_death_succession",
+        "proceed"
+      ],
+      [
+        "gallipoli_evacuation",
+        "arab_revolt",
+        "proceed"
+      ],
+      [
+        "verdun",
+        "somme",
+        "proceed"
+      ],
+      [
+        "bita_paka",
+        "australian_conscription",
+        "proceed"
+      ],
+      [
+        "roosevelt_corollary",
+        "dominican_occupation",
+        "proceed"
+      ],
+      [
+        "delhi_durbar",
+        "lucknow_pact",
+        "redirect"
+      ],
+      [
+        "jutland",
+        "unrestricted_submarines",
+        "proceed"
+      ],
+      [
+        "punitive_expedition",
+        "mexican_constitution",
+        "proceed"
+      ],
+      [
+        "russian_war_strain",
+        "february_revolution",
+        "proceed"
+      ],
+      [
+        "kut_surrender",
+        "baghdad_fall",
+        "proceed"
+      ],
+      [
+        "february_revolution",
+        "nicholas_abdication",
+        "proceed"
+      ],
+      [
+        "unrestricted_submarines",
+        "us_enters_war",
+        "proceed"
+      ],
+      [
+        "nicholas_abdication",
+        "april_theses",
+        "proceed"
+      ],
+      [
+        "yuan_death_succession",
+        "manchu_restoration",
+        "proceed"
+      ],
+      [
+        "manchu_restoration",
+        "republic_restored",
+        "proceed"
+      ],
+      [
+        "manchu_restoration",
+        "restoration_branch",
+        "alternative"
+      ],
+      [
+        "april_theses",
+        "july_days",
+        "proceed"
+      ],
+      [
+        "somme",
+        "passchendaele",
+        "proceed"
+      ],
+      [
+        "republic_restored",
+        "constitutional_protection",
+        "proceed"
+      ],
+      [
+        "july_days",
+        "kornilov_affair",
+        "proceed"
+      ],
+      [
+        "italy_enters_war",
+        "caporetto",
+        "proceed"
+      ],
+      [
+        "kornilov_affair",
+        "october_revolution",
+        "proceed"
+      ],
+      [
+        "october_revolution",
+        "soviet_local_consolidation",
+        "proceed"
+      ],
+      [
+        "april_theses",
+        "provisional_constituent_branch",
+        "alternative"
+      ],
+      [
+        "arab_revolt",
+        "jerusalem",
+        "proceed"
+      ],
+      [
+        "australian_conscription",
+        "australian_second_referendum",
+        "alternative"
+      ],
+      [
+        "october_revolution",
+        "constituent_assembly",
+        "proceed"
+      ],
+      [
+        "provisional_constituent_branch",
+        "provisional_peace_branch",
+        "proceed"
+      ],
+      [
+        "constituent_assembly",
+        "brest_litovsk",
+        "proceed"
+      ],
+      [
+        "passchendaele",
+        "german_spring_offensive",
+        "proceed"
+      ],
+      [
+        "brest_litovsk",
+        "czechoslovak_legion",
+        "proceed"
+      ],
+      [
+        "saenz_pena",
+        "cordoba_reform",
+        "district"
+      ],
+      [
+        "czechoslovak_legion",
+        "romanov_execution",
+        "proceed"
+      ],
+      [
+        "german_spring_offensive",
+        "hundred_days",
+        "proceed"
+      ],
+      [
+        "us_enters_war",
+        "hundred_days",
+        "proceed"
+      ],
+      [
+        "serbian_retreat",
+        "vardar_offensive",
+        "proceed"
+      ],
+      [
+        "jerusalem",
+        "megiddo",
+        "proceed"
+      ],
+      [
+        "caporetto",
+        "vittorio_veneto",
+        "proceed"
+      ],
+      [
+        "megiddo",
+        "mudros_armistice",
+        "proceed"
+      ],
+      [
+        "hundred_days",
+        "kiel_mutiny",
+        "proceed"
+      ],
+      [
+        "apia_occupation",
+        "samoa_influenza",
+        "records"
+      ],
+      [
+        "kiel_mutiny",
+        "german_armistice",
+        "proceed"
+      ],
+      [
+        "czechoslovak_legion",
+        "kolchak_coup",
+        "proceed"
+      ],
+      [
+        "german_armistice",
+        "brussels_liberation",
+        "proceed"
+      ],
+      [
+        "brussels_occupation",
+        "brussels_liberation",
+        "proceed"
+      ],
+      [
+        "tanga",
+        "east_africa_armistice",
+        "proceed"
+      ],
+      [
+        "german_armistice",
+        "east_africa_armistice",
+        "proceed"
+      ],
+      [
+        "cordoba_reform",
+        "argentina_tragic_week",
+        "proceed"
+      ],
+      [
+        "german_armistice",
+        "paris_conference",
+        "proceed"
+      ],
+      [
+        "korea_annexation",
+        "korea_march_first",
+        "transfer"
+      ],
+      [
+        "german_armistice",
+        "egypt_1919",
+        "proceed"
+      ],
+      [
+        "mexican_constitution",
+        "zapata_killed",
+        "proceed"
+      ],
+      [
+        "korea_march_first",
+        "korean_provisional_government",
+        "proceed"
+      ],
+      [
+        "lucknow_pact",
+        "amritsar",
+        "proceed"
+      ],
+      [
+        "constitutional_protection",
+        "may_fourth",
+        "proceed"
+      ],
+      [
+        "paris_conference",
+        "versailles",
+        "proceed"
+      ],
+      [
+        "kolchak_coup",
+        "denikin_advance",
+        "proceed"
+      ],
+      [
+        "paris_conference",
+        "saint_germain",
+        "proceed"
+      ],
+      [
+        "vittorio_veneto",
+        "saint_germain",
+        "proceed"
+      ],
+      [
+        "versailles",
+        "league_of_nations",
+        "proceed"
+      ],
+      [
+        "zapata_killed",
+        "agua_prieta",
+        "proceed"
+      ],
+      [
+        "mudros_armistice",
+        "sevres",
+        "proceed"
+      ],
+      [
+        "paris_conference",
+        "sevres",
+        "proceed"
+      ],
+      [
+        "amritsar",
+        "non_cooperation",
+        "proceed"
+      ],
+      [
+        "denikin_advance",
+        "wrangel_crimea",
+        "proceed"
+      ],
+      [
+        "agua_prieta",
+        "obregon_inauguration",
+        "proceed"
+      ],
+      [
+        "league_of_nations",
+        "pacific_mandates",
+        "proceed"
+      ],
+      [
+        "bita_paka",
+        "pacific_mandates",
+        "proceed"
+      ],
+      [
+        "wrangel_crimea",
+        "kronstadt",
+        "proceed"
+      ],
+      [
+        "kronstadt",
+        "new_economic_policy",
+        "proceed"
+      ],
+      [
+        "versailles",
+        "london_reparations",
+        "proceed"
+      ],
+      [
+        "fez_treaty",
+        "annual",
+        "proceed"
+      ],
+      [
+        "may_fourth",
+        "ccp_first_congress",
+        "proceed"
+      ],
+      [
+        "league_of_nations",
+        "washington_conference",
+        "proceed"
+      ],
+      [
+        "may_fourth",
+        "shandong_restitution",
+        "proceed"
+      ],
+      [
+        "non_cooperation",
+        "chauri_chaura",
+        "proceed"
+      ],
+      [
+        "washington_conference",
+        "washington_naval_treaty",
+        "proceed"
+      ],
+      [
+        "egypt_1919",
+        "egypt_independence",
+        "proceed"
+      ],
+      [
+        "rio_sailors",
+        "copacabana_revolt",
+        "ordinary"
+      ],
+      [
+        "new_economic_policy",
+        "vladivostok_1922",
+        "proceed"
+      ],
+      [
+        "vladivostok_1922",
+        "ussr_foundation",
+        "proceed"
+      ],
+      [
+        "chauri_chaura",
+        "swaraj_party",
+        "proceed"
+      ],
+      [
+        "london_reparations",
+        "ruhr_occupation",
+        "proceed"
+      ],
+      [
+        "egypt_independence",
+        "egypt_constitution",
+        "proceed"
+      ],
+      [
+        "sevres",
+        "lausanne",
+        "proceed"
+      ],
+      [
+        "obregon_inauguration",
+        "bucareli",
+        "proceed"
+      ],
+      [
+        "shandong_restitution",
+        "first_united_front",
+        "proceed"
+      ],
+      [
+        "ussr_foundation",
+        "lenin_death",
+        "proceed"
+      ],
+      [
+        "ussr_foundation",
+        "soviet_constitution",
+        "proceed"
+      ],
+      [
+        "copacabana_revolt",
+        "sao_paulo_revolt",
+        "proceed"
+      ],
+      [
+        "ruhr_occupation",
+        "dawes_plan",
+        "proceed"
+      ],
+      [
+        "alessandri_election",
+        "chile_military_1924",
+        "proceed"
+      ],
+      [
+        "dominican_occupation",
+        "dominican_withdrawal",
+        "proceed"
+      ],
+      [
+        "bucareli",
+        "calles_inauguration",
+        "proceed"
+      ],
+      [
+        "annual",
+        "rif_war_1925",
+        "proceed"
+      ],
+      [
+        "first_united_front",
+        "may_thirtieth",
+        "proceed"
+      ],
+      [
+        "may_thirtieth",
+        "canton_national_government",
+        "proceed"
+      ],
+      [
+        "sevres",
+        "syria_revolt",
+        "proceed"
+      ],
+      [
+        "calles_inauguration",
+        "bank_mexico",
+        "proceed"
+      ],
+      [
+        "rif_war_1925",
+        "alhucemas",
+        "proceed"
+      ],
+      [
+        "chile_military_1924",
+        "chile_constitution",
+        "proceed"
+      ],
+      [
+        "dawes_plan",
+        "locarno",
+        "proceed"
+      ],
+      [
+        "lenin_death",
+        "soviet_congress_1925",
+        "proceed"
+      ],
+      [
+        "soviet_constitution",
+        "soviet_congress_1925",
+        "proceed"
+      ]
+    ],
+    "components": [
+      [
+        "agadir_compromise",
+        "agadir_crisis",
+        "algeciras_settlement",
+        "alhucemas",
+        "anglo_japanese_alliance",
+        "anglo_russian_convention",
+        "annual",
+        "apia_occupation",
+        "april_theses",
+        "arab_revolt",
+        "australian_conscription",
+        "australian_second_referendum",
+        "austria_serbia_war",
+        "baghdad_fall",
+        "balkan_league",
+        "basra",
+        "belgian_refugees",
+        "belgium_invasion",
+        "bita_paka",
+        "blank_cheque",
+        "bloody_sunday",
+        "bosnian_annexation",
+        "bosnian_crisis_settlement",
+        "brest_litovsk",
+        "brusilov",
+        "brussels_liberation",
+        "brussels_occupation",
+        "bucharest_treaty",
+        "caporetto",
+        "constituent_assembly",
+        "coronel",
+        "czechoslovak_legion",
+        "dawes_plan",
+        "denikin_advance",
+        "duma_dissolution",
+        "east_africa_armistice",
+        "egypt_1919",
+        "egypt_constitution",
+        "egypt_independence",
+        "entente_cordiale",
+        "eulsa_treaty",
+        "falklands_battle",
+        "february_revolution",
+        "fez_treaty",
+        "first_balkan_war",
+        "first_duma",
+        "first_ypres",
+        "gallipoli_evacuation",
+        "gallipoli_landings",
+        "german_armistice",
+        "german_spring_offensive",
+        "germany_russia_war",
+        "gorlice_tarnow",
+        "hague_korean_envoys",
+        "hibiya_riot",
+        "hundred_days",
+        "italo_turkish_war",
+        "italy_enters_war",
+        "japan_russia_negotiations",
+        "jerusalem",
+        "july_conference",
+        "july_days",
+        "july_mediation",
+        "july_ultimatum",
+        "june_third_law",
+        "jutland",
+        "kiel_mutiny",
+        "kolchak_coup",
+        "korea_annexation",
+        "korea_march_first",
+        "korean_army_disbanded",
+        "korean_provisional_government",
+        "kornilov_affair",
+        "kronstadt",
+        "kut_surrender",
+        "lausanne",
+        "league_of_nations",
+        "lena_goldfields",
+        "lenin_death",
+        "locarno",
+        "london_balkan_treaty",
+        "london_reparations",
+        "lusitania",
+        "manchuria_withdrawal",
+        "marne",
+        "megiddo",
+        "morocco_port_petition",
+        "moscow_uprising_1905",
+        "mudros_armistice",
+        "mukden_battle",
+        "new_economic_policy",
+        "nicholas_abdication",
+        "october_manifesto",
+        "october_revolution",
+        "ottoman_black_sea",
+        "pacific_mandates",
+        "paris_conference",
+        "passchendaele",
+        "port_arthur_surrender",
+        "portsmouth_negotiations",
+        "portsmouth_treaty",
+        "potemkin_mutiny",
+        "provisional_constituent_branch",
+        "provisional_peace_branch",
+        "qingdao_siege",
+        "qingdao_surrender",
+        "rif_war_1925",
+        "rj_liaoyang",
+        "rj_yalu",
+        "romanov_execution",
+        "ruhr_occupation",
+        "russian_mobilization",
+        "russian_war_strain",
+        "russo_japanese_war",
+        "saint_germain",
+        "samoa_influenza",
+        "sarajevo",
+        "sarikamish",
+        "second_balkan_war",
+        "serbian_retreat",
+        "sevres",
+        "somme",
+        "soviet_congress_1925",
+        "soviet_constitution",
+        "soviet_local_consolidation",
+        "syria_revolt",
+        "tanga",
+        "tangier_visit",
+        "tannenberg",
+        "tsushima",
+        "unrestricted_submarines",
+        "us_enters_war",
+        "ussr_foundation",
+        "vardar_offensive",
+        "verdun",
+        "versailles",
+        "vittorio_veneto",
+        "vladivostok_1922",
+        "washington_conference",
+        "washington_naval_treaty",
+        "wrangel_crimea"
+      ],
+      [
+        "agua_prieta",
+        "aguascalientes_convention",
+        "bank_mexico",
+        "bucareli",
+        "calles_inauguration",
+        "cananea_strike",
+        "carranza_capital",
+        "celaya",
+        "convention_land_branch",
+        "convention_mexico_city",
+        "huerta_resigns",
+        "juarez_accord",
+        "madero_call",
+        "madero_inauguration",
+        "mexican_constitution",
+        "morelos_branch",
+        "obregon_inauguration",
+        "plan_ayala",
+        "plan_guadalupe",
+        "punitive_expedition",
+        "rio_blanco_strike",
+        "tragic_ten_days",
+        "veracruz_intervention",
+        "zapata_killed"
+      ],
+      [
+        "alessandri_election",
+        "chile_constitution",
+        "chile_military_1924"
+      ],
+      [
+        "amritsar",
+        "chauri_chaura",
+        "delhi_durbar",
+        "lucknow_pact",
+        "non_cooperation",
+        "swaraj_party"
+      ],
+      [
+        "argentina_tragic_week",
+        "cordoba_reform",
+        "saenz_pena"
+      ],
+      [
+        "australian_federation",
+        "melbourne_parliament"
+      ],
+      [
+        "beijing_protocol",
+        "beiyang_control",
+        "boxer_beijing_fall",
+        "boxer_court_flight",
+        "boxer_escalation",
+        "boxer_legation_siege",
+        "boxer_local_restraint",
+        "boxer_protocol_followup",
+        "boxer_southeast_compact",
+        "boxer_war_edict",
+        "canton_national_government",
+        "ccp_first_congress",
+        "constitutional_protection",
+        "first_united_front",
+        "huanghuagang",
+        "manchu_restoration",
+        "may_fourth",
+        "may_thirtieth",
+        "nanjing_capture",
+        "national_protection",
+        "qing_abdication",
+        "qing_constitution_outline",
+        "qing_constitution_promise",
+        "qing_exams",
+        "qing_new_policies",
+        "qing_parliament_petitions",
+        "qing_provincial_assemblies",
+        "qing_reform_office",
+        "qing_royal_cabinet",
+        "qing_school_regulations",
+        "republic_inauguration",
+        "republic_provisional_constitution",
+        "republic_restored",
+        "restoration_branch",
+        "second_revolution",
+        "shandong_restitution",
+        "sichuan_rail",
+        "sichuan_rail_crisis",
+        "song_jiaoren_crisis",
+        "tongmenghui",
+        "wuchang_rising",
+        "yuan_death_succession",
+        "yuan_monarchy",
+        "yuan_monarchy_cancelled"
+      ],
+      [
+        "budi_utomo",
+        "yogyakarta_congress"
+      ],
+      [
+        "canal_opens",
+        "isthmus_works",
+        "panama_separation"
+      ],
+      [
+        "commonwealth_arbitration",
+        "harvester_wage"
+      ],
+      [
+        "copacabana_revolt",
+        "rio_sailors",
+        "sao_paulo_revolt"
+      ],
+      [
+        "cuba_restored_1909",
+        "cuba_second_occupation",
+        "cuban_inauguration",
+        "dominican_occupation",
+        "dominican_withdrawal",
+        "haiti_occupation",
+        "roosevelt_corollary",
+        "venezuela_blockade",
+        "venezuela_protocols"
+      ],
+      [
+        "herero_resistance",
+        "waterberg_displacement"
+      ],
+      [
+        "maori_councils",
+        "maori_inspections"
+      ],
+      [
+        "natives_land_act",
+        "sannc_founding"
+      ],
+      [
+        "us_census_enumeration",
+        "us_census_preparation",
+        "us_census_tabulation"
+      ]
+    ],
+    "topological_order": [
+      "acre_handover",
+      "alessandri_election",
+      "andes_rail",
+      "anglo_japanese_alliance",
+      "aswan_barrage",
+      "australian_federation",
+      "australian_franchise",
+      "beijing_protocol",
+      "bengal_partition",
+      "bolivia_pacific_access",
+      "boxer_escalation",
+      "british_census",
+      "budi_utomo",
+      "cananea_strike",
+      "capital_named",
+      "commonwealth_arbitration",
+      "congo_annexation",
+      "cuban_inauguration",
+      "delhi_durbar",
+      "dire_dawa_train",
+      "edward_coronation",
+      "entente_cordiale",
+      "federal_reserve_act",
+      "finnish_election",
+      "first_nobel_prizes",
+      "ford_model_t",
+      "ford_pay",
+      "galveston_relief",
+      "hague_conference",
+      "hejaz_start",
+      "herero_resistance",
+      "highland_assembly",
+      "iquique_nitrate",
+      "knickerbocker",
+      "madeira_mamore",
+      "maji_maji",
+      "maori_councils",
+      "medina_station",
+      "messina_relief",
+      "north_island_rail",
+      "norway_union",
+      "nullarbor_rail",
+      "nz_dominion",
+      "ottoman_constitution",
+      "pacific_cable",
+      "panama_separation",
+      "parliament_act",
+      "patagonia_oil",
+      "peoples_budget",
+      "persian_assembly",
+      "philippine_assembly",
+      "prairie_provinces",
+      "putumayo_report",
+      "rio_sailors",
+      "rio_vaccine_revolt",
+      "saenz_pena",
+      "samoan_exiles",
+      "sannc_founding",
+      "south_african_union",
+      "st_louis_exposition",
+      "taubate_coffee",
+      "tokyo_exhibition_catalogue",
+      "transvaal_protest",
+      "us_census_preparation",
+      "valparaiso_quake",
+      "venezuela_blockade",
+      "vereeniging_peace",
+      "wellington_strike",
+      "chile_military_1924",
+      "manchuria_withdrawal",
+      "melbourne_parliament",
+      "boxer_legation_siege",
+      "boxer_local_restraint",
+      "yogyakarta_congress",
+      "rio_blanco_strike",
+      "harvester_wage",
+      "lucknow_pact",
+      "tangier_visit",
+      "waterberg_displacement",
+      "maori_inspections",
+      "canal_opens",
+      "isthmus_works",
+      "copacabana_revolt",
+      "cordoba_reform",
+      "natives_land_act",
+      "us_census_enumeration",
+      "venezuela_protocols",
+      "chile_constitution",
+      "japan_russia_negotiations",
+      "boxer_war_edict",
+      "madero_call",
+      "amritsar",
+      "morocco_port_petition",
+      "sao_paulo_revolt",
+      "argentina_tragic_week",
+      "us_census_tabulation",
+      "roosevelt_corollary",
+      "russo_japanese_war",
+      "boxer_beijing_fall",
+      "boxer_southeast_compact",
+      "juarez_accord",
+      "non_cooperation",
+      "algeciras_settlement",
+      "cuba_second_occupation",
+      "dominican_occupation",
+      "haiti_occupation",
+      "bloody_sunday",
+      "rj_yalu",
+      "boxer_court_flight",
+      "boxer_protocol_followup",
+      "madero_inauguration",
+      "chauri_chaura",
+      "agadir_crisis",
+      "anglo_russian_convention",
+      "cuba_restored_1909",
+      "dominican_withdrawal",
+      "october_manifesto",
+      "potemkin_mutiny",
+      "rj_liaoyang",
+      "qing_new_policies",
+      "plan_ayala",
+      "tragic_ten_days",
+      "swaraj_party",
+      "agadir_compromise",
+      "bosnian_annexation",
+      "first_duma",
+      "moscow_uprising_1905",
+      "port_arthur_surrender",
+      "qing_reform_office",
+      "morelos_branch",
+      "plan_guadalupe",
+      "fez_treaty",
+      "bosnian_crisis_settlement",
+      "duma_dissolution",
+      "mukden_battle",
+      "qing_school_regulations",
+      "tongmenghui",
+      "huerta_resigns",
+      "veracruz_intervention",
+      "annual",
+      "italo_turkish_war",
+      "june_third_law",
+      "tsushima",
+      "qing_exams",
+      "huanghuagang",
+      "qing_constitution_promise",
+      "aguascalientes_convention",
+      "rif_war_1925",
+      "balkan_league",
+      "lena_goldfields",
+      "portsmouth_negotiations",
+      "sichuan_rail",
+      "qing_constitution_outline",
+      "celaya",
+      "convention_mexico_city",
+      "alhucemas",
+      "first_balkan_war",
+      "portsmouth_treaty",
+      "sichuan_rail_crisis",
+      "qing_provincial_assemblies",
+      "carranza_capital",
+      "convention_land_branch",
+      "london_balkan_treaty",
+      "eulsa_treaty",
+      "hibiya_riot",
+      "wuchang_rising",
+      "qing_parliament_petitions",
+      "punitive_expedition",
+      "second_balkan_war",
+      "hague_korean_envoys",
+      "korean_army_disbanded",
+      "nanjing_capture",
+      "qing_royal_cabinet",
+      "mexican_constitution",
+      "bucharest_treaty",
+      "korea_annexation",
+      "republic_inauguration",
+      "zapata_killed",
+      "sarajevo",
+      "korea_march_first",
+      "qing_abdication",
+      "agua_prieta",
+      "blank_cheque",
+      "korean_provisional_government",
+      "beiyang_control",
+      "obregon_inauguration",
+      "july_ultimatum",
+      "republic_provisional_constitution",
+      "bucareli",
+      "austria_serbia_war",
+      "july_mediation",
+      "song_jiaoren_crisis",
+      "calles_inauguration",
+      "russian_mobilization",
+      "serbian_retreat",
+      "july_conference",
+      "second_revolution",
+      "bank_mexico",
+      "germany_russia_war",
+      "vardar_offensive",
+      "yuan_monarchy",
+      "belgium_invasion",
+      "tannenberg",
+      "national_protection",
+      "apia_occupation",
+      "bita_paka",
+      "brussels_occupation",
+      "coronel",
+      "italy_enters_war",
+      "marne",
+      "ottoman_black_sea",
+      "qingdao_siege",
+      "tanga",
+      "gorlice_tarnow",
+      "yuan_monarchy_cancelled",
+      "samoa_influenza",
+      "australian_conscription",
+      "belgian_refugees",
+      "falklands_battle",
+      "caporetto",
+      "first_ypres",
+      "basra",
+      "gallipoli_landings",
+      "sarikamish",
+      "qingdao_surrender",
+      "brusilov",
+      "russian_war_strain",
+      "yuan_death_succession",
+      "australian_second_referendum",
+      "jutland",
+      "lusitania",
+      "vittorio_veneto",
+      "verdun",
+      "kut_surrender",
+      "gallipoli_evacuation",
+      "february_revolution",
+      "manchu_restoration",
+      "unrestricted_submarines",
+      "somme",
+      "baghdad_fall",
+      "arab_revolt",
+      "nicholas_abdication",
+      "republic_restored",
+      "restoration_branch",
+      "us_enters_war",
+      "passchendaele",
+      "jerusalem",
+      "april_theses",
+      "constitutional_protection",
+      "german_spring_offensive",
+      "megiddo",
+      "july_days",
+      "provisional_constituent_branch",
+      "may_fourth",
+      "hundred_days",
+      "mudros_armistice",
+      "kornilov_affair",
+      "provisional_peace_branch",
+      "ccp_first_congress",
+      "shandong_restitution",
+      "kiel_mutiny",
+      "october_revolution",
+      "first_united_front",
+      "german_armistice",
+      "constituent_assembly",
+      "soviet_local_consolidation",
+      "may_thirtieth",
+      "brussels_liberation",
+      "east_africa_armistice",
+      "egypt_1919",
+      "paris_conference",
+      "brest_litovsk",
+      "canton_national_government",
+      "egypt_independence",
+      "saint_germain",
+      "sevres",
+      "versailles",
+      "czechoslovak_legion",
+      "egypt_constitution",
+      "lausanne",
+      "syria_revolt",
+      "league_of_nations",
+      "london_reparations",
+      "kolchak_coup",
+      "romanov_execution",
+      "pacific_mandates",
+      "washington_conference",
+      "ruhr_occupation",
+      "denikin_advance",
+      "washington_naval_treaty",
+      "dawes_plan",
+      "wrangel_crimea",
+      "locarno",
+      "kronstadt",
+      "new_economic_policy",
+      "vladivostok_1922",
+      "ussr_foundation",
+      "lenin_death",
+      "soviet_constitution",
+      "soviet_congress_1925"
+    ]
+  },
+  "parser_contract": {
+    "Condition": {
+      "controller": [
+        "admin",
+        "government"
+      ],
+      "organization_active": [
+        "id"
+      ],
+      "person_alive": [
+        "id",
+        "alive"
+      ],
+      "chosen": [
+        "event",
+        "option"
+      ]
+    },
+    "Effect": {
+      "record": [],
+      "territory": [
+        "change",
+        "occupation"
+      ],
+      "procurement": [
+        "organization",
+        "good",
+        "quantity_milli"
+      ],
+      "market_reserve": [
+        "unit",
+        "centimes",
+        "days"
+      ]
+    },
+    "territory_actions": {
+      "initialize": [
+        "regions",
+        "controller: {existing: organization} | {founded: seed}"
+      ],
+      "transfer": [
+        "regions",
+        "from",
+        "to"
+      ],
+      "secede": [
+        "regions",
+        "from",
+        "founded: seed"
+      ],
+      "merge": [
+        "from",
+        "into"
+      ]
+    },
+    "seed": [
+      "id",
+      "name",
+      "kind: government | warlord"
+    ],
+    "notes": [
+      "conditions are AND; chosen refers to an exact event/option pair",
+      "controller.government is nullable; AdminId is a nonzero u16",
+      "territory changes control, not legal title; secede needs remaining predecessor territory",
+      "market_reserve is a temporary receipt-account hold, never reparations",
+      "person_alive is a predicate, never a person mutation",
+      "Each option has exactly one effect; no composite, war, indemnity or person mutation variant"
+    ]
+  },
+  "validation_scope": "Catalogue schema, IDs, DAG, option satisfiability and dates; Rust tests are separate.",
+  "exact_region_year_counts": [
+    {
+      "year": 1900,
+      "region": "亚洲·东京",
+      "count": 1
+    },
+    {
+      "year": 1900,
+      "region": "亚洲·北京",
+      "count": 3
+    },
+    {
+      "year": 1900,
+      "region": "亚洲·华北",
+      "count": 2
+    },
+    {
+      "year": 1900,
+      "region": "亚洲·大马士革",
+      "count": 1
+    },
+    {
+      "year": 1900,
+      "region": "亚洲·西安",
+      "count": 1
+    },
+    {
+      "year": 1900,
+      "region": "亚洲·长江下游",
+      "count": 1
+    },
+    {
+      "year": 1900,
+      "region": "北美洲·华盛顿",
+      "count": 3
+    },
+    {
+      "year": 1900,
+      "region": "北美洲·得克萨斯",
+      "count": 1
+    },
+    {
+      "year": 1900,
+      "region": "大洋洲·新西兰",
+      "count": 1
+    },
+    {
+      "year": 1901,
+      "region": "亚洲·北京",
+      "count": 2
+    },
+    {
+      "year": 1901,
+      "region": "亚洲·清帝国",
+      "count": 1
+    },
+    {
+      "year": 1901,
+      "region": "亚洲·西安与北京",
+      "count": 1
+    },
+    {
+      "year": 1901,
+      "region": "大洋洲·墨尔本",
+      "count": 1
+    },
+    {
+      "year": 1901,
+      "region": "大洋洲·悉尼",
+      "count": 1
+    },
+    {
+      "year": 1901,
+      "region": "欧洲·伦敦",
+      "count": 1
+    },
+    {
+      "year": 1901,
+      "region": "欧洲·斯德哥尔摩和克里斯蒂安尼亚",
+      "count": 1
+    },
+    {
+      "year": 1902,
+      "region": "亚洲·东京／欧洲·伦敦",
+      "count": 1
+    },
+    {
+      "year": 1902,
+      "region": "亚洲·满洲",
+      "count": 1
+    },
+    {
+      "year": 1902,
+      "region": "北美洲·哈瓦那",
+      "count": 1
+    },
+    {
+      "year": 1902,
+      "region": "南美洲·委内瑞拉",
+      "count": 1
+    },
+    {
+      "year": 1902,
+      "region": "大洋洲·斐济与新西兰",
+      "count": 1
+    },
+    {
+      "year": 1902,
+      "region": "大洋洲·澳大利亚",
+      "count": 1
+    },
+    {
+      "year": 1902,
+      "region": "欧洲·伦敦",
+      "count": 1
+    },
+    {
+      "year": 1902,
+      "region": "非洲·德雷达瓦",
+      "count": 1
+    },
+    {
+      "year": 1902,
+      "region": "非洲·比勒陀利亚",
+      "count": 1
+    },
+    {
+      "year": 1902,
+      "region": "非洲·阿斯旺",
+      "count": 1
+    },
+    {
+      "year": 1903,
+      "region": "亚洲·东京与圣彼得堡",
+      "count": 1
+    },
+    {
+      "year": 1903,
+      "region": "北美洲·巴拿马地峡",
+      "count": 1
+    },
+    {
+      "year": 1903,
+      "region": "南美洲·委内瑞拉",
+      "count": 1
+    },
+    {
+      "year": 1903,
+      "region": "大洋洲·新西兰",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "亚洲·旅顺与日本港口",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "亚洲·清帝国",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "亚洲·辽阳",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "亚洲·鸭绿江",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "北美洲·华盛顿",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "北美洲·密苏里",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "北美洲·巴拿马地峡",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "南美洲·圣地亚哥与拉巴斯",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "南美洲·里约热内卢",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "南美洲·阿克里",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "大洋洲·墨尔本",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "欧洲·伦敦与巴黎",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "非洲·奥马赫凯",
+      "count": 1
+    },
+    {
+      "year": 1904,
+      "region": "非洲·德属西南非洲",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "亚洲·东京",
+      "count": 2
+    },
+    {
+      "year": 1905,
+      "region": "亚洲·东京／北美洲·朴次茅斯",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "亚洲·加尔各答与达卡",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "亚洲·北京",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "亚洲·奉天",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "亚洲·对马海峡",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "亚洲·旅顺",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "亚洲·汉城",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "北美洲·埃德蒙顿与里贾纳",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "北美洲·朴次茅斯",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "欧洲·俄国",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "欧洲·克里斯蒂安尼亚",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "欧洲·圣彼得堡",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "欧洲·莫斯科",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "海洋·黑海",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "非洲·丹吉尔",
+      "count": 1
+    },
+    {
+      "year": 1905,
+      "region": "非洲·德属东非南部",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "亚洲·德黑兰",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "亚洲·清帝国",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "北美洲·古巴",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "北美洲·墨西哥",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "南美洲·圣保罗州",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "南美洲·瓦尔帕莱索",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "欧洲·俄国",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "欧洲·圣彼得堡",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "非洲·摩洛哥",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "非洲·摩洛哥诸港",
+      "count": 1
+    },
+    {
+      "year": 1906,
+      "region": "非洲·约翰内斯堡",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "亚洲·韩国",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "亚洲·马尼拉",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "北美洲·墨西哥",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "北美洲·纽约",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "南美洲·丘布特",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "南美洲·塔拉帕卡",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "大洋洲·墨尔本",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "大洋洲·惠灵顿",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "欧洲·俄国",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "欧洲·圣彼得堡",
+      "count": 1
+    },
+    {
+      "year": 1907,
+      "region": "欧洲·海牙",
+      "count": 2
+    },
+    {
+      "year": 1907,
+      "region": "欧洲·赫尔辛基",
+      "count": 1
+    },
+    {
+      "year": 1908,
+      "region": "亚洲·伊斯坦布尔",
+      "count": 1
+    },
+    {
+      "year": 1908,
+      "region": "亚洲·巴达维亚",
+      "count": 1
+    },
+    {
+      "year": 1908,
+      "region": "亚洲·日惹",
+      "count": 1
+    },
+    {
+      "year": 1908,
+      "region": "亚洲·清帝国",
+      "count": 1
+    },
+    {
+      "year": 1908,
+      "region": "亚洲·麦地那",
+      "count": 1
+    },
+    {
+      "year": 1908,
+      "region": "北美洲·底特律",
+      "count": 1
+    },
+    {
+      "year": 1908,
+      "region": "大洋洲·芒阿努伊奥特奥",
+      "count": 1
+    },
+    {
+      "year": 1908,
+      "region": "欧洲·墨西拿与雷焦",
+      "count": 1
+    },
+    {
+      "year": 1908,
+      "region": "欧洲·巴尔干",
+      "count": 1
+    },
+    {
+      "year": 1908,
+      "region": "非洲·加丹加",
+      "count": 1
+    },
+    {
+      "year": 1909,
+      "region": "亚洲·成都",
+      "count": 1
+    },
+    {
+      "year": 1909,
+      "region": "北美洲·哈瓦那",
+      "count": 1
+    },
+    {
+      "year": 1909,
+      "region": "大洋洲·萨摩亚与塞班",
+      "count": 1
+    },
+    {
+      "year": 1909,
+      "region": "欧洲·伦敦",
+      "count": 1
+    },
+    {
+      "year": 1909,
+      "region": "欧洲·贝尔格莱德",
+      "count": 1
+    },
+    {
+      "year": 1910,
+      "region": "亚洲·北京",
+      "count": 1
+    },
+    {
+      "year": 1910,
+      "region": "亚洲·汉城",
+      "count": 1
+    },
+    {
+      "year": 1910,
+      "region": "北美洲·墨西哥",
+      "count": 1
+    },
+    {
+      "year": 1910,
+      "region": "南美洲·瓜纳巴拉湾",
+      "count": 1
+    },
+    {
+      "year": 1910,
+      "region": "南美洲·门多萨与洛斯安第斯",
+      "count": 1
+    },
+    {
+      "year": 1910,
+      "region": "非洲·比勒陀利亚与开普敦",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "亚洲·北京",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "亚洲·南京",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "亚洲·四川",
+      "count": 2
+    },
+    {
+      "year": 1911,
+      "region": "亚洲·广州",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "亚洲·德里与加尔各答",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "亚洲·武昌",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "北美洲·华雷斯城",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "北美洲·墨西哥城",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "北美洲·莫雷洛斯",
+      "count": 2
+    },
+    {
+      "year": 1911,
+      "region": "欧洲·伦敦",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "非洲·利比亚",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "非洲·摩洛哥",
+      "count": 1
+    },
+    {
+      "year": 1911,
+      "region": "非洲·阿加迪尔",
+      "count": 1
+    },
+    {
+      "year": 1912,
+      "region": "亚洲·中国",
+      "count": 2
+    },
+    {
+      "year": 1912,
+      "region": "亚洲·北京",
+      "count": 1
+    },
+    {
+      "year": 1912,
+      "region": "亚洲·南京",
+      "count": 1
+    },
+    {
+      "year": 1912,
+      "region": "亚洲·西伯利亚",
+      "count": 1
+    },
+    {
+      "year": 1912,
+      "region": "南美洲·布宜诺斯艾利斯",
+      "count": 1
+    },
+    {
+      "year": 1912,
+      "region": "南美洲·普图马约",
+      "count": 1
+    },
+    {
+      "year": 1912,
+      "region": "南美洲·瓜雅拉米林",
+      "count": 1
+    },
+    {
+      "year": 1912,
+      "region": "大洋洲·奥古斯塔港",
+      "count": 1
+    },
+    {
+      "year": 1912,
+      "region": "欧洲·巴尔干",
+      "count": 2
+    },
+    {
+      "year": 1912,
+      "region": "非洲·布隆方丹",
+      "count": 1
+    },
+    {
+      "year": 1912,
+      "region": "非洲·摩洛哥",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "亚洲·上海",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "亚洲·中国南方",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "北美洲·华盛顿",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "北美洲·墨西哥",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "北美洲·墨西哥城",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "北美洲·密歇根",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "大洋洲·堪培拉",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "大洋洲·惠灵顿",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "欧洲·伦敦",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "欧洲·巴尔干",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "欧洲·布加勒斯特",
+      "count": 1
+    },
+    {
+      "year": 1913,
+      "region": "非洲·奥兰治与德兰士瓦",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "亚洲·美索不达米亚",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "亚洲·青岛",
+      "count": 2
+    },
+    {
+      "year": 1914,
+      "region": "亚洲·高加索",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "北美洲·墨西哥",
+      "count": 3
+    },
+    {
+      "year": 1914,
+      "region": "北美洲·墨西哥城",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "北美洲·密歇根",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "北美洲·巴拿马地峡",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "大洋洲·新几内亚",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "大洋洲·萨摩亚",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·东普鲁士",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·中东欧",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·俄国",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·巴尔干",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·柏林与维也纳",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·欧洲列强",
+      "count": 2
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·比利时",
+      "count": 3
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·比利时与英国",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·法国",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·萨拉热窝",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "欧洲·贝尔格莱德与维也纳",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "海洋·南大西洋",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "海洋·南太平洋",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "海洋·黑海",
+      "count": 1
+    },
+    {
+      "year": 1914,
+      "region": "非洲·东非",
+      "count": 1
+    },
+    {
+      "year": 1915,
+      "region": "亚洲·云南",
+      "count": 1
+    },
+    {
+      "year": 1915,
+      "region": "亚洲·北京",
+      "count": 1
+    },
+    {
+      "year": 1915,
+      "region": "北美洲·墨西哥",
+      "count": 2
+    },
+    {
+      "year": 1915,
+      "region": "北美洲·墨西哥城",
+      "count": 1
+    },
+    {
+      "year": 1915,
+      "region": "北美洲·海地",
+      "count": 1
+    },
+    {
+      "year": 1915,
+      "region": "欧洲·俄国",
+      "count": 1
+    },
+    {
+      "year": 1915,
+      "region": "欧洲·加利西亚",
+      "count": 1
+    },
+    {
+      "year": 1915,
+      "region": "欧洲·巴尔干",
+      "count": 1
+    },
+    {
+      "year": 1915,
+      "region": "欧洲·意大利战线",
+      "count": 1
+    },
+    {
+      "year": 1915,
+      "region": "欧洲·达达尼尔海峡",
+      "count": 1
+    },
+    {
+      "year": 1915,
+      "region": "海洋·北大西洋",
+      "count": 1
+    },
+    {
+      "year": 1916,
+      "region": "亚洲·北京",
+      "count": 2
+    },
+    {
+      "year": 1916,
+      "region": "亚洲·印度",
+      "count": 1
+    },
+    {
+      "year": 1916,
+      "region": "亚洲·汉志",
+      "count": 1
+    },
+    {
+      "year": 1916,
+      "region": "亚洲·美索不达米亚",
+      "count": 1
+    },
+    {
+      "year": 1916,
+      "region": "北美洲·墨西哥北部",
+      "count": 1
+    },
+    {
+      "year": 1916,
+      "region": "北美洲·多米尼加",
+      "count": 1
+    },
+    {
+      "year": 1916,
+      "region": "大洋洲·澳大利亚",
+      "count": 1
+    },
+    {
+      "year": 1916,
+      "region": "欧洲·东线",
+      "count": 1
+    },
+    {
+      "year": 1916,
+      "region": "欧洲·法国",
+      "count": 2
+    },
+    {
+      "year": 1916,
+      "region": "欧洲·达达尼尔海峡",
+      "count": 1
+    },
+    {
+      "year": 1916,
+      "region": "海洋·北海",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "亚洲·北京",
+      "count": 2
+    },
+    {
+      "year": 1917,
+      "region": "亚洲·巴勒斯坦",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "亚洲·广州",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "亚洲·直隶",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "亚洲·美索不达米亚",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "北美洲·克雷塔罗",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "北美洲·华盛顿",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "大洋洲·澳大利亚",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "欧洲·俄国",
+      "count": 3
+    },
+    {
+      "year": 1917,
+      "region": "欧洲·彼得格勒",
+      "count": 4
+    },
+    {
+      "year": 1917,
+      "region": "欧洲·彼得霍夫",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "欧洲·意大利战线",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "欧洲·比利时",
+      "count": 1
+    },
+    {
+      "year": 1917,
+      "region": "海洋·大西洋",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "亚洲·叶卡捷琳堡",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "亚洲·奥斯曼帝国",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "亚洲·巴勒斯坦",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "亚洲·西伯利亚",
+      "count": 2
+    },
+    {
+      "year": 1918,
+      "region": "南美洲·阿根廷",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "大洋洲·萨摩亚",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "欧洲·东欧",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "欧洲·俄国",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "欧洲·巴尔干",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "欧洲·康边",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "欧洲·彼得格勒",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "欧洲·德国",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "欧洲·意大利战线",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "欧洲·比利时",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "欧洲·法国",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "欧洲·西线",
+      "count": 1
+    },
+    {
+      "year": 1918,
+      "region": "非洲·东非",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "亚洲·上海",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "亚洲·北京",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "亚洲·印度",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "亚洲·朝鲜",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "北美洲·莫雷洛斯",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "南美洲·布宜诺斯艾利斯",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "欧洲·中欧",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "欧洲·俄国南部",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "欧洲·凡尔赛",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "欧洲·巴黎",
+      "count": 1
+    },
+    {
+      "year": 1919,
+      "region": "非洲·埃及",
+      "count": 1
+    },
+    {
+      "year": 1920,
+      "region": "亚洲·印度",
+      "count": 1
+    },
+    {
+      "year": 1920,
+      "region": "亚洲·奥斯曼帝国",
+      "count": 1
+    },
+    {
+      "year": 1920,
+      "region": "北美洲·墨西哥城",
+      "count": 1
+    },
+    {
+      "year": 1920,
+      "region": "北美洲·索诺拉",
+      "count": 1
+    },
+    {
+      "year": 1920,
+      "region": "南美洲·智利",
+      "count": 1
+    },
+    {
+      "year": 1920,
+      "region": "大洋洲·太平洋诸岛",
+      "count": 1
+    },
+    {
+      "year": 1920,
+      "region": "欧洲·克里米亚",
+      "count": 1
+    },
+    {
+      "year": 1920,
+      "region": "欧洲·日内瓦",
+      "count": 1
+    },
+    {
+      "year": 1921,
+      "region": "亚洲·上海与嘉兴",
+      "count": 1
+    },
+    {
+      "year": 1921,
+      "region": "北美洲·华盛顿",
+      "count": 1
+    },
+    {
+      "year": 1921,
+      "region": "欧洲·喀琅施塔得",
+      "count": 1
+    },
+    {
+      "year": 1921,
+      "region": "欧洲·德国与协约国",
+      "count": 1
+    },
+    {
+      "year": 1921,
+      "region": "欧洲·苏俄",
+      "count": 1
+    },
+    {
+      "year": 1921,
+      "region": "非洲·里夫",
+      "count": 1
+    },
+    {
+      "year": 1922,
+      "region": "亚洲·中国",
+      "count": 1
+    },
+    {
+      "year": 1922,
+      "region": "亚洲·印度",
+      "count": 1
+    },
+    {
+      "year": 1922,
+      "region": "亚洲·远东",
+      "count": 1
+    },
+    {
+      "year": 1922,
+      "region": "北美洲·华盛顿",
+      "count": 1
+    },
+    {
+      "year": 1922,
+      "region": "南美洲·巴西",
+      "count": 1
+    },
+    {
+      "year": 1922,
+      "region": "欧洲·莫斯科",
+      "count": 1
+    },
+    {
+      "year": 1922,
+      "region": "非洲·埃及",
+      "count": 1
+    },
+    {
+      "year": 1923,
+      "region": "亚洲·印度",
+      "count": 1
+    },
+    {
+      "year": 1923,
+      "region": "亚洲·土耳其",
+      "count": 1
+    },
+    {
+      "year": 1923,
+      "region": "北美洲·墨西哥城",
+      "count": 1
+    },
+    {
+      "year": 1923,
+      "region": "欧洲·德国",
+      "count": 1
+    },
+    {
+      "year": 1923,
+      "region": "非洲·埃及",
+      "count": 1
+    },
+    {
+      "year": 1924,
+      "region": "亚洲·广州",
+      "count": 1
+    },
+    {
+      "year": 1924,
+      "region": "北美洲·墨西哥城",
+      "count": 1
+    },
+    {
+      "year": 1924,
+      "region": "北美洲·多米尼加",
+      "count": 1
+    },
+    {
+      "year": 1924,
+      "region": "南美洲·巴西",
+      "count": 1
+    },
+    {
+      "year": 1924,
+      "region": "南美洲·智利",
+      "count": 1
+    },
+    {
+      "year": 1924,
+      "region": "欧洲·伦敦",
+      "count": 1
+    },
+    {
+      "year": 1924,
+      "region": "欧洲·苏联",
+      "count": 1
+    },
+    {
+      "year": 1924,
+      "region": "欧洲·莫斯科",
+      "count": 1
+    },
+    {
+      "year": 1925,
+      "region": "亚洲·上海",
+      "count": 1
+    },
+    {
+      "year": 1925,
+      "region": "亚洲·叙利亚",
+      "count": 1
+    },
+    {
+      "year": 1925,
+      "region": "亚洲·广州",
+      "count": 1
+    },
+    {
+      "year": 1925,
+      "region": "北美洲·墨西哥城",
+      "count": 1
+    },
+    {
+      "year": 1925,
+      "region": "南美洲·智利",
+      "count": 1
+    },
+    {
+      "year": 1925,
+      "region": "欧洲·伦敦",
+      "count": 1
+    },
+    {
+      "year": 1925,
+      "region": "欧洲·莫斯科",
+      "count": 1
+    },
+    {
+      "year": 1925,
+      "region": "非洲·摩洛哥",
+      "count": 2
+    }
+  ],
+  "region_aggregation": "region.split(\"·\", 1)[0]; first_day year; one catalogue definition = one count"
+}

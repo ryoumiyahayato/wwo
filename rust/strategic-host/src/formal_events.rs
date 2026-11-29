@@ -756,8 +756,18 @@ mod tests {
         world.clock.advance_minutes(27 * MINUTES_PER_DAY - 1).unwrap();
         world.open_historical_events();
         assert_eq!(pending(&world, event), None);
-        world.advance_migrated_domains(5, &BTreeMap::new()).unwrap();
+        // The preceding direct clock jump deliberately did not advance other domains.
+        // Sample the event scheduler only; full-domain stepping would revisit stale boundaries.
+        world.clock.advance_minutes(1).unwrap();
+        world.settle_historical_events().unwrap();
+        assert_eq!(pending(&world, event), Some(30 * MINUTES_PER_DAY + 7));
+        world.clock.advance_minutes(4).unwrap();
+        world.settle_historical_events().unwrap();
         assert_eq!(pending(&world, event), Some(30 * MINUTES_PER_DAY + 7));
         assert!(world.choose_historical_event(event, 0, "review").is_err());
     }
 }
+
+#[cfg(test)]
+#[path = "formal_event_chain_tests.rs"]
+mod chain_tests;
