@@ -523,6 +523,7 @@ impl Pixels {
 impl World {
     pub fn open(path: &Path) -> io::Result<Self> {
         let mut world: Self = serde_json::from_reader(io::BufReader::new(File::open(path)?))?;
+        crate::politics::restore_controllers(&mut world)?;
         if world.admin.iter().any(|admin| admin.registration.is_none()) {
             let directory: HistoricalAdminDirectory = serde_json::from_str(include_str!(
                 "../../../data/world_map/historical/france_administrative_identity_1900.json"

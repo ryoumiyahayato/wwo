@@ -592,13 +592,13 @@ pub struct TerritoryFrames {
     pieces: Vec<(u16, Bounds)>,
     neighbors: Vec<Vec<u32>>,
     by_admin: HashMap<u16, Vec<u32>>,
-    by_owner: HashMap<u32, HashSet<u16>>,
+    by_owner: HashMap<u64, HashSet<u16>>,
     visited: Vec<u64>,
     generation: u32,
     changed: bool,
-    owners: Vec<u32>,
+    owners: Vec<u64>,
     organizations: HashMap<String, u32>,
-    dirty: HashSet<u32>,
+    dirty: HashSet<u64>,
     pub rows: Vec<[[u32; 4]; 2]>,
 }
 
@@ -655,7 +655,7 @@ impl TerritoryFrames {
         }
     }
 
-    pub fn update(&mut self, owners: Vec<u32>) {
+    pub fn update(&mut self, owners: Vec<u64>) {
         for (id, &now) in owners.iter().enumerate() {
             let old = self.owners.get(id).copied().unwrap_or(0);
             if old != now {

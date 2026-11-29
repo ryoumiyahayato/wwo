@@ -94,6 +94,14 @@ pub struct State {
     pub administration_revision: u64,
     government_display: BTreeMap<String, String>,
 }
+pub(crate) fn flag_polity(registered: u32, opening: u32, controller: u32, government: u32, occupation: u32, legal: u32) -> u32 {
+    if occupation == 2 || (government != 0 && controller == 0) { return controller; }
+    if registered != 0 && (controller == 0 || controller == opening || controller == registered) {
+        return registered;
+    }
+    if controller != 0 { controller } else { legal }
+}
+
 impl State {
     pub fn new(world: &World) -> Self {
         Self {
@@ -219,9 +227,12 @@ impl State {
                 _ => 0,
             };
             let commodity = state.map_or(ADMIN_MARKET_STATUS[0].0, |row| administrative_market_color(&self.admin_state, row));
-            owners[id.index()] = government;
+            let registered = area.registered_polity_id().and_then(|id| by_name.get(id)).copied().unwrap_or(0);
+            let opening = area.registered_polity_id().and_then(|id| historical_controller.get(id)).copied().unwrap_or(registered);
+            let display = flag_polity(registered, opening, controller, government, occupation, legal);
+            owners[id.index()] = (u64::from(government) << 32) | u64::from(display);
             let row = [
-                legal | (occupation << 16), controller, government,
+                legal | (occupation << 16) | (display << 24), controller, government,
                 u32::from_le_bytes(commodity),
             ];
             let start = id.index() * ADMIN_PALETTE_ROW_BYTES;
