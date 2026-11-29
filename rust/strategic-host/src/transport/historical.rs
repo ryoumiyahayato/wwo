@@ -1459,7 +1459,7 @@ mod tests {
         ] {
             assert_eq!(opening.unit_at(id), Some(leaf), "{id}");
         }
-        assert_eq!(net.population_at("place:port_new_york"), Some(dest));
+        assert_eq!(net.population_at("place:port_new_york"), Some("us_city_new_york_new_york"));
         let formal: Vec<_> = sources
             .polities()
             .values()
