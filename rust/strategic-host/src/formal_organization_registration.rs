@@ -349,7 +349,7 @@ impl InitialWorld {
             let row = super::RuntimePerson::at(id, resident.name.clone(), place, unit, birth_year, None);
             identities.insert(id.clone(), row.identity()?);
             let prior = character.as_ref().unwrap_or(&self.character);
-            character = Some(super::formal_character::register_native_person(&self.player, &identities, id, prior.day, &prior.state)
+            character = Some(super::formal_character::register_native_person(&self.player, &identities, id, prior.day, prior)
                 .map_err(io::Error::other)?);
             population.materialize_person(id, unit, cohort.as_ref(), self.clock.snapshot().total_minutes)?;
             people.push((id.clone(), row));
@@ -424,10 +424,8 @@ impl InitialWorld {
         for (id, people) in &self.organization_members.volunteers {
             if people.is_empty() || !self.organization(id).is_some_and(|org| {
                 org.kind.accepts_members() && people.iter().all(|person| {
-                    Some(person.as_str()) != org.principal() && self.person(person).is_some_and(|origin| {
-                        let birth_year = if person == &self.player { self.player_birth_year() } else { origin.birth_year };
-                        self.clock.current_date().year - i64::from(birth_year) >= 18
-                    })
+                    Some(person.as_str()) != org.principal()
+                        && self.person_age_years(person).is_ok_and(|age| age >= 18)
                 })
             }) { return Err(invalid("unknown association or member")); }
         }
@@ -587,7 +585,7 @@ impl InitialWorld {
             && self.organization_is_local(org)
             && (org.kind.is_civic() || self.active_coordinator(id).is_some())
             && self.civic_organization(id).is_none_or(|c| c.legality != CivicLegality::Underground)
-            && self.player_alive() && self.character.profile.age_years >= 18
+            && self.player_alive() && self.person_age_years(&self.player).is_ok_and(|age| age >= 18)
     }
 
     pub fn join_local_association(&mut self, id: &str) -> io::Result<()> {
@@ -612,7 +610,7 @@ impl InitialWorld {
         let investment = terms.hours * terms.wage_per_hour;
         let firm = org.firm.as_deref()?;
         (self.player_current_place() == Some(&org.place) && self.eligible_for_civil_work(&self.player)
-            && self.character.profile.age_years >= 18 && !self.has_committed_player_day()
+            && self.person_age_years(&self.player).is_ok_and(|age| age >= 18) && !self.has_committed_player_day()
             && !self.work.has_contract(&self.player)
             && !self.organizations().any(|other| self.has_partnership(other))
             && self.organization_members.appointments.contains(id)
@@ -913,7 +911,17 @@ mod tests {
         old.buy_local_stock("market:legacy_aggregate:german_empire", "bread", 1, price, "old-purchase").unwrap();
         assert!(old.ledger.default_account("firm:opening_berlin_merchant").is_none());
         let mut old_snapshot = old.snapshot();
-        for name in ["organization_members", "activity", "counters", "regime"] {
+        // This fixture predates shared literacy as well as organizations.
+        // Use its actual character schema, rather than attaching an old
+        // unrestricted header to a current v2 character payload.
+        let mut character: serde_json::Value = serde_json::from_str(old_snapshot["character"].as_str().unwrap()).unwrap();
+        character["schema"] = "formal_character_state_v1".into();
+        for person in character["people"].as_object_mut().unwrap().values_mut() {
+            assert!(person.get("player").is_none());
+            person.as_object_mut().unwrap().remove("literacy");
+        }
+        old_snapshot["character"] = serde_json::to_string(&character).unwrap().into();
+        for name in ["organization_members", "activity", "counters", "regime", "character_actions"] {
             old_snapshot.as_object_mut().unwrap().remove(name);
         }
         old_snapshot["work"].as_object_mut().unwrap().remove("referrals");
@@ -931,6 +939,8 @@ mod tests {
         assert_eq!(world.clock(), old.clock());
         assert_eq!(world.holding_milli("bread"), old.holding_milli("bread"));
         assert_eq!(world.balance().unwrap().cash, old.balance().unwrap().cash);
+        assert!(!world.can_read_opening_language());
+        assert!(!world.can_read_language(wwo_character_core::Language::German));
         assert_eq!(world.ledger.default_account("firm:opening_berlin_merchant").unwrap().cash, 0);
         let ledger = world.ledger.snapshot();
         for key in ["scenario_budget", "transactions"] {
@@ -948,6 +958,8 @@ mod tests {
             assert_eq!(world.population.unclassified("country_fra"), old.population.unclassified("country_fra"));
         }
         let saved = world.snapshot();
+        let character: serde_json::Value = serde_json::from_str(saved["character"].as_str().unwrap()).unwrap();
+        assert_eq!(character["schema"], "formal_character_state_v2");
         let resumed = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
         assert!(resumed.snapshot() == saved, "second restore changed the migrated slot");
     }

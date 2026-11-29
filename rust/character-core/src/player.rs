@@ -191,6 +191,46 @@ impl Language {
     }
 }
 
+/// Reading knowledge shared by all named people. An empty record is unknown,
+/// and therefore never satisfies a language requirement.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Literacy {
+    language: Option<Language>,
+    reading: BTreeMap<Language, u16>,
+    sources: BTreeSet<String>,
+}
+
+impl Literacy {
+    pub fn language(&self) -> Option<Language> {
+        self.language
+    }
+
+    pub fn can_read(&self, language: Language) -> bool {
+        self.reading.get(&language) == Some(&SCALE)
+    }
+
+    pub(crate) fn validate(&self) -> Result<()> {
+        require(
+            self.reading.values().all(|&progress| progress <= SCALE)
+                && self.sources.iter().all(|source| valid_text(source)),
+            "invalid literacy record",
+        )
+    }
+
+    pub(crate) fn reading_lesson(&mut self, language: Language, effort: u16, rate: f64, source: &str) -> Result<()> {
+        require(
+            valid_text(source) && !source.starts_with("prologue:")
+                && self.sources.insert(source.into()),
+            "invalid or repeated reading event source",
+        )?;
+        let gain = (f64::from(effort) * rate).round() as u16;
+        let progress = self.reading.entry(language).or_default();
+        *progress = progress.saturating_add(gain).min(SCALE);
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Biography {
@@ -257,7 +297,10 @@ pub struct PlayerDevelopment {
     traits: BTreeMap<String, String>,
     history: Vec<Biography>,
     service: Vec<ServiceRecord>,
-    reading: BTreeMap<Language, u16>,
+    /// Only v1 restoration consumes this field; current runtime reading state
+    /// lives in PersonRecord::literacy and is serialized there.
+    #[serde(default, rename = "reading", skip_serializing)]
+    legacy_reading: Option<BTreeMap<Language, u16>>,
     sources: BTreeSet<String>,
 }
 
@@ -316,7 +359,7 @@ impl Prologue {
             traits: BTreeMap::new(),
             history: Vec::new(),
             service: Vec::new(),
-            reading: BTreeMap::new(),
+            legacy_reading: None,
             sources: BTreeSet::new(),
         };
         result.biography("origin", self.family.label(), birth_year, birth_year + 7);
@@ -327,9 +370,7 @@ impl Prologue {
         };
         result.biography("school", schooling, birth_year + 7, birth_year + 14);
         if self.education == Education::ReadingLessons {
-            let language = language
-                .ok_or_else(|| Error("no supported reading language at the opening".into()))?;
-            result.reading.insert(language, SCALE);
+            require(language.is_some(), "no supported reading language at the opening")?;
             result.grant("literacy", "prologue:school")?;
             let teaching = match self.family {
                 Family::Poor => 25,
@@ -434,8 +475,29 @@ impl PlayerDevelopment {
     pub fn language(&self) -> Option<Language> {
         self.language
     }
-    pub fn can_read(&self, language: Language) -> bool {
-        self.reading.get(&language) == Some(&SCALE)
+    /// Transfer prologue or legacy-save reading facts to the shared person state.
+    /// This is an initialization/migration operation, not a runtime access query.
+    pub fn take_literacy(&mut self) -> Literacy {
+        let mut literacy = self.opening_literacy();
+        if let Some(reading) = self.legacy_reading.take() {
+            literacy.reading = reading;
+        }
+        literacy
+    }
+
+    /// v1 saves required a reading map; an omitted or null map is malformed,
+    /// not permission to regenerate capability from the opening biography.
+    pub fn migrate_legacy_literacy(&mut self) -> Result<Literacy> {
+        require(self.legacy_reading.is_some(), "missing legacy player reading state")?;
+        Ok(self.take_literacy())
+    }
+
+    fn opening_literacy(&self) -> Literacy {
+        let reading = match (self.opening.education, self.language) {
+            (Education::ReadingLessons, Some(language)) => BTreeMap::from([(language, SCALE)]),
+            _ => BTreeMap::new(),
+        };
+        Literacy { language: self.language, reading, sources: BTreeSet::new() }
     }
     pub fn trait_labels(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.traits
@@ -478,7 +540,7 @@ impl PlayerDevelopment {
         Ok(())
     }
 
-    pub(crate) fn validate(&self, birth_day: i64, day: u32) -> Result<()> {
+    pub(crate) fn validate(&self, birth_day: i64, day: u32, literacy: &Literacy) -> Result<()> {
         let opening = self
             .opening
             .build_with_health(self.language, self.opening_health)?;
@@ -492,11 +554,12 @@ impl PlayerDevelopment {
                     .iter()
                     .all(|(id, source)| self.traits.get(id) == Some(source))
                 && opening.sources.is_subset(&self.sources)
-                && self.reading.values().all(|&value| value <= SCALE)
-                && opening
+                && self.legacy_reading.is_none()
+                && literacy.language == self.language
+                && opening.opening_literacy()
                     .reading
                     .iter()
-                    .all(|(language, value)| self.reading.get(language) >= Some(value))
+                    .all(|(language, value)| literacy.reading.get(language) >= Some(value))
                 && self.sources.iter().all(|source| valid_text(source)),
             "invalid player development",
         )?;
@@ -526,7 +589,7 @@ impl PlayerDevelopment {
             }) && self.traits.get("veteran")
                 == self.service.first().map(|entry| &entry.source_event_id)
                 && self.traits.contains_key("literacy")
-                    == self.reading.values().any(|&value| value == SCALE),
+                    == literacy.reading.values().any(|&value| value == SCALE),
             "invalid service or reading provenance",
         )
     }
@@ -677,15 +740,14 @@ impl PlayerDevelopment {
 
     pub(crate) fn reading_lesson(
         &mut self,
+        literacy: &mut Literacy,
         language: Language,
         effort: u16,
         source: &str,
     ) -> Result<()> {
         self.record_source(source)?;
-        let gain = (f64::from(effort) * self.study_rate()).round() as u16;
-        let progress = self.reading.entry(language).or_default();
-        *progress = progress.saturating_add(gain).min(SCALE);
-        if *progress == SCALE {
+        literacy.reading_lesson(language, effort, self.study_rate(), source)?;
+        if literacy.can_read(language) {
             self.grant("literacy", source)?;
         }
         self.grow(0, 2);
@@ -782,7 +844,7 @@ mod tests {
             4000
         );
         assert_eq!(player.opening_injury(), 0);
-        player.validate(player.birth_day(), 0).unwrap();
+        player.validate(player.birth_day(), 0, &player.opening_literacy()).unwrap();
     }
 
     #[test]
@@ -802,16 +864,17 @@ mod tests {
     #[test]
     fn rejects_a_repeated_lesson_before_growing() {
         let mut player = adult();
+        let mut literacy = player.take_literacy();
         player
-            .reading_lesson(Language::French, 500, "study:first")
+            .reading_lesson(&mut literacy, Language::French, 500, "study:first")
             .unwrap();
         let after = player.clone();
         assert!(
             player
-                .reading_lesson(Language::French, 500, "study:first")
+                .reading_lesson(&mut literacy, Language::French, 500, "study:first")
                 .is_err()
         );
         assert_eq!(player, after);
-        assert!(!player.can_read(Language::English));
+        assert!(!literacy.can_read(Language::English));
     }
 }
