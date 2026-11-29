@@ -11,7 +11,8 @@ fn historical_source_year_preserves_numeric_dates_and_descriptive_provenance() {
         (r#"{}"#, None),
     ] {
         let source: HistoricalAdminSourceMetadata = serde_json::from_str(json).unwrap();
-        assert_eq!(source.year, expected);
+        assert_eq!(source.year.as_ref()
+            .and_then(HistoricalAdminSourceYear::numeric_year), expected);
     }
     for invalid in [r#"{"year":-1}"#, r#"{"year":70000}"#, r#"{"year":{}}"#] {
         assert!(serde_json::from_str::<HistoricalAdminSourceMetadata>(invalid).is_err());
@@ -19,7 +20,29 @@ fn historical_source_year_preserves_numeric_dates_and_descriptive_provenance() {
     let directory: HistoricalAdminDirectory = serde_json::from_str(include_str!(
         "../../../../data/world_map/historical/france_administrative_identity_1900.json"
     )).unwrap();
-    assert!(directory.sources.iter().any(|s| s.access_metadata.year.is_some()));
+    assert!(directory.sources.iter().any(|source| source.access_metadata.year.as_ref()
+        .and_then(HistoricalAdminSourceYear::numeric_year).is_some()));
+}
+
+#[test]
+fn historical_admin_source_accepts_integer_year() {
+    let metadata: HistoricalAdminSourceMetadata =
+        serde_json::from_str(r#"{"year":1900}"#).unwrap();
+    let year = metadata.year.unwrap();
+    assert_eq!(year, HistoricalAdminSourceYear::Year(1900));
+    assert_eq!(year.numeric_year(), Some(1900));
+}
+
+#[test]
+fn historical_admin_source_preserves_descriptive_year() {
+    let metadata: HistoricalAdminSourceMetadata = serde_json::from_str(
+        r#"{"year":"retrospective; events 1796, 1878, 1964"}"#,
+    ).unwrap();
+    let year = metadata.year.unwrap();
+    assert_eq!(year, HistoricalAdminSourceYear::Description(
+        "retrospective; events 1796, 1878, 1964".into(),
+    ));
+    assert_eq!(year.numeric_year(), None);
 }
 
 #[test]
