@@ -32,7 +32,7 @@ pub(crate) const MISSISSIPPI: RegionalSource = RegionalSource {
 macro_rules! model {
     ($name:literal, $file:literal, $symbol:literal) => {
         Asset {
-            name: $name, symbol: $symbol,
+            name: $name, symbol: $symbol, site: None,
             path: concat!("res://assets/landmarks/", $file),
             mesh: LandmarkMesh::Glb(include_bytes!(concat!("../../../assets/landmarks/", $file))),
         }
@@ -42,9 +42,23 @@ macro_rules! model {
 macro_rules! procedural {
     ($builder:ident, $name:literal, $symbol:literal) => {
         Asset {
-            name: $name, symbol: $symbol,
+            name: $name, symbol: $symbol, site: None,
             path: concat!("procedural:", stringify!($builder), "_1900"),
             mesh: LandmarkMesh::Original(crate::capital_landmarks::$builder),
+        }
+    };
+}
+
+// Dimensions are the authored metre envelopes (width, depth, height).
+// The matching exclusion polygons in protected-places.json use the same axes.
+macro_rules! wonder {
+    ($builder:ident, $en:literal, $zh:literal, $symbol:literal, $anchor:expr, $size:expr, $heading:expr) => {
+        Asset {
+            site: Some(Site {
+                id: concat!("landmark:", stringify!($builder), "_1900"), name_zh: $zh,
+                anchor: $anchor, size: $size, heading: $heading,
+            }),
+            ..procedural!($builder, $en, $symbol)
         }
     };
 }
@@ -67,6 +81,70 @@ static ASSETS: &[Asset] = &[
     procedural!(victoria_terminus, "Victoria Terminus", "station"),
     procedural!(muhammad_ali_mosque, "Mosque of Muhammad Ali", "religious"),
     procedural!(candelaria_church, "Church of Our Lady of Candelária", "religious"),
+    wonder!(shanhai_pass, "Shanhai Pass (East Gate)", "山海关镇东楼", "government",
+        [119.75412, 40.00943], [44., 96., 25.], 3.),
+    wonder!(hall_of_prayer, "Hall of Prayer for Good Harvests", "天坛祈年殿", "religious",
+        [116.40662, 39.88225], [92., 92., 39.], 0.),
+    wonder!(taj_mahal, "Taj Mahal", "泰姬陵", "religious",
+        [78.04214, 27.17510], [82., 82., 74.], 0.),
+    wonder!(angkor_wat, "Angkor Wat (central sanctuary)", "吴哥窟中央寺院", "religious",
+        [103.8670, 13.4125], [195., 220., 65.], 0.),
+    wonder!(himeji_keep, "Himeji Castle (main keep)", "姬路城大天守", "government",
+        [134.69346, 34.83942], [44., 38., 47.], 8.),
+    wonder!(kiyomizu_dera, "Kiyomizu-dera (main hall and stage)", "清水寺本堂与舞台", "religious",
+        [135.7850, 34.99486], [64., 55., 36.], -12.),
+    wonder!(blue_mosque, "Sultan Ahmed Mosque", "苏丹艾哈迈德清真寺", "religious",
+        [28.97683, 41.00564], [96., 155., 66.], 40.),
+    wonder!(dome_of_the_rock, "Dome of the Rock", "圆顶清真寺", "religious",
+        [35.23543, 31.77809], [57., 57., 36.], 0.),
+    wonder!(chakri_hall, "Grand Palace (Chakri Maha Prasat)", "曼谷大皇宫节基殿", "government",
+        [100.49131, 13.75006], [92., 42., 48.], 0.),
+    wonder!(colosseum, "Colosseum", "罗马斗兽场", "monument",
+        [12.49223, 41.89021], [189., 157., 49.], -36.),
+    wonder!(st_peters, "Saint Peter’s Basilica", "圣彼得大教堂", "religious",
+        [12.45433, 41.90215], [216., 152., 137.], -1.),
+    wonder!(parthenon, "Parthenon", "帕特农神庙", "religious",
+        [23.72671, 37.97153], [70., 32., 15.], 12.),
+    wonder!(arc_de_triomphe, "Arc de Triomphe", "巴黎凯旋门", "monument",
+        [2.29503, 48.87378], [45., 24., 50.], 58.),
+    wonder!(notre_dame, "Notre-Dame de Paris", "巴黎圣母院", "religious",
+        [2.34949, 48.85298], [132., 52., 97.], -26.),
+    wonder!(brandenburg_gate, "Brandenburg Gate", "勃兰登堡门", "monument",
+        [13.37770, 52.51628], [67., 22., 26.], 79.),
+    wonder!(st_basils, "Saint Basil’s Cathedral", "圣瓦西里大教堂", "religious",
+        [37.62305, 55.75252], [67., 55., 66.], 18.),
+    wonder!(schoenbrunn, "Schönbrunn Palace", "美泉宫", "government",
+        [16.31223, 48.18452], [184., 78., 33.], 10.),
+    wonder!(madrid_palace, "Royal Palace of Madrid", "马德里皇宫", "government",
+        [-3.71432, 40.41795], [140., 140., 36.], 1.),
+    wonder!(prague_palace, "Prague Castle (Old Royal Palace)", "布拉格城堡旧王宫", "government",
+        [14.40106, 50.09055], [88., 54., 33.], -9.),
+    wonder!(belem_tower, "Tower of Belém", "贝伦塔", "monument",
+        [-9.215939, 38.69161], [24., 30., 31.], 10.),
+    wonder!(great_sphinx, "Great Sphinx of Giza", "吉萨狮身人面像", "monument",
+        [31.13758, 29.97530], [74., 21., 20.], 0.),
+    wonder!(karnak_hall, "Karnak (Great Hypostyle Hall)", "卡纳克神庙大柱厅", "religious",
+        [32.65790, 25.71859], [105., 54., 24.], -63.),
+    wonder!(port_said_light, "Port Said Lighthouse", "塞得港灯塔", "monument",
+        [32.31330, 31.26409], [14., 14., 56.], 0.),
+    wonder!(cape_castle, "Castle of Good Hope", "好望堡", "government",
+        [18.42896, -33.92589], [205., 194., 15.], -4.),
+    wonder!(koutoubia, "Koutoubia Mosque (minaret)", "库图比亚清真寺宣礼塔", "religious",
+        [-7.99346, 31.62413], [15., 15., 77.], 28.),
+    wonder!(us_capitol, "United States Capitol", "美国国会大厦", "government",
+        [-77.00905, 38.88983], [108., 229., 89.], 0.),
+    wonder!(washington_monument, "Washington Monument", "华盛顿纪念碑", "monument",
+        [-77.03528, 38.88947], [17., 17., 169.3], 0.),
+    wonder!(mexico_cathedral, "Mexico City Metropolitan Cathedral", "墨西哥城大都会主教座堂", "religious",
+        [-99.13305, 19.43439], [65., 112., 68.], -6.),
+    wonder!(qorikancha, "Qorikancha and Santo Domingo", "库斯科太阳神殿遗址", "religious",
+        [-71.97424, -13.52018], [61., 74., 32.], -25.),
+    wonder!(casa_rosada, "Casa Rosada", "布宜诺斯艾利斯玫瑰宫", "government",
+        [-58.37026, -34.60805], [125., 103., 32.], 84.),
+    wonder!(sydney_hall, "Sydney Town Hall", "悉尼市政厅", "government",
+        [151.20691, -33.87353], [98., 56., 57.], 2.),
+    wonder!(melbourne_exhibition, "Royal Exhibition Building", "墨尔本皇家展览馆", "monument",
+        [144.97178, -37.80482], [151., 96., 68.], 8.),
 ];
 
 enum LandmarkMesh {
@@ -74,7 +152,16 @@ enum LandmarkMesh {
     Original(fn() -> ModelMesh),
 }
 
+struct Site {
+    id: &'static str,
+    name_zh: &'static str,
+    anchor: [f64; 2],
+    size: [f64; 3],
+    heading: f64,
+}
+
 struct Asset {
+    site: Option<Site>,
     name: &'static str,
     symbol: &'static str,
     path: &'static str,
@@ -127,6 +214,21 @@ struct Landmark {
     model_ground_datum_m: f64,
     symbol_max_mpp: f64,
     rank: u32,
+}
+
+impl Site {
+    fn landmark(&self, path: &str) -> Landmark {
+        let [w, d, h] = self.size;
+        Landmark {
+            id: self.id.into(), display_name: self.name_zh.into(),
+            geometry: Point { coordinates: self.anchor }, display_lon_lat: None,
+            valid_from: "1900-01-01".into(), valid_to: "1901-01-01".into(),
+            model_path: path.into(), model_height_m: h, model_base_width_m: w.max(d),
+            model_footprint_m: Some([w, d]), model_heading_degrees: self.heading,
+            model_ground_datum_m: 0., model_max_mpp: 18., model_admission_mpp: None,
+            model_lod_switch_mpp: None, symbol_max_mpp: 220., rank: 1,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -273,6 +375,7 @@ impl Landmarks {
     pub fn install(world: &mut World, ground_root: Option<&Path>) -> io::Result<Self> {
         let mut models = Vec::new();
         let mut cities = BTreeMap::new();
+        let mut visuals = Vec::new();
         for bytes in SHARDS.iter().map(|source| source.bytes).chain([BEIJING_LANDMARKS, GLOBAL_CITY_LANDMARKS]) {
             let shard: Shard = serde_json::from_slice(bytes)?;
             for fact in shard.evidence_catalog.facts {
@@ -307,27 +410,29 @@ impl Landmarks {
                 });
                 cities.insert(index, CityLayout::from_source(city.geometry.coordinates, city.valid_from, city.valid_to, city.miniature_layout)?);
             }
-            for mut landmark in shard.metadata.landmark_visuals {
-                let Some(asset) = ASSETS.iter().position(|asset| asset.path == landmark.model_path)
-                    else { continue };
-                let model = &ASSETS[asset];
-                let has_city_ground=ground_root.is_some_and(|root|world.tiles.iter().any(|tile|
-                    tile.city && camera::inside(landmark.anchor(),tile.core) && root.join(&tile.path).is_file()));
-                if !has_city_ground {
-                    landmark.model_max_mpp=landmark.model_admission_mpp.unwrap_or(landmark.model_max_mpp);
-                }
-                let place = Place {
-                    id: landmark.id.clone(), name: model.name.into(),
-                    name_zh: landmark.display_name.clone(), symbol: model.symbol.into(),
-                    facility:None, facility_active:None, military_facility_active:false,
-                    reference: true, display_symbol: true, selectable: true,
-                    coordinates: landmark.geometry.coordinates, rank: landmark.rank,
-                    max_mpp: landmark.symbol_max_mpp, from_date: landmark.valid_from.clone(),
-                    to_date: landmark.valid_to.clone(),
-                };
-                let index = install_place(world, place);
-                models.push((index, asset, landmark));
+            visuals.extend(shard.metadata.landmark_visuals);
+        }
+        visuals.extend(ASSETS.iter().filter_map(|asset| Some(asset.site.as_ref()?.landmark(asset.path))));
+        for mut landmark in visuals {
+            let Some(asset) = ASSETS.iter().position(|asset| asset.path == landmark.model_path)
+                else { continue };
+            let model = &ASSETS[asset];
+            let has_city_ground=ground_root.is_some_and(|root|world.tiles.iter().any(|tile|
+                tile.city && camera::inside(landmark.anchor(),tile.core) && root.join(&tile.path).is_file()));
+            if !has_city_ground {
+                landmark.model_max_mpp=landmark.model_admission_mpp.unwrap_or(landmark.model_max_mpp);
             }
+            let place = Place {
+                id: landmark.id.clone(), name: model.name.into(),
+                name_zh: landmark.display_name.clone(), symbol: model.symbol.into(),
+                facility:None, facility_active:None, military_facility_active:false,
+                reference: true, display_symbol: true, selectable: true,
+                coordinates: landmark.geometry.coordinates, rank: landmark.rank,
+                max_mpp: landmark.symbol_max_mpp, from_date: landmark.valid_from.clone(),
+                to_date: landmark.valid_to.clone(),
+            };
+            let index = install_place(world, place);
+            models.push((index, asset, landmark));
         }
         if models.len() != ASSETS.len() {
             return Err(io::Error::other("R68 landmark catalogue and models differ"));
@@ -758,7 +863,9 @@ mod city_asset_tests {
             serde_json::from_str(r#"{"places":[], "tiles":[], "polities":[], "admin":[]}"#).unwrap();
         let catalogue = Landmarks::install(&mut world, None).unwrap();
         let shard: Shard = serde_json::from_slice(GLOBAL_CITY_LANDMARKS).unwrap();
-        for row in shard.metadata.landmark_visuals {
+        for row in shard.metadata.landmark_visuals.into_iter().chain(
+            ASSETS.iter().filter_map(|asset| Some(asset.site.as_ref()?.landmark(asset.path)))
+        ) {
             let (place, asset, _) = catalogue.landmarks.iter().find(|(_, _, r)| r.id == row.id).unwrap();
             assert_eq!(world.places[*place].coordinates, row.anchor());
             let key = ModelKey { asset: ModelAsset::Landmark(*asset), lod: Lod::Single };

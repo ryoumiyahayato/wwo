@@ -1,8 +1,10 @@
 {
-  "revision": 1,
+  "revision": 2,
   "cities": {
     "reba:chandler:1081": {
       "areas": [
+        {"id": "landmark:arc_de_triomphe_1900", "name": "Arc de Triomphe", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://www.paris-arc-de-triomphe.fr/en/discover/history-of-the-arc-de-triomphe"}, "geometry": {"type": "Polygon", "coordinates": [[[2.29500619, 48.873551237], [2.295331266, 48.873894399], [2.29505381, 48.874008763], [2.294728736, 48.8736656], [2.29500619, 48.873551237]]]}},
+        {"id": "landmark:notre_dame_1900", "name": "Notre-Dame de Paris", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/600/"}, "geometry": {"type": "Polygon", "coordinates": [[[2.348526366, 48.853030028], [2.350143009, 48.852509693], [2.350453632, 48.852929964], [2.348836979, 48.853450303], [2.348526366, 48.853030028]]]}},
         {"id": "osm:way:53820452", "name": "Jardin des Tuileries", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "OpenStreetMap contributors", "license": "ODbL-1.0", "url": "https://www.openstreetmap.org/way/53820452", "snapshot": "paris_reference/osm-context.json", "role": "INDEPENDENT_PARK_DISPLAY_BOUNDARY"}, "geometry": {"type": "Polygon", "coordinates": [[[2.3306407, 48.8622156], [2.330023, 48.8613616], [2.330006, 48.8613294], [2.3299919, 48.8613007], [2.3301019, 48.8612655], [2.3300387, 48.8611792], [2.3300283, 48.8611659], [2.3300178, 48.8611506], [2.329959, 48.861069], [2.3299313, 48.8610769], [2.3299267, 48.8610699], [2.3254689, 48.8625278], [2.3254655, 48.862524], [2.3253611, 48.8625582], [2.3253338, 48.8625669], [2.3252034, 48.8626083], [2.3251658, 48.8626202], [2.3251165, 48.8626375], [2.3233399, 48.863214], [2.3216477, 48.86377], [2.3216529, 48.8637772], [2.3216498, 48.863785], [2.3215989, 48.8639156], [2.3216164, 48.8639439], [2.3216102, 48.8639465], [2.3216294, 48.8639896], [2.3223501, 48.8649134], [2.3223639, 48.8649306], [2.3224394, 48.8650284], [2.3224575, 48.8650518], [2.3224898, 48.8650941], [2.3225496, 48.8651726], [2.3225677, 48.8651661], [2.3225825, 48.8651859], [2.32259, 48.8651951], [2.3225807, 48.8651983], [2.3226856, 48.8653355], [2.3227673, 48.8654424], [2.3232618, 48.8660889], [2.3233182, 48.8661626], [2.3233269, 48.8661598], [2.3233507, 48.8661886], [2.3233628, 48.8661845], [2.3234608, 48.8662105], [2.3234948, 48.8662195], [2.3235095, 48.8662234], [2.3235245, 48.8662275], [2.3235612, 48.8662377], [2.3236673, 48.8662672], [2.3237422, 48.8662443], [2.3237529, 48.8662404], [2.3237642, 48.866237], [2.3237748, 48.8662337], [2.3237833, 48.866231], [2.3239337, 48.8661835], [2.3240896, 48.8661342], [2.324121, 48.8661729], [2.3241469, 48.8662048], [2.3249512, 48.8659441], [2.325077, 48.8659037], [2.3271886, 48.8652251], [2.3300354, 48.8642996], [2.3300957, 48.8642804], [2.330153, 48.8642638], [2.330218, 48.8642427], [2.3302737, 48.8642242], [2.3315583, 48.8638085], [2.3317336, 48.8637521], [2.3317721, 48.8637393], [2.3317567, 48.8637184], [2.331723, 48.8636729], [2.331562, 48.8634595], [2.3314642, 48.8633298], [2.3309305, 48.8625854], [2.3309022, 48.8625947], [2.3308113, 48.8626224], [2.3307985, 48.8626066], [2.3307883, 48.8625921], [2.3307441, 48.862531], [2.3306762, 48.8624392], [2.3306017, 48.8623384], [2.3305771, 48.862304], [2.3305503, 48.8622675], [2.3305349, 48.8622466], [2.3306407, 48.8622156]]]}}
       ],
       "models": [
@@ -12,11 +14,17 @@
       ]
     },
     "reba:chandler:143": {
+      "areas": [
+        {"id": "landmark:hall_of_prayer_1900", "name": "Hall of Prayer for Good Harvests", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/881/"}, "geometry": {"type": "Polygon", "coordinates": [[[116.406082245, 39.881835705], [116.407157755, 39.881835705], [116.407157761, 39.882664292], [116.406082239, 39.882664292], [116.406082245, 39.881835705]]]}}
+      ],
       "models": [
         {"shard": "beijing_forbidden_city_1900.json", "id": "landmark:forbidden_city_1900", "part_source": "rust/strategic-host/src/capital_landmarks.rs:forbidden_city,jingshan", "parts": [{"east_north_m": [0, 0], "width_depth_m": [857, 1065]}, {"east_north_m": [0, 789], "width_depth_m": [582, 395]}, {"east_north_m": [0, 610], "width_depth_m": [20, 156]}]}
       ]
     },
     "reba:chandler:162": {
+      "areas": [
+        {"id": "landmark:brandenburg_gate_1900", "name": "Brandenburg Gate", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://www.berlin.de/en/attractions-and-sights/3560266-3104052-brandenburg-gate.en.html"}, "geometry": {"type": "Polygon", "coordinates": [[[13.3777649, 52.515965619], [13.377953223, 52.516556657], [13.377635099, 52.516594381], [13.37744678, 52.516003343], [13.3777649, 52.515965619]]]}}
+      ],
       "models": [
         {"shard": "berlin_transport_1900.json", "id": "transport_reference:friedrichstrasse"}
       ]
@@ -71,12 +79,18 @@
       "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:statue_of_liberty_1900"}]
     },
     "reba:chandler:952": {
+      "areas": [
+        {"id": "landmark:st_basils_1900", "name": "Saint Basil’s Cathedral", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/545/"}, "geometry": {"type": "Polygon", "coordinates": [[[37.622677936, 55.752192112], [37.62369274, 55.752378069], [37.62342207, 55.752847887], [37.622407255, 55.752661927], [37.622677936, 55.752192112]]]}}
+      ],
       "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:ivan_bell_tower_1900"}]
     },
     "reba:chandler:1219": {
       "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:winter_palace_south_front_1900"}]
     },
     "reba:chandler:623": {
+      "areas": [
+        {"id": "landmark:blue_mosque_1900", "name": "Sultan Ahmed Mosque", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/356/"}, "geometry": {"type": "Polygon", "coordinates": [[[28.97698507, 41.004827582], [28.977859215, 41.005383232], [28.976674926, 41.006452418], [28.975800777, 41.005896759], [28.97698507, 41.004827582]]]}}
+      ],
       "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:hagia_sophia_1900"}]
     },
     "reba:chandler:1282": {
@@ -93,6 +107,128 @@
     },
     "reba:chandler:1194": {
       "models": [{"shard": "global_city_landmarks_1900.json", "id": "landmark:candelaria_church_1900"}]
+    },
+    "landscape:shanhaiguan": {
+      "areas": [
+        {"id": "landmark:shanhai_pass_1900", "name": "Shanhai Pass (East Gate)", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/438/"}, "geometry": {"type": "Polygon", "coordinates": [[[119.753892112, 40.008987926], [119.754406732, 40.009008665], [119.754347891, 40.009872074], [119.753833264, 40.009851334], [119.753892112, 40.008987926]]]}}
+      ]
+    },
+    "reba:chandler:18": {
+      "areas": [
+        {"id": "landmark:taj_mahal_1900", "name": "Taj Mahal", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/252/"}, "geometry": {"type": "Polygon", "coordinates": [[[78.041726281, 27.174729984], [78.042553719, 27.174729984], [78.042553722, 27.175470015], [78.041726278, 27.175470015], [78.041726281, 27.174729984]]]}}
+      ]
+    },
+    "landscape:angkor": {
+      "areas": [
+        {"id": "landmark:angkor_wat_1900", "name": "Angkor Wat (central sanctuary)", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/668/"}, "geometry": {"type": "Polygon", "coordinates": [[[103.86609975, 13.411505729], [103.86790025, 13.411505729], [103.867900258, 13.413494267], [103.866099742, 13.413494267], [103.86609975, 13.411505729]]]}}
+      ]
+    },
+    "landscape:himeji": {
+      "areas": [
+        {"id": "landmark:himeji_keep_1900", "name": "Himeji Castle (main keep)", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/661/"}, "geometry": {"type": "Polygon", "coordinates": [[[134.693250725, 34.8392228], [134.693727095, 34.839277998], [134.693669276, 34.8396172], [134.693192904, 34.839562001], [134.693250725, 34.8392228]]]}}
+      ]
+    },
+    "landscape:kyoto": {
+      "areas": [
+        {"id": "landmark:kiyomizu_dera_1900", "name": "Kiyomizu-dera (main hall and stage)", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/688/"}, "geometry": {"type": "Polygon", "coordinates": [[[135.784594516, 34.994677506], [135.785280228, 34.994557565], [135.785405486, 34.995042493], [135.78471977, 34.995162434], [135.784594516, 34.994677506]]]}}
+      ]
+    },
+    "reba:chandler:647": {
+      "areas": [
+        {"id": "landmark:dome_of_the_rock_1900", "name": "Dome of the Rock", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/148/"}, "geometry": {"type": "Polygon", "coordinates": [[[35.235129114, 31.777832972], [35.235730886, 31.777832972], [35.235730888, 31.778347027], [35.235129112, 31.778347027], [35.235129114, 31.777832972]]]}}
+      ]
+    },
+    "reba:chandler:124": {
+      "areas": [
+        {"id": "landmark:chakri_hall_1900", "name": "Grand Palace (Chakri Maha Prasat)", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://www.royalgrandpalace.th/en/discover/architecture"}, "geometry": {"type": "Polygon", "coordinates": [[[100.490884664, 13.74987019], [100.491735336, 13.74987019], [100.491735337, 13.750249809], [100.490884663, 13.750249809], [100.490884664, 13.74987019]]]}}
+      ]
+    },
+    "reba:chandler:1202": {
+      "areas": [
+        {"id": "landmark:colosseum_1900", "name": "Colosseum", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/91/"}, "geometry": {"type": "Polygon", "coordinates": [[[12.49075285, 41.890138306], [12.492595217, 41.889138132], [12.493707153, 41.890281675], [12.491864771, 41.891281867], [12.49075285, 41.890138306]]]}},
+        {"id": "landmark:st_peters_1900", "name": "Saint Peter’s Basilica", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/286/"}, "geometry": {"type": "Polygon", "coordinates": [[[12.453012671, 41.901482822], [12.455615359, 41.901448883], [12.455647357, 41.902817163], [12.453044612, 41.902851103], [12.453012671, 41.901482822]]]}}
+      ]
+    },
+    "reba:chandler:91": {
+      "areas": [
+        {"id": "landmark:parthenon_1900", "name": "Parthenon", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/404/"}, "geometry": {"type": "Polygon", "coordinates": [[[23.726358233, 37.97132344], [23.727137487, 37.97145456], [23.727061769, 37.971736559], [23.726282512, 37.971605438], [23.726358233, 37.97132344]]]}}
+      ]
+    },
+    "reba:chandler:1508": {
+      "areas": [
+        {"id": "landmark:schoenbrunn_1900", "name": "Schönbrunn Palace", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/786/"}, "geometry": {"type": "Polygon", "coordinates": [[[16.311102639, 48.184030911], [16.313539517, 48.184318256], [16.313357382, 48.185009078], [16.310920472, 48.184721729], [16.311102639, 48.184030911]]]}}
+      ]
+    },
+    "reba:chandler:847": {
+      "areas": [
+        {"id": "landmark:madrid_palace_1900", "name": "Royal Palace of Madrid", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://www.patrimonionacional.es/en/visita/royal-palace-madrid"}, "geometry": {"type": "Polygon", "coordinates": [[[-3.715130254, 40.417308703], [-3.713480957, 40.417330706], [-3.713509731, 40.418591291], [-3.715159058, 40.418569287], [-3.715130254, 40.417308703]]]}}
+      ]
+    },
+    "reba:chandler:1139": {
+      "areas": [
+        {"id": "landmark:prague_palace_1900", "name": "Prague Castle (Old Royal Palace)", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://www.hrad.cz/en/prague-castle-for-visitors/objects-for-visitors/old-royal-palace-10332"}, "geometry": {"type": "Polygon", "coordinates": [[[14.40039369, 50.090372129], [14.401608264, 50.090248367], [14.401726315, 50.090727867], [14.400511729, 50.09085163], [14.40039369, 50.090372129]]]}}
+      ]
+    },
+    "reba:chandler:811": {
+      "areas": [
+        {"id": "landmark:belem_tower_1900", "name": "Tower of Belém", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/263/"}, "geometry": {"type": "Polygon", "coordinates": [[[-9.216044895, 38.691458158], [-9.215773228, 38.6914957], [-9.215833105, 38.691761842], [-9.216104773, 38.691724299], [-9.216044895, 38.691458158]]]}}
+      ]
+    },
+    "egy_madina_giza_giza": {
+      "areas": [
+        {"id": "landmark:great_sphinx_1900", "name": "Great Sphinx of Giza", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/86/"}, "geometry": {"type": "Polygon", "coordinates": [[[31.137196621, 29.975205279], [31.137963379, 29.975205279], [31.13796338, 29.97539472], [31.13719662, 29.97539472], [31.137196621, 29.975205279]]]}}
+      ]
+    },
+    "egy_madina_qena_luxor": {
+      "areas": [
+        {"id": "landmark:karnak_hall_1900", "name": "Karnak (Great Hypostyle Hall)", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/87/"}, "geometry": {"type": "Polygon", "coordinates": [[[32.657422776, 25.718901598], [32.657897781, 25.718057109], [32.658377221, 25.7182784], [32.657902219, 25.719122891], [32.657422776, 25.718901598]]]}}
+      ]
+    },
+    "egy_madina_port_said": {
+      "areas": [
+        {"id": "landmark:port_said_light_1900", "name": "Port Said Lighthouse", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://chanceht.org/lighthouse/port-said/"}, "geometry": {"type": "Polygon", "coordinates": [[[32.313226502, 31.264026865], [32.313373498, 31.264026865], [32.313373499, 31.264153135], [32.313226501, 31.264153135], [32.313226502, 31.264026865]]]}}
+      ]
+    },
+    "reba:chandler:257": {
+      "areas": [
+        {"id": "landmark:cape_castle_1900", "name": "Castle of Good Hope", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://www.castleofgoodhope.co.za/"}, "geometry": {"type": "Polygon", "coordinates": [[[18.427780983, -33.926697899], [18.429992662, -33.926826822], [18.430138995, -33.925082089], [18.427927361, -33.924953169], [18.427780983, -33.926697899]]]}}
+      ]
+    },
+    "reba:chandler:885": {
+      "areas": [
+        {"id": "landmark:koutoubia_1900", "name": "Koutoubia Mosque (minaret)", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/331/"}, "geometry": {"type": "Polygon", "coordinates": [[[-7.993492685, 31.624038522], [-7.993353091, 31.624102032], [-7.993427315, 31.624221478], [-7.993566909, 31.624157968], [-7.993492685, 31.624038522]]]}}
+      ]
+    },
+    "reba:chandler:1528": {
+      "areas": [
+        {"id": "landmark:us_capitol_1900", "name": "United States Capitol", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds/us-capitol-building"}, "geometry": {"type": "Polygon", "coordinates": [[[-77.009672393, 38.888798591], [-77.008427607, 38.888798591], [-77.008427589, 38.890861405], [-77.009672411, 38.890861405], [-77.009672393, 38.888798591]]]}},
+        {"id": "landmark:washington_monument_1900", "name": "Washington Monument", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://www.nps.gov/wamo/learn/historyculture/index.htm"}, "geometry": {"type": "Polygon", "coordinates": [[[-77.03537797, 38.889393433], [-77.03518203, 38.889393433], [-77.03518203, 38.889546567], [-77.03537797, 38.889546567], [-77.03537797, 38.889393433]]]}}
+      ]
+    },
+    "reba:chandler:921": {
+      "areas": [
+        {"id": "landmark:mexico_cathedral_1900", "name": "Mexico City Metropolitan Cathedral", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/412/"}, "geometry": {"type": "Polygon", "coordinates": [[[-99.133413521, 19.433917576], [-99.132797959, 19.433856198], [-99.132686477, 19.434862423], [-99.133302043, 19.434923801], [-99.133413521, 19.433917576]]]}}
+      ]
+    },
+    "landscape:cusco": {
+      "areas": [
+        {"id": "landmark:qorikancha_1900", "name": "Qorikancha and Santo Domingo", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/273/"}, "geometry": {"type": "Polygon", "coordinates": [[[-71.974639793, -13.520366591], [-71.974129099, -13.520599607], [-71.973840208, -13.519993408], [-71.974350901, -13.519760393], [-71.974639793, -13.520366591]]]}}
+      ]
+    },
+    "reba:chandler:231": {
+      "areas": [
+        {"id": "landmark:casa_rosada_1900", "name": "Casa Rosada", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://www.casarosada.gob.ar/la-casa-rosada/historia"}, "geometry": {"type": "Polygon", "coordinates": [[[-58.369772816, -34.60865884], [-58.369630369, -34.60753821], [-58.370747177, -34.607441158], [-58.370889638, -34.608561786], [-58.369772816, -34.60865884]]]}}
+      ]
+    },
+    "reba:chandler:1361": {
+      "areas": [
+        {"id": "landmark:sydney_hall_1900", "name": "Sydney Town Hall", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://www.cityofsydney.nsw.gov.au/history/history-sydney-town-hall"}, "geometry": {"type": "Polygon", "coordinates": [[[151.206391276, -33.873797696], [151.207449847, -33.873766862], [151.207428721, -33.873262302], [151.206370156, -33.873293136], [151.206391276, -33.873797696]]]}}
+      ]
+    },
+    "reba:chandler:910": {
+      "areas": [
+        {"id": "landmark:melbourne_exhibition_1900", "name": "Royal Exhibition Building", "valid_from": "1900-01-01", "valid_to": "1901-01-01", "source": {"provider": "WWO", "role": "PROCEDURAL_MODEL_DISPLAY_BOUNDARY", "url": "https://whc.unesco.org/en/list/1131/"}, "geometry": {"type": "Polygon", "coordinates": [[[144.971006871, -37.805342918], [144.972704841, -37.805153579], [144.972553118, -37.804297077], [144.970855167, -37.804486413], [144.971006871, -37.805342918]]]}}
+      ]
     }
   }
 }
