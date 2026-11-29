@@ -186,7 +186,20 @@ fn assert_legacy_state_is_preserved(before: &Value, after: &Value, world: &Initi
     ).unwrap();
     let upgraded = BTreeMap::from([("armies", armies), ("enterprises", enterprises), ("finance", finance)]);
     for (key, value) in before.as_object().unwrap() {
-        if !["markets", "ledger", "local_markets"].contains(&key.as_str()) {
+        if key == "character" {
+            // This fixture has no player prologue. Its v1 character records
+            // carry no literacy and must keep all other named-person state.
+            let mut expected: Value = serde_json::from_str(value.as_str().unwrap()).unwrap();
+            assert_eq!(expected["schema"], "formal_character_state_v1");
+            expected["schema"] = Value::String("formal_character_state_v2".into());
+            let literacy = serde_json::to_value(wwo_character_core::Literacy::default()).unwrap();
+            for person in expected["people"].as_object_mut().unwrap().values_mut() {
+                assert!(person.get("player").is_none() && person.get("literacy").is_none());
+                person["literacy"] = literacy.clone();
+            }
+            let restored: Value = serde_json::from_str(after[key].as_str().unwrap()).unwrap();
+            assert!(restored == expected, "saved character state changed beyond literacy migration");
+        } else if !["markets", "ledger", "local_markets"].contains(&key.as_str()) {
             let expected = upgraded.get(key.as_str()).unwrap_or(value);
             assert!(after.get(key) == Some(expected), "saved world field changed: {key}");
         }

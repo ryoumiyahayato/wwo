@@ -9,7 +9,7 @@ impl InitialWorld {
             self.character_location(actor).and_then(|l| l.admin_id).is_some_and(|d| Some(d) == c.district_id))
     }
     fn eligible_character_order(&self, actor: &str, order: &CharacterAction) -> io::Result<()> {
-        if self.population.unit_for_person(actor).is_none() || self.person_profile(actor)?.age_years < 18
+        if self.population.unit_for_person(actor).is_none() || self.person_age_years(actor)? < 18
             || self.current_place(actor).is_none() || self.service.named_target(actor).is_some() {
             return Err(invalid("action requires a living adult civilian at a known location"));
         }

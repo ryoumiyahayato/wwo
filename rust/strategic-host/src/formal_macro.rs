@@ -379,6 +379,13 @@ impl MacroEconomy {
         &self.shipments
     }
 
+    /// Paid cargo in custody still belongs to the buyer, but cannot cover a new shortage.
+    pub(crate) fn fulfillable_shipments(&self) -> impl Iterator<Item = &Shipment> {
+        self.shipments.iter().filter(|shipment| {
+            shipment.carriage.as_ref().is_none_or(|carriage| !carriage.held)
+        })
+    }
+
     pub fn last_arrivals(&self) -> &[Shipment] {
         &self.last_arrivals
     }
@@ -806,7 +813,7 @@ impl MacroEconomy {
         let now = hour * MINUTES_PER_HOUR;
         if dispatched >= MAX_DAILY_SHIPMENTS { return Ok(()); }
         let mut inbound = BTreeMap::<String, BTreeMap<String, f64>>::new();
-        for s in &self.shipments {
+        for s in self.fulfillable_shipments() {
             *inbound.entry(self.receiving_market(s)).or_default().entry(s.commodity.clone()).or_default() += s.units;
         }
         // Stocks can only be sold down during this matching pass. Recheck each seller

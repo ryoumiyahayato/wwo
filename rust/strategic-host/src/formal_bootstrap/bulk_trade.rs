@@ -48,6 +48,12 @@ impl InitialWorld {
         for (place, &district) in &self.administrative_opening.places {
             if let Some(owner) = self.administration().get(district).and_then(|r| r.controlling_government_org_id.as_deref()) {
                 policy.owners.insert(place.clone(), vec![owner.into()]);
+                // A quoted route uses the operational node, including city aliases.
+                // Keep its actual controller instead of falling back to the whole country.
+                if let Some(node) = self.transport.network().routing_node(place).filter(|node| *node != place) {
+                    let owners = policy.owners.entry(node.into()).or_default();
+                    if !owners.iter().any(|government| government == owner) { owners.push(owner.into()); }
+                }
             }
         }
         // Aggregate fallback has no more precise contracting government. Its route
@@ -73,6 +79,9 @@ impl InitialWorld {
     }
 
     fn hold_restricted_trade(&mut self, policy: &TradePolicy) -> io::Result<()> {
+        // Also releases personally/company-owned cargo awaiting permitted delivery
+        // when the last restriction has just been lifted.
+        self.hold_restricted_freight(policy)?;
         if policy.is_empty() { return Ok(()); }
         for row in self.macro_economy.shipments() {
             let Some(c) = &row.carriage else { continue };
@@ -161,7 +170,7 @@ impl InitialWorld {
 
     fn bulk_inbound(&self) -> BTreeMap<(String, String), f64> {
         let mut orders = BTreeMap::new();
-        for row in self.macro_economy.shipments() {
+        for row in self.macro_economy.fulfillable_shipments() {
             let to = self.macro_economy.receiving_market(row);
             *orders.entry((to, row.commodity.clone())).or_default() += row.units;
         }

@@ -133,6 +133,8 @@ jobs:
         run: python tools/restore_map_test_resources.py --data rust/data
       - name: Test bootstrap, historical industry and library regressions
         shell: pwsh
+        # The host suite covers the character lifecycle library regressions.
+        # The official pages restored above also enable binary map tests.
         env:
           WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
           WWO_NAVY_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave5
@@ -145,7 +147,7 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml --lib
+          cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml
           if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
       - name: Retain the native private-credit stress series
         if: ${{ !cancelled() }}

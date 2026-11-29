@@ -33,7 +33,7 @@ fn opening_failure_context(bootstrap: &WorldBootstrap, source: &str, site: &str,
 }
 
 fn person_state(world: &InitialWorld) -> Value {
-    let state: Value = serde_json::from_str(&world.character.state).unwrap();
+    let state: Value = serde_json::from_str(&world.character.save_state().unwrap()).unwrap();
     state["people"][&world.player].clone()
 }
 
@@ -196,7 +196,7 @@ fn player_prologue_age_cash_npc_and_native_slots() {
         assert!(!world.can_read_opening_language());
         assert!(world.player_alive());
         assert_eq!(world.clock(), GameClock::default());
-        let state: Value = serde_json::from_str(&world.character.state).unwrap();
+        let state: Value = serde_json::from_str(&world.character.save_state().unwrap()).unwrap();
         assert_eq!(
             state["people"]
                 .as_object()
@@ -259,7 +259,9 @@ fn player_prologue_age_cash_npc_and_native_slots() {
     let restored = bootstrap
         .restore_native(serde_json::from_value(legacy).unwrap())
         .unwrap();
-    assert!(restored.can_read_opening_language());
+    // Missing legacy day metadata must not grant reading knowledge that the
+    // character's common literacy record does not contain.
+    assert!(!restored.can_read_opening_language());
     assert_eq!(restored.character().age_years, 30);
     assert_eq!(restored.balance().unwrap().cash, 2500);
 
@@ -459,7 +461,7 @@ fn player_prologue_real_injury_recovery_and_death_settle_with_population_and_wor
     assert!(world.player_alive());
     assert_eq!(world.player, deputy);
     assert_eq!(world.population_units()["country_fra"], before - 1);
-    let characters: Value = serde_json::from_str(&world.character.state).unwrap();
+    let characters: Value = serde_json::from_str(&world.character.save_state().unwrap()).unwrap();
     assert_eq!(characters["people"][&patient]["health"]["current"], 0);
     assert_eq!(world.person_profile(&patient).unwrap().health_status, "已去世");
     assert!(!world.work.has_contract(&patient));

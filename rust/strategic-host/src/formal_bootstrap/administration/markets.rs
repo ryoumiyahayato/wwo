@@ -525,10 +525,31 @@ mod tests {
     };
     use serde_json::{json, Map, Value};
 
+    // Economic outcomes belong to the market book regardless of which records
+    // the current character can read. These fixtures deliberately lack literacy.
+    fn district_node(world: &InitialWorld, id: AdminId) -> &Node {
+        let book = world.administrative_market_book().unwrap();
+        &book.nodes[&book.districts[&id].0]
+    }
+
+    fn district_quote<'a>(world: &'a InitialWorld, id: AdminId, good: &str) -> &'a DistrictMarketQuote {
+        let quote = &district_node(world, id).quotes[good];
+        assert!(quote.valid_at(world.clock().snapshot().total_minutes));
+        quote
+    }
+
     #[test]
     fn same_tick_stock_changes_reprice_local_asks_and_empty_market_bids() {
+        use wwo_character_core::{Education, Family, Prologue, Temperament, Youth};
+
         let unit = "british_isles_1900";
-        let mut world = WorldBootstrap::load().unwrap().create(unit).unwrap();
+        let prologue = Prologue {
+            age: 20, family: Family::Ordinary, education: Education::ReadingLessons,
+            youth: Youth::Labor, temperament: Temperament::Practice,
+        };
+        let mut world = WorldBootstrap::load().unwrap()
+            .create_at_with_prologue(unit, "place:london", prologue, None).unwrap();
+        assert!(world.can_read_opening_language());
         // Opening registration can invalidate population inputs after the first
         // market publication. Settle that revision before installing this fixture.
         world.refresh_administrative_markets();
@@ -675,22 +696,24 @@ mod tests {
                 row.market_id.as_deref(),
                 Some(format!("market:center:{place}").as_str())
             );
-            assert!(world
-                .administrative_price_index(id)
-                .is_some_and(|index| index > 0));
+            assert!(row.price_index_bp.is_some_and(|index| index > 0));
+            assert!(world.administrative_price_index(id).is_none());
+            assert!(world.administrative_market_population(id).is_none());
+            assert!(world.administrative_market_quote(id, "bread").is_none());
 
-            let reading = world.administrative_market_population(id).unwrap();
+            let reading = &district_node(&world, id).population;
             assert!(reading.residents > 0, "{place}");
             assert!(reading.annual_civilian_labor_hours > 0, "{place}");
-            let quote = world.administrative_market_quote(id, "bread").unwrap();
+            let quote = district_quote(&world, id, "bread");
             assert!(
                 quote.demand_units_per_day > 0.0 && quote.production_units_per_day == 0.0,
                 "{place}"
             );
             assert!(quote.allocated_stock_units > 0.0, "{place}");
+            assert!(quote.unit_centimes > 0, "{place}");
             assert!(quote.valid_at(0) && !quote.valid_at(MINUTES_PER_DAY));
             assert!(
-                matches!(row.market_display(), MarketDisplay::Modeled(price) if price == quote.unit_centimes)
+                matches!(row.market_display(), MarketDisplay::NoCommodity)
             );
             prices.insert(quote.unit_centimes);
         }
@@ -709,19 +732,13 @@ mod tests {
             .residence_unit_at("place:new_york")
             .unwrap()
             .to_owned();
-        let residents_before = world
-            .administrative_market_population(new_york)
-            .unwrap()
-            .residents;
+        let residents_before = district_node(&world, new_york).population.residents;
         // The published quote reports the last settled day. Population migration
         // immediately changes the underlying household basket, before that day closes.
         let market = world.administrative_market_book().unwrap().districts[&new_york].0.clone();
         let demand_before = world.administrative_market_book().unwrap().nodes[&market]
             .population.household_demand["bread"];
-        let origin_before = world
-            .administrative_market_population(washington)
-            .unwrap()
-            .residents;
+        let origin_before = district_node(&world, washington).population.residents;
         let (cohort, _, _) = world
             .population
             .cohorts_in(&source)
@@ -733,54 +750,36 @@ mod tests {
         let arrival = world.background_migration(&source).unwrap().arrival_minute;
         world.refresh_administrative_markets();
         assert_eq!(
-            world
-                .administrative_market_population(washington)
-                .unwrap()
-                .pending_departures,
+            district_node(&world, washington).population.pending_departures,
             5
         );
         assert_eq!(
-            world
-                .administrative_market_population(new_york)
-                .unwrap()
-                .pending_arrivals,
+            district_node(&world, new_york).population.pending_arrivals,
             5
         );
         assert_eq!(
-            world
-                .administrative_market_population(new_york)
-                .unwrap()
-                .residents,
+            district_node(&world, new_york).population.residents,
             residents_before
         );
         world
             .advance_migrated_domains(arrival, &BTreeMap::new())
             .unwrap();
         assert_eq!(
-            world
-                .administrative_market_population(washington)
-                .unwrap()
-                .residents,
+            district_node(&world, washington).population.residents,
             origin_before - 5
         );
         assert_eq!(
-            world
-                .administrative_market_population(new_york)
-                .unwrap()
-                .residents,
+            district_node(&world, new_york).population.residents,
             residents_before + 5
         );
         assert_eq!(
-            world
-                .administrative_market_population(new_york)
-                .unwrap()
-                .pending_arrivals,
+            district_node(&world, new_york).population.pending_arrivals,
             0
         );
         assert!(world.administrative_market_book().unwrap().nodes[&market]
             .population.household_demand["bread"] > demand_before);
         let settled = &world.macro_economy.local[&market];
-        assert_eq!(world.administrative_market_quote(new_york, "bread").unwrap().demand_units_per_day,
+        assert_eq!(district_quote(&world, new_york, "bread").demand_units_per_day,
             settled.goods["bread"].demanded + settled.input_orders.get("bread").copied().unwrap_or(0.));
 
         let book = world.administrative_market_book().unwrap();
@@ -808,8 +807,11 @@ mod tests {
             world.administration().get(new_york).unwrap().price_index_bp
         );
         assert_eq!(
-            restored.administrative_market_quote(new_york, "bread"),
-            world.administrative_market_quote(new_york, "bread")
+            district_quote(&restored, new_york, "bread"),
+            district_quote(&world, new_york, "bread")
         );
+        assert!(restored.administrative_market_population(new_york).is_none());
+        assert!(restored.administrative_market_quote(new_york, "bread").is_none());
+        assert!(restored.administrative_price_index(new_york).is_none());
     }
 }
