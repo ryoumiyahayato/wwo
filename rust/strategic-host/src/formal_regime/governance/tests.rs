@@ -78,4 +78,3 @@ fn formal_regime_articles_and_officeholders_change_on_three_continents() {
         assert!(bootstrap.restore_native(serde_json::from_value(altered).unwrap()).is_err(), "{field}");
     }
 }
-
