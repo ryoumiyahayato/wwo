@@ -1,0 +1,133 @@
+{
+  "date": "1900-01-01",
+  "calibration": "厂址与企业身份据所列史料。每处登记一条生产线，日产能两批，备料十四天；均为开局设定。日结按商品表投入产出与人口表劳力上限计算。先用厂内备料，再加工国内市场库存；产物计入该市场。塞得港缺少独立人口账户，使用埃及统计范围。 1899 年《巴黎评论》记载运河公司工人逾两千、主要工场在塞得港。开局为运河经营配置其中 1300 名统计工人，计入年龄未分类人口的可用上限。",
+  "sites": [
+    {
+      "key": "fried_krupp",
+      "name": "克虏伯",
+      "site_name": "埃森铸钢厂",
+      "polity": "german_empire",
+      "district": "administrative_region:germany_prussia_rheinprovinz",
+      "labor_pool": "administrative_region:germany_preussen",
+      "recipe": "steelworks",
+      "daily_capacity": 2,
+      "opening_stock_milli": {
+        "pig_iron": 224000,
+        "coke": 56000,
+        "limestone": 28000
+      },
+      "source": "https://www.thyssenkrupp.com/en/company/history/krupp-and-thyssen-history/krupp-corporate-history"
+    },
+    {
+      "key": "carnegie_steel",
+      "name": "卡内基钢铁公司",
+      "site_name": "霍姆斯特德钢厂",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_pa_state",
+      "labor_pool": "us_state_pennsylvania_outside_selected_cities",
+      "recipe": "steelworks",
+      "daily_capacity": 2,
+      "opening_stock_milli": {
+        "pig_iron": 224000,
+        "coke": 56000,
+        "limestone": 28000
+      },
+      "source": "https://tile.loc.gov/storage-services/master/pnp/habshaer/pa/pa2200/pa2223/data/pa2223data.pdf"
+    },
+    {
+      "key": "standard_oil_nj",
+      "name": "新泽西标准石油公司",
+      "site_name": "贝永炼油厂",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_nj_state",
+      "labor_pool": "us_state_new_jersey_outside_selected_cities",
+      "recipe": "oil_refinery",
+      "daily_capacity": 2,
+      "opening_stock_milli": {
+        "crude_petroleum": 280000,
+        "coal": 14000
+      },
+      "source": "https://www.bayonnenj.org/pages/history-of-bayonne"
+    },
+    {
+      "key": "mitsubishi_goshi",
+      "name": "三菱合资会社",
+      "site_name": "大阪制炼所",
+      "polity": "empire_of_japan",
+      "district": "administrative_region:codh_jp_27",
+      "labor_pool": "jp_otsu_pref_osaka",
+      "recipe": "copper_smelter",
+      "daily_capacity": 2,
+      "opening_stock_milli": {
+        "copper_ore": 280000,
+        "coal": 56000
+      },
+      "source": "https://www.meri.or.jp/en/the-mitsubishi-archives.html"
+    },
+    {
+      "key": "vickers_sons_maxim",
+      "name": "维克斯父子与马克沁公司",
+      "site_name": "谢菲尔德顿河钢厂",
+      "polity": "british_isles_1900",
+      "district": "administrative_region:gb_historic_yorkshire",
+      "labor_pool": "administrative_region:gb_historic_yorkshire",
+      "recipe": "steelworks",
+      "daily_capacity": 2,
+      "opening_stock_milli": {
+        "pig_iron": 224000,
+        "coke": 56000,
+        "limestone": 28000
+      },
+      "source": "https://www.sheffield.gov.uk/sites/default/files/docs/libraries-and-archives/archives-and-local-studies/collections/Iron%20and%20Steel%20Company%20Records.pdf.pdf"
+    },
+    {
+      "key": "schneider_cie",
+      "name": "施耐德公司",
+      "site_name": "勒克勒佐钢厂",
+      "polity": "country_fra",
+      "district": "administrative_region:france_arrondissement_711",
+      "labor_pool": "administrative_region:france_arrondissement_711",
+      "recipe": "steelworks",
+      "daily_capacity": 2,
+      "opening_stock_milli": {
+        "pig_iron": 224000,
+        "coke": 56000,
+        "limestone": 28000
+      },
+      "source": "https://www.archivesnationales.culture.gouv.fr/camt/fr/egf/donnees_efg/1998_004/1998_004_INV.pdf"
+    },
+    {
+      "key": "hanyang_iron_works",
+      "name": "汉阳铁厂",
+      "site_name": "湖北汉阳高炉",
+      "polity": "qing_empire",
+      "district": "modern_admin1_fallback:CHN-1807:qing_empire",
+      "labor_pool": "qing_hist_hubei_hanyang",
+      "recipe": "blast_furnace",
+      "daily_capacity": 2,
+      "opening_stock_milli": {
+        "iron_ore": 336000,
+        "coke": 168000,
+        "limestone": 56000
+      },
+      "source": "https://wlt.hubei.gov.cn/bmdt/mtjj/202208/t20220823_4276216.shtml"
+    },
+    {
+      "key": "suez_canal_company",
+      "name": "苏伊士运河公司",
+      "site_name": "塞得港运河运营站",
+      "polity": "khedivate_of_egypt",
+      "district": "modern_admin1_fallback:EGY-1538:khedivate_of_egypt",
+      "labor_pool": "khedivate_of_egypt",
+      "recipe": "freight_network",
+      "daily_capacity": 2,
+      "opening_stock_milli": {
+        "coal": 56000,
+        "lumber": 5600
+      },
+      "source": "https://www.suezcanal.gov.eg/English/About/SuezCanal/Pages/CanalHistory.aspx",
+      "crew_from_unclassified": 1300,
+      "crew_source": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Revue_de_Paris_-_1899_-_Tome_6.pdf"
+    }
+  ]
+}

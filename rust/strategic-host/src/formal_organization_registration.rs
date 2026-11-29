@@ -9,7 +9,8 @@ pub(crate) use directory::OrganizationDirectory;
 #[path = "formal_organization_registration/historical_offices.rs"]
 mod historical_offices;
 pub(super) use historical_offices::opening_office_for;
-use historical_offices::{OpeningOffice, OPENING_OFFICES};
+use historical_offices::{historical_offices, OpeningOffice};
+use historical_offices::OPENING_OFFICES;
 #[path = "formal_organization_registration/territory.rs"]
 mod territory;
 pub use territory::{
@@ -56,8 +57,9 @@ pub struct Organization {
     pub account: Option<String>,
     pub goods: Vec<String>,
     pub jobs: Vec<String>,
-    officer: Officer,
+    officer: Option<Officer>,
     opening_member: Option<Officer>,
+    // Existing reserve mandates are held by their original opening organizations.
     historical_office: Option<&'static OpeningOffice>,
     pub(crate) terms: Option<RegionalJobTerms>,
 }
@@ -78,12 +80,15 @@ pub(crate) struct RegionalJobTerms {
 }
 
 impl Organization {
-    pub(super) fn principal(&self) -> &str { &self.officer.person }
+    pub(super) fn principal(&self) -> Option<&str> { self.officer.as_ref().map(|officer| officer.person.as_str()) }
 
     pub fn is_merchant(&self) -> bool { self.terms.is_some() }
 
-    fn title(&self, role: OrganizationRole) -> &'static str {
-        self.historical_office.map_or_else(|| role.label(), |office| office.title)
+    fn title(&self, person: &str, role: OrganizationRole) -> &'static str {
+        if role == OrganizationRole::Officeholder {
+            if let Some(office) = opening_office_for(person) { return office.title; }
+        }
+        role.label()
     }
 }
 
@@ -232,7 +237,7 @@ impl InitialWorld {
 
     pub(crate) fn appointed_officers(&self) -> impl Iterator<Item = &str> {
         self.organization_members.appointments.iter().filter_map(|id| {
-            let person = self.organization(id)?.officer.person.as_str();
+            let person = self.organization(id)?.principal()?;
             self.population.unit_for_person(person).map(|_| person)
         })
     }
@@ -243,8 +248,9 @@ impl InitialWorld {
 
     pub(crate) fn appointed_coordinator(&self, id: &str) -> Option<&str> {
         let org = self.organization(id)?;
-        (org.officer.role == OrganizationRole::Coordinator && self.organization_members.appointments.contains(id)
-        ).then_some(org.officer.person.as_str())
+        let officer = org.officer.as_ref()?;
+        (officer.role == OrganizationRole::Coordinator && self.organization_members.appointments.contains(id)
+        ).then_some(officer.person.as_str())
     }
 
     pub(crate) fn active_coordinator(&self, id: &str) -> Option<&str> {
@@ -256,17 +262,18 @@ impl InitialWorld {
 
     pub(crate) fn initialize_organization_members(&mut self) -> io::Result<()> {
         let directory = self.organization_directory.clone();
-        self.materialize_organization_members(directory.opening().filter(|org| org.historical_office.is_none()))
+        self.materialize_organization_members(directory.opening().filter(|org| org.kind != OrganizationKind::Government))
     }
 
     pub(super) fn initialize_historical_offices(&mut self) -> io::Result<()> {
         let directory = Arc::clone(&self.organization_directory);
-        for office in OPENING_OFFICES {
-            let Some(unit) = self.residence_unit_at(office.seat) else { continue };
-            let Some(cohort) = self.materialization_cohort(&self.population, unit, office.birth_year) else { continue };
-            self.materialize_resident(office.person, office.name.into(), office.seat, office.birth_year, cohort.as_ref())?;
+        for office in historical_offices()? {
+            self.materialize_resident(office.person, office.name.into(), office.seat, office.birth_year, None)
+                .map_err(|e| invalid(format!("{} at {}: {e}", office.person, office.seat)))?;
             let org = &directory.rows[office.organization];
-            self.organization_members.appoint(org, &org.officer);
+            if let Some(principal) = org.officer.as_ref().filter(|p| p.person == office.person) {
+                self.organization_members.appoint(org, principal);
+            }
         }
         Ok(())
     }
@@ -276,7 +283,7 @@ impl InitialWorld {
         let directory = Arc::clone(&self.organization_directory);
         let Some(shop) = directory.at(place).find(|org| org.is_merchant()) else { return Ok(()) };
         if self.market_unit_at(place) != Some(&shop.unit) { return Ok(()); }
-        let residents: Vec<_> = directory.at(place).flat_map(|org| std::iter::once(&org.officer)
+        let residents: Vec<_> = directory.at(place).flat_map(|org| org.officer.iter()
             .chain(org.opening_member.as_ref()).map(move |officer| (org, officer))).collect();
         let Some(unit) = self.residence_unit_at(place) else { return Ok(()); };
         if residents.iter().any(|(_, officer)| self.person(&officer.person).is_some()
@@ -290,7 +297,7 @@ impl InitialWorld {
         let mut character: Option<super::CharacterOutput> = None;
         for (_, resident) in &residents {
             let id = &resident.person;
-            let Some(cohort) = self.materialization_cohort(&population, unit, birth_year) else { return Ok(()); };
+            let Some(cohort) = self.materialization_cohort(&population, unit, birth_year, None) else { return Ok(()); };
             let row = super::RuntimePerson::at(id, resident.name.clone(), place, unit, birth_year, None);
             identities.insert(id.clone(), row.identity()?);
             let prior = character.as_ref().unwrap_or(&self.character);
@@ -328,10 +335,10 @@ impl InitialWorld {
     fn materialize_organization_members<'a>(&mut self, organizations: impl Iterator<Item = &'a Organization>) -> io::Result<()> {
         let birth_year = u16::try_from(self.clock.current_date().year - 30).map_err(io::Error::other)?;
         for org in organizations {
-            for resident in std::iter::once(&org.officer).chain(org.opening_member.as_ref()) {
+            for resident in org.officer.iter().chain(org.opening_member.as_ref()) {
                 // A previous slot may already use this identity or have no unassigned residents.
                 if self.person(&resident.person).is_some() || self.residence_unit_at(&org.place)
-                    .and_then(|unit| self.materialization_cohort(&self.population, unit, birth_year)).is_none() {
+                    .and_then(|unit| self.materialization_cohort(&self.population, unit, birth_year, None)).is_none() {
                     continue;
                 }
                 self.materialize_resident(&resident.person, resident.name.clone(), &org.place, birth_year, None)?;
@@ -349,24 +356,27 @@ impl InitialWorld {
         }
         for id in &self.organization_members.appointments {
             let org = self.organization(id).ok_or_else(|| invalid("unknown organization appointment"))?;
-            let officer = &org.officer;
+            let officer = org.officer.as_ref().ok_or_else(|| invalid("appointment has no registered officer"))?;
             if !self.runtime_people.get(&officer.person).is_some_and(|row| {
                 row.name == officer.name && row.origin.place_id == org.place && row.born_day.is_none()
-                    && org.historical_office.map_or_else(
+                    && opening_office_for(&officer.person).map_or_else(
                         || (1870..=self.clock.current_date().year - 30).contains(&i64::from(row.origin.birth_year)),
                         |office| row.origin.birth_year == office.birth_year,
                     )
             }) { return Err(invalid("organization officer differs from appointed resident")); }
         }
-        for office in OPENING_OFFICES {
-            if self.runtime_people.contains_key(office.person) != self.organization_members.appointments.contains(office.organization) {
+        for office in historical_offices()? {
+            let org = &self.organization_directory.rows[office.organization];
+            let present = self.runtime_people.contains_key(office.person);
+            let appointed = self.organization_members.appointments.contains(office.organization);
+            if (present && !appointed) || (org.principal() == Some(office.person) && present != appointed) {
                 return Err(invalid("historical officeholder differs from the opening appointment"));
             }
         }
         for (id, people) in &self.organization_members.volunteers {
             if people.is_empty() || !self.organization(id).is_some_and(|org| {
                 org.kind == OrganizationKind::MutualAid && people.iter().all(|person| {
-                    person != &org.officer.person && self.person(person).is_some_and(|origin| {
+                    Some(person.as_str()) != org.principal() && self.person(person).is_some_and(|origin| {
                         let birth_year = if person == &self.player { self.player_birth_year() } else { origin.birth_year };
                         self.clock.current_date().year - i64::from(birth_year) >= 18
                     })
@@ -411,8 +421,15 @@ impl InitialWorld {
 
     fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
-        if person == org.officer.person && self.organization_members.appointments.contains(&org.id) {
-            return Some(org.officer.role);
+        if let Some(officer) = org.officer.as_ref().filter(|o| o.person == person && self.organization_members.appointments.contains(&org.id)) {
+            return Some(officer.role);
+        }
+        if org.kind == OrganizationKind::Government && self.organization_members.appointments.contains(&org.id)
+            && opening_office_for(person).is_some_and(|office| office.organization == org.id ||
+                (org.id.strip_prefix("organization:gov_") == Some(office.polity)
+                    && self.organization_members.appointments.contains(office.organization)))
+        {
+            return Some(OrganizationRole::Officeholder);
         }
         if person == self.player && self.has_partnership(org) {
             return Some(OrganizationRole::Manager);
@@ -428,7 +445,7 @@ impl InitialWorld {
         let Some(org) = self.organization(id) else { return Vec::new() };
         self.named_people().filter_map(|person| {
             let role = self.organization_role(org, person)?;
-            Some(OrganizationMember { person, role, title: org.title(role) })
+            Some(OrganizationMember { person, role, title: org.title(person, role) })
         }).collect()
     }
 
@@ -444,7 +461,9 @@ impl InitialWorld {
     pub(super) fn apply_organization_profile(&self, profile: &mut wwo_character_core::PersonView) {
         for org in self.organizations() {
             let Some(role) = self.organization_role(org, &profile.id) else { continue };
-            let label = format!("{} · {}", org.name, org.title(role));
+            // Compatibility IDs and the registered government describe one historical office.
+            if role == OrganizationRole::Officeholder && opening_office_for(&profile.id).is_some_and(|office| office.organization != org.id) { continue; }
+            let label = format!("{} · {}", org.name, org.title(&profile.id, role));
             if matches!(role, OrganizationRole::Employee | OrganizationRole::Manager | OrganizationRole::Owner | OrganizationRole::Officeholder) {
                 profile.social.occupation = Some(label.clone());
             }
@@ -489,8 +508,8 @@ impl InitialWorld {
             && !self.work.has_contract(&self.player)
             && !self.organizations().any(|other| self.has_partnership(other))
             && self.organization_members.appointments.contains(id)
-            && self.current_place(&org.officer.person) == Some(&org.place)
-            && self.eligible_for_civil_work(&org.officer.person)
+            && self.current_place(org.principal()?) == Some(&org.place)
+            && self.eligible_for_civil_work(org.principal()?)
             && self.ledger.default_account(&self.player)?.available >= investment
             && self.ledger.default_account(firm)?.cash == 0
             && !self.ledger.personal_receipts(firm).any(|row| row.incoming)).then_some(investment)
@@ -531,6 +550,63 @@ mod tests {
     use crate::formal_ledger::Ledger;
     use crate::formal_save::{field, map, read_native_slot, NativeSlotSummary};
     use crate::formal_work::WorkOpening;
+
+    #[test]
+    fn historical_opening_government_members_and_industry_settle() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("country_fra").unwrap();
+        let registry: BTreeMap<String, crate::administrative::AdminId> = serde_json::from_slice(
+            include_bytes!("../../../data/world_map/historical/admin_id_registry.json")).unwrap();
+        let mut countries = BTreeMap::<&str, usize>::new();
+        for office in historical_offices().unwrap() {
+            *countries.entry(office.polity).or_default() += 1;
+            let government = format!("organization:gov_{}", office.polity);
+            assert!(world.organization_members(&government).iter().any(|m| m.person == office.person && m.title == office.title), "{government}");
+            let place = world.character_location(office.person).unwrap();
+            assert_eq!((place.place, place.polity_id, place.admin_id), (office.seat, Some(office.polity), Some(registry[office.district])));
+            assert_eq!(world.person_profile(office.person).unwrap().name, office.name);
+            assert!(world.population.sex_for_person(office.person).is_none_or(|sex| sex == office.sex));
+            assert_eq!(world.population.unit_for_person(office.person), world.residence_unit_at(office.seat));
+        }
+        assert!((20..=25).contains(&countries.len()));
+        assert!(countries.values().all(|n| *n >= 2));
+        assert_eq!(world.industrial_plants().count(), 8);
+        for (plant, batches) in world.industrial_plants() {
+            assert_eq!(batches, 0);
+            let org = world.organization(&plant.organization()).unwrap();
+            assert_eq!(org.place, plant.district);
+            assert_eq!(org.site.as_deref(), Some(plant.site().as_str()));
+            assert_eq!(org.goods, plant.outputs.keys().cloned().collect::<Vec<_>>());
+            assert_eq!(world.ledger.default_account(&plant.firm()).unwrap().account_id, plant.account());
+            assert_eq!(registry[&plant.district], plant.district_id);
+            if !world.administrative_opening.market_regions.is_empty() {
+                assert_eq!(world.administrative_opening.region_id(plant.district_id), Some(plant.district.as_str()));
+            }
+        }
+        let mut stopped = bootstrap.create("country_fra").unwrap();
+        stopped.enterprises.stopped.extend(stopped.enterprise_opening.industry.keys().cloned());
+        stopped.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        world.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let mut outputs = BTreeMap::new();
+        for (plant, batches) in world.industrial_plants() {
+            assert_eq!(batches, plant.daily_capacity, "{}", plant.firm());
+            for (good, per_batch) in &plant.outputs {
+                *outputs.entry((&plant.polity, good)).or_insert(0) += per_batch * batches;
+            }
+            for good in plant.inputs.keys() {
+                assert_eq!(plant.remaining_material_milli(good, 0) - plant.remaining_material_milli(good, batches), batches * plant.inputs[good]);
+            }
+        }
+        for ((polity, good), milli) in outputs {
+            let produced = world.macro_economy.markets()[polity].commodities[good].produced;
+            let baseline = stopped.macro_economy.markets()[polity].commodities[good].produced;
+            assert!(((produced - baseline) * 1000. - milli as f64).abs() < 0.01, "{polity} {good}");
+        }
+        let snapshot = world.snapshot();
+        let restored = bootstrap.restore_native(serde_json::from_value(snapshot.clone()).unwrap()).unwrap();
+        assert_eq!(restored.industrial_plants().count(), 8);
+        assert!(snapshot == restored.snapshot());
+    }
 
     #[test]
     fn historical_opening_offices_live_in_the_native_roster() {
@@ -636,7 +712,8 @@ mod tests {
 
     fn check_old_native_slot(historical: bool) {
         let bootstrap = WorldBootstrap::load().unwrap();
-        let mut old = bootstrap.base_opening("german_empire", None, historical).unwrap();
+        // These pre-organization slots used either aggregate counts or the v1 census partitions.
+        let mut old = bootstrap.base_opening_version("german_empire", None, historical.then_some(1)).unwrap();
         if historical {
             let seine = old.residence_unit_at("place:paris").unwrap().to_owned();
             let anonymous = old.population.unclassified(&seine).unwrap();
@@ -677,12 +754,12 @@ mod tests {
         assert_eq!(world.organization_members("organization:opening_berlin_association").len(), 2);
         let association = world.organization("organization:opening_berlin_association").unwrap();
         let pool = if historical { "administrative_region:germany_preussen" } else { "german_empire" };
-        assert_eq!(world.population.unit_for_person(&association.officer.person), Some(pool));
-        assert_eq!(world.market_unit_for_person(&association.officer.person), Some("german_empire"));
+        assert_eq!(world.population.unit_for_person(&association.officer.as_ref().unwrap().person), Some(pool));
+        assert_eq!(world.market_unit_for_person(&association.officer.as_ref().unwrap().person), Some("german_empire"));
         assert_eq!(world.population.unclassified(pool), old.population.unclassified(pool).map(|count| count - 3));
         if historical {
             let paris = world.organization("organization:opening_paris_association").unwrap();
-            assert!(world.person(&paris.officer.person).is_none());
+            assert!(world.person(&paris.officer.as_ref().unwrap().person).is_none());
             assert_eq!(world.population.unclassified("country_fra"), old.population.unclassified("country_fra"));
         }
         let saved = world.snapshot();

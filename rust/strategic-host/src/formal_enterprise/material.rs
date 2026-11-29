@@ -128,7 +128,7 @@ impl Enterprises {
         let stock = self.sites.get(&site.id)?;
         let recipe = &site.activities[0];
         let grain = quantity(&site.stock, "grain") + self.received_grain(firm) - self.shipped_grain(firm)
-            - stock.batches * quantity(&recipe.materials, "grain");
+            + stock.batches * (quantity(&recipe.outputs, "grain") - quantity(&recipe.materials, "grain"));
         let bread = quantity(&site.stock, "bread") + stock.batches * quantity(&recipe.outputs, "bread") - stock.sold;
         Some((grain, bread))
     }

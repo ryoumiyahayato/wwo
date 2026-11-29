@@ -160,6 +160,7 @@ impl InitialWorld {
     }
 
     pub(crate) fn settle_organization_activity(&mut self, boundary: GameClock) -> io::Result<()> {
+        self.settle_industrial_plants(boundary);
         let day = boundary.current_day();
         for order in std::mem::take(&mut self.activity.pending) {
             self.complete_material_order(&order, boundary)?;

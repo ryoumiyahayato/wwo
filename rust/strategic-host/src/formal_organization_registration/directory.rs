@@ -4,6 +4,7 @@ use crate::formal_ledger::MAX_AMOUNT;
 pub(crate) struct OrganizationDirectory {
     pub(in crate::formal_bootstrap) rows: BTreeMap<String, Organization>,
     pub(in crate::formal_bootstrap) governments: territory::OpeningGovernments,
+    pub(in crate::formal_bootstrap) office_seats: BTreeMap<&'static str, (crate::administrative::AdminId, &'static str, Option<&'static str>)>,
     opening_ids: BTreeSet<String>,
     candidates: BTreeMap<String, Vec<String>>,
 }
@@ -49,13 +50,15 @@ struct LocalSite { id: String, place_id: String, prices: BTreeMap<String, i64> }
 struct LocalJob { id: String, employer: String, place: String, site_id: String }
 
 impl OrganizationDirectory {
-    pub(crate) fn load(world: &WorldSources, cities: &BTreeSet<String>, populations: &BTreeMap<String, u64>, markets: &MarketInputs) -> io::Result<Self> {
+    pub(crate) fn load(world: &WorldSources, cities: &BTreeSet<String>, populations: &BTreeMap<String, u64>, markets: &MarketInputs, network: &crate::transport::TransportNetwork,
+        districts: &BTreeMap<String, crate::administrative::AdminId>, map: &crate::administrative::AdministrativeOpening,
+        enterprises: &crate::formal_enterprise::EnterpriseOpening) -> io::Result<Self> {
         let templates: Templates = serde_json::from_slice(include_bytes!("../../../../data/formal/regional_organizations_1900.json"))?;
         templates.validate()?;
         let paris: ParisOpening = serde_json::from_slice(include_bytes!("../../../../data/formal/paris_employment_opening_r1.json"))?;
         let mut directory = Self {
             rows: BTreeMap::new(), governments: territory::OpeningGovernments::load(world),
-            opening_ids: BTreeSet::new(), candidates: BTreeMap::new(),
+            office_seats: BTreeMap::new(), opening_ids: BTreeSet::new(), candidates: BTreeMap::new(),
         };
         let mut existing = BTreeSet::new();
         for firm in &paris.firms {
@@ -71,7 +74,7 @@ impl OrganizationDirectory {
                 kind: OrganizationKind::Enterprise, basis: "巴黎正式开局的模拟企业",
                 firm: Some(firm.id.clone()), site: Some(site.id.clone()), account: Some(firm.account_id.clone()),
                 goods: site.prices.keys().cloned().collect(), jobs, terms: None, opening_member: None, historical_office: None,
-                officer: Officer { person: format!("person:{firm_key}_manager"), name: names.founder.clone(), role: OrganizationRole::Manager },
+                officer: Some(Officer { person: format!("person:{firm_key}_manager"), name: names.founder.clone(), role: OrganizationRole::Manager }),
             })?;
             existing.insert(site.place_id.as_str());
         }
@@ -92,11 +95,11 @@ impl OrganizationDirectory {
                         basis: "依据正式市场与当地人口设立的模拟商号", firm: Some(format!("firm:{key}")),
                         site: Some(format!("site:{key}:{city}")), account: Some(format!("account:{key}")), goods,
                         jobs: vec![format!("job:{key}")], terms: Some(templates.job_terms), opening_member: None, historical_office: None,
-                        officer: Officer {
+                        officer: Some(Officer {
                             person: format!("person:{key}_manager"),
                             name: preference.and_then(|p| p.founder.clone()).unwrap_or_else(|| format!("{}商号创办人", city_row.name)),
                             role: OrganizationRole::Owner,
-                        },
+                        }),
                     })?;
                 }
             }
@@ -112,11 +115,11 @@ impl OrganizationDirectory {
                     name: preference.and_then(|p| p.member.clone()).unwrap_or_else(|| format!("{}互助会会员", city_row.name)),
                     role: OrganizationRole::Member,
                 }),
-                officer: Officer {
+                officer: Some(Officer {
                     person: format!("person:{key}_coordinator"),
                     name: preference.and_then(|p| p.coordinator.clone()).unwrap_or_else(|| format!("{}互助会联络员", city_row.name)),
                     role: OrganizationRole::Coordinator,
-                },
+                }),
             })?;
         }
         for org in directory.rows.values() {
@@ -126,11 +129,42 @@ impl OrganizationDirectory {
                 directory.candidates.entry(org.place.clone()).or_default().push(org.id.clone());
             }
         }
-        for office in OPENING_OFFICES {
+        for plant in enterprises.industry.values() {
+            directory.insert(Organization {
+                id: plant.organization(), name: plant.name.clone(), place: plant.district.clone(), unit: plant.polity.clone(),
+                kind: OrganizationKind::Enterprise, basis: "1900 年 1 月 1 日在营历史企业",
+                firm: Some(plant.firm()), site: Some(plant.site()), account: Some(plant.account()), officer: None,
+                goods: plant.outputs.keys().cloned().collect(), jobs: Vec::new(), terms: None, opening_member: None, historical_office: None,
+            })?;
+            directory.opening_ids.insert(plant.organization());
+        }
+        let mut people = BTreeSet::new();
+        let mut titles = BTreeSet::new();
+        for office in historical_offices()? {
+            let district = *districts.get(office.district).ok_or_else(|| invalid(format!("unknown office district {}", office.district)))?;
+            if map.places.get(office.seat).is_some_and(|id| *id != district)
+                || map.region_id(district).is_some_and(|id| id != office.district)
+                || map.market_regions.get(&district).and_then(|region| region.polity())
+                    .is_some_and(|id| id.strip_prefix("state:").unwrap_or(id) != office.polity)
+                || !people.insert(office.person) || !titles.insert((office.organization, office.title))
+                || !office.person.strip_prefix("person:").is_some_and(local_id) || office.name.trim().is_empty()
+                || office.title.trim().is_empty() || !(1780..=1900).contains(&office.birth_year)
+                || !office.source.starts_with("https://") || !directory.governments.contains(&format!("organization:gov_{}", office.polity))
+            { return Err(invalid(format!("invalid historical office {}", office.person))); }
+            if directory.office_seats.insert(office.seat, (district, office.polity, office.residence_pool)).is_some_and(|old| old != (district, office.polity, office.residence_pool)) {
+                return Err(invalid(format!("conflicting historical seat {}", office.seat)));
+            }
             let unit = world.polity_population_bindings().get(office.polity)
                 .filter(|_| world.place_polity(office.seat).map(|polity| polity.id.as_str())
-                    .or_else(|| world.dated_place_jurisdiction(office.seat)) == Some(office.polity))
+                    .or_else(|| world.dated_place_jurisdiction(office.seat))
+                    .or_else(|| (network.capital_node(office.polity) == Some(office.seat)).then_some(office.polity)) == Some(office.polity))
                 .ok_or_else(|| invalid(format!("invalid historical office seat: {}", office.seat)))?;
+            if let Some(org) = directory.rows.get(office.organization) {
+                if org.kind != OrganizationKind::Government || org.name != office.organization_name || org.unit != *unit {
+                    return Err(invalid(format!("conflicting office organization {}", office.organization)));
+                }
+                continue;
+            }
             directory.insert(Organization {
                 id: office.organization.into(),
                 name: office.organization_name.into(),
@@ -145,8 +179,8 @@ impl OrganizationDirectory {
                 jobs: Vec::new(),
                 terms: None,
                 opening_member: None,
-                historical_office: Some(office),
-                officer: Officer { person: office.person.into(), name: office.name.into(), role: OrganizationRole::Officeholder },
+                historical_office: OPENING_OFFICES.iter().find(|existing| existing.organization == office.organization),
+                officer: Some(Officer { person: office.person.into(), name: office.name.into(), role: OrganizationRole::Officeholder }),
             })?;
             directory.opening_ids.insert(office.organization.into());
         }
