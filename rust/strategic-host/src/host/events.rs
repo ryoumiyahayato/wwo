@@ -547,13 +547,14 @@ impl ApplicationHandler<HostEvent> for Host {
                 if self.map_signature.is_some() {decode_rgba(map_release::open_art(&self.map_root,name)?)}
                 else {font(&self.map_root.join(name))}
             };
-            let flags=if self.map_signature.is_some() {
+            let mut flags=if self.map_signature.is_some() {
                 PoliticalVisuals::decode_atlas(map_release::open_art(&self.map_root,"political-flags-hd.png")?)?
             } else {
                 let hd=self.map_root.join("political-flags-hd.png");
                 let path=if hd.is_file(){hd}else{self.map_root.join("political-flags.png")};
                 PoliticalVisuals::read_atlas(&path)?
             };
+            self.visuals.install_flag_cells(&mut flags)?;
             let globe_art=[art("galactic-chart.png")?,decode_rgba(&include_bytes!("../ocean-material.png")[..])?];
             let atlas=font(&self.config.root.join("type.png"))?;
             let detail=if self.natural.is_some() && self.config.terrain_close_sample.is_none()

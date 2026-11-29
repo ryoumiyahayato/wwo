@@ -132,7 +132,8 @@ def build_record(
     info = page["imageinfo"][0]
     metadata = info.get("extmetadata", {})
     thumbnail_url = str(info["thumburl"])
-    normalized = normalize_png(fetch_bytes(thumbnail_url))
+    normalized = (source_specs.dominican_ensign_from_plate(fetch_bytes(str(info["url"])))
+                  if flag_id == "dominican_1865" else normalize_png(fetch_bytes(thumbnail_url)))
     asset_path = ASSET_DIR / f"{flag_id}.png"
     asset_path.write_bytes(normalized)
     license_name = str((metadata.get("LicenseShortName") or {}).get("value", ""))
@@ -212,8 +213,8 @@ def main() -> int:
             unresolved.append(f"{unit.get('id')}:{flag_id}")
     if unresolved:
         raise ValueError("Unresolved flag records: " + ", ".join(unresolved))
-    if len(FLAG_SPECS) != 60:
-        raise ValueError(f"Expected 60 source flag specs, found {len(FLAG_SPECS)}")
+    if len(FLAG_SPECS) != 92:
+        raise ValueError(f"Expected 92 source flag specs, found {len(FLAG_SPECS)}")
 
     UNITS_PATH.write_text(
         json.dumps(units_document, ensure_ascii=False, separators=(",", ":")),

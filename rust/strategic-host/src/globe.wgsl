@@ -225,7 +225,7 @@ fn political_flag_uv(id: u32, ll: vec2f) -> vec2f {
     return vec2f(uv.x*c-uv.y*s,uv.x*s+uv.y*c)+.5+transform.zw;
 }
 fn political_flag(slot:u32, uv:vec2f) -> vec4f {
-    if slot==0u { return vec4f(0.); }
+    if slot==0u || slot>255u { return vec4f(0.); }
     let size=vec2f(textureDimensions(flags));
     let span=size/16.;
     let cell=vec2f(f32(slot%16u),f32(slot/16u))*span;
@@ -277,14 +277,15 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
     }
     let form=mix(1.,relief,mix(.22,1.,regional));
     var color=mix(base,ink*form,mix(.86,.58,regional));
-    let show_flag=mpp>300. && controller.a>0.;
-    let occupied=(state.x>>16u)==2u;
+    let display=state.x>>24u;
+    let show_flag=mpp>300. && display!=0u;
+    let occupied=((state.x>>16u)&255u)==2u;
     if show_flag || occupied {
         let bounds=bitcast<vec4f>(palette[piece_row(land_piece(pixel))+1u]);
         if show_flag {
             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
-            let flag=fixed_flag(state.y,bounds,center,ll,mpp,regional);
-            color=mix(color,flag.rgb*form,flag.a*controller.a);
+            let flag=fixed_flag(display,bounds,center,ll,mpp,regional);
+            color=mix(color,flag.rgb*form,flag.a);
         }
         if occupied {
             let point=admin_wrapped_point(bounds,ll);
@@ -1262,12 +1263,13 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
                     if tile.administration.x!=0u && view.administration.w>128u {
                         let fine=political_dimensions(true);
                         let pixel=ids(vec2i(floor(uv*vec2f(fine))),fine);
-                        let controller=fixed_admin_state(fixed_admin_id(pixel)).y;
-                        if controller!=0u {
+                        let admin=fixed_admin_id(pixel);
+                        let display=fixed_admin_state(admin).x>>24u;
+                        if admin!=0u {
                             frame=bitcast<vec4f>(palette[piece_row(land_piece(pixel))+1u]);
                             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
                             flag_uv=territory_uv(frame,center,ll);
-                            slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
+                            slot=u32(textureLoad(flag_poses,vec2i(2,i32(display)),0).z);
                         }
                     }
                     let flag=political_flag(slot,flag_uv);

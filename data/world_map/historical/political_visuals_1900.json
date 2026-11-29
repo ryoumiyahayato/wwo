@@ -471,7 +471,8 @@
       "review_candidates": [
         "sudan_governor_general_1899",
         "sudan_joint_authority_1899"
-      ]
+      ],
+      "territorial_flag_id": "no_single_standard_flag"
     },
     "cshapes_gw_561": {
       "geometry_feature_id": "gw_561",
@@ -561,18 +562,15 @@
     },
     "cshapes_gw_572": {
       "geometry_feature_id": "gw_572",
-      "visual_ids": [
-        "swaziland_zar_authority_1894"
-      ],
-      "authority_ids": [
-        "south_african_republic"
-      ],
-      "administration_kind": "protection_without_incorporation",
-      "evidence_note": "1894 convention: ZAR protection/administration without incorporation. Wartime control disputed; display context does not rewrite runtime authority.",
+      "visual_ids": [],
+      "authority_ids": [],
+      "administration_kind": "wartime_local_administration",
+      "evidence_note": "Transvaal officials left in 1899. Local administration at opening. British military occupation followed in 1902.",
       "historical_national_flag": "NONE",
       "evidence": [
         "https://www.crwflags.com/fotw/Flags/sz_prot.html",
-        "https://libsysdigi.library.illinois.edu/ilharvest/Africana/Books2011-05/469190/469190_1929/469190_1929_opt.pdf"
+        "https://libsysdigi.library.illinois.edu/ilharvest/Africana/Books2011-05/469190/469190_1929/469190_1929_opt.pdf",
+        "https://www.britannica.com/place/Eswatini/History"
       ]
     },
     "cshapes_gw_570": {
@@ -724,7 +722,8 @@
     },
     "kingdom_of_bhutan": {
       "fallback_color": "#8f7449",
-      "fallback_note": "Stable presentation palette only; no historical flag claim."
+      "fallback_note": "Stable presentation palette only; no historical flag claim.",
+      "territorial_flag_id": "no_single_standard_flag"
     },
     "trucial_states": {
       "fallback_color": "#97634e",
@@ -735,15 +734,18 @@
       "historical_national_flag": "NOT_ASSERTED",
       "approximate": true,
       "confidence": "medium",
-      "representative_visual_note": "Qasimi / treaty-coast representative full flag. Border proportions are bounded approximation; does not assert a unified Trucial national flag."
+      "representative_visual_note": "Qasimi / treaty-coast representative full flag. Border proportions are bounded approximation; does not assert a unified Trucial national flag.",
+      "territorial_flag_id": "no_single_standard_flag"
     },
     "cshapes_gw_781": {
       "fallback_color": "#637f78",
-      "fallback_note": "Stable presentation palette only; no historical flag claim."
+      "fallback_note": "Stable presentation palette only; no historical flag claim.",
+      "territorial_flag_id": "no_single_standard_flag"
     },
     "cuba_occupation_1900": {
       "fallback_color": "#7e8392",
-      "fallback_note": "Stable presentation palette only; no historical flag claim."
+      "fallback_note": "Stable presentation palette only; no historical flag claim.",
+      "territorial_flag_id": "no_single_standard_flag"
     },
     "map_authority:arabia_rashidi_1900": {
       "visual_ids": [
@@ -921,6 +923,12 @@
       "approximate": true,
       "confidence": "low",
       "representative_visual_note": "Later 1939 Quaiti design family representative for the macro Hadramaut display. Does not replace Kathiri/Quaiti historical records or assert a unified 1900 state. Proportions and star are approximate."
+    },
+    "austria_hungary": {
+      "territorial_flag_id": "no_single_standard_flag"
+    },
+    "sweden_norway_union": {
+      "territorial_flag_id": "no_single_standard_flag"
     }
   }
 }

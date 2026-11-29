@@ -14,7 +14,7 @@ UNITS_PATH = ROOT / "data/world_map/historical/political_units_1900.json"
 FLAGS_PATH = ROOT / "data/world_map/historical/flags_1900.json"
 TARGET_DATE = "1900-03-12"
 EXPECTED_UNITS = 151
-EXPECTED_SOURCE_ASSETS = 60
+EXPECTED_SOURCE_ASSETS = 92
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -52,7 +52,7 @@ def main() -> int:
 
     flag_records = flags.get("records", {})
     source_asset_records = [record for record in flag_records.values() if record.get("render_mode") == "source_asset"]
-    require(len(source_asset_records) == EXPECTED_SOURCE_ASSETS, "expected 60 source-backed flag assets")
+    require(len(source_asset_records) == EXPECTED_SOURCE_ASSETS, "expected 92 source-backed flag assets")
     require(flags.get("policy", {}).get("random_or_hash_flags_allowed") is False, "random flag fallback enabled")
     require("no_single_standard_flag" in flag_records, "documented absence flag record missing")
 

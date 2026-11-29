@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "prototype_notice": "用于1900主题全息半球的低饱和识别色。复杂纹章仅保留主色结构；未列国家由运行时生成克制的旗帜式回退配色。",
+  "prototype_notice": "用于1900主题全息半球的低饱和识别色。仅用于原型配色。正式地图按历史旗籍选择来源图像或中性斜线。",
   "palettes": {
     "FRA": {"pattern":"vertical","colors":["#183B70","#EEEDE6","#9A3038"]},
     "DEU": {"pattern":"horizontal","colors":["#171717","#EEEAE0","#9E3136"]},
