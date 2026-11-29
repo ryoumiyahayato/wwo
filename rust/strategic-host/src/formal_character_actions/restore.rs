@@ -246,6 +246,10 @@ impl InitialWorld {
         }
         let recovery = ((now / MINUTES_PER_DAY - last_day) * 25).min(10000) as u16;
         for p in people.values_mut() { p.exposure = p.exposure.saturating_sub(recovery); }
+        // Successful investments remain in action history, but a later funded
+        // insolvency resolution extinguishes the former owners' current rights.
+        equity.retain(|id, _| !self.finance.private_credit.sites().any(|s|
+            s.organization == *id && s.original_equity_extinguished));
         if covert != b.covert_members || people != b.people || leaders != b.leaders || policies != b.policies || districts != b.district_ideology
             || equity != self.enterprises.equity || workshop_ids.len() != self.enterprises.workshops.len()
             || presses.len() != b.publications.len() || b.sequence > MAX_AMOUNT as u64 {

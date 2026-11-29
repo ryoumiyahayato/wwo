@@ -123,10 +123,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Reuse official map test resources
+        uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - name: Restore the official pages needed by binary map tests
+        run: python tools/restore_map_test_resources.py --data rust/data
       - name: Test bootstrap, historical industry and library regressions
         shell: pwsh
+        env:
+          WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
         run: |
-          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
           if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
       - name: Test character core independently
         if: ${{ !cancelled() }}
@@ -134,6 +143,14 @@ jobs:
         run: |
           cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml --lib
           if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
+      - name: Retain the native private-credit stress series
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave3-b-credit-series
+          path: ${{ runner.temp }}/wwo-credit-audit/wave3_b_credit_stress.json
+          if-no-files-found: error
+          retention-days: 7
 
   rust-windows:
     name: Build Rust Windows game

@@ -58,6 +58,15 @@ impl InitialWorld {
             .industry_batches
             .get_or_insert_with(BTreeMap::new);
         for (firm, plant) in self.enterprise_opening.industry.iter().chain(self.enterprises.workshops.iter().map(|(id, w)| (id, &w.plant))) {
+            let original = plant;
+            let prior = batches.get(firm).copied().unwrap_or(0);
+            let credit = self.finance.private_credit.sites.get_mut(&plant.organization());
+            if let Some(state) = credit.as_ref() {
+                if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
+                    | super::finance::private_credit::EnterpriseStatus::Acquired) { continue; }
+            }
+            let financed = credit.as_ref().map(|state| plant.financed(state, prior));
+            let plant = financed.as_ref().unwrap_or(plant);
             if self.enterprises.stopped.contains(firm)
                 || self
                     .administrative_state
@@ -105,6 +114,9 @@ impl InitialWorld {
                 .daily_capacity
                 .min((*adults + documented) / crew)
                 .min((*remaining / (8 * crew) as f64).floor() as i64);
+            if let Some(state) = credit.as_ref() {
+                capacity = capacity.min((plant.daily_capacity * i64::from(state.retained_workers_bp) / 10_000).max(1));
+            }
             let primary = extraction.then(|| {
                 let output = &crate::formal_population::workforce::production_recipe(&plant.recipe)
                     .unwrap()
@@ -135,7 +147,25 @@ impl InitialWorld {
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
             )?;
+            if let Some(state) = credit {
+                state.employed = completed * crew;
+                if completed > 0 { state.staffed_positions = state.employed; }
+                let mut prepaid_used = BTreeMap::new();
+                for (good, per_batch) in &original.inputs {
+                    let stock = state.prepaid_materials_milli.entry(good.clone()).or_default();
+                    let used = (completed * per_batch - original.remaining_material_milli(good, prior)).max(0).min(*stock);
+                    *stock -= used;
+                    if used > 0 { prepaid_used.insert(good.clone(), used); }
+                }
+                if completed > 0 {
+                    self.finance.private_credit.production.push(super::finance::private_credit::Production {
+                        day: boundary.current_day(), organization: original.organization(), batches: completed,
+                        prepaid_used, workers: completed * crew,
+                    });
+                }
+            }
             if completed > 0 {
+                self.enterprises.industry_staffed_positions.insert(firm.clone(), completed * crew);
                 if let Some((good, units)) = primary {
                     inputs.resources.extract(
                         good,

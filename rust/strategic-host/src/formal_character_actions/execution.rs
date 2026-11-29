@@ -329,7 +329,8 @@ impl InitialWorld {
         let distributable: i128 = self.ledger.personal_receipts(firm).filter(|r|
             matches!(r.kind, "goods" | "purchase" | "wage" | "freight" | "freight_sale" | "service_fee" | "lease_rent" | "dividend"
                 | "market_levy" | "import_duty" | "bond_interest" | "fx_fee" | "transport_fare" | "transport_refund"
-                | "person_travel" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight" | "research" | "war_reparations"))
+                | "person_travel" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight" | "research" | "war_reparations"
+                | "private_loan_interest"))
             .map(|r| if r.incoming { i128::from(r.amount) } else { -i128::from(r.amount) }).sum();
         if amount <= 0 || i128::from(amount) > distributable || self.ledger.default_account(firm).unwrap().available < amount {
             return Err(invalid("dividend exceeds realized retained profit or available cash"));

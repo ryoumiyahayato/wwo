@@ -11,6 +11,24 @@ use std::{collections::BTreeMap, io};
 
 const BP: i64 = 10_000;
 
+#[path = "formal_finance/private_credit.rs"]
+pub mod private_credit;
+#[path = "formal_finance/bankruptcy.rs"]
+mod bankruptcy;
+#[path = "formal_finance/credit_world.rs"]
+mod credit_world;
+#[path = "formal_finance/credit_validation.rs"]
+mod credit_validation;
+#[path = "formal_finance/credit_orders.rs"]
+mod credit_orders;
+pub use credit_orders::PrivateFinanceOrder;
+#[cfg(test)]
+#[path = "formal_finance/credit_tests.rs"]
+mod credit_tests;
+#[cfg(test)]
+#[path = "formal_finance/credit_stress.rs"]
+mod credit_stress;
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaxRates {
@@ -94,6 +112,8 @@ struct IssuedBond {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Finance {
+    #[serde(default)]
+    pub(crate) private_credit: private_credit::PrivateCredit,
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
     // Assessed at entry. Unpaid duty retains the jurisdiction and rate at entry.

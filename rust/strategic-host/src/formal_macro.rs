@@ -1,5 +1,7 @@
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
+#[path = "formal_enterprise/credit_market.rs"]
+mod credit_market;
 mod local;
 pub(crate) mod resources;
 pub(crate) use local::{LocalMarket, LocalInputs, Productivity};

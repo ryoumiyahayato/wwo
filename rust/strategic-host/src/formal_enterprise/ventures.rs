@@ -37,6 +37,7 @@ impl IndustrialPlant {
             .map(|(good, milli)| (good, milli / 100)).collect();
         if outputs.values().any(|&milli| milli == 0) { return Err(invalid("recipe output is below workshop precision")); }
         Ok(Self {
+            settlement_account: None,
             key: format!("character_workshop_{action_id}"), name: name.into(), site_name: name.into(),
             polity: polity.into(), district: district.into(), district_id, labor_pool: labor_pool.into(),
             recipe: recipe_id.into(), source: "runtime_character_action; gameplay capacity: 1/100 catalogue batch/day".into(),

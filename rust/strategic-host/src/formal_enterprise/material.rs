@@ -283,7 +283,7 @@ mod tests {
             }
         }
         assert!(firms.delivered_grain(BAKER, SUPPLIER).0 >= 2);
-        assert!(firms.validate(&opening, 26));
+        assert!(firms.validate(&opening, 26, &Default::default()));
         assert!(firms.validate_orders(&opening, &ledger, &wages, 26));
     }
 }

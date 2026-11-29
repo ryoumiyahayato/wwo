@@ -538,6 +538,8 @@ impl InitialWorld {
     }
 
     pub fn organization_can_manage(&self, id: &str, person: &str) -> bool {
+        if self.finance.private_credit.sites().any(|s| s.organization == id
+            && s.status != super::finance::private_credit::EnterpriseStatus::Operating) { return false; }
         self.organization(id).and_then(|org| self.organization_role(org, person))
             .is_some_and(|role| matches!(role, OrganizationRole::Owner | OrganizationRole::Manager))
     }
