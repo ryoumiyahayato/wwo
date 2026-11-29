@@ -1,6 +1,6 @@
 //! Read-only 1900 ideology priors. Load explicitly once and retain the catalogue.
 //! No simulation ticks, AI decisions, administrative state or save fields change.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
 const DATA: &[u8] = include_bytes!("../../../../data/world_map/historical/ideologies_1900.json");
@@ -9,7 +9,8 @@ const REGISTRY: &[u8] = include_bytes!("../../../../data/world_map/historical/ad
 const TOTAL_BPS: u32 = 10_000;
 
 /// This order also breaks ties, independently of JSON/object iteration order.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
 pub enum Ideology { Conservative, Liberal, Nationalist, Socialist, Militarist }
 
 pub const IDEOLOGIES: [Ideology; 5] = [

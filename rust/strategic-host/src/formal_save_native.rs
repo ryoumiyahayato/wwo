@@ -28,6 +28,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     activity: OrganizationActivity,
     #[serde(default)]
+    character_actions: character_actions::CharacterActions,
+    #[serde(default)]
     historical_events: Vec<events::Occurrence>,
     #[serde(default)]
     counters: CounterBook,
@@ -105,6 +107,7 @@ impl InitialWorld {
             "opening_place": self.will_opening_place(),
             "organization_members": self.organization_members,
             "activity": self.activity,
+            "character_actions": self.character_actions,
             "diplomacy": self.diplomacy.events(),
             "historical_events": self.historical_event_log(),
             "counters": self.counters,
@@ -255,6 +258,8 @@ impl WorldBootstrap {
         world.player_day = saved.player_day;
         world.enterprises = saved.enterprises.unwrap_or_else(|| Enterprises::initialize(&self.enterprise_opening, i64::from(day)));
         world.enterprises.industry_batches.get_or_insert_with(Default::default);
+        world.character_actions = saved.character_actions;
+        world.restore_character_enterprises()?;
         world.livelihood = saved.livelihood;
         world.households = saved.households;
         let minute = clock.snapshot().total_minutes;
@@ -361,6 +366,7 @@ impl WorldBootstrap {
                 }
             }
         }
+        world.validate_character_actions()?;
         Ok(world)
     }
 }
