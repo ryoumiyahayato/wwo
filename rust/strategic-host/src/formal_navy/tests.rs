@@ -358,17 +358,16 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         },
     )
     .unwrap();
-    // Import-dependence fixture: New York holds the opening wholesale coffee
-    // stocks. The registered resource rules cannot grow coffee in Britain
-    // (coffee requires absolute latitude below 24 degrees). Production,
-    // consumption, prices and freight thereafter run without stock injection.
+    // Import-dependence fixture: New York holds opening wholesale raw cotton.
+    // This is a registered global_bulk input. Britain's latitude prevents
+    // growing it; its textile recipes must procure actual imported material.
     let us_unit = w.market_unit_at("place:new_york").unwrap().to_owned();
     let us_center = w.stock_center(&us_unit, "place:new_york");
     let centers: Vec<_> = w.macro_economy.local.keys().cloned().collect();
     for center in centers {
         w.macro_economy.set_test_local_inventory(
             &center,
-            "coffee",
+            "raw_cotton",
             if center == us_center {
                 100_000_000.
             } else {
@@ -389,7 +388,6 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         "potatoes",
         "pulses",
         "vegetable_oil",
-        "clothing",
         "timber",
     ] {
         w.macro_economy
@@ -397,6 +395,29 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     }
     expedition(&mut w, "army:overseas", 1000);
     expedition(&mut w, "army:second_wave", 1000);
+    // A one-month opening factory reserve establishes a functioning pre-war
+    // baseline. There are no inventory injections during the 120-day campaign.
+    let input = w
+        .local_market_quote(&uk_unit, &uk_center, "raw_cotton")
+        .unwrap();
+    assert!(
+        input.demand_units_per_day > 0.,
+        "textile factories must order cotton"
+    );
+    assert_eq!(
+        input.production_units_per_day, 0.,
+        "Britain must rely on cotton imports"
+    );
+    w.macro_economy.set_test_local_inventory(
+        &uk_center,
+        "raw_cotton",
+        input.demand_units_per_day * 30.,
+    );
+    eprintln!(
+        "opening cotton demand {}, monthly reserve {}",
+        input.demand_units_per_day,
+        input.demand_units_per_day * 30.
+    );
     war(&mut w, UK, FR);
     w.order_amphibious_landing(
         UK,
@@ -516,9 +537,9 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             .collect();
         let a = &w.armies()["army:overseas"];
         rows.push(json!({"day":day,"arriving_cargo_lots":arrivals.len(),"arriving_units":arrivals.iter().map(|s|s.units).sum::<f64>(),
-            "coffee_price":w.local_market_quote(&uk_unit,&uk_center,"coffee").unwrap().unit_centimes,
-            "coffee_stock":w.local_market_quote(&uk_unit,&uk_center,"coffee").unwrap().allocated_stock_units,
-            "coffee_demand":w.local_market_quote(&uk_unit,&uk_center,"coffee").unwrap().demand_units_per_day,
+            "raw_cotton_price":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().unit_centimes,
+            "raw_cotton_stock":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().allocated_stock_units,
+            "raw_cotton_demand":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().demand_units_per_day,
             "morale":a.morale,"strength":a.strength,"supply":a.supply,"shortage_days":a.condition.shortage_days,
             "war_exhaustion":w.war_exhaustion(UK).map_or(0,|x|x.war_exhaustion),"blockade":w.transport.network().has_sea_blockade(UK),
             "sea_control":w.sea_control(UK,"channel"),"british_hull":w.navy.fleets["fleet:royal_home"].integrity_bp,
@@ -603,10 +624,10 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     );
     let peak = rows[25..60]
         .iter()
-        .map(|r| r["coffee_price"].as_u64().unwrap())
+        .map(|r| r["raw_cotton_price"].as_u64().unwrap())
         .max()
         .unwrap();
-    let baseline = rows[19]["coffee_price"].as_u64().unwrap();
+    let baseline = rows[19]["raw_cotton_price"].as_u64().unwrap();
     assert!(
         peak > baseline * 11 / 10,
         "scarcity quote must rise after blockade: {peak} vs {baseline}"
