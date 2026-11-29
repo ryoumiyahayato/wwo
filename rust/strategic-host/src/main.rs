@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 use wwo_map_lab::administrative;
 mod mechanical;
+mod bargaining_balance_ui;
 mod build_identity;
 mod camera;
 mod capital_landmarks;

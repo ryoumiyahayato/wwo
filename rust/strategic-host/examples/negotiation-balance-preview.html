@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WWO · 筹码天平</title><style>
+*{box-sizing:border-box}body{margin:0;background:#080f15;color:#f1e6ce;font-family:system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:930px;margin:48px auto;padding:0 24px}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+h1{font-size:24px;font-weight:500;margin:0}small{color:#b7975f;letter-spacing:2px}p{color:#a9b1b5;font-size:14px;line-height:1.7}
+canvas{width:100%;height:auto;display:block;border:1px solid #544a38;box-shadow:0 24px 80px #0006}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 12px}button{border:1px solid #4c4940;background:#14202b;color:#d9d1c0;padding:11px 18px;font:inherit;font-size:14px;cursor:pointer;border-radius:3px}
+button[aria-pressed=true]{background:#b7975f;color:#101820;border-color:#b7975f}button:focus-visible,input:focus-visible{outline:2px solid #7ad7d8;outline-offset:4px}
+.controls{display:flex;align-items:center;gap:14px;margin:16px 0}input{flex:1;accent-color:#b7975f}output{min-width:68px;color:#b5b1a7;font-variant-numeric:tabular-nums}#description{min-height:48px}footer{border-top:1px solid #28323a;padding-top:14px;color:#65747e;font-size:12px}
+@media(max-width:600px){main{margin:24px auto;padding:0 12px}h1{font-size:20px}button{padding:9px 11px}small{font-size:10px}}
+</style><body><main><header><h1>筹码如何改变天平</h1><small>WWO / NEGOTIATION</small></header>
+<canvas width="1720" height="1040" role="img" aria-label="双方筹码的天平动画"></canvas>
+<nav aria-label="选择筹码动画"><button aria-pressed="true">物质筹码</button><button aria-pressed="false">权力期票</button><button aria-pressed="false">理念共鸣</button><button aria-pressed="false">威胁把柄</button><button aria-pressed="false">双方交割</button></nav>
+<p id="description" aria-live="polite"></p><div class="controls"><button id="play">暂停</button><button id="replay">重播</button><input id="time" type="range" min="0" value="0" step="1" aria-label="动画进度"><output></output></div>
+<footer>组件动作预览 · 权重为展示输入 · 支持暂停、逐帧拖动与减少动态效果</footer></main>
+<script>
+function start(clips){
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),buttons=[...document.querySelectorAll('nav button')];
+const slider=document.querySelector('#time'),play=document.querySelector('#play'),output=document.querySelector('output');
+const descriptions=['金币与金锭垂直坠落，触盘后弹起，横梁随实物重量短促回弹并稳定。','羊皮纸先轻飘贴落，几乎不压秤；稍作停顿，暗红印章重盖，红印留下、秤盘随即压沉。','光圈在盘面上方缓慢扩散；秤盘如受磁力牵引，连续平滑下沉，没有撞击与震荡。','左轮手枪斜向抛入盘中，落盘带来短促高频颤动，随后快速阻尼稳定。','双方依次加码：黄金、权力期票、理念共鸣、威胁把柄；最后将黄金交割至对方秤盘。'];
+let selected=0,position=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,last=0;
+function paint(){const frame=clips[selected][Math.min(Math.floor(position),clips[selected].length-1)];ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,860,520);for(const c of frame){ctx.fillStyle=ctx.strokeStyle=c[1];if(c[0]===0){ctx.beginPath();for(let j=0;j<c[2].length;j+=2)j?ctx.lineTo(c[2][j],c[2][j+1]):ctx.moveTo(c[2][j],c[2][j+1]);ctx.closePath();ctx.fill();}else if(c[0]===1){ctx.lineWidth=c[6];ctx.beginPath();ctx.moveTo(c[2],c[3]);ctx.lineTo(c[4],c[5]);ctx.stroke();}else{ctx.font=`${c[4]}px system-ui,"Microsoft YaHei",sans-serif`;ctx.textBaseline='top';ctx.fillText(c[6],c[2],c[3],c[5]);}}slider.value=Math.floor(position);output.value=(position/30).toFixed(1)+' s';play.textContent=playing?'暂停':'播放';}
+function select(i){selected=i;position=0;slider.max=clips[i].length-1;buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));document.querySelector('#description').textContent=descriptions[i];paint();}
+buttons.forEach((b,i)=>b.onclick=()=>select(i));play.onclick=()=>{playing=!playing;if(position>=clips[selected].length-1)position=0;paint();};document.querySelector('#replay').onclick=()=>{position=0;playing=true;paint();};slider.oninput=()=>{playing=false;position=Number(slider.value);paint();};
+function tick(now){if(last&&playing&&!document.hidden){position=Math.min(position+Math.min((now-last)/1000,.1)*30,clips[selected].length-1);if(position>=clips[selected].length-1)playing=false;paint();}last=now;requestAnimationFrame(tick);}select(0);requestAnimationFrame(tick);
+}
+</script>
