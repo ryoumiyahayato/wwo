@@ -172,9 +172,23 @@ fn assert_legacy_state_is_preserved(before: &Value, after: &Value, world: &Initi
         .filter(|(id, _)| !old_local.contains_key(*id))
         .map(|(_, row)| row["unit"].as_str().unwrap()).collect();
     assert_eq!(added_local_units, ADDED_UNITS.into_iter().collect());
+    // Post-fixture systems extend these records with defaults. Require the old
+    // fields to match exactly, together with the complete expected additions.
+    let mut armies = before["armies"].clone();
+    armies["war"] = serde_json::json!({"countries": {}, "districts": {}, "last_day": null});
+    armies["depots"] = serde_json::json!({});
+    let mut enterprises = before["enterprises"].clone();
+    enterprises["workshops"] = serde_json::json!({});
+    enterprises["equity"] = serde_json::json!({});
+    let mut finance = before["finance"].clone();
+    finance["private_credit"] = serde_json::to_value(
+        crate::formal_finance::private_credit::PrivateCredit::default(),
+    ).unwrap();
+    let upgraded = BTreeMap::from([("armies", armies), ("enterprises", enterprises), ("finance", finance)]);
     for (key, value) in before.as_object().unwrap() {
         if !["markets", "ledger", "local_markets"].contains(&key.as_str()) {
-            assert!(after.get(key) == Some(value), "saved world field changed: {key}");
+            let expected = upgraded.get(key.as_str()).unwrap_or(value);
+            assert!(after.get(key) == Some(expected), "saved world field changed: {key}");
         }
     }
 }
