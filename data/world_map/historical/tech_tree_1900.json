@@ -1,0 +1,193 @@
+{
+  "basis": "1900年1月1日情景。available_from 为可开始采用的游戏年份，1900 包含此前已出现的技术。开局列表选取已有实践，未收录的能力可在局中研究。前置关系、国家议程、研发天数和可相加的基点均为游戏设定。100 基点等于 1%。",
+  "technologies": {
+    "ironworks": {
+      "name": "近代高炉炼铁", "category": "industry", "available_from": 1900, "research_days": 120,
+      "prerequisites": [], "modifiers": {"industrial_capacity":180},
+      "history": "汉阳铁厂于1894年出铁。",
+      "source": "https://www.hanyang.gov.cn/mlhy/lsyg/202101/t20210120_1603668.html"
+    },
+    "turbine_generation": {
+      "name": "汽轮发电机组", "category": "industry", "available_from": 1900, "research_days": 150,
+      "prerequisites": [], "modifiers": {"industrial_capacity":120},
+      "history": "帕森斯1884年汽轮发电机现藏于英国科学博物馆。",
+      "source": "https://collection.sciencemuseumgroup.org.uk/objects/co51109/parsons-steam-turbine-generator-1884"
+    },
+    "process_air_control": {
+      "name": "车间空气调湿", "category": "industry", "available_from": 1902, "research_days": 90,
+      "prerequisites": [], "modifiers": {"production_efficiency":70},
+      "history": "1902年纽约印刷厂采用开利的湿度控制系统。",
+      "source": "https://www.carrier.com/us/en/residential/hvac-resources/air-conditioners/who-invented-air-conditioning/"
+    },
+    "phenolic_moulding": {
+      "name": "酚醛树脂模塑", "category": "industry", "available_from": 1907, "research_days": 150,
+      "prerequisites": [], "modifiers": {"industrial_capacity":90},
+      "history": "贝克兰在1907年制得酚醛树脂。",
+      "source": "https://www.sciencehistory.org/education/scientific-biographies/leo-hendrik-baekeland/"
+    },
+    "moving_assembly": {
+      "name": "移动装配线", "category": "industry", "available_from": 1913, "research_days": 180,
+      "prerequisites": [], "modifiers": {"production_efficiency":220},
+      "history": "福特在1913年将移动装配用于飞轮磁电机。",
+      "source": "https://www.thehenryford.org/collections/explore/artifact/355174"
+    },
+    "crystal_analysis": {
+      "name": "X射线晶体结构分析", "category": "industry", "available_from": 1915, "research_days": 180,
+      "prerequisites": [], "modifiers": {"production_efficiency":50},
+      "history": "布拉格父子的晶体结构分析工作获1915年诺贝尔物理学奖。",
+      "source": "https://www.nobelprize.org/uploads/2018/06/wl-bragg-lecture.pdf"
+    },
+    "field_trials": {
+      "name": "农事试验站与田间对照", "category": "agriculture_population", "available_from": 1900, "research_days": 90,
+      "prerequisites": [], "modifiers": {"crop_yield":100},
+      "history": "洛桑试验站的长期小麦试验始于1843年。",
+      "source": "https://www.era.rothamsted.ac.uk/Broadbalk"
+    },
+    "census_tabulation": {
+      "name": "穿孔卡人口制表", "category": "agriculture_population", "available_from": 1900, "research_days": 90,
+      "prerequisites": [], "modifiers": {"census_efficiency":180},
+      "history": "美国1890年人口普查使用霍列瑞斯制表系统。",
+      "source": "https://www.census.gov/programs-surveys/decennial-census/decade/1890/about-1890.html"
+    },
+    "mendelian_breeding": {
+      "name": "孟德尔作物杂交育种", "category": "agriculture_population", "available_from": 1900, "research_days": 180,
+      "prerequisites": ["field_trials"], "modifiers": {"crop_yield":140},
+      "history": "1900年三位植物学家分别发表了印证孟德尔遗传规律的研究。",
+      "source": "https://www.genome.gov/25520238/online-education-kit-1900-rediscovery-of-mendels-work"
+    },
+    "municipal_disinfection": {
+      "name": "城市供水常规消毒", "category": "agriculture_population", "available_from": 1908, "research_days": 120,
+      "prerequisites": [], "modifiers": {"population_health":130},
+      "history": "1908年泽西城开始常规消毒公共供水。",
+      "source": "https://archive.cdc.gov/www_cdc_gov/healthywater/drinking/history.html"
+    },
+    "synthetic_nitrogen": {
+      "name": "合成氨氮肥工业", "category": "agriculture_population", "available_from": 1913, "research_days": 240,
+      "prerequisites": ["field_trials"], "modifiers": {"crop_yield":240,"industrial_capacity":50},
+      "history": "1913年奥堡合成氨厂投产。",
+      "source": "https://www.basf.com/global/en/who-we-are/history/chronology/1902-1924/1913"
+    },
+    "farm_extension": {
+      "name": "农业试验与推广网络", "category": "agriculture_population", "available_from": 1914, "research_days": 120,
+      "prerequisites": ["field_trials"], "modifiers": {"crop_yield":95},
+      "history": "美国1914年《史密斯－利弗法》确立合作推广体系。",
+      "source": "https://www.nifa.usda.gov/about-nifa/how-we-work/extension/cooperative-extension-history"
+    },
+    "steam_railway": {
+      "name": "蒸汽铁路运营", "category": "transport", "available_from": 1900, "research_days": 150,
+      "prerequisites": [], "modifiers": {"transport_capacity":240},
+      "history": "19世纪已有蒸汽铁路定班客运，中后期路网扩张。",
+      "source": "https://www.loc.gov/item/today-in-history/december-25"
+    },
+    "electric_tramway": {
+      "name": "城市有轨电车", "category": "transport", "available_from": 1900, "research_days": 120,
+      "prerequisites": [], "modifiers": {"transport_capacity":100},
+      "history": "京都电气铁道于1895年开始营业。",
+      "source": "https://dl.ndl.go.jp/view/prepareDownload?contentNo=1&itemId=info%3Andljp%2Fpid%2F10403497"
+    },
+    "electric_metro": {
+      "name": "电力地下铁路", "category": "transport", "available_from": 1900, "research_days": 240,
+      "prerequisites": ["steam_railway"], "modifiers": {"transport_capacity":140},
+      "history": "巴黎地铁首线于1900年开通。伦敦开局已有电力地下铁路。",
+      "source": "https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/78/76/2020717876/2020717876.pdf"
+    },
+    "powered_flight": {
+      "name": "可控动力飞行", "category": "transport", "available_from": 1903, "research_days": 180,
+      "prerequisites": [], "modifiers": {"transport_capacity":15},
+      "history": "莱特兄弟1903年完成有动力、可控的载人飞行。",
+      "source": "https://www.si.edu/object/1903-wright-flyer%3Anasm_A19610048000"
+    },
+    "ac_mainline": {
+      "name": "交流干线铁路电气化", "category": "transport", "available_from": 1907, "research_days": 210,
+      "prerequisites": ["steam_railway","electric_tramway"], "modifiers": {"transport_capacity":190},
+      "history": "纽约至纽罗谢尔的交流电力列车于1907年投入定班服务。",
+      "source": "https://www.asme.org/about-asme/engineering-history/landmarks/76-ac-electrification-new-york-new-haven-hartford"
+    },
+    "ocean_diesel": {
+      "name": "远洋柴油机货轮", "category": "transport", "available_from": 1912, "research_days": 210,
+      "prerequisites": [], "modifiers": {"transport_capacity":155},
+      "history": "远洋柴油机船西兰迪亚号于1912年首航。",
+      "source": "https://dieselhouse.dk/en/videnom/"
+    },
+    "field_telegraph": {
+      "name": "军用有线电报", "category": "military", "available_from": 1900, "research_days": 60,
+      "prerequisites": [], "modifiers": {"military_communications":150},
+      "history": "19世纪军队已用有线电报联系野外部队与指挥机构。",
+      "source": "https://www.ikn.army.mil/apps/MIPBW/MIPB_Issues/MIPB%20Jul_Sep12%20smallest.pdf"
+    },
+    "field_hospital": {
+      "name": "野战医院与伤员收治", "category": "military", "available_from": 1900, "research_days": 90,
+      "prerequisites": [], "modifiers": {"military_medical_support":160},
+      "history": "1896年阿杜瓦战役后，埃塞俄比亚接受俄国红十字医疗队协助收治伤员。",
+      "source": "https://ephi.gov.et/history-of-ephi/2/"
+    },
+    "observation_balloon": {
+      "name": "系留观测气球", "category": "military", "available_from": 1900, "research_days": 90,
+      "prerequisites": [], "modifiers": {"military_observation":90},
+      "history": "美国军方在1899年建设气球库。",
+      "source": "https://www.army.mil/article/241308/joint_base_vital_part_of_aviation_history"
+    },
+    "military_aviation": {
+      "name": "军用飞机与飞行员训练", "category": "military", "available_from": 1909, "research_days": 180,
+      "prerequisites": ["powered_flight"], "modifiers": {"military_observation":145},
+      "history": "美国陆军1909年购入莱特军用飞机。",
+      "source": "https://www.army.mil/article/35655/flying_down_mexico_way"
+    },
+    "motor_ambulance": {
+      "name": "汽车救护车队", "category": "military", "available_from": 1914, "research_days": 90,
+      "prerequisites": ["field_hospital"], "modifiers": {"military_medical_support":110},
+      "history": "英国红十字会在1914年组织汽车救护运输。",
+      "source": "https://vad.redcross.org.uk/medical-care-during-ww1/british-red-cross-transport-during-the-first-world-war"
+    },
+    "mobile_radiology": {
+      "name": "流动放射诊断车", "category": "military", "available_from": 1914, "research_days": 120,
+      "prerequisites": ["field_hospital"], "modifiers": {"military_medical_support":80},
+      "history": "居里夫人于1914年组织流动X射线诊断。",
+      "source": "https://www.mariecurie.org.uk/about-us/our-history/marie-curie-the-scientist"
+    },
+    "steel_helmet": {
+      "name": "制式钢盔", "category": "military", "available_from": 1915, "research_days": 90,
+      "prerequisites": ["ironworks"], "modifiers": {"military_protection":115},
+      "history": "英军于1915年末开始配发布罗迪钢盔。",
+      "source": "https://www.iwm.org.uk/sites/default/files/files/2023-10/first_world_war_large_print_guide.pdf"
+    }
+  },
+  "opening": {
+    "organization:gov_british_isles_1900": {
+      "unlocked": ["ironworks","turbine_generation","field_trials","steam_railway","electric_tramway","electric_metro","field_telegraph","field_hospital","observation_balloon"],
+      "agenda": ["mendelian_breeding","ac_mainline","ocean_diesel","motor_ambulance","steel_helmet"]
+    },
+    "organization:gov_country_fra": {
+      "unlocked": ["ironworks","field_trials","steam_railway","electric_tramway","field_telegraph","field_hospital","observation_balloon"],
+      "agenda": ["electric_metro","mendelian_breeding","powered_flight","military_aviation","mobile_radiology","steel_helmet"]
+    },
+    "organization:gov_german_empire": {
+      "unlocked": ["ironworks","turbine_generation","field_trials","steam_railway","electric_tramway","field_telegraph","field_hospital","observation_balloon"],
+      "agenda": ["mendelian_breeding","phenolic_moulding","ac_mainline","synthetic_nitrogen","crystal_analysis"]
+    },
+    "organization:gov_united_states_1900": {
+      "unlocked": ["ironworks","field_trials","census_tabulation","steam_railway","electric_tramway","field_telegraph","field_hospital","observation_balloon"],
+      "agenda": ["electric_metro","process_air_control","powered_flight","municipal_disinfection","military_aviation","moving_assembly","farm_extension"]
+    },
+    "organization:gov_russian_empire": {
+      "unlocked": ["ironworks","field_trials","census_tabulation","steam_railway","electric_tramway","field_telegraph","field_hospital"],
+      "agenda": ["observation_balloon","mendelian_breeding","ac_mainline","motor_ambulance"]
+    },
+    "organization:gov_empire_of_japan": {
+      "unlocked": ["ironworks","field_trials","steam_railway","electric_tramway","field_telegraph","field_hospital"],
+      "agenda": ["turbine_generation","mendelian_breeding","ac_mainline","ocean_diesel"]
+    },
+    "organization:gov_qing_empire": {
+      "unlocked": ["ironworks","steam_railway","field_telegraph","field_hospital"],
+      "agenda": ["field_trials","electric_tramway","mendelian_breeding","municipal_disinfection"]
+    },
+    "organization:gov_argentina_1900": {
+      "unlocked": ["steam_railway","electric_tramway","field_hospital"],
+      "agenda": ["field_trials","mendelian_breeding","ac_mainline","farm_extension"]
+    },
+    "organization:gov_ethiopian_empire": {
+      "unlocked": ["field_hospital"],
+      "agenda": ["field_telegraph","steam_railway","motor_ambulance"]
+    }
+  }
+}

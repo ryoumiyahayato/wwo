@@ -126,6 +126,7 @@ impl InitialWorld {
         }
         self.player_day.booking = None;
         self.player_day.food_milli = 0;
+        self.settle_research_day(boundary);
         self.clock = boundary;
         self.settle_transport_arrivals(minute)?;
         self.advance_commute(minute);

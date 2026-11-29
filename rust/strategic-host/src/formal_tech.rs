@@ -1,0 +1,375 @@
+//! Technology adoption in the formal world. A project occupies one owner's research
+//! slot for whole simulation days. Orders after midnight begin the following day.
+use super::{invalid, local_id, GameClock, InitialWorld, OrganizationDirectory, MINUTES_PER_DAY};
+use serde::{Deserialize, Serialize};
+use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Category { Industry, AgriculturePopulation, Transport, Military }
+
+/// Additive bonus targets. 100 basis points represent one percent of the base value.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
+#[serde(rename_all = "snake_case")]
+pub enum Modifier {
+    ProductionEfficiency, IndustrialCapacity, TransportCapacity, CropYield, CensusEfficiency,
+    PopulationHealth, MilitaryCommunications, MilitaryObservation, MilitaryMedicalSupport,
+    MilitaryProtection,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Technology {
+    pub name: String,
+    pub category: Category,
+    pub available_from: u16,
+    pub research_days: u16,
+    pub prerequisites: Vec<String>,
+    pub modifiers: BTreeMap<Modifier, u16>,
+    pub history: String,
+    pub source: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Opening {
+    unlocked: BTreeSet<String>,
+    agenda: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TechnologyCatalog {
+    #[serde(rename = "basis")]
+    _basis: String,
+    technologies: BTreeMap<String, Technology>,
+    opening: BTreeMap<String, Opening>,
+}
+
+impl TechnologyCatalog {
+    pub(super) fn load(directory: &OrganizationDirectory) -> io::Result<Self> {
+        let catalog: Self = serde_json::from_slice(include_bytes!(
+            "../../../data/world_map/historical/tech_tree_1900.json"
+        ))?;
+        let rows = &catalog.technologies;
+        for (id, row) in rows {
+            if !local_id(id) || row.name.is_empty() || row.research_days == 0 || row.modifiers.is_empty()
+                || row.prerequisites.iter().any(|p| !rows.contains_key(p))
+            {
+                return Err(invalid(format!("invalid technology definition: {id}")));
+            }
+        }
+        // Resolve the graph independently of JSON order.
+        let mut reachable = BTreeSet::new();
+        while reachable.len() < rows.len() {
+            let before = reachable.len();
+            for (id, row) in rows {
+                if row.prerequisites.iter().all(|p| reachable.contains(p.as_str())) {
+                    reachable.insert(id.as_str());
+                }
+            }
+            if before == reachable.len() { return Err(invalid("cyclic technology prerequisites")); }
+        }
+        for (owner, seed) in &catalog.opening {
+            if !directory.governments.contains(owner) {
+                return Err(invalid(format!("unknown opening research organization: {owner}")));
+            }
+            let mut planned = seed.unlocked.clone();
+            for id in &seed.unlocked {
+                if !rows.get(id).is_some_and(|row| row.available_from <= 1900
+                    && row.prerequisites.iter().all(|p| seed.unlocked.contains(p))) {
+                    return Err(invalid(format!("invalid opening technology: {owner}/{id}")));
+                }
+            }
+            for id in &seed.agenda {
+                if !rows.get(id).is_some_and(|row| row.prerequisites.iter().all(|p| planned.contains(p)))
+                    || !planned.insert(id.clone()) {
+                    return Err(invalid(format!("invalid research agenda: {owner}/{id}")));
+                }
+            }
+        }
+        Ok(catalog)
+    }
+
+    fn unlocked_on(&self, owner: &str, state: &OwnerResearch, id: &str) -> Option<i64> {
+        if self.opening.get(owner).is_some_and(|seed| seed.unlocked.contains(id)) { Some(0) }
+        else { state.completed.get(id).copied() }
+    }
+
+    fn prerequisites_met(&self, owner: &str, state: &OwnerResearch, row: &Technology, day: i64) -> bool {
+        row.prerequisites.iter().all(|id| self.unlocked_on(owner, state, id).is_some_and(|when| when <= day))
+    }
+
+    fn eligible(&self, owner: &str, state: &OwnerResearch, id: &str, day: i64, year: i64) -> bool {
+        self.technologies.get(id).is_some_and(|row| i64::from(row.available_from) <= year
+            && self.unlocked_on(owner, state, id).is_none()
+            && self.prerequisites_met(owner, state, row, day))
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Project { technology: String, start_day: i64 }
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct OwnerResearch {
+    /// Opening knowledge belongs to the catalog. Only subsequent unlock dates are saved.
+    completed: BTreeMap<String, i64>,
+    active: Option<Project>,
+}
+
+pub(super) type ResearchBook = BTreeMap<String, OwnerResearch>;
+
+pub(super) struct TechnologySystem {
+    catalog: Arc<TechnologyCatalog>,
+    pub(super) research: ResearchBook,
+}
+
+impl TechnologySystem {
+    pub(super) fn opening(catalog: Arc<TechnologyCatalog>) -> Self {
+        let research = catalog.opening.keys().map(|owner| (owner.clone(), OwnerResearch::default())).collect();
+        Self { catalog, research }
+    }
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub struct ResearchProgress<'a> {
+    pub technology: &'a str,
+    pub start_day: i64,
+    pub elapsed_days: i64,
+    pub required_days: u16,
+}
+
+fn next_full_day(clock: GameClock) -> i64 {
+    let time = clock.snapshot();
+    clock.current_day() + i64::from(time.total_minutes % MINUTES_PER_DAY != 0 || time.subminute_millis != 0)
+}
+
+impl InitialWorld {
+    pub fn technologies(&self) -> &BTreeMap<String, Technology> { &self.technology.catalog.technologies }
+
+    // A state and its opening government refer to one owner. Other registered
+    // organizations (including political organizations founded during play) have their own records.
+    fn research_owner(&self, id: &str) -> Option<&str> {
+        self.organization_directory.governments.for_polity(id)
+            .or_else(|| self.political_organization(id).map(|org| org.identity.id.as_str()))
+            .or_else(|| self.organization(id).map(|org| org.id.as_str()))
+    }
+
+    pub fn technology_unlocked(&self, owner: &str, id: &str) -> Option<bool> {
+        let owner = self.research_owner(owner)?;
+        self.technologies().get(id)?;
+        Some(self.technology.research.get(owner).is_some_and(|state|
+            self.technology.catalog.unlocked_on(owner, state, id).is_some()))
+    }
+
+    pub fn technology_modifier_basis_points(&self, owner: &str, target: Modifier) -> Option<u64> {
+        let owner = self.research_owner(owner)?;
+        let catalog = &self.technology.catalog;
+        let opening = catalog.opening.get(owner).into_iter().flat_map(|seed| &seed.unlocked);
+        let additions = self.technology.research.get(owner).into_iter().flat_map(|state| state.completed.keys());
+        Some(opening.chain(additions).filter_map(|id| catalog.technologies[id].modifiers.get(&target))
+            .map(|&bonus| u64::from(bonus)).sum())
+    }
+
+    pub fn research_progress(&self, owner: &str) -> Option<ResearchProgress<'_>> {
+        let state = self.technology.research.get(self.research_owner(owner)?)?;
+        let project = state.active.as_ref()?;
+        Some(ResearchProgress {
+            technology: &project.technology, start_day: project.start_day,
+            elapsed_days: (self.clock.current_day() - project.start_day).max(0),
+            required_days: self.technologies()[&project.technology].research_days,
+        })
+    }
+
+    /// Domain command for simulation callers, using a registered organization or state ID.
+    pub fn start_research(&mut self, owner: &str, id: &str) -> io::Result<()> {
+        let owner = self.research_owner(owner).ok_or_else(|| invalid("unknown research owner"))?;
+        if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
+        let empty = OwnerResearch::default();
+        let state = self.technology.research.get(owner).unwrap_or(&empty);
+        if state.active.is_some() || !self.technology.catalog.eligible(
+            owner, state, id, self.clock.current_day(), self.clock.current_date().year,
+        ) {
+            return Err(invalid("research slot occupied or technology unavailable"));
+        }
+        let owner = owner.to_owned();
+        let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock) };
+        self.technology.research.entry(owner).or_default().active = Some(project);
+        Ok(())
+    }
+
+    pub(super) fn settle_research_day(&mut self, boundary: GameClock) {
+        let day = boundary.current_day();
+        let year = boundary.current_date().year;
+        let retired: BTreeSet<_> = self.technology.research.keys()
+            .filter(|owner| self.political_successor(owner).is_some()).cloned().collect();
+        let catalog = &self.technology.catalog;
+        for (owner, state) in &mut self.technology.research {
+            if retired.contains(owner) {
+                state.active = None;
+                continue;
+            }
+            if let Some(project) = &state.active {
+                let duration = i64::from(catalog.technologies[&project.technology].research_days);
+                if day - project.start_day < duration { continue; }
+                let project = state.active.take().expect("active research");
+                state.completed.insert(project.technology, day);
+            }
+            if let Some(next) = catalog.opening.get(owner).and_then(|seed| seed.agenda.iter()
+                .find(|id| catalog.eligible(owner, state, id, day, year))) {
+                state.active = Some(Project { technology: next.clone(), start_day: day });
+            }
+        }
+    }
+
+    pub(super) fn restore_research(&mut self, saved: ResearchBook) -> io::Result<()> {
+        let catalog = &self.technology.catalog;
+        let day = self.clock.current_day();
+        for (owner, state) in &saved {
+            if self.research_owner(owner) != Some(owner.as_str()) { return Err(invalid("invalid saved research owner")); }
+            let founded = self.political_organization(owner).map_or(0, |org| org.founded_minute);
+            let first_day = (founded + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
+            let mut intervals = Vec::new();
+            for (id, &end) in &state.completed {
+                let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown completed technology"))?;
+                if !(0..=day).contains(&end) || catalog.opening.get(owner).is_some_and(|seed| seed.unlocked.contains(id)) {
+                    return Err(invalid("invalid saved technology unlock"));
+                }
+                let start = end - i64::from(row.research_days);
+                intervals.push((start, end, row));
+            }
+            if let Some(project) = &state.active {
+                let id = &project.technology;
+                let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown research project"))?;
+                if project.start_day > next_full_day(self.clock)
+                    || day.saturating_sub(project.start_day) >= i64::from(row.research_days)
+                    || catalog.unlocked_on(owner, state, id).is_some() {
+                    return Err(invalid("invalid saved research progress"));
+                }
+                intervals.push((project.start_day, project.start_day + i64::from(row.research_days), row));
+            }
+            intervals.sort_unstable_by_key(|&(start, _, _)| start);
+            let mut free_day = first_day;
+            for (start, end, row) in intervals {
+                if start < free_day || !catalog.prerequisites_met(owner, state, row, start) {
+                    return Err(invalid("overlapping research or missing prior technology"));
+                }
+                let mut at_start = GameClock::default();
+                at_start.advance_minutes(start * MINUTES_PER_DAY)?;
+                if i64::from(row.available_from) > at_start.current_date().year {
+                    return Err(invalid("technology researched before availability"));
+                }
+                free_day = end;
+            }
+        }
+        // Older slots have no research records. Keep opening knowledge and start
+        // the configured agendas at the next settlement on the restored clock.
+        self.technology.research.extend(saved);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formal_bootstrap::{organization_registration::OrganizationKind, WorldBootstrap};
+    use crate::formal_save::{read_native_slot, write_native_slot};
+
+    #[test]
+    fn opening_technology_and_modifiers_follow_registered_governments() {
+        let world = WorldBootstrap::load().unwrap().create("empire_of_japan").unwrap();
+        let cases = [
+            ("british_isles_1900", "turbine_generation", "mendelian_breeding"),
+            ("country_fra", "observation_balloon", "electric_metro"),
+            ("german_empire", "turbine_generation", "synthetic_nitrogen"),
+            ("united_states_1900", "census_tabulation", "moving_assembly"),
+            ("russian_empire", "census_tabulation", "observation_balloon"),
+            ("empire_of_japan", "electric_tramway", "turbine_generation"),
+            ("qing_empire", "ironworks", "electric_tramway"),
+            ("argentina_1900", "electric_tramway", "field_trials"),
+            ("ethiopian_empire", "field_hospital", "steam_railway"),
+        ];
+        for (polity, known, pending) in cases {
+            let state = format!("state:{polity}");
+            let government = world.research_owner(&state).unwrap();
+            assert_eq!(world.technology_unlocked(&state, known), Some(true), "{polity}");
+            assert_eq!(world.technology_unlocked(government, pending), Some(false), "{polity}");
+        }
+        assert_eq!(world.technology_modifier_basis_points("state:british_isles_1900", Modifier::IndustrialCapacity), Some(300));
+        assert_eq!(world.technology_modifier_basis_points("state:qing_empire", Modifier::IndustrialCapacity), Some(180));
+        assert_eq!(world.technology_modifier_basis_points("state:ethiopian_empire", Modifier::IndustrialCapacity), Some(0));
+        assert_eq!(world.technology_modifier_basis_points("organization:missing", Modifier::IndustrialCapacity), None);
+    }
+
+    #[test]
+    fn full_days_prerequisites_and_bonuses_are_isolated_per_organization() {
+        let mut world = WorldBootstrap::load().unwrap().create("empire_of_japan").unwrap();
+        // Shorten two durations in this fixture so the real world only advances four days.
+        let catalog = Arc::get_mut(&mut world.technology.catalog).unwrap();
+        catalog.technologies.get_mut("field_trials").unwrap().research_days = 1;
+        catalog.technologies.get_mut("mendelian_breeding").unwrap().research_days = 2;
+        let owner = world.organizations().find(|org| org.kind == OrganizationKind::Enterprise).unwrap().id.clone();
+        let managed = BTreeMap::new();
+        assert!(world.start_research(&owner, "mendelian_breeding").is_err());
+        assert!(world.start_research(&owner, "moving_assembly").is_err());
+        assert!(world.start_research("organization:missing", "field_trials").is_err());
+        world.advance_migrated_domains(15, &managed).unwrap();
+        world.start_research(&owner, "field_trials").unwrap();
+        assert!(world.start_research(&owner, "field_trials").is_err());
+        world.advance_migrated_domains(MINUTES_PER_DAY - 15, &managed).unwrap();
+        assert_eq!(world.research_progress(&owner).unwrap().elapsed_days, 0);
+        world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
+        assert_eq!(world.technology_unlocked(&owner, "field_trials"), Some(true));
+        assert!(world.start_research(&owner, "field_trials").is_err());
+        world.start_research(&owner, "mendelian_breeding").unwrap();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
+        assert_eq!(world.research_progress(&owner).unwrap().elapsed_days, 1);
+        assert_eq!(world.technology_modifier_basis_points(&owner, Modifier::CropYield), Some(100));
+        world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
+        assert!(world.research_progress(&owner).is_none());
+        assert_eq!(world.technology_modifier_basis_points(&owner, Modifier::CropYield), Some(240));
+        assert_eq!(world.technology_unlocked("state:ethiopian_empire", "mendelian_breeding"), Some(false));
+    }
+
+    #[test]
+    fn native_slot_restores_unlocks_and_active_research_and_migrates_legacy_slots() {
+        let mut bootstrap = WorldBootstrap::load().unwrap();
+        let catalog = Arc::get_mut(&mut bootstrap.technology_catalog).unwrap();
+        catalog.technologies.get_mut("field_trials").unwrap().research_days = 1;
+        catalog.technologies.get_mut("mendelian_breeding").unwrap().research_days = 2;
+        let owner = "state:qing_empire";
+        let mut world = bootstrap.create("qing_empire").unwrap();
+        world.start_research(owner, "field_trials").unwrap();
+        let managed = BTreeMap::new();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
+        // Qing's agenda picks tramways before breeding once the first project finishes.
+        assert_eq!(world.research_progress(owner).unwrap().technology, "electric_tramway");
+        world.advance_migrated_domains(MINUTES_PER_DAY + 7, &managed).unwrap();
+        let path = std::env::temp_dir().join(format!("wwo-tech-slot-{}.json", std::process::id()));
+        write_native_slot(&path, &world).unwrap();
+        let loaded = read_native_slot(&path, &bootstrap);
+        std::fs::remove_file(path).unwrap();
+        let mut loaded = loaded.unwrap();
+        assert_eq!(loaded.research_progress(owner), world.research_progress(owner));
+        assert_eq!(loaded.technology_unlocked(owner, "field_trials"), Some(true));
+        assert_eq!(loaded.technology_modifier_basis_points(owner, Modifier::CropYield), Some(100));
+        world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
+        loaded.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
+        assert_eq!(loaded.snapshot()["technology"], world.snapshot()["technology"]);
+
+        let mut old = loaded.snapshot();
+        let mut invalid = old.clone();
+        invalid["technology"]["organization:gov_qing_empire"]["completed"]["mendelian_breeding"] = 2.into();
+        assert!(bootstrap.restore_native(serde_json::from_value(invalid).unwrap()).is_err());
+        old.as_object_mut().unwrap().remove("technology");
+        let mut migrated = bootstrap.restore_native(serde_json::from_value(old).unwrap()).unwrap();
+        assert_eq!(migrated.technology_unlocked(owner, "ironworks"), Some(true));
+        assert_eq!(migrated.technology_unlocked(owner, "field_trials"), Some(false));
+        assert!(migrated.research_progress(owner).is_none());
+        migrated.advance_migrated_domains(MINUTES_PER_DAY - 7, &managed).unwrap();
+        let first = migrated.research_progress(owner).unwrap();
+        assert_eq!((first.technology, first.elapsed_days, first.start_day), ("field_trials", 0, 4));
+    }
+}
