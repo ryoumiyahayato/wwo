@@ -38,12 +38,14 @@ pub fn pan_at(point: Point, angle: f32) -> Option<Pan> {
     })
 }
 
+pub const FLAGS: [Rect; 2] = [[47., 171., 73., 47.], [1000., 171., 73., 47.]];
 pub const BACK: Rect = [34., 640., 105., 37.];
-pub const SUBMIT: Rect = [914., 636., 172., 44.];
+pub const SUBMIT: Rect = [914., 637., 164., 36.];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Target {
     Card(ChipKind),
+    Pan(Pan),
     Back,
     Submit,
 }
@@ -62,6 +64,15 @@ pub enum Action {
 pub struct Participant {
     pub name: String,
     pub office: String,
+    pub polity: String,
+    pub polity_index: Option<usize>,
+}
+
+/// Low-pass map samples for the stationary negotiation camera.
+pub struct Frost {
+    pub viewport: [u32; 2],
+    pub grid: [usize; 2],
+    pub colors: Vec<[u8; 4]>,
 }
 
 pub struct Meeting {
@@ -71,6 +82,8 @@ pub struct Meeting {
     pub chips: [Chip; 4],
     pub threshold: f64,
     choices: Choices,
+    pub click_pan: Pan,
+    pub backdrop: Option<Frost>,
     ids: [Option<ChipId>; 4],
     pub age: f64,
     press: Option<Press>,
@@ -94,6 +107,8 @@ impl Meeting {
             chips,
             threshold,
             choices: [None; 4],
+            click_pan: Pan::Left,
+            backdrop: None,
             ids: [None; 4],
             age: if reduced { Self::reveal_time() } else { 0. },
             press: None,
@@ -122,10 +137,10 @@ impl Meeting {
         let i = kind.index();
         let progress = smooth((self.age - i as f64 * CARD_STAGGER) / TRAY_SECONDS) as f32;
         [
-            34. + 535. * (i % 2) as f32,
-            489. + 63. * (i / 2) as f32 + TRAY_RISE * (1. - progress),
-            517.,
-            53.,
+            42.,
+            453. + 43. * i as f32 + TRAY_RISE * (1. - progress),
+            1036.,
+            39.,
         ]
     }
 
@@ -140,6 +155,7 @@ impl Meeting {
             .into_iter()
             .find(|&kind| contains(self.card_rect(kind), at))
             .map(Target::Card)
+            .or_else(|| pan_at(at, self.frame().angle).map(Target::Pan))
     }
 
     pub fn press(&mut self, at: Point) {
@@ -186,17 +202,12 @@ impl Meeting {
             match p.target {
                 Target::Back => return Ok(Some(Action::Back)),
                 Target::Submit => return Ok(Some(Action::Submit)),
+                Target::Pan(pan) => self.click_pan = pan,
                 Target::Card(kind) => {
-                    let [x, _, w, _] = self.card_rect(kind);
-                    let current = self.choices[kind.index()];
-                    let pan = if at[0] >= x + w - 47. {
-                        Some(Pan::Right)
-                    } else if at[0] >= x + w - 94. || current.is_none() {
-                        Some(Pan::Left)
-                    } else {
-                        None
-                    };
-                    self.place(kind, if current == pan { None } else { pan })?;
+                    let pan = self.choices[kind.index()]
+                        .is_none()
+                        .then_some(self.click_pan);
+                    self.place(kind, pan)?;
                 }
             }
         }

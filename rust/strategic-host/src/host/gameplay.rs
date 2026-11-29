@@ -5,8 +5,34 @@ use crate::formal_ui::{
     Menu, Page,
 };
 
-impl Host {
+/// One private directory avoids sharing or overwriting other capture requests.
+struct MapReadback(std::path::PathBuf);
+impl MapReadback {
+    fn new() -> std::io::Result<Self> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        loop {
+            let path = std::env::temp_dir().join(format!(
+                "wwo-meeting-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Ok(Self(path)),
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(err) => return Err(err),
+            }
+        }
+    }
+}
+impl Drop for MapReadback {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(self.0.join("map.png"));
+        let _ = std::fs::remove_dir(&self.0);
+    }
+}
 
+impl Host {
     pub(super) fn meeting_active(&self) -> bool {
         self.hud
             .desk
@@ -30,12 +56,96 @@ impl Host {
     pub(super) fn draw_meeting(&mut self) -> std::io::Result<()> {
         use std::time::Instant;
         let now = Instant::now();
+        let date = self.state.date.to_string();
+        let player = self.player_polity();
+        let mut view = crate::render::View::new(&self.camera, self.size);
+        view.settings = [
+            self.state.date.season_day(),
+            self.mode.index() as f32,
+            u8::from(crate::world::World::active_politics(&date)) as f32,
+            u8::from(self.theme) as f32,
+        ];
+        view.administration[0] = u32::from(self.fixed_administrative_view());
+        view.map_style[0] = player.map_or(0., |i| (i + 1) as f32);
+        let renderer = self.renderer.as_mut().unwrap();
+        view.map_style[1] = renderer.terrain_max_level() as f32;
+        view.map_style[2] = renderer.terrain_view_level() as f32;
+        view.natural_lod = renderer.terrain_viewport_mix();
+        view.set_terrain_exact(renderer.terrain_exact());
+        let pages: Vec<_> = self
+            .visible
+            .iter()
+            .filter_map(|&id| {
+                let tile = &self.world.tiles[id];
+                let page = &self.cached.get(&id)?.page;
+                let scissor = self.index.scissor(id, &self.camera, self.size)?;
+                Some((page, tile, scissor, tile.weight(self.camera.mpp)))
+            })
+            .collect();
         let (order, assessment) = self.hud.desk.proposal.as_mut().unwrap();
         let meeting = assessment.meeting.as_deref_mut().unwrap();
+        if !meeting
+            .backdrop
+            .as_ref()
+            .is_some_and(|map| map.viewport == self.size)
+        {
+            // The public map renderer exposes readback as a PNG. Acquire it once on
+            // entry/resize, and discard the private scratch file before painting.
+            let captured = (|| -> std::io::Result<_> {
+                let scratch = MapReadback::new()?;
+                let path = scratch.0.join("map.png");
+                let empty = std::array::from_fn(|_| {
+                    (crate::overlay::Mesh::default(), crate::ui::Ink::Solid)
+                });
+                let value = renderer.render(
+                    &view,
+                    self.base.as_ref().unwrap(),
+                    &pages,
+                    &empty,
+                    &[],
+                    None,
+                    self.started.elapsed().as_secs_f32(),
+                    true,
+                    Some(&path),
+                    &[],
+                    None,
+                    None,
+                    (&self.camera, false, now),
+                    None,
+                    None,
+                )?;
+                if let Some(result) = value {
+                    result?;
+                    let raster = super::decode_rgba(std::fs::File::open(path)?)?;
+                    Ok(Some(crate::bargaining_balance_ui::frost(raster)))
+                } else {
+                    Ok(None)
+                }
+            })();
+            match captured {
+                Ok(Some(map)) => meeting.backdrop = Some(map),
+                Ok(None) => {
+                    self.dirty = true;
+                    return Ok(());
+                }
+                Err(error) => {
+                    eprintln!("Negotiation map readback: {error}");
+                    meeting.backdrop = Some(wwo_map_lab::negotiation_balance::meeting::Frost {
+                        viewport: self.size,
+                        grid: [0; 2],
+                        colors: Vec::new(),
+                    });
+                }
+            }
+        }
         meeting.advance(
             now.saturating_duration_since(self.last_present)
                 .as_secs_f64(),
         );
+        let flags = meeting.people.each_ref().map(|person| person.polity_index.and_then(|i| {
+            let record = self.visuals.record(i);
+            record.active(&date).then_some(record.flag)
+        }));
         let choices = meeting.choices();
         let accepted = assessment.accepts_choices(order, choices);
         let missing_land = order.missing_cession(choices);
@@ -49,6 +159,7 @@ impl Host {
             self.size,
             &self.skin,
             assessment.meeting.as_ref().unwrap(),
+            flags,
             accepted,
             message,
             self.hud.english,
@@ -57,16 +168,15 @@ impl Host {
             .screenshot
             .as_deref()
             .or_else(|| self.trial.captures.front().map(|r| r.png.as_path()));
-        let renderer = self.renderer.as_mut().unwrap();
         let result = renderer.render(
-            &crate::render::View::new(&self.camera, self.size),
+            &view,
             self.base.as_ref().unwrap(),
-            &[],
+            &pages,
             &layers,
             &[],
             None,
             self.started.elapsed().as_secs_f32(),
-            false,
+            true,
             capture,
             &[],
             None,

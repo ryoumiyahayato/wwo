@@ -751,7 +751,7 @@ impl ApplicationHandler<HostEvent> for Host {
             }
             WindowEvent::RedrawRequested if self.renderer.is_some()=>{
                 let result=if self.meeting_active() {self.draw_meeting()} else {
-                    if let Some(m)=self.meeting_mut(){m.cancel();}
+                    if let Some(m)=self.meeting_mut(){m.cancel(); m.backdrop=None;}
                     self.draw()
                 };
                 if let Err(e)=result {self.fatal_error=Some(e.to_string());event_loop.exit();}

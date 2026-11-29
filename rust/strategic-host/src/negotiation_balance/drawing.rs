@@ -12,6 +12,19 @@ pub trait Canvas {
     fn polygon(&mut self, points: &[Point], color: Color);
     fn line(&mut self, from: Point, to: Point, width: f32, color: Color);
     fn text(&mut self, text: &str, origin: Point, size: f32, width: f32, color: Color);
+    fn text_right(&mut self, text: &str, end: Point, size: f32, width: f32, color: Color) {
+        let advance: f32 = text
+            .chars()
+            .map(|c| if c.is_ascii() { size * 0.55 } else { size })
+            .sum();
+        self.text(
+            text,
+            [end[0] - advance.min(width), end[1]],
+            size,
+            width,
+            color,
+        );
+    }
     fn wash(&mut self, [x, y, w, h]: Rect, top: Color, bottom: Color) {
         for i in 0..24 {
             let t = i as f32 / 24.;
@@ -26,7 +39,7 @@ pub trait Canvas {
 }
 
 const INK: Color = [30, 52, 50, 255];
-const DARK: Color = [27, 47, 45, 255];
+const DARK: Color = [17, 24, 31, 255];
 const PAPER: Color = [241, 234, 211, 255];
 const BRASS: Color = [173, 135, 73, 255];
 const GLEAM: Color = [237, 211, 146, 255];
@@ -52,7 +65,7 @@ pub struct Labels<'a> {
 impl Default for Labels<'static> {
     fn default() -> Self {
         Self {
-            title: "屏风会谈",
+            title: "交涉",
             left: "我方",
             right: "对方",
         }
@@ -85,6 +98,22 @@ impl<C: Canvas> Paint<'_, C> {
     fn text(&mut self, v: &str, pt: Point, sz: f32, w: f32, c: Color) {
         self.c.text(v, self.at(pt), sz * self.s, w * self.s, c);
     }
+    fn aligned_text(
+        &mut self,
+        text: &str,
+        origin: Point,
+        size: f32,
+        width: f32,
+        color: Color,
+        right: bool,
+    ) {
+        if right {
+            self.c
+                .text_right(text, self.at(origin), size * self.s, width * self.s, color);
+        } else {
+            self.text(text, origin, size, width, color);
+        }
+    }
     fn ellipse(&mut self, [x, y]: Point, [rx, ry]: Point, c: Color) {
         let pts: Vec<_> = (0..80)
             .map(|i| {
@@ -107,153 +136,6 @@ impl<C: Canvas> Paint<'_, C> {
     fn ring(&mut self, pt: Point, r: Point, w: f32, c: Color) {
         self.arc(pt, r, 0., TAU, w, c);
     }
-}
-
-/// An inward-facing profile in an etched oval. Smooth horizontal sections describe the
-/// brow, nose, lips and collar without relying on a portrait or inventing a likeness.
-fn cameo<C: Canvas>(p: &mut Paint<C>, x: f32, y: f32, side: f32, glass: Color) {
-    p.ellipse([x, y], [51., 62.], mix(glass, PAPER, 0.40));
-    p.ring([x, y], [54., 65.], 0.9, alpha(PATINA, 0.58));
-    p.ring([x, y], [49., 60.], 0.8, alpha(BRASS, 0.7));
-    let cuts = [
-        (-43., -6., 2.),
-        (-40., -15., 12.),
-        (-34., -22., 17.),
-        (-25., -25., 19.),
-        (-18., -25., 20.),
-        (-13., -24., 18.),
-        (-10., -24., 19.),
-        (-5., -23., 25.),
-        (-2., -22., 25.),
-        (0., -20., 20.),
-        (3., -18., 21.),
-        (5., -15., 19.),
-        (7., -12., 20.),
-        (12., -11., 17.),
-        (14., -11., 10.),
-        (18., -12., 8.),
-        (23., -15., 9.),
-        (28., -26., 17.),
-        (33., -33., 23.),
-        (38., -32., 29.),
-        (44., -26., 29.),
-        (50., -17., 22.),
-        (54., -4., 9.),
-    ];
-    let pt = |dx: f32, dy: f32| [x + side * dx, y + dy];
-    for row in cuts.windows(2) {
-        let [(a, l, r), (b, ll, rr)] = [row[0], row[1]];
-        p.poly(
-            &[pt(l, a), pt(r, a), pt(rr, b), pt(ll, b)],
-            mix(INK, glass, 0.17),
-        );
-    }
-    p.poly(
-        &[pt(-13., 21.), pt(8., 16.), pt(11., 25.), pt(2., 32.)],
-        mix(glass, PAPER, 0.37),
-    );
-    p.poly(
-        &[pt(-16., 23.), pt(1., 33.), pt(-6., 46.), pt(-27., 31.)],
-        mix(INK, glass, 0.36),
-    );
-    p.line(pt(-26., 30.), pt(-6., 46.), 1., alpha(GLEAM, 0.64));
-    p.line(pt(12., -15.), pt(17., -16.), 1.4, glass);
-    p.arc(pt(-7., -5.), [3., 5.], 1., 4.8, 0.8, alpha(glass, 0.8));
-}
-
-fn screen<C: Canvas>(
-    p: &mut Paint<C>,
-    x: f32,
-    side: f32,
-    glass: Color,
-    label: &str,
-    name: &str,
-    office: &str,
-) {
-    let y = 140.;
-    let w = 218.;
-    // Backlit glazing, softened outer edges, etched fanlight and two brass glazing bars.
-    for n in (1..=5).rev() {
-        let d = n as f32 * 2.;
-        p.rect([x - d, y + 46., w + 2. * d, 208.], alpha(INK, 0.016));
-        p.ellipse(
-            [x + w / 2., y + 46.],
-            [w / 2. + d, 41. + d],
-            alpha(INK, 0.016),
-        );
-    }
-    p.ellipse(
-        [x + w / 2., y + 46.],
-        [w / 2., 42.],
-        alpha(mix(glass, PAPER, 0.35), 0.82),
-    );
-    // Soft vertical reflections behind translucent glazing.
-    for width in [24., 16., 9.] {
-        p.rect(
-            [x + 43. - width / 2., y + 47., width, 197.],
-            alpha(INK, 0.055),
-        );
-        p.rect(
-            [x + w - 46. - width / 2., y + 47., width, 197.],
-            alpha(PAPER, 0.24),
-        );
-    }
-    p.wash(
-        [x, y + 46., w, 209.],
-        alpha(mix(glass, PAPER, 0.35), 0.65),
-        alpha(glass, 0.81),
-    );
-    p.arc([x + w / 2., y + 46.], [w / 2., 42.], PI, TAU, 1.8, BRASS);
-    p.arc(
-        [x + w / 2., y + 46.],
-        [w / 2. - 5., 37.],
-        PI,
-        TAU,
-        0.8,
-        alpha(PATINA, 0.6),
-    );
-    for dx in [0., 18., w - 18., w] {
-        p.line(
-            [x + dx, y + 46.],
-            [x + dx, y + 255.],
-            1.5,
-            alpha(PATINA, 0.7),
-        );
-        p.line(
-            [x + dx + 1.4, y + 46.],
-            [x + dx + 1.4, y + 255.],
-            0.9,
-            alpha(PAPER, 0.8),
-        );
-    }
-    for i in 0..6 {
-        let a = PI + PI * (i as f32 + 0.5) / 6.;
-        p.line(
-            [x + w / 2., y + 50.],
-            [
-                x + w / 2. + (w / 2. - 7.) * a.cos(),
-                y + 46. + 34. * a.sin(),
-            ],
-            0.65,
-            alpha(BRASS, 0.42),
-        );
-    }
-    p.poly(
-        &[
-            [x + 28., y + 47.],
-            [x + 67., y + 47.],
-            [x + 22., y + 197.],
-            [x + 22., y + 81.],
-        ],
-        alpha(PAPER, 0.22),
-    );
-    cameo(p, x + w / 2., y + 112., side, glass);
-    p.rect([x + 2., y + 183., w - 4., 71.], alpha(PAPER, 0.65));
-    p.line([x + 3., y + 183.], [x + w - 3., y + 183.], 1., BRASS);
-    p.text(label, [x + 17., y + 189.], 12., 190., PATINA);
-    p.text(name, [x + 16., y + 205.], 21., w - 32., INK);
-    p.text(office, [x + 17., y + 234.], 13., w - 33., INK);
-    p.line([x, y + 255.], [x + w, y + 255.], 2., BRASS);
 }
 
 fn symbol<C: Canvas>(
@@ -349,7 +231,7 @@ fn instrument<C: Canvas>(p: &mut Paint<C>, balance: &Balance, threshold: f64, ho
     let angle = balance.frame_with_threshold(threshold).angle;
     let [x, y] = PIVOT;
     p.ellipse([x, 390.], [94., 7.], alpha(INK, 0.11));
-    p.ellipse([x, y], [82., 81.], alpha(PAPER, 0.80));
+    p.ellipse([x, y], [82., 81.], [37, 39, 39, 201]);
     p.arc([x, y], [76., 76.], PI, TAU, 1.3, BRASS);
     p.arc([x, y], [70., 70.], PI, TAU, 0.8, alpha(BRASS, 0.85));
     if threshold > 0. {
@@ -371,7 +253,7 @@ fn instrument<C: Canvas>(p: &mut Paint<C>, balance: &Balance, threshold: f64, ho
             pt(if i % 4 == 0 { 59. } else { 66. }),
             pt(72.),
             if i % 4 == 0 { 1.8 } else { 0.9 },
-            if i == 0 { CLARET } else { PATINA },
+            if i == 0 { CLARET } else { BRASS },
         );
     }
     let needle = angle / MAX_TILT_RADIANS;
@@ -504,175 +386,208 @@ fn paint<C: Canvas>(b: &Balance, c: &mut C, [x, y, w, h]: Rect, scene: Scene<'_>
     let m = scene.meeting;
     let threshold = m.map_or(0., |v| v.threshold);
     let f = b.frame_with_threshold(threshold);
-    p.wash([0., 0., 1120., 700.], DARK, [45, 63, 55, 255]);
-    p.wash([12., 12., 1096., 676.], PAPER, [221, 210, 181, 255]);
-    p.wash([18., 18., 1084., 69.], [53, 78, 72, 255], DARK);
-    p.text(scene.labels.title, [36., 29.], 31., 310., PAPER);
+    let glass = [16, 23, 30, 172];
+    let quiet = [191, 180, 152, 255];
+    let line = alpha(BRASS, 0.59);
+    p.rect([22., 22., 1076., 656.], glass);
+    // A single glazed screen spans both seats. The upper and lower rails meet the mullions.
+    p.wash([22., 22., 1076., 79.], [17, 23, 30, 151], [17, 23, 30, 77]);
+    for (a, b) in [
+        ([22., 22.], [1098., 22.]),
+        ([22., 678.], [1098., 678.]),
+        ([22., 22.], [22., 678.]),
+        ([1098., 22.], [1098., 678.]),
+        ([22., 100.], [1098., 100.]),
+        ([22., 407.], [1098., 407.]),
+    ] {
+        p.line(a, b, 1., line);
+    }
+    p.text(scene.labels.title, [45., 39.], 32., 650., PAPER);
     p.text(
-        m.map_or("", |v| v.subject.as_str()),
-        [354., 37.],
-        22.,
-        540.,
-        PAPER,
+        tr("接受门槛", "Acceptance threshold"),
+        [849., 53.],
+        15.,
+        121.,
+        quiet,
     );
-    p.line([328., 33.], [328., 70.], 1., BRASS);
-    p.line([21., 90.], [1099., 90.], 1., BRASS);
-    p.wash(
-        [20., 94., 1080., 322.],
-        [228, 225, 202, 255],
-        [206, 203, 175, 255],
-    );
-    // Washes behind the glass soften its silhouette and catch the central light.
-    for i in 0..10 {
-        let q = i as f32 / 10.;
-        p.ellipse(
-            [560., 256.],
-            [370. - q * 200., 156. - q * 62.],
-            alpha(PAPER, 0.075),
-        );
+    p.text(&format!("{threshold:.1}"), [982., 42.], 28., 91., GLEAM);
+    for x in [268., 852.] {
+        for (dx, weight, tint) in [
+            (-3., 4., alpha(DARK, 0.22)),
+            (0., 1., line),
+            (2., 1., alpha(GLEAM, 0.22)),
+        ] {
+            p.line([x + dx, 101.], [x + dx, 406.], weight, tint);
+        }
     }
-    for (i, (px, side, glass, label)) in [
-        (38., 1., [168, 192, 181, 255], scene.labels.left),
-        (864., -1., [190, 184, 162, 255], scene.labels.right),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let person = m.map(|s| &s.people[i]);
-        screen(
-            &mut p,
-            px,
-            side,
-            glass,
-            label,
-            person.map_or("", |u| u.name.as_str()),
-            person.map_or("", |u| u.office.as_str()),
-        );
+    for (i, x, label) in [(0, 46., scene.labels.left), (1, 1073., scene.labels.right)] {
+        let right = i == 1;
+        p.aligned_text(label, [x, 129.], 14., 197., quiet, right);
+        if let Some(person) = m.map(|v| &v.people[i]) {
+            p.aligned_text(&person.polity, [x, 242.], 17., 194., GLEAM, right);
+            p.aligned_text(&person.name, [x, 267.], 26., 199., PAPER, right);
+            p.aligned_text(&person.office, [x, 309.], 16., 198., quiet, right);
+        }
     }
-    p.text(tr("成交刻度", "Agreement"), [526., 106.], 15., 95., PATINA);
     let hover = m.and_then(|s| {
         s.dragging()
             .and_then(|_| meeting::pan_at(s.cursor, f.angle))
     });
     instrument(&mut p, b, threshold, hover);
-    p.text(tr("给出", "Offered"), [325., 376.], 14., 90., INK);
-    p.text(&format!("{:.1}", f.totals[0]), [386., 371.], 22., 79., INK);
-    p.text(tr("索取", "Requested"), [669., 376.], 14., 85., INK);
-    p.text(&format!("{:.1}", f.totals[1]), [750., 371.], 22., 70., INK);
-    if let Some(m) = m {
-        p.wash([20., 418., 1080., 203.], [55, 78, 70, 255], DARK);
-        p.text(tr("交涉条件", "Terms"), [35., 432.], 23., 182., PAPER);
+    for (i, pan, x, label) in [
+        (0, Pan::Left, 324., tr("给出", "Offer")),
+        (1, Pan::Right, 691., tr("索取", "Request")),
+    ] {
+        p.text(label, [x, 372.], 15., 77., quiet);
         p.text(
-            tr(
-                "拖至左盘给出，右盘索取。点击已上盘的条件可撤回。",
-                "Drag to offer or request. Click a placed term to withdraw.",
-            ),
-            [210., 438.],
-            15.,
-            610.,
-            MIST,
+            &format!("{:.1}", f.totals[i]),
+            [x + 61., 366.],
+            22.,
+            90.,
+            PAPER,
+        );
+        if m.is_some_and(|v| v.click_pan == pan) {
+            p.line([x, 397.], [x + 27., 397.], 1.3, BRASS);
+        }
+    }
+    if let Some(m) = m {
+        p.wash(
+            [23., 408., 1074., 269.],
+            [16, 23, 29, 145],
+            [14, 21, 27, 232],
         );
         p.text(
-            &format!("{}  {:.1}", tr("接受门槛", "Threshold"), threshold),
-            [893., 432.],
-            19.,
-            193.,
-            GLEAM,
+            tr("提案条款", "Proposal terms"),
+            [43., 418.],
+            20.,
+            165.,
+            PAPER,
+        );
+        p.text(
+            tr(
+                "拖至秤盘，或先选盘再点击条款。再次点击可撤回。",
+                "Drag to a pan, or select a pan and click a term. Click again to withdraw.",
+            ),
+            [227., 424.],
+            13.,
+            565.,
+            quiet,
+        );
+        p.text(
+            tr("对方估值", "Value to recipient"),
+            [978., 422.],
+            14.,
+            97.,
+            quiet,
         );
         for kind in ChipKind::ALL {
             let i = kind.index();
             let chip = &m.chips[i];
             let [cx, cy, cw, ch] = m.card_rect(kind);
             let chosen = m.choices()[i];
+            let under_cursor = meeting::contains([cx, cy, cw, ch], m.cursor);
             let pigment = [BRASS, CLARET, JADE, SLATE][i];
-            p.wash([cx, cy, cw, ch], PAPER, [222, 216, 192, 255]);
-            p.rect([cx, cy, 4., ch], pigment);
-            p.ellipse([cx + 31., cy + 26.], [20., 20.], alpha(pigment, 0.13));
-            symbol(&mut p, kind, [cx + 31., cy + 35.], still(kind), 1., 0.9);
-            let name = if scene.english {
-                ["Material", "Promissory power", "Resonance", "Leverage"][i]
+            p.rect(
+                [cx, cy, cw, ch],
+                if under_cursor {
+                    [73, 63, 48, 178]
+                } else {
+                    [46, 51, 54, 145]
+                },
+            );
+            p.line([cx, cy + ch], [cx + cw, cy + ch], 0.8, alpha(BRASS, 0.38));
+            if chosen.is_some() {
+                p.rect([cx, cy, 2., ch], BRASS);
+            }
+            symbol(&mut p, kind, [cx + 24., cy + 29.], still(kind), 1., 0.69);
+            let subtype = if scene.english {
+                ["Material", "Promise", "Accord", "Leverage"][i]
             } else {
-                ["物质筹码", "权力的期票", "理念的共鸣", "威胁的把柄"][i]
+                ["物质", "期票", "共鸣", "把柄"][i]
             };
-            p.text(name, [cx + 61., cy + 4.], 19., 180., INK);
-            p.text(&chip.label, [cx + 62., cy + 30.], 13., 250., PATINA);
+            p.text(subtype, [cx + 48., cy + 10.], 14., 81., quiet);
+            p.line(
+                [cx + 140., cy + 9.],
+                [cx + 140., cy + ch - 9.],
+                0.9,
+                alpha(pigment, 0.7),
+            );
+            p.text(&chip.label, [cx + 158., cy + 6.], 19., 554., PAPER);
+            if let Some(pan) = chosen {
+                let label = if pan == Pan::Left {
+                    tr("已给出", "Offered")
+                } else {
+                    tr("已索取", "Requested")
+                };
+                p.text(label, [cx + 760., cy + 10.], 15., 116., GLEAM);
+            }
             p.text(
                 &format!("{:.1}", chip.weight),
-                [cx + 325., cy + 13.],
+                [cx + 939., cy + 6.],
                 20.,
-                77.,
-                INK,
+                88.,
+                GLEAM,
             );
-            for (j, (pan, name)) in [(Pan::Left, tr("左", "L")), (Pan::Right, tr("右", "R"))]
-                .into_iter()
-                .enumerate()
-            {
-                let ax = cx + cw - 94. + j as f32 * 47.;
-                if chosen == Some(pan) {
-                    p.rect([ax + 3., cy + 7., 40., ch - 14.], JADE);
-                }
-                p.line([ax, cy + 9.], [ax, cy + ch - 9.], 1., alpha(BRASS, 0.5));
-                p.text(
-                    name,
-                    [ax + 14., cy + 14.],
-                    17.,
-                    28.,
-                    if chosen == Some(pan) { PAPER } else { INK },
-                );
-            }
         }
-        p.rect([20., 621., 1080., 62.], [222, 212, 185, 255]);
-        p.rect(meeting::BACK, alpha(BRASS, 0.17));
-        p.text(tr("返回", "Back"), [53., 649.], 17., 80., INK);
+        p.line([43., 631.], [1077., 631.], 1., line);
+        p.text(tr("返回", "Back"), [52., 647.], 17., 78., quiet);
         let net = f.totals[0] - f.totals[1];
         p.text(
             &format!(
-                "{}  {:.1}  /  {:.1}",
-                tr("净估值", "Net offer"),
+                "{}  {:.1} / {:.1}",
+                tr("净估值", "Net value"),
                 net,
                 threshold
             ),
-            [166., 646.],
+            [201., 643.],
             20.,
             303.,
-            INK,
+            PAPER,
         );
         let status = if !scene.message.is_empty() {
             scene.message
         } else if scene.accepted {
-            tr("对方可接受", "Acceptable")
+            tr("可成交", "Acceptable")
         } else {
-            tr("条件尚未满足", "Terms unmet")
+            tr("未达门槛", "Below threshold")
         };
         p.text(
             status,
-            [470., 648.],
+            [545., 646.],
             16.,
-            429.,
-            if scene.accepted { JADE } else { CLARET },
+            340.,
+            if scene.accepted { GLEAM } else { quiet },
         );
-        p.rect(meeting::SUBMIT, if scene.accepted { JADE } else { DARK });
+        p.rect(
+            meeting::SUBMIT,
+            if scene.accepted {
+                [115, 87, 48, 210]
+            } else {
+                [59, 54, 47, 183]
+            },
+        );
+        let [sx, sy, sw, _] = meeting::SUBMIT;
+        p.line([sx, sy], [sx + sw, sy], 1., BRASS);
         p.text(
-            tr("提交提案", "Submit offer"),
-            [940., 647.],
-            20.,
-            140.,
+            tr("提交提案", "Submit proposal"),
+            [sx + 29., sy + 7.],
+            18.,
+            sw - 40.,
             PAPER,
         );
         if let Some(kind) = m.dragging() {
-            let [a, b] = m.cursor;
-            let xx = (a - 68.).clamp(20., 940.);
-            let yy = (b - 53.).clamp(15., 627.);
-            p.rect([xx + 2., yy + 3., 144., 40.], alpha(INK, 0.24));
-            p.rect([xx, yy, 144., 40.], DARK);
-            p.line([xx, yy], [xx + 144., yy], 2., GLEAM);
-            symbol(&mut p, kind, [xx + 23., yy + 31.], still(kind), 1., 0.74);
-            let label = match hover {
-                Some(Pan::Left) => tr("放入左盘", "Offer"),
-                Some(Pan::Right) => tr("放入右盘", "Request"),
-                None => tr("拖至秤盘", "Place on pan"),
-            };
-            p.text(label, [xx + 46., yy + 10.], 16., 94., PAPER);
+            let xx = (m.cursor[0] - 99.).clamp(22., 875.);
+            let yy = (m.cursor[1] - 48.).clamp(24., 625.);
+            p.rect([xx, yy, 222., 37.], [26, 32, 37, 246]);
+            p.line([xx, yy], [xx + 222., yy], 1.5, GLEAM);
+            symbol(&mut p, kind, [xx + 21., yy + 27.], still(kind), 1., 0.67);
+            p.text(
+                &m.chips[kind.index()].label,
+                [xx + 43., yy + 8.],
+                16.,
+                168.,
+                PAPER,
+            );
         }
     } else {
         for (i, kind) in ChipKind::ALL.into_iter().enumerate() {
@@ -681,7 +596,7 @@ fn paint<C: Canvas>(b: &Balance, c: &mut C, [x, y, w, h]: Rect, scene: Scene<'_>
         }
         for (i, pan) in [Pan::Left, Pan::Right].into_iter().enumerate() {
             if let Some((_, _, c)) = b.chips().filter(|v| v.1 == pan).last() {
-                p.text(&c.label, [50. + i as f32 * 540., 581.], 20., 485., INK);
+                p.text(&c.label, [50. + i as f32 * 540., 581.], 20., 485., PAPER);
             }
         }
     }
@@ -710,11 +625,7 @@ pub fn draw_meeting<C: Canvas>(
     english: bool,
 ) {
     let labels = Labels {
-        title: if english {
-            "Negotiation"
-        } else {
-            "屏风会谈"
-        },
+        title: &m.subject,
         left: if english {
             "Proposer"
         } else {

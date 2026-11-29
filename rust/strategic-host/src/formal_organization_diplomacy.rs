@@ -356,27 +356,40 @@ impl InitialWorld {
         let pair = self.bilateral_relation(&order.issuer, &order.counterparty)
             .ok_or_else(|| invalid("交涉双方须为有效政府"))?;
         self.diplomacy.next(order, self.clock.snapshot().total_minutes)?;
-        let (material, promise, threshold) = match &order.decision {
-            DiplomaticAction::Armistice { .. } => (0., 30., 42.),
+        let (material, promise, threshold, offer, pledge) = match &order.decision {
+            DiplomaticAction::Armistice { .. } => (0., 30., 42., "维持现有边界".into(), "双方停止交战"),
             DiplomaticAction::MakePeace { cede } => {
                 for id in cede {
                     if self.administration().get(*id).and_then(|a| a.controlling_government_org_id.as_deref())
                         != Some(&order.issuer) { return Err(invalid("割让地区须由提案方实控")); }
                 }
-                ((cede.len() as f64 * 25.).min(75.), 24., 50.)
+                let land = if cede.is_empty() { "维持现有边界".into() } else { format!("割让 {} 个政区", cede.len()) };
+                ((cede.len() as f64 * 25.).min(75.), 24., 50., land, "结束战争状态")
             }
-            DiplomaticAction::Conclude { treaty: TreatyKind::TradeAgreement, .. } => (24., 12., 50.),
-            DiplomaticAction::Conclude { treaty: TreatyKind::NonAggression, .. } => (0., 26., 48.),
-            DiplomaticAction::Conclude { treaty: TreatyKind::Alliance, .. } => (0., 32., 68.),
+            DiplomaticAction::Conclude { treaty: TreatyKind::TradeAgreement, .. } =>
+                (24., 12., 50., "开放双边贸易".into(), "履行通商协定"),
+            DiplomaticAction::Conclude { treaty: TreatyKind::NonAggression, .. } =>
+                (0., 26., 48., "维持现有边界".into(), "互不侵犯承诺"),
+            DiplomaticAction::Conclude { treaty: TreatyKind::Alliance, .. } =>
+                (0., 32., 68., "维持现有边界".into(), "缔结双边同盟"),
             _ => return Err(invalid("该决定不是双边提案")),
         };
         let affinity = f64::from(pair.score + 100) / 4.;
-        let leverage = if pair.suzerain.as_ref() == Some(&order.issuer) { 22. }
-            else if self.trade_restrictions(&order.issuer, &order.counterparty).is_some_and(|r| r.blockade) { 16. }
-            else if pair.conflict == Conflict::War { 12. } else { 0. };
-        let chips = [(Material, material, "物质 · 领土或贸易"), (PowerPromissory, promise, "承诺 · 条约义务"),
-            (IdeologyResonance, affinity, "认同 · 双边关系"), (LeverageThreat, leverage, "压力 · 交战或封锁")]
-            .map(|(kind, weight, label)| Chip { kind, weight, label: label.into() }).into();
+        let (leverage, pressure) = if pair.suzerain.as_ref() == Some(&order.issuer) { (22., "宗主权施压") }
+            else if self.trade_restrictions(&order.issuer, &order.counterparty).is_some_and(|r| r.blockade) { (16., "现行贸易封锁") }
+            else if pair.conflict == Conflict::War { (12., "现有交战压力") } else { (0., "无现行施压条件") };
+        let pledge = match order.decision {
+            DiplomaticAction::Conclude { until_day, .. } | DiplomaticAction::Armistice { until_day } => {
+                match until_day {
+                    Some(day) => format!("{pledge} · 第 {day} 日到期"),
+                    None => format!("{pledge} · 长期"),
+                }
+            }
+            _ => pledge.into(),
+        };
+        let chips = [(Material, material, offer), (PowerPromissory, promise, pledge),
+            (IdeologyResonance, affinity, format!("双边关系 {:+}", pair.score)), (LeverageThreat, leverage, pressure.into())]
+            .map(|(kind, weight, label)| Chip { kind, weight, label }).into();
         let recipient = self.negotiation_sensitivity(&order.counterparty, &order.issuer)
             .ok_or_else(|| invalid("交涉双方须为有效政府"))?;
         Ok(ProposalAssessment { chips, threshold, recipient, meeting: None })

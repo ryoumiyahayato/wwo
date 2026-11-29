@@ -235,9 +235,9 @@ impl Desk {
             } else {
                 w.negotiating_officer(party)
             };
-            let govt = w
-                .political_organization(party)
-                .map_or("", |o| o.identity.name.as_str());
+            let government = w.political_organization(party);
+            let polity_index = government.and_then(|g| g.opening_polity_id.as_deref())
+                .and_then(|id| map.polities.iter().position(|p| p.id == id.strip_prefix("state:").unwrap_or(id)));
             let role = member.as_ref().map_or("代表", |m| m.title);
             let name = if player {
                 w.character_for_player().name
@@ -248,7 +248,9 @@ impl Desk {
             };
             Participant {
                 name,
-                office: format!("{govt} · {role}"),
+                office: role.into(),
+                polity: government.map_or_else(String::new, |g| g.identity.name.clone()),
+                polity_index,
             }
         };
         let subject = match &order.decision {
@@ -263,7 +265,7 @@ impl Desk {
                 ),
             _ => return Err(std::io::Error::other("该决定不属于双边谈判")),
         };
-        let chips = assessment
+        let mut chips: [wwo_map_lab::negotiation_balance::Chip; 4] = assessment
             .chips
             .iter()
             .map(|c| wwo_map_lab::negotiation_balance::Chip {
@@ -273,6 +275,14 @@ impl Desk {
             .collect::<Vec<_>>()
             .try_into()
             .map_err(|_| std::io::Error::other("交涉条件不完整"))?;
+        if let DiplomaticAction::MakePeace { cede } = &order.decision {
+            if !cede.is_empty() {
+                let names = cede.iter().map(|id| map.fixed_admin_index(*id)
+                    .map_or_else(|| format!("政区 {}", id.index()), |i| skin.division_name(&map.admin[i]).to_string()))
+                    .collect::<Vec<_>>().join("、");
+                chips[wwo_map_lab::negotiation_balance::ChipKind::Material.index()].label = format!("割让{names}");
+            }
+        }
         let people = [seat(&order.issuer, true), seat(&order.counterparty, false)];
         assessment.meeting = Some(Box::new(Meeting::new(
             chips,
