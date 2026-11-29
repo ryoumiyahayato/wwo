@@ -19,7 +19,7 @@ struct View {
     military_hover: MilitaryMark,
     military_legacy: vec4f, // stored Lambert-93 parent, in grid indices
     military_chart: vec4f, // longitude width, Earth radius, latitude limit, last band
-    administration: vec4u, // fixed theme, historical selection owner, fixed selection
+    administration: vec4u, // fixed theme, historical selection owner, fixed selection, first land-piece row
 };
 struct MilitaryMark {
     cell: vec4f, // easting index, northing index, step metres, active
@@ -166,12 +166,18 @@ fn ids(p: vec2i, size: vec2i) -> vec4u {
 fn historical_admin_id(pixel:vec4u) -> u32 {
     return select(pixel.y,0u,tile.administration.x==1u);
 }
-fn fixed_admin_id(pixel:vec4u) -> u32 {
+fn land_piece(pixel:vec4u) -> u32 {
     switch tile.administration.x {
         case 1u: {return pixel.y;}
         case 2u, 3u: {return pixel.z;}
         default: {return 0u;}
     }
+}
+fn piece_row(piece:u32) -> u32 { return view.administration.w + 2u*piece; }
+fn fixed_admin_id(pixel:vec4u) -> u32 {
+    let piece=land_piece(pixel);
+    if piece==0u { return 0u; }
+    return palette[piece_row(piece)].x;
 }
 fn administrative_edge(a:vec4u,b:vec4u) -> bool {
     let x=historical_admin_id(a);
@@ -179,11 +185,11 @@ fn administrative_edge(a:vec4u,b:vec4u) -> bool {
     return a.x!=0u && a.x==b.x && x!=0u && y!=0u && x!=y;
 }
 fn fixed_admin_row(id:u32) -> u32 {
-    return 128u+2u*id;
+    return 128u+id;
 }
 fn fixed_admin_state(id:u32) -> vec4u {
     let row=fixed_admin_row(id);
-    if id==0u || row+1u>=arrayLength(&palette) {return vec4u(0u);}
+    if id==0u || row>=view.administration.w {return vec4u(0u);}
     return palette[row];
 }
 fn country_ink(id:u32) -> vec4f {
@@ -204,7 +210,7 @@ fn flag_weight(mpp: f32) -> f32 {
     if mpp <= 3000. { return mix(.52,.92,smoothstep(log(1200.),log(3000.),scale)); }
     return mix(.92,1.,smoothstep(log(3000.),log(5500.),scale));
 }
-fn political_flag_uv(id: u32, ll: vec2f, regional:f32) -> vec2f {
+fn political_flag_uv(id: u32, ll: vec2f) -> vec2f {
     let row=i32(id);
     let rotation=textureLoad(flag_poses,vec2i(2,row),0);
     let bounds=textureLoad(flag_poses,vec2i(0,row),0);
@@ -213,23 +219,10 @@ fn political_flag_uv(id: u32, ll: vec2f, regional:f32) -> vec2f {
     let lon=ll.x+360.*round((middle-ll.x)/360.);
     var uv=vec2f((lon-bounds.x)/max(bounds.z-bounds.x,.000001),
                  (bounds.w-ll.y)/max(bounds.w-bounds.y,.000001));
-    var regional_uv=uv;
-    if regional>0. {
-        for (var i=0;i<i32(rotation.w);i++) {
-            let frame=textureLoad(flag_poses,vec2i(3+i,row),0);
-            let center=(frame.x+frame.z)*.5;
-            let point=vec2f(ll.x+360.*round((center-ll.x)/360.),ll.y);
-            if all(point>=frame.xy)&&all(point<=frame.zw) {
-                regional_uv=vec2f((point.x-frame.x)/(frame.z-frame.x),(frame.w-point.y)/(frame.w-frame.y));
-                break;
-            }
-        }
-    }
     uv=(uv-.5)*transform.xy;
     let c=rotation.x;
     let s=rotation.y;
-    let global_uv=vec2f(uv.x*c-uv.y*s,uv.x*s+uv.y*c)+.5+transform.zw;
-    return mix(global_uv,regional_uv,regional);
+    return vec2f(uv.x*c-uv.y*s,uv.x*s+uv.y*c)+.5+transform.zw;
 }
 fn political_flag(slot:u32, uv:vec2f) -> vec4f {
     if slot==0u { return vec4f(0.); }
@@ -245,18 +238,30 @@ fn admin_wrapped_point(bounds:vec4f, ll:vec2f) -> vec3f {
     let lon=ll.x+360.*round((middle-ll.x)/360.);
     return vec3f(lon,ll.y,east);
 }
-fn fixed_flag(controller:u32,bounds:vec4f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
+fn territory_uv(bounds:vec4f,center:vec2f,ll:vec2f) -> vec2f {
     let point=admin_wrapped_point(bounds,ll);
     let extent=vec2f(point.z-bounds.x,bounds.w-bounds.y);
-    let span=min(extent.x*max(.035,cos(radians(ll.y))),extent.y)*111195./mpp;
-    let uv=vec2f(point.x-bounds.x,bounds.w-point.y)/max(extent,vec2f(.000001));
+    // Fit the atlas cell at its native aspect in local east/north distance.
+    // The sampler extends its edge colors into the remaining tips of the territory.
+    let metric=vec2f(max(.035,cos(radians((bounds.y+bounds.w)*.5))),1.);
+    let physical=max(extent*metric,vec2f(.000001));
+    let atlas=vec2f(textureDimensions(flags));
+    let aspect=atlas.x/atlas.y;
+    let height=min(physical.y,physical.x/aspect);
+    return .5+vec2f(point.x-center.x,center.y-point.y)*metric/(height*vec2f(aspect,1.));
+}
+fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
+    let east=admin_wrapped_point(bounds,ll).z;
+    let span=min((east-bounds.x)*max(.035,cos(radians((bounds.y+bounds.w)*.5))),bounds.w-bounds.y)*111195./mpp;
+    let uv=territory_uv(bounds,center,ll);
     let slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
     let flag=political_flag(slot,uv);
-    let print=mix(1.,.82*flag_weight(mpp),regional)*smoothstep(12.,48.,span);
+    let print=mix(1.,.82*smoothstep(300.,700.,mpp),regional)*smoothstep(12.,48.,span);
     return vec4f(flag.rgb,flag.a*print);
 }
-fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,id:u32,mpp:f32,
+fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
                regional:f32,relief:f32,width:f32) -> vec3f {
+    let id=fixed_admin_id(pixel);
     let state=fixed_admin_state(id);
     let unknown=vec3f(147.,147.,131.)/255.;
     if view.settings.y>1.5 {
@@ -275,9 +280,10 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,id:u32,mpp:f32,
     let show_flag=mpp>300. && controller.a>0.;
     let occupied=(state.x>>16u)==2u;
     if show_flag || occupied {
-        let bounds=bitcast<vec4f>(palette[fixed_admin_row(id)+1u]);
+        let bounds=bitcast<vec4f>(palette[piece_row(land_piece(pixel))+1u]);
         if show_flag {
-            let flag=fixed_flag(state.y,bounds,ll,mpp,regional);
+            let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
+            let flag=fixed_flag(state.y,bounds,center,ll,mpp,regional);
             color=mix(color,flag.rgb*form,flag.a*controller.a);
         }
         if occupied {
@@ -285,7 +291,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,id:u32,mpp:f32,
             let stripe=(point.x*max(.035,cos(radians(point.y)))+point.y)*111195.;
             let pitch=max(2200.,mpp*14.);
             let hatching=1.-smoothstep(.22,.43,abs(fract(stripe/pitch)-.5));
-            color=mix(color,mix(vec3f(.19,.20,.18),legal.rgb,legal.a*.65),.56*hatching);
+            color=mix(color,mix(vec3f(.19,.20,.18),legal.rgb,legal.a*.65),.19*hatching);
         }
     }
     if id!=0u {
@@ -1232,7 +1238,7 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
         if view.administration.x!=0u {
             if view.settings.z>.5 {
                 let spacing=metres/vec2f(dims_id);
-                color=admin_color(color,ll,at,dims_id,fixed_admin_id(id),base_mpp,regional,
+                color=admin_color(color,ll,at,dims_id,id,base_mpp,regional,
                     relief_light,clamp(base_mpp/max(spacing.x,spacing.y),.035,1.));
             }
         } else {
@@ -1250,10 +1256,22 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
                 let region_ink=mix(vec3f(ink_value),ink,mix(.26,.67,emphasis))*mix(.86,1.04,emphasis);
                 color=mix(color,mix(ink,region_ink,regional)*ink_form,fill);
                 if base_mpp>300. && view.settings.z>.5 && datum.a>0. {
-                    let flag_uv=political_flag_uv(id.x,ll,regional);
-                    let flag=political_flag(u32(rotation.z),flag_uv);
-                    let frame=textureLoad(flag_poses,vec2i(0,i32(id.x)),0);
-                    let span=min((frame.z-frame.x)*111195.*max(.035,cos(lat)),(frame.w-frame.y)*111195.)/base_mpp;
+                    var flag_uv=political_flag_uv(id.x,ll);
+                    var slot=u32(rotation.z);
+                    var frame=textureLoad(flag_poses,vec2i(0,i32(id.x)),0);
+                    if tile.administration.x!=0u && view.administration.w>128u {
+                        let fine=political_dimensions(true);
+                        let pixel=ids(vec2i(floor(uv*vec2f(fine))),fine);
+                        let controller=fixed_admin_state(fixed_admin_id(pixel)).y;
+                        if controller!=0u {
+                            frame=bitcast<vec4f>(palette[piece_row(land_piece(pixel))+1u]);
+                            let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
+                            flag_uv=territory_uv(frame,center,ll);
+                            slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
+                        }
+                    }
+                    let flag=political_flag(slot,flag_uv);
+                    let span=min((admin_wrapped_point(frame,ll).z-frame.x)*111195.*max(.035,cos(lat)),(frame.w-frame.y)*111195.)/base_mpp;
                     let print_strength=mix(.62,.82,smoothstep(.60,.96,emphasis))
                         *smoothstep(12.,48.,span)*mix(1.,.68,smoothstep(120.,340.,span));
                     let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*flag.a*datum.a;

@@ -9,7 +9,6 @@ pub struct FlagUniform {
     bounds: [f32; 4],
     transform: [f32; 4],
     rotation: [f32; 4],
-    regional_frames: [[f32;4];12],
 }
 
 #[derive(Deserialize)]
@@ -19,8 +18,6 @@ pub struct PoliticalVisual {
     pub flag: u8,
     #[serde(default)]
     pub bounds: [f64; 4],
-    #[serde(default)]
-    regional_frames: Vec<[f32;4]>,
     #[serde(default)]
     scale: [f32; 2],
     #[serde(default)]
@@ -69,17 +66,10 @@ impl PoliticalVisuals {
             let [sx, sy] = flag.scale;
             let [ox, oy] = flag.offset;
             let (sine, cosine) = flag.rotation.to_radians().sin_cos();
-            let mut frames=flag.regional_frames.clone();
-            frames.sort_by(|a,b|{
-                let area=|r:&[f32;4]|(r[2]-r[0])*(r[3]-r[1]);
-                area(a).total_cmp(&area(b))
-            });
-            frames.truncate(12);
             result[i + 1] = FlagUniform {
                 bounds: flag.bounds.map(|x| x as f32),
                 transform: [sx, sy, ox, oy],
-                rotation: [cosine, sine, f32::from(flag.flag), frames.len() as f32],
-                regional_frames:std::array::from_fn(|i|frames.get(i).copied().unwrap_or([0.;4])),
+                rotation: [cosine, sine, f32::from(flag.flag), 0.],
             };
         }
         result

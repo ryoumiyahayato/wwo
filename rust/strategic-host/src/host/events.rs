@@ -3,7 +3,7 @@ use crate::{
     battle_view, camera::{Camera, Level}, compact::Raster,
     formal_ui::{self, Command as HudCommand, Hud, Menu as HudMenu, Page as HudPage},
     lobby, map_release, politics::PoliticalVisuals, pop_debug_ui, render::{self, Renderer},
-    terrain, terrain_detail, timeline::Date, ui::{Action, CountryAction, Mode}, world::Pixels,
+    terrain, terrain_detail, timeline::Date, ui::{Action, CountryAction, Mode},
 };
 #[cfg(windows)]
 use crate::native_start;
@@ -573,7 +573,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 let sample=self.config.terrain_close_sample.as_deref().map(render::CloseSample::read).transpose()?;
                 pollster::block_on(Renderer::new_offscreen(self.size,atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),sample,detail,self.events.clone()))?
             };
-            let pixels=Pixels::read_version(&self.map_root,&self.world.tiles[0],self.map_signature,self.reader.cover)?;
+            let (pixels, texture) = self.base_pixels.take().ok_or("world overview already uploaded")?;
             #[cfg(windows)]
             if self.config.native.is_some() && !self.config.background {
                 let exe=std::env::current_exe()?.display().to_string();
@@ -582,7 +582,7 @@ impl ApplicationHandler<HostEvent> for Host {
                     self.map_root.display(),self.resource_warnings.join("\n")
                 ));
             }
-            let base=renderer.upload(&self.world.tiles[0],pixels)?;
+            let base=renderer.upload(&self.world.tiles[0],pixels,texture)?;
             Ok((window,renderer,base))
         })();
         match result {
@@ -698,9 +698,10 @@ impl ApplicationHandler<HostEvent> for Host {
             }
         };
         self.reader.inflight=None;
+        self.flag_frames.extend(event.pieces);
         let page=event.result.and_then(|pixels| {
             self.candidate.contains(&event.id).then(|| {
-                self.renderer.as_ref().unwrap().upload(&self.world.tiles[event.id],pixels)
+                self.renderer.as_ref().unwrap().upload(&self.world.tiles[event.id],pixels,event.texture)
             }).transpose()
         });
         match page {

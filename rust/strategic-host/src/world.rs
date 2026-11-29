@@ -287,7 +287,7 @@ impl Admin {
         self.registered_polity_id() == Some(polity.id.as_str())
     }
 
-    fn registered_polity_id(&self) -> Option<&str> {
+    pub(crate) fn registered_polity_id(&self) -> Option<&str> {
         let id = &self.registration()?.polity_id;
         (!id.is_empty()).then(|| id.strip_prefix("state:").unwrap_or(id))
     }
@@ -732,6 +732,8 @@ fn fixed_admin_raster_reads_full_width_and_keeps_legacy_ids_separate() {
 }
 
 pub struct Completion {
+    pub pieces: crate::flag_territory::Additions,
+    pub texture: Option<crate::flag_territory::PieceTexture>,
     pub id:usize,
     pub result:io::Result<Pixels>,
     pub requested:Instant,
@@ -742,11 +744,13 @@ pub struct Reader {
     pub cover:bool,
 }
 impl Reader {
-    pub fn new(root:PathBuf,signature:Option<&'static [u8;8]>,cover:bool,proxy:EventLoopProxy<crate::HostEvent>)->Self {
+    pub fn new(root:PathBuf, mut pieces:crate::flag_territory::MapPieces, signature:Option<&'static [u8;8]>,cover:bool,proxy:EventLoopProxy<crate::HostEvent>)->Self {
         let (sender,receiver)=mpsc::channel::<(usize,Tile,Instant)>();
         std::thread::Builder::new().name("WWO map streaming".into()).spawn(move || {
             while let Ok((id,tile,requested))=receiver.recv() {
-                if proxy.send_event(crate::HostEvent::Map(Completion{id,result:Pixels::read_version(&root,&tile,signature,cover),requested})).is_err(){break;}
+                let result = Pixels::read_version(&root, &tile, signature, cover);
+                let (texture, changes) = result.as_ref().ok().map(|p| pieces.read(id, &tile, &p.ids)).unwrap_or_default();
+                if proxy.send_event(crate::HostEvent::Map(Completion{id,result,texture,pieces:changes,requested})).is_err(){break;}
             }
         }).expect("map streaming thread");
         Self {sender,inflight:None,cover}
