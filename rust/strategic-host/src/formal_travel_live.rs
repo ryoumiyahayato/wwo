@@ -212,7 +212,9 @@ impl InitialWorld {
     }
 
     pub fn close_transport_segment(&mut self, segment: &str, closed: bool) -> io::Result<()> {
-        self.transport.set_closed(segment, closed)
+        self.transport.set_closed(segment, closed)?;
+        self.refresh_administrative_markets();
+        Ok(())
     }
 
     pub fn quote_player_travel(&mut self, to: &str, modes: ModeSet) -> io::Result<Plan> {

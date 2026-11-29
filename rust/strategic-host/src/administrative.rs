@@ -58,7 +58,7 @@ pub struct MarketScope {
 
 /// A dated price and balance for a modeled market catchment.
 /// Executable bids and asks remain in MarketObservation.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DistrictMarketQuote {
     pub observed_minute: i64,
     pub valid_until_minute: i64,

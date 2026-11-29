@@ -530,7 +530,7 @@ impl InitialWorld {
         Ok(owners)
     }
 
-    fn import_duties(
+    pub(super) fn import_duties(
         &self,
         origin: &str,
         destination: &str,
@@ -619,7 +619,8 @@ impl InitialWorld {
     pub(super) fn assess_arrivals(&mut self, first: usize) -> io::Result<()> {
         for i in first..self.macro_economy.last_arrivals().len() {
             let row = &self.macro_economy.last_arrivals()[i];
-            let dues = self.import_duties(&row.origin, &row.destination, None, row.value_centimes);
+            let places = row.carriage.as_ref().and_then(|c| c.centers.as_ref()).map(|[a,b]| (a.as_str(), b.as_str()));
+            let dues = self.import_duties(&row.origin, &row.destination, places, row.value_centimes);
             if !dues.is_empty() {
                 let destination = row.destination.clone();
                 let balances = self.assessed_balances(&destination, dues)?;

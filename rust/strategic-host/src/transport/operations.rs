@@ -158,6 +158,11 @@ impl Default for OperationsState {
     }
 }
 
+pub(crate) struct FreightAccess {
+    pub fare: u64,
+    pub slots: u32,
+}
+
 pub struct ActiveVehicle<'a> {
     pub reservation_id: u64,
     /// Port handling immediately before or after a booked sea leg.
@@ -384,6 +389,10 @@ impl Operations {
         Ok(id)
     }
 
+    pub(crate) fn remaining_modes(&self, id: u64) -> impl Iterator<Item = TransportMode> + '_ {
+        self.state.reservations.get(&id).into_iter().flat_map(|r| r.plan.route.legs[r.leg..].iter().map(|leg| leg.mode))
+    }
+
     pub fn plan(&self, id: u64) -> Option<&Plan> { Some(&self.state.reservations.get(&id)?.plan) }
     pub fn traffic(&self, id: u64) -> Option<Traffic> { Some(self.state.reservations.get(&id)?.traffic) }
     pub fn is_freight(&self, id: u64) -> bool { self.state.reservations.get(&id).is_some_and(|r| r.freight) }
@@ -500,24 +509,38 @@ impl Operations {
     /// One reverse search gives delivered-cost estimates for the connected suppliers
     /// of a single shortage market. Only the shortlisted orders need time-window quotes.
     pub(crate) fn supplier_rates(&self, destination: &str) -> BTreeMap<String, u64> {
+        self.freight_rates(destination, ModeSet::ALL, false, |node| {
+            (node.kind == super::NodeKind::Area).then(|| self.network.unit_at(&node.id)).flatten()
+        }).into_iter().map(|(unit, access)| (unit, access.fare)).collect()
+    }
+
+    /// Base fares on the fastest routes, using the same service and direction as a one-slot quote.
+    /// Nominal access is used only to value supply lost to a disruption.
+    pub(crate) fn freight_rates<'a>(&'a self, destination: &str, modes: ModeSet, nominal: bool,
+        key: impl Fn(&'a super::TransportNode) -> Option<&'a str>,
+    ) -> BTreeMap<String, FreightAccess> {
         use std::{cmp::Reverse, collections::BinaryHeap};
-        let Some(&end) = self.network.node_ids.get(destination) else { return BTreeMap::new() };
+        let Some(&end) = self.network.routing_node(destination).and_then(|id| self.network.node_ids.get(id)) else { return BTreeMap::new() };
         let mut queue = BinaryHeap::from([Reverse((0_u64, 0_u64, end))]);
         let mut best = vec![(u64::MAX, u64::MAX); self.incoming.len()];
         best[end] = (0, 0);
+        let mut slots = vec![u32::MAX; best.len()];
         let mut rates = BTreeMap::new();
         while let Some(Reverse((minutes, fare, node))) = queue.pop() {
             if best[node] != (minutes, fare) { continue; }
-            let id = &self.network.nodes[node].id;
-            if node != end && self.network.nodes[node].kind == super::NodeKind::Area {
-                if let Some(unit) = self.network.unit_at(id) { rates.insert(unit.to_owned(), fare); }
+            if node != end {
+                if let Some(key) = key(&self.network.nodes[node]) { rates.insert(key.to_owned(), FreightAccess { fare, slots: slots[node] }); }
             }
             for &(from, segment) in &self.incoming[node] {
-                if !self.network.availability[segment].supports(1) { continue; }
-                let profile = self.network.segments[segment].profile;
+                let edge = &self.network.segments[segment];
+                if !modes.contains(edge.mode) || (!nominal && !self.network.availability[segment].supports(1)) { continue; }
+                let profile = edge.profile;
                 let next = (minutes + u64::from(profile.travel_minutes), fare + u64::from(profile.cost_units));
                 if next < best[from] {
                     best[from] = next;
+                    let cargo = ServiceCapacity::nominal(profile.capacity_units).cargo_limit;
+                    let line = if nominal { profile.capacity_units } else { self.network.availability[segment].capacity_units };
+                    slots[from] = slots[node].min(cargo).min(line);
                     queue.push(Reverse((next.0, next.1, from)));
                 }
             }

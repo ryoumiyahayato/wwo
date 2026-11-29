@@ -222,7 +222,7 @@ impl WorldBootstrap {
         let minute = clock.snapshot().total_minutes;
         world.transport = Operations::restore(&world.sources, minute, saved.transport)?;
         for (route, availability) in saved.transport_restrictions {
-            world.apply_segment_availability(&route, availability)?;
+            world.transport.apply_access(&route, availability)?;
         }
         match saved.travel {
             Some(TravelSnapshot::Current(travel)) => world.travel = travel,
