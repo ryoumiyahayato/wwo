@@ -273,7 +273,7 @@ impl SupplySearch<'_> {
             })
     }
 
-    fn connected(&self, start: Stop, home: Option<Stop>, capital: Option<Stop>) -> bool {
+    fn connected(&self, start: Stop, home: Option<Stop>, capital: Option<Stop>, exact: bool) -> bool {
         let graph = &self.sites.supply;
         let sources: Vec<_> = [home, capital]
             .into_iter()
@@ -335,7 +335,7 @@ impl SupplySearch<'_> {
                     .node(id)
                     .is_some_and(|n| n.kind == NodeKind::Port)
                 {
-                    if self.local_port_source(id, here) {
+                    if !exact && self.local_port_source(id, here) {
                         return true;
                     }
                 } else {
@@ -358,7 +358,7 @@ impl SupplySearch<'_> {
                         // An operable sea leg proves the approach to either end.
                         // No return service is required on a one-way route.
                         for (port, stop) in [(id, here), (prev.as_str(), upstream)] {
-                            if self.controller(stop.district) == Some(self.owner)
+                            if !exact && self.controller(stop.district) == Some(self.owner)
                                 && self.usable_harbour(port, self.owner)
                             {
                                 return true;
@@ -430,6 +430,40 @@ impl SupplySearch<'_> {
 }
 
 impl Sites {
+    pub(super) fn procurement_sources(&self, world: &InitialWorld, army: &StrategicArmy) -> Vec<(String, String, bool)> {
+        let Some(cell) = MilitaryCell::at(army.point, 5) else { return Vec::new() };
+        let search = SupplySearch { sites: self, world, owner: &army.organization,
+            enemies: world.armies().values().filter(|a| a.strength > 0 && world.at_war(&army.organization, &a.organization)).map(|a| a.cell).collect() };
+        let district = self.supply.station_cells.get(&cell).copied().flatten()
+            .or_else(|| world.administrative_opening.district_at(army.point))
+            .or_else(|| self.supply_cells.get(&cell).copied().flatten());
+        let Some(district) = district.filter(|d| search.friendly(*d)) else { return Vec::new() };
+        if search.occupied(cell) { return Vec::new(); }
+        let mut candidates = Vec::new();
+        // Each source must itself be reachable: connectivity to an unrelated harbour
+        // cannot authorize withdrawal from a remote national stockpile.
+        for (place, &d) in &world.administrative_opening.places {
+            if search.controller(d) != Some(&army.organization) { continue; }
+            let Some(point) = world.place_coordinates(place) else { continue };
+            let Some(source_cell) = MilitaryCell::at(point, 5) else { continue };
+            let Some(unit) = world.market_unit_at(place) else { continue };
+            candidates.push((grid_distance(cell, source_cell), place, unit, Stop { cell: source_cell, district: d }));
+        }
+        candidates.sort_by(|a,b| (a.0,a.1).cmp(&(b.0,b.1)));
+        let mut seen = BTreeSet::new();
+        let mut sources = Vec::new();
+        for (_, place, unit, source) in candidates {
+            let center = world.stock_center(unit, place);
+            if seen.contains(&center) || !search.connected(Stop { cell, district }, Some(source), None, true) { continue; }
+            seen.insert(center.clone());
+            let rail = self.supply.stations.get(&district).into_iter().flatten().any(|id|
+                self.supply.incoming[id].iter().any(|(edge,_,mode)| *mode == TransportMode::Rail && search.open(edge)));
+            sources.push((unit.into(), center, rail));
+            if sources.len() == 4 { break; }
+        }
+        sources
+    }
+
     pub(super) fn army_supplied(&self, world: &InitialWorld, army: &StrategicArmy) -> bool {
         let Some(cell) = MilitaryCell::at(army.point, 5) else {
             return false;
@@ -478,6 +512,7 @@ impl Sites {
             Stop { cell, district },
             place(&army.recruiting_place),
             capital,
+            false,
         )
     }
 }

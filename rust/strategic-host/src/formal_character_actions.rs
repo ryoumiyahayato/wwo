@@ -295,6 +295,18 @@ impl InitialWorld {
         Ok((civic.polity.clone(), civic.district.clone()))
     }
     pub fn district_ideology_bps(&self, district: AdminId) -> io::Result<[u16; 5]> {
+        let mut values = self.district_civic_ideology_bps(district)?;
+        if let Some(effects) = self.district_war_effects(district) {
+            // Antiwar sentiment weakens militarism; radicalization amplifies the
+            // locally stronger socialist/nationalist pole, not a universal ideology.
+            let moved = values[4].min(effects.antiwar_bp);
+            values[4] -= moved; values[1] += moved;
+            let target = if values[3] >= values[2] { Ideology::Socialist } else { Ideology::Nationalist };
+            values = shift_ideology(values, target, effects.radicalization_bp)?;
+        }
+        Ok(values)
+    }
+    pub(super) fn district_civic_ideology_bps(&self, district: AdminId) -> io::Result<[u16; 5]> {
         if let Some(bps) = self.character_actions.district_ideology.get(&district) { return Ok(*bps); }
         let (polity, region) = self.district_identity(district)?;
         catalog()?.query(&polity, &region).map(|p| p.distribution.basis_points()).ok_or_else(|| invalid("district lacks ideology baseline"))
