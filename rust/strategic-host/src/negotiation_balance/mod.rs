@@ -114,7 +114,8 @@ impl Balance {
         self.serial = self.serial.checked_add(1).expect("chip ID space exhausted");
         let id = ChipId(self.serial);
         let slot = self.free_slot(pan);
-        self.entries.push(Entry { id, chip, pan, slot, age: 0., departure: None });
+        let age = if self.reduced_motion { dynamics::duration(chip.kind) } else { 0. };
+        self.entries.push(Entry { id, chip, pan, slot, age, departure: None });
         Ok(id)
     }
 
@@ -186,7 +187,11 @@ impl Balance {
 
     pub fn set_reduced_motion(&mut self, reduced: bool) {
         self.reduced_motion = reduced;
-        if reduced { self.advance(10.); }
+        if reduced {
+            let duration = self.entries.iter().map(|e| dynamics::duration(e.chip.kind))
+                .fold(0., f64::max);
+            self.advance(RELEASE_SECONDS + duration);
+        }
     }
 
     pub fn clear(&mut self) { self.entries.clear(); }

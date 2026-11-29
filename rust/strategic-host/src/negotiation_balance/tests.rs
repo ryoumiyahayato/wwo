@@ -103,4 +103,8 @@ fn destination_capacity_is_reserved_and_reduced_motion_settles() {
     assert!(!b.is_animating());
     b.clear();
     assert_eq!(b.remove(id),Err(BalanceError::MissingChip));
+    b.add(Pan::Left,chip(ChipKind::Material,10.)).unwrap();
+    b.set_reduced_motion(false);
+    assert!(!b.is_animating());
+    assert_eq!(b.frame().animated_loads,[10.,0.]);
 }
