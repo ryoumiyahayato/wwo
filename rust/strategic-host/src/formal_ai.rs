@@ -27,20 +27,21 @@ use std::{
 pub(crate) const REVIEW_DAYS: i64 = 28;
 const PERIOD: usize = REVIEW_DAYS as usize;
 
-struct Assessment {
-    unit: String,
-    opening: Vec<String>,
-    districts: Vec<AdminId>,
+pub(super) struct Assessment {
+    pub(super) unit: String,
+    pub(super) opening: Vec<String>,
+    pub(super) districts: Vec<AdminId>,
 }
 
 #[derive(Default)]
 struct Batch {
-    taxes: Vec<Assessment>,
+    taxes: Vec<String>,
     enterprises: Vec<String>,
 }
 
 pub(super) struct Calendar {
     days: [Batch; PERIOD],
+    pub(super) jurisdictions: BTreeMap<String, Assessment>,
     pub(super) sites: IndustrialSites,
 }
 
@@ -53,9 +54,9 @@ impl Calendar {
     ) -> io::Result<Self> {
         let firms: Vec<_> = directory.rows.values().filter(|o| o.kind == OrganizationKind::Enterprise).collect();
         let mut days: [Batch; PERIOD] = Default::default();
-        let mut jurisdictions: BTreeMap<&str, Assessment> = sources
+        let mut jurisdictions: BTreeMap<String, Assessment> = sources
             .population_units()
-            .map(|unit| (unit, Assessment { unit: unit.to_owned(), opening: Vec::new(), districts: Vec::new() }))
+            .map(|unit| (unit.to_owned(), Assessment { unit: unit.to_owned(), opening: Vec::new(), districts: Vec::new() }))
             .collect();
         for (polity, unit) in sources.polity_population_bindings() {
             if let Some(owner) = directory.governments.for_polity(&format!("state:{polity}")) {
@@ -64,26 +65,31 @@ impl Calendar {
                 }
             }
         }
+        // Some districts have a unique economic place binding but no legal-polity crosswalk.
+        let mut place_units = BTreeMap::<_, BTreeSet<_>>::new();
+        for (place, &id) in &admin.places {
+            if let Some(unit) = sources.population_unit_at(place) { place_units.entry(id).or_default().insert(unit); }
+        }
         for (&id, region) in &admin.market_regions {
             if region.level != 2 {
                 continue;
             }
             let polity = admin.initial.get(id).and_then(|s| s.legal_polity_id.as_deref()).or_else(|| region.market_polity());
-            if let Some(row) = polity
-                .and_then(|p| sources.polity_population_bindings().get(p.strip_prefix("state:").unwrap_or(p)))
-                .and_then(|unit| jurisdictions.get_mut(unit.as_str()))
+            let unit = polity.and_then(|p| sources.polity_population_bindings().get(p.strip_prefix("state:").unwrap_or(p)))
+                .map(String::as_str).or_else(|| place_units.get(&id).filter(|units| units.len() == 1)?.first().copied());
+            if let Some(row) = unit.and_then(|unit| jurisdictions.get_mut(unit))
             {
                 row.districts.push(id);
             }
         }
-        for (i, row) in jurisdictions.into_values().enumerate() {
-            days[i % PERIOD].taxes.push(row);
+        for (i, unit) in jurisdictions.keys().enumerate() {
+            days[i % PERIOD].taxes.push(unit.clone());
         }
         for (i, org) in firms.iter().enumerate() {
             days[i % PERIOD].enterprises.push(org.id.clone());
         }
         let places = firms.iter().map(|o| o.place.as_str()).collect();
-        Ok(Self { days, sites: IndustrialSites::load(models, &places)? })
+        Ok(Self { days, jurisdictions, sites: IndustrialSites::load(models, &places)? })
     }
 }
 
@@ -126,8 +132,18 @@ impl InitialWorld {
         let calendar = Arc::clone(&self.ai_calendar);
         let day = self.clock.current_day();
         let batch = &calendar.days[((day - 1) % PERIOD as i64) as usize];
-        for market in &batch.taxes {
-            self.review_fiscal_market(market, day)?;
+        if batch.taxes.iter().any(|unit| !calendar.jurisdictions[unit].districts.is_empty()) {
+            self.refresh_administrative_markets();
+        }
+        for unit in &batch.taxes {
+            for owner in self.collect_domestic_tax(&calendar.jurisdictions[unit], day)? {
+                if !self.player_directs(&owner) {
+                    if let Some(project) = self.evaluate_research(&owner) {
+                        let market = self.macro_economy.markets()[unit].id.clone();
+                        self.order_research(&owner, &project, Some(&market))?;
+                    }
+                }
+            }
         }
         if batch.enterprises.iter().any(|id| self.organization(id).is_some()) {
             // A multi-day advance must observe the same center quotes as individual day advances.
@@ -140,49 +156,6 @@ impl InitialWorld {
             }
             if let Some(order) = self.evaluate_enterprise(org) {
                 self.execute_enterprise(id, order)?;
-            }
-        }
-        Ok(())
-    }
-
-    fn review_fiscal_market(&mut self, assessment: &Assessment, day: i64) -> io::Result<()> {
-        // A market pays a single assessment. Each mapped second-level district carries
-        // one share; ungoverned shares and rounding remainders stay in the market.
-        let mut shares = BTreeMap::<String, i64>::new();
-        let total = if assessment.districts.is_empty() {
-            // Source-only openings have no districts. Divide the one levy among bound sovereigns.
-            for g in &assessment.opening {
-                if let Some(owner) = self.government_at(None, Some(g)) {
-                    *shares.entry(owner.into()).or_default() += 1;
-                }
-            }
-            assessment.opening.len()
-        } else {
-            for &id in &assessment.districts {
-                if let Some(owner) = self
-                    .administration()
-                    .get(id)
-                    .and_then(|r| r.controlling_government_org_id.as_deref())
-                    .filter(|g| self.political_organization(g).is_some() && self.political_successor(g).is_none())
-                {
-                    *shares.entry(owner.into()).or_default() += 1;
-                }
-            }
-            assessment.districts.len()
-        };
-        if shares.is_empty() {
-            return Ok(());
-        }
-        let levy = self.macro_economy.assess_levy(&assessment.unit, &self.ledger);
-        for (owner, count) in shares {
-            let amount = (i128::from(levy) * i128::from(count) / total as i128) as i64;
-            let treasury = self.ledger.treasury_account(&owner)?;
-            self.macro_economy.remit_levy(&assessment.unit, &mut self.ledger, &treasury, day, amount)?;
-            if !self.player_directs(&owner) {
-                if let Some(project) = self.evaluate_research(&owner) {
-                    let market = self.macro_economy.markets()[&assessment.unit].id.clone();
-                    self.order_research(&owner, &project, Some(&market))?;
-                }
             }
         }
         Ok(())

@@ -318,6 +318,7 @@ impl WorldBootstrap {
             administrative_market_book: None,
             organization_directory: Arc::clone(&self.organization_directory),
             organization_members: OrganizationMembers::default(),
+            finance: Default::default(),
             diplomacy: super::organization_diplomacy::Diplomacy::opening(&self.organization_directory)?,
             historical_events: super::events::EventBook::open()?,
             activity: OrganizationActivity::default(),

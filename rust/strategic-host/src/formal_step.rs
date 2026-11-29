@@ -51,7 +51,9 @@ impl InitialWorld {
             self.apply_scheduled_territorial_orders();
             self.settle_historical_events()?;
             if Some(minute) == day_boundary {
+                self.settle_customs()?;
                 self.review_ai_day()?;
+                self.service_government_debt()?;
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
             }
@@ -124,7 +126,8 @@ impl InitialWorld {
         self.transport.advance(minute);
         self.settle_background_migrations(minute)?;
         let managed = self.managed_residents(managed_population)?;
-        self.macro_economy.settle(boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger)?;
+        let first_arrival = self.macro_economy.settle(boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger)?;
+        self.assess_arrivals(first_arrival)?;
         #[cfg(test)]
         day_measurement::mark(&mut measure, 4);
         self.work.complete();
@@ -147,7 +150,9 @@ impl InitialWorld {
         self.settle_passenger()?;
         self.settle_named_passengers()?;
         self.settle_freight()?;
+        let first_arrival = self.macro_economy.last_arrivals().len();
         self.macro_economy.settle_transport(&mut self.transport, &mut self.ledger, minute)?;
+        self.assess_arrivals(first_arrival)?;
         self.settle_background_migrations(minute)
     }
 

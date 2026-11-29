@@ -345,12 +345,13 @@ impl InitialWorld {
     }
 
     pub fn sell_freight(&mut self, id: u64, quoted_unit_price: i64) -> io::Result<i64> {
-        self.freight_sale_quote(id)?;
+        let (_, value) = self.freight_sale_quote(id)?;
         let lot = &self.freight.lots[&id];
         let destination = lot.delivery()?.to_owned();
         let unit = self.market_unit_at(&destination)
             .expect("quoted destination market").to_owned();
         let reference = format!("freight-lot:{id}:{destination}");
+        let duties = self.freight_duties(&lot.origin, &destination, &unit, value)?;
         let revenue = self.macro_economy.receive_player_freight(
             &unit,
             &lot.good,
@@ -359,6 +360,7 @@ impl InitialWorld {
             &mut self.ledger, &lot.owner, &reference, self.clock.snapshot().total_minutes,
         )?;
         let net = revenue - lot.purchase_centimes - lot.freight_centimes;
+        self.record_duties(&unit, duties);
         self.freight.lots.get_mut(&id).unwrap().state = FreightState::Sold {
             destination,
             revenue_centimes: revenue,

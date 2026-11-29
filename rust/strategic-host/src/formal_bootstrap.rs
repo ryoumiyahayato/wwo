@@ -15,6 +15,8 @@ use crate::{
     formal_work::{Job, WorkOpening, WorkState},
     transport::{operations::{Operations, OperationsState}, SegmentAvailability, TransportNetwork},
 };
+#[path = "formal_finance.rs"]
+pub mod finance;
 #[path = "formal_ai.rs"]
 pub mod ai;
 #[path = "formal_step.rs"]
@@ -303,6 +305,7 @@ pub struct InitialWorld {
     organization_directory: Arc<OrganizationDirectory>,
     organization_members: OrganizationMembers,
     diplomacy: organization_diplomacy::Diplomacy,
+    finance: finance::Finance,
     historical_events: events::EventBook,
     activity: OrganizationActivity,
     counters: CounterBook,
