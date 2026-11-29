@@ -490,6 +490,10 @@ impl InitialWorld {
             .or_else(|| self.organization_directory.governments.rows.get(id))
     }
 
+    pub(in crate::formal_bootstrap) fn government_roster(&self) -> impl Iterator<Item = &PoliticalOrganization> {
+        self.organization_directory.governments.rows.values().chain(self.organization_members.territory.founded.values())
+    }
+
     pub fn political_successor(&self, id: &str) -> Option<&str> {
         self.organization_members.territory.successors.get(id).map(String::as_str)
     }

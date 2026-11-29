@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use wwo_map_lab::{
     administrative::AdminId,
     formal_bootstrap::{
-        organization_diplomacy::{DiplomaticAction, DiplomaticOrder, TreatyKind},
+        organization_diplomacy::{DiplomaticAction, DiplomaticOrder, ProposalAssessment, TreatyKind},
         InitialWorld,
     },
 };
@@ -76,7 +76,7 @@ pub struct Desk {
     pub partner: Option<usize>,
     pub people_tab: PeopleTab,
     pub select_cession: bool,
-    pub proposal: Option<DiplomaticOrder>,
+    pub proposal: Option<(DiplomaticOrder, ProposalAssessment)>,
     pub deferred: BTreeSet<usize>,
     pub message: String,
 }
@@ -326,8 +326,8 @@ impl Display<'_> {
             self.event_dialog(world, event, m, t, hits);
             return;
         }
-        if let Some(order) = &desk.proposal {
-            self.negotiation_dialog(world, map, order, m, t, hits);
+        if let Some(proposal) = &desk.proposal {
+            self.negotiation_dialog(world, map, proposal, m, t, hits);
             return;
         }
         if self.hud.menu != super::Menu::None {

@@ -191,7 +191,7 @@ impl Display<'_> {
         &self,
         w: &InitialWorld,
         map: &World,
-        order: &DiplomaticOrder,
+        (order, a): &(DiplomaticOrder, ProposalAssessment),
         m: &mut Mesh,
         t: &mut Mesh,
         hits: &mut Vec<Hit>,
@@ -225,65 +225,53 @@ impl Display<'_> {
             IVORY,
             0.92,
         );
-        match w.assess_proposal(order) {
-            Ok(a) => {
-                if let Ok(balance) = a.balance() {
-                    crate::bargaining_balance_ui::draw(
-                        &balance,
-                        [x + 18., y + 47., inner, height - 172.],
-                        self.skin,
-                        m,
-                        t,
-                    );
-                }
-                for (i, chip) in a.chips.iter().enumerate() {
-                    let col = i % 2;
-                    let row = i / 2;
-                    self.skin.paragraph(
-                        t,
-                        &format!("{}   {:.1}", chip.label, chip.weight),
-                        0,
-                        [
-                            x + 18. + col as f32 * inner * 0.5,
-                            y + height - 120. + row as f32 * 23.,
-                            inner * 0.5,
-                            23.,
-                        ],
-                        MUTED,
-                        0.88,
-                    );
-                }
-                self.skin.text(
-                    t,
-                    &format!(
-                        "我方 {:.1}   /   对方要求 {:.1}",
-                        a.chips.iter().map(|c| c.weight).sum::<f64>(),
-                        a.threshold
-                    ),
-                    0,
-                    [x + 18., y + height - 69.],
-                    inner,
-                    BRASS,
-                );
-                self.desk_button(
-                    m,
-                    t,
-                    hits,
-                    [x + width - 157., y + height - 39., 140., 28.],
-                    "提交提案",
-                    act(Control::Submit),
-                    true,
-                );
-            }
-            Err(e) => self.skin.paragraph(
+        if let Ok(balance) = a.balance() {
+            crate::bargaining_balance_ui::draw(
+                &balance,
+                [x + 18., y + 47., inner, height - 172.],
+                self.skin,
+                m,
                 t,
-                &e.to_string(),
-                0,
-                [x + 18., y + 67., inner, height - 124.],
-                RED,
-                1.,
-            ),
+            );
         }
+        for (i, chip) in a.chips.iter().enumerate() {
+            let col = i % 2;
+            let row = i / 2;
+            self.skin.paragraph(
+                t,
+                &format!("{}   {:.1}", chip.label, a.value(chip)),
+                0,
+                [
+                    x + 18. + col as f32 * inner * 0.5,
+                    y + height - 120. + row as f32 * 23.,
+                    inner * 0.5,
+                    23.,
+                ],
+                MUTED,
+                0.88,
+            );
+        }
+        self.skin.text(
+            t,
+            &format!(
+                "对方估值 {:.1}   /   接受门槛 {:.1}",
+                a.total(),
+                a.threshold
+            ),
+            0,
+            [x + 18., y + height - 69.],
+            inner,
+            BRASS,
+        );
+        self.desk_button(
+            m,
+            t,
+            hits,
+            [x + width - 157., y + height - 39., 140., 28.],
+            "提交提案",
+            act(Control::Submit),
+            true,
+        );
         self.desk_button(
             m,
             t,

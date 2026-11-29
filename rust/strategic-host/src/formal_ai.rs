@@ -22,6 +22,9 @@ use std::{
     sync::Arc,
 };
 
+#[path = "formal_ai/diplomacy.rs"]
+mod diplomacy;
+
 // A four-week policy cycle. The stable roster spreads reviews across midnights;
 // the saved world day determines the next batch even for a pre-AI slot.
 pub(crate) const REVIEW_DAYS: i64 = 28;
@@ -41,6 +44,7 @@ struct Batch {
 
 pub(super) struct Calendar {
     days: [Batch; PERIOD],
+    borders: diplomacy::Borders,
     pub(super) jurisdictions: BTreeMap<String, Assessment>,
     pub(super) sites: IndustrialSites,
 }
@@ -89,7 +93,8 @@ impl Calendar {
             days[i % PERIOD].enterprises.push(org.id.clone());
         }
         let places = firms.iter().map(|o| o.place.as_str()).collect();
-        Ok(Self { days, jurisdictions, sites: IndustrialSites::load(models, &places)? })
+        let borders = diplomacy::Borders::open(sources, admin, models)?;
+        Ok(Self { days, jurisdictions, borders, sites: IndustrialSites::load(models, &places)? })
     }
 }
 
@@ -119,6 +124,9 @@ impl InitialWorld {
     }
 
     fn player_directs(&self, id: &str) -> bool {
+        if self.governs() && self.organization_directory.governments.for_polity(&format!("state:{}", self.opening_source())) == Some(id) {
+            return true;
+        }
         matches!(
             self.player_organization_role(id),
             Some(OrganizationRole::Officeholder | OrganizationRole::Owner | OrganizationRole::Manager)
@@ -145,6 +153,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.review_diplomacy(day)?;
         if batch.enterprises.iter().any(|id| self.organization(id).is_some()) {
             // A multi-day advance must observe the same center quotes as individual day advances.
             self.refresh_administrative_markets();

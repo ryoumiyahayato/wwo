@@ -138,8 +138,8 @@ impl Host {
                     w.apply_diplomatic_order(order)?;
                     desk.message = "外交决定已生效".into();
                 } else {
-                    w.assess_proposal(&order)?;
-                    desk.proposal = Some(order);
+                    let assessment = w.assess_proposal(&order)?;
+                    desk.proposal = Some((order, assessment));
                     desk.select_cession = false;
                     desk.offset = 0;
                     desk.message.clear();
@@ -149,9 +149,8 @@ impl Host {
                 desk.proposal = None;
             }
             Control::Submit => {
-                let order = desk.proposal.clone().ok_or_else(|| invalid("提案已关闭"))?;
+                let (order, _) = desk.proposal.take().ok_or_else(|| invalid("提案已关闭"))?;
                 let accepted = w.submit_proposal(order)?;
-                desk.proposal = None;
                 desk.message = if accepted {
                     "对方接受，协议已生效"
                 } else {

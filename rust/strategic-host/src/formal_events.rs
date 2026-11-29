@@ -242,6 +242,13 @@ impl InitialWorld {
         &self.historical_events.log
     }
 
+    pub(super) fn public_scandal(&self, government: &str) -> bool {
+        // The Putumayo report is a published exposure in the historical catalogue.
+        // It becomes bargaining leverage only once this world's journal records publication.
+        government == "organization:gov_peru_1900" && self.historical_event_log().iter().rev().any(|row|
+            row.event == "putumayo_report" && self.clock.current_day() - row.opened / MINUTES_PER_DAY < 90)
+    }
+
     pub fn historical_event_definition(&self, id: &str) -> Option<&'static Definition> {
         self.historical_events.defs.get(id)
     }

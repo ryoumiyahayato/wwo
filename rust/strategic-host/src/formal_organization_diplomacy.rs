@@ -37,6 +37,8 @@ pub enum Conflict {
 pub struct BilateralRelation {
     pub score: i16,
     pub conflict: Conflict,
+    /// Rebuilt from the diplomatic journal. Opening conflicts start on world day zero.
+    pub conflict_changed_day: Option<i64>,
     /// For a tributary relationship, the other party is the subject.
     pub suzerain: Option<String>,
     pub treaties: Vec<Treaty>,
@@ -107,12 +109,15 @@ fn elapsed(until: Option<u32>, day: i64) -> bool {
 impl BilateralRelation {
     fn expire(&mut self, day: i64) {
         self.treaties.retain(|t| !elapsed(t.until_day, day));
-        if let Conflict::Armistice { until_day } = self.conflict {
-            if elapsed(until_day, day) { self.conflict = Conflict::War; }
+        if let Conflict::Armistice { until_day: Some(end) } = self.conflict {
+            if i64::from(end) <= day {
+                self.conflict = Conflict::War;
+                self.conflict_changed_day = Some(i64::from(end));
+            }
         }
     }
 
-    fn treaty_index(&self, kind: TreatyKind, issuer: &str) -> Option<usize> {
+    pub(super) fn treaty_index(&self, kind: TreatyKind, issuer: &str) -> Option<usize> {
         self.treaties.iter().position(|t| t.kind == kind &&
             (!kind.unilateral() || t.issuer.as_deref() == Some(issuer)))
     }
@@ -142,14 +147,17 @@ impl BilateralRelation {
                 self.treaties.retain(|t| t.kind.unilateral());
                 self.suzerain = None;
                 self.conflict = Conflict::War;
+                self.conflict_changed_day = Some(day);
                 self.score = -100;
             }
             Armistice { until_day } if self.conflict == Conflict::War && !elapsed(*until_day, day) => {
                 self.conflict = Conflict::Armistice { until_day: *until_day };
+                self.conflict_changed_day = Some(day);
             }
             MakePeace { .. } | MakePeaceWithReparations { .. } if self.conflict != Conflict::Peace => {
                 if let MakePeaceWithReparations { terms, .. } = &order.decision { terms.validate(day)?; }
                 self.conflict = Conflict::Peace;
+                self.conflict_changed_day = Some(day);
                 self.treaties.retain(|t| t.kind != TreatyKind::Blockade);
             }
             _ => return Err(invalid("invalid bilateral relation or conflict transition")),
@@ -219,7 +227,7 @@ impl Diplomacy {
 
     fn relation(&self, a: &str, b: &str) -> &BilateralRelation {
         static NEUTRAL: BilateralRelation = BilateralRelation {
-            score: 0, conflict: Conflict::Peace, suzerain: None, treaties: Vec::new(),
+            score: 0, conflict: Conflict::Peace, conflict_changed_day: None, suzerain: None, treaties: Vec::new(),
         };
         let (left, right) = sorted(a, b);
         self.pairs.get(left).and_then(|r| r.get(right)).unwrap_or(&NEUTRAL)
@@ -246,6 +254,8 @@ impl Diplomacy {
     }
 
     pub(super) fn events(&self) -> &[DiplomaticEvent] { &self.log }
+
+    pub(super) fn has_order(&self, id: &str) -> bool { self.by_id.contains_key(id) }
 }
 
 /// Negotiation weights are game rules. Both the preview and the response are
@@ -253,18 +263,27 @@ impl Diplomacy {
 pub struct ProposalAssessment {
     pub chips: Vec<crate::negotiation_balance::Chip>,
     pub threshold: f64,
+    recipient: crate::negotiation_balance::ChipSensitivity,
 }
 
 impl ProposalAssessment {
+    pub fn value(&self, chip: &crate::negotiation_balance::Chip) -> f64 {
+        self.recipient.multiplier(chip.kind) * chip.weight
+    }
+
+    pub fn total(&self) -> f64 {
+        self.chips.iter().map(|chip| self.value(chip)).sum()
+    }
+
     pub fn accepted(&self) -> bool {
-        self.chips.iter().map(|chip| chip.weight).sum::<f64>() >= self.threshold
+        self.recipient.accepts(self.chips.iter().map(|chip| (chip.kind, chip.weight)), self.threshold)
     }
 
     pub fn balance(&self) -> io::Result<crate::negotiation_balance::Balance> {
         use crate::negotiation_balance::{Balance, Chip, ChipKind, Pan};
         let mut balance = Balance::new();
         for chip in &self.chips {
-            balance.add(Pan::Left, chip.clone()).map_err(io::Error::other)?;
+            balance.add(Pan::Left, Chip { weight: self.value(chip), ..chip.clone() }).map_err(io::Error::other)?;
         }
         balance.add(Pan::Right, Chip { kind: ChipKind::PowerPromissory, weight: self.threshold,
             label: "对方接受条件".into() }).map_err(io::Error::other)?;
@@ -300,7 +319,9 @@ impl InitialWorld {
         let chips = [(Material, material, "物质 · 领土或贸易"), (PowerPromissory, promise, "承诺 · 条约义务"),
             (IdeologyResonance, affinity, "认同 · 双边关系"), (LeverageThreat, leverage, "压力 · 交战或封锁")]
             .map(|(kind, weight, label)| Chip { kind, weight, label: label.into() }).into();
-        Ok(ProposalAssessment { chips, threshold })
+        let recipient = self.negotiation_sensitivity(&order.counterparty, &order.issuer)
+            .ok_or_else(|| invalid("交涉双方须为有效政府"))?;
+        Ok(ProposalAssessment { chips, threshold, recipient })
     }
 
     pub fn submit_proposal(&mut self, order: DiplomaticOrder) -> io::Result<bool> {
@@ -520,11 +541,11 @@ mod tests {
         };
         assert!(!world.submit_proposal(propose("alliance", TreatyKind::Alliance)).unwrap());
         assert!(world.submit_proposal(propose("trade", TreatyKind::TradeAgreement)).unwrap());
-        world.advance_migrated_domains(1, &BTreeMap::new()).unwrap();
+        world.advance_migrated_domains(1440, &BTreeMap::new()).unwrap();
         let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
         assert!(restored.governs() && restored.resident().is_none());
         assert_eq!(restored.opening_source(), "haiti_1900");
-        assert_eq!(restored.diplomatic_events().len(), 1);
+        assert_eq!(restored.diplomatic_events().iter().filter(|e| e.order.issuer == gov).count(), 1);
         assert_eq!(restored.bilateral_relation(gov, USA), world.bilateral_relation(gov, USA));
     }
 
