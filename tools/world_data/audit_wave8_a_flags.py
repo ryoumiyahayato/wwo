@@ -74,7 +74,7 @@ def mapping(map_root,units,flags):
         local=r.get('visual') or ''
         t=liveries['territories'].get(name,liveries['territories'].get(authority,{}))
         v=liveries['records'].get(local,{})
-        eligible=(local in t.get('visual_ids',[]) and active(v,'valid_from','valid_to')
+        eligible=(local in t.get('visual_ids',[]) and v.get('asset_path') and active(v,'valid_from','valid_to')
                   and art['sources'].get(local,{}).get('asset')==v.get('asset_path'))
         final=local if eligible and (not u or u['flag_mode']=='controller_identification_flag') else u['flag_id'] if u else ''
         present=active(p,'from_date','to_date')

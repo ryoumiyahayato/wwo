@@ -42,7 +42,7 @@ struct Liveries {
 }
 #[derive(Deserialize)]
 struct Livery {
-    asset_path: String,
+    asset_path: Option<String>,
     valid_from: String,
     valid_to: String,
 }
@@ -121,10 +121,10 @@ impl PoliticalVisuals {
             let allowed_livery = territory.is_some_and(|t| t.visual_ids.contains(&row.visual))
                 && liveries.records.get(&row.visual).is_some_and(|l| {
                     crate::ui::active(OPENING, &l.valid_from, &l.valid_to)
-                        && self
-                            .sources
-                            .get(&row.visual)
-                            .is_some_and(|s| s.asset == l.asset_path)
+                        && l.asset_path.as_deref().is_some_and(|asset| {
+                            !asset.is_empty()
+                                && self.sources.get(&row.visual).is_some_and(|s| s.asset == asset)
+                        })
                 });
             if allowed_livery
                 && unit.is_none_or(|u| u.flag_mode == "controller_identification_flag")
