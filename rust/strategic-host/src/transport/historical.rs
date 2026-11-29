@@ -1317,7 +1317,7 @@ mod tests {
         let maritime: Vec<Maritime> =
             records(table.maritime_field_order, table.maritime_rows).unwrap();
         let river: Vec<River> = records(table.river_field_order, table.river_rows).unwrap();
-        assert_eq!((domestic.len(), maritime.len(), river.len()), (50, 30, 13));
+        assert_eq!((domestic.len(), maritime.len(), river.len()), (50, 58, 13));
         for row in domestic {
             assert_eq!(
                 net.domestic_statistics(&row.entity_id).unwrap().waterway_km,
@@ -1454,12 +1454,12 @@ mod tests {
         }
         for (id, leaf) in [
             ("water:mexican_republic:veracruz", "mx_veracruz"),
-            ("place:st_louis", "us_state_missouri"),
-            ("landing:united_states_1900:st_louis", "us_state_missouri"),
+            ("place:st_louis", "us_city_missouri_st_louis"),
+            ("landing:united_states_1900:st_louis", "us_city_missouri_st_louis"),
         ] {
             assert_eq!(opening.unit_at(id), Some(leaf), "{id}");
         }
-        assert_eq!(net.population_at("place:port_new_york"), Some(dest));
+        assert_eq!(net.population_at("place:port_new_york"), Some("us_city_new_york_new_york"));
         let formal: Vec<_> = sources
             .polities()
             .values()
