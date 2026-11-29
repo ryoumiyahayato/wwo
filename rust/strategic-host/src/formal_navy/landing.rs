@@ -322,7 +322,10 @@ impl InitialWorld {
             });
             let fleet = &self.navy.fleets[&l.fleet];
             if hostile || fleet.integrity_bp < 2000 {
-                let loss = self.armies.units[&l.army].strength * 60 / 100;
+                let members = self.armies.units[&l.army].strength
+                    + self.armies.units[&l.army].condition.wounded;
+                let surviving_lift = u64::from(fleet.ships.transports / 2) * 1000;
+                let loss = (members * 60 / 100).max(members.saturating_sub(surviving_lift));
                 self.record_naval_transport_losses(&l.army, loss)?;
                 let f = self.navy.fleets.get_mut(&l.fleet).unwrap();
                 let sunk = f.ships.transports.div_ceil(2);

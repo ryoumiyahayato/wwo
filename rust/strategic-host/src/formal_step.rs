@@ -58,6 +58,9 @@ impl InitialWorld {
             self.apply_scheduled_territorial_orders();
             self.settle_historical_events()?;
             if Some(minute) == day_boundary {
+                // A landing can start a battle before the army settlement.
+                // Stop at that exact boundary, including its subminute clock.
+                let already_fighting = self.land_battle_in_progress();
                 self.advance_navy_day()?;
                 self.settle_market_orders()?;
                 self.settle_customs()?;
@@ -66,7 +69,6 @@ impl InitialWorld {
                 self.service_private_credit()?;
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
-                let already_fighting = self.land_battle_in_progress();
                 self.advance_army_day()?;
                 if !already_fighting && self.land_battle_in_progress() {
                     // Return at contact. The next host tick uses the battle clock.

@@ -790,7 +790,15 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(super) fn record_naval_transport_losses(&mut self, id: &str, losses: u64) -> io::Result<()> {
-        self.record_battle_casualties(id, losses)
+        let a = self.armies.units.get_mut(id).ok_or_else(|| invalid("unknown embarked army"))?;
+        let members = a.strength + a.condition.wounded;
+        if losses > members { return Err(invalid("transport losses exceed embarked personnel")); }
+        // Drowning removes real service members, including wounded passengers.
+        // Reclassify only the doomed wounded for the existing cohort-loss ledger.
+        let wounded_losses = (u128::from(losses) * u128::from(a.condition.wounded) / u128::from(members.max(1))) as u64;
+        a.condition.wounded -= wounded_losses;
+        a.strength += wounded_losses;
+        self.record_army_deaths(id, losses)
     }
     pub(super) fn disembark_army(&mut self, id: &str, point: [f64;2], cell: MilitaryCell, district: AdminId) -> io::Result<()> {
         let objective = MilitaryCell::at(point, 1).ok_or_else(||invalid("invalid landing objective"))?;

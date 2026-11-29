@@ -133,20 +133,32 @@ impl InitialWorld {
         self.refresh_naval_access()
     }
     pub fn return_naval_fleet(&mut self, owner: &str, id: &str) -> io::Result<()> {
-        let home = self.navy.fleets.get(id).ok_or_else(|| invalid("unknown fleet"))?.home_port_id.clone();
+        let home = self
+            .navy
+            .fleets
+            .get(id)
+            .ok_or_else(|| invalid("unknown fleet"))?
+            .home_port_id
+            .clone();
         self.dock_naval_fleet(owner, id, &home)
     }
     pub fn dock_naval_fleet(&mut self, owner: &str, id: &str, port: &str) -> io::Result<()> {
-        let f = self.navy.fleets.get(id)
+        let f = self
+            .navy
+            .fleets
+            .get(id)
             .filter(|f| f.government == owner && f.voyage.is_none() && f.embarked_army.is_none())
             .ok_or_else(|| invalid("fleet cannot dock while sailing or carrying an army"))?;
         if !self.diplomatic_actor(owner) || !self.naval_harbour_access(owner, port) {
             return Err(invalid("harbour access denied"));
         }
-        if f.station == NavalStation::Port(port.into()) { return Ok(()); }
+        if f.station == NavalStation::Port(port.into()) {
+            return Ok(());
+        }
         let voyage = self.fleet_voyage(id, NavalStation::Port(port.into()))?;
         let f = self.navy.fleets.get_mut(id).unwrap();
-        f.voyage = Some(voyage); f.blockade_target = None;
+        f.voyage = Some(voyage);
+        f.blockade_target = None;
         self.refresh_naval_access()
     }
     /// Buy all inputs only after stock, quotes and treasury can cover the entire job.
@@ -163,8 +175,7 @@ impl InitialWorld {
             .ports
             .get(port)
             .ok_or_else(|| invalid("unknown naval port"))?;
-        if !self.naval_harbour_access(owner, port)
-        {
+        if !self.naval_harbour_access(owner, port) {
             return Ok(false);
         }
         let unit = self

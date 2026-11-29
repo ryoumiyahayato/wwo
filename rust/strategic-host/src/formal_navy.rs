@@ -309,8 +309,12 @@ impl InitialWorld {
     fn naval_harbour_access(&self, owner: &str, port: &str) -> bool {
         self.port_owner(port).is_some_and(|controller| {
             self.naval_friend(owner, &controller)
-                || catalogue().ok().and_then(|c| c.ports.get(port)).is_some_and(|p|
-                    p.naval_government == owner && !self.naval_war(owner, &controller))
+                || catalogue()
+                    .ok()
+                    .and_then(|c| c.ports.get(port))
+                    .is_some_and(|p| {
+                        p.naval_government == owner && !self.naval_war(owner, &controller)
+                    })
         })
     }
     pub fn sea_control(&self, owner: &str, zone: &str) -> SeaControl {
