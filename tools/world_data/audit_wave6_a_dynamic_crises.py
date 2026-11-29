@@ -74,11 +74,16 @@ def render(source, output):
         ax.set_ylabel(unit)
         if field in ["reserve_cover_bp", "real_wage_bp"] and np.nanmax(values) > 1000:
             ax.set_yscale("symlog", linthresh=150)
+            ax.set_ylim(bottom=0)
         ax.legend(frameon=False, fontsize=8, ncol=3, loc="upper right")
         shade(ax, kind)
     ax, event = axes[-1], selected["TechFirstBreakthrough"]
     active = [event["opened_day"] <= r["world_day"] < event["resolved_day"] for r in rows]
-    ax.plot(days, [r["research_elapsed"] / 180 * 100 for r in rows], color=BLUE,
+    # The government may start another topic after this milestone. Keep the
+    # completed discovery at 100%, using its recorded native completion date.
+    completion = [100 if r["world_day"] >= event["opened_day"]
+                  else r["research_elapsed"] / 180 * 100 for r in rows]
+    ax.plot(days, completion, color=BLUE,
             label="Research completion (%)")
     ax.step(days, np.array(active) * 100, color="#d08a2e", where="post",
             label="30-day +5% industry bonus (on = 100)")
