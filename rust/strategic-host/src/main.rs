@@ -27,6 +27,7 @@ mod interface;
 mod overlay;
 mod pop_debug_ui;
 mod politics;
+mod flag_territory;
 mod render;
 mod state;
 mod terrain;

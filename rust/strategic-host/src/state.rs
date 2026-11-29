@@ -9,7 +9,7 @@ const STRUCTURE:[[u8;4];5]=[[145,164,119,255],[178,126,89,255],[100,143,166,255]
 const MAP_SNAPSHOT_BYTES: usize = 2 * 1024 * 1024;
 const ADMIN_STATE_ROW_BYTES: usize = 1024;
 pub const LEGACY_PALETTE_BYTES: usize = 256 * 2 * 4;
-pub const ADMIN_PALETTE_ROW_BYTES: usize = 8 * 4;
+pub const ADMIN_PALETTE_ROW_BYTES: usize = 4 * 4;
 const ADMIN_MARKET_STATUS: [([u8; 4], &str, &str); 7] = [
     ([147, 147, 131, 255], "未选商品／状态未知", "No selection / unknown"),
     ([119, 116, 109, 255], "市场归属未知", "Market association unknown"),
@@ -156,7 +156,7 @@ impl State {
 
     pub fn administration(&self, id: AdminId) -> Option<&AdminState> { self.admin_state.get(id) }
 
-    pub fn palette(&self,world:&World,date:&str,visuals:&PoliticalVisuals,employment:&EmploymentReference)->Vec<u8> {
+    pub fn palette(&self,world:&World,date:&str,visuals:&PoliticalVisuals,employment:&EmploymentReference, frames:&mut crate::flag_territory::TerritoryFrames)->Vec<u8> {
         let mut rgba=vec![0; LEGACY_PALETTE_BYTES + world.fixed_admin_slots() * ADMIN_PALETTE_ROW_BYTES];
         for (i,p) in world.polities.iter().enumerate() {
             if !p.active(date){continue;}
@@ -174,44 +174,60 @@ impl State {
             }
         }
         if world.fixed_admin_slots() > 0 {
-            self.write_administrative_palette(world, date, &mut rgba[LEGACY_PALETTE_BYTES..]);
+            self.write_administrative_palette(world, date, &mut rgba[LEGACY_PALETTE_BYTES..], frames);
         }
         rgba
     }
 
-    fn write_administrative_palette(&self, world: &World, date: &str, output: &mut [u8]) {
+    fn write_administrative_palette(&self, world: &World, date: &str, output: &mut [u8], frames:&mut crate::flag_territory::TerritoryFrames) {
         let polity_slots: BTreeMap<_, _> = world.polities.iter().enumerate()
             .filter(|(_, polity)| polity.active(date))
             .map(|(index, polity)| (polity.map_id(), (index + 1) as u32))
             .collect();
-        let mut organization_keys = BTreeMap::new();
+        let by_name: BTreeMap<_,_> = world.polities.iter().enumerate().filter(|(_,p)| p.active(date))
+            .map(|(i,p)| (p.id.as_str(), (i+1) as u32)).collect();
+        let mut historical_controller = BTreeMap::new();
+        for polity in world.polities.iter().filter(|p| p.active(date)) {
+            if let Some(&slot) = by_name.get(polity.controller_id.as_str()) {
+                historical_controller.insert(polity.id.as_str(), slot);
+            }
+        }
+        let opening_governments: BTreeMap<_,_> = self.government_display.iter().filter_map(|(org,polity)| {
+            Some((*polity_slots.get(polity)?, frames.organization_key(org)))
+        }).collect();
+        let mut owners = vec![0;world.fixed_admin_slots()];
         for area in &world.admin {
             let Some(id) = area.admin_id else { continue; };
             let state = self.administration(id);
             let legal = state.and_then(|row| row.legal_polity_id.as_ref())
                 .and_then(|polity| polity_slots.get(polity)).copied().unwrap_or(0);
-            let (controller, government) = state.and_then(|row| row.controlling_government_org_id.as_deref())
-                .map_or((0, 0), |org| {
-                    let next_key = organization_keys.len() as u32 + 1;
-                    let key = *organization_keys.entry(org).or_insert(next_key);
-                    let slot = self.government_display.get(org).and_then(|id| polity_slots.get(id)).copied().unwrap_or(0);
-                    (slot, key)
-                });
+            let (controller, government) = if let Some(org) = state.and_then(|row| row.controlling_government_org_id.as_deref()) {
+                let slot = self.government_display.get(org).and_then(|id| polity_slots.get(id)).copied().unwrap_or(0);
+                (slot, frames.organization_key(org))
+            } else if state.is_some_and(|row| row.contested || row.occupation == Occupation::Occupied) {
+                (0,0)
+            } else {
+                // Dependencies can have a documented opening controller and no administrative government row.
+                let slot = area.registered_polity_id().and_then(|id| historical_controller.get(id)).copied()
+                    .or_else(|| (self.session.is_none() && legal != 0).then_some(legal)).unwrap_or(0);
+                let group = opening_governments.get(&slot).copied().unwrap_or_else(|| if slot == 0 { 0 } else { (1<<31) | slot });
+                (slot, group)
+            };
             let occupation = match state {
                 Some(row) if row.contested || row.occupation == Occupation::Occupied => 2,
                 Some(row) if row.occupation == Occupation::Unoccupied => 1,
                 _ => 0,
             };
             let commodity = state.map_or(ADMIN_MARKET_STATUS[0].0, |row| administrative_market_color(&self.admin_state, row));
-            let [west, south, east, north] = area.bounds.map(|value| value as f32);
+            owners[id.index()] = government;
             let row = [
                 legal | (occupation << 16), controller, government,
                 u32::from_le_bytes(commodity),
-                west.to_bits(), south.to_bits(), east.to_bits(), north.to_bits(),
             ];
             let start = id.index() * ADMIN_PALETTE_ROW_BYTES;
             output[start..start + ADMIN_PALETTE_ROW_BYTES].copy_from_slice(bytemuck::bytes_of(&row));
         }
+        frames.update(owners);
     }
 
     pub fn legend(&self,english:bool,fixed_administrative:bool)->(String,Vec<(String,[u8;4])>) {

@@ -388,6 +388,8 @@ pub struct Renderer {
     roads: wgpu::RenderPipeline,
     view:wgpu::Buffer,
     globals:wgpu::BindGroup,
+    globe_textures: [wgpu::TextureView;8],
+    world_sampler: wgpu::Sampler,
     pages:wgpu::BindGroupLayout,
     palette:wgpu::Buffer,
     flag_poses:wgpu::Texture,
@@ -1349,6 +1351,14 @@ fn write_texture_region(queue: &wgpu::Queue, tex: &wgpu::Texture, [w, h, layers]
         bytes,wgpu::TexelCopyBufferLayout {offset:0,bytes_per_row:Some(w*channels),rows_per_image:Some(h)},extent([w,h,layers]));
 }
 
+fn globe_group(device:&wgpu::Device, layout:&wgpu::BindGroupLayout, view:&wgpu::Buffer,
+    linear:&wgpu::Sampler, wrap:&wgpu::Sampler, palette:&wgpu::Buffer, textures:&[wgpu::TextureView;8]) -> wgpu::BindGroup {
+    let [scenario, flags, poses, chart, ocean, terrain, detail, index] = textures;
+    bind(device, layout, &[buf_resource(0,view),sampler_resource(1,linear),sampler_resource(2,wrap),
+        buf_resource(3,palette),tex_resource(4,scenario),tex_resource(5,flags),tex_resource(6,poses),
+        tex_resource(7,chart),tex_resource(8,ocean),tex_resource(10,terrain),tex_resource(11,detail),tex_resource(12,index)])
+}
+
 fn changed_ranges<const UNIT: usize>(previous: &[u8], bytes: &[u8],
                                      mut changed: impl FnMut(Range<usize>)) -> bool {
     debug_assert_eq!(bytes.len() % UNIT, 0);
@@ -1650,11 +1660,8 @@ impl Renderer {
         let close_extent=close.as_ref().map(|sample|sample.extent.map(f64::from));
         let (close_surface,close_bounds)=CloseSample::upload(close,&device,&queue);
         let close_group=bind(&device,&close_layout,&[tex_resource(0,&close_surface),buf_resource(1,&close_bounds)]);
-        let global_resources=[buf_resource(0,&view),sampler_resource(1,&linear),sampler_resource(2,&wrap),
-            buf_resource(3,&palette),tex_resource(4,&scenario),tex_resource(5,&flags),tex_resource(6,&flag_pose_view),
-            tex_resource(7,&galactic_chart),tex_resource(8,&ocean_material),
-            tex_resource(10,&terrain_world),tex_resource(11,&terrain_detail),tex_resource(12,&terrain_index)];
-        let globals=bind(&device,&glob,&global_resources);
+        let globe_textures=[scenario,flags.clone(),flag_pose_view,galactic_chart,ocean_material,terrain_world,terrain_detail,terrain_index];
+        let globals=globe_group(&device,&glob,&view,&linear,&wrap,&palette,&globe_textures);
         let flag_art=bind(&device,&font_layout,&[tex_resource(0,&flags),sampler_resource(1,&linear)]);
         let [w,h]=atlas.size;
         let font=create_texture(&device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
@@ -1721,7 +1728,7 @@ impl Renderer {
         let models=ModelLayer::new(&device,format,&surface,events);
         Ok(Self{target,device,queue,gpu:format!("{} {:?}",info.name,info.backend),
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
-                frame_acquire_ms:0.,view,globals,pages,palette,flag_poses,fallback,
+                frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,palette,flag_poses,fallback,
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
                 globe,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
                 solid,text,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
@@ -2079,7 +2086,20 @@ impl Renderer {
             surface.configure(&self.device,config);
         }
     }
+    pub fn political_colors(&self, size:usize) -> Vec<u8> {
+        self.pending_palette.as_ref().unwrap_or(&self.uploaded_palette)[..size].to_vec()
+    }
+
     pub fn set_politics(&mut self, palette: Vec<u8>, flags: &[FlagUniform; 256]) {
+        if palette.len() as u64 > self.palette.size() {
+            self.palette = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("Map palette"), size: (palette.len() as u64).next_power_of_two(),
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false,
+            });
+            self.globals = globe_group(&self.device,&self.map_layout,&self.view,&self.menu_sampler,
+                &self.world_sampler,&self.palette,&self.globe_textures);
+            self.uploaded_palette.clear();
+        }
         self.pending_palette = Some(palette);
         let flag_bytes = bytemuck::cast_slice(flags);
         let updated = changed_ranges::<FLAG_POSE_ROW_BYTES>(&self.uploaded_flag_poses, flag_bytes, |range| {
@@ -2125,19 +2145,25 @@ impl Renderer {
         }
         self.uploaded_palette = bytes;
     }
-    pub fn upload(&self,tile:&Tile,pixels:Pixels)->io::Result<Page> {
+    pub fn upload(&self,tile:&Tile,pixels:Pixels,pieces:Option<crate::flag_territory::PieceTexture>)->io::Result<Page> {
         let domain = pixels.ids.admin_domain;
         let uniform=self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor{label:None,
             contents:bytemuck::bytes_of(&TileState::new(tile,1.,[0.;4],[0.;4],domain)),usage:wgpu::BufferUsages::UNIFORM|wgpu::BufferUsages::COPY_DST});
         let [w,h]=tile.size;
-        let owner_format = if matches!(domain, AdministrativeIdDomain::HistoricalAndFixed | AdministrativeIdDomain::Refined) {
-            wgpu::TextureFormat::Rgba16Uint
-        } else { OWNER_FORMAT };
+        let rgba = matches!(domain, AdministrativeIdDomain::HistoricalAndFixed | AdministrativeIdDomain::Refined);
+        let wide = pieces.as_ref().is_some_and(|p| p.wide);
+        let owner_format = match (rgba, wide) {
+            (true, true) => wgpu::TextureFormat::Rgba32Uint,
+            (true, false) => wgpu::TextureFormat::Rgba16Uint,
+            (false, true) => wgpu::TextureFormat::Rg32Uint,
+            (false, false) => OWNER_FORMAT,
+        };
+        let owner_bytes = pieces.as_ref().map_or(pixels.ids.bytes.as_slice(), |p| p.bytes.as_slice());
         let textures=[
             (wgpu::TextureFormat::Rgba8Unorm,pixels.terrain.as_slice()),
             (wgpu::TextureFormat::Rgba8Unorm,pixels.cover.as_slice()),
             (wgpu::TextureFormat::Rg8Unorm,pixels.city.as_slice()),
-            (owner_format,pixels.ids.bytes.as_slice()),
+            (owner_format,owner_bytes),
         ].into_iter().enumerate().map(|(index,(format,data))|{
             if data.is_empty(){return None;}
             let [w,h] = if index == 3 { tile.political_size() } else { [w,h] };
@@ -2160,7 +2186,7 @@ impl Renderer {
         let layer=|index:usize| textures[index].as_ref().unwrap_or_else(||&self.fallback[index-1]);
         let group=bind(&self.device,&self.pages,&[buf_resource(0,&uniform),tex_resource(1,layer(0)),
             tex_resource(2,layer(1)),tex_resource(3,layer(2)),tex_resource(4,layer(3))]);
-        let bytes=pixels.terrain.len()+pixels.cover.len()+pixels.city.len()+pixels.ids.bytes.len();
+        let bytes=pixels.terrain.len()+pixels.cover.len()+pixels.city.len()+owner_bytes.len();
         let water=pixels.terrain.chunks_exact(4).map(|p|p[2]).collect();
         Ok(Page {group,uniform,ids:pixels.ids,water,bytes})
     }

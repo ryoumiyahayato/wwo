@@ -78,6 +78,8 @@ struct Host {
     config:Config,window:Option<Arc<Window>>,renderer:Option<Renderer>,
     map_root:PathBuf,map_signature:Option<&'static [u8;8]>,fatal_error:Option<String>,
     resource_warnings: Vec<String>,
+    flag_frames:crate::flag_territory::TerritoryFrames,
+    base_pixels:Option<(crate::world::Pixels,Option<crate::flag_territory::PieceTexture>)>,
     world:World,visuals:PoliticalVisuals,index:Index,base:Option<Page>,reader:Reader,cached:HashMap<usize,Resident>,
     failed:HashSet<usize>,candidate:Vec<usize>,visible:Vec<usize>,
     tile_view:Option<(Camera,[u32;2],bool)>,
@@ -199,12 +201,18 @@ impl Host {
         let employment=state::EmploymentReference::open(&config.root)?;
         let index=Index::new(&world.tiles);
         let legacy_cover=natural.is_none()||config.scenario.is_some();
-        let reader=Reader::new(map_root.clone(),map_signature,legacy_cover,events.create_proxy());
+        let pixels = crate::world::Pixels::read_version(&map_root, &world.tiles[0], map_signature, legacy_cover)?;
+        let mut pieces = crate::flag_territory::MapPieces::default();
+        let (texture, changes) = pieces.read(0, &world.tiles[0], &pixels.ids);
+        let mut flag_frames = crate::flag_territory::TerritoryFrames::default();
+        flag_frames.use_overview(&pieces);
+        flag_frames.extend(changes);
+        let reader=Reader::new(map_root.clone(),pieces,map_signature,legacy_cover,events.create_proxy());
         let mut trial = Trial::default();
         trial.last=config.observe.as_ref().filter(|_|!config.terrain_review).and_then(|path|timeline::read::<Observation>(path,128*1024).ok())
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
-        Ok(Self {natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+        Ok(Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,theme:false,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
@@ -735,6 +743,7 @@ impl Host {
         let active=World::active_politics(&date);
         let fixed_administrative = self.fixed_administrative_view();
         view.administration[0] = u32::from(fixed_administrative);
+        view.administration[3] = ((state::LEGACY_PALETTE_BYTES + self.world.fixed_admin_slots()*state::ADMIN_PALETTE_ROW_BYTES)/16) as u32;
         view.settings=[self.state.date.season_day(),self.mode.index() as f32,u8::from(active) as f32,u8::from(self.theme) as f32];
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
         let land_detail=self.mode==Mode::Geographic && !self.in_lobby();
@@ -994,8 +1003,16 @@ impl Host {
         let landscape_enabled=!loading&&(!self.config.managed||self.state.session.is_some());
         renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
         let palette_version=(self.state.date,self.state.administration_revision);
-        if self.last_palette!=Some(palette_version) {
-            renderer.set_politics(self.state.palette(&self.world,&date,&self.visuals,&self.employment),&self.visuals.uniforms(&date));self.last_palette=Some(palette_version);
+        let palette = (self.last_palette != Some(palette_version)).then(|| {
+            self.last_palette = Some(palette_version);
+            self.state.palette(&self.world,&date,&self.visuals,&self.employment,&mut self.flag_frames)
+        });
+        let changed_frames = self.flag_frames.refresh();
+        if palette.is_some() || changed_frames {
+            let prefix = view.administration[3] as usize * 16;
+            let mut bytes = palette.unwrap_or_else(|| renderer.political_colors(prefix));
+            bytes.extend_from_slice(bytemuck::cast_slice(&self.flag_frames.rows));
+            renderer.set_politics(bytes,&self.visuals.uniforms(&date));
         }
         let player_capture=self.screenshot.is_some();
         let capture=self.screenshot.as_ref().or_else(||self.trial.captures.front().map(|request|&request.png))
