@@ -16,7 +16,28 @@ permissions:
   contents: read
 
 jobs:
+  city-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # GitHub gates draft release downloads on repository push access. Only this
+    # fixed GET runs with that permission. It checks out no repository code.
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch and verify the released R14 city archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/807398517" > cities-r14.zip
+          echo "1017067162da76b7e982f24eabde1b0ec6325b61c3769e8c67795ef7f12272c2  cities-r14.zip" | sha256sum -c -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: city-r14-source
+          path: cities-r14.zip
+          retention-days: 1
+
   simulate:
+    needs: city-release
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
@@ -41,14 +62,15 @@ jobs:
         with:
           path: rust/data/maps/regional-2026-11-14
           key: wwo-map-test-750599396-v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: city-r14-source
+          path: ${{ runner.temp }}
       - name: Assemble the official administrative opening
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           python -m pip install numpy scipy shapely pyproj rasterio ispc_texcomp pyshp Pillow
           python tools/restore_map_test_resources.py --data rust/data
           python tools/world_data/prepare_wave7_b_opening.py rust/data/maps/regional-2026-11-14/world.json
-          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/807398517" > "$RUNNER_TEMP/cities-r14.zip"
           python audit-tools/tools/world_data/prepare_wave7_b_cities.py --archive "$RUNNER_TEMP/cities-r14.zip" --data data
           tar -czf "${RUNNER_TEMP}/wave7_b_city_inputs.tar.gz" -C data city-models
       - uses: actions/upload-artifact@v4
