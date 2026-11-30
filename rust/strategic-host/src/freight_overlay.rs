@@ -800,7 +800,8 @@ mod tests {
     fn real_naval_access_marks_the_booked_cape_detour_without_mutating_world() {
         use wwo_map_lab::{formal_bootstrap::{WorldBootstrap,organization_diplomacy::{DiplomaticOrder,DiplomaticAction}},transport::ModeSet};
         const FR:&str="organization:gov_country_fra";const UK:&str="organization:gov_british_isles_1900";
-        let bootstrap=WorldBootstrap::load().unwrap();
+        let data=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let bootstrap=WorldBootstrap::load_from(&data).unwrap();
         let mut world=bootstrap.create("british_isles_1900").unwrap();
         let price=world.quote_stock("coal",1).unwrap().unit_centimes;
         let lot=world.buy_freight("coal",1,price).unwrap();

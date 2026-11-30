@@ -457,7 +457,7 @@ cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
 
 自然资源数量保留来源语义：矿点储量未知时为 `None`；政区生产上限不是地下储量。高产耕地筛选已有校准小麦产能基点大于 10000 的配置，或已登记谷物容量密度不少于 1000 毫单位/日/平方公里的记录，土地颜色仍使用原有历史覆盖率。渔港表示与同市场近岸资源相邻（300 公里内）的正式港口，产量/可用量保持未知，不把港口存在解释为已核实渔获。
 
-几何同样保留来源精度：已有历史铁路走廊使用走廊折线；已有海运几何使用原航线。仅登记端点的服务关系继续标为 `ServiceRelation` / `RegisteredEndpoints`，不宣称是测绘轨道或经过水陆避让验证的航迹。`ResourceHit` / `FreightHit` 提供轻量只读命中数据，供第 10 波 HUD 挂接；本次不调整主 HUD 框架。
+几何同样保留来源精度：已有历史铁路走廊使用走廊折线；已有海运几何使用原航线。仅登记端点的服务关系继续标为 `ServiceRelation` / `RegisteredEndpoints`，不宣称是测绘轨道或经过水陆避让验证的航迹。`ResourceHit` 与货运 `Marker` 内的 `CargoInfo` 提供轻量只读命中数据，供第 10 波 HUD 挂接；本次不调整主 HUD 框架。
 
 ### 资源与货运验收复现
 

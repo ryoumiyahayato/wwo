@@ -185,7 +185,10 @@ fn movement_counts(world: &InitialWorld) -> Value {
 
 #[test]
 fn wave9_overlay_headless_export() -> Result<(), Box<dyn std::error::Error>> {
-    let bootstrap = WorldBootstrap::load()?;
+    // Binary tests link the library without cfg(test), so its default location
+    // is beside the executable. Use the repository's real opening assets.
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let bootstrap = WorldBootstrap::load_from(&data)?;
     let mut world = bootstrap.create("empire_of_japan")?;
     let output = std::env::var_os("WWO_WAVE9_EXPORT_DIR").map(PathBuf::from);
     // The normal unit test checks the identical builders without running a
