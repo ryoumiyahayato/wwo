@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit player-facing world names. Counts are field occurrences, not distinct IDs."""
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter
 import json
 from pathlib import Path
 import re
@@ -108,6 +108,9 @@ def audit(root):
     if not paths:
         raise ValueError("missing data/world_map")
     files = [*paths, root / "data/alpha/commodity_market_1900.json", root / "data/character/prologue/place-names-zh.json"]
+    roster = world / "historical/city_landscape_1900/candidates.jsonl"
+    selected_cities = {city["city_id"] for line in roster.read_text(encoding="utf-8").splitlines()
+                       if (city := json.loads(line))["decision"] in ("D","P")}
     for file in files:
         path = file.relative_to(root)
         data = json.loads(file.read_text(encoding="utf-8-sig"))
@@ -115,8 +118,8 @@ def audit(root):
         if path.name.endswith(".schema.json"):
             continue
         if path.name == "place-names-zh.json":
-            for key, value in data.items():
-                add(0, path, key, value)
+            for key in sorted(set(data) | selected_cities):
+                add(0, path, key, data.get(key))
         else:
             walk(data, path, (), "", category(path.stem))
     for filename, collection in REQUIRED:
@@ -138,6 +141,14 @@ def audit(root):
                 token = match.group(1) or "good"
                 group = 4 if token in {"good", "v.good", "row.id"} else 3 if token in {"organization", "to", "from", "into"} else 0
                 add(group, path, str(src.count("\n", 0, match.start()) + 1), match[0], "raw_id")
+        if any(part in path.as_posix() for part in ("_ui", "/ui.rs", "/native_start", "/host/", "/formal_events")):
+            for match in re.finditer(r'format!\s*\(\s*"([^"\n]*\{(commodity_id|organization_id|person_id|district_id|polity_id|city_id|gov_id|quote_ref|route_id|fleet_id|market_id)\}[^"\n]*)"', src):
+                # Machine-key construction and technical errors are not display strings.
+                if not (HAN.search(match[1]) or " · " in match[1] or "{label}" in match[1]):
+                    continue
+                name = match[2]
+                group = 4 if name in ("commodity_id","quote_ref","market_id") else 2 if name=="person_id" else 3 if name in ("gov_id","organization_id") else 1 if name=="route_id" else 0
+                add(group, path, str(src.count("\n", 0, match.start())+1), match[1], "raw_id")
     if not scanned["rust"] or any(not c for c in counts):
         raise ValueError("missing Rust or entity coverage")
     summary = {}
@@ -157,7 +168,9 @@ def main():
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("scanned", "summary")}, ensure_ascii=False, indent=2))
-    for issue in report["issues"][:12]:
+    files = Counter(i["file"] for i in report["issues"])
+    print("Largest remaining inventories:", files.most_common(12))
+    for issue in [i for i in report["issues"] if i["issue"] != "untranslated"][:75] + report["issues"][:4]:
         print(f'{issue["file"]} {issue["field"]} {issue["issue"]}: {issue["value"]}')
     return int(args.strict and bool(report["issues"]))
 

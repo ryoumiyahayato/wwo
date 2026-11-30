@@ -228,7 +228,7 @@ impl Skin {
         })
     }
     pub fn division_name<'a>(&'a self,admin:&'a Admin)->&'a str {
-        self.geographic_name(&admin.id).or_else(|| (!self.english).then(|| wwo_map_lab::display_names::place(&admin.id)).flatten())
+        (!self.english).then(|| wwo_map_lab::display_names::place(&admin.id)).flatten().or_else(|| self.geographic_name(&admin.id))
             .unwrap_or_else(|| if self.english { &admin.name } else { wwo_map_lab::display_names::translated(&admin.name, "未登记政区") })
     }
     pub(crate) fn opening_name<'a>(&'a self, world: &'a World, id: &str, fallback: &'a str) -> &'a str {

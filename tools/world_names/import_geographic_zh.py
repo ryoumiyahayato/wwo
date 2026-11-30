@@ -12,6 +12,8 @@ from io import TextIOWrapper
 import json
 from math import cos, hypot, radians
 from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 import re
 import unicodedata
 from zipfile import ZipFile
@@ -68,6 +70,68 @@ def rewrite_records(path, rows, updates, field):
         offset = end
     path.write_text("".join(chunks) + text[offset:], encoding="utf-8")
 
+def french_communes(table):
+    """Join the French municipal code AND same French spelling across time."""
+    lookup = defaultdict(set)
+    with table.open(encoding="utf-8") as stream:
+        for code, fr, zh in list_rows(stream, ("code", "fr", "label")):
+            if clean(zh):
+                lookup[(code, normalized(fr))].add(clean(zh))
+    for path in sorted((WORLD/"historical/france_communes_1900").glob("*.json")):
+        rows = read(path).get("units", [])
+        updates = {}
+        for row in rows:
+            matches = lookup.get((str(row.get("source_insee_id", "")), normalized(row["historical_name"])), set())
+            if len(matches) == 1 and not clean(row.get("name_zh", "")):
+                updates[row["id"]] = next(iter(matches))
+        rewrite_records(path, rows, updates, "name_zh")
+
+def list_rows(stream, columns):
+    for record in csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE):
+        values = []
+        for key in columns:
+            text = record["?"+key]
+            # SPARQL TSV RDF terms use JSON-compatible quoted strings and language tags.
+            if text.startswith('"'):
+                text = json.JSONDecoder().raw_decode(text)[0]
+            values.append(text)
+        yield values
+
+def historical_russian():
+    """Look up full period administrative names, matching type as well as the name."""
+    path = WORLD/"historical/russian_empire_1897_identity.json"
+    rows = read(path)["units"]
+    candidates = defaultdict(list)
+    for r in rows:
+        if clean(r.get("name_zh","")):
+            continue
+        native = r.get("source_original_name_ru") or r.get("historical_name")
+        if native and r["unit_type"] in {"district_reference","okrug"}:
+            terms = ["уезд"] if r["unit_type"] == "district_reference" else ["округ"]
+            for term in terms:
+                candidates[native+" "+term].append(r["id"])
+    matched = defaultdict(set)
+    keys = sorted(candidates)
+    for i in range(0,len(keys),100):
+        terms = " ".join(json.dumps(v, ensure_ascii=False)+"@ru" for v in keys[i:i+100])
+        query = """PREFIX rdfs:<http://www.w3.org/2000/01/rdf-schema#>
+        SELECT ?ru ?label WHERE { VALUES ?ru { """+terms+""" }
+        ?d rdfs:label ?ru, ?label . FILTER(LANG(?label)="zh") }"""
+        req = Request("https://qlever.dev/api/wikidata", data=urlencode({"query":query}).encode(),
+                      headers={"Accept":"text/tab-separated-values","User-Agent":"WWO place-name audit/1"})
+        try:
+            with urlopen(req, timeout=40) as response:
+                for ru, zh in list_rows(TextIOWrapper(response, encoding="utf-8"), ("ru","label")):
+                    if clean(zh):
+                        matched[ru].add(clean(zh))
+        except (OSError, ValueError, KeyError) as error:
+            print("Historical district source unavailable:", error)
+            break
+    updates = {ids[0]: next(iter(matched[ru])) for ru,ids in candidates.items()
+               if len(ids)==1 and len(matched[ru])==1}
+    rewrite_records(path, rows, updates, "name_zh")
+    print("Russian historical districts:",len(updates))
+
 def apply(args):
     names, rank = {}, {}
     with ZipFile(args.alternates) as archive, archive.open("alternateNamesV2.txt") as stream:
@@ -116,6 +180,10 @@ def apply(args):
     rows = read(path)["regions"]
     rewrite_records(path, rows, {r["id"]:admin[r["id"]] for r in rows
                     if not clean(r.get("name_zh","")) and r["id"] in admin}, "name_zh")
+    if args.communes:
+        french_communes(args.communes)
+    if args.russian:
+        historical_russian()
     # Historical administrative seats require the source-era spelling AND a
     # matching location. Do not translate a renamed town by position alone.
     for prefix,country in (("france_lower_1900","FR"),("german_administration_1900","DE")):
@@ -141,4 +209,6 @@ if __name__ == "__main__":
     parser.add_argument("cities", type=Path)
     parser.add_argument("natural", type=Path)
     parser.add_argument("--wikidata", type=Path)
+    parser.add_argument("--communes", type=Path)
+    parser.add_argument("--russian", action="store_true")
     apply(parser.parse_args())

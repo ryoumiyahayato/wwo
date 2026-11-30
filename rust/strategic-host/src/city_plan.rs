@@ -64,8 +64,8 @@ pub(crate) enum BuildingFace {
 impl BuildingFace {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Frontage(side) => ["0", "1", "2", "3"][usize::from(side)],
-            Self::Service => "service",
+            Self::Frontage(side) => ["第一临街面", "第二临街面", "第三临街面", "第四临街面"][usize::from(side)],
+            Self::Service => "后勤侧",
         }
     }
 }

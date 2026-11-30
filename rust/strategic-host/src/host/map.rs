@@ -554,17 +554,26 @@ impl Host {
             Some(CitySelection::Building { city_id, id, role }) => {
                 let [i, j] = id.parcel;
                 let label = self.skin.choose("城市建筑", "City building");
-                format!("{label} · {city_id} / {i},{j} / {} / {} · {role}", id.face.label(), id.lot)
+                let city = wwo_map_lab::display_names::place(city_id).unwrap_or("城区");
+                let role = match role {
+                    "low_home" => "低层住宅", "street_row" => "沿街排屋", "courtyard_home" => "庭院住宅",
+                    "shop" => "商铺", "civic" => "公共建筑", "warehouse" => "仓库", "workshop" => "工坊",
+                    "transport_auxiliary" => "交通附属设施", _ => "建筑",
+                };
+                format!("{label} · {city} / {i},{j} / {} / {} · {role}", id.face.label(), id.lot)
             }
             Some(CitySelection::Street { city_id, id, adjacent }) => {
                 let label = self.skin.choose("城市街段", "City street");
                 let connected = self.skin.choose("相邻街段", "adjacent streets");
-                format!("{label} · {city_id} / {id} · {connected} {adjacent}")
+                let city = wwo_map_lab::display_names::place(city_id).unwrap_or("城区");
+                let street = wwo_map_lab::display_names::place(id).unwrap_or("街段");
+                format!("{label} · {city} / {street} · {connected} {adjacent}")
             }
             Some(CitySelection::CivilianApproach(approach)) => {
                 use crate::city_plan::CityTransportMode;
                 let missing = self.skin.choose("缺资料", "unrecorded");
-                let anchor = approach.anchor_id.as_deref().unwrap_or(missing);
+                let name = |id: &str| wwo_map_lab::display_names::place(id).or_else(|| self.skin.geographic_name(id));
+                let anchor = approach.anchor_id.as_deref().and_then(name).unwrap_or(missing);
                 if let Some(mode) = approach.mode {
                     let label = match mode {
                         CityTransportMode::Rail => self.skin.choose("模拟车站接路", "Simulated station approach"),
@@ -573,7 +582,7 @@ impl Host {
                         CityTransportMode::Other => self.skin.choose("模拟民用接路", "Simulated civilian approach"),
                     };
                     let mut details = vec![label, anchor];
-                    details.extend(approach.network_segment_id.as_deref());
+                    details.extend(approach.network_segment_id.as_deref().and_then(name));
                     if approach.prototype_only {
                         details.push(self.skin.choose("原型线路", "Prototype route"));
                     }
@@ -585,8 +594,8 @@ impl Host {
                     details.join(" · ")
                 } else {
                     let label = self.skin.choose("历史民用连接", "Historic civilian approach");
-                    let segment = approach.network_segment_id.as_deref().unwrap_or(missing);
-                    let peer = approach.network_peer_port.as_deref().unwrap_or(missing);
+                    let segment = approach.network_segment_id.as_deref().and_then(name).unwrap_or(missing);
+                    let peer = approach.network_peer_port.as_deref().and_then(name).unwrap_or(missing);
                     format!("{label} · {anchor} / {segment} / {peer}")
                 }
             }

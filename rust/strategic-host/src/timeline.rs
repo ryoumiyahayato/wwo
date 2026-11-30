@@ -71,7 +71,7 @@ impl Use {
         match self { Self::Forest => Self::Urban, Self::Urban => Self::Construction, Self::Construction => Self::Forest }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Forest => "Forest", Self::Construction => "Construction", Self::Urban => "Simulated district" }
+        match self { Self::Forest => "林地", Self::Construction => "在建用地", Self::Urban => "城市街区" }
     }
     pub fn code(self) -> f32 {
         match self { Self::Forest => 0., Self::Construction => 1., Self::Urban => 2. }

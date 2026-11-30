@@ -2,7 +2,7 @@
 use std::{collections::HashMap, sync::LazyLock};
 
 static PLACES: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../data/character/prologue/place-names-zh.json"))
+    serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/place-names-zh.json")))
         .expect("invalid opening place translations")
 });
 

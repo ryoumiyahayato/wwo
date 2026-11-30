@@ -30,6 +30,9 @@ jobs:
           if curl -fsSL --max-time 160 --retry 1 -G -H 'Accept: text/tab-separated-values' --data-urlencode "query=$query" https://qlever.dev/api/wikidata -o "$inputs/wikidata.tsv" && head -n1 "$inputs/wikidata.tsv" | grep -q '?geo'; then
             options+=(--wikidata "$inputs/wikidata.tsv")
           fi
+          query='PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> SELECT ?code ?fr ?label WHERE { ?city wdt:P374 ?code . ?city rdfs:label ?fr, ?label . FILTER (LANG(?fr)="fr") FILTER (LANG(?label)="zh") }'
+          curl -fsSL --max-time 160 --retry 2 -G -H 'Accept: text/tab-separated-values' --data-urlencode "query=$query" https://qlever.dev/api/wikidata -o "$inputs/insee.tsv"
+          options+=(--communes "$inputs/insee.tsv" --russian)
           python tools/world_names/import_geographic_zh.py "$inputs/names.zip" "$inputs/cities.zip" "$inputs/natural.json" "${options[@]}"
           baseline="$RUNNER_TEMP/baseline"
           git worktree add --detach "$baseline" c2a1e92437105b085e78fa384854a329b5dca774

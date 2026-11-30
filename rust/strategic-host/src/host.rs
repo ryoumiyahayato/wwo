@@ -805,7 +805,7 @@ impl Host {
             .map_or("World / R68 ETOPO relief",|&id|self.world.tiles[id].source.as_str()).to_owned()};
         if source=="Paris" {source.push_str(" / APUR, IGN, (c) OpenStreetMap contributors / modern");}
         if self.mode!=Mode::Geographic && !active {source.push_str(" / historical boundaries unavailable");}
-        if let Some(model)=&self.state.timeline {source=format!("SIMULATION   {} / {}",model.sites[self.site].label,model.at(self.site).label());}
+        if let Some(model)=&self.state.timeline {source=format!("{}   {} / {}", self.skin.choose("用地模拟", "Land use"), self.skin.geographic_name(&model.sites[self.site].id).unwrap_or(self.skin.choose("模拟地块", &model.sites[self.site].label)), model.at(self.site).label());}
         let (econ_label,econ_legend)=self.state.legend(self.hud.english,fixed_administrative);
         let search=self.search_results();
         let flag_index=if self.in_lobby(){Some(self.lobby_country)}else{self.player_polity()};
