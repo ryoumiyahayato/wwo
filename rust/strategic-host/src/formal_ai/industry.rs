@@ -167,7 +167,7 @@ impl InitialWorld {
         const STOCK_DAYS: i64 = REVIEW_DAYS;
         const PAYMENT_DAYS: u32 = 7;
         let day = self.clock.current_day();
-        if lenders.is_empty() || self.player_directs(borrower)
+        if self.player_directs(borrower)
             || self.private_credit().loans().any(|l| !l.closed && l.order.borrower == borrower) {
             return Ok(());
         }
@@ -201,6 +201,7 @@ impl InitialWorld {
         // Acquire the shortest-covered input first; the other inputs must cover
         // at least one batch, and the quoted stock must be immediately available.
         let mut lots = Vec::new();
+        let mut supplies_confirmed = true;
         for (id, per_batch) in &plant.inputs {
             let stock = plant.remaining_material_milli(id, batches);
             let shelf = (local.goods[id].inventory * 1000.).floor() as i64;
@@ -211,20 +212,28 @@ impl InitialWorld {
                     && s.arrival_hour <= (day + STOCK_DAYS) * 24
                     && s.carriage.as_ref().is_some_and(|c| !c.held)
                     && self.macro_economy.receiving_market(s) == signal.center).map(|s| s.units).sum();
-                if stock + shelf + ((due * 1000.).floor() as i64) < *per_batch { return Ok(()); }
+                if stock + shelf + ((due * 1000.).floor() as i64) < *per_batch { supplies_confirmed = false; }
             }
             let qty = (per_batch * demand_batches - stock).min(shelf);
             if qty > 0 { lots.push((stock / per_batch, id.clone(), qty)); }
         }
         lots.sort();
         for (_, good, qty) in lots {
+            // When co-inputs have no scheduled delivery, a firm can risk its own
+            // cash on one shift. A bank only funds a covered, executable order.
+            let qty = if supplies_confirmed { qty } else { qty.min((plant.inputs[&good] - plant.remaining_material_milli(&good, batches)).max(0)) };
+            if qty <= 0 { continue; }
             let Ok((quote, price)) = self.macro_economy.credit_spot_quote(&plant.polity, &signal.center, &good, qty) else { continue; };
             // An invoice cannot consume cash committed to the other inputs of
             // the very same runs. Keep their accrued purchase cost and wages.
             let own_budget = (needed(&good, plant.inputs[&good]) as f64 / 1000. * quote as f64).ceil() as i64;
             let free_cash = (cash - payroll - (material_budget - own_budget)).max(0);
-            if free_cash >= price { continue; }
             let key = format!("stock_{}_{}", borrower.trim_start_matches("organization:"), day);
+            if free_cash >= price {
+                self.stock_from_earnings(&format!("inputs:{key}"), borrower, &good, qty)?;
+                return Ok(());
+            }
+            if !supplies_confirmed { continue; }
             for lender in lenders {
                 let bank = &self.private_credit().banks[lender];
                 let room = self.private_credit().lending_room(&self.ledger, bank, borrower, equipment_value);
@@ -383,10 +392,9 @@ impl InitialWorld {
             }
         }
         for id in &batch.plants {
-            if let Some(lenders) = self.organization(id).and_then(|o| banks.get(&o.unit)) {
-                if !retrieving.contains(id) {
-                    self.review_working_capital(id, lenders)?;
-                }
+            if !retrieving.contains(id) {
+                let lenders = self.organization(id).and_then(|o| banks.get(&o.unit)).map(Vec::as_slice).unwrap_or_default();
+                self.review_working_capital(id, lenders)?;
             }
         }
         Ok(())
