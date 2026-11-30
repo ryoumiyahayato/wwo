@@ -38,6 +38,12 @@ fn continent(unit: &str) -> io::Result<&'static str> {
     Ok(c)
 }
 
+fn valid_commodity(c: &crate::formal_macro::CommodityState) -> bool {
+    c.price_centimes > 0 && c.inventory >= -0.0001
+        && [c.inventory, c.demanded, c.produced, c.consumed, c.unmet, c.imports, c.exports]
+            .iter().all(|v| v.is_finite())
+}
+
 impl InitialWorld {
     pub fn advance_headless_day(&mut self) -> io::Result<()> {
         let target = (self.clock.current_day() + 1) * MINUTES_PER_DAY;
@@ -57,17 +63,23 @@ impl InitialWorld {
         let (cash, budget) = self.ledger.cash_conservation();
         if cash != budget { return Err(invalid(format!("cash {cash} differs from budget {budget}"))); }
         for (unit, market) in self.macro_economy.markets() {
-            if !market.gold_reserve_units.is_finite() || market.commodities.values().any(|c|
-                c.price_centimes <= 0 || [c.inventory,c.demanded,c.produced,c.consumed,c.unmet,c.imports,c.exports]
-                    .iter().any(|x| !x.is_finite())) {
+            if !market.gold_reserve_units.is_finite() || market.commodities.values().any(|c| !valid_commodity(c)) {
                 return Err(invalid(format!("non-finite market state or nonpositive price at {unit}")));
             }
         }
         for (id, n) in &self.macro_economy.local {
             if [n.producer_cash, n.household_cash, n.nutrition, n.satisfaction, n.worked_hours,
                 n.sales, n.income, n.residents_served].iter().any(|v| !v.is_finite())
-                || n.goods.values().any(|c| c.price_centimes <= 0 || !c.inventory.is_finite() || c.inventory < -0.0001) {
+                || n.goods.values().any(|c| !valid_commodity(c))
+                || n.input_orders.values().chain(n.export_bids.values()).chain(n.relief_food.values())
+                    .any(|v| !v.is_finite()) {
                 return Err(invalid(format!("invalid cash, population, quote or inventory in local market {id}")));
+            }
+        }
+        for loan in self.private_credit().loans() {
+            if i128::from(loan.order.principal) != i128::from(loan.remaining_principal)
+                + i128::from(loan.paid_principal) + i128::from(loan.written_off) {
+                return Err(invalid(format!("loan principal reconciliation failed for {}", loan.order.id)));
             }
         }
         Ok(())
@@ -90,6 +102,7 @@ impl InitialWorld {
 
     pub fn macro_snapshot(&self) -> io::Result<Snapshot> {
         let mut row = Snapshot::new();
+        row.insert("population_journal_events".into(), self.population.journal_revision().to_string());
         row.insert("construction_parcels".into(), self.ai_calendar.sites.slots.values().map(|s| s.len()).sum::<usize>().to_string());
         row.insert("construction_projects".into(), self.construction_records().count().to_string());
         let mut pop = BTreeMap::<_,u64>::new();

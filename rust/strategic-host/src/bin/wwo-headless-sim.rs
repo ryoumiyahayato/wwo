@@ -31,7 +31,7 @@ fn main() -> io::Result<()> {
     let mut world = boot.create_seeded("country_fra", seed)?;
     let mut out = path.map(File::create).transpose()?.map(BufWriter::new);
     let mut last = 0;
-    let mut calls = 0;
+    let mut dispatches = Vec::<u64>::with_capacity(31);
     let mut productive_sites = std::collections::BTreeSet::new();
     let mut plant_days = 0_u64;
     let mut elapsed = Duration::ZERO;
@@ -41,7 +41,7 @@ fn main() -> io::Result<()> {
             let clock = Instant::now();
             world.advance_headless_day().map_err(|e| io::Error::other(format!("settling day {day}: {e}")))?;
             elapsed += clock.elapsed();
-            calls += world.intercontinental_dispatches()?;
+            dispatches.push(world.intercontinental_dispatches()?);
             for site in world.productive_sites() {
                 plant_days += 1;
                 productive_sites.insert(site.to_owned());
@@ -67,7 +67,11 @@ fn main() -> io::Result<()> {
         row.insert("day".into(), day.to_string());
         row.insert("seed".into(), seed.to_string());
         row.insert("interval_days".into(), (day-last).to_string());
-        row.insert("intercontinental_dispatches".into(), calls.to_string());
+        row.insert("intercontinental_dispatches".into(), dispatches.iter().sum::<u64>().to_string());
+        // Delimit counts within the monthly field without breaking the CSV
+        // column structure. Entry 0 is the day after the preceding boundary.
+        row.insert("daily_intercontinental_dispatches".into(),
+            dispatches.iter().map(u64::to_string).collect::<Vec<_>>().join("|"));
         row.insert("step_ms".into(), (elapsed.as_secs_f64()*1000.).to_string());
         if day == 0 {
             eprintln!("opening: {} sovereigns, {} level-2 districts, {} banks",row["sovereigns"],row["districts"],row["banks"]);
@@ -75,7 +79,7 @@ fn main() -> io::Result<()> {
         if let Some(w) = &mut out { write_row(w,&row,day==0)?; }
         eprintln!("{} day={day}/{days} step_ms={:.1} world_population={} entities={}",row["date"],elapsed.as_secs_f64()*1000.,row["population_world"],row["entities"]);
         elapsed = Duration::ZERO;
-        calls = 0;
+        dispatches.clear();
         productive_sites.clear();
         plant_days = 0;
         last = day;

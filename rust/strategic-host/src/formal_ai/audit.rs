@@ -222,10 +222,17 @@ fn wave7_native_year() {
                 w.register_commercial_bank(bank, Default::default()).unwrap();
             }
             let liquid = w.ledger.default_account(owner).unwrap().available;
-            let subscribed = (liquid - 450).max(0);
+            // Keep one installment plus a liquidity cushion at the actual
+            // machine quote. A fixed 450 only covered that exposure at the old
+            // 1,172-centime quote, even for an otherwise profitable operator.
+            let plant = &w.enterprise_opening.industry[owner];
+            let center = w.credit_center(plant).unwrap();
+            let quote = w.macro_economy.local[&center].goods["machinery"].price_centimes;
+            let reserve = (3 * quote + 7) / 8;
+            let subscribed = (liquid - reserve).max(0);
             if subscribed > 0 {
                 w.subscribe_bank_capital("wave7_illiquid_forestry_equity", bank, owner, subscribed).unwrap();
-                events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"equity_subscription","paid":subscribed}));
+                events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"equity_subscription","paid":subscribed,"machinery_quote":quote,"cash_reserve":reserve}));
             }
         }
         let before = w.diplomatic_events().len();
@@ -300,7 +307,9 @@ fn wave7_native_year() {
         assert!(events.iter().any(|e| e["construction_kind"] == "new_factory"
             && e["home"] != e["place"] && e["hit"] == true));
         for financed in [false, true] {
-            assert!(events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed));
+            assert!(events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed),
+                "missing expansion with bank financing={financed}; actual expansions {:?}",
+                events.iter().filter(|e| e["kind"] == "capacity").collect::<Vec<_>>());
         }
         for action in ["relief", "police", "reform", "peace"] {
             assert!(events.iter().any(|e| e["kind"] == action), "missing settled {action}");
@@ -314,7 +323,7 @@ fn wave7_native_year() {
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above three eighths of the prevailing machinery quote in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }

@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ (inputs.variant == 'after' || startsWith(github.ref_name, 'audit/wave7-b-tuned')) && github.sha || '3ef7ac3575f25fa9ee00cb30a62fa6972e7db483' }}
+          ref: ${{ (inputs.variant == 'after' || (github.event_name == 'push' && startsWith(github.ref_name, 'audit/wave7-b-tuned'))) && github.sha || '528372c7cb4b96a8a596f14d758a95fb4a3647bc' }}
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

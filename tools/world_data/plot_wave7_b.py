@@ -1,7 +1,7 @@
 """Render the two acceptance figures from paired native, complete monthly CSVs."""
 import argparse
 import csv
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import matplotlib
@@ -73,15 +73,28 @@ def dashboard(out, dates, rows):
         right.plot(dates, 100 * ratio(debt, cash), ls=":", color=f"C{i}")
     c.set_ylabel("国库现金（百万最小货币单位）")
     right.set_ylabel("虚线为未偿债券本金 / 国库现金（%）")
+    right.set_ylim(bottom=0)
+    if all(not series(rows, "bond_debt_" + k).any() for k in POWERS):
+        right.set_ylim(0, 1)
+        right.set_yticks([0, .5, 1])
     legend(c, columns=4)
     right = d.twinx()
+    if "daily_intercontinental_dispatches" in rows[0]:
+        day_dates, daily = [], []
+        for start, r in zip(dates, rows[1:]):
+            counts = [int(v) for v in r["daily_intercontinental_dispatches"].split("|")]
+            if len(counts) != int(r["interval_days"]) or sum(counts) != int(r["intercontinental_dispatches"]):
+                raise ValueError("daily freight series does not reconcile to its monthly total")
+            daily.extend(counts)
+            day_dates.extend(start + timedelta(days=j + 1) for j in range(len(counts)))
+        d.plot(day_dates, daily, lw=.48, alpha=.32, label="逐日发运", color="C0")
     d.plot(dates, ratio(series(rows, "intercontinental_dispatches"), series(rows, "interval_days")),
-           label="跨洲贸易发运", color="C0")
+           label="当月日均", color="C0", lw=1.2)
     right.plot(dates, series(rows, "firms_live"), label="存活工厂", color="C1")
     right.plot(dates, ratio(series(rows, "interval_plant_days"), series(rows, "interval_days")),
                ls="--", label="日均有产出工厂", color="C2")
     right.plot(dates, series(rows, "bankruptcies"), label="累计破产案件", color="C3")
-    d.set_ylabel("日均跨洲发运（批 / 日，按月）")
+    d.set_ylabel("跨洲发运（批 / 日）")
     right.set_ylabel("企业数 / 案件数")
     legend(d, right, 2)
     right = e.twinx()
@@ -122,7 +135,7 @@ def comparison(out, dates, before, after):
 
     fig = plt.figure(figsize=(15, 9), layout="constrained")
     grid = fig.add_gridspec(2, 5, height_ratios=[1, 1.6])
-    labels = ["十年人口变化（%）", "日均跨洲货批", "有产出工厂（%）", "有贷款余额的月份", "终点活动实体数"]
+    labels = ["十年人口变化（%）", "日均跨洲货批", "月末实际开工率均值（%）", "有贷款余额的月份", "终点活动实体数"]
     colors = ["#727f8f", "#087e83"]
     for i, (label, first, final) in enumerate(zip(labels, score(before), score(after))):
         panel = fig.add_subplot(grid[0, i])
@@ -132,7 +145,7 @@ def comparison(out, dates, before, after):
         panel.set_xticks([0, 1], ["调平前", "调平后"])
         panel.margins(y=.22)
         panel.set_title(label, fontsize=11)
-    perf = fig.add_subplot(grid[1])
+    perf = fig.add_subplot(grid[1, :])
     twin = perf.twinx()
     years_ = np.arange(1900, 1910)
     for rows, color, name in [(before, "#727f8f", "调平前"), (after, "#087e83", "调平后")]:
@@ -163,7 +176,7 @@ def main():
     if dates != after_dates or {r["seed"] for r in before + after} != {before[0]["seed"]}:
         raise ValueError("run dates or seeds differ")
     plt.rcParams.update({"font.family": "sans-serif",
-                         "font.sans-serif": ["Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", "DejaVu Sans"],
+                         "font.sans-serif": ["Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", "Noto Sans CJK JP", "DejaVu Sans"],
                          "axes.unicode_minus": False, "axes.spines.top": False, "axes.grid": True, "grid.alpha": .18,
                          "axes.axisbelow": True, "axes.titleweight": "bold"})
     dashboard(out, dates, after)
