@@ -159,6 +159,21 @@ fn wave7_native_year() {
         w.ledger.transfer(&format!("wave7_service_{city}"), "account:opening_paris_workshop", &recipient,
             fee, 0, "service_fee", &merchant).unwrap();
     }
+    if plans.is_some() {
+        // The cross-city siting scenario has two available plots in Washington
+        // but the merchant's saleable food stocks are warehoused in New York.
+        // Move existing opening stock between its two domestic warehouses. Local
+        // households, importers and factory owners still bid and pay normally.
+        let unit = "united_states_1900";
+        let inland = w.stock_center(unit, "place:washington");
+        let port = w.stock_center(unit, "place:new_york");
+        for good in ["flour", "bread", "pulses"] {
+            let moved = w.macro_economy.local[&inland].goods[good].inventory;
+            let stock = w.macro_economy.local[&port].goods[good].inventory;
+            w.macro_economy.set_test_local_inventory(&inland, good, 0.);
+            w.macro_economy.set_test_local_inventory(&port, good, stock + moved);
+        }
+    }
     let swiss_centers: Vec<_> = w.macro_economy.local.iter()
         .filter(|(_, n)| n.unit == "swiss_confederation").map(|(id, _)| id.clone()).collect();
     for center in swiss_centers {
