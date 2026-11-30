@@ -111,6 +111,14 @@ if "--plant-freight" in sys.argv[5:]:
         row("罗萨里奥普查市场有逾百万居民，却未分到地块。中度缺粮线性压低生育","仅为没有普查归属的地块补选最近的有人口中心，按实际耕地面积分配农田。生育仍在断粮时降至零，在中等营养下用 0.5 的缓冲系数调节。")
         row("长期账簿反复持有同一货币、账户、付款类型及批次的 JSON","共享重复词条。连续付款批次记录其交易区间、日期和解押金额，保留每笔明细及旧存档的字段顺序。")
     lines+=["","调平前保留开工时的 main（a94ade8）。本轮调平后包含随任务进行合入 main 的 #386 世界电讯报（6a7ffca），加计其正常订阅和归档开销。"]
+if "--supplier-bids" in sys.argv:
+    row("采购方负担得起运费，零现货的地方采场与加工厂仍收不到订单","将可支付的订单传给有矿层或具备原料且可盈利开工的供应商。发运仍须实际生产、成交并取得运力。")
+if "--funded-prices" in sys.argv:
+    row("已经用自种粮、救济解决的膳食与无现金的需求同时推高批发报价","居民的实际营养缺口全部保留。报价的备货目标按实际成交量与未花现金能支付的短缺单计算，同一阶层的储蓄只分配一次。")
+if "--rural-shifts" in sys.argv:
+    row("有农地和闲置劳力的市场中，工资家庭缺钱购粮，原有自留粮模型仅覆盖小农","工资家庭按当地已在耕作的农户比例获得临时农作的机会，动用剩余劳时和实际地块，以收获实物抵充自己尚未购买的口粮。")
+if "--idle-payroll" in sys.argv:
+    row("登记企业有真实员工却在停工当天不承担维持费用","仍在经营且曾雇工的厂以此前实际岗位的八分之一为留守上限。企业支付现有现金，工资进入当地工资账户，占用实际劳时，停工当天的工业批次仍为零。")
 title("终点宏观快照")
 table(["指标","未调平","调平后"])
 for k,name in [("population_world","全球人口"),("famine_deaths","累计饥荒死亡"),("funded_governments","现金为正的主权国"),("defaulted_governments","违约主权国"),("firms_live","存活工业企业"),("plants_operating","终点当天实际开工厂数"),("interval_operating_sites","最后一个月实际开工的不同厂数"),("industry_batches","十年工业批次"),("banks","商业银行"),("bank_reserves","银行现金准备金"),("bank_deposits","银行存款负债"),("loan_contracts","累计贷款合同"),("loans_disbursed","累计放款本金"),("loans_repaid","累计偿还本金"),("loans_written_off","累计核销本金"),("loan_principal","未偿贷款本金"),("bankruptcies","累计企业破产案件"),("in_transit","在途货批"),("max_delivery_days","在途货批最长计划运输日数"),("ledger_cash","正式账本余额合计"),("ledger_budget","对应账本预算")]:
@@ -134,6 +142,15 @@ row("有贷款月份中最高期末 NPL",*[(dec(max(rs))+"%" if (rs:=[100*value(
 row("同期现金准备金覆盖法定准备金的最小盈余",*[count(min(value(r,"bank_reserves")-value(r,"bank_required_reserve") for r in s[1:])) for s in [extra,a]])
 for k,label in [("wheat","小麦"),("coal","煤"),("pig_iron","生铁"),("cotton_cloth","棉布")]:
     row(label+"全图所有市场报价相同的月数",*[sum(value(r,"price_min_"+k)==value(r,"price_max_"+k) for r in s[1:]) for s in [extra,a]])
+def longest_zero(values):
+    longest = current = 0
+    for value_ in values:
+        current = current + 1 if value_ == 0 else 0
+        longest = max(longest, current)
+    return longest
+row("连续没有新增贷款的最长月数",*[longest_zero([value(r,"loans_disbursed")-value(p,"loans_disbursed") for p,r in zip(s,s[1:])]) for s in [extra,a]])
+row("末年日均实际开工厂数",*[dec(aggregate(annual(s,1909),"interval_plant_days")/365) for s in [extra,a]])
+row("末年日均实际开工占存活厂数",*[dec(100*aggregate(annual(s,1909),"interval_plant_days")/sum(value(r,"interval_days")*value(r,"firms_live") for r in annual(s,1909)))+"%" for s in [extra,a]])
 if "physical_output_pig_iron" in a[-1]:
     lines+=["","下列为终点当天各市场实际完成的实物产量，包含登记工厂与其他加工单位。"]
     table(["1910-01-01 产品","实物单位/日"])
@@ -147,6 +164,12 @@ table(["居住根账户","1900 开局","1910 未调平","十年变化","1910 调
 for key,label in [("world","全球"),("asia","亚洲"),("europe","欧洲"),("africa","非洲"),("north_america","北美洲"),("south_america","南美洲"),("oceania","大洋洲")]:
     k="population_"+key;row(label,count(value(a[0],k)),count(end(b,k)),percent(growth(b,k)),count(end(a,k)),percent(growth(a,k)))
 lines+=["","1900 年开局人口来自游戏中有账的居住根账户。联合国人口司对历史世界人口的估计为 1900 年约 16.5 亿、1910 年约 17.5 亿，十年约 +6.1%。游戏覆盖与估计不同，绝对人数单独列示。[联合国《The World at Six Billion》表 1](https://www.un.org/development/desa/pd/sites/www.un.org.development.desa.pd/files/files/documents/2020/Jan/un_1999_6billion.pdf)"]
+title("六洲逐年人口变化")
+table(["区间", "亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲"])
+for y in range(1900,1910):
+    start = a[(y-1900)*12]
+    endyear = annual(a,y)[-1]
+    row(f"{y}—{y+1}",*[percent(change(value(start,"population_"+k),value(endyear,"population_"+k))) for k in ["asia","europe","africa","north_america","south_america","oceania"]])
 title("七国人口及财政")
 table(["主权国","1910 人口","人口十年变化","国库现金","未偿债券本金","债务 / 现金"])
 for k,label in [("british_isles_1900","英国"),("country_fra","法国"),("german_empire","德国"),("russian_empire","俄国"),("qing_empire","清朝"),("empire_of_japan","日本"),("united_states_1900","美国")]:
