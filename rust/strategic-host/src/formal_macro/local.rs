@@ -592,7 +592,7 @@ impl LocalMarket {
         orders[machinery] += replacement_order;
         let mut resources = pop.resources.clone();
         let (smallholder_wages, mut input_orders, mut inputs_used) =
-            self.produce(catalog, pop, rows, &orders, plant_hours, plant_wages, &mut resources);
+            self.produce(catalog, pop, rows, &orders, &material_orders, plant_hours, plant_wages, &mut resources);
         for (id, [ordered, bought]) in material_orders {
             let i = catalog.indexes[&id];
             input_orders[i] += ordered;
@@ -740,6 +740,7 @@ impl LocalMarket {
         pop: &LocalInputs,
         rows: &mut [CommodityState],
         household: &[f64],
+        plant_orders: &BTreeMap<String, [f64; 2]>,
         plant_hours: f64,
         plant_wages: f64,
         resources: &mut super::resources::ResourceDay,
@@ -751,6 +752,12 @@ impl LocalMarket {
             .zip(rows.iter_mut())
             .map(|(q, row)| q + std::mem::take(&mut row.exports))
             .collect();
+        // Registered plants clear before the background shifts. Protect their
+        // unfilled, funded orders from downstream processors taking every last
+        // unit before the buyer's next shift. Stock stays public and physically
+        // available to the next settlement; no off-ledger delivery is created.
+        let pending: Vec<_> = goods.iter().map(|g| plant_orders.get(&g.commodity_id)
+            .map_or(0., |[ordered, bought]| (ordered - bought).max(0.))).collect();
         let mut plans = vec![(0., 0.); catalog.processes.len()];
         let mut labor = 0.;
         let mut payroll = 0.;
@@ -849,7 +856,7 @@ impl LocalMarket {
             let mut actual = batches * share;
             for &(i, q) in &process.inputs {
                 input_orders[i] += batches * share * q;
-                actual = actual.min(rows[i].inventory / q);
+                actual = actual.min((rows[i].inventory - pending[i]).max(0.) / q);
             }
             if process.inputs.is_empty() {
                 let (primary, units) = process.outputs[0];

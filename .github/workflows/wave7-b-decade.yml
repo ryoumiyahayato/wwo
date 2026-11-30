@@ -8,7 +8,7 @@ on:
         options: [before, after]
         default: after
   push:
-    branches: [audit/wave7-b-baseline, audit/wave7-b-tuned]
+    branches: [audit/wave7-b-baseline, 'audit/wave7-b-tuned*']
 concurrency:
   group: decade-${{ github.ref }}-${{ inputs.variant }}
   cancel-in-progress: true
@@ -40,14 +40,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
-      VARIANT: ${{ inputs.variant || (github.ref_name == 'audit/wave7-b-tuned' && 'after') || 'before' }}
+      VARIANT: ${{ inputs.variant || (startsWith(github.ref_name, 'audit/wave7-b-tuned') && 'after') || 'before' }}
       CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: 'true'
       WWO_DATA_DIR: ${{ github.workspace }}/data
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ (inputs.variant == 'after' || github.ref_name == 'audit/wave7-b-tuned') && github.sha || '3ef7ac3575f25fa9ee00cb30a62fa6972e7db483' }}
+          ref: ${{ (inputs.variant == 'after' || startsWith(github.ref_name, 'audit/wave7-b-tuned')) && github.sha || '3ef7ac3575f25fa9ee00cb30a62fa6972e7db483' }}
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
