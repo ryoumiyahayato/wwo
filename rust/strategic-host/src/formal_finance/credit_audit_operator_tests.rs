@@ -70,12 +70,26 @@ fn failed_operator_custody_stops_acquired_plants_and_keeps_their_sales_in_its_es
     world.register_commercial_bank(BANK, BankPolicy::default()).unwrap();
     world.subscribe_bank_capital("operator_chain_capital", BANK, INVESTOR, 20_000).unwrap();
     world.request_enterprise_loan(short_loan("asset_loan", ASSET)).unwrap();
+    // Both loans are contracted before the later banking panic freezes new risk.
+    // B repays three daily instalments of 10 before its acquisition and default.
+    world.enterprises.stopped.remove(OPERATOR_FIRM);
+    world.request_enterprise_loan(LoanOrder {
+        id: "operator_loan".into(), lender: BANK.into(), borrower: OPERATOR.into(),
+        principal: 130, annual_rate_bp: 1_000, period_days: 1, periods: 13,
+        purpose: LoanPurpose::Expansion,
+    }).unwrap();
+    world.enterprises.stopped.insert(OPERATOR_FIRM.into());
     spend_operating_cash(&mut world, "asset_loan_spent", ASSET_FIRM);
     world.enterprises.stopped.insert(ASSET_FIRM.into());
-    for day in [2, 3, 4] {
+    for (day, paid, remaining) in [(2, 10, 120), (3, 20, 110), (4, 30, 100)] {
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert_eq!(world.clock.current_day(), day);
         assert_eq!(world.private_credit().loans["asset_loan"].first_overdue_day, Some(2));
+        let operator_loan = &world.private_credit().loans["operator_loan"];
+        assert_eq!(operator_loan.paid_principal, paid);
+        assert_eq!(operator_loan.remaining_principal, remaining);
+        assert_eq!(operator_loan.paid_interest, 0);
+        assert_eq!(operator_loan.first_overdue_day, None);
         if day < 4 { assert_eq!(world.private_credit().sites[ASSET].status, EnterpriseStatus::Operating); }
     }
     assert_eq!(world.private_credit().sites[ASSET].status, EnterpriseStatus::Administration);
@@ -90,7 +104,8 @@ fn failed_operator_custody_stops_acquired_plants_and_keeps_their_sales_in_its_es
     let old_case = world.private_credit().cases[ASSET].clone();
     let old_loan = world.private_credit().loans["asset_loan"].clone();
 
-    world.request_enterprise_loan(short_loan("operator_loan", OPERATOR)).unwrap();
+    assert_eq!(world.private_credit().loans["operator_loan"].paid_principal, 30);
+    assert_eq!(world.private_credit().loans["operator_loan"].remaining_principal, 100);
     spend_operating_cash(&mut world, "operator_loan_spent", OPERATOR_FIRM);
     world.enterprises.stopped.insert(OPERATOR_FIRM.into());
     world.enterprises.stopped.remove(ASSET_FIRM);
