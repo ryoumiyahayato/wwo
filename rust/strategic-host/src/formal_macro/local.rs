@@ -906,3 +906,46 @@ mod migration_cash_tests {
         assert_eq!(stock[0].inventory, 0.4);
     }
 }
+
+impl MacroEconomy {
+    pub(crate) fn is_staple(&self, good: &str) -> bool { staple(good) }
+    pub(crate) fn relief_limit(&self, center: &str, good: &str) -> i64 {
+        if !staple(good) { return 0; }
+        self.local_good(center, good).map_or(0, |r| {
+            (r.unmet.min(r.inventory).max(0.) * 1000.).floor().min(1_000_000_000.) as i64
+        })
+    }
+
+    /// Distribute a paid lot against the current day's unfilled household meals.
+    /// The statistical sale already removed this stock. Amend the same day's
+    /// ten-day moving averages by just the incremental fulfilled share.
+    pub(crate) fn distribute_relief(&mut self, unit: &str, center: &str, good: &str, milli: i64,
+        pay: impl FnOnce(i64) -> io::Result<()>) -> io::Result<(i64,i64)> {
+        if milli <= 0 || milli > self.relief_limit(center,good) {
+            return Err(invalid("relief exceeds existing staple stock or unsettled household meals"));
+        }
+        let bill = self.credit_purchase(unit, center, good, milli, pay)?;
+        let delivered = milli as f64 / 1000.;
+        let node = self.local.get_mut(center).unwrap();
+        let item = &self.inputs.commodities[self.inputs.indexes[good]];
+        let mut food_target = 0.;
+        let mut basic_target = 0.;
+        for g in &self.inputs.commodities {
+            let demand = node.goods[&g.commodity_id].demanded;
+            food_target += demand * energy(&g.commodity_id) * f64::from(g.unit_mass_kg);
+            if essential(&g.commodity_id) { basic_target += demand * g.base_price_centimes as f64; }
+        }
+        if food_target > 0. {
+            node.nutrition = (node.nutrition + delivered * energy(good) * f64::from(item.unit_mass_kg) / food_target / 10.).min(1.);
+        }
+        if basic_target > 0. && essential(good) {
+            node.satisfaction = (node.satisfaction + delivered * item.base_price_centimes as f64 / basic_target / 10.).min(1.);
+        }
+        let domestic = self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap();
+        for row in [node.goods.get_mut(good).unwrap(), domestic] {
+            row.consumed += delivered;
+            row.unmet = (row.unmet - delivered).max(0.);
+        }
+        Ok(bill)
+    }
+}

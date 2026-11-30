@@ -116,13 +116,14 @@ jobs:
   rust-tests:
     name: Rust library tests (bootstrap and historical industry)
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       RUST_BACKTRACE: full
       CARGO_PROFILE_TEST_DEBUG: 1
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
       - name: Reuse official map test resources
         uses: actions/cache@v4
@@ -131,6 +132,35 @@ jobs:
           key: wwo-map-test-750599396-v1
       - name: Restore the official pages needed by binary map tests
         run: python tools/restore_map_test_resources.py --data rust/data
+      - name: Run the Wave 7 annual decision audit
+        shell: pwsh
+        env:
+          WWO_WAVE7_EXPORT: ${{ runner.temp }}/wave7
+        run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib wave7_native_year -- --ignored --nocapture
+          if ($LASTEXITCODE) { throw 'Annual AI audit failed.' }
+      - name: Plot the annual AI decisions
+        shell: pwsh
+        run: |
+          python -m pip install matplotlib
+          if ($LASTEXITCODE) { throw 'Could not install matplotlib.' }
+          python tools/world_data/plot_wave7_a.py --directory "${{ runner.temp }}/wave7"
+          if ($LASTEXITCODE) { throw 'AI audit plots failed.' }
+      - name: Retain the annual AI decisions and plots
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave7-a-ai-decisions
+          path: ${{ runner.temp }}/wave7/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Compare the checked-in decision journal with the native run
+        shell: pwsh
+        run: |
+          $path = 'local-artifacts/world-data-audit/wave7/wave7_a_ai_decisions.json'
+          if (-not (git diff --name-only HEAD^1 HEAD -- $path)) { exit 0 }
+          $saved = Get-FileHash $path
+          $native = Get-FileHash "${{ runner.temp }}/wave7/wave7_a_ai_decisions.json"
+          if ($saved.Hash -ne $native.Hash) { throw 'Regenerate the Wave 7 annual decision journal and plots.' }
       - name: Test the telegraph archive and export 120 native days
         shell: pwsh
         env:
@@ -138,6 +168,7 @@ jobs:
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib telegraph::tests:: -- --nocapture
       - name: Test bootstrap, historical industry and library regressions
+        if: ${{ !cancelled() }}
         shell: pwsh
         # The host suite covers the character lifecycle library regressions.
         # The official pages restored above also enable binary map tests.
@@ -156,6 +187,15 @@ jobs:
         run: |
           cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml
           if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
+      - name: Compare native review costs for AI changes
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $changed = git diff --name-only HEAD^1 HEAD -- rust/strategic-host/src/formal_ai.rs rust/strategic-host/src/formal_ai
+          if ($changed) {
+            python tools/world_data/bench_wave7_a.py --base HEAD^1 --output "${{ runner.temp }}/wave7-timing.json"
+            if ($LASTEXITCODE) { throw 'Paired AI review benchmark failed.' }
+          }
       - name: Retain the native private-credit stress series
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

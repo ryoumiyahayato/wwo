@@ -83,19 +83,14 @@ impl InitialWorld {
             .filter(|id| book.nodes[*id].unit == plant.polity).cloned()
             .ok_or_else(|| invalid("plant has no registered local market"))
     }
-    pub fn request_enterprise_loan(&mut self, order: LoanOrder) -> io::Result<()> {
-        if !self.finance.private_credit.loans.contains_key(&order.id) && self.crisis_bank_restricted(&order.lender) {
-            return Err(invalid("active banking panic freezes new risk exposure"));
-        }
-        let plant = self.credit_plant(&order.borrower)?.clone();
-        self.credit_center(&plant)?;
+    fn enroll_plant(&mut self, organization: &str, plant: &crate::formal_enterprise::IndustrialPlant) -> io::Result<bool> {
         let day = self.clock.current_day();
-        let newly_enrolled = !self.finance.private_credit.sites.contains_key(&order.borrower);
+        let newly_enrolled = !self.finance.private_credit.sites.contains_key(organization);
         if newly_enrolled {
             if self.enterprises.stopped.contains(&plant.firm()) { return Err(invalid("closed firm cannot apply for credit")); }
             let batches = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&plant.firm())).copied().unwrap_or(0);
-            self.finance.private_credit.sites.insert(order.borrower.clone(), FinancedSite {
-                organization: order.borrower.clone(), firm: plant.firm(), site: plant.site(), operator: order.borrower.clone(),
+            self.finance.private_credit.sites.insert(organization.to_owned(), FinancedSite {
+                organization: organization.to_owned(), firm: plant.firm(), site: plant.site(), operator: organization.to_owned(),
                 settlement_account: plant.account(), daily_capacity: plant.daily_capacity, peak_capacity: plant.daily_capacity,
                 // Opening equipment book value per documented operating line: a scenario assumption.
                 equipment_value: plant.daily_capacity * 10_000, purchased_materials_milli: BTreeMap::new(),
@@ -106,6 +101,16 @@ impl InitialWorld {
                 status: EnterpriseStatus::Operating, illiquid_days: 0, enrolled_day: day, baseline_batches: batches,
             });
         }
+        Ok(newly_enrolled)
+    }
+
+    pub fn request_enterprise_loan(&mut self, order: LoanOrder) -> io::Result<()> {
+        if !self.finance.private_credit.loans.contains_key(&order.id) && self.crisis_bank_restricted(&order.lender) {
+            return Err(invalid("active banking panic freezes new risk exposure"));
+        }
+        let plant = self.credit_plant(&order.borrower)?.clone();
+        self.credit_center(&plant)?;
+        let newly_enrolled = self.enroll_plant(&order.borrower, &plant)?;
         let borrower = order.borrower.clone();
         let result = self.finance.private_credit.issue(&mut self.ledger, order, self.clock.snapshot().total_minutes);
         self.publish_liquidity_notices();
@@ -118,9 +123,25 @@ impl InitialWorld {
         let loan = self.finance.private_credit.loans.get(loan_id).ok_or_else(|| invalid("unknown funded loan"))?;
         let org = loan.order.borrower.clone();
         let expansion = loan.order.purpose == LoanPurpose::Expansion;
+        if loan.closed { return Err(invalid("loan is closed")); }
+        self.purchase_plant_investment(id, &org, expansion, commodity, quantity_milli)
+    }
+
+    /// A retained-earnings machinery order uses the same inventory, invoice and capacity ledger as credit.
+    pub fn expand_with_retained_earnings(&mut self, id: &str, org: &str) -> io::Result<()> {
+        let plant = self.credit_plant(org)?.clone();
+        self.credit_center(&plant)?;
+        let enrolled = self.enroll_plant(org, &plant)?;
+        let result = self.purchase_plant_investment(id, org, true, "machinery", 1000);
+        if enrolled && result.is_err() { self.finance.private_credit.sites.remove(org); }
+        result
+    }
+
+    fn purchase_plant_investment(&mut self, id: &str, org: &str, expansion: bool, commodity: &str, quantity_milli: i64) -> io::Result<()> {
+        let org = org.to_owned();
         let plant = self.credit_plant(&org)?.clone();
         let site = &self.finance.private_credit.sites[&org];
-        if loan.closed || site.status != EnterpriseStatus::Operating || site.operator != org
+        if site.status != EnterpriseStatus::Operating || site.operator != org
             || expansion && (commodity != "machinery" || quantity_milli % 1000 != 0 || quantity_milli < 1000)
             || !expansion && !plant.inputs.contains_key(commodity)
             || quantity_milli <= 0 || quantity_milli > 1_000_000_000

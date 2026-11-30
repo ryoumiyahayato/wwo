@@ -391,7 +391,8 @@ impl Ledger {
         let day = r.minute / crate::formal_clock::MINUTES_PER_DAY;
         for (id, amount) in [(r.from, -r.amount), (r.to, r.amount)] {
             if let Some(a) = self.accounts.get_mut(id).filter(|a| a.role == "r1_firm") {
-                let cutoff = day - crate::formal_bootstrap::ai::REVIEW_DAYS;
+                // Consecutive-loss reviews need two complete four-week periods.
+                let cutoff = day - 2 * crate::formal_bootstrap::ai::REVIEW_DAYS;
                 while a.operating.first_key_value().is_some_and(|(d, _)| *d <= cutoff) { a.operating.pop_first(); }
                 *a.operating.entry(day).or_default() += i128::from(amount);
             }
@@ -887,6 +888,22 @@ fn optional_map(value: Option<&Value>) -> io::Result<&[Value]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trailing_operating_results_keep_both_reviews_and_rebuild_on_load() {
+        let mut ledger = Ledger::initialize_people([("person:worker", 0)]).unwrap();
+        ledger.open_firm("firm:test", "account:test", 100).unwrap();
+        let to = ledger.default_account("person:worker").unwrap().account_id.to_owned();
+        for (day, amount) in [(1, 8), (28, 4), (56, 3)] {
+            ledger.transfer(&format!("pay:{day}"), "account:test", &to, amount,
+                day * crate::formal_clock::MINUTES_PER_DAY, "wage", "shift").unwrap();
+        }
+        let restored = Ledger::restore(&ledger.snapshot(), true).unwrap();
+        for book in [&ledger, &restored] {
+            assert_eq!(book.operating_result("account:test", 1), -15);
+            assert_eq!(book.operating_result("account:test", 29), -3);
+        }
+    }
 
     #[test]
     fn failed_market_payment_releases_reserve_and_can_retry() {

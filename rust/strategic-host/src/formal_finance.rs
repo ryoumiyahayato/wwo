@@ -308,6 +308,13 @@ impl InitialWorld {
             .map(|d| d.paid.principal)
     }
 
+    pub(super) fn upcoming_debt(&self, government: &str, days: i64) -> i64 {
+        self.finance.debts.values().filter(|d| d.government == government).fold(0i64, |total, d| {
+            let due = d.due(self.clock.current_day() + days);
+            total.saturating_add(due.interest - d.paid.interest).saturating_add(due.principal - d.paid.principal)
+        })
+    }
+
     pub fn fiscal_standing(&self, government: &str) -> Option<FiscalStanding> {
         self.political_organization(government)?;
         let mut standing = FiscalStanding {
