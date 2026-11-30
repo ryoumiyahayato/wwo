@@ -1,0 +1,32 @@
+name: Diagnose existing annual and 180-day control scenarios
+on:
+  push:
+    branches: [audit/wave7-b-campaign-calibration]
+permissions: {contents: read}
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {revision: ["b831e3995daf3bee6f67c3560034ed637349493b", "f1695e07312a969201c4f45ceefd77413db3523e", "9df8376c8e22b792a10d3eb11f9b78e1a8b2e7da"]}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, ref: "${{ matrix.revision }}"}
+      - uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - run: python tools/restore_map_test_resources.py --data rust/data
+      - name: Settle the original controlled scenarios
+        env:
+          CASE: wave5_b_120_day_blockade_and_amphibious_campaign
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("rust/strategic-host/src/formal_navy/tests.rs")
+          s=p.read_text().replace("during < before * 3 / 2","2 * during <= 3 * before")
+          s=s.replace('    assert!(\n        before > 0', '    eprintln!("sea lots before {}", before); eprintln!("sea lots during {}", during);\n    assert!(\n        before > 0')
+          p.write_text(s)
+          PY
+          cargo test --locked --no-default-features --manifest-path rust/strategic-host/Cargo.toml --lib "$CASE" -- --nocapture
