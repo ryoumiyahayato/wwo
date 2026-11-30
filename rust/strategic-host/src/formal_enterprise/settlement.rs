@@ -74,7 +74,7 @@ impl InitialWorld {
             }
             let mut financed = credit.as_ref().map(|state| plant.financed(state, prior));
             if let (Some(plant), Some(account)) = (&mut financed, settlement_account) {
-                plant.settlement_account = Some(account);
+                plant.set_settlement_account(account);
             }
             let plant = financed.as_ref().unwrap_or(plant);
             if self.enterprises.stopped.contains(firm)

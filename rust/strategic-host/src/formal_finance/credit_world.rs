@@ -1,5 +1,5 @@
 //! Native-world financial orders and the daily insolvency dispatcher.
-use super::{private_credit::*, invalid, InitialWorld, MINUTES_PER_DAY};
+use super::{private_credit::*, invalid, InitialWorld};
 use super::super::organization_registration::OrganizationKind;
 use std::{collections::BTreeMap, io};
 
