@@ -36,6 +36,34 @@ impl InitialWorld {
         })
     }
 
+    pub fn observe_industrial_constraints(&self) {
+        for (p, count) in self.industrial_plants() {
+            let id = p.firm();
+            let center = self.credit_center(p).expect("plant market");
+            let n = &self.macro_economy.local[&center];
+            let finance = self.private_credit().sites.get(&p.organization());
+            let plant = finance.map_or_else(||p.clone(), |s|p.financed(s,count));
+            let day = self.clock.current_day();
+            let (adults,other)=self.industrial_labor_supply(&plant.labor_pool,self.clock);
+            let wages=self.macro_economy.industrial_wage_bill(&plant,plant.workers_per_batch,
+                self.dynamic_crises.wage_bp(plant.district_id,day));
+            let revenue:f64=plant.outputs.iter().map(|(g,q)|*q as f64/1000.*n.goods[g].price_centimes as f64).sum();
+            let cost:f64=plant.inputs.iter().map(|(g,q)|*q as f64/1000.*n.goods[g].price_centimes as f64).sum();
+            let inputs:Vec<_>=plant.inputs.iter().map(|(g,q)|(g,((n.goods[g].inventory*1000.+plant.remaining_material_milli(g,count) as f64)/(*q as f64)*10.).round()/10.,n.goods[g].price_centimes)).collect();
+            let outputs:Vec<_>=plant.outputs.keys().map(|g|{let r=&n.goods[g];
+                (g,r.inventory.round() as i64,(r.demanded+r.exports+n.input_orders.get(g).copied().unwrap_or_default()+n.export_bids.get(g).copied().unwrap_or_default()).round() as i64,r.produced.round() as i64,r.price_centimes)}).collect();
+            let arrivals: Vec<_> = plant.inputs.keys().map(|g| (g, self.macro_economy.shipments().iter()
+                .filter(|s| s.commodity == *g && self.macro_economy.receiving_market(s) == center && s.carriage.as_ref().is_some_and(|c| !c.held))
+                .map(|s| (s.units.round() as i64, s.arrival_hour/24-day)).collect::<Vec<_>>())).collect();
+            let liquidity=self.industrial_opportunity(p).map(|a|(a.working_reserve,(100.*a.gap).round() as i64,a.feasible,a.can_restart));
+            let deposits:i64=self.private_credit().banks().map(|b|b.deposits.get(&id).copied().unwrap_or_default()).sum();
+            let budget=self.macro_economy.markets()[&plant.polity].trade_budget(&self.ledger);
+            eprintln!("PLANT liquidity={liquidity:?} deposits={deposits} budget={budget} inbound={arrivals:?} day={day} firm={id} batches={count} today={} stopped={} capacity={} crew={} adults={} unspecified={} documented={} cash={} pool={} margin={:.0} wage={:.0} inputs={inputs:?} outputs={outputs:?} center={center}",
+                self.enterprises.industry_daily_batches.get(&id).copied().unwrap_or(0),self.enterprises.stopped.contains(&id),plant.daily_capacity,plant.workers_per_batch,adults,other,plant.crew_from_unclassified,
+                self.ledger.default_account(&id).map_or(0,|a|a.available),n.producer_cash.round() as i64,revenue-cost-wages,wages);
+        }
+    }
+
     pub(crate) fn settle_industrial_plants(
         &mut self,
         boundary: GameClock,
