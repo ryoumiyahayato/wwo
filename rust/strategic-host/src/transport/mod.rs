@@ -308,7 +308,7 @@ impl TransportNetwork {
     pub fn has_sea_blockade(&self, owner: &str) -> bool { self.sea_blockades.get(owner).is_some_and(|s| !s.is_empty()) }
     pub(crate) fn has_naval_restrictions(&self) -> bool { self.sea_blockades.values().any(|edges| !edges.is_empty()) }
     fn blocked_for_trip(&self, from: &str, to: &str) -> BTreeSet<String> {
-        [from, to].into_iter().flat_map(|p| self.sea_owners.get(p).into_iter().flatten())
+        [from, to].into_iter().flat_map(|p| self.sea_owners.get(self.routing_node(p).unwrap_or(p)).into_iter().flatten())
             .filter_map(|o| self.sea_blockades.get(o)).flatten().cloned().collect()
     }
     pub fn node(&self, id: &str) -> Option<&TransportNode> {

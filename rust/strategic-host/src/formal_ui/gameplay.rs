@@ -41,7 +41,7 @@ pub enum Control {
     Submit,
     Dismiss,
     War,
-    Blockade,
+    Embargo,
     CessionList,
     Cede(AdminId),
     Later(usize),

@@ -241,6 +241,7 @@ impl Context<'_> {
                     !records.reservations.iter().any(|r| r.reservation_id == leg.reservation && r.moving)) =>
                     self.skin.choose("本段待运", "Awaiting this leg"),
                 ShipmentStatus::Scheduled => self.skin.choose("待运", "Awaiting departure"),
+                ShipmentStatus::Returning => self.skin.choose("返航", "Returning"),
                 ShipmentStatus::InTransit | ShipmentStatus::LegacyInTransit => self.skin.choose("在途", "In transit"),
                 ShipmentStatus::Held => self.skin.choose("中断待运", "Held"),
                 ShipmentStatus::Delivered => self.skin.choose("已送达", "Delivered"),
@@ -251,7 +252,9 @@ impl Context<'_> {
             if vehicle.is_some_and(|id| id != row.reservation_id) { continue; }
             let Some(lot) = self.world.freight_for_reservation(row.reservation_id).filter(|lot| lot.good == good) else { continue; };
             let label = self.skin.choose("货批", "Lot");
-            let status = if row.moving { self.skin.choose("在途", "In transit") } else { self.skin.choose("待运", "Awaiting departure") };
+            let status = if self.world.transport_return_arrival_minute(row.reservation_id).is_some() {
+                self.skin.choose("返航", "Returning")
+            } else if row.moving { self.skin.choose("在途", "In transit") } else { self.skin.choose("待运", "Awaiting departure") };
             d.details.push(format!("{status} · {label} {} · {good} × {:.3} {unit}", lot.id, lot.quantity_milli as f64 / 1000.));
             if vehicle.is_none() && !d.links.iter().any(|(_, link)| matches!(link, Link::Freight(_))) {
                 d.links.push((format!("{label} {}", lot.id), Link::Freight(lot.id)));

@@ -357,6 +357,7 @@ impl WorldBootstrap {
         world.validate_regime_conflicts()?;
         world.validate_organization_members()?;
         world.restore_diplomacy(saved.diplomacy)?;
+        world.restore_landing_reservations()?;
         world.validate_navy()?;
         world.refresh_naval_access()?;
         world.restore_army_supply()?;

@@ -219,21 +219,9 @@ impl SupplySearch<'_> {
     }
 
     fn shipping_allowed(&self, from: Stop, to: Stop) -> bool {
-        let Some(origin) = self.controller(from.district) else {
-            return false;
-        };
-        let Some(destination) = self.controller(to.district) else {
-            return false;
-        };
-        let blocked = |a, b| {
-            self.world
-                .trade_restrictions(a, b)
-                .is_some_and(|r| r.blockade)
-        };
-        !blocked(origin, destination)
-            && !blocked(destination, origin)
-            && !blocked(origin, self.owner)
-            && !blocked(destination, self.owner)
+        // Port access is checked by the caller; each sea edge passes open(),
+        // which consults actual fleet control for this army's government.
+        self.controller(from.district).is_some() && self.controller(to.district).is_some()
     }
 
     fn usable_harbour(&self, port: &str, controller: &str) -> bool {
@@ -433,7 +421,7 @@ impl Sites {
     pub(super) fn procurement_sources(&self, world: &InitialWorld, army: &StrategicArmy) -> Vec<(String, String, bool)> {
         let Some(cell) = MilitaryCell::at(army.point, 5) else { return Vec::new() };
         let search = SupplySearch { sites: self, world, owner: &army.organization,
-            enemies: world.armies().iter().filter(|(id,a)| !world.army_embarked(id) && a.strength > 0 && world.at_war(&army.organization, &a.organization)).map(|(_,a)| a.cell).collect() };
+            enemies: world.armies().iter().filter(|(id,a)| !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.organization, &a.organization)).map(|(_,a)| a.cell).collect() };
         let district = self.supply.station_cells.get(&cell).copied().flatten()
             .or_else(|| world.administrative_opening.district_at(army.point))
             .or_else(|| self.supply_cells.get(&cell).copied().flatten());
@@ -475,7 +463,7 @@ impl Sites {
             enemies: world
                 .armies()
                 .iter()
-                .filter(|(id,a)| !world.army_embarked(id) && a.strength > 0 && world.at_war(&army.organization, &a.organization))
+                .filter(|(id,a)| !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.organization, &a.organization))
                 .map(|(_,a)| a.cell)
                 .collect(),
         };

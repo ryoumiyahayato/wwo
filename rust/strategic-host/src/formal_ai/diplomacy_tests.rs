@@ -75,7 +75,7 @@ fn three_continents_conclude_alliances_and_directional_embargoes() {
 }
 
 #[test]
-fn three_continents_declare_blockade_and_negotiate_peace_after_war_weariness() {
+fn three_continents_apply_economic_embargo_and_negotiate_peace_after_war_weariness() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut w = bootstrap.create("empire_of_japan").unwrap();
     for (a, b) in PAIRS {
@@ -88,7 +88,8 @@ fn three_continents_declare_blockade_and_negotiate_peace_after_war_weariness() {
     }
     reviews(&mut w, dates.iter().map(|&day| day + REVIEW_DAYS).collect());
     for (a, b) in PAIRS {
-        assert!(w.trade_restrictions(a, b).unwrap().blockade, "{a} / {b}");
+        assert!(w.trade_restrictions(a, b).unwrap().embargo, "{a} / {b}");
+        assert!(!has(&w, a, b, Blockade), "diplomatic AI must not invent sea control");
     }
     reviews(&mut w, dates.iter().map(|&day| day + 3 * REVIEW_DAYS).collect());
     for (a, b) in PAIRS {
@@ -97,7 +98,7 @@ fn three_continents_declare_blockade_and_negotiate_peace_after_war_weariness() {
     reviews(&mut w, dates.iter().map(|&day| day + 4 * REVIEW_DAYS).collect());
     for (a, b) in PAIRS {
         assert_eq!(w.bilateral_relation(a, b).unwrap().conflict, Conflict::Peace);
-        assert!(!w.trade_restrictions(a, b).unwrap().blockade);
+        assert!(!has(&w, a, b, Blockade));
         assert!(w.diplomatic_events().iter().any(|e| e.order.id.starts_with("ai_diplomacy_")
             && e.order.issuer == a
             && e.order.counterparty == b

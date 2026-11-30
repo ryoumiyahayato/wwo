@@ -58,7 +58,7 @@ impl InitialWorld {
     pub fn set_army_composition(&mut self, owner: &str, id: &str, composition: ArmyComposition) -> io::Result<()> {
         let army = self.armies.units.get(id).filter(|a| a.organization == owner)
             .ok_or_else(|| invalid("organization does not command this army"))?;
-        if self.political_successor(owner).is_some() || self.armies.engaged(id)
+        if self.political_successor(owner).is_some() || self.armies.engaged(id) || self.army_unavailable_for_land(id)
             || composition.total() != Some(army.strength) || composition.armor > 0 && !self.armor_available(owner) {
             return Err(invalid("invalid composition, active battle or locked armor technology"));
         }
