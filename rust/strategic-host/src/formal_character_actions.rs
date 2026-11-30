@@ -283,7 +283,7 @@ impl InitialWorld {
             .or_else(|| catalog().ok()?.query(&civic.polity, &civic.district).map(|p| p.distribution.basis_points()))
     }
     // Ideology priors belong to the opening population; annexation cannot reset them.
-    fn district_identity(&self, district: AdminId) -> io::Result<(String, String)> {
+    pub(super) fn district_identity(&self, district: AdminId) -> io::Result<(String, String)> {
         if let Some(region) = self.administrative_opening.region_id(district) {
             if let Some(polity) = self.administrative_opening.initial.get(district).and_then(|s| s.legal_polity_id.as_deref()) {
                 return Ok((polity.trim_start_matches("state:").into(), region.into()));

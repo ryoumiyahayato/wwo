@@ -1,7 +1,7 @@
 //! Bilateral diplomacy between registered political organizations. Day zero is 1900-01-01.
 use super::{
     invalid, local_id,
-    organization_registration::{InitialController, TerritorialChange, TerritorialOrder},
+    organization_registration::{InitialController, TerritorialChange, TerritorialEvent, TerritorialOrder},
     InitialWorld, OrganizationDirectory, MINUTES_PER_DAY,
 };
 use crate::administrative::{AdminId, Occupation};
@@ -108,19 +108,30 @@ pub struct DiplomaticEvent {
     pub order: DiplomaticOrder,
 }
 
+/// A clock-driven diplomatic outcome, reconstructed from the decision journal.
+/// Its identity does not depend on polling, archive retention or save/load count.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ArmisticeExpiration {
+    pub event_id: String,
+    pub day: i64,
+    pub parties: [String; 2],
+}
+
 fn elapsed(until: Option<u32>, day: i64) -> bool {
     until.is_some_and(|end| i64::from(end) <= day)
 }
 
 impl BilateralRelation {
-    fn expire(&mut self, day: i64) {
+    fn expire(&mut self, day: i64) -> Option<i64> {
         self.treaties.retain(|t| !elapsed(t.until_day, day));
         if let Conflict::Armistice { until_day: Some(end) } = self.conflict {
             if i64::from(end) <= day {
                 self.conflict = Conflict::War;
                 self.conflict_changed_day = Some(i64::from(end));
+                return Some(i64::from(end));
             }
         }
+        None
     }
 
     pub(super) fn treaty_index(&self, kind: TreatyKind, issuer: &str) -> Option<usize> {
@@ -190,6 +201,7 @@ pub(super) struct Diplomacy {
     pairs: BTreeMap<String, BTreeMap<String, BilateralRelation>>,
     log: Vec<DiplomaticEvent>,
     by_id: BTreeMap<String, usize>,
+    expirations: Vec<ArmisticeExpiration>,
 }
 
 fn sorted<'a>(a: &'a str, b: &'a str) -> (&'a str, &'a str) {
@@ -255,8 +267,30 @@ impl Diplomacy {
         self.log.push(event);
     }
 
-    pub(super) fn expire(&mut self, day: i64) {
-        for pair in self.pairs.values_mut().flat_map(|r| r.values_mut()) { pair.expire(day); }
+    pub(super) fn expire(&mut self, day: i64, history: &[TerritorialEvent]) {
+        let first = self.expirations.len();
+        for (a, others) in &mut self.pairs {
+            for (b, pair) in others {
+                if let Some(expired_day) = pair.expire(day) {
+                    // Inactive political shells retain their old relation records.
+                    // A merger before the deadline prevents an actual resumption.
+                    // Midnight expiry precedes scheduled territory changes at that
+                    // same minute; use the same strict boundary during replay.
+                    let retired = history.iter().any(|event| !event.rejected
+                        && event.minute < expired_day * MINUTES_PER_DAY
+                        && matches!(&event.order.change, TerritorialChange::Merge { from, .. }
+                            if from == a || from == b));
+                    if retired { continue; }
+                    self.expirations.push(ArmisticeExpiration {
+                        event_id: format!("diplomacy:armistice_expired:{expired_day}:{}:{a}:{}:{b}", a.len(), b.len()),
+                        day: expired_day,
+                        parties: [a.clone(), b.clone()],
+                    });
+                }
+            }
+        }
+        // Restore may jump over several deadlines between recorded decisions.
+        self.expirations[first..].sort_by(|a, b| (a.day, &a.parties).cmp(&(b.day, &b.parties)));
     }
 
     pub(super) fn events(&self) -> &[DiplomaticEvent] { &self.log }
@@ -471,6 +505,15 @@ impl InitialWorld {
 
     pub fn diplomatic_events(&self) -> &[DiplomaticEvent] { self.diplomacy.events() }
 
+    pub fn armistice_expiration_events(&self) -> &[ArmisticeExpiration] { &self.diplomacy.expirations }
+
+    pub(super) fn expire_diplomacy_day(&mut self) {
+        let mut state = std::mem::take(&mut self.diplomacy);
+        state.expire(self.clock.current_day(), self.territorial_events());
+        self.diplomacy = state;
+        self.report_armistice_expirations();
+    }
+
     pub fn apply_diplomatic_order(&mut self, order: DiplomaticOrder) -> io::Result<()> {
         if let Some(&i) = self.diplomacy.by_id.get(&order.id) {
             return if self.diplomacy.log[i].order == order { Ok(()) }
@@ -543,7 +586,7 @@ impl InitialWorld {
                 return Err(invalid("diplomatic participant inactive at time of decision"));
             }
             if previous_minute / MINUTES_PER_DAY != event.minute / MINUTES_PER_DAY {
-                state.expire(event.minute / MINUTES_PER_DAY);
+                state.expire(event.minute / MINUTES_PER_DAY, history);
             }
             let pair = state.next(order, event.minute)?;
             cursor = before;
@@ -556,7 +599,7 @@ impl InitialWorld {
             previous_minute = event.minute;
             state.commit(event, pair);
         }
-        state.expire(self.clock.current_day());
+        state.expire(self.clock.current_day(), history);
         self.diplomacy = state;
         Ok(())
     }

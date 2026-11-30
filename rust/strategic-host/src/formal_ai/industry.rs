@@ -9,6 +9,7 @@ pub(super) struct Opportunity {
     pub gap: f64,
     pub margin: f64,
     pub feasible: bool,
+    pub can_restart: bool,
     pub glut: bool,
     pub working_reserve: i64,
 }
@@ -43,6 +44,7 @@ impl InitialWorld {
             .administration()
             .get(plant.district_id)
             .is_some_and(|s| s.contested) && !self.dynamic_crises.strikes(plant.district_id, day);
+        let mut can_restart = feasible && plant.daily_capacity > 0;
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
             let orders = row.demanded
@@ -62,12 +64,15 @@ impl InitialWorld {
                 .commodity_id;
             let good = self.macro_economy.commodity_index(primary)?;
             let required = (plant.outputs[primary] * (1 + plant.daily_capacity)) as u64;
+            can_restart &= self.district_resources.districts.get(&plant.district_id)
+                .is_some_and(|d| d.supports_working_capacity(good, plant.outputs[primary] as u64));
             feasible &= self.district_resources.districts.get(&plant.district_id)
                 .is_some_and(|d| d.supports_working_capacity(good, required));
         }
         for (good, qty) in &plant.inputs {
             let row = local.goods.get(good)?;
             let stock = row.inventory * 1000. + plant.remaining_material_milli(good, completed) as f64;
+            can_restart &= stock >= *qty as f64;
             feasible &= stock >= *qty as f64 * (plant.daily_capacity + 1) as f64;
             let prepaid = plant.remaining_material_milli(good, completed) as f64;
             working_cost += row.price_centimes as f64 * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
@@ -80,6 +85,7 @@ impl InitialWorld {
             margin: value,
             working_reserve: working_cost.ceil() as i64,
             feasible,
+            can_restart,
             glut,
         })
     }
@@ -158,7 +164,7 @@ impl InitialWorld {
                 self.enterprises.set_operating(&firm, false);
                 continue;
             }
-            if self.enterprises.stopped.contains(&firm) && signal.margin > 0. && signal.gap > 0. && signal.feasible {
+            if self.enterprises.stopped.contains(&firm) && signal.margin > 0. && signal.gap > 0. && signal.can_restart {
                 self.enterprises.set_operating(&firm, true);
             }
             if !signal.feasible
@@ -264,6 +270,52 @@ fn expansion_principal(price: i64, cash: i64, reserve: i64, daily_profit: f64, a
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{formal_bootstrap::WorldBootstrap, formal_clock::MINUTES_PER_DAY};
+    use serde_json::json;
+
+    #[test]
+    fn a_ten_batch_factory_restarts_with_one_batch_of_inputs_without_expanding() {
+        let mut bootstrap = WorldBootstrap::load().unwrap();
+        let firm = "firm:carnegie_steel";
+        let owner = "organization:carnegie_steel";
+        let opening = Arc::get_mut(&mut bootstrap.enterprise_opening).unwrap();
+        let mut plant = serde_json::to_value(&opening.industry[firm]).unwrap();
+        plant["daily_capacity"] = json!(10);
+        plant["workers_per_batch"] = json!(1);
+        plant["inputs"] = json!({"iron_ore": 1000});
+        plant["outputs"] = json!({"steel": 1000});
+        plant["opening_stock_milli"] = json!({});
+        opening.industry.insert(firm.into(), serde_json::from_value(plant).unwrap());
+        let mut world = bootstrap.create("empire_of_japan").unwrap();
+        world.clock.advance_minutes(28 * MINUTES_PER_DAY).unwrap();
+        let plant = world.enterprise_opening.industry[firm].clone();
+        let center = world.credit_center(&plant).unwrap();
+        let node = world.macro_economy.local.get_mut(&center).unwrap();
+        let input = node.goods.get_mut("iron_ore").unwrap();
+        input.inventory = 1.; // Exactly 1,000 milli-units, enough for one batch.
+        input.price_centimes = 1;
+        let output = node.goods.get_mut("steel").unwrap();
+        output.inventory = 0.;
+        output.produced = 0.;
+        output.demanded = 100.;
+        output.unmet = 100.;
+        output.price_centimes = 10_000;
+        let batch = Batch { plants: vec![owner.into()], ..Default::default() };
+        let before = world.private_credit().investments.len();
+        for (stock, should_restart) in [(0.999, false), (1., true)] {
+            world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("iron_ore").unwrap().inventory = stock;
+            world.enterprises.set_operating(firm, false);
+            let signal = world.industrial_opportunity(&plant).unwrap();
+            assert!(signal.margin > 0. && signal.gap > 0.);
+            assert_eq!(signal.can_restart, should_restart);
+            assert!(!signal.feasible, "one batch cannot justify an eleventh batch of capacity");
+            world.review_industrial_capital(&batch).unwrap();
+            assert_eq!(!world.enterprises.stopped.contains(firm), should_restart);
+        }
+        assert_eq!(world.enterprise_opening.industry[firm].daily_capacity, 10);
+        assert_eq!(world.private_credit().investments.len(), before);
+    }
+
     #[test]
     fn expansion_borrows_only_a_covered_shortfall_at_a_supported_return() {
         assert_eq!(expansion_principal(1000, 3000, 1000, 20., 800), Some(0));

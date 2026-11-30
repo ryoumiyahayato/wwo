@@ -372,6 +372,14 @@ impl InitialWorld {
         Ok(())
     }
 
+    /// Command eligibility shared by autonomous planning and the domain order.
+    pub(in crate::formal_bootstrap) fn can_order_army_march(&self, owner: &str, id: &str) -> bool {
+        self.political_successor(owner).is_none()
+            && !self.armies.engaged(id)
+            && !self.army_embarked(id)
+            && self.armies.units.get(id).is_some_and(|a| a.organization == owner && a.strength > 0)
+    }
+
     pub fn order_army_march(
         &mut self,
         owner: &str,
@@ -380,9 +388,7 @@ impl InitialWorld {
     ) -> io::Result<()> {
         if !strategic(destination)
             || destination.interior_point().is_none()
-            || self.armies.engaged(id)
-            || self.army_embarked(id)
-            || self.political_successor(owner).is_some()
+            || !self.can_order_army_march(owner, id)
         {
             return Err(invalid("unavailable strategic order"));
         }
@@ -390,8 +396,7 @@ impl InitialWorld {
             .armies
             .units
             .get_mut(id)
-            .filter(|a| a.organization == owner && a.strength > 0)
-            .ok_or_else(|| invalid("organization does not command a living army"))?;
+            .expect("march eligibility checked the commanded army");
         army.destination = Some(destination);
         Ok(())
     }

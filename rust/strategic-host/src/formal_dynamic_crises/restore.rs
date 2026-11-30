@@ -31,6 +31,7 @@ impl InitialWorld {
         let mut latest = BTreeMap::<String, usize>::new();
         let mut technologies = BTreeSet::new();
         let mut expected_payments = BTreeSet::new();
+        let mut expected_reforms = BTreeSet::new();
         for (i, row) in book.log.iter().enumerate() {
             if row.id != i as u64 + 1
                 || !(1..=day).contains(&row.opened_day)
@@ -112,7 +113,40 @@ impl InitialWorld {
                 {
                     return Err(bad());
                 }
+                let government = choice.government.as_deref().unwrap_or(&row.signal.government);
+                if self.political_organization(government).is_none() {
+                    return Err(bad());
+                }
                 let reference = row.reference();
+                if choice.decision == Decision::ParliamentaryReform {
+                    if let Some(motion_reference) = &choice.reform_motion {
+                        if motion_reference != &reference || !expected_reforms.insert((government.to_owned(), reference.clone())) {
+                            return Err(bad());
+                        }
+                        let gov = self.regime_government(government).ok_or_else(bad)?;
+                        let records: Vec<_> = gov.records.iter().filter_map(|record| match &record.action {
+                            super::super::regime::GovernmentAction::Ratified { motion, .. }
+                                if motion.crisis_reference.as_ref() == Some(motion_reference) => Some((motion, record.minute)),
+                            _ => None,
+                        }).collect();
+                        let pending = gov.motion.as_ref().filter(|motion| motion.crisis_reference.as_ref() == Some(motion_reference));
+                        if records.len() + usize::from(pending.is_some()) != 1 {
+                            return Err(bad());
+                        }
+                        let motion = pending.or_else(|| records.first().map(|(motion, _)| *motion)).unwrap();
+                        let enacted = records.first().map(|(_, minute)| minute / crate::formal_clock::MINUTES_PER_DAY);
+                        if motion.introduced_minute / crate::formal_clock::MINUTES_PER_DAY != choice.day
+                            || choice.reform_enacted_day.is_some_and(|saved| Some(saved) != enacted)
+                            || choice.paid_centimes != 0
+                        {
+                            return Err(bad());
+                        }
+                    } else if choice.reform_enacted_day.is_some() {
+                        return Err(bad());
+                    }
+                } else if choice.reform_motion.is_some() || choice.reform_enacted_day.is_some() {
+                    return Err(bad());
+                }
                 let (id, kind, from, to) = match &choice.decision {
                     Decision::Relief {
                         good,
@@ -129,7 +163,7 @@ impl InitialWorld {
                             reference.clone(),
                             "crisis_relief",
                             self.ledger
-                                .default_account(&row.signal.government)
+                                .default_account(government)
                                 .ok_or_else(bad)?
                                 .account_id
                                 .to_owned(),
@@ -152,7 +186,7 @@ impl InitialWorld {
                         if !self.ledger.has_payment(
                             &id,
                             self.ledger
-                                .default_account(&row.signal.government)
+                                .default_account(government)
                                 .ok_or_else(bad)?
                                 .account_id,
                             &b.account,
@@ -179,7 +213,7 @@ impl InitialWorld {
                                 .and_then(|o| o.account.clone())
                                 .ok_or_else(bad)?,
                             self.ledger
-                                .default_account(&row.signal.government)
+                                .default_account(government)
                                 .ok_or_else(bad)?
                                 .account_id
                                 .into(),
@@ -190,7 +224,7 @@ impl InitialWorld {
                             return Err(bad());
                         }
                         let unit = self
-                            .political_organization(&row.signal.government)
+                            .political_organization(government)
                             .and_then(|o| o.opening_polity_id.as_deref())
                             .and_then(|p| p.strip_prefix("state:"))
                             .ok_or_else(bad)?;
@@ -198,7 +232,7 @@ impl InitialWorld {
                             reference.clone(),
                             "crisis_enforcement",
                             self.ledger
-                                .default_account(&row.signal.government)
+                                .default_account(government)
                                 .ok_or_else(bad)?
                                 .account_id
                                 .into(),
@@ -267,6 +301,19 @@ impl InitialWorld {
         if latest.keys().any(|key| !book.watches.contains_key(key)) {
             return Err(bad());
         }
+        for owner in self.government_roster() {
+            let Some(government) = self.regime_government(&owner.identity.id) else { continue };
+            for motion in government.motion.iter().chain(government.records.iter().filter_map(|record| match &record.action {
+                super::super::regime::GovernmentAction::Ratified { motion, .. } => Some(motion),
+                _ => None,
+            })) {
+                if let Some(reference) = &motion.crisis_reference {
+                    if !expected_reforms.contains(&(owner.identity.id.clone(), reference.clone())) {
+                        return Err(bad());
+                    }
+                }
+            }
+        }
         // Deleting a paid crisis must not permit a second charge after load.
         let ledger = self.ledger.snapshot();
         for tx in tagged(field(map(&ledger)?, "transactions")?, "array")? {
@@ -281,6 +328,8 @@ impl InitialWorld {
             }
         }
         self.dynamic_crises = book;
+        self.refresh_crisis_response_governments();
+        self.refresh_crisis_reform_choices();
         Ok(())
     }
 }

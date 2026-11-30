@@ -83,7 +83,17 @@ impl InitialWorld {
             && self.runtime_people.get(person).and_then(|row| row.born_day).is_none_or(|birth| i64::from(birth) <= minute / crate::formal_clock::MINUTES_PER_DAY);
         if !(start..=end).contains(&minute) || !existed(&motion.proposer) || !cabinet.contains(&motion.proposer)
             || motion.electorate.is_empty() || motion.electorate.iter().any(|p| !existed(p))
-            || !motion.approvals.is_subset(&motion.electorate) {
+            || !motion.approvals.is_subset(&motion.electorate)
+            || !motion.rejections.is_subset(&motion.electorate)
+            || !motion.rejections.is_disjoint(&motion.approvals)
+            || motion.rejections.len() > motion.electorate.len() / 2
+            || motion.crisis_reference.as_ref().is_some_and(|reference| {
+                !reference.strip_prefix("dynamic_crisis:")
+                    .and_then(|id| id.parse::<u64>().ok()).is_some_and(|id| id > 0)
+                    || !matches!(motion.proposal,
+                        GovernmentProposal::Amend(Amendment::Central(CentralDecision::ParliamentaryMajority)
+                            | Amendment::Local(LocalGovernance::ElectedCouncils)))
+            }) {
             return Err(invalid("invalid politicians, electorate or dates on government proposal"));
         }
         let electorate = motion.proposal.electorate_under(clauses);

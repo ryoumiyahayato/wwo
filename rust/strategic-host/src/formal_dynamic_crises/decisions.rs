@@ -41,6 +41,8 @@ impl InitialWorld {
         government: &str,
         decision: Decision,
     ) -> io::Result<()> {
+        self.refresh_crisis_response_governments();
+        self.refresh_crisis_reform_choices();
         let index = usize::try_from(id)
             .ok()
             .and_then(|i| i.checked_sub(1))
@@ -53,7 +55,7 @@ impl InitialWorld {
             .clone();
         if !row.active()
             || row.choice.is_some()
-            || row.signal.government != government
+            || row.response_government.as_deref() != Some(government)
             || !row.signal.kind.accepts(&decision)
             || self.political_successor(government).is_some()
         {
@@ -161,15 +163,15 @@ impl InitialWorld {
                 *centimes
             }
             Decision::Suppress | Decision::MartialLaw => {
-                if !self.armies().values().any(|a| {
-                    a.organization == government
-                        && a.strength > 0
-                        && match row.signal.scope {
-                            Scope::District(d) => a.district == d,
-                            _ => true,
-                        }
+                if !self.armies().iter().any(|(id, army)| {
+                    let district = match row.signal.scope {
+                        Scope::District(district) => Some(district),
+                        Scope::Government(_) => self.deployed_district(army),
+                        _ => None,
+                    };
+                    district.is_some_and(|district| self.can_garrison(government, district, id))
                 }) {
-                    return Err(invalid("repression requires a living government force in the affected jurisdiction"));
+                    return Err(invalid("repression requires a supplied, available garrison deployed in the affected jurisdiction"));
                 }
                 let unit = self
                     .political_organization(government)
@@ -197,7 +199,7 @@ impl InitialWorld {
                 500
             }
             Decision::ParliamentaryReform => {
-                self.propose_crisis_reform(government)?;
+                self.propose_crisis_reform(government, &reference)?;
                 0
             }
             Decision::DutyHoliday
@@ -207,21 +209,26 @@ impl InitialWorld {
         };
         self.dynamic_crises.log[index].choice = Some(Choice {
             day: self.clock.current_day(),
+            government: Some(government.into()),
+            reform_motion: (decision == Decision::ParliamentaryReform).then_some(reference),
+            reform_enacted_day: None,
             decision,
             paid_centimes: paid,
         });
+        self.refresh_crisis_reform_choices();
         self.apply_crisis_price_caps();
         self.administrative_markets = None;
         self.refresh_administrative_markets();
         Ok(())
     }
     pub fn choose_player_dynamic_crisis(&mut self, id: u64, decision: Decision) -> io::Result<()> {
+        self.refresh_crisis_response_governments();
         let owner = self
             .dynamic_crises
             .log
             .iter()
             .find(|r| r.id == id)
-            .map(|r| r.signal.government.clone())
+            .and_then(|r| r.response_government.clone())
             .ok_or_else(|| invalid("unknown crisis"))?;
         if !self.player_directs(&owner) {
             return Err(invalid("player does not direct crisis government"));
@@ -230,12 +237,12 @@ impl InitialWorld {
     }
     pub(crate) fn crisis_import_holiday(&self, government: &str) -> bool {
         self.dynamic_crises.log.iter().any(|r| {
-            r.signal.government == government
-                && r.choice.as_ref().is_some_and(|c| {
-                    c.decision == Decision::DutyHoliday
-                        && self.clock.current_day() >= c.day
-                        && self.clock.current_day() < c.day + 30
-                })
+            r.choice.as_ref().is_some_and(|c| {
+                c.government.as_deref().unwrap_or(&r.signal.government) == government
+                    && c.decision == Decision::DutyHoliday
+                    && self.clock.current_day() >= c.day
+                    && self.clock.current_day() < c.day + 30
+            })
         })
     }
     pub(crate) fn crisis_bank_restricted(&self, bank: &str) -> bool {
