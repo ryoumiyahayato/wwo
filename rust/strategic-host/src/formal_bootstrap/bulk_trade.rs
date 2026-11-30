@@ -285,13 +285,11 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     }).collect();
     let mut sellers = BTreeMap::<_, Vec<_>>::new();
     for (key, place, route, node, quotes) in &centers {
-        let can_offer = bids.is_some() && node.population.annual_civilian_labor_hours > 0;
-        let processing = if can_offer { world.macro_economy.available_export_recipes(key) } else { BTreeSet::new() };
         for (good, q) in quotes {
             let Some((_, _, liquidity)) = world.macro_economy.regional_freight(good) else { continue };
             let supply = (q.allocated_stock_units - 2.0 * q.demand_units_per_day).min(liquidity);
-            let potential = can_offer && (processing.contains(*good)
-                || world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i)));
+            let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
+                && world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i));
             if supply >= 1.0 || potential {
                 sellers.entry(*good).or_default().push((*key, *place, *route, node.unit.as_str(), q.unit_centimes, supply.max(0.), potential));
             }
@@ -352,17 +350,12 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                             margin:ceiling-landed, supply, need:volume.min(liquidity) });
                     }
                 }
-                let ordinary = !industrial_import && need >= 1. && landed < bid && ask * 105 <= bid * 100;
-                let mill_order = mill.filter(|(ceiling, _)| landed < *ceiling).map_or(0., |(_, volume)| volume);
-                let requested = mill_order.max(if ordinary { need } else { 0. });
-                // Transmit the funded order to an eligible quarry or processor
-                // even when it has no finished stock today. Freight can book
-                // only after actual extraction or processing puts goods on sale.
-                if potential && requested >= 1. && best.is_none_or(|(cost,_,_,_)| landed < cost) {
-                    let funded = world.macro_economy.local[*key].producer_cash / landed.max(1) as f64;
-                    best = Some((landed, source_stock, mass.units_fitting(rate.slots).min(funded).min(liquidity), requested));
-                }
-                if ordinary {
+                if industrial_import { continue; }
+                if need>=1. && landed < bid && ask*105 <= bid*100 {
+                    if potential && best.is_none_or(|(cost,_,_)| landed < cost) {
+                        let funded = world.macro_economy.local[*key].producer_cash / landed.max(1) as f64;
+                        best = Some((landed,source_stock, mass.units_fitting(rate.slots).min(funded).min(liquidity)));
+                    }
                     if supply < 1. { continue; }
                     if let Some(list) = orders.as_deref_mut() {
                         list.push(Offer { source_stock: source_stock.into(), target_stock: (*key).into(), from: from.into(), to: (*to).into(), seller: seller.into(),
@@ -370,8 +363,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     }
                 }
             }
-            if let (Some((_,source,limit,requested)),Some(list)) = (best,bids.as_deref_mut()) {
-                list.push((source.into(),(*key).into(),(*good).into(),requested,limit));
+            if let (Some((_,source,limit)),Some(list)) = (best,bids.as_deref_mut()) {
+                list.push((source.into(),(*key).into(),(*good).into(),need,limit));
             }
             if normal_saving > open_saving {
                 if let Some(changes) = premiums.as_deref_mut() {

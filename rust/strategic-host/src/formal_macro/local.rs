@@ -165,25 +165,6 @@ impl MacroEconomy {
         }))
     }
 
-    /// A wholesale export inquiry can induce a real processing shift when its
-    /// local inputs and wage float already exist. An inquiry is never stock.
-    pub(crate) fn available_export_recipes(&self, center: &str) -> std::collections::BTreeSet<&str> {
-        let node = &self.local[center];
-        let goods = &self.inputs.commodities;
-        let mut exports = std::collections::BTreeSet::new();
-        for process in self.inputs.processes.iter().filter(|p| !p.inputs.is_empty()) {
-            let at = |index: usize| &node.goods[&goods[index].commodity_id];
-            if !process.inputs.iter().all(|&(i, quantity)| at(i).inventory >= quantity) { continue; }
-            let value = |items: &[(usize, f64)]| items.iter().map(|&(i, q)| q * at(i).price_centimes as f64).sum::<f64>();
-            let margin = value(&process.outputs) - value(&process.inputs);
-            if margin <= 0. || node.producer_cash < 0.72 * margin { continue; }
-            for &(i, _) in &process.outputs {
-                if goods[i].unit_mass_kg > 0 { exports.insert(goods[i].commodity_id.as_str()); }
-            }
-        }
-        exports
-    }
-
     pub(crate) fn local_good(&self, center: &str, good: &str) -> Option<&CommodityState> {
         self.local.get(center)?.goods.get(good)
     }
