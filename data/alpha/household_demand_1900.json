@@ -1,5 +1,5 @@
 {
-  "basis": "Scenario demand parameters, not historical estimates. Cash and income are centimes; quantities are catalogue milli-units. Income is already in cash. A 30-day savings draw funds discretionary demand only after survival is fulfilled. Profiles follow existing population class order. No new commodity IDs; the optional last survival quote loads from older saves without changing cash or stock.",
+  "basis": "Scenario demand parameters, not historical estimates. Cash and income are centimes; quantities are catalogue milli-units. Income is already in cash. A 30-day savings draw funds discretionary demand only after reserving the full survival-basket budget; purchases follow staple, other survival, ordinary and affluent priority. Profiles follow existing population class order. No new commodity IDs; the optional last survival quote loads from older saves without changing cash or stock.",
   "price_elasticity_bp": [
     0,
     6500,

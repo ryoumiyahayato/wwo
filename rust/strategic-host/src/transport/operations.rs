@@ -1,6 +1,7 @@
 //! Transport reservations use half-open GameClock intervals on physical segments.
 use super::{map_data, ModeSet, Route, RouteError, RouteLeg, SegmentAvailability, TransportMode, TransportNetwork, TransportRequest};
 use crate::formal_bootstrap::WorldSources;
+use super::freight_policy::{capacity_quanta, FreightTerms, FREIGHT_TONNES_PER_CAPACITY_POINT_V1};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, RwLock}};
 
@@ -23,6 +24,8 @@ pub struct Plan {
     congestion_tariff: bool,
     #[serde(default)]
     service_limits: bool,
+    #[serde(default, skip_serializing_if = "FreightTerms::is_legacy")]
+    freight_terms: FreightTerms,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -44,7 +47,8 @@ impl Plan {
 
     fn leg_fare(&self, index: usize) -> i64 {
         let leg = &self.route.legs[index];
-        let base = i64::from(leg.profile.cost_units) * i64::from(self.load);
+        let rate = self.freight_terms.fare_per_load(leg.profile.cost_units);
+        let base = i64::from(rate).checked_mul(i64::from(self.load)).unwrap_or(i64::MAX);
         let ready = if index == 0 { self.departure } else { self.windows[index - 1].ends };
         let duration = i64::from(leg.profile.travel_minutes);
         let wait = (self.windows[index].starts - ready).clamp(0, duration);
@@ -88,10 +92,14 @@ pub enum Traffic {
 impl Traffic {
     fn seats(self) -> bool { matches!(self, Self::Passenger | Self::Migration) }
     fn visible(self) -> bool { matches!(self, Self::Passenger | Self::PlayerFreight) }
+    fn freight_terms(self) -> FreightTerms { if self.seats() { FreightTerms::Legacy } else { FreightTerms::CURRENT } }
 }
 
-/// With no historical fleet roster, each directional service can take three quarters
-/// of the nominal line slots, with up to two thirds for cargo and one half for seats.
+/// Line, service and cargo limits/usage are integer shared capacity quanta.
+/// One new freight tonne occupies one quantum; a seat or legacy booked tonne
+/// retains one original capacity point (1,000 quanta in the frozen v1 policy).
+/// Seat limits and usage remain actual people. The released three-quarter
+/// service, two-third cargo and one-half seat shares are otherwise unchanged.
 #[derive(Clone, Copy, Debug)]
 pub struct ServiceCapacity {
     pub line_limit: u32,
@@ -110,10 +118,6 @@ impl ServiceCapacity {
             line_used: 0, service_used: 0, cargo_used: 0, seats_used: 0 }
     }
 
-    pub(super) fn class_limit(&self, traffic: Traffic) -> u32 {
-        if traffic.seats() { self.seat_limit } else { self.cargo_limit }
-    }
-
     // Packing and handling improve the directional freight allowance. Seats and
     // the shared physical track/berth limit still compete under the same rules.
     pub(super) fn with_freight_technology(n: u32, basis_points: u64) -> Self {
@@ -124,10 +128,38 @@ impl ServiceCapacity {
         limits
     }
 
-    fn admits(&self, load: u32, traffic: Traffic, service_limits: bool) -> bool {
-        let class_used = if traffic.seats() { self.seats_used } else { self.cargo_used };
-        load <= self.line_limit.saturating_sub(self.line_used) && (!service_limits ||
-            load <= self.service_limit.saturating_sub(self.service_used) && load <= self.class_limit(traffic).saturating_sub(class_used))
+    pub(super) fn with_freight_capacity(n: u32, basis_points: u64) -> Option<Self> {
+        let mut limits = Self::with_freight_technology(n, basis_points);
+        limits.line_limit = capacity_quanta(limits.line_limit)?;
+        limits.service_limit = capacity_quanta(limits.service_limit)?;
+        limits.cargo_limit = capacity_quanta(limits.cargo_limit)?;
+        Some(limits)
+    }
+
+    fn class_quanta(&self, traffic: Traffic) -> u64 {
+        if traffic.seats() { u64::from(self.seat_limit) * u64::from(FREIGHT_TONNES_PER_CAPACITY_POINT_V1) }
+        else { u64::from(self.cargo_limit) }
+    }
+
+    fn available_load(&self, traffic: Traffic, terms: FreightTerms, service_limits: bool) -> u32 {
+        let mut free = u64::from(self.line_limit.saturating_sub(self.line_used));
+        if service_limits {
+            let class_used = if traffic.seats() {
+                u64::from(self.seats_used) * u64::from(FREIGHT_TONNES_PER_CAPACITY_POINT_V1)
+            } else { u64::from(self.cargo_used) };
+            free = free.min(u64::from(self.service_limit.saturating_sub(self.service_used)))
+                .min(self.class_quanta(traffic).saturating_sub(class_used));
+        }
+        let per_load = terms.shared_load(1, traffic.seats()).expect("one capacity share fits");
+        (free / u64::from(per_load)) as u32
+    }
+
+    fn admits(&self, load: u32, traffic: Traffic, terms: FreightTerms, service_limits: bool) -> bool {
+        load <= self.available_load(traffic, terms, service_limits)
+    }
+
+    pub(super) fn admits_current(&self, load: u32, traffic: Traffic) -> bool {
+        self.admits(load, traffic, traffic.freight_terms(), true)
     }
 }
 
@@ -250,6 +282,14 @@ pub(crate) struct BulkRoute {
     pub ceiling: u32,
 }
 
+impl BulkRoute {
+    /// One current freight tonne, before the separately quoted congestion supplement.
+    pub(crate) fn base_fare_per_tonne(&self) -> i64 {
+        self.route.legs.iter().map(|leg| i64::from(FreightTerms::CURRENT.fare_per_load(leg.profile.cost_units)))
+            .fold(0, i64::saturating_add)
+    }
+}
+
 pub struct Operations {
     network: TransportNetwork,
     freight_technology: Vec<u64>,
@@ -282,6 +322,14 @@ impl Operations {
 
     pub(crate) fn restore_with_freight_technology(sources: &WorldSources, now: i64, state: OperationsState, freight_technology: Vec<u64>) -> io::Result<Self> {
         let network = map_data::load_world_network(sources, 64)?;
+        // Reject unrepresentable sources/saves instead of overflowing scaled
+        // shared capacity. Every current and released profile is checked.
+        if network.segments.iter().any(|s| capacity_quanta(s.profile.capacity_units).is_none())
+            || network.catalogue.former_profiles.values().flatten()
+                .any(|p| capacity_quanta(p.profile.capacity_units).is_none())
+            || state.restrictions.values().any(|a| capacity_quanta(a.capacity_units).is_none()) {
+            return Err(invalid("transport capacity exceeds the physical freight representation"));
+        }
         let mut incoming = vec![Vec::new(); network.nodes.len()];
         for (from, arcs) in network.outgoing.iter().enumerate() {
             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
@@ -309,7 +357,10 @@ impl Operations {
         }
         for reservation in operations.state.reservations.values_mut() {
             if reservation.freight && reservation.traffic == Traffic::Passenger { reservation.traffic = Traffic::PlayerFreight; }
-            if reservation.freight == reservation.traffic.seats() { return Err(invalid("存档运输服务与载荷种类不符。")); }
+            if reservation.freight == reservation.traffic.seats()
+                || reservation.traffic.seats() && !reservation.plan.freight_terms.is_legacy() {
+                return Err(invalid("存档运输服务与载荷种类不符。"));
+            }
         }
         for (&id, reservation) in &operations.state.reservations {
             if reservation.traffic.visible() { operations.visible.insert(id); }
@@ -330,12 +381,13 @@ impl Operations {
             for (index, window) in reservation.plan.windows.iter().enumerate() {
                 if reservation.occupies(index) {
                     let leg = &reservation.plan.route.legs[index];
-                    if !operations.fits_reserved(leg, *window, reservation.plan.load, reservation.traffic, reservation.plan.service_limits) {
+                    if !operations.fits_reserved(leg, *window, reservation.plan.load, reservation.traffic, reservation.plan.freight_terms, reservation.plan.service_limits) {
                         return Err(invalid("存档运输预约超出线路容量。"));
                     }
                     operations.occupied.entry(leg.segment_id.clone()).or_default().push((id, index));
                     let class = operations.booking_class(&leg.segment_id, &leg.from, reservation.traffic);
-                    operations.calendars.entry(leg.segment_id.clone()).or_default().adjust(*window, class, i64::from(reservation.plan.load));
+                    operations.calendars.entry(leg.segment_id.clone()).or_default().adjust(*window, class, i64::from(reservation.plan.freight_terms.shared_load(reservation.plan.load, reservation.traffic.seats())
+                        .ok_or_else(|| invalid("saved transport load exceeds capacity representation"))?));
                 }
             }
         }
@@ -363,7 +415,7 @@ impl Operations {
 
     fn directional_limits(&self, from: &str, nominal: u32) -> ServiceCapacity {
         let bonus = self.network.node_ids.get(from).and_then(|&i| self.freight_technology.get(i));
-        ServiceCapacity::with_freight_technology(nominal, bonus.copied().unwrap_or(0))
+        ServiceCapacity::with_freight_capacity(nominal, bonus.copied().unwrap_or(0)).expect("validated transport profile")
     }
 
     pub fn destinations(&self) -> impl Iterator<Item = &str> {
@@ -383,7 +435,7 @@ impl Operations {
             .is_some_and(|&index| self.network.outgoing[index].iter().any(|arc| {
                 let segment = &self.network.segments[arc.segment];
                 let place = self.network.nodes[index].id.as_str();
-                self.service_capacity(&segment.id, place).is_some_and(|capacity| capacity.admits(1, Traffic::PlayerFreight, true))
+                self.service_capacity(&segment.id, place).is_some_and(|capacity| capacity.admits_current(1, Traffic::PlayerFreight))
             }))
     }
 
@@ -463,7 +515,7 @@ impl Operations {
                 "line_limit": c.line_limit, "service_limit": c.service_limit,
                 "cargo_limit_tonnes": c.cargo_limit, "seat_limit": c.seat_limit,
                 "line_used": c.line_used, "service_used": c.service_used,
-                "cargo_used_tonnes": c.cargo_used, "seats_used": c.seats_used,
+                "cargo_reserved_tonne_capacity": c.cargo_used, "seats_used": c.seats_used,
             }));
             let mut bookings = 0_u64;
             let mut freight_tonne_minutes = 0_u64;
@@ -482,7 +534,8 @@ impl Operations {
             }
             json!({"segment": leg.segment_id, "from": leg.from, "to": leg.to,
                 "mode": leg.mode, "travel_minutes": leg.profile.travel_minutes,
-                "base_minor_per_tonne": leg.profile.cost_units,
+                "abstract_cost_per_leg": leg.profile.cost_units,
+                "base_minor_per_tonne": FreightTerms::CURRENT.fare_per_load(leg.profile.cost_units),
                 "nominal_shared_line_load": leg.profile.capacity_units, "current": current,
                 "outstanding_booked_legs_both_directions": bookings,
                 "outstanding_freight_tonne_minutes_both_directions": freight_tonne_minutes,
@@ -493,7 +546,9 @@ impl Operations {
         json!({"from": from, "to": to, "requested_load_tonnes": requested_load,
             "quoted_load_tonnes": load, "route_load_ceiling_tonnes": path.ceiling,
             "nominal_travel_minutes": path.route.travel_minutes,
-            "base_minor_per_tonne": path.route.cost_units,
+            "base_minor_per_tonne": path.base_fare_per_tonne(),
+            "freight_terms": FreightTerms::CURRENT,
+            "tonnes_per_capacity_point": FREIGHT_TONNES_PER_CAPACITY_POINT_V1,
             "full_lot": quote(load), "one_tonne": quote(1), "legs": legs})
     }
 
@@ -521,11 +576,11 @@ impl Operations {
 
     pub(crate) fn import_journey(&mut self, segment: &str, from: &str, to: &str, starts: i64, ends: i64) -> io::Result<u64> {
         let route = self.direct_route(segment, from, to)?;
-        let plan = Plan { route, naval_origin: None, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false };
+        let plan = Plan { route, naval_origin: None, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false, freight_terms: FreightTerms::Legacy };
         self.validate_plan(&plan)?;
         let limits = self.directional_limits(from, plan.route.legs[0].profile.capacity_units);
         if !(starts <= self.now && self.now < ends)
-            || !self.fits(segment, plan.windows[0], 1, limits, Traffic::Passenger, from, false)
+            || !self.fits(segment, plan.windows[0], 1, limits, Traffic::Passenger, FreightTerms::Legacy, from, false)
         {
             return Err(invalid("旧存档的在途预约无效。"));
         }
@@ -548,16 +603,16 @@ impl Operations {
             let duration = i64::from(leg.profile.travel_minutes);
             let access = self.network.availability(&leg.segment_id).filter(|a| a.open).ok_or_else(|| invalid("线路中断。"))?;
             let mut limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
-            limits.line_limit = access.capacity_units;
+            limits.line_limit = capacity_quanta(access.capacity_units).expect("validated transport access");
             let queue_latest = remaining_wait.map_or(i64::MAX, |left| at.saturating_add(left));
             let leg_latest = if windows.is_empty() { latest.min(queue_latest) } else { queue_latest };
-            let starts = self.first_slot(&leg.segment_id, &leg.from, traffic, load, limits, true, at, duration, leg_latest)
+            let starts = self.first_slot(&leg.segment_id, &leg.from, traffic, traffic.freight_terms(), load, limits, true, at, duration, leg_latest)
                 .ok_or_else(|| invalid("线路容量不足。"))?;
             if let Some(left) = &mut remaining_wait { *left -= starts - at; }
             at = starts.checked_add(duration).ok_or_else(|| invalid("运输时间超出世界时钟范围。"))?;
             windows.push(Window { starts, ends: at });
         }
-        let plan = Plan { route, naval_origin: None, load, departure, windows, congestion_tariff: true, service_limits: true };
+        let plan = Plan { route, naval_origin: None, load, departure, windows, congestion_tariff: true, service_limits: true, freight_terms: traffic.freight_terms() };
         self.validate_plan(&plan)?;
         Ok(plan)
     }
@@ -571,10 +626,11 @@ impl Operations {
 
     fn book(&mut self, plan: Plan, traffic: Traffic) -> io::Result<u64> {
         self.validate_plan(&plan)?;
+        if traffic.seats() && !plan.freight_terms.is_legacy() { return Err(invalid("freight tariff cannot price a passenger seat")); }
         if plan.route.legs.iter().any(|l| self.network.blocked_for_trip(plan.naval_origin.as_deref().unwrap_or(&plan.route.from), &plan.route.to).contains(&l.segment_id)) { return Err(invalid("naval access changed since quote")); }
         if plan.departure < self.now { return Err(invalid("出发报价已过期。")); }
         for (leg, &window) in plan.route.legs.iter().zip(&plan.windows) {
-            if !self.fits_current(leg, window, plan.load, traffic) {
+            if !self.fits_current(leg, window, plan.load, traffic, plan.freight_terms) {
                 return Err(invalid("线路可用时间已改变，请重新查询。"));
             }
         }
@@ -588,7 +644,8 @@ impl Operations {
         for (index, leg) in plan.route.legs.iter().enumerate() {
             self.occupied.entry(leg.segment_id.clone()).or_default().push((id, index));
             let class = self.booking_class(&leg.segment_id, &leg.from, traffic);
-            self.calendars.entry(leg.segment_id.clone()).or_default().adjust(plan.windows[index], class, i64::from(plan.load));
+            self.calendars.entry(leg.segment_id.clone()).or_default().adjust(plan.windows[index], class, i64::from(plan.freight_terms.shared_load(plan.load, traffic.seats())
+                .ok_or_else(|| invalid("transport load exceeds capacity representation"))?));
         }
         if traffic.visible() { self.visible.insert(id); }
         let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false };
@@ -607,6 +664,14 @@ impl Operations {
     pub fn plan(&self, id: u64) -> Option<&Plan> { Some(&self.state.reservations.get(&id)?.plan) }
     pub fn traffic(&self, id: u64) -> Option<Traffic> { Some(self.state.reservations.get(&id)?.traffic) }
     pub fn is_freight(&self, id: u64) -> bool { self.state.reservations.get(&id).is_some_and(|r| r.freight) }
+    /// Read the same origin-sensitive access result used when this trip boards.
+    /// A neutral booking is not blocked merely because another government is
+    /// denied the same geographical sea segment.
+    pub fn naval_route_blocked(&self, id: u64, segment: &str) -> bool {
+        self.plan(id).is_some_and(|plan| self.network
+            .blocked_for_trip(plan.naval_origin.as_deref().unwrap_or(&plan.route.from), &plan.route.to)
+            .contains(segment))
+    }
     pub fn reservation_ids(&self) -> impl Iterator<Item = u64> + '_ { self.state.reservations.keys().copied() }
     pub fn location(&self, id: u64) -> Option<&str> { Some(self.state.reservations.get(&id)?.station()) }
     pub fn moving(&self, id: u64) -> bool { self.state.reservations.get(&id).is_some_and(|r| r.status == Status::Moving) }
@@ -664,6 +729,7 @@ impl Operations {
     }
 
     pub(crate) fn apply_access(&mut self, segment: &str, access: SegmentAvailability) -> io::Result<()> {
+        if capacity_quanta(access.capacity_units).is_none() { return Err(invalid("transport access exceeds capacity representation")); }
         self.network.apply_availability(segment, access).map_err(io::Error::other)?;
         self.bulk_routes.clear();
         self.freight_rates.get_mut().unwrap().clear();
@@ -785,12 +851,13 @@ impl Operations {
                 let edge = &self.network.segments[segment];
                 if !modes.contains(edge.mode) || closed.contains(&edge.id) || (!nominal && !self.network.availability[segment].supports(1)) { continue; }
                 let profile = edge.profile;
-                let next = (minutes + u64::from(profile.travel_minutes), fare + u64::from(profile.cost_units));
+                let next = (minutes + u64::from(profile.travel_minutes), fare + u64::from(FreightTerms::CURRENT.fare_per_load(profile.cost_units)));
                 if next < best[from] {
                     best[from] = next;
                     let bonus = self.freight_technology.get(from).copied().unwrap_or(0);
-                    let cargo = ServiceCapacity::with_freight_technology(profile.capacity_units, bonus).cargo_limit;
-                    let line = if nominal { profile.capacity_units } else { self.network.availability[segment].capacity_units };
+                    let cargo = ServiceCapacity::with_freight_capacity(profile.capacity_units, bonus).expect("validated transport profile").cargo_limit;
+                    let points = if nominal { profile.capacity_units } else { self.network.availability[segment].capacity_units };
+                    let line = capacity_quanta(points).expect("validated transport access");
                     slots[from] = slots[node].min(cargo).min(line);
                     queue.push(Reverse((next.0, next.1, from)));
                 }
@@ -846,9 +913,12 @@ impl Operations {
     /// occupied windows at the time of each leg, including future connections.
     pub(crate) fn route_load_limit(&self, route: &Route, traffic: Traffic) -> u32 {
         route.legs.iter().map(|leg| {
-            let capacity = self.directional_limits(&leg.from, leg.profile.capacity_units);
+            let mut capacity = self.directional_limits(&leg.from, leg.profile.capacity_units);
             self.network.availability(&leg.segment_id).filter(|a| a.open)
-                .map_or(0, |a| a.capacity_units.min(capacity.service_limit).min(capacity.class_limit(traffic)))
+                .map_or(0, |a| {
+                    capacity.line_limit = capacity_quanta(a.capacity_units).expect("validated transport access");
+                    capacity.available_load(traffic, traffic.freight_terms(), true)
+                })
         }).min().unwrap_or(0)
     }
 
@@ -857,15 +927,17 @@ impl Operations {
         if segment.from != from && !(segment.bidirectional && segment.to == from) { return None; }
         let access = self.network.availability(&segment.id)?;
         let mut limits = self.directional_limits(from, segment.profile.capacity_units);
-        limits.line_limit = if access.open { access.capacity_units } else { 0 };
+        limits.line_limit = if access.open { capacity_quanta(access.capacity_units)? } else { 0 };
         for &(id, index) in self.occupied.get(&segment.id).into_iter().flatten() {
             let trip = &self.state.reservations[&id];
             if trip.leg != index || trip.status != Status::Moving { continue; }
             let load = trip.plan.load;
-            limits.line_used += load;
+            let shared = trip.plan.freight_terms.shared_load(load, trip.traffic.seats())?;
+            limits.line_used = limits.line_used.checked_add(shared)?;
             if trip.plan.route.legs[index].from == from {
-                limits.service_used += load;
-                if trip.traffic.seats() { limits.seats_used += load; } else { limits.cargo_used += load; }
+                limits.service_used = limits.service_used.checked_add(shared)?;
+                if trip.traffic.seats() { limits.seats_used = limits.seats_used.checked_add(load)?; }
+                else { limits.cargo_used = limits.cargo_used.checked_add(shared)?; }
             }
         }
         Some(limits)
@@ -892,13 +964,13 @@ impl Operations {
                 let line = if access.capacity_units == segment.profile.capacity_units {
                     booked.line_limit
                 } else {
-                    booked.line_limit.min(access.capacity_units)
+                    booked.line_limit.min(capacity_quanta(access.capacity_units).expect("validated transport access"))
                 };
                 capacity.line_limit = self.state.restrictions.get(&segment.id)
-                    .map_or(line, |recorded| line.min(recorded.capacity_units));
+                    .map_or(line, |recorded| line.min(capacity_quanta(recorded.capacity_units).expect("validated saved access")));
             }
         }
-        capacity.admits(r.plan.load, r.traffic, r.plan.service_limits)
+        capacity.admits(r.plan.load, r.traffic, r.plan.freight_terms, r.plan.service_limits)
     }
 
     pub fn active_vehicles(&self) -> impl Iterator<Item = ActiveVehicle<'_>> {
@@ -953,7 +1025,8 @@ impl Operations {
         } else {
             let r = &self.state.reservations[&id];
             let class = self.booking_class(edge, &r.plan.route.legs[index].from, r.traffic);
-            self.calendars.get_mut(edge).unwrap().adjust(r.plan.windows[index], class, -i64::from(r.plan.load));
+            self.calendars.get_mut(edge).unwrap().adjust(r.plan.windows[index], class,
+                -i64::from(r.plan.freight_terms.shared_load(r.plan.load, r.traffic.seats()).expect("validated booked load")));
         }
     }
 
@@ -962,35 +1035,35 @@ impl Operations {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn first_slot(&self, edge: &str, from: &str, traffic: Traffic, load: u32, limits: ServiceCapacity,
+    fn first_slot(&self, edge: &str, from: &str, traffic: Traffic, terms: FreightTerms, load: u32, limits: ServiceCapacity,
         service_limits: bool, starts: i64, duration: i64, latest: i64) -> Option<i64> {
-        if !limits.admits(load, traffic, service_limits) { return None; }
+        if !limits.admits(load, traffic, terms, service_limits) { return None; }
         let Some(calendar) = self.calendars.get(edge) else { return Some(starts) };
         let class = self.booking_class(edge, from, traffic);
-        let total = i64::from(load);
+        let total = i64::from(terms.shared_load(load, traffic.seats())?);
         calendar.earliest(starts, duration, latest, |used| {
             total + used.iter().sum::<i64>() <= i64::from(limits.line_limit)
                 && (!service_limits || (total + used[class] + used[class ^ 1] <= i64::from(limits.service_limit)
-                    && total + used[class] <= i64::from(limits.class_limit(traffic))))
+                    && total + used[class] <= limits.class_quanta(traffic) as i64))
         })
     }
-    fn fits_reserved(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic, service_limits: bool) -> bool {
+    fn fits_reserved(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic, terms: FreightTerms, service_limits: bool) -> bool {
         // validate_plan_profiles has already required an exact released profile.
         // Restore the complete booked line/cargo/seat limits, not just its line limit.
         let limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
-        self.fits(&leg.segment_id, window, load, limits, traffic, &leg.from, service_limits)
+        self.fits(&leg.segment_id, window, load, limits, traffic, terms, &leg.from, service_limits)
     }
 
-    fn fits_current(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic) -> bool {
+    fn fits_current(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic, terms: FreightTerms) -> bool {
         self.network.availability(&leg.segment_id).is_some_and(|access| {
             let mut limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
-            limits.line_limit = access.capacity_units;
-            access.open && self.fits(&leg.segment_id, window, load, limits, traffic, &leg.from, true)
+            limits.line_limit = capacity_quanta(access.capacity_units).expect("validated transport access");
+            access.open && self.fits(&leg.segment_id, window, load, limits, traffic, terms, &leg.from, true)
         })
     }
 
-    fn fits(&self, segment: &str, window: Window, load: u32, limits: ServiceCapacity, traffic: Traffic, from: &str, service_limits: bool) -> bool {
-        self.first_slot(segment, from, traffic, load, limits, service_limits, window.starts, window.ends - window.starts, window.starts).is_some()
+    fn fits(&self, segment: &str, window: Window, load: u32, limits: ServiceCapacity, traffic: Traffic, terms: FreightTerms, from: &str, service_limits: bool) -> bool {
+        self.first_slot(segment, from, traffic, terms, load, limits, service_limits, window.starts, window.ends - window.starts, window.starts).is_some()
     }
 
     fn validate_plan(&self, plan: &Plan) -> io::Result<()> {
@@ -1002,6 +1075,7 @@ impl Operations {
         if plan.load == 0 || plan.departure < 0 || route.from == route.to || route.legs.is_empty()
             || plan.naval_origin.as_ref().is_some_and(|p|self.network.routing_node(p).is_none())
             || route.legs.len() != plan.windows.len()
+            || !plan.freight_terms.is_legacy() && !plan.service_limits
         {
             return Err(invalid("运输路线数据无效。"));
         }
@@ -1017,7 +1091,7 @@ impl Operations {
                 .has_historical_profile(&segment.id, leg.profile, leg.prototype_only);
             if !direction || leg.from != from || leg.mode != segment.mode || !(current || former) || window.starts < at
                 || window.ends.checked_sub(window.starts) != Some(i64::from(leg.profile.travel_minutes))
-                || plan.load > leg.profile.capacity_units
+                || plan.freight_terms.profile_load_limit(leg.profile.capacity_units).is_none_or(|limit| plan.load > limit)
             {
                 return Err(invalid("运输路线与线路数据不一致。"));
             }
@@ -1071,7 +1145,7 @@ mod tests {
             route.capacity_units = Some(profile.capacity_units);
             let plan = Plan { route, naval_origin: None, load, departure,
                 windows: vec![Window { starts: departure, ends: departure + i64::from(profile.travel_minutes) }],
-                congestion_tariff: true, service_limits: true };
+                congestion_tariff: true, service_limits: true, freight_terms: FreightTerms::Legacy };
             state.reservations.insert(state.next_id, Reservation { plan, freight: !traffic.seats(), traffic, leg: 0,
                 status: if departure == 0 { Status::Moving } else { Status::Scheduled }, stop_at_next: false });
             state.next_id += 1;
@@ -1097,7 +1171,7 @@ mod tests {
             assert_eq!(ops.plan(1).unwrap().first_departure_minute(), departure);
             assert_eq!(ops.plan(1).unwrap().arrival_minute(), ends);
             // A fresh booking cannot use the former, larger freight allowance.
-            assert!(ops.quote_service(FORMER_FROM, FORMER_TO, modes, 45, 1, Traffic::Trade).is_err());
+            assert!(ops.quote_service(FORMER_FROM, FORMER_TO, modes, 45*FREIGHT_TONNES_PER_CAPACITY_POINT_V1, 1, Traffic::Trade).is_err());
             let next = ops.quote_service(FORMER_FROM, FORMER_TO, modes, 1, 1, Traffic::Trade).unwrap();
             assert_eq!(next.first_departure_minute(), ends);
             // Restoring the migrated state again keeps the accepted profile too.
@@ -1110,6 +1184,129 @@ mod tests {
             assert_eq!(ops.completed(1), Some(FORMER_TO));
             assert_eq!(ops.completed(2), Some(FORMER_TO));
         }
+    }
+
+    #[test]
+    fn legacy_paid_freight_new_tonnes_and_passengers_share_exact_capacity_and_roundtrip() {
+        use crate::formal_ledger::{Ledger, TRANSPORT_ACCOUNT};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut ops = Operations::restore(bootstrap.sources(), 0, OperationsState::default()).unwrap();
+        let rail = ModeSet::only(TransportMode::Rail);
+        let (from,to,edge) = ("place:paris","place:rouen","rail_paris_rouen");
+        let limits = ops.service_capacity(edge,from).unwrap();
+        let raw = ops.network.segment(edge).unwrap().profile;
+        assert_eq!(limits.line_limit, raw.capacity_units*FREIGHT_TONNES_PER_CAPACITY_POINT_V1);
+        assert_eq!(limits.seat_limit, raw.capacity_units.div_ceil(2));
+        let mut ledger = Ledger::initialize_people([("person:cargo_payer",100_000_000)]).unwrap();
+        ledger.ensure_transport_account().unwrap();
+        let payer = ledger.default_account("person:cargo_payer").unwrap().account_id.to_owned();
+        let money = ledger.cash_conservation();
+
+        let mut old = ops.quote_service(from,to,rail,1,0,Traffic::Trade).unwrap();
+        old.freight_terms = FreightTerms::Legacy; // exact pre-v1 native contract
+        let old_fare = old.fare_centimes();
+        assert_eq!(old_fare,i64::from(raw.cost_units));
+        let arrival = old.arrival_minute();
+        let old_id = ops.reserve_trade(old).unwrap();
+        ledger.transfer("paid_old",&payer,TRANSPORT_ACCOUNT,old_fare,0,"freight","old").unwrap();
+
+        let tonnes = limits.cargo_limit-FREIGHT_TONNES_PER_CAPACITY_POINT_V1;
+        let current = ops.quote_service(from,to,rail,tonnes,0,Traffic::Trade).unwrap();
+        assert_eq!(current.load_units(),tonnes);
+        assert_eq!(current.first_departure_minute(),0);
+        let current_fare = current.fare_centimes();
+        assert_eq!(current_fare,i64::from(FreightTerms::CURRENT.fare_per_load(raw.cost_units))*i64::from(tonnes));
+        let new_id = ops.reserve_trade(current).unwrap();
+        ledger.transfer("paid_current",&payer,TRANSPORT_ACCOUNT,current_fare,0,"freight","current").unwrap();
+        let seats = (limits.service_limit-limits.cargo_limit)/FREIGHT_TONNES_PER_CAPACITY_POINT_V1;
+        assert!(seats>0);
+        let rider = ops.quote(from,to,rail,seats,0).unwrap();
+        let rider_fare = rider.fare_centimes();
+        assert_eq!(rider_fare,i64::from(raw.cost_units)*i64::from(seats));
+        let rider_id = ops.reserve_migration(rider).unwrap();
+        ledger.transfer("paid_riders",&payer,TRANSPORT_ACCOUNT,rider_fare,0,"transport","riders").unwrap();
+        assert_eq!(ledger.cash_conservation(),money);
+
+        let occupied = ops.service_capacity(edge,from).unwrap();
+        assert_eq!((occupied.line_used,occupied.service_used,occupied.cargo_used,occupied.seats_used),
+            (limits.service_limit,limits.service_limit,limits.cargo_limit,seats));
+        assert_eq!(ops.quote_service(from,to,rail,1,0,Traffic::Trade).unwrap().first_departure_minute(),arrival);
+        assert_eq!(ops.quote(from,to,rail,1,0).unwrap().first_departure_minute(),arrival);
+        let saved = serde_json::to_value(ops.state()).unwrap();
+        assert!(saved["reservations"][old_id.to_string()]["plan"].get("freight_terms").is_none());
+        assert_eq!(saved["reservations"][new_id.to_string()]["plan"]["freight_terms"],"scenario1900_v1");
+        let mut restored = Operations::restore(bootstrap.sources(),0,serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        let paid = Ledger::restore(&ledger.snapshot(),true).unwrap();
+        assert_eq!(paid.cash_conservation(),money);
+        assert_eq!(serde_json::to_value(restored.state()).unwrap(),saved);
+        assert_eq!(restored.plan(old_id).unwrap().fare_centimes(),old_fare);
+        assert_eq!(restored.plan(new_id).unwrap().fare_centimes(),current_fare);
+        assert_eq!(restored.plan(rider_id).unwrap().fare_centimes(),rider_fare);
+        restored.advance(arrival);
+        assert!(restored.completed(old_id).is_some() && restored.completed(new_id).is_some() && restored.completed(rider_id).is_some());
+        assert_eq!(restored.occupied_units(edge),0);
+    }
+
+    #[test]
+    fn a_capacity_change_invalidates_a_blocked_tonne_route_without_changing_generic_units() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut ops = Operations::restore(bootstrap.sources(),0,OperationsState::default()).unwrap();
+        let rail = ModeSet::only(TransportMode::Rail);
+        let (from,to,edge) = ("place:paris","place:rouen","rail_paris_rouen");
+        // Keep the published Paris-Rouen edge, excluding alternative departures
+        // so this is specifically a capacity-cache transition.
+        let alternatives: Vec<_> = ops.network.segments().filter(|s| s.id != edge
+            && s.mode == TransportMode::Rail && (s.from == from || s.bidirectional && s.to == from))
+            .map(|s| s.id.clone()).collect();
+        for other in alternatives { ops.set_closed(&other,true).unwrap(); }
+        let request = TransportRequest { from: from.into(), to: to.into(),
+            allowed_modes: rail, capacity_units: 1_500 };
+        ops.set_access(edge,true,1).unwrap();
+        assert!(ops.quote_service(from,to,rail,1_500,0,Traffic::Trade).is_err());
+        assert!(ops.network.route(&request).is_err());
+        ops.set_access(edge,true,2).unwrap();
+        let freight = ops.quote_service(from,to,rail,1_500,0,Traffic::Trade).unwrap();
+        assert_eq!(freight.first_departure_minute(),0);
+        assert_eq!(freight.load_units(),1_500);
+        assert!(ops.network.route(&request).is_err(),
+            "generic and military-connectivity requests still use source points");
+    }
+
+    #[test]
+    fn legacy_cancellation_releases_its_original_share_and_refunds_only_its_paid_fare() {
+        use crate::formal_ledger::{Ledger, TRANSPORT_ACCOUNT};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut ops = Operations::restore(bootstrap.sources(),0,OperationsState::default()).unwrap();
+        let rail = ModeSet::only(TransportMode::Rail);
+        let (from,to,edge) = ("place:paris","place:rouen","rail_paris_rouen");
+        let cap = ops.service_capacity(edge,from).unwrap().cargo_limit;
+        let mut old = ops.quote_service(from,to,rail,1,60,Traffic::Trade).unwrap();
+        old.freight_terms = FreightTerms::Legacy;
+        let fare = old.fare_centimes();
+        let old_id = ops.reserve_trade(old).unwrap();
+        let current = ops.quote_service(from,to,rail,cap-FREIGHT_TONNES_PER_CAPACITY_POINT_V1,60,Traffic::Trade).unwrap();
+        ops.reserve_trade(current).unwrap();
+        let mut ledger = Ledger::initialize_people([("person:refund_payer",1_000_000)]).unwrap();
+        ledger.ensure_transport_account().unwrap();
+        let payer = ledger.default_account("person:refund_payer").unwrap().account_id.to_owned();
+        let money = ledger.cash_conservation();
+        ledger.transfer("legacy_fare",&payer,TRANSPORT_ACCOUNT,fare,0,"freight","legacy").unwrap();
+        ops.stop(old_id).unwrap();
+        assert_eq!(ops.unused_fare(old_id),Some(fare));
+        ledger.transfer("legacy_refund",TRANSPORT_ACCOUNT,&payer,fare,0,"cargo_refund","legacy").unwrap();
+        assert_eq!(ledger.cash_conservation(),money);
+        assert_eq!(ledger.default_account("service:formal_transport").unwrap().cash,0);
+        let reclaimed = ops.quote_service(from,to,rail,FREIGHT_TONNES_PER_CAPACITY_POINT_V1,60,Traffic::Trade).unwrap();
+        assert_eq!(reclaimed.first_departure_minute(),60);
+        ops.reserve_trade(reclaimed).unwrap();
+        let saved = serde_json::to_value(ops.state()).unwrap();
+        let mut ops = Operations::restore(bootstrap.sources(),0,serde_json::from_value(saved).unwrap()).unwrap();
+        ops.advance(60);
+        assert_eq!(ops.service_capacity(edge,from).unwrap().cargo_used,cap);
+        assert_eq!(ops.held(old_id),Some(from));
+        let committed = serde_json::to_value(ops.state()).unwrap();
+        assert!(ops.set_access(edge,true,u32::MAX).is_err());
+        assert_eq!(serde_json::to_value(ops.state()).unwrap(),committed);
     }
 
     #[test]
@@ -1168,7 +1365,7 @@ mod tests {
         let cargo = ops.reserve_trade(freight).unwrap();
         let next = ops.quote_service(from, to, rail, 1, 0, Traffic::PlayerFreight).unwrap();
         assert_eq!(next.first_departure_minute(), clears);
-        let free = cap.service_limit - cap.cargo_limit;
+        let free = (cap.service_limit - cap.cargo_limit) / FREIGHT_TONNES_PER_CAPACITY_POINT_V1;
         let riders = ops.quote(from, to, rail, free, 0).unwrap();
         assert_eq!(riders.first_departure_minute(), 0);
         let riders = ops.reserve_migration(riders).unwrap();
@@ -1182,9 +1379,11 @@ mod tests {
         let mut saved = serde_json::to_value(ops.state()).unwrap();
         let old = saved["reservations"][cargo.to_string()]["plan"].as_object_mut().unwrap();
         old.remove("service_limits");
-        old.insert("load".into(), cap.line_limit.into());
+        old.remove("freight_terms");
+        let legacy_load = cap.line_limit / FREIGHT_TONNES_PER_CAPACITY_POINT_V1;
+        old.insert("load".into(), legacy_load.into());
         let mut ops = Operations::restore(bootstrap.sources(), 0, serde_json::from_value(saved).unwrap()).unwrap();
-        assert_eq!(ops.occupied_units(edge), cap.line_limit);
+        assert_eq!(ops.occupied_units(edge), legacy_load);
         assert_eq!(ops.quote(to, from, rail, 1, 0).unwrap().first_departure_minute(), clears);
         ops.advance(clears);
         assert_eq!(ops.occupied_units(edge), 0);
@@ -1198,21 +1397,21 @@ mod tests {
         let edge = "rail_paris_rouen";
         let from = "place:paris";
         let to = "place:rouen";
-        let aboard = ops.quote_service(from, to, rail, 3, 0, Traffic::Trade).unwrap();
+        let aboard = ops.quote_service(from, to, rail, 3*FREIGHT_TONNES_PER_CAPACITY_POINT_V1, 0, Traffic::Trade).unwrap();
         let arrival = aboard.arrival_minute();
         let moving = ops.reserve_trade(aboard).unwrap();
         let civilian = ops.quote(from, to, rail, 2, 1).unwrap();
         let civilian = ops.reserve_migration(civilian).unwrap();
-        let priority = ops.quote_service(from, to, rail, 2, 1, Traffic::PriorityFreight).unwrap();
+        let priority = ops.quote_service(from, to, rail, 2*FREIGHT_TONNES_PER_CAPACITY_POINT_V1, 1, Traffic::PriorityFreight).unwrap();
         let priority = ops.reserve_priority_freight(priority).unwrap();
         ops.set_access(edge, true, 5).unwrap();
         ops.advance(1);
-        assert_eq!(ops.occupied_units(edge), 5);
+        assert_eq!(ops.occupied_units(edge), 5*FREIGHT_TONNES_PER_CAPACITY_POINT_V1);
         assert!(ops.moving(moving) && ops.moving(priority));
         assert_eq!(ops.held(civilian), Some(from));
         assert_eq!(ops.next_event(), Some(arrival));
         ops.advance(arrival);
-        assert_eq!(ops.occupied_units(edge), 2);
+        assert_eq!(ops.occupied_units(edge), 2*FREIGHT_TONNES_PER_CAPACITY_POINT_V1);
         ops.advance(arrival + 1);
         assert_eq!(ops.occupied_units(edge), 0);
     }

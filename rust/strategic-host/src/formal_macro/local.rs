@@ -777,7 +777,16 @@ impl LocalMarket {
             // second time even with idle workers, land, inputs and funded
             // payroll. Prices still steer profitable
             // orders; actual output remains limited by all those resources.
-            let mut batches = orders * margin.sqrt();
+            // Wave 7-B: named plants stop once this same physical stock target
+            // is filled. Background workshops formerly kept producing above it
+            // (up to 3.5 targets), including against unpaid household demand.
+            // Keep the existing smooth response and profit incentive, but neither
+            // may manufacture stock beyond the remaining recipe-level gap.
+            let stock_gap = process.outputs.iter().map(|&(j, qty)| {
+                ((goods[j].target_stock_days.max(1.) * requirements[j]
+                    - rows[j].inventory).max(0.)) / qty
+            }).fold(0., f64::max);
+            let mut batches = (orders * margin.sqrt()).min(stock_gap);
             if process.inputs.is_empty() {
                 let (primary, units) = process.outputs[0];
                 batches = batches.min(
@@ -990,6 +999,122 @@ mod production_planning_tests {
         substitute(&catalog, &rows, &mut heat, &forecast);
         assert!(heat[coal] < original && heat[timber] > 0.,
             "a constrained coal shift must allow a physically obtainable wood substitute");
+    }
+
+    #[test]
+    fn named_and_background_cotton_producers_share_a_physical_replenishment_target() {
+        use crate::{formal_bootstrap::WorldBootstrap, formal_clock::MINUTES_PER_DAY, formal_ledger::Ledger};
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let plant = world.industrial_plants().find(|(plant,_)| plant.recipe == "cotton_mill").unwrap().0.clone();
+        let center = world.credit_center(&plant).unwrap();
+        let country = &world.macro_economy().inputs.countries[&plant.polity];
+        let mut catalog = MarketInputs::load(BTreeMap::from([(plant.polity.clone(), CountryInputs {
+            income: country.income, confidence: country.confidence, agriculture: country.agriculture,
+            industry: country.industry, minerals: country.minerals,
+        })])).unwrap();
+        // Isolate the two existing producers of the real published cotton recipe.
+        // The market, named factory, inputs, yields and payment paths stay native.
+        assert_eq!(plant.outputs.len(), 1);
+        let (good, &milli_per_batch) = plant.outputs.iter().next().unwrap();
+        let output = catalog.indexes[good];
+        catalog.processes.retain(|p| p.outputs[0].0 == output);
+        assert_eq!(catalog.processes.len(), 1);
+        let quantity = milli_per_batch as f64 / 1000.;
+        let target = catalog.commodities[output].target_stock_days * quantity;
+        let catalog = Arc::new(catalog);
+        let mut economy = MacroEconomy::initialize(Arc::clone(&catalog), world.population().totals());
+        let mut node = world.macro_economy().local[&center].clone();
+        node.producer_cash = 1_000_000.;
+        node.household_cash = 0.;
+        node.class_accounts = None;
+        node.receipts_due = 0;
+        node.sales = 0.;
+        node.input_orders.clear();
+        node.export_bids.clear();
+        for g in &catalog.commodities {
+            node.goods.insert(g.commodity_id.clone(), CommodityState {
+                price_centimes: g.base_price_centimes, ..CommodityState::default()
+            });
+        }
+        for input in plant.inputs.keys() { node.goods.get_mut(input).unwrap().inventory = 1_000.; }
+        let row = node.goods.get_mut(good).unwrap();
+        row.inventory = target;
+        row.demanded = quantity;
+        row.price_centimes *= 4; // A high margin must not override a full physical shelf.
+        economy.markets.get_mut(&plant.polity).unwrap().commodities = node.goods.clone();
+        economy.local.insert(center.clone(), node.clone());
+        economy.last_settlement_hour = 24;
+        let pop = LocalInputs {
+            resources: resources::ResourceDay::new(&Arc::default(), 0, 1., &BTreeMap::new(), |_| true),
+            people: 0., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
+            hours: 10_000_000., basket: BTreeMap::new(), technology: Productivity::default(),
+        };
+        let mut orders = vec![0.; catalog.commodities.len()];
+        orders[output] = quantity;
+        let rows: Vec<_> = catalog.commodities.iter().map(|g| node.goods[&g.commodity_id]).collect();
+        let mut full_rows = rows.clone();
+        let mut full = node.clone();
+        let (wages, _, used) = full.produce(&catalog, &pop, &mut full_rows, &orders, 0., 0.);
+        assert_eq!((full_rows[output].produced, wages, full.worked_hours), (0., 0., 0.));
+        assert!(used.iter().all(|q| *q == 0.));
+        assert!(full_rows.iter().zip(&rows).all(|(after,before)| after.inventory == before.inventory));
+
+        let mut short_rows = rows.clone();
+        let gap = quantity / 4.;
+        short_rows[output].inventory -= gap;
+        let mut short = node.clone();
+        let (wages, _, used) = short.produce(&catalog, &pop, &mut short_rows, &orders, 0., 0.);
+        assert!((short_rows[output].produced-gap).abs() < 1e-8);
+        assert!((short_rows[output].inventory-target).abs() < 1e-8);
+        assert!(wages > 0. && short.worked_hours > 0.);
+        for (input, per_batch) in &plant.inputs {
+            let i = catalog.indexes[input];
+            let consumed = *per_batch as f64 / 1000. / 4.;
+            assert!((rows[i].inventory-short_rows[i].inventory-consumed).abs() < 1e-8);
+            assert!((used[i]-consumed).abs() < 1e-8);
+        }
+
+        let mut ledger = Ledger::initialize_people([("person:cotton_customer", 1_000_000)]).unwrap();
+        ledger.open_firm(&plant.firm(), &plant.account(), 0).unwrap();
+        let market = economy.markets[&plant.polity].id.clone();
+        let cash_total = |economy: &MacroEconomy, ledger: &Ledger| {
+            ledger.cash_conservation().0 as f64 + economy.local[&center].producer_cash
+                + economy.local[&center].household_cash + economy.markets[&plant.polity].gold_reserve_units
+        };
+        let total = cash_total(&economy, &ledger);
+        let prior = plant.inputs.iter().map(|(id,q)| plant.remaining_material_milli(id,0)/q).max().unwrap()+1;
+        assert_eq!(economy.process_industrial_materials(&plant, &center, prior, 1,
+            plant.workers_per_batch, &mut ledger, MINUTES_PER_DAY).unwrap(), 0);
+
+        // A real paid sale clears one batch. It is the only stock withdrawal that
+        // creates the next day's named restocking gap; the sale adds no demand or inventory.
+        let cash = ledger.cash_conservation();
+        let (_, bill) = economy.credit_purchase(&plant.polity, &center, good, milli_per_batch, |amount| {
+            ledger.buy_from_market("person:cotton_customer", &market, "cotton_sale", amount, MINUTES_PER_DAY)
+        }).unwrap();
+        assert_eq!(ledger.cash_conservation(), cash);
+        assert_eq!(economy.local[&center].receipts_due, bill);
+        assert!((economy.local[&center].goods[good].inventory-target+quantity).abs() < 1e-8);
+        assert_eq!(economy.process_industrial_materials(&plant, &center, prior, 1,
+            plant.workers_per_batch, &mut ledger, 2*MINUTES_PER_DAY).unwrap(), 1);
+        assert_eq!(economy.industrial_output_milli[&center][good], milli_per_batch);
+
+        // Native local settlement places the named output on the shared shelf
+        // before the background producer makes its own replenishment decision.
+        economy.settle_local_markets(&BTreeMap::from([(center.clone(),pop)]));
+        let row = economy.local[&center].goods[good];
+        assert!((row.produced-quantity).abs() < 1e-8, "the background must not refill the same gap twice");
+        assert!((row.inventory-target).abs() < 1e-8);
+        assert_eq!(economy.local[&center].worked_hours, (plant.workers_per_batch*8) as f64);
+        for (input, per_batch) in &plant.inputs {
+            assert!((economy.local[&center].goods[input].inventory
+                - (1_000.-*per_batch as f64/1000.)).abs() < 1e-8);
+            assert_eq!(economy.markets[&plant.polity].commodities[input].inventory,
+                economy.local[&center].goods[input].inventory);
+        }
+        assert!((cash_total(&economy,&ledger)-total).abs() < 1e-6);
+        let (cash,budget) = ledger.cash_conservation();
+        assert_eq!(cash,budget);
     }
 
     #[test]

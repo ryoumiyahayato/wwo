@@ -520,10 +520,70 @@ fn private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash(
     assert_eq!(world.private_credit().cases[BORROWER].workers_retained, retained);
     world.validate_private_credit().unwrap();
     let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    // Reopening an operating site does not override genuine prices, demand,
+    // inputs or available labor. Keep the production assertion strong and report
+    // the actual shift preconditions, instead of silently forcing a batch.
+    let production_conditions = |world: &crate::formal_bootstrap::InitialWorld| {
+        let prior = world.enterprises.industry_batches.as_ref().unwrap()[&plant.firm()];
+        let state = &world.private_credit().sites[BORROWER];
+        let current = plant.financed(state, prior);
+        let local = &world.macro_economy.local[&center];
+        let minute = world.clock.snapshot().total_minutes;
+        let paid = world.paid_investment_orders(minute, minute + MINUTES_PER_DAY).unwrap();
+        let crew = world.macro_economy.industrial_crew_per_batch(&current,
+            world.catchment_productivity(&plant.polity, &center),
+            world.dynamic_crises.industry_bonus(&state.operator));
+        let wage_bp = world.dynamic_crises.wage_bp(plant.district_id, world.clock.current_day());
+        let wages = world.macro_economy.industrial_wage_bill(&current, crew, wage_bp);
+        let value = |rows: &BTreeMap<String, i64>| rows.iter().map(|(good, quantity)| {
+            local.goods[good].price_centimes as f64 * *quantity as f64 / 1000.
+        }).sum::<f64>();
+        let revenue = value(&current.outputs);
+        let material_cost = value(&current.inputs);
+        let outputs: Vec<_> = current.outputs.iter().map(|(good, quantity)| {
+            let row = &local.goods[good];
+            let paid_orders = paid.get(&center).and_then(|goods| goods.get(good)).copied().unwrap_or(0.);
+            let orders = row.demanded + row.exports
+                + local.input_orders.get(good).copied().unwrap_or(0.)
+                + local.export_bids.get(good).copied().unwrap_or(0.) + paid_orders;
+            let target_days = world.macro_economy.bulk_terms(good).map(|terms| terms.1);
+            serde_json::json!({
+                "commodity": good, "units_per_batch": *quantity as f64 / 1000.,
+                "price": row.price_centimes, "inventory": row.inventory,
+                "daily_orders": orders, "paid_orders": paid_orders, "target_days": target_days,
+                "stock_gap": target_days.map(|days| orders * days - row.inventory),
+            })
+        }).collect();
+        let inputs: Vec<_> = current.inputs.iter().map(|(good, quantity)| {
+            let row = &local.goods[good];
+            serde_json::json!({
+                "commodity": good, "required_milli_per_batch": quantity,
+                "owned_material_milli": current.remaining_material_milli(good, prior),
+                "market_inventory_milli": (row.inventory * 1000.).floor(),
+                "price": row.price_centimes,
+            })
+        }).collect();
+        let signal = world.industrial_opportunity(&plant).map(|signal| serde_json::json!({
+            "margin": signal.margin, "gap": signal.gap,
+            "expansion_feasible": signal.feasible, "glut": signal.glut,
+        }));
+        serde_json::json!({
+            "day": world.clock.current_day(), "center": center, "completed_batches": prior,
+            "status": state.status, "stopped": world.enterprises.stopped.contains(&plant.firm()),
+            "capacity": current.daily_capacity, "crew_per_batch": crew,
+            "retained_workers": world.private_credit().cases[BORROWER].workers_retained,
+            "producer_cash": local.producer_cash, "revenue_per_batch": revenue,
+            "material_cost_per_batch": material_cost, "wages_per_batch": wages,
+            "margin_per_batch": revenue - material_cost - wages,
+            "outputs": outputs, "inputs": inputs, "signal": signal,
+        })
+    };
     let before = world.enterprises.industry_batches.as_ref().unwrap()[&plant.firm()];
+    let opening_conditions = production_conditions(&world);
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(world.enterprises.industry_batches.as_ref().unwrap()[&plant.firm()] > before,
-        "the acquired factory must resume actual native production, subject to its existing inputs");
+        "the acquired factory must resume actual native production, subject to its existing inputs; before={opening_conditions}; after={}",
+        production_conditions(&world));
 }
 
 

@@ -96,7 +96,6 @@ pub fn settle(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accoun
     let basic: [u64; 5] = std::array::from_fn(|c| goods.iter().zip(&baskets[c])
         .filter(|(g, _)| g.tier == Tier::Survival)
         .fold(0u64, |sum, (g, &q)| sum.saturating_add(expense(q, g.price))));
-    let mut basic_fulfilled = [true; 5];
     let mut discretionary_spent = [0u64; 5];
     for stage in 0..4 {
         let discretionary = stage >= 2;
@@ -105,7 +104,6 @@ pub fn settle(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accoun
             let priority = match g.tier { Tier::Survival => usize::from(!g.staple), Tier::Ordinary => 2, Tier::Affluent => 3 };
             if priority != stage || g.price == 0 { continue; }
             for c in 0..5 {
-                if discretionary && !basic_fulfilled[c] { continue; }
                 let factor = scale_bp(&parameters().profiles[c], g.tier, initial[c].cash, initial[c].income,
                                       basic[c], g.price, g.reference_price);
                 orders[i][c] = mul_div(baskets[c][i], factor, BP);
@@ -122,8 +120,17 @@ pub fn settle(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accoun
         }
         let costs: [u64; 5] = std::array::from_fn(|c| goods.iter().enumerate()
             .fold(0u64, |sum, (i, g)| sum.saturating_add(expense(offered[i][c], g.price))));
+        // Wave 7-B: reserve the full survival basket before discretionary
+        // spending, even when some necessities are physically unavailable.
+        // A blanket "every basic good bought" gate stranded solvent households'
+        // cash when coal/clothing were out of stock, suppressing ordinary orders
+        // and their wages. Scarcity stays in demand minus bought; four-tier
+        // priority, savings draw and the full basic-cost deduction are unchanged.
         let mut remaining: [u64; 5] = std::array::from_fn(|c| {
-            let daily = initial[c].income.saturating_add(initial[c].cash.saturating_sub(initial[c].income) / SAVINGS_DAYS);
+            // Migration reservations can leave available cash below today's
+            // recorded income. Use the same cash cap as scale_bp before reserving basics.
+            let daily = initial[c].income.saturating_add(initial[c].cash.saturating_sub(initial[c].income) / SAVINGS_DAYS)
+                .min(initial[c].cash);
             if discretionary { accounts[c].cash.min(daily.saturating_sub(basic[c]).saturating_sub(discretionary_spent[c])) }
             else { accounts[c].cash }
         });
@@ -162,13 +169,6 @@ pub fn settle(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accoun
                 // Unfunded basic needs remain visible; discretionary demand
                 // still counts funded orders, including any additional purchases.
                 if discretionary { result.demand[i] = result.demand[i].max(result.bought[i]); }
-            }
-        }
-        if !discretionary {
-            for (i, row) in orders.iter().enumerate() {
-                for c in 0..5 {
-                    if result.by_class[i][c] < row[c] { basic_fulfilled[c] = false; }
-                }
             }
         }
     }
@@ -329,6 +329,85 @@ mod tests {
         assert_eq!(accounts[0], Account { cash: 0, income: 0, spending: 100 });
     }
     #[test]
+    fn unavailable_coal_keeps_its_budget_without_blocking_affordable_soap() {
+        let goods = [
+            Good { tier: tier("bread").unwrap(), staple: true, price: 100, reference_price: 100 },
+            Good { tier: tier("coal").unwrap(), staple: false, price: 100, reference_price: 100 },
+            Good { tier: tier("soap").unwrap(), staple: false, price: 100, reference_price: 100 },
+        ];
+        let baskets = std::array::from_fn(|c| if c == 0 { vec![1000; 3] } else { vec![0; 3] });
+        // Income is already part of cash. Bread and coal each cost 100;
+        // the daily discretionary budget is therefore at most 500 - 200.
+        let mut accounts = [Account::default(); 5];
+        accounts[0] = Account { cash: 500, income: 500, spending: 0 };
+        let mut stock = [1000, 0, 10000];
+        let before = stock;
+
+        let result = settle(&goods, &baskets, &mut stock, &mut accounts);
+
+        assert_eq!(result.demand[..2], [1000, 1000]);
+        assert_eq!(result.bought[..2], [1000, 0]);
+        assert_eq!(result.demand[1] - result.bought[1], 1000,
+                   "unavailable heating remains a recorded unmet necessity");
+        assert!(result.bought[2] > 0, "the funded remainder may buy ordinary soap");
+        assert!(expense(result.bought[2], goods[2].price) <= 300);
+        assert!(accounts[0].cash >= 100, "retain the full missing-coal budget");
+        assert_eq!(accounts[0].spending, 100 + expense(result.bought[2], goods[2].price));
+        assert_eq!(accounts[0].cash + accounts[0].spending, 500);
+        for i in 0..3 {
+            assert_eq!(before[i] - stock[i], result.bought[i]);
+            assert_eq!(result.by_class[i].iter().sum::<u64>(), result.bought[i]);
+        }
+    }
+    #[test]
+    fn cash_below_the_full_basic_budget_still_buys_food_before_ordinary_goods() {
+        let goods = [
+            Good { tier: tier("bread").unwrap(), staple: true, price: 100, reference_price: 100 },
+            Good { tier: tier("coal").unwrap(), staple: false, price: 100, reference_price: 100 },
+            Good { tier: tier("soap").unwrap(), staple: false, price: 100, reference_price: 100 },
+        ];
+        let baskets = std::array::from_fn(|c| if c == 0 { vec![1000; 3] } else { vec![0; 3] });
+        let mut accounts = [Account::default(); 5];
+        accounts[0] = Account { cash: 150, income: 150, spending: 0 };
+        let mut stock = [1000, 0, 10000];
+
+        let result = settle(&goods, &baskets, &mut stock, &mut accounts);
+
+        assert_eq!(result.demand, [1000, 1000, 0]);
+        assert_eq!(result.bought, [1000, 0, 0]);
+        assert_eq!(stock, [0, 0, 10000]);
+        assert_eq!(accounts[0], Account { cash: 50, income: 150, spending: 100 });
+        assert!(accounts[1..].iter().all(|a| *a == Account::default()));
+    }
+    #[test]
+    fn reserved_cash_below_recorded_income_keeps_the_missing_basic_budget() {
+        let goods = [
+            Good { tier: tier("bread").unwrap(), staple: true, price: 100, reference_price: 100 },
+            Good { tier: tier("coal").unwrap(), staple: false, price: 100, reference_price: 100 },
+            Good { tier: tier("soap").unwrap(), staple: false, price: 100, reference_price: 100 },
+        ];
+        let baskets = std::array::from_fn(|c| if c == 0 { vec![1000, 1000, 10000] } else { vec![0; 3] });
+        // The caller has already withheld migration cash; recorded income is
+        // unchanged. Only the 500 available centimes may fund today's basket.
+        let mut accounts = [Account::default(); 5];
+        accounts[0] = Account { cash: 500, income: 1000, spending: 0 };
+        let mut stock = [1000, 0, 100000];
+        let before = stock;
+
+        let result = settle(&goods, &baskets, &mut stock, &mut accounts);
+
+        assert_eq!(result.demand[..2], [1000, 1000]);
+        assert_eq!(result.bought[..2], [1000, 0]);
+        assert_eq!(expense(result.bought[2], goods[2].price), 300);
+        assert_eq!(accounts[0], Account { cash: 100, income: 1000, spending: 400 });
+        assert_eq!(accounts[0].cash + accounts[0].spending, 500);
+        assert!(accounts[1..].iter().all(|a| *a == Account::default()));
+        for i in 0..3 {
+            assert_eq!(before[i] - stock[i], result.bought[i]);
+            assert_eq!(result.by_class[i].iter().sum::<u64>(), result.bought[i]);
+        }
+    }
+    #[test]
     fn income_savings_threshold_prices_and_overflow() {
         for p in &parameters().profiles {
             assert_eq!(scale_bp(p, Tier::Survival, 0, 0, 100, 100, 100), BP);
@@ -342,7 +421,7 @@ mod tests {
         }
     }
     #[test]
-    fn scarce_goods_and_cash_are_conserved_and_basics_block_luxury() {
+    fn scarce_goods_and_cash_are_conserved_with_basic_budgets_reserved() {
         let goods = [Good { tier: Tier::Survival, staple: true, price: 101, reference_price: 101 },
                      Good { tier: Tier::Ordinary, staple: false, price: 53, reference_price: 53 },
                      Good { tier: Tier::Affluent, staple: false, price: 17, reference_price: 17 }];
@@ -358,8 +437,24 @@ mod tests {
             }
             // Later consumption tiers must not erase earlier demand or purchases.
             assert_eq!(result.demand[0], 5000);
-            for a in accounts { assert_eq!(a.cash + a.spending, 10000); }
-            if available < 5000 { assert_eq!(result.bought[2], 0); }
+            for (c, a) in accounts.into_iter().enumerate() {
+                assert_eq!(a.cash + a.spending, 10000);
+                let paid_basic = expense(result.by_class[0][c], goods[0].price);
+                let paid_discretionary: u64 = (1..3)
+                    .map(|i| expense(result.by_class[i][c], goods[i].price)).sum();
+                assert_eq!(a.spending, paid_basic + paid_discretionary);
+                let basic_cost = expense(baskets[c][0], goods[0].price);
+                let daily = 1000 + (10000 - 1000) / SAVINGS_DAYS;
+                assert!(paid_discretionary <= daily - basic_cost);
+                let unbought_basic = baskets[c][0] - result.by_class[0][c];
+                assert!(a.cash >= expense(unbought_basic, goods[0].price),
+                        "the missing basic goods must retain their purchase budget");
+            }
+            if available == 0 {
+                assert_eq!(result.bought[0], 0);
+                assert!(result.bought[1] > 0 && result.bought[2] > 0,
+                        "physical scarcity does not erase solvent households' discretionary orders");
+            }
         }
     }
     #[test]

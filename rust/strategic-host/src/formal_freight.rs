@@ -725,7 +725,8 @@ mod tests {
                 place: "place:rouen".into()
             }
         );
-        assert_eq!(lot.freight_centimes, i64::from(first.cost_units));
+        assert_eq!(lot.freight_centimes, (i64::from(first.cost_units) + 3) / 4,
+            "new freight pays the frozen quarter-rate tariff for the completed leg");
         assert!(world.quote_freight(id, "place:le_havre", rail).is_err());
         world
             .transport

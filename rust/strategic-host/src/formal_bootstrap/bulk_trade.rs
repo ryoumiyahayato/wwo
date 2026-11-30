@@ -133,7 +133,7 @@ impl InitialWorld {
             let slots = mass.slots(desired)?;
             // The published congestion supplement is at most one quarter of base fare.
             // Only marginal budgets need a separate one-slot indicative quote.
-            let base = path.route.cost_units as i128;
+            let base = i128::from(path.base_fare_per_tonne());
             let worst_fare = i128::from(slots) * ((base * 5 + 3) / 4);
             let units = if i128::from(budget) >= (offer.ask as f64 * desired).ceil() as i128 + worst_fare {
                 desired

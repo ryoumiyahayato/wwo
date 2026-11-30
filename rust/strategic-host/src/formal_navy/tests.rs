@@ -631,6 +631,19 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             eprintln!("naval day {day}: {}", rows.last().unwrap());
         }
     }
+    // Preserve the actual daily evidence even when a later campaign assertion fails.
+    let summary = json!({"schema":"wwo-wave5-b-native-120-days-v1","rows":rows,"events":events,
+        "naval_encounters":w.naval_encounters(),"landings":w.amphibious_landings(),
+        "opening_fleets":catalogue().unwrap().fleets});
+    if let Some(dir) = std::env::var_os("WWO_NAVY_AUDIT_DIR") {
+        let dir = std::path::PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("wave5_b_naval_campaign.json"),
+            serde_json::to_vec_pretty(&summary).unwrap(),
+        )
+        .unwrap();
+    }
     assert!(rescued && second_ordered);
     assert!(w.naval_shipyard_orders()["campaign_escort"].completed);
     assert_eq!(w.naval_fleets()["fleet:royal_home"].ships.escorts, 36);
@@ -658,7 +671,7 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         .sum();
     assert!(
         before > 0 && during < before * 3 / 2,
-        "blockade must halve daily sea arrivals"
+        "blockade must halve daily sea arrivals: days 11-20 = {before} lots / 10 days; days 31-60 = {during} lots / 30 days"
     );
     let peak = rows[25..60]
         .iter()
@@ -674,18 +687,6 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         rows[110]["supply"], "Connected",
         "sea relief must restore army supply"
     );
-    let summary = json!({"schema":"wwo-wave5-b-native-120-days-v1","rows":rows,"events":events,
-        "naval_encounters":w.naval_encounters(),"landings":w.amphibious_landings(),
-        "opening_fleets":catalogue().unwrap().fleets});
-    if let Some(dir) = std::env::var_os("WWO_NAVY_AUDIT_DIR") {
-        let dir = std::path::PathBuf::from(dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(
-            dir.join("wave5_b_naval_campaign.json"),
-            serde_json::to_vec_pretty(&summary).unwrap(),
-        )
-        .unwrap();
-    }
 }
 
 #[test]

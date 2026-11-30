@@ -175,6 +175,9 @@ impl Host {
                     self.transport_detail=None;
                 }
                 self.mode=mode;
+                if mode==Mode::Economic && self.resources.open {
+                    self.thematic.command(mode,crate::thematic_map::Command::Overview);
+                }
                 self.last_palette=None;
                 if self.hud.page!=HudPage::Travel {self.hud.page=HudPage::Map;}
                 self.hud.place_filters_open=None;

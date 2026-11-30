@@ -587,8 +587,19 @@ mod tests {
         let good = "railway_equipment";
         let mass = world.macro_economy.freight_mass(good).unwrap();
         let quantity = (mass.units_fitting(booked - 1) * 1000.).floor() as i64 + 1;
+        // This capacity-bound regression needs a real, purchasable test cargo.
+        // The larger physical freight calibration is not bounded by the small
+        // opening railway-equipment shelf. Fixture stock is still bought and
+        // charged through the native path; production openings are unchanged.
+        let center = world.stock_center(country, from);
+        world.macro_economy.set_test_local_inventory(&center, good, (quantity as f64 + 1.) / 1000.);
+        let inventory = world.macro_economy.local[&center].goods[good].inventory;
         let price = world.quote_stock(good, quantity).unwrap().unit_centimes;
+        let cash = world.ledger.cash_conservation();
         let lot = world.buy_freight(good, quantity, price).unwrap();
+        assert_eq!(world.ledger.cash_conservation(), cash);
+        assert!((world.macro_economy.local[&center].goods[good].inventory
+            - (inventory-quantity as f64/1000.)).abs() < 1e-8);
         let id = world.dispatch_freight(lot, to, modes).unwrap();
         assert_eq!(world.transport.plan(id).unwrap().load_units(), booked);
         assert!(world.transport.moving(id));

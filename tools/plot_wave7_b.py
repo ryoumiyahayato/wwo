@@ -56,6 +56,9 @@ AFTER = "#147f82"
 INK = "#182d42"
 MUTED = "#5d6c7b"
 GRID = "#dce3e9"
+# Mirrors formal_ai::REVIEW_DAYS (rust/strategic-host/src/formal_ai.rs).
+# Each jurisdiction receives its first domestic-tax assessment in this cycle.
+FISCAL_CYCLE_DAYS = 28
 
 
 @dataclass
@@ -175,7 +178,15 @@ def read_run(path: Path, performance: Path | None, allow_partial: bool) -> Run:
     perf_path = performance or path.with_suffix(".performance.csv")
     summary_path = path.with_suffix(".summary.json")
     summary = json.loads(summary_path.read_text(encoding="utf-8-sig")) if summary_path.exists() else None
-    return Run(path, rows, dates, read_csv(perf_path), summary)
+    perf = read_csv(perf_path)
+    expected_year_days: dict[int, int] = {}
+    for endpoint in dates[1:]:
+        year = (endpoint - timedelta(days=1)).year
+        expected_year_days[year] = expected_year_days.get(year, 0) + 1
+    actual_year_days = {int(row["year"]): int(row["days"]) for row in perf}
+    if len(actual_year_days) != len(perf) or actual_year_days != expected_year_days:
+        raise ValueError(f"{perf_path}: yearly day counts do not match the actual daily CSV interval")
+    return Run(path, rows, dates, perf, summary)
 
 
 def style() -> None:
@@ -253,7 +264,7 @@ def panel_heading(ax: plt.Axes, letter: str, title: str, detail: str) -> None:
 def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
     fig, axs = plt.subplots(3, 2, figsize=(22, 17))
     warning = bool(run.coverage_gaps) or run.validation_failed
-    fig.subplots_adjust(left=0.065, right=0.93, bottom=0.085, top=0.81 if warning else 0.875,
+    fig.subplots_adjust(left=0.065, right=0.93, bottom=0.105, top=0.81 if warning else 0.875,
                         wspace=0.35, hspace=0.58)
     title = "WWO  |  Ten-year formal-world macro dashboard"
     if partial:
@@ -283,7 +294,7 @@ def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
     for key, label, color in COUNTRIES:
         right.plot(x, run.values(f"population_{key}") / 1e6, color=color, label=label)
     time_axis(ax, run)
-    merged_legend(ax, right, ncol=4, loc="upper left")
+    merged_legend(ax, right, ncol=4, loc="upper left", bbox_to_anchor=(0, -0.14), borderaxespad=0)
 
     ax = axs[0, 1]
     panel_heading(ax, "b", "Core commodity prices",
@@ -299,7 +310,7 @@ def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
         ax.set_yscale("symlog", linthresh=100)
         ax.set_ylabel("Price index · symmetric log above 100")
     time_axis(ax, run)
-    ax.legend(ncol=4, loc="upper left", fontsize=8.5)
+    ax.legend(ncol=4, loc="upper left", fontsize=8.5, bbox_to_anchor=(0, -0.14), borderaxespad=0)
 
     ax = axs[1, 0]
     panel_heading(ax, "c", "Treasury cash and sovereign debt ratio",
@@ -312,7 +323,7 @@ def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
     ax.ticklabel_format(style="plain", axis="y", useOffset=False)
     right.set_ylim(-2, 105)
     time_axis(ax, run)
-    ax.legend(ncol=4, loc="upper left", fontsize=8)
+    ax.legend(ncol=4, loc="upper left", fontsize=8, bbox_to_anchor=(0, -0.14), borderaxespad=0)
 
     ax = axs[1, 1]
     panel_heading(ax, "d", "Intercontinental trade and enterprise survival",
@@ -328,19 +339,32 @@ def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
     time_axis(ax, run)
     ax.set_ylim(bottom=0)
     right.set_ylim(bottom=0)
-    merged_legend(ax, right, ncol=2, loc="upper left")
+    merged_legend(ax, right, ncol=2, loc="upper left", bbox_to_anchor=(0, -0.14), borderaxespad=0)
 
     ax = axs[2, 0]
     panel_heading(ax, "e", "Private banking: loans, reserves and NPL",
                   "Reserved cash includes policy reserves and pending withdrawals; it is part of total bank cash")
-    ax.plot(x, run.values("private_loans_total") / 1e6, color="#416b9e", label="Outstanding loans", lw=2)
+    loans = run.values("private_loans_total")
+    ax.plot(x, loans / 1e6, color="#416b9e", label="Outstanding loans", lw=2)
     ax.plot(x, run.values("private_reserves_total") / 1e6, color=AFTER, label="Reserved bank cash", lw=2)
     ax.set_ylabel("Balance · million ledger minor units")
     right = right_axis(ax, "Non-performing loan share · %", BEFORE)
-    right.plot(x, run.values("npl_ratio"), color=BEFORE, label="NPL", ls="--", lw=1.8)
+    # The exporter uses zero for an empty book, but its NPL ratio has no
+    # economic denominator. Leave gaps rather than implying healthy credit.
+    npl = np.where(loans > 0, run.values("npl_ratio"), np.nan)
+    right.plot(x, npl, color=BEFORE, label="NPL · loan-bearing days only", ls="--", lw=1.8)
+    empty_days = int(np.count_nonzero(loans[1:] <= 0))
+    if empty_days:
+        annotation = (f"NPL undefined on all {run.days:,} simulated days\n"
+                      "(no outstanding private loans)") if empty_days == run.days else (
+                      f"NPL omitted on {empty_days:,}/{run.days:,} days\n"
+                      "with no outstanding private loans")
+        ax.text(0.035, 0.72, annotation, transform=ax.transAxes, color=BEFORE,
+                fontsize=9.5, va="top",
+                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.88, "pad": 5})
     right.set_ylim(-2, 105)
     time_axis(ax, run)
-    merged_legend(ax, right, ncol=3, loc="upper left")
+    merged_legend(ax, right, ncol=3, loc="upper left", bbox_to_anchor=(0, -0.14), borderaxespad=0)
 
     ax = axs[2, 1]
     panel_heading(ax, "f", "Social and military pressure",
@@ -350,7 +374,7 @@ def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
     ax.set_ylabel("Pressure · %")
     time_axis(ax, run)
     ax.set_ylim(bottom=0)
-    ax.legend(ncol=2, loc="upper left", fontsize=8.5)
+    ax.legend(ncol=2, loc="upper left", fontsize=8.5, bbox_to_anchor=(0, -0.14), borderaxespad=0)
 
     fig.text(0.065, 0.035,
              f"Source: {run.path.name}  ·  1900 is not a leap year; the interval to 1910-01-01 contains 3,652 days. "
@@ -367,16 +391,22 @@ def anomalies(run: Run) -> list[tuple[str, float]]:
     prices = np.concatenate([run.values(f"price_index_{key}")[1:] for key, _, _ in COMMODITIES])
     deviation = float(np.max(np.abs(prices - 100)))
     cash = np.column_stack([run.values(f"treasury_cash_{key}") for key, _, _ in COUNTRIES])
-    # Prefer the independent/belligerent sovereign subset when available.
+    # Day-zero treasuries are empty by definition, and first assessments are
+    # staggered through REVIEW_DAYS. Compare only completed days >= that cycle;
+    # do not interpret the unfunded opening as a fiscal collapse.
+    assessed = run.values("day") >= FISCAL_CYCLE_DAYS
     if "sovereign_zero_cash_share" in run.rows[0]:
-        empty_share = float(np.max(run.values("sovereign_zero_cash_share")[1:]))
-        empty_label = "Peak sovereigns with zero cash"
+        zero_cash = run.values("sovereign_zero_cash_share")
+        scope = "sovereign"
     elif "government_zero_cash_share" in run.rows[0]:
-        empty_share = float(np.max(run.values("government_zero_cash_share")[1:]))
-        empty_label = "Peak governments with zero cash"
+        zero_cash = run.values("government_zero_cash_share")
+        scope = "government"
     else:
-        empty_share = float(np.max(np.mean(cash[1:] <= 0, axis=1)) * 100)
-        empty_label = "Peak major powers with zero cash"
+        zero_cash = np.mean(cash <= 0, axis=1) * 100
+        scope = "major-power"
+    empty_share = float(np.max(zero_cash[assessed])) if np.any(assessed) else float("nan")
+    empty_label = (f"Peak {scope} zero-cash share\n"
+                   f"after first {FISCAL_CYCLE_DAYS}-day fiscal cycle")
     population = run.values("population_world")
     drawdown = float(np.max((np.maximum.accumulate(population) - population)
                             / np.maximum.accumulate(population)) * 100)
@@ -391,7 +421,10 @@ def anomalies(run: Run) -> list[tuple[str, float]]:
     enterprise_window = min(30, len(inactive_share))
     nonproducing = float(np.max(np.convolve(
         inactive_share, np.ones(enterprise_window) / enterprise_window, mode="valid")))
-    npl = float(np.max(run.values("npl_ratio")[1:]))
+    loans = run.values("private_loans_total")[1:]
+    loan_days = loans > 0
+    npl = float(np.max(run.values("npl_ratio")[1:][loan_days])) if np.any(loan_days) else float("nan")
+    empty_credit_days = float(np.mean(~loan_days) * 100)
     trade = run.values("trade_batches_cross_continent_daily")[1:]
     # Sustained inactivity: entire rolling month has zero dispatches. This does
     # not mislabel scheduled batches every few days as an economic standstill.
@@ -403,7 +436,8 @@ def anomalies(run: Run) -> list[tuple[str, float]]:
         (empty_label, empty_share),
         ("Largest world-population drawdown", drawdown),
         ("Peak 30-day mean enterprise nonproduction share", nonproducing),
-        ("Peak private-credit NPL share", npl),
+        ("Peak private-credit NPL share (when loans > 0)", npl),
+        ("Days without outstanding private loans", empty_credit_days),
         ("Rolling months with no cross-continent cargo", idle_months),
     ]
 
@@ -440,6 +474,8 @@ def tuning_and_performance(before: Run, after: Run, output: Path, dpi: int, part
             notice += " Before: " + before.target_scope + " After: " + after.target_scope
         if before.target_scope or after.target_scope:
             notice += " Global population includes all statistical roots."
+    if before.days != after.days:
+        notice += " Unequal recorded intervals: this preview does not establish ten-year improvement."
     fig.text(0.065, 0.901, textwrap.fill(notice, 160),
              fontsize=10, color=BEFORE if warning else MUTED, va="top")
     left = anomalies(before)
@@ -451,11 +487,14 @@ def tuning_and_performance(before: Run, after: Run, output: Path, dpi: int, part
     current = np.array([item[1] for item in right])
     y = np.arange(len(labels))[::-1]
     ax.barh(y + 0.15, previous, height=0.25, color=BEFORE, alpha=0.9, label="Untuned economics baseline")
-    ax.barh(y - 0.15, current, height=0.25, color=AFTER, alpha=0.95, label="Final tuned baseline")
+    after_label = "Tuning candidate · partial run" if partial else "Final tuned baseline"
+    ax.barh(y - 0.15, current, height=0.25, color=AFTER, alpha=0.95, label=after_label)
     ax.set_yticks(y, labels, fontsize=10)
-    ax.set_title("(a)  Observed anomalies over the recorded interval", loc="left", pad=20)
+    ax.set_title("(a)  Observed anomalies over the recorded interval", loc="left", pad=40)
     ax.set_xlabel("Percent (%) · price deviation and population drawdown are relative to their respective reference")
-    upper = max(1.0, float(max(previous.max(), current.max())))
+    finite = np.concatenate((previous, current))
+    finite = finite[np.isfinite(finite)]
+    upper = max(1.0, float(finite.max()))
     if upper > 300:
         ax.set_xscale("symlog", linthresh=1)
         ax.set_xlabel("Percent (%) · symmetric log scale above 1% to keep both large and small failures visible")
@@ -463,34 +502,51 @@ def tuning_and_performance(before: Run, after: Run, output: Path, dpi: int, part
     else:
         ax.set_xlim(0, upper * 1.25)
     for positions, values in ((y + 0.15, previous), (y - 0.15, current)):
-        for position, value in zip(positions, values):
-            ax.annotate(f"{value:,.2f}%", (value, position), xytext=(5, 0),
+        for position, value, name in zip(positions, values, labels):
+            if np.isfinite(value):
+                label = f"{value:,.2f}%"
+            elif "fiscal cycle" in name:
+                label = f"N/A · first {FISCAL_CYCLE_DAYS}-day cycle incomplete"
+            else:
+                label = "N/A · no outstanding loans"
+            ax.annotate(label, (value if np.isfinite(value) else 0., position), xytext=(5, 0),
                         textcoords="offset points", va="center", color=INK, fontsize=9)
     ax.grid(axis="y", visible=False)
-    ax.legend(loc="upper right", ncol=2, fontsize=10)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.005), ncol=2, fontsize=10, borderaxespad=0)
 
     ax = fig.add_subplot(grid[1])
-    right_ax = right_axis(ax, "Runtime entities · year end")
+    right_ax = right_axis(ax, "Runtime entities · end of recorded year")
+    partial_years = []
     for run, color, label, marker in ((before, BEFORE, "Before", "o"), (after, AFTER, "After", "s")):
+        for row in run.perf:
+            year, days = int(row["year"]), int(row["days"])
+            full_year_days = (datetime(year + 1, 1, 1) - datetime(year, 1, 1)).days
+            if days != full_year_days:
+                partial_years.append(f"{label} {year}: {days}/{full_year_days} days")
         years = perf_column(run, "year")
         ax.plot(years, perf_column(run, "mean_ms_per_day"), color=color, label=f"{label} · ms/day",
                 marker=marker, lw=2, ms=6)
         right_ax.plot(years, perf_column(run, "entity_count"), color=color,
                       label=f"{label} · runtime entities", ls="--", marker=marker, ms=4, alpha=0.65)
-    ax.set_title("(b)  Yearly mean daily simulation time and runtime-world size", loc="left", pad=24)
+    ax.set_title("(b)  Yearly mean daily simulation time and runtime-world size", loc="left", pad=52)
+    if partial_years:
+        ax.text(0, 1.055, "Partial-year observations only · " + "; ".join(partial_years),
+                transform=ax.transAxes, color=BEFORE, fontsize=9, va="bottom")
     ax.set_ylabel("Mean daily simulation time · ms/day")
     ax.set_xlabel("Simulation year · measured daily advances; export and startup excluded")
     ax.xaxis.set_major_locator(MaxNLocator(integer=True, nbins=10))
     ax.set_ylim(bottom=0)
     right_ax.set_ylim(bottom=0)
-    merged_legend(ax, right_ax, loc="upper left", ncol=4)
+    merged_legend(ax, right_ax, loc="lower left", ncol=4, bbox_to_anchor=(0, 1.005), borderaxespad=0)
     ax.margins(x=0.035)
-    fig.text(0.065, 0.042,
+    fig.text(0.065, 0.025,
              "Runtime entities include retained identities and industrial sites; cumulative journals are counted separately. "
-             "Per-year day counts, RSS and ledger-history counts remain available in the companion performance CSVs.\n"
-             "A zero-cash balance is a diagnostic symptom; it is not automatically a recorded sovereign default. "
-             "Inactive trade means an entire trailing 30-day window without an intercontinental dispatch.",
-             fontsize=9, color=MUTED, linespacing=1.8)
+             "Per-year day counts, RSS and ledger-history counts remain in the companion performance CSVs.\n"
+             f"Government cash starts at zero on day 0; the cash comparison uses day >= {FISCAL_CYCLE_DAYS} after the first fiscal cycle. "
+             "Zero cash does not automatically mean sovereign default.\n"
+             "Inactive trade means a complete trailing 30-day window without an intercontinental dispatch. "
+             "Empty loan books have an undefined NPL ratio.",
+             fontsize=9, color=MUTED, linespacing=1.6)
     fig.savefig(output, dpi=dpi)
     plt.close(fig)
 

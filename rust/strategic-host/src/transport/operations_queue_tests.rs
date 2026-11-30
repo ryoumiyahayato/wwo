@@ -92,7 +92,7 @@ fn a_long_published_sea_passage_is_not_counted_as_queueing() {
     let plan = ops.schedule(route, 1, 0, Traffic::Trade, MINUTES_PER_DAY - 1).unwrap();
     assert_eq!(plan.first_departure_minute(), 0);
     assert_eq!(plan.arrival_minute(), natural);
-    assert_eq!(plan.fare_centimes(), i64::from(sea.profile.cost_units));
+    assert_eq!(plan.fare_centimes(), i64::from(FreightTerms::CURRENT.fare_per_load(sea.profile.cost_units)));
 }
 
 #[test]
@@ -101,6 +101,7 @@ fn old_long_wait_booking_restores_and_keeps_its_original_refundable_fare() {
     let mut ops = Operations::restore(bootstrap.sources(), 0, OperationsState::default()).unwrap();
     let mut plan = ops.quote_service("place:paris", "place:rouen",
         ModeSet::only(TransportMode::Rail), 1, 0, Traffic::Trade).unwrap();
+    plan.freight_terms = FreightTerms::Legacy;
     // A persisted contract made under the old unrestricted waiting policy.
     // Keep every real segment profile and duration, changing only its dated slots.
     for window in &mut plan.windows {

@@ -30,6 +30,33 @@ impl MacroEconomy {
         self.inputs.commodity_index(id)
     }
 
+    pub(crate) fn commodity_target_stock_days(&self, id: &str) -> Option<f64> {
+        self.inputs.indexes.get(id).map(|&i| self.inputs.commodities[i].target_stock_days)
+    }
+
+    pub(crate) fn paid_investment_order_at(&self, center: &str, good: &str) -> f64 {
+        self.paid_investment_orders.get(center)
+            .and_then(|goods| goods.get(good)).copied().unwrap_or(0.)
+    }
+
+    /// Workers for one batch, not the whole plant or its daily capacity.
+    /// Keep this identical for the actual shift and the AI's wage quotation.
+    pub(crate) fn industrial_crew_per_batch(&self, plant: &IndustrialPlant,
+        technology: super::Productivity, organization_bonus: f64) -> i64
+    {
+        let extraction = plant.inputs.is_empty();
+        let crop = extraction && self.agricultural_recipe(&plant.recipe);
+        let productivity = (1. + technology.efficiency)
+            * if crop {
+                1. + technology.crops
+            } else if extraction {
+                1.
+            } else {
+                1. + technology.industry + organization_bonus
+            };
+        (plant.workers_per_batch as f64 / productivity).ceil().max(1.) as i64
+    }
+
     pub(crate) fn industrial_wage_bill(&self, plant: &IndustrialPlant, crew: i64, wage_bp: u16) -> f64 {
         let standard = |rows: &std::collections::BTreeMap<String, i64>| {
             rows.iter()
@@ -99,7 +126,10 @@ impl MacroEconomy {
                         + node.export_bids.get(id).copied().unwrap_or(0.)
                         + row.exports
                         + self.paid_investment_orders.get(center).and_then(|goods| goods.get(id)).copied().unwrap_or(0.);
-                    let days = self.inputs.commodities[self.inputs.indexes[id]].target_stock_days;
+                    // Zero-stock services still meet today's real orders. Match the
+                    // background producer and AI's one-day planning window; this
+                    // does not create demand or change service inventory lifetime.
+                    let days = self.inputs.commodities[self.inputs.indexes[id]].target_stock_days.max(1.);
                     ((orders * days - row.inventory).max(0.) * 1000. / *qty as f64).ceil() as i64
                 })
                 .max()
@@ -203,6 +233,29 @@ mod tests {
     use crate::formal_bootstrap::WorldBootstrap;
 
     #[test]
+    fn industrial_crew_is_per_batch_and_applies_only_the_relevant_technology() {
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let economy = world.macro_economy();
+        for (recipe, expected_divisor, industry, crops, organization_bonus) in [
+            ("machine_works", 6, 1., 7., 1.),
+            ("coal_mine", 2, 7., 7., 7.),
+            ("farm_wheat", 4, 7., 1., 7.),
+        ] {
+            let mut plant = world.industrial_plants().find(|(p, _)| p.recipe == recipe).unwrap().0.clone();
+            assert_eq!(economy.industrial_crew_per_batch(&plant, super::super::Productivity::default(), 0.),
+                plant.workers_per_batch);
+            let technology = super::super::Productivity {
+                efficiency: 1., industry, crops, ..Default::default()
+            };
+            let crew = economy.industrial_crew_per_batch(&plant, technology, organization_bonus);
+            assert_eq!(crew, (plant.workers_per_batch + expected_divisor - 1) / expected_divisor);
+            plant.daily_capacity = 1000;
+            assert_eq!(economy.industrial_crew_per_batch(&plant, technology, organization_bonus), crew,
+                "more daily batches do not multiply the per-batch crew or wage quotation");
+        }
+    }
+
+    #[test]
     fn a_paid_capital_order_reaches_a_registered_machine_plant_without_household_demand() {
         let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
         let (plant, _) = world.industrial_plants().find(|(plant, _)| plant.recipe == "machine_works" && plant.polity == "german_empire").unwrap();
@@ -233,6 +286,86 @@ mod tests {
         assert_eq!(economy.local[&center].goods["machinery"].exports, 0.);
         let (cash, budget) = ledger.cash_conservation();
         assert_eq!(cash, budget);
+    }
+
+
+    #[test]
+    fn zero_stock_day_services_replenish_existing_city_orders_only() {
+        use crate::formal_population::households::NeedPeriod;
+
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let (site, _) = world.industrial_plants()
+            .find(|(plant, _)| plant.firm() == "firm:pullman").unwrap();
+        let center = world.credit_center(site).unwrap();
+        let residents = world.population().resident_pool(&site.labor_pool).unwrap();
+        // Use the actual Chicago population basket and the catalogue power recipe.
+        // There is no invented freight order or route-fee allocation in this fixture.
+        let (annual_hours, needs) = world.population().market_household_inputs(
+            &site.labor_pool, residents, world.clock(), 0, |_| 0,
+            |good| world.macro_economy().household_catalogue_rate(good));
+        let electricity = needs.iter()
+            .find(|need| need.commodity_id == Some("electricity_service")).unwrap();
+        assert!(matches!(electricity.period, NeedPeriod::Year));
+        let daily_orders = electricity.quantity / 365.;
+        let plant = IndustrialPlant::workshop_plant(7_007_002, "Daily power service fixture",
+            &site.polity, &site.district, site.district_id, &site.labor_pool, "thermal_power").unwrap();
+        assert!(daily_orders >= plant.outputs["electricity_service"] as f64 / 1000.);
+        assert!(annual_hours as f64 / 365. >= (plant.workers_per_batch * 8) as f64);
+        assert_eq!(world.macro_economy().commodity_target_stock_days("electricity_service"), Some(0.));
+        let snapshot = world.snapshot();
+
+        for (orders, supplied, expected) in [
+            (0., 0., 0),
+            (daily_orders, daily_orders, 0),
+            (daily_orders, 0., 1),
+        ] {
+            let mut economy = MacroEconomy::initialize(
+                world.macro_economy().inputs.clone(), world.population().totals());
+            economy.local = world.macro_economy().local.clone();
+            economy.last_settlement_hour = 24;
+            economy.set_test_local_inventory(&center, "electricity_service", supplied);
+            let local = economy.local.get_mut(&center).unwrap();
+            local.goods.get_mut("electricity_service").unwrap().demanded = orders;
+            local.goods.get_mut("electricity_service").unwrap().exports = 0.;
+            local.input_orders.remove("electricity_service");
+            local.export_bids.remove("electricity_service");
+            let cash_before = local.producer_cash;
+            let coal_before = local.goods["coal"].inventory;
+            let coal_per_batch = plant.inputs["coal"] as f64 / 1000.;
+            assert!(coal_before >= coal_per_batch, "the opening city already owns the fuel");
+            assert!(cash_before >= local.goods["electricity_service"].price_centimes as f64
+                * plant.outputs["electricity_service"] as f64 / 1000.);
+            let aggregate_coal_before = economy.markets[&site.polity].commodities["coal"].inventory;
+            let mut ledger = crate::formal_ledger::Ledger::restore(&snapshot["ledger"], true).unwrap();
+            ledger.open_firm(&plant.firm(), &plant.account(), 0).unwrap();
+            let ledger_before = ledger.cash_conservation().0;
+
+            let batches = economy.process_industrial_materials(&plant, &center, 0, 1,
+                plant.workers_per_batch, &mut ledger, crate::formal_clock::MINUTES_PER_DAY).unwrap();
+
+            assert_eq!(batches, expected, "orders={orders}, already supplied={supplied}");
+            let local = &economy.local[&center];
+            assert!((coal_before - local.goods["coal"].inventory
+                - expected as f64 * coal_per_batch).abs() < 1e-7);
+            assert!((aggregate_coal_before - economy.markets[&site.polity].commodities["coal"].inventory
+                - expected as f64 * coal_per_batch).abs() < 1e-7);
+            assert_eq!(economy.industrial_output_milli.get(&center)
+                .and_then(|goods| goods.get("electricity_service")).copied().unwrap_or(0),
+                expected * plant.outputs["electricity_service"]);
+            assert_eq!(economy.industrial_hours.get(&center).copied().unwrap_or(0.),
+                (expected * plant.workers_per_batch * 8) as f64);
+            // The daily settlement will post this staged output once. Planning
+            // neither consumes electricity nor invents extra household orders.
+            assert_eq!(local.goods["electricity_service"].inventory, supplied);
+            assert_eq!(local.goods["electricity_service"].demanded, orders);
+            let (cash, budget) = ledger.cash_conservation();
+            assert_eq!(cash, budget);
+            assert!((cash_before - local.producer_cash - (cash - ledger_before) as f64).abs() < 1e-7,
+                "conversion into the firm's ledger cash is paid from the existing producer till");
+            let firm_cash = ledger.default_account(&plant.firm()).unwrap().cash;
+            assert_eq!(cash - ledger_before, i128::from(firm_cash));
+            assert_eq!(firm_cash > 0, expected > 0);
+        }
     }
 
     #[test]

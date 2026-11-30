@@ -22,6 +22,16 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// Append a bounded overlay without changing its projected geometry.
+    pub fn append(&mut self, other: &Self) {
+        let end = self.vertices.len().checked_add(other.vertices.len())
+            .expect("overlay vertex count overflow");
+        assert!(end <= u32::MAX as usize, "overlay index capacity exceeded");
+        let offset = self.vertices.len() as u32;
+        self.vertices.extend_from_slice(&other.vertices);
+        self.indices.extend(other.indices.iter().map(|index| offset + index));
+    }
+
     pub fn image(&mut self,[x,y,w,h]:[f32;4],[u,v,a,b]:[f32;4],color:[u8;4]) {
         self.polygon(&[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],[[u,v],[a,v],[a,b],[u,b]],color);
     }

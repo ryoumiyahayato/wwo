@@ -172,6 +172,11 @@ impl Measurements {
                         "receipts_due": local.receipts_due, "nutrition_percent": 100. * local.nutrition,
                         "worked_hours": local.worked_hours, "sales": local.sales, "income": local.income,
                         "class_accounts": local.class_accounts,
+                        "input_orders": local.input_orders,
+                        "export_bids": local.export_bids,
+                        // The paid investment forecast is consumed during the
+                        // local settlement, not retained as outstanding demand.
+                        "paid_orders": Value::Null,
                         "goods": local.goods.iter().filter(|(good, _)| [
                             "wheat", "rice", "potatoes", "pulses", "coal", "timber", "clothing",
                             "raw_cotton", "cotton_cloth", "iron_ore", "pig_iron", "steel", "machinery",
@@ -442,11 +447,18 @@ fn consolidated_cash(world: &InitialWorld) -> io::Result<f64> {
 /// feasibility/profit rules or change operating, credit or purchase decisions.
 fn industrial_diagnostics(world: &InitialWorld) -> Vec<Value> {
     let cutoff = world.clock.current_day() - super::ai::REVIEW_DAYS + 1;
-    world.industrial_plants().map(|(plant, _)| {
+    world.industrial_plants().map(|(plant, completed)| {
         let firm = plant.firm();
         let organization = plant.organization();
         let signal = world.industrial_opportunity(plant);
         let center = signal.as_ref().map(|signal| signal.center.as_str());
+        let site = world.private_credit().sites.get(&organization);
+        let financed = site.map(|site| plant.financed(site, completed));
+        let effective = financed.as_ref().unwrap_or(plant);
+        let operator = site.map_or(organization.as_str(), |site| site.operator.as_str());
+        let actual_crew = center.map(|center| world.macro_economy.industrial_crew_per_batch(
+            effective, world.catchment_productivity(&plant.polity, center),
+            world.dynamic_crises.industry_bonus(operator)));
         let local = center.and_then(|id| world.macro_economy.local.get(id));
         let node = center.and_then(|id| world.administrative_market_book.as_ref()?.nodes.get(id));
         let cash = world.ledger.default_account(&firm);
@@ -460,8 +472,13 @@ fn industrial_diagnostics(world: &InitialWorld) -> Vec<Value> {
         json!({
             "firm": firm, "organization": organization, "unit": plant.polity, "recipe": plant.recipe,
             "center": center,
+            "nominal_workers": effective.workers_per_batch,
+            "actual_crew": actual_crew,
+            "operator": operator,
             "opportunity": signal.as_ref().map(|signal| json!({
-                "feasible": signal.feasible, "gap": signal.gap, "margin": signal.margin,
+                "feasible": signal.feasible, "operating_feasible": signal.operating_feasible,
+                "needs_replenishment": signal.needs_replenishment,
+                "gap": signal.gap, "margin": signal.margin,
                 "premium": signal.premium, "glut": signal.glut,
                 "working_reserve": signal.working_reserve,
             })),
@@ -641,14 +658,30 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
             "reason": "Consolidated cash drift, memory growth and yearly timing still require review; successful execution alone is not a numeric health certificate"}
     });
     let population_unit_endpoints = measurements.population_unit_endpoints(&world);
-    let trade_terminal_diagnostics = json!({
+    let mut trade_terminal_diagnostics = json!({
         "boston_coal": super::bulk_trade::headless_trade_probes(&mut world,
             "market:center:place:boston", "coal", 4),
         "brazil_coal": super::bulk_trade::headless_trade_probes(&mut world,
             "market:legacy_aggregate:brazil_1900", "coal", 4),
         "liverpool_raw_cotton": super::bulk_trade::headless_trade_probes(&mut world,
             "market:center:place:liverpool", "raw_cotton", 4),
+        "saint_denis_wheat": super::bulk_trade::headless_trade_probes(&mut world,
+            "market:center:place:saint_denis", "wheat", 4),
+        "usa_domestic_wheat": super::bulk_trade::headless_trade_probes(&mut world,
+            "market:legacy_aggregate:united_states_1900", "wheat", 4),
     });
+    for diagnostic in trade_terminal_diagnostics.as_object_mut().expect("trade diagnostic map").values_mut() {
+        let stock_need = diagnostic["target"]["requested_stock_units"].as_f64();
+        let inbound = diagnostic["fulfillable_inbound_units"].as_f64();
+        if let (Some(stock_need), Some(inbound)) = (stock_need, inbound) {
+            diagnostic["inventory_and_inbound_cover_stock_target"] = json!(stock_need <= inbound);
+            diagnostic["full_lot_interpretation"] = json!(if stock_need <= inbound {
+                "Stock and fulfillable inbound cover the current target; a zero-load quote is not a rejected order"
+            } else {
+                "An uncovered stock target remains; read each funded requested load, landed price and live-calendar quote separately"
+            });
+        }
+    }
     let summary = json!({"days_completed": days, "seed": seed, "start_date": "1900-01-01", "end_date": row["date"],
         "startup_ms": startup_ms, "simulation_ms": total_sim_ms, "mean_ms_per_day": total_sim_ms / f64::from(days),
         "wall_ms": wall.elapsed().as_secs_f64() * 1000., "terminal_validation_ms": validation_ms,
@@ -666,8 +699,11 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         "bank_capital": "Signed formal bank equity; deposits are liabilities. Negative-equity banks are counted separately without changing ledger validation",
         "macro_worked_hours": "Sum of local markets' worked_hours for the final settled day",
         "industrial_opportunities": "Endpoint observations from the existing AI industrial_opportunity assessment; stopped state, trailing 28-day ledger operating result, available firm cash and the actual local credit_spot_quote for 1000 milligoods of machinery. These observations do not execute an AI decision or purchase",
+        "industrial_crew": "nominal_workers is the effective plant recipe staffing; actual_crew uses the shared native industrial_crew_per_batch helper with current catchment technology and the current operator\u0027s industry bonus. It is the endpoint requirement for a batch, not a retained count of workers employed in the last shift",
         "local_class_accounts": "Array order: manual, smallholder, salaried, proprietor, unclassified; original cash/income/spending and recorded survival-basket cost. Null means class accounts are absent",
         "local_goods": "Selected existing CommodityState rows at each local market, copied without recomputing demand/production; commodity IDs absent from the catalogue are omitted, not reported as zero",
+        "local_orders": "input_orders and export_bids are the retained native maps at the endpoint. paid_orders is null: the paid investment forecast was consumed by local settlement and is not an outstanding order book. It must not be inferred as zero purchases from a cleared forecast",
+        "trade_terminal_quotes": "Native unbooked quotes after the day\u0027s dispatches. Zero requested load may mean inventory and fulfillable inbound already cover the stock target, or another funded-lot limit; a zero-load error is not evidence of a rejected purchase. Positive-lot capacity failures describe the current calendar, not all departures during the day",
         "country_economy_endpoints": "Cash, receivable claims and last settled daily sales/income aggregate local markets. Goods use the existing consolidated national commodity report. Civilian labor hours are the last collected annual civilian capacity divided by 365, before contested/managed labor adjustments; missing markets remain null. Local resource land is the existing catchment allocation weight, not a new area estimate",
         "rates": "All ratio/utilization/unrest/exhaustion fields are percentages",
         "population_regions": "Existing population research-region attribution, with GW regional range fallback and North/South America split; nonoverlapping roots only. Cross-continent empires retain one region; unassigned is explicit",

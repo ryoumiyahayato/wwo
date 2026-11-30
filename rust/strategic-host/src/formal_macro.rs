@@ -897,7 +897,7 @@ impl MacroEconomy {
                     let Some(modes) = policy.modes(origin, receiver, None) else { continue };
                     let Some(path) = transport.bulk_route(&from, &to, modes) else { continue };
                     let ceiling = path.ceiling;
-                    let base_fare = path.route.cost_units as i64;
+                    let base_fare = path.base_fare_per_tonne();
                     let budget = self.markets[receiver].trade_budget(ledger);
                     let good = self.local[&self.markets[origin].id].goods[commodity];
                     let affordable = self.local[&self.markets[receiver].id].producer_cash / good.price_centimes as f64;

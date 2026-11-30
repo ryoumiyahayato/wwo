@@ -102,21 +102,9 @@ impl InitialWorld {
             let prior = batches.get(firm).copied().unwrap_or(0);
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
             let inputs = local.get_mut(&center).expect("industrial market");
-            let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
-            let technology = &inputs.technology;
             let operator = credit.as_ref().map_or_else(|| plant.organization(), |s| s.operator.clone());
             let organization_bonus = self.dynamic_crises.industry_bonus(&operator);
-            let productivity = (1. + technology.efficiency)
-                * if crop {
-                    1. + technology.crops
-                } else if extraction {
-                    1.
-                } else {
-                    1. + technology.industry + organization_bonus
-                };
-            let crew = (plant.workers_per_batch as f64 / productivity)
-                .ceil()
-                .max(1.) as i64;
+            let crew = self.macro_economy.industrial_crew_per_batch(plant, inputs.technology, organization_bonus);
             let mut capacity = plant
                 .daily_capacity
                 .min((*adults + documented) / crew)

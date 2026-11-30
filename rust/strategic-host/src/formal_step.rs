@@ -113,6 +113,9 @@ impl InitialWorld {
             let job = self.work.contract(&self.work_opening, worker).expect("booking has a live contract");
             self.wages.record_shift(worker, job, i64::from(day), &self.ledger)?;
         }
+        // A market employer owns its clearing cash and reserve float. Supplier
+        // redemption must not make that same employer appear insolvent.
+        self.macro_economy.fund_market_payroll(&mut self.ledger, &self.wages, boundary)?;
         self.wages.settle_due(&mut self.ledger, boundary, |_| false)?;
         #[cfg(test)]
         day_measurement::mark(&mut measure, 0);
@@ -290,7 +293,7 @@ mod midnight_delivery_tests {
     use std::sync::Arc;
 
     #[test]
-    fn paid_midnight_coal_arrival_supplies_the_same_industrial_shift_once() {
+    fn paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once() {
         let mut bootstrap = three_continent_bootstrap();
         // This registered plant starts after exhausting its owned input stock.
         // All other plants, residents, cash accounts and recipe quantities stay
@@ -305,8 +308,8 @@ mod midnight_delivery_tests {
         let mut world = bootstrap.create("german_empire").unwrap();
         let source = world.stock_center("swiss_confederation", "place:zurich");
         let destination = world.credit_center(&plant).unwrap();
-        let units = plant.inputs["coal"] as f64 / 1000.;
-        let slots = world.macro_economy.freight_mass("coal").unwrap().slots(units).unwrap();
+        let units = plant.inputs["coke"] as f64 / 1000.;
+        let slots = world.macro_economy.freight_mass("coke").unwrap().slots(units).unwrap();
         let probe = world.transport.quote_service("place:zurich", "place:berlin",
             ModeSet::ALL, slots, 0, Traffic::Trade).unwrap();
         // No reservation has been made yet. Translate the real route's departure
@@ -318,28 +321,29 @@ mod midnight_delivery_tests {
         let arrival = plan.arrival_minute();
         assert_eq!(arrival % MINUTES_PER_DAY, 0);
         assert!(arrival > 0 && arrival <= 7 * MINUTES_PER_DAY);
-        let price = world.macro_economy.local[&source].goods["coal"].price_centimes;
+        let price = world.macro_economy.local[&source].goods["coke"].price_centimes;
         let invoice = (units * price as f64).ceil().max(1.) as i64;
-        let source_stock = world.macro_economy.local[&source].goods["coal"].inventory;
+        let source_stock = world.macro_economy.local[&source].goods["coke"].inventory;
+        assert!(source_stock >= units, "the real exporting warehouse must own the recipe fuel");
         let measurements = Measurements::new(&world).unwrap();
-        world.macro_economy.book_trade("swiss_confederation", "german_empire", "coal",
+        world.macro_economy.book_trade("swiss_confederation", "german_empire", "coke",
             units, invoice, plan, Some(["place:zurich".into(), "place:berlin".into()]),
             Some([source.clone(), destination.clone()]),
             &mut world.transport, &mut world.ledger, 0).unwrap();
         let shipment = world.macro_economy.shipments().last().unwrap().id.clone();
-        assert_eq!(world.macro_economy.local[&source].goods["coal"].inventory,
+        assert_eq!(world.macro_economy.local[&source].goods["coke"].inventory,
             source_stock - units);
 
         world.advance_migrated_domains(arrival - 1, &BTreeMap::new()).unwrap();
         assert_eq!(world.clock.snapshot().total_minutes, arrival - 1);
         assert!(world.macro_economy.shipments().iter().any(|s| s.id == shipment));
-        // The wholesaler has no coal left just before the ship/rail consignment
+        // The wholesaler has no coke left just before the ship/rail consignment
         // arrives. Its other physical inputs and existing till fund the order.
-        world.macro_economy.set_test_local_inventory(&destination, "coal", 0.);
+        world.macro_economy.set_test_local_inventory(&destination, "coke", 0.);
         for (good, quantity) in &plant.inputs {
-            if good != "coal" {
+            if good != "coke" {
                 assert!(world.macro_economy.local[&destination].goods[good].inventory
-                    >= *quantity as f64 / 1000., "missing non-coal input {good}");
+                    >= *quantity as f64 / 1000., "missing non-coke input {good}");
             }
         }
         for (good, quantity) in &plant.outputs {

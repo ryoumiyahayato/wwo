@@ -4,6 +4,25 @@ use super::{Ledger, MacroEconomy};
 use std::io;
 
 impl MacroEconomy {
+    /// Back matured market-employer wages with that market's own existing
+    /// reserve. This is the same cash conversion used for its paid purchases,
+    /// not a subsidy; reservations, other markets and unfunded arrears survive.
+    pub(crate) fn fund_market_payroll(
+        &mut self, ledger: &mut Ledger, wages: &crate::formal_wages::WageClaims,
+        clock: crate::formal_clock::GameClock,
+    ) -> io::Result<()> {
+        let due = wages.due_by_employer(clock);
+        let minute = clock.snapshot().total_minutes;
+        for market in self.markets.values_mut() {
+            let Some(&amount) = due.get(&market.id) else { continue; };
+            let funded = amount.min(market.trade_budget(ledger));
+            if funded > ledger.market_cash(&market.id) {
+                market.pay_order(ledger, funded, &format!("market-payroll:{minute}"), minute, |_, _| Ok(()))?;
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn redeem_producer_receipts(&mut self, ledger: &mut Ledger, minute: i64) -> io::Result<()> {
         for (id, node) in &mut self.local {
             let market = self.markets.get_mut(&node.unit).expect("registered producer market");
@@ -45,23 +64,28 @@ mod tests {
     }
 
     fn native_books() -> NativeBooks {
-        let world = WorldBootstrap::load().unwrap().create(UNIT).unwrap();
+        native_books_for(UNIT)
+    }
+
+    fn native_books_for(unit: &str) -> NativeBooks {
+        let world = WorldBootstrap::load().unwrap().create(unit).unwrap();
         let snapshot = world.snapshot();
         // Copy the actual formal opening books, not synthetic balances or claims.
         let mut economy = MacroEconomy::restore(Arc::clone(&world.macro_economy().inputs),
             world.population().totals(), &snapshot["markets"], world.clock()).unwrap();
         economy.local = world.macro_economy().local.clone();
         let mut ledger = Ledger::restore(&snapshot["ledger"], true).unwrap();
-        let market = economy.markets[UNIT].id.clone();
-        let center = economy.local.iter().find(|(_, node)| node.unit == UNIT
+        let market = economy.markets[unit].id.clone();
+        let center = economy.local.iter().find(|(_, node)| node.unit == unit
             && node.goods["wheat"].inventory >= 1.).map(|(id, _)| id.clone()).unwrap();
         let buyer = world.player.clone();
         let price = economy.local[&center].goods["wheat"].price_centimes;
         assert!(ledger.default_account(&buyer).unwrap().available >= price);
         assert_eq!(ledger.market_cash(&market), 0);
         assert!(economy.local.values().all(|node| node.receipts_due == 0));
-        assert!(world.organization("organization:gov_united_states_1900").is_some());
-        let treasury = ledger.treasury_account("organization:gov_united_states_1900").unwrap();
+        let government = format!("organization:gov_{unit}");
+        assert!(world.organization(&government).is_some());
+        let treasury = ledger.treasury_account(&government).unwrap();
         NativeBooks { economy, ledger, buyer, market, center, treasury }
     }
 
@@ -173,4 +197,56 @@ mod tests {
             assert_eq!(books.ledger.snapshot(), before_ledger);
         }
     }
+    #[test]
+    fn market_payroll_uses_only_own_cash_and_preserves_reservations_and_arrears() {
+        use crate::{formal_clock::GameClock, formal_wages::WageClaims, formal_work::WorkOpening};
+        const JAPAN: &str = "empire_of_japan";
+        let opening = WorkOpening::load(|unit, place|
+            (unit == JAPAN).then(|| place.to_owned())).unwrap();
+        let job = opening.entry_job("job:yokohama_port_handling").unwrap();
+        assert_eq!((job.hours, job.wage_per_hour, job.wage_delay), (4, 6, 0));
+        for available_float in [0, 12, 24] {
+            let mut books = native_books_for(JAPAN);
+            assert_eq!(job.employer, books.market);
+            let account = format!("account:market_receipts:{}", books.market);
+            // Reserve seven units of the employer's actual float for another order.
+            books.economy.markets.get_mut(JAPAN).unwrap().pay_order(
+                &mut books.ledger, 7, "payroll-other-order", 0, |_, _| Ok(())).unwrap();
+            books.ledger.reserve("payroll-other-order", &account, 7).unwrap();
+            let drain = books.economy.markets[JAPAN].trade_budget(&books.ledger) - available_float;
+            books.economy.remit_levy(JAPAN, &mut books.ledger, &books.treasury, 0, drain).unwrap();
+            assert_eq!(books.ledger.market_cash(&books.market), 0);
+            let mut wages = WageClaims::initialize();
+            wages.record_shift(&books.buyer, job, 1, &books.ledger).unwrap();
+            let mut clock = GameClock::default();
+            clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+            // A cash-only payer cannot reach the reserve backing the same market.
+            assert_eq!(wages.settle_due(&mut books.ledger, clock, |_| false).unwrap(), 0);
+            let personal_cash = books.ledger.default_account(&books.buyer).unwrap().cash;
+            let before = cash(&books);
+            let other_reserves: Vec<_> = books.economy.markets.iter()
+                .filter(|(unit, _)| unit.as_str() != JAPAN)
+                .map(|(unit, market)| (unit.clone(), market.gold_reserve_units)).collect();
+            books.economy.fund_market_payroll(&mut books.ledger, &wages, clock).unwrap();
+            wages.settle_due(&mut books.ledger, clock, |_| false).unwrap();
+            let work = wages.completed_firm_work(&books.market, 1);
+            assert_eq!((work[0].paid_wages, work[0].unpaid_wages), (available_float, 24 - available_float));
+            assert_eq!(books.ledger.default_account(&books.buyer).unwrap().cash, personal_cash + available_float);
+            let balance = books.ledger.default_account(&books.market).unwrap();
+            assert_eq!((balance.cash, balance.reserved, balance.available), (7, 7, 0));
+            assert!(books.economy.markets[JAPAN].gold_reserve_units < 1.);
+            assert!(other_reserves.iter().all(|(unit, gold)|
+                books.economy.markets[unit].gold_reserve_units == *gold));
+            assert_conserved(&before, &books);
+            let posted = books.ledger.snapshot();
+            books.economy.fund_market_payroll(&mut books.ledger, &wages, clock).unwrap();
+            assert_eq!(wages.settle_due(&mut books.ledger, clock, |_| false).unwrap(), 0);
+            assert_eq!(books.ledger.snapshot(), posted);
+            let restored = Ledger::restore(&posted, true).unwrap();
+            let claims = serde_json::from_value(serde_json::to_value(wages.claims()).unwrap()).unwrap();
+            let restored_wages = WageClaims::restore_shifts(claims, &opening, &restored, clock, |_| true).unwrap();
+            assert_eq!(restored_wages.completed_firm_work(&books.market, 1)[0].unpaid_wages, 24 - available_float);
+        }
+    }
+
 }

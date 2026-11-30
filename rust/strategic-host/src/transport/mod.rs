@@ -7,6 +7,7 @@ use std::io;
 pub mod map_data;
 mod historical;
 mod profile_history;
+mod freight_policy;
 pub(crate) use historical::opening_place_jurisdictions;
 pub use historical::{DomesticStatistics, MapIdentity, MapIdentityKind, NetworkLayer, NodeCoverage, SegmentEvidence};
 pub mod models;
@@ -73,7 +74,9 @@ impl ModeSet {
     }
 }
 
-/// Minutes and cost per traversal, shared carrying capacity, and additive risk points.
+/// Minutes and abstract cost per traversal, released capacity points, and risk.
+/// Operations converts these unchanged points to physical freight capacity using
+/// each contract's frozen terms; passenger seats retain their published allowance.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct SegmentProfile {
     pub travel_minutes: u32,

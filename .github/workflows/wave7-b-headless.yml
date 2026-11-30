@@ -40,7 +40,7 @@ jobs:
       WWO_DATA_DIR: ${{ github.workspace }}/data
       AUDIT_DIR: local-artifacts/world-data-audit/wave7
       # Short diagnostic while tuning; restore 3652 for the final acceptance commit.
-      SIMULATION_DAYS: ${{ inputs.days || 365 }}
+      SIMULATION_DAYS: ${{ inputs.days || 730 }}
     steps:
       - uses: actions/checkout@v4
         with:
