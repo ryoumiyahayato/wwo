@@ -135,7 +135,8 @@ jobs:
         shell: pwsh
         env:
           WWO_TELEGRAPH_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave6
-        run: cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib telegraph::tests:: -- --nocapture
+        run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib telegraph::tests:: -- --nocapture
       - name: Test bootstrap, historical industry and library regressions
         shell: pwsh
         # The host suite covers the character lifecycle library regressions.
