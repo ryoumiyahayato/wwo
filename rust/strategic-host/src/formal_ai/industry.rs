@@ -218,6 +218,12 @@ impl InitialWorld {
             if qty > 0 { lots.push((stock / per_batch, id.clone(), qty)); }
         }
         lots.sort();
+        // A mill with a positive operating record can assemble one shift in
+        // several actual deliveries. A spot bank does not need perfect knowledge
+        // of its future co-input arrivals, but puts less collateral at risk.
+        let established = batches > 0 && self.ledger.operating_result(
+            &plant.account(), day - 3 * REVIEW_DAYS + 1,
+        ) > 0;
         for (_, good, qty) in lots {
             // When co-inputs have no scheduled delivery, a firm can risk its own
             // cash on one shift. A bank only funds a covered, executable order.
@@ -233,18 +239,22 @@ impl InitialWorld {
                 self.stock_from_earnings(&format!("inputs:{key}"), borrower, &good, qty)?;
                 return Ok(());
             }
-            if !supplies_confirmed { continue; }
+            if !supplies_confirmed && !established { continue; }
             for lender in lenders {
                 let bank = &self.private_credit().banks[lender];
                 let room = self.private_credit().lending_room(&self.ledger, bank, borrower, equipment_value);
+                let room = if supplies_confirmed { room } else { room / 2 };
                 // A solvent bank may cover a smaller executable lot. Re-price the
                 // rounded invoice, and never borrow beyond what the goods cost.
                 let affordable = (i128::from(free_cash) + i128::from(room)) * 1000 / i128::from(quote);
                 let quantity = i128::from(qty).min(affordable) as i64;
-                if quantity < plant.inputs[&good].saturating_sub(plant.remaining_material_milli(&good, batches)).max(1) { continue; }
+                let uncovered = plant.inputs[&good].saturating_sub(plant.remaining_material_milli(&good, batches)).max(1);
+                if quantity <= 0 || quantity < uncovered && !established { continue; }
                 let Ok((_, invoice)) = self.macro_economy.credit_spot_quote(&plant.polity, &signal.center, &good, quantity) else { continue; };
                 let principal = invoice - free_cash;
-                if principal <= 0 || signal.margin * (demand_batches as f64) < principal as f64 * 0.30 { continue; }
+                let covered_batches = if supplies_confirmed { demand_batches as f64 }
+                    else { (quantity as f64 / plant.inputs[&good] as f64).min(1.) };
+                if principal <= 0 || signal.margin * covered_batches < principal as f64 * 0.30 { continue; }
                 let order = LoanOrder { id: key.clone(), lender: lender.clone(), borrower: borrower.into(), principal,
                     annual_rate_bp: 800, period_days: PAYMENT_DAYS, periods: 4, purpose: LoanPurpose::WorkingCapital };
                 if self.request_enterprise_loan(order).is_ok() {
