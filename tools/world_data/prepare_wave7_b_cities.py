@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--archive", type=Path, required=True, help="Official R14 asset 807398517")
+    parser.add_argument("--roster", type=Path, default=Path("data/world_map/historical/city_landscape_1900/candidates.jsonl"))
     args = parser.parse_args()
     root = args.data / "city-models"
     if root.exists():
@@ -46,13 +47,16 @@ def main():
                 raise ValueError(f"official reserve inventory missing for {city['id']}")
             files[plan] = {"wwo": {"city_id": city["id"], "reserves": reserves}}
     count = sum(len(plan["wwo"]["reserves"]) for plan in files.values())
-    if len(catalogue["cities"]) != 300 or count == 0:
-        raise ValueError("incomplete 300-city release")
+    roster = (json.loads(line) for line in args.roster.read_text(encoding="utf-8").splitlines())
+    expected = {row["city_id"] for row in roster if row.get("construction")}
+    restored = {plan["wwo"]["city_id"] for plan in files.values() if plan["wwo"]["reserves"]}
+    if restored != expected or not count:
+        raise ValueError(f"city parcel inventory differs from the frozen construction roster: {restored ^ expected}")
     root.mkdir(parents=True)
     (root / "catalogue.json").write_bytes(raw)
     for name, plan in files.items():
         (root / name).write_text(json.dumps(plan, separators=(",", ":")), encoding="utf-8")
-    print(f"R14: {len(catalogue['cities'])} cities, {len(files)} dated plans, {count} physical reserves")
+    print(f"R14: {len(restored)} construction cities, {len(files)} dated plans, {count} physical reserves")
 
 
 if __name__ == "__main__":
