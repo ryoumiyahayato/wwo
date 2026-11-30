@@ -9,6 +9,23 @@ fn opening() -> Population {
 }
 
 #[test]
+fn repeated_vital_events_replay_each_dated_count() {
+    let mut p = opening();
+    for (minute, births, deaths) in [(1, 3, 1), (2, 5, 2)] {
+        p.record_anonymous_births("a", births, minute).unwrap();
+        p.record_anonymous_deaths("a", deaths, minute).unwrap();
+    }
+    let snapshot = p.snapshot();
+    let saved = serde_json::to_value(&snapshot).unwrap();
+    let amounts: Vec<_> = saved["journal"].as_array().unwrap().iter()
+        .map(|e| e["change"]["members"].as_u64().unwrap()).collect();
+    assert_eq!(amounts, [3, 1, 5, 2]);
+    let restored = opening().restore_native(snapshot, 2).unwrap();
+    assert_eq!(restored.global_total(), p.global_total());
+    assert_eq!(serde_json::to_value(restored.snapshot()).unwrap(), saved);
+}
+
+#[test]
 fn daily_population_totals_track_only_changes_across_the_selected_scope() {
     use crate::formal_clock::MINUTES_PER_DAY;
 

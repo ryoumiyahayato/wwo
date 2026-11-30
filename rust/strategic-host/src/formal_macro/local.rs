@@ -601,7 +601,14 @@ impl LocalMarket {
         // Wages and physical supplier commitments have priority. A replacement
         // moves machinery off the shelf and is a sale to the domestic trade sector.
         let equipment_quote = rows[machinery].price_centimes.max(1) as f64;
-        let equipment = replacement_order.min(rows[machinery].inventory.max(0.))
+        // Routine maintenance draws on today's deliveries and amortizes the
+        // existing warehouse over its catalogue replenishment horizon. Spent
+        // revenue alone cannot make the entire capital stock wear out in a day.
+        let tools = &rows[machinery];
+        let inflow = tools.produced + tools.imports;
+        let serviceable = inflow + (tools.inventory - inflow).max(0.)
+            / goods[machinery].target_stock_days.max(1.);
+        let equipment = replacement_order.min(serviceable).min(tools.inventory.max(0.))
             .min((self.producer_cash - smallholder_wages - plant_wages).max(0.) / equipment_quote);
         let equipment_payment = equipment * equipment_quote;
         rows[machinery].inventory -= equipment;
