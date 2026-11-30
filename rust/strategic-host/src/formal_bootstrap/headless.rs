@@ -175,6 +175,7 @@ impl Measurements {
                         "goods": local.goods.iter().filter(|(good, _)| [
                             "wheat", "rice", "potatoes", "pulses", "coal", "timber", "clothing",
                             "raw_cotton", "cotton_cloth", "iron_ore", "pig_iron", "steel", "machinery",
+                            "bread", "flour", "maize", "rye", "vegetable_oil",
                         ].contains(&good.as_str())).collect::<BTreeMap<_, _>>(),
                     })
                 }).collect();

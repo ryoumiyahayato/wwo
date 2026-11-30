@@ -380,6 +380,8 @@ impl Host {
         ) {
             w.refresh_administrative_markets();
             native.update_view(&mut self.state)?;
+            self.thematic.invalidate();
+            self.last_palette=None;
         }
         Ok(())
     }

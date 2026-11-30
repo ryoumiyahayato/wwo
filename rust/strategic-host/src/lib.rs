@@ -23,3 +23,5 @@ pub mod formal_work;
 mod legacy_variant;
 pub mod transport;
 pub mod resource_geography;
+
+pub use formal_bootstrap::thematic_overlays;

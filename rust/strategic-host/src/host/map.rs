@@ -148,6 +148,11 @@ impl Host {
         self.search=None;
         if let Object::Polity(polity)=object{self.open_country(polity);}else{self.select(Some(object));}
     }
+    pub(super) fn thematic_available(&self) -> bool {
+        !self.in_lobby() && self.population_debug.is_none() && self.search.is_none() && self.country.is_none() && !self.details
+            && !(self.mode==Mode::Economic && self.resources.open)
+            && crate::thematic_map::available(self.mode,self.hud.page,self.hud.menu,self.hud.market_map,self.transport_detail.is_some())
+    }
     pub(super) fn resources_available(&self) -> bool {
         !self.in_lobby() && self.population_debug.is_none() && self.search.is_none() && self.country.is_none() && !self.details
             && crate::resource_map::available(self.mode,self.hud.page,self.hud.menu,self.hud.market_map,self.transport_detail.is_some())
@@ -170,6 +175,7 @@ impl Host {
                     self.transport_detail=None;
                 }
                 self.mode=mode;
+                self.last_palette=None;
                 if self.hud.page!=HudPage::Travel {self.hud.page=HudPage::Map;}
                 self.hud.place_filters_open=None;
                 self.hud.menu=HudMenu::None;
@@ -208,12 +214,20 @@ impl Host {
                 }
             },
             Action::Hud(command)=>self.hud_action(command),
+            Action::Thematic(command)=>{
+                if self.thematic_available() {
+                    self.thematic.command(self.mode,command);
+                    self.last_palette=None;
+                }
+            }
             Action::Resources(command)=>{
                 if self.resources_available() {
                     let polity = crate::resource_map::State::site(command)
                         .and_then(|site| self.resource_owner(site));
                     if matches!(command,crate::resource_map::Command::Toggle) && !self.resources.open {
                         self.select(None);
+                        self.thematic.command(self.mode,crate::thematic_map::Command::Overview);
+                        self.last_palette=None;
                     }
                     self.resources.command(command,polity);
                 }
@@ -447,6 +461,7 @@ impl Host {
             return;
         }
         let resource_map=self.resources_available()&&self.resources.open;
+        let in_thematic=self.thematic_available()&&contains(self.thematic.interaction_bounds(self.size,self.mode));
         let in_menu=self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size));
         if self.hud.menu==HudMenu::MapModes&&in_menu {
             if let Some(hit)=self.hits.iter().rev().find(|hit|matches!(hit.action,
@@ -462,6 +477,7 @@ impl Host {
             let portrait=match h.action{Action::Hud(HudCommand::PortraitAction(i,_))=>formal_ui::portrait_action_hit(i,self.size[1] as f32,p),_=>true};
             contains(h.area)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
                 &&portrait
+                &&(!in_thematic||matches!(h.action,Action::Thematic(_)))
                 &&(!in_menu||!matches!(h.action,Action::Country(_)|Action::Select(_)))
                 &&(!self.transport_panel_at(p)||!matches!(h.action,Action::Select(_)))
                 &&(!resource_map||!matches!(h.action,Action::Select(_)))
@@ -624,6 +640,7 @@ impl Host {
         let modal=self.hud.menu.modal();
         modal||self.search.is_some()||self.details||self.transport_panel_at(p)||
             (self.resources_available()&&self.resources.open&&contains(crate::resource_map::bounds(self.size)))||
+            (self.thematic_available()&&contains(self.thematic.interaction_bounds(self.size,self.mode)))||
             self.country.is_some_and(|country|contains(country.rect(self.size)))||
             formal_ui::page_rect(&self.hud,self.size).is_some_and(contains)||
             (self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size)))||
