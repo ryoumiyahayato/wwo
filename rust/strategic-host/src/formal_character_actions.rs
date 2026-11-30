@@ -304,8 +304,8 @@ impl InitialWorld {
             let target = if values[3] >= values[2] { Ideology::Socialist } else { Ideology::Nationalist };
             values = shift_ideology(values, target, effects.radicalization_bp)?;
         }
-        let shift=self.crisis_ideology_shift(district);
-        if shift>0 {values=shift_ideology(values,Ideology::Socialist,shift)?;}
+        let shift = self.crisis_ideology_shift(district).saturating_add(self.district_backlash(district));
+        if shift > 0 { values = shift_ideology(values, Ideology::Socialist, shift)?; }
         Ok(values)
     }
     pub(super) fn district_civic_ideology_bps(&self, district: AdminId) -> io::Result<[u16; 5]> {

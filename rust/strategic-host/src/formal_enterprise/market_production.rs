@@ -25,6 +25,21 @@ impl MacroEconomy {
         self.inputs.commodity_index(id)
     }
 
+    pub(crate) fn industrial_wage_bill(&self, plant: &IndustrialPlant, crew: i64, wage_bp: u16) -> f64 {
+        let standard = |rows: &std::collections::BTreeMap<String, i64>| {
+            rows.iter()
+                .map(|(id, q)| {
+                    self.inputs.commodities[self.inputs.indexes[id]].base_price_centimes as f64
+                        * *q as f64
+                        / 1000.
+                })
+                .sum::<f64>()
+        };
+        f64::from(wage_bp) / 10_000. * 0.72 * crew as f64 / plant.workers_per_batch as f64
+            * (standard(&plant.outputs) - standard(&plant.inputs))
+                .max(0.10 * standard(&plant.outputs))
+    }
+
     /// Opening materials belong to the plant. Further inputs are processed from
     /// the plant’s local spot market, which receives the finished goods and by-products.
     pub(crate) fn process_industrial_materials(
@@ -41,6 +56,7 @@ impl MacroEconomy {
     }
     pub(crate) fn process_industrial_materials_with_wages(&mut self,plant:&IndustrialPlant,center:&str,
         prior:i64,capacity:i64,crew:i64,wage_bp:u16,ledger:&mut crate::formal_ledger::Ledger,minute:i64)->std::io::Result<i64> {
+        let wages = self.industrial_wage_bill(plant, crew, wage_bp);
         let Some(market) = self.markets.get_mut(&plant.polity) else {
             return Ok(0);
         };
@@ -59,18 +75,6 @@ impl MacroEconomy {
         };
         let cost = value(&plant.inputs);
         let revenue = value(&plant.outputs);
-        let standard = |rows: &std::collections::BTreeMap<String, i64>| {
-            rows.iter()
-                .map(|(id, q)| {
-                    self.inputs.commodities[self.inputs.indexes[id]].base_price_centimes as f64
-                        * *q as f64
-                        / 1000.
-                })
-                .sum::<f64>()
-        };
-        let wages = f64::from(wage_bp)/10_000. * 0.72 * crew as f64 / plant.workers_per_batch as f64
-            * (standard(&plant.outputs) - standard(&plant.inputs))
-                .max(0.10 * standard(&plant.outputs));
         if revenue <= cost + wages {
             return Ok(0);
         }

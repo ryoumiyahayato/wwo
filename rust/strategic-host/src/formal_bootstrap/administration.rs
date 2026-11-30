@@ -130,7 +130,7 @@ impl InitialWorld {
                 (
                     id,
                     Arc::new(MarketStatus {
-                        unrest_bp: (i32::from(self.macro_economy.local[market_id].unrest_bp()) + i32::from(self.war_unrest_bp(id)) + self.crisis_unrest_bp(id)).clamp(0,10_000) as u16,
+                        unrest_bp: self.effective_district_unrest(id, self.macro_economy.local[market_id].unrest_bp()),
                         quote_expired: quote.as_ref().is_some_and(|q| !q.valid_at(self.clock().snapshot().total_minutes)),
                         market_id: market_id.clone(),
                         commodity,

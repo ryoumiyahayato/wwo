@@ -146,22 +146,21 @@ fn fund_bank(w: &mut InitialWorld) {
                 .unwrap();
         }
     }
-    // Six actual funded production lines exhaust the bank's free liquidity.
-    for (i, key) in [
-        "carnegie_steel",
-        "bethlehem_steel",
-        "baldwin_locomotive",
-        "salts",
-        "henschel",
-        "kawasaki_dockyard",
-    ]
-    .iter()
-    .enumerate()
-    {
+    // Preserve six real loans even when an opening borrower has already suspended production.
+    let preferred = ["carnegie_steel", "bethlehem_steel", "baldwin_locomotive", "salts", "henschel", "kawasaki_dockyard"];
+    let mut borrowers: Vec<_> = w.industrial_plants()
+        .filter(|(plant, _)| !w.enterprises.stopped.contains(&plant.firm()) && w.credit_center(plant).is_ok())
+        .map(|(plant, _)| plant.organization())
+        .collect();
+    borrowers.sort_by_key(|org| preferred.iter().position(|id| org.strip_prefix("organization:") == Some(*id))
+        .unwrap_or(preferred.len()));
+    borrowers.truncate(6);
+    assert_eq!(borrowers.len(), 6);
+    for (i, borrower) in borrowers.into_iter().enumerate() {
         w.request_enterprise_loan(LoanOrder {
             id: format!("wave6_loan_{i}"),
             lender: BANK.into(),
-            borrower: format!("organization:{key}"),
+            borrower,
             principal: 1600,
             annual_rate_bp: 500,
             period_days: 90,

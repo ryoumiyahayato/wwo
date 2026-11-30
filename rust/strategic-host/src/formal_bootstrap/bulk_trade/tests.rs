@@ -20,22 +20,27 @@ fn entry<'a>(map: &'a mut Value, key: &str) -> &'a mut Value {
 }
 
 pub(in crate::formal_bootstrap) fn three_continent_bootstrap() -> WorldBootstrap {
+    three_continent_markets(&[])
+}
+
+pub(in crate::formal_bootstrap) fn three_continent_markets(extra: &[(u32, &str, &str, &str, u8)]) -> WorldBootstrap {
     let mut b = WorldBootstrap::load().unwrap();
     // Source-only tests use the same place/admin bindings as the global archive.
     if b.administrative_opening.places.is_empty() {
-        let rows = [
-            (573, BERLIN, "administrative_region:germany_prussia_brandenburg", "german_empire"),
-            (9544, TOKYO, "administrative_region:codh_jp_13", "empire_of_japan"),
-            (9671, NEW_YORK, "administrative_region:newberry_us_ny_state", "united_states_1900"),
-            (4763, ROME, "modern_admin1_fallback:ITA-5422:kingdom_of_italy", "kingdom_of_italy"),
-            (2370, ZURICH, "modern_admin1_fallback:CHE-176:swiss_confederation", "swiss_confederation"),
+        let mut rows = vec![
+            (573, BERLIN, "administrative_region:germany_prussia_brandenburg", "german_empire", 2),
+            (9544, TOKYO, "administrative_region:codh_jp_13", "empire_of_japan", 2),
+            (9671, NEW_YORK, "administrative_region:newberry_us_ny_state", "united_states_1900", 2),
+            (4763, ROME, "modern_admin1_fallback:ITA-5422:kingdom_of_italy", "kingdom_of_italy", 2),
+            (2370, ZURICH, "modern_admin1_fallback:CHE-176:swiss_confederation", "swiss_confederation", 2),
         ];
+        rows.extend_from_slice(extra);
         let places = rows.iter().map(|(id, place, ..)| (place.to_string(), json!(id))).collect::<serde_json::Map<_,_>>();
         let mut admin = AdministrativeOpening::decode(&serde_json::to_vec(&json!({
-            "admin": rows.map(|(id, _, region, polity)| json!({"id":region,"admin_id":id,"level":2,
-                "registration":{"polity_id":format!("state:{polity}")}})),
-            "admin_state": rows.map(|(id, _, region, polity)| json!({"region_id":region,"admin_id":id,
-                "state":{"legal_polity_id":format!("state:{polity}")}})),
+            "admin": rows.iter().map(|(id, _, region, polity, level)| json!({"id":region,"admin_id":id,"level":level,
+                "registration":{"polity_id":format!("state:{polity}")}})).collect::<Vec<_>>(),
+            "admin_state": rows.iter().map(|(id, _, region, polity, _)| json!({"region_id":region,"admin_id":id,
+                "state":{"legal_polity_id":format!("state:{polity}")}})).collect::<Vec<_>>(),
             "administrative_places": places
         })).unwrap()).unwrap();
         let governments = &b.organization_directory.governments;

@@ -23,6 +23,7 @@ struct MilitaryCapacity {
 struct Government {
     forces: MilitaryCapacity,
     fiscal_pressure: bool,
+    exhausted: bool,
     unsecured: bool,
     warlord: bool,
     exposed: bool,
@@ -33,7 +34,7 @@ impl Government {
         // Simulation preferences, expressed as percentages of nominal bargaining value.
         let claimant = self.unsecured || self.warlord;
         ChipSensitivity {
-            material: if self.fiscal_pressure { 175 } else { 100 },
+            material: if self.exhausted { 220 } else if self.fiscal_pressure { 175 } else { 100 },
             power_promissory: if claimant {
                 165
             } else if outmatched {
@@ -62,6 +63,7 @@ struct Encounter<'a> {
     stronger: bool,
     weaker: bool,
     pressure: bool,
+    exhausted: bool,
     losses: bool,
     recipient: ChipSensitivity,
     day: i64,
@@ -85,8 +87,8 @@ impl Encounter<'_> {
                 // Fatigue accumulates only in this war. Financial strain, inferior forces
                 // and losses in the current engagement each bring talks forward by one review.
                 let strain = i64::from(self.pressure) + i64::from(self.weaker) + i64::from(self.losses);
-                let weary = age >= (3 - strain).max(1) * REVIEW_DAYS;
-                let relief = (age as f64 / REVIEW_DAYS as f64 * 16.).min(64.);
+                let weary = self.exhausted || age >= (3 - strain).max(1) * REVIEW_DAYS;
+                let relief = (if self.exhausted { 50. } else { 0. } + age as f64 / REVIEW_DAYS as f64 * 16.).min(64.);
                 if weary && accepts(&[(Material, relief), (LeverageThreat, if self.stronger { 18. } else { 0. })], 42.)
                 {
                     let until_day = u32::try_from(self.day + 3 * REVIEW_DAYS).ok();
@@ -108,7 +110,7 @@ impl Encounter<'_> {
             Conflict::Peace => {
                 let cooling = pair.conflict_changed_day.is_some() && age < 6 * REVIEW_DAYS;
                 let protected = has(Alliance) || has(NonAggression) || pair.suzerain.is_some();
-                if !cooling && !protected && self.neighbor && self.stronger && score <= -75. {
+                if !self.exhausted && !self.pressure && !cooling && !protected && self.neighbor && self.stronger && score <= -75. {
                     return Some((8, DeclareWar));
                 }
                 if !cooling && !has(Alliance) && score <= -35. && !has(Embargo) {
@@ -186,6 +188,7 @@ impl InitialWorld {
         forces.mobilization *= 1. + (protection + communications) as f64 / 10_000.;
         Government {
             forces,
+            exhausted: self.war_exhaustion(id).is_some_and(|s| s.war_exhaustion >= 6000) || fiscal.under_pressure,
             fiscal_pressure: fiscal.under_pressure || cash.is_some_and(|a| a.reserved > 0 && a.available <= a.reserved),
             unsecured: org.predecessor.is_some() || belligerent,
             warlord: org.identity.kind == PoliticalOrganizationKind::Warlord,
@@ -285,6 +288,7 @@ impl InitialWorld {
                     weaker,
                     losses,
                     pressure: own.fiscal_pressure,
+                    exhausted: own.exhausted || weaker && losses,
                     recipient: target.sensitivity(stronger),
                     day,
                 };

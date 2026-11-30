@@ -128,6 +128,14 @@ fn represented_migration_cash(source: f64, destination: f64, reserved: f64) -> O
     result
 }
 
+// A whole manifest must settle together. If one passenger share is smaller
+// than a single representable step at either balance, the group can try another
+// service without debiting its origin or rounding the destination credit up.
+fn below_cash_resolution(amount: f64, source: f64, destination: f64) -> bool {
+    amount > 0. && amount < 1. && source >= amount
+        && (amount < source - source.next_down() || amount < destination.next_up() - destination)
+}
+
 pub struct BackgroundMigration<'a> {
     pub source: &'a str,
     pub destination: &'a str,
@@ -175,6 +183,14 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn migration_balances(&self, market: &str) -> io::Result<[f64; 5]> {
+        let node = self.macro_economy.local.get(market).ok_or_else(|| invalid("迁移市场账户不存在。"))?;
+        Ok(match node.class_accounts {
+            Some(accounts) => accounts.map(|a| a.cash),
+            None => self.migration_account_shares(market)?.map(|s| s * node.household_cash),
+        })
+    }
+
     fn migration_pool_classes(&self, pool: &str) -> [u64; 5] {
         let residents = self.population.resident_pool(pool).unwrap_or(0);
         // Named residents use their own ledger, not LocalMarket household cash.
@@ -209,11 +225,7 @@ impl InitialWorld {
         }
         if !self.macro_economy.local.contains_key(&destination_market) { return Err(invalid("迁移目的账户不存在。")); }
         let reserved = self.reserved_migration_cash(&source_market);
-        let node = self.macro_economy.local.get(&source_market).ok_or_else(|| invalid("迁移源账户不存在。"))?;
-        let balances = match node.class_accounts {
-            Some(accounts) => accounts.map(|a| a.cash),
-            None => self.migration_account_shares(&source_market)?.map(|s| s * node.household_cash),
-        };
+        let balances = self.migration_balances(&source_market)?;
         let cash = std::array::from_fn(|c| {
             if source_market == destination_market || classes[c] == 0 { 0. }
             else { (balances[c] - reserved[c]).max(0.) * (classes[c] as f64 / available_people[c] as f64) }
@@ -348,6 +360,13 @@ impl InitialWorld {
             self.clock.snapshot().total_minutes, Traffic::Migration)?;
         if self.administrative_market_book.is_none() { self.refresh_administrative_markets(); }
         let funds = self.prepare_migration_funds(source, destination, members)?;
+        if funds.cash.iter().any(|&amount| amount > 0. && amount < 1.) {
+            let from = self.migration_balances(&funds.source_market)?;
+            let to = self.migration_balances(&funds.destination_market)?;
+            if (0..5).any(|c| below_cash_resolution(funds.cash[c], from[c], to[c])) {
+                return Err(invalid("目的地无法按预留份额接收迁移现金。"));
+            }
+        }
         let reservation = self.transport.reserve_migration(plan)?;
         // Both references and shares were checked before reserving the service.
         self.initialize_migration_accounts(&funds.source_market)?;
@@ -377,6 +396,14 @@ impl InitialWorld {
             }
             let mut source_cash = source_accounts.map(|account| account.cash);
             let mut destination_cash = destination_accounts.map(|account| account.cash);
+            // Balances can grow while the group is travelling. Release the
+            // now-unsettleable booking before moving any residents or cash.
+            if (0..5).any(|c| below_cash_resolution(funds.cash[c], source_cash[c], destination_cash[c])) {
+                self.transport.finish(row.reservation);
+                self.migration.pending.remove(&source);
+                self.migration.revision += 1;
+                continue;
+            }
             let mut residue = 0.;
             for c in 0..5 {
                 let (source_balance, destination_balance, tail) = represented_migration_cash(source_cash[c], destination_cash[c], funds.cash[c])
@@ -674,6 +701,37 @@ mod tests {
         assert!(residue < 0.00001);
         // A naive subtraction of the two large balances would hide this lost 1.
         assert!(represented_migration_cash(1e20, 1., 1e20).is_none());
+    }
+
+    #[test]
+    fn migration_releases_an_unrepresentable_subcentime_manifest_without_moving_anything() {
+        let (bootstrap, mut world, source, destination, cohort) = cash_fixture();
+        let set_cash = |w: &mut InitialWorld, market: &str, cash: f64| {
+            let node = w.macro_economy.local.get_mut(market).unwrap();
+            node.class_accounts.as_mut().unwrap()[0].cash = cash;
+            node.household_cash = cash;
+        };
+        world.dispatch_cohort_migration(SOURCE, DESTINATION, &cohort, 3, 0).unwrap();
+        set_fixed_cash_manifest(&mut world);
+        let reserved = 3.137196237321335e-11;
+        world.migration.pending.get_mut(SOURCE).unwrap().funds.as_mut().unwrap().cash[0] = reserved;
+        set_cash(&mut world, &source, 0.6180834633705672);
+        set_cash(&mut world, &destination, 700092.5405911187);
+        let reservation = world.migration.pending[SOURCE].reservation;
+        let arrival = world.background_migration(SOURCE).unwrap().arrival_minute;
+        let people = [SOURCE, DESTINATION].map(|pool| world.population.resident_pool(pool));
+        assert!(below_cash_resolution(reserved, 0.6180834633705672, 700092.5405911187));
+        assert!(!below_cash_resolution(reserved, 0.6180834633705672, 100.));
+        let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+        world.clock.advance_minutes(arrival).unwrap();
+        world.transport.advance(arrival);
+        world.settle_background_migrations(arrival).unwrap();
+        assert_eq!([SOURCE, DESTINATION].map(|p| world.population.resident_pool(p)), people);
+        assert_eq!(world.macro_economy.local[&source].household_cash, 0.6180834633705672);
+        assert_eq!(world.macro_economy.local[&destination].household_cash, 700092.5405911187);
+        assert!(!world.migration.pending.contains_key(SOURCE));
+        assert!(world.transport.plan(reservation).is_none());
+        assert_eq!(world.reserved_migration_cash(&source), [0.; 5]);
     }
 
     #[test]

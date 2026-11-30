@@ -25,6 +25,14 @@ pub(crate) struct DistrictSlots {
     pub eligible_limits_milli: BTreeMap<usize, u64>,
 }
 
+impl DistrictSlots {
+    /// Daily milligoods physically available at a working site, bounded by its endowment.
+    pub(crate) fn supports_working_capacity(&self, good: usize, required_milli: u64) -> bool {
+        self.eligible_limits_milli.get(&good).is_some_and(|&limit| limit >= required_milli)
+            && self.limits.iter().any(|&(index, units)| index == good && units * 1000. >= required_milli as f64)
+    }
+}
+
 pub(crate) struct ResourceOpening {
     pub districts: BTreeMap<AdminId, Arc<DistrictSlots>>,
     pub census_regions: std::collections::BTreeSet<String>,
@@ -368,6 +376,8 @@ mod tests {
             let good = catalog.indexes[&row.commodity_id];
             let slot = &opening.districts[&id];
             assert!(slot.eligible_limits_milli[&good] >= row.capacity_ceiling_milli);
+            assert_eq!(slot.supports_working_capacity(good, 1), row.available_1900_bp > 0);
+            assert!(!slot.supports_working_capacity(good, slot.eligible_limits_milli[&good] + 1));
             let catchment = Arc::new(Catchment::from(vec![Arc::clone(slot)]));
             assert_eq!(catchment.produces(good),row.available_1900_bp > 0,"{} supplier eligibility",row.name);
             let mut idle = ResourceDay::new(&catchment, 0, 1., &BTreeMap::new(), |_| true);
