@@ -150,6 +150,15 @@ impl InitialWorld {
         self.travel.passenger.as_ref().is_some_and(|p| self.transport.moving(p.id))
     }
 
+    pub fn passenger_return_progress(&self) -> Option<(&str, i64)> {
+        let id = self.travel.passenger.as_ref()?.id;
+        Some((self.transport.location(id)?, self.transport.return_arrival_minute(id)?))
+    }
+
+    pub fn transport_return_arrival_minute(&self, id: u64) -> Option<i64> {
+        self.transport.return_arrival_minute(id)
+    }
+
     pub fn transport_vehicles_on<'a>(&'a self, segment: &str) -> impl Iterator<Item = ActiveVehicle<'a>> + 'a {
         self.transport.active_vehicles_on(segment)
     }

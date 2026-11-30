@@ -101,6 +101,7 @@ pub struct CargoInfo {
     pub quantity_unit_zh: Option<String>,
     pub arrival_minute: Option<i64>,
     pub arrival_date: Option<String>,
+    pub returning: bool,
     /// Rebooked at a later terminal, or on a booked segment bypassing a shorter
     /// parallel segment that is blocked specifically for this reservation.
     pub rerouted: bool,
@@ -173,11 +174,13 @@ impl Default for Frame {
     }
 }
 
+#[derive(Clone)]
 struct MovingCargo {
     segment_id: String,
     reversed: bool,
     starts: i64,
     ends: i64,
+    return_progress: Option<f64>,
     load_units: u32,
     info: CargoInfo,
 }
@@ -322,7 +325,7 @@ fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, nam
     let network = world.transport();
     let economy = world.macro_economy();
     let mut metadata = BTreeMap::new();
-    for row in world.trade_shipments().filter(|row| row.status == ShipmentStatus::InTransit) {
+    for row in world.trade_shipments().filter(|row| matches!(row.status, ShipmentStatus::InTransit | ShipmentStatus::Returning)) {
         let lot = row.shipment;
         let Some(carriage) = &lot.carriage else { continue; };
         if good.is_some_and(|good| good != lot.commodity) { continue; }
@@ -337,6 +340,7 @@ fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, nam
             destination_name_zh: names.label(world, destination, "到达地点（资料未覆盖）"),
             quantity: lot.units.is_finite().then_some(lot.units), quantity_unit_zh: Some(unit.to_owned()),
             arrival_minute: row.arrival_minute, arrival_date: row.arrival_minute.and_then(arrival_date),
+            returning: row.status == ShipmentStatus::Returning,
             rerouted, blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: false });
     }
     for lot in world.freight_lots() {
@@ -349,7 +353,7 @@ fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, nam
             origin_name_zh: names.label(world, &lot.origin, "出发地点（资料未覆盖）"),
             destination_name_zh: names.label(world, destination, "到达地点（资料未覆盖）"),
             quantity: Some(lot.quantity_milli as f64 / 1000.), quantity_unit_zh: Some(unit.to_owned()),
-            arrival_minute: None, arrival_date: None, rerouted: false,
+            arrival_minute: None, arrival_date: None, returning: false, rerouted: false,
             blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: false });
     }
     let mut snapshot = Snapshot { minute: world.clock().snapshot().total_minutes, ..Snapshot::default() };
@@ -385,11 +389,15 @@ fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, nam
                 goods_name_zh: "货物（品名未公开）".into(),
                 origin_name_zh: names.label(world, row.from, "出发站（资料未覆盖）"),
                 destination_name_zh: names.label(world, row.to, "到达站（资料未覆盖）"),
-                quantity: None, quantity_unit_zh: None, arrival_minute: None, arrival_date: None,
+                quantity: None, quantity_unit_zh: None, arrival_minute: None, arrival_date: None, returning: false,
                 rerouted: false, blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: true,
             });
             info.arrival_minute = Some(row.arrival_minute);
             info.arrival_date = arrival_date(row.arrival_minute);
+            info.returning = row.return_progress.is_some();
+            if info.returning {
+                info.destination_name_zh = format!("{}（返航）", names.label(world, row.to, "返航港"));
+            }
             info.blocked_alternative_segments = blocked.iter().filter(|other| {
                 edge.mode == TransportMode::Shipping && other.profile.travel_minutes < edge.profile.travel_minutes
                     && ((edge.from == other.from && edge.to == other.to) || (edge.from == other.to && edge.to == other.from))
@@ -402,7 +410,7 @@ fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, nam
                 snapshot.warnings.entry((id.into(), WarningReason::RebookedAfterInterruption)).or_default();
             }
             snapshot.cargo.push(MovingCargo { segment_id: id.into(), reversed: edge.from != row.from,
-                starts: row.starts, ends: row.ends, load_units: row.load_units, info });
+                starts: row.starts, ends: row.ends, return_progress: row.return_progress, load_units: row.load_units, info });
         }
     }
     snapshot.cargo.sort_by_key(|cargo| cargo.info.reservation_id);
@@ -579,14 +587,16 @@ fn project(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, came
     let mut clustered: BTreeMap<(i32,i32,VehicleKind,u8), Marker> = BTreeMap::new();
     for cargo in &snapshot.cargo {
         let Some(path) = geometry.get(&cargo.segment_id) else { continue; };
-        let Some(progress) = normalized_progress(snapshot.minute, cargo.starts, cargo.ends) else { frame.stats.unsupported_or_unmapped += 1; continue; };
+        let Some(progress) = cargo.return_progress.or_else(|| normalized_progress(snapshot.minute, cargo.starts, cargo.ends))
+            .filter(|progress| progress.is_finite()) else { frame.stats.unsupported_or_unmapped += 1; continue; };
         let Some(sample) = path.path.sample(progress, cargo.reversed) else { continue; };
         let Some((position,tangent)) = projected_pose(sample, camera, size) else { frame.stats.culled_cargo += 1; continue; };
         let Some(kind) = VehicleKind::for_mode(path.mode) else { continue; };
         frame.stats.projected_cargo += 1;
         let bin = ((f64::from(tangent[1]).atan2(f64::from(tangent[0])) + std::f64::consts::TAU) / (std::f64::consts::TAU / 8.)).floor() as u8 % 8;
         let key = ((f64::from(position[0])/lod.cell_pixels()).floor() as i32, (f64::from(position[1])/lod.cell_pixels()).floor() as i32, kind, bin);
-        let warning = cargo.info.rerouted || snapshot.warnings.contains_key(&(cargo.segment_id.clone(),WarningReason::TransportBlockade));
+        let warning = cargo.info.returning || cargo.info.rerouted
+            || snapshot.warnings.contains_key(&(cargo.segment_id.clone(),WarningReason::TransportBlockade));
         if let Some(marker) = clustered.get_mut(&key) {
             marker.aggregate_count = marker.aggregate_count.saturating_add(1);
             marker.load_units = marker.load_units.saturating_add(u64::from(cargo.load_units));
@@ -695,9 +705,9 @@ mod tests {
     use wwo_map_lab::formal_clock::MINUTES_PER_DAY;
 
     fn cargo(id:u64,segment:&str,starts:i64,ends:i64)->MovingCargo {
-        MovingCargo {segment_id:segment.into(),reversed:false,starts,ends,load_units:2,
+        MovingCargo {segment_id:segment.into(),reversed:false,starts,ends,return_progress:None,load_units:2,
             info:CargoInfo {reservation_id:id,lot_id:Some(format!("test:{id}")),commodity_id:Some("coal".into()),goods_name_zh:"煤炭".into(),
-                origin_name_zh:"甲城".into(),destination_name_zh:"乙城".into(),quantity:Some(1.),quantity_unit_zh:Some("吨".into()),arrival_minute:Some(ends),arrival_date:arrival_date(ends),rerouted:false,blocked_alternative_segments:Vec::new(),endpoints_are_leg_only:false}}
+                origin_name_zh:"甲城".into(),destination_name_zh:"乙城".into(),quantity:Some(1.),quantity_unit_zh:Some("吨".into()),arrival_minute:Some(ends),arrival_date:arrival_date(ends),returning:false,rerouted:false,blocked_alternative_segments:Vec::new(),endpoints_are_leg_only:false}}
     }
     fn route(id:&str,mode:TransportMode,points:Vec<[f64;2]>)->RouteGeometry {
         RouteGeometry {segment_id:id.into(),from:"a".into(),to:"b".into(),mode,evidence:GeometryEvidence::RegisteredEndpoints,path:Polyline::new(&points).unwrap(),points,historical:None}
@@ -849,6 +859,99 @@ mod tests {
         assert_eq!(path.evidence,GeometryEvidence::HistoricalCorridor);
         assert_eq!(path.points,curve);
         assert!((path.path.sample(0.5,false).unwrap().lon_lat[1]-1.).abs()<1e-8);
+    }
+
+    #[test]
+    fn intercepted_ships_keep_reverse_pose_filter_and_return_eta_after_native_restore() {
+        use wwo_map_lab::{
+            formal_bootstrap::{WorldBootstrap, organization_diplomacy::{DiplomaticAction, DiplomaticOrder}},
+            formal_save::{read_native_slot, write_native_slot},
+            transport::ModeSet,
+        };
+        const FR: &str = "organization:gov_country_fra";
+        const UK: &str = "organization:gov_british_isles_1900";
+        const FLEET: &str = "fleet:french_atlantic";
+        const EDGE: &str = "sea:031";
+        const GOOD: &str = "kerosene";
+        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let bootstrap = WorldBootstrap::load_from(&data).unwrap();
+        let mut world = bootstrap.create("british_isles_1900").unwrap();
+        // Buy existing local opening stock before the deployment advances days.
+        let price = world.quote_stock(GOOD, 100).unwrap().unit_centimes;
+        let lot = world.buy_freight(GOOD, 100, price).unwrap();
+        world.deploy_naval_fleet(FR, FLEET, EDGE, "north_atlantic").unwrap();
+        let fleet_arrival = world.naval_fleets()[FLEET].voyage.as_ref().unwrap().arrival_day * MINUTES_PER_DAY;
+        world.advance_migrated_domains(fleet_arrival, &BTreeMap::new()).unwrap();
+        let edge = world.transport().segment(EDGE).unwrap();
+        let (from, to) = (edge.from.clone(), edge.to.clone());
+        assert_eq!(i64::from(edge.profile.travel_minutes), 10 * MINUTES_PER_DAY);
+        // Select the real ten-day London service through ordinary access events;
+        // no saved contract, clock, cargo, fleet or fuel is fabricated.
+        let alternatives: Vec<_> = world.transport().segments().filter(|edge| edge.mode == TransportMode::Shipping
+            && edge.id != EDGE && (edge.from == from || edge.to == from))
+            .map(|edge| (edge.id.clone(), edge.profile.capacity_units)).collect();
+        for (edge, capacity) in alternatives { world.set_segment_access(&edge, false, capacity).unwrap(); }
+        let modes = ModeSet::only(TransportMode::Shipping).with(TransportMode::PortTransfer);
+        let plan = world.quote_freight(lot, &to, modes).unwrap();
+        assert_eq!(plan.route().legs.iter().filter(|leg| leg.mode == TransportMode::Shipping)
+            .map(|leg| leg.segment_id.as_str()).collect::<Vec<_>>(), [EDGE]);
+        let reservation = world.dispatch_quoted_freight(lot, plan).unwrap();
+        let starts = world.transport_economy(EDGE).unwrap().reservations.into_iter()
+            .find(|row| row.reservation_id == reservation).unwrap().starts;
+        let base = std::env::temp_dir().join(format!("wwo-returning-overlay-{}-base.json", std::process::id()));
+        let slot = base.with_file_name(format!("wwo-returning-overlay-{}-return.json", std::process::id()));
+        write_native_slot(&base, &world).unwrap();
+        for day in [5, 7] {
+            let mut world = read_native_slot(&base, &bootstrap).unwrap();
+            let interception = starts + day * MINUTES_PER_DAY;
+            world.advance_migrated_domains(interception - world.clock().snapshot().total_minutes, &BTreeMap::new()).unwrap();
+            assert_eq!(world.clock().snapshot().total_minutes, interception);
+            world.apply_diplomatic_order(DiplomaticOrder { id: format!("overlay_interception_{day}"),
+                issuer: FR.into(), counterparty: UK.into(), decision: DiplomaticAction::DeclareWar }).unwrap();
+            world.set_naval_blockade(FR, FLEET, Some(UK)).unwrap();
+            assert!(world.freight_naval_route_blocked(reservation, EDGE));
+            let returns = starts + 2 * day * MINUTES_PER_DAY;
+            write_native_slot(&slot, &world).unwrap();
+            let mut restored = read_native_slot(&slot, &bootstrap).unwrap();
+            restored.select_administrative_commodity(GOOD);
+            for elapsed_days in [0, 1] {
+                if elapsed_days > 0 { restored.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap(); }
+                let flow = restored.economic_transport_on(EDGE).find(|row| row.reservation_id == reservation).unwrap();
+                assert_eq!((flow.from, flow.to), (to.as_str(), from.as_str()));
+                assert_eq!((flow.starts, flow.ends), (starts, starts + (2 * day).max(10) * MINUTES_PER_DAY));
+                assert_eq!(flow.arrival_minute, returns);
+                assert!((flow.return_progress.unwrap() - (1. - (day - elapsed_days) as f64 / 10.)).abs() < 0.000001);
+                write_native_slot(&slot, &restored).unwrap();
+                let before = std::fs::read(&slot).unwrap();
+                let mut overlay = State::new(&restored).unwrap();
+                let path = &overlay.geometry[EDGE].path;
+                let expected = path.sample((day - elapsed_days) as f64 / 10., false).unwrap();
+                let camera = view(expected.lon_lat, 2_000.);
+                overlay.update(&restored, &camera, [1280, 720]);
+                let cargo = overlay.snapshot.cargo.iter().find(|cargo| cargo.info.reservation_id == reservation)
+                    .expect("the selected commodity must retain returning cargo metadata").clone();
+                assert_eq!(cargo.info.commodity_id.as_deref(), Some(GOOD));
+                assert!(cargo.info.returning && cargo.info.destination_name_zh.contains("返航"));
+                assert_eq!(cargo.info.arrival_minute, Some(returns));
+                assert_eq!(cargo.info.arrival_date, arrival_date(returns));
+                // Project this captured lot separately so unrelated aggregation
+                // cannot substitute another representative for its exact pose.
+                let snapshot = Snapshot { minute: overlay.snapshot.minute, moving_count: 1,
+                    cargo: vec![cargo], ..Snapshot::default() };
+                let (_, frame) = project(&snapshot, &overlay.geometry, &camera, [1280, 720]);
+                assert_eq!(frame.markers.len(), 1);
+                let marker = &frame.markers[0];
+                assert!(marker.warning);
+                assert!(marker.lon_lat.iter().zip(expected.lon_lat).all(|(a,b)| (a-b).abs() < 0.0001));
+                let (_, outward) = projected_pose(expected, &camera, [1280, 720]).unwrap();
+                assert!(marker.tangent[0] * outward[0] + marker.tangent[1] * outward[1] < -0.999);
+                overlay.update(&restored, &camera, [1280, 720]);
+                write_native_slot(&slot, &restored).unwrap();
+                assert!(before == std::fs::read(&slot).unwrap(), "overlay reads changed the native world");
+            }
+        }
+        std::fs::remove_file(base).unwrap();
+        std::fs::remove_file(slot).unwrap();
     }
 
     #[test]

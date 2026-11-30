@@ -26,6 +26,7 @@ struct Window {
 
 impl Plan {
     pub fn route(&self) -> &Route { &self.route }
+    pub(crate) fn naval_origin(&self) -> &str { self.naval_origin.as_deref().unwrap_or(&self.route.from) }
     pub fn load_units(&self) -> u32 { self.load }
     pub fn departure_minute(&self) -> i64 { self.departure }
     pub fn first_departure_minute(&self) -> i64 {
@@ -54,7 +55,11 @@ impl Plan {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-enum Status { Scheduled, Moving, Held, Arrived }
+enum Status { Scheduled, Moving, Returning, Held, Arrived }
+
+impl Status {
+    fn aboard(self) -> bool { matches!(self, Self::Moving | Self::Returning) }
+}
 
 pub(crate) struct ReservedLeg<'a> {
     pub id: u64,
@@ -133,21 +138,53 @@ struct Reservation {
     leg: usize,
     status: Status,
     stop_at_next: bool,
+    // The original contract and booked windows stay intact. A naval interception
+    // turns the ship back from its actual position, not from the departure port.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    intercepted_at: Option<i64>,
 }
 
 impl Reservation {
+    fn return_minute(&self) -> Option<i64> {
+        let intercepted = self.intercepted_at?;
+        let elapsed = intercepted.checked_sub(self.plan.windows.get(self.leg)?.starts)?;
+        intercepted.checked_add(elapsed)
+    }
+
     fn next_event(&self) -> Option<i64> {
         let window = self.plan.windows.get(self.leg)?;
         match self.status {
             Status::Scheduled => Some(window.starts),
             Status::Moving => Some(window.ends),
+            Status::Returning => self.return_minute(),
             _ => None,
         }
     }
 
     fn occupies(&self, index: usize) -> bool {
-        matches!(self.status, Status::Scheduled | Status::Moving) && index >= self.leg
-            && (!self.stop_at_next || index == self.leg)
+        if self.status == Status::Returning { index == self.leg } else {
+            matches!(self.status, Status::Scheduled | Status::Moving) && index >= self.leg
+                && (!self.stop_at_next || index == self.leg)
+        }
+    }
+
+    fn occupied_window(&self, index: usize) -> Window {
+        let mut window = self.plan.windows[index];
+        if index == self.leg {
+            if let Some(returns) = self.return_minute() { window.ends = window.ends.max(returns); }
+        }
+        window
+    }
+
+    fn spent_return_fare(&self) -> i64 {
+        let Some(returns) = self.return_minute() else { return 0 };
+        let window = self.plan.windows[self.leg];
+        let duration = window.ends - window.starts;
+        // Pay for the outward and return travel at the booked rate, up to the
+        // prepaid leg fare. No refund is due before the ship actually docks.
+        let used = (returns - window.starts).min(duration);
+        ((i128::from(self.plan.leg_fare(self.leg)) * i128::from(used)
+            + i128::from(duration) - 1) / i128::from(duration)) as i64
     }
 
     fn station(&self) -> &str {
@@ -308,13 +345,24 @@ impl Operations {
             if reservation.traffic.visible() { operations.visible.insert(id); }
             operations.validate_plan_profiles(&reservation.plan, true)?;
             let count = reservation.plan.windows.len();
+            let interception_valid = if let Some(intercepted) = reservation.intercepted_at {
+                reservation.plan.windows.get(reservation.leg).is_some_and(|w|
+                    w.starts < intercepted && intercepted < w.ends && intercepted <= now)
+                    && reservation.plan.route.legs.get(reservation.leg).is_some_and(|leg| leg.mode == TransportMode::Shipping)
+                    && reservation.return_minute().is_some_and(|returns| match reservation.status {
+                        Status::Returning => now < returns,
+                        Status::Held => returns <= now,
+                        _ => false,
+                    })
+            } else { reservation.status != Status::Returning };
             let status_valid = match reservation.status {
                 Status::Scheduled => reservation.plan.windows.get(reservation.leg).is_some_and(|w| w.starts > now),
                 Status::Moving => reservation.plan.windows.get(reservation.leg).is_some_and(|w| w.starts <= now && now < w.ends),
+                Status::Returning => interception_valid,
                 Status::Held => reservation.leg < count,
                 Status::Arrived => reservation.leg == count && reservation.plan.arrival_minute() <= now,
             };
-            if id == 0 || id >= operations.state.next_id || !status_valid
+            if id == 0 || id >= operations.state.next_id || !status_valid || !interception_valid
                 || (reservation.stop_at_next && reservation.status != Status::Moving)
             {
                 return Err(invalid("存档运输预约状态无效。"));
@@ -332,6 +380,13 @@ impl Operations {
                 }
             }
         }
+        // Validate the original bookings first. A forced return can delay an
+        // already booked later departure; can_start still checks actual aboard
+        // load at that departure, and fresh quotes include this extra occupancy.
+        let returning: Vec<_> = operations.state.reservations.iter()
+            .filter_map(|(&id, r)| (r.status == Status::Returning).then_some(id)).collect();
+        operations.validate_returning_capacity(&returning)?;
+        for id in returning { operations.reserve_return_extension(id); }
         Ok(operations)
     }
 
@@ -385,10 +440,23 @@ impl Operations {
     }
 
     pub fn quote_service(&mut self, from: &str, to: &str, modes: ModeSet, load: u32, departure: i64, traffic: Traffic) -> io::Result<Plan> {
+        self.quote_service_origin(from, to, None, modes, load, departure, traffic)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn quote_service_from_origin(&mut self, from: &str, to: &str, naval_origin: &str,
+        modes: ModeSet, load: u32, departure: i64, traffic: Traffic) -> io::Result<Plan> {
+        if self.network.routing_node(naval_origin).is_none() { return Err(invalid("货物原始出发地无效。")); }
+        self.quote_service_origin(from, to, Some(naval_origin), modes, load, departure, traffic)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn quote_service_origin(&mut self, from: &str, to: &str, naval_origin: Option<&str>,
+        modes: ModeSet, load: u32, departure: i64, traffic: Traffic) -> io::Result<Plan> {
         if from == to || departure < self.now { return Err(invalid("请选择不同的目的地和有效的出发时间。")); }
-        let route = self.network.route_for_service(&TransportRequest {
+        let route = self.network.route_with_origin(&TransportRequest {
             from: from.into(), to: to.into(), allowed_modes: modes, capacity_units: load,
-        }, Some(traffic), &self.freight_technology).map_err(|error| invalid(match &error {
+        }, Some(traffic), &self.freight_technology, naval_origin).map_err(|error| invalid(match &error {
             RouteError::RiverGap(_, reason) => reason.as_str(),
             RouteError::UnknownEndpoint(_) => "未知交通地点。",
             RouteError::UnrefinedEndpoint(_) => "地点已登记，交通连接尚未细化。",
@@ -398,18 +466,14 @@ impl Operations {
             RouteError::InvalidDemand => "运输载荷必须大于零。",
         }))?;
         if route.legs.is_empty() { return Err(invalid("出发地和目的地指向同一交通节点。")); }
-        self.schedule(route, load, departure, traffic, i64::MAX)
+        self.schedule(route, load, departure, traffic, i64::MAX, naval_origin)
     }
 
     /// Retain the original contracting origin through neutral transshipment ports.
     pub(crate) fn quote_held_trade(&mut self, reservation:u64, from:&str, to:&str, modes:ModeSet, load:u32, departure:i64)->io::Result<Plan> {
         let previous=self.plan(reservation).ok_or_else(||invalid("missing held cargo"))?;
-        let origin=previous.naval_origin.as_ref().unwrap_or(&previous.route.from).clone();
-        let route=self.network.route_with_origin(&TransportRequest{from:from.into(),to:to.into(),allowed_modes:modes,capacity_units:load},Some(Traffic::Trade),&self.freight_technology,Some(&origin))
-            .map_err(|_|invalid("held belligerent cargo has no open route"))?;
-        let mut plan=self.schedule(route,load,departure,Traffic::Trade,i64::MAX)?;
-        plan.naval_origin=Some(origin);
-        Ok(plan)
+        let origin=previous.naval_origin().to_owned();
+        self.quote_service_from_origin(from, to, &origin, modes, load, departure, Traffic::Trade)
     }
 
     // A lot is sized to this path's physical bottleneck. Increasing its load up to the
@@ -429,7 +493,7 @@ impl Operations {
 
     pub(crate) fn quote_bulk(&self, path: &BulkRoute, load: u32, now: i64, latest: i64) -> io::Result<Plan> {
         if load == 0 || load > path.ceiling || now < self.now { return Err(invalid("无有效货运载荷或发车时间。")); }
-        self.schedule(path.route.clone(), load, now, Traffic::Trade, latest)
+        self.schedule(path.route.clone(), load, now, Traffic::Trade, latest, None)
     }
 
     fn direct_route(&self, segment_id: &str, from: &str, to: &str) -> io::Result<Route> {
@@ -451,7 +515,7 @@ impl Operations {
         if !self.network.availability(segment).is_some_and(|access| access.supports(1)) {
             return Err(invalid("线路目前中断或没有运力。"));
         }
-        self.schedule(self.direct_route(segment, from, to)?, 1, self.now, Traffic::Passenger, i64::MAX)
+        self.schedule(self.direct_route(segment, from, to)?, 1, self.now, Traffic::Passenger, i64::MAX, None)
     }
 
     pub(crate) fn import_journey(&mut self, segment: &str, from: &str, to: &str, starts: i64, ends: i64) -> io::Result<u64> {
@@ -467,7 +531,7 @@ impl Operations {
         self.insert(plan, Traffic::Passenger, Status::Moving)
     }
 
-    fn schedule(&self, mut route: Route, load: u32, departure: i64, traffic: Traffic, latest: i64) -> io::Result<Plan> {
+    fn schedule(&self, mut route: Route, load: u32, departure: i64, traffic: Traffic, latest: i64, naval_origin: Option<&str>) -> io::Result<Plan> {
         // Keep nominal profiles for persistent plans. Current restrictions are checked separately.
         let mut capacity = u32::MAX;
         for leg in &mut route.legs {
@@ -475,7 +539,7 @@ impl Operations {
             capacity = capacity.min(leg.profile.capacity_units);
         }
         route.capacity_units = Some(capacity);
-        if route.legs.iter().any(|l| self.network.blocked_for_trip(&route.from, &route.to).contains(&l.segment_id)) { return Err(invalid("belligerent cargo blocked at sea")); }
+        if route.legs.iter().any(|l| self.network.blocked_for_trip(naval_origin.unwrap_or(&route.from), &route.to).contains(&l.segment_id)) { return Err(invalid("belligerent cargo blocked at sea")); }
         let mut at = departure;
         let mut windows = Vec::with_capacity(route.legs.len());
         for leg in &route.legs {
@@ -488,7 +552,7 @@ impl Operations {
             at = starts.checked_add(duration).ok_or_else(|| invalid("运输时间超出世界时钟范围。"))?;
             windows.push(Window { starts, ends: at });
         }
-        let plan = Plan { route, naval_origin: None, load, departure, windows, congestion_tariff: true, service_limits: true };
+        let plan = Plan { route, naval_origin: naval_origin.map(str::to_owned), load, departure, windows, congestion_tariff: true, service_limits: true };
         self.validate_plan(&plan)?;
         Ok(plan)
     }
@@ -502,7 +566,7 @@ impl Operations {
 
     fn book(&mut self, plan: Plan, traffic: Traffic) -> io::Result<u64> {
         self.validate_plan(&plan)?;
-        if plan.route.legs.iter().any(|l| self.network.blocked_for_trip(plan.naval_origin.as_deref().unwrap_or(&plan.route.from), &plan.route.to).contains(&l.segment_id)) { return Err(invalid("naval access changed since quote")); }
+        if plan.route.legs.iter().any(|l| self.network.blocked_for_trip(plan.naval_origin(), &plan.route.to).contains(&l.segment_id)) { return Err(invalid("naval access changed since quote")); }
         if plan.departure < self.now { return Err(invalid("出发报价已过期。")); }
         for (leg, &window) in plan.route.legs.iter().zip(&plan.windows) {
             if !self.fits_current(leg, window, plan.load, traffic) {
@@ -522,7 +586,7 @@ impl Operations {
             self.calendars.entry(leg.segment_id.clone()).or_default().adjust(plan.windows[index], class, i64::from(plan.load));
         }
         if traffic.visible() { self.visible.insert(id); }
-        let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false };
+        let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false, intercepted_at: None };
         if reservation.freight && status == Status::Moving {
             self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1);
         }
@@ -536,6 +600,18 @@ impl Operations {
     }
 
     pub fn plan(&self, id: u64) -> Option<&Plan> { Some(&self.state.reservations.get(&id)?.plan) }
+    /// Restore an old owned lot's source before deriving naval access. An explicit
+    /// source is immutable; this migration must never rewrite its route or tariff.
+    pub(crate) fn bind_freight_origin(&mut self, id: u64, origin: &str) -> io::Result<()> {
+        let origin_node = self.network.routing_node(origin).ok_or_else(|| invalid("货物原始出发地无效。"))?;
+        let reservation = self.state.reservations.get_mut(&id).ok_or_else(|| invalid("货运预约不存在。"))?;
+        if !reservation.freight || reservation.plan.naval_origin.as_deref()
+            .is_some_and(|previous| self.network.routing_node(previous) != Some(origin_node)) {
+            return Err(invalid("货运预约与货物原始出发地不一致。"));
+        }
+        if reservation.plan.naval_origin.is_none() { reservation.plan.naval_origin = Some(origin.to_owned()); }
+        Ok(())
+    }
     pub fn traffic(&self, id: u64) -> Option<Traffic> { Some(self.state.reservations.get(&id)?.traffic) }
     pub fn is_freight(&self, id: u64) -> bool { self.state.reservations.get(&id).is_some_and(|r| r.freight) }
     /// Read the same origin-sensitive access result used when this trip boards.
@@ -548,7 +624,11 @@ impl Operations {
     }
     pub fn reservation_ids(&self) -> impl Iterator<Item = u64> + '_ { self.state.reservations.keys().copied() }
     pub fn location(&self, id: u64) -> Option<&str> { Some(self.state.reservations.get(&id)?.station()) }
-    pub fn moving(&self, id: u64) -> bool { self.state.reservations.get(&id).is_some_and(|r| r.status == Status::Moving) }
+    pub fn moving(&self, id: u64) -> bool { self.state.reservations.get(&id).is_some_and(|r| r.status.aboard()) }
+    pub(crate) fn return_arrival_minute(&self, id: u64) -> Option<i64> {
+        let r = self.state.reservations.get(&id)?;
+        (r.status == Status::Returning).then(|| r.return_minute()).flatten()
+    }
     pub fn completed(&self, id: u64) -> Option<&str> { self.station_with_status(id, Status::Arrived) }
     pub fn held(&self, id: u64) -> Option<&str> { self.station_with_status(id, Status::Held) }
 
@@ -560,7 +640,7 @@ impl Operations {
     pub fn unused_fare(&self, id: u64) -> Option<i64> {
         let reservation = self.state.reservations.get(&id)?;
         (reservation.status == Status::Held).then(|| (reservation.leg..reservation.plan.route.legs.len())
-            .map(|i| reservation.plan.leg_fare(i)).sum())
+            .map(|i| reservation.plan.leg_fare(i)).sum::<i64>() - reservation.spent_return_fare())
     }
 
     /// Cancellation while physically aboard takes effect at the next stop.
@@ -573,7 +653,7 @@ impl Operations {
                 if reservation.traffic == Traffic::Trade { self.trade_event = true; }
             }
             Status::Moving => reservation.stop_at_next = true,
-            Status::Held | Status::Arrived => return Ok(()),
+            Status::Returning | Status::Held | Status::Arrived => return Ok(()),
         }
         self.release_unused(id);
         Ok(())
@@ -586,7 +666,7 @@ impl Operations {
             for (index, edge) in edges.iter().enumerate() { self.release_edge(edge, id, index); }
         }
         if let Some(reservation) = self.state.reservations.remove(&id) {
-            if reservation.freight && reservation.status == Status::Moving {
+            if reservation.freight && reservation.status.aboard() {
                 self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1);
             }
             if let Some(event) = reservation.next_event() { self.events.remove(&(event, id)); }
@@ -617,26 +697,42 @@ impl Operations {
     }
 
     /// Derived from declared-war fleet control, independently of physical closures.
-    /// A held sea load remains at its last safe terminal and uses retry_held's
-    /// existing diversion/refund path; neutral reservations retain their slots.
+    /// Unsailed loads wait at their terminal. A ship already at sea must return
+    /// from its current position before the existing diversion/refund path runs.
     pub(crate) fn set_naval_access(&mut self, owners: BTreeMap<String, Vec<String>>, blocked: BTreeMap<String, BTreeSet<String>>) -> io::Result<()> {
         if self.network.sea_owners == owners && self.network.sea_blockades == blocked { return Ok(()); }
+        if blocked.values().flatten().any(|id| self.network.segment(id).is_none_or(|s| s.mode != TransportMode::Shipping)) {
+            return Err(invalid("海军封锁引用了无效海运航段。"));
+        }
+        let mut interrupted = Vec::new();
+        for (&id, r) in &self.state.reservations {
+            if !matches!(r.status, Status::Moving | Status::Scheduled) { continue; }
+            let Some(leg) = r.plan.route.legs.get(r.leg) else { continue };
+            let closed = [r.plan.naval_origin(), r.plan.route.to.as_str()].into_iter()
+                .flat_map(|place| owners.get(self.network.routing_node(place).unwrap_or(place)).into_iter().flatten())
+                .any(|owner| blocked.get(owner).is_some_and(|edges| edges.contains(&leg.segment_id)));
+            if !closed { continue; }
+            let returning = r.status == Status::Moving && self.now > r.plan.windows[r.leg].starts;
+            if returning && self.now.checked_add(self.now - r.plan.windows[r.leg].starts).is_none() {
+                return Err(invalid("返航时间超出世界时钟范围。"));
+            }
+            interrupted.push((id, returning));
+        }
         self.network.sea_owners = owners;
         self.network.sea_blockades = blocked;
         self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
         self.network.cache.clear(); self.bulk_routes.clear(); self.freight_rates.get_mut().unwrap().clear();
-        let held: Vec<_> = self.state.reservations.iter().filter_map(|(&id,r)| {
-            if !matches!(r.status, Status::Moving | Status::Scheduled) { return None; }
-            let closed = self.network.blocked_for_trip(r.plan.naval_origin.as_deref().unwrap_or(&r.plan.route.from), &r.plan.route.to);
-            r.plan.route.legs.get(r.leg).filter(|l| closed.contains(&l.segment_id)).map(|_|id)
-        }).collect();
-        for id in held {
+        for (id, returning) in interrupted {
             let r = self.state.reservations.get_mut(&id).unwrap();
             if let Some(event) = r.next_event() { self.events.remove(&(event,id)); }
             if r.freight && r.status == Status::Moving { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
-            r.status = Status::Held; r.stop_at_next = false;
-            if r.traffic == Traffic::Trade { self.trade_event = true; }
+            r.status = if returning { Status::Returning } else { Status::Held };
+            r.intercepted_at = returning.then_some(self.now);
+            r.stop_at_next = false;
+            if let Some(event) = r.next_event() { self.events.insert((event, id)); }
+            if r.traffic == Traffic::Trade && !returning { self.trade_event = true; }
             self.release_unused(id);
+            if returning { self.reserve_return_extension(id); }
         }
         Ok(())
     }
@@ -649,14 +745,21 @@ impl Operations {
             while let Some((_, id)) = self.events.first().copied().filter(|&(event, _)| event == at) {
                 self.events.pop_first();
                 let r = self.state.reservations.get_mut(&id).expect("indexed trip");
-                if r.status == Status::Moving {
+                if r.status == Status::Returning {
+                    if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
+                    // The original leg remains uncompleted. Only now has the
+                    // ship physically regained its departure terminal.
+                    r.status = Status::Held;
+                    if r.traffic == Traffic::Trade { self.trade_event = true; }
+                    self.release_unused(id);
+                } else if r.status == Status::Moving {
                     if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
                     r.leg += 1;
                     // Hold at the safe terminal as soon as the next sea leg is
                     // blocked, including a future sailing. Restoring the same
                     // blockade must not change Scheduled into Held later.
                     let blocked_next = r.plan.route.legs.get(r.leg).is_some_and(|leg|
-                        self.network.blocked_for_trip(r.plan.naval_origin.as_deref().unwrap_or(&r.plan.route.from), &r.plan.route.to)
+                        self.network.blocked_for_trip(r.plan.naval_origin(), &r.plan.route.to)
                             .contains(&leg.segment_id));
                     r.status = if r.leg == r.plan.windows.len() { Status::Arrived }
                         else if r.stop_at_next || blocked_next { Status::Held } else { Status::Scheduled };
@@ -744,7 +847,7 @@ impl Operations {
         let Some(segment) = self.network.segment(segment) else { return 0 };
         self.occupied.get(&segment.id).into_iter().flatten().filter_map(|&(id, index)| {
             let r = &self.state.reservations[&id];
-            (r.leg == index && r.status == Status::Moving).then_some(r.plan.load)
+            (r.leg == index && r.status.aboard()).then_some(r.plan.load)
         }).sum()
     }
 
@@ -752,7 +855,7 @@ impl Operations {
         self.occupied.iter().filter_map(|(segment, entries)| {
             entries.iter().any(|&(id, index)| {
                 let reservation = &self.state.reservations[&id];
-                reservation.leg == index && reservation.status == Status::Moving
+                reservation.leg == index && reservation.status.aboard()
             }).then_some(segment.as_str())
         })
     }
@@ -762,14 +865,14 @@ impl Operations {
     pub(crate) fn reserved_legs(&self, segment: &str) -> impl Iterator<Item = ReservedLeg<'_>> {
         self.occupied.get(segment).into_iter().flatten().map(|&(id, index)| {
             let reservation = &self.state.reservations[&id];
-            let window = reservation.plan.windows[index];
+            let window = reservation.occupied_window(index);
             ReservedLeg {
                 id,
                 leg: &reservation.plan.route.legs[index],
                 load_units: reservation.plan.load_units(),
                 starts: window.starts,
                 ends: window.ends,
-                moving: reservation.leg == index && reservation.status == Status::Moving,
+                moving: reservation.leg == index && reservation.status.aboard(),
                 traffic: reservation.traffic,
             }
         })
@@ -799,7 +902,7 @@ impl Operations {
         limits.line_limit = if access.open { access.capacity_units } else { 0 };
         for &(id, index) in self.occupied.get(&segment.id).into_iter().flatten() {
             let trip = &self.state.reservations[&id];
-            if trip.leg != index || trip.status != Status::Moving { continue; }
+            if trip.leg != index || !trip.status.aboard() { continue; }
             let load = trip.plan.load;
             limits.line_used += load;
             if trip.plan.route.legs[index].from == from {
@@ -813,7 +916,7 @@ impl Operations {
     fn can_start(&self, id: u64) -> bool {
         let r = &self.state.reservations[&id];
         let leg = &r.plan.route.legs[r.leg];
-        if self.network.blocked_for_trip(r.plan.naval_origin.as_deref().unwrap_or(&r.plan.route.from), &r.plan.route.to).contains(&leg.segment_id) { return false; }
+        if self.network.blocked_for_trip(r.plan.naval_origin(), &r.plan.route.to).contains(&leg.segment_id) { return false; }
         let Some(mut capacity) = self.service_capacity(&leg.segment_id, &leg.from) else { return false };
         let segment = self.network.segment(&leg.segment_id).expect("known service");
         if leg.profile != segment.profile || leg.prototype_only != segment.prototype_only {
@@ -855,9 +958,9 @@ impl Operations {
         })
     }
 
-    fn active_vehicle(&self, id: u64) -> Option<ActiveVehicle<'_>> {
+    pub(crate) fn active_vehicle(&self, id: u64) -> Option<ActiveVehicle<'_>> {
         let reservation = self.state.reservations.get(&id)?;
-        if reservation.status != Status::Moving { return None; }
+        if !reservation.status.aboard() { return None; }
         let leg = &reservation.plan.route.legs[reservation.leg];
         let window = reservation.plan.windows[reservation.leg];
         let legs = &reservation.plan.route.legs;
@@ -865,11 +968,17 @@ impl Operations {
             else if legs.get(reservation.leg + 1).is_some_and(|next| next.mode == TransportMode::Shipping) { Some(leg.to.as_str()) }
             else if reservation.leg.checked_sub(1).and_then(|i| legs.get(i)).is_some_and(|previous| previous.mode == TransportMode::Shipping) { Some(leg.from.as_str()) }
             else { None };
+        let (from, to, progress) = if reservation.status == Status::Returning {
+            let remaining = reservation.return_minute()? - self.now;
+            (&leg.to, &leg.from, 1. - remaining as f32 / (window.ends - window.starts) as f32)
+        } else {
+            (&leg.from, &leg.to, (self.now - window.starts) as f32 / (window.ends - window.starts) as f32)
+        };
         Some(ActiveVehicle {
             reservation_id: id,
             alongside_seaport,
-            segment_id: &leg.segment_id, from: &leg.from, to: &leg.to, mode: leg.mode,
-            progress: (self.now - window.starts) as f32 / (window.ends - window.starts) as f32,
+            segment_id: &leg.segment_id, from, to, mode: leg.mode,
+            progress,
             freight: reservation.freight,
         })
     }
@@ -882,6 +991,52 @@ impl Operations {
         for (index, edge) in edges { self.release_edge(&edge, id, index); }
     }
 
+    fn reserve_return_extension(&mut self, id: u64) {
+        let r = &self.state.reservations[&id];
+        let window = r.plan.windows[r.leg];
+        let returns = r.return_minute().expect("validated return event");
+        if returns <= window.ends { return; }
+        let leg = &r.plan.route.legs[r.leg];
+        let class = self.booking_class(&leg.segment_id, &leg.from, r.traffic);
+        self.calendars.entry(leg.segment_id.clone()).or_default()
+            .adjust(Window { starts: window.ends, ends: returns }, class, i64::from(r.plan.load));
+    }
+
+    fn validate_returning_capacity(&self, returning: &[u64]) -> io::Result<()> {
+        let segments: BTreeSet<_> = returning.iter().map(|id| {
+            let r = &self.state.reservations[id];
+            r.plan.route.legs[r.leg].segment_id.as_str()
+        }).collect();
+        for segment in segments {
+            let aboard: Vec<_> = self.occupied[segment].iter().filter_map(|&(id, index)| {
+                let r = &self.state.reservations[&id];
+                (r.leg == index && r.status.aboard()).then_some(r)
+            }).collect();
+            let nominal = aboard.iter().fold(self.network.segment(segment).expect("validated segment").profile.capacity_units,
+                |capacity, r| capacity.max(r.plan.route.legs[r.leg].profile.capacity_units));
+            for r in &aboard {
+                let leg = &r.plan.route.legs[r.leg];
+                // In-flight loads retain their booked limits through access cuts.
+                // Nominal windows alone cannot detect an overlap after a late return.
+                let mut limits = self.directional_limits(&leg.from, nominal);
+                for other in &aboard {
+                    limits.line_used = limits.line_used.saturating_add(other.plan.load);
+                    if other.plan.route.legs[other.leg].from == leg.from {
+                        limits.service_used = limits.service_used.saturating_add(other.plan.load);
+                        if other.traffic.seats() { limits.seats_used = limits.seats_used.saturating_add(other.plan.load); }
+                        else { limits.cargo_used = limits.cargo_used.saturating_add(other.plan.load); }
+                    }
+                }
+                let class_used = if r.traffic.seats() { limits.seats_used } else { limits.cargo_used };
+                if limits.line_used > limits.line_limit || r.plan.service_limits &&
+                    (limits.service_used > limits.service_limit || class_used > limits.class_limit(r.traffic)) {
+                    return Err(invalid("存档返航载荷超出实际航段容量。"));
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn release_edge(&mut self, edge: &str, id: u64, index: usize) {
         let Some(entries) = self.occupied.get_mut(edge) else { return };
         let Some(i) = entries.iter().position(|row| *row == (id, index)) else { return };
@@ -892,7 +1047,7 @@ impl Operations {
         } else {
             let r = &self.state.reservations[&id];
             let class = self.booking_class(edge, &r.plan.route.legs[index].from, r.traffic);
-            self.calendars.get_mut(edge).unwrap().adjust(r.plan.windows[index], class, -i64::from(r.plan.load));
+            self.calendars.get_mut(edge).unwrap().adjust(r.occupied_window(index), class, -i64::from(r.plan.load));
         }
     }
 
@@ -1012,7 +1167,7 @@ mod tests {
                 windows: vec![Window { starts: departure, ends: departure + i64::from(profile.travel_minutes) }],
                 congestion_tariff: true, service_limits: true };
             state.reservations.insert(state.next_id, Reservation { plan, freight: !traffic.seats(), traffic, leg: 0,
-                status: if departure == 0 { Status::Moving } else { Status::Scheduled }, stop_at_next: false });
+                status: if departure == 0 { Status::Moving } else { Status::Scheduled }, stop_at_next: false, intercepted_at: None });
             state.next_id += 1;
         }
         state
@@ -1179,6 +1334,164 @@ mod tests {
         restored.set_naval_access(owners, blocked).unwrap();
         assert_eq!(saved, serde_json::to_value(restored.state()).unwrap());
         assert_eq!(ops.unused_fare(lot), restored.unused_fare(lot));
+    }
+
+    fn ten_day_sailing(ops: &Operations, departure: i64, load: u32, traffic: Traffic, origin: Option<&str>) -> Plan {
+        let sea = ops.network.segment("sea:031").unwrap();
+        assert_eq!(sea.profile.travel_minutes, 10 * 1440);
+        ops.schedule(ops.direct_route(&sea.id, &sea.from, &sea.to).unwrap(), load, departure,
+            traffic, i64::MAX, origin).unwrap()
+    }
+
+    #[test]
+    fn intercepted_sailing_returns_from_its_position_and_only_refunds_unused_travel() {
+        const DAY: i64 = 1440;
+        let b = WorldBootstrap::load().unwrap();
+        for day in [2, 5, 7] {
+            let mut ops = Operations::restore(b.sources(), 0, OperationsState::default()).unwrap();
+            let plan = ten_day_sailing(&ops, 0, 1, Traffic::PlayerFreight, None);
+            let contract = serde_json::to_value(&plan).unwrap();
+            let (from, to, fare) = (plan.route.from.clone(), plan.route.to.clone(), plan.fare_centimes());
+            assert!(fare > 0);
+            let id = ops.reserve_freight(plan).unwrap();
+            ops.advance(day * DAY);
+            let position = ops.visible_vehicle(id).unwrap().progress;
+            let owners = BTreeMap::from([(from.clone(), vec!["organization:gov_british_isles_1900".into()])]);
+            let blocked = BTreeMap::from([("organization:gov_british_isles_1900".into(), BTreeSet::from(["sea:031".into()]))]);
+            ops.set_naval_access(owners.clone(), blocked.clone()).unwrap();
+            let vehicle = ops.visible_vehicle(id).unwrap();
+            assert_eq!((vehicle.from, vehicle.to), (to.as_str(), from.as_str()));
+            assert!((1. - vehicle.progress - position).abs() < 0.00001);
+            assert!(ops.moving(id));
+            assert_eq!(ops.held(id), None);
+            assert_eq!(ops.completed(id), None);
+            assert_eq!(ops.unused_fare(id), None);
+            let returns = 2 * day * DAY;
+            assert_eq!(ops.return_arrival_minute(id), Some(returns));
+            assert_eq!(ops.next_event(), Some(returns));
+            // Neither cancellation, a physical closure, nor repeated/lifted naval
+            // controls can turn an at-sea ship into a refundable docked load.
+            ops.stop(id).unwrap();
+            ops.set_closed("sea:031", true).unwrap();
+            ops.set_naval_access(owners.clone(), BTreeMap::new()).unwrap();
+            ops.set_naval_access(owners.clone(), blocked.clone()).unwrap();
+            assert!(ops.moving(id) && ops.held(id).is_none() && ops.unused_fare(id).is_none());
+            let saved = serde_json::to_value(ops.state()).unwrap();
+            let mut premature = saved.clone();
+            premature["reservations"][id.to_string()]["status"] = "Held".into();
+            assert!(Operations::restore(b.sources(), day * DAY, serde_json::from_value(premature).unwrap()).is_err());
+            let mut restored = Operations::restore(b.sources(), day * DAY, serde_json::from_value(saved.clone()).unwrap()).unwrap();
+            restored.set_naval_access(owners, blocked).unwrap();
+            assert_eq!(saved, serde_json::to_value(restored.state()).unwrap());
+            assert_eq!(restored.next_event(), Some(returns));
+            assert_eq!(serde_json::to_value(restored.plan(id).unwrap()).unwrap(), contract);
+            restored.advance((day + 1) * DAY);
+            let position = 1. - restored.visible_vehicle(id).unwrap().progress;
+            assert!((position - (day - 1) as f32 / 10.).abs() < 0.00001);
+            restored.advance(returns);
+            assert_eq!(restored.held(id), Some(from.as_str()));
+            assert_eq!(restored.completed(id), None);
+            assert!(!restored.moving(id));
+            let spent = (fare * (2 * day).min(10) + 9) / 10;
+            assert_eq!(restored.unused_fare(id), Some(fare - spent));
+            assert_eq!(restored.occupied_units("sea:031"), 0);
+            let saved = serde_json::to_vec(restored.state()).unwrap();
+            let docked = Operations::restore(b.sources(), returns, serde_json::from_slice(&saved).unwrap()).unwrap();
+            assert_eq!(docked.held(id), Some(from.as_str()));
+            assert_eq!(docked.unused_fare(id), Some(fare - spent));
+        }
+    }
+
+    #[test]
+    fn late_return_keeps_capacity_until_docking_and_restores_pending_departures() {
+        const DAY: i64 = 1440;
+        let b = WorldBootstrap::load().unwrap();
+        let mut ops = Operations::restore(b.sources(), 0, OperationsState::default()).unwrap();
+        let sea = ops.network.segment("sea:031").unwrap();
+        let from = sea.from.clone();
+        let load = ops.service_capacity(&sea.id, &from).unwrap().cargo_limit;
+        let first = ten_day_sailing(&ops, 0, load, Traffic::Trade, None);
+        let first = ops.reserve_trade(first).unwrap();
+        let later = ten_day_sailing(&ops, 10 * DAY, load, Traffic::Trade, Some("place:paris"));
+        let later = ops.reserve_trade(later).unwrap();
+        ops.advance(7 * DAY);
+        let owners = BTreeMap::from([(from.clone(), vec!["organization:gov_british_isles_1900".into()])]);
+        let blocked = BTreeMap::from([("organization:gov_british_isles_1900".into(), BTreeSet::from(["sea:031".into()]))]);
+        ops.set_naval_access(owners.clone(), blocked.clone()).unwrap();
+        assert_eq!(ops.return_arrival_minute(first), Some(14 * DAY));
+        assert_eq!(ops.reserved_legs("sea:031").find(|r| r.id == first).unwrap().ends, 14 * DAY);
+        // The second booking remains promised, but cannot board over the returning
+        // full cargo service. Fresh bookings also respect its extended occupancy.
+        let fresh = ten_day_sailing(&ops, 7 * DAY, 1, Traffic::Trade, Some("place:paris"));
+        assert_eq!(fresh.first_departure_minute(), 20 * DAY);
+        let saved = serde_json::to_value(ops.state()).unwrap();
+        let mut tampered = saved.clone();
+        tampered["reservations"][later.to_string()]["status"] = "Moving".into();
+        assert!(Operations::restore(b.sources(), 11 * DAY, serde_json::from_value(tampered).unwrap()).is_err());
+        let mut restored = Operations::restore(b.sources(), 7 * DAY, serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        restored.set_naval_access(owners, blocked).unwrap();
+        assert_eq!(saved, serde_json::to_value(restored.state()).unwrap());
+        restored.advance(10 * DAY);
+        assert!(restored.moving(first));
+        assert_eq!(restored.unused_fare(first), None);
+        assert_eq!(restored.held(later), Some(from.as_str()));
+        assert_eq!(restored.occupied_units("sea:031"), load);
+        restored.advance(14 * DAY);
+        assert_eq!(restored.held(first), Some(from.as_str()));
+        assert_eq!(restored.unused_fare(first), Some(0));
+        assert_eq!(restored.occupied_units("sea:031"), 0);
+    }
+
+    #[test]
+    fn returning_legacy_seats_keep_their_contract_alongside_new_freight() {
+        let b = WorldBootstrap::load().unwrap();
+        let mut ops = Operations::restore(b.sources(), 0, OperationsState::default()).unwrap();
+        let plan = ten_day_sailing(&ops, 0, 1, Traffic::Passenger, None);
+        let from = plan.route.from.clone();
+        let seat_limit = ops.service_capacity("sea:031", &from).unwrap().seat_limit;
+        let passenger = ops.reserve(plan).unwrap();
+        let mut saved = serde_json::to_value(ops.state()).unwrap();
+        saved["reservations"][passenger.to_string()]["plan"]["service_limits"] = false.into();
+        saved["reservations"][passenger.to_string()]["plan"]["load"] = (seat_limit + 1).into();
+        let mut ops = Operations::restore(b.sources(), 0, serde_json::from_value(saved).unwrap()).unwrap();
+        let freight = ten_day_sailing(&ops, 0, 1, Traffic::Trade, None);
+        let freight = ops.reserve_trade(freight).unwrap();
+        ops.advance(7 * 1440);
+        let owners = BTreeMap::from([(from, vec!["organization:gov_british_isles_1900".into()])]);
+        let blocked = BTreeMap::from([("organization:gov_british_isles_1900".into(), BTreeSet::from(["sea:031".into()]))]);
+        ops.set_naval_access(owners, blocked).unwrap();
+        let saved = serde_json::to_value(ops.state()).unwrap();
+        let restored = Operations::restore(b.sources(), 7 * 1440, serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        assert_eq!(saved, serde_json::to_value(restored.state()).unwrap());
+        assert!(restored.moving(passenger) && restored.moving(freight));
+        assert_eq!(restored.occupied_units("sea:031"), seat_limit + 2);
+    }
+
+    #[test]
+    fn unstarted_sailing_keeps_legacy_restore_and_resumes_after_blockade_lifts() {
+        let b = WorldBootstrap::load().unwrap();
+        let mut ops = Operations::restore(b.sources(), 0, OperationsState::default()).unwrap();
+        let plan = ten_day_sailing(&ops, 1440, 1, Traffic::Trade, None);
+        let (from, to, fare) = (plan.route.from.clone(), plan.route.to.clone(), plan.fare_centimes());
+        let id = ops.reserve_trade(plan).unwrap();
+        let saved = serde_json::to_value(ops.state()).unwrap();
+        assert!(saved["reservations"][id.to_string()].get("intercepted_at").is_none());
+        let mut ops = Operations::restore(b.sources(), 0, serde_json::from_value(saved).unwrap()).unwrap();
+        let owners = BTreeMap::from([(from.clone(), vec!["organization:gov_british_isles_1900".into()])]);
+        let blocked = BTreeMap::from([("organization:gov_british_isles_1900".into(), BTreeSet::from(["sea:031".into()]))]);
+        ops.set_naval_access(owners.clone(), blocked).unwrap();
+        assert_eq!(ops.held(id), Some(from.as_str()));
+        assert_eq!(ops.unused_fare(id), Some(fare));
+        assert_eq!(ops.return_arrival_minute(id), None);
+        ops.set_naval_access(owners, BTreeMap::new()).unwrap();
+        let onward = ops.quote_held_trade(id, &from, &to, ModeSet::only(TransportMode::Shipping), 1, 0).unwrap();
+        assert_eq!(onward.naval_origin(), from);
+        let arrival = onward.arrival_minute();
+        let onward = ops.reserve_trade(onward).unwrap();
+        ops.finish(id);
+        assert!(ops.moving(onward));
+        ops.advance(arrival);
+        assert_eq!(ops.completed(onward), Some(to.as_str()));
     }
 
 }

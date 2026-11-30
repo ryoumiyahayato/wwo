@@ -249,7 +249,7 @@ impl Host {
         let desk = &mut self.hud.desk;
         let gov = gameplay::owner(w);
         let invalid = |s| std::io::Error::other(s);
-        if matches!(control,Control::Research(_)|Control::CancelResearch|Control::War|Control::Blockade|Control::Propose(_)|Control::Cede(_)|Control::Submit)
+        if matches!(control,Control::Research(_)|Control::CancelResearch|Control::War|Control::Embargo|Control::Propose(_)|Control::Cede(_)|Control::Submit)
             && w.player_organization_role(&gov) != Some(wwo_map_lab::formal_bootstrap::organization_registration::OrganizationRole::Officeholder) {
             return Err(invalid("此举须以本国政府任职人物办理"));
         }
@@ -293,21 +293,21 @@ impl Host {
                 desk.select_cession = true;
                 desk.offset = 0;
             }
-            Control::Propose(_) | Control::Cede(_) | Control::War | Control::Blockade => {
+            Control::Propose(_) | Control::Cede(_) | Control::War | Control::Embargo => {
                 let i = desk.partner.ok_or_else(|| invalid("请选择交涉政府"))?;
                 let decision = match control {
                     Control::Propose(term) => term.decision(),
                     Control::Cede(id) => gameplay::Terms::Peace(Some(id)).decision(),
                     Control::War => DiplomaticAction::DeclareWar,
-                    Control::Blockade => {
+                    Control::Embargo => {
                         let id = format!("organization:gov_{}", self.world.polities[i].id);
-                        if w.trade_restrictions(&gov, &id).is_some_and(|r| r.blockade) {
+                        if w.trade_restrictions(&gov, &id).is_some_and(|r| r.embargo) {
                             DiplomaticAction::Terminate {
-                                treaty: TreatyKind::Blockade,
+                                treaty: TreatyKind::Embargo,
                             }
                         } else {
                             DiplomaticAction::Conclude {
-                                treaty: TreatyKind::Blockade,
+                                treaty: TreatyKind::Embargo,
                                 until_day: None,
                             }
                         }
@@ -316,7 +316,7 @@ impl Host {
                 };
                 let order = gameplay::order(w, &self.world, i, decision)
                     .ok_or_else(|| invalid("无法向该政府提交决定"))?;
-                if matches!(control, Control::War | Control::Blockade) {
+                if matches!(control, Control::War | Control::Embargo) {
                     w.apply_diplomatic_order(order)?;
                     desk.message = "外交决定已生效".into();
                 } else {
@@ -374,7 +374,7 @@ impl Host {
             Control::Choose(..)
                 | Control::Submit
                 | Control::War
-                | Control::Blockade
+                | Control::Embargo
                 | Control::Research(_)
                 | Control::CancelResearch
         ) {

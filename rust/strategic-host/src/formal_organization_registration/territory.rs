@@ -407,9 +407,9 @@ mod tests {
             id: id.into(), issuer: JAPAN.into(), counterparty: USA.into(), decision,
         };
         world.apply_diplomatic_order(order("war", DeclareWar)).unwrap();
-        world.apply_diplomatic_order(order("blockade", Conclude { treaty: TreatyKind::Blockade, until_day: None })).unwrap();
-        assert!(world.regional_trade_restrictions(tokyo, washington).unwrap().blockade);
-        assert!(!world.regional_trade_restrictions(washington, tokyo).unwrap().blockade);
+        world.apply_diplomatic_order(order("embargo", Conclude { treaty: TreatyKind::Embargo, until_day: None })).unwrap();
+        assert!(world.regional_trade_restrictions(tokyo, washington).unwrap().embargo);
+        assert!(!world.regional_trade_restrictions(washington, tokyo).unwrap().embargo);
         world.apply_diplomatic_order(order("armistice", Armistice { until_day: None })).unwrap();
 
         let before = Arc::clone(world.administration());
@@ -425,8 +425,9 @@ mod tests {
         assert_eq!(after.controlling_government_org_id.as_deref(), Some(USA));
         assert_eq!(after.legal_polity_id, before.get(tokyo).unwrap().legal_polity_id);
         assert_eq!(after.occupation, Occupation::Unoccupied);
-        assert!(!world.regional_trade_restrictions(tokyo, washington).unwrap().blockade);
-        assert!(!world.trade_restrictions(JAPAN, USA).unwrap().blockade);
+        assert!(!world.regional_trade_restrictions(tokyo, washington).unwrap().embargo);
+        assert!(world.trade_restrictions(JAPAN, USA).unwrap().embargo,
+            "peace changes military access, not an unterminated economic sanction");
 
         let path = std::env::temp_dir().join(format!("wwo-diplomatic-cession-{}.json", std::process::id()));
         write_native_slot(&path, &world).unwrap();

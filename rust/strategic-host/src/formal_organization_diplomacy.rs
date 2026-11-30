@@ -48,7 +48,6 @@ pub struct BilateralRelation {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TradeRestrictions {
     pub embargo: bool,
-    pub blockade: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -146,7 +145,7 @@ impl BilateralRelation {
             Conclude { treaty, until_day } => {
                 if elapsed(*until_day, day) || self.treaty_index(*treaty, &order.issuer).is_some()
                     || (!treaty.unilateral() && self.conflict != Conflict::Peace)
-                    || (*treaty == TreatyKind::TradeAgreement && self.treaties.iter().any(|t| t.kind.unilateral()))
+                    || (*treaty == TreatyKind::TradeAgreement && self.treaties.iter().any(|t| t.kind == TreatyKind::Embargo))
                 {
                     return Err(invalid("incompatible diplomatic agreement or expiry"));
                 }
@@ -410,7 +409,7 @@ impl InitialWorld {
         };
         let affinity = f64::from(pair.score + 100) / 4.;
         let (leverage, pressure) = if pair.suzerain.as_ref() == Some(&order.issuer) { (22., "宗主权施压") }
-            else if self.trade_restrictions(&order.issuer, &order.counterparty).is_some_and(|r| r.blockade) { (16., "现行贸易封锁") }
+            else if self.trade_restrictions(&order.issuer, &order.counterparty).is_some_and(|r| r.embargo) { (16., "现行贸易禁运") }
             else if pair.conflict == Conflict::War { (12., "现有交战压力") } else { (0., "无现行施压条件") };
         let pledge = match order.decision {
             DiplomaticAction::Conclude { until_day, .. } | DiplomaticAction::Armistice { until_day } => {
@@ -477,13 +476,13 @@ impl InitialWorld {
         None
     }
 
-    /// Directional read for shipping and market rules. Either party can impose its own restrictions.
+    /// Directional economic sanctions. Physical sea access comes only from fleets.
+    /// Legacy Blockade journal entries remain readable but grant no naval control.
     pub fn trade_restrictions(&self, issuer: &str, target: &str) -> Option<TradeRestrictions> {
         if issuer == target { return self.diplomatic_actor(issuer).then(TradeRestrictions::default) }
         let pair = self.bilateral_relation(issuer, target)?;
         Some(TradeRestrictions {
             embargo: pair.treaty_index(TreatyKind::Embargo, issuer).is_some(),
-            blockade: pair.treaty_index(TreatyKind::Blockade, issuer).is_some(),
         })
     }
 
@@ -499,7 +498,7 @@ impl InitialWorld {
             [(a.as_str(), b.as_str()), (b.as_str(), a.as_str())]
         })).filter_map(|(a, b)| {
             let restriction = self.trade_restrictions(a, b)?;
-            (restriction.embargo || restriction.blockade).then_some((a, b, restriction))
+            restriction.embargo.then_some((a, b, restriction))
         })
     }
 
@@ -522,6 +521,11 @@ impl InitialWorld {
         if !self.diplomatic_actor(&order.issuer) || !self.diplomatic_actor(&order.counterparty) {
             return Err(invalid("diplomatic parties must be active political organizations"));
         }
+        // Replay still accepts the old journal format, but a new treaty cannot
+        // acquire sea control without a deployed, supplied belligerent fleet.
+        if matches!(order.decision, DiplomaticAction::Conclude { treaty: TreatyKind::Blockade, .. }) {
+            return Err(invalid("军事封锁须由实际舰队执行；经济制裁请使用贸易禁运。"));
+        }
         let minute = self.clock.snapshot().total_minutes;
         let pair = self.diplomacy.next(&order, minute)?;
         let territorial_events_before = self.territorial_events().len();
@@ -539,8 +543,8 @@ impl InitialWorld {
         let parties = [order.issuer.clone(), order.counterparty.clone()];
         self.finance.record_peace(&order, minute);
         let trade_changed = matches!(order.decision,
-            DiplomaticAction::Conclude { treaty: TreatyKind::Embargo | TreatyKind::Blockade, .. }
-            | DiplomaticAction::Terminate { treaty: TreatyKind::Embargo | TreatyKind::Blockade });
+            DiplomaticAction::Conclude { treaty: TreatyKind::Embargo, .. }
+            | DiplomaticAction::Terminate { treaty: TreatyKind::Embargo });
         self.diplomacy.commit(DiplomaticEvent { minute, territorial_events_before, order }, pair);
         self.report_diplomacy();
         if trade_changed {

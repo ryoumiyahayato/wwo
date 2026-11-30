@@ -746,18 +746,13 @@ impl MacroEconomy {
         Ok(())
     }
 
-    pub(crate) fn settle_transport(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+    /// Synchronize detention and unused-fare refunds without delivering arrivals.
+    /// Naval access can change between ticks, including during native restoration
+    /// before local inventories and finance have been restored.
+    pub(crate) fn settle_held_transport(&mut self, transport: &Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
         if !transport.trade_event_pending() { return Ok(()); }
-        let mut idx = 0;
-        while idx < self.shipments.len() {
-            let row = &mut self.shipments[idx];
-            let Some(c) = &mut row.carriage else { idx += 1; continue };
-            if transport.completed(c.reservation).is_some() {
-                transport.finish(c.reservation);
-                let row = self.shipments.remove(idx);
-                self.deliver(row);
-                continue;
-            }
+        for row in &mut self.shipments {
+            let Some(c) = &mut row.carriage else { continue };
             if !c.held && transport.held(c.reservation).is_some() {
                 let refund = transport.unused_fare(c.reservation).unwrap_or(0);
                 if refund > 0 {
@@ -767,6 +762,23 @@ impl MacroEconomy {
                 }
                 c.held = true;
                 self.stock_revision += 1;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn settle_transport(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+        if !transport.trade_event_pending() { return Ok(()); }
+        self.settle_held_transport(transport, ledger, now)?;
+        let mut idx = 0;
+        while idx < self.shipments.len() {
+            let row = &mut self.shipments[idx];
+            let Some(c) = &mut row.carriage else { idx += 1; continue };
+            if transport.completed(c.reservation).is_some() {
+                transport.finish(c.reservation);
+                let row = self.shipments.remove(idx);
+                self.deliver(row);
+                continue;
             }
             idx += 1;
         }
