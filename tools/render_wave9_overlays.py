@@ -191,9 +191,10 @@ def freight_figure(payload: dict, directory: Path) -> Path:
     fig.legend(handles=legend, loc="lower center", bbox_to_anchor=(0.5, 0.163), ncol=4, frameon=False, fontsize=11, columnspacing=2)
     final = payload["daily"][-1]
     active = final.get("active_freight_legs", {})
-    line = f"当日在途宏观货批 {final['macro_lots']:,}  |  实际移动铁路航段 {active.get('Rail', 0):,}  |  实际移动海运航段 {active.get('Shipping', 0):,}"
+    line = f"未交付宏观货批 {final['macro_lots']:,}  |  实际移动铁路航段 {active.get('Rail', 0):,}  |  实际移动海运航段 {active.get('Shipping', 0):,}"
     fig.text(0.035, 0.132, line, fontsize=11, color=INK)
-    fig.text(0.035, 0.101, "封锁验收情景：第170天通过正式外交与海军命令令法国现有地中海舰队封锁英国苏伊士通道；使用真实开局煤储备，无资源注入。", fontsize=9.2, color=MUTED)
+    scenario = next(event for event in payload["scenario_events"] if event["kind"] == "explicit_acceptance_scenario")
+    fig.text(0.035, 0.101, f"封锁验收情景：第{scenario['day']}天通过正式外交与海军命令令法国现有地中海舰队封锁英国苏伊士通道；使用真实开局煤储备，无资源注入。", fontsize=9.2, color=MUTED)
     fig.text(0.035, 0.073, "标识大小由实际载货量分级；聚合标识代表同格货批。所有标识、箭头、警示来自 Rust Mesh，不由 Python 虚构或移动。", fontsize=9.2, color=MUTED)
     fig.text(0.035, 0.045, "路线沿现有运输图几何；服务关系端点不冒充精测轨迹。背景为既有 ETOPO 参考，非 GPU / QWG / 城市模型实机截图。", fontsize=9.2, color=MUTED)
     path = directory / "wave9_a_econ_in_transit_freight_preview.png"

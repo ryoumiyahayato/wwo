@@ -10,6 +10,7 @@ const SIZE: [u32; 2] = [1440, 1120];
 const UK: &str = "organization:gov_british_isles_1900";
 const FR: &str = "organization:gov_country_fra";
 const FLEET: &str = "fleet:french_mediterranean";
+const BLOCKADE_ORDER_DAY: i64 = 168;
 
 fn mesh_json(mesh: &Mesh) -> Value {
     assert!(mesh.vertices.iter().all(|v| v.position.iter().all(|n| n.is_finite())));
@@ -149,6 +150,9 @@ fn export_resources(dir: &Path, reference: Option<&ReferenceRelief>) -> io::Resu
 fn export_freight(world: &InitialWorld, dir: &Path, reference: Option<&ReferenceRelief>) -> io::Result<Value> {
     let mut overlay = freight_overlay::State::new(world)?;
     let mut views = Vec::new();
+    let mut visible_trains = 0;
+    let mut visible_ships = 0;
+    let mut visible_warnings = 0;
     for (name, center, mpp) in [
         ("freight_atlantic", [-30., 32.], Camera::overview(SIZE)),
         ("freight_eurasia", [80., 32.], Camera::overview(SIZE)),
@@ -156,6 +160,11 @@ fn export_freight(world: &InitialWorld, dir: &Path, reference: Option<&Reference
     ] {
         let (camera, mut view) = view_base(name, center, mpp, dir, reference)?;
         overlay.update(world, &camera, SIZE);
+        visible_trains += overlay.frame().markers.iter()
+            .filter(|marker| matches!(marker.kind, freight_overlay::VehicleKind::Train)).count();
+        visible_ships += overlay.frame().markers.iter()
+            .filter(|marker| matches!(marker.kind, freight_overlay::VehicleKind::Ship)).count();
+        visible_warnings += overlay.frame().warnings.len();
         view["snapshot"] = serde_json::to_value(overlay.frame())?;
         view["mesh"] = mesh_json(overlay.mesh());
         let routes: Vec<_> = overlay.geometry().filter(|route| matches!(route.mode, TransportMode::Rail | TransportMode::Shipping))
@@ -166,6 +175,9 @@ fn export_freight(world: &InitialWorld, dir: &Path, reference: Option<&Reference
         view["routes"] = json!(routes);
         views.push(view);
     }
+    assert!(visible_trains > 0 && visible_ships > 0 && visible_warnings > 0,
+        "native acceptance views must show real trains, ships and warnings: trains={visible_trains}, ships={visible_ships}, warnings={visible_warnings}; movement={}",
+        movement_counts(world));
     Ok(json!({"minute":world.clock().snapshot().total_minutes,"date":world.clock().current_date(),"views":views,
         "palette":{"train":freight_overlay::TRAIN_RGBA,"road":freight_overlay::ROAD_RGBA,
             "ship":freight_overlay::SHIP_RGBA,"warning":freight_overlay::WARNING_RGBA}}))
@@ -220,7 +232,7 @@ fn wave9_overlay_headless_export() -> Result<(), Box<dyn std::error::Error>> {
         world.advance_migrated_domains(target - world.clock().snapshot().total_minutes, &BTreeMap::new())?;
         assert_eq!(world.clock().current_day(), start + day, "campaign paused before day boundary");
         daily.push(movement_counts(&world));
-        if day == 170 {
+        if day == BLOCKADE_ORDER_DAY {
             world.apply_diplomatic_order(DiplomaticOrder {
                 id: "wave9_visual_blockade_scenario".into(), issuer: FR.into(), counterparty: UK.into(),
                 decision: DiplomaticAction::DeclareWar,
@@ -231,8 +243,11 @@ fn wave9_overlay_headless_export() -> Result<(), Box<dyn std::error::Error>> {
                 "description":"Existing French Mediterranean fleet deployed to Suez against Britain through normal diplomatic/naval commands; no cash, cargo or fuel injected.",
                 "fleet":world.naval_fleets()[FLEET]}));
         }
-        if day % 30 == 0 || day >= 170 { eprintln!("wave9 day {day}: {}", daily.last().unwrap()); }
+        if day % 30 == 0 || day >= BLOCKADE_ORDER_DAY { eprintln!("wave9 day {day}: {}", daily.last().unwrap()); }
     }
+    assert!(world.transport().has_sea_blockade(UK),
+        "the native blockade must be active at day 180; actual fleet={}",
+        serde_json::to_string(&world.naval_fleets()[FLEET])?);
     let freight = export_freight(&world, &dir, reference.as_ref())?;
     assert_eq!(world.clock().current_day(), start + 180);
     let payload = json!({

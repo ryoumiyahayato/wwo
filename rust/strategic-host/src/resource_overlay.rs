@@ -133,8 +133,15 @@ pub struct Label {
     pub width: f32,
 }
 
-/// All numbers refer to the representative record. `kind_counts` on its marker
-/// describes the cluster; mixed commodities/units are deliberately not summed.
+#[derive(Serialize)]
+pub struct ResourceMembership {
+    pub kind: ResourceKind,
+    pub resource_name_zh: &'static str,
+    pub records: usize,
+}
+
+/// Quantities refer only to the representative record. Membership counts refer
+/// to resource records, never reserves, output, or a sum of mixed commodities.
 #[derive(Serialize)]
 pub struct ResourceHit {
     pub bounds: [f32; 4],
@@ -152,6 +159,8 @@ pub struct ResourceHit {
     pub basis_zh: &'static str,
     pub source: String,
     pub cluster_count: usize,
+    pub cluster_members: Vec<ResourceMembership>,
+    pub quantity_scope_zh: &'static str,
 }
 
 #[derive(Serialize)]
@@ -466,15 +475,23 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
             available_1900_milli_per_day: record.available, land_area_km2: record.area,
             coastal_km: record.coast, basis_zh: record.basis, source: record.source.clone(),
             cluster_count: cluster.count,
+            cluster_members: ResourceKind::ALL.into_iter().zip(cluster.kinds)
+                .filter(|(_, count)| *count > 0)
+                .map(|(kind, count)| ResourceMembership { kind, resource_name_zh: kind.name()[0], records: count })
+                .collect(),
+            quantity_scope_zh: "容量、面积和海岸长度仅属代表记录；聚合数为资源记录数",
         });
         if result.labels.len() < b.labels {
             let rect = [x + radius + 5., y - 10., 108., 22.];
             if rect[0] + rect[2] <= size[0] as f32 - 8. && rect[0] > 336.
                 && !label_rects.iter().any(|other| intersects(rect, *other)) {
+                let mixed = cluster.kinds.iter().filter(|&&count| count > 0).count() > 1;
                 result.labels.push(Label { position: [rect[0], rect[1]],
-                    text_zh: if cluster.count > 1 { format!("{} ×{}", record.kind.name()[0], cluster.count) }
+                    text_zh: if mixed { format!("混合资源 ×{}", cluster.count) }
+                        else if cluster.count > 1 { format!("{} ×{}", record.kind.name()[0], cluster.count) }
                         else { record.kind.name()[0].into() },
-                    text_en: if cluster.count > 1 { format!("{} ×{}", record.kind.name()[1], cluster.count) }
+                    text_en: if mixed { format!("Mixed ×{}", cluster.count) }
+                        else if cluster.count > 1 { format!("{} ×{}", record.kind.name()[1], cluster.count) }
                         else { record.kind.name()[1].into() }, width: rect[2] });
                 label_rects.push(rect);
             }
@@ -565,6 +582,47 @@ mod tests {
             }
         }
         assert!(middle.mesh.indices.iter().all(|&i| (i as usize) < middle.mesh.vertices.len()));
+    }
+
+    #[test]
+    fn resource_mixed_clusters_disclose_members_without_summing_quantities() {
+        let size = [1280, 720];
+        let mut camera = Camera::new(size);
+        camera.focus([15., 48.], 1_500., size);
+        let mut sources = [sample(1, [15., 48.]), sample(2, [15., 48.]), sample(3, [15., 48.])];
+        sources[0].capacity = Some(10);
+        sources[1].kind = ResourceKind::Iron;
+        sources[1].capacity = Some(500);
+        sources[1].area = Some(12.);
+        sources[2].kind = ResourceKind::Forest;
+        sources[2].capacity = Some(90);
+        sources[2].area = Some(300.);
+
+        let mixed = build(&sources, &camera, size, 1900, None, false);
+        assert_eq!(mixed.markers.len(), 1);
+        assert_eq!(mixed.labels[0].text_zh, "混合资源 ×3");
+        assert_eq!(mixed.labels[0].text_en, "Mixed ×3");
+        let hit = mixed.hit_test(mixed.markers[0].position).unwrap();
+        assert_eq!(hit.kind, ResourceKind::Iron);
+        assert_eq!(hit.cluster_count, 3);
+        let members: Vec<_> = hit.cluster_members.iter()
+            .map(|row| (row.kind, row.resource_name_zh, row.records)).collect();
+        assert_eq!(members, vec![(ResourceKind::Coal, "煤炭", 1),
+            (ResourceKind::Iron, "铁矿", 1), (ResourceKind::Forest, "森林", 1)]);
+        assert_eq!(hit.capacity_ceiling_milli_per_day, Some(500));
+        assert_eq!(hit.land_area_km2, Some(12.));
+        assert!(hit.reserve_milli.is_none());
+        assert!(hit.quantity_scope_zh.contains("仅属代表记录"));
+        assert_eq!(mixed.stats.represented_kind_counts[ResourceKind::Iron as usize], 1);
+
+        for source in &mut sources { source.kind = ResourceKind::Coal; }
+        let homogeneous = build(&sources, &camera, size, 1900, Some(ResourceKind::Coal), false);
+        assert_eq!(homogeneous.labels[0].text_zh, "煤炭 ×3");
+        assert_eq!(homogeneous.hits[0].cluster_members.len(), 1);
+        assert_eq!(homogeneous.hits[0].cluster_members[0].records, 3);
+        assert_eq!(homogeneous.hits[0].capacity_ceiling_milli_per_day, Some(500));
+        assert_eq!(homogeneous.stats.vertices, mixed.stats.vertices);
+        assert!(mixed.stats.vertices + mixed.stats.label_vertices_upper_bound <= MAX_VERTICES);
     }
 
     #[test]

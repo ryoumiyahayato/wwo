@@ -8,7 +8,7 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 use wwo_map_lab::{
     formal_bootstrap::{economy_read::ShipmentStatus, freight::FreightState, InitialWorld},
     formal_clock::{ClockSnapshot, GameClock, MINUTES_PER_HOUR},
-    transport::{InterruptionCause, TransportMode, TransportNetwork},
+    transport::{InterruptionCause, NodeKind, TransportMode, TransportNetwork},
 };
 
 pub const MAX_VERTICES: usize = 24_576;
@@ -202,6 +202,7 @@ struct SnapshotKey {
 pub struct State {
     geometry: BTreeMap<String, RouteGeometry>,
     geometry_day: i64,
+    place_names: PlaceNames,
     snapshot: Snapshot,
     key: Option<SnapshotKey>,
     view: Option<(Camera, [u32; 2])>,
@@ -214,7 +215,7 @@ impl State {
         let mut geometry = load_geometry(world.transport())?;
         let date = arrival_date(world.clock().snapshot().total_minutes).expect("valid world clock");
         for path in geometry.values_mut() { path.select_date(&date); }
-        Ok(Self { geometry, geometry_day: world.clock().current_day(), snapshot: Snapshot::default(),
+        Ok(Self { geometry, geometry_day: world.clock().current_day(), place_names: PlaceNames::new(world)?, snapshot: Snapshot::default(),
             key: None, view: None, frame: Frame::default(), mesh: Mesh::default() })
     }
 
@@ -231,7 +232,7 @@ impl State {
             good: world.administration().commodity_id().map(str::to_owned) };
         let changed = self.key.as_ref() != Some(&key);
         if changed {
-            self.snapshot = capture(world, &self.geometry, key.good.as_deref());
+            self.snapshot = capture(world, &self.geometry, &self.place_names, key.good.as_deref());
             self.key = Some(key);
         }
         if !changed && self.view.as_ref().is_some_and(|(view, viewport)| view == camera && *viewport == size) { return; }
@@ -256,6 +257,60 @@ fn chinese_name(label: &str, fallback: &str) -> String {
     else { fallback.to_owned() }
 }
 
+/// Existing display translations, indexed once through authoritative routing
+/// aliases. No guessed city spelling or coordinate-nearest name matching.
+struct PlaceNames(BTreeMap<String, String>);
+
+impl PlaceNames {
+    fn new(world: &InitialWorld) -> io::Result<Self> {
+        // The same source used by formal_ui::Skin::opening_name.
+        let mut names: BTreeMap<String, String> = serde_json::from_str(include_str!(
+            "../../../data/character/prologue/place-names-zh.json"))?;
+        let network = world.transport();
+        let aliases: Vec<_> = names.iter().filter_map(|(id, name)| {
+            if !id.starts_with("place:") { return None; }
+            let physical = network.routing_node(id)?;
+            (network.node(physical)?.kind == NodeKind::City)
+                .then(|| (physical.to_owned(), name.clone()))
+        }).collect();
+        for (id, name) in aliases { names.entry(id).or_insert(name); }
+        // Ports inherit their serving city's known name only through an actual
+        // registered handling connection, never by rewriting an ID's suffix.
+        for edge in network.segments().filter(|edge| edge.mode == TransportMode::PortTransfer) {
+            if network.node(&edge.from).is_none_or(|node| node.kind != NodeKind::City)
+                || network.node(&edge.to).is_none_or(|node| node.kind != NodeKind::Port) { continue; }
+            if let Some(name) = names.get(&edge.from).cloned() {
+                names.entry(edge.to.clone()).or_insert_with(|| {
+                    chinese_name(world.place_name(&edge.to), &name)
+                });
+            }
+        }
+        Ok(Self(names))
+    }
+
+    fn label(&self, world: &InitialWorld, id: &str, fallback: &str) -> String {
+        // Market-center identities use this exact prefix in the formal market
+        // book. Carriage.centers already stores the physical contracting places.
+        let place = id.strip_prefix("market:center:").unwrap_or(id);
+        let routed = world.transport().routing_node(place);
+        if let Some(name) = self.0.get(place).or_else(|| routed.and_then(|id| self.0.get(id))) {
+            return name.clone();
+        }
+        let original = world.place_name(place);
+        if original != place && !original.is_empty() {
+            return Self::source_label(original);
+        }
+        if let Some((id, name)) = routed.map(|id| (id, world.place_name(id))) {
+            if name != id && !name.is_empty() { return Self::source_label(name); }
+        }
+        fallback.into()
+    }
+
+    fn source_label(name: &str) -> String {
+        chinese_name(name, &format!("{name}（译名待补）"))
+    }
+}
+
 fn arrival_date(minute: i64) -> Option<String> {
     if minute < 0 { return None; }
     let date = GameClock::restore(ClockSnapshot { total_minutes: minute,
@@ -263,7 +318,7 @@ fn arrival_date(minute: i64) -> Option<String> {
     Some(format!("{:04}-{:02}-{:02}", date.year, date.month, date.day))
 }
 
-fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, good: Option<&str>) -> Snapshot {
+fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, names: &PlaceNames, good: Option<&str>) -> Snapshot {
     let network = world.transport();
     let economy = world.macro_economy();
     let mut metadata = BTreeMap::new();
@@ -278,8 +333,8 @@ fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, goo
         metadata.insert(carriage.reservation, CargoInfo { reservation_id: carriage.reservation,
             lot_id: Some(lot.id.clone()), commodity_id: Some(lot.commodity.clone()),
             goods_name_zh: chinese_name(label, "货物（品名未登记）"),
-            origin_name_zh: chinese_name(world.place_name(origin), "出发地点（译名待补）"),
-            destination_name_zh: chinese_name(world.place_name(destination), "到达地点（译名待补）"),
+            origin_name_zh: names.label(world, origin, "出发地点（资料未覆盖）"),
+            destination_name_zh: names.label(world, destination, "到达地点（资料未覆盖）"),
             quantity: lot.units.is_finite().then_some(lot.units), quantity_unit_zh: Some(unit.to_owned()),
             arrival_minute: row.arrival_minute, arrival_date: row.arrival_minute.and_then(arrival_date),
             rerouted, blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: false });
@@ -291,8 +346,8 @@ fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, goo
         metadata.insert(*reservation_id, CargoInfo { reservation_id: *reservation_id,
             lot_id: Some(format!("owned:{}", lot.id)), commodity_id: Some(lot.good.clone()),
             goods_name_zh: chinese_name(label, "货物（品名未登记）"),
-            origin_name_zh: chinese_name(world.place_name(&lot.origin), "出发地点（译名待补）"),
-            destination_name_zh: chinese_name(world.place_name(destination), "到达地点（译名待补）"),
+            origin_name_zh: names.label(world, &lot.origin, "出发地点（资料未覆盖）"),
+            destination_name_zh: names.label(world, destination, "到达地点（资料未覆盖）"),
             quantity: Some(lot.quantity_milli as f64 / 1000.), quantity_unit_zh: Some(unit.to_owned()),
             arrival_minute: None, arrival_date: None, rerouted: false,
             blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: false });
@@ -328,8 +383,8 @@ fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, goo
             let mut info = metadata.remove(&row.reservation_id).unwrap_or_else(|| CargoInfo {
                 reservation_id: row.reservation_id, lot_id: None, commodity_id: None,
                 goods_name_zh: "货物（品名未公开）".into(),
-                origin_name_zh: chinese_name(world.place_name(row.from), "出发站（译名待补）"),
-                destination_name_zh: chinese_name(world.place_name(row.to), "到达站（译名待补）"),
+                origin_name_zh: names.label(world, row.from, "出发站（资料未覆盖）"),
+                destination_name_zh: names.label(world, row.to, "到达站（资料未覆盖）"),
                 quantity: None, quantity_unit_zh: None, arrival_minute: None, arrival_date: None,
                 rerouted: false, blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: true,
             });
@@ -830,6 +885,18 @@ mod tests {
         });
         let before=observe(&world);
         let mut overlay=State::new(&world).unwrap();
+        for (id, expected) in [
+            ("place:bombay", "孟买"),
+            ("hub:cshapes_gw_750:bombay", "孟买"),
+            ("water:cshapes_gw_750:bombay", "孟买"),
+            ("market:center:hub:cshapes_gw_750:bombay", "孟买"),
+            ("hub:british_isles_1900:liverpool", "利物浦"),
+            ("hub:qing_empire:shanghai", "上海"),
+        ] {
+            assert_eq!(overlay.place_names.label(&world, id, "地点资料未覆盖"), expected, "{id}");
+        }
+        assert_eq!(overlay.place_names.label(&world, "unregistered:place", "地点资料未覆盖"), "地点资料未覆盖");
+        assert_eq!(PlaceNames::source_label("Source-only city"), "Source-only city（译名待补）");
         overlay.update(&world,&view([0.,30.],12_000.),[1280,720]);
         let captured=overlay.snapshot.cargo.iter().find(|cargo|cargo.info.reservation_id==reservation).unwrap();
         assert!(captured.info.rerouted);
