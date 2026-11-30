@@ -386,3 +386,38 @@ Z7 水文按复杂度加密。QWG 含边界的单元、Natural Earth 的岸线�
 原生存档沿用 `wwo_rust_formal_world_v1`，新增 `character_actions`、`enterprises.workshops/equity` 均有 serde 缺省值。恢复时校验行动时序、冻结资本、费用收据、股份、报刊和思潮历史；旧存档无需补字段。
 
 验收数据由 `character_actions_180_day_lifecycle_exports_real_metrics` 测试输出：设置 `WWO_WAVE4_EXPORT` 为绝对输出目录，然后运行该测试；`python tools/world_data/plot_wave4_a.py` 将 `local-artifacts/world-data-audit/wave4/wave4_a_metrics.json` 绘制为两张 PNG。巴黎贫寒工人和伦敦 NPC 使用真实开局资金与市场，包含随机失败、第 45/90 天读档续跑；图表展示后端推演，不代表前端实机验收。
+
+## 第 9 波 9-B：政治动荡与市场能力专题
+
+政治视图的“动荡与危机”和经济视图的“市场能力”由 `thematic_overlays` 只读聚合正式世界，`thematic_map` 管理图层偏好与投影。热力底色和警示/枢纽可分别开关；地理、军事、商品物价、既有国旗与占领着色继续使用原入口。专题复用现有政区状态缓冲，不增加水域纹理、私有水面、着色器绑定或模拟存档字段。
+
+所有指数限制在 0—10000 基点。动荡分量的显示权重为：基础动荡 30%、活跃饥荒/大罢工/革命动荡 25%、战争疲惫 15%、粮食与温饱缺口 20%、激进思潮张力 10%。基础动荡与正式已叠加政策、战争和危机的公布动荡分别显示，避免把后者作为基础再次叠加。思潮张力读取现有民族主义与社会主义份额；权重是界面解释约定，不改变危机触发条件或思潮演化。
+
+市场分量权重为：所属中心市场当日销售收入 25%、有成交的商品比例 10%、关键商品七日库存满足率 25%、实际铁路/港口接入 15%、活跃企业产能 15%、已出资且正常履约的信贷活力 10%。销售收入读取正式 `LocalMarket.sales`，是扣除佣金后的商户收入，不冒充成交总额。不同规模市场的金额与产能按本次真实中心市场集合归一化。开局没有已结算交易日，收入与交易活跃度不纳入分母；缺失观测不会补成零产能或虚构交易。悬停显示每项基点、权重、可观测权重以及所属市场汇总的口径。
+
+政区市场底色只沿正式市场供应辖区映射。地理可观测时，展示辐射系数为 `3500 + 6500 / (1 + 距离公里 / (80 + 320 × 接入度 / 10000))`，政区能力为中心能力乘以此系数；缺失坐标不生成虚构连线。辐射连线表示已有辖区关系，不声称是已执行货运。七日库存是缓冲能力；日结算后的缺口警报读取实际未满足需求与温饱缺口，流量供应充分但库存低的市场不会被当作严重缺货。开局库存风险单独标识。
+
+快照缓存键包含模拟日、世界实例和显式脏代次。同一日的镜头移动、悬停及图层切换复用快照；跨日、换档及会改变指标的正式行动才重建。投影另按镜头与视窗缓存，全球/区域可见辐射线有数量上限，不在每帧重算全球政区。图例是与正式颜色完全一致的五级中文结构化数据，未知指标另有“资料未覆盖”色块。
+
+### 专题验收复现
+
+先恢复现有正式测试地图，再以正式政区源矢量构造只供无头读取的全球目录：
+
+```powershell
+python tools/restore_map_test_resources.py --data rust/data
+python -m pip install matplotlib numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard
+python tools/world_data/plot_wave9_b.py --prepare
+$env:WWO_WAVE9_CATALOGUE = Join-Path $PWD 'local-artifacts/world-data-audit/wave9/inputs/world.json'
+$env:WWO_WAVE9_EXPORT_DIR = Join-Path $PWD 'local-artifacts/world-data-audit/wave9'
+cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib wave9_b_native_180_day_preview -- --ignored --nocapture
+python tools/world_data/plot_wave9_b.py
+cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
+```
+
+目录由生产打包器的已登记源几何与同一地点归属规则生成，覆盖全部 8722 个资源政区，不把旧发布包的法国局部目录冒充全球目录。元数据模式禁止生成栅格或替代水域掩码；预览保留源矢量已有年代和几何精度限制，正式游戏继续以 QWG 为唯一水陆边界。
+
+准备脚本在 inputs/data 暂存正式运行所需的最小人口依赖和全球源目录，再通过原生 load_from 初始化；AI 邻接、企业和市场与普通启动经过同一条路径。
+
+测试导出原生开局与连续推进 180 天后的全图色表。战争压力情景由德国—美国宣战、双方各征募 120 名步兵、第 125 天起柏林/东京/纽约正式供应政区被争夺组成；不增发现金、不改价格、产量或危机阈值。该情景用于观察系统响应，不是对 1900 年历史事件的重演。外交 AI 可以按原规则停战和谈，测试记录实际战争天数与疲惫峰值，不强制战争持续 180 天。危机名称、主因、发生/解除日期和战争疲惫来自原生记录，未发生的革命不补画。
+
+产物位于 `local-artifacts/world-data-audit/wave9/`：`wave9_b_1900.json`、`wave9_b_day180.json`、`wave9_b_scenario.json` 及两张 `wave9_b_*_overlay_preview.png`。测试同时记录全图构建耗时、缓存命中率和只读前后状态比较；全图构建预算为调试断言配置 1500 毫秒、关闭调试断言配置 250 毫秒。Main validation 显式运行该较长情景，并保留全量 Rust 测试与 PNG/色表附件。源矢量 PNG 是专题数据和绘图验收，不等于完整 Windows 游戏窗口实测。

@@ -100,8 +100,11 @@ def sphere(lon, lat):
 
 
 class AdministrativeLayer:
-    def __init__(self, world, source_root, previous, water):
-        self.water = WaterGeometry(water)
+    def __init__(self, world, source_root, previous, water=None):
+        # Headless readers can use the same dated identities, exact source
+        # polygons and place memberships without loading the QWG raster pack.
+        # Pixel production still requires QWG; see raster() and mask_water().
+        self.water = WaterGeometry(water) if water is not None else None
         self.world = world
         self.root = source_root
         self.history = source_root / "historical"
@@ -416,6 +419,8 @@ class AdministrativeLayer:
         return result
 
     def raster(self, tile, subdivision=1):
+        if self.water is None:
+            raise ValueError("administrative raster production requires the released QWG geometry")
         width, height = (side * subdivision for side in tile["size"])
         bounds = tile["bounds"]
         indexes = sorted(self.tree.query(box(*bounds), predicate="intersects"))
@@ -447,6 +452,8 @@ class AdministrativeLayer:
         return ids
 
     def mask_water(self, ids, bounds):
+        if self.water is None:
+            raise ValueError("administrative water masking requires the released QWG geometry")
         west, south, east, north = bounds
         height, width = ids.shape
         # Group adjacent pixel centres by QWG page/cell. This also handles

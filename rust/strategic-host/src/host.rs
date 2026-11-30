@@ -75,6 +75,7 @@ struct Host {
     transport_selection:Option<transport_ui::ObjectId>,
     transport_detail:Option<(i64, transport_ui::Detail)>,
     resources: crate::resource_map::State,
+    thematic: crate::thematic_map::State,
     config:Config,window:Option<Arc<Window>>,renderer:Option<Renderer>,
     map_root:PathBuf,map_signature:Option<&'static [u8;8]>,fatal_error:Option<String>,
     resource_warnings: Vec<String>,
@@ -212,7 +213,7 @@ impl Host {
         trial.last=config.observe.as_ref().filter(|_|!config.terrain_review).and_then(|path|timeline::read::<Observation>(path,128*1024).ok())
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
-        Ok(Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+        Ok(Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,thematic:crate::thematic_map::State::default(),config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,theme:false,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
@@ -229,6 +230,8 @@ impl Host {
     }
     fn emit(&mut self,request:Request<'_>) {
         #[cfg(windows)]
+        let changes_thematic=crate::thematic_map::changes_metrics(&request);
+        #[cfg(windows)]
         if let Some(native)=&mut self.config.native {
             self.transport_detail=None;
             let had_session=self.state.session.is_some();
@@ -238,6 +241,10 @@ impl Host {
             let updated=native.update_view(&mut self.state);
             self.exit_requested|=native.exit;
             let loaded=native.revision!=revision;
+            if changes_thematic && dispatched.is_ok() {
+                self.thematic.invalidate();
+                self.last_palette=None;
+            }
             match updated {
                 Ok(())=>{
                     if let Some(lobby) = &mut self.state.lobby { lobby.bind_map_areas(&self.world); }
@@ -594,6 +601,7 @@ impl Host {
         };
         match result {
             Ok(id) => {
+                if key!="k" {self.thematic.invalidate();self.last_palette=None;}
                 self.selected_army = id;
                 self.feedback = if key == "m" { self.skin.choose("已下达行军令", "March ordered").into() }
                     else if self.selected_army.is_none() { self.skin.choose("此格没有可指挥军团", "No army under your command in this cell").into() }
@@ -655,6 +663,8 @@ impl Host {
         match command {
             Command::Back => {
                 self.battle_view = None;
+                self.thematic.invalidate();
+                self.last_palette=None;
                 self.hits.clear();
             }
             Command::Pause | Command::SpeedUp | Command::SpeedDown => {
@@ -674,6 +684,8 @@ impl Host {
                     if let Some(world)=native.active_world_mut().filter(|world|world.land_battle_in_progress()) {
                         world.finish_land_battle();
                         native.reset_world_tick();
+                        self.thematic.invalidate();
+                        self.last_palette=None;
                     }
                 }
             }
@@ -737,6 +749,13 @@ impl Host {
             return self.draw_battle(now);
         }
         self.refresh_tiles(now);
+        #[cfg(windows)]
+        if self.thematic.layer(self.mode).is_some() && !self.in_lobby() {
+            if let Some(world)=self.config.native.as_ref().and_then(native_start::NativeSession::active_world) {
+                if self.thematic.update(world) {self.last_palette=None;}
+            }
+        }
+        self.thematic.prepare(&self.camera,self.size,self.mode);
         let date=self.state.date.to_string();
         let mut view=View::new(&self.camera,self.size);
         view.road_layer[0]=self.trial.road_layer;
@@ -794,9 +813,11 @@ impl Host {
             view.selection[1]=count as f32;
         }
         let center=self.camera.coordinates();
-        let admin = coord.filter(|_| active).and_then(|point| self.object_at(point).1)
-            .and_then(|index| self.world.admin.get(index))
-            .map_or_else(String::new, |area| self.administrative_label(area));
+        let hover_admin = coord.filter(|_| active).and_then(|point| self.object_at(point).1)
+            .and_then(|index| self.world.admin.get(index));
+        let admin = hover_admin.map_or_else(String::new, |area| self.administrative_label(area));
+        let thematic_hover=hover_admin.and_then(|area|area.admin_id)
+            .filter(|_|self.thematic_available() && self.drag.is_none() && !self.is_panel(self.cursor));
         let selected_admin_status = selected_admin.and_then(|index| self.world.admin.get(index))
             .and_then(|area| self.administrative_status(area));
         let mut source=if self.renderer.as_ref().unwrap().packed_terrain() {
@@ -884,6 +905,7 @@ impl Host {
             details:self.details,country:self.country,
             search:self.search.as_deref(),search_results:&search,econ_label:&econ_label,econ_legend:&econ_legend,
             resources:self.resources_available().then_some(&self.resources),year:self.state.date.year,
+            thematic:self.thematic_available().then_some(&self.thematic),thematic_hover,
             labels:self.labels,formal,
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
         },&mut self.shown_markers)};
@@ -1005,7 +1027,9 @@ impl Host {
         let palette_version=(self.state.date,self.state.administration_revision);
         let palette = (self.last_palette != Some(palette_version)).then(|| {
             self.last_palette = Some(palette_version);
-            self.state.palette(&self.world,&date,&self.visuals,&self.employment,&mut self.flag_frames)
+            let mut palette=self.state.palette(&self.world,&date,&self.visuals,&self.employment,&mut self.flag_frames);
+            if fixed_administrative {self.thematic.apply_palette(self.mode,&mut palette);}
+            palette
         });
         let changed_frames = self.flag_frames.refresh();
         if palette.is_some() || changed_frames {
