@@ -30,7 +30,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Kabul",
+        "name": "喀布尔",
         "longitude": 69.1833,
         "latitude": 34.5167,
         "basis": "capital_district_anchor"
@@ -63,7 +63,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Vienna",
+        "name": "维也纳",
         "longitude": 16.3667,
         "latitude": 48.2,
         "basis": "capital_district_anchor"
@@ -96,7 +96,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Budapest",
+        "name": "布达佩斯",
         "longitude": 19.04,
         "latitude": 47.5,
         "basis": "activity_city_anchor"
@@ -129,7 +129,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Budapest",
+        "name": "布达佩斯",
         "longitude": 19.04,
         "latitude": 47.5,
         "basis": "activity_city_anchor"
@@ -162,7 +162,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Vienna",
+        "name": "维也纳",
         "longitude": 16.3667,
         "latitude": 48.2,
         "basis": "capital_district_anchor"
@@ -195,7 +195,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Plzen",
+        "name": "比尔森",
         "longitude": 13.38,
         "latitude": 49.75,
         "basis": "activity_city_anchor"
@@ -228,7 +228,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Vienna",
+        "name": "维也纳",
         "longitude": 16.3667,
         "latitude": 48.2,
         "basis": "capital_district_anchor"
@@ -261,7 +261,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Prague",
+        "name": "布拉格",
         "longitude": 14.42,
         "latitude": 50.08,
         "basis": "activity_city_anchor"
@@ -294,7 +294,7 @@
       "leader_person_id": "person:historical_julio_argentino_roca",
       "leader_binding": "existing_historical_person",
       "location": {
-        "name": "Buenos Aires",
+        "name": "布宜诺斯艾利斯",
         "longitude": -58.6725,
         "latitude": -34.5875,
         "basis": "capital_district_anchor"
@@ -327,7 +327,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Buenos Aires",
+        "name": "布宜诺斯艾利斯",
         "longitude": -58.6725,
         "latitude": -34.5875,
         "basis": "capital_district_anchor"
@@ -360,7 +360,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Buenos Aires",
+        "name": "布宜诺斯艾利斯",
         "longitude": -58.6725,
         "latitude": -34.5875,
         "basis": "capital_district_anchor"
@@ -393,7 +393,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Buenos Aires",
+        "name": "布宜诺斯艾利斯",
         "longitude": -58.6725,
         "latitude": -34.5875,
         "basis": "capital_district_anchor"
@@ -426,7 +426,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Buenos Aires",
+        "name": "布宜诺斯艾利斯",
         "longitude": -58.6725,
         "latitude": -34.5875,
         "basis": "capital_district_anchor"
@@ -459,7 +459,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Sydney",
+        "name": "悉尼",
         "longitude": 151.185,
         "latitude": -33.92,
         "basis": "capital_district_anchor"
@@ -492,7 +492,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Sydney",
+        "name": "悉尼",
         "longitude": 151.185,
         "latitude": -33.92,
         "basis": "capital_district_anchor"
@@ -525,7 +525,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Melbourne",
+        "name": "墨尔本",
         "longitude": 144.975,
         "latitude": -37.82,
         "basis": "capital_district_anchor"
@@ -558,7 +558,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Brussels",
+        "name": "布鲁塞尔",
         "longitude": 4.33333,
         "latitude": 50.8333,
         "basis": "capital_district_anchor"
@@ -591,7 +591,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Brussels",
+        "name": "布鲁塞尔",
         "longitude": 4.33333,
         "latitude": 50.8333,
         "basis": "capital_district_anchor"
@@ -624,7 +624,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Brussels",
+        "name": "布鲁塞尔",
         "longitude": 4.33333,
         "latitude": 50.8333,
         "basis": "capital_district_anchor"
@@ -657,7 +657,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Brussels",
+        "name": "布鲁塞尔",
         "longitude": 4.33333,
         "latitude": 50.8333,
         "basis": "capital_district_anchor"
@@ -690,7 +690,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Sofia",
+        "name": "索非亚",
         "longitude": 23.3167,
         "latitude": 42.6833,
         "basis": "capital_district_anchor"
@@ -723,7 +723,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Sofia",
+        "name": "索非亚",
         "longitude": 23.3167,
         "latitude": 42.6833,
         "basis": "capital_district_anchor"
@@ -756,7 +756,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Sofia",
+        "name": "索非亚",
         "longitude": 23.3167,
         "latitude": 42.6833,
         "basis": "capital_district_anchor"
@@ -789,7 +789,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Sucre",
+        "name": "苏克雷",
         "longitude": -65.26,
         "latitude": -19.04,
         "basis": "activity_city_anchor"
@@ -822,7 +822,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "La Paz",
+        "name": "拉巴斯",
         "longitude": -68.15,
         "latitude": -16.5,
         "basis": "capital_district_anchor"
@@ -855,7 +855,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Rio de Janeiro",
+        "name": "里约热内卢",
         "longitude": -43.1964,
         "latitude": -22.9083,
         "basis": "capital_district_anchor"
@@ -888,7 +888,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Belo Horizonte",
+        "name": "贝洛奥里藏特",
         "longitude": -43.94,
         "latitude": -19.92,
         "basis": "activity_city_anchor"
@@ -921,7 +921,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Sao Paulo",
+        "name": "圣保罗",
         "longitude": -46.63,
         "latitude": -23.55,
         "basis": "activity_city_anchor"
@@ -954,7 +954,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Porto Alegre",
+        "name": "阿雷格里港",
         "longitude": -51.23,
         "latitude": -30.03,
         "basis": "activity_city_anchor"
@@ -987,7 +987,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Trongsa",
+        "name": "通萨",
         "longitude": 90.5,
         "latitude": 27.5,
         "basis": "activity_city_anchor"
@@ -1020,7 +1020,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Ottawa",
+        "name": "渥太华",
         "longitude": -75.69,
         "latitude": 45.4208,
         "basis": "capital_district_anchor"
@@ -1053,7 +1053,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Ottawa",
+        "name": "渥太华",
         "longitude": -75.69,
         "latitude": 45.4208,
         "basis": "capital_district_anchor"
@@ -1086,7 +1086,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Ottawa",
+        "name": "渥太华",
         "longitude": -75.69,
         "latitude": 45.4208,
         "basis": "capital_district_anchor"
@@ -1119,7 +1119,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Boma",
+        "name": "博马",
         "longitude": 13.05,
         "latitude": -5.82999,
         "basis": "capital_district_anchor"
@@ -1152,7 +1152,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Boma",
+        "name": "博马",
         "longitude": 13.05,
         "latitude": -5.82999,
         "basis": "capital_district_anchor"
@@ -1185,7 +1185,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bern",
+        "name": "伯尔尼",
         "longitude": 7.46667,
         "latitude": 46.9167,
         "basis": "capital_district_anchor"
@@ -1218,7 +1218,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bern",
+        "name": "伯尔尼",
         "longitude": 7.46667,
         "latitude": 46.9167,
         "basis": "capital_district_anchor"
@@ -1251,7 +1251,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bern",
+        "name": "伯尔尼",
         "longitude": 7.46667,
         "latitude": 46.9167,
         "basis": "capital_district_anchor"
@@ -1284,7 +1284,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bern",
+        "name": "伯尔尼",
         "longitude": 7.46667,
         "latitude": 46.9167,
         "basis": "capital_district_anchor"
@@ -1317,7 +1317,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Santiago",
+        "name": "圣地亚哥",
         "longitude": -70.6667,
         "latitude": -33.45,
         "basis": "capital_district_anchor"
@@ -1350,7 +1350,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Santiago",
+        "name": "圣地亚哥",
         "longitude": -70.6667,
         "latitude": -33.45,
         "basis": "capital_district_anchor"
@@ -1383,7 +1383,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Santiago",
+        "name": "圣地亚哥",
         "longitude": -70.6667,
         "latitude": -33.45,
         "basis": "capital_district_anchor"
@@ -1416,7 +1416,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Santiago",
+        "name": "圣地亚哥",
         "longitude": -70.6667,
         "latitude": -33.45,
         "basis": "capital_district_anchor"
@@ -1449,7 +1449,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Jinan",
+        "name": "济南",
         "longitude": 117.0,
         "latitude": 36.65,
         "basis": "activity_city_anchor"
@@ -1482,7 +1482,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Shanghai",
+        "name": "上海",
         "longitude": 121.47,
         "latitude": 31.23,
         "basis": "activity_city_anchor"
@@ -1515,7 +1515,7 @@
       "leader_person_id": "person:historical_cixi",
       "leader_binding": "existing_historical_person",
       "location": {
-        "name": "Beijing",
+        "name": "北京",
         "longitude": 116.388,
         "latitude": 39.9289,
         "basis": "capital_district_anchor"
@@ -1548,7 +1548,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Chongqing",
+        "name": "重庆",
         "longitude": 106.55,
         "latitude": 29.56,
         "basis": "activity_city_anchor"
@@ -1581,7 +1581,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Shanghai",
+        "name": "上海",
         "longitude": 121.47,
         "latitude": 31.23,
         "basis": "activity_city_anchor"
@@ -1614,7 +1614,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tangshan",
+        "name": "唐山",
         "longitude": 118.18,
         "latitude": 39.63,
         "basis": "activity_city_anchor"
@@ -1647,7 +1647,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Shanghai",
+        "name": "上海",
         "longitude": 121.47,
         "latitude": 31.23,
         "basis": "activity_city_anchor"
@@ -1680,7 +1680,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Beijing",
+        "name": "北京",
         "longitude": 116.388,
         "latitude": 39.9289,
         "basis": "capital_district_anchor"
@@ -1713,7 +1713,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Guangzhou",
+        "name": "广州",
         "longitude": 113.26,
         "latitude": 23.13,
         "basis": "activity_city_anchor"
@@ -1746,7 +1746,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bogota",
+        "name": "波哥大",
         "longitude": -74.0833,
         "latitude": 4.6,
         "basis": "capital_district_anchor"
@@ -1779,7 +1779,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bogota",
+        "name": "波哥大",
         "longitude": -74.0833,
         "latitude": 4.6,
         "basis": "capital_district_anchor"
@@ -1813,7 +1813,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bogota",
+        "name": "波哥大",
         "longitude": -74.0833,
         "latitude": 4.6,
         "basis": "capital_district_anchor"
@@ -1846,7 +1846,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "San Jose",
+        "name": "圣何塞",
         "longitude": -84.0833,
         "latitude": 9.93333,
         "basis": "capital_district_anchor"
@@ -1879,7 +1879,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Berlin",
+        "name": "柏林",
         "longitude": 13.4,
         "latitude": 52.5167,
         "basis": "capital_district_anchor"
@@ -1912,7 +1912,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Berlin",
+        "name": "柏林",
         "longitude": 13.4,
         "latitude": 52.5167,
         "basis": "capital_district_anchor"
@@ -1945,7 +1945,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Berlin",
+        "name": "柏林",
         "longitude": 13.4,
         "latitude": 52.5167,
         "basis": "capital_district_anchor"
@@ -1978,7 +1978,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Essen",
+        "name": "埃森",
         "longitude": 7.01,
         "latitude": 51.46,
         "basis": "activity_city_anchor"
@@ -2011,7 +2011,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Stuttgart",
+        "name": "斯图加特",
         "longitude": 9.18,
         "latitude": 48.78,
         "basis": "activity_city_anchor"
@@ -2044,7 +2044,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bochum",
+        "name": "波鸿",
         "longitude": 7.22,
         "latitude": 51.48,
         "basis": "activity_city_anchor"
@@ -2077,7 +2077,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Berlin",
+        "name": "柏林",
         "longitude": 13.4,
         "latitude": 52.5167,
         "basis": "capital_district_anchor"
@@ -2110,7 +2110,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Berlin",
+        "name": "柏林",
         "longitude": 13.4,
         "latitude": 52.5167,
         "basis": "capital_district_anchor"
@@ -2143,7 +2143,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Essen",
+        "name": "埃森",
         "longitude": 7.01,
         "latitude": 51.46,
         "basis": "activity_city_anchor"
@@ -2176,7 +2176,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Berlin",
+        "name": "柏林",
         "longitude": 13.4,
         "latitude": 52.5167,
         "basis": "capital_district_anchor"
@@ -2209,7 +2209,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Copenhagen",
+        "name": "哥本哈根",
         "longitude": 12.567,
         "latitude": 55.677,
         "basis": "capital_district_anchor"
@@ -2242,7 +2242,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Copenhagen",
+        "name": "哥本哈根",
         "longitude": 12.567,
         "latitude": 55.677,
         "basis": "capital_district_anchor"
@@ -2275,7 +2275,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Copenhagen",
+        "name": "哥本哈根",
         "longitude": 12.567,
         "latitude": 55.677,
         "basis": "capital_district_anchor"
@@ -2308,7 +2308,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Copenhagen",
+        "name": "哥本哈根",
         "longitude": 12.567,
         "latitude": 55.677,
         "basis": "capital_district_anchor"
@@ -2341,7 +2341,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Santo Domingo",
+        "name": "圣多明各",
         "longitude": -69.9,
         "latitude": 18.4667,
         "basis": "capital_district_anchor"
@@ -2374,7 +2374,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Santo Domingo",
+        "name": "圣多明各",
         "longitude": -69.9,
         "latitude": 18.4667,
         "basis": "capital_district_anchor"
@@ -2407,7 +2407,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Guayaquil",
+        "name": "瓜亚基尔",
         "longitude": -79.89,
         "latitude": -2.19,
         "basis": "activity_city_anchor"
@@ -2440,7 +2440,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Quito",
+        "name": "基多",
         "longitude": -78.5,
         "latitude": -0.21667,
         "basis": "capital_district_anchor"
@@ -2473,7 +2473,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Quito",
+        "name": "基多",
         "longitude": -78.5,
         "latitude": -0.21667,
         "basis": "capital_district_anchor"
@@ -2506,7 +2506,7 @@
       "leader_person_id": "person:historical_francisco_silvela",
       "leader_binding": "existing_historical_person",
       "location": {
-        "name": "Madrid",
+        "name": "马德里",
         "longitude": -3.68333,
         "latitude": 40.4,
         "basis": "capital_district_anchor"
@@ -2539,7 +2539,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Madrid",
+        "name": "马德里",
         "longitude": -3.68333,
         "latitude": 40.4,
         "basis": "capital_district_anchor"
@@ -2572,7 +2572,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bilbao",
+        "name": "毕尔巴鄂",
         "longitude": -2.94,
         "latitude": 43.26,
         "basis": "activity_city_anchor"
@@ -2605,7 +2605,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Madrid",
+        "name": "马德里",
         "longitude": -3.68333,
         "latitude": 40.4,
         "basis": "capital_district_anchor"
@@ -2638,7 +2638,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Madrid",
+        "name": "马德里",
         "longitude": -3.68333,
         "latitude": 40.4,
         "basis": "capital_district_anchor"
@@ -2671,7 +2671,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Addis Ababa",
+        "name": "亚的斯亚贝巴",
         "longitude": 38.7751,
         "latitude": 9.01393,
         "basis": "capital_district_anchor"
@@ -2704,7 +2704,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Paris",
+        "name": "巴黎",
         "longitude": 2.33333,
         "latitude": 48.8667,
         "basis": "capital_district_anchor"
@@ -2737,7 +2737,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Paris",
+        "name": "巴黎",
         "longitude": 2.33333,
         "latitude": 48.8667,
         "basis": "capital_district_anchor"
@@ -2770,7 +2770,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Paris",
+        "name": "巴黎",
         "longitude": 2.33333,
         "latitude": 48.8667,
         "basis": "capital_district_anchor"
@@ -2803,7 +2803,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Paris",
+        "name": "巴黎",
         "longitude": 2.33333,
         "latitude": 48.8667,
         "basis": "capital_district_anchor"
@@ -2836,7 +2836,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Paris",
+        "name": "巴黎",
         "longitude": 2.33333,
         "latitude": 48.8667,
         "basis": "capital_district_anchor"
@@ -2869,7 +2869,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Paris",
+        "name": "巴黎",
         "longitude": 2.33333,
         "latitude": 48.8667,
         "basis": "capital_district_anchor"
@@ -2902,7 +2902,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Paris",
+        "name": "巴黎",
         "longitude": 2.33333,
         "latitude": 48.8667,
         "basis": "capital_district_anchor"
@@ -2935,7 +2935,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Paris",
+        "name": "巴黎",
         "longitude": 2.33333,
         "latitude": 48.8667,
         "basis": "capital_district_anchor"
@@ -2968,7 +2968,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Paris",
+        "name": "巴黎",
         "longitude": 2.33333,
         "latitude": 48.8667,
         "basis": "capital_district_anchor"
@@ -3001,7 +3001,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Paris",
+        "name": "巴黎",
         "longitude": 2.33333,
         "latitude": 48.8667,
         "basis": "capital_district_anchor"
@@ -3034,7 +3034,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Athens",
+        "name": "雅典",
         "longitude": 23.7333,
         "latitude": 37.9833,
         "basis": "capital_district_anchor"
@@ -3067,7 +3067,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Athens",
+        "name": "雅典",
         "longitude": 23.7333,
         "latitude": 37.9833,
         "basis": "capital_district_anchor"
@@ -3100,7 +3100,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Guatemala City",
+        "name": "危地马拉城",
         "longitude": -90.5269,
         "latitude": 14.6211,
         "basis": "capital_district_anchor"
@@ -3133,7 +3133,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tegucigalpa",
+        "name": "特古西加尔巴",
         "longitude": -87.2167,
         "latitude": 14.1,
         "basis": "capital_district_anchor"
@@ -3166,7 +3166,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Port-au-Prince",
+        "name": "太子港",
         "longitude": -72.335,
         "latitude": 18.5392,
         "basis": "capital_district_anchor"
@@ -3199,7 +3199,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Port-au-Prince",
+        "name": "太子港",
         "longitude": -72.335,
         "latitude": 18.5392,
         "basis": "capital_district_anchor"
@@ -3232,7 +3232,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Mumbai",
+        "name": "孟买",
         "longitude": 72.88,
         "latitude": 19.08,
         "basis": "activity_city_anchor"
@@ -3265,7 +3265,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Calcutta",
+        "name": "加尔各答",
         "longitude": 88.3247,
         "latitude": 22.495,
         "basis": "capital_district_anchor"
@@ -3298,7 +3298,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tehran",
+        "name": "德黑兰",
         "longitude": 51.4244,
         "latitude": 35.6719,
         "basis": "capital_district_anchor"
@@ -3331,7 +3331,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Genoa",
+        "name": "热那亚",
         "longitude": 8.95,
         "latitude": 44.41,
         "basis": "activity_city_anchor"
@@ -3364,7 +3364,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Rome",
+        "name": "罗马",
         "longitude": 12.4833,
         "latitude": 41.9,
         "basis": "capital_district_anchor"
@@ -3397,7 +3397,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Rome",
+        "name": "罗马",
         "longitude": 12.4833,
         "latitude": 41.9,
         "basis": "capital_district_anchor"
@@ -3430,7 +3430,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Milan",
+        "name": "米兰",
         "longitude": 9.19,
         "latitude": 45.46,
         "basis": "activity_city_anchor"
@@ -3463,7 +3463,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Rome",
+        "name": "罗马",
         "longitude": 12.4833,
         "latitude": 41.9,
         "basis": "capital_district_anchor"
@@ -3496,7 +3496,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Milan",
+        "name": "米兰",
         "longitude": 9.19,
         "latitude": 45.46,
         "basis": "activity_city_anchor"
@@ -3529,7 +3529,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tokyo",
+        "name": "东京",
         "longitude": 139.751,
         "latitude": 35.685,
         "basis": "capital_district_anchor"
@@ -3562,7 +3562,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Fukuoka",
+        "name": "福冈",
         "longitude": 130.4,
         "latitude": 33.59,
         "basis": "activity_city_anchor"
@@ -3595,7 +3595,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tokyo",
+        "name": "东京",
         "longitude": 139.751,
         "latitude": 35.685,
         "basis": "capital_district_anchor"
@@ -3628,7 +3628,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tokyo",
+        "name": "东京",
         "longitude": 139.751,
         "latitude": 35.685,
         "basis": "capital_district_anchor"
@@ -3661,7 +3661,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tokyo",
+        "name": "东京",
         "longitude": 139.751,
         "latitude": 35.685,
         "basis": "capital_district_anchor"
@@ -3694,7 +3694,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tokyo",
+        "name": "东京",
         "longitude": 139.751,
         "latitude": 35.685,
         "basis": "capital_district_anchor"
@@ -3727,7 +3727,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tokyo",
+        "name": "东京",
         "longitude": 139.751,
         "latitude": 35.685,
         "basis": "capital_district_anchor"
@@ -3760,7 +3760,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tokyo",
+        "name": "东京",
         "longitude": 139.751,
         "latitude": 35.685,
         "basis": "capital_district_anchor"
@@ -3793,7 +3793,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tokyo",
+        "name": "东京",
         "longitude": 139.751,
         "latitude": 35.685,
         "basis": "capital_district_anchor"
@@ -3826,7 +3826,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Osaka",
+        "name": "大阪",
         "longitude": 135.5,
         "latitude": 34.69,
         "basis": "activity_city_anchor"
@@ -3859,7 +3859,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tokyo",
+        "name": "东京",
         "longitude": 139.751,
         "latitude": 35.685,
         "basis": "capital_district_anchor"
@@ -3892,7 +3892,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Seoul",
+        "name": "汉城",
         "longitude": 127.0,
         "latitude": 37.5664,
         "basis": "capital_district_anchor"
@@ -3925,7 +3925,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Jeonju",
+        "name": "全州",
         "longitude": 127.15,
         "latitude": 35.82,
         "basis": "activity_city_anchor"
@@ -3958,7 +3958,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Monrovia",
+        "name": "蒙罗维亚",
         "longitude": -10.8047,
         "latitude": 6.31056,
         "basis": "capital_district_anchor"
@@ -3991,7 +3991,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Monrovia",
+        "name": "蒙罗维亚",
         "longitude": -10.8047,
         "latitude": 6.31056,
         "basis": "capital_district_anchor"
@@ -4024,7 +4024,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Luxembourg",
+        "name": "卢森堡市",
         "longitude": 6.13,
         "latitude": 49.6117,
         "basis": "capital_district_anchor"
@@ -4057,7 +4057,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Fez",
+        "name": "非斯",
         "longitude": -5.0,
         "latitude": 34.03,
         "basis": "activity_city_anchor"
@@ -4090,7 +4090,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Ouazzane",
+        "name": "瓦赞",
         "longitude": -5.57,
         "latitude": 34.8,
         "basis": "activity_city_anchor"
@@ -4123,7 +4123,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Cetinje",
+        "name": "采蒂涅",
         "longitude": 18.9116,
         "latitude": 42.3931,
         "basis": "capital_district_anchor"
@@ -4156,7 +4156,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Mexico City",
+        "name": "墨西哥城",
         "longitude": -99.1386,
         "latitude": 19.4342,
         "basis": "capital_district_anchor"
@@ -4189,7 +4189,7 @@
       "leader_person_id": "person:historical_jose_limantour",
       "leader_binding": "existing_historical_person",
       "location": {
-        "name": "Mexico City",
+        "name": "墨西哥城",
         "longitude": -99.1386,
         "latitude": 19.4342,
         "basis": "capital_district_anchor"
@@ -4222,7 +4222,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Monterrey",
+        "name": "蒙特雷",
         "longitude": -100.32,
         "latitude": 25.69,
         "basis": "activity_city_anchor"
@@ -4255,7 +4255,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Granada",
+        "name": "格拉纳达",
         "longitude": -85.96,
         "latitude": 11.93,
         "basis": "activity_city_anchor"
@@ -4288,7 +4288,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Managua",
+        "name": "马那瓜",
         "longitude": -86.2683,
         "latitude": 12.1508,
         "basis": "capital_district_anchor"
@@ -4321,7 +4321,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Amsterdam",
+        "name": "阿姆斯特丹",
         "longitude": 4.91667,
         "latitude": 52.35,
         "basis": "capital_district_anchor"
@@ -4354,7 +4354,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Amsterdam",
+        "name": "阿姆斯特丹",
         "longitude": 4.91667,
         "latitude": 52.35,
         "basis": "capital_district_anchor"
@@ -4387,7 +4387,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Amsterdam",
+        "name": "阿姆斯特丹",
         "longitude": 4.91667,
         "latitude": 52.35,
         "basis": "capital_district_anchor"
@@ -4420,7 +4420,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Amsterdam",
+        "name": "阿姆斯特丹",
         "longitude": 4.91667,
         "latitude": 52.35,
         "basis": "capital_district_anchor"
@@ -4453,7 +4453,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Kathmandu",
+        "name": "加德满都",
         "longitude": 85.3167,
         "latitude": 27.7167,
         "basis": "capital_district_anchor"
@@ -4486,7 +4486,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Wellington",
+        "name": "惠灵顿",
         "longitude": 174.783,
         "latitude": -41.3,
         "basis": "capital_district_anchor"
@@ -4519,7 +4519,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Dunedin",
+        "name": "但尼丁",
         "longitude": 170.5,
         "latitude": -45.87,
         "basis": "activity_city_anchor"
@@ -4552,7 +4552,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Masqat",
+        "name": "马斯喀特",
         "longitude": 58.5933,
         "latitude": 23.6133,
         "basis": "capital_district_anchor"
@@ -4585,7 +4585,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Masqat",
+        "name": "马斯喀特",
         "longitude": 58.5933,
         "latitude": 23.6133,
         "basis": "capital_district_anchor"
@@ -4618,7 +4618,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Istanbul",
+        "name": "君士坦丁堡",
         "longitude": 28.9795,
         "latitude": 41.0151,
         "basis": "capital_district_anchor"
@@ -4651,7 +4651,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Istanbul",
+        "name": "君士坦丁堡",
         "longitude": 28.9795,
         "latitude": 41.0151,
         "basis": "capital_district_anchor"
@@ -4684,7 +4684,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Istanbul",
+        "name": "君士坦丁堡",
         "longitude": 28.9795,
         "latitude": 41.0151,
         "basis": "capital_district_anchor"
@@ -4717,7 +4717,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Thessaloniki",
+        "name": "萨洛尼卡",
         "longitude": 22.94,
         "latitude": 40.64,
         "basis": "activity_city_anchor"
@@ -4750,7 +4750,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Istanbul",
+        "name": "君士坦丁堡",
         "longitude": 28.9795,
         "latitude": 41.0151,
         "basis": "capital_district_anchor"
@@ -4783,7 +4783,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Istanbul",
+        "name": "君士坦丁堡",
         "longitude": 28.9795,
         "latitude": 41.0151,
         "basis": "capital_district_anchor"
@@ -4816,7 +4816,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Lima",
+        "name": "利马",
         "longitude": -77.05,
         "latitude": -12.05,
         "basis": "capital_district_anchor"
@@ -4849,7 +4849,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Lima",
+        "name": "利马",
         "longitude": -77.05,
         "latitude": -12.05,
         "basis": "capital_district_anchor"
@@ -4882,7 +4882,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Lima",
+        "name": "利马",
         "longitude": -77.05,
         "latitude": -12.05,
         "basis": "capital_district_anchor"
@@ -4915,7 +4915,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Lisbon",
+        "name": "里斯本",
         "longitude": -9.13333,
         "latitude": 38.7167,
         "basis": "capital_district_anchor"
@@ -4948,7 +4948,7 @@
       "leader_person_id": "person:historical_jose_luciano_de_castro",
       "leader_binding": "existing_historical_person",
       "location": {
-        "name": "Lisbon",
+        "name": "里斯本",
         "longitude": -9.13333,
         "latitude": 38.7167,
         "basis": "capital_district_anchor"
@@ -4981,7 +4981,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Lisbon",
+        "name": "里斯本",
         "longitude": -9.13333,
         "latitude": 38.7167,
         "basis": "capital_district_anchor"
@@ -5014,7 +5014,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Lisbon",
+        "name": "里斯本",
         "longitude": -9.13333,
         "latitude": 38.7167,
         "basis": "capital_district_anchor"
@@ -5047,7 +5047,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Asuncion",
+        "name": "亚松森",
         "longitude": -57.6667,
         "latitude": -25.2667,
         "basis": "capital_district_anchor"
@@ -5080,7 +5080,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Asuncion",
+        "name": "亚松森",
         "longitude": -57.6667,
         "latitude": -25.2667,
         "basis": "capital_district_anchor"
@@ -5113,7 +5113,7 @@
       "leader_person_id": "person:historical_gheorghe_cantacuzino",
       "leader_binding": "existing_historical_person",
       "location": {
-        "name": "Bucharest",
+        "name": "布加勒斯特",
         "longitude": 26.1,
         "latitude": 44.4333,
         "basis": "capital_district_anchor"
@@ -5146,7 +5146,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bucharest",
+        "name": "布加勒斯特",
         "longitude": 26.1,
         "latitude": 44.4333,
         "basis": "capital_district_anchor"
@@ -5179,7 +5179,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Belgrade",
+        "name": "贝尔格莱德",
         "longitude": 20.4681,
         "latitude": 44.8186,
         "basis": "capital_district_anchor"
@@ -5212,7 +5212,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Tbilisi",
+        "name": "第比利斯",
         "longitude": 44.79,
         "latitude": 41.72,
         "basis": "activity_city_anchor"
@@ -5245,7 +5245,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Vilnius",
+        "name": "维尔纳",
         "longitude": 25.28,
         "latitude": 54.69,
         "basis": "activity_city_anchor"
@@ -5279,7 +5279,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Vilnius",
+        "name": "维尔纳",
         "longitude": 25.28,
         "latitude": 54.69,
         "basis": "activity_city_anchor"
@@ -5312,7 +5312,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Moscow",
+        "name": "莫斯科",
         "longitude": 37.62,
         "latitude": 55.75,
         "basis": "activity_city_anchor"
@@ -5345,7 +5345,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Warsaw",
+        "name": "华沙",
         "longitude": 21.01,
         "latitude": 52.23,
         "basis": "activity_city_anchor"
@@ -5378,7 +5378,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Baku",
+        "name": "巴库",
         "longitude": 49.87,
         "latitude": 40.41,
         "basis": "activity_city_anchor"
@@ -5411,7 +5411,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Moscow",
+        "name": "莫斯科",
         "longitude": 37.62,
         "latitude": 55.75,
         "basis": "activity_city_anchor"
@@ -5445,7 +5445,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Warsaw",
+        "name": "华沙",
         "longitude": 21.01,
         "latitude": 52.23,
         "basis": "activity_city_anchor"
@@ -5479,7 +5479,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Saint Petersburg (Petrograd)",
+        "name": "圣彼得堡",
         "longitude": 30.316,
         "latitude": 59.939,
         "basis": "capital_district_anchor"
@@ -5512,7 +5512,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Saint Petersburg (Petrograd)",
+        "name": "圣彼得堡",
         "longitude": 30.316,
         "latitude": 59.939,
         "basis": "capital_district_anchor"
@@ -5545,7 +5545,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Oslo",
+        "name": "克里斯蒂安尼亚",
         "longitude": 10.75,
         "latitude": 59.91,
         "basis": "activity_city_anchor"
@@ -5578,7 +5578,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Oslo",
+        "name": "克里斯蒂安尼亚",
         "longitude": 10.75,
         "latitude": 59.91,
         "basis": "activity_city_anchor"
@@ -5611,7 +5611,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Oslo",
+        "name": "克里斯蒂安尼亚",
         "longitude": 10.75,
         "latitude": 59.91,
         "basis": "activity_city_anchor"
@@ -5644,7 +5644,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Stockholm",
+        "name": "斯德哥尔摩",
         "longitude": 18.0745,
         "latitude": 59.3399,
         "basis": "capital_district_anchor"
@@ -5677,7 +5677,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Stockholm",
+        "name": "斯德哥尔摩",
         "longitude": 18.0745,
         "latitude": 59.3399,
         "basis": "capital_district_anchor"
@@ -5710,7 +5710,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Oslo",
+        "name": "克里斯蒂安尼亚",
         "longitude": 10.75,
         "latitude": 59.91,
         "basis": "activity_city_anchor"
@@ -5743,7 +5743,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "San Salvador",
+        "name": "圣萨尔瓦多",
         "longitude": -89.2031,
         "latitude": 13.7086,
         "basis": "capital_district_anchor"
@@ -5776,7 +5776,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bangkok",
+        "name": "曼谷",
         "longitude": 100.517,
         "latitude": 13.75,
         "basis": "capital_district_anchor"
@@ -5809,7 +5809,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Bangkok",
+        "name": "曼谷",
         "longitude": 100.517,
         "latitude": 13.75,
         "basis": "capital_district_anchor"
@@ -5842,7 +5842,7 @@
       "leader_person_id": "person:historical_chulalongkorn",
       "leader_binding": "existing_historical_person",
       "location": {
-        "name": "Bangkok",
+        "name": "曼谷",
         "longitude": 100.517,
         "latitude": 13.75,
         "basis": "capital_district_anchor"
@@ -5875,7 +5875,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -5908,7 +5908,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -5941,7 +5941,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -5974,7 +5974,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -6007,7 +6007,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -6040,7 +6040,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Dublin",
+        "name": "都柏林",
         "longitude": -6.26,
         "latitude": 53.35,
         "basis": "activity_city_anchor"
@@ -6073,7 +6073,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -6106,7 +6106,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -6139,7 +6139,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -6172,7 +6172,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -6205,7 +6205,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -6238,7 +6238,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -6271,7 +6271,7 @@
       "leader_person_id": "person:historical_arthur_balfour",
       "leader_binding": "existing_historical_person",
       "location": {
-        "name": "London",
+        "name": "伦敦",
         "longitude": -0.11667,
         "latitude": 51.5,
         "basis": "capital_district_anchor"
@@ -6304,7 +6304,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Washington",
+        "name": "华盛顿",
         "longitude": -77.0367,
         "latitude": 38.895,
         "basis": "capital_district_anchor"
@@ -6337,7 +6337,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "New York",
+        "name": "纽约",
         "longitude": -74.01,
         "latitude": 40.71,
         "basis": "activity_city_anchor"
@@ -6370,7 +6370,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Washington",
+        "name": "华盛顿",
         "longitude": -77.0367,
         "latitude": 38.895,
         "basis": "capital_district_anchor"
@@ -6403,7 +6403,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "New York",
+        "name": "纽约",
         "longitude": -74.01,
         "latitude": 40.71,
         "basis": "activity_city_anchor"
@@ -6436,7 +6436,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Cincinnati",
+        "name": "辛辛那提",
         "longitude": -84.51,
         "latitude": 39.1,
         "basis": "activity_city_anchor"
@@ -6469,7 +6469,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Washington",
+        "name": "华盛顿",
         "longitude": -77.0367,
         "latitude": 38.895,
         "basis": "capital_district_anchor"
@@ -6502,7 +6502,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Washington",
+        "name": "华盛顿",
         "longitude": -77.0367,
         "latitude": 38.895,
         "basis": "capital_district_anchor"
@@ -6535,7 +6535,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "New York",
+        "name": "纽约",
         "longitude": -74.01,
         "latitude": 40.71,
         "basis": "activity_city_anchor"
@@ -6568,7 +6568,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "New York",
+        "name": "纽约",
         "longitude": -74.01,
         "latitude": 40.71,
         "basis": "activity_city_anchor"
@@ -6601,7 +6601,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "New York",
+        "name": "纽约",
         "longitude": -74.01,
         "latitude": 40.71,
         "basis": "activity_city_anchor"
@@ -6634,7 +6634,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Indianapolis",
+        "name": "印第安纳波利斯",
         "longitude": -86.16,
         "latitude": 39.77,
         "basis": "activity_city_anchor"
@@ -6667,7 +6667,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Denver",
+        "name": "丹佛",
         "longitude": -104.99,
         "latitude": 39.74,
         "basis": "activity_city_anchor"
@@ -6700,7 +6700,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Montevideo",
+        "name": "蒙得维的亚",
         "longitude": -56.1708,
         "latitude": -34.8581,
         "basis": "capital_district_anchor"
@@ -6733,7 +6733,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Montevideo",
+        "name": "蒙得维的亚",
         "longitude": -56.1708,
         "latitude": -34.8581,
         "basis": "capital_district_anchor"
@@ -6766,7 +6766,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Caracas",
+        "name": "加拉加斯",
         "longitude": -66.9167,
         "latitude": 10.5,
         "basis": "capital_district_anchor"
@@ -6799,7 +6799,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "Zanzibar City",
+        "name": "桑给巴尔市",
         "longitude": 39.1956,
         "latitude": -6.16698,
         "basis": "capital_district_anchor"

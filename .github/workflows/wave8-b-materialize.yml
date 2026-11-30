@@ -1,0 +1,70 @@
+name: Materialize requested Wave 8-B catalogues
+on:
+  push:
+    branches: [fix/wave8-b-zh-cleanliness]
+permissions:
+  contents: read
+jobs:
+  render:
+    if: github.event.head_commit.message == 'Materialize verified geographic translations and acceptance figures'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Apply attested names on this revision and render both figures
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y fonts-noto-cjk
+          python -m pip install opencc-python-reimplemented==0.1.7 matplotlib
+          inputs="$RUNNER_TEMP/names"
+          mkdir -p "$inputs"
+          curl -fsSL --retry 3 https://download.geonames.org/export/dump/alternateNamesV2.zip -o "$inputs/names.zip"
+          curl -fsSL --retry 3 https://download.geonames.org/export/dump/cities500.zip -o "$inputs/cities.zip"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson -o "$inputs/natural.json"
+          query='PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> SELECT ?geo ?label WHERE { ?city wdt:P1566 ?geo . ?city rdfs:label ?label . FILTER (LANG(?label)="zh") }'
+          options=()
+          if curl -fsSL --max-time 160 --retry 1 -G -H 'Accept: text/tab-separated-values' --data-urlencode "query=$query" https://qlever.dev/api/wikidata -o "$inputs/wikidata.tsv" && head -n1 "$inputs/wikidata.tsv" | grep -q '?geo'; then
+            options+=(--wikidata "$inputs/wikidata.tsv")
+          fi
+          query='PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> SELECT ?code ?fr ?label WHERE { ?city wdt:P374 ?code . ?city rdfs:label ?fr, ?label . FILTER (LANG(?fr)="fr") FILTER (LANG(?label)="zh") }'
+          curl -fsSL --max-time 160 --retry 2 -G -H 'Accept: text/tab-separated-values' --data-urlencode "query=$query" https://qlever.dev/api/wikidata -o "$inputs/insee.tsv"
+          options+=(--communes "$inputs/insee.tsv" --russian)
+          python tools/world_names/import_geographic_zh.py "$inputs/names.zip" "$inputs/cities.zip" "$inputs/natural.json" "${options[@]}"
+          baseline="$RUNNER_TEMP/baseline"
+          git worktree add --detach "$baseline" c2a1e92437105b085e78fa384854a329b5dca774
+          dir=local-artifacts/world-data-audit/wave8
+          python tools/audit_wave8_zh_cleanliness.py --root "$baseline" --json "$RUNNER_TEMP/before.json"
+          python tools/audit_wave8_zh_cleanliness.py --json "$RUNNER_TEMP/after.json"
+          python tools/world_data/plot_wave8_b_zh.py "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/after.json" --out "$dir"
+          git add -- data/world_map
+          git add -f "$dir/wave8_b_zh_coverage_before_after.png" "$dir/wave8_b_sample_entities_audit_card.png"
+          git diff --cached --binary > "$RUNNER_TEMP/approved-fields.patch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geographic-fields-patch
+          path: ${{ runner.temp }}/approved-fields.patch
+  save:
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: geographic-fields-patch
+          path: ${{ runner.temp }}/fields
+      - name: Save generated display fields to the task branch
+        run: |
+          git apply --index --whitespace=nowarn "$RUNNER_TEMP/fields/approved-fields.patch"
+          git diff --cached --name-only | python -c "import sys; from pathlib import PurePosixPath as P; assert all((p.parts[:2] == ('data','world_map') and p.suffix == '.json') or (p.parent == P('local-artifacts/world-data-audit/wave8') and p.name in {'wave8_b_zh_coverage_before_after.png','wave8_b_sample_entities_audit_card.png'}) for p in map(P, sys.stdin.read().splitlines()))"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Apply verified geographic name matches and render measured figures'
+          git push origin HEAD:refs/heads/fix/wave8-b-zh-cleanliness

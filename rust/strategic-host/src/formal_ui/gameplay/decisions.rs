@@ -14,12 +14,9 @@ fn effect_label(w: &InitialWorld, e: &Effect) -> String {
             quantity_milli,
         } => format!(
             "{}采购并使用 {:.3} 单位{}",
-            w.organization(organization)
-                .map_or(organization, |o| &o.name),
+            w.organization_name(organization),
             *quantity_milli as f64 / 1000.,
-            w.macro_economy()
-                .commodity_info(good)
-                .map_or(good.as_str(), |c| c.0)
+            w.macro_economy().commodity_name(good)
         ),
         Effect::MarketReserve {
             unit,
@@ -27,10 +24,7 @@ fn effect_label(w: &InitialWorld, e: &Effect) -> String {
             days,
         } => format!(
             "{}市场预留 {} 生丁，{} 天",
-            w.sources()
-                .polities()
-                .get(unit)
-                .map_or(unit, |p| &p.name_zh),
+            w.polity_name(unit),
             centimes,
             days
         ),
@@ -38,8 +32,7 @@ fn effect_label(w: &InitialWorld, e: &Effect) -> String {
             TerritorialChange::Transfer { regions, to, .. } => format!(
                 "将 {} 个政区移交{}",
                 regions.len(),
-                w.political_organization(to)
-                    .map_or(to.as_str(), |o| &o.identity.name)
+                w.organization_name(to)
             ),
             TerritorialChange::Initialize { regions, .. } => {
                 format!("登记 {} 个政区的实控政府", regions.len())
@@ -49,10 +42,8 @@ fn effect_label(w: &InitialWorld, e: &Effect) -> String {
             } => format!("{} 个政区独立，成立{}", regions.len(), founded.name),
             TerritorialChange::Merge { from, into } => format!(
                 "{}并入{}",
-                w.political_organization(from)
-                    .map_or(from.as_str(), |o| &o.identity.name),
-                w.political_organization(into)
-                    .map_or(into.as_str(), |o| &o.identity.name)
+                w.organization_name(from),
+                w.organization_name(into)
             ),
         },
     }

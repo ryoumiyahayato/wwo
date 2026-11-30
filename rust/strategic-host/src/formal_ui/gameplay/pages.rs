@@ -36,13 +36,7 @@ pub(super) fn instant(minute: i64) -> String {
 }
 
 pub(super) fn treaty_name(t: TreatyKind) -> &'static str {
-    match t {
-        TreatyKind::Alliance => "同盟",
-        TreatyKind::TradeAgreement => "贸易协定",
-        TreatyKind::NonAggression => "互不侵犯",
-        TreatyKind::Embargo => "禁运",
-        TreatyKind::Blockade => "封锁",
-    }
+    t.label()
 }
 
 impl Display<'_> {
@@ -99,7 +93,7 @@ impl Display<'_> {
         list.heading("中心市场与报价");
         if let Some(s) = &state.market_scope {
             list.text(s.center_place.as_deref().map_or_else(
-                || s.domestic_market_id.clone(),
+                || world.market_name(&s.domestic_market_id),
                 |p| world.place_name(p).into(),
             ));
         } else {
@@ -110,10 +104,7 @@ impl Display<'_> {
             "grain", "coal", "steel", "cotton", "bread", "iron_ore", "timber",
         ] {
             if let Some(q) = world.administrative_market_quote(id, good) {
-                let name = world
-                    .macro_economy()
-                    .commodity_info(good)
-                    .map_or(good, |v| v.0);
+                let name = world.macro_economy().commodity_name(good);
                 list.text(format!("{name}   {} 生丁/{}", q.unit_centimes, q.unit));
                 list.note(format!("有效至 {}", instant(q.valid_until_minute)));
                 count += 1;

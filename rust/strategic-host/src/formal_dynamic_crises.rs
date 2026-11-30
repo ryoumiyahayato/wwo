@@ -39,6 +39,16 @@ impl CrisisKind {
         Self::TechFirstBreakthrough,
         Self::RevolutionaryUpheaval,
     ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Famine => "饥荒",
+            Self::GeneralStrike => "总罢工",
+            Self::BankingPanic => "银行恐慌",
+            Self::IndustrialMonopoly => "产业垄断",
+            Self::TechFirstBreakthrough => "首次技术突破",
+            Self::RevolutionaryUpheaval => "革命动荡",
+        }
+    }
     /// Consecutive entry days, consecutive recovery days, cooldown after recovery.
     pub fn timing(self) -> (u16, u16, u16) {
         match self {

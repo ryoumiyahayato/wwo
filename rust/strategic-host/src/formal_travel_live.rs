@@ -209,8 +209,12 @@ impl InitialWorld {
     }
 
     pub fn place_name<'a>(&'a self, id: &'a str) -> &'a str {
-        self.sources.places().get(id).map(|place| place.name.as_str())
-            .or_else(|| self.transport.network().node_label(id)).or_else(||self.opening_capital(id).map(|c|c.name.as_str())).unwrap_or(id)
+        crate::display_names::place(id)
+            .or_else(|| self.sources.places().get(id).map(|place| place.name.as_str())
+                .filter(|name| crate::display_names::chinese_name(name)))
+            .or_else(|| self.opening_capital(id).map(|c| c.name_zh.as_str()).filter(|s| !s.is_empty()))
+            .or_else(|| self.transport.network().node_label(id).filter(|s| crate::display_names::chinese_name(s)))
+            .unwrap_or("未登记地点")
     }
 
     pub fn place_coordinates(&self, id: &str) -> Option<[f64; 2]> {

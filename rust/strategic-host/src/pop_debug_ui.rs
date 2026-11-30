@@ -257,7 +257,7 @@ impl Needs {
     fn from_report(needs: &HouseholdNeeds, social: Option<&SocialDistribution<'_>>, market: &MacroEconomy) -> Self {
         let build = |rows: &[HouseholdNeed]| rows.iter().map(|row| Need {
             label: row.commodity_id.and_then(|id| market.commodity_info(id))
-                .map_or(row.id, |(name, _, _)| name).into(),
+                .map_or("生活服务", |(name, _, _)| name).into(),
             service: match row.id {
                 "domestic_water" => Some(("生活用水", "Domestic water")),
                 "occupied_housing_space" => Some(("居住面积", "Housing area")),
@@ -320,12 +320,12 @@ impl Panel {
         needs: Option<&HouseholdNeeds>, labour: Option<&LaborSupply>, market: &MacroEconomy, days: Vec<RecordedPopulationDay>,
     ) {
         let city_without_account = report.population_total.is_none() && report.query_id.starts_with("place:");
-        let account = report.account_name.or(report.account_id).map(str::to_owned);
+        let account = report.account_name.map(str::to_owned);
         let dated = report.city_reference.as_ref().or_else(|| report.archive.as_ref()?.dated_population.first());
         self.overview = Overview {
             name: self.place_name.clone().or_else(|| {
                 (!city_without_account).then(|| report.account_name.map(str::to_owned)).flatten()
-            }).unwrap_or_else(|| report.query_id.to_owned()),
+            }).unwrap_or_else(|| "未登记地区".to_owned()),
             current: report.population_total,
             named: report.structure.as_ref().map(|structure| structure.named_residents),
             direct: report.direct_residents,

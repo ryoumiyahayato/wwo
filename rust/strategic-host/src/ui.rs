@@ -443,22 +443,22 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                                 let legal = state.legal_polity_id.as_deref().map(|id| {
                                     world.polities.iter()
                                         .find(|p| p.id == id.strip_prefix("state:").unwrap_or(id))
-                                        .map_or(id, |p| skin.country_name(p))
+                                        .map_or(unknown, |p| skin.country_name(p))
                                 });
                                 details.push(format!("{}  {}", skin.choose("法理归属", "Legal polity"), legal.unwrap_or(unknown)));
                                 details.push(format!("{}  {}", skin.choose("实控政府", "Controlling government"),
-                                    state.controlling_government_org_id.as_deref().unwrap_or(unknown)));
+                                    state.controlling_government_org_id.as_deref().and_then(|id| ui.formal.written_world.map(|w| w.organization_name(id))).unwrap_or(unknown)));
                             } else if ui.mode == Mode::Economic {
                                 use crate::administrative::CommodityState;
-                                details.push(format!("{}  {}", skin.choose("市场", "Market"), state.market_id.as_deref().unwrap_or(unknown)));
+                                details.push(format!("{}  {}", skin.choose("市场", "Market"), state.market_id.as_deref().and_then(|id| ui.formal.written_world.map(|w| w.market_name(id))).as_deref().unwrap_or(unknown)));
                                 match &state.commodity {
                                     CommodityState::Unselected => {}
                                     CommodityState::NoCoverage { commodity_id } | CommodityState::NoQuote { commodity_id } =>
-                                        details.push(format!("{}  {commodity_id}", skin.choose("商品", "Commodity"))),
-                                    CommodityState::Quoted { commodity_id, quote_ref } => {
-                                        details.push(format!("{}  {commodity_id}", skin.choose("商品", "Commodity")));
+                                        details.push(format!("{}  {}", skin.choose("商品", "Commodity"), ui.formal.written_world.map_or(unknown, |w| w.macro_economy().commodity_name(commodity_id)))),
+                                    CommodityState::Quoted { commodity_id, .. } => {
+                                        details.push(format!("{}  {}", skin.choose("商品", "Commodity"), ui.formal.written_world.map_or(unknown, |w| w.macro_economy().commodity_name(commodity_id))));
                                         if state.market_observation.is_none() {
-                                            details.push(format!("{}  {quote_ref}", skin.choose("报价记录", "Quote record")));
+                                            details.push(skin.choose("已有报价记录", "Quote on record").into());
                                         }
                                     }
                                 }

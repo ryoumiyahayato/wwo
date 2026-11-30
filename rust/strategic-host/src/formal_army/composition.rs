@@ -12,6 +12,11 @@ pub struct ArmyComposition {
     pub armor: u64,
 }
 impl ArmyComposition {
+    pub fn labeled_strengths(self) -> [(&'static str, u64); 4] {
+        let Self { infantry, cavalry, artillery, armor } = self;
+        [("步兵", infantry), ("骑兵", cavalry), ("炮兵", artillery), ("装甲兵", armor)]
+    }
+
     pub fn total(self) -> Option<u64> {
         self.infantry.checked_add(self.cavalry)?.checked_add(self.artillery)?.checked_add(self.armor)
     }

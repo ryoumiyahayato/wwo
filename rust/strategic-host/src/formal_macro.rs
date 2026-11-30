@@ -427,6 +427,13 @@ impl MacroEconomy {
         self.freight_mass(good).ok().filter(|_| units >= 0.0 && units.is_finite()).map(|mass| mass.tonnes(units))
     }
 
+    pub fn commodity_name(&self, good: &str) -> &str {
+        self.commodity_info(good).map_or_else(|| match good {
+            "grain" => "谷物",
+            _ => "未登记商品",
+        }, |(name, _, _)| name)
+    }
+
     pub fn commodity_info(&self, good: &str) -> Option<(&str, &str, &str)> {
         let info = self.inputs.commodities.iter().find(|item| item.commodity_id == good)?;
         Some((&info.name_zh, &info.category, &info.unit_name_zh))

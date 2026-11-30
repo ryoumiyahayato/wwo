@@ -703,7 +703,7 @@ impl Builder {
             for id in [&route.from_port_id, &route.to_port_id] {
                 let port = &catalogue.ports[id];
                 let pier = if self.kinds.contains_key(&port.transport_node_id) {port.transport_node_id.clone()} else {
-                    let city = self.city(&port.market_unit, Some(&port.market_unit), &port.name, port.lon_lat);
+                    let city = self.city(&port.market_unit, Some(&port.market_unit), port.source_name.as_deref().unwrap_or(&port.name), port.lon_lat);
                     self.pier(&city, false, route.capacity_units, "world_map/shipping_routes.json: modeled naval connection", None)
                 };
                 if pier != port.transport_node_id { return Err(invalid(format!("naval port {} binds {pier}, expected {}",port.id,port.transport_node_id))); }
