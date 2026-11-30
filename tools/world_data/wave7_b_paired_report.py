@@ -1,0 +1,131 @@
+import csv
+import math
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+def read(path):
+    with path.open(encoding="utf-8", newline="") as src:
+        data = list(csv.DictReader(src))
+    assert len(data) == 121 and data[0]["date"] == "1900-01-01" and data[-1]["date"] == "1910-01-01"
+    assert all(int(z["day"]) == (date.fromisoformat(z["date"]) - date(1900,1,1)).days for z in data)
+    assert sum(int(z["interval_days"]) for z in data) == 3652
+    assert all(z["ledger_cash"] == z["ledger_budget"] and z["seed"] == "0" for z in data)
+    return data
+
+def value(r, k):
+    return float(r[k]) if r.get(k) else 0.
+
+def aggregate(rows, k):
+    return sum(value(r,k) for r in rows)
+
+def annual(rows, year):
+    return [r for p, r in zip(rows, rows[1:]) if p["date"][:4] == str(year)]
+
+def change(a,b):
+    return (b / a - 1) * 100 if a else float("nan")
+
+def growth(rows,k):
+    return change(value(rows[0],k),value(rows[-1],k))
+
+def summary(rows):
+    for year in range(1900, 1910):
+        yr = annual(rows,year)
+        start = rows[(year-1900)*12]
+        end = yr[-1]
+        days = aggregate(yr, "interval_days")
+        print("YEAR", year, "annual_pop%", round(change(value(start,"population_world"),value(end,"population_world")),3),
+              "freight/day", round(aggregate(yr,"intercontinental_dispatches")/days,2),
+              "productive_plants/day", round(aggregate(yr,"interval_plant_days")/days,2),
+              "industrial_batches",int(value(end,"industry_batches")-value(start,"industry_batches")),
+              "new_credit",int(value(end,"loans_disbursed")-value(start,"loans_disbursed")),
+              "repaid",int(value(end,"loans_repaid")-value(start,"loans_repaid")),
+              "months_with_outstanding",sum(value(r,"loan_principal")>0 for r in yr),
+              "ms/day",round(aggregate(yr,"step_ms")/days,2),"entities",end["entities"],"rss_KiB",end.get("rss_kib",""))
+    for k in ["world","asia","europe","africa","north_america","south_america","oceania"]:
+        col="population_"+k
+        print("POP",k,rows[0][col],rows[-1][col],round(growth(rows,col),3))
+    for k in ["banks","bank_reserves","bank_required_reserve","bank_deposits","loan_contracts","loans_disbursed","loans_repaid","loan_principal",
+              "overdue_principal","bankruptcies","famine_deaths","in_transit","max_delivery_days","ledger_cash","ledger_budget","funded_governments",
+              "defaulted_governments","unrest_bp","war_exhaustion_bp","construction_parcels","construction_projects","plants_operating","firms_live","interval_operating_sites","population_journal_events"]:
+        print("END",k,rows[-1].get(k,"unavailable"))
+
+if len(sys.argv) == 2:
+    summary(read(Path(sys.argv[1])))
+    sys.exit()
+
+out, before_log_id, rich_id, after_id = Path(sys.argv[1]), *sys.argv[2:5]
+b=read(out/"wave7_b_before.csv")
+extra=read(out/"wave7_b_before_observations.csv")
+a=read(out/"wave7_b_after.csv")
+for i,(initial,expanded) in enumerate(zip(b,extra)):
+    changed=[k for k in initial if k not in {"rss_kib","step_ms"} and initial[k]!=expanded.get(k)]
+    if changed: raise ValueError(f"Raw observer changed original economic history at row {i}, {changed}")
+assert all(int(r["districts"])==8713 for r in a+b)
+daily=[int(v) for r in a[1:] for v in r["daily_intercontinental_dispatches"].split("|")]
+assert len(daily)==3652 and sum(daily)==aggregate(a,"intercontinental_dispatches")
+summary(extra);summary(a)
+def count(v):return f"{int(v):,}"
+def dec(v):return f"{v:,.2f}"
+def percent(v):return f"{v:+.2f}%"
+def end(rows,k):return value(rows[-1],k)
+def duration(k):
+    s=(out/f"wave7_b_{k}.log").read_text()
+    return (float(re.search(r"completed 3652 days, seed 0, wall ([\d.]+)s",s)[1]),
+            int(re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)",s)[1])/1024,
+            re.search(r"Elapsed \(wall clock\) time \(h:mm:ss or m:ss\):\s*(\S+)",s)[1])
+lines=[]
+def title(t):lines.extend(["","## "+t,""])
+def table(cols):lines.extend(["| "+" | ".join(cols)+" |","|"+"|".join("---" for _ in cols)+"|"])
+def row(*vals):lines.append("| "+" | ".join(map(str,vals))+" |")
+def rates(rows,k):
+    v=[100*value(r,"price_"+k)/value(rows[0],"price_"+k) for r in rows];return f"{min(v):.1f}–{max(v):.1f}",f"{v[-1]:.1f}"
+baseurl="https://github.com/ryoumiyahayato/wwo/actions/runs/"
+lines+=["# WWO 第 7 波 7-B · 1900—1910 十年后端推演",
+"","从 1900-01-01 出发，逐日推进正式游戏时钟到 1910-01-01。两组均为种子 0、3,652 天、121 个自然月边界快照，使用相同的正式 1900 年行政区和 R14 城市建设数据。开局有 53 个主权国家、8,713 个二级政区，建设包含 300 座城市的 600 块工业和军事预留地。AI 可用的候选地块另计。",
+"",f"[首次未调平实跑]({baseurl}{before_log_id}) · [原始经济逐日观测复跑]({baseurl}{rich_id}) · [调平后实跑]({baseurl}{after_id})",
+"","首次 CSV 和计时保持原样。另一次相同原始经济的推演补录饥荒死亡、实际开工厂日、贷款流水等指标。两份基线 CSV 中 121 个时点的原有经济字段逐项一致。人口按不重叠的居住根账户汇总，英国为不列颠群岛，俄国归欧洲，奥斯曼归亚洲。"]
+title("病灶与改动")
+table(["首次及中间推演暴露的病灶","实际结算改动"])
+row("农村劳力、资源区和城市市场错位，粮仓与居民断开","把有普查定位的劳力与其实际地块归入同一市场。未定位地块按本国人口、已有腹地和空间归属分配。自用收成消耗剩余耕地和工时，按热量替代缺口。")
+row("粮食与其他生活资料共同压低生育时重复计入食物不足","生产年龄妇女人均年生育基准由 0.14 调为 0.16。保留营养对生育的直接作用，其他生活条件的权重为 15%。饥荒死亡对缺口呈立方响应，完全断粮时的最高额外死亡强度保持原值。")
+row("大宗货物第一程能出发，后续换乘可以排到数年以后","真实运力、运费、实物库存照常约束订单。按正常路线时长和 14 日等候窗口拒绝无法合理衔接的新增货单。")
+row("有跨洲实货运到，承运服务却没有已付费的最终买家","按已完成货单实际运费的 65% 作为承运经营费预算，在始发市场购买现有运力服务。未成交余额留在运输账户。")
+row("棉纺、冶炼企业耗尽开局原料；背景加工厂先吃掉次日已排单的投入","区域大宗物料可以通过国内有偿线路流动。给已获资金但未交齐的原料单预留库存；企业、银行和实际生产采用同一市场。")
+row("机器无人购买时上游生铁接近价格底部；首次维修校准反过来迅速买空机器","企业维护预算来自上期销售额的 2%。实际购买另外受当日机器供给和仓库周转期约束，保留资金、实货和扩产竞争。")
+row("有准备金却没有真实放款；整月投入订单超过单笔贷款上限","按 28 日采购周期保留工资和其他物料资金，以市价核算可交割批量，在准备金、单户集中度和抵押上限内申请贷款。用现存材料交割，计息、还款和破产沿用正式命令。")
+row("早年在途订单堆积；支付和人口账簿重复保存相同字符串","缩短不可执行的预约队列，支付采用紧凑回执表示。人口账簿共享重复居住区与队列标识，同时保留每笔日期、数量、回放顺序和旧存档格式。")
+title("终点宏观快照")
+table(["指标","未调平","调平后"])
+for k,name in [("population_world","全球人口"),("famine_deaths","累计饥荒死亡"),("funded_governments","现金为正的主权国"),("defaulted_governments","违约主权国"),("firms_live","存活工业企业"),("plants_operating","终点当天实际开工厂数"),("interval_operating_sites","最后一个月实际开工的不同厂数"),("industry_batches","十年工业批次"),("banks","商业银行"),("bank_reserves","银行现金准备金"),("bank_deposits","银行存款负债"),("loan_contracts","累计贷款合同"),("loans_disbursed","累计放款本金"),("loans_repaid","累计偿还本金"),("loans_written_off","累计核销本金"),("loan_principal","未偿贷款本金"),("bankruptcies","累计企业破产案件"),("in_transit","在途货批"),("max_delivery_days","在途货批最长计划运输日数"),("ledger_cash","正式账本余额合计"),("ledger_budget","对应账本预算")]:
+    row(name,count(end(extra,k)),count(end(a,k)))
+for k, label in [("unrest_bp","二级政区平均动荡"),("war_exhaustion_bp","主权国平均战争疲惫")]:
+    row(label,*[dec(end(s,k)/100)+"%" for s in [extra,a]])
+row("终点不良率",*[(dec(100*end(s,"overdue_principal")/end(s,"loan_principal"))+"%" if end(s,"loan_principal") else "无未偿贷款，未定义") for s in [extra,a]])
+row("十年日均跨洲发运批数",*[dec(aggregate(s,"intercontinental_dispatches")/3652) for s in [b,a]])
+for title_,ix,fmt in [("循环墙钟（秒）",0,dec),("进程峰值 RSS（MiB）",1,dec),("进程总墙钟",2,str)]:
+    row(title_,*[fmt(duration(k)[ix]) for k in ["before","after"]])
+row("平均每日结算与校验（毫秒）",*[dec(aggregate(s,"step_ms")/3652) for s in [b,a]])
+title("世界与六洲人口")
+table(["居住根账户","1900 开局","1910 未调平","十年变化","1910 调平后","十年变化"])
+for key,label in [("world","全球"),("asia","亚洲"),("europe","欧洲"),("africa","非洲"),("north_america","北美洲"),("south_america","南美洲"),("oceania","大洋洲")]:
+    k="population_"+key;row(label,count(value(a[0],k)),count(end(b,k)),percent(growth(b,k)),count(end(a,k)),percent(growth(a,k)))
+title("七国人口及财政")
+table(["主权国","1910 人口","人口十年变化","国库现金","未偿债券本金","债务 / 现金"])
+for k,label in [("british_isles_1900","英国"),("country_fra","法国"),("german_empire","德国"),("russian_empire","俄国"),("qing_empire","清朝"),("empire_of_japan","日本"),("united_states_1900","美国")]:
+    c=end(a,"cash_"+k);d=end(a,"bond_debt_"+k);row(label,count(end(a,"population_"+k)),percent(growth(a,"population_"+k)),count(c),count(d),dec(100*d/c)+"%" if c else "无分母")
+title("商品价格指数")
+table(["商品","未调平月度范围","未调平终点","调平后月度范围","调平后终点","调平终点各市场最低—最高价"])
+for k,label in [("wheat","小麦"),("coal","煤"),("pig_iron","生铁"),("cotton_cloth","棉布")]:
+    row(label,*rates(b,k),*rates(a,k),count(end(a,"price_min_"+k))+"—"+count(end(a,"price_max_"+k)))
+lines+=["","全国市场等权均价以开局为 100。模拟报价、指数和历史批发物价序列使用不同计量口径。货币金额均为游戏最小单位。"]
+title("逐年耗时、开工、贸易和信贷")
+table(["年","未调平 ms/日","调平后 ms/日","年末活动实体","年末 RSS（MiB）","跨洲货批/日","实际开工厂/日","年度新放款本金","有未偿贷款的月末数"])
+for y in range(1900,1910):
+    yr,old=annual(a,y),annual(b,y);days=aggregate(yr,"interval_days");last=yr[-1]
+    row(y,dec(aggregate(old,"step_ms")/days),dec(aggregate(yr,"step_ms")/days),count(value(last,"entities")),dec(value(last,"rss_kib")/1024),dec(aggregate(yr,"intercontinental_dispatches")/days),dec(aggregate(yr,"interval_plant_days")/days),count(value(last,"loans_disbursed")-value(a[(y-1900)*12],"loans_disbursed")),sum(value(r,"loan_principal")>0 for r in yr))
+lines+=["","单日计时覆盖正式日推进和守恒校验。活动实体计数包括人物、市场、工业站点、军队、银行、未结贷款及在途货批。累计历史另存，RSS 会包括这些已提交记录。没有未偿贷款时，NPL 无分母。",
+"","图中给出逐日跨洲实货发运，并叠加自然月日均值。企业开工以实际完成工业批次为准。存活与停工分别计数。可以在已装有正式地图和城市数据的仓库中复现。",
+"","~~~bash","CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true cargo run --locked --release --no-default-features --manifest-path rust/strategic-host/Cargo.toml --bin wwo-headless-sim -- --years 10 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/wave7_b_after.csv","python tools/world_data/plot_wave7_b.py --directory local-artifacts/world-data-audit/wave7","~~~"]
+(out/"wave7_b_decade_audit.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
