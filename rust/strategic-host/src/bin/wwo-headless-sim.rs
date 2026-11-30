@@ -32,6 +32,8 @@ fn main() -> io::Result<()> {
     let mut out = path.map(File::create).transpose()?.map(BufWriter::new);
     let mut last = 0;
     let mut calls = 0;
+    let mut productive_sites = std::collections::BTreeSet::new();
+    let mut plant_days = 0_u64;
     let mut elapsed = Duration::ZERO;
     let start = Instant::now();
     for day in 0..=days {
@@ -40,10 +42,27 @@ fn main() -> io::Result<()> {
             world.advance_headless_day().map_err(|e| io::Error::other(format!("settling day {day}: {e}")))?;
             elapsed += clock.elapsed();
             calls += world.intercontinental_dispatches()?;
+            for site in world.productive_sites() {
+                plant_days += 1;
+                productive_sites.insert(site.to_owned());
+            }
         }
         let d = world.clock().current_date();
         if d.day != 1 && day != days { continue; }
         let mut row = world.macro_snapshot()?;
+        if day == 0 && days >= 365 && row["districts"] == "0" {
+            return Err(bad("the annual run requires the official administrative catalogue in WWO_DATA_DIR/maps"));
+        }
+        if day == 0 && days >= 3652 && row["construction_parcels"] == "0" {
+            return Err(bad("the decade run requires the official city parcel inventory in WWO_DATA_DIR/city-models"));
+        }
+        row.insert("interval_operating_sites".into(), productive_sites.len().to_string());
+        row.insert("interval_plant_days".into(), plant_days.to_string());
+        let rss = std::fs::read_to_string("/proc/self/status").ok().and_then(|status| {
+            status.lines().find_map(|line| line.strip_prefix("VmRSS:"))?
+                .split_whitespace().next().map(str::to_owned)
+        });
+        row.insert("rss_kib".into(), rss.unwrap_or_default());
         row.insert("date".into(), format!("{:04}-{:02}-{:02}",d.year,d.month,d.day));
         row.insert("day".into(), day.to_string());
         row.insert("seed".into(), seed.to_string());
@@ -57,6 +76,8 @@ fn main() -> io::Result<()> {
         eprintln!("{} day={day}/{days} step_ms={:.1} world_population={} entities={}",row["date"],elapsed.as_secs_f64()*1000.,row["population_world"],row["entities"]);
         elapsed = Duration::ZERO;
         calls = 0;
+        productive_sites.clear();
+        plant_days = 0;
         last = day;
     }
     println!("completed {days} days, seed {seed}, wall {:.3}s",start.elapsed().as_secs_f64());

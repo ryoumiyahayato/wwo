@@ -169,6 +169,8 @@ impl Ledger {
     pub(crate) fn last_minute(&self) -> i64 { self.last_minute }
 
     /// Private finance never changes this budget or capitalizes statistical reserves.
+    pub(crate) fn transaction_count(&self) -> usize { self.transactions.len() }
+
     pub(crate) fn cash_conservation(&self) -> (i128, i128) {
         (self.accounts.values().filter(|a| a.denomination == CURRENCY)
             .map(|a| i128::from(a.balance)).sum(), i128::from(self.budget))
