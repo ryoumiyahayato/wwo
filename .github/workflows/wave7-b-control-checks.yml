@@ -1,0 +1,25 @@
+name: Diagnose existing annual and 180-day control scenarios
+on:
+  push:
+    branches: [audit/wave7-b-replay-and-sea-controls]
+permissions: {contents: read}
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {case: [three_continents_review_cash_flows_and_resume_from_a_midcycle_slot, wave5_b_120_day_blockade_and_amphibious_campaign, a85d2404_native_markets_preserve_history_and_resume]}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - run: python tools/restore_map_test_resources.py --data rust/data
+      - name: Settle the original controlled scenarios
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          cargo test --locked --no-default-features --manifest-path rust/strategic-host/Cargo.toml --lib "$CASE" -- --nocapture
