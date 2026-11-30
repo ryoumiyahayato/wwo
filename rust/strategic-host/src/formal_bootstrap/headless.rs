@@ -108,6 +108,15 @@ impl InitialWorld {
                     desired+=multiplier*r.demanded;eaten+=multiplier*r.consumed;out+=multiplier*r.produced;stocked+=multiplier*r.inventory;
                 }
                 let residents=n.residents_served.max(1.);
+                let book=self.administrative_market_book().unwrap();
+                let center=&book.nodes[id];
+                let district_count=center.resources.districts.len();
+                let land:f64=center.resources.districts.iter().map(|s|s.land).sum();
+                let districts_with_hours=center.population.district_hours.len();
+                let classes=center.population.classes;
+                let hours=center.population.annual_civilian_labor_hours as f64/365./residents;
+                let places:Vec<_>=book.pool_markets.iter().filter(|(_,m)|*m==id).map(|(pool,_)|pool).take(4).collect();
+                eprintln!("GEO unit={unit} id={id} day={} people={residents:.0} land={land:.1} districts={district_count} located_work_districts={districts_with_hours} hours={hours:.2} classes={classes:?} pools={places:?}",self.clock.current_day());
                 eprintln!("RATION day={} unit={unit} id={id} residents={:.0} nutrition={:.3} satisfied={:.3} famine={} work_per_person={:.3} income_per_person={:.4} household_float={:.2} producer_float={:.2} actual_kcal={:.0} desired_kcal={:.0} today_output_kcal={:.0} inventory_days={:.1}",
                     self.clock.current_day(),residents,n.nutrition,n.satisfaction,n.famine_deaths,n.worked_hours/residents,n.income/residents,n.household_cash/residents,n.producer_cash/residents,eaten/residents,desired/residents,out/residents,stocked/desired.max(1.));
             }
