@@ -748,9 +748,11 @@ impl LocalMarket {
         let missing: f64 = (0..rows.len()).map(|i| (demand[i] - consumed[i]).max(0.) * kcal(i)).sum();
         // Smallholders can work their own plots. For unclassified households the
         // opening gives no occupation, so only actual spare soil and labor count.
-        let grower_share = (pop.classes[1] + pop.classes[4]).clamp(0., 1.);
-        // The five purses buy different amounts. Only uncovered meals of actual
-        // cultivating and unclassified households can be met by home harvest.
+        // Casual workers can take an unused shift for food on nearby cultivated
+        // plots. Exposure is proportional to actual smallholder presence; in an
+        // entirely urban workforce this adds no land or fallback production.
+        let casual_share = pop.classes[0] * pop.classes[1];
+        let grower_share = (pop.classes[1] + pop.classes[4] + casual_share).clamp(0., 1.);
         let initial_gap = missing.min(farm_calorie_gap);
         let mut remaining = initial_gap;
         let mut hours = (pop.hours - self.worked_hours).max(0.) * grower_share;
@@ -1002,7 +1004,10 @@ impl LocalMarket {
         }
         let farm_calorie_gap = goods.iter().enumerate().filter(|(i,g)| fixed_goods[*i].tier == Tier::Survival && staple(&g.commodity_id))
             .map(|(i,g)| {
-                let unfilled = [1usize,4].iter().map(|&c| baskets[c][i].saturating_sub(purchases.by_class[i][c]) as f64).sum::<f64>();
+                let deficit = |c: usize| baskets[c][i].saturating_sub(purchases.by_class[i][c]) as f64;
+                // Only the worker share with access to a cultivating household
+                // can earn food in kind. Cash purchases have already cleared.
+                let unfilled = deficit(1) + deficit(4) + shares[1] * deficit(0);
                 unfilled / 1000. * energy(&g.commodity_id) * f64::from(g.unit_mass_kg)
             }).sum();
         // Price discovery visits each purse once. Remaining cash may bid for

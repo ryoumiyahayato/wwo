@@ -61,6 +61,16 @@ impl InitialWorld {
         self.administrative_market_book.as_ref()
     }
 
+    // Resource concessions are assigned from the opening census. Market
+    // observations use current residents, prices and control after a reload.
+    pub(super) fn reopen_administrative_markets(&mut self) {
+        let opening = self.administrative_market_book.take();
+        self.administrative_market_book = Some(MarketBook::open_with_allocation(
+            self, opening.as_ref().map(|book| &book.resource_centers),
+        ));
+        self.refresh_administrative_markets();
+    }
+
     fn publish_market_status(&mut self, selected: Option<&str>) {
         let mut book = self
             .administrative_market_book

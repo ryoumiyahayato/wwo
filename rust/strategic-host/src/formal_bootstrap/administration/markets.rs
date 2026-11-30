@@ -79,6 +79,10 @@ impl MarketBook {
     }
 
     pub(super) fn open(world: &InitialWorld) -> Self {
+        Self::open_with_allocation(world, None)
+    }
+
+    pub(super) fn open_with_allocation(world: &InitialWorld, opening_centers: Option<&BTreeMap<AdminId, String>>) -> Self {
         let opening = &world.administrative_opening;
         let economy = world.macro_economy.markets();
         let network = world.transport.network();
@@ -255,7 +259,9 @@ impl MarketBook {
         let mut unbound = Vec::new();
         for (&id, slot) in &world.district_resources.districts {
             let Some(unit) = world.sources.polity_population_bindings().get(&slot.polity) else { continue; };
-            let center = census_centers.get(&id).copied()
+            let center = opening_centers.and_then(|centers| centers.get(&id))
+                .filter(|center| nodes.get(*center).is_some_and(|n| n.unit == *unit))
+                .or_else(|| census_centers.get(&id).copied())
                 .or_else(|| opening.region_id(id).and_then(|r| pool_markets.get(r)))
                 .or_else(|| slot.parent.as_deref().and_then(|r| pool_markets.get(r)))
                 .filter(|c| nodes[*c].unit == *unit);
