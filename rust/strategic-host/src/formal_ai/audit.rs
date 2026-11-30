@@ -235,6 +235,18 @@ fn wave7_native_year() {
                 events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"equity_subscription","paid":subscribed,"machinery_quote":quote,"cash_reserve":reserve}));
             }
         }
+        if (79..=84).contains(&day) {
+            for key in ["firm:finch_pruyn_forest", "firm:zollverein_colliery"] {
+                let p = &w.enterprise_opening.industry[key];
+                let Some(m) = w.industrial_opportunity(p) else { continue; };
+                let row = &w.macro_economy.local[&m.center].goods["machinery"];
+                let cash = w.ledger.default_account(key).unwrap().available;
+                let result = w.ledger.operating_result(&p.account(), day - REVIEW_DAYS + 1);
+                let bank = w.private_credit().banks.get("organization:civic_us_morgan").map(|b| b.capital());
+                let busy = w.private_credit().loans().any(|l| !l.closed && l.order.borrower == p.organization());
+                eprintln!("CAPITAL day={day} firm={key} center={} stock={} price={} cash={cash} bank={bank:?} result={result} gap={} margin={} feasible={} glut={} reserve={} stopped={} busy={busy}",m.center,row.inventory,row.price_centimes,m.gap,m.margin,m.feasible,m.glut,m.working_reserve,w.enterprises.stopped.contains(key));
+            }
+        }
         let before = w.diplomatic_events().len();
         let fiscals: Vec<_> = cases.iter().map(|(_, g, _, _)| w.tax_rates(g).unwrap()).collect();
         let motions: Vec<_> = cases
