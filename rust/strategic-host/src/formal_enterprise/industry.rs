@@ -61,6 +61,9 @@ impl IndustrialPlant {
     pub fn account(&self) -> String {
         self.settlement_account.clone().unwrap_or_else(|| format!("account:{}", self.key))
     }
+    pub(crate) fn set_settlement_account(&mut self, account: String) {
+        self.settlement_account = Some(account);
+    }
     pub(crate) fn production_payment_reference(&self, minute: i64) -> String {
         if self.settlement_account.is_some() {
             format!("plant:{}:{}:{minute}", self.site(), self.account())

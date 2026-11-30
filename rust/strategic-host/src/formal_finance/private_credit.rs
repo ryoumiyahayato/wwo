@@ -121,6 +121,16 @@ impl EnterpriseLoan {
 pub enum EnterpriseStatus { Operating, Administration, Acquired, Liquidating, Closed }
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
+pub struct EquipmentDisposal {
+    pub estate: String,
+    pub quantity_milli: i64,
+    pub unit_price: i64,
+    pub book_value: i64,
+    pub proceeds: i64,
+    pub minute: i64,
+}
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct FinancedSite {
     pub organization: String,
     pub firm: String,
@@ -130,6 +140,9 @@ pub struct FinancedSite {
     pub daily_capacity: i64,
     pub peak_capacity: i64,
     pub equipment_value: i64,
+    /// Installed machinery is separate from consumable machinery in input stock.
+    #[serde(default)]
+    pub equipment_disposals: BTreeMap<i64, EquipmentDisposal>,
     pub purchased_materials_milli: BTreeMap<String, i64>,
     pub prepaid_materials_milli: BTreeMap<String, i64>,
     pub disposed_materials_milli: BTreeMap<String, i64>,
@@ -138,6 +151,9 @@ pub struct FinancedSite {
     /// Last staffed positions; daily production may be idle during a supply interruption.
     pub staffed_positions: i64,
     pub original_equity_extinguished: bool,
+    /// A previously acquired plant is liquidated for its failed operator's estate.
+    #[serde(default)]
+    pub liquidation_estate: Option<String>,
     pub status: EnterpriseStatus,
     pub illiquid_days: u32,
     pub enrolled_day: i64,
@@ -156,7 +172,7 @@ pub(crate) struct Production {
     pub day: i64, pub organization: String, pub batches: i64,
     pub prepaid_used: BTreeMap<String, i64>, pub workers: i64,
 }
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BankruptcyCase {
     pub organization: String,
@@ -169,6 +185,20 @@ pub struct BankruptcyCase {
     pub workers_at_filing: i64,
     pub workers_retained: i64,
     pub workers_released: i64,
+    /// None is a legacy record awaiting reconstruction; an empty map means unnamed owners.
+    #[serde(default)]
+    pub equity_snapshot: Option<BTreeMap<String, u16>>,
+    #[serde(default)]
+    pub equity_returned: i64,
+    #[serde(default)]
+    pub unclaimed_equity: i64,
+    #[serde(default)]
+    pub controlled_sites: BTreeSet<String>,
+    #[serde(default)]
+    pub controlled_workers_released: i64,
+    /// Preserve the old closure date when an old slot still contains unsold equipment.
+    #[serde(default)]
+    pub legacy_resolved_day: Option<i64>,
 }
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -176,9 +206,14 @@ pub(crate) struct Cashflow {
     pub id: String, pub from: String, pub to: String, pub amount: i64,
     pub kind: String, pub reference: String, pub minute: i64,
 }
-#[derive(Clone, Default, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PrivateCredit {
+    #[serde(default)]
+    pub(crate) liquidation_revision: u8,
+    /// Derived ownership index; rebuilt from authoritative sites after restore.
+    #[serde(skip)]
+    pub(crate) operator_assets: BTreeMap<String, BTreeSet<String>>,
     // Drained at the enclosing world operation, including intraday reserve changes.
     #[serde(skip)]
     pub(crate) liquidity_notices: Vec<String>,
@@ -191,7 +226,32 @@ pub struct PrivateCredit {
     pub(crate) production: Vec<Production>,
     pub(crate) settled_day: i64,
 }
+impl Default for PrivateCredit {
+    fn default() -> Self {
+        Self { liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
+            banks: BTreeMap::new(), loans: BTreeMap::new(), sites: BTreeMap::new(), cases: BTreeMap::new(),
+            flows: BTreeMap::new(), investments: BTreeMap::new(), production: Vec::new(), settled_day: 0 }
+    }
+}
 impl PrivateCredit {
+    pub(crate) fn rebuild_operator_assets(&mut self) {
+        self.operator_assets.clear();
+        for (id, site) in &self.sites {
+            self.operator_assets.entry(site.operator.clone()).or_default().insert(id.clone());
+        }
+    }
+    pub(crate) fn active_operator<'a>(&'a self, mut operator: &'a str) -> Option<&'a str> {
+        let mut seen = BTreeSet::new();
+        while let Some(site) = self.sites.get(operator) {
+            if !seen.insert(operator) { return None; }
+            match site.status {
+                EnterpriseStatus::Operating if site.operator == operator => return Some(operator),
+                EnterpriseStatus::Acquired => operator = &site.operator,
+                _ => return None,
+            }
+        }
+        Some(operator)
+    }
     pub fn banks(&self) -> impl Iterator<Item = &CommercialBank> { self.banks.values() }
     pub fn loans(&self) -> impl Iterator<Item = &EnterpriseLoan> { self.loans.values() }
     pub fn sites(&self) -> impl Iterator<Item = &FinancedSite> { self.sites.values() }

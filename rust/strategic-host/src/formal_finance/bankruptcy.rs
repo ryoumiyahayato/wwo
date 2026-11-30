@@ -22,7 +22,8 @@ impl PrivateCredit {
                 opened.push(id.clone());
                 self.cases.insert(id.clone(), BankruptcyCase { organization: id.clone(), opened_day: day,
                     resolved_day: None, acquirer: None, proceeds: 0, principal_recovered: 0, principal_written_off: 0,
-                    workers_at_filing: site.staffed_positions, workers_retained: 0, workers_released: 0 });
+                    workers_at_filing: site.staffed_positions, workers_retained: 0, workers_released: 0,
+                    ..BankruptcyCase::default() });
             }
         }
         opened
@@ -114,6 +115,9 @@ impl PrivateCredit {
                 let (from, to, amount) = (balance.account_id.to_owned(), site.settlement_account.clone(), balance.available);
                 self.pay(ledger, &format!("acquired_cash:{borrower}:{day}"), &from, &to, amount,
                     day * MINUTES_PER_DAY, "asset_trade", &borrower)?;
+            }
+            if self.cases[&borrower].acquirer.is_none() {
+                self.return_estate_equity(ledger, &borrower, day)?;
             }
         }
         Ok(())
