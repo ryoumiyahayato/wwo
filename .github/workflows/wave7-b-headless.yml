@@ -55,6 +55,44 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python tools/world_data/restore_wave7_b_runtime.py --data data
+      - name: Record the measured execution environment
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, platform, subprocess
+          directory = pathlib.Path(os.environ["AUDIT_DIR"])
+          directory.mkdir(parents=True, exist_ok=True)
+          models = sorted({
+              line.split(":", 1)[1].strip()
+              for line in pathlib.Path("/proc/cpuinfo").read_text().splitlines()
+              if line.startswith("model name")
+          })
+          memory = next((line.split(":", 1)[1].strip()
+                         for line in pathlib.Path("/proc/meminfo").read_text().splitlines()
+                         if line.startswith("MemTotal:")), None)
+          quota = pathlib.Path("/sys/fs/cgroup/cpu.max")
+          metadata = {
+              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "platform": platform.platform(),
+              "architecture": platform.machine(),
+              "logical_cpus": os.cpu_count(),
+              "cpu_models": models,
+              "host_memory_total": memory,
+              "cgroup_cpu_quota": quota.read_text().strip() if quota.is_file() else None,
+              "rustc": subprocess.check_output(["rustc", "-vV"], text=True).strip(),
+              "cargo": subprocess.check_output(["cargo", "-vV"], text=True).strip(),
+              "profile": "release",
+              "default_features": False,
+              "overflow_checks": True,
+              "codegen_units": os.environ["CARGO_PROFILE_RELEASE_CODEGEN_UNITS"],
+              "days": int(os.environ["SIMULATION_DAYS"]),
+              "seed": 0,
+              "timing_scope": "Native daily advance including battles; excludes bootstrap, observation, CSV and terminal validation",
+              "comparison_limit": "Hosted runner instances are not identical hardware; before/current measured durations are not a controlled microbenchmark."
+          }
+          (directory / "current.environment.json").write_text(
+              json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          PY
       - name: Build the pure backend release binary
         run: cargo build --locked --release --no-default-features --manifest-path rust/strategic-host/Cargo.toml --bin wwo-headless-sim
       - name: Run the complete formal world

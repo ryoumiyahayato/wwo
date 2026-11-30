@@ -196,22 +196,22 @@
 2026-11-30T09:09:47.7541193Z Updating files: 100% (21408/21408)
 2026-11-30T09:09:47.7541668Z Updating files: 100% (21408/21408), done.
 2026-11-30T09:09:47.7864350Z Note: switching to 'refs/remotes/pull/388/merge'.
-2026-11-30T09:09:47.7864852Z 
+2026-11-30T09:09:47.7864852Z
 2026-11-30T09:09:47.7865253Z You are in 'detached HEAD' state. You can look around, make experimental
 2026-11-30T09:09:47.7865903Z changes and commit them, and you can discard any commits you make in this
 2026-11-30T09:09:47.7866518Z state without impacting any branches by switching back to a branch.
-2026-11-30T09:09:47.7866906Z 
+2026-11-30T09:09:47.7866906Z
 2026-11-30T09:09:47.7867139Z If you want to create a new branch to retain commits you create, you may
 2026-11-30T09:09:47.7868038Z do so (now or later) by using -c with the switch command. Example:
-2026-11-30T09:09:47.7868390Z 
+2026-11-30T09:09:47.7868390Z
 2026-11-30T09:09:47.7868538Z   git switch -c <new-branch-name>
-2026-11-30T09:09:47.7868753Z 
+2026-11-30T09:09:47.7868753Z
 2026-11-30T09:09:47.7868866Z Or undo this operation with:
-2026-11-30T09:09:47.7869064Z 
+2026-11-30T09:09:47.7869064Z
 2026-11-30T09:09:47.7869155Z   git switch -
-2026-11-30T09:09:47.7869299Z 
+2026-11-30T09:09:47.7869299Z
 2026-11-30T09:09:47.7869563Z Turn off this advice by setting config variable advice.detachedHead to false
-2026-11-30T09:09:47.7869976Z 
+2026-11-30T09:09:47.7869976Z
 2026-11-30T09:09:47.7870440Z HEAD is now at 45f203fb Merge 0aea4beb24413254235462a4b08c6aa91c851485 into 0634b4c8b8bbf605baad1ca300bd639273853aea
 2026-11-30T09:09:47.8393622Z ##[endgroup]
 2026-11-30T09:09:47.8805270Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
@@ -337,7 +337,7 @@
 2026-11-30T09:10:01.1565320Z Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
 2026-11-30T09:10:01.1798270Z Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
 2026-11-30T09:10:01.9171043Z Installing collected packages: zstandard, tzdata, pyshp, pyparsing, Pillow, numpy, kiwisolver, ispc_texcomp, fonttools, cycler, certifi, attrs, shapely, scipy, python-dateutil, pyproj, contourpy, affine, rasterio, matplotlib
-2026-11-30T09:10:24.1028109Z 
+2026-11-30T09:10:24.1028109Z
 2026-11-30T09:10:24.1061168Z Successfully installed Pillow-13.0.0 affine-3.0.1 attrs-26.1.0 certifi-2026.11.20 contourpy-1.4.0 cycler-0.12.1 fonttools-4.69.1 ispc_texcomp-1.0.1 kiwisolver-1.5.1 matplotlib-3.11.2 numpy-2.5.5 pyparsing-3.3.3 pyproj-3.8.0 pyshp-3.1.10 python-dateutil-4.0.0 rasterio-1.5.2 scipy-1.18.1 shapely-2.2.0 tzdata-2026.6 zstandard-0.25.0
 2026-11-30T09:11:21.3236208Z {
 2026-11-30T09:11:21.3236606Z   "resource_districts": 8722,
@@ -631,7 +631,7 @@
 2026-11-30T09:12:32.4085716Z    Compiling pollster v0.4.0
 2026-11-30T09:17:07.1180436Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 5m 44s
 2026-11-30T09:17:07.1974490Z      Running unittests src\lib.rs (rust\strategic-host\target\debug\build\wwo-map-lab/cbad6e1e7e0c7c1e\out\wwo_map_lab-cbad6e1e7e0c7c1e.exe)
-2026-11-30T09:17:07.2099493Z 
+2026-11-30T09:17:07.2099493Z
 2026-11-30T09:17:07.2099774Z running 1 test
 2026-11-30T09:17:44.4718527Z wave9 day 30/180: 280 active native crises
 2026-11-30T09:18:07.2133516Z test formal_bootstrap::thematic_overlays::preview_tests::wave9_b_native_180_day_preview has been running for over 60 seconds
@@ -642,9 +642,9 @@
 2026-11-30T09:19:58.2750259Z wave9 day 180/180: 996 active native crises
 2026-11-30T09:19:58.8552320Z wave9 exported 9058 districts; build 29805/48710 us; 600 cache hits 2 us; simulation 169375 ms
 2026-11-30T09:19:59.1672628Z test formal_bootstrap::thematic_overlays::preview_tests::wave9_b_native_180_day_preview ... ok
-2026-11-30T09:19:59.1673343Z 
+2026-11-30T09:19:59.1673343Z
 2026-11-30T09:19:59.1673679Z test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 388 filtered out; finished in 171.95s
-2026-11-30T09:19:59.1674115Z 
+2026-11-30T09:19:59.1674115Z
 2026-11-30T09:20:08.3778959Z findfont: Failed to find font weight bold for Source Han Serif CN, now using 400.
 2026-11-30T09:20:20.9337420Z findfont: Failed to find font weight bold for Source Han Serif CN, now using 400.
 2026-11-30T09:20:21.5339973Z D:\a\wwo\wwo\local-artifacts\world-data-audit\wave9\wave9_b_unrest_and_crisis_overlay_preview.png
@@ -689,7 +689,7 @@
 2026-11-30T09:20:26.7367189Z ##[endgroup]
 2026-11-30T09:20:27.5571812Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
 2026-11-30T09:20:27.5723028Z      Running unittests src\lib.rs (rust\strategic-host\target\debug\build\wwo-map-lab/cbad6e1e7e0c7c1e\out\wwo_map_lab-cbad6e1e7e0c7c1e.exe)
-2026-11-30T09:20:27.5797508Z 
+2026-11-30T09:20:27.5797508Z
 2026-11-30T09:20:27.5797999Z running 1 test
 2026-11-30T09:20:55.3571548Z wave7 native day 30
 2026-11-30T09:21:23.9854231Z wave7 native day 60
@@ -705,9 +705,9 @@
 2026-11-30T09:22:48.5014555Z wave7 native day 330
 2026-11-30T09:22:55.1009758Z wave7 native day 360
 2026-11-30T09:22:56.5854967Z test formal_bootstrap::ai::audit::wave7_native_year ... ok
-2026-11-30T09:22:56.5855722Z 
+2026-11-30T09:22:56.5855722Z
 2026-11-30T09:22:56.5856702Z test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 388 filtered out; finished in 149.00s
-2026-11-30T09:22:56.5857146Z 
+2026-11-30T09:22:56.5857146Z
 2026-11-30T09:22:56.7292757Z ##[group]Run python -m pip install matplotlib
 2026-11-30T09:22:56.7293331Z [36;1mpython -m pip install matplotlib[0m
 2026-11-30T09:22:56.7293794Z [36;1mif ($LASTEXITCODE) { throw 'Could not install matplotlib.' }[0m
@@ -784,15 +784,15 @@
 2026-11-30T09:23:01.0298523Z ##[endgroup]
 2026-11-30T09:23:01.5312405Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
 2026-11-30T09:23:01.5414431Z      Running unittests src\lib.rs (rust\strategic-host\target\debug\build\wwo-map-lab/cbad6e1e7e0c7c1e\out\wwo_map_lab-cbad6e1e7e0c7c1e.exe)
-2026-11-30T09:23:01.5478824Z 
+2026-11-30T09:23:01.5478824Z
 2026-11-30T09:23:01.5506019Z running 2 tests
 2026-11-30T09:23:03.4962881Z test formal_bootstrap::telegraph::tests::bounded_archive_filters_and_native_roundtrip ... ok
 2026-11-30T09:24:01.5497111Z test formal_bootstrap::telegraph::tests::world_telegraph_120_native_days has been running for over 60 seconds
 2026-11-30T09:24:50.3897888Z 120 native days: 28 dispatches, 3 insolvencies, 3 crises
 2026-11-30T09:24:50.5559564Z test formal_bootstrap::telegraph::tests::world_telegraph_120_native_days ... ok
-2026-11-30T09:24:50.5561442Z 
+2026-11-30T09:24:50.5561442Z
 2026-11-30T09:24:50.5565901Z test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 387 filtered out; finished in 109.01s
-2026-11-30T09:24:50.5566577Z 
+2026-11-30T09:24:50.5566577Z
 2026-11-30T09:24:50.7389628Z ##[group]Run cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
 2026-11-30T09:24:50.7390339Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml[0m
 2026-11-30T09:24:50.7390900Z [36;1mif ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }[0m
@@ -823,7 +823,7 @@
 2026-11-30T09:25:07.4939667Z      |                   ^^^^^^^^^^^^^^
 2026-11-30T09:25:07.4939955Z      |
 2026-11-30T09:25:07.4940605Z      = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
-2026-11-30T09:25:07.4940967Z 
+2026-11-30T09:25:07.4940967Z
 2026-11-30T09:25:07.4941086Z warning: method `settle` is never used
 2026-11-30T09:25:07.4941399Z    --> src\formal_macro.rs:647:19
 2026-11-30T09:25:07.4941668Z     |
@@ -832,7 +832,7 @@
 2026-11-30T09:25:07.4942472Z ...
 2026-11-30T09:25:07.4942676Z 647 |     pub(crate) fn settle(
 2026-11-30T09:25:07.4942928Z     |                   ^^^^^^
-2026-11-30T09:25:07.4943094Z 
+2026-11-30T09:25:07.4943094Z
 2026-11-30T09:25:07.4943272Z warning: method `process_industrial_materials` is never used
 2026-11-30T09:25:07.4943715Z   --> src\formal_enterprise\market_production.rs:50:19
 2026-11-30T09:25:07.4944056Z    |
@@ -841,7 +841,7 @@
 2026-11-30T09:25:07.4944843Z ...
 2026-11-30T09:25:07.4945081Z 50 |     pub(crate) fn process_industrial_materials(
 2026-11-30T09:25:07.4945419Z    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-11-30T09:25:07.4945642Z 
+2026-11-30T09:25:07.4945642Z
 2026-11-30T09:25:07.4945850Z warning: methods `alloc_cohort` and `arrive_person` are never used
 2026-11-30T09:25:07.4946287Z    --> src\formal_population\native.rs:285:19
 2026-11-30T09:25:07.4946590Z     |
@@ -853,7 +853,7 @@
 2026-11-30T09:25:07.4950757Z ...
 2026-11-30T09:25:07.4951288Z 327 |     pub(crate) fn arrive_person(&mut self, person: &str, unit: &str, minute: i64) -> io::Result<()> {
 2026-11-30T09:25:07.4951797Z     |                   ^^^^^^^^^^^^^
-2026-11-30T09:25:07.4951978Z 
+2026-11-30T09:25:07.4951978Z
 2026-11-30T09:25:07.4952092Z warning: method `enlist_named` is never used
 2026-11-30T09:25:07.4952379Z   --> src\formal_service.rs:93:19
 2026-11-30T09:25:07.4952615Z    |
@@ -862,7 +862,7 @@
 2026-11-30T09:25:07.4953398Z ...
 2026-11-30T09:25:07.4953812Z 93 |     pub(crate) fn enlist_named(&mut self, population: &Population, person: &str, target: ServiceTarget,
 2026-11-30T09:25:07.4954284Z    |                   ^^^^^^^^^^^^
-2026-11-30T09:25:07.4954450Z 
+2026-11-30T09:25:07.4954450Z
 2026-11-30T09:27:48.1401466Z warning: `wwo-map-lab` (lib) generated 5 warnings
 2026-11-30T09:27:50.6290099Z warning: a method with this name may be added to the standard library in the future
 2026-11-30T09:27:50.6291290Z    --> src\city_models.rs:500:25
@@ -874,7 +874,7 @@
 2026-11-30T09:27:50.6295224Z     = warning: once this associated item is added to the standard library, the ambiguity may cause an error or change in behavior!
 2026-11-30T09:27:50.6296520Z     = note: for more information, see issue #48919 <https://github.com/rust-lang/rust/issues/48919>
 2026-11-30T09:27:50.6297404Z     = note: `#[warn(unstable_name_collisions)]` (part of `#[warn(future_incompatible)]`) on by default
-2026-11-30T09:27:50.6297912Z 
+2026-11-30T09:27:50.6297912Z
 2026-11-30T09:27:56.4288454Z warning: function `draw` is never used
 2026-11-30T09:27:56.4289200Z   --> src\bargaining_balance_ui.rs:94:8
 2026-11-30T09:27:56.4289759Z    |
@@ -882,7 +882,7 @@
 2026-11-30T09:27:56.4291036Z    |        ^^^^
 2026-11-30T09:27:56.4291326Z    |
 2026-11-30T09:27:56.4291745Z    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
-2026-11-30T09:27:56.4292513Z 
+2026-11-30T09:27:56.4292513Z
 2026-11-30T09:27:56.4296538Z warning: field `0` is never read
 2026-11-30T09:27:56.4297897Z  --> src\overlay.rs:6:18
 2026-11-30T09:27:56.4298411Z   |
@@ -892,7 +892,7 @@
 2026-11-30T09:27:56.4301167Z   |            field in this struct
 2026-11-30T09:27:56.4301690Z   |
 2026-11-30T09:27:56.4301963Z   = help: consider removing this field
-2026-11-30T09:27:56.4302208Z 
+2026-11-30T09:27:56.4302208Z
 2026-11-30T09:27:56.4302355Z warning: method `glyph` is never used
 2026-11-30T09:27:56.4302706Z   --> src\overlay.rs:13:12
 2026-11-30T09:27:56.4303201Z    |
@@ -901,7 +901,7 @@
 2026-11-30T09:27:56.4304667Z ...
 2026-11-30T09:27:56.4305177Z 13 |     pub fn glyph(&self, variant: usize, ch: char) -> [f32; 3] {
 2026-11-30T09:27:56.4305590Z    |            ^^^^^
-2026-11-30T09:27:56.4305808Z 
+2026-11-30T09:27:56.4305808Z
 2026-11-30T09:27:56.4305951Z warning: method `text` is never used
 2026-11-30T09:27:56.4306429Z   --> src\overlay.rs:78:12
 2026-11-30T09:27:56.4306939Z    |
@@ -910,7 +910,7 @@
 2026-11-30T09:27:56.4309492Z ...
 2026-11-30T09:27:56.4310599Z 78 |     pub fn text(&mut self, atlas: &Atlas, variant: usize, text: &str, [mut x, y]: [f32; 2], color: [u8; 4]) {
 2026-11-30T09:27:56.4311596Z    |            ^^^^
-2026-11-30T09:27:56.4311870Z 
+2026-11-30T09:27:56.4311870Z
 2026-11-30T09:27:56.4314068Z warning: method `prepare_battle` is never used
 2026-11-30T09:27:56.4314865Z     --> src\render.rs:1818:12
 2026-11-30T09:27:56.4315750Z      |
@@ -919,13 +919,13 @@
 2026-11-30T09:27:56.4317855Z ...
 2026-11-30T09:27:56.4319132Z 1818 |     pub fn prepare_battle(&mut self, terrain: &wwo_map_lab::battlefield_terrain::BattlefieldTerrain, root: &Path) -> io::Result<()> {
 2026-11-30T09:27:56.4320723Z      |            ^^^^^^^^^^^^^^
-2026-11-30T09:27:56.4321530Z 
+2026-11-30T09:27:56.4321530Z
 2026-11-30T09:27:56.4321844Z warning: constant `GROUND_GRID` is never used
 2026-11-30T09:27:56.4322494Z   --> src\battle_render.rs:14:7
 2026-11-30T09:27:56.4324525Z    |
 2026-11-30T09:27:56.4324989Z 14 | const GROUND_GRID: usize = 20;
 2026-11-30T09:27:56.4325572Z    |       ^^^^^^^^^^^
-2026-11-30T09:27:56.4326079Z 
+2026-11-30T09:27:56.4326079Z
 2026-11-30T09:27:56.4326747Z warning: associated function `new` is never used
 2026-11-30T09:27:56.4327750Z   --> src\battle_render.rs:25:8
 2026-11-30T09:27:56.4328309Z    |
@@ -933,13 +933,13 @@
 2026-11-30T09:27:56.4330486Z    | ----------- associated function in this implementation
 2026-11-30T09:27:56.4331450Z 25 |     fn new(position: Vec3, normal: Vec3, color: [f32; 3]) -> Self {
 2026-11-30T09:27:56.4332031Z    |        ^^^
-2026-11-30T09:27:56.4332213Z 
+2026-11-30T09:27:56.4332213Z
 2026-11-30T09:27:56.4332489Z warning: function `upload` is never used
 2026-11-30T09:27:56.4333187Z   --> src\battle_render.rs:53:4
 2026-11-30T09:27:56.4334066Z    |
 2026-11-30T09:27:56.4336011Z 53 | fn upload<T: Pod>(device: &wgpu::Device, label: &str, data: &[T], usage: wgpu::BufferUsages) -> wgpu::Buffer {
 2026-11-30T09:27:56.4337634Z    |    ^^^^^^
-2026-11-30T09:27:56.4338147Z 
+2026-11-30T09:27:56.4338147Z
 2026-11-30T09:27:56.4338440Z warning: associated function `new` is never used
 2026-11-30T09:27:56.4339068Z   --> src\battle_render.rs:67:8
 2026-11-30T09:27:56.4339596Z    |
@@ -947,13 +947,13 @@
 2026-11-30T09:27:56.4340933Z    | ------------ associated function in this implementation
 2026-11-30T09:27:56.4341630Z 67 |     fn new(device: &wgpu::Device, indices: &[u32]) -> Self {
 2026-11-30T09:27:56.4342057Z    |        ^^^
-2026-11-30T09:27:56.4342192Z 
+2026-11-30T09:27:56.4342192Z
 2026-11-30T09:27:56.4342362Z warning: struct `Geometry` is never constructed
 2026-11-30T09:27:56.4342895Z   --> src\battle_render.rs:80:8
 2026-11-30T09:27:56.4344070Z    |
 2026-11-30T09:27:56.4344515Z 80 | struct Geometry {
 2026-11-30T09:27:56.4344949Z    |        ^^^^^^^^
-2026-11-30T09:27:56.4345220Z 
+2026-11-30T09:27:56.4345220Z
 2026-11-30T09:27:56.4345457Z warning: associated function `new` is never used
 2026-11-30T09:27:56.4346048Z   --> src\battle_render.rs:91:8
 2026-11-30T09:27:56.4346489Z    |
@@ -961,7 +961,7 @@
 2026-11-30T09:27:56.4347335Z    | --------- associated function in this implementation
 2026-11-30T09:27:56.4348491Z 91 |     fn new(device: &wgpu::Device, geometry: Geometry) -> Self {
 2026-11-30T09:27:56.4349198Z    |        ^^^
-2026-11-30T09:27:56.4349437Z 
+2026-11-30T09:27:56.4349437Z
 2026-11-30T09:27:56.4349599Z warning: method `vertices` is never used
 2026-11-30T09:27:56.4349960Z    --> src\battle_render.rs:123:8
 2026-11-30T09:27:56.4350287Z     |
@@ -970,19 +970,19 @@
 2026-11-30T09:27:56.4351175Z ...
 2026-11-30T09:27:56.4351664Z 123 |     fn vertices(self, device: &wgpu::Device, cells: usize, height: impl Fn(Vec2) -> f32) -> wgpu::Buffer {
 2026-11-30T09:27:56.4352201Z     |        ^^^^^^^^
-2026-11-30T09:27:56.4352380Z 
+2026-11-30T09:27:56.4352380Z
 2026-11-30T09:27:56.4352523Z warning: function `edge` is never used
 2026-11-30T09:27:56.4352862Z    --> src\battle_render.rs:158:4
 2026-11-30T09:27:56.4353181Z     |
 2026-11-30T09:27:56.4353483Z 158 | fn edge(cells: usize, side: usize, along: usize) -> usize {
 2026-11-30T09:27:56.4353891Z     |    ^^^^
-2026-11-30T09:27:56.4354043Z 
+2026-11-30T09:27:56.4354043Z
 2026-11-30T09:27:56.4354170Z warning: function `tile_indices` is never used
 2026-11-30T09:27:56.4354550Z    --> src\battle_render.rs:168:4
 2026-11-30T09:27:56.4355036Z     |
 2026-11-30T09:27:56.4355428Z 168 | fn tile_indices(device: &wgpu::Device, cells: usize) -> Indices {
 2026-11-30T09:27:56.4355863Z     |    ^^^^^^^^^^^^
-2026-11-30T09:27:56.4356005Z 
+2026-11-30T09:27:56.4356005Z
 2026-11-30T09:27:56.4356173Z warning: associated function `new` is never used
 2026-11-30T09:27:56.4356595Z    --> src\battle_render.rs:205:8
 2026-11-30T09:27:56.4356891Z     |
@@ -990,7 +990,7 @@
 2026-11-30T09:27:56.4357470Z     | ----------- associated function in this implementation
 2026-11-30T09:27:56.4357988Z 205 |     fn new(device: &wgpu::Device, terrain: &BattlefieldTerrain) -> Self {
 2026-11-30T09:27:56.4358409Z     |        ^^^
-2026-11-30T09:27:56.4358569Z 
+2026-11-30T09:27:56.4358569Z
 2026-11-30T09:27:56.4358727Z warning: associated function `new` is never used
 2026-11-30T09:27:56.4359111Z    --> src\battle_render.rs:243:12
 2026-11-30T09:27:56.4359416Z     |
@@ -998,55 +998,55 @@
 2026-11-30T09:27:56.4359995Z     | ---------- associated function in this implementation
 2026-11-30T09:27:56.4360394Z 243 |     pub fn new(
 2026-11-30T09:27:56.4360657Z     |            ^^^
-2026-11-30T09:27:56.4360824Z 
+2026-11-30T09:27:56.4360824Z
 2026-11-30T09:27:56.4360994Z warning: function `game_ground_color` is never used
 2026-11-30T09:27:56.4361368Z    --> src\battle_render.rs:411:4
 2026-11-30T09:27:56.4361691Z     |
 2026-11-30T09:27:56.4362112Z 411 | fn game_ground_color(parcel: wwo_map_lab::battlefield_terrain::GameParcel) -> [u8; 4] {
 2026-11-30T09:27:56.4362656Z     |    ^^^^^^^^^^^^^^^^^
-2026-11-30T09:27:56.4362949Z 
+2026-11-30T09:27:56.4362949Z
 2026-11-30T09:27:56.4363105Z warning: function `upload_ground_color` is never used
 2026-11-30T09:27:56.4363576Z    --> src\battle_render.rs:422:4
 2026-11-30T09:27:56.4363874Z     |
 2026-11-30T09:27:56.4364151Z 422 | fn upload_ground_color(
 2026-11-30T09:27:56.4364449Z     |    ^^^^^^^^^^^^^^^^^^^
-2026-11-30T09:27:56.4364638Z 
+2026-11-30T09:27:56.4364638Z
 2026-11-30T09:27:56.4364816Z warning: function `reduce_ground_color` is never used
 2026-11-30T09:27:56.4365187Z    --> src\battle_render.rs:446:4
 2026-11-30T09:27:56.4365512Z     |
 2026-11-30T09:27:56.4366256Z 446 | fn reduce_ground_color(pixels: &[u8], [width, height]: [u32; 2], [out_width, out_height]: [u32; 2]) -> Vec<u8> {
 2026-11-30T09:27:56.4367140Z     |    ^^^^^^^^^^^^^^^^^^^
-2026-11-30T09:27:56.4367322Z 
+2026-11-30T09:27:56.4367322Z
 2026-11-30T09:27:56.4367478Z warning: function `cuboid` is never used
 2026-11-30T09:27:56.4367857Z    --> src\battle_render.rs:484:4
 2026-11-30T09:27:56.4368155Z     |
 2026-11-30T09:27:56.4368531Z 484 | fn cuboid(mesh: &mut Geometry, min: Vec3, max: Vec3, color: [f32; 3]) {
 2026-11-30T09:27:56.4368957Z     |    ^^^^^^
-2026-11-30T09:27:56.4369115Z 
+2026-11-30T09:27:56.4369115Z
 2026-11-30T09:27:56.4369282Z warning: function `fallback_vehicle` is never used
 2026-11-30T09:27:56.4369651Z    --> src\battle_render.rs:504:4
 2026-11-30T09:27:56.4369969Z     |
 2026-11-30T09:27:56.4370282Z 504 | fn fallback_vehicle() -> (Geometry, Geometry, Vec3, bool) {
 2026-11-30T09:27:56.4370698Z     |    ^^^^^^^^^^^^^^^^
-2026-11-30T09:27:56.4371057Z 
+2026-11-30T09:27:56.4371057Z
 2026-11-30T09:27:56.4371227Z warning: function `load_vehicle` is never used
 2026-11-30T09:27:56.4371579Z    --> src\battle_render.rs:516:4
 2026-11-30T09:27:56.4371898Z     |
 2026-11-30T09:27:56.4372263Z 516 | fn load_vehicle(path: &Path) -> io::Result<(Geometry, Geometry, Vec3)> {
 2026-11-30T09:27:56.4372726Z     |    ^^^^^^^^^^^^
-2026-11-30T09:27:56.4372873Z 
+2026-11-30T09:27:56.4372873Z
 2026-11-30T09:27:56.4373023Z warning: function `read_node` is never used
 2026-11-30T09:27:56.4373394Z    --> src\battle_render.rs:534:4
 2026-11-30T09:27:56.4373687Z     |
 2026-11-30T09:27:56.4373943Z 534 | fn read_node(
 2026-11-30T09:27:56.4374190Z     |    ^^^^^^^^^
-2026-11-30T09:27:56.4374346Z 
+2026-11-30T09:27:56.4374346Z
 2026-11-30T09:27:56.4374516Z warning: struct `Palette` is never constructed
 2026-11-30T09:27:56.4374878Z    --> src\battle_render.rs:584:8
 2026-11-30T09:27:56.4375199Z     |
 2026-11-30T09:27:56.4375429Z 584 | struct Palette {
 2026-11-30T09:27:56.4375719Z     |        ^^^^^^^
-2026-11-30T09:27:56.4375885Z 
+2026-11-30T09:27:56.4375885Z
 2026-11-30T09:27:56.4376209Z warning: associated items `read`, `from_png`, and `at` are never used
 2026-11-30T09:27:56.4376678Z    --> src\battle_render.rs:591:8
 2026-11-30T09:27:56.4377016Z     |
@@ -1060,7 +1060,7 @@
 2026-11-30T09:27:56.4379714Z ...
 2026-11-30T09:27:56.4379987Z 615 |     fn at(&self, uv: [f32; 2]) -> [f32; 3] {
 2026-11-30T09:27:56.4380318Z     |        ^^
-2026-11-30T09:27:56.4380477Z 
+2026-11-30T09:27:56.4380477Z
 2026-11-30T09:27:56.4380638Z warning: associated function `new` is never used
 2026-11-30T09:27:56.4381025Z   --> src\battle_view.rs:25:8
 2026-11-30T09:27:56.4381310Z    |
@@ -1068,7 +1068,7 @@
 2026-11-30T09:27:56.4381900Z    | ----------- associated function in this implementation
 2026-11-30T09:27:56.4382462Z 25 |     fn new(cell: MilitaryCell, center: [f32; 2], terrain: &BattlefieldTerrain) -> Self {
 2026-11-30T09:27:56.4382931Z    |        ^^^
-2026-11-30T09:27:56.4383085Z 
+2026-11-30T09:27:56.4383085Z
 2026-11-30T09:27:56.4383330Z warning: associated items `new`, `controls`, and `after_step` are never used
 2026-11-30T09:27:56.4383780Z    --> src\battle_view.rs:136:12
 2026-11-30T09:27:56.4384092Z     |
@@ -1082,11 +1082,11 @@
 2026-11-30T09:27:56.4387238Z ...
 2026-11-30T09:27:56.4387738Z 160 |     pub fn after_step(&mut self, battle: &LandBattle, terrain: &BattlefieldTerrain, before: Option<(UnitId, u8)>) {
 2026-11-30T09:27:56.4388342Z     |            ^^^^^^^^^^
-2026-11-30T09:27:56.4388528Z 
+2026-11-30T09:27:56.4388528Z
 2026-11-30T09:28:23.5875018Z warning: `wwo-map-lab` (bin "wwo-map-lab" test) generated 28 warnings
 2026-11-30T09:28:23.5921441Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 3m 32s
 2026-11-30T09:28:23.6208863Z      Running unittests src\lib.rs (rust\strategic-host\target\debug\build\wwo-map-lab/cbad6e1e7e0c7c1e\out\wwo_map_lab-cbad6e1e7e0c7c1e.exe)
-2026-11-30T09:28:23.6272862Z 
+2026-11-30T09:28:23.6272862Z
 2026-11-30T09:28:23.6273133Z running 389 tests
 2026-11-30T09:28:23.6278829Z test administrative::tests::fixed_admin_state_uses_full_ids_and_rejects_invalid_rows ... ok
 2026-11-30T09:28:23.6281404Z test administrative::tests::removing_market_coverage_clears_the_market_and_quote ... ok
@@ -1494,11 +1494,11 @@
 2026-11-30T09:46:16.4548372Z test transport::operations::tests::service_cargo_and_seat_limits_share_line_slots_and_restore_legacy_loads ... ok
 2026-11-30T09:46:19.9860024Z test formal_bootstrap::travel_live::tests::global_population_transport_admits_each_supported_opening ... ok
 2026-11-30T09:47:41.0106237Z test formal_bootstrap::tests::macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock ... ok
-2026-11-30T09:47:41.0111563Z 
+2026-11-30T09:47:41.0111563Z
 2026-11-30T09:47:41.0111748Z failures:
-2026-11-30T09:47:41.0112632Z 
+2026-11-30T09:47:41.0112632Z
 2026-11-30T09:47:41.0113870Z ---- formal_bootstrap::finance::credit_tests::private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash stdout ----
-2026-11-30T09:47:41.0114749Z 
+2026-11-30T09:47:41.0114749Z
 2026-11-30T09:47:41.0115673Z thread 'formal_bootstrap::finance::credit_tests::private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash' (2760) panicked at src\formal_finance\credit_tests.rs:525:5:
 2026-11-30T09:47:41.0117884Z the acquired factory must resume actual native production, subject to its existing inputs
 2026-11-30T09:47:41.0118835Z stack backtrace:
@@ -1572,9 +1572,9 @@
 2026-11-30T09:47:41.0187339Z                                at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std\src\sys\thread\windows.rs:58
 2026-11-30T09:47:41.0187916Z   34:     0x7ffa7602dd37 - BaseThreadInitThunk
 2026-11-30T09:47:41.0188315Z   35:     0x7ffa76e5f2bc - RtlUserThreadStart
-2026-11-30T09:47:41.0188563Z 
+2026-11-30T09:47:41.0188563Z
 2026-11-30T09:47:41.0189016Z ---- formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coal_arrival_supplies_the_same_industrial_shift_once stdout ----
-2026-11-30T09:47:41.0189694Z 
+2026-11-30T09:47:41.0189694Z
 2026-11-30T09:47:41.0190269Z thread 'formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coal_arrival_supplies_the_same_industrial_shift_once' (3604) panicked at src\formal_step.rs:308:33:
 2026-11-30T09:47:41.0191071Z no entry found for key
 2026-11-30T09:47:41.0191344Z stack backtrace:
@@ -1652,7 +1652,7 @@
 2026-11-30T09:47:41.0241159Z                                at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std\src\sys\thread\windows.rs:58
 2026-11-30T09:47:41.0241758Z   36:     0x7ffa7602dd37 - BaseThreadInitThunk
 2026-11-30T09:47:41.0242115Z   37:     0x7ffa76e5f2bc - RtlUserThreadStart
-2026-11-30T09:47:41.0242385Z 
+2026-11-30T09:47:41.0242385Z
 2026-11-30T09:47:41.0242701Z ---- formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign stdout ----
 2026-11-30T09:47:41.0243324Z opening cotton demand 323.67841988604374, catalogue reserve 22657.48939202306
 2026-11-30T09:47:41.0245209Z naval day 20: {"arriving_cargo_lots":0,"arriving_units":-0.0,"blockade":false,"british_hull":10000,"day":20,"french_hull":10000,"landing":null,"morale":76,"raw_cotton_demand":466.3346241033193,"raw_cotton_price":485,"raw_cotton_stock":12424.462252864128,"sea_control":"Unpatrolled","shortage_days":0,"strength":985,"supply":"Connected","war_exhaustion":1565}
@@ -1661,7 +1661,7 @@
 2026-11-30T09:47:41.0252223Z naval day 80: {"arriving_cargo_lots":2,"arriving_units":28.0,"blockade":false,"british_hull":8030,"day":80,"french_hull":4469,"landing":"Landed","morale":45,"raw_cotton_demand":0.0,"raw_cotton_price":659,"raw_cotton_stock":0.0,"sea_control":"Unpatrolled","shortage_days":27,"strength":352,"supply":"Connected","war_exhaustion":6821}
 2026-11-30T09:47:41.0254450Z naval day 100: {"arriving_cargo_lots":0,"arriving_units":-0.0,"blockade":false,"british_hull":8030,"day":100,"french_hull":7219,"landing":"Landed","morale":100,"raw_cotton_demand":80.2864551827258,"raw_cotton_price":729,"raw_cotton_stock":0.0,"sea_control":"Unpatrolled","shortage_days":7,"strength":352,"supply":"Connected","war_exhaustion":7026}
 2026-11-30T09:47:41.0256732Z naval day 120: {"arriving_cargo_lots":0,"arriving_units":-0.0,"blockade":false,"british_hull":8030,"day":120,"french_hull":10000,"landing":"Landed","morale":100,"raw_cotton_demand":44.29466877289741,"raw_cotton_price":798,"raw_cotton_stock":0.0,"sea_control":"Unpatrolled","shortage_days":0,"strength":352,"supply":"Connected","war_exhaustion":5426}
-2026-11-30T09:47:41.0258066Z 
+2026-11-30T09:47:41.0258066Z
 2026-11-30T09:47:41.0258525Z thread 'formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign' (8752) panicked at src\formal_navy\tests.rs:659:5:
 2026-11-30T09:47:41.0259191Z blockade must halve daily sea arrivals
 2026-11-30T09:47:41.0259539Z stack backtrace:
@@ -1735,9 +1735,9 @@
 2026-11-30T09:47:41.0305050Z                                at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std\src\sys\thread\windows.rs:58
 2026-11-30T09:47:41.0305636Z   34:     0x7ffa7602dd37 - BaseThreadInitThunk
 2026-11-30T09:47:41.0306016Z   35:     0x7ffa76e5f2bc - RtlUserThreadStart
-2026-11-30T09:47:41.0306262Z 
+2026-11-30T09:47:41.0306262Z
 2026-11-30T09:47:41.0306687Z ---- formal_bootstrap::travel_live::tests::yokohama_port_work_pays_a_visiting_worker_after_a_round_trip_and_restore stdout ----
-2026-11-30T09:47:41.0307178Z 
+2026-11-30T09:47:41.0307178Z
 2026-11-30T09:47:41.0307763Z thread 'formal_bootstrap::travel_live::tests::yokohama_port_work_pays_a_visiting_worker_after_a_round_trip_and_restore' (7464) panicked at src\formal_travel_live.rs:861:9:
 2026-11-30T09:47:41.0308531Z assertion `left == right` failed
 2026-11-30T09:47:41.0308884Z   left: ("job:yokohama_port_handling", 4, 24, 0, 24)
@@ -1817,16 +1817,16 @@
 2026-11-30T09:47:41.0388892Z                                at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std\src\sys\thread\windows.rs:58
 2026-11-30T09:47:41.0389500Z   36:     0x7ffa7602dd37 - BaseThreadInitThunk
 2026-11-30T09:47:41.0389862Z   37:     0x7ffa76e5f2bc - RtlUserThreadStart
-2026-11-30T09:47:41.0390105Z 
-2026-11-30T09:47:41.0390109Z 
+2026-11-30T09:47:41.0390105Z
+2026-11-30T09:47:41.0390109Z
 2026-11-30T09:47:41.0390233Z failures:
 2026-11-30T09:47:41.0390698Z     formal_bootstrap::finance::credit_tests::private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash
 2026-11-30T09:47:41.0391376Z     formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign
 2026-11-30T09:47:41.0392034Z     formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coal_arrival_supplies_the_same_industrial_shift_once
 2026-11-30T09:47:41.0392797Z     formal_bootstrap::travel_live::tests::yokohama_port_work_pays_a_visiting_worker_after_a_round_trip_and_restore
-2026-11-30T09:47:41.0393216Z 
+2026-11-30T09:47:41.0393216Z
 2026-11-30T09:47:41.0393493Z test result: FAILED. 381 passed; 4 failed; 4 ignored; 0 measured; 0 filtered out; finished in 1157.36s
-2026-11-30T09:47:41.0393979Z 
+2026-11-30T09:47:41.0393979Z
 2026-11-30T09:47:41.1115686Z error: test failed, to rerun pass `--lib`
 2026-11-30T09:47:41.3747442Z [31;1mException: [0mD:\a\_temp\b1de46f8-248d-45fa-95f0-dceb11c3e9f6.ps1:3[0m
 2026-11-30T09:47:41.3748300Z [31;1m[0m[36;1mLine |[0m
@@ -1856,17 +1856,17 @@
 2026-11-30T09:47:48.8987244Z    Compiling wwo-character-core v0.1.0 (D:\a\wwo\wwo\rust\character-core)
 2026-11-30T09:47:52.1360390Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 10.39s
 2026-11-30T09:47:52.1381492Z      Running unittests src\lib.rs (rust\character-core\target\debug\build\wwo-character-core/2d0126b476eaa571\out\wwo_character_core-2d0126b476eaa571.exe)
-2026-11-30T09:47:52.1490689Z 
+2026-11-30T09:47:52.1490689Z
 2026-11-30T09:47:52.1491164Z running 4 tests
 2026-11-30T09:47:52.1507238Z test player::tests::apprentice_grows_faster_only_at_matching_work ... ok
 2026-11-30T09:47:52.1508126Z test player::tests::applies_percentage_points_and_contextual_costs ... ok
 2026-11-30T09:47:52.1508951Z test player::tests::rejects_a_repeated_lesson_before_growing ... ok
 2026-11-30T09:47:52.1509600Z test player::tests::verifies_service_term_and_scope ... ok
-2026-11-30T09:47:52.1509975Z 
+2026-11-30T09:47:52.1509975Z
 2026-11-30T09:47:52.1510234Z test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-2026-11-30T09:47:52.1510685Z 
+2026-11-30T09:47:52.1510685Z
 2026-11-30T09:47:52.1525629Z      Running tests\character_rules.rs (rust\character-core\target\debug\build\wwo-character-core/ab033e3f7ebe8b01\out\character_rules-ab033e3f7ebe8b01.exe)
-2026-11-30T09:47:52.1628817Z 
+2026-11-30T09:47:52.1628817Z
 2026-11-30T09:47:52.1629141Z running 20 tests
 2026-11-30T09:47:52.1649914Z test explicit_accident_death_and_fatal_injury_return_notifications ... ok
 2026-11-30T09:47:52.1651709Z test failed_time_advance_is_atomic_and_same_day_does_no_work ... ok
@@ -1888,15 +1888,15 @@
 2026-11-30T09:47:52.1721154Z test legacy_reading_migrates_only_at_snapshot_restoration ... ok
 2026-11-30T09:47:52.1739836Z test observed_and_complete_facts_use_the_same_npc_mortality_stream ... ok
 2026-11-30T09:47:52.1748916Z test saved_replay_batching_and_registration_order_are_identical ... ok
-2026-11-30T09:47:52.1749522Z 
+2026-11-30T09:47:52.1749522Z
 2026-11-30T09:47:52.1749993Z test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-2026-11-30T09:47:52.1750659Z 
+2026-11-30T09:47:52.1750659Z
 2026-11-30T09:47:52.1766270Z    Doc-tests wwo_character_core
-2026-11-30T09:47:52.9674040Z 
+2026-11-30T09:47:52.9674040Z
 2026-11-30T09:47:52.9674669Z running 0 tests
-2026-11-30T09:47:52.9674911Z 
+2026-11-30T09:47:52.9674911Z
 2026-11-30T09:47:52.9676917Z test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-2026-11-30T09:47:52.9677385Z 
+2026-11-30T09:47:52.9677385Z
 2026-11-30T09:47:53.1391547Z ##[group]Run actions/upload-artifact@v4
 2026-11-30T09:47:53.1392047Z with:
 2026-11-30T09:47:53.1392354Z   name: wave3-b-credit-series
