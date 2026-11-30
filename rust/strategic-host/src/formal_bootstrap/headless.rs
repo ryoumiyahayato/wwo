@@ -62,6 +62,7 @@ impl InitialWorld {
 
 pub struct Measurements {
     weights: BTreeMap<String, u64>,
+    opening_populations: BTreeMap<String, u64>,
     initial_prices: BTreeMap<String, f64>,
     continents: BTreeMap<String, String>,
     initial_cash_total: f64,
@@ -116,7 +117,9 @@ fn continent_codes(world: &InitialWorld) -> io::Result<BTreeMap<String, String>>
 impl Measurements {
     pub fn new(world: &InitialWorld) -> io::Result<Self> {
         let weights = world.population.totals().clone();
-        let mut result = Self { weights, initial_prices: BTreeMap::new(), continents: continent_codes(world)?,
+        let opening_populations = world.population.totals().iter().chain(world.population.standalone_totals())
+            .map(|(unit, count)| (unit.clone(), *count)).collect();
+        let mut result = Self { weights, opening_populations, initial_prices: BTreeMap::new(), continents: continent_codes(world)?,
             initial_cash_total: consolidated_cash(world)?, initial: BTreeMap::new() };
         for (label, good) in GOODS { result.initial_prices.insert(label.into(), result.weighted_price(world, good)); }
         result.initial = result.sample(world)?;
@@ -132,6 +135,36 @@ impl Measurements {
 
     fn continent<'a>(&'a self, unit: &str) -> Option<&'a str> {
         self.continents.get(unit.strip_prefix("opening_avatar:").unwrap_or(unit)).map(String::as_str)
+    }
+
+    /// Endpoint diagnostics include every nonoverlapping statistical root, even
+    /// when it has no national market. Missing economic coverage stays explicit.
+    fn population_unit_endpoints(&self, world: &InitialWorld) -> BTreeMap<String, Value> {
+        let units: BTreeSet<_> = self.opening_populations.keys()
+            .chain(world.population.totals().keys()).chain(world.population.standalone_totals().keys())
+            .cloned().collect();
+        units.into_iter().map(|unit| {
+            let population = world.population.population_total(&unit).unwrap_or(0);
+            let mapped: u64 = world.administrative_market_book.as_ref().into_iter()
+                .flat_map(|book| book.pool_markets.keys())
+                .filter(|pool| world.population.pool_in_scope(pool, &unit))
+                .filter_map(|pool| world.population.resident_pool(pool)).sum();
+            let (markets, served, nutrition, worked) = world.macro_economy.local.values()
+                .filter(|local| local.unit == unit)
+                .fold((0_usize, 0_f64, 0_f64, 0_f64), |(markets, served, nutrition, worked), local|
+                    (markets + 1, served + local.residents_served,
+                     nutrition + local.nutrition * local.residents_served, worked + local.worked_hours));
+            let endpoint = json!({
+                "opening_population": self.opening_populations.get(&unit).copied().unwrap_or(0),
+                "final_population": population,
+                "final_nutrition_percent": (served > 0.).then(|| fraction_percent(nutrition, served)),
+                "final_worked_hours": (markets > 0).then_some(worked),
+                "final_population_economically_served": served,
+                "final_population_mapped_to_markets": mapped,
+                "final_population_market_coverage_percent": (population > 0).then(|| fraction_percent(mapped as f64, population as f64)),
+            });
+            (unit, endpoint)
+        }).collect()
     }
 
     pub fn sample(&self, world: &InitialWorld) -> io::Result<Snapshot> {
@@ -468,17 +501,20 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
             "daily_ledger_and_credit_identities": if validation_ok { "passed" } else { "completed_but_terminal_validation_failed" },
             "reason": "Consolidated cash drift, memory growth and yearly timing still require review; successful execution alone is not a numeric health certificate"}
     });
+    let population_unit_endpoints = measurements.population_unit_endpoints(&world);
     let summary = json!({"days_completed": days, "seed": seed, "start_date": "1900-01-01", "end_date": row["date"],
         "startup_ms": startup_ms, "simulation_ms": total_sim_ms, "mean_ms_per_day": total_sim_ms / f64::from(days),
         "wall_ms": wall.elapsed().as_secs_f64() * 1000., "terminal_validation_ms": validation_ms,
         "terminal_validation": {"status": if validation_ok { "passed" } else { "failed" }, "errors": validation_errors},
         "initial": measurements.initial, "final": row, "yearly_performance": years,
+        "population_unit_endpoints": population_unit_endpoints,
         "coverage": {"status": if coverage_issues.is_empty() { "available" } else { "partial" }, "issues": coverage_issues},
         "redlines": redlines,
         "metric_notes": {"prices": "Opening-population-weighted national quotes, opening=100; grain=wheat, iron=iron_ore, cloth=cotton_cloth",
         "money": "denomination:formal_simulation_minor_v1", "debt_ratio": "100*debt/(cash+debt), not debt/GDP",
         "rates": "All ratio/utilization/unrest/exhaustion fields are percentages",
         "population_regions": "Existing population research-region attribution, with GW regional range fallback and North/South America split; nonoverlapping roots only. Cross-continent empires retain one region; unassigned is explicit",
+        "population_unit_endpoints": "Nonoverlapping statistical country roots, including unserved standalone units; nutrition weights current national local-market residents, work hours are the final settled day, population coverage counts mapped resident pools. Null nutrition/work hours means no applicable market observation",
         "trade_daily": "Distinct actual shipments dispatched at the ending midnight; including newly arrived shipments",
         "performance": "Advance through full formal day including battles; excludes startup, measurements, CSV, terminal full-history validation",
         "entity_count": "population pools + named people + local markets + industrial plants + armies + fleets + banks + active loans + transport reservations",
