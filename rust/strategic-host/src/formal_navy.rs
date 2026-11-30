@@ -160,6 +160,9 @@ impl NavyBook {
 
 #[derive(Deserialize)]
 pub(crate) struct PortRecord {
+    /// Original locality spelling used to form the released transport node key.
+    #[serde(default)]
+    pub source_name: Option<String>,
     pub id: String,
     pub name: String,
     #[serde(default)]

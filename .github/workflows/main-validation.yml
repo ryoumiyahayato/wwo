@@ -75,6 +75,8 @@ jobs:
           python tools/validate_civic_organizations_1900.py --check schema
           python tools/validate_civic_organizations_1900.py --check ids
           python -m unittest discover -s tests -p test_civic_organizations_1900.py
+      - name: Guard player-facing Chinese names
+        run: python3 tools/audit_wave8_zh_cleanliness.py --strict
       - name: Check Actions syntax
         shell: bash
         run: |
@@ -84,6 +86,34 @@ jobs:
             --output "$RUNNER_TEMP/actionlint.tar.gz"
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes=
+
+  wave8-figures:
+    name: Chinese coverage and historical sample
+    if: github.head_ref == 'fix/wave8-b-zh-cleanliness'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c2a1e92437105b085e78fa384854a329b5dca774
+          path: baseline
+          persist-credentials: false
+      - name: Compare the same fields and render the acceptance figures
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y fonts-noto-cjk
+          python -m pip install matplotlib
+          dir=local-artifacts/world-data-audit/wave8
+          python tools/audit_wave8_zh_cleanliness.py --root baseline --json "$dir/before.json"
+          python tools/audit_wave8_zh_cleanliness.py --json "$dir/after.json"
+          python tools/world_data/plot_wave8_b_zh.py "$dir/before.json" "$dir/after.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave8-b-zh-audit
+          path: local-artifacts/world-data-audit/wave8/
+          if-no-files-found: error
 
   python-tests:
     name: Python tests and opening data
