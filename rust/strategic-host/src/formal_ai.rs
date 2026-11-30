@@ -331,7 +331,13 @@ impl InitialWorld {
                 // These registered merchants expand distribution premises. A new branch needs
                 // both an unsatisfied market and actual merchandise available to stock it.
                 let premium = local.price_centimes as f64 / domestic.price_centimes.max(1) as f64;
-                (home || gap > 0. && premium >= 1. && local.inventory >= 1.).then_some(gap * premium)
+                // A catalogue unit can be a tonne. A branch can open with
+                // saleable stock for the first trading hour of an eight-hour day;
+                // the order must still be worth at least one centime and one
+                // tradable milli-unit. Use a whole wholesale lot for larger towns.
+                let opening_lot = (local.demanded / 8.).min(1.)
+                    .max(1. / local.price_centimes.max(1) as f64).max(0.001);
+                (home || gap > 0. && premium >= 1. && local.inventory >= opening_lot).then_some(gap * premium)
             }).max_by(f64::total_cmp)?;
             Some((place,city,parcel,area,(score,home)))
         }).max_by(|a,b| a.4.0.total_cmp(&b.4.0).then(a.4.1.cmp(&b.4.1)))?;

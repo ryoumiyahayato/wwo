@@ -333,7 +333,11 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 let cost = |rate: u64| ask + (mass.tonnes(1.) * rate as f64).ceil() as i64;
                 let saving = |route: &crate::transport::operations::FreightAccess| {
                     let volume = need.min(supply).min(mass.units_fitting(route.slots));
-                    (bid - cost(route.fare)).max(0) as f64 * (volume / need)
+                    // Capacity and the quoted price are per trading day, while
+                    // the replenishment backlog spans the catalogue's stock
+                    // horizon. Weight the unavailable offer by the day's demand.
+                    let daily = q.demand_units_per_day.max(need / days.max(1.)).min(need).max(1.);
+                    (bid - cost(route.fare)).max(0) as f64 * (volume / daily).min(1.)
                 };
                 if premiums.is_some() {
                     if let Some(rate) = nominal.get_or_insert_with(|| rates(ModeSet::ALL, true))[route].as_ref() {
