@@ -364,6 +364,7 @@ impl Host {
         let connected=self.state.session.is_some();
         // Ordinary ticks use the day and administration revision as the palette key.
         if loaded || had_session!=connected {
+            self.freight_overlay=None;
             self.last_palette=None;
             self.thematic.invalidate();
         }

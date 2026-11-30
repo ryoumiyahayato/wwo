@@ -36,6 +36,11 @@ pub struct EconomicTransportFlow<'a> {
     pub from: &'a str,
     pub to: &'a str,
     pub load_units: u32,
+    /// The current physical leg's committed GameClock window.
+    pub starts: i64,
+    pub ends: i64,
+    /// Final booked arrival, including subsequent legs and terminal waits.
+    pub arrival_minute: i64,
 }
 
 pub struct SegmentReservation<'a> {
@@ -160,6 +165,10 @@ impl InitialWorld {
         self.transport.freight_movement_revision()
     }
 
+    pub fn freight_naval_route_blocked(&self, reservation: u64, segment: &str) -> bool {
+        self.transport.naval_route_blocked(reservation, segment)
+    }
+
     pub fn commodity_carriages(&self, good: &str) -> BTreeSet<u64> {
         use super::freight::FreightState;
         let shipments = self.macro_economy.shipments().iter()
@@ -182,6 +191,9 @@ impl InitialWorld {
                 from: &row.leg.from,
                 to: &row.leg.to,
                 load_units: row.load_units,
+                starts: row.starts,
+                ends: row.ends,
+                arrival_minute: self.transport.plan(row.id).expect("reserved leg has a plan").arrival_minute(),
             })
     }
 
@@ -288,4 +300,32 @@ impl InitialWorld {
 
 fn carries_freight(traffic: Traffic) -> bool {
     matches!(traffic, Traffic::Trade | Traffic::PlayerFreight | Traffic::PriorityFreight)
+}
+
+#[cfg(test)]
+mod overlay_read_tests {
+    use crate::{formal_bootstrap::WorldBootstrap, transport::{ModeSet, TransportMode}};
+
+    #[test]
+    fn moving_freight_read_preserves_committed_windows_and_world_state() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("country_fra").unwrap();
+        let price = world.quote_stock("potatoes", 1000).unwrap().unit_centimes;
+        let lot = world.buy_freight("potatoes", 1000, price).unwrap();
+        let plan = world.quote_freight(lot, "place:rouen", ModeSet::only(TransportMode::Rail)).unwrap();
+        let starts = plan.first_departure_minute();
+        let ends = starts + i64::from(plan.route().legs[0].profile.travel_minutes);
+        let final_arrival = plan.arrival_minute();
+        let segment = plan.route().legs[0].segment_id.clone();
+        let reservation = world.dispatch_quoted_freight(lot, plan).unwrap();
+        let before = world.snapshot();
+        for _ in 0..3 {
+            let rows: Vec<_> = world.economic_transport_on(&segment).collect();
+            let row = rows.iter().find(|row| row.reservation_id == reservation).unwrap();
+            assert_eq!((row.starts, row.ends, row.arrival_minute), (starts, ends, final_arrival));
+            assert!(row.starts <= world.clock().snapshot().total_minutes);
+            assert!(world.clock().snapshot().total_minutes < row.ends);
+        }
+        assert_eq!(before, world.snapshot(), "read-only overlay snapshots changed the world");
+    }
 }
