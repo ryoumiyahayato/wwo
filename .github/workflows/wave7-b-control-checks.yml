@@ -1,0 +1,29 @@
+name: Diagnose existing annual and 180-day control scenarios
+on:
+  push:
+    branches: [audit/wave7-b-control-review-day]
+permissions: {contents: read}
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {case: [annual]}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - run: python tools/restore_map_test_resources.py --data rust/data
+      - name: Settle the original controlled scenarios
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          if [ "$CASE" = annual ]; then
+            cargo test --locked --no-default-features --manifest-path rust/strategic-host/Cargo.toml --lib wave7_native_year -- --ignored --nocapture
+          else
+            cargo test --locked --no-default-features --manifest-path rust/strategic-host/Cargo.toml --lib private_credit_180_day_native_multicity_cross_continent_stress -- --nocapture
+          fi

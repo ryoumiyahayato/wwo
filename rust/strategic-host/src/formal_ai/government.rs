@@ -158,6 +158,10 @@ impl InitialWorld {
                 id.index(),
                 day
             );
+            if day <= 90 && (owner.ends_with("german_empire") || owner.ends_with("empire_of_japan")) {
+                let node=self.administrative_market_book().and_then(|book|book.districts.get(&id)).and_then(|(center,_)|self.macro_economy.local.get(center));
+                eprintln!("POLICY day={day} owner={owner} district={id:?} unrest={unrest} cash={cash} strain={strain} food={food} flexible={flexible} dom={dominant:?} ration={:?} local={:?}",self.ai_relief(owner,id),node.map(|n|(n.nutrition,n.satisfaction)));
+            }
             if !flexible || food > 0.25 {
                 let relief = self.ai_relief(owner, id);
                 if let Some((good, quantity_milli)) = relief {
