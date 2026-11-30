@@ -23,6 +23,7 @@ pub mod ai;
 pub mod character_actions;
 #[path = "formal_step.rs"]
 mod step;
+pub mod headless;
 #[path = "formal_tech.rs"]
 pub mod tech;
 #[path = "formal_events.rs"]

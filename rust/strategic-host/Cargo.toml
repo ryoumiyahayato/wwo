@@ -3,16 +3,25 @@ name = "wwo-map-lab"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = ["desktop"]
+desktop = ["dep:wgpu", "dep:winit", "dep:pollster"]
+
+[[bin]]
+name = "wwo-map-lab"
+path = "src/main.rs"
+required-features = ["desktop"]
+
 [dependencies]
 base64 = "0.22"
-wgpu = { version = "=24.0.5", default-features = false, features = ["wgsl", "vulkan-portability"] }
-winit = { version = "=0.30.12", default-features = false, features = ["rwh_06"] }
+wgpu = { optional = true, version = "=24.0.5", default-features = false, features = ["wgsl", "vulkan-portability"] }
+winit = { optional = true, version = "=0.30.12", default-features = false, features = ["rwh_06"] }
 bytemuck = { version = "1", features = ["derive"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 glam = "0.30"
 gltf = { version = "1.4.1", default-features = false, features = ["names", "utils"] }
 png = "0.17"
-pollster = "0.4"
+pollster = { version = "0.4", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 wwo-character-core = { path = "../character-core" }

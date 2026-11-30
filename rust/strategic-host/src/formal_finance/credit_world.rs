@@ -77,10 +77,7 @@ impl InitialWorld {
     }
     pub(crate) fn credit_center(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> io::Result<String> {
         let book = self.administrative_market_book.as_ref().ok_or_else(|| invalid("market catchments not initialized"))?;
-        book.districts.get(&plant.district_id).map(|(id, _)| id)
-            .or_else(|| book.resource_centers.get(&plant.district_id))
-            .or_else(|| book.pool_markets.get(&plant.labor_pool))
-            .filter(|id| book.nodes[*id].unit == plant.polity).cloned()
+        book.plant_center(plant).cloned()
             .ok_or_else(|| invalid("plant has no registered local market"))
     }
     fn enroll_plant(&mut self, organization: &str, plant: &crate::formal_enterprise::IndustrialPlant) -> io::Result<bool> {

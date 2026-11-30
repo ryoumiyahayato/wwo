@@ -101,7 +101,7 @@ def sphere(lon, lat):
 
 class AdministrativeLayer:
     def __init__(self, world, source_root, previous, water):
-        self.water = WaterGeometry(water)
+        self.water = WaterGeometry(water) if water is not None else None
         self.world = world
         self.root = source_root
         self.history = source_root / "historical"
@@ -413,6 +413,17 @@ class AdministrativeLayer:
             indexes = self.tree.query(Point(*place["coordinates"]), predicate="covered_by")
             if len(indexes):
                 result[place["id"]] = self.part_tokens[int(indexes.max())]
+        # Istanbul's port anchor falls on the unassigned shore fragment of the
+        # same modern province as its registered Ottoman seat. Keep the place
+        # in the dated jurisdiction without changing the coastline or raster.
+        registry = self.world["admin_id_registry"]
+        for office in read(self.history / "government_offices_1900.json")["governments"]:
+            district = office["district"]
+            suffix = ":" + office["polity"]
+            if district.startswith("modern_admin1_fallback:") and district.endswith(suffix):
+                fragment = registry.get(district.removesuffix(suffix))
+                if fragment is not None and result.get(office["seat"]) == fragment:
+                    result[office["seat"]] = registry[district]
         return result
 
     def raster(self, tile, subdivision=1):

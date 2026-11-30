@@ -178,7 +178,7 @@ impl WorldBootstrap {
 
     pub fn create_sovereign(&self, source: &str) -> io::Result<InitialWorld> {
         if !self.sovereign_opening(source) { return Err(invalid("请选择开局日已登记的主权政府")); }
-        let world = self.opening_with_controller(source, None, None, None, Some(self.historical_population.version()), true)?;
+        let world = self.opening_with_controller(source, None, None, None, Some(self.historical_population.version()), true, 0)?;
         Self::finish_opening(world)
     }
 
@@ -207,7 +207,12 @@ impl WorldBootstrap {
     }
 
     pub fn create(&self, source_id: &str) -> io::Result<InitialWorld> {
-        self.create_opening(source_id, None, true)
+        self.create_seeded(source_id, 0)
+    }
+
+    pub fn create_seeded(&self, source_id: &str, seed: u64) -> io::Result<InitialWorld> {
+        let world = self.opening_with_controller(source_id, None, None, None, Some(self.historical_population.version()), false, seed)?;
+        Self::finish_opening(world)
     }
 
     pub fn create_with_prologue(&self, source_id: &str, prologue: Prologue) -> io::Result<InitialWorld> {
@@ -251,11 +256,11 @@ impl WorldBootstrap {
 
     pub(super) fn base_opening_version_at(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>) -> io::Result<InitialWorld> {
-        self.opening_with_controller(source_id, place, prologue, health, version, false)
+        self.opening_with_controller(source_id, place, prologue, health, version, false, 0)
     }
 
     pub(super) fn opening_with_controller(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
-        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool) -> io::Result<InitialWorld> {
+        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool, seed: u64) -> io::Result<InitialWorld> {
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
             &self.world
@@ -359,7 +364,7 @@ impl WorldBootstrap {
         population.seed_opening_demography()?;
         let character = match development {
             Some(development) => formal_character::opening_with_prologue(&player, &identities, development),
-            None => formal_character::opening_profile(&player, &identities, 0, ""),
+            None => formal_character::seeded_opening_profile(&player, &identities, 0, "", seed),
         }.map_err(io::Error::other)?;
         let mut work = WorkState::default();
         work.book_automatic(&self.work, GameClock::default(), |person| {

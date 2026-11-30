@@ -476,6 +476,12 @@ impl Operations {
         }
         route.capacity_units = Some(capacity);
         if route.legs.iter().any(|l| self.network.blocked_for_trip(&route.from, &route.to).contains(&l.segment_id)) { return Err(invalid("belligerent cargo blocked at sea")); }
+        // Bulk replenishment pays for a real journey. Intermediate queues used
+        // to have no delivery horizon even when the first departure was today.
+        // Allow up to one nominal journey of queuing, or two weeks on short routes.
+        let bulk_wait = (route.travel_minutes.min(i64::MAX as u64) as i64)
+            .max(14 * crate::formal_clock::MINUTES_PER_DAY);
+        let mut uncongested = departure;
         let mut at = departure;
         let mut windows = Vec::with_capacity(route.legs.len());
         for leg in &route.legs {
@@ -483,9 +489,14 @@ impl Operations {
             let access = self.network.availability(&leg.segment_id).filter(|a| a.open).ok_or_else(|| invalid("线路中断。"))?;
             let mut limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
             limits.line_limit = access.capacity_units;
-            let starts = self.first_slot(&leg.segment_id, &leg.from, traffic, load, limits, true, at, duration, if windows.is_empty() { latest } else { i64::MAX })
+            let starts = self.first_slot(&leg.segment_id, &leg.from, traffic, load, limits, true, at, duration, if windows.is_empty() {
+                latest
+            } else if traffic == Traffic::Trade && latest != i64::MAX {
+                uncongested.saturating_add(bulk_wait)
+            } else { i64::MAX })
                 .ok_or_else(|| invalid("线路容量不足。"))?;
             at = starts.checked_add(duration).ok_or_else(|| invalid("运输时间超出世界时钟范围。"))?;
+            uncongested = uncongested.saturating_add(duration);
             windows.push(Window { starts, ends: at });
         }
         let plan = Plan { route, naval_origin: None, load, departure, windows, congestion_tariff: true, service_limits: true };

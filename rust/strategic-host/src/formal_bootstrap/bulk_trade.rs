@@ -125,7 +125,7 @@ impl InitialWorld {
                 .min(self.macro_economy.local[&offer.source_stock].goods[&offer.good].inventory);
             if amount < 1.0 { continue; }
             let budget = self.macro_economy.markets()[&offer.buyer].trade_budget(&self.ledger);
-            let (mass, _, _) = self.macro_economy.bulk_terms(&offer.good).expect("bulk offer");
+            let (mass, _, _) = self.macro_economy.regional_freight(&offer.good).expect("bulk offer");
             let Some(path) = self.transport.bulk_route(&offer.from, &offer.to, offer.modes) else { continue };
             let affordable = self.macro_economy.local[&offer.target_stock].producer_cash / offer.ask as f64;
             let desired = amount.min(affordable).min(mass.units_fitting(path.ceiling)).floor();
@@ -228,7 +228,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     let mut sellers = BTreeMap::<_, Vec<_>>::new();
     for (key, place, route, node, quotes) in &centers {
         for (good, q) in quotes {
-            let Some((_, _, liquidity)) = world.macro_economy.bulk_terms(good) else { continue };
+            let Some((_, _, liquidity)) = world.macro_economy.regional_freight(good) else { continue };
             let supply = (q.allocated_stock_units - 2.0 * q.demand_units_per_day).min(liquidity);
             let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
                 && world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i));
@@ -245,7 +245,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         let mut nominal = None;
         for (good, q) in quotes {
             let Some(sources) = sellers.get(good) else { continue };
-            let (mass, days, liquidity) = world.macro_economy.bulk_terms(good).expect("bulk supplier");
+            let (mass, days, liquidity) = world.macro_economy.regional_freight(good).expect("bulk supplier");
             // Residents and workshops need an immediate reserve. Only the part not
             // replenished by local production needs imports over the catalogue horizon.
             let spot_days = days.min(2.);
@@ -257,7 +257,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let mut open_saving = 0.0_f64;
             let mut normal_saving = 0.0_f64;
             let mut best = None;
+            let domestic_only = world.macro_economy.bulk_terms(good).is_none();
             for &(source_stock, from, route, seller, ask, supply, potential) in sources {
+                if domestic_only && seller != node.unit { continue; }
                 if from == *to || ask * 105 > bid * 100 { continue; }
                 let access = policy.access(from, to);
                 let land_only = ModeSet::ALL.without(TransportMode::Shipping);

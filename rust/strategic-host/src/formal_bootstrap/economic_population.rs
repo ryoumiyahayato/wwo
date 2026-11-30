@@ -117,16 +117,24 @@ impl InitialWorld {
             groups.push((None, unclassified));
             let available: u64 = groups.iter().map(|(_, n)| n).sum();
             let exposure = available.saturating_sub(external) as f64;
-            // Monthly scenario rates. Persistent undernutrition suppresses births and elevates mortality.
+            // Scenario rates per year. Satisfaction already includes food:
+            // material shortages affect fertility without counting all missing
+            // meals twice. Acute starvation keeps the former peak mortality.
+            const BIRTHS_PER_EXPOSED_WOMAN_YEAR: f64 = 0.16;
+            const NATURAL_DEATHS_PER_PERSON_YEAR: f64 = 0.023;
+            const ACUTE_FAMINE_DEATHS_PER_PERSON_YEAR: f64 = 0.035 * 365. / 30.;
+            const NON_FOOD_FERTILITY_SHARE: f64 = 0.15;
+            const SETTLEMENT_YEARS: f64 = 30. / 365.;
             let health = 1. + inputs[center].technology.health;
+            let deprivation = (0.8 - node.nutrition).max(0.) / 0.8;
+            let civilian_conditions = 1. - NON_FOOD_FERTILITY_SHARE * (1. - node.satisfaction);
             let rates = [
-                0.14 * mothers / available.max(1) as f64 * 30. / 365.
-                    * node.nutrition
-                    * node.satisfaction.sqrt(),
-                0.023 * 30. / 365. / health,
-                0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
-                    * if self.crisis_famine_at(center) {1.25} else {1.},
-            ];
+                BIRTHS_PER_EXPOSED_WOMAN_YEAR * mothers / available.max(1) as f64
+                    * node.nutrition * civilian_conditions,
+                NATURAL_DEATHS_PER_PERSON_YEAR / health,
+                ACUTE_FAMINE_DEATHS_PER_PERSON_YEAR * deprivation.powi(3) / health
+                    * if self.crisis_famine_at(center) { 1.25 } else { 1. },
+            ].map(|rate| rate * SETTLEMENT_YEARS);
             let carry = self
                 .macro_economy
                 .local
