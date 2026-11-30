@@ -102,6 +102,33 @@ impl InitialWorld {
         Ok(count)
     }
 
+    pub fn observe_rations(&self) {
+        for unit in ["country_fra","brazil_1900","argentina_1900","peru_1900","republic_of_colombia_1900","khedivate_of_egypt","congo_free_state","south_african_republic","united_states_1900","german_empire","qing_empire"] {
+            let mut centers:Vec<_>=self.macro_economy.local.iter().filter(|(_,n)|n.unit==unit).collect();
+            centers.sort_by(|a,b|b.1.residents_served.total_cmp(&a.1.residents_served));
+            for (id,n) in centers.into_iter().take(6) {
+                let kcal=|g:&str|match g {"wheat"|"pulses"=>3400.,"rice"=>3560.,"potatoes"=>770.,"rye"=>3380.,"maize"|"flour"=>3640.,"bread"=>2570.,"vegetable_oil"=>8840.,_=>0.};
+                let mut out=0.;let mut eaten=0.;let mut desired=0.;let mut stocked=0.;
+                for (g,r) in &n.goods {
+                    let multiplier=kcal(g)*self.macro_economy.household_catalogue_rate(g).map_or(0.,|c| f64::from(c.mass_kg));
+                    desired+=multiplier*r.demanded;eaten+=multiplier*r.consumed;out+=multiplier*r.produced;stocked+=multiplier*r.inventory;
+                }
+                let residents=n.residents_served.max(1.);
+                let book=self.administrative_market_book().unwrap();
+                let center=&book.nodes[id];
+                let district_count=center.resources.districts.len();
+                let land:f64=center.resources.districts.iter().map(|s|s.land).sum();
+                let districts_with_hours=center.population.district_hours.len();
+                let classes=center.population.classes;
+                let hours=center.population.annual_civilian_labor_hours as f64/365./residents;
+                let places:Vec<_>=book.pool_markets.iter().filter(|(_,m)|*m==id).map(|(pool,_)|pool).take(4).collect();
+                eprintln!("GEO unit={unit} id={id} day={} people={residents:.0} land={land:.1} districts={district_count} located_work_districts={districts_with_hours} hours={hours:.2} classes={classes:?} pools={places:?}",self.clock.current_day());
+                eprintln!("RATION day={} unit={unit} id={id} residents={:.0} nutrition={:.3} satisfied={:.3} famine={} work_per_person={:.3} income_per_person={:.4} household_float={:.2} producer_float={:.2} actual_kcal={:.0} desired_kcal={:.0} today_output_kcal={:.0} inventory_days={:.1}",
+                    self.clock.current_day(),residents,n.nutrition,n.satisfaction,n.famine_deaths,n.worked_hours/residents,n.income/residents,n.household_cash/residents,n.producer_cash/residents,eaten/residents,desired/residents,out/residents,stocked/desired.max(1.));
+            }
+        }
+    }
+
     pub fn productive_sites(&self) -> impl Iterator<Item = &str> {
         self.enterprises.industry_daily_batches.iter().filter(|(_, n)| **n > 0).map(|(id, _)| id.as_str())
     }
