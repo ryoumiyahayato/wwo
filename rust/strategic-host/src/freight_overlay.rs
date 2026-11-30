@@ -1,0 +1,916 @@
+//! Read-only economic cargo projection using booked transport segments and the
+//! formal transport scene's geographic sources. Service relations remain labeled
+//! as relations; interpolation does not turn them into surveyed tracks.
+use crate::{camera::{self, Camera, EARTH}, landmarks::SHARDS, overlay::Mesh};
+use glam::DVec3;
+use serde::{Deserialize, Serialize};
+use std::{collections::{BTreeMap, BTreeSet}, io};
+use wwo_map_lab::{
+    formal_bootstrap::{economy_read::ShipmentStatus, freight::FreightState, InitialWorld},
+    formal_clock::{ClockSnapshot, GameClock, MINUTES_PER_HOUR},
+    transport::{InterruptionCause, NodeKind, TransportMode, TransportNetwork},
+};
+
+pub const MAX_VERTICES: usize = 24_576;
+pub const WARNING_VERTEX_LIMIT: usize = 8_192;
+pub const MAX_WARNING_SEGMENTS: usize = 64;
+pub const MAX_WARNING_SAMPLES: usize = 256;
+pub const TRAIN_RGBA: [u8; 4] = [192, 112, 61, 240];
+pub const ROAD_RGBA: [u8; 4] = [180, 128, 77, 235];
+pub const SHIP_RGBA: [u8; 4] = [50, 153, 176, 245];
+pub const WARNING_RGBA: [u8; 4] = [220, 66, 68, 235];
+const EDGE: [u8; 4] = [27, 42, 48, 242];
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lod { Far, Middle, Near }
+impl Lod {
+    pub fn for_camera(camera: &Camera) -> Self {
+        if camera.mpp >= 9_000. { Self::Far } else if camera.mpp >= 900. { Self::Middle } else { Self::Near }
+    }
+    pub fn marker_limit(self) -> usize { match self { Self::Far => 96, Self::Middle => 192, Self::Near => 384 } }
+    pub fn cell_pixels(self) -> f64 { match self { Self::Far => 56., Self::Middle => 36., Self::Near => 22. } }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VehicleKind { Train, Convoy, Ship, RiverBoat }
+impl VehicleKind {
+    fn for_mode(mode: TransportMode) -> Option<Self> {
+        match mode {
+            TransportMode::Rail => Some(Self::Train),
+            TransportMode::Road => Some(Self::Convoy),
+            TransportMode::Shipping => Some(Self::Ship),
+            TransportMode::InlandWaterway => Some(Self::RiverBoat),
+            // Domestic access is an aggregate relation, not a known train/road.
+            // Port transfers are handling, not moving ocean vessels.
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GeometryEvidence { HistoricalCorridor, EstimatedSeaTrack, ServiceRelation, RegisteredEndpoints }
+
+#[derive(Serialize)]
+pub struct RouteGeometry {
+    pub segment_id: String,
+    pub from: String,
+    pub to: String,
+    pub mode: TransportMode,
+    pub evidence: GeometryEvidence,
+    pub points: Vec<[f64; 2]>,
+    #[serde(skip)]
+    path: Polyline,
+    #[serde(skip)]
+    historical: Option<HistoricalChoice>,
+}
+
+/// Only alternate source geometry is retained, never another rendered LOD.
+struct HistoricalChoice {
+    valid_from: String,
+    valid_to: String,
+    active: bool,
+    points: Vec<[f64;2]>,
+    path: Polyline,
+    evidence: GeometryEvidence,
+}
+impl RouteGeometry {
+    fn select_date(&mut self, date: &str) {
+        let Some(choice) = &mut self.historical else { return; };
+        let active = choice.valid_from.as_str() <= date && date < choice.valid_to.as_str();
+        if active != choice.active {
+            std::mem::swap(&mut self.points, &mut choice.points);
+            std::mem::swap(&mut self.path, &mut choice.path);
+            std::mem::swap(&mut self.evidence, &mut choice.evidence);
+            choice.active = active;
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct CargoInfo {
+    pub reservation_id: u64,
+    pub lot_id: Option<String>,
+    pub commodity_id: Option<String>,
+    pub goods_name_zh: String,
+    pub origin_name_zh: String,
+    pub destination_name_zh: String,
+    pub quantity: Option<f64>,
+    pub quantity_unit_zh: Option<String>,
+    pub arrival_minute: Option<i64>,
+    pub arrival_date: Option<String>,
+    /// Rebooked at a later terminal, or on a booked segment bypassing a shorter
+    /// parallel segment that is blocked specifically for this reservation.
+    pub rerouted: bool,
+    pub blocked_alternative_segments: Vec<String>,
+    pub endpoints_are_leg_only: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Marker {
+    pub position: [f32; 2],
+    pub tangent: [f32; 2],
+    pub lon_lat: [f64; 2],
+    pub size: f32,
+    pub kind: VehicleKind,
+    pub segment_id: String,
+    pub geometry_evidence: GeometryEvidence,
+    pub progress: f64,
+    pub aggregate_count: usize,
+    pub load_units: u64,
+    /// One representative lot; count/load describe the complete cluster.
+    pub representative: CargoInfo,
+    /// Cargo detour or physical interruption, not a blanket denial of neutrals.
+    pub warning: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WarningReason { NavalBlockade, TransportBlockade, DetourAroundBlockade, RebookedAfterInterruption }
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Warning {
+    pub segment_id: String,
+    pub reason: WarningReason,
+    pub geometry_evidence: GeometryEvidence,
+    /// Actual clipped and dashed strokes submitted to Mesh::line.
+    pub strokes: Vec<[[f32; 2]; 2]>,
+    pub affected_governments: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Stats {
+    pub moving_cargo: usize,
+    pub projected_cargo: usize,
+    pub culled_cargo: usize,
+    pub unsupported_or_unmapped: usize,
+    pub markers: usize,
+    pub represented_cargo: usize,
+    pub aggregated_cargo: usize,
+    pub budget_omitted_cargo: usize,
+    pub blocked_segments: usize,
+    pub visible_warning_segments: usize,
+    pub vertices: usize,
+    pub indices: usize,
+    pub marker_limit: usize,
+    pub vertex_limit: usize,
+    pub cell_pixels: f64,
+}
+
+#[derive(Serialize)]
+pub struct Frame {
+    pub minute: i64,
+    pub lod: Lod,
+    pub markers: Vec<Marker>,
+    pub warnings: Vec<Warning>,
+    pub stats: Stats,
+}
+impl Default for Frame {
+    fn default() -> Self {
+        Self { minute: 0, lod: Lod::Far, markers: Vec::new(), warnings: Vec::new(), stats: Stats::default() }
+    }
+}
+
+struct MovingCargo {
+    segment_id: String,
+    reversed: bool,
+    starts: i64,
+    ends: i64,
+    load_units: u32,
+    info: CargoInfo,
+}
+
+#[derive(Default)]
+struct Snapshot {
+    minute: i64,
+    moving_count: usize,
+    unsupported: usize,
+    cargo: Vec<MovingCargo>,
+    warnings: BTreeMap<(String, WarningReason), Vec<String>>,
+}
+
+#[derive(PartialEq)]
+struct SnapshotKey {
+    minute: i64,
+    movement: u64,
+    access: u64,
+    good: Option<String>,
+}
+
+pub struct State {
+    geometry: BTreeMap<String, RouteGeometry>,
+    geometry_day: i64,
+    place_names: PlaceNames,
+    snapshot: Snapshot,
+    key: Option<SnapshotKey>,
+    view: Option<(Camera, [u32; 2])>,
+    frame: Frame,
+    mesh: Mesh,
+}
+
+impl State {
+    pub fn new(world: &InitialWorld) -> io::Result<Self> {
+        let mut geometry = load_geometry(world.transport())?;
+        let date = arrival_date(world.clock().snapshot().total_minutes).expect("valid world clock");
+        for path in geometry.values_mut() { path.select_date(&date); }
+        Ok(Self { geometry, geometry_day: world.clock().current_day(), place_names: PlaceNames::new(world)?, snapshot: Snapshot::default(),
+            key: None, view: None, frame: Frame::default(), mesh: Mesh::default() })
+    }
+
+    /// No simulation mutation, booking, route search or full-world serialization.
+    /// Lot metadata is refreshed only at a world-minute/access change.
+    pub fn update(&mut self, world: &InitialWorld, camera: &Camera, size: [u32; 2]) {
+        if self.geometry_day != world.clock().current_day() {
+            let date = arrival_date(world.clock().snapshot().total_minutes).expect("valid world clock");
+            for path in self.geometry.values_mut() { path.select_date(&date); }
+            self.geometry_day = world.clock().current_day();
+        }
+        let key = SnapshotKey { minute: world.clock().snapshot().total_minutes,
+            movement: world.freight_movement_revision(), access: world.transport().availability_revision(),
+            good: world.administration().commodity_id().map(str::to_owned) };
+        let changed = self.key.as_ref() != Some(&key);
+        if changed {
+            self.snapshot = capture(world, &self.geometry, &self.place_names, key.good.as_deref());
+            self.key = Some(key);
+        }
+        if !changed && self.view.as_ref().is_some_and(|(view, viewport)| view == camera && *viewport == size) { return; }
+        self.view = Some((camera.clone(), size));
+        (self.mesh, self.frame) = project(&self.snapshot, &self.geometry, camera, size);
+    }
+
+    pub fn mesh(&self) -> &Mesh { &self.mesh }
+    pub fn frame(&self) -> &Frame { &self.frame }
+    pub fn geometry(&self) -> impl Iterator<Item = &RouteGeometry> { self.geometry.values() }
+    pub fn hit_test(&self, cursor: [f64; 2]) -> Option<&Marker> {
+        if cursor.iter().any(|x| !x.is_finite()) { return None; }
+        self.frame.markers.iter().filter_map(|marker| {
+            let d = (cursor[0] - f64::from(marker.position[0])).hypot(cursor[1] - f64::from(marker.position[1]));
+            (d <= f64::from(marker.size) * 2.6 + 3.).then_some((d, marker))
+        }).min_by(|(a, _), (b, _)| a.total_cmp(b)).map(|(_, marker)| marker)
+    }
+}
+
+fn chinese_name(label: &str, fallback: &str) -> String {
+    if label.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c)) { label.to_owned() }
+    else { fallback.to_owned() }
+}
+
+/// Existing display translations, indexed once through authoritative routing
+/// aliases. No guessed city spelling or coordinate-nearest name matching.
+struct PlaceNames(BTreeMap<String, String>);
+
+impl PlaceNames {
+    fn new(world: &InitialWorld) -> io::Result<Self> {
+        // The same source used by formal_ui::Skin::opening_name.
+        let mut names: BTreeMap<String, String> = serde_json::from_str(include_str!(
+            "../../../data/character/prologue/place-names-zh.json"))?;
+        let network = world.transport();
+        let aliases: Vec<_> = names.iter().filter_map(|(id, name)| {
+            if !id.starts_with("place:") { return None; }
+            let physical = network.routing_node(id)?;
+            (network.node(physical)?.kind == NodeKind::City)
+                .then(|| (physical.to_owned(), name.clone()))
+        }).collect();
+        for (id, name) in aliases { names.entry(id).or_insert(name); }
+        // Ports inherit their serving city's known name only through an actual
+        // registered handling connection, never by rewriting an ID's suffix.
+        for edge in network.segments().filter(|edge| edge.mode == TransportMode::PortTransfer) {
+            if network.node(&edge.from).is_none_or(|node| node.kind != NodeKind::City)
+                || network.node(&edge.to).is_none_or(|node| node.kind != NodeKind::Port) { continue; }
+            if let Some(name) = names.get(&edge.from).cloned() {
+                names.entry(edge.to.clone()).or_insert_with(|| {
+                    chinese_name(world.place_name(&edge.to), &name)
+                });
+            }
+        }
+        Ok(Self(names))
+    }
+
+    fn label(&self, world: &InitialWorld, id: &str, fallback: &str) -> String {
+        // Market-center identities use this exact prefix in the formal market
+        // book. Carriage.centers already stores the physical contracting places.
+        let place = id.strip_prefix("market:center:").unwrap_or(id);
+        let routed = world.transport().routing_node(place);
+        if let Some(name) = self.0.get(place).or_else(|| routed.and_then(|id| self.0.get(id))) {
+            return name.clone();
+        }
+        let original = world.place_name(place);
+        if original != place && !original.is_empty() {
+            return Self::source_label(original);
+        }
+        if let Some((id, name)) = routed.map(|id| (id, world.place_name(id))) {
+            if name != id && !name.is_empty() { return Self::source_label(name); }
+        }
+        fallback.into()
+    }
+
+    fn source_label(name: &str) -> String {
+        chinese_name(name, &format!("{name}（译名待补）"))
+    }
+}
+
+fn arrival_date(minute: i64) -> Option<String> {
+    if minute < 0 { return None; }
+    let date = GameClock::restore(ClockSnapshot { total_minutes: minute,
+        minute_remainder: minute % MINUTES_PER_HOUR, subminute_millis: 0 }).ok()?.current_date();
+    Some(format!("{:04}-{:02}-{:02}", date.year, date.month, date.day))
+}
+
+fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, names: &PlaceNames, good: Option<&str>) -> Snapshot {
+    let network = world.transport();
+    let economy = world.macro_economy();
+    let mut metadata = BTreeMap::new();
+    for row in world.trade_shipments().filter(|row| row.status == ShipmentStatus::InTransit) {
+        let lot = row.shipment;
+        let Some(carriage) = &lot.carriage else { continue; };
+        if good.is_some_and(|good| good != lot.commodity) { continue; }
+        let (origin, destination) = carriage.centers.as_ref().map(|[a,b]| (a.as_str(),b.as_str()))
+            .unwrap_or_else(|| (network.area_node(&lot.origin).unwrap_or(&lot.origin), network.area_node(&lot.destination).unwrap_or(&lot.destination)));
+        let (label, _, unit) = economy.commodity_info(&lot.commodity).unwrap_or(("货物（品名未登记）", "", ""));
+        let rerouted = network.routing_node(origin).zip(network.routing_node(&carriage.from)).is_some_and(|(a,b)| a != b);
+        metadata.insert(carriage.reservation, CargoInfo { reservation_id: carriage.reservation,
+            lot_id: Some(lot.id.clone()), commodity_id: Some(lot.commodity.clone()),
+            goods_name_zh: chinese_name(label, "货物（品名未登记）"),
+            origin_name_zh: names.label(world, origin, "出发地点（资料未覆盖）"),
+            destination_name_zh: names.label(world, destination, "到达地点（资料未覆盖）"),
+            quantity: lot.units.is_finite().then_some(lot.units), quantity_unit_zh: Some(unit.to_owned()),
+            arrival_minute: row.arrival_minute, arrival_date: row.arrival_minute.and_then(arrival_date),
+            rerouted, blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: false });
+    }
+    for lot in world.freight_lots() {
+        let FreightState::InTransit { reservation_id, destination } = &lot.state else { continue; };
+        if good.is_some_and(|good| good != lot.good) { continue; }
+        let (label, _, unit) = economy.commodity_info(&lot.good).unwrap_or(("货物（品名未登记）", "", ""));
+        metadata.insert(*reservation_id, CargoInfo { reservation_id: *reservation_id,
+            lot_id: Some(format!("owned:{}", lot.id)), commodity_id: Some(lot.good.clone()),
+            goods_name_zh: chinese_name(label, "货物（品名未登记）"),
+            origin_name_zh: names.label(world, &lot.origin, "出发地点（资料未覆盖）"),
+            destination_name_zh: names.label(world, destination, "到达地点（资料未覆盖）"),
+            quantity: Some(lot.quantity_milli as f64 / 1000.), quantity_unit_zh: Some(unit.to_owned()),
+            arrival_minute: None, arrival_date: None, rerouted: false,
+            blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: false });
+    }
+    let mut snapshot = Snapshot { minute: world.clock().snapshot().total_minutes, ..Snapshot::default() };
+    // Read derived authoritative naval access, even when no cargo can enter a lane.
+    // Neutral cargo may still use a lane blocked for another government.
+    let targets: BTreeSet<_> = world.naval_fleets().values().filter_map(|fleet| fleet.blockade_target.as_deref()).collect();
+    for path in geometry.values() {
+        if path.mode == TransportMode::Shipping {
+            let targets: Vec<_> = targets.iter().filter(|target| !network.sea_access_for(target, &path.segment_id)).map(|target| (*target).to_owned()).collect();
+            if !targets.is_empty() { snapshot.warnings.insert((path.segment_id.clone(), WarningReason::NavalBlockade), targets); }
+        }
+        if network.availability(&path.segment_id).is_some_and(|access| access.cause == Some(InterruptionCause::Blockade)) {
+            snapshot.warnings.entry((path.segment_id.clone(), WarningReason::TransportBlockade)).or_default();
+        }
+    }
+    let blocked: Vec<_> = snapshot.warnings.keys().filter(|(_,reason)| *reason == WarningReason::NavalBlockade)
+        .filter_map(|(id,_)| network.segment(id)).collect();
+    let mut seen = BTreeSet::new();
+    for id in world.moving_transport_segments() {
+        let Some(edge) = network.segment(id) else { continue; };
+        // Only current moving freight legs: no future-leg copies or nested scans
+        // over the entire shipment list for every transport segment.
+        for row in world.economic_transport_on(id) {
+            if !seen.insert(row.reservation_id) { continue; }
+            if good.is_some() && !metadata.contains_key(&row.reservation_id) { continue; }
+            snapshot.moving_count += 1;
+            if VehicleKind::for_mode(edge.mode).is_none() || !geometry.contains_key(id) {
+                snapshot.unsupported += 1;
+                continue;
+            }
+            let mut info = metadata.remove(&row.reservation_id).unwrap_or_else(|| CargoInfo {
+                reservation_id: row.reservation_id, lot_id: None, commodity_id: None,
+                goods_name_zh: "货物（品名未公开）".into(),
+                origin_name_zh: names.label(world, row.from, "出发站（资料未覆盖）"),
+                destination_name_zh: names.label(world, row.to, "到达站（资料未覆盖）"),
+                quantity: None, quantity_unit_zh: None, arrival_minute: None, arrival_date: None,
+                rerouted: false, blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: true,
+            });
+            info.arrival_minute = Some(row.arrival_minute);
+            info.arrival_date = arrival_date(row.arrival_minute);
+            info.blocked_alternative_segments = blocked.iter().filter(|other| {
+                edge.mode == TransportMode::Shipping && other.profile.travel_minutes < edge.profile.travel_minutes
+                    && ((edge.from == other.from && edge.to == other.to) || (edge.from == other.to && edge.to == other.from))
+                    && world.freight_naval_route_blocked(row.reservation_id, &other.id)
+            }).map(|other| other.id.clone()).collect();
+            if !info.blocked_alternative_segments.is_empty() {
+                info.rerouted = true;
+                snapshot.warnings.entry((id.into(), WarningReason::DetourAroundBlockade)).or_default();
+            } else if info.rerouted {
+                snapshot.warnings.entry((id.into(), WarningReason::RebookedAfterInterruption)).or_default();
+            }
+            snapshot.cargo.push(MovingCargo { segment_id: id.into(), reversed: edge.from != row.from,
+                starts: row.starts, ends: row.ends, load_units: row.load_units, info });
+        }
+    }
+    snapshot.cargo.sort_by_key(|cargo| cargo.info.reservation_id);
+    snapshot
+}
+
+#[derive(Deserialize)]
+struct SeaRecord { service: String, from_port: String, to_port: String, kind: String, points: Vec<[f64; 2]> }
+
+fn load_geometry(network: &TransportNetwork) -> io::Result<BTreeMap<String, RouteGeometry>> {
+    let sea: Vec<SeaRecord> = serde_json::from_slice(include_bytes!("../../../data/world_map/shipping_geometry.json"))?;
+    let mut geometries = BTreeMap::new();
+    for edge in network.segments().filter(|edge| VehicleKind::for_mode(edge.mode).is_some()) {
+        let (Some(a), Some(b)) = (network.node_coordinates(&edge.from), network.node_coordinates(&edge.to)) else { continue; };
+        let points = vec![a,b];
+        let Some(path) = Polyline::new(&points) else { continue; };
+        geometries.insert(edge.id.clone(), RouteGeometry { segment_id: edge.id.clone(), from: edge.from.clone(), to: edge.to.clone(),
+            mode: edge.mode, evidence: GeometryEvidence::RegisteredEndpoints, points, path, historical: None });
+    }
+    for row in sea {
+        let Some(edge) = network.segment(&row.service) else { continue; };
+        if edge.mode != TransportMode::Shipping || edge.from != row.from_port || edge.to != row.to_port {
+            return Err(io::Error::other(format!("shipping geometry does not match registered segment {}", row.service)));
+        }
+        let evidence = match row.kind.as_str() {
+            "estimated_track" => GeometryEvidence::EstimatedSeaTrack,
+            "service_relation" => GeometryEvidence::ServiceRelation,
+            _ => return Err(io::Error::other(format!("unknown shipping geometry evidence {}", row.service))),
+        };
+        let path = Polyline::new(&row.points).ok_or_else(|| io::Error::other(format!("invalid shipping geometry {}", row.service)))?;
+        geometries.insert(row.service.clone(), RouteGeometry { segment_id: row.service, from: row.from_port, to: row.to_port,
+            mode: edge.mode, evidence, points: row.points, path, historical: None });
+    }
+    // Reuse the formal scene's dated corridor facts and slice the actual leg.
+    for source in SHARDS {
+        let shard: serde_json::Value = serde_json::from_slice(source.bytes)?;
+        let (Some(valid_from), Some(valid_to)) = (shard["metadata"]["valid_from"].as_str(), shard["metadata"]["valid_to"].as_str()) else {
+            return Err(io::Error::other("historical transport geometry has no dated validity"));
+        };
+        let Some(facts) = shard["evidence_catalog"]["facts"].as_array() else { continue; };
+        for fact in facts {
+            let value = &fact["value"];
+            if value["geometry_status"] != "BOUNDED_HISTORICAL_CORRIDOR_REFERENCE" { continue; }
+            let Ok(points) = serde_json::from_value::<Vec<[f64;2]>>(value["geometry"]["coordinates"].clone()) else { continue; };
+            match value["kind"].as_str() {
+                Some("corridor") => {
+                    if let Some(path) = value["segment_id"].as_str().and_then(|id| geometries.get_mut(id)) {
+                        replace_corridor(path, points, valid_from, valid_to);
+                    }
+                }
+                Some("rail") => {
+                    let Ok(places) = serde_json::from_value::<Vec<String>>(value["places"].clone()) else { continue; };
+                    for path in geometries.values_mut().filter(|path| path.mode == TransportMode::Rail) {
+                        if let Some(slice) = slice_corridor(&places, &points, [&path.from, &path.to], [path.points[0], *path.points.last().unwrap()]) {
+                            replace_corridor(path, slice, valid_from, valid_to);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(geometries)
+}
+
+fn replace_corridor(geometry: &mut RouteGeometry, points: Vec<[f64;2]>, valid_from: &str, valid_to: &str) {
+    if let Some(path) = Polyline::new(&points) {
+        let original_points = std::mem::replace(&mut geometry.points, points);
+        let original_path = std::mem::replace(&mut geometry.path, path);
+        let old = geometry.historical.take();
+        // Superseding a reference must retain registered geometry as fallback.
+        let (points,path,evidence) = old.map_or((original_points,original_path,geometry.evidence),
+            |old| (old.points,old.path,old.evidence));
+        geometry.historical = Some(HistoricalChoice { valid_from: valid_from.into(), valid_to: valid_to.into(),
+            active: true, points, path, evidence });
+        geometry.evidence = GeometryEvidence::HistoricalCorridor;
+    }
+}
+
+fn slice_corridor(places: &[String], points: &[[f64;2]], ids: [&str;2], ends: [[f64;2];2]) -> Option<Vec<[f64;2]>> {
+    let last = points.len().checked_sub(1)?;
+    let nearest = |id, point| {
+        let index = places.iter().position(|place| place == id)?;
+        if index == 0 { return Some(0); }
+        if index + 1 == places.len() { return Some(last); }
+        let target = radial(point);
+        points.iter().enumerate().min_by(|(_,a),(_,b)| radial(**a).distance_squared(target).total_cmp(&radial(**b).distance_squared(target))).map(|(i,_)| i)
+    };
+    let (first, last) = (nearest(ids[0], ends[0])?, nearest(ids[1], ends[1])?);
+    if first < last { Some(points[first..=last].to_vec()) }
+    else if first > last { Some(points[last..=first].iter().rev().copied().collect()) } else { None }
+}
+
+fn radial(point: [f64;2]) -> DVec3 { DVec3::from_array(camera::frame(point)[2]) }
+fn valid_point(point: [f64;2]) -> bool {
+    point.iter().all(|x| x.is_finite()) && point[0].abs() <= 180. && point[1].abs() <= 90.
+}
+struct Span { start: DVec3, forward: DVec3, from: f64, to: f64 }
+struct Polyline { spans: Vec<Span>, length: f64, endpoints: [[f64;2];2] }
+#[derive(Clone, Copy, Debug)]
+pub struct PathSample { pub lon_lat: [f64;2], pub unit: [f64;3], pub tangent: [f64;3] }
+impl Polyline {
+    fn new(points: &[[f64;2]]) -> Option<Self> {
+        if points.len() < 2 || points.iter().any(|&p| !valid_point(p)) { return None; }
+        let mut spans = Vec::with_capacity(points.len() - 1);
+        let mut length = 0.;
+        for pair in points.windows(2) {
+            let (a,b) = (radial(pair[0]), radial(pair[1]));
+            let cross = a.cross(b);
+            let angle = cross.length().atan2(a.dot(b));
+            if angle < 1e-12 { continue; }
+            if angle >= std::f64::consts::PI - 1e-10 { return None; }
+            let to = length + angle;
+            spans.push(Span { start: a, forward: cross.cross(a).normalize(), from: length, to });
+            length = to;
+        }
+        (!spans.is_empty() && length.is_finite()).then(|| Self { spans, length, endpoints: [points[0], *points.last().unwrap()] })
+    }
+    fn sample(&self, progress: f64, reversed: bool) -> Option<PathSample> {
+        if !progress.is_finite() { return None; }
+        let t = progress.clamp(0.,1.);
+        let along = if reversed { 1. - t } else { t };
+        let at = along * self.length;
+        let index = self.spans.partition_point(|span| span.to < at).min(self.spans.len() - 1);
+        let span = &self.spans[index];
+        let (sin,cos) = (at - span.from).sin_cos();
+        let unit = span.start * cos + span.forward * sin;
+        let tangent = (span.forward * cos - span.start * sin) * if reversed { -1. } else { 1. };
+        let lon_lat = if along == 0. { self.endpoints[0] } else if along == 1. { self.endpoints[1] } else { camera::geographic(unit.to_array()) };
+        Some(PathSample { lon_lat, unit: unit.to_array(), tangent: tangent.to_array() })
+    }
+}
+
+/// Arc-length interpolation of the stored polyline, including dateline spans.
+pub fn interpolate_path(points: &[[f64;2]], progress: f64, reversed: bool) -> Option<PathSample> {
+    Polyline::new(points)?.sample(progress, reversed)
+}
+
+pub fn normalized_progress(now: i64, starts: i64, ends: i64) -> Option<f64> {
+    let duration = i128::from(ends) - i128::from(starts);
+    if duration <= 0 { return None; }
+    Some(((i128::from(now) - i128::from(starts)) as f64 / duration as f64).clamp(0.,1.))
+}
+
+fn in_view([x,y]: [f64;2], size: [u32;2], padding: f64) -> bool {
+    x.is_finite() && y.is_finite() && x >= -padding && y >= -padding && x <= f64::from(size[0]) + padding && y <= f64::from(size[1]) + padding
+}
+
+fn projected_pose(sample: PathSample, camera: &Camera, size: [u32;2]) -> Option<([f32;2],[f32;2])> {
+    let position = camera.project_vec(sample.unit, size)?;
+    if !in_view(position, size, 22.) { return None; }
+    let unit = DVec3::from_array(sample.unit);
+    let tangent = DVec3::from_array(sample.tangent);
+    let delta = (camera.mpp * 3. / EARTH).clamp(1e-7,0.004);
+    let forward = camera.project_vec((unit + tangent * delta).normalize().to_array(), size);
+    let (tip, sign) = match forward {
+        Some(p) => (p, 1.),
+        None => (camera.project_vec((unit - tangent * delta).normalize().to_array(), size)?, -1.),
+    };
+    let difference = [(tip[0] - position[0]) * sign, (tip[1] - position[1]) * sign];
+    let length = difference[0].hypot(difference[1]);
+    if !length.is_finite() || length < 1e-9 { return None; }
+    Some((position.map(|v| v as f32), difference.map(|v| (v/length) as f32)))
+}
+
+fn project(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, camera: &Camera, size: [u32;2]) -> (Mesh, Frame) {
+    let lod = Lod::for_camera(camera);
+    let mut frame = Frame { minute: snapshot.minute, lod,
+        stats: Stats { moving_cargo: snapshot.moving_count, unsupported_or_unmapped: snapshot.unsupported,
+            blocked_segments: snapshot.warnings.keys().filter(|(_,reason)| matches!(reason, WarningReason::NavalBlockade | WarningReason::TransportBlockade)).count(),
+            marker_limit: lod.marker_limit(), vertex_limit: MAX_VERTICES, cell_pixels: lod.cell_pixels(), ..Stats::default() }, ..Frame::default() };
+    let mut mesh = Mesh::default();
+    if size.contains(&0) || !camera.mpp.is_finite() || camera.mpp <= 0. { return (mesh, frame); }
+    let mut clustered: BTreeMap<(i32,i32,VehicleKind,u8), Marker> = BTreeMap::new();
+    for cargo in &snapshot.cargo {
+        let Some(path) = geometry.get(&cargo.segment_id) else { continue; };
+        let Some(progress) = normalized_progress(snapshot.minute, cargo.starts, cargo.ends) else { frame.stats.unsupported_or_unmapped += 1; continue; };
+        let Some(sample) = path.path.sample(progress, cargo.reversed) else { continue; };
+        let Some((position,tangent)) = projected_pose(sample, camera, size) else { frame.stats.culled_cargo += 1; continue; };
+        let Some(kind) = VehicleKind::for_mode(path.mode) else { continue; };
+        frame.stats.projected_cargo += 1;
+        let bin = ((f64::from(tangent[1]).atan2(f64::from(tangent[0])) + std::f64::consts::TAU) / (std::f64::consts::TAU / 8.)).floor() as u8 % 8;
+        let key = ((f64::from(position[0])/lod.cell_pixels()).floor() as i32, (f64::from(position[1])/lod.cell_pixels()).floor() as i32, kind, bin);
+        let warning = cargo.info.rerouted || snapshot.warnings.contains_key(&(cargo.segment_id.clone(),WarningReason::TransportBlockade));
+        if let Some(marker) = clustered.get_mut(&key) {
+            marker.aggregate_count = marker.aggregate_count.saturating_add(1);
+            marker.load_units = marker.load_units.saturating_add(u64::from(cargo.load_units));
+            marker.warning |= warning;
+        } else {
+            clustered.insert(key, Marker { position, tangent, lon_lat: sample.lon_lat, kind,
+                segment_id: cargo.segment_id.clone(), geometry_evidence: path.evidence, progress,
+                aggregate_count: 1, load_units: u64::from(cargo.load_units), representative: cargo.info.clone(), warning, size: 0. });
+        }
+    }
+    let mut candidates: Vec<_> = clustered.into_values().collect();
+    candidates.sort_by(|a,b| b.warning.cmp(&a.warning).then_with(|| b.load_units.cmp(&a.load_units))
+        .then_with(|| a.representative.reservation_id.cmp(&b.representative.reservation_id)));
+    for ((id,reason),targets) in &snapshot.warnings {
+        if frame.warnings.len() >= MAX_WARNING_SEGMENTS || mesh.vertices.len() + 4 > WARNING_VERTEX_LIMIT { break; }
+        let Some(path) = geometry.get(id) else { continue; };
+        let mut warning = Warning { segment_id: id.clone(), reason: *reason, geometry_evidence: path.evidence, strokes: Vec::new(), affected_governments: targets.clone() };
+        warning_strokes(&mut mesh, &mut warning, &path.path, camera, size);
+        if !warning.strokes.is_empty() { frame.warnings.push(warning); }
+    }
+    for mut marker in candidates {
+        if frame.markers.len() == lod.marker_limit() || mesh.vertices.len() + 40 > MAX_VERTICES {
+            frame.stats.budget_omitted_cargo += marker.aggregate_count;
+            continue;
+        }
+        marker.size = volume_size(marker.load_units, lod);
+        draw_marker(&mut mesh, &marker);
+        frame.stats.represented_cargo += marker.aggregate_count;
+        frame.stats.aggregated_cargo += marker.aggregate_count - 1;
+        frame.markers.push(marker);
+    }
+    frame.stats.markers = frame.markers.len();
+    frame.stats.visible_warning_segments = frame.warnings.len();
+    frame.stats.vertices = mesh.vertices.len();
+    frame.stats.indices = mesh.indices.len();
+    (mesh, frame)
+}
+
+fn volume_size(load: u64, lod: Lod) -> f32 {
+    let grade = match load { 0..=4 => 0., 5..=24 => 1.5, 25..=99 => 3., _ => 4.5 };
+    (match lod { Lod::Far => 4.5, Lod::Middle => 5.5, Lod::Near => 6.5 }) + grade
+}
+
+fn draw_marker(mesh: &mut Mesh, marker: &Marker) {
+    let [x,y] = marker.position;
+    let [u,v] = marker.tangent;
+    let r = marker.size;
+    let point = |a: f32,b: f32| [x + (a*u-b*v)*r, y+(a*v+b*u)*r];
+    let color = match marker.kind { VehicleKind::Train => TRAIN_RGBA, VehicleKind::Convoy => ROAD_RGBA, _ => SHIP_RGBA };
+    if matches!(marker.kind, VehicleKind::Ship | VehicleKind::RiverBoat) {
+        mesh.shape(&[point(1.6,0.),point(0.55,0.72),point(-1.3,0.65),point(-1.3,-0.65),point(0.55,-0.72)], EDGE);
+        mesh.shape(&[point(1.35,0.),point(0.45,0.48),point(-1.05,0.43),point(-1.05,-0.43),point(0.45,-0.48)], color);
+        mesh.shape(&[point(-0.7,-0.24),point(0.05,-0.24),point(0.05,0.24),point(-0.7,0.24)], [176,214,218,245]);
+    } else {
+        mesh.shape(&[point(1.35,0.),point(0.,0.95),point(-1.35,0.),point(0.,-0.95)], EDGE);
+        mesh.shape(&[point(1.1,0.),point(0.,0.68),point(-1.1,0.),point(0.,-0.68)], color);
+        mesh.line(point(-0.3,-0.3),point(-0.3,0.3),1.2,[238,208,166,240]);
+    }
+    mesh.line(point(1.4,0.),point(2.15,0.),1.3,color);
+    mesh.shape(&[point(2.55,0.),point(1.95,-0.34),point(1.95,0.34)],color);
+    if marker.aggregate_count > 1 { mesh.line(point(-1.1,1.05),point(0.65,1.05),1.8,color); }
+    if marker.warning { mesh.shape(&[point(-1.1,-1.),point(-0.3,-1.),point(-0.7,-1.65)],WARNING_RGBA); }
+}
+
+fn clip_segment(a: [f64;2], b: [f64;2], size: [u32;2]) -> Option<[[f32;2];2]> {
+    if a.iter().chain(&b).any(|x| !x.is_finite()) { return None; }
+    let dx = b[0]-a[0]; let dy=b[1]-a[1];
+    let mut lo: f64=0.; let mut hi: f64=1.;
+    for (p,q) in [(-dx,a[0]+2.),(dx,f64::from(size[0])+2.-a[0]),(-dy,a[1]+2.),(dy,f64::from(size[1])+2.-a[1])] {
+        if p.abs() < 1e-12 { if q < 0. { return None; } continue; }
+        let t=q/p;
+        if p<0. {lo=lo.max(t);} else {hi=hi.min(t);}
+        if lo>hi {return None;}
+    }
+    Some([[a[0]+dx*lo,a[1]+dy*lo].map(|v|v as f32),[a[0]+dx*hi,a[1]+dy*hi].map(|v|v as f32)])
+}
+
+fn warning_strokes(mesh: &mut Mesh, warning: &mut Warning, path: &Polyline, camera: &Camera, size:[u32;2]) {
+    let steps = ((path.length*EARTH/camera.mpp/16.).ceil() as usize).clamp(8,MAX_WARNING_SAMPLES);
+    let mut previous = None;
+    for i in 0..=steps {
+        if mesh.vertices.len()+4 > WARNING_VERTEX_LIMIT { break; }
+        let point = path.sample(i as f64/steps as f64,false).and_then(|sample|camera.project_vec(sample.unit,size));
+        if let (Some(a),Some(b)) = (previous,point) {
+            if let Some([a,b])=clip_segment(a,b,size) {
+                let length=(b[0]-a[0]).hypot(b[1]-a[1]);
+                if length>0.02 {
+                    let mut distance=0.;
+                    while distance<length && mesh.vertices.len()+4 <= WARNING_VERTEX_LIMIT {
+                        let first=distance/length; let last=(distance+7.).min(length)/length;
+                        let stroke=[[a[0]+(b[0]-a[0])*first,a[1]+(b[1]-a[1])*first],[a[0]+(b[0]-a[0])*last,a[1]+(b[1]-a[1])*last]];
+                        mesh.line(stroke[0],stroke[1],1.8,WARNING_RGBA);
+                        warning.strokes.push(stroke);
+                        distance+=12.;
+                    }
+                }
+            }
+        }
+        previous=point;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wwo_map_lab::formal_clock::MINUTES_PER_DAY;
+
+    fn cargo(id:u64,segment:&str,starts:i64,ends:i64)->MovingCargo {
+        MovingCargo {segment_id:segment.into(),reversed:false,starts,ends,load_units:2,
+            info:CargoInfo {reservation_id:id,lot_id:Some(format!("test:{id}")),commodity_id:Some("coal".into()),goods_name_zh:"煤炭".into(),
+                origin_name_zh:"甲城".into(),destination_name_zh:"乙城".into(),quantity:Some(1.),quantity_unit_zh:Some("吨".into()),arrival_minute:Some(ends),arrival_date:arrival_date(ends),rerouted:false,blocked_alternative_segments:Vec::new(),endpoints_are_leg_only:false}}
+    }
+    fn route(id:&str,mode:TransportMode,points:Vec<[f64;2]>)->RouteGeometry {
+        RouteGeometry {segment_id:id.into(),from:"a".into(),to:"b".into(),mode,evidence:GeometryEvidence::RegisteredEndpoints,path:Polyline::new(&points).unwrap(),points,historical:None}
+    }
+    fn view(center:[f64;2],mpp:f64)->Camera {let mut c=Camera::new([1280,720]);c.focus(center,mpp,[1280,720]);c}
+
+    #[test]
+    fn endpoints_dateline_reverse_and_polyline_distance_are_exact() {
+        let points=[[170.,10.],[179.,10.],[-175.,10.]];
+        assert_eq!(interpolate_path(&points,0.,false).unwrap().lon_lat,points[0]);
+        assert_eq!(interpolate_path(&points,1.,false).unwrap().lon_lat,points[2]);
+        assert_eq!(interpolate_path(&points,0.,true).unwrap().lon_lat,points[2]);
+        let middle=interpolate_path(&points,0.5,false).unwrap();
+        assert!(middle.lon_lat[0].abs()>170.);
+        let reverse=interpolate_path(&points,0.5,true).unwrap();
+        assert!(DVec3::from_array(middle.tangent).dot(DVec3::from_array(reverse.tangent)) < -0.999);
+        let bent=[[0.,0.],[1.,0.],[1.,9.]];
+        let half=interpolate_path(&bent,0.5,false).unwrap();
+        assert!((half.lon_lat[0]-1.).abs()<1e-8 && (half.lon_lat[1]-4.).abs()<1e-8);
+    }
+
+    #[test]
+    fn invalid_degenerate_and_extreme_times_do_not_make_nan() {
+        for points in [vec![[0.,0.],[0.,0.]],vec![[f64::NAN,0.],[1.,0.]],vec![[0.,91.],[1.,0.]],vec![[0.,0.],[180.,0.]]] {
+            assert!(interpolate_path(&points,0.5,false).is_none());
+        }
+        assert!(interpolate_path(&[[0.,0.],[1.,0.]],f64::NAN,false).is_none());
+        assert_eq!(normalized_progress(0,0,0),None);
+        assert_eq!(normalized_progress(1,2,1),None);
+        assert_eq!(normalized_progress(-1,0,60),Some(0.));
+        assert_eq!(normalized_progress(61,0,60),Some(1.));
+        assert!(normalized_progress(0,i64::MIN,i64::MAX).unwrap().is_finite());
+        assert_eq!(arrival_date(180*MINUTES_PER_DAY).as_deref(),Some("1900-06-30"));
+    }
+
+    #[test]
+    fn horizon_and_bounds_culling_do_not_consume_marker_budget() {
+        let geometry=BTreeMap::from([("front".into(),route("front",TransportMode::Rail,vec![[-1.,0.],[1.,0.]])),
+            ("back".into(),route("back",TransportMode::Rail,vec![[170.,0.],[179.,0.]])),
+            ("outside".into(),route("outside",TransportMode::Rail,vec![[30.,0.],[31.,0.]]))]);
+        let snapshot=Snapshot {minute:30,moving_count:3,cargo:vec![cargo(1,"front",0,60),cargo(2,"back",0,60),cargo(3,"outside",0,60)],..Snapshot::default()};
+        let (mesh,frame)=project(&snapshot,&geometry,&view([0.,0.],900.),[1280,720]);
+        assert_eq!((frame.stats.markers,frame.stats.culled_cargo),(1,2));
+        assert!(mesh.vertices.iter().all(|v|v.position.iter().all(|p|p.is_finite())));
+    }
+
+    #[test]
+    fn lod_aggregation_accounts_for_every_lot_and_bounds_vertices() {
+        let geometry=BTreeMap::from([("dense".into(),route("dense",TransportMode::Rail,vec![[-2.,0.],[2.,0.]]))]);
+        let snapshot=Snapshot {minute:30,moving_count:20_000,cargo:(1..=20_000).map(|id|cargo(id,"dense",0,60)).collect(),..Snapshot::default()};
+        for scale in [12_000.,2_000.,50.] {
+            let (mesh,frame)=project(&snapshot,&geometry,&view([0.,0.],scale),[1280,720]);
+            assert_eq!(frame.stats.markers,1);
+            assert_eq!(frame.stats.represented_cargo,20_000);
+            assert_eq!(frame.stats.aggregated_cargo,19_999);
+            assert!(mesh.vertices.len()<=MAX_VERTICES && mesh.indices.iter().all(|&i|(i as usize)<mesh.vertices.len()));
+        }
+        assert!(Lod::Far.marker_limit()<Lod::Middle.marker_limit() && Lod::Middle.marker_limit()<Lod::Near.marker_limit());
+    }
+
+    #[test]
+    fn opposite_directions_do_not_collapse_into_one_arrow() {
+        let geometry=BTreeMap::from([("both".into(),route("both",TransportMode::Shipping,vec![[-2.,0.],[2.,0.]]))]);
+        let a=cargo(1,"both",0,60);let mut b=cargo(2,"both",0,60);b.reversed=true;
+        let snapshot=Snapshot {minute:30,moving_count:2,cargo:vec![a,b],..Snapshot::default()};
+        let (_,frame)=project(&snapshot,&geometry,&view([0.,0.],12_000.),[1280,720]);
+        assert_eq!(frame.markers.len(),2);
+        assert!(frame.markers[0].tangent[0]*frame.markers[1].tangent[0]<0.);
+    }
+
+    #[test]
+    fn blockade_without_moving_cargo_still_draws_red_dashed_segment() {
+        let geometry=BTreeMap::from([("sea".into(),route("sea",TransportMode::Shipping,vec![[170.,0.],[-170.,0.]]))]);
+        let snapshot=Snapshot {warnings:BTreeMap::from([(("sea".into(),WarningReason::NavalBlockade),vec!["belligerent".into()])]),..Snapshot::default()};
+        let (mesh,frame)=project(&snapshot,&geometry,&view([180.,0.],12_000.),[1280,720]);
+        assert_eq!(frame.stats.blocked_segments,1);
+        assert_eq!(frame.warnings.len(),1);
+        assert!(!frame.warnings[0].strokes.is_empty());
+        assert!(mesh.vertices.iter().all(|v|v.color==WARNING_RGBA && v.position.iter().all(|p|p.is_finite())));
+        assert!(mesh.vertices.len()<=WARNING_VERTEX_LIMIT);
+    }
+
+    #[test]
+    fn dense_warning_routes_cannot_exhaust_the_marker_vertex_allowance() {
+        let mut geometry=BTreeMap::new();let mut warnings=BTreeMap::new();
+        for i in 0..200 {let id=format!("warning:{i:03}");geometry.insert(id.clone(),route(&id,TransportMode::Shipping,vec![[-70.,i as f64*0.02],[70.,i as f64*0.02]]));warnings.insert((id,WarningReason::NavalBlockade),Vec::new());}
+        let snapshot=Snapshot {warnings,minute:30,moving_count:1,cargo:vec![cargo(1,"warning:000",0,60)],..Snapshot::default()};
+        let (mesh,frame)=project(&snapshot,&geometry,&view([0.,0.],12_000.),[1280,720]);
+        assert!(frame.warnings.len()<=MAX_WARNING_SEGMENTS);
+        assert_eq!(frame.stats.markers,1);
+        assert!(mesh.vertices.len()<=MAX_VERTICES);
+        assert!(mesh.indices.iter().all(|&i|(i as usize)<mesh.vertices.len()));
+    }
+
+    #[test]
+    fn corridor_is_sliced_and_oriented_to_the_current_leg() {
+        let places=vec!["a".into(),"b".into(),"c".into()];
+        let points=[[0.,0.],[1.,0.],[2.,0.],[3.,0.]];
+        assert_eq!(slice_corridor(&places,&points,["b","c"],[[1.,0.],[3.,0.]]).unwrap(),points[1..]);
+        assert_eq!(slice_corridor(&places,&points,["c","b"],[[3.,0.],[1.,0.]]).unwrap(),vec![[3.,0.],[2.,0.],[1.,0.]]);
+    }
+
+    #[test]
+    fn dispersed_cargo_hits_the_lod_cap_with_all_omissions_accounted_for() {
+        let mut geometry=BTreeMap::new();let mut loads=Vec::new();
+        for x in 0..50 {for y in 0..30 {
+            let id=format!("grid:{x}:{y}");let lon=-70.+x as f64*2.8;let lat=-55.+y as f64*3.7;
+            geometry.insert(id.clone(),route(&id,TransportMode::Rail,vec![[lon-0.05,lat],[lon+0.05,lat]]));
+            loads.push(cargo((x*30+y+1) as u64,&id,0,60));
+        }}
+        let snapshot=Snapshot {minute:30,moving_count:loads.len(),cargo:loads,..Snapshot::default()};
+        let (mesh,frame)=project(&snapshot,&geometry,&view([0.,0.],12_000.),[1280,720]);
+        assert_eq!(frame.markers.len(),Lod::Far.marker_limit());
+        assert!(frame.stats.budget_omitted_cargo>0);
+        assert_eq!(frame.stats.moving_cargo,frame.stats.represented_cargo+frame.stats.budget_omitted_cargo+frame.stats.culled_cargo+frame.stats.unsupported_or_unmapped);
+        assert!(mesh.vertices.len()<=MAX_VERTICES);
+    }
+
+    #[test]
+    fn invisible_warning_prefix_does_not_hide_a_later_visible_blockade() {
+        let mut geometry=BTreeMap::new();let mut warnings=BTreeMap::new();
+        for i in 0..=MAX_WARNING_SEGMENTS {
+            let id=format!("back:{i:03}");
+            geometry.insert(id.clone(),route(&id,TransportMode::Shipping,vec![[160.,0.],[179.,0.]]));
+            warnings.insert((id,WarningReason::NavalBlockade),Vec::new());
+        }
+        geometry.insert("visible".into(),route("visible",TransportMode::Shipping,vec![[-1.,0.],[1.,0.]]));
+        warnings.insert(("visible".into(),WarningReason::NavalBlockade),Vec::new());
+        let snapshot=Snapshot {warnings,..Snapshot::default()};
+        let (_,frame)=project(&snapshot,&geometry,&view([0.,0.],12_000.),[1280,720]);
+        assert_eq!(frame.warnings.len(),1);
+        assert_eq!(frame.warnings[0].segment_id,"visible");
+    }
+
+    #[test]
+    fn historical_corridor_expiry_uses_registered_geometry_and_restores_backwards() {
+        let endpoints=vec![[0.,0.],[2.,0.]];
+        let curve=vec![[0.,0.],[1.,1.],[2.,0.]];
+        let mut path=route("dated",TransportMode::Rail,endpoints.clone());
+        replace_corridor(&mut path,curve.clone(),"1900-01-01","1901-01-01");
+        path.select_date("1900-12-31");
+        assert_eq!(path.evidence,GeometryEvidence::HistoricalCorridor);
+        assert_eq!(path.points,curve);
+        path.select_date("1901-01-01");
+        assert_eq!(path.evidence,GeometryEvidence::RegisteredEndpoints);
+        assert_eq!(path.points,endpoints);
+        assert!(path.path.sample(0.5,false).unwrap().lon_lat[1].abs()<1e-9);
+        path.select_date("1900-01-01");
+        assert_eq!(path.evidence,GeometryEvidence::HistoricalCorridor);
+        assert_eq!(path.points,curve);
+        assert!((path.path.sample(0.5,false).unwrap().lon_lat[1]-1.).abs()<1e-8);
+    }
+
+    #[test]
+    fn real_naval_access_marks_the_booked_cape_detour_without_mutating_world() {
+        use wwo_map_lab::{formal_bootstrap::{WorldBootstrap,organization_diplomacy::{DiplomaticOrder,DiplomaticAction}},transport::ModeSet};
+        const FR:&str="organization:gov_country_fra";const UK:&str="organization:gov_british_isles_1900";
+        let data=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let bootstrap=WorldBootstrap::load_from(&data).unwrap();
+        let mut world=bootstrap.create("british_isles_1900").unwrap();
+        let price=world.quote_stock("coal",1).unwrap().unit_centimes;
+        let lot=world.buy_freight("coal",1,price).unwrap();
+        world.apply_diplomatic_order(DiplomaticOrder {id:"wave9_overlay_war".into(),issuer:FR.into(),counterparty:UK.into(),decision:DiplomaticAction::DeclareWar}).unwrap();
+        world.deploy_naval_fleet(FR,"fleet:french_mediterranean","sea:018","suez").unwrap();
+        let arrival=world.naval_fleets()["fleet:french_mediterranean"].voyage.as_ref().unwrap().arrival_day;
+        world.set_naval_blockade(FR,"fleet:french_mediterranean",Some(UK)).unwrap();
+        for _ in 0..arrival {world.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new()).unwrap();}
+        // Exercise the sea diversion deliberately; an unrestricted quote may
+        // legitimately find an unrelated continental rail alternative.
+        let sea=ModeSet::only(TransportMode::Shipping).with(TransportMode::PortTransfer);
+        let plan=world.quote_freight(lot,"water:cshapes_gw_750:bombay",sea).unwrap();
+        assert!(plan.route().legs.iter().any(|leg|leg.segment_id=="shipping_cape_bombay"));
+        let reservation=world.dispatch_quoted_freight(lot,plan).unwrap();
+        let starts=world.transport_economy("shipping_cape_bombay").unwrap().reservations.into_iter().find(|row|row.reservation_id==reservation).unwrap().starts;
+        world.advance_migrated_domains(starts-world.clock().snapshot().total_minutes,&BTreeMap::new()).unwrap();
+        assert!(world.freight_naval_route_blocked(reservation,"sea:010"));
+        // The binary crate uses public observations; complete native snapshot
+        // equality is separately asserted in the library's read-interface test.
+        let observe=|world:&InitialWorld| serde_json::json!({
+            "clock":world.clock().snapshot(),"ledger":world.ledger().snapshot(),
+            "trade_lots":world.macro_economy().shipments(),
+            "owned_lots":world.freight_lots().collect::<Vec<_>>(),"fleets":world.naval_fleets(),
+            "transport_access":world.transport().availability_revision(),
+            "freight_movement":world.freight_movement_revision(),
+        });
+        let before=observe(&world);
+        let mut overlay=State::new(&world).unwrap();
+        for (id, expected) in [
+            ("place:bombay", "孟买"),
+            ("hub:cshapes_gw_750:bombay", "孟买"),
+            ("water:cshapes_gw_750:bombay", "孟买"),
+            ("market:center:hub:cshapes_gw_750:bombay", "孟买"),
+            ("hub:british_isles_1900:liverpool", "利物浦"),
+            ("hub:qing_empire:shanghai", "上海"),
+        ] {
+            assert_eq!(overlay.place_names.label(&world, id, "地点资料未覆盖"), expected, "{id}");
+        }
+        assert_eq!(overlay.place_names.label(&world, "unregistered:place", "地点资料未覆盖"), "地点资料未覆盖");
+        assert_eq!(PlaceNames::source_label("Source-only city"), "Source-only city（译名待补）");
+        overlay.update(&world,&view([0.,30.],12_000.),[1280,720]);
+        let captured=overlay.snapshot.cargo.iter().find(|cargo|cargo.info.reservation_id==reservation).unwrap();
+        assert!(captured.info.rerouted);
+        assert!(captured.info.blocked_alternative_segments.iter().any(|id|id=="sea:010"));
+        assert!(overlay.snapshot.warnings.contains_key(&("sea:010".into(),WarningReason::NavalBlockade)));
+        assert!(overlay.snapshot.warnings.contains_key(&("shipping_cape_bombay".into(),WarningReason::DetourAroundBlockade)));
+        assert_eq!(before,observe(&world));
+        // A global lane warning must not mark unrelated neutral cargo as halted.
+        let path="neutral";
+        let geometry=BTreeMap::from([(path.into(),route(path,TransportMode::Shipping,vec![[-1.,0.],[1.,0.]]))]);
+        let snapshot=Snapshot {minute:30,moving_count:1,cargo:vec![cargo(1,path,0,60)],warnings:BTreeMap::from([((path.into(),WarningReason::NavalBlockade),vec![UK.into()])]),..Snapshot::default()};
+        let (_,frame)=project(&snapshot,&geometry,&view([0.,0.],12_000.),[1280,720]);
+        assert_eq!(frame.markers.len(),1);
+        assert!(!frame.markers[0].warning);
+        assert_eq!(frame.warnings.len(),1);
+    }
+}

@@ -301,6 +301,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     if let Some(resources)=ui.resources.filter(|resources| resources.open) {
         occupied.push(crate::resource_map::bounds(ui.size));
         crate::resource_map::draw_layer(resources,ui.camera,ui.size,ui.year,&mut map,&mut hits);
+        crate::resource_map::draw_labels(resources,ui.camera,ui.size,ui.year,&ui.formal,&mut marker_type);
     }
     let opening_stations = match ui.selected {
         Some(Object::Place(index)) if ui.details && ui.mode == Mode::Military => ui.formal.written_world
@@ -498,15 +499,18 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     let mut debug_right=145.;
     if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
         && ui.thematic.is_none_or(|thematic|thematic.layer(ui.mode).is_none()) {
-        let width=ui.econ_legend.iter().fold(skin.width(ui.econ_label,0)+25., |width, (label,_)| {
+        let geographic=ui.mode==Mode::Geographic;
+        let title=if geographic {skin.choose("自然资源","Natural resources")} else {ui.econ_label};
+        let legend=if geographic {&[][..]} else {ui.econ_legend};
+        let width=legend.iter().fold(skin.width(title,0)+25., |width, (label,_)| {
             width.max(skin.width(label,0)+46.)
         }).clamp(219.,374.);
         let x=w-width-17.;
-        let lines=ui.econ_legend.len();
+        let lines=legend.len();
         let extra=if ui.resources.is_some(){28.}else{0.};
         panel(&mut panels,x,121.,width,51.+lines as f32*20.+extra);
-        skin.text(&mut hud_type,ui.econ_label,0,[x+12.,130.],width-24.,LIGHT);
-        for (i,(value,color)) in ui.econ_legend.iter().enumerate() {
+        skin.text(&mut hud_type,title,0,[x+12.,130.],width-24.,LIGHT);
+        for (i,(value,color)) in legend.iter().enumerate() {
             let y=158.+i as f32*20.;
             panels.rect(x+12.,y+6.,13.,10.,*color);
             skin.text(&mut hud_type,value,0,[x+34.,y],width-46.,SUBTLE);

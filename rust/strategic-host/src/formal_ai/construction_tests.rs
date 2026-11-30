@@ -114,6 +114,25 @@ fn ai_cross_district_construction_completes_and_produces_at_destination() {
     let restored = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.snapshot(), saved);
     assert!(restored.organization_can_manage(&plant.organization(), &manager));
+
+    // A removed plant keeps its production history, but its current map capacity
+    // must match an otherwise identical world where that plant is disabled.
+    let map_capacity = |state: &InitialWorld| {
+        let mut cache = super::super::thematic_overlays::ThematicOverlayCache::default();
+        assert!(cache.update(state));
+        let row = cache.snapshot().unwrap().district(plant.district_id).unwrap();
+        let capacity = row.market_components.iter().find(|c| c.label_zh == "所属市场活跃企业产能").unwrap();
+        (row.active_enterprises, capacity.value_bps, row.enterprise_daily_coverage_bps)
+    };
+    let operating = map_capacity(&world);
+    let mut stopped = restored;
+    stopped.enterprises.stopped.insert(plant.firm());
+    let without_plant = map_capacity(&stopped);
+    assert_eq!(operating.0, without_plant.0 + 1);
+    world.change_enterprise_construction(&manager, &project.id,
+        ConstructionPhase::Completed, ConstructionPhase::Removed).unwrap();
+    assert_eq!(map_capacity(&world), without_plant, "removed factory still contributes to market heat capacity");
+    assert_eq!(world.industrial_plants().find(|(p, _)| p.firm() == plant.firm()).unwrap().1, batches);
 }
 
 #[test]

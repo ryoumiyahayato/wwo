@@ -75,6 +75,7 @@ struct Host {
     transport_selection:Option<transport_ui::ObjectId>,
     transport_detail:Option<(i64, transport_ui::Detail)>,
     resources: crate::resource_map::State,
+    freight_overlay: Option<crate::freight_overlay::State>,
     thematic: crate::thematic_map::State,
     config:Config,window:Option<Arc<Window>>,renderer:Option<Renderer>,
     map_root:PathBuf,map_signature:Option<&'static [u8;8]>,fatal_error:Option<String>,
@@ -213,7 +214,7 @@ impl Host {
         trial.last=config.observe.as_ref().filter(|_|!config.terrain_review).and_then(|path|timeline::read::<Observation>(path,128*1024).ok())
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
-        Ok(Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,thematic:crate::thematic_map::State::default(),config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+        Ok(Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,freight_overlay:None,thematic:crate::thematic_map::State::default(),config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,theme:false,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
@@ -862,6 +863,16 @@ impl Host {
             self.transport_scene.as_mut().unwrap().update_map(&self.camera,self.size,&date,self.mode,self.hud.place_filter(self.mode),world,
                 self.transport_selection.as_ref(), transport_route, planning_transport)?;
         }
+        let freight_visible = self.mode == Mode::Economic && self.hud.page == HudPage::Map
+            && !self.hud.market_map && transport_world.is_some();
+        if let Some(world) = transport_world.filter(|_| freight_visible) {
+            if self.freight_overlay.is_none() {
+                self.freight_overlay=Some(crate::freight_overlay::State::new(world)?);
+            }
+            self.freight_overlay.as_mut().unwrap().update(world,&self.camera,self.size);
+        } else {
+            self.freight_overlay=None;
+        }
         let show_transport_detail=self.transport_detail_visible();
         if let (Some(world),Some(scene),Some(selected))=(transport_world,self.transport_scene.as_ref(),
             self.transport_selection.as_ref().filter(|_|show_transport_detail))
@@ -909,6 +920,11 @@ impl Host {
             labels:self.labels,formal,
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
         },&mut self.shown_markers)};
+        if freight_visible {
+            if let Some(freight)=&self.freight_overlay {
+                meshes[0].0.append(freight.mesh());
+            }
+        }
         let mut hits=hits;
         let mut journal = Vec::new();
         if !loading && !self.in_lobby() && self.gameplay_visible() {
@@ -1014,7 +1030,7 @@ impl Host {
                 && !self.hud.market_map && self.country.is_none() && self.search.is_none() {
                 scene.caption(&self.skin,self.cursor,self.size,world,&mut meshes);
             }
-            vehicle_markers=scene.draw_vehicles(&self.camera,self.size,world,
+            vehicle_markers=scene.draw_vehicles(&self.camera,self.size,world,!freight_visible,
                 &mut models,|model|renderer.has_model(model));
             Some(render::TransportOverlay{network:scene.map_overlay(),economy:scene.economic_overlay(),vehicles:&vehicle_markers})
         } else {None};
