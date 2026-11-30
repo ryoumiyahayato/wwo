@@ -90,7 +90,9 @@ impl MacroEconomy {
                 .map(|(id, qty)| {
                     let row = &node.goods[id];
                     let orders = row.demanded
-                        + node.input_orders.get(id).copied().unwrap_or(0.)
+                        + if id == "freight_service" {
+                            self.industrial_orders.get(center).and_then(|orders|orders.get(id)).map_or(0.,|q|q[0])
+                        } else {node.input_orders.get(id).copied().unwrap_or(0.)}
                         + node.export_bids.get(id).copied().unwrap_or(0.)
                         + row.exports;
                     let days = self.inputs.commodities[self.inputs.indexes[id]].target_stock_days;

@@ -213,7 +213,7 @@ fn wave7_native_year() {
                 160, w.clock.snapshot().total_minutes, "service_fee", washington).unwrap();
             events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"delivery_contract","paid":160}));
         }
-        if day == 21 {
+        if day == food_review + REVIEW_DAYS {
             // Non-food purchasing-power shock in Berlin after the emergency ration has covered meals.
             // The normal market settlement computes unrest and the government chooses its own response.
             let center = &cases[0].3;
@@ -224,7 +224,7 @@ fn wave7_native_year() {
         }
         if day == 77 {
             // The US farm purchases long-term bank equity immediately before its day-78 review.
-            // Its catchment has a whole machine on sale; the New York forestry market has <1.
+            // Use a farm served by a market able to settle a whole machine.
             // It must subsequently meet the ordinary bank reserve and debt-service tests to expand.
             let bank = "organization:civic_us_morgan";
             let owner = "firm:dalrymple_farm";
@@ -333,7 +333,7 @@ fn wave7_native_year() {
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Fresh Berlin food-consumption shock on its first scheduled review. Day 21 Berlin non-food consumption shock. Day 77 US farm subscribes cash above three eighths of the prevailing machinery quote in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Fresh Berlin food-consumption shock on its first scheduled review. A separate Berlin non-food consumption shock on the following four-week review. Day 77 US farm subscribes cash above three eighths of the prevailing machinery quote in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }

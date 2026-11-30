@@ -598,10 +598,19 @@ impl LocalMarket {
         let mut resources = pop.resources.clone();
         let (smallholder_wages, mut input_orders, mut inputs_used) =
             self.produce(catalog, pop, rows, &orders, &material_orders, plant_hours, plant_wages, &mut resources);
+        let mut next_shift=vec![0.; goods.len()];
         for (id, [ordered, bought]) in material_orders {
             let i = catalog.indexes[&id];
             input_orders[i] += ordered;
             inputs_used[i] += bought;
+            // Split the delivered shelf between retail and the already funded
+            // next shift. Food remains available first for household meals.
+            // No inventory or cash moves until an actual buyer takes delivery.
+            if !staple(&id) {
+                let available=rows[i].inventory.max(0.);
+                let share=if household[i]>0. {0.5} else {1.};
+                next_shift[i]=(ordered-bought).max(0.).min(share*available);
+            }
         }
         // Wages and physical supplier commitments have priority. A replacement
         // moves machinery off the shelf and is a sale to the domestic trade sector.
@@ -638,6 +647,7 @@ impl LocalMarket {
             &household,
             pop.classes,
             pop.reserved_household_cash,
+            &next_shift,
             wages,
             proprietor_income,
         );
@@ -910,6 +920,7 @@ impl LocalMarket {
         needs: &[f64],
         shares: [f64; 5],
         reserved: [f64; 5],
+        next_shift: &[f64],
         wages: f64,
         proprietor_income: f64,
     ) -> (Vec<f64>, Vec<f64>, f64, f64) {
@@ -951,7 +962,7 @@ impl LocalMarket {
         let basic: [u64;5] = std::array::from_fn(|c| fixed_goods.iter().zip(&baskets[c])
             .filter(|(g,_)| g.tier == Tier::Survival)
             .fold(0u64, |sum,(g,&q)| sum.saturating_add(demand::expense(q,g.price))));
-        let mut stock: Vec<_> = rows.iter().map(|r| quantize(r.inventory * 1000.)).collect();
+        let mut stock: Vec<_> = rows.iter().zip(next_shift).map(|(r, held)| quantize((r.inventory - held).max(0.) * 1000.)).collect();
         let mut fixed_accounts = std::array::from_fn(|c| Account {
             cash: quantize((accounts[c].cash - reserved[c]).max(0.)),
             income: quantize(accounts[c].income), spending: 0,
@@ -1000,7 +1011,7 @@ mod migration_cash_tests {
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
         let mut stock = [CommodityState { inventory: 1., price_centimes: 100, ..CommodityState::default() }];
-        let (_, bought, spent, _) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], 0., 0.);
+        let (_, bought, spent, _) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], &[0.], 0., 0.);
         assert_eq!(bought, [0.6]);
         assert_eq!(spent, 60.);
         assert_eq!(market.household_cash, 40.);
