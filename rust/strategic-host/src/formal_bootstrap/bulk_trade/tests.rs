@@ -77,6 +77,10 @@ fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
     let swiss_stock = &w.macro_economy.markets()[swiss].id;
     let us_stock = w.stock_center(w.market_unit_at(NEW_YORK).unwrap(),NEW_YORK);
     let buyers = [ROME, BERLIN, TOKYO].map(|p| w.stock_center(w.market_unit_at(p).unwrap(),p));
+    for (place, center) in [ROME, BERLIN, TOKYO].into_iter().zip(&buyers) {
+        assert!(w.macro_economy.local[center].residents_served > 0.,
+            "the funded import fixture must serve real residents at {place}: {center}");
+    }
     let stocks: Vec<_> = w.macro_economy.local.iter().map(|(center,node)| {
         let surplus = center == &us_stock || (rail_supply && center == swiss_stock);
         (node.unit.clone(),center.clone(),if surplus {100_000_000.} else {0.})
@@ -134,8 +138,14 @@ fn price(w: &InitialWorld, place: &str) -> i64 {
 }
 
 fn sugar_to<'a>(w: &'a InitialWorld, origin: &str, place: &str) -> Option<&'a crate::formal_macro::Shipment> {
+    let unit = w.market_unit_at(place).expect("fixture buyer's market");
+    let target = w.stock_center(unit, place);
+    // A city without a finer census/resource binding uses its domestic
+    // catchment and area freight endpoint. Follow the actual owned stock,
+    // rather than require the display place to be the recorded destination.
     w.macro_economy.shipments().iter().find(|s| s.commodity == SUGAR && s.origin == origin
-        && s.carriage.as_ref().and_then(|c| c.centers.as_ref()).is_some_and(|[_,to]| to == place))
+        && s.destination == unit && s.carriage.is_some()
+        && w.macro_economy.receiving_market(s) == target)
 }
 
 fn restrict(w: &mut InitialWorld, from: &str, to: &str, treaty: TreatyKind, end: bool) {
@@ -244,11 +254,14 @@ fn daily_orders_pay_and_book_intercontinental_shipping_and_rail() {
     assert!(w.commodity_carriages(SUGAR).is_empty());
     let us = w.market_unit_at(NEW_YORK).unwrap();
     for (exporting_unit, place, mode) in [(us, BERLIN, TransportMode::Shipping), (us, TOKYO, TransportMode::Shipping), ("swiss_confederation", ROME, TransportMode::Rail)] {
+        let buyer = w.market_unit_at(place).unwrap();
+        let target = w.stock_center(buyer, place);
         let row = w.macro_economy.shipments().iter().find(|s| {
             let Some(c) = &s.carriage else { return false };
-            s.commodity == SUGAR && s.origin == exporting_unit && c.centers.as_ref().is_some_and(|[_,to]| to == place)
+            s.commodity == SUGAR && s.origin == exporting_unit && s.destination == buyer
+                && w.macro_economy.receiving_market(s) == target
                 && w.transport.plan(c.reservation).unwrap().route().legs.iter().any(|leg| leg.mode == mode)
-        }).unwrap_or_else(|| panic!("missing {mode:?} order from {exporting_unit} to {place}"));
+        }).unwrap_or_else(|| panic!("missing {mode:?} order from {exporting_unit} to {place} stock {target}"));
         let c = row.carriage.as_ref().unwrap();
         let plan = w.transport.plan(c.reservation).unwrap();
         assert!(plan.route().legs.iter().any(|leg| leg.mode == mode), "{place}: {:?}",plan.route().legs);

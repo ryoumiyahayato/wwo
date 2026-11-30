@@ -642,14 +642,30 @@ impl MacroEconomy {
         Ok(())
     }
 
-    // The simulation owner calls this with the formal clock and current
-    // population responsibility at each day boundary.
+    // Economic-only callers use the same opening/closing phases. The formal
+    // world inserts its named industrial plants after receipts and arrivals.
     pub(crate) fn settle(
         &mut self,
         clock: GameClock,
         population: &BTreeMap<String, u64>,
         managed_population: &BTreeMap<String, u64>,
         inputs: &BTreeMap<String, LocalInputs>,
+        transport: &mut Operations,
+        ledger: &mut Ledger,
+    ) -> io::Result<usize> {
+        let first_arrival = self.prepare_daily_settlement(
+            clock, population, managed_population, transport, ledger)?;
+        self.finish_daily_settlement(clock, inputs);
+        Ok(first_arrival)
+    }
+
+    /// Open the next daily import window before either industrial or household
+    /// production uses its shelves. Non-midnight deliveries remain immediate.
+    pub(crate) fn prepare_daily_settlement(
+        &mut self,
+        clock: GameClock,
+        population: &BTreeMap<String, u64>,
+        managed_population: &BTreeMap<String, u64>,
         transport: &mut Operations,
         ledger: &mut Ledger,
     ) -> io::Result<usize> {
@@ -675,10 +691,19 @@ impl MacroEconomy {
         self.settle_transport(transport, ledger, minute)?;
 
         self.redeem_producer_receipts(ledger, minute)?;
-        self.settle_local_markets(inputs);
-        self.last_settlement_hour = hour;
-        self.stock_revision += 1;
         Ok(first_arrival)
+    }
+
+    /// Complete exactly the day opened above, after the formal world's plants
+    /// have posted their real input purchases, output, hours and wages.
+    pub(crate) fn finish_daily_settlement(
+        &mut self,
+        clock: GameClock,
+        inputs: &BTreeMap<String, LocalInputs>,
+    ) {
+        self.settle_local_markets(inputs);
+        self.last_settlement_hour = clock.current_hour();
+        self.stock_revision += 1;
     }
 
     fn deliver_legacy_shipments(&mut self, hour: i64) {

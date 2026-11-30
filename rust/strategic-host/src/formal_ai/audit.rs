@@ -293,6 +293,13 @@ fn wave7_native_year() {
     }
     events.extend(LOG.with_borrow_mut(|r| r.take().unwrap()));
     events.sort_by_key(|v| v["day"].as_i64());
+    // Keep the actual completed trajectory available when an acceptance assertion fails.
+    if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
+        let p = std::path::Path::new(&d);
+        fs::create_dir_all(p).unwrap();
+        let log = json!({"days":&days,"events":&events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
+        fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
+    }
     assert_eq!(days.len(), 365 * cases.len());
     assert!(events.iter().any(|e| e["kind"] == "tax"));
     if plans.is_some() {
@@ -311,10 +318,5 @@ fn wave7_native_year() {
     }
     w.validate_private_credit().unwrap();
     assert_eq!(w.ledger.cash_conservation().0, w.ledger.cash_conservation().1);
-    if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
-        let p = std::path::Path::new(&d);
-        fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
-        fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
-    }
+
 }

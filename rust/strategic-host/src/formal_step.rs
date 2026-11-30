@@ -190,8 +190,12 @@ impl InitialWorld {
             .ok_or_else(|| invalid("investment demand interval exceeds world clock"))?;
         let paid_orders = self.paid_investment_orders(since, minute)?;
         self.macro_economy.set_paid_investment_orders(paid_orders);
+        // Cargo completing at this midnight and redeemed sales receipts must
+        // be available to the same shift as existing local stocks.
+        let first_arrival = self.macro_economy.prepare_daily_settlement(
+            boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger)?;
         self.settle_industrial_plants(boundary,&mut local)?;
-        let first_arrival = self.macro_economy.settle(boundary, self.population.totals(), &managed, &local, &mut self.transport, &mut self.ledger)?;
+        self.macro_economy.finish_daily_settlement(boundary, &local);
         self.assess_arrivals(first_arrival)?;
         if boundary.current_day() % 30 == 0 {
             self.settle_population_month(boundary, managed_population, &local)?;
@@ -274,4 +278,96 @@ pub(super) mod day_measurement {
     }
 
     pub(in crate::formal_bootstrap) fn take() -> [u128; 5] { TOTALS.take().expect("measurement is active") }
+}
+
+#[cfg(test)]
+mod midnight_delivery_tests {
+    use super::*;
+    use crate::formal_bootstrap::{
+        bulk_trade::tests::three_continent_bootstrap, headless::Measurements,
+    };
+    use crate::transport::{operations::Traffic, ModeSet};
+    use std::sync::Arc;
+
+    #[test]
+    fn paid_midnight_coal_arrival_supplies_the_same_industrial_shift_once() {
+        let mut bootstrap = three_continent_bootstrap();
+        // This registered plant starts after exhausting its owned input stock.
+        // All other plants, residents, cash accounts and recipe quantities stay
+        // in the opening. One commissioned batch isolates delivery timing.
+        let opening = Arc::get_mut(&mut bootstrap.enterprise_opening).unwrap();
+        let plant = opening.industry.get_mut("firm:fried_krupp").unwrap();
+        let mut definition = serde_json::to_value(&*plant).unwrap();
+        definition["opening_stock_milli"] = serde_json::json!({});
+        *plant = serde_json::from_value(definition).unwrap();
+        plant.daily_capacity = 1;
+        let plant = plant.clone();
+        let mut world = bootstrap.create("german_empire").unwrap();
+        let source = world.stock_center("swiss_confederation", "place:zurich");
+        let destination = world.credit_center(&plant).unwrap();
+        let units = plant.inputs["coal"] as f64 / 1000.;
+        let slots = world.macro_economy.freight_mass("coal").unwrap().slots(units).unwrap();
+        let probe = world.transport.quote_service("place:zurich", "place:berlin",
+            ModeSet::ALL, slots, 0, Traffic::Trade).unwrap();
+        // No reservation has been made yet. Translate the real route's departure
+        // so its final physical leg ends exactly on a daily boundary.
+        let departure = (MINUTES_PER_DAY - probe.arrival_minute().rem_euclid(MINUTES_PER_DAY))
+            .rem_euclid(MINUTES_PER_DAY);
+        let plan = world.transport.quote_service("place:zurich", "place:berlin",
+            ModeSet::ALL, slots, departure, Traffic::Trade).unwrap();
+        let arrival = plan.arrival_minute();
+        assert_eq!(arrival % MINUTES_PER_DAY, 0);
+        assert!(arrival > 0 && arrival <= 7 * MINUTES_PER_DAY);
+        let price = world.macro_economy.local[&source].goods["coal"].price_centimes;
+        let invoice = (units * price as f64).ceil().max(1.) as i64;
+        let source_stock = world.macro_economy.local[&source].goods["coal"].inventory;
+        let measurements = Measurements::new(&world).unwrap();
+        world.macro_economy.book_trade("swiss_confederation", "german_empire", "coal",
+            units, invoice, plan, Some(["place:zurich".into(), "place:berlin".into()]),
+            Some([source.clone(), destination.clone()]),
+            &mut world.transport, &mut world.ledger, 0).unwrap();
+        let shipment = world.macro_economy.shipments().last().unwrap().id.clone();
+        assert_eq!(world.macro_economy.local[&source].goods["coal"].inventory,
+            source_stock - units);
+
+        world.advance_migrated_domains(arrival - 1, &BTreeMap::new()).unwrap();
+        assert_eq!(world.clock.snapshot().total_minutes, arrival - 1);
+        assert!(world.macro_economy.shipments().iter().any(|s| s.id == shipment));
+        // The wholesaler has no coal left just before the ship/rail consignment
+        // arrives. Its other physical inputs and existing till fund the order.
+        world.macro_economy.set_test_local_inventory(&destination, "coal", 0.);
+        for (good, quantity) in &plant.inputs {
+            if good != "coal" {
+                assert!(world.macro_economy.local[&destination].goods[good].inventory
+                    >= *quantity as f64 / 1000., "missing non-coal input {good}");
+            }
+        }
+        for (good, quantity) in &plant.outputs {
+            let row = world.macro_economy.local.get_mut(&destination).unwrap().goods.get_mut(good).unwrap();
+            row.demanded = row.inventory + *quantity as f64 / 1000.;
+        }
+        let mut restored = bootstrap.restore_native(
+            serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+
+        world.advance_migrated_domains(1, &BTreeMap::new()).unwrap();
+        restored.advance_headless_day().unwrap();
+        assert_eq!(world.enterprises.industry_daily_batches.get(&plant.firm()), Some(&1),
+            "midnight imports must be available before the registered plant buys fuel");
+        assert_eq!(world.macro_economy.last_arrivals().iter().filter(|s| s.id == shipment).count(), 1);
+        assert!(!world.macro_economy.shipments().iter().any(|s| s.id == shipment));
+        let buyer = format!("account:market_receipts:{}", world.macro_economy.markets()["german_empire"].id);
+        let seller = format!("account:market_receipts:{}", world.macro_economy.markets()["swiss_confederation"].id);
+        assert!(world.ledger.has_payment(&format!("goods:{shipment}"), &buyer, &seller,
+            invoice, "goods", &shipment));
+        world.macro_economy.validate_transport(&world.transport, &world.ledger).unwrap();
+        let endpoint = measurements.sample(&world).unwrap();
+        assert!(endpoint["consolidated_cash_relative_error"].as_f64().unwrap().abs() < 1e-9);
+        assert_eq!(world.ledger.snapshot(), restored.ledger.snapshot());
+        assert_eq!(world.enterprises.industry_daily_batches, restored.enterprises.industry_daily_batches);
+        assert!(world.macro_economy.markets().iter().all(|(unit, market)|
+            market.commodities == restored.macro_economy.markets()[unit].commodities));
+        let once = world.snapshot();
+        world.advance_migrated_domains(0, &BTreeMap::new()).unwrap();
+        assert_eq!(world.snapshot(), once, "closing the same boundary must not repost the delivery");
+    }
 }

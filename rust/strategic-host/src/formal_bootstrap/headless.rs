@@ -641,12 +641,21 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
             "reason": "Consolidated cash drift, memory growth and yearly timing still require review; successful execution alone is not a numeric health certificate"}
     });
     let population_unit_endpoints = measurements.population_unit_endpoints(&world);
+    let trade_terminal_diagnostics = json!({
+        "boston_coal": super::bulk_trade::headless_trade_probes(&mut world,
+            "market:center:place:boston", "coal", 4),
+        "brazil_coal": super::bulk_trade::headless_trade_probes(&mut world,
+            "market:legacy_aggregate:brazil_1900", "coal", 4),
+        "liverpool_raw_cotton": super::bulk_trade::headless_trade_probes(&mut world,
+            "market:center:place:liverpool", "raw_cotton", 4),
+    });
     let summary = json!({"days_completed": days, "seed": seed, "start_date": "1900-01-01", "end_date": row["date"],
         "startup_ms": startup_ms, "simulation_ms": total_sim_ms, "mean_ms_per_day": total_sim_ms / f64::from(days),
         "wall_ms": wall.elapsed().as_secs_f64() * 1000., "terminal_validation_ms": validation_ms,
         "terminal_validation": {"status": if validation_ok { "passed" } else { "failed" }, "errors": validation_errors},
         "initial": measurements.initial, "final": row, "yearly_performance": years,
         "population_unit_endpoints": population_unit_endpoints,
+        "trade_terminal_diagnostics": trade_terminal_diagnostics,
         "memory_and_transport": memory_and_transport_diagnostics(&world),
         "industrial_opportunities": industrial_diagnostics(&world),
         "coverage": {"status": if coverage_issues.is_empty() { "available" } else { "partial" }, "issues": coverage_issues},

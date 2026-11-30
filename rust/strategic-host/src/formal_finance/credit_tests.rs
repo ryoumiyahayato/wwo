@@ -479,13 +479,21 @@ fn private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash(
     }).sum();
     let price = (i128::from(site.equipment_value) * 4 / 10 + inventory) as i64;
     let needed = price + price / 4;
-    // A fixture subscription transfers existing private savings to the acquirer.
-    // The purchase price and estate waterfall remain the native implementation.
+    // Fixture subscriptions transfer existing private savings and unborrowed
+    // retained earnings. Named households alone need not hold a plant's purchase
+    // price; the historical peer enterprises also have real private cash.
+    // The acquisition price, 25% buffer and estate waterfall remain native.
+    let subscription_cash = world.ledger.cash_conservation();
     let mut remaining = (needed - world.ledger.default_account(&acquirer_firm).unwrap().available).max(0);
-    let donors: Vec<_> = world.named_people().filter_map(|person| {
-        let balance = world.ledger.default_account(person)?;
-        (balance.available > 0).then(|| (balance.account_id.to_owned(), balance.available))
-    }).collect();
+    let donors: Vec<_> = world.named_people()
+        .chain(world.enterprise_opening.industry.keys().map(String::as_str))
+        .filter(|owner| *owner != acquirer_firm && *owner != plant.firm())
+        .filter(|owner| !world.private_credit().sites.values().any(|site| site.firm == *owner
+            && world.private_credit().loans.values().any(|loan| loan.order.borrower == site.organization && !loan.closed)))
+        .filter_map(|owner| {
+            let balance = world.ledger.default_account(owner)?;
+            (balance.available > 0).then(|| (balance.account_id.to_owned(), balance.available))
+        }).collect();
     for (index, (from, available)) in donors.into_iter().enumerate() {
         if remaining == 0 { break; }
         let amount = remaining.min(available);
@@ -494,6 +502,7 @@ fn private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash(
         remaining -= amount;
     }
     assert_eq!(remaining, 0, "the acquisition must be financed by existing private cash");
+    assert_eq!(world.ledger.cash_conservation(), subscription_cash);
     let before = world.ledger.cash_conservation();
     world.acquire_insolvent_enterprise(BORROWER, ACQUIRER).unwrap();
     assert_eq!(world.ledger.cash_conservation(), before);

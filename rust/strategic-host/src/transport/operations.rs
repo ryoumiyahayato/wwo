@@ -439,6 +439,64 @@ impl Operations {
         self.schedule(path.route.clone(), load, now, Traffic::Trade, latest)
     }
 
+    /// Terminal diagnostics use the same route and reservation calendars as actual
+    /// bulk orders. Only derived route caches may change; no slot is reserved.
+    pub(crate) fn headless_trade_probe(&mut self, from: &str, to: &str, modes: ModeSet,
+        requested_load: u32, now: i64) -> serde_json::Value {
+        use serde_json::json;
+        let Some(path) = self.bulk_route(from, to, modes) else {
+            return json!({"from": from, "to": to, "requested_load_tonnes": requested_load,
+                "error": "no live bulk route"});
+        };
+        let load = requested_load.min(path.ceiling);
+        let latest = now.saturating_add(crate::formal_clock::MINUTES_PER_DAY - 1);
+        let quote = |load| match self.quote_bulk(&path, load, now, latest) {
+            Ok(plan) => json!({"load_tonnes": load, "fare_minor": plan.fare_centimes(),
+                "first_departure_minute": plan.first_departure_minute(),
+                "arrival_minute": plan.arrival_minute(),
+                "queue_minutes": plan.arrival_minute() - now - path.route.travel_minutes as i64,
+                "windows": plan.windows.iter().map(|w| json!({"starts": w.starts, "ends": w.ends})).collect::<Vec<_>>()}),
+            Err(error) => json!({"load_tonnes": load, "error": error.to_string()}),
+        };
+        let legs: Vec<_> = path.route.legs.iter().map(|leg| {
+            let current = self.service_capacity(&leg.segment_id, &leg.from).map(|c| json!({
+                "line_limit": c.line_limit, "service_limit": c.service_limit,
+                "cargo_limit_tonnes": c.cargo_limit, "seat_limit": c.seat_limit,
+                "line_used": c.line_used, "service_used": c.service_used,
+                "cargo_used_tonnes": c.cargo_used, "seats_used": c.seats_used,
+            }));
+            let mut bookings = 0_u64;
+            let mut freight_tonne_minutes = 0_u64;
+            let mut seat_minutes = 0_u64;
+            let mut last_clear = now;
+            for &(id, index) in self.occupied.get(&leg.segment_id).into_iter().flatten() {
+                let trip = &self.state.reservations[&id];
+                let window = trip.plan.windows[index];
+                if !trip.occupies(index) || window.ends <= now { continue; }
+                bookings += 1;
+                let remaining = window.ends - window.starts.max(now);
+                let area = u64::from(trip.plan.load).saturating_mul(remaining as u64);
+                if trip.traffic.seats() { seat_minutes = seat_minutes.saturating_add(area); }
+                else { freight_tonne_minutes = freight_tonne_minutes.saturating_add(area); }
+                last_clear = last_clear.max(window.ends);
+            }
+            json!({"segment": leg.segment_id, "from": leg.from, "to": leg.to,
+                "mode": leg.mode, "travel_minutes": leg.profile.travel_minutes,
+                "base_minor_per_tonne": leg.profile.cost_units,
+                "nominal_shared_line_load": leg.profile.capacity_units, "current": current,
+                "outstanding_booked_legs_both_directions": bookings,
+                "outstanding_freight_tonne_minutes_both_directions": freight_tonne_minutes,
+                "outstanding_seat_minutes_both_directions": seat_minutes,
+                "last_booked_clear_minute": last_clear,
+                "source": self.network.evidence(&leg.segment_id).map(|e| e.source.as_str())})
+        }).collect();
+        json!({"from": from, "to": to, "requested_load_tonnes": requested_load,
+            "quoted_load_tonnes": load, "route_load_ceiling_tonnes": path.ceiling,
+            "nominal_travel_minutes": path.route.travel_minutes,
+            "base_minor_per_tonne": path.route.cost_units,
+            "full_lot": quote(load), "one_tonne": quote(1), "legs": legs})
+    }
+
     fn direct_route(&self, segment_id: &str, from: &str, to: &str) -> io::Result<Route> {
         let segment = self.network.segment(segment_id).ok_or_else(|| invalid("线路不存在。"))?;
         let profile = segment.profile;

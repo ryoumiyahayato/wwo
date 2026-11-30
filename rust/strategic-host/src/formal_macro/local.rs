@@ -67,6 +67,12 @@ impl LocalMarket {
     }
 }
 
+// Existing price response strengths; scarcity now means unavailable physical
+// supply rather than a household's inability to pay. No price band is imposed.
+const PRICE_SCARCITY_WEIGHT: f64 = 0.55;
+const PRICE_STOCK_WEIGHT: f64 = 0.55;
+const PRICE_ADJUSTMENT_SHARE: f64 = 0.25;
+
 pub(super) struct Process {
     inputs: Vec<(usize, f64)>,
     outputs: Vec<(usize, f64)>,
@@ -675,13 +681,20 @@ impl LocalMarket {
             } else {
                 0.
             };
+            // Wave 7-B: unaffordable needs are still unmet meals, but unsold
+            // stock is not a physical shortage. Subtract the same remaining
+            // shelf once from all unfilled household and intermediate orders.
+            // Already-paid investment orders affect replenishment, not scarcity.
+            let unfilled = unmet + (input_orders[i] - inputs_used[i]).max(0.);
             let lack = if total_orders > 0. {
-                (unmet + input_orders[i] - inputs_used[i]).max(0.) / total_orders
+                (unfilled - row.inventory).max(0.) / total_orders
             } else {
                 0.
             };
-            let target_price = g.base_price_centimes as f64 * (1. + 0.55 * lack + 0.55 * pressure);
-            row.price_centimes = (0.75 * row.price_centimes as f64 + 0.25 * target_price)
+            let target_price = g.base_price_centimes as f64
+                * (1. + PRICE_SCARCITY_WEIGHT * lack + PRICE_STOCK_WEIGHT * pressure);
+            row.price_centimes = ((1. - PRICE_ADJUSTMENT_SHARE) * row.price_centimes as f64
+                + PRICE_ADJUSTMENT_SHARE * target_price)
                 .round()
                 .max(1.) as i64;
         }
@@ -1118,5 +1131,66 @@ impl MacroEconomy {
             row.unmet = (row.unmet - delivered).max(0.);
         }
         Ok(bill)
+    }
+}
+
+#[cfg(test)]
+mod physical_scarcity_price_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn unsold_stock_does_not_turn_poverty_into_a_scarcity_premium() {
+        let catalog = MarketInputs::load(BTreeMap::from([("fixture".into(), CountryInputs {
+            income: 2_200, confidence: 5_000, agriculture: 100, industry: 100, minerals: [100; 5],
+        })])).unwrap();
+        let coal = catalog.indexes["coal"];
+        let base = catalog.commodities[coal].base_price_centimes;
+        let settle = |inventory: f64, cash: f64, household: f64, industrial: f64| {
+            let mut rows: Vec<_> = catalog.commodities.iter().map(|good| CommodityState {
+                price_centimes: good.base_price_centimes,
+                inventory: if good.commodity_id == "coal" { inventory } else { 0. },
+                ..CommodityState::default()
+            }).collect();
+            let mut market = LocalMarket {
+                relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
+                input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 0.,
+                receipts_due: 0, household_cash: cash, class_accounts: None, residents_served: 0.,
+                worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
+                famine_deaths: 0, demographic_remainders: BTreeMap::new(),
+            };
+            let pop = LocalInputs {
+                resources: resources::ResourceDay::new(&Arc::default(), 0, 1., &BTreeMap::new(), |_| true),
+                people: 100., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
+                hours: 0., basket: BTreeMap::from([("coal".into(), household)]),
+                technology: Productivity::default(),
+            };
+            let materials = if industrial > 0. {
+                BTreeMap::from([("coal".into(), [industrial, 0.])])
+            } else { BTreeMap::new() };
+            let (commission, tax) = market.settle(&catalog, &pop, &mut rows,
+                &BTreeMap::new(), 0., 0., materials, &BTreeMap::new());
+            assert!((market.producer_cash + market.household_cash + commission + tax - cash).abs() < 1e-8);
+            assert_eq!(rows[coal].produced, 0., "zero labor and resources cannot create fuel");
+            assert!((rows[coal].inventory + rows[coal].consumed - inventory).abs() < 1e-8);
+            rows[coal]
+        };
+        let stock = 30. * catalog.commodities[coal].target_stock_days;
+        let poor = settle(stock, 0., 10., 0.);
+        assert_eq!(poor.unmet, 10., "unaffordable heating remains a real household deficit");
+        assert_eq!(poor.consumed, 0.);
+        assert!(poor.price_centimes < base, "surplus shelves must not raise prices because the buyer has no money");
+        let empty = settle(0., 10_000., 10., 0.);
+        assert_eq!(empty.unmet, 10.);
+        assert!(empty.price_centimes > base, "a genuine empty shelf retains its scarcity response");
+
+        // Six household and six factory units compete for eight on the shelf.
+        // They have the same aggregate physical shortfall as twelve household
+        // units, not two independent claims that each reuse the same eight.
+        let mixed = settle(8., 0., 6., 6.);
+        let single = settle(8., 0., 12., 0.);
+        let covered = settle(12., 0., 6., 6.);
+        assert_eq!(mixed.price_centimes, single.price_centimes);
+        assert!(mixed.price_centimes > covered.price_centimes);
     }
 }

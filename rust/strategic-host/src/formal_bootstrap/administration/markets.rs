@@ -179,6 +179,7 @@ impl MarketBook {
         let mut pool_markets = BTreeMap::new();
         let mut census_districts = BTreeMap::new();
         let mut geographic_centers = BTreeMap::<String, BTreeSet<String>>::new();
+        let mut located_centers = BTreeMap::<AdminId, BTreeSet<String>>::new();
         for (pool, _) in world.population.resident_pools() {
             let Some(unit) = world.market_unit_for_population(pool) else {
                 continue;
@@ -230,9 +231,15 @@ impl MarketBook {
             let center = district.and_then(|id| {
                 let (center, _) = districts.get(&id)?;
                 (nodes[center].unit == unit).then(|| center.clone())
+            }).or_else(|| {
+                // A city can serve a documented provincial catchment without
+                // turning the province into urban residents. In source-only
+                // atlases its source district may be absent, while the declared
+                // census access point is still registered under an older ID.
+                projection.is_some().then(|| old_center.clone()).flatten()
             }).or_else(|| urban.then(station).flatten()).or_else(|| {
-                // Source-only openings can use the registered district point;
-                // an unlocated provincial pool cannot be placed at its capital.
+                // Otherwise use the registered resource point when available;
+                // an unlocated national aggregate cannot be put at its capital.
                 let slot = world.district_resources.districts.get(&district?)?;
                 let nearest = anchors.get(unit)?.iter().filter(|c| c.city)
                     .map(|c| (c.place, distance_order(slot.point, c.point)))
@@ -242,6 +249,14 @@ impl MarketBook {
             }).unwrap_or_else(|| economy[unit].id.clone());
             nodes.entry(center.clone()).or_insert_with(|| Node::new(unit));
             if let Some((scope, id)) = projection {
+                // Preserve the explicit place/admin association as well as the
+                // authoritative resource ID (Tokyo/Washington source-only
+                // archives retain older place districts). This applies only
+                // when a real urban or regional source projection exists,
+                // never to all districts nearest an inhabited city.
+                if let Some(place_id) = old_mapped {
+                    located_centers.entry(place_id).or_default().insert(center.clone());
+                }
                 geographic_centers.entry(scope.to_owned()).or_default().insert(center.clone());
                 // A province-wide account spans its subordinate districts;
                 // it must not pin all of its workers to one chosen child.
@@ -251,7 +266,7 @@ impl MarketBook {
             }
             pool_markets.insert(pool.to_owned(), center);
         }
-        let mut census_centers = BTreeMap::<AdminId, BTreeSet<String>>::new();
+        let mut census_centers = located_centers;
         for (pool, &id) in &census_districts {
             census_centers.entry(id).or_default().insert(pool_markets[pool].clone());
         }
@@ -910,14 +925,23 @@ mod tests {
         assert!(book.nodes["market:center:place:san_francisco"].population.residents > 0);
         assert!(book.nodes[us_domestic].population.residents > 0);
 
-        for (pool, unit, station) in [
-            ("ft_colombia", "republic_of_colombia_1900", "hub:republic_of_colombia_1900:bogota"),
-            ("nl1899_pv2700", "kingdom_of_netherlands", "place:amsterdam"),
+        for (pool, unit) in [
+            ("ft_colombia", "republic_of_colombia_1900"),
+            ("nl1899_pv2700", "kingdom_of_netherlands"),
         ] {
             assert!(!world.population.opening_is_urban_municipality(pool));
             let domestic = &world.macro_economy.markets()[unit].id;
             assert_eq!(&book.pool_markets[pool], domestic);
-            assert!(book.nodes.contains_key(&format!("market:center:{station}")));
+            // Only the actual pre-resolution routing identity is an old key.
+            // Source-only catalogues need not register a guessed place alias.
+            let network = world.transport.network();
+            if let Some(station) = network.population_node(pool)
+                .and_then(|id| network.routing_node(id))
+                .filter(|&id| network.node(id).is_some_and(|node| node.kind == NodeKind::City)
+                    && network.unit_at(id) == Some(unit)) {
+                assert!(book.nodes.contains_key(&format!("market:center:{station}")),
+                    "lost the original routing station {station} for {pool}");
+            }
             assert!(book.nodes[domestic].population.residents > 0);
             assert!(!book.nodes[domestic].resources.districts.is_empty());
         }
@@ -1035,6 +1059,18 @@ mod tests {
             let reading = &district_node(&world, id).population;
             assert!(reading.residents > 0, "{place}");
             assert!(reading.annual_civilian_labor_hours > 0, "{place}");
+            // A legacy place district and its authoritative resource district
+            // must lead to the same working catchment, including nonurban
+            // prefectural scopes such as Tokyo and the District of Columbia.
+            if let Some(pool) = world.residence_unit_at(place) {
+                if let Some(resource_id) = world.district_resources.by_region.get(pool) {
+                    let book = world.administrative_market_book().unwrap();
+                    assert_eq!(&book.resource_centers[resource_id], &book.districts[&id].0,
+                        "place and resource catchments diverged for {place}");
+                    assert_eq!(&book.pool_markets[pool], &book.districts[&id].0,
+                        "place and resident catchments diverged for {place}");
+                }
+            }
             let quote = district_quote(&world, id, "bread");
             assert!(
                 quote.demand_units_per_day > 0.0 && quote.production_units_per_day == 0.0,

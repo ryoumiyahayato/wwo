@@ -178,6 +178,102 @@ impl InitialWorld {
     }
 }
 
+/// Read-only terminal probes for a real stock center and good. Native matching
+/// supplies the accepted candidate order. If fewer than the requested number
+/// match, cheaper stocked centers are also shown explicitly as supply-only
+/// probes, so an empty result cannot hide a tariff or routing rejection.
+pub(super) fn headless_trade_probes(world: &mut InitialWorld, center: &str, good: &str, limit: usize) -> serde_json::Value {
+    use serde_json::json;
+    let policy = world.trade_policy();
+    let (target, mut candidates, matched) = {
+        let Some(book) = world.administrative_market_book() else { return json!({"error": "missing market book"}); };
+        let Some(node) = book.nodes.get(center) else { return json!({"center": center, "good": good, "error": "unknown stock center"}); };
+        let Some(commodity) = world.macro_economy.district_commodities().find(|row| row.id == good) else {
+            return json!({"center": center, "good": good, "error": "unknown commodity"});
+        };
+        let Some(q) = MarketBook::base_quote(world, center, node, &commodity) else {
+            return json!({"center": center, "good": good, "error": "missing live quote"});
+        };
+        let Some((_, days, liquidity)) = world.macro_economy.bulk_terms(good) else {
+            return json!({"center": center, "good": good, "error": "not a bulk commodity"});
+        };
+        let Some(to) = center.strip_prefix("market:center:").or_else(|| world.transport.network().area_node(&node.unit)) else {
+            return json!({"center": center, "good": good, "error": "no destination station"});
+        };
+        let spot = days.min(2.);
+        let need = (spot*q.demand_units_per_day + (days-spot)*(q.demand_units_per_day-q.production_units_per_day).max(0.)
+            - q.allocated_stock_units).min(liquidity);
+        let target = json!({"center": center, "good": good, "station": to, "unit": node.unit,
+            "unit_price_minor": q.unit_centimes, "inventory_units": q.allocated_stock_units,
+            "demand_units_per_day": q.demand_units_per_day, "production_units_per_day": q.production_units_per_day,
+            "unmet_units_per_day": q.unmet_units_per_day, "requested_stock_units": need,
+            "producer_cash": world.macro_economy.local[center].producer_cash,
+            "national_trade_cash": world.macro_economy.markets()[&node.unit].trade_budget(&world.ledger)});
+        let mut offers = Vec::new();
+        match_quotes(world, book, &policy, Some(good), Some(center), Some(&mut offers), None, None);
+        offers.sort_by(|a,b| b.margin.cmp(&a.margin)
+            .then_with(|| (&a.to, &a.good, &a.from).cmp(&(&b.to, &b.good, &b.from))));
+        let matched = offers.len();
+        let mut candidates: Vec<_> = offers.into_iter().take(limit).map(|offer| (offer, true)).collect();
+        if candidates.len() < limit {
+            let mut other = Vec::new();
+            for (key, source) in &book.nodes {
+                if key == center || candidates.iter().any(|(o,_)| &o.source_stock == key) { continue; }
+                let Some(from) = key.strip_prefix("market:center:").or_else(|| world.transport.network().area_node(&source.unit)) else { continue };
+                if from == to || world.transport.network().unit_at(from) != Some(source.unit.as_str()) { continue; }
+                let Some(qs) = MarketBook::base_quote(world, key, source, &commodity) else { continue };
+                let supply = (qs.allocated_stock_units - 2.*qs.demand_units_per_day).min(liquidity);
+                if supply < 1. { continue; }
+                let Some(modes) = policy.modes(&source.unit, &node.unit, Some(&[from.into(), to.into()])) else { continue; };
+                other.push(Offer { source_stock: key.clone(), target_stock: center.into(),
+                    from: from.into(), to: to.into(), seller: source.unit.clone(), buyer: node.unit.clone(),
+                    good: good.into(), modes, ask: qs.unit_centimes, bid: q.unit_centimes,
+                    margin: 0, supply, need });
+            }
+            other.sort_by(|a,b| a.ask.cmp(&b.ask).then_with(|| a.source_stock.cmp(&b.source_stock)));
+            candidates.extend(other.into_iter().take(limit-candidates.len()).map(|offer| (offer,false)));
+        }
+        (target, candidates, matched)
+    };
+    let now = world.clock.snapshot().total_minutes;
+    let inbound = world.bulk_inbound().get(&(center.into(),good.into())).copied().unwrap_or(0.);
+    let (mass, _, _) = world.macro_economy.bulk_terms(good).expect("validated bulk commodity");
+    let mut probes = Vec::new();
+    for (offer, accepted) in candidates.drain(..) {
+        let cash = world.macro_economy.local[center].producer_cash;
+        let amount = offer.supply.min((offer.need-inbound).max(0.))
+            .min(world.macro_economy.local[&offer.source_stock].goods[good].inventory)
+            .min(cash / offer.ask.max(1) as f64).floor();
+        let load = mass.slots(amount).unwrap_or(0);
+        let mut probe = world.transport.headless_trade_probe(&offer.from, &offer.to, offer.modes, load, now);
+        let quoted = probe["quoted_load_tonnes"].as_u64().unwrap_or(0) as u32;
+        let units = amount.min(mass.units_fitting(quoted));
+        let value = (offer.ask as f64*units).ceil() as i64;
+        let duties: i64 = world.import_duties(&offer.seller, &offer.buyer, Some((&offer.from,&offer.to)), value)
+            .into_iter().map(|(_, amount)| amount).sum();
+        let budget = world.macro_economy.markets()[&offer.buyer].trade_budget(&world.ledger);
+        let invoice = probe["full_lot"]["fare_minor"].as_i64().map(|fare| value.saturating_add(fare).saturating_add(duties));
+        probe["source_center"] = json!(offer.source_stock);
+        probe["source_unit"] = json!(offer.seller);
+        probe["native_nominal_match"] = json!(accepted);
+        probe["source_price_minor"] = json!(offer.ask);
+        probe["source_surplus_units"] = json!(offer.supply);
+        probe["nominal_margin_minor_per_unit"] = if accepted { json!(offer.margin) } else { json!(null) };
+        probe["requested_units_after_inbound_and_producer_cash"] = json!(amount);
+        probe["quoted_units"] = json!(units);
+        probe["customs_minor"] = json!(duties);
+        probe["landed_invoice_minor"] = json!(invoice);
+        probe["landed_minor_per_unit"] = json!(invoice.filter(|_| units > 0.).map(|n| n as f64/units));
+        probe["fits_national_cash"] = json!(invoice.map(|n| n <= budget));
+        probe["below_destination_bid"] = json!(invoice.map(|n| (n as f64) < offer.bid as f64*units));
+        probes.push(probe);
+    }
+    json!({"target": target, "fulfillable_inbound_units": inbound,
+        "native_nominal_offer_count": matched, "global_daily_dispatch_limit": MAX_DAILY_SHIPMENTS,
+        "notes": "Unbooked terminal quotes use live calendars. A supply-only probe is not a native accepted order. Earlier daily dispatches can have consumed today's capacity.",
+        "probes": probes})
+}
+
 pub(super) struct Offer {
     source_stock: String, target_stock: String,
     from: String, to: String, seller: String, buyer: String, good: String,
