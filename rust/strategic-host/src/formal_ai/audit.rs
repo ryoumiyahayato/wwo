@@ -332,6 +332,9 @@ fn wave7_native_year() {
     }
     events.extend(LOG.with_borrow_mut(|r| r.take().unwrap()));
     events.sort_by_key(|v| v["day"].as_i64());
+    for ev in events.iter().filter(|e| e["kind"] == "site_review" || e["kind"] == "parcel" || e["kind"] == "capacity") {
+        eprintln!("NATIVE_DECISION {}", ev);
+    }
     assert_eq!(days.len(), 365 * cases.len());
     assert!(events.iter().any(|e| e["kind"] == "tax"));
     if plans.is_some() {
