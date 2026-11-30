@@ -138,6 +138,7 @@ jobs:
         env:
           WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
           WWO_NAVY_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave5
+          WWO_TELEGRAPH_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave6
           WWO_CRISIS_AUDIT_DIR: ${{ runner.temp }}/wwo-crisis-audit
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
@@ -166,6 +167,16 @@ jobs:
           if ($LASTEXITCODE) { throw 'Could not install matplotlib.' }
           python tools/world_data/plot_wave5_b_navy.py
           if ($LASTEXITCODE) { throw 'Native naval acceptance plot failed.' }
+      - name: Render the native telegraph acceptance pages
+        shell: pwsh
+        run: python tools/world_data/plot_wave6_b_telegraph.py
+      - name: Retain the 120-day dispatches and acceptance pages
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave6-b-world-telegraph
+          path: local-artifacts/world-data-audit/wave6/wave6_b_telegraph_*
+          if-no-files-found: error
+          retention-days: 14
       - name: Retain the native naval blockade and landing series
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

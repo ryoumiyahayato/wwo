@@ -4,7 +4,8 @@ use crate::formal_ledger::Ledger;
 use std::{collections::BTreeMap, io};
 
 impl PrivateCredit {
-    pub(crate) fn open_insolvencies(&mut self, ledger: &Ledger, day: i64) {
+    pub(crate) fn open_insolvencies(&mut self, ledger: &Ledger, day: i64) -> Vec<String> {
+        let mut opened = Vec::new();
         for (id, site) in &mut self.sites {
             if site.status != EnterpriseStatus::Operating || self.cases.contains_key(id) { continue; }
             let debts: Vec<_> = self.loans.values().filter(|l| l.order.borrower == *id && !l.closed).collect();
@@ -18,11 +19,13 @@ impl PrivateCredit {
             if persistent_default || site.illiquid_days >= 30 {
                 site.status = EnterpriseStatus::Administration;
                 site.employed = 0;
+                opened.push(id.clone());
                 self.cases.insert(id.clone(), BankruptcyCase { organization: id.clone(), opened_day: day,
                     resolved_day: None, acquirer: None, proceeds: 0, principal_recovered: 0, principal_written_off: 0,
                     workers_at_filing: site.staffed_positions, workers_retained: 0, workers_released: 0 });
             }
         }
+        opened
     }
     /// Senior loan claims share the estate pro rata; book losses remove claims, never cash.
     pub(crate) fn distribute_estate(&mut self, ledger: &mut Ledger, borrower: &str, day: i64, finalize: bool) -> io::Result<()> {

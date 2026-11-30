@@ -114,6 +114,9 @@ impl InitialWorld {
         resources.contacts -= quote.contacts;
         resources.exposure += quote.exposure;
         self.character_actions.sequence = id;
+        if let CharacterAction::Campaign { organization } = &record.order {
+            self.report_campaign(id,actor,organization,&record.place,false);
+        }
         self.character_actions.records.insert(id, record);
         Ok(id)
     }
@@ -172,6 +175,11 @@ impl InitialWorld {
         match outcome {
             Ok(()) => { record.outcome = ActionOutcome::Succeeded; record.reason = "行动成功，结果已写回正式世界".into(); }
             Err(e) => { record.outcome = ActionOutcome::Failed; record.reason = e.to_string(); }
+        }
+        if record.outcome == ActionOutcome::Succeeded {
+            if let CharacterAction::Campaign { organization } = &r.order {
+                self.report_campaign(id,&r.actor,organization,&r.place,true);
+            }
         }
         self.record_character_organization_event(id);
         Ok(())
@@ -267,7 +275,13 @@ impl InitialWorld {
         issue.reason = match result { Ok(()) => "已印行并传播".into(), Err(e) => format!("停刊一期：{e}") };
         let publication = self.character_actions.publications.get_mut(&id).unwrap();
         publication.next_issue_minute = now + ISSUE_INTERVAL;
+        let first_public_trace = p.underground && issue.paid > 0 && !p.issues.iter().any(|old| old.paid > 0);
+        let exposure_suspension = p.underground && issue.reason.contains("exposure too high")
+            && !p.issues.last().is_some_and(|old|old.reason.contains("exposure too high"));
         publication.issues.push(issue);
+        if first_public_trace || exposure_suspension {
+            self.report_press(id,&p.organization,&p.place,p.district,exposure_suspension);
+        }
         Ok(())
     }
     pub(super) fn print_character_issue(&mut self, p: &Publication, issue: &mut PublicationIssue) -> io::Result<()> {

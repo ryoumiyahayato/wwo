@@ -499,6 +499,7 @@ impl InitialWorld {
             DiplomaticAction::Conclude { treaty: TreatyKind::Embargo | TreatyKind::Blockade, .. }
             | DiplomaticAction::Terminate { treaty: TreatyKind::Embargo | TreatyKind::Blockade });
         self.diplomacy.commit(DiplomaticEvent { minute, territorial_events_before, order }, pair);
+        self.report_diplomacy();
         if trade_changed {
             self.enforce_trade_restrictions()?;
             self.refresh_administrative_markets();

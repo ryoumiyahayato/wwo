@@ -198,6 +198,7 @@ impl CrisisBook {
                 watch.bad_days = 0;
                 watch.good_days = 0;
                 watch.next_allowed_day = day + i64::from(cooldown);
+                return Some(i);
             }
             return None;
         }
@@ -260,6 +261,12 @@ impl InitialWorld {
             self.dynamic_crises.technology_initialized = true;
         }
     }
+    fn observe_news(&mut self, day: i64, signal: Signal) -> Option<usize> {
+        let i = self.dynamic_crises.observe(day, signal)?;
+        self.report_crisis(i);
+        self.dynamic_crises.log[i].active().then_some(i)
+    }
+
     pub(super) fn inspect_dynamic_crises(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         if self.dynamic_crises.last_day.is_some_and(|d| day <= d) {
@@ -268,7 +275,7 @@ impl InitialWorld {
         self.initialize_crisis_technology();
         let signals = self.dynamic_crisis_signals();
         for signal in signals {
-            if let Some(i) = self.dynamic_crises.observe(day, signal) {
+            if let Some(i) = self.observe_news(day, signal) {
                 let row = &self.dynamic_crises.log[i];
                 if let Scope::Bank(bank) = &row.signal.scope {
                     // A confidence run requests existing deposits, never destroys money.
@@ -296,7 +303,7 @@ impl InitialWorld {
             }
             // Co-discoverers share one global bulletin; deterministic owner order.
             let government = owners.first().cloned().unwrap_or_default();
-            self.dynamic_crises.observe(
+            self.observe_news(
                 day,
                 Signal {
                     kind: CrisisKind::TechFirstBreakthrough,
@@ -325,7 +332,7 @@ impl InitialWorld {
         for mut s in expire {
             s.stressed = false;
             s.recovered = true;
-            self.dynamic_crises.observe(day, s);
+            self.observe_news(day, s);
         }
         self.apply_crisis_price_caps();
         self.dynamic_crises.last_day = Some(day);

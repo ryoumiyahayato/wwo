@@ -34,6 +34,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     dynamic_crises: Option<dynamic_crises::CrisisBook>,
     #[serde(default)]
+    world_telegraph: telegraph::WorldTelegraph,
+    #[serde(default)]
     counters: CounterBook,
     opening: String,
     #[serde(default)]
@@ -115,6 +117,7 @@ impl InitialWorld {
             "diplomacy": self.diplomacy.events(),
             "historical_events": self.historical_event_log(),
             "dynamic_crises": self.dynamic_crises,
+            "world_telegraph": self.telegraph,
             "counters": self.counters,
             "clock": self.clock.snapshot(),
             "population": self.population.snapshot(),
@@ -393,6 +396,8 @@ impl WorldBootstrap {
         }
         world.validate_character_actions()?;
         world.restore_dynamic_crises(saved.dynamic_crises)?;
+        saved.world_telegraph.check(clock.current_day())?;
+        world.telegraph = saved.world_telegraph;
         world.refresh_administrative_markets();
         Ok(world)
     }

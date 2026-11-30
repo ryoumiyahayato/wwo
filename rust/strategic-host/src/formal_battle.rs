@@ -334,6 +334,7 @@ impl InitialWorld {
                 controls = self.apply_land_step(terrain, controls, modifiers);
                 self.apply_army_losses()?;
                 if let Some(outcome) = self.land_battle().and_then(|b| b.outcome) {
+                    self.report_settled_land_battle(outcome);
                     self.end_army_contact(outcome);
                     self.refresh_naval_access()?;
                     self.start_pending_army_battle()?;
@@ -343,6 +344,23 @@ impl InitialWorld {
             result?;
         }
         Ok(())
+    }
+
+    fn report_settled_land_battle(&mut self, outcome: LandBattleOutcome) {
+        let Some(state) = self.land_battle_record() else { return };
+        let id = state.id;
+        let captured = state.control_change.is_some();
+        let parties = if let Some(e) = &state.engagement {
+            Some((e.admin_id, e.attacking_government_org_id.clone(), e.defending_government_org_id.clone(), e.attacker_won(outcome)))
+        } else {
+            self.battle_army(LandTeam::Friendly).zip(self.battle_army(LandTeam::Opposing)).map(|(a,b)| {
+                (self.administrative_opening.district_at(state.cell().center_lon_lat()).unwrap_or(b.district),
+                    a.organization.clone(), b.organization.clone(), outcome == LandBattleOutcome::FriendlyVictory)
+            })
+        };
+        if let Some((district,a,b,won)) = parties {
+            self.report_battle(id,district,&a,&b,won,captured,outcome);
+        }
     }
 
     fn land_combat_modifiers(&self) -> [LandCombatModifiers; 2] {

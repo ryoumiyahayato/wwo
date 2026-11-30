@@ -32,7 +32,7 @@ fn continent(unit: &str) -> Option<u8> {
         _ => None,
     }
 }
-fn initial_world(bootstrap: &WorldBootstrap) -> InitialWorld {
+pub(in crate::formal_bootstrap) fn initial_world(bootstrap: &WorldBootstrap) -> InitialWorld {
     let mut world = bootstrap.create("united_states_1900").unwrap();
     // Established earnings precede subscriptions. This is a test scenario, not an opening grant.
     for _ in 0..7 { world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap(); }
@@ -95,6 +95,15 @@ fn initial_world(bootstrap: &WorldBootstrap) -> InitialWorld {
     world.validate_private_credit().unwrap();
     world
 }
+pub(in crate::formal_bootstrap) fn depress_exposed_quotes(world: &mut InitialWorld) {
+    for key in &FIRMS[..3] {
+        let plant = world.enterprise_opening.industry[&format!("firm:{key}")].clone();
+        let center = world.credit_center(&plant).unwrap();
+        for good in plant.inputs.keys().chain(plant.outputs.keys()) {
+            world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().price_centimes = 1;
+        }
+    }
+}
 fn simulate(bootstrap: &WorldBootstrap, saved: &serde_json::Value, shock: bool) -> Vec<Metric> {
     let mut world = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
     let starting_day = world.clock.current_day();
@@ -107,15 +116,7 @@ fn simulate(bootstrap: &WorldBootstrap, saved: &serde_json::Value, shock: bool) 
         let before: BTreeMap<_, _> = world.industrial_plants().map(|(p, n)| (p.firm(), n)).collect();
         // Exogenous commodity-price collapse for the three exposed sites, days 1..90.
         // This changes actual local quotes; it neither edits loan state nor removes money.
-        if shock && day <= 90 {
-            for key in &FIRMS[..3] {
-                let plant = world.enterprise_opening.industry[&format!("firm:{key}")].clone();
-                let center = world.credit_center(&plant).unwrap();
-                for good in plant.inputs.keys().chain(plant.outputs.keys()) {
-                    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().price_centimes = 1;
-                }
-            }
-        }
+        if shock && day <= 90 { depress_exposed_quotes(&mut world); }
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert_eq!(world.clock.current_day(), starting_day + day, "native daily dispatch stopped before the requested date");
         if shock && rejections == 0 && world.private_credit().banks().any(|b| b.status != BankStatus::Operating) {

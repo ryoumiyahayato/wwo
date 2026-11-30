@@ -510,10 +510,12 @@ impl InitialWorld {
         if members.territorial_schedule.values().flatten().any(|pending| pending.id == order.id) {
             return Err(invalid("territorial event ID is already scheduled"));
         }
+        let previous = members.territory.events.len();
         let index = members.territory.apply(
             &self.organization_directory, &self.administrative_opening.initial, &mut self.administrative_state, order, minute,
         )?;
         self.refresh_transport_technology();
+        if index == previous { self.report_territory(index); }
         Ok(&self.organization_members.territory.events[index])
     }
 
@@ -541,12 +543,15 @@ impl InitialWorld {
         let minute = self.clock.snapshot().total_minutes;
         let members = &mut self.organization_members;
         if let Some(orders) = members.territorial_schedule.remove(&minute) {
+            let first = members.territory.events.len();
             for order in orders {
                 members.territory.apply_due(
                     &self.organization_directory, &self.administrative_opening.initial,
                     &mut self.administrative_state, order, minute,
                 );
             }
+            let end = members.territory.events.len();
+            for i in first..end { self.report_territory(i); }
             self.refresh_transport_technology();
         }
     }
