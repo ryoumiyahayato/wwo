@@ -151,6 +151,8 @@ impl InitialWorld {
         row.insert("famine_deaths".into(), self.macro_economy.local.values().map(|n| n.famine_deaths).sum::<u64>().to_string());
         row.insert("ledger_transactions".into(), self.ledger.transaction_count().to_string());
         let credit = self.private_credit();
+        row.insert("bank_required_reserve".into(), credit.banks().map(|b| i128::from(b.required_reserve())).sum::<i128>().to_string());
+        row.insert("bank_deposits".into(), credit.banks().map(|b| i128::from(b.deposit_total())).sum::<i128>().to_string());
         row.insert("loan_contracts".into(), credit.loans().count().to_string());
         row.insert("loans_disbursed".into(), credit.loans().map(|l| i128::from(l.order.principal)).sum::<i128>().to_string());
         row.insert("loans_repaid".into(), credit.loans().map(|l| i128::from(l.paid_principal)).sum::<i128>().to_string());

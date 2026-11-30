@@ -1,7 +1,6 @@
 """Render the two acceptance figures from paired native, complete monthly CSVs."""
 import argparse
 import csv
-import math
 from datetime import date
 from pathlib import Path
 
@@ -11,10 +10,10 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 
-POWERS = dict(british_isles_1900="Britain", country_fra="France", german_empire="Germany",
-              russian_empire="Russia", qing_empire="Qing", empire_of_japan="Japan",
-              united_states_1900="USA")
-GOODS = dict(wheat="Wheat", coal="Coal", pig_iron="Pig iron", cotton_cloth="Cotton cloth")
+POWERS = dict(british_isles_1900="英国", country_fra="法国", german_empire="德国",
+              russian_empire="俄国", qing_empire="清朝", empire_of_japan="日本",
+              united_states_1900="美国")
+GOODS = dict(wheat="小麦", coal="煤", pig_iron="生铁", cotton_cloth="棉布")
 
 
 def read(path):
@@ -55,16 +54,16 @@ def dashboard(out, dates, rows):
     fig, axes = plt.subplots(3, 2, figsize=(16, 12), layout="constrained")
     a, b, c, d, e, f = axes.flat
     right = a.twinx()
-    a.plot(dates, series(rows, "population_world") / 1e6, color="black", label="World")
-    a.set_ylabel("World, million people")
+    a.plot(dates, series(rows, "population_world") / 1e6, color="black", label="全球")
+    a.set_ylabel("全球人口（百万人）")
     for i, (k, label) in enumerate(POWERS.items()):
         right.plot(dates, series(rows, "population_" + k) / 1e6, color=f"C{i}", label=label)
-    right.set_ylabel("National accounts, millions")
+    right.set_ylabel("七国人口（百万人）")
     legend(a, right, 4)
     for k, label in GOODS.items():
         p = series(rows, "price_" + k)
         b.plot(dates, 100 * p / p[0], label=label)
-    b.set_ylabel("Mean national quote, opening = 100")
+    b.set_ylabel("各市场等权价格指数（1900 年 1 月 = 100）")
     legend(b)
     right = c.twinx()
     for i, (k, label) in enumerate(POWERS.items()):
@@ -72,77 +71,84 @@ def dashboard(out, dates, rows):
         debt = series(rows, "bond_debt_" + k)
         c.plot(dates, cash / 1e6, label=label, color=f"C{i}")
         right.plot(dates, 100 * ratio(debt, cash), ls=":", color=f"C{i}")
-    c.set_ylabel("Treasury, million minor units")
-    right.set_ylabel("Dotted: bond principal / cash (%)")
+    c.set_ylabel("国库现金（百万最小货币单位）")
+    right.set_ylabel("虚线为未偿债券本金 / 国库现金（%）")
     legend(c, columns=4)
     right = d.twinx()
     d.plot(dates, ratio(series(rows, "intercontinental_dispatches"), series(rows, "interval_days")),
-           label="Intercontinental dispatches", color="C0")
-    right.plot(dates, series(rows, "firms_live"), label="Surviving plants", color="C1")
-    right.plot(dates, series(rows, "bankruptcies"), label="Bankruptcy cases to date", color="C3")
-    d.set_ylabel("Dispatches per day, monthly mean")
-    right.set_ylabel("Count")
+           label="跨洲贸易发运", color="C0")
+    right.plot(dates, series(rows, "firms_live"), label="存活工厂", color="C1")
+    right.plot(dates, ratio(series(rows, "interval_plant_days"), series(rows, "interval_days")),
+               ls="--", label="日均有产出工厂", color="C2")
+    right.plot(dates, series(rows, "bankruptcies"), label="累计破产案件", color="C3")
+    d.set_ylabel("日均跨洲发运（批 / 日，按月）")
+    right.set_ylabel("企业数 / 案件数")
     legend(d, right, 2)
     right = e.twinx()
     loans = series(rows, "loan_principal")
-    e.plot(dates, loans, label="Loan principal", color="C0")
-    right.plot(dates, 100 * ratio(series(rows, "overdue_principal"), loans), label="Overdue share", color="C3")
-    e.set_ylabel("Outstanding minor units")
-    right.set_ylabel("NPL (% of outstanding principal)")
+    e.set_yscale("symlog", linthresh=100)
+    e.plot(dates, series(rows, "bank_reserves"), label="银行现金准备金", color="C2", ls="--")
+    e.plot(dates, loans, label="未偿贷款本金", color="C0")
+    right.plot(dates, 100 * ratio(series(rows, "overdue_principal"), loans), label="不良贷款率", color="C3")
+    e.set_ylabel("贷款及准备金（最小货币单位，对称对数刻度）")
+    right.set_ylabel("逾期本金占比（%）")
     if not loans.any():
-        e.text(.03, .72, "No outstanding loans; NPL undefined", transform=e.transAxes)
+        e.text(.03, .72, "全期无未偿贷款，不良率无分母", transform=e.transAxes)
     legend(e, right)
-    f.plot(dates, series(rows, "unrest_bp") / 100, label="District unrest")
-    f.plot(dates, series(rows, "war_exhaustion_bp") / 100, label="Sovereign war exhaustion")
-    f.set_ylabel("Mean (%)")
+    f.plot(dates, series(rows, "unrest_bp") / 100, label="政区动荡度")
+    f.plot(dates, series(rows, "war_exhaustion_bp") / 100, label="主权政府战争疲惫度")
+    f.set_ylabel("平均值（%）")
     legend(f)
-    for ax, title in zip(axes.flat, ["A   Population", "B   Commodity prices", "C   Public finances",
-                                     "D   Trade and firms", "E   Private credit", "F   Political conditions"]):
+    for ax, title in zip(axes.flat, ["A  人口", "B  大宗商品价格", "C  列强财政",
+                                     "D  贸易与企业", "E  民间银行与贷款", "F  动荡与战争疲惫"]):
         ax.set_title(title, loc="left")
         years(ax)
-    fig.suptitle("WWO    |    A decade of formal world settlements, 1900–1910", fontsize=19)
+    fig.suptitle("WWO 世界推演  |  1900—1910 年月度宏观指标", fontsize=19)
     fig.savefig(out / "wave7_b_10year_macro_dashboard.png", dpi=185)
     plt.close(fig)
 
 
 def comparison(out, dates, before, after):
-    metrics = ["World population\n(change, %)", "Funded treasuries\n(share, %)",
-               "Operating plants\n(share, %)", "Trade dispatches\n(per day)", "NPL\n(%)"]
+    def score(rows):
+        days = sum(int(r["interval_days"]) for r in rows)
+        live = series(rows, "firms_live")[1:]
+        return [
+            100 * (float(rows[-1]["population_world"]) / float(rows[0]["population_world"]) - 1),
+            sum(series(rows, "intercontinental_dispatches")) / days,
+            100 * np.mean(series(rows, "plants_operating")[1:] / live),
+            np.count_nonzero(series(rows, "loan_principal")[1:]),
+            int(rows[-1]["entities"]),
+        ]
 
-    def score(r):
-        days = sum(int(x["interval_days"]) for x in r)
-        return [100 * (float(r[-1]["population_world"]) / float(r[0]["population_world"]) - 1),
-                100 * float(r[-1]["funded_governments"]) / float(r[-1]["sovereigns"]),
-                100 * ratio(series(r, "plants_operating"), series(r, "firms_live"))[-1],
-                sum(int(x["intercontinental_dispatches"]) for x in r) / days,
-                100 * ratio(series(r, "overdue_principal"), series(r, "loan_principal"))[-1]]
-
-    fig, (ax, perf) = plt.subplots(2, 1, figsize=(13.8, 9), layout="constrained")
-    x = np.arange(len(metrics))
-    for dx, run, color, name in [(-.2, before, "#727f8f", "First baseline"), (.2, after, "#087e83", "Final run")]:
-        values = score(run)
-        bars = ax.bar(x + dx, np.nan_to_num(values), .38, color=color, label=name)
-        ax.bar_label(bars, labels=[f"{v:.2f}" if math.isfinite(v) else "N/A" for v in values], padding=4)
-    ax.set_xticks(x, metrics)
-    ax.margins(y=.18)
-    ax.set_title("Terminal health measures and decade-average freight", loc="left")
-    legend(ax)
+    fig = plt.figure(figsize=(15, 9), layout="constrained")
+    grid = fig.add_gridspec(2, 5, height_ratios=[1, 1.6])
+    labels = ["十年人口变化（%）", "日均跨洲货批", "有产出工厂（%）", "有贷款余额的月份", "终点活动实体数"]
+    colors = ["#727f8f", "#087e83"]
+    for i, (label, first, final) in enumerate(zip(labels, score(before), score(after))):
+        panel = fig.add_subplot(grid[0, i])
+        bars = panel.bar([0, 1], [first, final], color=colors, width=.62)
+        panel.bar_label(bars, labels=[f"{n:,.1f}" if i < 3 else f"{n:,.0f}" for n in [first, final]], padding=4)
+        panel.axhline(0, linewidth=.7, color="#4b525a")
+        panel.set_xticks([0, 1], ["调平前", "调平后"])
+        panel.margins(y=.22)
+        panel.set_title(label, fontsize=11)
+    perf = fig.add_subplot(grid[1])
     twin = perf.twinx()
     years_ = np.arange(1900, 1910)
-    for rows, color, name in [(before, "#727f8f", "First baseline"), (after, "#087e83", "Final run")]:
+    for rows, color, name in [(before, "#727f8f", "调平前"), (after, "#087e83", "调平后")]:
         costs, entities = [], []
         for year in years_:
             group = [r for prev, r in zip(dates, rows[1:]) if prev.year == year]
             costs.append(sum(float(r["step_ms"]) for r in group) / sum(int(r["interval_days"]) for r in group))
             entities.append(int(group[-1]["entities"]))
-        perf.plot(years_, costs, marker="o", color=color, label=name + " ms/day")
-        twin.plot(years_, entities, ls="--", color=color, label=name + " entities")
+        perf.plot(years_, costs, marker="o", color=color, label=name + " · 毫秒 / 日")
+        twin.plot(years_, entities, ls="--", color=color, label=name + " · 活动实体")
     perf.set_xticks(years_)
-    perf.set_ylabel("Elapsed settlement + daily checks (ms/day)")
-    twin.set_ylabel("Tracked entities at year-end")
-    perf.set_title("Annual cost per simulated day and tracked entity count", loc="left")
+    perf.set_ylabel("日结算及校验（毫秒 / 日）")
+    twin.set_ylabel("年末活动实体数")
+    perf.set_title("逐年日结耗时与活动实体规模", loc="left")
     legend(perf, twin, 2)
-    fig.suptitle("WWO    |    Balance changes and runtime cost", fontsize=19)
+    fig.suptitle("WWO 世界推演  |  调平前后与十年性能", fontsize=19)
     fig.savefig(out / "wave7_b_tuning_before_after_and_perf.png", dpi=185)
     plt.close(fig)
 
@@ -156,7 +162,9 @@ def main():
     after_dates, after = read(out / "wave7_b_after.csv")
     if dates != after_dates or {r["seed"] for r in before + after} != {before[0]["seed"]}:
         raise ValueError("run dates or seeds differ")
-    plt.rcParams.update({"axes.spines.top": False, "axes.grid": True, "grid.alpha": .18,
+    plt.rcParams.update({"font.family": "sans-serif",
+                         "font.sans-serif": ["Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", "DejaVu Sans"],
+                         "axes.unicode_minus": False, "axes.spines.top": False, "axes.grid": True, "grid.alpha": .18,
                          "axes.axisbelow": True, "axes.titleweight": "bold"})
     dashboard(out, dates, after)
     comparison(out, dates, before, after)

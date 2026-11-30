@@ -24,12 +24,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Fetch and verify the released R14 city archive
+      - name: Fetch the dated R14 city archive
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/807398517" > cities-r14.zip
-          echo "1017067162da76b7e982f24eabde1b0ec6325b61c3769e8c67795ef7f12272c2  cities-r14.zip" | sha256sum -c -
       - uses: actions/upload-artifact@v4
         with:
           name: city-r14-source

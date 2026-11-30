@@ -259,6 +259,17 @@ impl PrivateCredit {
         }
         self.update_reserve(ledger, bank)
     }
+    /// Remaining cash, concentration and collateral capacity for the next order.
+    pub(crate) fn lending_room(&self, ledger: &Ledger, bank: &CommercialBank, borrower: &str, equipment_value: i64) -> i64 {
+        let (exposure, same_bank) = self.loans.values().filter(|l| !l.closed && l.order.borrower == borrower)
+            .fold((0, 0), |(all, own), l| (all + l.remaining_principal, own + if l.order.lender == bank.organization {
+                l.remaining_principal
+            } else { 0 }));
+        let limit = fraction(bank.capital().max(0), i64::from(bank.policy.single_borrower_bp), BP);
+        let liquid = ledger.default_account(&bank.owner()).map_or(0, |a| a.available);
+        liquid.min(limit - same_bank).min(fraction(equipment_value, COLLATERAL_LENDING_BP, BP) - exposure).max(0)
+    }
+
     pub(crate) fn issue(&mut self, ledger: &mut Ledger, order: LoanOrder, minute: i64) -> io::Result<()> {
         let day = minute / MINUTES_PER_DAY;
         if let Some(old) = self.loans.get(&order.id) {
@@ -277,12 +288,9 @@ impl PrivateCredit {
         }
         let exposure: i64 = self.loans.values().filter(|l| l.order.borrower == order.borrower && !l.closed)
             .map(|l| l.remaining_principal).sum();
-        let own_exposure: i64 = self.loans.values().filter(|l| l.order.borrower == order.borrower && l.order.lender == order.lender && !l.closed)
-            .map(|l| l.remaining_principal).sum();
-        let balance = ledger.default_account(&bank.owner()).unwrap();
-        let limit = fraction(bank.capital().max(0), i64::from(bank.policy.single_borrower_bp), BP);
-        if own_exposure + order.principal > limit || exposure + order.principal > fraction(site.equipment_value, COLLATERAL_LENDING_BP, BP)
-            || order.principal > balance.available { return Err(invalid("loan exceeds cash reserve, single-name or collateral limit")); }
+        if order.principal > self.lending_room(ledger, bank, &order.borrower, site.equipment_value) {
+            return Err(invalid("loan exceeds cash reserve, single-name or collateral limit"));
+        }
         let loan = EnterpriseLoan { borrower_account: site.settlement_account.clone(), issued_day: day, issued_minute: minute,
             maturity_day: day + duration, remaining_principal: order.principal, paid_principal: 0, paid_interest: 0, written_off: 0,
             accrued_interest: 0, interest_remainder: 0, last_accrual_day: day, first_overdue_day: None,

@@ -115,11 +115,12 @@ impl InitialWorld {
         Ok(())
     }
 
-    /// Finance a week's physical inputs against saleable output. The bank pays
+    /// Finance input deliveries until the next four-week procurement review. The bank pays
     /// the actual borrower, the mill pays the supplier, and receipts service
     /// installments. No refinancing, inventory issue or guarantee by the state.
     fn review_working_capital(&mut self, borrower: &str, lenders: &[String]) -> io::Result<()> {
-        const STOCK_DAYS: i64 = 7;
+        const STOCK_DAYS: i64 = REVIEW_DAYS;
+        const PAYMENT_DAYS: u32 = 7;
         let day = self.clock.current_day();
         if lenders.is_empty() || self.player_directs(borrower)
             || self.private_credit().loans().any(|l| !l.closed && l.order.borrower == borrower) {
@@ -132,11 +133,12 @@ impl InitialWorld {
         let site = self.private_credit().sites.get(borrower);
         if site.is_some_and(|s| s.operator != borrower || s.status != EnterpriseStatus::Operating) { return Ok(()); }
         let Some(signal) = self.industrial_opportunity(plant) else { return Ok(()); };
-        if signal.margin <= 0. || signal.glut || signal.gap <= 0.
+        if signal.margin <= 0. || signal.glut
             || self.administration().get(plant.district_id).is_some_and(|s| s.contested)
             || self.dynamic_crises.strikes(plant.district_id, day) { return Ok(()); }
         let local = &self.macro_economy.local[&signal.center];
         let plant = site.map_or_else(|| plant.clone(), |s| plant.financed(s, batches));
+        let equipment_value = site.map_or(plant.daily_capacity * 10_000, |s| s.equipment_value);
         let cash = self.ledger.default_account(firm).map_or(0, |b| b.available);
         let demand_batches = plant.outputs.iter().map(|(id, per_batch)| {
             let row = &local.goods[id];
@@ -146,31 +148,53 @@ impl InitialWorld {
         }).max().unwrap_or(0).min(plant.daily_capacity * STOCK_DAYS);
         let wage = self.macro_economy.industrial_wage_bill(&plant, plant.workers_per_batch,
             self.dynamic_crises.wage_bp(plant.district_id, day));
-        let free_cash = (cash - (wage * demand_batches as f64).ceil() as i64).max(0);
+        let payroll = (wage * demand_batches as f64).ceil() as i64;
+        let needed = |id: &String, per_batch: i64| (per_batch * demand_batches
+            - plant.remaining_material_milli(id, batches)).max(0);
+        let material_budget: i64 = plant.inputs.iter().map(|(id, &per_batch)|
+            (needed(id, per_batch) as f64 / 1000. * local.goods[id].price_centimes as f64).ceil() as i64).sum();
         // Acquire the shortest-covered input first; the other inputs must cover
         // at least one batch, and the quoted stock must be immediately available.
         let mut lots = Vec::new();
         for (id, per_batch) in &plant.inputs {
             let stock = plant.remaining_material_milli(id, batches);
             let shelf = (local.goods[id].inventory * 1000.).floor() as i64;
-            if stock.saturating_add(shelf) < *per_batch { return Ok(()); }
+            if stock.saturating_add(shelf) < *per_batch {
+                // Include only paid, scheduled supplies reaching this same site
+                // before the next review. Unbooked export offers cannot count.
+                let due: f64 = self.macro_economy.shipments().iter().filter(|s| s.commodity == *id
+                    && s.arrival_hour <= (day + STOCK_DAYS) * 24
+                    && s.carriage.as_ref().is_some_and(|c| !c.held)
+                    && self.macro_economy.receiving_market(s) == signal.center).map(|s| s.units).sum();
+                if stock + shelf + ((due * 1000.).floor() as i64) < *per_batch { return Ok(()); }
+            }
             let qty = (per_batch * demand_batches - stock).min(shelf);
             if qty > 0 { lots.push((stock / per_batch, id.clone(), qty)); }
         }
         lots.sort();
         for (_, good, qty) in lots {
-            let Ok((_, price)) = self.macro_economy.credit_spot_quote(&plant.polity, &signal.center, &good, qty) else { continue; };
-            let principal = price - free_cash;
-            if principal <= 0 { continue; }
-            // Cover four weekly installments from demand-backed gross margin.
-            let projected = signal.margin * demand_batches as f64;
-            if projected < principal as f64 * 0.30 { continue; }
+            let Ok((quote, price)) = self.macro_economy.credit_spot_quote(&plant.polity, &signal.center, &good, qty) else { continue; };
+            // An invoice cannot consume cash committed to the other inputs of
+            // the very same runs. Keep their accrued purchase cost and wages.
+            let own_budget = (needed(&good, plant.inputs[&good]) as f64 / 1000. * quote as f64).ceil() as i64;
+            let free_cash = (cash - payroll - (material_budget - own_budget)).max(0);
+            if free_cash >= price { continue; }
             let key = format!("stock_{}_{}", borrower.trim_start_matches("organization:"), day);
             for lender in lenders {
+                let bank = &self.private_credit().banks[lender];
+                let room = self.private_credit().lending_room(&self.ledger, bank, borrower, equipment_value);
+                // A solvent bank may cover a smaller executable lot. Re-price the
+                // rounded invoice, and never borrow beyond what the goods cost.
+                let affordable = (i128::from(free_cash) + i128::from(room)) * 1000 / i128::from(quote);
+                let quantity = i128::from(qty).min(affordable) as i64;
+                if quantity < plant.inputs[&good].saturating_sub(plant.remaining_material_milli(&good, batches)).max(1) { continue; }
+                let Ok((_, invoice)) = self.macro_economy.credit_spot_quote(&plant.polity, &signal.center, &good, quantity) else { continue; };
+                let principal = invoice - free_cash;
+                if principal <= 0 || signal.margin * (demand_batches as f64) < principal as f64 * 0.30 { continue; }
                 let order = LoanOrder { id: key.clone(), lender: lender.clone(), borrower: borrower.into(), principal,
-                    annual_rate_bp: 800, period_days: STOCK_DAYS as u32, periods: 4, purpose: LoanPurpose::WorkingCapital };
+                    annual_rate_bp: 800, period_days: PAYMENT_DAYS, periods: 4, purpose: LoanPurpose::WorkingCapital };
                 if self.request_enterprise_loan(order).is_ok() {
-                    self.invest_enterprise_loan(&format!("inputs:{key}"), &key, &good, qty)?;
+                    self.invest_enterprise_loan(&format!("inputs:{key}"), &key, &good, quantity)?;
                     return Ok(());
                 }
             }

@@ -611,11 +611,9 @@ impl LocalMarket {
         // A wage share of realized work plus smallholders' draw on yesterday's sales.
         // Both are funded by the same till that receives today's retail payments.
         let wages = smallholder_wages + plant_wages;
-        let proprietor_income = if self.worked_hours > 0. {
-            (self.sales - wages).max(0.)
-        } else {
-            0.
-        };
+        // Imported stock is also sold by resident shopkeepers. Distribute only
+        // realized sales, including in a market with no extraction shift today.
+        let proprietor_income = (self.sales - wages).max(0.);
         let gross = (wages + proprietor_income).min(self.producer_cash);
         let withholding = gross * pop.technology.tax;
         self.income = gross - withholding;
@@ -657,7 +655,7 @@ impl LocalMarket {
                     .insert(g.commodity_id.clone(), input_orders[i]);
             }
             let total_orders = q + input_orders[i];
-            let target = total_orders * g.target_stock_days;
+            let target = total_orders * g.target_stock_days.max(1.);
             let pressure = if target + row.inventory > 0. {
                 (target - row.inventory) / (target + row.inventory)
             } else {
