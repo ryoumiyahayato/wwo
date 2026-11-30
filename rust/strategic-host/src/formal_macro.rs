@@ -252,7 +252,9 @@ impl MacroEconomy {
             let commodities = inputs.commodities.iter().map(|commodity| {
                 let demand = commodity.daily_demand(population, country.income);
                 let factor = country.production_factor(commodity);
-                let inventory = (demand * (8.0 + 22.0 * factor)).max(factor * 40.0);
+                let inventory = if commodity.expires_each_day() { 0.0 } else {
+                    (demand * (8.0 + 22.0 * factor)).max(factor * 40.0)
+                };
                 (commodity.commodity_id.clone(), CommodityState {
                     inventory, price_centimes: commodity.base_price_centimes, ..Default::default()
                 })
@@ -317,7 +319,11 @@ impl MacroEconomy {
     /// domestic factory over the same paid rail, river or coastal channels.
     pub(crate) fn regional_freight(&self, good: &str) -> Option<(FreightMass, f64, f64)> {
         let item = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
-        if item.trade_class == "regional_mass" && item.international_liquidity_units > 0 && item.unit_mass_kg > 0 {
+        // A whole machine or railway vehicle moves as domestic capital cargo
+        // by its real mass. International bulk privileges remain catalogue-specific.
+        let domestic = item.trade_class == "regional_mass" ||
+            (item.trade_class == "international_specialty" && item.category == "capital_good");
+        if domestic && item.international_liquidity_units > 0 && item.unit_mass_kg > 0 {
             Some((FreightMass(item.unit_mass_kg), item.target_stock_days, item.international_liquidity_units as f64))
         } else { self.bulk_terms(good) }
     }
@@ -1233,6 +1239,12 @@ impl CountryInputs {
 }
 
 impl Commodity {
+    /// A booked shift can be used once. Unsold electricity and freight work
+    /// cannot be accumulated in a warehouse for a later day's customers.
+    fn expires_each_day(&self) -> bool {
+        self.trade_class == "local_service" && self.target_stock_days == 0.0
+    }
+
     fn daily_demand(&self, population: u64, income: u64) -> f64 {
         let income = (income as f64 / 2200.0).clamp(0.25, 3.0);
         let elasticity = self.income_elasticity_bp as f64 / BASIS_POINTS as f64;

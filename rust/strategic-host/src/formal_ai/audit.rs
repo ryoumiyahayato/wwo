@@ -213,11 +213,12 @@ fn wave7_native_year() {
             node.satisfaction = 0.05;
             events.push(json!({"day":day,"unit":cases[0].0,"kind":"scenario","shock":"basic_consumption"}));
         }
-        if day == 81 {
-            // The US forestry firm exchanges liquid retained earnings for long-term bank equity.
+        if day == 77 {
+            // The US farm purchases long-term bank equity immediately before its day-78 review.
+            // Its catchment has a whole machine on sale; the New York forestry market has <1.
             // It must subsequently meet the ordinary bank reserve and debt-service tests to expand.
             let bank = "organization:civic_us_morgan";
-            let owner = "firm:finch_pruyn_forest";
+            let owner = "firm:dalrymple_farm";
             if !w.private_credit().banks.contains_key(bank) {
                 w.register_commercial_bank(bank, Default::default()).unwrap();
             }
@@ -231,7 +232,7 @@ fn wave7_native_year() {
             let reserve = (3 * quote + 7) / 8;
             let subscribed = (liquid - reserve).max(0);
             if subscribed > 0 {
-                w.subscribe_bank_capital("wave7_illiquid_forestry_equity", bank, owner, subscribed).unwrap();
+                w.subscribe_bank_capital("wave7_illiquid_farm_equity", bank, owner, subscribed).unwrap();
                 events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"equity_subscription","paid":subscribed,"machinery_quote":quote,"cash_reserve":reserve}));
             }
         }
@@ -323,7 +324,7 @@ fn wave7_native_year() {
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above three eighths of the prevailing machinery quote in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 77 US farm subscribes cash above three eighths of the prevailing machinery quote in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }

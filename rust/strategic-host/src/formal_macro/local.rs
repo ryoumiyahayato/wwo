@@ -529,6 +529,11 @@ impl LocalMarket {
             *store-=ration;
             free_meals.push(ration);
             household.push(quantity-ration);
+            // Yesterday's carrier orders have just settled against yesterday's
+            // capacity. The next shift starts with newly produced services.
+            if g.expires_each_day() {
+                row.inventory = 0.;
+            }
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
             row.inventory += row.produced;
         }
@@ -673,7 +678,14 @@ impl LocalMarket {
             } else {
                 0.
             };
-            let target_price = g.base_price_centimes as f64 * (1. + 0.55 * lack + 0.55 * pressure);
+            // The same missed delivery leaves both an unfilled order and a small
+            // warehouse. Count each signal once at its partial price response.
+            // The inventory signal can fall as well as rise; paid, unfilled
+            // orders add a separate premium. Spot quotes still clear locally.
+            const STOCK_RESPONSE: f64 = 0.33;
+            const UNFILLED_ORDER_RESPONSE: f64 = 0.20;
+            let target_price = g.base_price_centimes as f64
+                * (1. + STOCK_RESPONSE * pressure + UNFILLED_ORDER_RESPONSE * lack);
             row.price_centimes = (0.75 * row.price_centimes as f64 + 0.25 * target_price)
                 .round()
                 .max(1.) as i64;

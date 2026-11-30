@@ -90,5 +90,7 @@ jobs:
         if: always()
         with:
           name: wave7-b-${{ env.VARIANT }}
-          path: local-artifacts/world-data-audit/wave7/wave7_b_*
+          path: |
+            local-artifacts/world-data-audit/wave7/wave7_b_${{ env.VARIANT }}.csv
+            local-artifacts/world-data-audit/wave7/wave7_b_${{ env.VARIANT }}.log
           if-no-files-found: warn
