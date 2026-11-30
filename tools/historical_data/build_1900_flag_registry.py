@@ -49,8 +49,8 @@ FLAG_SPECS: dict[str, tuple[str, str, str, str, str, str, str]] = {
     "congo_free_state_1885": ("File:Flag of the Congo Free State.svg", "1885-07-01", "1908-11-15", "2:3", "state_flag", "high", "蓝地，靠旗杆上方一颗黄色五角星。"),
     "costa_rica_1848": ("File:Flag of Costa Rica (1848–1906).svg", "1848-11-27", "1906-01-01", "2:3", "state_flag", "high", "蓝白红白蓝五横带，红带加宽并置历史国徽。"),
     "denmark_dannebrog": ("File:Flag of Denmark.svg", "1625-01-01", "9999-12-31", "28:37", "national_flag", "high", "红地白色斯堪的纳维亚十字。"),
-    "dominican_1865": ("File:Flag of the Dominican Republic.svg", "1865-01-01", "9999-12-31", "2:3", "state_flag_layout_reference", "medium", "白十字分隔蓝红四区；中央国徽细节在1900年版本上仍有变体，资产用于布局与基本纹章结构。"),
-    "ecuador_1860": ("File:Ecuador (1860-1900).png", "1860-09-26", "1900-10-31", "5:9", "national_flag", "medium", "黄蓝红三横带，黄带加宽；使用1900年10月改制前版本。"),
+    'dominican_1865': ('File:Flags of maritime nations. Printed by authority (IA ofmaritimeflagsn00unitrich).pdf', '1865-01-01', '1913-01-01', '5:8', 'state_ensign', 'high', '白十字划分蓝红四区，中央是当时的国徽。取自美国海军1899年旗谱第19图版所示国家用旗。'),
+    'ecuador_1860': ('File:Civil flag and ensign of Ecuador.svg', '1860-09-26', '1900-10-31', '2:3', 'national_flag', 'medium', '按1860年9月法令恢复的黄蓝红三色矩形旗面，黄色占二分之一。'),
     "egypt_1882": ("File:Flag of Egypt (1882–1922).svg", "1882-01-01", "1922-12-10", "1:2", "khedival_flag", "high", "红地，三组白色弯月与五角星。"),
     "el_salvador_1875": ("File:Flag of El Salvador (1875–1912).svg", "1875-04-28", "1912-09-17", "4:7", "national_flag", "high", "蓝白蓝横带，中央置历史国徽。"),
     "ethiopia_1897": ("File:Flag of Ethiopia (1897–1914).svg", "1897-10-06", "1914-01-01", "1:2", "national_flag", "high", "红黄绿三角长旗式，中央无现代徽章。"),
@@ -94,6 +94,38 @@ FLAG_SPECS: dict[str, tuple[str, str, str, str, str, str, str]] = {
     "us_1896_45_star": ("File:Flag of the United States (1896–1908).svg", "1896-07-04", "1908-07-03", "10:19", "national_flag", "high", "十三道红白横纹，蓝色方区排列45颗白星。"),
     "venezuela_1863": ("File:Flag of Venezuela (1863–1905).svg", "1863-01-01", "1905-03-28", "2:3", "national_flag", "high", "黄蓝红横带，蓝带七颗白星呈圆弧排列。"),
     "zanzibar_1896": ("File:Flag of Zanzibar Under British Rule.svg", "1890-11-07", "1963-12-09", "2:3", "sultanate_flag", "medium", "英国保护时期苏丹国使用的纯红旗。"),
+    'new_south_wales_1876': ('File:Flag of New South Wales.svg', '1876-01-01', '9999-12-31', '1:2', 'territorial_ensign', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'western_australia_1870': ('File:Flag of Western Australia (1870–1953).svg', '1870-01-01', '1953-01-01', '1:2', 'territorial_ensign', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'south_australia_1876': ('File:Flag of South Australia (1876–1904).svg', '1876-01-01', '1904-01-01', '1:2', 'territorial_ensign', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'victoria_1877': ('File:Flag of Victoria (1877–1901).svg', '1877-01-01', '1901-01-01', '1:2', 'territorial_ensign', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'queensland_1876': ('File:Flag of Queensland (1876–1901).svg', '1876-01-01', '1901-01-01', '1:2', 'territorial_ensign', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'tasmania_1875': ('File:Flag of Tasmania.svg', '1875-01-01', '9999-12-31', '1:2', 'territorial_ensign', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'new_zealand_1869': ('File:Flag of New Zealand.svg', '1869-01-01', '9999-12-31', '1:2', 'territorial_ensign', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'federated_malay_states_1896': ('File:Flag of Malaya (1896–1950).svg', '1896-01-01', '1942-01-01', '1:2', 'territorial_flag', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'johor_1871': ('File:Flag of Johor.svg', '1871-01-01', '9999-12-31', '1:2', 'territorial_flag', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'north_borneo_1882': ('File:Flag of North Borneo (1882–1902).svg', '1882-01-01', '1902-01-01', '1:2', 'territorial_ensign', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'sarawak_1870': ('File:Flag of Sarawak (1870–1946, 1963–1973).svg', '1870-01-01', '1946-01-01', '1:2', 'territorial_flag', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'bosnia_1878': ('File:Flag of Bosnia (1878–1908).svg', '1878-01-01', '1908-01-01', '139:256', 'territorial_flag', 'medium', '按所引历史旗面，使用范围见旗籍。'),
+    'bulgaria_tricolour_1879': ('File:Flag of Bulgaria.svg', '1879-04-16', '1946-09-15', '461:768', 'national_flag', 'medium', '1879年宪法第23条规定白、绿、红三条等宽横带。'),
+    'montenegro_civil_1881': ('File:Flag of Principality of Montenegro People Flag.svg', '1881-03-08', '1918-11-26', '2:3', 'civil_ensign', 'medium', '民用商旗，红蓝白三横带上置金冠和尼古拉一世字母组合。'),
+    'dominican_merchant_1899': ('File:Civil Ensign of the Dominican Republic.svg', '1899-01-01', '9999-12-31', '2:3', 'merchant_ensign', 'medium', '美国海军1899年旗谱所载无徽民用商旗；与同期有徽国家旗区分。'),
+    'newfoundland_1870': ('File:Flag of Newfoundland (1870–1904).svg', '1870-01-01', '1904-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'bahamas_1869': ('File:Flag of the Bahamas (1869–1904).svg', '1869-01-01', '1904-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'jamaica_1875': ('File:Flag of Jamaica (1875–1906).svg', '1875-01-01', '1906-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'trinidad_tobago_1889': ('File:Flag of Trinidad and Tobago (1889–1958).svg', '1889-01-01', '1958-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'barbados_1870': ('File:Flag of Barbados (1870–1966).svg', '1870-01-01', '1966-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'british_honduras_1870': ('File:Flag of British Honduras (1870–1919).svg', '1870-01-01', '1919-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'british_guiana_1875': ('File:Flag of British Guiana (1875–1906).svg', '1875-01-01', '1906-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'malta_1898': ('File:Flag of Malta (1898–1923).svg', '1898-01-01', '1923-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'gambia_1889': ('File:Flag of The Gambia (1889–1965).svg', '1889-01-01', '1965-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'sierra_leone_1889': ('File:Flag of Sierra Leone (1889–1916).svg', '1889-01-01', '1916-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'gold_coast_1877': ('File:Flag of the Gold Coast (1877–1957).svg', '1877-01-01', '1957-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'mauritius_1869': ('File:Flag of Mauritius (1869–1906).svg', '1869-01-01', '1906-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'ceylon_1875': ('File:Flag of Ceylon (1875–1948).svg', '1875-01-01', '1948-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'straits_settlements_1874': ('File:Flag of the British Straits Settlements (1874–1904).svg', '1874-01-01', '1904-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'british_new_guinea_1888': ('File:Flag of British New Guinea (1888–1906).svg', '1888-01-01', '1906-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'fiji_1883': ('File:Flag of Fiji (1883–1903).svg', '1883-01-01', '1903-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
+    'lagos_1888': ('File:Flag of Lagos Colony (1888–1906).svg', '1888-01-01', '1906-01-01', '1:2', 'colonial_government_ensign', 'medium', '米字旗角蓝船旗，飘端置该地当时的殖民地徽记。'),
 }
 
 
@@ -164,13 +196,34 @@ def _normalize_asset(payload: bytes, mime: str) -> bytes:
         return output.getvalue()
 
 
+def dominican_ensign_from_plate(payload: bytes) -> bytes:
+    """Plate 19, upper left ensign, US Navy (1899). Coordinates exclude the staff and caption."""
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        document = work / "navy.pdf"
+        document.write_bytes(payload)
+        subprocess.run(["pdftoppm", "-f", "53", "-l", "53", "-scale-to", "1100",
+                        "-png", "-singlefile", str(document), str(work / "plate")], check=True)
+        with Image.open(work / "plate.png") as sheet:
+            if sheet.size != (791, 1100):
+                raise ValueError(f"Unexpected plate 19 dimensions: {sheet.size}")
+            art = sheet.crop((104, 180, 360, 340)).convert("RGBA")
+        canvas = Image.new("RGBA", CANVAS_SIZE)
+        canvas.alpha_composite(art, ((CANVAS_SIZE[0] - art.width) // 2, (CANVAS_SIZE[1] - art.height) // 2))
+        out = io.BytesIO()
+        canvas.save(out, format="PNG", optimize=True)
+        return out.getvalue()
+
+
 def _normalize_unit_flags(document: dict[str, Any]) -> None:
     for unit in document.get("units", []):
         code = int(unit.get("gwcode", -1))
         if code == 21:
-            unit["flag_id"] = "uk_union_1801"
-            unit["flag_mode"] = "controller_identification_flag"
-            unit["flag_absence_reason"] = "纽芬兰殖民地1904年红船旗晚于快照日期；1900界面使用宗主国识别旗。"
+            unit["flag_id"] = "newfoundland_1870"
+            unit["flag_mode"] = "local_historical_flag"
+            unit["flag_absence_reason"] = ""
         elif code == 395:
             unit["controller_id"] = "kingdom_of_denmark"
             unit["status"] = "dependency"
@@ -186,7 +239,7 @@ def _build_record(flag_id: str, spec: tuple[str, str, str, str, str, str, str], 
     info = page["imageinfo"][0]
     metadata = info.get("extmetadata", {})
     payload = _fetch_bytes(str(info["url"]))
-    normalized = _normalize_asset(payload, str(info.get("mime", "")))
+    normalized = dominican_ensign_from_plate(payload) if flag_id == "dominican_1865" else _normalize_asset(payload, str(info.get("mime", "")))
     asset_path = ASSET_DIR / f"{flag_id}.png"
     asset_path.write_bytes(normalized)
     license_name = str((metadata.get("LicenseShortName") or {}).get("value", ""))

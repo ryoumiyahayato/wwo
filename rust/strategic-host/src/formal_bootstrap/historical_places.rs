@@ -185,7 +185,9 @@ pub(super) fn load_map() -> io::Result<(BTreeMap<String, Place>, BTreeMap<String
     let countries: BTreeSet<_> = countries.into_iter().map(|country| country.id).collect();
     let regions = read_list::<Place>(include_bytes!("../../../../data/world_map/regions.json"), "regions")?;
     let cities = read_list::<Place>(include_bytes!("../../../../data/world_map/cities.json"), "cities")?;
-    let ports = read_list::<Port>(include_bytes!("../../../../data/world_map/ports.json"), "ports")?;
+    let ports: Vec<Port> = read_list::<serde_json::Value>(include_bytes!("../../../../data/world_map/ports.json"), "ports")?
+        .into_iter().filter(|p| p.get("catalogue_only").and_then(|v| v.as_bool()) != Some(true))
+        .map(serde_json::from_value).collect::<Result<_,_>>()?;
     let region_ids: BTreeSet<_> = regions.iter().map(|place| place.id.clone()).collect();
     let city_ids: BTreeSet<_> = cities.iter().map(|place| place.id.as_str()).collect();
     let port_ids: BTreeSet<_> = ports.iter().map(|port| port.place.id.as_str()).collect();
@@ -249,6 +251,8 @@ fn load_routes(
     #[derive(Deserialize)]
     struct Link {
         id: String,
+        #[serde(default)]
+        catalogue_only: bool,
         #[serde(rename = "type")]
         kind: String,
         #[serde(alias = "from_city_id", alias = "from_port_id")]
@@ -262,6 +266,7 @@ fn load_routes(
         RouteMode::Shipping => "shipping",
     };
     for link in read_list::<Link>(bytes, list)? {
+        if link.catalogue_only { continue; }
         if !local_id(&link.id) || link.kind != kind || link.from == link.to
             || !endpoints.contains(link.from.as_str()) || !endpoints.contains(link.to.as_str())
             || routes.contains_key(&link.id)

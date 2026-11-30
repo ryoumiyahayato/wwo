@@ -1,7 +1,7 @@
 //! On-demand transport queries. The caller owns the source IDs and supplies segment profiles.
 use crate::formal_clock::GameClock;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::io;
 
 pub mod map_data;
@@ -185,6 +185,8 @@ struct Arc {
 
 pub struct TransportNetwork {
     catalogue: historical::Catalogue,
+    sea_owners: BTreeMap<String, Vec<String>>,
+    sea_blockades: BTreeMap<String, BTreeSet<String>>,
     availability_revision: u64,
     nodes: Vec<TransportNode>,
     node_ids: HashMap<String, usize>,
@@ -285,6 +287,8 @@ impl TransportNetwork {
         }
         Ok(Self {
             catalogue: historical::Catalogue::default(),
+            sea_owners: BTreeMap::new(),
+            sea_blockades: BTreeMap::new(),
             availability_revision: 0,
             nodes,
             node_ids,
@@ -297,6 +301,16 @@ impl TransportNetwork {
         })
     }
 
+    pub fn sea_access_for(&self, owner: &str, segment: &str) -> bool {
+        let id = self.segment(segment).map_or(segment, |s| s.id.as_str());
+        !self.sea_blockades.get(owner).is_some_and(|edges| edges.contains(id))
+    }
+    pub fn has_sea_blockade(&self, owner: &str) -> bool { self.sea_blockades.get(owner).is_some_and(|s| !s.is_empty()) }
+    pub(crate) fn has_naval_restrictions(&self) -> bool { self.sea_blockades.values().any(|edges| !edges.is_empty()) }
+    fn blocked_for_trip(&self, from: &str, to: &str) -> BTreeSet<String> {
+        [from, to].into_iter().flat_map(|p| self.sea_owners.get(p).into_iter().flatten())
+            .filter_map(|o| self.sea_blockades.get(o)).flatten().cloned().collect()
+    }
     pub fn node(&self, id: &str) -> Option<&TransportNode> {
         self.node_ids.get(id).map(|&index| &self.nodes[index])
     }

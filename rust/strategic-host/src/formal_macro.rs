@@ -784,7 +784,7 @@ impl MacroEconomy {
             let item = self.inputs.commodities.iter().find(|item| item.commodity_id == row.commodity)
                 .ok_or_else(|| invalid("unknown held cargo"))?;
             let slots = FreightMass(item.unit_mass_kg).slots(row.units)?;
-            let Ok(plan) = transport.quote_service(&from, &to, modes, slots, now, Traffic::Trade) else { continue };
+            let Ok(plan) = transport.quote_held_trade(c.reservation, &from, &to, modes, slots, now) else { continue };
             let buyer = &self.markets[&row.destination].id;
             let fare = plan.fare_centimes();
             if self.markets[&row.destination].trade_budget(ledger) < fare { continue; }
@@ -848,7 +848,7 @@ impl MacroEconomy {
                 }).collect();
             if shortages.is_empty() || self.markets[receiver].trade_budget(ledger) == 0 { continue; }
             let Some(&station) = stations.get(receiver) else { continue };
-            let rates = transport.freight_rates(station, ModeSet::ALL, false);
+
             // Route ceilings and base fares are shared by all goods on a market pair.
             // Occupied windows and congestion supplements are quoted anew for each lot.
             shortages.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -860,7 +860,8 @@ impl MacroEconomy {
                     // A second aggregate order must not bypass a center's customs or blocked route.
                     if center_units.contains(receiver) && center_units.contains(origin)
                         && self.bulk_terms(commodity).is_some() { return None; }
-                    let rate = rates[*stations.get(origin)?]?.fare;
+                    let source_station = *stations.get(origin)?;
+                    let rate = transport.freight_rates_from(source_station, station, ModeSet::ALL, false)[source_station]?.fare;
                     let good = self.local[&self.markets[origin].id].goods[commodity];
                     let landed = good.price_centimes as u128 * 1000 + u128::from(rate) * u128::from(mass.0);
                     (landed <= bid && good.surplus() > QUANTITY_EPSILON).then_some((landed, origin))

@@ -643,6 +643,7 @@ pub(super) fn load(
     for route in maritime {
         b.import_sea(route)?;
     }
+    b.import_naval_extensions()?;
     for river in rivers {
         b.import_river(river)?;
     }
@@ -694,6 +695,28 @@ pub(super) fn load(
     Ok(network)
 }
 impl Builder {
+    fn import_naval_extensions(&mut self) -> io::Result<()> {
+        use crate::formal_bootstrap::navy::catalogue;
+        let catalogue = catalogue()?;
+        for route in catalogue.routes.values().filter(|r| r.naval_extension) {
+            let mut ends = Vec::new();
+            for id in [&route.from_port_id, &route.to_port_id] {
+                let port = &catalogue.ports[id];
+                let pier = if self.kinds.contains_key(&port.transport_node_id) {port.transport_node_id.clone()} else {
+                    let city = self.city(&port.market_unit, Some(&port.market_unit), &port.name, port.lon_lat);
+                    self.pier(&city, false, route.capacity_units, "world_map/shipping_routes.json: modeled naval connection", None)
+                };
+                if pier != port.transport_node_id { return Err(invalid(format!("naval port {} binds {pier}, expected {}",port.id,port.transport_node_id))); }
+                ends.push(pier);
+            }
+            self.add(route.id.clone(), &ends[0], &ends[1], TransportMode::Shipping,
+                SegmentProfile { travel_minutes: route.duration_days * 1440, cost_units: route.duration_days * 8,
+                    capacity_units: route.capacity_units, risk_points: 5 },
+                evidence(NetworkLayer::Maritime, "world_map/shipping_routes.json: explicit modeled connection".into(), None));
+        }
+        Ok(())
+    }
+
     fn bind_population(&mut self, sources: &WorldSources) -> io::Result<()> {
         let opening = sources
             .historical_population
@@ -1667,15 +1690,31 @@ mod tests {
                 assert_eq!(profile.profile.capacity_units, capacity, "{segment}/{version:?}");
             }
         }
-        // Validate the fixed #366 snapshot against every currently released port,
-        // including prototype terminals and countries beyond the two fixtures.
+        // Preserve every #366 profile. The Baltic extension adds St Petersburg:
+        // Russia now divides its existing 63-slot budget between three ports.
         let current: Vec<_> = super::super::profile_history::port_profiles().unwrap().into_iter()
             .filter(|(_, old)| old.version == ProfileVersion::Ports58Services).collect();
         assert_eq!(current.len(), 49);
         for (id, old) in current {
             let segment = net.segment(&id).unwrap();
-            assert_eq!(segment.profile, old.profile, "{id}");
+            assert!(net.catalogue.has_historical_profile(&id, old.profile, old.prototype_only), "{id}");
+            let mut current_profile = old.profile;
+            if matches!(id.as_str(), "transfer:water:russian_empire:odessa" | "transfer:water:russian_empire:vladivostok") {
+                current_profile.capacity_units = 21;
+            }
+            assert_eq!(segment.profile, current_profile, "{id}");
             assert_eq!(segment.prototype_only, old.prototype_only, "{id}");
+        }
+        assert_eq!(net.segment("transfer:water:st_petersburg").unwrap().profile.capacity_units, 21);
+    }
+
+    #[test]
+    fn baltic_extension_preserves_existing_russian_port_reservations() {
+        let template = include_str!("fixtures/yokohama_30_services.json");
+        for (port, former) in [("odessa", 32), ("vladivostok", 31)] {
+            let fixture = template.replace("empire_of_japan:yokohama", &format!("russian_empire:{port}"));
+            let saved = port_fixture_with_capacity(&fixture, former);
+            restore_pre_shipping_expansion_port(&saved.to_string(), former, 21);
         }
     }
 

@@ -211,7 +211,7 @@ impl SupplySearch<'_> {
     }
 
     fn open(&self, edge: &str) -> bool {
-        self.world
+        self.world.naval_segment_open(self.owner, edge) && self.world
             .transport
             .network()
             .availability(edge)
@@ -433,7 +433,7 @@ impl Sites {
     pub(super) fn procurement_sources(&self, world: &InitialWorld, army: &StrategicArmy) -> Vec<(String, String, bool)> {
         let Some(cell) = MilitaryCell::at(army.point, 5) else { return Vec::new() };
         let search = SupplySearch { sites: self, world, owner: &army.organization,
-            enemies: world.armies().values().filter(|a| a.strength > 0 && world.at_war(&army.organization, &a.organization)).map(|a| a.cell).collect() };
+            enemies: world.armies().iter().filter(|(id,a)| !world.army_embarked(id) && a.strength > 0 && world.at_war(&army.organization, &a.organization)).map(|(_,a)| a.cell).collect() };
         let district = self.supply.station_cells.get(&cell).copied().flatten()
             .or_else(|| world.administrative_opening.district_at(army.point))
             .or_else(|| self.supply_cells.get(&cell).copied().flatten());
@@ -474,9 +474,9 @@ impl Sites {
             owner: &army.organization,
             enemies: world
                 .armies()
-                .values()
-                .filter(|a| a.strength > 0 && world.at_war(&army.organization, &a.organization))
-                .map(|a| a.cell)
+                .iter()
+                .filter(|(id,a)| !world.army_embarked(id) && a.strength > 0 && world.at_war(&army.organization, &a.organization))
+                .map(|(_,a)| a.cell)
                 .collect(),
         };
         let district = self

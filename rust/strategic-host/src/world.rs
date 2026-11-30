@@ -429,7 +429,7 @@ impl PoliticalIds {
         (owner, id.map_or(AdministrativePixel::Unmapped, AdministrativePixel::FixedLevel2))
     }
 
-    fn read(pack: &Pack, tile: &Tile, pixels: usize) -> io::Result<Self> {
+    pub(crate) fn read(pack: &Pack, tile: &Tile, pixels: usize) -> io::Result<Self> {
         use AdministrativeIdDomain::{FixedLevel2, HistoricalAndFixed, HistoricalDisplay, Refined};
 
         const BLOCK: &str = "render/polity";
@@ -526,6 +526,7 @@ impl Pixels {
 impl World {
     pub fn open(path: &Path) -> io::Result<Self> {
         let mut world: Self = serde_json::from_reader(io::BufReader::new(File::open(path)?))?;
+        crate::politics::restore_controllers(&mut world)?;
         if world.admin.iter().any(|admin| admin.registration.is_none()) {
             let directory: HistoricalAdminDirectory = serde_json::from_str(include_str!(
                 "../../../data/world_map/historical/france_administrative_identity_1900.json"
@@ -776,6 +777,34 @@ impl Reader {
     pub fn request(&mut self,id:usize,tile:&Tile) {
         if self.inflight.is_none() && self.sender.send((id,tile.clone(),Instant::now())).is_ok() {
             self.inflight=Some(id);
+        }
+    }
+}
+
+#[test]
+fn fixed_districts_use_their_own_opening_flag_row() {
+    use crate::state::{EmploymentReference, State, ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES};
+    let root = std::env::var_os("WWO_DATA_DIR").map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../data"))
+        .join("maps/regional-2026-11-14");
+    let mut world = World::open(&root.join("world.json")).unwrap();
+    let art = crate::politics::PoliticalVisuals::open(&root, &world).unwrap();
+    world.admin = world.polities.iter().enumerate().filter(|(_, p)| p.active("1900-01-01"))
+        .map(|(i, p)| serde_json::from_value(serde_json::json!({
+            "id": format!("test-region-{}", p.id), "name": p.name, "admin_id": i + 1,
+            "level": 2, "coverage": "historical_level2", "bounds": [0,0,1,1], "outlines": [[[0,0],[1,0],[0,1],[0,0]]],
+            "registration": {"polity_id": p.id, "source_id":"test","source_title":"Fixture"}
+        })).unwrap()).collect();
+    world.index_fixed_admin().unwrap();
+    let palette = State::new(&world).palette(&world, "1900-01-01", &art,
+        &EmploymentReference::default(), &mut crate::flag_territory::TerritoryFrames::default());
+    let uk = world.polities.iter().position(|p| p.id == "british_isles_1900").unwrap();
+    for area in &world.admin {
+        let admin = area.admin_id.unwrap().index();
+        let display = usize::from(palette[LEGACY_PALETTE_BYTES + admin * ADMIN_PALETTE_ROW_BYTES + 3]);
+        assert_eq!(display, admin, "{}", area.id);
+        if art.record(admin - 1).visual != "uk_union_1801" {
+            assert_ne!(art.record(display - 1).flag, art.record(uk).flag, "{}", area.id);
         }
     }
 }

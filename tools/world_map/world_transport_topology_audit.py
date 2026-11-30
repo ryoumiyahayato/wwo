@@ -1341,6 +1341,17 @@ def git_sha(root: Path) -> str:
 def build_audit(root: Path, starting_master: str = DEFAULT_STARTING_MASTER) -> dict[str, Any]:
     root = root.resolve()
     documents, source_errors = load_source_documents(root)
+    # This legacy audit covers the prototype map projection. Catalogue-only
+    # records bind the global historical transport graph and are checked by the
+    # naval catalogue/transport tests; treating hub IDs as prototype city IDs
+    # would invent broken references and duplicate the operational network.
+    catalogue_counts = {}
+    for path, field in (("data/world_map/ports.json", "ports"),
+                        ("data/world_map/shipping_routes.json", "routes")):
+        source = documents.get(path, {})
+        rows = source.get(field, [])
+        catalogue_counts[field] = sum(bool(row.get("catalogue_only")) for row in rows)
+        documents[path] = {**source, field: [row for row in rows if not row.get("catalogue_only")]}
     inventory, world_map_parse_errors = inventory_world_map(root)
     findings: list[dict[str, Any]] = []
     graph = TransportGraph()
@@ -1410,6 +1421,7 @@ def build_audit(root: Path, starting_master: str = DEFAULT_STARTING_MASTER) -> d
             "port_connectivity_policy": "A declared port without a current shipping route is a review-only coverage signal, not a validity invariant.",
             "node_identity_policy": "City and port IDs are checked for namespace collision; current catalogs use disjoint IDs."
         },
+        "catalogue_only_global_records": catalogue_counts,
         "source_manifest": source_manifest(root),
         "world_map_inventory": inventory,
         "source_errors": fatal_source_errors,

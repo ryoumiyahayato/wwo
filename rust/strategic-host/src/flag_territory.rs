@@ -592,13 +592,13 @@ pub struct TerritoryFrames {
     pieces: Vec<(u16, Bounds)>,
     neighbors: Vec<Vec<u32>>,
     by_admin: HashMap<u16, Vec<u32>>,
-    by_owner: HashMap<u32, HashSet<u16>>,
+    by_owner: HashMap<u64, HashSet<u16>>,
     visited: Vec<u64>,
     generation: u32,
     changed: bool,
-    owners: Vec<u32>,
+    owners: Vec<u64>,
     organizations: HashMap<String, u32>,
-    dirty: HashSet<u32>,
+    dirty: HashSet<u64>,
     pub rows: Vec<[[u32; 4]; 2]>,
 }
 
@@ -655,7 +655,7 @@ impl TerritoryFrames {
         }
     }
 
-    pub fn update(&mut self, owners: Vec<u32>) {
+    pub fn update(&mut self, owners: Vec<u64>) {
         for (id, &now) in owners.iter().enumerate() {
             let old = self.owners.get(id).copied().unwrap_or(0);
             if old != now {
@@ -783,5 +783,120 @@ mod tests {
         assert_eq!(bounds(&frames, 6), island);
         frames.update(vec![0, 10, 20, 20, 30]);
         assert!(!frames.refresh());
+    }
+}
+
+#[cfg(test)]
+mod historical_audit {
+    use super::*;
+    use crate::administrative::AdminId;
+    use crate::politics::PoliticalVisuals;
+    use crate::state::{EmploymentReference, State, ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES};
+    use crate::world::World;
+    use std::{io::Write, path::PathBuf};
+
+    fn release() -> PathBuf {
+        std::env::var_os("WWO_DATA_DIR").map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../data"))
+            .join("maps/regional-2026-11-14")
+    }
+
+    #[test]
+    fn opening_flags_cover_every_sovereign_and_respect_occupations() {
+        let root = release();
+        let world = World::open(&root.join("world.json")).unwrap();
+        let art = PoliticalVisuals::open(&root, &world).unwrap();
+        let mut atlas = crate::compact::Raster { size: [2048, 1024], pixels: vec![0; 2048 * 1024 * 4] };
+        art.install_flag_cells(&mut atlas).unwrap();
+        let units: serde_json::Value = serde_json::from_str(include_str!("../../../data/world_map/historical/political_units_1900.json")).unwrap();
+        let uk = world.polities.iter().position(|p| p.id == "british_isles_1900").unwrap();
+        let uk_slot = usize::from(art.record(uk).flag);
+        let mut count = 0;
+        for u in units["units"].as_array().unwrap().iter().filter(|u| u["status"] == "sovereign") {
+            let i = world.polities.iter().position(|p| u["id"] == p.id.as_str()).unwrap();
+            let r = art.record(i);
+            assert!(r.active("1900-01-01") && r.flag != 0, "{}", r.id);
+            assert_eq!(r.visual, u["flag_id"].as_str().unwrap());
+            assert_eq!(r.visual == "uk_union_1801", r.id == "british_isles_1900");
+            let slot = usize::from(r.flag);
+            let mut colors = std::collections::BTreeSet::new();
+            let mut same_art_as_uk = true;
+            for y in slot / 16 * 64..(slot / 16 + 1) * 64 {
+                let start = 4 * (y * 2048 + slot % 16 * 128);
+                let uk_y = uk_slot / 16 * 64 + y % 64;
+                let uk_start = 4 * (uk_y * 2048 + uk_slot % 16 * 128);
+                same_art_as_uk &= atlas.pixels[start..start + 512] == atlas.pixels[uk_start..uk_start + 512];
+                for rgba in atlas.pixels[start..start + 128 * 4].chunks_exact(4) {
+                    if rgba[3] == 255 { colors.insert([rgba[0], rgba[1], rgba[2]]); }
+                }
+            }
+            assert!(!colors.is_empty(), "{}", r.id);
+            assert_eq!(same_art_as_uk, i == uk, "{}", r.id);
+            if r.visual == "no_single_standard_flag" { assert_eq!(colors.len(), 2); }
+            count += 1;
+        }
+        assert_eq!(count, 53);
+        let resolve = crate::state::flag_polity;
+        assert_eq!(resolve(21, 8, 8, 1, 1, 21), 21); // opening controller and local flag
+        assert_eq!(resolve(21, 8, 17, 3, 2, 21), 17); // occupied by another government
+        assert_eq!(resolve(21, 8, 0, 3, 1, 21), 0); // unmapped live government
+        assert_eq!(resolve(0, 0, 0, 0, 0, 0), 0);
+    }
+
+    #[test]
+    #[ignore = "requires the published global administrative delta; writes the reconciled GPU piece table"]
+    fn export_fixed_opening_flag_pieces() {
+        let dir = PathBuf::from(std::env::var_os("WWO_FLAG_AUDIT_MAP").expect("WWO_FLAG_AUDIT_MAP"));
+        let world = World::open(&dir.join("world.json")).unwrap();
+        let art = PoliticalVisuals::open(&release(), &world).unwrap();
+        let originals: serde_json::Value = serde_json::from_reader(
+            std::fs::File::open(release().join("political-flags.json")).unwrap()).unwrap();
+        let baseline: serde_json::Value = serde_json::from_reader(
+            std::fs::File::open(release().join("world.json")).unwrap()).unwrap();
+        let old_controller: std::collections::BTreeMap<_, _> = baseline["polities"].as_array().unwrap().iter()
+            .map(|p| (p["id"].as_str().unwrap(), p["controller_id"].as_str().unwrap_or(""))).collect();
+        let old_art: std::collections::BTreeMap<_, _> = originals["polities"].as_array().unwrap().iter()
+            .map(|p| (p["id"].as_str().unwrap(), p["visual"].as_str().unwrap_or(""))).collect();
+        let state = State::new(&world);
+        let palette = state.palette(&world, "1900-01-01", &art, &EmploymentReference::default(), &mut TerritoryFrames::default());
+        let mut pieces = MapPieces::default();
+        let mut pages = 0;
+        for (index, tile) in world.tiles.iter().enumerate().filter(|(_, t)| t.ids) {
+            let pack = crate::compact::Pack::open_version(&dir.join(&tile.path), Some(crate::map_release::TILE_SIGNATURE)).unwrap();
+            let ids = crate::world::PoliticalIds::read(&pack, tile, tile.size[0] as usize * tile.size[1] as usize).unwrap();
+            pieces.read(index, tile, &ids);
+            pages += 1;
+        }
+        assert!(pages > 0 && pieces.admins.len() > 1);
+        let file = std::fs::File::create(std::env::var_os("WWO_FLAG_AUDIT_OUTPUT").expect("WWO_FLAG_AUDIT_OUTPUT")).unwrap();
+        let mut out = std::io::BufWriter::new(file);
+        writeln!(out, "piece,admin_id,region,registered_polity,opening_controller_visual,display_polity,final_visual,west,south,east,north").unwrap();
+        for (piece, (&admin, bounds)) in pieces.admins.iter().zip(&pieces.bounds).enumerate().skip(1) {
+            let area = &world.admin[world.fixed_admin_index(AdminId::from_pixel(admin).unwrap()).unwrap()];
+            let i = LEGACY_PALETTE_BYTES + usize::from(admin) * ADMIN_PALETTE_ROW_BYTES;
+            let slot = usize::from(palette[i + 3]);
+            let (polity, key) = slot.checked_sub(1).map(|index| {
+                let r = art.record(index);
+                (r.id.as_str(), if r.active("1900-01-01") { r.visual.as_str() } else { "" })
+            }).unwrap_or(("", ""));
+            let registered = area.registered_polity_id().unwrap_or("");
+            let controller = u32::from_le_bytes(palette[i + 4..i + 8].try_into().unwrap()) as usize;
+            let live = controller.checked_sub(1).map(|n| world.polities[n].id.as_str()).unwrap_or("");
+            let prior = if old_controller.get(registered) != Some(&"") && live.is_empty() {
+                old_controller.get(registered).copied().unwrap_or("")
+            } else { live };
+            let previous = old_art.get(prior).copied().unwrap_or("");
+            if let Some(index) = world.polities.iter().position(|p| p.id == registered && p.status == "sovereign"
+                && p.id != "british_isles_1900" && p.active("1900-01-01")) {
+                assert_ne!(key, "uk_union_1801", "piece {piece}, {}", area.id);
+                if live.is_empty() || live == registered {
+                    assert_eq!(key, art.record(index).visual, "piece {piece}, {}", area.id);
+                }
+            }
+            let [west, south, east, north] = bounds;
+            writeln!(out, "{piece},{admin},{},{registered},{previous},{polity},{key},{west},{south},{east},{north}", area.id).unwrap();
+        }
+        out.flush().unwrap();
+        println!("Audited {pages} published pages, {} fixed pieces", pieces.admins.len() - 1);
     }
 }

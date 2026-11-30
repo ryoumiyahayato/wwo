@@ -85,12 +85,12 @@ pub(super) struct Contact {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ArmyBook {
-    units: BTreeMap<String, StrategicArmy>,
+    pub(super) units: BTreeMap<String, StrategicArmy>,
     #[serde(default)]
     war: exhaustion::WarBook,
     #[serde(default)]
     depots: BTreeMap<String, BTreeMap<String, i64>>,
-    pending: VecDeque<String>,
+    pub(super) pending: VecDeque<String>,
     contact: Option<Contact>,
     #[serde(skip)]
     cache: board::BoardCache,
@@ -381,6 +381,7 @@ impl InitialWorld {
         if !strategic(destination)
             || destination.interior_point().is_none()
             || self.armies.engaged(id)
+            || self.army_embarked(id)
             || self.political_successor(owner).is_some()
         {
             return Err(invalid("unavailable strategic order"));
@@ -424,8 +425,8 @@ impl InitialWorld {
         self.armies
             .units
             .iter()
-            .find(|(_, other)| {
-                other.strength > 0
+            .find(|(other_id, other)| {
+                !self.army_embarked(other_id) && other.strength > 0
                     && same_space(army.cell, other.cell)
                     && self.at_war(&army.organization, &other.organization)
             })
@@ -459,10 +460,10 @@ impl InitialWorld {
         }
         let sites = self.army_sites()?;
         let ids: Vec<_> = self.armies.units.keys().cloned().collect();
-        for id in &ids { self.procure_army_day(id, &sites)?; }
+        for id in &ids { if !self.army_embarked(id) { self.procure_army_day(id, &sites)?; } }
         for id in &ids {
             let army = &self.armies.units[id];
-            if army.strength == 0
+            if self.army_embarked(id) || army.strength == 0
                 || army.destination.is_none()
                 || self.armies.engaged(id)
                 || self.armies.pending.contains(id)
@@ -499,10 +500,11 @@ impl InitialWorld {
             if army.strength == 0 && army.condition.wounded == 0 {
                 continue;
             }
-            let supplied = sites.army_supplied(self, army);
+            let supplied = self.navy_army_supplied(&id) || (!self.army_embarked(&id) && sites.army_supplied(self, army));
             self.settle_army_condition(&id, supplied)?;
             let army = &self.armies.units[&id];
             if army.strength > 0
+                && !self.army_embarked(&id)
                 && !self.armies.engaged(&id)
                 && !self.armies.pending.contains(&id)
                 && (self.army_enemy(&id).is_some()
@@ -658,6 +660,7 @@ impl InitialWorld {
         let Some(contact) = self.armies.contact.take() else {
             return;
         };
+        self.finish_amphibious_battle(&contact.attacker.id, outcome);
         for (side, won) in [
             (
                 Some(contact.attacker),
@@ -789,5 +792,29 @@ impl InitialWorld {
             }
         }
         Ok(())
+    }
+}
+
+impl InitialWorld {
+    pub(super) fn record_naval_transport_losses(&mut self, id: &str, losses: u64) -> io::Result<()> {
+        let a = self.armies.units.get_mut(id).ok_or_else(|| invalid("unknown embarked army"))?;
+        let members = a.strength + a.condition.wounded;
+        if losses > members { return Err(invalid("transport losses exceed embarked personnel")); }
+        // Drowning removes real service members, including wounded passengers.
+        // Reclassify only the doomed wounded for the existing cohort-loss ledger.
+        let wounded_losses = (u128::from(losses) * u128::from(a.condition.wounded) / u128::from(members.max(1))) as u64;
+        a.condition.wounded -= wounded_losses;
+        a.strength += wounded_losses;
+        self.record_army_deaths(id, losses)
+    }
+    pub(super) fn disembark_army(&mut self, id: &str, point: [f64;2], cell: MilitaryCell, district: AdminId) -> io::Result<()> {
+        let objective = MilitaryCell::at(point, 1).ok_or_else(||invalid("invalid landing objective"))?;
+        let army = self.armies.units.get_mut(id).ok_or_else(||invalid("unknown landing army"))?;
+        army.point = point; army.cell = cell; army.destination = None;
+        // Disembarkation disrupts the formation even with naval superiority.
+        army.morale = army.morale.saturating_sub(15);
+        army.condition.organization_bp = army.condition.organization_bp.saturating_sub(2000);
+        let defender = self.army_enemy(id);
+        self.deploy_armies(id, defender.as_deref(), cell, Some((objective, district)))
     }
 }

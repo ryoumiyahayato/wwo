@@ -398,7 +398,7 @@ impl MarketBook {
         let mut quote = Self::base_quote(world, center, node, &good)?;
         if world.macro_economy.bulk_terms(id).is_some() {
             let policy = world.trade_policy();
-            if !policy.is_empty() || world.transport.network().restrictions().next().is_some() {
+            if !policy.is_empty() || world.transport.network().has_naval_restrictions() || world.transport.network().restrictions().next().is_some() {
                 quote.unit_centimes += super::super::bulk_trade::current_premium(world, self, &policy, center, id);
                 quote.price_index_bp = (quote.unit_centimes as f64 / good.base_price_centimes as f64 * 10_000.).round() as i64;
             }
@@ -473,7 +473,7 @@ impl MarketBook {
             node.index = price_index(cost, base_cost);
         }
         let policy = world.trade_policy();
-        if !policy.is_empty() || world.transport.network().restrictions().next().is_some() {
+        if !policy.is_empty() || world.transport.network().has_naval_restrictions() || world.transport.network().restrictions().next().is_some() {
             let mut premiums = BTreeMap::new();
             super::super::bulk_trade::match_centers(world, self, &policy, None, Some(&mut premiums), None);
             for (center, changes) in premiums {

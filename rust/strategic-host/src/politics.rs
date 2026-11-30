@@ -1,3 +1,5 @@
+mod historical;
+pub(crate) use historical::restore_controllers;
 use crate::{compact::Raster, ui::active, world::World};
 use bytemuck::{Pod, Zeroable};
 use serde::Deserialize;
@@ -16,6 +18,8 @@ pub struct PoliticalVisual {
     pub id: String,
     pub color: String,
     pub flag: u8,
+    #[serde(default, deserialize_with = "deserialize_visual")]
+    pub(crate) visual: String,
     #[serde(default)]
     pub bounds: [f64; 4],
     #[serde(default)]
@@ -29,16 +33,23 @@ pub struct PoliticalVisual {
     #[serde(default)]
     valid_to: String,
 }
+fn deserialize_visual<'de, D: serde::Deserializer<'de>>(de: D) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(de)?.unwrap_or_default())
+}
 #[derive(Deserialize)]
 pub struct PoliticalVisuals {
     #[serde(default)]
     map_release: String,
     polities: Vec<PoliticalVisual>,
+    #[serde(default)]
+    sources: std::collections::BTreeMap<String, historical::Source>,
+    #[serde(skip)]
+    historical_cells: Vec<(u8, Option<&'static [u8]>)>,
 }
 
 impl PoliticalVisuals {
     pub fn open(root: &Path, world: &World) -> io::Result<Self> {
-        let result: Self = serde_json::from_reader(File::open(root.join("political-flags.json"))?)?;
+        let mut result: Self = serde_json::from_reader(File::open(root.join("political-flags.json"))?)?;
         if !world.map_release.is_empty() && result.map_release != world.map_release {
             return Err(io::Error::other(format!(
                 "领土旗纹资源版本不匹配。需要 {}，实际为 {:?}",
@@ -50,6 +61,8 @@ impl PoliticalVisuals {
         {
             return Err(io::Error::other("political visuals and map identities differ"));
         }
+        if result.polities.len() > 255 { return Err(io::Error::other("political palette full")); }
+        result.bind_historical_flags(world)?;
         Ok(result)
     }
 

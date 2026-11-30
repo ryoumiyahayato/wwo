@@ -8,6 +8,7 @@ type Parents = HashMap<usize, (usize, usize)>; // destination -> (source, segmen
 pub(super) struct CacheEntry {
     request: TransportRequest,
     traffic: Option<operations::Traffic>,
+    blocked_sea: BTreeSet<String>,
     result: Result<Route, RouteError>,
     dependencies: Dependencies,
 }
@@ -68,6 +69,13 @@ fn segment_indices(path: &Path) -> HashSet<usize> {
 }
 
 impl TransportNetwork {
+    /// Warships may challenge a blockade. Physical closures still apply.
+    pub(crate) fn naval_route(&self, request: &TransportRequest) -> Result<Route, RouteError> {
+        let from = self.node_ids.get(&request.from).copied().ok_or_else(|| RouteError::UnknownEndpoint(request.from.clone()))?;
+        let to = self.node_ids.get(&request.to).copied().ok_or_else(|| RouteError::UnknownEndpoint(request.to.clone()))?;
+        self.search(request, from, to, None, &[], &BTreeSet::new()).0
+    }
+
     /// Selects minimum total travel minutes subject to modes and shared capacity.
     /// Equal-time candidates retain the first settled path (stable node and segment IDs).
     pub fn route(&mut self, request: &TransportRequest) -> Result<Route, RouteError> {
@@ -75,9 +83,15 @@ impl TransportNetwork {
     }
 
     pub(super) fn route_for_service(&mut self, request: &TransportRequest, traffic: Option<operations::Traffic>, freight_technology: &[u64]) -> Result<Route, RouteError> {
+        self.route_with_origin(request, traffic, freight_technology, None)
+    }
+
+    pub(super) fn route_with_origin(&mut self, request: &TransportRequest, traffic: Option<operations::Traffic>, freight_technology: &[u64], origin: Option<&str>) -> Result<Route, RouteError> {
         if request.capacity_units == 0 {
             return Err(RouteError::InvalidDemand);
         }
+        let mut blocked_sea = self.blocked_for_trip(&request.from, &request.to);
+        if let Some(origin)=origin {blocked_sea.extend(self.blocked_for_trip(origin,&request.to));}
         let resolved;
         let from = self.routing_node(&request.from).ok_or_else(||RouteError::UnknownEndpoint(request.from.clone()))?;
         let to = self.routing_node(&request.to).ok_or_else(||RouteError::UnknownEndpoint(request.to.clone()))?;
@@ -85,7 +99,7 @@ impl TransportNetwork {
             resolved = TransportRequest { from: from.into(), to: to.into(), ..request.clone() };
             &resolved
         } else { request };
-        if let Some(entry) = self.cache.iter().find(|entry| &entry.request == request && entry.traffic == traffic) {
+        if let Some(entry) = self.cache.iter().find(|entry| &entry.request == request && entry.traffic == traffic && entry.blocked_sea == blocked_sea) {
             return entry.result.clone();
         }
         let endpoint = |id: &str| {
@@ -106,7 +120,7 @@ impl TransportNetwork {
                 }
             }
         }
-        let (mut result, dependencies) = self.search(request, from, to, traffic, freight_technology);
+        let (mut result, dependencies) = self.search(request, from, to, traffic, freight_technology, &blocked_sea);
         if matches!(result, Err(RouteError::Unreachable)) {
             if let Some(reason) = gap { result = Err(reason); }
         }
@@ -117,6 +131,7 @@ impl TransportNetwork {
             self.cache.push_back(CacheEntry {
                 request: request.clone(),
                 traffic,
+                blocked_sea,
                 result: result.clone(),
                 dependencies,
             });
@@ -131,6 +146,7 @@ impl TransportNetwork {
         to: usize,
         traffic: Option<operations::Traffic>,
         freight_technology: &[u64],
+        blocked_sea: &BTreeSet<String>,
     ) -> (Result<Route, RouteError>, Dependencies) {
         let mut distances = HashMap::from([(from, 0_u64)]);
         let mut parents = Parents::new();
@@ -159,7 +175,7 @@ impl TransportNetwork {
                     continue;
                 }
                 let next = minutes + u64::from(segment.profile.travel_minutes);
-                if !self.availability[arc.segment].supports(request.capacity_units)
+                if blocked_sea.contains(&segment.id) || !self.availability[arc.segment].supports(request.capacity_units)
                     || traffic.is_some_and(|class| operations::ServiceCapacity::with_freight_technology(
                         segment.profile.capacity_units, freight_technology.get(node).copied().unwrap_or(0),
                     ).class_limit(class) < request.capacity_units) {
@@ -178,7 +194,7 @@ impl TransportNetwork {
         }
 
         // Diagnose a failed query only on demand. An open but undersized path takes precedence.
-        let closed_frontier = match self.reachable(from, to, request.allowed_modes, true) {
+        let closed_frontier = match self.reachable(from, to, request.allowed_modes, true, blocked_sea) {
             Ok(path) => {
                 let deps = Dependencies::Insufficient {
                     open_path: segment_indices(&path),
@@ -195,7 +211,7 @@ impl TransportNetwork {
         };
         if !closed_frontier.is_empty()
             && self
-                .reachable(from, to, request.allowed_modes, false)
+                .reachable(from, to, request.allowed_modes, false, blocked_sea)
                 .is_ok()
         {
             (
@@ -214,6 +230,7 @@ impl TransportNetwork {
         to: usize,
         modes: ModeSet,
         open_only: bool,
+        blocked_sea: &BTreeSet<String>,
     ) -> Result<Path, HashSet<usize>> {
         let mut queue = VecDeque::from([from]);
         let mut parents = Parents::from([(from, (from, usize::MAX))]);
@@ -224,7 +241,7 @@ impl TransportNetwork {
                 {
                     continue;
                 }
-                if open_only && !self.availability[arc.segment].open {
+                if open_only && (!self.availability[arc.segment].open || blocked_sea.contains(&self.segments[arc.segment].id)) {
                     closed_frontier.insert(arc.segment);
                     continue;
                 }
