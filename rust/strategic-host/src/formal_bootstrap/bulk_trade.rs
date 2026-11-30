@@ -240,8 +240,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     for (key, to, destination, node, quotes) in &centers {
         if only_target.is_some_and(|target| target != *key) { continue; }
         let rates = |modes, nominal| world.transport.freight_rates(*destination, modes, nominal);
-        let mut open = None;
-        let mut land = None;
+
+
         let mut nominal = None;
         for (good, q) in quotes {
             let Some(sources) = sellers.get(good) else { continue };
@@ -273,8 +273,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     }
                 }
                 if access.embargo { continue; }
-                let live = if access.blockade { land.get_or_insert_with(|| rates(land_only, false)) }
-                    else { open.get_or_insert_with(|| rates(ModeSet::ALL, false)) };
+                let live = world.transport.freight_rates_from(route, *destination, modes, false);
                 let Some(rate) = live[route].as_ref() else { continue };
                 let landed = cost(rate.fare);
                 open_saving = open_saving.max(saving(rate));

@@ -137,6 +137,7 @@ jobs:
         # The official pages restored above also enable binary map tests.
         env:
           WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
+          WWO_NAVY_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave5
           WWO_CRISIS_AUDIT_DIR: ${{ runner.temp }}/wwo-crisis-audit
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
@@ -155,6 +156,22 @@ jobs:
         with:
           name: wave3-b-credit-series
           path: ${{ runner.temp }}/wwo-credit-audit/wave3_b_credit_stress.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Render the native naval acceptance figures
+        shell: pwsh
+        run: |
+          python -m pip install matplotlib
+          if ($LASTEXITCODE) { throw 'Could not install matplotlib.' }
+          python tools/world_data/plot_wave5_b_navy.py
+          if ($LASTEXITCODE) { throw 'Native naval acceptance plot failed.' }
+      - name: Retain the native naval blockade and landing series
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave5-b-naval-series
+          path: local-artifacts/world-data-audit/wave5/
           if-no-files-found: error
           retention-days: 7
 

@@ -1,0 +1,489 @@
+{
+  "date": "1900-01-01",
+  "basis": "Playable 1900 fleet skeleton, not an exact commissioned-ship roster. Battleships include older ironclads; escorts include torpedo craft. Counts, average displacement, readiness, transport lift, fuel and dockyard rates are explicit development estimates. Britain has five independently deployable fleets; no dreadnoughts or aircraft carriers.",
+  "sources": [
+    "https://hansard.parliament.uk/Commons/1902-02-24/debates/7cf3eaa1-a1b0-40d5-bf58-a3cd655701a1/Supply(NavyEstimates)",
+    "https://www.history.navy.mil/research/histories/ship-histories/us-ship-force-levels.html",
+    "https://pancanal.com/en/history-in-pictures-107-years-of-the-panama-canal/"
+  ],
+  "zones": [
+    {
+      "id": "channel",
+      "lon_lat": [
+        1,
+        50.8
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "north_atlantic",
+      "lon_lat": [
+        -35,
+        43
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "north_sea",
+      "lon_lat": [
+        4,
+        56
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "mediterranean",
+      "lon_lat": [
+        18,
+        35
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "gibraltar",
+      "lon_lat": [
+        -5.6,
+        35.9
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "suez",
+      "lon_lat": [
+        32.5,
+        30
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "bosporus",
+      "lon_lat": [
+        29.1,
+        41.1
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "dardanelles",
+      "lon_lat": [
+        26.4,
+        40.1
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "malacca",
+      "lon_lat": [
+        103.5,
+        1.4
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "cape_horn",
+      "lon_lat": [
+        -67,
+        -56
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "cape_good_hope",
+      "lon_lat": [
+        18,
+        -35
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "tsushima",
+      "lon_lat": [
+        129.5,
+        34
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "east_asia",
+      "lon_lat": [
+        124,
+        27
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "pacific",
+      "lon_lat": [
+        -160,
+        23
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "caribbean",
+      "lon_lat": [
+        -75,
+        19
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "south_atlantic",
+      "lon_lat": [
+        -22,
+        -20
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "indian_ocean",
+      "lon_lat": [
+        65,
+        -12
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "baltic",
+      "lon_lat": [
+        20,
+        58
+      ],
+      "open_on": "1900-01-01"
+    },
+    {
+      "id": "panama",
+      "lon_lat": [
+        -79.6,
+        9.1
+      ],
+      "open_on": "1914-08-15"
+    }
+  ],
+  "fleets": [
+    {
+      "id": "fleet:royal_home",
+      "government": "organization:gov_british_isles_1900",
+      "home_port_id": "port_london",
+      "station": {
+        "port": "port_london"
+      },
+      "ships": {
+        "battleships": 20,
+        "cruisers": 35,
+        "escorts": 35,
+        "transports": 24
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 57000000,
+      "opening_theater": "channel"
+    },
+    {
+      "id": "fleet:royal_atlantic",
+      "government": "organization:gov_british_isles_1900",
+      "home_port_id": "port_liverpool",
+      "station": {
+        "port": "port_liverpool"
+      },
+      "ships": {
+        "battleships": 10,
+        "cruisers": 20,
+        "escorts": 16,
+        "transports": 16
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 31000000,
+      "opening_theater": "north_atlantic"
+    },
+    {
+      "id": "fleet:royal_mediterranean",
+      "government": "organization:gov_british_isles_1900",
+      "home_port_id": "port_alexandria",
+      "station": {
+        "port": "port_alexandria"
+      },
+      "ships": {
+        "battleships": 12,
+        "cruisers": 20,
+        "escorts": 20,
+        "transports": 16
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 34000000,
+      "opening_theater": "mediterranean"
+    },
+    {
+      "id": "fleet:royal_east_indies",
+      "government": "organization:gov_british_isles_1900",
+      "home_port_id": "port_bombay",
+      "station": {
+        "port": "port_bombay"
+      },
+      "ships": {
+        "battleships": 5,
+        "cruisers": 16,
+        "escorts": 12,
+        "transports": 14
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 23500000,
+      "opening_theater": "indian_ocean"
+    },
+    {
+      "id": "fleet:royal_pacific",
+      "government": "organization:gov_british_isles_1900",
+      "home_port_id": "port_sydney",
+      "station": {
+        "port": "port_sydney"
+      },
+      "ships": {
+        "battleships": 3,
+        "cruisers": 12,
+        "escorts": 8,
+        "transports": 10
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 16500000,
+      "opening_theater": "pacific"
+    },
+    {
+      "id": "fleet:french_atlantic",
+      "government": "organization:gov_country_fra",
+      "home_port_id": "port_le_havre",
+      "station": {
+        "port": "port_le_havre"
+      },
+      "ships": {
+        "battleships": 10,
+        "cruisers": 22,
+        "escorts": 28,
+        "transports": 10
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 35000000,
+      "opening_theater": "north_atlantic"
+    },
+    {
+      "id": "fleet:french_mediterranean",
+      "government": "organization:gov_country_fra",
+      "home_port_id": "port_marseille",
+      "station": {
+        "port": "port_marseille"
+      },
+      "ships": {
+        "battleships": 14,
+        "cruisers": 20,
+        "escorts": 25,
+        "transports": 10
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 34500000,
+      "opening_theater": "mediterranean"
+    },
+    {
+      "id": "fleet:german_high_seas",
+      "government": "organization:gov_german_empire",
+      "home_port_id": "port_hamburg",
+      "station": {
+        "port": "port_hamburg"
+      },
+      "ships": {
+        "battleships": 16,
+        "cruisers": 25,
+        "escorts": 24,
+        "transports": 10
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 37500000,
+      "opening_theater": "north_sea"
+    },
+    {
+      "id": "fleet:american_atlantic",
+      "government": "organization:gov_united_states_1900",
+      "home_port_id": "port_new_york",
+      "station": {
+        "port": "port_new_york"
+      },
+      "ships": {
+        "battleships": 8,
+        "cruisers": 20,
+        "escorts": 16,
+        "transports": 12
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 28000000,
+      "opening_theater": "north_atlantic"
+    },
+    {
+      "id": "fleet:american_pacific",
+      "government": "organization:gov_united_states_1900",
+      "home_port_id": "port_san_francisco",
+      "station": {
+        "port": "port_san_francisco"
+      },
+      "ships": {
+        "battleships": 3,
+        "cruisers": 14,
+        "escorts": 8,
+        "transports": 8
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 16500000,
+      "opening_theater": "pacific"
+    },
+    {
+      "id": "fleet:russian_baltic",
+      "government": "organization:gov_russian_empire",
+      "home_port_id": "port_st_petersburg",
+      "station": {
+        "port": "port_st_petersburg"
+      },
+      "ships": {
+        "battleships": 10,
+        "cruisers": 14,
+        "escorts": 16,
+        "transports": 8
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 24000000,
+      "opening_theater": "baltic"
+    },
+    {
+      "id": "fleet:russian_black_sea",
+      "government": "organization:gov_russian_empire",
+      "home_port_id": "port_odessa",
+      "station": {
+        "port": "port_odessa"
+      },
+      "ships": {
+        "battleships": 8,
+        "cruisers": 8,
+        "escorts": 12,
+        "transports": 6
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 17000000,
+      "opening_theater": "bosporus"
+    },
+    {
+      "id": "fleet:russian_pacific",
+      "government": "organization:gov_russian_empire",
+      "home_port_id": "port_vladivostok",
+      "station": {
+        "port": "port_vladivostok"
+      },
+      "ships": {
+        "battleships": 5,
+        "cruisers": 12,
+        "escorts": 10,
+        "transports": 6
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 16500000,
+      "opening_theater": "tsushima"
+    },
+    {
+      "id": "fleet:japanese_combined",
+      "government": "organization:gov_empire_of_japan",
+      "home_port_id": "port_yokohama",
+      "station": {
+        "port": "port_yokohama"
+      },
+      "ships": {
+        "battleships": 6,
+        "cruisers": 18,
+        "escorts": 18,
+        "transports": 12
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 27000000,
+      "opening_theater": "east_asia"
+    },
+    {
+      "id": "fleet:italian_mediterranean",
+      "government": "organization:gov_kingdom_of_italy",
+      "home_port_id": "port_genoa",
+      "station": {
+        "port": "port_genoa"
+      },
+      "ships": {
+        "battleships": 12,
+        "cruisers": 14,
+        "escorts": 18,
+        "transports": 8
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 26000000,
+      "opening_theater": "mediterranean"
+    },
+    {
+      "id": "fleet:austrian_adriatic",
+      "government": "organization:gov_austria_hungary",
+      "home_port_id": "port_trieste",
+      "station": {
+        "port": "port_trieste"
+      },
+      "ships": {
+        "battleships": 5,
+        "cruisers": 8,
+        "escorts": 12,
+        "transports": 4
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 14500000,
+      "opening_theater": "mediterranean"
+    },
+    {
+      "id": "fleet:spanish_home",
+      "government": "organization:gov_kingdom_of_spain",
+      "home_port_id": "port_cadiz",
+      "station": {
+        "port": "port_cadiz"
+      },
+      "ships": {
+        "battleships": 1,
+        "cruisers": 8,
+        "escorts": 10,
+        "transports": 4
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 11500000,
+      "opening_theater": "gibraltar"
+    },
+    {
+      "id": "fleet:ottoman_home",
+      "government": "organization:gov_ottoman_empire",
+      "home_port_id": "port_istanbul",
+      "station": {
+        "port": "port_istanbul"
+      },
+      "ships": {
+        "battleships": 4,
+        "cruisers": 6,
+        "escorts": 10,
+        "transports": 4
+      },
+      "integrity_bp": 10000,
+      "readiness_bp": 8500,
+      "fuel_milli": 12000000,
+      "opening_theater": "dardanelles"
+    }
+  ]
+}

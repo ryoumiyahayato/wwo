@@ -335,6 +335,7 @@ impl InitialWorld {
                 self.apply_army_losses()?;
                 if let Some(outcome) = self.land_battle().and_then(|b| b.outcome) {
                     self.end_army_contact(outcome);
+                    self.refresh_naval_access()?;
                     self.start_pending_army_battle()?;
                     return result;
                 }

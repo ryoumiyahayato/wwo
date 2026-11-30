@@ -503,6 +503,7 @@ impl InitialWorld {
             self.enforce_trade_restrictions()?;
             self.refresh_administrative_markets();
         }
+        self.refresh_naval_access()?;
         if disengage { self.finish_land_battle(); }
         if demobilize { self.demobilize_after_peace(&parties)?; }
         Ok(())

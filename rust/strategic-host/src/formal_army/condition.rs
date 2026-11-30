@@ -190,7 +190,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn record_army_deaths(&mut self, id: &str, mut deaths: u64) -> io::Result<()> {
+    pub(super) fn record_army_deaths(&mut self, id: &str, mut deaths: u64) -> io::Result<()> {
         if deaths == 0 {
             return Ok(());
         }
