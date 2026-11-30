@@ -19,7 +19,10 @@ pub(crate) struct PopulationSnapshot {
 #[derive(Clone, Default)]
 pub(super) struct History {
     migrated: Option<MigratedPopulation>,
-    journal: Vec<PopulationEvent>,
+    journal: Vec<JournalEntry>,
+    changes: Vec<Change>,
+    birth_pools: BTreeMap<String, usize>,
+    death_pools: BTreeMap<String, BTreeMap<Option<CohortId>, usize>>,
     // Derived during application and save replay. Old journals need no new fields.
     named_event_origins: BTreeMap<usize, String>,
     pub(super) social_outflow: BTreeMap<String, u64>,
@@ -53,6 +56,51 @@ enum Change {
     AnonymousBirths { unit: String, members: u64 },
     NamedDeath { person: String },
     AnonymousDeaths { unit: String, cohort: Option<CohortId>, members: u64 },
+}
+
+// Daily anonymous vital events repeat the same census pool and cohort. Keep
+// each dated count, but own its identifiers only once, including on save replay.
+#[derive(Clone, Copy)]
+struct JournalEntry {
+    minute: i64,
+    change: usize,
+    members: u64,
+}
+
+impl History {
+    fn push(&mut self, event: PopulationEvent) {
+        let next = self.changes.len();
+        let (index, members) = match &event.change {
+            Change::AnonymousBirths { unit, members } => {
+                let index = self.birth_pools.get(unit).copied().unwrap_or_else(|| {
+                    self.birth_pools.insert(unit.clone(), next); next
+                });
+                (index, *members)
+            }
+            Change::AnonymousDeaths { unit, cohort, members } => {
+                if !self.death_pools.contains_key(unit) {
+                    self.death_pools.insert(unit.clone(), BTreeMap::new());
+                }
+                let cohorts = self.death_pools.get_mut(unit).unwrap();
+                let index = cohorts.get(cohort).copied().unwrap_or_else(|| {
+                    cohorts.insert(cohort.clone(), next); next
+                });
+                (index, *members)
+            }
+            _ => (next, 0),
+        };
+        if index == next { self.changes.push(event.change); }
+        self.journal.push(JournalEntry { minute: event.minute, change: index, members });
+    }
+
+    fn event(&self, entry: &JournalEntry) -> PopulationEvent {
+        let mut change = self.changes[entry.change].clone();
+        match &mut change {
+            Change::AnonymousBirths { members, .. } | Change::AnonymousDeaths { members, .. } => *members = entry.members,
+            _ => {}
+        }
+        PopulationEvent { minute: entry.minute, change }
+    }
 }
 
 pub struct RecordedPopulationDay {
@@ -101,11 +149,11 @@ impl Population {
             if offset < 0 { break; }
             let Some(row) = rows.get_mut(offset as usize) else { continue; };
             let origin = || self.history.named_event_origins.get(&index).is_some_and(|place| in_scope(place));
-            match &event.change {
+            match &self.history.changes[event.change] {
                 Change::NamedBirth { unit, .. } if in_scope(unit) => row.births += 1,
-                Change::AnonymousBirths { unit, members } if in_scope(unit) => row.births += members,
+                Change::AnonymousBirths { unit, .. } if in_scope(unit) => row.births += event.members,
                 Change::NamedDeath { .. } if origin() => row.deaths += 1,
-                Change::AnonymousDeaths { unit, members, .. } if in_scope(unit) => row.deaths += members,
+                Change::AnonymousDeaths { unit, .. } if in_scope(unit) => row.deaths += event.members,
                 Change::Arrival { unit, .. } if in_scope(unit) => row.immigration += 1,
                 Change::Transfer { source, destination, members, .. } => {
                     match (in_scope(source), in_scope(destination)) {
@@ -135,16 +183,16 @@ impl Population {
     pub(super) fn recent_changes<'a>(&'a self, unit: Option<&str>) -> Vec<super::PopulationChange<'a>> {
         self.history.journal.iter().enumerate().rev().filter_map(|(index, event)| {
             let origin = || self.history.named_event_origins.get(&index).map(String::as_str);
-            let (kind, source, destination, members, cohort_id) = match &event.change {
+            let (kind, source, destination, members, cohort_id) = match &self.history.changes[event.change] {
                 Change::AllocateCohort { unit, id, members, .. } => ("allocate_cohort", Some(unit.as_str()), None, *members, Some(id)),
                 Change::Transfer { source, destination, members, cohort } => ("transfer", Some(source.as_str()), Some(destination.as_str()), *members, cohort.as_ref()),
                 Change::Materialize { unit, cohort, .. } => ("materialize", Some(unit.as_str()), None, 1, cohort.as_ref()),
                 Change::Arrival { unit, .. } => ("arrival", Some(unit.as_str()), None, 1, None),
                 Change::Move { destination, .. } => ("move", origin(), Some(destination.as_str()), 1, None),
                 Change::NamedBirth { unit, .. } => ("birth", Some(unit.as_str()), None, 1, None),
-                Change::AnonymousBirths { unit, members } => ("birth", Some(unit.as_str()), None, *members, None),
+                Change::AnonymousBirths { unit, .. } => ("birth", Some(unit.as_str()), None, event.members, None),
                 Change::NamedDeath { .. } => ("death", origin(), None, 1, None),
-                Change::AnonymousDeaths { unit, cohort, members } => ("death", Some(unit.as_str()), None, *members, cohort.as_ref()),
+                Change::AnonymousDeaths { unit, cohort, .. } => ("death", Some(unit.as_str()), None, event.members, cohort.as_ref()),
             };
             unit.is_none_or(|scope| [source, destination].into_iter().flatten().any(|place| {
                 self.pool_in_scope(place, scope)
@@ -161,7 +209,7 @@ impl Population {
             version: VERSION,
             opening_version: self.opening_version(),
             migrated: self.history.migrated.clone(),
-            journal: self.history.journal.clone(),
+            journal: self.history.journal.iter().map(|entry| self.history.event(entry)).collect(),
         }
     }
 
@@ -235,7 +283,7 @@ impl Population {
             }
         }
         for event in &self.history.journal {
-            let (person, unit, cohort, born_day) = match &event.change {
+            let (person, unit, cohort, born_day) = match &self.history.changes[event.change] {
                 Change::Materialize { person, unit, cohort } => (person, unit, cohort.as_ref(), None),
                 Change::Arrival { person, unit } => (person, unit, None, None),
                 Change::NamedBirth { person, unit } => (person, unit, None, Some(event.minute / MINUTES_PER_DAY)),
@@ -433,7 +481,7 @@ impl Population {
         if let Some(origin) = named_origin {
             self.history.named_event_origins.insert(self.history.journal.len(), origin);
         }
-        self.history.journal.push(event);
+        self.history.push(event);
         Ok(())
     }
 

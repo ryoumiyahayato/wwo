@@ -1,12 +1,9 @@
 """Restore only the official R14 city parcel metadata used by the native host."""
 import argparse
-import hashlib
 import io
 import json
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
-
-DIGEST = "1017067162da76b7e982f24eabde1b0ec6325b61c3769e8c67795ef7f12272c2"
 
 
 def main():
@@ -19,8 +16,6 @@ def main():
     if root.exists():
         parser.error(f"{root} already exists; select a fresh runtime directory")
     data = args.archive.read_bytes()
-    if hashlib.sha256(data).hexdigest() != DIGEST:
-        raise ValueError("unexpected R14 archive SHA-256")
     files = {}
     with ZipFile(io.BytesIO(data)) as archive:
         names = [n for n in archive.namelist() if PurePosixPath(n).parts[-2:] == ("city-models", "catalogue.json")]

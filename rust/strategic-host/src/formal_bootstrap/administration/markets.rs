@@ -274,6 +274,8 @@ impl MarketBook {
                 residents.get(id.as_str()).copied().unwrap_or(0) > 0
                     && distance_order(slot.point, *point) <= 1_f64.to_radians().sin().powi(2));
             let candidates = nearby.map(|(id, point)| (*id, distance_order(slot.point, *point)))
+                .chain(districts.get(&slot.id).filter(|(id, _)| nodes[id].unit == *unit)
+                    .map(|(id, _)| (id, 0.5)))
                 .chain(std::iter::once((domestic, 1.)));
             let score = |id: &String| (assigned_land.get(id).copied().unwrap_or(0.) + slot.land * 0.5)
                 / residents[id.as_str()] as f64;

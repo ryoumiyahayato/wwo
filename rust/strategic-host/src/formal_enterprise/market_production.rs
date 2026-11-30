@@ -94,7 +94,8 @@ impl MacroEconomy {
                         + node.export_bids.get(id).copied().unwrap_or(0.)
                         + row.exports;
                     let days = self.inputs.commodities[self.inputs.indexes[id]].target_stock_days;
-                    ((orders * days - row.inventory).max(0.) * 1000. / *qty as f64).ceil() as i64
+                    // A non-storable service still has today's orders to fulfill.
+                    ((orders * days.max(1.) - row.inventory).max(0.) * 1000. / *qty as f64).ceil() as i64
                 })
                 .max()
                 .unwrap_or(0);

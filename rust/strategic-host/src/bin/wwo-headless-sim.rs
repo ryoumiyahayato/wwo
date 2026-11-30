@@ -58,12 +58,11 @@ fn main() -> io::Result<()> {
         }
         row.insert("interval_operating_sites".into(), productive_sites.len().to_string());
         row.insert("interval_plant_days".into(), plant_days.to_string());
-        if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
-            if let Some(kib) = status.lines().find_map(|l| l.strip_prefix("VmRSS:"))
-                .and_then(|v| v.split_whitespace().next()) {
-                row.insert("rss_kib".into(), kib.to_owned());
-            }
-        }
+        let rss = std::fs::read_to_string("/proc/self/status").ok().and_then(|status| {
+            status.lines().find_map(|line| line.strip_prefix("VmRSS:"))?
+                .split_whitespace().next().map(str::to_owned)
+        });
+        row.insert("rss_kib".into(), rss.unwrap_or_default());
         row.insert("date".into(), format!("{:04}-{:02}-{:02}",d.year,d.month,d.day));
         row.insert("day".into(), day.to_string());
         row.insert("seed".into(), seed.to_string());

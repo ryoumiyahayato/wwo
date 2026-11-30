@@ -313,6 +313,15 @@ impl MacroEconomy {
             .then_some((FreightMass(item.unit_mass_kg), item.target_stock_days, item.international_liquidity_units as f64))
     }
 
+    /// Regional mass cargoes (such as coke and limestone) can replenish a
+    /// domestic factory over the same paid rail, river or coastal channels.
+    pub(crate) fn regional_freight(&self, good: &str) -> Option<(FreightMass, f64, f64)> {
+        let item = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
+        if item.trade_class == "regional_mass" && item.international_liquidity_units > 0 && item.unit_mass_kg > 0 {
+            Some((FreightMass(item.unit_mass_kg), item.target_stock_days, item.international_liquidity_units as f64))
+        } else { self.bulk_terms(good) }
+    }
+
     pub(crate) fn stock_revision(&self) -> u64 { self.stock_revision }
 
     pub(crate) fn district_commodities(&self) -> impl Iterator<Item = DistrictCommodity<'_>> {
@@ -671,6 +680,7 @@ impl MacroEconomy {
         self.deliver_legacy_shipments(hour);
         self.settle_transport(transport, ledger, minute)?;
 
+        self.settle_carrier_costs(ledger, minute)?;
         for (id,node) in &mut self.local {
             let paid = ledger.redeem_producer_receipts(&self.markets[&node.unit].id,id,node.receipts_due,minute)?;
             node.receipts_due -= paid;
@@ -681,6 +691,45 @@ impl MacroEconomy {
         self.last_settlement_hour = hour;
         self.stock_revision += 1;
         Ok(first_arrival)
+    }
+
+    /// Only a completed carriage earns its fare. Its operator buys up to the
+    /// operating share in actual hundred-tonne-km services at the origin. The
+    /// unspent part stays in transport receipts; held cargo keeps its refund.
+    fn settle_carrier_costs(&mut self, ledger: &mut Ledger, minute: i64) -> io::Result<()> {
+        const OPERATING_PERCENT: i64 = 65;
+        let mut budgets = BTreeMap::<String, i64>::new();
+        // Transport also delivers between midnights. The rolling arrival list
+        // was just trimmed to the single day being settled.
+        for shipment in &self.last_arrivals {
+            let Some(c) = &shipment.carriage else { continue; };
+            let domestic = &self.markets[&shipment.origin].id;
+            let origin = c.stock_markets.as_ref().map(|m| m[0].clone())
+                .or_else(|| c.centers.as_ref().map(|p| format!("market:center:{}", p[0])))
+                .filter(|id| self.local.get(id).is_some_and(|n| n.unit == shipment.origin))
+                .unwrap_or_else(|| domestic.clone());
+            *budgets.entry(origin).or_default() += c.fare_centimes * OPERATING_PERCENT / 100;
+        }
+        for (center, budget) in budgets {
+            if budget == 0 { continue; }
+            let node = self.local.get_mut(&center).expect("registered carrier catchment");
+            let good = node.goods.get_mut("freight_service").expect("freight capacity in catalogue");
+            let price = good.price_centimes as f64;
+            let paid = budget.min((good.inventory.max(0.) * price).floor() as i64);
+            if paid > 0 {
+                let market = &self.markets[&node.unit].id;
+                ledger.ensure_market_seller(market)?;
+                ledger.transfer(&format!("carrier-costs:{center}:{minute}"), TRANSPORT_ACCOUNT,
+                    &format!("account:market_receipts:{market}"), paid, minute, "goods", &center)?;
+                good.inventory -= paid as f64 / price;
+                node.receipts_due += paid;
+            }
+            let order = self.industrial_orders.entry(center).or_default()
+                .entry("freight_service".into()).or_default();
+            order[0] += budget as f64 / price;
+            order[1] += paid as f64 / price;
+        }
+        Ok(())
     }
 
     fn deliver_legacy_shipments(&mut self, hour: i64) {
