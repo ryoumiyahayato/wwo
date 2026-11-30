@@ -210,6 +210,19 @@ fn wave5_campaign_180_days_exports_formal_market_war_and_demobilization() {
         if day==45 || day==95 {
             let snapshot=w.snapshot();
             let restored=b.restore_native(serde_json::from_value(snapshot.clone()).unwrap()).unwrap();
+            fn differences(path:&str,a:&serde_json::Value,b:&serde_json::Value,n:&mut u32) {
+                if a==b || *n>=12 {return;}
+                if let (Some(a),Some(b))=(a.as_object(),b.as_object()) {
+                    for k in a.keys().chain(b.keys()).collect::<std::collections::BTreeSet<_>>() {
+                        differences(&format!("{path}.{k}"),a.get(k).unwrap_or(&serde_json::Value::Null),b.get(k).unwrap_or(&serde_json::Value::Null),n);
+                    }
+                } else if let (Some(a),Some(b))=(a.as_array(),b.as_array()) {
+                    if a.len()!=b.len() {eprintln!("DELTA {path}: length {} -> {}",a.len(),b.len());*n+=1;}
+                    for (i,(x,y)) in a.iter().zip(b).enumerate(){differences(&format!("{path}[{i}]"),x,y,n);}
+                } else {eprintln!("DELTA {path}: {} -> {}",a.to_string().chars().take(220).collect::<String>(),b.to_string().chars().take(220).collect::<String>());*n+=1;}
+            }
+            let actual=restored.snapshot();
+            differences("world",&snapshot,&actual,&mut 0);
             assert!(snapshot == restored.snapshot(),"campaign native roundtrip changed world");w=restored;
         }
         if day%15==0 { eprintln!("wave5 campaign: day {day}, exhaustion {}, deaths {}",rows.last().unwrap()["war_exhaustion"],rows.last().unwrap()["deaths"]); }

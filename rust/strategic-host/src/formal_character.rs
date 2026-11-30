@@ -29,8 +29,8 @@ struct SavedPerson {
 struct Save {
     schema: String,
     world: String,
-    #[serde(default)]
-    seed: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    seed: Option<u64>,
     day: u32,
     rules: LifeRules,
     people: BTreeMap<String, SavedPerson>,
@@ -96,7 +96,7 @@ impl CharacterOutput {
     pub(crate) fn save_state(&self) -> Result<String> {
         let snapshot = self.system.snapshot();
         serde_json::to_string(&Save {
-            schema: SAVE_SCHEMA.into(), world: snapshot.world_id, seed: snapshot.seed, day: snapshot.day, rules: snapshot.rules,
+            schema: SAVE_SCHEMA.into(), world: snapshot.world_id, seed: (snapshot.seed != 0).then_some(snapshot.seed), day: snapshot.day, rules: snapshot.rules,
             people: snapshot.people.into_iter().map(|record| (record.identity.id, SavedPerson {
                 registered_day: record.registered_day, health: record.health,
                 capabilities: record.identity.capabilities, experiences: record.experiences,
@@ -401,7 +401,7 @@ fn restore_system(world: &str, day: u32, state: &str, input: &RuntimeRequest<'_>
         })
     }).collect::<Result<Vec<_>>>()?;
     let system = CharacterSystem::from_snapshot(CharacterSnapshot {
-        schema: SNAPSHOT_SCHEMA.into(), world_id: save.world, day: save.day, seed: save.seed,
+        schema: SNAPSHOT_SCHEMA.into(), world_id: save.world, day: save.day, seed: save.seed.unwrap_or(0),
         rules: save.rules, people,
     }, world, day, input)?;
     Ok((system, legacy))

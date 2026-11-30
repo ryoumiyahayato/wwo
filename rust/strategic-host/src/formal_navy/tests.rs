@@ -658,7 +658,7 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         .sum();
     assert!(
         before > 0 && during < before * 3 / 2,
-        "blockade must halve daily sea arrivals"
+        "blockade must halve daily sea arrivals: before {before}/10, during {during}/30; series {:?}", rows.iter().map(|r|r["arriving_cargo_lots"].as_u64().unwrap()).collect::<Vec<_>>()
     );
     let peak = rows[25..60]
         .iter()

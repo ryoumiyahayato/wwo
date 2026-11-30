@@ -836,8 +836,10 @@ mod tests {
         world.buy_freight("tea", 100, price).unwrap();
         assert_eq!(world.ledger.market_cash(MARKET), receipts + (price + 9) / 10);
         world.consult_local_work(&player).unwrap();
+        eprintln!("PORTCASH line={} day={} market={} gold={} entitled={} other={}",line!(),world.clock.current_day(),world.ledger.market_cash(MARKET),world.macro_economy.markets()["empire_of_japan"].gold_reserve_units,world.macro_economy.local[MARKET].receipts_due,world.macro_economy.local[MARKET].producer_cash);
         assert!(world.jobs().any(|(job, free)| job.id == JOB && free == 2));
         world.apply_for_work(JOB).unwrap();
+        eprintln!("PORTCASH line={} day={} market={} gold={} entitled={} other={}",line!(),world.clock.current_day(),world.ledger.market_cash(MARKET),world.macro_economy.markets()["empire_of_japan"].gold_reserve_units,world.macro_economy.local[MARKET].receipts_due,world.macro_economy.local[MARKET].producer_cash);
         travel_to(&mut world, &city);
         assert!(world.book_work().is_err());
         world.set_commute(true).unwrap();
@@ -845,6 +847,7 @@ mod tests {
         world.advance_migrated_domains(start - world.clock.snapshot().total_minutes, &BTreeMap::new()).unwrap();
         let arrival = world.travel_plan().unwrap().arrival_minute();
         let mut world = resume(&bootstrap, &world);
+        eprintln!("PORTCASH line={} day={} market={} gold={} entitled={} other={}",line!(),world.clock.current_day(),world.ledger.market_cash(MARKET),world.macro_economy.markets()["empire_of_japan"].gold_reserve_units,world.macro_economy.local[MARKET].receipts_due,world.macro_economy.local[MARKET].producer_cash);
         world.advance_migrated_domains(arrival - start, &BTreeMap::new()).unwrap();
         assert_eq!(world.player_current_place(), Some(PORT));
         assert!(world.employment().unwrap().1);
@@ -854,6 +857,7 @@ mod tests {
         assert_eq!(world.player_current_place(), Some(city.as_str()));
         let day = world.clock.current_day() + 1;
         let cash_before_wages = world.balance().unwrap().cash;
+        eprintln!("PORTCASH line={} day={} market={} gold={} entitled={} other={}",line!(),world.clock.current_day(),world.ledger.market_cash(MARKET),world.macro_economy.markets()["empire_of_japan"].gold_reserve_units,world.macro_economy.local[MARKET].receipts_due,world.macro_economy.local[MARKET].producer_cash);
         world.advance_migrated_domains(day * MINUTES_PER_DAY - back, &BTreeMap::new()).unwrap();
         let restored = resume(&bootstrap, &world);
         let shifts = restored.completed_firm_work(MARKET, day).unwrap();
