@@ -501,7 +501,7 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             })
             .collect();
         (arrivals.len() as u64, arrivals.iter().map(|s| s.units).sum::<f64>(),
-         arrivals.iter().filter(|s| s.origin != uk_unit).count() as u64)
+         arrivals.iter().filter(|s| s.dispatch_hour > (start_day + 20) * 24).count() as u64)
     };
     let mut sea_lots = BTreeSet::new();
     let mut open_lots = BTreeSet::new();
@@ -594,6 +594,14 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             let (unrestricted, _, foreign_open) = london_arrivals(open, &open_lots);
             let quote = |world: &InitialWorld| world.local_market_quote(&uk_unit, &uk_center, "raw_cotton").unwrap().unit_centimes;
             paired.push((day, arrivals, unrestricted, quote(&w), quote(open),foreign,foreign_open));
+            if day >= 31 {
+                eprintln!("PAIRED_DAY {} {} {} new {} {} quote {} {}", day, arrivals, unrestricted, foreign,foreign_open,quote(&w),quote(open));
+                for (label, world) in [("restricted",&w),("open",&*open)] {
+                    for s in world.macro_economy.last_arrivals().iter().filter(|s|s.destination==uk_unit && s.carriage.as_ref().and_then(|c|c.centers.as_ref()).is_some_and(|c| c[1]=="place:london")) {
+                        eprintln!("MARKET_ARRIVAL {day} {label} {} {} {} {} {}",s.origin,s.commodity,s.units,s.dispatch_hour/24,s.route_id);
+                    }
+                }
+            }
             if day == 60 { control = None; }
         }
         let a = &w.armies()["army:overseas"];
