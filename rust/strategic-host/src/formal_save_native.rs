@@ -376,8 +376,7 @@ impl WorldBootstrap {
         }
         if migrate_regime { world.settle_will_succession()?; }
         world.validate_will_succession(&deaths)?;
-        world.administrative_market_book = None;
-        world.refresh_administrative_markets();
+        world.reopen_administrative_markets();
         if let Some(local) = saved.local_markets {
             world.macro_economy.restore_local(local, catalog_migration)?;
             world.refresh_administrative_markets();
