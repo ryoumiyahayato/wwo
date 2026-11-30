@@ -27,7 +27,7 @@ pub use credit_orders::PrivateFinanceOrder;
 mod credit_tests;
 #[cfg(test)]
 #[path = "formal_finance/credit_stress.rs"]
-mod credit_stress;
+pub(in crate::formal_bootstrap) mod credit_stress;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]

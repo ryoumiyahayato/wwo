@@ -320,6 +320,7 @@ impl InitialWorld {
                 && def.matches(self)
             {
                 self.historical_events.append(Occurrence { event: def.id.clone(), opened: now, outcome: None });
+                self.report_history(def, None);
             }
         }
     }
@@ -422,6 +423,7 @@ impl InitialWorld {
             }
         };
         self.historical_events.log[index].outcome = Some(Outcome::Chosen { at, option: choice.to_owned(), centimes });
+        self.report_history(def, Some(option));
         Ok(())
     }
 }

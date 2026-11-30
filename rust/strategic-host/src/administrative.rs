@@ -253,6 +253,7 @@ impl DistrictRaster {
 }
 
 pub(crate) struct MarketRegion {
+    pub(crate) name: String,
     pub(crate) level: u8,
     pub(crate) bounds: Option<[f64; 4]>,
     registration: RegionRegistration,
@@ -316,6 +317,10 @@ impl AdministrativeOpening {
             id: String,
             admin_id: Option<AdminId>,
             #[serde(default)]
+            name: String,
+            #[serde(default)]
+            name_zh: String,
+            #[serde(default)]
             level: u8,
             bounds: Option<[f64; 4]>,
             #[serde(default)]
@@ -346,6 +351,7 @@ impl AdministrativeOpening {
                 || active.insert(id, row.id).is_some()
             { return Err(invalid_state(id)); }
             market_regions.insert(id, MarketRegion {
+                name: if row.name_zh.is_empty() { row.name } else { row.name_zh },
                 level: row.level, bounds: row.bounds, registration: row.registration,
             });
         }

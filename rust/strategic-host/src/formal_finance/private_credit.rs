@@ -179,6 +179,9 @@ pub(crate) struct Cashflow {
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PrivateCredit {
+    // Drained at the enclosing world operation, including intraday reserve changes.
+    #[serde(skip)]
+    pub(crate) liquidity_notices: Vec<String>,
     pub(crate) banks: BTreeMap<String, CommercialBank>,
     pub(crate) loans: BTreeMap<String, EnterpriseLoan>,
     pub(crate) sites: BTreeMap<String, FinancedSite>,
@@ -231,11 +234,15 @@ impl PrivateCredit {
         let amount = row.reserve_commitment().min(cash);
         if amount > 0 && row.status != BankStatus::Closed { ledger.reserve(&hold, &row.account, amount)?; }
         let row = self.banks.get_mut(bank).unwrap();
+        let before = row.status;
         if !matches!(row.status, BankStatus::WindingDown | BankStatus::Closed) {
             row.status = if row.capital() < 0 { BankStatus::Insolvent }
                 else if cash < row.reserve_commitment() { BankStatus::LiquidityCrisis }
                 else if impaired { BankStatus::CreditRestricted }
                 else { BankStatus::Operating };
+        }
+        if before != BankStatus::LiquidityCrisis && row.status == BankStatus::LiquidityCrisis {
+            self.liquidity_notices.push(bank.to_owned());
         }
         row.ever_in_crisis |= row.status != BankStatus::Operating;
         Ok(())

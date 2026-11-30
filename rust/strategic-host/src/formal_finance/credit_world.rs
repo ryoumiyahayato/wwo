@@ -4,6 +4,12 @@ use super::super::organization_registration::OrganizationKind;
 use std::{collections::BTreeMap, io};
 
 impl InitialWorld {
+    fn publish_liquidity_notices(&mut self) {
+        for bank in std::mem::take(&mut self.finance.private_credit.liquidity_notices) {
+            self.report_firm(format!("bank-liquidity:{bank}"), &bank, None, "现款告绌",
+                "据结算所报，现有现金已不足应付准备金及提款之需。".into());
+        }
+    }
     pub fn private_credit(&self) -> &PrivateCredit { &self.finance.private_credit }
 
     /// A simulation-system order, like government BondOrder; a player-facing command
@@ -25,22 +31,30 @@ impl InitialWorld {
             && self.finance.private_credit.loans.values().any(|l| l.order.borrower == site.organization && !l.closed)) {
             return Err(invalid("borrowed enterprise funds cannot count as bank regulatory capital"));
         }
-        self.finance.private_credit.fund(&mut self.ledger, id, bank, investor, amount,
-            self.clock.snapshot().total_minutes, false, false)
+        let result = self.finance.private_credit.fund(&mut self.ledger, id, bank, investor, amount,
+            self.clock.snapshot().total_minutes, false, false);
+        self.publish_liquidity_notices();
+        result
     }
     pub fn deposit_in_bank(&mut self, id: &str, bank: &str, depositor: &str, amount: i64) -> io::Result<()> {
         if !self.credit_private_owner(depositor) { return Err(invalid("unknown private depositor")); }
-        self.finance.private_credit.fund(&mut self.ledger, id, bank, depositor, amount,
-            self.clock.snapshot().total_minutes, true, false)
+        let result = self.finance.private_credit.fund(&mut self.ledger, id, bank, depositor, amount,
+            self.clock.snapshot().total_minutes, true, false);
+        self.publish_liquidity_notices();
+        result
     }
     pub fn request_bank_withdrawal(&mut self, bank: &str, depositor: &str, amount: i64) -> io::Result<()> {
-        self.finance.private_credit.request_withdrawal(&mut self.ledger, bank, depositor, amount)
+        let result = self.finance.private_credit.request_withdrawal(&mut self.ledger, bank, depositor, amount);
+        self.publish_liquidity_notices();
+        result
     }
     pub fn rescue_commercial_bank(&mut self, id: &str, bank: &str, government: &str, amount: i64) -> io::Result<()> {
         if self.political_organization(government).is_none() { return Err(invalid("unknown rescue treasury")); }
         // Existing treasury cash only: no statistical-reserve conversion or monetary issue.
-        self.finance.private_credit.fund(&mut self.ledger, id, bank, government, amount,
-            self.clock.snapshot().total_minutes, false, true)
+        let result = self.finance.private_credit.fund(&mut self.ledger, id, bank, government, amount,
+            self.clock.snapshot().total_minutes, false, true);
+        self.publish_liquidity_notices();
+        result
     }
     pub fn wind_down_commercial_bank(&mut self, bank: &str) -> io::Result<()> {
         let row = self.finance.private_credit.banks.get_mut(bank).ok_or_else(|| invalid("unknown bank"))?;
@@ -99,6 +113,7 @@ impl InitialWorld {
         let newly_enrolled = self.enroll_plant(&order.borrower, &plant)?;
         let borrower = order.borrower.clone();
         let result = self.finance.private_credit.issue(&mut self.ledger, order, self.clock.snapshot().total_minutes);
+        self.publish_liquidity_notices();
         if result.is_err() && newly_enrolled { self.finance.private_credit.sites.remove(&borrower); }
         result
     }
@@ -147,6 +162,7 @@ impl InitialWorld {
         }
         let market = self.macro_economy.markets()[&plant.polity].id.clone();
         self.ledger.ensure_market_seller(&market)?;
+        let previous_capacity = site.daily_capacity;
         let from = site.settlement_account.clone();
         let to = format!("account:market_receipts:{market}");
         let minute = self.clock.snapshot().total_minutes;
@@ -164,8 +180,11 @@ impl InitialWorld {
             *site.purchased_materials_milli.entry(commodity.into()).or_default() += quantity_milli;
             *site.prepaid_materials_milli.entry(commodity.into()).or_default() += quantity_milli;
         }
-        credit.investments.insert(id.into(), Investment { id: id.into(), organization: org, commodity: commodity.into(),
+        credit.investments.insert(id.into(), Investment { id: id.into(), organization: org.clone(), commodity: commodity.into(),
             quantity_milli, unit_price, amount, minute, expansion });
+        if expansion && (quantity_milli / 1000) * 10 >= previous_capacity {
+            self.report_firm(format!("investment:{id}"), &org, None, "扩充厂务", format!("机器已经交割装妥，每日可增产{}批。", quantity_milli / 1000));
+        }
         Ok(())
     }
     /// Paid asset transfer after administration. A peer must share a production recipe;
@@ -225,6 +244,9 @@ impl InitialWorld {
             credit.pay(&mut self.ledger, &format!("acquired_cash:{borrower}"), &plant.account(), &to,
                 residual, self.clock.snapshot().total_minutes, "asset_trade", borrower)?;
         }
+        self.publish_liquidity_notices();
+        self.report_firm(format!("acquire:{borrower}"), borrower, Some(acquirer), "易主",
+            format!("接管手续已毕，现由{}承购厂产并接办生产。", self.org_label(acquirer)));
         Ok(())
     }
     pub(crate) fn service_private_credit(&mut self) -> io::Result<()> {
@@ -261,7 +283,11 @@ impl InitialWorld {
         let banks: Vec<_> = self.finance.private_credit.banks.keys().cloned().collect();
         for bank in banks { self.finance.private_credit.settle_withdrawals(&mut self.ledger, &bank, day)?; }
         self.finance.private_credit.service(&mut self.ledger, day)?;
-        self.finance.private_credit.open_insolvencies(&self.ledger, day);
+        self.publish_liquidity_notices();
+        for borrower in self.finance.private_credit.open_insolvencies(&self.ledger, day) {
+            self.report_firm(format!("bankruptcy:{borrower}"), &borrower, None, "破产受管",
+                "该号到期债务未能清偿，厂务今交接管，所欠款项待核。".into());
+        }
         self.finance.private_credit.sweep_resolved_estates(&mut self.ledger, day)?;
         let cases: Vec<_> = self.finance.private_credit.cases.keys().cloned().collect();
         for borrower in cases {
@@ -292,6 +318,7 @@ impl InitialWorld {
             }
             self.liquidate_enterprise_inventory(&borrower, day)?;
         }
+        self.publish_liquidity_notices();
         Ok(())
     }
     fn liquidate_enterprise_inventory(&mut self, borrower: &str, day: i64) -> io::Result<()> {

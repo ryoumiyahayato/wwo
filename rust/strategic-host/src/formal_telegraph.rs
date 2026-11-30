@@ -1,0 +1,353 @@
+//! Completed formal-world decisions feed this bounded, read-only newspaper.
+use super::{invalid, GameClock, InitialWorld, MINUTES_PER_DAY};
+use crate::administrative::AdminId;
+use serde::{Deserialize, Serialize};
+use std::{collections::VecDeque, io};
+
+#[path = "formal_telegraph/sources.rs"]
+mod sources;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Section {
+    Diplomacy,
+    Economy,
+    Military,
+    Science,
+    Society,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Importance {
+    Headline,
+    Brief,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TelegraphDispatch {
+    pub dispatch_id: u64,
+    pub day: i64,
+    pub date: String,
+    pub place: String,
+    /// Geographic polity, when the dispatch can be attributed to one jurisdiction.
+    pub polity: Option<String>,
+    pub polity_name: Option<String>,
+    pub dateline: String,
+    pub section: Section,
+    pub importance: Importance,
+    pub source_id: String,
+    pub actors: Vec<String>,
+    pub organizations: Vec<String>,
+    pub locations: Vec<String>,
+    pub polities: Vec<String>,
+    pub districts: Vec<AdminId>,
+    pub title: String,
+    pub summary: String,
+}
+
+#[derive(Default)]
+pub struct DispatchQuery<'a> {
+    pub section: Option<Section>,
+    /// Opening polity ID, also matches the other party to a bilateral dispatch.
+    pub polity: Option<&'a str>,
+    pub district: Option<AdminId>,
+    pub from_day: Option<i64>,
+    pub through_day: Option<i64>,
+    pub headlines_only: bool,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WorldTelegraph {
+    rows: VecDeque<TelegraphDispatch>,
+}
+
+impl WorldTelegraph {
+    pub const CAPACITY: usize = 400;
+
+    /// Newest first. Both day bounds are inclusive.
+    pub fn query<'a>(
+        &'a self,
+        q: DispatchQuery<'a>,
+    ) -> impl Iterator<Item = &'a TelegraphDispatch> {
+        self.rows.iter().rev().filter(move |r| {
+            q.section.is_none_or(|s| s == r.section)
+                && q.polity.is_none_or(|p| r.polities.iter().any(|id| id == p))
+                && q.district.is_none_or(|d| r.districts.contains(&d))
+                && q.from_day.is_none_or(|d| r.day >= d)
+                && q.through_day.is_none_or(|d| r.day <= d)
+                && (!q.headlines_only || r.importance == Importance::Headline)
+        })
+    }
+
+    fn push(&mut self, mut row: TelegraphDispatch) {
+        row.dispatch_id = self.rows.back().map_or(1, |r| r.dispatch_id + 1);
+        if self.rows.len() == Self::CAPACITY {
+            // Preserve a recent mixed window even after a long run of old headlines.
+            let oldest = self
+                .rows
+                .iter()
+                .take(Self::CAPACITY * 3 / 4)
+                .position(|r| r.importance == Importance::Brief)
+                .unwrap_or(0);
+            self.rows.remove(oldest);
+        }
+        self.rows.push_back(row);
+    }
+
+    pub(super) fn check(&self, day: i64) -> io::Result<()> {
+        let mut last = (0, 0);
+        if self.rows.len() > Self::CAPACITY {
+            return Err(invalid("oversized telegraph archive"));
+        }
+        for r in &self.rows {
+            if r.dispatch_id <= last.0
+                || r.dispatch_id >= u64::MAX - 1
+                || !(last.1..=day).contains(&r.day)
+                || format_date(r.day) != r.date
+                || [&r.place, &r.dateline, &r.title, &r.summary]
+                    .iter()
+                    .any(|s| !is_copy(s))
+            {
+                return Err(invalid("invalid telegraph dispatch"));
+            }
+            last = (r.dispatch_id, r.day);
+        }
+        Ok(())
+    }
+}
+
+fn format_date(day: i64) -> String {
+    let mut clock = GameClock::default();
+    clock
+        .advance_minutes(day * MINUTES_PER_DAY)
+        .expect("day from world clock");
+    let t = clock.current_date();
+    format!("{:04}-{:02}-{:02}", t.year, t.month, t.day)
+}
+
+fn is_copy(s: &str) -> bool {
+    s.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c))
+        && !s
+            .chars()
+            .any(|c| c.is_ascii_alphabetic() || c == '_' || c.is_control())
+}
+
+fn chinese<'a>(s: &'a str, fallback: &'a str) -> &'a str {
+    if is_copy(s) {
+        s.trim()
+    } else {
+        fallback
+    }
+}
+
+#[derive(Default)]
+struct Attribution {
+    source: String,
+    actors: Vec<String>,
+    orgs: Vec<String>,
+    locations: Vec<String>,
+    districts: Vec<AdminId>,
+    place_label: Option<String>,
+    polity: Option<String>,
+}
+
+fn unique<T: PartialEq>(values: &mut Vec<T>, v: T) {
+    if !values.contains(&v) {
+        values.push(v);
+    }
+}
+
+impl InitialWorld {
+    pub fn world_telegraph(&self) -> &WorldTelegraph {
+        &self.telegraph
+    }
+
+    fn telegraph_place_names() -> &'static std::collections::BTreeMap<String, String> {
+        static NAMES: std::sync::LazyLock<std::collections::BTreeMap<String, String>> =
+            std::sync::LazyLock::new(|| {
+                serde_json::from_str(include_str!(
+                    "../../../data/character/prologue/place-names-zh.json"
+                ))
+                .expect("opening place translations")
+            });
+        &NAMES
+    }
+
+    fn place_label(&self, id: &str) -> Option<String> {
+        Some(
+            Self::telegraph_place_names()
+                .get(id)
+                .map_or_else(|| self.place_name(id), String::as_str),
+        )
+        .filter(|s| is_copy(s))
+        .map(str::to_owned)
+    }
+
+    pub(super) fn org_label(&self, id: &str) -> String {
+        let label = self
+            .political_organization(id)
+            .map(|g| g.identity.name.as_str())
+            .or_else(|| self.organization(id).map(|o| o.name.as_str()))
+            .unwrap_or("");
+        let label = match label {
+            "J.P.摩根金融集团" => "摩根金融集团",
+            other => other,
+        };
+        chinese(label, "当地机构").to_owned()
+    }
+
+    fn org_polity(&self, id: &str) -> Option<String> {
+        self.political_organization(id)
+            .and_then(|g| g.opening_polity_id.as_deref())
+            .or_else(|| self.organization(id).map(|o| o.unit.as_str()))
+            .map(|p| p.trim_start_matches("state:").to_owned())
+    }
+
+    fn publish(
+        &mut self,
+        section: Section,
+        importance: Importance,
+        mut a: Attribution,
+        title: String,
+        summary: String,
+    ) {
+        let mut polities = Vec::new();
+        if let Some(p) = a.polity.take() {
+            unique(&mut polities, p);
+        }
+        for id in &a.orgs {
+            if let Some(p) = self.org_polity(id) {
+                unique(&mut polities, p);
+            }
+        }
+        if a.locations.is_empty() && a.districts.is_empty() && a.place_label.is_none() {
+            if let Some(org) = a.orgs.iter().find_map(|id| self.organization(id)) {
+                a.locations.push(org.place.clone());
+            }
+        }
+        if a.locations.is_empty() && a.place_label.is_none() {
+            if let Some(d) = a.districts.first() {
+                if let Some((id, _)) = self
+                    .administrative_opening
+                    .places
+                    .iter()
+                    .find(|(id, district)| *district == d && self.place_label(id).is_some())
+                {
+                    a.locations.push(id.clone());
+                }
+            } else if let Some(seat) = polities
+                .first()
+                .and_then(|p| self.transport.network().capital_node(p))
+            {
+                a.locations.push(seat.to_owned());
+            }
+        }
+        for id in &a.locations {
+            if let Some(&d) = self.administrative_opening.places.get(id) {
+                unique(&mut a.districts, d);
+            }
+        }
+        let district = a
+            .districts
+            .first()
+            .and_then(|d| self.administrative_opening.market_regions.get(d));
+        let local = a
+            .locations
+            .iter()
+            .find_map(|p| {
+                self.sources
+                    .place_polity(p)
+                    .map(|c| c.id.as_str())
+                    .or_else(|| self.sources.dated_place_jurisdiction(p))
+                    .or_else(|| self.market_unit_at(p))
+            })
+            .or_else(|| district.and_then(|r| r.polity()))
+            .map(|p| p.trim_start_matches("state:").to_owned());
+        if let Some(p) = &local {
+            unique(&mut polities, p.clone());
+        }
+        let polity = local.or_else(|| polities.first().cloned());
+        let country = polity.as_ref().and_then(|p| self.sources.polities().get(p));
+        let polity_name = country.map(|p| chinese(&p.name_zh, "当地政权").to_owned());
+        let place = a
+            .place_label
+            .filter(|s| is_copy(s))
+            .or_else(|| a.locations.iter().find_map(|id| self.place_label(id)))
+            .or_else(|| {
+                district
+                    .filter(|d| is_copy(&d.name))
+                    .map(|d| d.name.clone())
+            })
+            .or_else(|| {
+                country
+                    .and_then(|p| p.capital.as_ref())
+                    .filter(|c| is_copy(&c.name))
+                    .map(|c| c.name.clone())
+            })
+            .or_else(|| {
+                country
+                    .filter(|p| is_copy(&p.name_zh))
+                    .map(|p| p.name_zh.clone())
+            })
+            .unwrap_or_else(|| "本埠".into());
+        let local_bureau = a
+            .locations
+            .iter()
+            .filter(|id| id.starts_with("place:"))
+            .find_map(|id| self.place_label(id));
+        let bureau = local_bureau
+            .or_else(|| match place.as_str() {
+                "华北" | "直隶" => Some("北京".into()),
+                "长江下游" => Some("上海".into()),
+                _ => None,
+            })
+            .or_else(|| {
+                polity
+                    .as_deref()
+                    .and_then(|p| self.transport.network().capital_node(p))
+                    .and_then(|seat| self.place_label(seat))
+            })
+            .unwrap_or_else(|| place.clone());
+        let signature = if bureau == "圣彼得堡" {
+            "彼得堡"
+        } else {
+            &bureau
+        };
+        let dateline = format!("{signature}电");
+        let summary = if bureau != place {
+            format!("据{place}来讯，{summary}")
+        } else {
+            summary
+        };
+        let mut location_ids: std::collections::BTreeSet<_> = a.locations.drain(..).collect();
+        for d in &a.districts {
+            if let Some(id) = self.administrative_opening.region_id(*d) {
+                location_ids.insert(id.to_owned());
+            }
+        }
+        let day = self.clock.current_day();
+        self.telegraph.push(TelegraphDispatch {
+            dispatch_id: 0,
+            day,
+            date: format_date(day),
+            dateline,
+            place,
+            polity,
+            polity_name,
+            section,
+            importance,
+            source_id: a.source,
+            actors: a.actors,
+            organizations: a.orgs,
+            locations: location_ids.into_iter().collect(),
+            polities,
+            districts: a.districts,
+            title,
+            summary,
+        });
+    }
+}
+
+#[cfg(test)]
+#[path = "formal_telegraph/tests.rs"]
+mod tests;

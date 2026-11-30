@@ -334,6 +334,7 @@ impl InitialWorld {
                 controls = self.apply_land_step(terrain, controls, modifiers);
                 self.apply_army_losses()?;
                 if let Some(outcome) = self.land_battle().and_then(|b| b.outcome) {
+                    self.report_settled_land_battle(outcome);
                     self.end_army_contact(outcome);
                     self.refresh_naval_access()?;
                     self.start_pending_army_battle()?;
@@ -343,6 +344,26 @@ impl InitialWorld {
             result?;
         }
         Ok(())
+    }
+
+    fn report_settled_land_battle(&mut self, outcome: LandBattleOutcome) {
+        let Some(state) = self.land_battle_record() else { return };
+        let id = state.id;
+        let captured = state.control_change.is_some();
+        let parties = if let Some(e) = &state.engagement {
+            Some((Some(e.admin_id), Some(e.objective), e.attacking_government_org_id.clone(), e.defending_government_org_id.clone(), e.attacker_won(outcome)))
+        } else {
+            self.battle_army(LandTeam::Friendly).zip(self.battle_army(LandTeam::Opposing)).map(|(a,b)| {
+                (self.administrative_opening.district_at(state.cell().center_lon_lat()), None,
+                    a.organization.clone(), b.organization.clone(), outcome == LandBattleOutcome::FriendlyVictory)
+            })
+        };
+        if let Some((district,objective,a,b,won)) = parties {
+            let city = objective.and_then(|cell| self.administrative_opening.places.iter()
+                .find(|(place, district_id)| Some(**district_id) == district && self.place_coordinates(place)
+                    .and_then(|point| MilitaryCell::at(point,1)) == Some(cell)).map(|(place,_)|place.clone()));
+            self.report_battle(id,district,city,&a,&b,won,captured,outcome);
+        }
     }
 
     fn land_combat_modifiers(&self) -> [LandCombatModifiers; 2] {

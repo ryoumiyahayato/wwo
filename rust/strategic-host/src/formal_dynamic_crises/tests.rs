@@ -439,3 +439,38 @@ fn dynamic_crises_180_day_native_multiscenario() {
         .contains("mendelian_breeding"));
     assert!(restored.dynamic_crisis_log().is_empty());
 }
+
+#[test]
+fn telegraph_publishes_once_on_each_crisis_transition() {
+    use crate::formal_bootstrap::telegraph::{DispatchQuery, Importance, Section};
+    let b = three_continent_bootstrap();
+    let mut w = b.create("german_empire").unwrap();
+    for day in 1..=45 {
+        w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        for kind in CrisisKind::ALL {
+            let mut s = detector_signal(kind);
+            s.scope = match kind {
+                CrisisKind::BankingPanic => Scope::Bank(BANK.into()),
+                CrisisKind::IndustrialMonopoly => Scope::Commodity { unit: "german_empire".into(), good: "steel".into() },
+                CrisisKind::TechFirstBreakthrough => Scope::Technology("mendelian_breeding".into()),
+                CrisisKind::RevolutionaryUpheaval => Scope::Government(DE.into()),
+                _ => s.scope,
+            };
+            s.stressed = day <= 30;
+            s.recovered = !s.stressed;
+            w.observe_news(day, s.clone());
+            w.observe_news(day, s);
+        }
+    }
+    assert_eq!(w.dynamic_crisis_log().len(), 6);
+    for event in w.dynamic_crisis_log() {
+        let reports: Vec<_> = w.world_telegraph().query(DispatchQuery::default())
+            .filter(|r| r.source_id == event.reference()).collect();
+        assert_eq!(reports.len(), 2);
+        assert_eq!((reports[1].day,reports[1].importance), (event.opened_day,Importance::Headline));
+        assert_eq!((Some(reports[0].day),reports[0].importance), (event.resolved_day,Importance::Brief));
+        if event.signal.kind == CrisisKind::TechFirstBreakthrough {
+            assert_eq!(reports[1].section, Section::Science);
+        }
+    }
+}

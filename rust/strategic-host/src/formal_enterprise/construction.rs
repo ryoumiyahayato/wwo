@@ -145,7 +145,12 @@ impl InitialWorld {
         let record = self.enterprises.construction.0.get_mut(id).expect("validated project");
         record.transitions.push(ConstructionTransition { phase: next, minute, actor: actor.to_owned() });
         self.parcel_revision = super::next_parcel_revision();
-        Ok(record)
+        // A completed industrial parcel of at least 1,000 m² merits a short notice.
+        if next == ConstructionPhase::Completed && record.project.footprint_m2 >= 1_000 {
+            let project = record.project.clone();
+            self.report_construction(&project);
+        }
+        Ok(&self.enterprises.construction.0[id])
     }
 
     fn construction_mandate(&self, actor: &str, organization: &str) -> io::Result<(&str, &str)> {

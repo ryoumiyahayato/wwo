@@ -1,0 +1,628 @@
+use super::{chinese, unique, Attribution, Importance::*, InitialWorld, Section, Section::*};
+use crate::administrative::AdminId;
+use crate::formal_bootstrap::{
+    dynamic_crises::{CrisisKind, Scope},
+    events::{Condition, Definition, Effect, EventOption},
+    organization_diplomacy::{DiplomaticAction, DiplomaticOrder, TreatyKind},
+};
+use crate::land_battle::LandBattleOutcome;
+
+// Scenario descriptions also contain branch instructions. Print the reported event
+// and the agreed decision, leaving simulation mechanics in the source definition.
+fn history_title(def: &Definition) -> &str {
+    let title = match def.title.as_str() {
+        "七月危机：国际调停分支" => "七月危机议请国际调停",
+        s if s.contains("路线：") || s.contains("分支：") => {
+            s.split_once('：').map_or(s, |(_, news)| news)
+        }
+        s => s,
+    };
+    chinese(title, "地方要事")
+}
+
+fn history_lead(def: &Definition) -> String {
+    let lead = def
+        .background
+        .trim_start_matches("反事实分支：")
+        .trim_start_matches("分支设定：")
+        .split(['。', '；'])
+        .next()
+        .unwrap_or_default();
+    let lead = chinese(lead, "本埠接报，此事已提上日程");
+    format!("{lead}。")
+}
+
+fn history_decision(option: &EventOption) -> &str {
+    let label = option
+        .label
+        .split('（')
+        .next()
+        .unwrap_or_default()
+        .trim_start_matches("选择")
+        .trim_end_matches("路线");
+    let label = match label {
+        "招抚拳民并进入朝廷危机议程" => "招抚拳民，交朝廷议处",
+        "沿宣战后的历史危机路线推进" => "照宣战诏书办理",
+        s => s,
+    };
+    chinese(label, "依所议办法办理")
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn report_history(
+        &mut self,
+        def: &Definition,
+        choice: Option<&EventOption>,
+    ) {
+        let place = def
+            .region
+            .split_once('·')
+            .map_or(def.region.as_str(), |(_, p)| p)
+            .split(['／', '与', '和'])
+            .next()
+            .unwrap_or(&def.region);
+        let mut a = Attribution {
+            source: def.id.clone(),
+            place_label: Some(chinese(place, "本埠").into()),
+            ..Default::default()
+        };
+        if let Some((id, _)) = Self::telegraph_place_names()
+            .iter()
+            .find(|(id, name)| id.starts_with("place:") && name.as_str() == place)
+        {
+            a.locations.push(id.clone());
+        }
+        // Follow prerequisites for participants in a follow-up with no repeated party clauses.
+        let mut pending = vec![def];
+        let mut seen = std::collections::BTreeSet::new();
+        while let Some(prior) = pending.pop() {
+            if !seen.insert(&prior.id) {
+                continue;
+            }
+            for c in &prior.conditions {
+                match c {
+                    Condition::OrganizationActive { id } => unique(&mut a.orgs, id.clone()),
+                    Condition::PersonAlive { id, .. } => unique(&mut a.actors, id.clone()),
+                    Condition::Controller { admin, government } => {
+                        unique(&mut a.districts, *admin);
+                        if let Some(g) = government {
+                            unique(&mut a.orgs, g.clone());
+                        }
+                    }
+                    Condition::Chosen { event, .. } => {
+                        if let Some(parent) = self.historical_event_definition(event) {
+                            pending.push(parent);
+                        }
+                    }
+                }
+            }
+        }
+        if a.locations.is_empty() && a.orgs.is_empty() && a.districts.is_empty() {
+            a.polity = def.options.iter().find_map(|o| match &o.effect {
+                Effect::MarketReserve { unit, .. } => Some(unit.clone()),
+                _ => None,
+            });
+        }
+        if let Some(o) = choice {
+            match &o.effect {
+                Effect::Procurement { organization, .. } => {
+                    unique(&mut a.orgs, organization.clone())
+                }
+                Effect::MarketReserve { unit, .. } => a.polity = Some(unit.clone()),
+                _ => (),
+            }
+        }
+        let label = history_title(def);
+        let section = if [
+            "和约", "条约", "同盟", "议会", "协定", "政府", "政变", "登基",
+        ]
+        .iter()
+        .any(|w| label.contains(w))
+        {
+            Diplomacy
+        } else if ["战役", "宣战", "围困", "开战"]
+            .iter()
+            .any(|w| label.contains(w))
+        {
+            Military
+        } else if ["发明", "科学", "诺贝尔", "试飞"]
+            .iter()
+            .any(|w| label.contains(w))
+        {
+            Science
+        } else if ["商号", "银行", "铁路", "债"]
+            .iter()
+            .any(|w| label.contains(w))
+        {
+            Economy
+        } else {
+            Society
+        };
+        let (title, body) = if let Some(option) = choice {
+            (
+                format!("{label}续电"),
+                format!("前电所报一事，现已议定：{}。", history_decision(option)),
+            )
+        } else {
+            (label.to_owned(), history_lead(def))
+        };
+        self.publish(
+            section,
+            if matches!(section, Diplomacy | Military) {
+                Headline
+            } else {
+                Brief
+            },
+            a,
+            title,
+            body,
+        );
+    }
+
+    pub(in crate::formal_bootstrap) fn report_crisis(&mut self, i: usize) {
+        use CrisisKind::*;
+        let r = &self.dynamic_crisis_log()[i];
+        let s = &r.signal;
+        let closed = r.resolved_day.is_some();
+        let mut a = Attribution {
+            source: r.reference(),
+            ..Default::default()
+        };
+        if let Some(center) = s
+            .center
+            .as_deref()
+            .and_then(|id| id.strip_prefix("market:center:"))
+        {
+            a.locations.push(center.to_owned());
+        }
+        if let Some(leaders) = &s.leader {
+            for id in leaders.split('|') {
+                unique(&mut a.orgs, id.to_owned());
+            }
+        }
+        match &s.scope {
+            Scope::Bank(id) | Scope::Government(id) => unique(&mut a.orgs, id.clone()),
+            Scope::District(d) => a.districts.push(*d),
+            Scope::Commodity { unit, .. } => a.polity = Some(unit.clone()),
+            Scope::Technology(_) => (),
+        }
+        unique(&mut a.orgs, s.government.clone());
+        let gov = self.org_label(&s.government);
+        let (section, title, summary) = match (&s.kind, &s.scope, closed) {
+            (TechFirstBreakthrough, Scope::Technology(id), done) => {
+                let tech = self
+                    .technologies()
+                    .get(id)
+                    .map_or("新法", |t| chinese(&t.name, "新法"));
+                let mut names = a
+                    .orgs
+                    .iter()
+                    .take(3)
+                    .map(|id| self.org_label(id))
+                    .collect::<Vec<_>>()
+                    .join("、");
+                if a.orgs.len() > 3 {
+                    names.push_str(&format!("等{}方", a.orgs.len()));
+                }
+                if done {
+                    (
+                        Science,
+                        format!("「{tech}」首报期满"),
+                        format!("前报{names}研成「{tech}」，首报优待今已期满。"),
+                    )
+                } else {
+                    (
+                        Science,
+                        format!("「{tech}」首告研成"),
+                        format!("{names}报称「{tech}」研究告成。各地所报以此日为最早。"),
+                    )
+                }
+            }
+            (BankingPanic, Scope::Bank(bank), done) => {
+                let name = self.org_label(bank);
+                if done {
+                    (
+                        Economy,
+                        format!("{name}挤兑渐息"),
+                        format!("前报储户争兑之事，连日指标已回稳，{gov}辖内本次挤兑告息。"),
+                    )
+                } else {
+                    (
+                        Economy,
+                        format!("{name}发生挤兑"),
+                        format!("{name}存户争相提款，已列入本地金融急报。"),
+                    )
+                }
+            }
+            (IndustrialMonopoly, Scope::Commodity { good, .. }, done) => {
+                let good = self
+                    .macro_economy
+                    .commodity_info(good)
+                    .map_or("货品", |g| chinese(g.0, "货品"));
+                let leader = self.org_label(s.leader.as_deref().unwrap_or(""));
+                if done {
+                    (
+                        Economy,
+                        format!("{good}独占之势渐解"),
+                        format!("前报{leader}所涉{good}行情，近日报价与市占情形已趋缓。"),
+                    )
+                } else {
+                    (
+                        Economy,
+                        format!("{leader}占据{good}大宗供应"),
+                        format!(
+                            "据商情汇报，该号所占供给已达百分之{}，市价同告高涨。",
+                            s.indicators.concentration_bp / 100
+                        ),
+                    )
+                }
+            }
+            (Famine, _, false) => (
+                Society,
+                "粮荒告急".into(),
+                format!("{gov}辖内粮市连日报缺，居民口粮难继。"),
+            ),
+            (Famine, _, true) => (
+                Society,
+                "粮荒渐解".into(),
+                format!("{gov}辖内前报缺粮之区，口粮供给已连续好转。"),
+            ),
+            (GeneralStrike, _, false) => (
+                Society,
+                "工人相继停工".into(),
+                format!("{gov}辖下工潮扩大，本地各厂用工与生产同受影响。"),
+            ),
+            (GeneralStrike, _, true) => (
+                Society,
+                "大罢工渐息".into(),
+                format!("{gov}辖下前报停工之区，劳资情势连日缓和。"),
+            ),
+            (RevolutionaryUpheaval, _, false) => (
+                Diplomacy,
+                "改制风潮骤起".into(),
+                format!("{gov}治下政情趋紧，要求改制之声日盛。"),
+            ),
+            (RevolutionaryUpheaval, _, true) => (
+                Diplomacy,
+                "改制风潮趋缓".into(),
+                format!("{gov}前报政局风波，连日已见缓和。"),
+            ),
+            _ => return,
+        };
+        self.publish(
+            section,
+            if closed { Brief } else { Headline },
+            a,
+            title,
+            summary,
+        );
+    }
+
+    pub(in crate::formal_bootstrap) fn diplomatic_copy(
+        &self,
+        o: &DiplomaticOrder,
+    ) -> Option<(Section, String, String)> {
+        use DiplomaticAction::*;
+        let (a, b) = (self.org_label(&o.issuer), self.org_label(&o.counterparty));
+        Some(match &o.decision {
+            DeclareWar => (
+                Diplomacy,
+                format!("{a}向{b}宣战"),
+                format!("两国邦交生变，{a}已正式宣战。交战自今日始。"),
+            ),
+            Conclude {
+                treaty: TreatyKind::Alliance,
+                ..
+            } => (
+                Diplomacy,
+                format!("{a}与{b}订盟"),
+                "两国议定同盟，盟约即日生效。".into(),
+            ),
+            Armistice { .. } => (
+                Diplomacy,
+                format!("{a}与{b}停战"),
+                "两国议定暂息兵戈，停战令已下。".into(),
+            ),
+            MakePeace { cede } => (
+                Diplomacy,
+                format!("{a}与{b}议和"),
+                if cede.is_empty() {
+                    "和约既定，两国息战，疆界照旧。".into()
+                } else {
+                    format!("和约既定，两国息战。约内移交政区共{}处。", cede.len())
+                },
+            ),
+            MakePeaceWithReparations { terms, cede } => (
+                Diplomacy,
+                format!("{a}与{b}订立赔款和约"),
+                format!(
+                    "双方息战。约定赔款分{}期，每期{}分，另列移交政区{}处。",
+                    terms.periods,
+                    terms.installment,
+                    cede.len()
+                ),
+            ),
+            _ => return None,
+        })
+    }
+
+    pub(in crate::formal_bootstrap) fn report_diplomacy(&mut self) {
+        let o = &self
+            .diplomatic_events()
+            .last()
+            .expect("committed diplomatic order")
+            .order;
+        let Some((section, title, body)) = self.diplomatic_copy(o) else {
+            return;
+        };
+        let a = Attribution {
+            source: o.id.clone(),
+            orgs: vec![o.issuer.clone(), o.counterparty.clone()],
+            ..Default::default()
+        };
+        self.publish(section, Headline, a, title, body);
+    }
+
+    pub(in crate::formal_bootstrap) fn report_territory(&mut self, i: usize) {
+        let e = &self.territorial_events()[i];
+        if e.rejected {
+            return;
+        }
+        let Some(first) = e.changes.first() else {
+            return;
+        };
+        let Some(old) = &first.previous_controller else {
+            return;
+        };
+        let mut a = Attribution {
+            source: e.order.id.clone(),
+            ..Default::default()
+        };
+        for c in &e.changes {
+            if let Some(id) = &c.previous_controller {
+                unique(&mut a.orgs, id.clone());
+            }
+            unique(&mut a.orgs, c.controller.clone());
+            a.districts.push(c.admin_id);
+        }
+        let new = self.org_label(&first.controller);
+        let old = self.org_label(old);
+        self.publish(
+            Diplomacy,
+            Headline,
+            a,
+            "政区管辖易手".into(),
+            format!(
+                "接地方电，原由{old}管辖之地已交{new}接掌，此次共及{}处。",
+                e.changes.len()
+            ),
+        );
+    }
+
+    pub(in crate::formal_bootstrap) fn report_battle(
+        &mut self,
+        id: u64,
+        district: Option<AdminId>,
+        city: Option<String>,
+        attacker: &str,
+        defender: &str,
+        won: bool,
+        captured: bool,
+        outcome: LandBattleOutcome,
+    ) {
+        if outcome == LandBattleOutcome::Disengaged {
+            return;
+        }
+        let (a, b) = (self.org_label(attacker), self.org_label(defender));
+        let (winner, loser) = if won { (&a, &b) } else { (&b, &a) };
+        let (title, body) = if outcome == LandBattleOutcome::Draw {
+            (
+                "两军交战未分胜负".into(),
+                format!("{a}、{b}两军战罢，各未得胜。"),
+            )
+        } else if captured {
+            let objective = city
+                .as_deref()
+                .and_then(|p| self.place_label(p))
+                .unwrap_or_else(|| "守区".into());
+            (
+                format!("{winner}军攻克{objective}"),
+                format!("{winner}军夺得{objective}。原由{loser}驻守之政区，实控已移交。"),
+            )
+        } else {
+            (
+                format!("{winner}军获胜"),
+                format!("当地交锋已毕，{winner}军胜{loser}军，战果由驻地报到。"),
+            )
+        };
+        let mut orgs = vec![attacker.into(), defender.into()];
+        for team in [
+            crate::land_battle::LandTeam::Friendly,
+            crate::land_battle::LandTeam::Opposing,
+        ] {
+            if let Some(id) = self.battle_army_id(team) {
+                unique(&mut orgs, id.to_owned());
+            }
+        }
+        self.publish(
+            Military,
+            Headline,
+            Attribution {
+                source: format!("battle:{id}"),
+                districts: district.into_iter().collect(),
+                locations: city.into_iter().collect(),
+                place_label: district.is_none().then(|| "前线野战区".into()),
+                orgs,
+                ..Default::default()
+            },
+            title,
+            body,
+        );
+    }
+
+    pub(in crate::formal_bootstrap) fn report_construction(
+        &mut self,
+        p: &crate::formal_bootstrap::ConstructionStart,
+    ) {
+        let org = self.org_label(&p.organization);
+        let place = format!("place:{}", p.parcel.city_id);
+        let action = if p.kind == crate::formal_bootstrap::ConstructionKind::Expansion {
+            "扩厂告竣"
+        } else {
+            "新厂落成"
+        };
+        let district = self.parcel_district(&p.parcel);
+        self.publish(
+            Economy,
+            Brief,
+            Attribution {
+                source: p.id.clone(),
+                orgs: vec![p.organization.clone()],
+                locations: vec![place],
+                districts: district.into_iter().collect(),
+                ..Default::default()
+            },
+            format!("{org}{action}"),
+            format!(
+                "该号报称厂房工程完竣，此次工程占地{}平方米。",
+                p.footprint_m2
+            ),
+        );
+    }
+
+    pub(in crate::formal_bootstrap) fn report_firm(
+        &mut self,
+        source: String,
+        org: &str,
+        other: Option<&str>,
+        action: &str,
+        body: String,
+    ) {
+        if self
+            .telegraph
+            .rows
+            .iter()
+            .rev()
+            .take_while(|r| r.day == self.clock.current_day())
+            .any(|r| {
+                r.section == Economy
+                    && r.source_id == source
+                    && r.organizations.first().is_some_and(|id| id == org)
+                    && r.title.ends_with(action)
+            })
+        {
+            return;
+        }
+        let name = self.org_label(org);
+        let mut a = Attribution {
+            source,
+            orgs: vec![org.into()],
+            ..Default::default()
+        };
+        if let Some(plant) = self
+            .organization(org)
+            .and_then(|o| o.firm.as_ref())
+            .and_then(|f| self.enterprise_opening.industry.get(f))
+        {
+            a.districts.push(plant.district_id);
+            a.polity = Some(plant.polity.clone());
+            a.locations.push(plant.district.clone());
+            // Keep the actual works as the filing site when this installation lacks district names.
+            if self
+                .administrative_opening
+                .market_regions
+                .get(&plant.district_id)
+                .is_none_or(|d| !super::is_copy(&d.name))
+            {
+                a.place_label = Some(chinese(&plant.site_name, "本地厂区").to_owned());
+            }
+        }
+        if let Some(id) = other {
+            a.orgs.push(id.into());
+        }
+        self.publish(
+            Economy,
+            if action == "扩充厂务" {
+                Brief
+            } else {
+                Headline
+            },
+            a,
+            format!("{name}{action}"),
+            body,
+        );
+    }
+
+    pub(in crate::formal_bootstrap) fn report_campaign(
+        &mut self,
+        id: u64,
+        actor: &str,
+        org: &str,
+        place: &str,
+        won: bool,
+    ) {
+        let p = self
+            .person_profile(actor)
+            .ok()
+            .map(|v| chinese(&v.name, "本埠候选人").to_owned())
+            .unwrap_or_else(|| "本埠候选人".into());
+        let o = self.org_label(org);
+        let (title, body) = if won {
+            (
+                format!("{p}当选{o}主事"),
+                format!("{o}选举揭晓，推举{p}接掌会务。"),
+            )
+        } else {
+            (
+                format!("{p}出面竞逐{o}主事"),
+                format!("{o}改选在即，{p}已正式出面竞逐主事之职。"),
+            )
+        };
+        self.publish(
+            Society,
+            if won { Headline } else { Brief },
+            Attribution {
+                source: format!("character-action:{id}"),
+                actors: vec![actor.into()],
+                orgs: vec![org.into()],
+                locations: vec![place.into()],
+                ..Default::default()
+            },
+            title,
+            body,
+        );
+    }
+
+    pub(in crate::formal_bootstrap) fn report_press(
+        &mut self,
+        id: u64,
+        org: &str,
+        place: &str,
+        district: AdminId,
+        suspended: bool,
+    ) {
+        self.publish(
+            Society,
+            Brief,
+            Attribution {
+                source: format!("underground-press:{id}"),
+                orgs: vec![org.into()],
+                locations: vec![place.into()],
+                districts: vec![district],
+                ..Default::default()
+            },
+            if suspended {
+                "地下报章停刊"
+            } else {
+                "地下报章流入市面"
+            }
+            .into(),
+            if suspended {
+                "该刊活动引人注目，此期因暴露风险而停印。"
+            } else {
+                "本埠有未署名报章流传。访悉该刊已付印行，撰述者姓名尚无确讯。"
+            }
+            .into(),
+        );
+    }
+}
