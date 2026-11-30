@@ -1,4 +1,4 @@
-//! Observations are recorded after accepted domain orders; ordinary play has no telemetry.
+//! Accepted domain orders and read-only quote diagnoses; ordinary play has no telemetry.
 use super::super::{
     organization_diplomacy::{DiplomaticAction, DiplomaticOrder},
     regime::{DistrictAction, GovernmentAction},
@@ -47,9 +47,9 @@ pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
     let intent = w.enterprise_intent(org, w.market_signal(org), &parcels);
     let intent = match intent {
         Some(EnterpriseOrder::Operate(open)) => json!({"operate": open}),
-        Some(EnterpriseOrder::Build { project, cost, public, .. }) =>
+        Some(EnterpriseOrder::Build { project, cost, public, recipe, .. }) =>
             json!({"project": project.id, "city": project.parcel.city_id,
-                "construction_kind": project.kind, "cost": cost, "public": public}),
+                "construction_kind": project.kind, "cost": cost, "public": public, "recipe": recipe}),
         None => Value::Null,
     };
     record(Some(json!({"kind":"site_review","day":w.clock.current_day(),"unit":org.unit,"org":org.id,
@@ -62,6 +62,30 @@ pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
         "home_signal": {"offered": signal.offered, "shortage": signal.shortage,
             "firm_price_supported": signal.firm_price_supported},
         "intent": intent, "candidates":candidates})));
+}
+
+pub(super) fn record_recipe_candidate(w: &InitialWorld, org: &Organization,
+    project: &ConstructionStart, plant: &crate::formal_enterprise::IndustrialPlant, score: Option<f64>)
+{
+    if !LOG.with_borrow(|r| r.is_some())
+        || !matches!(org.place.as_str(), "place:washington" | "place:new_york") { return; }
+    let Some(signal) = w.industrial_opportunity(plant) else { return };
+    let node = &w.macro_economy.local[&signal.center];
+    let inputs: Vec<_> = plant.inputs.iter().map(|(good, quantity)| json!({
+        "good":good,"required_milli":quantity,"stock":node.goods[good].inventory,
+        "spot_quote_available":w.macro_economy.credit_spot_quote(&plant.polity, &signal.center, good, *quantity).is_ok()
+    })).collect();
+    let revenue: f64 = plant.outputs.iter().map(|(good, quantity)|
+        node.goods[good].price_centimes as f64 * *quantity as f64 / 1000.).sum();
+    record(Some(json!({"kind":"construction_candidate","day":w.clock.current_day(),
+        "org":org.id,"project":project.id,"city":project.parcel.city_id,
+        "footprint_m2":project.footprint_m2,"recipe":plant.recipe,"outputs":plant.outputs,
+        "center":signal.center,"producer_cash":node.producer_cash,
+        "batch_revenue":revenue,"batch_invoice":revenue.round(),
+        "margin":signal.margin,"can_restart":signal.can_restart,
+        "needs_replenishment":signal.needs_replenishment,"gap":signal.gap,
+        "inputs":inputs,"accepted_quote_score":score,
+        "scope":"Read-only recipe quotation; repeated assessment is not a payment, project or completed production"})));
 }
 
 pub(super) fn construction_observation(
@@ -87,7 +111,7 @@ pub(super) fn construction_observation(
         let orders = row.demanded + row.exports
             + node.input_orders.get(good).copied().unwrap_or(0.)
             + node.export_bids.get(good).copied().unwrap_or(0.)
-            + w.macro_economy.paid_investment_order_at(&center, good);
+            + w.macro_economy.observed_paid_replenishment_order_at(&center, good);
         let gap = (row.unmet.max(orders - row.produced - row.inventory / 7.)
             / orders.max(1.)).clamp(0., 1.);
         Some(json!({"good":good,"ask":row.price_centimes,"domestic":benchmark,

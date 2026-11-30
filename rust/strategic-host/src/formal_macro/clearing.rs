@@ -56,6 +56,9 @@ impl MacroEconomy {
             // Claims are not cash, and a missing float never authorizes a new grant.
             let payable = node.receipts_due.min(market.trade_budget(ledger));
             if payable == 0 { continue; }
+            let mut costs = node.cost_book();
+            costs.redeem(node.receipts_due, payable)?;
+            costs.assets()?;
             let mut paid = 0;
             market.pay_order(ledger, payable, &format!("producer-clearing:{id}:{minute}"), minute,
                 |ledger, market| {
@@ -67,6 +70,7 @@ impl MacroEconomy {
             node.receipts_due -= paid;
             node.producer_cash += paid as f64;
             node.sales += paid as f64;
+            node.apply_cost_book(costs)?;
         }
         Ok(())
     }
@@ -122,7 +126,7 @@ mod tests {
         let ledger = &mut books.ledger;
         let buyer = &books.buyer;
         let market = &books.market;
-        let (paid, ()) = books.economy.sell_existing_stock(UNIT, &books.market, quote, price,
+        let (paid, ()) = books.economy.sell_existing_stock(UNIT, &books.market, quote, price, minute,
             |amount| ledger.buy_from_market(buyer, market, "producer-clearing-sale", amount, minute)).unwrap();
         assert_eq!(books.economy.local[&books.center].goods["wheat"].inventory, before - 1.);
         assert_eq!(books.economy.local[&books.center].receipts_due, paid);

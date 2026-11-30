@@ -112,6 +112,46 @@ fn recruited_army_rebuilds_markets_before_the_next_day() {
 }
 
 #[test]
+fn actual_army_procurement_records_paid_replenishment_once_across_native_resume() {
+    let b = opening();
+    let mut w = b.create("british_isles_1900").unwrap();
+    let owner = "organization:gov_british_isles_1900";
+    let army = "army:paid_supply_feedback";
+    // Move existing private opening cash to this test command's treasury. No
+    // currency, goods, recipe demand or sealed government stores are created.
+    let donor = w.ledger.default_account(&w.player).unwrap();
+    let cash = (donor.available / 2).min(10_000);
+    let from = donor.account_id.to_owned();
+    assert!(cash > 0);
+    let treasury = w.ledger.treasury_account(owner).unwrap();
+    w.ledger.transfer("paid-supply:opening-budget", &from, &treasury, cash, 0,
+        "opening_cash", owner).unwrap();
+    w.recruit_army(army, owner, "place:london", 40, 50).unwrap();
+    w.refresh_administrative_markets();
+    let before = w.ledger.default_account(owner).unwrap().cash;
+    w.advance_army_day().unwrap();
+    let ordnance = &w.armies()[army].ordnance;
+    assert!(ordnance.last_spending > 0);
+    assert!(ordnance.last_bought_milli.get("small_arms").copied().unwrap_or(0) > 0);
+    assert_eq!(before - w.ledger.default_account(owner).unwrap().cash, ordnance.last_spending);
+    for (good, &milli) in &ordnance.last_bought_milli {
+        let recorded: f64 = w.macro_economy.local.keys()
+            .map(|center| w.macro_economy.paid_replenishment_order_at(center, good)).sum();
+        assert!((recorded - milli as f64 / 1000.).abs() < 1e-9, "{good}");
+    }
+    let saved = w.snapshot();
+    let mut resumed = b.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+    for active in [&mut w, &mut resumed] {
+        active.advance_army_day().unwrap();
+        assert_eq!(active.ledger.snapshot(), saved["ledger"], "the same daily issue cannot pay twice");
+        assert_eq!(serde_json::to_value(&active.macro_economy.local).unwrap(), saved["local_markets"],
+            "a resumed issue does not duplicate stock withdrawals or the paid quantity");
+        let (cash, budget) = active.ledger.cash_conservation();
+        assert_eq!(cash, budget);
+    }
+}
+
+#[test]
 fn generated_reserve_board_restores_and_invalidates_on_release() {
     use super::super::{enterprise_construction, CityParcel};
     use crate::battlefield_terrain::BuildingState;

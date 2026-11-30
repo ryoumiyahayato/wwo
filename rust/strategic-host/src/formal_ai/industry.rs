@@ -67,7 +67,7 @@ impl InitialWorld {
                 + row.exports
                 + local.input_orders.get(good).copied().unwrap_or(0.)
                 + local.export_bids.get(good).copied().unwrap_or(0.)
-                + self.macro_economy.paid_investment_order_at(&center, good);
+                + self.macro_economy.observed_paid_replenishment_order_at(&center, good);
             let width = orders.max(1.);
             let target_days = self.macro_economy.commodity_target_stock_days(good)?.max(1.);
             needs_replenishment |= orders > 0. && row.inventory < target_days * orders;

@@ -897,7 +897,7 @@ impl InitialWorld {
         let center = self.stock_center(&local_unit, self.current_place(person).unwrap_or(""));
         let quote = self.retail_quote_at(&local_unit, &center, good, quantity_milli)?;
         let (amount, viewed_character) = self.macro_economy.sell_existing_stock(
-            &local_unit, market, quote, quoted_unit_price, |amount| {
+            &local_unit, market, quote, quoted_unit_price, minute, |amount| {
                 let player_view = if explicit_action {
                     let mut character = formal_character::assess_purchase(
                         person, &self.identities, day, &self.character, market, amount as u64, available as u64,

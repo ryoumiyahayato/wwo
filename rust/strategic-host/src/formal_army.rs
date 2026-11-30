@@ -376,7 +376,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn can_order_army_march(&self, owner: &str, id: &str) -> bool {
         self.political_successor(owner).is_none()
             && !self.armies.engaged(id)
-            && !self.army_embarked(id)
+            && !self.army_unavailable_for_land(id)
             && self.armies.units.get(id).is_some_and(|a| a.organization == owner && a.strength > 0)
     }
 
@@ -435,7 +435,7 @@ impl InitialWorld {
             .units
             .iter()
             .find(|(other_id, other)| {
-                !self.army_embarked(other_id) && other.strength > 0
+                !self.army_unavailable_for_land(other_id) && other.strength > 0
                     && same_space(army.cell, other.cell)
                     && self.at_war(&army.organization, &other.organization)
             })
@@ -469,10 +469,10 @@ impl InitialWorld {
         }
         let sites = self.army_sites()?;
         let ids: Vec<_> = self.armies.units.keys().cloned().collect();
-        for id in &ids { if !self.army_embarked(id) { self.procure_army_day(id, &sites)?; } }
+        for id in &ids { if !self.army_unavailable_for_land(id) { self.procure_army_day(id, &sites)?; } }
         for id in &ids {
             let army = &self.armies.units[id];
-            if self.army_embarked(id) || army.strength == 0
+            if self.army_unavailable_for_land(id) || army.strength == 0
                 || army.destination.is_none()
                 || self.armies.engaged(id)
                 || self.armies.pending.contains(id)
@@ -506,14 +506,14 @@ impl InitialWorld {
         // Resolve supply against the day's final positions, including queued and fighting armies.
         for id in ids {
             let army = &self.armies.units[&id];
-            if army.strength == 0 && army.condition.wounded == 0 {
+            if self.army_detained(&id) || army.strength == 0 && army.condition.wounded == 0 {
                 continue;
             }
-            let supplied = self.navy_army_supplied(&id) || (!self.army_embarked(&id) && sites.army_supplied(self, army));
+            let supplied = self.navy_army_supplied(&id) || (!self.army_unavailable_for_land(&id) && sites.army_supplied(self, army));
             self.settle_army_condition(&id, supplied)?;
             let army = &self.armies.units[&id];
             if army.strength > 0
-                && !self.army_embarked(&id)
+                && !self.army_unavailable_for_land(&id)
                 && !self.armies.engaged(&id)
                 && !self.armies.pending.contains(&id)
                 && (self.army_enemy(&id).is_some()
@@ -533,6 +533,10 @@ impl InitialWorld {
             return Ok(());
         }
         while let Some(id) = self.armies.pending.front().cloned() {
+            if self.army_unavailable_for_land(&id) {
+                self.armies.pending.pop_front();
+                continue;
+            }
             let sites = self.army_sites()?;
             let enemy = self.army_enemy(&id);
             let mut attacker = id.clone();
@@ -740,6 +744,7 @@ impl InitialWorld {
         let mut seen = BTreeSet::new();
         if self.armies.pending.iter().any(|id| {
             !seen.insert(id) || !self.armies.units.contains_key(id) || self.armies.engaged(id)
+                || self.army_unavailable_for_land(id)
         }) {
             return Err(bad());
         }
@@ -784,6 +789,7 @@ impl InitialWorld {
                         .filter(|u| u.team == team)
                         .count();
                     if s.slots == 0
+                        || self.army_unavailable_for_land(&s.id)
                         || usize::from(s.slots) > capacity
                         || live > u64::from(s.slots)
                         || s.members < u64::from(s.slots)
@@ -805,6 +811,16 @@ impl InitialWorld {
 }
 
 impl InitialWorld {
+    pub(super) fn return_army_to_port(&mut self, id: &str, point: [f64; 2]) -> io::Result<()> {
+        let army = self.armies.units.get_mut(id).ok_or_else(|| invalid("unknown returning army"))?;
+        let cell = MilitaryCell::at(point, army.cell.size_km)
+            .ok_or_else(|| invalid("invalid return port position"))?;
+        army.point = point;
+        army.cell = cell;
+        army.destination = None;
+        self.armies.pending.retain(|pending| pending != id);
+        Ok(())
+    }
     pub(super) fn record_naval_transport_losses(&mut self, id: &str, losses: u64) -> io::Result<()> {
         let a = self.armies.units.get_mut(id).ok_or_else(|| invalid("unknown embarked army"))?;
         let members = a.strength + a.condition.wounded;

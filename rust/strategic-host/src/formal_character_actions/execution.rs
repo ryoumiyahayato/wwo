@@ -300,7 +300,7 @@ impl InitialWorld {
         let price = quote.unit_centimes;
         let reference = format!("character-press:{}:{}", p.action_id, issue.minute);
         let ledger = &mut self.ledger;
-        let (paid, ()) = self.macro_economy.sell_existing_stock(&unit, &market, quote, price,
+        let (paid, ()) = self.macro_economy.sell_existing_stock(&unit, &market, quote, price, issue.minute,
             |amount| ledger.buy_from_market(&p.editor, &market, &reference, amount, issue.minute))?;
         // No fallible mutations after the atomic purchase.
         let after = shift_ideology(issue.before, p.ideology, publication_shift(p.paper_milli)).expect("validated distribution");

@@ -405,9 +405,26 @@ mod midnight_delivery_tests {
                     >= *quantity as f64 / 1000., "missing non-coke input {good}");
             }
         }
+        // Isolate delivery order from the independent profitability gate. The
+        // actual pre-midnight quote in this fixture can leave a steel batch just
+        // below break-even once its real crew is paid. An explicit profitable
+        // buyer bid and quantity do not create inventory, wages or cash.
+        assert_eq!(plant.outputs.len(), 1);
+        let crew = world.macro_economy.industrial_crew_per_batch(&plant,
+            world.catchment_productivity(&plant.polity, &destination),
+            world.dynamic_crises.industry_bonus(&plant.organization()));
+        let wage_bp = world.dynamic_crises.wage_bp(plant.district_id, world.clock.current_day());
+        let batch_cost = world.macro_economy.industrial_wage_bill(&plant, crew, wage_bp)
+            + plant.inputs.iter().map(|(good, quantity)|
+                world.macro_economy.local[&destination].goods[good].price_centimes as f64
+                    * *quantity as f64 / 1000.).sum::<f64>();
         for (good, quantity) in &plant.outputs {
+            let units = *quantity as f64 / 1000.;
             let row = world.macro_economy.local.get_mut(&destination).unwrap().goods.get_mut(good).unwrap();
-            row.demanded = row.inventory + *quantity as f64 / 1000.;
+            row.demanded = row.inventory + units;
+            row.price_centimes = row.price_centimes.max((batch_cost * 1.25 / units).ceil() as i64);
+            assert!(row.price_centimes as f64 * units > batch_cost,
+                "the paid-arrival fixture needs a profitable native production bid");
         }
         let before_midnight = industrial_shift_diagnostic(&world, &plant, &destination);
         let mut restored = bootstrap.restore_native(

@@ -175,10 +175,10 @@ fn empty_finished_shelf_with_native_inputs_can_be_quoted_without_creating_a_fact
     world.enterprises.industry_batches = None;
     let before = world.snapshot();
     let order = construction_quote(&world).expect("a funded processor can replenish an empty finished shelf");
-    let EnterpriseOrder::Build { project, from, to, cost, public } = order else {
+    let EnterpriseOrder::Build { project, from, to, cost, public, recipe } = order else {
         panic!("expected a quoted factory");
     };
-    let quoted = world.prepare_construction_economy(&project, &from, &to, cost, public).unwrap();
+    let quoted = world.prepare_construction_economy_for_recipe(&project, &from, &to, cost, public, &recipe).unwrap();
     assert_eq!(quoted.plant, plant, "assessment and payment must construct the identical scaled recipe");
     assert_eq!(world.snapshot(), before, "quotation must not register, pay or produce");
 }
@@ -220,7 +220,9 @@ fn another_merchandise_shortage_cannot_justify_the_wrong_factory_recipe() {
     let plant = prospective_processor(&world);
     let center = world.credit_center(&plant).unwrap();
     let other = world.organization(SHOP).unwrap().goods.iter()
-        .find(|good| !plant.outputs.contains_key(*good)).unwrap().clone();
+        .find(|good| !crate::formal_population::workforce::production_recipes().iter()
+            .any(|recipe| !recipe.inputs.is_empty() && recipe.outputs.iter().any(|output| &output.commodity_id == *good)))
+        .expect("the merchant also trades an unsupported raw crop").clone();
     for good in plant.outputs.keys() {
         let row = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap();
         row.demanded = 0.; row.unmet = 0.; row.produced = 0.; row.exports = 0.;
@@ -234,6 +236,85 @@ fn another_merchandise_shortage_cannot_justify_the_wrong_factory_recipe() {
     assert_eq!(world.snapshot(), before);
 }
 
+
+
+#[test]
+fn a_flour_shortage_selects_its_mill_and_native_restore_keeps_the_paid_recipe() {
+    let (bootstrap, mut world, _plans) = opening();
+    let bakery = prospective_processor(&world);
+    let recipe = world.construction_recipe_ids(SHOP).into_iter()
+        .find(|id| crate::formal_population::workforce::production_recipe(id).unwrap()
+            .outputs.iter().any(|output| output.commodity_id == "flour"))
+        .expect("the merchant has a second supported processing recipe");
+    assert_ne!(recipe, bakery.recipe);
+    let project = ConstructionStart {
+        id: "construction:ai_flour_selection_fixture".into(),
+        organization: SHOP.into(), kind: ConstructionKind::NewFactory,
+        parcel: CityParcel { city_id: CITY.into(), parcel_id: [1, 1] }, footprint_m2: 72,
+    };
+    let payer = world.organization(SHOP).unwrap().account.clone().unwrap();
+    let contractor = format!("account:market_receipts:{}", world.macro_economy.markets()[UNIT].id);
+    let mill = world.prepare_construction_economy_for_recipe(
+        &project, &payer, &contractor, 72, false, &recipe).unwrap().plant;
+    assert_eq!(mill.outputs.len(), 1);
+    assert!(mill.outputs.contains_key("flour"));
+    let center = world.credit_center(&mill).unwrap();
+    // Use the native opening's material, labor and cash. A positive quoted
+    // processing margin and an empty flour shelf define this isolated opportunity.
+    for (good, quantity) in &mill.inputs {
+        assert!(world.macro_economy.credit_spot_quote(UNIT, &center, good, *quantity).is_ok(),
+            "the opening must really own the mill's input {good}");
+    }
+    let crew = world.macro_economy.industrial_crew_per_batch(&mill,
+        world.catchment_productivity(UNIT, &center), world.dynamic_crises.industry_bonus(&mill.organization()));
+    let wages = world.macro_economy.industrial_wage_bill(&mill, crew,
+        world.dynamic_crises.wage_bp(mill.district_id, world.clock.current_day()));
+    let cost = wages + mill.inputs.iter().map(|(good, quantity)|
+        world.macro_economy.local[&center].goods[good].price_centimes as f64 * *quantity as f64 / 1000.)
+        .sum::<f64>();
+    let output = mill.outputs["flour"] as f64 / 1000.;
+    let benchmark = world.macro_economy.markets()[UNIT].commodities["flour"].price_centimes;
+    let supported_price = (((cost + 1.) / output).ceil() as i64).max(benchmark);
+    for good in bakery.outputs.keys() {
+        let node = world.macro_economy.local.get_mut(&center).unwrap();
+        let row = node.goods.get_mut(good).unwrap();
+        row.demanded = 0.; row.unmet = 0.; row.produced = 0.; row.exports = 0.;
+        node.input_orders.remove(good); node.export_bids.remove(good);
+    }
+    world.macro_economy.set_test_local_inventory(&center, "flour", 0.);
+    {
+        let row = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("flour").unwrap();
+        row.demanded = 100.; row.unmet = 100.; row.produced = 0.; row.price_centimes = supported_price;
+    }
+    let before = world.snapshot();
+    let order = construction_quote(&world).expect("an eligible mill must not be hidden by alphabetic bakery selection");
+    let EnterpriseOrder::Build { recipe: selected, project: quoted, cost: capital, .. } = &order else {
+        panic!("expected a real processing project");
+    };
+    assert_eq!(selected, &recipe);
+    assert_eq!(quoted.parcel.city_id, CITY);
+    assert_eq!(*capital, 72);
+    assert_eq!(world.snapshot(), before, "enumerating recipes may not buy inputs or create output");
+    let project_id = quoted.id.clone();
+    let cash = world.ledger.default_account(world.organization(SHOP).unwrap().firm.as_deref().unwrap()).unwrap().cash;
+    world.execute_enterprise(SHOP, order).unwrap();
+    assert_eq!(world.ledger.default_account(world.organization(SHOP).unwrap().firm.as_deref().unwrap()).unwrap().cash,
+        cash - 72);
+    let paid = &world.construction_records().find(|record| record.project.id == project_id)
+        .unwrap().economy.as_ref().unwrap().plant;
+    assert_eq!(paid.recipe, recipe);
+
+    // A later price reversal cannot rewrite a paid contract on native load.
+    let inventory = world.macro_economy.local[&center].goods["flour"].inventory;
+    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("flour").unwrap().price_centimes = 1;
+    world.macro_economy.set_test_local_inventory(&center, "flour", inventory);
+    world.refresh_administrative_markets();
+    let snapshot = world.snapshot();
+    let restored = bootstrap.restore_native(serde_json::from_value(snapshot.clone()).unwrap()).unwrap();
+    assert_eq!(restored.snapshot(), snapshot);
+    assert_eq!(restored.construction_records().find(|record| record.project.id == project_id)
+        .unwrap().economy.as_ref().unwrap().plant.recipe, recipe);
+}
 
 #[test]
 fn first_shift_quote_requires_the_native_rounded_invoice_and_exact_input_quantity() {

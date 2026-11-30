@@ -63,8 +63,8 @@ fn documented_stop_preserves_released_corridor_and_has_no_aggregate_shortcut() {
     assert_eq!(plan.arrival_minute(), 14);
     assert!(plan.fare_centimes() > 0);
     let direct = ops.schedule(ops.direct_route(PARENT, PARIS, LILLE).unwrap(),
-        1, 0, Traffic::Trade, 0).unwrap();
-    let split = ops.schedule(through, 1, 0, Traffic::Trade, 0).unwrap();
+        1, 0, Traffic::Trade, 0, None).unwrap();
+    let split = ops.schedule(through, 1, 0, Traffic::Trade, 0, None).unwrap();
     assert!(split.fare_centimes() >= direct.fare_centimes(),
         "admitted stops cannot discount a whole through journey");
 }
@@ -74,7 +74,7 @@ fn existing_through_contracts_share_stop_capacity_in_both_directions_after_resto
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut ops = opened(&bootstrap);
     let mut old = ops.schedule(ops.direct_route(PARENT, PARIS, LILLE).unwrap(),
-        80, 0, Traffic::Trade, 0).unwrap();
+        80, 0, Traffic::Trade, 0, None).unwrap();
     // A valid pre-v1 freight contract: 80 old capacity points, original
     // 84-unit fare per load, exact released segment/profile and endpoints.
     old.freight_terms = FreightTerms::Legacy;
@@ -92,7 +92,7 @@ fn existing_through_contracts_share_stop_capacity_in_both_directions_after_resto
     // The physical line is shared between directions, while each direction
     // keeps its existing service/cargo share: 80,000 + 40,000 fills 120,000.
     let reverse = ops.schedule(ops.direct_route(PARENT, LILLE, PARIS).unwrap(),
-        40_000, 0, Traffic::Trade, 0).unwrap();
+        40_000, 0, Traffic::Trade, 0, None).unwrap();
     ops.reserve_trade(reverse).unwrap();
     let reverse_stop = ops.quote_service(STOP, PARIS, ModeSet::only(TransportMode::Rail),
         1, 0, Traffic::Trade).unwrap();
@@ -116,12 +116,12 @@ fn existing_through_contracts_share_stop_capacity_in_both_directions_after_resto
 fn adjacent_stop_windows_do_not_double_book_or_release_another_parent_reservation() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut ops = opened(&bootstrap);
-    let plan = ops.schedule(through_stop(&ops), 80_000, 0, Traffic::Trade, 0).unwrap();
+    let plan = ops.schedule(through_stop(&ops), 80_000, 0, Traffic::Trade, 0, None).unwrap();
     assert_eq!((plan.windows[0].starts, plan.windows[0].ends,
         plan.windows[1].starts, plan.windows[1].ends), (0, 14, 14, 306));
     let split_id = ops.reserve_trade(plan).unwrap();
     let other = ops.schedule(ops.direct_route(PARENT, LILLE, PARIS).unwrap(),
-        40_000, 0, Traffic::Trade, 0).unwrap();
+        40_000, 0, Traffic::Trade, 0, None).unwrap();
     let other_id = ops.reserve_trade(other).unwrap();
     assert_eq!(ops.calendars.len(), 1);
     assert!(ops.occupied.contains_key(FIRST) && ops.occupied.contains_key(SECOND)
@@ -155,9 +155,9 @@ fn closures_and_capacity_cuts_cannot_be_bypassed_through_the_stop_or_native_rest
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut ops = opened(&bootstrap);
     let through = ops.schedule(ops.direct_route(PARENT, PARIS, LILLE).unwrap(),
-        1, 10, Traffic::Trade, 10).unwrap();
+        1, 10, Traffic::Trade, 10, None).unwrap();
     let partial = ops.schedule(ops.direct_route(FIRST, PARIS, STOP).unwrap(),
-        1, 10, Traffic::Trade, 10).unwrap();
+        1, 10, Traffic::Trade, 10, None).unwrap();
     let through_id = ops.reserve_trade(through).unwrap();
     let stop_id = ops.reserve_trade(partial).unwrap();
     assert!(ops.bulk_route(PARIS, STOP, ModeSet::ALL).is_some());

@@ -1,0 +1,886 @@
+{
+  "schema": "wwo_wave7_b_diagnostic_provenance_v1",
+  "immutable_commit": "5ce4824f3807b5bf1fcf4b7a582ed88c4201027e",
+  "parents": [
+    "706f652dee8d871eaf0516f6ccc2534bfe538ca5",
+    "bea65597ab0fa70082973d17a0e07b992863657e"
+  ],
+  "run_scope": "Round 7 two-year diagnostic; not the requested final 3652-day acceptance.",
+  "acceptance": {
+    "main_validation": "failure",
+    "all_cargo_tests_passed": false,
+    "full_ten_year_run": false,
+    "economic_health": "failed_observed",
+    "explanation": "The process completed 730 days and terminal structural checks passed, but population fell to 1.079 billion with 380.6 million accumulated famine deaths and only two active plants. These outcomes are a deterioration, not healthy acceptance. No before.csv or original 3652-day result has been overwritten."
+  },
+  "headless": {
+    "run_id": 46433893357,
+    "job_id": 141900598968,
+    "artifact_id": 15386603736,
+    "url": "https://github.com/ryoumiyahayato/wwo/actions/runs/46433893357",
+    "conclusion": "success",
+    "process_exit_code": 0,
+    "days_completed": 730,
+    "start_date": "1900-01-01",
+    "end_date": "1902-01-01",
+    "seed": 0,
+    "build_command": "cargo build --locked --release --no-default-features --manifest-path rust/strategic-host/Cargo.toml --bin wwo-headless-sim",
+    "invocation": "rust/strategic-host/target/release/wwo-headless-sim --days 730 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/current.csv",
+    "environment": {
+      "commit": "5ce4824f3807b5bf1fcf4b7a582ed88c4201027e",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+      "architecture": "x86_64",
+      "logical_cpus": 4,
+      "cpu_models": [
+        "AMD EPYC 9V74 80-Core Processor"
+      ],
+      "host_memory_total": "16366640 kB",
+      "cgroup_cpu_quota": null,
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.0\nLLVM version: 23.1.5",
+      "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)\nrelease: 1.100.0\ncommit-hash: 3acc79c0c841844675bc53a605922dbfc441e750\ncommit-date: 2026-11-05\nhost: x86_64-unknown-linux-gnu\nlibgit2: 1.9.6 (sys:0.21.0 vendored)\nlibcurl: 8.21.0-DEV (sys:0.4.90+curl-8.21.0 vendored ssl:OpenSSL/3.6.3)\nssl: OpenSSL 3.6.3 9 Jun 2026\nos: Ubuntu 26.4.0 (resolute) [64-bit]",
+      "profile": "release",
+      "default_features": false,
+      "overflow_checks": true,
+      "codegen_units": "256",
+      "days": 730,
+      "seed": 0,
+      "timing_scope": "Native daily advance including battles; excludes bootstrap, observation, CSV and terminal validation",
+      "comparison_limit": "Hosted runner instances are not identical hardware; before/current measured durations are not a controlled microbenchmark."
+    },
+    "timing": {
+      "startup_ms": 1144.4416429999999,
+      "simulation_ms": 458138.0996059998,
+      "mean_ms_per_day": 627.5864378164381,
+      "wall_ms": 459612.440957,
+      "terminal_validation_ms": 101.55900700000001,
+      "usr_bin_time_wall": "7:43.13",
+      "usr_bin_time_maximum_resident_set_kib": 952916,
+      "years": [
+        {
+          "days": 365,
+          "entity_count": 3093,
+          "ledger_transactions": 330146,
+          "mean_ms_per_day": 632.7362008082191,
+          "p95_ms_per_day": 1023.6754420000001,
+          "rss_kib": 564728,
+          "year": 1900
+        },
+        {
+          "days": 365,
+          "entity_count": 2942,
+          "ledger_transactions": 632851,
+          "mean_ms_per_day": 622.4366748246572,
+          "p95_ms_per_day": 691.6683059999999,
+          "rss_kib": 922488,
+          "year": 1901
+        }
+      ]
+    },
+    "terminal_validation": {
+      "errors": [],
+      "status": "passed"
+    },
+    "coverage": {
+      "issues": [
+        "Some resident pools have no macro market; these populations are outside market-driven monthly demography"
+      ],
+      "status": "partial"
+    },
+    "runner_redlines": {
+      "activity_credit": {
+        "reason": "Inspect enterprise utilization, actual cross-continent shipments, bank portfolios and NPL",
+        "status": "not_evaluated"
+      },
+      "conservation_performance": {
+        "daily_ledger_and_credit_identities": "passed",
+        "reason": "Consolidated cash drift, memory growth and yearly timing still require review; successful execution alone is not a numeric health certificate",
+        "status": "not_evaluated"
+      },
+      "fiscal": {
+        "reason": "Inspect seven major powers and sovereign cash/default shares throughout the decade",
+        "status": "not_evaluated"
+      },
+      "population": {
+        "reason": "Inspect global and six-region trajectories, famine mortality and economically covered population",
+        "status": "not_evaluated"
+      },
+      "prices": {
+        "reason": "Inspect full time series, local min/max and persistent plateaus; no unverified historical band is imposed",
+        "status": "not_evaluated"
+      }
+    },
+    "measured_endpoint": {
+      "population_world": 1078841356,
+      "famine_deaths_total": 380599469,
+      "nutrition_mean": 31.98908835116903,
+      "enterprises_total": 73,
+      "enterprises_alive": 73,
+      "enterprises_active": 2,
+      "enterprises_bankrupt": 0,
+      "private_bank_count": 9,
+      "private_loan_contracts": 0,
+      "private_loans_total": 0,
+      "trade_batches_daily": 89,
+      "trade_batches_cross_continent_daily": 34,
+      "trade_batches_in_transit": 821,
+      "macro_producer_cash": 1514449654.2405634,
+      "macro_household_cash": 303680142.0119475,
+      "macro_unrecovered_production_cost": 271215946.29250276,
+      "macro_gold_reserve_units": 178322627.10372394,
+      "ledger_transactions": 632851,
+      "consolidated_cash_delta": -9.5367431640625e-7,
+      "consolidated_cash_relative_error": -4.658048485994756e-16
+    },
+    "economic_change_vs_previous_same_length_run": {
+      "previous_commit": "706f652dee8d871eaf0516f6ccc2534bfe538ca5",
+      "previous_population_world": 1447615930,
+      "previous_nutrition_mean_percent": 88.25397116851155,
+      "note": "Native before/current measurements differ economically. COGS corrections under development were not in this immutable run; they are not validated by these results."
+    },
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 1
+      },
+      {
+        "name": "Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 2
+      },
+      {
+        "name": "Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 3
+      },
+      {
+        "name": "Check diagnostic Python entry points",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 4
+      },
+      {
+        "name": "Restore the formal administrative and city metadata",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 5
+      },
+      {
+        "name": "Record the measured execution environment",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 6
+      },
+      {
+        "name": "Build the pure backend release binary",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 7
+      },
+      {
+        "name": "Run the complete formal world",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 8
+      },
+      {
+        "name": "Print the native terminal diagnostic",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 9
+      },
+      {
+        "name": "Render the two requested decade acceptance figures",
+        "status": "completed",
+        "conclusion": "skipped",
+        "number": 10
+      },
+      {
+        "name": "Preserve native measurements for the audit commit",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 11
+      },
+      {
+        "name": "Preserve measurements even if the simulation fails",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 12
+      },
+      {
+        "name": "Post Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 23
+      },
+      {
+        "name": "Post Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 24
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 25
+      }
+    ],
+    "requested_decade_figures": "Skipped because this run is 730 days, not a final ten-year run."
+  },
+  "main_validation": {
+    "run_id": 46433893362,
+    "url": "https://github.com/ryoumiyahayato/wwo/actions/runs/46433893362",
+    "conclusion": "failure",
+    "profile": "test for cargo test; release for the Windows game build",
+    "default_features": true,
+    "jobs": [
+      {
+        "id": 141900602002,
+        "name": "Build Rust Windows game",
+        "status": "completed",
+        "conclusion": "failure",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Build the formal game and state tool",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Test formal bootstrap and organization registration",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 4
+          },
+          {
+            "name": "Stage the offline Windows build",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 5
+          },
+          {
+            "name": "Retain the Windows build in private repositories",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 6
+          },
+          {
+            "name": "Archive the requested main Windows game in a release draft",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 7
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 14
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 15
+          }
+        ]
+      },
+      {
+        "id": 141900602496,
+        "name": "Rust library tests (bootstrap and historical industry)",
+        "status": "completed",
+        "conclusion": "failure",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Reuse official map test resources",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Restore the official pages needed by binary map tests",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Prepare the real global administrative catalogue for thematic previews",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Export the native Wave 9 resource and freight overlays",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6
+          },
+          {
+            "name": "Retain the actual Wave 9 overlay projection and previews",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7
+          },
+          {
+            "name": "Export the opening and 180 native days of thematic overlays",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8
+          },
+          {
+            "name": "Retain the native thematic color tables and acceptance previews",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9
+          },
+          {
+            "name": "Run the Wave 7 annual decision audit",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 10
+          },
+          {
+            "name": "Plot the annual AI decisions",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 11
+          },
+          {
+            "name": "Retain the annual AI decisions and plots",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 12
+          },
+          {
+            "name": "Compare the checked-in decision journal with the native run",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 13
+          },
+          {
+            "name": "Test the telegraph archive and export 120 native days",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 14
+          },
+          {
+            "name": "Test bootstrap, historical industry and library regressions",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 15
+          },
+          {
+            "name": "Test character core independently",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 16
+          },
+          {
+            "name": "Compare native review costs for AI changes",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 17
+          },
+          {
+            "name": "Retain the native private-credit stress series",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 18
+          },
+          {
+            "name": "Render the native naval acceptance figures",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 19
+          },
+          {
+            "name": "Render the native telegraph acceptance pages",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 20
+          },
+          {
+            "name": "Retain the 120-day dispatches and acceptance pages",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 21
+          },
+          {
+            "name": "Retain the native naval blockade and landing series",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 22
+          },
+          {
+            "name": "Plot the native dynamic-crisis acceptance series",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 23
+          },
+          {
+            "name": "Retain the native dynamic-crisis series",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 24
+          },
+          {
+            "name": "Post Reuse official map test resources",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 47
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 48
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 49
+          }
+        ]
+      },
+      {
+        "id": 141900602616,
+        "name": "Python tests and opening data",
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Install event schema test dependency",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Test world-data tools and merged Wave 1 data",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Audit opening data and historical provenance",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 12
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 13
+          }
+        ]
+      },
+      {
+        "id": 141900602626,
+        "name": "Source checks",
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Check changed source and whitespace",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Validate formal civic opening data",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Check Actions syntax",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 12
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 13
+          }
+        ]
+      }
+    ],
+    "windows_bootstrap": {
+      "job_id": 141900602002,
+      "build_command": "cargo +stable build --release --locked --bin wwo-map-lab --bin wwo-formal-state",
+      "build_conclusion": "success",
+      "test_command": "cargo +stable test --locked --lib formal_bootstrap -- --test-threads=2",
+      "working_directory": "rust/strategic-host",
+      "passed": 314,
+      "failed": 9,
+      "ignored": 4,
+      "filtered": 138,
+      "seconds": 1464.13
+    },
+    "host_suite": {
+      "job_id": 141900602496,
+      "command": "cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml",
+      "passed": 452,
+      "failed": 9,
+      "ignored": 4,
+      "filtered": 0,
+      "seconds": 1750.6,
+      "limit": "Cargo stopped after the failed library target. Subsequent host binary/doc targets and the separate transport_scene command were not run; this is not a complete passing cargo test."
+    },
+    "ignored_in_regular_host_suite": [
+      "test formal_bootstrap::ai::audit::wave7_native_year ... ignored, annual native acceptance run; set WWO_WAVE7_EXPORT to retain the decision log",
+      "test formal_bootstrap::ai::tests::wave7_review_timing ... ignored, manual matched four-week review timing",
+      "test formal_bootstrap::tests::population_world_year_measurement ... ignored, measure the formal-world opening and one year of gameplay",
+      "test formal_bootstrap::thematic_overlays::preview_tests::wave9_b_native_180_day_preview ... ignored, 180-day global native export; run explicitly with the prepared source catalogue"
+    ],
+    "separate_executed_rust_tests": [
+      {
+        "command": "cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab resource_ -- --nocapture",
+        "passed": 6,
+        "failed": 0,
+        "filtered": 39,
+        "seconds": 0.08
+      },
+      {
+        "command": "cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab freight_overlay::tests -- --nocapture",
+        "passed": 12,
+        "failed": 0,
+        "filtered": 33,
+        "seconds": 9.76
+      },
+      {
+        "command": "cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab wave9_overlay_headless_export -- --nocapture",
+        "passed": 1,
+        "failed": 0,
+        "filtered": 44,
+        "seconds": 128.57
+      },
+      {
+        "command": "cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib wave9_b_native_180_day_preview -- --ignored --nocapture",
+        "passed": 1,
+        "failed": 0,
+        "filtered": 464,
+        "seconds": 207.9
+      },
+      {
+        "command": "cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib wave7_native_year -- --ignored --nocapture",
+        "passed": 0,
+        "failed": 1,
+        "filtered": 464,
+        "seconds": 167.84,
+        "missing_acceptance": [
+          "cross-district construction"
+        ],
+        "artifact_id": 15388101312,
+        "artifact_blob_sha": "a28851b3300fa487cce6a23560100ee2e3036e97"
+      },
+      {
+        "command": "cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml",
+        "conclusion": "success",
+        "library": {
+          "passed": 4,
+          "failed": 0,
+          "ignored": 0
+        },
+        "integration": {
+          "passed": 20,
+          "failed": 0,
+          "ignored": 0
+        },
+        "doc": {
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0
+        }
+      }
+    ],
+    "skipped_validation_steps": [
+      "Compare checked-in decision journal with native run",
+      "Dedicated telegraph archive/export test command",
+      "Separate wwo-map-lab transport_scene::tests command (after failed host cargo test)",
+      "Paired native AI review benchmark"
+    ],
+    "python_tests": {
+      "job_id": 141900602616,
+      "conclusion": "success",
+      "commands": [
+        {
+          "command": "python -m unittest discover -s tests/tools -v",
+          "passed": 41
+        },
+        {
+          "command": "python tools/test_wave1_b_events.py",
+          "passed": 8
+        },
+        {
+          "command": "python tools/world_data/test_audit_wave1_d_diplomacy.py",
+          "passed": 7
+        },
+        {
+          "command": "python tools/world_data/test_audit_wave1_e_tech.py",
+          "passed": 7
+        }
+      ],
+      "opening_and_provenance_audits": "success"
+    },
+    "source_checks": {
+      "job_id": 141900602626,
+      "conclusion": "success",
+      "civic_opening_tests_passed": 5
+    },
+    "failures": [
+      {
+        "test": "formal_bootstrap::ai::tests::funded_industrial_orders_use_the_firm_or_its_government_and_resume",
+        "reason": "thread 'formal_bootstrap::ai::tests::funded_industrial_orders_use_the_firm_or_its_government_and_resume' (1036) panicked at src\\formal_ai\\tests.rs:180:100:\ncalled `Option::unwrap()` on a `None` value\nstack backtrace:"
+      },
+      {
+        "test": "formal_bootstrap::ai::tests::profitable_merchant_commissions_a_registered_parcel_on_its_review_day",
+        "reason": "thread 'formal_bootstrap::ai::tests::profitable_merchant_commissions_a_registered_parcel_on_its_review_day' (6388) panicked at src\\formal_ai\\tests.rs:228:83:\ncalled `Option::unwrap()` on a `None` value\nstack backtrace:"
+      },
+      {
+        "test": "formal_bootstrap::bulk_trade::tests::broken_bridge_reprices_rail_import_and_preserves_paid_custody",
+        "reason": "thread 'formal_bootstrap::bulk_trade::tests::broken_bridge_reprices_rail_import_and_preserves_paid_custody' (6032) panicked at src\\formal_bootstrap\\bulk_trade\\tests.rs:356:9:\nbridge rail:chiasso_como_san_giovanni, before 1013, after 1013; actual alternatives: {\"fulfillable_inbound_units\":12394.0,\"global_daily_dispatch_limit\":96,\"native_nominal_offer_count\":2,\"notes\":\"Unbooked terminal quotes use live calendars. A supply-only probe is not a native accepted order. Earlier daily dispatches can have consumed today's capacity.\",\"probes\":[{\"base_minor_per_tonne\":125,\"below_destination_bid\":null,\"customs_minor\":31419,\"fits_national_cash\":null,\"fits_producer_cash\":true,\"freight_terms\":\"scenario1900_v1\",\"from\":\"area:swiss_confederation\",\"full_lot\":{\"error\":\"线路容量不足。\",\"load_tonnes\":8977},\"goods_invoice_minor\":628390,\"landed_invoice_minor\":null,\"landed_minor_per_unit\":null,\"legs\":[{\"abstract_cost_per_leg\":13,\"base_minor_per_tonne\":4,\"current\":{\"cargo_limit_tonnes\":10000,\"cargo_reserved_tonne_capacity\":10000,\"line_limit\":13000,\"line_used\":10000,\"seat_limit\":7,\"seats_used\":0,\"service_limit\":10000,\"service_used\":10000},\"from\":\"area:swiss_confedera"
+      },
+      {
+        "test": "formal_bootstrap::character_actions::tests::character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries",
+        "reason": "thread 'formal_bootstrap::character_actions::tests::character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries' (3800) panicked at src\\formal_character_actions\\tests.rs:348:5:\nassertion `left == right` failed: native issue outcome: {\"minute\":50040,\"paper_milli\":0,\"paid\":0,\"exposure\":0,\"shift_bps\":0,\"reason\":\"停刊一期：市场现货不足或数量无效。\",\"before\":[4500,1000,1800,1200,1500],\"after\":[4500,1000,1800,1200,1500]}; current paper supply: {\"editor\":\"person:formal_generated_russian_empire_0001\",\"editor_available\":2426,\"household_cash\":4528859.622262378,\"income\":22480398.010194805,\"minute\":50040,\"paper_chain\":{\"coal\":{\"export_bids\":0.0,\"input_orders\":1386.2584016598348,\"paid_orders\":0.0,\"stock\":{\"consumed\":0.0,\"demanded\":0.0,\"exports\":0.0,\"imports\":0.0,\"inventory\":0.0,\"price_centimes\":177,\"produced\":0.0,\"unmet\":0.0}},\"industrial_chemicals\":{\"export_bids\":0.0,\"input_orders\":26.329775263717995,\"paid_orders\":0.0,\"stock\":{\"consumed\":0.0,\"demanded\":0.0,\"exports\":0.0,\"imports\":0.0,\"inventory\":0.0,\"price_centimes\":1323,\"produced\":0.0,\"unmet\":0.0}},\"nitrates\":{\"export_bids\":0.0,\"input_orders\":22.211439639065556,\"paid_orders\":0.0,\"stoc"
+      },
+      {
+        "test": "formal_bootstrap::counter::tests::counter_household_waits_for_catalogue_demand_and_restores_an_unfunded_shortfall",
+        "reason": "thread 'formal_bootstrap::counter::tests::counter_household_waits_for_catalogue_demand_and_restores_an_unfunded_shortfall' (7988) panicked at src\\formal_counter.rs:225:17:\nreal stocked London coal quote: {\"cash\":2496,\"center\":\"market:legacy_aggregate:british_isles_1900\",\"daily_rates\":[0.2918361135613482,0.2944921269351097,0.29449215132838846,0.28669586428301724],\"day\":4,\"good\":{\"consumed\":1895.691,\"demanded\":11753.068,\"exports\":0.0,\"imports\":0.0,\"inventory\":0.0002816140340655693,\"price_centimes\":159,\"produced\":1951.9547919861116,\"unmet\":9857.376999999999},\"orders\":{},\"person_place\":\"place:london\",\"recent\":null,\"reserved\":0,\"retail_quote\":{\"Err\":\"市场现货不足或数量无效。\"},\"shop_open\":true,\"shortfall\":1}\nstack backtrace:"
+      },
+      {
+        "test": "formal_bootstrap::finance::credit_tests::private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash",
+        "reason": "thread 'formal_bootstrap::finance::credit_tests::private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash' (5996) panicked at src\\formal_finance\\credit_tests.rs:522:37:\ncalled `Result::unwrap()` on an `Err` value: Custom { kind: InvalidData, error: \"invalid estate beneficiaries or controlled property\" }\nstack backtrace:"
+      },
+      {
+        "test": "formal_bootstrap::save::market_compat_tests::a85d2404_native_markets_preserve_history_and_resume",
+        "reason": "thread 'formal_bootstrap::save::market_compat_tests::a85d2404_native_markets_preserve_history_and_resume' (8940) panicked at src\\formal_save_market_compat_tests.rs:218:10:\nrestore the actual a85d2404 50-market native slot: Custom { kind: InvalidData, error: \"saved market catchments differ\" }\nstack backtrace:"
+      },
+      {
+        "test": "formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once",
+        "reason": "thread 'formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once' (7368) panicked at src\\formal_step.rs:418:9:\nassertion `left == right` failed: midnight imports must be available before the registered plant buys fuel; before: {\"capacity\":1,\"center\":\"market:center:place:berlin\",\"contested\":false,\"credit_status\":null,\"crew_per_batch\":1104,\"daily_batches\":null,\"firm\":\"firm:fried_krupp\",\"inputs\":{\"coke\":{\"input_orders\":null,\"market\":{\"consumed\":0.0,\"demanded\":0.0,\"exports\":0.0,\"imports\":0.0,\"inventory\":0.0,\"price_centimes\":95,\"produced\":0.0,\"unmet\":0.0},\"plant_owned_milli\":0,\"required_milli\":2000},\"limestone\":{\"input_orders\":null,\"market\":{\"consumed\":0.0,\"demanded\":0.0,\"exports\":0.0,\"imports\":0.0,\"inventory\":12.101427608964624,\"price_centimes\":22,\"produced\":0.0,\"unmet\":0.0},\"plant_owned_milli\":27000,\"required_milli\":1000},\"pig_iron\":{\"input_orders\":null,\"market\":{\"consumed\":0.0,\"demanded\":0.0,\"exports\":0.0,\"imports\":0.0,\"inventory\":14.423923816745711,\"price_centimes\":140,\"produced\":0.0,\"unmet\":0.0},\"plant_owned_milli\":216000,\"required_milli\":8000}},\"materials_per_batch\":1332.0,"
+      },
+      {
+        "test": "formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign",
+        "reason": "opening cotton demand 191.9887965999605, catalogue reserve 13439.215761997235\nnaval day 20: {\"arriving_cargo_lots\":0,\"arriving_units\":-0.0,\"blockade\":false,\"british_hull\":10000,\"cotton_flow\":{\"consumed_by_households\":0.0,\"exports\":0.0,\"imports\":0.0,\"produced\":0.0,\"spot_price\":546,\"stock_center\":\"market:legacy_aggregate:british_isles_1900\",\"target_days\":70.0},\"day\":20,\"french_hull\":10000,\"landing\":null,\"morale\":76,\"raw_cotton_demand\":576.6927891072818,\"raw_cotton_price\":546,\"raw_cotton_stock\":23008.781170196624,\"receiving_stock_overseas_sea_lots\":1,\"receiving_stock_overseas_sea_tonnes\":7218.0,\"receiving_stock_sea_lots\":1,\"sea_control\":\"Unpatrolled\",\"shortage_days\":0,\"strength\":985,\"supply\":\"Connected\",\"war_exhaustion\":1565}\nnaval day 40: {\"arriving_cargo_lots\":0,\"arriving_units\":-0.0,\"blockade\":true,\"british_hull\":10000,\"cotton_flow\":{\"consumed_by_households\":0.0,\"exports\":0.0,\"imports\":0.0,\"produced\":0.0,\"spot_price\":379,\"stock_center\":\"market:legacy_aggregate:british_isles_1900\",\"target_days\":70.0},\"day\":40,\"french_hull\":10000,\"landing\":null,\"morale\":36,\"raw_cotton_demand\":603.1134610087115,\"raw_cotton_price\":379,\"raw_cotton_stock\""
+      }
+    ],
+    "annual_missing_acceptance": [
+      "cross-district construction"
+    ]
+  },
+  "native_artifacts": [
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.log",
+      "blob_sha": "48e2c49f57d254715d73afa7a3c5328c942395aa",
+      "origin_path": "local-artifacts/world-data-audit/wave7/current.log"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.summary.json",
+      "blob_sha": "de4a1db6b556a6f4d33c85448056aefdafdba119",
+      "origin_path": "local-artifacts/world-data-audit/wave7/current.summary.json"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.performance.csv",
+      "blob_sha": "4f7c6afb8a7c1ce5458a7ac01d155d37cca9676e",
+      "origin_path": "local-artifacts/world-data-audit/wave7/current.performance.csv"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.environment.json",
+      "blob_sha": "fb9e2f65b243578220b11a11687246944c2eb56a",
+      "origin_path": "local-artifacts/world-data-audit/wave7/current.environment.json"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.commit.txt",
+      "blob_sha": "cbcd59ec54d9ddc4b92b15530ed78aaad9ded38e",
+      "origin_path": "local-artifacts/world-data-audit/wave7/current.commit.txt"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.csv",
+      "blob_sha": "44d237b5a68c509c68325cb06014b0c1887df5df",
+      "origin_path": "local-artifacts/world-data-audit/wave7/current.csv"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.runtime_sources.json",
+      "blob_sha": "6108c26f4dd7c715ccea1a26836126cc3d9d0ee8",
+      "origin_path": "data/wave7_b_runtime_sources.json"
+    }
+  ],
+  "logs": [
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.headless_actions.log",
+      "job_id": 141900598968,
+      "raw_blob_sha": "0f7155e5d795653e7cd415ebf45a9f14d3adac9b",
+      "normalized_blob_sha": "7c6ac01f186897f64fe49185420354344f3dbd21",
+      "normalization": "CRLF/CR to LF; remove horizontal trailing whitespace; exactly one final newline; no substantive log changes"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.windows_main.log",
+      "job_id": 141900602002,
+      "raw_blob_sha": "de6e43956ee92a79f92c5cbb96463bfb98676af2",
+      "normalized_blob_sha": "7e3f07b66c7ee1cea1f1f5cc4afb0aff075aa8d2",
+      "normalization": "CRLF/CR to LF; remove horizontal trailing whitespace; exactly one final newline; no substantive log changes"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.library_main.log",
+      "job_id": 141900602496,
+      "raw_blob_sha": "6b4760dfa4a6e015b212b09678d1ac25671e4a9b",
+      "normalized_blob_sha": "41080bf47b582482b6fcbe4b4d3efc77f9ff20c2",
+      "normalization": "CRLF/CR to LF; remove horizontal trailing whitespace; exactly one final newline; no substantive log changes"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.python_main.log",
+      "job_id": 141900602616,
+      "raw_blob_sha": "7e5928eaad224e1028f2feaff42db5aedc11e04c",
+      "normalized_blob_sha": "82690a6f094a5b5b79a67ddad01a2dbc8b4b5733",
+      "normalization": "CRLF/CR to LF; remove horizontal trailing whitespace; exactly one final newline; no substantive log changes"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.source_main.log",
+      "job_id": 141900602626,
+      "raw_blob_sha": "135aa50e21b04bb59b8f7bebe56886db6a94c636",
+      "normalized_blob_sha": "523025098efeaaa3d163d40b0f7ebe2ce14fe92d",
+      "normalization": "CRLF/CR to LF; remove horizontal trailing whitespace; exactly one final newline; no substantive log changes"
+    }
+  ],
+  "other_native_artifacts": [
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.annual_ai_decisions.json",
+      "blob_sha": "a28851b3300fa487cce6a23560100ee2e3036e97",
+      "artifact_id": 15388101312
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round7_730d.navy_campaign.json",
+      "blob_sha": "5b461d26c472c4088a43b4e7616525efc96c84b3",
+      "artifact_id": 15391440520,
+      "blockade_effect": {
+        "active_end_day": 77,
+        "active_peak_day": 22,
+        "active_peak_price": 486,
+        "active_start_day": 22,
+        "blockade_flow_days": [
+          31,
+          60
+        ],
+        "blockade_overseas_sea_lots": 32,
+        "blockade_overseas_sea_tonnes": 27957,
+        "blockade_tonnes_per_day": 931.9,
+        "first_clear_day": 78,
+        "last_inactive_price": 514,
+        "price_baseline": 546,
+        "price_baseline_day": 20,
+        "receiving_stock": "market:legacy_aggregate:british_isles_1900",
+        "warm_days": [
+          11,
+          20
+        ],
+        "warm_overseas_sea_lots": 9,
+        "warm_overseas_sea_tonnes": 48835,
+        "warm_tonnes_per_day": 4883.5
+      },
+      "note": "The original >=50% reduction in received sea freight tonnes/day passed; the original >10% price increase failed. Price/flow assertions were not relaxed for this result."
+    }
+  ],
+  "unrun_candidates": {
+    "status": "not included or tested at this commit",
+    "notes": [
+      "Real existing-cash takeover fixture replacing fabricated share ownership.",
+      "Explicit profitable output bid in the paid midnight-delivery fixture.",
+      "Independent same-opening paid coal counter case while retaining the unfunded carry case.",
+      "Known intermediate-stop accounting-roster compatibility without new cash, stock or residents.",
+      "Per-good inventory/in-transit/claim cost basis and paid-sale feedback under review.",
+      "Supported construction recipe enumeration and explicit production opportunity fixtures."
+    ]
+  }
+}

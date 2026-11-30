@@ -163,6 +163,8 @@ impl Measurements {
                 .map(|(center, local)| {
                     let node = world.administrative_market_book.as_ref().and_then(|book| book.nodes.get(center));
                     let resource = node.map(|node| node.resources.headless_resource_totals());
+                    let [stock_cost, transit_cost, receipt_cost, realized_cost, legacy_cost, written_off_cost, cost_assets]
+                        = local.production_cost_totals();
                     json!({
                         "center": center, "residents": local.residents_served,
                         "annual_civilian_labor_hours": node.map(|node| node.population.annual_civilian_labor_hours),
@@ -170,6 +172,10 @@ impl Measurements {
                         "resource_land_weight": resource.map(|(_, land)| land),
                         "producer_cash": local.producer_cash, "household_cash": local.household_cash,
                         "unrecovered_production_cost": local.unrecovered_production_cost,
+                        "production_costs": {"stock": stock_cost, "in_transit": transit_cost,
+                            "receivables": receipt_cost, "realized": realized_cost,
+                            "legacy_unallocated": legacy_cost, "written_off": written_off_cost,
+                            "assets": cost_assets},
                         "transport_income_pending": local.transport_income_pending,
                         "receipts_due": local.receipts_due, "nutrition_percent": 100. * local.nutrition,
                         "worked_hours": local.worked_hours, "sales": local.sales, "income": local.income,
@@ -354,6 +360,25 @@ impl Measurements {
         number(&mut row, "trade_batches_daily", dispatched.len());
         number(&mut row, "trade_batches_cross_continent_daily", intercontinental.len());
         number(&mut row, "trade_batches_in_transit", world.macro_economy.shipments().len());
+        // Smaller funded lots may raise the count without raising real cargo.
+        // Use the same daily dispatch IDs and their catalogue mass; do not sum
+        // unlike market units or count one shipment twice during arrival handoff.
+        let physical_shipments: BTreeMap<_, _> = world.macro_economy.shipments().iter()
+            .chain(world.macro_economy.last_arrivals()).map(|shipment| (&shipment.id, shipment)).collect();
+        let (tonnes, cross_continent_tonnes) = physical_shipments.values()
+            .filter(|shipment| dispatched.contains(&shipment.id))
+            .try_fold((0., 0.), |(total, cross), shipment| {
+                let mass = world.macro_economy.freight_tonnes(&shipment.commodity, shipment.units)
+                    .filter(|mass| mass.is_finite() && *mass >= 0.)
+                    .ok_or_else(|| invalid("dispatched shipment has no valid physical mass"))?;
+                Ok::<_, io::Error>((total + mass,
+                    cross + if intercontinental.contains(&shipment.id) { mass } else { 0. }))
+            })?;
+        if !tonnes.is_finite() || !cross_continent_tonnes.is_finite() {
+            return Err(invalid("daily physical freight mass exceeds numeric bounds"));
+        }
+        number(&mut row, "trade_tonnes_daily", tonnes);
+        number(&mut row, "trade_tonnes_cross_continent_daily", cross_continent_tonnes);
         let (districts, unrest) = world.administration().states().fold((0_usize, 0_u64), |(count, unrest), district|
             (count + 1, unrest + u64::from(district.unrest_bp)));
         number(&mut row, "admin_count", districts);
@@ -389,9 +414,28 @@ impl Measurements {
         }
         number(&mut row, "macro_producer_cash", world.macro_economy.local.values().map(|m| m.producer_cash).sum::<f64>());
         number(&mut row, "macro_household_cash", world.macro_economy.local.values().map(|m| m.household_cash).sum::<f64>());
-        // Previously paid costs awaiting sales recovery are not another cash account.
+        // Cost assets are noncash. Retain the legacy column name, with its new
+        // physical-inventory basis explicitly versioned in metric_notes below.
         number(&mut row, "macro_unrecovered_production_cost", world.macro_economy.local.values()
             .map(|m| m.unrecovered_production_cost).sum::<f64>());
+        let mut cost_totals = [0.; 7];
+        for local in world.macro_economy.local.values() {
+            for (sum, value) in cost_totals.iter_mut().zip(local.production_cost_totals()) { *sum += value; }
+        }
+        let paid_goods_in_transit = world.macro_economy.shipments().iter()
+            .map(|s| i128::from(s.value_centimes)).sum::<i128>() as f64;
+        let transit_cost_delta = cost_totals[1] - paid_goods_in_transit;
+        if cost_totals.into_iter().any(|n| !n.is_finite() || n < 0.)
+            || transit_cost_delta.abs() > paid_goods_in_transit.max(1.) * 1e-9 {
+            return Err(invalid("daily cost assets disagree with actual paid consignments"));
+        }
+        number(&mut row, "macro_cost_in_transit_delta", transit_cost_delta);
+        for (label, total) in ["stock", "in_transit", "receivables", "realized", "legacy_unallocated", "written_off"]
+            .into_iter().zip(cost_totals) {
+            number(&mut row, format!("macro_cost_{label}"), total);
+        }
+        number(&mut row, "macro_income", world.macro_economy.local.values().map(|m| m.income).sum::<f64>());
+        number(&mut row, "macro_sales", world.macro_economy.local.values().map(|m| m.sales).sum::<f64>());
         number(&mut row, "macro_transport_income_pending", world.macro_economy.local.values()
             .map(|m| i128::from(m.transport_income_pending)).sum::<i128>() as f64);
         number(&mut row, "macro_gold_reserve_units", world.macro_economy.markets().values().map(|m| m.gold_reserve_units).sum::<f64>());
@@ -408,6 +452,8 @@ impl Measurements {
         let mut nutrition = 0.;
         let mut residents = 0.;
         for local in world.macro_economy.local.values() {
+            local.validate_production_costs()
+                .map_err(|e| invalid(format!("invalid daily inventory cost state in {}: {e}", local.unit)))?;
             let scalars = [local.producer_cash, local.household_cash, local.residents_served, local.worked_hours,
                 local.income, local.sales, local.nutrition, local.satisfaction, local.unrecovered_production_cost];
             if scalars.into_iter().any(|n| !n.is_finite() || n < -1e-6)
@@ -467,6 +513,8 @@ fn background_planning_diagnostics(world: &mut InitialWorld) -> BTreeMap<String,
         "market:legacy_aggregate:swiss_confederation",
         "market:legacy_aggregate:kingdom_of_romania",
         "market:legacy_aggregate:khedivate_of_egypt",
+        "market:legacy_aggregate:qing_empire",
+        "market:legacy_aggregate:cshapes_gw_750",
         "market:center:place:riga",
         "market:center:place:london",
         "market:center:place:paris",
@@ -878,11 +926,13 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         }
     }
     let metric_notes = json!({"prices": "Opening-population-weighted national quotes, opening=100; grain=wheat, iron=iron_ore, cloth=cotton_cloth",
+        "trade_tonnes_daily": "Catalogue mass of the same deduplicated daily dispatch IDs as trade_batches_daily, including same-day arrivals; mass is not rounded to capacity slots. Cross-continent mass uses the same region mapping as its lot count. Earlier runs did not export this field and must not be backfilled with zero.",
         "money": "denomination:formal_simulation_minor_v1", "debt_ratio": "100*debt/(cash+debt), not debt/GDP",
         "producer_receipts_due": "Outstanding producer receivables, a claim excluded from consolidated cash",
         "bank_capital": "Signed formal bank equity; deposits are liabilities. Negative-equity banks are counted separately without changing ledger validation",
         "macro_worked_hours": "Sum of local markets' worked_hours for the final settled day",
-        "unrecovered_production_cost": "Noncash memory of actual producer-funded goods, net commissioned-firm surplus and paid ordinary wages not yet recovered from realized sales. Sales recover this carry before an owner draw. This is pooled operating-cash recovery, not a per-commodity accrual inventory valuation. Missing legacy fields default to zero; no historical cost is invented. Excluded from consolidated cash",
+        "unrecovered_production_cost": "Cost schema physical_weighted_average_v1. This retained column is now remaining noncash asset basis: actual paid stock + in-transit goods + costs attached to unredeemed sales + separately disclosed legacy-unallocated costs. It is NOT comparable as the same measure to round7 pooled cash-recovery U. Only matched realized COGS reduces the corresponding sales window before an owner draw. Opening stock has no invented historical basis; an old active Shipment invoice is evidence of paid in-transit basis. All costs are excluded from consolidated cash",
+        "production_cost_components": "macro_cost_stock, in_transit, receivables and legacy_unallocated sum to remaining cost assets. macro_cost_realized matches the actual macro_sales cash window awaiting the next income close; written_off is cumulative noncash asset loss. Every daily measurement validates finite nonnegative components, stock/claim consistency, empty atomic output staging, the component-to-asset identity and total in-transit cost against actual active Shipment invoices. macro_income is the last completed household income net of withholding; macro_sales is the current realized producer receipts window. Missing fields in earlier CSVs are unavailable, never inferred as zero",
         "background_plan_probes": "Read-only background-shift counterfactuals at the terminal state, with cloned stocks and the same production planner. Compare native preproduction substitution with the preferred basket; no future arrival or named batch is assumed, no payment or consumer purchase is executed, and these are not reconstructed historical observations",
         "industrial_opportunities": "Endpoint observations from the existing AI industrial_opportunity assessment; stopped state, trailing 28-day ledger operating result, available firm cash and the actual local credit_spot_quote for 1000 milligoods of machinery. These observations do not execute an AI decision or purchase",
         "industrial_crew": "nominal_workers is the effective plant recipe staffing; actual_crew uses the shared native industrial_crew_per_batch helper with current catchment technology and the current operator's industry bonus. It is the endpoint requirement for a batch, not a retained count of workers employed in the last shift",

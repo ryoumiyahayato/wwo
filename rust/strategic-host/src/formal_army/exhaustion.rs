@@ -45,13 +45,16 @@ impl InitialWorld {
     pub fn demobilize_army(&mut self, owner: &str, id: &str, proportion_bp: u16) -> io::Result<u64> {
         let a = self.armies.units.get(id).filter(|a| a.organization == owner)
             .ok_or_else(|| invalid("organization does not command this army"))?;
-        if proportion_bp == 0 || proportion_bp > 10_000 || self.armies.engaged(id) || self.army_embarked(id) || self.political_successor(owner).is_some() {
+        if proportion_bp == 0 || proportion_bp > 10_000 || self.armies.engaged(id) || self.army_unavailable_for_land(id) || self.political_successor(owner).is_some() {
             return Err(invalid("invalid demobilization or army is still engaged"));
         }
         let part = |n: u64| (u128::from(n) * u128::from(proportion_bp) / 10_000) as u64;
         let active = part(a.strength);
         let wounded = part(a.condition.wounded);
         let released = active + wounded;
+        if released == 0 {
+            return Err(invalid("demobilization must release at least one living service member"));
+        }
         let pool = a.pool.clone();
         let target = ServiceTarget::Strategic(id.into());
         let assignments: Vec<_> = self.service.assigned_cohorts(&pool, &target).map(|(c,n)| (c.clone(),n)).collect();
@@ -75,8 +78,11 @@ impl InitialWorld {
         army.condition.wounded -= wounded;
         army.resize_composition();
         army.destination = None;
-        army.ordnance.mobilized = false;
-        army.ordnance.peacetime = true;
+        // Releasing part of a formation does not stand down those still serving.
+        if army.strength == 0 && army.condition.wounded == 0 {
+            army.ordnance.mobilized = false;
+            army.ordnance.peacetime = true;
+        }
         army.ordnance.demobilized = army.ordnance.demobilized.saturating_add(released);
         for (good,n) in equipment {
             *army.ordnance.equipment_milli.get_mut(&good).unwrap() -= n;
@@ -90,6 +96,7 @@ impl InitialWorld {
     }
     pub fn mobilize_army(&mut self, owner: &str, id: &str) -> io::Result<()> {
         if self.political_successor(owner).is_some() { return Err(invalid("former government cannot mobilize an army")); }
+        if self.army_unavailable_for_land(id) { return Err(invalid("army is embarked or detained")); }
         let army = self.armies.units.get_mut(id).filter(|a| a.organization == owner && a.strength > 0)
             .ok_or_else(|| invalid("organization does not command a living army"))?;
         army.ordnance.peacetime = false;
@@ -97,10 +104,15 @@ impl InitialWorld {
     }
     pub fn disband_army(&mut self, owner: &str, id: &str) -> io::Result<u64> {
         // Keep the zero-strength historical record referenced by battle history.
+        if self.armies.units.get(id).is_some_and(|a| a.organization == owner && a.strength == 0 && a.condition.wounded == 0)
+            && !self.armies.engaged(id) && !self.army_unavailable_for_land(id) && self.political_successor(owner).is_none() {
+            return Ok(0);
+        }
         self.demobilize_army(owner, id, 10_000)
     }
     pub(in crate::formal_bootstrap) fn demobilize_after_peace(&mut self, parties: &[String; 2]) -> io::Result<()> {
-        let ids: Vec<_> = self.armies.units.iter().filter(|(id,a)| !self.army_embarked(id) && parties.contains(&a.organization)
+        let ids: Vec<_> = self.armies.units.iter().filter(|(id,a)| (a.strength > 0 || a.condition.wounded > 0)
+            && !self.army_unavailable_for_land(id) && parties.contains(&a.organization)
             && !self.government_roster().any(|g| self.bilateral_relation(&a.organization, &g.identity.id)
                 .is_some_and(|r| r.conflict != Conflict::Peace))).map(|(id,a)| (id.clone(),a.organization.clone())).collect();
         for (id,owner) in ids { self.demobilize_army(&owner,&id,10_000)?; }

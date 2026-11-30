@@ -2,13 +2,16 @@
 mod market_production;
 mod catalog;
 mod clearing;
+mod production_cost;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
 mod local;
+mod paid_sales;
 mod crises;
 pub(crate) mod resources;
 pub(crate) use catalog::CatalogMigration;
 pub(crate) use local::{LocalMarket, LocalInputs, Productivity};
+use paid_sales::PaidReplenishment;
 use crate::{
     formal_bootstrap::{columns, local_id},
     formal_clock::{GameClock, MINUTES_PER_DAY, MINUTES_PER_HOUR},
@@ -380,9 +383,15 @@ impl MacroEconomy {
     #[cfg(test)]
     pub(crate) fn set_test_local_inventory(&mut self, center: &str, good: &str, inventory: f64) {
         let local = self.local.get_mut(center).unwrap();
-        let stock = &mut local.goods.get_mut(good).unwrap().inventory;
-        let delta = inventory - *stock;
-        *stock = inventory;
+        let previous = local.goods[good].inventory;
+        // A test that explicitly removes physical fixture stock also removes
+        // its proportional basis; newly inserted fixture stock has no paid basis.
+        if inventory < previous {
+            local.costs_mut().write_off(good, previous, previous - inventory).unwrap();
+            local.refresh_cost_balance();
+        }
+        let delta = inventory - previous;
+        local.goods.get_mut(good).unwrap().inventory = inventory;
         self.markets.get_mut(&local.unit).unwrap().commodities.get_mut(good).unwrap().inventory += delta;
         self.stock_revision += 1;
     }
@@ -572,6 +581,7 @@ impl MacroEconomy {
         market_id: &str,
         quote: RetailQuote,
         expected_price: i64,
+        minute: i64,
         pay: impl FnOnce(i64) -> io::Result<T>,
     ) -> io::Result<(i64, T)> {
         let RetailQuote { stock_center, commodity_id, quantity_milli, unit_centimes, amount_centimes } = quote;
@@ -583,11 +593,23 @@ impl MacroEconomy {
             .ok_or_else(|| invalid("person cannot access this statistical market"))?;
         let state = market.commodities.get_mut(&commodity_id)
             .ok_or_else(|| invalid("commodity is absent from the market"))?;
-        let stock = self.local.get_mut(&stock_center).unwrap().goods.get_mut(&commodity_id).unwrap();
+        let local = self.local.get_mut(&stock_center).unwrap();
+        let settled_minute = self.last_settlement_hour.checked_mul(MINUTES_PER_HOUR)
+            .ok_or_else(|| invalid("paid sale settlement date exceeds world clock"))?;
+        let quantity_after = local.paid_replenishment.quantity_after_sale(
+            &commodity_id, quantity_milli, minute, settled_minute)?;
         let quantity = quantity_milli as f64 / 1000.;
+        let receipts = local.receipts_due.checked_add(amount_centimes)
+            .filter(|amount| *amount <= MAX_AMOUNT)
+            .ok_or_else(|| invalid("producer sales claim exceeds bounds"))?;
+        let mut costs = local.cost_book();
+        costs.credit_sale(&commodity_id, local.goods[&commodity_id].inventory, quantity)?;
+        costs.assets()?;
         let paid = pay(amount_centimes)?;
-        stock.inventory -= quantity;
-        self.local.get_mut(&stock_center).unwrap().receipts_due += amount_centimes;
+        local.goods.get_mut(&commodity_id).unwrap().inventory -= quantity;
+        local.receipts_due = receipts;
+        local.apply_cost_book(costs)?;
+        local.paid_replenishment.record_paid_sale(commodity_id, quantity_after, minute);
         state.inventory = (state.inventory-quantity).max(0.);
         self.stock_revision += 1;
         Ok((amount_centimes, paid))
@@ -626,8 +648,14 @@ impl MacroEconomy {
         if expected_price != current.unit_centimes || amount != current.amount_centimes {
             return Err(invalid("目的地收购报价已变动。"));
         }
-        let stock = self.local.get_mut(&stock_center).filter(|node| node.unit==unit).and_then(|n| n.goods.get_mut(&good))
+        let local = self.local.get_mut(&stock_center).filter(|node| node.unit==unit && node.goods.contains_key(&good))
             .ok_or_else(|| invalid("unknown freight receiver"))?;
+        let mut costs = local.cost_book();
+        // The same country's market/gold pays this consignment. It is a real
+        // cash-to-inventory capital transfer, not another debit to local P and
+        // not a zero-cost gift to be distributed as gross sales later.
+        costs.add_stock(&good, amount as f64)?;
+        costs.assets()?;
         let market = self.markets.get_mut(unit).expect("quoted market");
         let state = market.commodities.get(&good).expect("quoted commodity");
         let inventory = state.inventory + quantity_milli as f64 / 1000.0;
@@ -637,7 +665,8 @@ impl MacroEconomy {
         market.pay_order(ledger, amount, reference, now, |ledger, market| {
             ledger.pay_market_bid(market, seller, reference, amount, now)
         })?;
-        stock.inventory += quantity_milli as f64 / 1000.;
+        local.apply_cost_book(costs)?;
+        local.goods.get_mut(&good).unwrap().inventory += quantity_milli as f64 / 1000.;
         market.commodities.get_mut(&good).unwrap().inventory = inventory;
         self.stock_revision += 1;
         Ok(amount)
@@ -723,7 +752,7 @@ impl MacroEconomy {
         let local: BTreeMap<String, LocalMarket> =
             serde_json::from_value(serde_json::to_value(&self.local)?)?;
         restored.local = self.local.clone();
-        restored.restore_local(local, migration)?;
+        restored.restore_local(local, migration, clock.snapshot().total_minutes)?;
         let arrivals: Vec<Shipment> =
             serde_json::from_value(serde_json::to_value(&self.last_arrivals)?)?;
         restored.restore_arrivals(arrivals, clock.snapshot().total_minutes)?;
@@ -840,7 +869,12 @@ impl MacroEconomy {
         let key = self.receiving_market(&shipment);
         let market = self.markets.get_mut(&shipment.destination).expect("known destination");
         let good = market.commodities.get_mut(&shipment.commodity).expect("known good");
-        let stock = self.local.get_mut(&key).expect("receiving catchment").goods.get_mut(&shipment.commodity).unwrap();
+        let local = self.local.get_mut(&key).expect("receiving catchment");
+        let mut costs = local.cost_book();
+        costs.arrive(&shipment.commodity, shipment.value_centimes as f64)
+            .expect("a delivery transfers the existing paid consignment cost");
+        local.apply_cost_book(costs).expect("finite delivered stock cost");
+        let stock = local.goods.get_mut(&shipment.commodity).unwrap();
         stock.inventory += shipment.units;
         stock.imports += shipment.units;
         good.inventory += shipment.units;
@@ -887,18 +921,13 @@ impl MacroEconomy {
         Ok(())
     }
 
-    pub(crate) fn settle_transport(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+    /// Synchronize detention and unused-fare refunds without delivering arrivals.
+    /// Naval access can change between ticks, including during native restoration
+    /// before local inventories and finance have been restored.
+    pub(crate) fn settle_held_transport(&mut self, transport: &Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
         if !transport.trade_event_pending() { return Ok(()); }
-        let mut idx = 0;
-        while idx < self.shipments.len() {
-            let row = &mut self.shipments[idx];
-            let Some(c) = &mut row.carriage else { idx += 1; continue };
-            if transport.completed(c.reservation).is_some() {
-                transport.finish(c.reservation);
-                let row = self.shipments.remove(idx);
-                self.deliver(row);
-                continue;
-            }
+        for row in &mut self.shipments {
+            let Some(c) = &mut row.carriage else { continue };
             if !c.held && transport.held(c.reservation).is_some() {
                 let refund = transport.unused_fare(c.reservation).unwrap_or(0);
                 if refund > 0 {
@@ -908,6 +937,23 @@ impl MacroEconomy {
                 }
                 c.held = true;
                 self.stock_revision += 1;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn settle_transport(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+        if !transport.trade_event_pending() { return Ok(()); }
+        self.settle_held_transport(transport, ledger, now)?;
+        let mut idx = 0;
+        while idx < self.shipments.len() {
+            let row = &mut self.shipments[idx];
+            let Some(c) = &mut row.carriage else { idx += 1; continue };
+            if transport.completed(c.reservation).is_some() {
+                transport.finish(c.reservation);
+                let row = self.shipments.remove(idx);
+                self.deliver(row);
+                continue;
             }
             idx += 1;
         }
@@ -1075,9 +1121,16 @@ impl MacroEconomy {
         }
         let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
         if self.local[&destination].producer_cash < value as f64 { return Err(invalid("importer working capital exhausted")); }
-        // Record only the goods money actually leaving this producer pool.
-        // Validate before reserving a carrier or making an irreversible payment.
-        let unrecovered_cost = self.local[&destination].production_cost_after(value as f64)?;
+        if source == destination { return Err(invalid("trade requires distinct physical stock owners")); }
+        // The actual goods invoice belongs to this active consignment until
+        // arrival. The seller recognizes only the basis of the dispatched units.
+        // Prevalidate both bounded cost books before reservation or payment.
+        let mut importer_costs = self.local[&destination].cost_book();
+        importer_costs.dispatch_purchase(value as f64)?;
+        importer_costs.assets()?;
+        let mut seller_costs = self.local[&source].cost_book();
+        seller_costs.cash_sale(commodity, self.local[&source].goods[commodity].inventory, units)?;
+        seller_costs.assets()?;
         let internal = origin == receiver;
         let buyer = &self.markets[receiver].id;
         let now = hour * MINUTES_PER_HOUR;
@@ -1110,7 +1163,7 @@ impl MacroEconomy {
         }
         let importer = self.local.get_mut(&destination).unwrap();
         importer.producer_cash -= value as f64;
-        importer.unrecovered_production_cost = unrecovered_cost;
+        importer.apply_cost_book(importer_costs)?;
         // The goods invoice has already arrived in the seller's account. Do
         // not leave it available to finance another country's/center's carriage
         // until tomorrow: that stranded 128.3M of real producer claims in the
@@ -1124,6 +1177,7 @@ impl MacroEconomy {
             producer.producer_cash += value as f64;
             producer.sales += value as f64;
         }
+        producer.apply_cost_book(seller_costs)?;
         let good = self.markets.get_mut(origin).unwrap().commodities.get_mut(commodity).unwrap();
         let stock = self.local.get_mut(&source).unwrap().goods.get_mut(commodity).unwrap();
         stock.inventory -= units;

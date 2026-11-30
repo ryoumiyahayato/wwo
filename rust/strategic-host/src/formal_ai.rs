@@ -157,7 +157,7 @@ struct Signal {
 
 enum EnterpriseOrder {
     Operate(bool),
-    Build { project: ConstructionStart, from: String, to: String, cost: i64, public: bool },
+    Build { project: ConstructionStart, from: String, to: String, cost: i64, public: bool, recipe: String },
 }
 
 impl InitialWorld {
@@ -346,45 +346,58 @@ impl InitialWorld {
                 parcel: CityParcel { city_id: city.clone(), parcel_id },
                 footprint_m2: cost as u32,
             };
-            // This is the same pure constructor invoked when the capital is
-            // actually paid. The new premises manufacture this recipe's goods;
-            // they are not a distributor that must buy finished stock first.
-            let economy = self.prepare_construction_economy(&project, &from, &to, cost, funded).ok()?;
-            let plant = &economy.plant;
-            let opportunity = self.industrial_opportunity(plant)?;
-            if !opportunity.can_restart || !opportunity.needs_replenishment || opportunity.margin <= 0. {
-                return None;
-            }
-            let local = self.macro_economy.local.get(&opportunity.center)?;
-            // Use the same conservative milli-unit stock boundary as actual
-            // purchases, rather than trusting a float-times-1000 comparison.
-            if plant.inputs.iter().any(|(good, quantity)| self.macro_economy
-                .credit_spot_quote(&plant.polity, &opportunity.center, good, *quantity).is_err()) {
-                return None;
-            }
-            let crew = self.macro_economy.industrial_crew_per_batch(plant,
-                self.catchment_productivity(&plant.polity, &opportunity.center),
-                self.dynamic_crises.industry_bonus(&plant.organization()));
-            let (adults, unclassified) = self.industrial_labor_supply(&plant.labor_pool, self.clock);
-            if adults + unclassified.min(i64::from(plant.crew_from_unclassified)) < crew { return None; }
-            let node = self.administrative_market_book()?.nodes.get(&opportunity.center)?;
-            let labor = crate::formal_macro::resources::ResourceDay::new(&node.resources,
-                node.population.annual_civilian_labor_hours, 1. / 365., &node.population.district_hours,
-                |district| self.administration().get(district).is_none_or(|s| !s.contested));
-            if labor.available_labor_hours() < (crew * 8) as f64 { return None; }
-            let revenue: f64 = plant.outputs.iter().map(|(good, quantity)|
-                local.goods[good].price_centimes as f64 * *quantity as f64 / 1000.).sum();
-            // Review follows the completed daily close, after commissioned payroll
-            // has cleared. The wholesaler P, not the new firm's zero account,
-            // must finance the first real invoice just as in industrial settlement.
-            // The native batch gate uses its floating revenue; the eventual
-            // invoice rounds that revenue to whole minor units. Satisfy both.
-            if local.producer_cash < revenue.max(1.).max(revenue.round()) { return None; }
-            let score = self.construction_output_score(plant, &opportunity.center, home)?;
-            Some((EnterpriseOrder::Build { project, from, to, cost, public: funded }, score, home))
+            // Evaluate every supported processor against its own actual output,
+            // inputs, margin, labor and first-shift funds. Alphabetical recipe
+            // order must not turn a flour shortage into a bakery-only decision.
+            let (recipe, score) = self.construction_recipe_ids(&org.id).into_iter()
+                .filter_map(|recipe| {
+                    let economy = self.prepare_construction_economy_for_recipe(
+                        &project, &from, &to, cost, funded, &recipe).ok()?;
+                    let score = self.construction_site_score(&economy.plant, home);
+                    #[cfg(test)]
+                    audit::record_recipe_candidate(self, org, &project, &economy.plant, score);
+                    Some((recipe, score?))
+                })
+                .max_by(|a, b| a.1.total_cmp(&b.1).then_with(|| b.0.cmp(&a.0)))?;
+            Some((EnterpriseOrder::Build { project, from, to, cost, public: funded, recipe }, score, home))
         }).max_by(|a, b| a.1.total_cmp(&b.1).then(a.2.cmp(&b.2))).map(|(order, _, _)| order)
     }
 
+
+    fn construction_site_score(&self, plant: &crate::formal_enterprise::IndustrialPlant,
+        home: bool) -> Option<f64>
+    {
+        let opportunity = self.industrial_opportunity(plant)?;
+        if !opportunity.can_restart || !opportunity.needs_replenishment || opportunity.margin <= 0. {
+            return None;
+        }
+        let local = self.macro_economy.local.get(&opportunity.center)?;
+        // Use the same conservative milli-unit stock boundary as actual
+        // purchases, rather than trusting a float-times-1000 comparison.
+        if plant.inputs.iter().any(|(good, quantity)| self.macro_economy
+            .credit_spot_quote(&plant.polity, &opportunity.center, good, *quantity).is_err()) {
+            return None;
+        }
+        let crew = self.macro_economy.industrial_crew_per_batch(plant,
+            self.catchment_productivity(&plant.polity, &opportunity.center),
+            self.dynamic_crises.industry_bonus(&plant.organization()));
+        let (adults, unclassified) = self.industrial_labor_supply(&plant.labor_pool, self.clock);
+        if adults + unclassified.min(i64::from(plant.crew_from_unclassified)) < crew { return None; }
+        let node = self.administrative_market_book()?.nodes.get(&opportunity.center)?;
+        let labor = crate::formal_macro::resources::ResourceDay::new(&node.resources,
+            node.population.annual_civilian_labor_hours, 1. / 365., &node.population.district_hours,
+            |district| self.administration().get(district).is_none_or(|s| !s.contested));
+        if labor.available_labor_hours() < (crew * 8) as f64 { return None; }
+        let revenue: f64 = plant.outputs.iter().map(|(good, quantity)|
+            local.goods[good].price_centimes as f64 * *quantity as f64 / 1000.).sum();
+        // Review follows the completed daily close, after commissioned payroll
+        // has cleared. The wholesaler P, not the new firm's zero account,
+        // must finance the first real invoice just as in industrial settlement.
+        // The native batch gate uses its floating revenue; the eventual
+        // invoice rounds that revenue to whole minor units. Satisfy both.
+        if local.producer_cash < revenue.max(1.).max(revenue.round()) { return None; }
+        self.construction_output_score(plant, &opportunity.center, home)
+    }
 
     fn construction_output_score(&self, plant: &crate::formal_enterprise::IndustrialPlant,
         center: &str, home: bool) -> Option<f64>
@@ -398,7 +411,7 @@ impl InitialWorld {
             let orders = row.demanded + row.exports
                 + local.input_orders.get(good).copied().unwrap_or(0.)
                 + local.export_bids.get(good).copied().unwrap_or(0.)
-                + self.macro_economy.paid_investment_order_at(center, good);
+                + self.macro_economy.observed_paid_replenishment_order_at(center, good);
             let days = self.macro_economy.commodity_target_stock_days(good)?.max(1.);
             let replenishment = orders > 0. && row.inventory < days * orders;
             let gap = ((orders - row.produced - row.inventory / 7.).max(row.unmet)
@@ -440,12 +453,12 @@ impl InitialWorld {
                 }
                 self.enterprises.set_operating(&firm, open);
             }
-            EnterpriseOrder::Build { project, from, to, cost, public } => {
+            EnterpriseOrder::Build { project, from, to, cost, public, recipe } => {
                 let key = project.id.clone();
                 if self.construction_records().any(|r| r.project.id == key) {
                     return Ok(());
                 }
-                let economy = self.prepare_construction_economy(&project, &from, &to, cost, public)?;
+                let economy = self.prepare_construction_economy_for_recipe(&project, &from, &to, cost, public, &recipe)?;
                 #[cfg(test)]
                 let audit = audit::construction_observation(self, org, &project, &economy.plant, public);
                 let market = self.macro_economy.markets()[&org.unit].id.clone();

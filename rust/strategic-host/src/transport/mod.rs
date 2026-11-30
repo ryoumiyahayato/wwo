@@ -318,7 +318,7 @@ impl TransportNetwork {
     pub fn has_sea_blockade(&self, owner: &str) -> bool { self.sea_blockades.get(owner).is_some_and(|s| !s.is_empty()) }
     pub(crate) fn has_naval_restrictions(&self) -> bool { self.sea_blockades.values().any(|edges| !edges.is_empty()) }
     fn blocked_for_trip(&self, from: &str, to: &str) -> BTreeSet<String> {
-        [from, to].into_iter().flat_map(|p| self.sea_owners.get(p).into_iter().flatten())
+        [from, to].into_iter().flat_map(|p| self.sea_owners.get(self.routing_node(p).unwrap_or(p)).into_iter().flatten())
             .filter_map(|o| self.sea_blockades.get(o)).flatten().cloned().collect()
     }
     pub fn node(&self, id: &str) -> Option<&TransportNode> {
@@ -370,6 +370,15 @@ impl TransportNetwork {
         self.service_members[parent_index].extend(indices.iter().copied());
         for index in indices { self.service_parents[index] = parent_index; }
         Ok(())
+    }
+
+    /// Newly admitted intermediate stops are known extensions of an existing
+    /// railway, not evidence that an older save had a separate market account.
+    pub(crate) fn admitted_rail_stops(&self) -> impl Iterator<Item = &str> {
+        self.segments.iter().enumerate().filter_map(|(index, part)| {
+            let parent = self.service_parents[index];
+            (parent != index && part.to != self.segments[parent].to).then_some(part.to.as_str())
+        })
     }
 
     pub(super) fn service_group(&self, segment: &str) -> Option<&[usize]> {

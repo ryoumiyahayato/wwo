@@ -86,7 +86,7 @@ impl InitialWorld {
         self.political_successor(owner).is_none()
             && self.administration().get(district)
                 .and_then(|row| row.controlling_government_org_id.as_deref()) == Some(owner)
-            && !self.army_embarked(army)
+            && !self.army_unavailable_for_land(army)
             && !self.armies.pending.iter().any(|id| id == army)
             && self.armies().get(army).is_some_and(|a| {
                 a.organization == owner

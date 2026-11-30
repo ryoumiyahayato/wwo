@@ -94,11 +94,10 @@ impl Encounter<'_> {
                     let until_day = u32::try_from(self.day + 3 * REVIEW_DAYS).ok();
                     return Some((9, Armistice { until_day }));
                 }
-                if self.stronger && !has(Blockade) {
-                    return treaty(6, Blockade);
-                }
                 if !has(Embargo) {
-                    return treaty(5, Embargo);
+                    // Diplomatic pressure may impose an embargo, never create
+                    // physical sea control without commanding an actual fleet.
+                    return treaty(if self.stronger { 6 } else { 5 }, Embargo);
                 }
             }
             Conflict::Armistice { .. } => {
@@ -116,7 +115,7 @@ impl Encounter<'_> {
                 if !cooling && !has(Alliance) && score <= -35. && !has(Embargo) {
                     return treaty(5, Embargo);
                 }
-                if pair.treaties.iter().any(|t| matches!(t.kind, Embargo | Blockade)) {
+                if pair.treaties.iter().any(|t| t.kind == Embargo) {
                     return None;
                 }
                 let trust = score.max(0.) / 2.;

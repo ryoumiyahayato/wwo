@@ -32,13 +32,17 @@ pub(crate) struct LocalMarket {
     pub input_orders: BTreeMap<String, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub export_bids: BTreeMap<String, f64>,
+    /// Paid retail/organizational sales outside anonymous household demand.
+    #[serde(default, skip_serializing_if = "PaidReplenishment::is_empty")]
+    pub paid_replenishment: PaidReplenishment,
     pub producer_cash: f64,
-    /// Actual producer cash paid for goods, commissioned output and wages that
-    /// sales have not recovered yet. This is a cash-flow cost record, not cash,
-    /// a receivable or a valuation of the remaining physical inventory.
-    /// Old slots lack historical purchase costs; preserve them with zero basis.
+    /// Remaining recorded asset cost: physical stock, paid goods in transit,
+    /// sold goods awaiting cash redemption, plus disclosed legacy-only costs.
+    /// It is not spendable cash and never offsets unrelated goods' sales.
     #[serde(default, skip_serializing_if = "no_unrecovered_production_cost")]
     pub unrecovered_production_cost: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub production_costs: Option<production_cost::ProductionCosts>,
     pub receipts_due: i64,
     /// Cash already paid for completed transport service, awaiting the next
     /// household income settlement. It is neither producer working capital nor
@@ -74,16 +78,6 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
-    /// Validate the non-cash record before an external payment can succeed.
-    pub(super) fn production_cost_after(&self, paid: f64) -> io::Result<f64> {
-        let cost = self.unrecovered_production_cost + paid;
-        if !self.unrecovered_production_cost.is_finite() || self.unrecovered_production_cost < 0.
-            || !paid.is_finite() || paid < 0. || !cost.is_finite() || cost < 0. {
-            return Err(invalid("invalid unrecovered production cost"));
-        }
-        Ok(cost)
-    }
-
     pub(crate) fn initialize_household_accounts(&mut self, shares: [f64; 5]) {
         self.class_accounts.get_or_insert_with(|| {
             shares.map(|share| ClassAccount { cash: share * self.household_cash, ..ClassAccount::default() })
@@ -257,6 +251,7 @@ impl MacroEconomy {
 
     pub(crate) fn open_local<'a>(&mut self, nodes: impl Iterator<Item = (&'a str, &'a str, u64)>) {
         let nodes: Vec<_> = nodes.collect();
+        let opened: std::collections::BTreeSet<_> = nodes.iter().map(|(id, _, _)| id.to_string()).collect();
         let mut totals = BTreeMap::new();
         for &(_, unit, n) in &nodes {
             *totals.entry(unit).or_insert(0u64) += n;
@@ -306,7 +301,7 @@ impl MacroEconomy {
                     goods,
                     input_orders: BTreeMap::new(),
                     export_bids: BTreeMap::new(),
-                    producer_cash: till * 6. / 7., unrecovered_production_cost: 0.,
+                    producer_cash: till * 6. / 7., unrecovered_production_cost: 0., production_costs: Some(Default::default()), paid_replenishment: PaidReplenishment::default(),
                     receipts_due: 0, transport_income_pending: 0,
                     household_cash: till / 7.,
                     class_accounts: None,
@@ -321,9 +316,27 @@ impl MacroEconomy {
                 },
             );
         }
+        // Pre-catchment native slots omit local_markets entirely. Their active
+        // paid shipments were restored before this physical directory opens,
+        // so restore_local will not run. Retain those evidenced goods invoices
+        // here as well; a fresh 1900 opening has no shipments and adds no cost.
+        let mut transit = BTreeMap::<String, f64>::new();
+        for shipment in &self.shipments {
+            let receiver = self.receiving_market(shipment);
+            if opened.contains(&receiver) {
+                *transit.entry(receiver).or_default() += shipment.value_centimes as f64;
+            }
+        }
+        for (receiver, amount) in transit {
+            let node = self.local.get_mut(&receiver).expect("opened receiving market");
+            let mut costs = node.cost_book();
+            costs.dispatch_purchase(amount).expect("validated paid opening consignment");
+            node.apply_cost_book(costs).expect("finite opening consignment cost");
+        }
     }
 
-    pub(crate) fn restore_local(&mut self, mut local: BTreeMap<String, LocalMarket>, migration: CatalogMigration) -> io::Result<()> {
+    pub(crate) fn restore_local(&mut self, mut local: BTreeMap<String, LocalMarket>, migration: CatalogMigration,
+        now: i64) -> io::Result<()> {
         // Seed only catchments belonging to the explicit catalogue additions.
         // Existing stocks and working capital must come entirely from the slot.
         for (id, node) in self.local.iter().filter(|(_, node)| migration.added_units().contains(&node.unit.as_str())) {
@@ -333,6 +346,34 @@ impl MacroEconomy {
         }
         if self.local.keys().ne(local.keys()) {
             return Err(invalid("saved market catchments differ"));
+        }
+        let mut transit = BTreeMap::<String, f64>::new();
+        for shipment in &self.shipments {
+            *transit.entry(self.receiving_market(shipment)).or_default() += shipment.value_centimes as f64;
+        }
+        for (id, node) in &mut local {
+            if !node.unrecovered_production_cost.is_finite() || node.unrecovered_production_cost < 0. {
+                return Err(invalid("invalid legacy production cost"));
+            }
+            let known_transit = transit.get(id).copied().unwrap_or(0.);
+            if node.production_costs.is_none() {
+                // Active shipments contain a real paid goods invoice. Old
+                // aggregate U cannot identify any other historical stock cost.
+                // Reclassify only this evidenced part, retaining the unknown
+                // remainder separately; this conversion never changes cash.
+                node.apply_cost_book(production_cost::ProductionCosts {
+                    in_transit: known_transit,
+                    legacy_unallocated: (node.unrecovered_production_cost - known_transit).max(0.),
+                    ..Default::default()
+                })?;
+            }
+            let costs = node.production_costs.as_ref().unwrap();
+            costs.validate(&node.goods, node.receipts_due, node.sales)?;
+            let total = costs.assets()?;
+            if (total - node.unrecovered_production_cost).abs() > total.max(1.) * 1e-9
+                || (costs.in_transit - known_transit).abs() > known_transit.max(1.) * 1e-9 {
+                return Err(invalid("saved cost assets or paid consignments disagree"));
+            }
         }
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         for (id, node) in &local {
@@ -359,6 +400,8 @@ impl MacroEconomy {
                     .chain(&node.export_bids)
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
                 || expected.unit != node.unit
+                || !self.last_settlement_hour.checked_mul(MINUTES_PER_HOUR)
+                    .is_some_and(|settled| node.paid_replenishment.valid(&node.goods, settled, now))
                 || node.goods.keys().ne(expected.goods.keys())
                 || ![
                     node.producer_cash,
@@ -427,7 +470,8 @@ impl MacroEconomy {
                 .map(|g| node.goods[&g.commodity_id])
                 .collect();
             let crew = self.industrial_hours.remove(id).unwrap_or(0.);
-            let paid_orders = self.paid_investment_orders.remove(id).unwrap_or_default();
+            let mut paid_orders = self.paid_investment_orders.remove(id).unwrap_or_default();
+            node.paid_replenishment.add_pending_to(&mut paid_orders);
             let (commission, withholding) = node.settle(
                 catalog,
                 population,
@@ -438,6 +482,7 @@ impl MacroEconomy {
                 self.industrial_orders.remove(id).unwrap_or_default(),
                 &paid_orders,
             );
+            node.paid_replenishment.finish_settlement(paid_orders);
             // Surplus wholesale float returns to the producers who supplied this market.
             let reserve_target = 7. * node.sales;
             let rebate = commission.min((market.gold_reserve_units - reserve_target).max(0.));
@@ -607,6 +652,13 @@ impl LocalMarket {
     ) -> (f64, f64) {
         self.residents_served = pop.people;
         let goods = &catalog.commodities;
+        let paid_plant_wages = plant_wages.min(self.producer_cash);
+        let output_weights: Vec<_> = plant.iter().map(|(id, milli)| {
+            (id.clone(), *milli as f64 / 1000.
+                * rows[catalog.indexes[id]].price_centimes as f64)
+        }).collect();
+        self.costs_mut().finish_output(paid_plant_wages, &output_weights)
+            .expect("funded industrial outputs retain their paid costs");
         let mut household = Vec::with_capacity(goods.len());
         let mut free_meals = Vec::with_capacity(goods.len());
         for (row, g) in rows.iter_mut().zip(goods) {
@@ -655,19 +707,14 @@ impl LocalMarket {
             input_orders[i] += ordered;
             inputs_used[i] += bought;
         }
-        // Actual work is paid first. Imported inventory and commissioned output
-        // have already used this till; their principal is not distributable
-        // income merely because the goods are sold on a later, idle day.
-        let wages = smallholder_wages + plant_wages;
-        let paid_wages = wages.min(self.producer_cash);
-        self.unrecovered_production_cost += paid_wages;
-        let recovered_cost = self.sales.min(self.unrecovered_production_cost);
-        self.unrecovered_production_cost -= recovered_cost;
-        // This aggregate cash-recovery rule can also retain receipts against
-        // unsold/in-transit purchases. It does not claim per-good inventory cost
-        // accounting, and never books an unpriced opening/legacy stock cost.
+        // Actual work is paid first. Each completed process has already
+        // assigned its input cost and this funded wage to its real outputs.
+        // Only costs of the goods sold for the existing sales window reduce
+        // those receipts; another unsold crop or a voyage in transit does not.
+        let paid_wages = (smallholder_wages + paid_plant_wages).min(self.producer_cash);
+        let sold_cost = std::mem::take(&mut self.costs_mut().realized);
         let proprietor_income = if pop.people > 0. && pop.classes.iter().sum::<f64>() > 0. {
-            self.sales - recovered_cost
+            (self.sales - sold_cost).max(0.)
         } else { 0. };
         let paid_draw = proprietor_income.min((self.producer_cash - paid_wages).max(0.));
         let ordinary_gross = paid_wages + paid_draw;
@@ -721,7 +768,8 @@ impl LocalMarket {
             }
             // These business orders were already paid and delivered. They inform
             // today's replenishment and price, never a second debit or unmet meal.
-            // Do not retain them in input_orders: the dated Investment is used once.
+            // Do not retain them in input_orders: dated Investments and the paid
+            // stock-sales bucket each enter production once, never another meal.
             let total_orders = q + input_orders[i] + paid_orders.get(&g.commodity_id).copied().unwrap_or(0.);
             let target = total_orders * g.target_stock_days;
             let pressure = if target + row.inventory > 0. {
@@ -898,20 +946,34 @@ impl LocalMarket {
                     resources.extract(primary, actual * units, hours / (batches * units), None)
                         / units;
             }
+            if actual <= 0. { continue; }
             let mut added_value = 0.;
+            let mut input_cost = 0.;
             for &(i, q) in &process.inputs {
                 inputs_used[i] += actual * q;
+                input_cost += self.costs_mut().take_stock(&goods[i].commodity_id,
+                    rows[i].inventory, actual * q).expect("actual process input is on the shelf");
                 rows[i].inventory = (rows[i].inventory - actual * q).max(0.);
                 added_value -= actual * q * rows[i].price_centimes as f64;
             }
+            let mut output_weights = Vec::with_capacity(process.outputs.len());
             for &(i, q) in &process.outputs {
                 rows[i].inventory += actual * q;
                 rows[i].produced += actual * q;
-                added_value += actual * q * rows[i].price_centimes as f64;
+                let value = actual * q * rows[i].price_centimes as f64;
+                output_weights.push((goods[i].commodity_id.clone(), value));
+                added_value += value;
             }
             self.worked_hours += hours * actual / batches;
-            wages += VALUE_ADDED_LABOR_SHARE * added_value.max(0.);
+            // Planning has already funded the work. Clip the floating residue
+            // against the same actual till so a cost cannot exceed paid wages.
+            let paid = (VALUE_ADDED_LABOR_SHARE * added_value.max(0.))
+                .min((self.producer_cash - plant_wages.min(self.producer_cash) - wages).max(0.));
+            self.costs_mut().add_output(input_cost + paid, &output_weights)
+                .expect("a completed process transfers finite cost to its actual outputs");
+            wages += paid;
         }
+        self.refresh_cost_balance();
         (wages, input_orders, inputs_used)
     }
 
@@ -972,8 +1034,12 @@ impl LocalMarket {
             income: quantize(accounts[c].income), spending: 0,
         });
         let purchases = demand::settle(&fixed_goods, &baskets, &mut stock, &mut fixed_accounts);
+        let costs = self.production_costs.as_mut().expect("income settlement initializes cost book");
         for (i, row) in rows.iter_mut().enumerate() {
-            row.inventory -= purchases.bought[i] as f64 / 1000.;
+            let bought = purchases.bought[i] as f64 / 1000.;
+            costs.cash_sale(&goods[i].commodity_id, row.inventory, bought)
+                .expect("households only buy the available physical shelf");
+            row.inventory -= bought;
         }
         for (c, (a, fixed)) in accounts.iter_mut().zip(fixed_accounts).enumerate() {
             a.basic_cost_centimes = Some(basic[c]);
@@ -983,7 +1049,9 @@ impl LocalMarket {
         let bought = purchases.bought.into_iter().map(|q| q as f64 / 1000.).collect();
         let demand = purchases.demand.into_iter().map(|q| q as f64 / 1000.).collect();
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
-        (demand, bought, accounts.iter().map(|a| a.spending).sum())
+        let spending = accounts.iter().map(|a| a.spending).sum();
+        self.refresh_cost_balance();
+        (demand, bought, spending)
     }
 }
 
@@ -1023,7 +1091,7 @@ mod production_planning_tests {
         }).collect();
         let mut market = LocalMarket {
             relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
-            input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: cash, unrecovered_production_cost: 0.,
+            input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: cash, unrecovered_production_cost: 0., production_costs: Some(Default::default()), paid_replenishment: PaidReplenishment::default(),
             receipts_due: 0, transport_income_pending: 0, household_cash: 0., class_accounts: None, residents_served: 0.,
             worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
@@ -1242,7 +1310,7 @@ mod investment_demand_tests {
         }).collect();
         let mut market = LocalMarket {
             relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
-            input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 1_000_000., unrecovered_production_cost: 0.,
+            input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 1_000_000., unrecovered_production_cost: 0., production_costs: Some(Default::default()), paid_replenishment: PaidReplenishment::default(),
             receipts_due: 0, transport_income_pending: 0, household_cash: 0., class_accounts: None, residents_served: 0.,
             worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
@@ -1284,7 +1352,7 @@ mod migration_cash_tests {
             assert_eq!(available_milli(original), milli - 1);
             let mut market = LocalMarket {
                 relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
-                input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 0., unrecovered_production_cost: 0.,
+                input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 0., unrecovered_production_cost: 0., production_costs: Some(Default::default()), paid_replenishment: PaidReplenishment::default(),
                 receipts_due: 0, transport_income_pending: 0, household_cash: 1_000.,
                 class_accounts: None, residents_served: 1., worked_hours: 0., income: 0.,
                 sales: 0., nutrition: 1., satisfaction: 1., famine_deaths: 0,
@@ -1313,7 +1381,7 @@ mod migration_cash_tests {
         let mut market = LocalMarket {
             relief_food: BTreeMap::new(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(),
-            producer_cash: 0., unrecovered_production_cost: 0., receipts_due: 0, transport_income_pending: 0, household_cash: 100., class_accounts: None,
+            producer_cash: 0., unrecovered_production_cost: 0., production_costs: Some(Default::default()), paid_replenishment: PaidReplenishment::default(), receipts_due: 0, transport_income_pending: 0, household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
         };
@@ -1395,7 +1463,7 @@ mod physical_scarcity_price_tests {
             }).collect();
             let mut market = LocalMarket {
                 relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
-                input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 0., unrecovered_production_cost: 0.,
+                input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 0., unrecovered_production_cost: 0., production_costs: Some(Default::default()), paid_replenishment: PaidReplenishment::default(),
                 receipts_due: 0, transport_income_pending: 0, household_cash: cash, class_accounts: None, residents_served: 0.,
                 worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
                 famine_deaths: 0, demographic_remainders: BTreeMap::new(),
@@ -1446,7 +1514,7 @@ mod income_distribution_tests {
         LocalMarket {
             relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
             input_orders: BTreeMap::new(), export_bids: BTreeMap::new(),
-            producer_cash: cash, unrecovered_production_cost: 0., receipts_due: 0, transport_income_pending: 0,
+            producer_cash: cash, unrecovered_production_cost: 0., production_costs: Some(Default::default()), paid_replenishment: PaidReplenishment::default(), receipts_due: 0, transport_income_pending: 0,
             household_cash: 0., class_accounts: None, residents_served: 100.,
             worked_hours: 0., income: 0., sales, nutrition: 1., satisfaction: 1.,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
@@ -1658,7 +1726,7 @@ mod transport_income_tests {
         catalog.processes.clear();
         let mut market = LocalMarket {
             relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
-            input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 0., unrecovered_production_cost: 0.,
+            input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 0., unrecovered_production_cost: 0., production_costs: Some(Default::default()), paid_replenishment: PaidReplenishment::default(),
             receipts_due: 0, transport_income_pending: 1_000, household_cash: 0.,
             class_accounts: None, residents_served: 100., worked_hours: 0., income: 0.,
             sales: 0., nutrition: 1., satisfaction: 1., famine_deaths: 0,
@@ -1733,6 +1801,7 @@ mod production_cost_tests {
         original_cash: f64,
         original_stock: f64,
         arrival_day: i64,
+        buyer: String,
     }
 
     fn cash(books: &Books) -> f64 {
@@ -1791,6 +1860,7 @@ mod production_cost_tests {
             population: world.population().totals().iter().filter(|(id, _)| world.macro_economy().markets().contains_key(*id))
                 .map(|(id, people)| (id.clone(), *people)).collect(), clock: world.clock(),
             target: target.clone(), cost: value as f64, original_cash, original_stock, arrival_day,
+            buyer: world.player.clone(),
         };
         let before = cash(&books);
         books.economy.book_trade(&origin, &buyer, "wheat", 2., value, plan,
@@ -1839,7 +1909,7 @@ mod production_cost_tests {
         let mut restored = MacroEconomy::restore(Arc::clone(&books.economy.inputs),
             &books.population, &saved, books.clock).unwrap();
         restored.local = books.economy.local.clone();
-        restored.restore_local(local, CatalogMigration::for_snapshot(&saved).unwrap()).unwrap();
+        restored.restore_local(local, CatalogMigration::for_snapshot(&saved).unwrap(), books.clock.snapshot().total_minutes).unwrap();
         restored.restore_arrivals(serde_json::from_value(serde_json::to_value(
             books.economy.last_arrivals()).unwrap()).unwrap(), books.clock.snapshot().total_minutes).unwrap();
         let state = serde_json::from_value(serde_json::to_value(books.transport.state()).unwrap()).unwrap();
@@ -1868,24 +1938,31 @@ mod production_cost_tests {
                 if day == 7 { native_roundtrip(&mut books); }
             }
             assert!(books.economy.shipments().is_empty());
+            let costs = books.economy.local[&books.target].production_costs.as_ref().unwrap();
+            assert_eq!(costs.in_transit, 0.);
+            assert_eq!(costs.stock["wheat"], books.cost);
             assert_eq!(books.economy.local[&books.target].goods["wheat"].inventory,
                 books.original_stock + 2.);
             let mut receipts = 0.;
             let mut paid_draws = 0.;
+            let mut sold_cost = 0.;
             let orders: &[f64] = if partial { &[1., 1.] } else { &[2.] };
-            for (index, &order) in orders.iter().enumerate() {
-                let prior_cost = books.economy.local[&books.target].unrecovered_production_cost;
+            for &order in orders {
+                let local = &books.economy.local[&books.target];
+                let before_cost = local.unrecovered_production_cost;
+                let before_stock = local.goods["wheat"].inventory;
+                let matched = before_cost * (order / before_stock);
                 next_day(&mut books, order);
                 let local = &books.economy.local[&books.target];
-                let sale = local.sales; // Includes only the rebate actually returned by this market.
+                let sale = local.sales; // Includes only a rebate actually returned.
                 assert_eq!(local.goods["wheat"].consumed, order);
                 assert_eq!(local.worked_hours, 0.);
-                assert_eq!(local.unrecovered_production_cost, prior_cost,
-                    "sales are recovered once at the following income settlement");
+                assert!((local.production_costs.as_ref().unwrap().realized - matched).abs() < 1e-8);
+                assert!((local.unrecovered_production_cost - (before_cost - matched)).abs() < 1e-8);
                 receipts += sale;
-                // Real paid receipts can outlive their anonymous recipients.
-                // Recovering a cost is non-cash; it must not create a dividend
-                // or tax debit when either population or class weights is absent.
+                sold_cost += matched;
+                // No receiver means no owner/tax debit. The sold asset's cost
+                // was already recognized; no cash is destroyed on an idle day.
                 for (people, classes) in [(0., [1., 0., 0., 0., 0.]),
                     (local.residents_served, [0.; 5])] {
                     let mut departed = local.clone();
@@ -1902,54 +1979,171 @@ mod production_cost_tests {
                     assert_eq!((departed.income, departed.worked_hours), (0., 0.));
                     assert_eq!(departed.producer_cash, local.producer_cash);
                     assert_eq!(departed.household_cash, local.household_cash);
-                    assert!((departed.unrecovered_production_cost - (prior_cost - sale).max(0.)).abs() < 1e-8);
+                    assert_eq!(departed.unrecovered_production_cost, local.unrecovered_production_cost);
+                    assert_eq!(departed.production_costs.as_ref().unwrap().realized, 0.);
                 }
+                native_roundtrip(&mut books);
                 next_day(&mut books, 0.);
                 let local = &books.economy.local[&books.target];
-                let draw = (sale - prior_cost).max(0.);
+                let draw = (sale - matched).max(0.);
+                assert!(draw > 0., "a real profitable partial sale is not blocked by unsold stock");
                 paid_draws += draw;
-                assert!((local.unrecovered_production_cost - (prior_cost - sale).max(0.)).abs() < 1e-8);
+                assert!((local.unrecovered_production_cost - (before_cost - matched)).abs() < 1e-8);
                 assert!((local.income - 0.9 * draw).abs() < 1e-7);
-                if partial && index == 0 {
-                    assert!(local.unrecovered_production_cost > 0.);
-                    assert_eq!(local.income, 0., "partly recovered principal is not owner income");
-                    native_roundtrip(&mut books);
-                }
+                assert_eq!(local.production_costs.as_ref().unwrap().realized, 0.);
             }
-            assert!(receipts > books.cost);
-            assert!((paid_draws - (receipts - books.cost)).abs() < 1e-7);
+            assert!((paid_draws - (receipts - sold_cost)).abs() < 1e-7);
             let local = &books.economy.local[&books.target];
-            assert_eq!(local.unrecovered_production_cost, 0.);
-            assert!((local.producer_cash - books.original_cash).abs() < 1e-7);
+            // Unknown opening wheat cost stays zero and is averaged with the
+            // newly purchased two units; it is not silently valued at today's quote.
+            assert!((local.unrecovered_production_cost - (books.cost - sold_cost)).abs() < 1e-7);
+            assert!((local.producer_cash + local.unrecovered_production_cost
+                - books.original_cash).abs() < 1e-7);
             assert!((local.goods["wheat"].inventory - books.original_stock).abs() < 1e-7);
+            let retained_cash = local.producer_cash;
+            let retained_cost = local.unrecovered_production_cost;
             for _ in 0..2 {
                 next_day(&mut books, 0.);
                 let local = &books.economy.local[&books.target];
-                assert_eq!((local.income, local.sales, local.unrecovered_production_cost), (0., 0., 0.));
-                assert!((local.producer_cash - books.original_cash).abs() < 1e-7);
+                assert_eq!((local.income, local.sales), (0., 0.));
+                assert_eq!(local.unrecovered_production_cost, retained_cost);
+                assert!((local.producer_cash - retained_cash).abs() < 1e-7);
             }
             native_roundtrip(&mut books);
             assert!((cash(&books) - before).abs() < 1e-5,
-                "recovering costs is a non-cash operation; payments conserve all actual purses");
+                "cost recognition is non-cash; real payments conserve all purses");
         }
     }
 
     #[test]
-    fn old_local_slots_have_unknown_zero_cost_and_invalid_cost_records_are_rejected() {
+    fn paid_spot_claim_and_returned_freight_match_real_goods_cost_without_double_cash() {
+        let mut books = buy_native_stock(true);
+        for _ in 1..=books.arrival_day { next_day(&mut books, 0.); }
+        let center = books.target.clone();
+        let unit = books.economy.local[&center].unit.clone();
+        let market = books.economy.markets[&unit].id.clone();
+        let now = books.clock.snapshot().total_minutes;
+        let before_cash = cash(&books);
+        let before_stock = books.economy.local[&center].goods["wheat"].inventory;
+        let before_basis = books.economy.local[&center].production_costs.as_ref().unwrap().stock["wheat"];
+        let price = books.economy.local[&center].goods["wheat"].price_centimes;
+        let quote = books.economy.retail_quote(&unit, &center, "wheat", 1_000, price).unwrap();
+        assert!(books.ledger.default_account(&books.buyer).unwrap().available >= quote.amount_centimes);
+        let untouched = serde_json::to_value(&books.economy.local).unwrap();
+        let unchanged_ledger = books.ledger.snapshot();
+        assert!(books.economy.sell_existing_stock::<()>(&unit, &market, quote, price, now,
+            |_| Err(invalid("rejected payment fixture"))).is_err());
+        assert_eq!(serde_json::to_value(&books.economy.local).unwrap(), untouched);
+        assert_eq!(books.ledger.snapshot(), unchanged_ledger);
+
+        let quote = books.economy.retail_quote(&unit, &center, "wheat", 1_000, price).unwrap();
+        let ledger = &mut books.ledger;
+        let buyer = &books.buyer;
+        let (paid, ()) = books.economy.sell_existing_stock(&unit, &market, quote, price, now,
+            |amount| ledger.buy_from_market(buyer, &market, "cogs:owned-wheat", amount, now)).unwrap();
+        let expected_cost = before_basis / before_stock;
+        let local = &books.economy.local[&center];
+        assert_eq!(local.goods["wheat"].inventory, before_stock - 1.);
+        assert_eq!(local.receipts_due, paid);
+        assert!((local.production_costs.as_ref().unwrap().receivables - expected_cost).abs() < 1e-8);
+        assert_eq!(local.production_costs.as_ref().unwrap().realized, 0.);
+        native_roundtrip(&mut books);
+
+        let producer = books.economy.local[&center].producer_cash;
+        books.economy.redeem_producer_receipts(&mut books.ledger, now).unwrap();
+        let local = &books.economy.local[&center];
+        assert_eq!(local.receipts_due, 0);
+        assert_eq!(local.producer_cash, producer + paid as f64);
+        assert!((local.production_costs.as_ref().unwrap().realized - expected_cost).abs() < 1e-8);
+        let cleared = (serde_json::to_value(&books.economy.local).unwrap(), books.ledger.snapshot());
+        books.economy.redeem_producer_receipts(&mut books.ledger, now).unwrap();
+        assert_eq!((serde_json::to_value(&books.economy.local).unwrap(), books.ledger.snapshot()), cleared);
+
+        // The buyer now owns exactly that paid unit. Return that same physical
+        // lot through the normal freight bid, funded by existing market/gold.
+        let bid_price = (price / 2).max(1);
+        let bid = books.economy.freight_bid(&unit, &center, "wheat", 1_000, bid_price).unwrap();
+        let cost = bid.amount_centimes;
+        let producer = books.economy.local[&center].producer_cash;
+        let basis = books.economy.local[&center].production_costs.as_ref().unwrap().stock["wheat"];
+        assert_eq!(books.economy.receive_player_freight(&unit, bid, bid_price, &mut books.ledger,
+            &books.buyer, "cogs:returned-owned-wheat", now).unwrap(), cost);
+        let local = &books.economy.local[&center];
+        assert_eq!(local.goods["wheat"].inventory, before_stock);
+        assert_eq!(local.producer_cash, producer, "the national payer does not charge local P twice");
+        assert_eq!(local.receipts_due, 0, "a market bid is not another supplier sale receipt");
+        assert!((local.production_costs.as_ref().unwrap().stock["wheat"] - basis - cost as f64).abs() < 1e-8);
+        let (formal_cash, formal_budget) = books.ledger.cash_conservation();
+        assert_eq!(formal_cash, formal_budget);
+        let delivered = (serde_json::to_value(&books.economy.local).unwrap(), books.ledger.snapshot());
+        let repeated = books.economy.freight_bid(&unit, &center, "wheat", 1_000, bid_price).unwrap();
+        assert!(books.economy.receive_player_freight(&unit, repeated, bid_price, &mut books.ledger,
+            &books.buyer, "cogs:returned-owned-wheat", now).is_err());
+        assert_eq!((serde_json::to_value(&books.economy.local).unwrap(), books.ledger.snapshot()), delivered,
+            "a repeated paid lot adds neither physical goods nor cost");
+        native_roundtrip(&mut books);
+        assert!((cash(&books) - before_cash).abs() < 1e-5);
+    }
+
+    #[test]
+    fn legacy_slot_without_local_market_rows_restores_paid_transit_cost_before_delivery() {
+        let mut books = buy_native_stock(false);
+        let saved = typed_map(books.economy.persistent_fields(books.clock));
+        let directory: Vec<_> = books.economy.local.iter().map(|(id, node)|
+            (id.clone(), node.unit.clone(), node.residents_served as u64)).collect();
+        let mut legacy = MacroEconomy::restore(Arc::clone(&books.economy.inputs),
+            &books.population, &saved, books.clock).unwrap();
+        assert!(legacy.local.is_empty());
+        // This is the older native path: national stock and real paid cargo
+        // exist, but no local_market rows are available to restore_local.
+        legacy.open_local(directory.iter().map(|(id, unit, people)|
+            (id.as_str(), unit.as_str(), *people)));
+        let node = &legacy.local[&books.target];
+        assert_eq!(node.production_costs.as_ref().unwrap().in_transit, books.cost);
+        assert_eq!(node.unrecovered_production_cost, books.cost);
+        let old_stock = node.goods["wheat"].inventory;
+        let unchanged_cash = (node.producer_cash, node.household_cash);
+        books.economy = legacy;
+        native_roundtrip(&mut books);
+        let before = cash(&books);
+        for _ in 1..=books.arrival_day { next_day(&mut books, 0.); }
+        let node = &books.economy.local[&books.target];
+        assert_eq!((node.producer_cash, node.household_cash), unchanged_cash);
+        assert_eq!(node.goods["wheat"].inventory, old_stock + 2.);
+        assert_eq!(node.production_costs.as_ref().unwrap().in_transit, 0.);
+        assert_eq!(node.production_costs.as_ref().unwrap().stock["wheat"], books.cost);
+        assert_eq!(node.unrecovered_production_cost, books.cost);
+        assert!((cash(&books) - before).abs() < 1e-5);
+        native_roundtrip(&mut books);
+    }
+
+    #[test]
+    fn legacy_costs_are_disclosed_and_known_in_transit_invoices_restore_without_cash() {
         let mut books = buy_native_stock(false);
         let saved = typed_map(books.economy.persistent_fields(books.clock));
         let mut locals = serde_json::to_value(&books.economy.local).unwrap();
+        locals[&books.target].as_object_mut().unwrap().remove("production_costs");
         locals[&books.target].as_object_mut().unwrap().remove("unrecovered_production_cost");
         let old: BTreeMap<String, LocalMarket> = serde_json::from_value(locals.clone()).unwrap();
         assert_eq!(old[&books.target].unrecovered_production_cost, 0.);
-        assert!(serde_json::to_value(&old[&books.target]).unwrap().get("unrecovered_production_cost").is_none());
+        assert!(old[&books.target].production_costs.is_none());
         let before = cash(&books);
-        books.economy.restore_local(old, CatalogMigration::for_snapshot(&saved).unwrap()).unwrap();
-        assert_eq!(cash(&books), before, "a compatibility default does not add money or infer old inventory costs");
+        books.economy.restore_local(old, CatalogMigration::for_snapshot(&saved).unwrap(), books.clock.snapshot().total_minutes).unwrap();
+        let node = &books.economy.local[&books.target];
+        assert_eq!(node.production_costs.as_ref().unwrap().in_transit, books.cost);
+        assert!(node.production_costs.as_ref().unwrap().stock.is_empty());
+        assert_eq!(cash(&books), before, "only the already saved paid consignment has a known basis");
+
+        locals[&books.target]["unrecovered_production_cost"] = json!(books.cost + 25.);
+        let aggregate: BTreeMap<String, LocalMarket> = serde_json::from_value(locals.clone()).unwrap();
+        books.economy.restore_local(aggregate, CatalogMigration::for_snapshot(&saved).unwrap(), books.clock.snapshot().total_minutes).unwrap();
+        assert_eq!(books.economy.local[&books.target].production_costs.as_ref().unwrap().legacy_unallocated, 25.);
+        assert_eq!(cash(&books), before);
         locals[&books.target]["unrecovered_production_cost"] = json!(-1.);
         let invalid: BTreeMap<String, LocalMarket> = serde_json::from_value(locals).unwrap();
-        assert!(books.economy.restore_local(invalid, CatalogMigration::for_snapshot(&saved).unwrap()).is_err());
+        assert!(books.economy.restore_local(invalid, CatalogMigration::for_snapshot(&saved).unwrap(), books.clock.snapshot().total_minutes).is_err());
     }
+
 }
 
 #[path = "planning_audit.rs"]

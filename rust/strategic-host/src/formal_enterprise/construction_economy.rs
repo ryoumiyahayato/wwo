@@ -61,7 +61,19 @@ impl ConstructionBook {
 }
 
 impl InitialWorld {
-    fn construction_plant(&self, project: &ConstructionStart) -> io::Result<(String, IndustrialPlant)> {
+    /// A sponsor may commission the processors for goods it actually trades.
+    /// Enumerate these stable catalogue identities; extraction still requires
+    /// its own registered resource rights and is never a building side effect.
+    pub(in crate::formal_bootstrap) fn construction_recipe_ids(&self, organization: &str) -> Vec<String> {
+        let Some(org) = self.organization(organization) else { return Vec::new() };
+        let mut recipes: Vec<_> = crate::formal_population::workforce::production_recipes().iter()
+            .filter(|r| !r.inputs.is_empty() && r.outputs.iter().any(|g| org.goods.contains(&g.commodity_id)))
+            .map(|r| r.recipe_id.clone()).collect();
+        recipes.sort();
+        recipes
+    }
+
+    fn construction_plant(&self, project: &ConstructionStart, recipe_id: Option<&str>) -> io::Result<(String, IndustrialPlant)> {
         let org = self.organization(&project.organization).ok_or_else(|| invalid("unknown construction sponsor"))?;
         let mut places = self.ai_calendar.sites.places.iter().filter(|(_, city)| **city == project.parcel.city_id);
         let place = places.next().filter(|_| places.next().is_none())
@@ -76,9 +88,12 @@ impl InitialWorld {
         }
         // A merchant can commission a processor for goods in its existing trade.
         // Extraction is excluded: buying a building cannot create a resource deposit.
+        let supported = self.construction_recipe_ids(&project.organization);
+        let selected = recipe_id.or_else(|| supported.first().map(String::as_str))
+            .filter(|id| supported.iter().any(|candidate| candidate.as_str() == *id))
+            .ok_or_else(|| invalid("enterprise has no supported processing recipe"))?;
         let recipe = crate::formal_population::workforce::production_recipes().iter()
-            .filter(|r| !r.inputs.is_empty() && r.outputs.iter().any(|g| org.goods.contains(&g.commodity_id)))
-            .min_by_key(|r| &r.recipe_id).ok_or_else(|| invalid("enterprise has no supported processing recipe"))?;
+            .find(|r| r.recipe_id == selected).ok_or_else(|| invalid("unknown construction processing recipe"))?;
         let key = project.id.strip_prefix("construction:").filter(|s| crate::formal_bootstrap::local_id(s))
             .ok_or_else(|| invalid("invalid construction plant identity"))?;
         let name = format!("{}生产车间", org.name);
@@ -92,7 +107,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn prepare_construction_economy(&self, project: &ConstructionStart,
         payer: &str, contractor: &str, cost: i64, public: bool) -> io::Result<ConstructionEconomy> {
-        let (place, plant) = self.construction_plant(project)?;
+        let (place, plant) = self.construction_plant(project, None)?;
         let market = &self.macro_economy.markets()[&plant.polity].id;
         if cost != i64::from(project.footprint_m2) || cost <= 0
             || contractor != format!("account:market_receipts:{market}")
@@ -107,6 +122,19 @@ impl InitialWorld {
             // simulation assumption: 36 m² per complete day of active building.
             building_minutes: i64::from(project.footprint_m2.div_ceil(36)) * MINUTES_PER_DAY,
         })
+    }
+
+    pub(in crate::formal_bootstrap) fn prepare_construction_economy_for_recipe(&self,
+        project: &ConstructionStart, payer: &str, contractor: &str, cost: i64,
+        public: bool, recipe: &str) -> io::Result<ConstructionEconomy>
+    {
+        // Reuse the existing payment and work-duration validation unchanged.
+        // This remains a pure quote; no plant, account or capital is registered.
+        let mut economy = self.prepare_construction_economy(project, payer, contractor, cost, public)?;
+        let (place, plant) = self.construction_plant(project, Some(recipe))?;
+        economy.place = place;
+        economy.plant = plant;
+        Ok(economy)
     }
 
     pub(in crate::formal_bootstrap) fn fund_construction_economy(&mut self, id: &str, economy: ConstructionEconomy) {
@@ -129,7 +157,7 @@ impl InitialWorld {
             && r.project.id.starts_with("construction:ai_") && r.phase() == ConstructionPhase::Building
             && self.ledger.payment(&r.project.id).is_some()).map(|r| r.project.clone()).collect();
         for project in pending {
-            let Ok((_, plant)) = self.construction_plant(&project) else { continue };
+            let Ok((_, plant)) = self.construction_plant(&project, None) else { continue };
             let org = self.organization(&project.organization).expect("registered construction sponsor");
             let payer = org.account.clone().expect("registered enterprise account");
             let sponsor_firm = org.firm.clone().expect("registered enterprise");
@@ -188,7 +216,10 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn restore_constructed_enterprises(&mut self) -> io::Result<()> {
         for record in self.enterprises.construction.0.values() {
             let Some(e) = &record.economy else { continue };
-            let (place, expected) = self.construction_plant(&record.project)?;
+            // The paid contract owns its chosen recipe. Revalidate that recipe's
+            // catalogue, sponsor, place, scale and exact inputs; never reselect
+            // a different processor merely because today's prices changed.
+            let (place, expected) = self.construction_plant(&record.project, Some(&e.plant.recipe))?;
             if place != e.place || expected != e.plant || e.cost != i64::from(record.project.footprint_m2)
                 || e.building_minutes != i64::from(record.project.footprint_m2.div_ceil(36)) * MINUTES_PER_DAY
                 || e.contract_minute < record.transitions.first().map_or(i64::MAX, |t| t.minute)

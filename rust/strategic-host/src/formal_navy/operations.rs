@@ -97,6 +97,43 @@ impl InitialWorld {
             arrival_day: self.clock.current_day() + minutes.div_ceil(1440).max(1) as i64,
         })
     }
+    pub(super) fn check_fleet_voyage_fuel(
+        &self,
+        id: &str,
+        voyage: &FleetVoyage,
+    ) -> io::Result<()> {
+        let fleet = self
+            .navy
+            .fleets
+            .get(id)
+            .ok_or_else(|| invalid("unknown fleet"))?;
+        let days = voyage
+            .arrival_day
+            .checked_sub(voyage.departure_day)
+            .filter(|days| *days > 0)
+            .and_then(|days| u64::try_from(days).ok())
+            .and_then(|days| days.checked_add(1))
+            .ok_or_else(|| invalid("invalid fleet passage duration"))?;
+        let needed = days
+            .checked_mul(fleet.daily_coal_milli())
+            .ok_or_else(|| invalid("fleet passage fuel overflow"))?;
+        if fleet.fuel_milli < needed {
+            return Err(invalid("insufficient coal for ordered passage"));
+        }
+        Ok(())
+    }
+    /// Every departure, including docking and amphibious returns, keeps enough
+    /// existing coal for the whole passage before changing the fleet's orders.
+    /// Daily settlement remains the only place that burns passage fuel.
+    pub(super) fn commit_fleet_voyage(
+        &mut self,
+        id: &str,
+        voyage: FleetVoyage,
+    ) -> io::Result<()> {
+        self.check_fleet_voyage_fuel(id, &voyage)?;
+        self.navy.fleets.get_mut(id).unwrap().voyage = Some(voyage);
+        Ok(())
+    }
     pub fn deploy_naval_fleet(
         &mut self,
         owner: &str,
@@ -125,11 +162,7 @@ impl InitialWorld {
                 zone: zone.into(),
             },
         )?;
-        let needed = (voyage.arrival_day - voyage.departure_day + 1) as u64 * f.daily_coal_milli();
-        if f.fuel_milli < needed {
-            return Err(invalid("insufficient coal for ordered passage"));
-        }
-        self.navy.fleets.get_mut(id).unwrap().voyage = Some(voyage);
+        self.commit_fleet_voyage(id, voyage)?;
         self.refresh_naval_access()
     }
     pub fn return_naval_fleet(&mut self, owner: &str, id: &str) -> io::Result<()> {
@@ -147,7 +180,11 @@ impl InitialWorld {
             .navy
             .fleets
             .get(id)
-            .filter(|f| f.government == owner && f.voyage.is_none() && f.embarked_army.is_none())
+            .filter(|f| {
+                f.government == owner
+                    && f.voyage.is_none()
+                    && f.embarked_army.is_none()
+            })
             .ok_or_else(|| invalid("fleet cannot dock while sailing or carrying an army"))?;
         if !self.diplomatic_actor(owner) || !self.naval_harbour_access(owner, port) {
             return Err(invalid("harbour access denied"));
@@ -156,9 +193,8 @@ impl InitialWorld {
             return Ok(());
         }
         let voyage = self.fleet_voyage(id, NavalStation::Port(port.into()))?;
-        let f = self.navy.fleets.get_mut(id).unwrap();
-        f.voyage = Some(voyage);
-        f.blockade_target = None;
+        self.commit_fleet_voyage(id, voyage)?;
+        self.navy.fleets.get_mut(id).unwrap().blockade_target = None;
         self.refresh_naval_access()
     }
     /// Buy all inputs only after stock, quotes and treasury can cover the entire job.
@@ -223,7 +259,7 @@ impl InitialWorld {
             let ledger = &mut self.ledger;
             let minute = self.clock.snapshot().total_minutes;
             self.macro_economy
-                .sell_existing_stock(&unit, &market, quote, price, |amount| {
+                .sell_existing_stock(&unit, &market, quote, price, minute, |amount| {
                     ledger.transfer(
                         &format!("navy:{reference}:{good}"),
                         &payer,
@@ -276,7 +312,11 @@ impl InitialWorld {
             .navy
             .fleets
             .get(id)
-            .filter(|f| f.government == owner && f.voyage.is_none())
+            .filter(|f| {
+                f.government == owner
+                    && f.voyage.is_none()
+                    && f.embarked_army.is_none()
+            })
             .ok_or_else(|| invalid("fleet unavailable"))?;
         let NavalStation::Port(port) = &f.station else {
             return Err(invalid("shipbuilding requires a dockyard"));
@@ -336,7 +376,11 @@ impl InitialWorld {
             .navy
             .fleets
             .get(id)
-            .filter(|f| f.government == owner && f.voyage.is_none() && f.embarked_army.is_none())
+            .filter(|f| {
+                f.government == owner
+                    && f.voyage.is_none()
+                    && f.embarked_army.is_none()
+            })
             .ok_or_else(|| invalid("fleet unavailable"))?;
         let NavalStation::Port(port) = &f.station else {
             return Err(invalid("repair requires a dockyard"));
@@ -433,11 +477,25 @@ impl InitialWorld {
                     {
                         let f = self.navy.fleets.get_mut(id).unwrap();
                         f.integrity_bp += gain;
-                        f.readiness_bp = (f.readiness_bp + 250).min(10000);
                     }
                     let f = self.navy.fleets.get_mut(id).unwrap();
                     if f.integrity_bp == 10000 {
                         f.repairing = false;
+                    }
+                }
+            }
+            // Harbour training uses a normal day's existing onboard coal. It
+            // does not require hull damage, steel or a shipyard repair order.
+            let f = &self.navy.fleets[id];
+            if f.voyage.is_none()
+                && f.readiness_bp < 10000
+                && f.fuel_milli >= f.daily_coal_milli()
+            {
+                if let NavalStation::Port(port) = &f.station {
+                    if self.naval_harbour_access(&owner, port) {
+                        let f = self.navy.fleets.get_mut(id).unwrap();
+                        f.fuel_milli -= f.daily_coal_milli();
+                        f.readiness_bp = (f.readiness_bp + 250).min(10000);
                     }
                 }
             }
@@ -466,3 +524,8 @@ impl InitialWorld {
         self.advance_landings()
     }
 }
+
+#[cfg(test)]
+#[path = "operations_tests.rs"]
+mod tests;
+

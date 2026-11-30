@@ -1,0 +1,547 @@
+﻿2026-11-30T13:58:40.5481346Z Current runner version: '2.338.2'
+2026-11-30T13:58:40.5508502Z ##[group]Runner Image Provisioner
+2026-11-30T13:58:40.5509595Z Hosted Compute Agent
+2026-11-30T13:58:40.5510145Z Version: 20261111.635
+2026-11-30T13:58:40.5510758Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-30T13:58:40.5511443Z Build Date: 2026-11-11T01:49:01Z
+2026-11-30T13:58:40.5512053Z Worker ID: {d6407d8e-0786-4bc0-a7ab-38a58e5bdeee}
+2026-11-30T13:58:40.5512765Z Region: centralus
+2026-11-30T13:58:40.5513288Z Cloud: Azure
+2026-11-30T13:58:40.5513773Z ##[endgroup]
+2026-11-30T13:58:40.5515778Z ##[group]Operating System
+2026-11-30T13:58:40.5516239Z Ubuntu
+2026-11-30T13:58:40.5516698Z 26.04.1
+2026-11-30T13:58:40.5517055Z LTS
+2026-11-30T13:58:40.5517397Z ##[endgroup]
+2026-11-30T13:58:40.5517812Z ##[group]Runner Image
+2026-11-30T13:58:40.5518242Z Image: ubuntu-26.04
+2026-11-30T13:58:40.5518657Z Version: 20261122.9.1
+2026-11-30T13:58:40.5519596Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/Ubuntu2604-Readme.md
+2026-11-30T13:58:40.5520678Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261122.9
+2026-11-30T13:58:40.5521364Z ##[endgroup]
+2026-11-30T13:58:40.5522177Z ##[group]GITHUB_TOKEN Permissions
+2026-11-30T13:58:40.5523786Z Contents: read
+2026-11-30T13:58:40.5524542Z Metadata: read
+2026-11-30T13:58:40.5524947Z ##[endgroup]
+2026-11-30T13:58:40.5526628Z Secret source: Actions
+2026-11-30T13:58:40.5527312Z Cache mode: write
+2026-11-30T13:58:40.5527782Z Prepare workflow directory
+2026-11-30T13:58:40.5776605Z Prepare all required actions
+2026-11-30T13:58:40.5813590Z Getting action download info
+2026-11-30T13:58:40.7930750Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-11-30T13:58:40.8656039Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-11-30T13:58:41.0088130Z Complete job name: Python tests and opening data
+2026-11-30T13:58:41.0710292Z ##[group]Run actions/checkout@v4
+2026-11-30T13:58:41.0710921Z with:
+2026-11-30T13:58:41.0711295Z   persist-credentials: false
+2026-11-30T13:58:41.0711789Z   repository: ryoumiyahayato/wwo
+2026-11-30T13:58:41.0714879Z   token: ***
+2026-11-30T13:58:41.0715300Z   ssh-strict: true
+2026-11-30T13:58:41.0715679Z   ssh-user: git
+2026-11-30T13:58:41.0716040Z   clean: true
+2026-11-30T13:58:41.0716459Z   sparse-checkout-cone-mode: true
+2026-11-30T13:58:41.0716900Z   fetch-depth: 1
+2026-11-30T13:58:41.0717260Z   fetch-tags: false
+2026-11-30T13:58:41.0717644Z   show-progress: true
+2026-11-30T13:58:41.0718012Z   lfs: false
+2026-11-30T13:58:41.0718376Z   submodules: false
+2026-11-30T13:58:41.0718763Z   set-safe-directory: true
+2026-11-30T13:58:41.0719170Z   allow-unsafe-pr-checkout: false
+2026-11-30T13:58:41.0719769Z ##[endgroup]
+2026-11-30T13:58:41.3136205Z Syncing repository: ryoumiyahayato/wwo
+2026-11-30T13:58:41.3138661Z ##[group]Getting Git version info
+2026-11-30T13:58:41.3139615Z Working directory is '/home/runner/work/wwo/wwo'
+2026-11-30T13:58:41.3140523Z [command]/usr/bin/git version
+2026-11-30T13:58:41.3141099Z git version 2.56.1
+2026-11-30T13:58:41.3150754Z ##[endgroup]
+2026-11-30T13:58:41.3161104Z Temporarily overriding HOME='/home/runner/work/_temp/8fb9e1b0-a2b0-4a31-a7a1-ab761aef94b6' before making global git config changes
+2026-11-30T13:58:41.3162242Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T13:58:41.3164730Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/wwo/wwo
+2026-11-30T13:58:41.3227991Z Deleting the contents of '/home/runner/work/wwo/wwo'
+2026-11-30T13:58:41.3230256Z ##[group]Initializing the repository
+2026-11-30T13:58:41.3234580Z [command]/usr/bin/git init /home/runner/work/wwo/wwo
+2026-11-30T13:58:41.3318081Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-30T13:58:41.3319940Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-30T13:58:41.3321631Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-30T13:58:41.3323479Z hint: call:
+2026-11-30T13:58:41.3324568Z hint:
+2026-11-30T13:58:41.3325746Z hint: 	git config --global init.defaultBranch <name>
+2026-11-30T13:58:41.3326958Z hint:
+2026-11-30T13:58:41.3328239Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-30T13:58:41.3329782Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-30T13:58:41.3331026Z hint:
+2026-11-30T13:58:41.3332338Z hint: 	git branch -m <name>
+2026-11-30T13:58:41.3333155Z hint:
+2026-11-30T13:58:41.3334329Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-30T13:58:41.3335525Z Initialized empty Git repository in /home/runner/work/wwo/wwo/.git/
+2026-11-30T13:58:41.3337676Z [command]/usr/bin/git remote add origin https://github.com/ryoumiyahayato/wwo
+2026-11-30T13:58:41.3390210Z ##[endgroup]
+2026-11-30T13:58:41.3391645Z ##[group]Disabling automatic garbage collection
+2026-11-30T13:58:41.3393001Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-30T13:58:41.3428295Z ##[endgroup]
+2026-11-30T13:58:41.3429166Z ##[group]Setting up auth
+2026-11-30T13:58:41.3429970Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T13:58:41.3451153Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-30T13:58:41.3841250Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T13:58:41.3889219Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-30T13:58:41.4076072Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T13:58:41.4101387Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-30T13:58:41.4279326Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-30T13:58:41.4312828Z ##[endgroup]
+2026-11-30T13:58:41.4313605Z ##[group]Fetching the repository
+2026-11-30T13:58:41.4321193Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +a90d6bd649e683ec3fe243b0e5cfce1b6555de11:refs/remotes/pull/388/merge
+2026-11-30T13:58:52.7110958Z From https://github.com/ryoumiyahayato/wwo
+2026-11-30T13:58:52.7111792Z  * [new ref]           a90d6bd649e683ec3fe243b0e5cfce1b6555de11 -> pull/388/merge
+2026-11-30T13:58:52.7117556Z ##[endgroup]
+2026-11-30T13:58:52.7118761Z ##[group]Determining the checkout info
+2026-11-30T13:58:52.7119993Z ##[endgroup]
+2026-11-30T13:58:52.7123399Z [command]/usr/bin/git sparse-checkout disable
+2026-11-30T13:58:52.7174977Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-11-30T13:58:52.7236924Z ##[group]Checking out the ref
+2026-11-30T13:58:52.7240235Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/388/merge
+2026-11-30T13:58:53.7628959Z Updating files:  32% (7002/21499)
+2026-11-30T13:58:53.7902141Z Updating files:  33% (7095/21499)
+2026-11-30T13:58:53.8387650Z Updating files:  34% (7310/21499)
+2026-11-30T13:58:53.8450374Z Updating files:  35% (7525/21499)
+2026-11-30T13:58:53.9232817Z Updating files:  36% (7740/21499)
+2026-11-30T13:58:54.0037279Z Updating files:  37% (7955/21499)
+2026-11-30T13:58:54.0334362Z Updating files:  38% (8170/21499)
+2026-11-30T13:58:54.0388785Z Updating files:  39% (8385/21499)
+2026-11-30T13:58:54.0452396Z Updating files:  40% (8600/21499)
+2026-11-30T13:58:54.0528314Z Updating files:  41% (8815/21499)
+2026-11-30T13:58:54.0583018Z Updating files:  42% (9030/21499)
+2026-11-30T13:58:54.0633384Z Updating files:  43% (9245/21499)
+2026-11-30T13:58:54.0683482Z Updating files:  44% (9460/21499)
+2026-11-30T13:58:54.0733070Z Updating files:  45% (9675/21499)
+2026-11-30T13:58:54.0811896Z Updating files:  46% (9890/21499)
+2026-11-30T13:58:54.0882100Z Updating files:  47% (10105/21499)
+2026-11-30T13:58:54.0935480Z Updating files:  48% (10320/21499)
+2026-11-30T13:58:54.0984303Z Updating files:  49% (10535/21499)
+2026-11-30T13:58:54.1040148Z Updating files:  50% (10750/21499)
+2026-11-30T13:58:54.1087855Z Updating files:  51% (10965/21499)
+2026-11-30T13:58:54.1200197Z Updating files:  52% (11180/21499)
+2026-11-30T13:58:54.1263322Z Updating files:  53% (11395/21499)
+2026-11-30T13:58:54.1315390Z Updating files:  54% (11610/21499)
+2026-11-30T13:58:54.1366016Z Updating files:  55% (11825/21499)
+2026-11-30T13:58:54.1409704Z Updating files:  56% (12040/21499)
+2026-11-30T13:58:54.1448039Z Updating files:  57% (12255/21499)
+2026-11-30T13:58:54.1486320Z Updating files:  58% (12470/21499)
+2026-11-30T13:58:54.1523875Z Updating files:  59% (12685/21499)
+2026-11-30T13:58:54.1563244Z Updating files:  60% (12900/21499)
+2026-11-30T13:58:54.1603740Z Updating files:  61% (13115/21499)
+2026-11-30T13:58:54.1642719Z Updating files:  62% (13330/21499)
+2026-11-30T13:58:54.1680945Z Updating files:  63% (13545/21499)
+2026-11-30T13:58:54.1719218Z Updating files:  64% (13760/21499)
+2026-11-30T13:58:54.1757839Z Updating files:  65% (13975/21499)
+2026-11-30T13:58:54.1803067Z Updating files:  66% (14190/21499)
+2026-11-30T13:58:54.1841864Z Updating files:  67% (14405/21499)
+2026-11-30T13:58:54.1882112Z Updating files:  68% (14620/21499)
+2026-11-30T13:58:54.1921247Z Updating files:  69% (14835/21499)
+2026-11-30T13:58:54.1961489Z Updating files:  70% (15050/21499)
+2026-11-30T13:58:54.2001830Z Updating files:  71% (15265/21499)
+2026-11-30T13:58:54.2040529Z Updating files:  72% (15480/21499)
+2026-11-30T13:58:54.2079158Z Updating files:  73% (15695/21499)
+2026-11-30T13:58:54.2117886Z Updating files:  74% (15910/21499)
+2026-11-30T13:58:54.2158430Z Updating files:  75% (16125/21499)
+2026-11-30T13:58:54.2202877Z Updating files:  76% (16340/21499)
+2026-11-30T13:58:54.2252064Z Updating files:  77% (16555/21499)
+2026-11-30T13:58:54.2291476Z Updating files:  78% (16770/21499)
+2026-11-30T13:58:54.2331728Z Updating files:  79% (16985/21499)
+2026-11-30T13:58:54.2369281Z Updating files:  80% (17200/21499)
+2026-11-30T13:58:54.2408965Z Updating files:  81% (17415/21499)
+2026-11-30T13:58:54.2448765Z Updating files:  82% (17630/21499)
+2026-11-30T13:58:54.2607820Z Updating files:  83% (17845/21499)
+2026-11-30T13:58:54.2697359Z Updating files:  84% (18060/21499)
+2026-11-30T13:58:54.3219759Z Updating files:  85% (18275/21499)
+2026-11-30T13:58:54.3309100Z Updating files:  86% (18490/21499)
+2026-11-30T13:58:54.3389525Z Updating files:  87% (18705/21499)
+2026-11-30T13:58:54.3466697Z Updating files:  88% (18920/21499)
+2026-11-30T13:58:54.3545630Z Updating files:  89% (19135/21499)
+2026-11-30T13:58:54.3627422Z Updating files:  90% (19350/21499)
+2026-11-30T13:58:54.3738551Z Updating files:  91% (19565/21499)
+2026-11-30T13:58:54.3875447Z Updating files:  92% (19780/21499)
+2026-11-30T13:58:54.4106116Z Updating files:  93% (19995/21499)
+2026-11-30T13:58:54.5699727Z Updating files:  94% (20210/21499)
+2026-11-30T13:58:54.6477757Z Updating files:  95% (20425/21499)
+2026-11-30T13:58:54.7435728Z Updating files:  96% (20640/21499)
+2026-11-30T13:58:55.1457854Z Updating files:  96% (20681/21499)
+2026-11-30T13:58:55.2526396Z Updating files:  97% (20855/21499)
+2026-11-30T13:58:55.2738250Z Updating files:  98% (21070/21499)
+2026-11-30T13:58:55.2902275Z Updating files:  99% (21285/21499)
+2026-11-30T13:58:55.2903168Z Updating files: 100% (21499/21499)
+2026-11-30T13:58:55.2903447Z Updating files: 100% (21499/21499), done.
+2026-11-30T13:58:55.3037832Z Note: switching to 'refs/remotes/pull/388/merge'.
+2026-11-30T13:58:55.3038048Z
+2026-11-30T13:58:55.3038276Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-30T13:58:55.3038817Z changes and commit them, and you can discard any commits you make in this
+2026-11-30T13:58:55.3039270Z state without impacting any branches by switching back to a branch.
+2026-11-30T13:58:55.3039783Z
+2026-11-30T13:58:55.3039987Z If you want to create a new branch to retain commits you create, you may
+2026-11-30T13:58:55.3040485Z do so (now or later) by using -c with the switch command. Example:
+2026-11-30T13:58:55.3040674Z
+2026-11-30T13:58:55.3040792Z   git switch -c <new-branch-name>
+2026-11-30T13:58:55.3040954Z
+2026-11-30T13:58:55.3041098Z Or undo this operation with:
+2026-11-30T13:58:55.3041265Z
+2026-11-30T13:58:55.3041354Z   git switch -
+2026-11-30T13:58:55.3041503Z
+2026-11-30T13:58:55.3041699Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-30T13:58:55.3041965Z
+2026-11-30T13:58:55.3042225Z HEAD is now at a90d6bd6 Merge 5ce4824f3807b5bf1fcf4b7a582ed88c4201027e into bea65597ab0fa70082973d17a0e07b992863657e
+2026-11-30T13:58:55.3104079Z ##[endgroup]
+2026-11-30T13:58:55.3151936Z [command]/usr/bin/git log -1 --format=%H
+2026-11-30T13:58:55.3173314Z a90d6bd649e683ec3fe243b0e5cfce1b6555de11
+2026-11-30T13:58:55.3181897Z ##[group]Removing auth
+2026-11-30T13:58:55.3184323Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T13:58:55.3206059Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-30T13:58:55.3427086Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T13:58:55.3445577Z http.https://github.com/.extraheader
+2026-11-30T13:58:55.3450857Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-11-30T13:58:55.3485089Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-30T13:58:55.3697295Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T13:58:55.3719599Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-30T13:58:55.3924039Z ##[endgroup]
+2026-11-30T13:58:55.4145266Z ##[group]Run actions/setup-python@v5
+2026-11-30T13:58:55.4145575Z with:
+2026-11-30T13:58:55.4145834Z   python-version: 3.11
+2026-11-30T13:58:55.4146112Z   check-latest: false
+2026-11-30T13:58:55.4147985Z   token: ***
+2026-11-30T13:58:55.4148225Z   update-environment: true
+2026-11-30T13:58:55.4148491Z   allow-prereleases: false
+2026-11-30T13:58:55.4148741Z   freethreaded: false
+2026-11-30T13:58:55.4148973Z ##[endgroup]
+2026-11-30T13:58:55.5223395Z ##[group]Installed versions
+2026-11-30T13:58:55.5305999Z (node:2323) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T13:58:55.5306744Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T13:58:55.5307296Z Successfully set up CPython (3.11.18)
+2026-11-30T13:58:55.5307844Z ##[endgroup]
+2026-11-30T13:58:55.5469985Z ##[group]Run python -m pip install jsonschema==4.26.0
+2026-11-30T13:58:55.5470689Z [36;1mpython -m pip install jsonschema==4.26.0[0m
+2026-11-30T13:58:55.5607005Z shell: /usr/bin/bash -e {0}
+2026-11-30T13:58:55.5607458Z env:
+2026-11-30T13:58:55.5607818Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.5608471Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-11-30T13:58:55.5609153Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.5609693Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.5610192Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.5610663Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+2026-11-30T13:58:55.5611061Z ##[endgroup]
+2026-11-30T13:58:58.1838395Z Collecting jsonschema==4.26.0
+2026-11-30T13:58:58.2426192Z   Downloading jsonschema-4.26.0-py3-none-any.whl.metadata (7.6 kB)
+2026-11-30T13:58:58.2671038Z Collecting attrs>=22.2.0 (from jsonschema==4.26.0)
+2026-11-30T13:58:58.2800887Z   Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+2026-11-30T13:58:58.3016643Z Collecting jsonschema-specifications>=2023.03.6 (from jsonschema==4.26.0)
+2026-11-30T13:58:58.3318579Z   Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl.metadata (2.9 kB)
+2026-11-30T13:58:58.3575701Z Collecting referencing>=0.28.4 (from jsonschema==4.26.0)
+2026-11-30T13:58:58.3705640Z   Downloading referencing-0.37.0-py3-none-any.whl.metadata (2.8 kB)
+2026-11-30T13:58:58.5644815Z Collecting rpds-py>=0.25.0 (from jsonschema==4.26.0)
+2026-11-30T13:58:58.5776475Z   Downloading rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.1 kB)
+2026-11-30T13:58:58.6026821Z Collecting typing-extensions>=4.4.0 (from referencing>=0.28.4->jsonschema==4.26.0)
+2026-11-30T13:58:58.6155993Z   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+2026-11-30T13:58:58.6321788Z Downloading jsonschema-4.26.0-py3-none-any.whl (90 kB)
+2026-11-30T13:58:58.6640799Z Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+2026-11-30T13:58:58.6807826Z Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+2026-11-30T13:58:58.6958508Z Downloading referencing-0.37.0-py3-none-any.whl (26 kB)
+2026-11-30T13:58:58.7114816Z Downloading rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (375 kB)
+2026-11-30T13:58:58.7440760Z Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+2026-11-30T13:58:58.9462577Z Installing collected packages: typing-extensions, rpds-py, attrs, referencing, jsonschema-specifications, jsonschema
+2026-11-30T13:58:59.0568168Z
+2026-11-30T13:58:59.0585810Z Successfully installed attrs-26.1.0 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 referencing-0.37.0 rpds-py-2026.9.1 typing-extensions-4.16.0
+2026-11-30T13:58:59.1274425Z ##[group]Run python -m unittest discover -s tests/tools -v
+2026-11-30T13:58:59.1274974Z [36;1mpython -m unittest discover -s tests/tools -v[0m
+2026-11-30T13:58:59.1275312Z [36;1mpython tools/test_wave1_b_events.py[0m
+2026-11-30T13:58:59.1275663Z [36;1mpython tools/world_data/test_audit_wave1_d_diplomacy.py[0m
+2026-11-30T13:58:59.1276027Z [36;1mpython tools/world_data/test_audit_wave1_e_tech.py[0m
+2026-11-30T13:58:59.1297551Z shell: /usr/bin/bash -e {0}
+2026-11-30T13:58:59.1297877Z env:
+2026-11-30T13:58:59.1298203Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:59.1298610Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-11-30T13:58:59.1298987Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:59.1299344Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:59.1299702Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:59.1300160Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+2026-11-30T13:58:59.1300467Z ##[endgroup]
+2026-11-30T13:58:59.4877452Z test_acceptance_targets_and_chart_metadata (test_audit_wave1_a.Wave1AIds.test_acceptance_targets_and_chart_metadata) ... ok
+2026-11-30T13:58:59.5167015Z test_all_53_sovereigns_are_counted_separately_from_belligerents (test_audit_wave1_a.Wave1AIds.test_all_53_sovereigns_are_counted_separately_from_belligerents) ... ok
+2026-11-30T13:58:59.5263616Z test_bad_container_and_id_types_fail_before_lookup (test_audit_wave1_a.Wave1AIds.test_bad_container_and_id_types_fail_before_lookup) ... ok
+2026-11-30T13:58:59.5269458Z test_chart_industry_cannot_silently_become_banking (test_audit_wave1_a.Wave1AIds.test_chart_industry_cannot_silently_become_banking) ... ok
+2026-11-30T13:58:59.5285965Z test_current_references_resolve (test_audit_wave1_a.Wave1AIds.test_current_references_resolve) ... ok
+2026-11-30T13:58:59.5302084Z test_display_names_and_dates_are_validated (test_audit_wave1_a.Wave1AIds.test_display_names_and_dates_are_validated) ... ok
+2026-11-30T13:58:59.5308344Z test_duplicate_json_keys_cannot_hide_an_invalid_reference (test_audit_wave1_a.Wave1AIds.test_duplicate_json_keys_cannot_hide_an_invalid_reference) ... ok
+2026-11-30T13:58:59.5419560Z test_each_external_id_namespace_rejects_unknown_ids (test_audit_wave1_a.Wave1AIds.test_each_external_id_namespace_rejects_unknown_ids) ... ok
+2026-11-30T13:58:59.5810475Z test_every_required_field_is_checked_before_id_lookup (test_audit_wave1_a.Wave1AIds.test_every_required_field_is_checked_before_id_lookup) ... ok
+2026-11-30T13:58:59.5993122Z test_full_audit_reports_missing_top_level_field_without_crashing (test_audit_wave1_a.Wave1AIds.test_full_audit_reports_missing_top_level_field_without_crashing) ... ok
+2026-11-30T13:58:59.6014208Z test_legacy_embedded_person_cannot_be_duplicated_in_json (test_audit_wave1_a.Wave1AIds.test_legacy_embedded_person_cannot_be_duplicated_in_json) ... ok
+2026-11-30T13:58:59.6020449Z test_missing_coordinates_and_wrong_cutoff_fail_acceptance (test_audit_wave1_a.Wave1AIds.test_missing_coordinates_and_wrong_cutoff_fail_acceptance) ... ok
+2026-11-30T13:58:59.6209867Z test_missing_small_country_population_binding_rejected (test_audit_wave1_a.Wave1AIds.test_missing_small_country_population_binding_rejected) ... ok
+2026-11-30T13:58:59.6230616Z test_modern_prototype_country_cannot_authorize_a_polity (test_audit_wave1_a.Wave1AIds.test_modern_prototype_country_cannot_authorize_a_polity) ... ok
+2026-11-30T13:58:59.6320787Z test_primary_extraction_accepts_no_inputs_but_requires_outputs (test_audit_wave1_a.Wave1AIds.test_primary_extraction_accepts_no_inputs_but_requires_outputs) ... ok
+2026-11-30T13:58:59.6338365Z test_registered_good_must_be_an_input_of_selected_recipe (test_audit_wave1_a.Wave1AIds.test_registered_good_must_be_an_input_of_selected_recipe) ... ok
+2026-11-30T13:58:59.6356816Z test_registered_organization_for_wrong_country_is_rejected (test_audit_wave1_a.Wave1AIds.test_registered_organization_for_wrong_country_is_rejected) ... ok
+2026-11-30T13:58:59.6742900Z test_wrong_parent_labor_pool_and_unregistered_seat_rejected (test_audit_wave1_a.Wave1AIds.test_wrong_parent_labor_pool_and_unregistered_seat_rejected) ... ok
+2026-11-30T13:58:59.9424827Z test_equivalent_internal_formats_generate_identical_catalogs (test_historical_provenance_eol_contract.HistoricalProvenanceEolContractTest.test_equivalent_internal_formats_generate_identical_catalogs) ... ok
+2026-11-30T13:59:00.0204206Z test_facts_cover_inputs_and_have_resolved_unique_source_bindings (test_historical_provenance_eol_contract.HistoricalProvenanceEolContractTest.test_facts_cover_inputs_and_have_resolved_unique_source_bindings) ... ok
+2026-11-30T13:59:00.0446079Z test_invalid_versions_duplicates_dates_and_references_fail (test_historical_provenance_eol_contract.HistoricalProvenanceEolContractTest.test_invalid_versions_duplicates_dates_and_references_fail) ... ok
+2026-11-30T13:59:00.2349130Z test_outputs_are_current_and_repeated_serialization_is_identical (test_historical_provenance_eol_contract.HistoricalProvenanceEolContractTest.test_outputs_are_current_and_repeated_serialization_is_identical) ... ok
+2026-11-30T13:59:00.3030002Z test_population_bounds_and_unknown_nulls_are_preserved (test_historical_provenance_eol_contract.HistoricalProvenanceEolContractTest.test_population_bounds_and_unknown_nulls_are_preserved) ... ok
+2026-11-30T13:59:00.3060926Z test_all_bindings_and_source_hashes (test_wave8_a_flags.OpeningFlags.test_all_bindings_and_source_hashes) ... ok
+2026-11-30T13:59:03.0593476Z test_candidate_staging_file_is_non_authoritative (test_world_transport_topology_audit.TransportTopologyAuditArtifactTests.test_candidate_staging_file_is_non_authoritative) ... ok
+2026-11-30T13:59:03.0594695Z test_current_audit_declares_review_boundaries (test_world_transport_topology_audit.TransportTopologyAuditArtifactTests.test_current_audit_declares_review_boundaries) ... ok
+2026-11-30T13:59:03.0595877Z test_current_audit_has_no_authoritative_write (test_world_transport_topology_audit.TransportTopologyAuditArtifactTests.test_current_audit_has_no_authoritative_write) ... ok
+2026-11-30T13:59:03.0597143Z test_current_findings_include_required_review_classes (test_world_transport_topology_audit.TransportTopologyAuditArtifactTests.test_current_findings_include_required_review_classes) ... ok
+2026-11-30T13:59:03.0597953Z test_current_source_counts (test_world_transport_topology_audit.TransportTopologyAuditArtifactTests.test_current_source_counts) ... ok
+2026-11-30T13:59:08.7345751Z test_machine_output_is_byte_deterministic (test_world_transport_topology_audit.TransportTopologyAuditArtifactTests.test_machine_output_is_byte_deterministic) ... ok
+2026-11-30T13:59:08.7347120Z test_dangling_endpoint_is_reported (test_world_transport_topology_audit.TransportTopologyGraphTests.test_dangling_endpoint_is_reported) ... ok
+2026-11-30T13:59:08.7348104Z test_deterministic_traversal_and_finding_order (test_world_transport_topology_audit.TransportTopologyGraphTests.test_deterministic_traversal_and_finding_order) ... ok
+2026-11-30T13:59:08.7349075Z test_disconnected_component_is_preserved (test_world_transport_topology_audit.TransportTopologyGraphTests.test_disconnected_component_is_preserved) ... ok
+2026-11-30T13:59:08.7350153Z test_duplicate_edge_and_reverse_duplicate_are_distinguished (test_world_transport_topology_audit.TransportTopologyGraphTests.test_duplicate_edge_and_reverse_duplicate_are_distinguished) ... ok
+2026-11-30T13:59:08.7351093Z test_impact_order_is_real (test_world_transport_topology_audit.TransportTopologyGraphTests.test_impact_order_is_real) ... ok
+2026-11-30T13:59:08.7352053Z test_isolated_port_and_multimodal_transfer (test_world_transport_topology_audit.TransportTopologyGraphTests.test_isolated_port_and_multimodal_transfer) ... ok
+2026-11-30T13:59:08.7352900Z test_malformed_declared_transport_type_is_contract_error (test_world_transport_topology_audit.TransportTopologyGraphTests.test_malformed_declared_transport_type_is_contract_error) ... ok
+2026-11-30T13:59:08.7354958Z test_missing_geometry_anchor_is_detected_directly (test_world_transport_topology_audit.TransportTopologyGraphTests.test_missing_geometry_anchor_is_detected_directly) ... ok
+2026-11-30T13:59:08.7356020Z test_multimodal_city_port_transfer_is_reachable (test_world_transport_topology_audit.TransportTopologyGraphTests.test_multimodal_city_port_transfer_is_reachable) ... ok
+2026-11-30T13:59:08.7356863Z test_namespace_collision_is_broken_graph_identity (test_world_transport_topology_audit.TransportTopologyGraphTests.test_namespace_collision_is_broken_graph_identity) ... ok
+2026-11-30T13:59:08.7357609Z test_valid_connected_graph (test_world_transport_topology_audit.TransportTopologyGraphTests.test_valid_connected_graph) ... ok
+2026-11-30T13:59:08.7357990Z
+2026-11-30T13:59:08.7358149Z ----------------------------------------------------------------------
+2026-11-30T13:59:08.7358650Z Ran 41 tests in 9.287s
+2026-11-30T13:59:08.7358775Z
+2026-11-30T13:59:08.7358892Z OK
+2026-11-30T13:59:10.4961091Z ........
+2026-11-30T13:59:10.4961805Z ----------------------------------------------------------------------
+2026-11-30T13:59:10.4962861Z Ran 8 tests in 1.672s
+2026-11-30T13:59:10.4963148Z
+2026-11-30T13:59:10.4963299Z OK
+2026-11-30T13:59:10.5519860Z .......
+2026-11-30T13:59:10.5520534Z ----------------------------------------------------------------------
+2026-11-30T13:59:10.5520992Z Ran 7 tests in 0.007s
+2026-11-30T13:59:10.5521240Z
+2026-11-30T13:59:10.5521404Z OK
+2026-11-30T13:59:10.6457697Z .......
+2026-11-30T13:59:10.6458547Z ----------------------------------------------------------------------
+2026-11-30T13:59:10.6459246Z Ran 7 tests in 0.020s
+2026-11-30T13:59:10.6459543Z
+2026-11-30T13:59:10.6459763Z OK
+2026-11-30T13:59:10.6577357Z ##[group]Run python tools/audit_wave1_a.py --require-targets
+2026-11-30T13:59:10.6577826Z [36;1mpython tools/audit_wave1_a.py --require-targets[0m
+2026-11-30T13:59:10.6578177Z [36;1mpython tools/audit_1900_world_economy_compact.py[0m
+2026-11-30T13:59:10.6578497Z [36;1mpython tools/audit_1900_commodity_economy.py[0m
+2026-11-30T13:59:10.6578824Z [36;1mpython tools/audit_1900_economy_integration.py[0m
+2026-11-30T13:59:10.6579258Z [36;1mpython tools/world_data/audit_wave2_b_ideology.py[0m
+2026-11-30T13:59:10.6579638Z [36;1mpython tools/provenance/generate_historical_provenance.py --check[0m
+2026-11-30T13:59:10.6599185Z shell: /usr/bin/bash -e {0}
+2026-11-30T13:59:10.6599520Z env:
+2026-11-30T13:59:10.6599787Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:59:10.6600223Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-11-30T13:59:10.6600577Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:59:10.6601011Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:59:10.6601338Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:59:10.6601696Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+2026-11-30T13:59:10.6602000Z ##[endgroup]
+2026-11-30T13:59:10.7168807Z {
+2026-11-30T13:59:10.7169312Z   "status": "PASS_DATA_AUDIT_CARGO_NOT_RUN",
+2026-11-30T13:59:10.7169784Z   "provenance": {
+2026-11-30T13:59:10.7170265Z     "baseline_main_commit": "f9768c2d0d76ea7b382ad5e66c103079d6131475",
+2026-11-30T13:59:10.7170790Z     "audit_input": "working-tree file bytes (not a claim of a committed tree)",
+2026-11-30T13:59:10.7171154Z     "input_files": [
+2026-11-30T13:59:10.7171463Z       "data/world_map/historical/government_offices_1900.json",
+2026-11-30T13:59:10.7171859Z       "data/world_map/historical/industrial_enterprises_1900.json",
+2026-11-30T13:59:10.7172225Z       "data/alpha/historical_world_economy_1900/countries_compact.json",
+2026-11-30T13:59:10.7172590Z       "data/world_map/historical/wave1_a_audit_metadata.json"
+2026-11-30T13:59:10.7172909Z     ]
+2026-11-30T13:59:10.7173122Z   },
+2026-11-30T13:59:10.7173338Z   "id_validation": {
+2026-11-30T13:59:10.7173575Z     "passed": true,
+2026-11-30T13:59:10.7173802Z     "checked_references": {
+2026-11-30T13:59:10.7174214Z       "polity": 126,
+2026-11-30T13:59:10.7174497Z       "organization": 54,
+2026-11-30T13:59:10.7174736Z       "district": 126,
+2026-11-30T13:59:10.7174982Z       "recipe": 72,
+2026-11-30T13:59:10.7175205Z       "commodity": 172
+2026-11-30T13:59:10.7175438Z     },
+2026-11-30T13:59:10.7175671Z     "illegal_id_count": 0,
+2026-11-30T13:59:10.7175901Z     "missing_field_count": 0,
+2026-11-30T13:59:10.7176174Z     "schema_errors": [],
+2026-11-30T13:59:10.7176412Z     "binding_errors": [],
+2026-11-30T13:59:10.7176648Z     "metadata_errors": [],
+2026-11-30T13:59:10.7176934Z     "errors": []
+2026-11-30T13:59:10.7177127Z   },
+2026-11-30T13:59:10.7177356Z   "registry_counts": {
+2026-11-30T13:59:10.7177580Z     "polity": 151,
+2026-11-30T13:59:10.7177809Z     "government_organization": 55,
+2026-11-30T13:59:10.7178088Z     "district": 9729,
+2026-11-30T13:59:10.7178314Z     "recipe": 48,
+2026-11-30T13:59:10.7178545Z     "commodity": 67
+2026-11-30T13:59:10.7178760Z   },
+2026-11-30T13:59:10.7178953Z   "coverage": {
+2026-11-30T13:59:10.7179248Z     "government_polities": 54,
+2026-11-30T13:59:10.7179492Z     "json_figures": 156,
+2026-11-30T13:59:10.7179738Z     "embedded_figures": 3,
+2026-11-30T13:59:10.7179973Z     "total_figures": 159,
+2026-11-30T13:59:10.7180202Z     "sovereign_polities": 53,
+2026-11-30T13:59:10.7180494Z     "covered_sovereign_polities": 53,
+2026-11-30T13:59:10.7180762Z     "non_sovereign_roster_polities": [
+2026-11-30T13:59:10.7181027Z       "south_african_republic"
+2026-11-30T13:59:10.7181270Z     ],
+2026-11-30T13:59:10.7181530Z     "missing_sovereign_polities": [],
+2026-11-30T13:59:10.7181913Z     "figures_by_polity": {
+2026-11-30T13:59:10.7182151Z       "argentina_1900": 3,
+2026-11-30T13:59:10.7182778Z       "austria_hungary": 5,
+2026-11-30T13:59:10.7183034Z       "bolivia_1900": 1,
+2026-11-30T13:59:10.7183273Z       "brazil_1900": 3,
+2026-11-30T13:59:10.7183540Z       "british_isles_1900": 9,
+2026-11-30T13:59:10.7183806Z       "chile_1900": 2,
+2026-11-30T13:59:10.7184199Z       "congo_free_state": 1,
+2026-11-30T13:59:10.7184457Z       "costa_rica_1900": 1,
+2026-11-30T13:59:10.7184710Z       "country_fra": 7,
+2026-11-30T13:59:10.7185065Z       "dominican_republic_1900": 2,
+2026-11-30T13:59:10.7185319Z       "ecuador_1900": 1,
+2026-11-30T13:59:10.7185540Z       "el_salvador_1900": 1,
+2026-11-30T13:59:10.7185813Z       "emirate_of_afghanistan": 1,
+2026-11-30T13:59:10.7186111Z       "empire_of_japan": 8,
+2026-11-30T13:59:10.7186367Z       "ethiopian_empire": 3,
+2026-11-30T13:59:10.7186648Z       "german_empire": 8,
+2026-11-30T13:59:10.7186894Z       "grand_duchy_of_luxembourg": 2,
+2026-11-30T13:59:10.7187178Z       "guatemala_1900": 1,
+2026-11-30T13:59:10.7187416Z       "haiti_1900": 1,
+2026-11-30T13:59:10.7187647Z       "honduras_1900": 1,
+2026-11-30T13:59:10.7187893Z       "kingdom_of_belgium": 4,
+2026-11-30T13:59:10.7188134Z       "kingdom_of_bhutan": 1,
+2026-11-30T13:59:10.7188392Z       "kingdom_of_denmark": 3,
+2026-11-30T13:59:10.7188650Z       "kingdom_of_greece": 2,
+2026-11-30T13:59:10.7188917Z       "kingdom_of_italy": 5,
+2026-11-30T13:59:10.7189162Z       "kingdom_of_nepal": 2,
+2026-11-30T13:59:10.7189409Z       "kingdom_of_netherlands": 3,
+2026-11-30T13:59:10.7189676Z       "kingdom_of_portugal": 3,
+2026-11-30T13:59:10.7189943Z       "kingdom_of_romania": 3,
+2026-11-30T13:59:10.7190174Z       "kingdom_of_serbia": 2,
+2026-11-30T13:59:10.7190433Z       "kingdom_of_siam": 3,
+2026-11-30T13:59:10.7190666Z       "kingdom_of_spain": 4,
+2026-11-30T13:59:10.7190912Z       "korean_empire": 1,
+2026-11-30T13:59:10.7191168Z       "mexican_republic": 4,
+2026-11-30T13:59:10.7191422Z       "moroccan_sultanate": 1,
+2026-11-30T13:59:10.7191680Z       "nicaragua_1900": 1,
+2026-11-30T13:59:10.7191912Z       "ottoman_empire": 3,
+2026-11-30T13:59:10.7192146Z       "paraguay_1900": 2,
+2026-11-30T13:59:10.7192403Z       "persia_qajar": 1,
+2026-11-30T13:59:10.7192633Z       "peru_1900": 1,
+2026-11-30T13:59:10.7192885Z       "principality_of_bulgaria": 2,
+2026-11-30T13:59:10.7193153Z       "principality_of_montenegro": 2,
+2026-11-30T13:59:10.7193398Z       "qing_empire": 7,
+2026-11-30T13:59:10.7193701Z       "republic_of_colombia_1900": 2,
+2026-11-30T13:59:10.7194067Z       "republic_of_liberia": 2,
+2026-11-30T13:59:10.7194337Z       "russian_empire": 6,
+2026-11-30T13:59:10.7194579Z       "south_african_republic": 4,
+2026-11-30T13:59:10.7194821Z       "sultanate_of_muscat_oman": 1,
+2026-11-30T13:59:10.7195131Z       "sultanate_of_zanzibar": 2,
+2026-11-30T13:59:10.7195373Z       "sweden_norway_union": 3,
+2026-11-30T13:59:10.7195615Z       "swiss_confederation": 5,
+2026-11-30T13:59:10.7195868Z       "united_states_1900": 9,
+2026-11-30T13:59:10.7196125Z       "uruguay_1900": 2,
+2026-11-30T13:59:10.7196406Z       "venezuela_1900": 2
+2026-11-30T13:59:10.7196628Z     },
+2026-11-30T13:59:10.7196832Z     "enterprises": 72,
+2026-11-30T13:59:10.7197082Z     "wave1_a_chart_enterprises": 66,
+2026-11-30T13:59:10.7197343Z     "upstream_enterprises": [
+2026-11-30T13:59:10.7197615Z       "bradford_oil_producers",
+2026-11-30T13:59:10.7197858Z       "dalrymple_farm",
+2026-11-30T13:59:10.7198071Z       "daye_iron_mine",
+2026-11-30T13:59:10.7198325Z       "finch_pruyn_forest",
+2026-11-30T13:59:10.7198596Z       "magnolia_plantation",
+2026-11-30T13:59:10.7198868Z       "zollverein_colliery"
+2026-11-30T13:59:10.7199092Z     ],
+2026-11-30T13:59:10.7199296Z     "enterprises_by_continent": {
+2026-11-30T13:59:10.7199828Z       "欧洲": 30,
+2026-11-30T13:59:10.7200062Z       "北美洲": 11,
+2026-11-30T13:59:10.7200332Z       "亚洲": 12,
+2026-11-30T13:59:10.7200573Z       "非洲": 3,
+2026-11-30T13:59:10.7200801Z       "南美洲": 5,
+2026-11-30T13:59:10.7201046Z       "大洋洲": 5
+2026-11-30T13:59:10.7201281Z     },
+2026-11-30T13:59:10.7201508Z     "enterprises_by_sector": {
+2026-11-30T13:59:10.7201905Z       "矿冶": 14,
+2026-11-30T13:59:10.7202141Z       "航运": 7,
+2026-11-30T13:59:10.7202379Z       "军工": 12,
+2026-11-30T13:59:10.7202620Z       "化工与机械": 9,
+2026-11-30T13:59:10.7202856Z       "铁路": 14,
+2026-11-30T13:59:10.7203106Z       "纺织": 8,
+2026-11-30T13:59:10.7203336Z       "农产加工": 2
+2026-11-30T13:59:10.7203543Z     }
+2026-11-30T13:59:10.7203756Z   },
+2026-11-30T13:59:10.7204109Z   "numeric_targets_met": true,
+2026-11-30T13:59:10.7204467Z   "not_verified": [
+2026-11-30T13:59:10.7204904Z     "this data audit does not execute Rust tests; bootstrap/settlement results are reported by the separate cargo test job",
+2026-11-30T13:59:10.7205430Z     "historical quantities are calibrated abstractions, not measured factory capacity",
+2026-11-30T13:59:10.7205974Z     "11 supplemental population anchors have documented uncertainty; Bhutan and Oman use low-confidence backcasts"
+2026-11-30T13:59:10.7206381Z   ]
+2026-11-30T13:59:10.7206607Z }
+2026-11-30T13:59:10.7402398Z {'major_economies': 50, 'supplemental_government_population_bindings': 11, 'world_political_units': 151, 'detailed_polity_units': 55, 'background_polity_units': 96, 'crosswalk_economies': ['australia_colonies_1900', 'kingdom_of_luxembourg'], 'estimated_world_population': 1648620000, 'sea_corridors': 58, 'river_corridors': 13}
+2026-11-30T13:59:10.7582361Z {"success": true, "commodity_count": 67, "household_consumables": 33, "luxury_count": 7, "recipe_count": 48, "production_site_count": 49, "region_count": 8, "trade_classes": ["global_bulk", "international_specialty", "local_perishable", "local_service", "luxury", "regional_mass"]}
+2026-11-30T13:59:10.7768312Z Unified economy audit passed: 8 regions, 9 sparse routes, 49 production sites, 67 commodities, 15 source-gated historical states.
+2026-11-30T13:59:10.9716912Z {
+2026-11-30T13:59:10.9717313Z   "snapshot_date": "1900-01-01",
+2026-11-30T13:59:10.9717700Z   "sovereigns_covered": 53,
+2026-11-30T13:59:10.9717994Z   "sovereigns_expected": 53,
+2026-11-30T13:59:10.9718277Z   "missing_polities": [],
+2026-11-30T13:59:10.9718527Z   "extra_polities": [],
+2026-11-30T13:59:10.9718776Z   "district_overrides": 64,
+2026-11-30T13:59:10.9719043Z   "override_counts_by_polity": {
+2026-11-30T13:59:10.9719304Z     "brazil_1900": 4,
+2026-11-30T13:59:10.9719530Z     "british_isles_1900": 8,
+2026-11-30T13:59:10.9719755Z     "country_fra": 8,
+2026-11-30T13:59:10.9720031Z     "empire_of_japan": 8,
+2026-11-30T13:59:10.9720296Z     "german_empire": 8,
+2026-11-30T13:59:10.9720557Z     "mexican_republic": 4,
+2026-11-30T13:59:10.9720788Z     "qing_empire": 8,
+2026-11-30T13:59:10.9721004Z     "russian_empire": 8,
+2026-11-30T13:59:10.9721268Z     "united_states_1900": 8
+2026-11-30T13:59:10.9721514Z   },
+2026-11-30T13:59:10.9721722Z   "checks": {
+2026-11-30T13:59:10.9721966Z     "json_schema": "PASS",
+2026-11-30T13:59:10.9722212Z     "bps_conservation": "PASS",
+2026-11-30T13:59:10.9722511Z     "nonnegative_integers": "PASS",
+2026-11-30T13:59:10.9722791Z     "polity_whitelist": "PASS",
+2026-11-30T13:59:10.9723061Z     "district_whitelist": "PASS",
+2026-11-30T13:59:10.9723325Z     "district_ownership": "PASS",
+2026-11-30T13:59:10.9723569Z     "unique_ids": "PASS",
+2026-11-30T13:59:10.9723834Z     "policy_reference_alignment": "PASS"
+2026-11-30T13:59:10.9724277Z   },
+2026-11-30T13:59:10.9724782Z   "global_mean_method": "Unweighted arithmetic mean of the 53 polity_defaults, excluding district_overrides to avoid double-counting; not a global population estimate.",
+2026-11-30T13:59:10.9725379Z   "global_mean_bps": {
+2026-11-30T13:59:10.9725631Z     "conservative": 3820.754716981132,
+2026-11-30T13:59:10.9725910Z     "liberal": 2335.8490566037735,
+2026-11-30T13:59:10.9726184Z     "nationalist": 2026.4150943396226,
+2026-11-30T13:59:10.9726422Z     "socialist": 652.8301886792453,
+2026-11-30T13:59:10.9726728Z     "militarist": 1164.1509433962265
+2026-11-30T13:59:10.9726970Z   },
+2026-11-30T13:59:10.9727175Z   "global_mean_percent": {
+2026-11-30T13:59:10.9727450Z     "conservative": 38.20754716981132,
+2026-11-30T13:59:10.9727945Z     "liberal": 23.358490566037734,
+2026-11-30T13:59:10.9728226Z     "nationalist": 20.264150943396224,
+2026-11-30T13:59:10.9728485Z     "socialist": 6.528301886792454,
+2026-11-30T13:59:10.9728759Z     "militarist": 11.641509433962264
+2026-11-30T13:59:10.9729007Z   },
+2026-11-30T13:59:10.9729212Z   "dominant_counts": {
+2026-11-30T13:59:10.9729455Z     "liberal": 12,
+2026-11-30T13:59:10.9729682Z     "conservative": 37,
+2026-11-30T13:59:10.9730002Z     "nationalist": 4
+2026-11-30T13:59:10.9730244Z   }
+2026-11-30T13:59:10.9730477Z }
+2026-11-30T13:59:11.1038617Z Historical provenance catalogs deterministic: 12 sources, 219 facts
+2026-11-30T13:59:11.1197034Z Post job cleanup.
+2026-11-30T13:59:11.2172047Z (node:2373) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T13:59:11.2172862Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T13:59:11.2351460Z Post job cleanup.
+2026-11-30T13:59:11.3046165Z [command]/usr/bin/git version
+2026-11-30T13:59:11.3074091Z git version 2.56.1
+2026-11-30T13:59:11.3102254Z Temporarily overriding HOME='/home/runner/work/_temp/a6156cc8-afb6-4d29-9e5d-598fcddbcf51' before making global git config changes
+2026-11-30T13:59:11.3103251Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T13:59:11.3106444Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/wwo/wwo
+2026-11-30T13:59:11.3138151Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T13:59:11.3163409Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-30T13:59:11.3402641Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T13:59:11.3435848Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-30T13:59:11.3706074Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T13:59:11.3735243Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-30T13:59:11.4087153Z Cleaning up orphan processes
+2026-11-30T13:59:11.4362896Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

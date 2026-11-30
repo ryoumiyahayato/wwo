@@ -68,13 +68,36 @@ struct Center<'a> {
 
 impl MarketBook {
     pub(super) fn open(world: &InitialWorld) -> Self {
+        let roster = (!world.macro_economy.local.is_empty()).then(|| {
+            world.macro_economy.local.keys().map(String::as_str).collect()
+        });
+        Self::open_for_saved_roster(world, roster.as_ref())
+    }
+
+    pub(in crate::formal_bootstrap) fn open_for_saved_roster(
+        world: &InitialWorld, roster: Option<&BTreeSet<&str>>,
+    ) -> Self {
         let opening = &world.administrative_opening;
         let economy = world.macro_economy.markets();
         let network = world.transport.network();
+        // A newly routed intermediate stop must not split an existing account
+        // when a save predates its promotion from an identity to a city. Keep
+        // its old population/resource scope; all stock and money stay in the
+        // saved accounts. The actual station and railway remain operational.
+        // Only admitted service stops with an existing domestic account qualify;
+        // every other missing/unknown catchment still fails strict restoration.
+        let legacy_stops: BTreeSet<_> = network.admitted_rail_stops().filter(|place| {
+            let Some(domestic) = network.unit_at(place).and_then(|unit| economy.get(unit)) else {
+                return false;
+            };
+            roster.is_some_and(|saved| saved.contains(domestic.id.as_str())
+                && !saved.contains(format!("market:center:{place}").as_str()))
+        }).collect();
         let mut district_units = BTreeMap::<_, BTreeSet<_>>::new();
         let mut anchors = BTreeMap::<_, Vec<_>>::new();
         let mut pool_districts = BTreeMap::<_, BTreeSet<_>>::new();
         for (place, &id) in &opening.places {
+            if legacy_stops.contains(place.as_str()) { continue; }
             let Some(unit) = world.market_unit_at(place) else {
                 continue;
             };
@@ -197,7 +220,8 @@ impl MarketBook {
             });
             let station = || {
                 let route = network.routing_node(network.population_node(pool)?)?;
-                (pool != unit && network.node(route)?.kind == NodeKind::City && network.unit_at(route) == Some(unit))
+                (pool != unit && !legacy_stops.contains(route)
+                    && network.node(route)?.kind == NodeKind::City && network.unit_at(route) == Some(unit))
                     .then(|| format!("market:center:{route}"))
             };
             let old_center = old_mapped.and_then(market_for).or_else(station);

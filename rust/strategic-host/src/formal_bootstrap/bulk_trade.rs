@@ -3,7 +3,7 @@ use super::{administration::MarketBook, organization_diplomacy::TradeRestriction
 use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_macro::{find_trade_lot, trade_goods_value, TradeLotQuote, MAX_DAILY_SHIPMENTS},
-    transport::{ModeSet, TransportMode},
+    transport::ModeSet,
 };
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, io};
 
@@ -22,7 +22,6 @@ impl TradePolicy {
             for row in origins.iter().filter_map(|a| self.restrictions.get(a)) {
                 for restriction in destinations.iter().filter_map(|b| row.get(b)) {
                     result.embargo |= restriction.embargo;
-                    result.blockade |= restriction.blockade;
                 }
             }
         }
@@ -33,7 +32,6 @@ impl TradePolicy {
         let (from, to) = centers.map_or((origin, destination), |[a,b]| (a.as_str(), b.as_str()));
         let restriction = self.access(from, to);
         if restriction.embargo { None }
-        else if restriction.blockade { Some(ModeSet::ALL.without(TransportMode::Shipping)) }
         else { Some(ModeSet::ALL) }
     }
 }
@@ -378,8 +376,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             for &(source_stock, from, route, seller, ask, supply, potential) in sources {
                 if from == *to || ask * 105 > bid * 100 { continue; }
                 let access = policy.access(from, to);
-                let land_only = ModeSet::ALL.without(TransportMode::Shipping);
-                let modes = if access.blockade { land_only } else { ModeSet::ALL };
+                // Economic sanctions decide whether these parties may trade. Only
+                // the transport network's actual naval control closes sea routes.
+                let modes = ModeSet::ALL;
                 let cost = |rate: u64| ask + (mass.tonnes(1.) * rate as f64).ceil() as i64;
                 let saving = |route: &crate::transport::operations::FreightAccess| {
                     let volume = need.min(supply).min(mass.units_fitting(route.slots));
@@ -421,3 +420,4 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         }
     }
 }
+

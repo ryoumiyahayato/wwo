@@ -11,7 +11,7 @@ fn block_real_segment_until(ops: &mut Operations, leg: &RouteLeg, target: i64) -
     // Every blocking interval is an actual valid reservation at the published
     // capacity and duration. No calendar entries or segment profiles are edited.
     while starts < target {
-        let plan = ops.schedule(route.clone(), load, starts, Traffic::Trade, starts).unwrap();
+        let plan = ops.schedule(route.clone(), load, starts, Traffic::Trade, starts, None).unwrap();
         assert_eq!(plan.first_departure_minute(), starts);
         starts = plan.arrival_minute();
         ids.push(ops.reserve_trade(plan).unwrap());
@@ -67,15 +67,15 @@ fn queue_budget_is_inclusive_and_does_not_change_non_trade_bookings() {
     let leg = route.legs[0].clone();
     let (at_limit, _) = block_real_segment_until(&mut ops, &leg, MAX_TRADE_QUEUE_MINUTES);
     assert_eq!(at_limit, MAX_TRADE_QUEUE_MINUTES);
-    let at_boundary = ops.schedule(route.clone(), 1, 0, Traffic::Trade, i64::MAX).unwrap();
+    let at_boundary = ops.schedule(route.clone(), 1, 0, Traffic::Trade, i64::MAX, None).unwrap();
     assert_eq!(at_boundary.first_departure_minute(), MAX_TRADE_QUEUE_MINUTES);
 
     let load = ops.route_load_limit(&route, Traffic::Trade);
-    let extra = ops.schedule(route.clone(), load, at_limit, Traffic::Trade, at_limit).unwrap();
+    let extra = ops.schedule(route.clone(), load, at_limit, Traffic::Trade, at_limit, None).unwrap();
     let after_limit = extra.arrival_minute();
     ops.reserve_trade(extra).unwrap();
-    assert!(ops.schedule(route.clone(), 1, 0, Traffic::Trade, i64::MAX).is_err());
-    let player = ops.schedule(route, 1, 0, Traffic::PlayerFreight, i64::MAX).unwrap();
+    assert!(ops.schedule(route.clone(), 1, 0, Traffic::Trade, i64::MAX, None).is_err());
+    let player = ops.schedule(route, 1, 0, Traffic::PlayerFreight, i64::MAX, None).unwrap();
     assert_eq!(player.first_departure_minute(), after_limit,
         "the new automatic-trade policy does not change player freight scheduling");
 }
@@ -89,7 +89,7 @@ fn a_long_published_sea_passage_is_not_counted_as_queueing() {
     let natural = i64::from(sea.profile.travel_minutes);
     assert!(natural > MAX_TRADE_QUEUE_MINUTES, "use an actual long-distance published sailing");
     let route = ops.direct_route(&sea.id, &sea.from, &sea.to).unwrap();
-    let plan = ops.schedule(route, 1, 0, Traffic::Trade, MINUTES_PER_DAY - 1).unwrap();
+    let plan = ops.schedule(route, 1, 0, Traffic::Trade, MINUTES_PER_DAY - 1, None).unwrap();
     assert_eq!(plan.first_departure_minute(), 0);
     assert_eq!(plan.arrival_minute(), natural);
     assert_eq!(plan.fare_centimes(), i64::from(FreightTerms::CURRENT.fare_per_load(sea.profile.cost_units)));

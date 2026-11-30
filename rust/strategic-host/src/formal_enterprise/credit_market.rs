@@ -19,11 +19,18 @@ impl MacroEconomy {
     pub(crate) fn credit_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64,
         pay: impl FnOnce(i64) -> io::Result<()>) -> io::Result<(i64, i64)> {
         let (price, amount) = self.credit_spot_quote(unit, center, good, milli)?;
-        pay(amount)?;
         let quantity = milli as f64 / 1000.;
+        let node = &self.local[center];
+        let claims = node.receipts_due.checked_add(amount).filter(|amount| *amount <= MAX_AMOUNT)
+            .ok_or_else(|| invalid("producer investment claim exceeds bounds"))?;
+        let mut costs = node.cost_book();
+        costs.credit_sale(good, node.goods[good].inventory, quantity)?;
+        costs.assets()?;
+        pay(amount)?;
         let local = self.local.get_mut(center).unwrap();
         local.goods.get_mut(good).unwrap().inventory -= quantity;
-        local.receipts_due += amount;
+        local.receipts_due = claims;
+        local.apply_cost_book(costs)?;
         let aggregate = self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap();
         aggregate.inventory = (aggregate.inventory - quantity).max(0.);
         self.stock_revision += 1;
@@ -54,14 +61,15 @@ impl MacroEconomy {
         // The final sub-minor-unit lot passes to the market at zero cash value.
         // It still leaves the estate's physical inventory; no zero-value receipt
         // or perpetual liquidation is created for unsellable rounding dust.
-        // Validate the noncash acquisition cost before the external payment.
-        // Unsold stock and long delivery horizons must not turn paid capital
-        // into distributable sales income; a replay adds neither cash nor cost.
-        let next_cost = node.production_cost_after(amount as f64)?;
+        // Paid acquisition cost enters only the good actually received.
+        // Validate before the callback; a replay changes neither goods nor cost.
+        let mut costs = node.cost_book();
+        costs.add_stock(good, amount as f64)?;
+        costs.assets()?;
         if amount > 0 && !pay(amount)? { return Ok((0, 0)); }
         let local = self.local.get_mut(center).unwrap();
         local.producer_cash -= amount as f64;
-        local.unrecovered_production_cost = next_cost;
+        local.apply_cost_book(costs)?;
         local.goods.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
         self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
         self.stock_revision += 1;

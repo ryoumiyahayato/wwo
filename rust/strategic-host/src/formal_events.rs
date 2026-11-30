@@ -416,7 +416,7 @@ impl InitialWorld {
                 let price = quote.unit_centimes;
                 let ledger = &mut self.ledger;
                 let (amount, ()) =
-                    self.macro_economy.sell_existing_stock(&unit, &market, quote, price, |amount| {
+                    self.macro_economy.sell_existing_stock(&unit, &market, quote, price, at, |amount| {
                         ledger.buy_from_market(&firm, &market, &reference, amount, at)
                     })?;
                 amount

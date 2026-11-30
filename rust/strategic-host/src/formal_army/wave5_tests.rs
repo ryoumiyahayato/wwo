@@ -284,6 +284,69 @@ fn wave5_campaign_180_days_exports_formal_market_war_and_demobilization() {
 }
 
 #[test]
+fn demobilization_rejects_zero_release_without_discounting_remaining_wartime_demand() {
+    let b = opening();
+    let mut w = b.create("empire_of_japan").unwrap();
+    let (place, owner, _, scale) = CASES[0];
+    let id = "army:partial_wartime";
+    w.recruit_army(id, owner, place, 1000, scale).unwrap();
+    diplomacy(&mut w, "partial_wartime", owner, CASES[1].1, DiplomaticAction::DeclareWar);
+    fund(&mut w, owner, 1_000_000, "partial_wartime");
+    w.refresh_administrative_markets();
+    let unit = w.market_unit_at(place).unwrap().to_owned();
+    let center = w.stock_center(&unit, place);
+    for good in MILITARY_GOODS { w.macro_economy.set_test_local_inventory(&center, good, 100.); }
+    let sites = w.army_sites().unwrap();
+    w.procure_army_day(id, &sites).unwrap();
+    assert!(w.armies()[id].ordnance.mobilized);
+    let before = w.snapshot();
+    // One basis point rounds both active and wounded releases to zero.
+    assert!(w.demobilize_army(owner, id, 1).is_err());
+    assert_eq!(before, w.snapshot());
+    assert_eq!(w.demobilize_army(owner, id, 2500).unwrap(), 250);
+    assert!(w.armies()[id].ordnance.mobilized);
+    assert!(!w.armies()[id].ordnance.peacetime);
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let remaining = &w.armies()[id];
+    assert_eq!(remaining.strength, 750);
+    // Existing ammunition rules require 37 milli units for 750 infantry at war,
+    // versus 3 at peace. Check the actual purchase, not only the mode flags.
+    assert_eq!(remaining.ordnance.last_demand_milli["ammunition"], 37);
+    assert_eq!(remaining.ordnance.last_bought_milli["ammunition"], 37);
+    let snapshot = w.snapshot();
+    let restored = b.restore_native(serde_json::from_value(snapshot.clone()).unwrap()).unwrap();
+    assert_eq!(snapshot, restored.snapshot());
+}
+
+#[test]
+fn partial_demobilization_preserves_a_peaceful_armys_existing_readiness() {
+    let b = opening();
+    for (mobilized, peacetime) in [(true, false), (false, true)] {
+        let mut w = b.create("empire_of_japan").unwrap();
+        let (place, owner, _, scale) = CASES[0];
+        settle_opening_fronts(&mut w, owner);
+        let id = "army:partial_peace";
+        w.recruit_army(id, owner, place, 1000, scale).unwrap();
+        // Restore either valid readiness state; a peaceful government is not
+        // itself authorization to change the surviving formation's posture.
+        let mut saved = w.snapshot();
+        saved["armies"]["units"][id]["ordnance"]["mobilized"] = json!(mobilized);
+        saved["armies"]["units"][id]["ordnance"]["peacetime"] = json!(peacetime);
+        let mut w = b.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
+        assert!(w.active_opponent(owner).is_none());
+        assert_eq!(w.demobilize_army(owner, id, 2500).unwrap(), 250);
+        let ordnance = &w.armies()[id].ordnance;
+        assert_eq!((ordnance.mobilized, ordnance.peacetime), (mobilized, peacetime));
+        assert_eq!(w.disband_army(owner, id).unwrap(), 750);
+        let before = w.snapshot();
+        assert!(w.demobilize_army(owner, id, 10_000).is_err());
+        assert_eq!(w.disband_army(owner, id).unwrap(), 0);
+        w.demobilize_after_peace(&[owner.into(), owner.into()]).unwrap();
+        assert_eq!(before, w.snapshot());
+    }
+}
+
+#[test]
 fn armistice_partial_demobilization_and_multi_front_peace_do_not_duplicate_residents() {
     let b=opening();let mut w=b.create("empire_of_japan").unwrap();
     let (place,owner,_,scale)=CASES[0];
@@ -293,7 +356,7 @@ fn armistice_partial_demobilization_and_multi_front_peace_do_not_duplicate_resid
     let before=civilian_adults(&w,&pool);
     assert_eq!(w.demobilize_army(owner,"army:reserve",2500).unwrap(),250);
     assert_eq!(civilian_adults(&w,&pool),before+250);
-    assert!(w.armies()["army:reserve"].ordnance.peacetime);
+    assert!(!w.armies()["army:reserve"].ordnance.peacetime);
     w.mobilize_army(owner,"army:reserve").unwrap();
     diplomacy(&mut w,"front1",owner,CASES[1].1,DiplomaticAction::DeclareWar);
     diplomacy(&mut w,"front2",owner,CASES[2].1,DiplomaticAction::DeclareWar);
@@ -345,3 +408,4 @@ fn abandoned_fighting_districts_recover_without_an_army_remaining() {
     assert_eq!(effects.unrest_bp,920);
     w.validate_war_state().unwrap();
 }
+

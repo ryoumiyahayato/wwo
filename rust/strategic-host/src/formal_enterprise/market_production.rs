@@ -125,7 +125,8 @@ impl MacroEconomy {
                         + node.input_orders.get(id).copied().unwrap_or(0.)
                         + node.export_bids.get(id).copied().unwrap_or(0.)
                         + row.exports
-                        + self.paid_investment_orders.get(center).and_then(|goods| goods.get(id)).copied().unwrap_or(0.);
+                        + self.paid_investment_orders.get(center).and_then(|goods| goods.get(id)).copied().unwrap_or(0.)
+                        + node.paid_replenishment.pending_units(id);
                     // Zero-stock services still meet today's real orders. Match the
                     // background producer and AI's one-day planning window; this
                     // does not create demand or change service inventory lifetime.
@@ -180,11 +181,24 @@ impl MacroEconomy {
             // Net the firm's spot-material invoice and wage bill against the
             // wholesale sale. Its operating surplus belongs to the legal firm.
             let surplus = invoice - purchase - payroll;
+            let mut costs = node.cost_book();
+            let mut input_cost = 0.;
+            for (id, qty) in &plant.inputs {
+                let spot = (batches * qty - plant.remaining_material_milli(id, prior)).max(0) as f64 / 1000.;
+                input_cost += costs.take_stock(id, node.goods[id].inventory, spot)?;
+            }
+            let weights: Vec<_> = plant.outputs.iter().map(|(id, qty)| {
+                (id.clone(), batches as f64 * *qty as f64 / 1000. * node.goods[id].price_centimes as f64)
+            }).collect();
+            // Spot inputs are internal assets, not a second cash purchase.
+            // Only the real net firm payment and subsequently paid wages add
+            // new cost. Keep per-recipe allocation until the staged output lands.
+            costs.stage_output(input_cost + surplus.max(0) as f64, wages * batches as f64, &weights)?;
+            costs.assets()?;
             if surplus > 0 {
                 // Only this net payment leaves the producer pool. The spot
                 // inputs are supplied within it, and actual wages are recorded
                 // later when the household payroll is paid.
-                let unrecovered_cost = node.production_cost_after(surplus as f64)?;
                 ledger.pay_with_market_reserve(
                     &market.id,
                     surplus,
@@ -204,8 +218,8 @@ impl MacroEconomy {
                 )?;
                 let local = self.local.get_mut(center).unwrap();
                 local.producer_cash -= surplus as f64;
-                local.unrecovered_production_cost = unrecovered_cost;
             }
+            self.local.get_mut(center).unwrap().apply_cost_book(costs)?;
         }
         for (good, per_batch) in &plant.inputs {
             let reserve = plant.remaining_material_milli(good, prior);

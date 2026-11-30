@@ -311,33 +311,16 @@ fn three_continents_allied_rail_and_sea_cut_daily_supply_then_resume() {
         assert_eq!(restored.snapshot()["armies"], w.snapshot()["armies"]);
 
         if !rail {
-            diplomatic(
-                &mut w,
-                &ally,
-                &owner,
-                DiplomaticAction::Conclude {
-                    treaty: TreatyKind::Blockade,
-                    until_day: None,
-                },
-            );
+            let before = w.snapshot();
+            assert!(w.apply_diplomatic_order(DiplomaticOrder {
+                id: "rejected_supply_paper_blockade".into(),
+                issuer: ally.clone(), counterparty: owner.clone(),
+                decision: DiplomaticAction::Conclude { treaty: TreatyKind::Blockade, until_day: None },
+            }).is_err());
+            assert_eq!(w.snapshot(), before);
             let sites = w.army_sites().unwrap();
-            assert!(
-                !sites.army_supplied(&w, &w.armies()[ARMY]),
-                "{segment}: diplomatic blockade"
-            );
-            diplomatic(
-                &mut w,
-                &ally,
-                &owner,
-                DiplomaticAction::Terminate {
-                    treaty: TreatyKind::Blockade,
-                },
-            );
-            let sites = w.army_sites().unwrap();
-            assert!(
-                sites.army_supplied(&w, &w.armies()[ARMY]),
-                "{segment}: blockade lifted"
-            );
+            assert!(sites.army_supplied(&w, &w.armies()[ARMY]),
+                "{segment}: a treaty without naval control cannot cut an allied supply route");
         }
 
         let enemy = if origin == US { JAPAN } else { US };

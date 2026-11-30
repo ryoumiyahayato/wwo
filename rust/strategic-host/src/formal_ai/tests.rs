@@ -96,7 +96,7 @@ fn three_continents_review_cash_flows_and_resume_from_a_midcycle_slot() {
         let cost = quote.amount_centimes;
         w.ledger.transfer(&format!("loan:{city}"), lender, &account, cost, 0, "loan_issue", &id).unwrap();
         w.macro_economy
-            .sell_existing_stock(unit, &market_id, quote, price, |cost| {
+            .sell_existing_stock(unit, &market_id, quote, price, 0, |cost| {
                 w.ledger.buy_from_market(&firm, &market_id, &id, cost, 0)
             })
             .unwrap();
@@ -163,9 +163,67 @@ fn three_continents_review_cash_flows_and_resume_from_a_midcycle_slot() {
     }
 }
 
+// The financing and calendar cases quote a processing opportunity, not just
+// the merchant's high-level Signal. Day-zero commodity demand is deliberately
+// empty; a service fee alone does not order any manufactured output.
+fn quote_london_processing_opportunity(world: &mut InitialWorld) {
+    let shop = "organization:opening_london_merchant";
+    let unit = "british_isles_1900";
+    let recipe = "match_and_candle_works";
+    assert!(world.construction_recipe_ids(shop).iter().any(|id| id == recipe));
+    let org = world.organization(shop).unwrap();
+    let city = world.ai_calendar.sites.places[&org.place].clone();
+    let (&parcel_id, _) = world.ai_calendar.sites.slots[&city].iter()
+        .find(|(_, capacity)| **capacity >= 36).expect("registered London processing parcel");
+    let project = ConstructionStart {
+        id: "construction:quoted_london_processing_fixture".into(), organization: shop.into(),
+        kind: ConstructionKind::Expansion,
+        parcel: CityParcel { city_id: city, parcel_id }, footprint_m2: 36,
+    };
+    let recipient = format!("account:market_receipts:{}", world.macro_economy.markets()[unit].id);
+    let plant = world.prepare_construction_economy_for_recipe(&project,
+        org.account.as_deref().unwrap(), &recipient, 36, false, recipe)
+        .expect("London must have a real processing location and registered recipe").plant;
+    let center = world.credit_center(&plant).unwrap();
+    for (good, quantity) in &plant.inputs {
+        assert!(world.macro_economy.credit_spot_quote(unit, &center, good, *quantity).is_ok(),
+            "the existing London shelf must fund the first shift's {good}");
+    }
+    let crew = world.macro_economy.industrial_crew_per_batch(&plant,
+        world.catchment_productivity(unit, &center), world.dynamic_crises.industry_bonus(&plant.organization()));
+    let wages = world.macro_economy.industrial_wage_bill(&plant, crew,
+        world.dynamic_crises.wage_bp(plant.district_id, world.clock.current_day()));
+    let cost = wages + plant.inputs.iter().map(|(good, quantity)|
+        world.macro_economy.local[&center].goods[good].price_centimes as f64 * *quantity as f64 / 1000.)
+        .sum::<f64>();
+    let good = "candles_matches";
+    assert_eq!(plant.outputs.len(), 1);
+    let units = plant.outputs[good] as f64 / 1000.;
+    let benchmark = world.macro_economy.markets()[unit].commodities[good].price_centimes;
+    let ask = (((cost + 1.) / units).ceil() as i64).max(benchmark);
+    let days = world.macro_economy.commodity_target_stock_days(good).unwrap().max(1.);
+    let row = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap();
+    // An offered order just beyond the existing buffer is enough for profitable
+    // home expansion. Keep every physical unit and both parties' balances.
+    row.demanded = row.inventory / days + 1.;
+    row.unmet = 0.;
+    row.price_centimes = ask;
+    // This fixture changes quotes without a stock movement. Invalidate only
+    // the derived catchment cache, so market_signal reads the same quote as
+    // the direct processor assessment, without changing inventory or costs.
+    world.administrative_market_book = None;
+    world.refresh_administrative_markets();
+    assert!(world.construction_site_score(&plant, true).is_some(),
+        "the quoted first shift must still satisfy the real input, labor and wholesale-cash gates");
+}
+
 #[test]
 fn funded_industrial_orders_use_the_firm_or_its_government_and_resume() {
-    let mut bootstrap = WorldBootstrap::load().unwrap();
+    // Reuse the official London/Middlesex binding in source-only checkouts,
+    // exactly as the destination-processing construction tests do.
+    let mut bootstrap = super::super::bulk_trade::tests::three_continent_markets(&[
+        (503, "place:london", "administrative_region:gb_historic_middlesex", "british_isles_1900", 2),
+    ]);
     let _plan = super::super::enterprise_construction::tests::london_plan(&mut bootstrap, "ai");
     let shop = "organization:opening_london_merchant";
     let government = "organization:gov_british_isles_1900";
@@ -176,6 +234,7 @@ fn funded_industrial_orders_use_the_firm_or_its_government_and_resume() {
         let payer = "account:opening_paris_workshop";
         world.macro_economy.remit_levy("british_isles_1900", &mut world.ledger, &treasury, 0, 300).unwrap();
         world.ledger.transfer("fee:fixture", payer, &firm_account, 200, 0, "service_fee", shop).unwrap();
+        quote_london_processing_opportunity(&mut world);
         let signal = Signal { offered: true, shortage, firm_price_supported: true };
         let order = world.evaluate_enterprise_at_prices(world.organization(shop).unwrap(), signal).unwrap();
         world.execute_enterprise(shop, order).unwrap();
@@ -203,13 +262,18 @@ fn funded_industrial_orders_use_the_firm_or_its_government_and_resume() {
 }
 
 #[test]
-fn profitable_merchant_commissions_a_registered_parcel_on_its_review_day() {
-    let mut bootstrap = WorldBootstrap::load().unwrap();
+fn a_funded_processing_quote_is_accepted_only_on_the_merchants_review_day() {
+    let mut bootstrap = super::super::bulk_trade::tests::three_continent_markets(&[
+        (503, "place:london", "administrative_region:gb_historic_middlesex", "british_isles_1900", 2),
+    ]);
     let _plan = super::super::enterprise_construction::tests::london_plan(&mut bootstrap, "policy-day");
     let shop = "organization:opening_london_merchant";
+    let government = "organization:gov_british_isles_1900";
     let mut w = bootstrap.create("empire_of_japan").unwrap();
+    let treasury = w.ledger.treasury_account(government).unwrap();
     let before =
         w.ai_calendar.days.iter().position(|batch| batch.enterprises.iter().any(|id| id == shop)).unwrap() as i64;
+    assert!(before > 0, "the London fixture needs a preceding non-review day");
     w.advance_migrated_domains(before * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(w.construction_records().all(|r| r.project.organization != shop));
     let account = w.organization(shop).unwrap().account.as_ref().unwrap().clone();
@@ -224,11 +288,36 @@ fn profitable_merchant_commissions_a_registered_parcel_on_its_review_day() {
             shop,
         )
         .unwrap();
-    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    quote_london_processing_opportunity(&mut w);
+    // All prior days ran the complete simulation. The final boundary isolates
+    // the review calendar from another market close rewriting this explicit
+    // quote; it does not claim to simulate that last day's market activity.
+    w.review_ai_day().unwrap();
+    assert!(w.construction_records().all(|r| r.project.organization != shop),
+        "a funded quote may not bypass the merchant's scheduled review");
+    let firm = w.organization(shop).unwrap().firm.clone().unwrap();
+    let before_cash = w.ledger.default_account(&firm).unwrap().cash;
+    w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    w.review_ai_day().unwrap();
     let order = w.construction_records().find(|r| r.project.organization == shop).unwrap();
     assert_eq!(order.transitions[0].minute, (before + 1) * MINUTES_PER_DAY);
     assert_eq!(order.phase(), ConstructionPhase::Building);
-    assert_eq!(w.ledger.payment(&order.project.id).unwrap().amount, i64::from(order.project.footprint_m2));
+    let payment = w.ledger.payment(&order.project.id).unwrap();
+    assert_eq!(payment.minute, (before + 1) * MINUTES_PER_DAY);
+    assert_eq!(payment.amount, i64::from(order.project.footprint_m2));
+    let market = &w.macro_economy.markets()["british_isles_1900"].id;
+    let seller = format!("account:market_receipts:{market}");
+    if w.ledger.has_payment(&order.project.id, &account, &seller, payment.amount,
+        "capital_equipment", &order.project.id) {
+        assert_eq!(w.ledger.default_account(&firm).unwrap().cash, before_cash - payment.amount);
+    } else {
+        assert!(w.ledger.has_payment(&order.project.id, &treasury, &seller, payment.amount,
+            "public_construction", &order.project.id));
+        assert!(w.ledger.personal_receipts(government)
+            .any(|receipt| receipt.id == order.project.id && !receipt.incoming
+                && receipt.amount == payment.amount && receipt.minute == payment.minute));
+    }
+    assert_eq!(w.ledger.cash_conservation().0, w.ledger.cash_conservation().1);
 }
 
 #[test]
@@ -272,3 +361,4 @@ fn wave7_review_timing() {
     println!("wave7 28 batches: total_us={} median_us={} p95_us={}",
         elapsed.iter().sum::<u128>(), elapsed[elapsed.len()/2], elapsed[26]);
 }
+

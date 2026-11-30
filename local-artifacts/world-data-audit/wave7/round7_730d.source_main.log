@@ -1,0 +1,377 @@
+﻿2026-11-30T13:58:40.5075906Z Current runner version: '2.338.2'
+2026-11-30T13:58:40.5094885Z ##[group]Runner Image Provisioner
+2026-11-30T13:58:40.5095433Z Hosted Compute Agent
+2026-11-30T13:58:40.5095849Z Version: 20261111.635
+2026-11-30T13:58:40.5096269Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-30T13:58:40.5096691Z Build Date: 2026-11-11T01:49:01Z
+2026-11-30T13:58:40.5097188Z Worker ID: {3e7a9688-5b75-4a0c-aad9-ac1c193f55e5}
+2026-11-30T13:58:40.5097606Z Region: centralus
+2026-11-30T13:58:40.5097962Z Cloud: Azure
+2026-11-30T13:58:40.5098340Z ##[endgroup]
+2026-11-30T13:58:40.5099676Z ##[group]Operating System
+2026-11-30T13:58:40.5100104Z Ubuntu
+2026-11-30T13:58:40.5100419Z 26.04.1
+2026-11-30T13:58:40.5100753Z LTS
+2026-11-30T13:58:40.5101107Z ##[endgroup]
+2026-11-30T13:58:40.5101436Z ##[group]Runner Image
+2026-11-30T13:58:40.5101820Z Image: ubuntu-26.04
+2026-11-30T13:58:40.5102157Z Version: 20261122.9.1
+2026-11-30T13:58:40.5103022Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/Ubuntu2604-Readme.md
+2026-11-30T13:58:40.5103890Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261122.9
+2026-11-30T13:58:40.5104486Z ##[endgroup]
+2026-11-30T13:58:40.5105167Z ##[group]GITHUB_TOKEN Permissions
+2026-11-30T13:58:40.5106442Z Contents: read
+2026-11-30T13:58:40.5106785Z Metadata: read
+2026-11-30T13:58:40.5107192Z ##[endgroup]
+2026-11-30T13:58:40.5108814Z Secret source: Actions
+2026-11-30T13:58:40.5109385Z Cache mode: write
+2026-11-30T13:58:40.5109887Z Prepare workflow directory
+2026-11-30T13:58:40.5333749Z Prepare all required actions
+2026-11-30T13:58:40.5367467Z Getting action download info
+2026-11-30T13:58:40.8023336Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-11-30T13:58:40.8849483Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-11-30T13:58:41.0513604Z Complete job name: Source checks
+2026-11-30T13:58:41.1055438Z ##[group]Run actions/checkout@v4
+2026-11-30T13:58:41.1055883Z with:
+2026-11-30T13:58:41.1056129Z   fetch-depth: 2
+2026-11-30T13:58:41.1056398Z   persist-credentials: false
+2026-11-30T13:58:41.1056703Z   repository: ryoumiyahayato/wwo
+2026-11-30T13:58:41.1058921Z   token: ***
+2026-11-30T13:58:41.1059168Z   ssh-strict: true
+2026-11-30T13:58:41.1059414Z   ssh-user: git
+2026-11-30T13:58:41.1059652Z   clean: true
+2026-11-30T13:58:41.1059910Z   sparse-checkout-cone-mode: true
+2026-11-30T13:58:41.1060204Z   fetch-tags: false
+2026-11-30T13:58:41.1060454Z   show-progress: true
+2026-11-30T13:58:41.1060707Z   lfs: false
+2026-11-30T13:58:41.1060939Z   submodules: false
+2026-11-30T13:58:41.1061198Z   set-safe-directory: true
+2026-11-30T13:58:41.1061489Z   allow-unsafe-pr-checkout: false
+2026-11-30T13:58:41.1061860Z ##[endgroup]
+2026-11-30T13:58:41.3396193Z Syncing repository: ryoumiyahayato/wwo
+2026-11-30T13:58:41.3397852Z ##[group]Getting Git version info
+2026-11-30T13:58:41.3398359Z Working directory is '/home/runner/work/wwo/wwo'
+2026-11-30T13:58:41.3399145Z [command]/usr/bin/git version
+2026-11-30T13:58:41.3407548Z git version 2.56.1
+2026-11-30T13:58:41.3420278Z ##[endgroup]
+2026-11-30T13:58:41.3428941Z Temporarily overriding HOME='/home/runner/work/_temp/33968f44-f9ef-4c6d-8ecd-46aa950b5066' before making global git config changes
+2026-11-30T13:58:41.3430346Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T13:58:41.3431630Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/wwo/wwo
+2026-11-30T13:58:41.3496970Z Deleting the contents of '/home/runner/work/wwo/wwo'
+2026-11-30T13:58:41.3498881Z ##[group]Initializing the repository
+2026-11-30T13:58:41.3501747Z [command]/usr/bin/git init /home/runner/work/wwo/wwo
+2026-11-30T13:58:41.3647609Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-30T13:58:41.3649325Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-30T13:58:41.3650614Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-30T13:58:41.3651838Z hint: call:
+2026-11-30T13:58:41.3652526Z hint:
+2026-11-30T13:58:41.3653005Z hint: 	git config --global init.defaultBranch <name>
+2026-11-30T13:58:41.3653512Z hint:
+2026-11-30T13:58:41.3653906Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-30T13:58:41.3654487Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-30T13:58:41.3654950Z hint:
+2026-11-30T13:58:41.3655212Z hint: 	git branch -m <name>
+2026-11-30T13:58:41.3655509Z hint:
+2026-11-30T13:58:41.3655906Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-30T13:58:41.3659427Z Initialized empty Git repository in /home/runner/work/wwo/wwo/.git/
+2026-11-30T13:58:41.3682950Z [command]/usr/bin/git remote add origin https://github.com/ryoumiyahayato/wwo
+2026-11-30T13:58:41.3738741Z ##[endgroup]
+2026-11-30T13:58:41.3739478Z ##[group]Disabling automatic garbage collection
+2026-11-30T13:58:41.3742176Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-30T13:58:41.3774366Z ##[endgroup]
+2026-11-30T13:58:41.3775022Z ##[group]Setting up auth
+2026-11-30T13:58:41.3781569Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T13:58:41.3832571Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-30T13:58:41.4212712Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T13:58:41.4242360Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-30T13:58:41.4464497Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T13:58:41.4493851Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-30T13:58:41.4717342Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-30T13:58:41.5227164Z ##[endgroup]
+2026-11-30T13:58:41.5227766Z ##[group]Fetching the repository
+2026-11-30T13:58:41.5234119Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=2 origin +a90d6bd649e683ec3fe243b0e5cfce1b6555de11:refs/remotes/pull/388/merge
+2026-11-30T13:58:52.8784574Z From https://github.com/ryoumiyahayato/wwo
+2026-11-30T13:58:52.8785069Z  * [new ref]           a90d6bd649e683ec3fe243b0e5cfce1b6555de11 -> pull/388/merge
+2026-11-30T13:58:52.8788031Z ##[endgroup]
+2026-11-30T13:58:52.8788359Z ##[group]Determining the checkout info
+2026-11-30T13:58:52.8791132Z ##[endgroup]
+2026-11-30T13:58:52.8796290Z [command]/usr/bin/git sparse-checkout disable
+2026-11-30T13:58:52.8890888Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-11-30T13:58:52.8919329Z ##[group]Checking out the ref
+2026-11-30T13:58:52.8923337Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/388/merge
+2026-11-30T13:58:53.9072573Z Updating files:  35% (7665/21499)
+2026-11-30T13:58:53.9710703Z Updating files:  36% (7740/21499)
+2026-11-30T13:58:54.0363299Z Updating files:  37% (7955/21499)
+2026-11-30T13:58:54.0634477Z Updating files:  38% (8170/21499)
+2026-11-30T13:58:54.0709539Z Updating files:  39% (8385/21499)
+2026-11-30T13:58:54.0785669Z Updating files:  40% (8600/21499)
+2026-11-30T13:58:54.0864676Z Updating files:  41% (8815/21499)
+2026-11-30T13:58:54.0942378Z Updating files:  42% (9030/21499)
+2026-11-30T13:58:54.1019353Z Updating files:  43% (9245/21499)
+2026-11-30T13:58:54.1094082Z Updating files:  44% (9460/21499)
+2026-11-30T13:58:54.1168612Z Updating files:  45% (9675/21499)
+2026-11-30T13:58:54.1252240Z Updating files:  46% (9890/21499)
+2026-11-30T13:58:54.1332512Z Updating files:  47% (10105/21499)
+2026-11-30T13:58:54.1411948Z Updating files:  48% (10320/21499)
+2026-11-30T13:58:54.1489062Z Updating files:  49% (10535/21499)
+2026-11-30T13:58:54.1569797Z Updating files:  50% (10750/21499)
+2026-11-30T13:58:54.1644208Z Updating files:  51% (10965/21499)
+2026-11-30T13:58:54.1767380Z Updating files:  52% (11180/21499)
+2026-11-30T13:58:54.1840305Z Updating files:  53% (11395/21499)
+2026-11-30T13:58:54.1913585Z Updating files:  54% (11610/21499)
+2026-11-30T13:58:54.1987337Z Updating files:  55% (11825/21499)
+2026-11-30T13:58:54.2052673Z Updating files:  56% (12040/21499)
+2026-11-30T13:58:54.2111996Z Updating files:  57% (12255/21499)
+2026-11-30T13:58:54.2171979Z Updating files:  58% (12470/21499)
+2026-11-30T13:58:54.2232283Z Updating files:  59% (12685/21499)
+2026-11-30T13:58:54.2294478Z Updating files:  60% (12900/21499)
+2026-11-30T13:58:54.2362119Z Updating files:  61% (13115/21499)
+2026-11-30T13:58:54.2440326Z Updating files:  62% (13330/21499)
+2026-11-30T13:58:54.2515871Z Updating files:  63% (13545/21499)
+2026-11-30T13:58:54.2578515Z Updating files:  64% (13760/21499)
+2026-11-30T13:58:54.2640232Z Updating files:  65% (13975/21499)
+2026-11-30T13:58:54.2703096Z Updating files:  66% (14190/21499)
+2026-11-30T13:58:54.2768661Z Updating files:  67% (14405/21499)
+2026-11-30T13:58:54.2832143Z Updating files:  68% (14620/21499)
+2026-11-30T13:58:54.2893871Z Updating files:  69% (14835/21499)
+2026-11-30T13:58:54.2954692Z Updating files:  70% (15050/21499)
+2026-11-30T13:58:54.3015921Z Updating files:  71% (15265/21499)
+2026-11-30T13:58:54.3077118Z Updating files:  72% (15480/21499)
+2026-11-30T13:58:54.3137464Z Updating files:  73% (15695/21499)
+2026-11-30T13:58:54.3198514Z Updating files:  74% (15910/21499)
+2026-11-30T13:58:54.3259731Z Updating files:  75% (16125/21499)
+2026-11-30T13:58:54.3322593Z Updating files:  76% (16340/21499)
+2026-11-30T13:58:54.3383259Z Updating files:  77% (16555/21499)
+2026-11-30T13:58:54.3445628Z Updating files:  78% (16770/21499)
+2026-11-30T13:58:54.3508264Z Updating files:  79% (16985/21499)
+2026-11-30T13:58:54.3569662Z Updating files:  80% (17200/21499)
+2026-11-30T13:58:54.3632176Z Updating files:  81% (17415/21499)
+2026-11-30T13:58:54.3694857Z Updating files:  82% (17630/21499)
+2026-11-30T13:58:54.3843930Z Updating files:  83% (17845/21499)
+2026-11-30T13:58:54.3929709Z Updating files:  84% (18060/21499)
+2026-11-30T13:58:54.4352106Z Updating files:  85% (18275/21499)
+2026-11-30T13:58:54.4461285Z Updating files:  86% (18490/21499)
+2026-11-30T13:58:54.4560341Z Updating files:  87% (18705/21499)
+2026-11-30T13:58:54.4657423Z Updating files:  88% (18920/21499)
+2026-11-30T13:58:54.4755890Z Updating files:  89% (19135/21499)
+2026-11-30T13:58:54.4856538Z Updating files:  90% (19350/21499)
+2026-11-30T13:58:54.4980805Z Updating files:  91% (19565/21499)
+2026-11-30T13:58:54.5132917Z Updating files:  92% (19780/21499)
+2026-11-30T13:58:54.5321679Z Updating files:  93% (19995/21499)
+2026-11-30T13:58:54.6566191Z Updating files:  94% (20210/21499)
+2026-11-30T13:58:54.7201718Z Updating files:  95% (20425/21499)
+2026-11-30T13:58:54.9094562Z Updating files:  96% (20640/21499)
+2026-11-30T13:58:55.1085576Z Updating files:  96% (20705/21499)
+2026-11-30T13:58:55.1942157Z Updating files:  97% (20855/21499)
+2026-11-30T13:58:55.2155055Z Updating files:  98% (21070/21499)
+2026-11-30T13:58:55.2312097Z Updating files:  99% (21285/21499)
+2026-11-30T13:58:55.2312430Z Updating files: 100% (21499/21499)
+2026-11-30T13:58:55.2312660Z Updating files: 100% (21499/21499), done.
+2026-11-30T13:58:55.2431441Z Note: switching to 'refs/remotes/pull/388/merge'.
+2026-11-30T13:58:55.2431654Z
+2026-11-30T13:58:55.2431785Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-30T13:58:55.2432082Z changes and commit them, and you can discard any commits you make in this
+2026-11-30T13:58:55.2432363Z state without impacting any branches by switching back to a branch.
+2026-11-30T13:58:55.2432534Z
+2026-11-30T13:58:55.2432692Z If you want to create a new branch to retain commits you create, you may
+2026-11-30T13:58:55.2433402Z do so (now or later) by using -c with the switch command. Example:
+2026-11-30T13:58:55.2433566Z
+2026-11-30T13:58:55.2433639Z   git switch -c <new-branch-name>
+2026-11-30T13:58:55.2433758Z
+2026-11-30T13:58:55.2433832Z Or undo this operation with:
+2026-11-30T13:58:55.2433944Z
+2026-11-30T13:58:55.2434000Z   git switch -
+2026-11-30T13:58:55.2434091Z
+2026-11-30T13:58:55.2434237Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-30T13:58:55.2434424Z
+2026-11-30T13:58:55.2434629Z HEAD is now at a90d6bd6 Merge 5ce4824f3807b5bf1fcf4b7a582ed88c4201027e into bea65597ab0fa70082973d17a0e07b992863657e
+2026-11-30T13:58:55.2562840Z ##[endgroup]
+2026-11-30T13:58:55.2614337Z [command]/usr/bin/git log -1 --format=%H
+2026-11-30T13:58:55.2643274Z a90d6bd649e683ec3fe243b0e5cfce1b6555de11
+2026-11-30T13:58:55.2654668Z ##[group]Removing auth
+2026-11-30T13:58:55.2659185Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T13:58:55.2691292Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-30T13:58:55.2941121Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T13:58:55.2963160Z http.https://github.com/.extraheader
+2026-11-30T13:58:55.2970206Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-11-30T13:58:55.3004915Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-30T13:58:55.3262383Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T13:58:55.3292125Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-30T13:58:55.3533349Z ##[endgroup]
+2026-11-30T13:58:55.3809430Z ##[group]Run actions/setup-python@v5
+2026-11-30T13:58:55.3809596Z with:
+2026-11-30T13:58:55.3809717Z   python-version: 3.11
+2026-11-30T13:58:55.3809849Z   check-latest: false
+2026-11-30T13:58:55.3811145Z   token: ***
+2026-11-30T13:58:55.3811261Z   update-environment: true
+2026-11-30T13:58:55.3811395Z   allow-prereleases: false
+2026-11-30T13:58:55.3811528Z   freethreaded: false
+2026-11-30T13:58:55.3811657Z ##[endgroup]
+2026-11-30T13:58:55.4733194Z ##[group]Installed versions
+2026-11-30T13:58:55.4814948Z (node:2271) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T13:58:55.4815476Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T13:58:55.4815851Z Successfully set up CPython (3.11.18)
+2026-11-30T13:58:55.4816244Z ##[endgroup]
+2026-11-30T13:58:55.4934246Z ##[group]Run set -euo pipefail
+2026-11-30T13:58:55.4934514Z [36;1mset -euo pipefail[0m
+2026-11-30T13:58:55.4934678Z [36;1mgit diff --check HEAD^1 HEAD[0m
+2026-11-30T13:58:55.4934836Z [36;1mpython3 - <<'PY'[0m
+2026-11-30T13:58:55.4934992Z [36;1mimport ast, json, pathlib, subprocess[0m
+2026-11-30T13:58:55.4935177Z [36;1mchanged = subprocess.check_output([[0m
+2026-11-30T13:58:55.4935414Z [36;1m    'git', 'diff', '--name-only', '--diff-filter=ACMR', '-z', 'HEAD^1', 'HEAD'[0m
+2026-11-30T13:58:55.4935630Z [36;1m]).decode().split('\0')[0m
+2026-11-30T13:58:55.4935783Z [36;1mfor name in filter(None, changed):[0m
+2026-11-30T13:58:55.4935945Z [36;1m    path = pathlib.Path(name)[0m
+2026-11-30T13:58:55.4936101Z [36;1m    if path.suffix == '.py':[0m
+2026-11-30T13:58:55.4936325Z [36;1m        ast.parse(path.read_text(encoding='utf-8-sig'), filename=name)[0m
+2026-11-30T13:58:55.4936561Z [36;1m    elif path.suffix == '.json':[0m
+2026-11-30T13:58:55.4936772Z [36;1m        json.loads(path.read_text(encoding='utf-8-sig'))[0m
+2026-11-30T13:58:55.4936999Z [36;1mpopulation = pathlib.Path('data/historical_population_1900')[0m
+2026-11-30T13:58:55.4937371Z [36;1mmanifest_path = population / 'runtime-manifest.json'[0m
+2026-11-30T13:58:55.4937560Z [36;1mprior = subprocess.run([0m
+2026-11-30T13:58:55.4937749Z [36;1m    ['git', 'show', f'HEAD^1:{manifest_path}'], capture_output=True[0m
+2026-11-30T13:58:55.4937942Z [36;1m)[0m
+2026-11-30T13:58:55.4938061Z [36;1mif prior.returncode == 0:[0m
+2026-11-30T13:58:55.4938218Z [36;1m    previous = json.loads(prior.stdout)[0m
+2026-11-30T13:58:55.4938766Z [36;1m    manifest = json.loads(manifest_path.read_text(encoding='utf-8-sig'))[0m
+2026-11-30T13:58:55.4939136Z [36;1m    changed_paths = set(subprocess.check_output([[0m
+2026-11-30T13:58:55.4939466Z [36;1m        'git', 'diff', '--name-only', '--no-renames', '-z', 'HEAD^1', 'HEAD'[0m
+2026-11-30T13:58:55.4939692Z [36;1m    ]).decode().split('\0'))[0m
+2026-11-30T13:58:55.4939876Z [36;1m    for version, assets in previous['versions'].items():[0m
+2026-11-30T13:58:55.4940084Z [36;1m        if manifest['versions'].get(version) != assets:[0m
+2026-11-30T13:58:55.4940436Z [36;1m            raise SystemExit(f'Bindings for population v{version} changed; add a new version')[0m
+2026-11-30T13:58:55.4940684Z [36;1m        for asset in assets.values():[0m
+2026-11-30T13:58:55.4940865Z [36;1m            if str(population / asset) in changed_paths:[0m
+2026-11-30T13:58:55.4941204Z [36;1m                raise SystemExit(f'Population v{version} asset {asset} changed; add a new version')[0m
+2026-11-30T13:58:55.4941494Z [36;1mprint('Changed Python/JSON syntax and diff whitespace passed')[0m
+2026-11-30T13:58:55.4941683Z [36;1mPY[0m
+2026-11-30T13:58:55.4986080Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-30T13:58:55.4986280Z env:
+2026-11-30T13:58:55.4986442Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.4986691Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-11-30T13:58:55.4986919Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.4987157Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.4987383Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.4987589Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+2026-11-30T13:58:55.4987772Z ##[endgroup]
+2026-11-30T13:58:55.8787387Z Changed Python/JSON syntax and diff whitespace passed
+2026-11-30T13:58:55.8879110Z ##[group]Run python -m pip install jsonschema==4.26.0
+2026-11-30T13:58:55.8879376Z [36;1mpython -m pip install jsonschema==4.26.0[0m
+2026-11-30T13:58:55.8879606Z [36;1mpython tools/validate_civic_organizations_1900.py --check schema[0m
+2026-11-30T13:58:55.8879864Z [36;1mpython tools/validate_civic_organizations_1900.py --check ids[0m
+2026-11-30T13:58:55.8880134Z [36;1mpython -m unittest discover -s tests -p test_civic_organizations_1900.py[0m
+2026-11-30T13:58:55.8908234Z shell: /usr/bin/bash -e {0}
+2026-11-30T13:58:55.8908511Z env:
+2026-11-30T13:58:55.8908672Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.8908918Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-11-30T13:58:55.8909150Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.8909362Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.8909614Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:55.8909824Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+2026-11-30T13:58:55.8910006Z ##[endgroup]
+2026-11-30T13:58:56.6535237Z Collecting jsonschema==4.26.0
+2026-11-30T13:58:56.7016539Z   Downloading jsonschema-4.26.0-py3-none-any.whl.metadata (7.6 kB)
+2026-11-30T13:58:56.7228078Z Collecting attrs>=22.2.0 (from jsonschema==4.26.0)
+2026-11-30T13:58:56.7331439Z   Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+2026-11-30T13:58:56.7520288Z Collecting jsonschema-specifications>=2023.03.6 (from jsonschema==4.26.0)
+2026-11-30T13:58:56.7627618Z   Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl.metadata (2.9 kB)
+2026-11-30T13:58:56.7861415Z Collecting referencing>=0.28.4 (from jsonschema==4.26.0)
+2026-11-30T13:58:56.7964396Z   Downloading referencing-0.37.0-py3-none-any.whl.metadata (2.8 kB)
+2026-11-30T13:58:56.9752422Z Collecting rpds-py>=0.25.0 (from jsonschema==4.26.0)
+2026-11-30T13:58:56.9863912Z   Downloading rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.1 kB)
+2026-11-30T13:58:57.0236073Z Collecting typing-extensions>=4.4.0 (from referencing>=0.28.4->jsonschema==4.26.0)
+2026-11-30T13:58:57.0338804Z   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+2026-11-30T13:58:57.0466124Z Downloading jsonschema-4.26.0-py3-none-any.whl (90 kB)
+2026-11-30T13:58:57.0707213Z Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+2026-11-30T13:58:57.0872030Z Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+2026-11-30T13:58:57.0988824Z Downloading referencing-0.37.0-py3-none-any.whl (26 kB)
+2026-11-30T13:58:57.1109196Z Downloading rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (375 kB)
+2026-11-30T13:58:57.1395249Z Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+2026-11-30T13:58:57.2071519Z Installing collected packages: typing-extensions, rpds-py, attrs, referencing, jsonschema-specifications, jsonschema
+2026-11-30T13:58:57.3209372Z
+2026-11-30T13:58:57.3217179Z Successfully installed attrs-26.1.0 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 referencing-0.37.0 rpds-py-2026.9.1 typing-extensions-4.16.0
+2026-11-30T13:58:57.4578805Z JSON schema: PASS
+2026-11-30T13:58:57.4905369Z {
+2026-11-30T13:58:57.4905528Z   "organizations": 206,
+2026-11-30T13:58:57.4905676Z   "sovereigns_covered": 53,
+2026-11-30T13:58:57.4905821Z   "sovereigns_total": 53,
+2026-11-30T13:58:57.4905969Z   "supplementary_jurisdictions": 5,
+2026-11-30T13:58:57.4906124Z   "bound_historical_people": 8,
+2026-11-30T13:58:57.4906267Z   "by_kind": {
+2026-11-30T13:58:57.4906394Z     "ParliamentaryFaction": 20,
+2026-11-30T13:58:57.4906553Z     "PoliticalParty": 92,
+2026-11-30T13:58:57.4906685Z     "Conglomerate": 25,
+2026-11-30T13:58:57.4906815Z     "LaborUnion": 28,
+2026-11-30T13:58:57.4906937Z     "Syndicate": 17,
+2026-11-30T13:58:57.4907059Z     "Underground": 11,
+2026-11-30T13:58:57.4907186Z     "SecretSociety": 13
+2026-11-30T13:58:57.4907305Z   },
+2026-11-30T13:58:57.4907678Z   "by_visual_group": {
+2026-11-30T13:58:57.4908065Z     "政治派系": 20,
+2026-11-30T13:58:57.4908196Z     "政党": 92,
+2026-11-30T13:58:57.4908331Z     "财团/商会": 42,
+2026-11-30T13:58:57.4908629Z     "工会": 28,
+2026-11-30T13:58:57.4908780Z     "秘密/地下": 24
+2026-11-30T13:58:57.4908890Z   },
+2026-11-30T13:58:57.4908997Z   "career_carriers": {
+2026-11-30T13:58:57.4909125Z     "party_leader": 118,
+2026-11-30T13:58:57.4909257Z     "industrialist": 42,
+2026-11-30T13:58:57.4909389Z     "revolutionary": 50
+2026-11-30T13:58:57.4909509Z   },
+2026-11-30T13:58:57.4909620Z   "career_sovereigns": {
+2026-11-30T13:58:57.4909747Z     "party_leader": 47,
+2026-11-30T13:58:57.4909878Z     "industrialist": 24,
+2026-11-30T13:58:57.4910001Z     "revolutionary": 20
+2026-11-30T13:58:57.4910115Z   },
+2026-11-30T13:58:57.4910226Z   "major_profile_coverage": 44
+2026-11-30T13:58:57.4910358Z }
+2026-11-30T13:58:57.4910548Z Formal IDs, dates, 53 sovereigns, six continents and six major career carriers: PASS
+2026-11-30T13:58:57.7583177Z .....
+2026-11-30T13:58:57.7583570Z ----------------------------------------------------------------------
+2026-11-30T13:58:57.7583898Z Ran 5 tests in 0.211s
+2026-11-30T13:58:57.7584032Z
+2026-11-30T13:58:57.7584100Z OK
+2026-11-30T13:58:57.7751639Z ##[group]Run set -euo pipefail
+2026-11-30T13:58:57.7751843Z [36;1mset -euo pipefail[0m
+2026-11-30T13:58:57.7752008Z [36;1mcurl --fail --location --retry 3 \[0m
+2026-11-30T13:58:57.7752316Z [36;1m  https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz \[0m
+2026-11-30T13:58:57.7752625Z [36;1m  --output "$RUNNER_TEMP/actionlint.tar.gz"[0m
+2026-11-30T13:58:57.7752993Z [36;1mtar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint[0m
+2026-11-30T13:58:57.7753238Z [36;1m"$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes=[0m
+2026-11-30T13:58:57.7782375Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-30T13:58:57.7782565Z env:
+2026-11-30T13:58:57.7782725Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:57.7782962Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-11-30T13:58:57.7783193Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:57.7783441Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:57.7783651Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-11-30T13:58:57.7783863Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+2026-11-30T13:58:57.7784044Z ##[endgroup]
+2026-11-30T13:58:57.7911454Z   % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+2026-11-30T13:58:57.7911890Z                                  Dload  Upload  Total   Spent   Left   Speed
+2026-11-30T13:58:57.7912152Z
+2026-11-30T13:58:57.8940875Z   0      0   0      0   0      0      0      0                              0
+2026-11-30T13:58:57.8941219Z   0      0   0      0   0      0      0      0                              0
+2026-11-30T13:58:57.8941512Z   0      0   0      0   0      0      0      0                              0
+2026-11-30T13:58:57.8942730Z
+2026-11-30T13:58:58.0048277Z   0      0   0      0   0      0      0      0                              0
+2026-11-30T13:58:58.0048927Z 100  1.98M 100  1.98M   0      0  9.26M      0                              0
+2026-11-30T13:58:58.0049534Z 100  1.98M 100  1.98M   0      0  9.26M      0                              0
+2026-11-30T13:58:58.0050070Z 100  1.98M 100  1.98M   0      0  9.26M      0                              0
+2026-11-30T13:58:58.0418130Z Post job cleanup.
+2026-11-30T13:58:58.1217763Z (node:2325) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T13:58:58.1218201Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T13:58:58.1399076Z Post job cleanup.
+2026-11-30T13:58:58.1999757Z [command]/usr/bin/git version
+2026-11-30T13:58:58.2035204Z git version 2.56.1
+2026-11-30T13:58:58.2061129Z Temporarily overriding HOME='/home/runner/work/_temp/c3ff746e-89d6-4625-9219-49e1b69c4187' before making global git config changes
+2026-11-30T13:58:58.2061811Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T13:58:58.2064913Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/wwo/wwo
+2026-11-30T13:58:58.2101399Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T13:58:58.2133731Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-30T13:58:58.2426535Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T13:58:58.2476271Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-30T13:58:58.2812216Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T13:58:58.2837546Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-30T13:58:58.3236031Z Cleaning up orphan processes
+2026-11-30T13:58:58.3525291Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

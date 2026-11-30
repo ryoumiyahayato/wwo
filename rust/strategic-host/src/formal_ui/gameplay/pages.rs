@@ -41,7 +41,7 @@ pub(super) fn treaty_name(t: TreatyKind) -> &'static str {
         TreatyKind::TradeAgreement => "贸易协定",
         TreatyKind::NonAggression => "互不侵犯",
         TreatyKind::Embargo => "禁运",
-        TreatyKind::Blockade => "封锁",
+        TreatyKind::Blockade => "历史封锁约定",
     }
 }
 
@@ -427,13 +427,13 @@ impl Display<'_> {
         }
         list.button(
             if w.trade_restrictions(&issuer, &target)
-                .is_some_and(|r| r.blockade)
+                .is_some_and(|r| r.embargo)
             {
-                "解除我方封锁"
+                "解除贸易禁运"
             } else {
-                "实施封锁"
+                "实施贸易禁运"
             },
-            Control::Blockade,
+            Control::Embargo,
         );
     }
 

@@ -424,17 +424,20 @@ fn private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash(
     let plant = world.enterprise_opening.industry["firm:carnegie_steel"].clone();
     let center = world.credit_center(&plant).unwrap();
     // The first day establishes actual staffed positions and realized profit.
-    // An explicit share-register fixture lets its owner withdraw that profit
-    // through the native dividend path before borrowing, without editing cash.
-    let owner = world.player.clone();
-    world.enterprises.equity.insert(BORROWER.into(), crate::formal_enterprise::EnterpriseEquity {
-        manager: owner.clone(), shares: BTreeMap::from([(owner.clone(), 10_000)]),
-    });
+    // Spend that existing cash in the fixture before borrowing. This case tests
+    // default and paid acquisition, not a share sale: fabricating a share register
+    // would leave an estate beneficiary with no native investment provenance.
+    let firm_account = world.ledger.default_account(&plant.firm()).unwrap().account_id.to_owned();
+    let recipient = world.ledger.default_account(&world.player).unwrap();
+    let recipient_account = recipient.account_id.to_owned();
+    let recipient_cash = recipient.available;
     let profit = world.ledger.default_account(&plant.firm()).unwrap().available;
     assert!(profit > 0);
     let before = world.ledger.cash_conservation();
-    world.distribute_character_dividend(&owner, BORROWER, profit).unwrap();
+    world.ledger.transfer("takeover_fixture_operating_expense", &firm_account, &recipient_account,
+        profit, world.clock.snapshot().total_minutes, "service_fee", "takeover_fixture_expense").unwrap();
     assert_eq!(world.ledger.cash_conservation(), before);
+    assert_eq!(world.ledger.default_account(&world.player).unwrap().available, recipient_cash + profit);
     assert_eq!(world.ledger.default_account(&plant.firm()).unwrap().available, 0);
 
     // Borrow precisely one existing material invoice. A richer first-day firm

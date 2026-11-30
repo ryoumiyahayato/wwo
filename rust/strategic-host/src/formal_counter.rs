@@ -213,9 +213,16 @@ mod tests {
         assert_eq!(world.ledger.default_account(&person).unwrap().reserved, 0);
         assert!(!world.counters.orders.values().any(|order| order.customer == person));
 
-        // The same real shelf can satisfy an order funded by an existing local
-        // resident. Never seed stock or grant either customer new money.
-        assert!(world.livelihood.retail_shortfall(londoner, good) > 0);
+        // Demand accrual and a manual advance purchase are separate contracts.
+        // Keep the unfunded world's actual accumulated shortfall unchanged.
+        // Its fourth-day coal can genuinely be sold out, so exercise payment
+        // from the same formal opening's existing stock and resident cash.
+        // No inventory or money is granted and the commodity remains coal.
+        let unfunded_world = world;
+        let mut world = bootstrap.create("country_fra").unwrap();
+        assert_eq!(world.livelihood.retail_shortfall(londoner, good), 0);
+        assert_eq!(world.person_holding_milli(londoner, good), 0);
+        assert!(world.ledger.default_account(londoner).unwrap().available > 0);
         if !world.counters.orders.values().any(|order| order.customer == londoner) {
             let offer = world.counter_quote(SHOP, londoner, good).unwrap_or_else(|| {
                 let center = world.stock_center(&unit, "place:london");
@@ -264,8 +271,13 @@ mod tests {
         assert_eq!(world.ledger.cash_conservation().0, world.ledger.cash_conservation().1);
         let restored = resume(&bootstrap, &world);
         assert_eq!(serde_json::to_value(&restored.holdings[londoner][good]).unwrap(), holding);
-        assert_eq!(restored.livelihood.retail_shortfall(&person, good),
-            world.livelihood.retail_shortfall(&person, good));
+        let restored_unfunded = resume(&bootstrap, &unfunded_world);
+        assert_eq!(restored_unfunded.livelihood.retail_shortfall(&person, good), expected);
+        assert_eq!(serde_json::to_value(&restored_unfunded.livelihood).unwrap(),
+            serde_json::to_value(&unfunded_world.livelihood).unwrap());
+        assert_eq!(restored_unfunded.ledger.default_account(&person).unwrap().cash, 0);
+        assert_eq!(restored_unfunded.ledger.default_account(&person).unwrap().reserved, 0);
+        assert!(!restored_unfunded.counters.orders.values().any(|order| order.customer == person));
     }
 
     #[test]
@@ -538,7 +550,7 @@ impl InitialWorld {
         }
         let record = format!("personal_life:{id}");
         let hold = format!("counter:{id}");
-        let (goods_cost, ()) = self.macro_economy.sell_existing_stock(&unit, &market_id, quote, price,
+        let (goods_cost, ()) = self.macro_economy.sell_existing_stock(&unit, &market_id, quote, price, minute,
             |amount| self.ledger.settle_counter_purchase(&order.customer, &market_id, &firm, &hold, &record, amount, order.service_fee, minute))?;
         self.holdings.entry(order.customer.clone()).or_default().entry(order.good.clone()).or_default()
             .record_purchase(record, order.quantity_milli);
