@@ -1,0 +1,58 @@
+name: World decade audit
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Run the frozen pre-tuning world or this revision
+        type: choice
+        options: [before, after]
+        default: after
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/wave7-b-decade.yml']
+  push:
+    branches: [audit/wave7-b-baseline, audit/wave7-b-tuned]
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      VARIANT: ${{ inputs.variant || (github.ref_name == 'audit/wave7-b-tuned' && 'after') || 'before' }}
+      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: 'true'
+      WWO_DATA_DIR: ${{ github.workspace }}/data
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ (inputs.variant == 'after' || github.ref_name == 'audit/wave7-b-tuned') && github.sha || '3ef7ac3575f25fa9ee00cb30a62fa6972e7db483' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - name: Assemble the official administrative opening
+        run: |
+          python -m pip install numpy scipy shapely pyproj rasterio ispc_texcomp pyshp Pillow
+          python tools/restore_map_test_resources.py --data rust/data
+          python tools/world_data/prepare_wave7_b_opening.py rust/data/maps/regional-2026-11-14/world.json
+      - name: Build the windowless host with checked integer arithmetic
+        run: cargo build --manifest-path rust/strategic-host/Cargo.toml --locked --release --no-default-features --bin wwo-headless-sim
+      - name: Settle every day and record elapsed time and peak memory
+        shell: bash
+        run: |
+          set -o pipefail
+          out=local-artifacts/world-data-audit/wave7
+          mkdir -p "$out"
+          /usr/bin/time -v rust/strategic-host/target/release/wwo-headless-sim --years 10 --seed 0 \
+            --export-csv "$out/wave7_b_${VARIANT}.csv" 2>&1 | tee "$out/wave7_b_${VARIANT}.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wave7-b-${{ env.VARIANT }}
+          path: local-artifacts/world-data-audit/wave7/wave7_b_*
+          if-no-files-found: warn
