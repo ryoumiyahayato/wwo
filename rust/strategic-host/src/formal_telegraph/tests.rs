@@ -145,17 +145,22 @@ fn world_telegraph_120_native_days() {
     w.start_research(de, "mendelian_breeding").unwrap();
     let d = w.administrative_opening.places["place:berlin"];
     // The only globally unknown 1900 project takes 180 days. Observe its last 120.
-    for _ in 0..60 {
+    for elapsed in 0..60 {
+        // Subscribe existing industrial earnings on the same day as the native credit stress case.
+        // The later cabinet review can then operate these banks without registering duplicates.
+        if elapsed == 7 {
+            credit_stress::fund_portfolio(&mut w);
+        }
+        if elapsed >= 7 {
+            credit_stress::depress_exposed_quotes(&mut w);
+        }
         w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
             .unwrap();
     }
     let mut rows = Vec::new();
     let mut cursor = w.telegraph.rows.back().map_or(0, |r| r.dispatch_id);
     for day in 1..=120 {
-        if day == 2 {
-            credit_stress::fund_portfolio(&mut w);
-        }
-        if (2..=91).contains(&day) {
+        if day + 60 <= 97 {
             credit_stress::depress_exposed_quotes(&mut w);
         }
         if day == 21 {
@@ -292,6 +297,9 @@ fn world_telegraph_120_native_days() {
     for row in &rows {
         assert!(is_copy(&row.title) && is_copy(&row.summary) && is_copy(&row.place));
         assert_eq!(row.date, format_date(row.day));
+        assert!(!["事件接口", "分支设定", "不写入外交"]
+            .iter()
+            .any(|word| row.summary.contains(word)));
     }
     assert!(rows
         .iter()

@@ -167,6 +167,13 @@ jobs:
           WWO_TELEGRAPH_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave6
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib telegraph::tests:: -- --nocapture
+          if ($LASTEXITCODE) { throw 'Native telegraph tests failed.' }
+          $journal = 'local-artifacts/world-data-audit/wave6/wave6_b_telegraph_dispatches.json'
+          if (git diff --name-only HEAD^1 HEAD -- $journal) {
+            $committed = git rev-parse "HEAD:$journal"
+            $native = git hash-object --no-filters $journal
+            if ($native -ne $committed) { throw 'Regenerate the newspaper plates from the native journal.' }
+          }
       - name: Test bootstrap, historical industry and library regressions
         if: ${{ !cancelled() }}
         shell: pwsh

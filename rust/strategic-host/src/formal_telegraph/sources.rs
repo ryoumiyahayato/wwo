@@ -7,6 +7,47 @@ use crate::formal_bootstrap::{
 };
 use crate::land_battle::LandBattleOutcome;
 
+// Scenario descriptions also contain branch instructions. Print the reported event
+// and the agreed decision, leaving simulation mechanics in the source definition.
+fn history_title(def: &Definition) -> &str {
+    let title = match def.title.as_str() {
+        "七月危机：国际调停分支" => "七月危机议请国际调停",
+        s if s.contains("路线：") || s.contains("分支：") => {
+            s.split_once('：').map_or(s, |(_, news)| news)
+        }
+        s => s,
+    };
+    chinese(title, "地方要事")
+}
+
+fn history_lead(def: &Definition) -> String {
+    let lead = def
+        .background
+        .trim_start_matches("反事实分支：")
+        .trim_start_matches("分支设定：")
+        .split(['。', '；'])
+        .next()
+        .unwrap_or_default();
+    let lead = chinese(lead, "本埠接报，此事已提上日程");
+    format!("{lead}。")
+}
+
+fn history_decision(option: &EventOption) -> &str {
+    let label = option
+        .label
+        .split('（')
+        .next()
+        .unwrap_or_default()
+        .trim_start_matches("选择")
+        .trim_end_matches("路线");
+    let label = match label {
+        "招抚拳民并进入朝廷危机议程" => "招抚拳民，交朝廷议处",
+        "沿宣战后的历史危机路线推进" => "照宣战诏书办理",
+        s => s,
+    };
+    chinese(label, "依所议办法办理")
+}
+
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn report_history(
         &mut self,
@@ -71,7 +112,7 @@ impl InitialWorld {
                 _ => (),
             }
         }
-        let label = chinese(&def.title, "地方要事");
+        let label = history_title(def);
         let section = if [
             "和约", "条约", "同盟", "议会", "协定", "政府", "政变", "登基",
         ]
@@ -100,16 +141,10 @@ impl InitialWorld {
         let (title, body) = if let Some(option) = choice {
             (
                 format!("{label}续电"),
-                format!(
-                    "前电所报一事，现已议定：{}。",
-                    chinese(&option.label, "依所议办法办理")
-                ),
+                format!("前电所报一事，现已议定：{}。", history_decision(option)),
             )
         } else {
-            (
-                label.to_owned(),
-                chinese(&def.background, "本埠接报，此事已提上日程，后情续电。").to_owned(),
-            )
+            (label.to_owned(), history_lead(def))
         };
         self.publish(
             section,
@@ -291,7 +326,11 @@ impl InitialWorld {
             MakePeace { cede } => (
                 Diplomacy,
                 format!("{a}与{b}议和"),
-                format!("和约既定，两国息战。约内移交政区共{}处。", cede.len()),
+                if cede.is_empty() {
+                    "和约既定，两国息战，疆界照旧。".into()
+                } else {
+                    format!("和约既定，两国息战。约内移交政区共{}处。", cede.len())
+                },
             ),
             MakePeaceWithReparations { terms, cede } => (
                 Diplomacy,
