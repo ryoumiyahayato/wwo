@@ -61,12 +61,21 @@ impl InitialWorld {
         for (firm, plant) in self.enterprise_opening.industry.iter().chain(self.enterprises.workshops.iter().map(|(id, w)| (id, &w.plant))) {
             let original = plant;
             let prior = batches.get(firm).copied().unwrap_or(0);
+            let operator = if let Some(state) = self.finance.private_credit.sites.get(&plant.organization()) {
+                let Some(operator) = self.finance.private_credit.active_operator(&state.operator) else { continue; };
+                operator.to_owned()
+            } else { plant.organization() };
+            let settlement_account = self.organization_directory.rows.get(&operator)
+                .and_then(|o| o.account.clone());
             let credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
                 if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
                     | super::finance::private_credit::EnterpriseStatus::Acquired) { continue; }
             }
-            let financed = credit.as_ref().map(|state| plant.financed(state, prior));
+            let mut financed = credit.as_ref().map(|state| plant.financed(state, prior));
+            if let (Some(plant), Some(account)) = (&mut financed, settlement_account) {
+                plant.settlement_account = Some(account);
+            }
             let plant = financed.as_ref().unwrap_or(plant);
             if self.enterprises.stopped.contains(firm)
                 || self
@@ -100,7 +109,6 @@ impl InitialWorld {
             let inputs = local.get_mut(&center).expect("industrial market");
             let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
             let technology = &inputs.technology;
-            let operator = credit.as_ref().map_or_else(|| plant.organization(), |s| s.operator.clone());
             let organization_bonus = self.dynamic_crises.industry_bonus(&operator);
             let productivity = (1. + technology.efficiency)
                 * if crop {
@@ -118,7 +126,10 @@ impl InitialWorld {
                 .min((*adults + documented) / crew)
                 .min((*remaining / (8 * crew) as f64).floor() as i64);
             if let Some(state) = credit.as_ref() {
-                capacity = capacity.min((plant.daily_capacity * i64::from(state.retained_workers_bp) / 10_000).max(1));
+                if state.status == super::finance::private_credit::EnterpriseStatus::Acquired {
+                    let retained = self.finance.private_credit.cases[&state.organization].workers_retained;
+                    capacity = capacity.min(retained / crew);
+                }
             }
             let primary = extraction.then(|| {
                 let output = &crate::formal_population::workforce::production_recipe(&plant.recipe)
@@ -317,5 +328,100 @@ mod tests {
     #[test]
     fn runtime_workshop_initializes_its_own_pool_and_excludes_migrating_workers() {
         shared_market_migration_excludes_factory_crew(Some(true), true);
+    }
+
+    #[test]
+    fn acquired_factory_retains_six_batches_and_six_hundred_workers_after_restore() {
+        use crate::formal_bootstrap::{WorldBootstrap, MINUTES_PER_DAY};
+        use crate::formal_bootstrap::finance::private_credit::{BankPolicy, EnterpriseStatus, LoanOrder, LoanPurpose};
+        const FIRM: &str = "firm:fried_krupp";
+        const BORROWER: &str = "organization:fried_krupp";
+        const BUYER: &str = "organization:carnegie_steel";
+        const BANK: &str = "organization:civic_us_morgan";
+        const INVESTOR: &str = "person:formal_generated_country_fra_0001";
+
+        let mut bootstrap = WorldBootstrap::load().unwrap();
+        let plant = Arc::get_mut(&mut bootstrap.enterprise_opening).unwrap().industry.get_mut(FIRM).unwrap();
+        plant.daily_capacity = 10;
+        plant.workers_per_batch = 100;
+        // Keep the fixture's 100-person crew independent of historical productivity bonuses.
+        let mut technology: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../../data/world_map/historical/tech_tree_1900.json")).unwrap();
+        for row in technology["technologies"].as_object_mut().unwrap().values_mut() {
+            let modifiers = row["modifiers"].as_object_mut().unwrap();
+            modifiers.remove("production_efficiency");
+            modifiers.remove("industrial_capacity");
+        }
+        bootstrap.technology_catalog = Arc::new(serde_json::from_value(technology).unwrap());
+        *bootstrap.residents.get_mut(INVESTOR).unwrap() = 1_000_000;
+        let mut world = bootstrap.create("german_empire").unwrap();
+        let plant = world.enterprise_opening.industry[FIRM].clone();
+        let center = world.credit_center(&plant).unwrap();
+        world.enterprises.stopped.extend(world.enterprise_opening.industry.keys().filter(|id| id.as_str() != FIRM).cloned());
+        let fund_orders = |world: &mut InitialWorld| {
+            let local = world.macro_economy.local.get_mut(&center).unwrap();
+            assert!(local.producer_cash >= 1_000_000., "the existing wholesale pool funds all ten batches");
+            for good in plant.inputs.keys() {
+                local.goods.get_mut(good).unwrap().price_centimes = 1;
+            }
+            for good in plant.outputs.keys() {
+                let row = local.goods.get_mut(good).unwrap();
+                row.price_centimes = 10_000;
+                row.demanded = 1_000_000.;
+            }
+        };
+        fund_orders(&mut world);
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert_eq!(world.enterprises.industry_daily_batches[FIRM], 10);
+        assert_eq!(world.enterprises.industry_staffed_positions[FIRM], 1_000);
+
+        world.register_commercial_bank(BANK, BankPolicy::default()).unwrap();
+        world.subscribe_bank_capital("retained_workers_capital", BANK, INVESTOR, 20_000).unwrap();
+        world.request_enterprise_loan(LoanOrder {
+            id: "retained_workers_loan".into(), lender: BANK.into(), borrower: BORROWER.into(),
+            principal: 1_000, annual_rate_bp: 1_000, period_days: 1, periods: 2,
+            purpose: LoanPurpose::Expansion,
+        }).unwrap();
+        let investor_account = world.ledger.default_account(INVESTOR).unwrap().account_id.to_owned();
+        let cash = world.ledger.default_account(FIRM).unwrap().available;
+        world.ledger.transfer("retained_workers_spent", &plant.account(), &investor_account, cash,
+            MINUTES_PER_DAY, "goods", BORROWER).unwrap();
+        world.enterprises.stopped.insert(FIRM.into());
+        for day in [2, 3, 4] {
+            world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            assert_eq!(world.clock.current_day(), day);
+            assert_eq!(world.private_credit().loans["retained_workers_loan"].first_overdue_day, Some(2));
+            if day < 4 {
+                assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Operating);
+            }
+        }
+        assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Administration);
+        assert_eq!(world.private_credit().cases[BORROWER].opened_day, 4);
+        assert_eq!(world.private_credit().cases[BORROWER].workers_at_filing, 1_000);
+        fund_orders(&mut world);
+        let buyer_account = world.ledger.default_account("firm:carnegie_steel").unwrap().account_id.to_owned();
+        world.ledger.transfer("retained_workers_acquirer_funds", &investor_account, &buyer_account, 200_000,
+            4 * MINUTES_PER_DAY, "capital_equipment", BUYER).unwrap();
+        world.enterprises.stopped.remove("firm:carnegie_steel");
+        world.acquire_insolvent_enterprise(BORROWER, BUYER).unwrap();
+        world.enterprises.stopped.remove(FIRM);
+        assert_eq!(world.private_credit().sites[BORROWER].daily_capacity, 7);
+        assert_eq!(world.private_credit().cases[BORROWER].workers_retained, 600);
+        assert_eq!(world.private_credit().cases[BORROWER].workers_released, 400);
+        world.validate_private_credit().unwrap();
+        let saved = world.snapshot();
+        let mut restored = bootstrap.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
+        for candidate in [&mut world, &mut restored] {
+            fund_orders(candidate);
+            candidate.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            assert_eq!(candidate.enterprises.industry_daily_batches[FIRM], 6);
+            assert_eq!(candidate.enterprises.industry_staffed_positions[FIRM], 600);
+            assert_eq!(candidate.private_credit().sites[BORROWER].employed, 600);
+            assert_eq!(candidate.private_credit().sites[BORROWER].staffed_positions, 600);
+            let production = candidate.private_credit().production.iter().find(|row| row.organization == BORROWER && row.day == 5).unwrap();
+            assert_eq!((production.batches, production.workers), (6, 600));
+            candidate.validate_private_credit().unwrap();
+            bootstrap.restore_native(serde_json::from_value(candidate.snapshot()).unwrap()).unwrap();
+        }
     }
 }

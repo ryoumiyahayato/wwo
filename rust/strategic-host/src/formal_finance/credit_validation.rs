@@ -33,7 +33,7 @@ impl InitialWorld {
                 "bank_capital" | "bank_deposit" | "bank_withdrawal" | "bank_liquidation" | "bank_rescue" | "bank_equity_return" => credit.banks.contains_key(&flow.reference),
                 "capital_equipment" => credit.investments.contains_key(&flow.reference),
                 "goods" => credit.investments.contains_key(&flow.reference) || credit.cases.contains_key(&flow.reference),
-                "asset_trade" => credit.cases.contains_key(&flow.reference),
+                "asset_trade" | "estate_equity_return" => credit.cases.contains_key(&flow.reference),
                 _ => false,
             };
             if !linked { return Err(invalid("private financial receipt has no contract or asset event")); }
@@ -130,7 +130,8 @@ impl InitialWorld {
                 return Err(invalid("saved loan interest differs from daily accrual"));
             }
         }
-        self.validate_credit_assets()
+        self.validate_credit_assets()?;
+        self.validate_credit_resolution()
     }
     fn validate_credit_assets(&self) -> io::Result<()> {
         let credit = &self.finance.private_credit;
@@ -178,7 +179,8 @@ impl InitialWorld {
                 EnterpriseStatus::Acquired if case.is_some_and(|c| c.acquirer.as_deref() == Some(site.operator.as_str()))
                     && site.original_equity_extinguished && site.retained_workers_bp == 6_000
                     && site.daily_capacity == (site.peak_capacity * 7 / 10).max(1) => (),
-                EnterpriseStatus::Liquidating | EnterpriseStatus::Closed if case.is_some() && site.original_equity_extinguished
+                EnterpriseStatus::Liquidating | EnterpriseStatus::Closed if case.is_some()
+                    && (site.status != EnterpriseStatus::Closed || site.original_equity_extinguished)
                     && site.daily_capacity == 0 && site.employed == 0 && self.enterprises.stopped.contains(&site.firm) => (),
                 _ => return Err(invalid("enterprise insolvency state is inconsistent")),
             }
@@ -218,14 +220,16 @@ impl InitialWorld {
                 return Err(invalid("invalid insolvency case"));
             }
             if [case.workers_at_filing, case.workers_retained, case.workers_released].iter().any(|n| !(0..=1_000_000_000).contains(n))
-                || case.acquirer.is_some() && (case.workers_retained != case.workers_at_filing * 6 / 10
+                || case.acquirer.is_some() && (case.workers_retained != (case.workers_at_filing - case.controlled_workers_released) * 6 / 10
                     || case.workers_released + case.workers_retained != case.workers_at_filing)
-                || matches!(credit.sites[id].status, EnterpriseStatus::Liquidating | EnterpriseStatus::Closed)
+                || credit.sites[id].liquidation_estate.is_none()
+                    && matches!(credit.sites[id].status, EnterpriseStatus::Liquidating | EnterpriseStatus::Closed)
                     && (case.workers_retained != 0 || case.workers_released != case.workers_at_filing) {
                 return Err(invalid("insolvency workforce release is inconsistent"));
             }
             let proceeds: i128 = credit.flows.values().filter(|f| f.reference == *id
-                && (f.id.starts_with("private_credit:inventory:") || f.id == format!("private_credit:acquire:{id}")))
+                && (f.id.starts_with("private_credit:inventory:") || f.id.starts_with("private_credit:equipment:")
+                    || f.id == format!("private_credit:acquire:{id}")))
                 .map(|f| i128::from(f.amount)).sum();
             let recovered: i128 = credit.flows.values().filter(|f| f.id.starts_with("private_credit:recovery:")
                 && credit.loans.get(&f.reference).is_some_and(|l| l.order.borrower == *id)).map(|f| i128::from(f.amount)).sum();
