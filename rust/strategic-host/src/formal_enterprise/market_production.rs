@@ -40,6 +40,29 @@ impl MacroEconomy {
                 .max(0.10 * standard(&plant.outputs))
     }
 
+    /// An idle but staffed operator can retain a small maintenance crew between
+    /// shifts. Real firm funds enter the existing local payroll clearing path.
+    pub(crate) fn pay_idle_crew(&mut self, plant: &IndustrialPlant, center: &str, maximum: i64,
+        wage_bp: u16, minute: i64, ledger: &mut crate::formal_ledger::Ledger) -> std::io::Result<i64> {
+        if maximum <= 0 { return Ok(0); }
+        let wage = self.industrial_wage_bill(plant, 1, wage_bp);
+        let cash = ledger.default_account(&plant.firm()).map_or(0, |a| a.available);
+        if wage <= 0. || cash <= 0 { return Ok(0); }
+        let workers = maximum.min((cash as f64 / wage).floor() as i64);
+        if workers == 0 { return Ok(0); }
+        let due = (wage * workers as f64).ceil() as i64;
+        let market = &self.markets[&plant.polity].id;
+        ledger.ensure_market_seller(market)?;
+        let node = self.local.get_mut(center).expect("registered payroll market");
+        let receipts = node.receipts_due.checked_add(due).ok_or_else(|| std::io::Error::other("payroll receipt overflow"))?;
+        ledger.transfer(&format!("standby:{}:{minute}", plant.firm()), &plant.account(),
+            &format!("account:market_receipts:{market}"), due, minute, "wage", &plant.site())?;
+        node.receipts_due = receipts;
+        *self.industrial_payroll.entry(center.into()).or_default() += due as f64;
+        *self.industrial_hours.entry(center.into()).or_default() += (workers * 8) as f64;
+        Ok(workers)
+    }
+
     /// Opening materials belong to the plant. Further inputs are processed from
     /// the plant’s local spot market, which receives the finished goods and by-products.
     pub(crate) fn process_industrial_materials(

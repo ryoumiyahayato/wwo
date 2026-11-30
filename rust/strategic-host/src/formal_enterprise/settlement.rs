@@ -146,8 +146,27 @@ impl InitialWorld {
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
             )?;
+            // During a temporary input interruption, an operating company keeps
+            // one maintenance worker for every eight previously staffed positions.
+            // An unstaffed, deliberately mothballed or contested site incurs no
+            // such payroll. These paid worker-hours cannot work another local shift.
+            let idle_workers = if completed == 0 && prior > 0 {
+                const STAFF_PER_CARETAKER: i64 = 8;
+                let roster = self.enterprises.industry_staffed_positions.get(firm).copied().unwrap_or(0);
+                let available = (roster / STAFF_PER_CARETAKER).min(*adults + documented)
+                    .min((*remaining / 8.).floor() as i64);
+                self.macro_economy.pay_idle_crew(plant, &center, available,
+                    self.dynamic_crises.wage_bp(plant.district_id, boundary.current_day()),
+                    boundary.snapshot().total_minutes, &mut self.ledger)?
+            } else { 0 };
+            if idle_workers > 0 {
+                let classified = idle_workers.min(*adults);
+                *remaining -= (idle_workers * 8) as f64;
+                *adults -= classified;
+                *unclassified -= idle_workers - classified;
+            }
             if let Some(state) = credit {
-                state.employed = completed * crew;
+                state.employed = completed * crew + idle_workers;
                 if completed > 0 { state.staffed_positions = state.employed; }
                 let mut prepaid_used = BTreeMap::new();
                 for (good, per_batch) in &original.inputs {
