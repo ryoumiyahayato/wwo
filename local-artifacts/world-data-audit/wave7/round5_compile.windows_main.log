@@ -1,0 +1,508 @@
+﻿2026-11-30T10:59:46.4186928Z Current runner version: '2.338.2'
+2026-11-30T10:59:46.4216193Z ##[group]Runner Image Provisioner
+2026-11-30T10:59:46.4217026Z Hosted Compute Agent
+2026-11-30T10:59:46.4217601Z Version: 20261111.635
+2026-11-30T10:59:46.4218234Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-30T10:59:46.4218949Z Build Date: 2026-11-11T01:49:01Z
+2026-11-30T10:59:46.4219634Z Worker ID: {106fe74c-6d74-4589-9db7-f9898f452ea0}
+2026-11-30T10:59:46.4220298Z Region: westcentralus
+2026-11-30T10:59:46.4220809Z Cloud: Azure
+2026-11-30T10:59:46.4221300Z ##[endgroup]
+2026-11-30T10:59:46.4222585Z ##[group]Operating System
+2026-11-30T10:59:46.4223154Z Microsoft Windows Server 2025
+2026-11-30T10:59:46.4223742Z 10.0.26100
+2026-11-30T10:59:46.4224205Z Datacenter
+2026-11-30T10:59:46.4224698Z ##[endgroup]
+2026-11-30T10:59:46.4225201Z ##[group]Runner Image
+2026-11-30T10:59:46.4226033Z Image: windows-2025-vs2026
+2026-11-30T10:59:46.4226603Z Version: 20261123.321.1
+2026-11-30T10:59:46.4228048Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261123.321/images/windows/Windows2025-VS2026-Readme.md
+2026-11-30T10:59:46.4229919Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261123.321
+2026-11-30T10:59:46.4231104Z ##[endgroup]
+2026-11-30T10:59:46.4232184Z ##[group]GITHUB_TOKEN Permissions
+2026-11-30T10:59:46.4234113Z Contents: write
+2026-11-30T10:59:46.4234678Z Metadata: read
+2026-11-30T10:59:46.4235178Z ##[endgroup]
+2026-11-30T10:59:46.4237275Z Secret source: Actions
+2026-11-30T10:59:46.4238138Z Cache mode: write
+2026-11-30T10:59:46.4238791Z Prepare workflow directory
+2026-11-30T10:59:46.4631590Z Prepare all required actions
+2026-11-30T10:59:46.4680124Z Getting action download info
+2026-11-30T10:59:46.7324733Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-11-30T10:59:46.8606622Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-11-30T10:59:47.1861788Z Complete job name: Build Rust Windows game
+2026-11-30T10:59:47.3370745Z ##[group]Run actions/checkout@v4
+2026-11-30T10:59:47.3371837Z with:
+2026-11-30T10:59:47.3372231Z   persist-credentials: false
+2026-11-30T10:59:47.3372728Z   repository: ryoumiyahayato/wwo
+2026-11-30T10:59:47.3376654Z   token: ***
+2026-11-30T10:59:47.3377040Z   ssh-strict: true
+2026-11-30T10:59:47.3377435Z   ssh-user: git
+2026-11-30T10:59:47.3377800Z   clean: true
+2026-11-30T10:59:47.3378193Z   sparse-checkout-cone-mode: true
+2026-11-30T10:59:47.3378656Z   fetch-depth: 1
+2026-11-30T10:59:47.3379030Z   fetch-tags: false
+2026-11-30T10:59:47.3379416Z   show-progress: true
+2026-11-30T10:59:47.3379806Z   lfs: false
+2026-11-30T10:59:47.3380160Z   submodules: false
+2026-11-30T10:59:47.3380554Z   set-safe-directory: true
+2026-11-30T10:59:47.3381001Z   allow-unsafe-pr-checkout: false
+2026-11-30T10:59:47.3381654Z ##[endgroup]
+2026-11-30T10:59:47.4846686Z Syncing repository: ryoumiyahayato/wwo
+2026-11-30T10:59:47.4849735Z ##[group]Getting Git version info
+2026-11-30T10:59:47.4851112Z Working directory is 'D:\a\wwo\wwo'
+2026-11-30T10:59:47.5705015Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-30T10:59:47.8770000Z git version 2.56.1.windows.1
+2026-11-30T10:59:47.8815449Z ##[endgroup]
+2026-11-30T10:59:47.8834645Z Temporarily overriding HOME='D:\a\_temp\feeca867-731d-4605-bc0f-df644473cf79' before making global git config changes
+2026-11-30T10:59:47.8835879Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T10:59:47.8845160Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\wwo\wwo
+2026-11-30T10:59:47.9546761Z Deleting the contents of 'D:\a\wwo\wwo'
+2026-11-30T10:59:47.9552768Z ##[group]Initializing the repository
+2026-11-30T10:59:47.9562001Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\wwo\wwo
+2026-11-30T10:59:48.0361697Z Initialized empty Git repository in D:/a/wwo/wwo/.git/
+2026-11-30T10:59:48.0383910Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/ryoumiyahayato/wwo
+2026-11-30T10:59:48.1138753Z ##[endgroup]
+2026-11-30T10:59:48.1140385Z ##[group]Disabling automatic garbage collection
+2026-11-30T10:59:48.1148832Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-11-30T10:59:48.1601299Z ##[endgroup]
+2026-11-30T10:59:48.1602361Z ##[group]Setting up auth
+2026-11-30T10:59:48.1613346Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T10:59:48.2016240Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T10:59:49.6278066Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T10:59:49.6671353Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T10:59:50.2328405Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T10:59:50.2718109Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T10:59:50.8444113Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-11-30T10:59:50.8839177Z ##[endgroup]
+2026-11-30T10:59:50.8840306Z ##[group]Fetching the repository
+2026-11-30T10:59:50.8852591Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +8d6aa983a8cfd03a3c78c0e83eb042f73caccf38:refs/remotes/pull/388/merge
+2026-11-30T11:00:01.4496523Z From https://github.com/ryoumiyahayato/wwo
+2026-11-30T11:00:01.4500780Z  * [new ref]           8d6aa983a8cfd03a3c78c0e83eb042f73caccf38 -> pull/388/merge
+2026-11-30T11:00:01.4537000Z ##[endgroup]
+2026-11-30T11:00:01.4537619Z ##[group]Determining the checkout info
+2026-11-30T11:00:01.4539891Z ##[endgroup]
+2026-11-30T11:00:01.4550338Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-11-30T11:00:01.5119212Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-11-30T11:00:01.5503999Z ##[group]Checking out the ref
+2026-11-30T11:00:01.5513941Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force refs/remotes/pull/388/merge
+2026-11-30T11:00:02.8470005Z Updating files:   4% (1051/21437)
+2026-11-30T11:00:03.2849194Z Updating files:   5% (1072/21437)
+2026-11-30T11:00:03.3310423Z Updating files:   6% (1287/21437)
+2026-11-30T11:00:03.3807447Z Updating files:   7% (1501/21437)
+2026-11-30T11:00:03.4253310Z Updating files:   8% (1715/21437)
+2026-11-30T11:00:03.4750713Z Updating files:   9% (1930/21437)
+2026-11-30T11:00:03.5174285Z Updating files:  10% (2144/21437)
+2026-11-30T11:00:03.5697326Z Updating files:  11% (2359/21437)
+2026-11-30T11:00:03.6092980Z Updating files:  12% (2573/21437)
+2026-11-30T11:00:03.6311435Z Updating files:  13% (2787/21437)
+2026-11-30T11:00:03.6509384Z Updating files:  13% (2899/21437)
+2026-11-30T11:00:03.6930118Z Updating files:  14% (3002/21437)
+2026-11-30T11:00:03.7349615Z Updating files:  15% (3216/21437)
+2026-11-30T11:00:03.7780862Z Updating files:  16% (3430/21437)
+2026-11-30T11:00:03.8190174Z Updating files:  17% (3645/21437)
+2026-11-30T11:00:03.8607665Z Updating files:  18% (3859/21437)
+2026-11-30T11:00:03.9078315Z Updating files:  19% (4074/21437)
+2026-11-30T11:00:03.9455313Z Updating files:  20% (4288/21437)
+2026-11-30T11:00:03.9841232Z Updating files:  21% (4502/21437)
+2026-11-30T11:00:04.0221011Z Updating files:  22% (4717/21437)
+2026-11-30T11:00:04.1029786Z Updating files:  23% (4931/21437)
+2026-11-30T11:00:04.2947748Z Updating files:  24% (5145/21437)
+2026-11-30T11:00:04.3855846Z Updating files:  25% (5360/21437)
+2026-11-30T11:00:04.6056637Z Updating files:  26% (5574/21437)
+2026-11-30T11:00:04.6450056Z Updating files:  27% (5788/21437)
+2026-11-30T11:00:04.6582154Z Updating files:  27% (5938/21437)
+2026-11-30T11:00:04.7580401Z Updating files:  28% (6003/21437)
+2026-11-30T11:00:04.8616359Z Updating files:  29% (6217/21437)
+2026-11-30T11:00:05.0272638Z Updating files:  30% (6432/21437)
+2026-11-30T11:00:05.0937616Z Updating files:  31% (6646/21437)
+2026-11-30T11:00:05.2391408Z Updating files:  32% (6860/21437)
+2026-11-30T11:00:05.3360203Z Updating files:  33% (7075/21437)
+2026-11-30T11:00:05.4886124Z Updating files:  34% (7289/21437)
+2026-11-30T11:00:05.5461233Z Updating files:  35% (7503/21437)
+2026-11-30T11:00:05.6589340Z Updating files:  36% (7718/21437)
+2026-11-30T11:00:05.7288428Z Updating files:  36% (7850/21437)
+2026-11-30T11:00:05.8911651Z Updating files:  37% (7932/21437)
+2026-11-30T11:00:06.0143857Z Updating files:  38% (8147/21437)
+2026-11-30T11:00:06.0593454Z Updating files:  39% (8361/21437)
+2026-11-30T11:00:06.1048797Z Updating files:  40% (8575/21437)
+2026-11-30T11:00:06.1504348Z Updating files:  41% (8790/21437)
+2026-11-30T11:00:06.1951408Z Updating files:  42% (9004/21437)
+2026-11-30T11:00:06.2395957Z Updating files:  43% (9218/21437)
+2026-11-30T11:00:06.2845201Z Updating files:  44% (9433/21437)
+2026-11-30T11:00:06.3299024Z Updating files:  45% (9647/21437)
+2026-11-30T11:00:06.3780199Z Updating files:  46% (9862/21437)
+2026-11-30T11:00:06.4238164Z Updating files:  47% (10076/21437)
+2026-11-30T11:00:06.4738181Z Updating files:  48% (10290/21437)
+2026-11-30T11:00:06.5187165Z Updating files:  49% (10505/21437)
+2026-11-30T11:00:06.5652595Z Updating files:  50% (10719/21437)
+2026-11-30T11:00:06.6093959Z Updating files:  51% (10933/21437)
+2026-11-30T11:00:06.6607695Z Updating files:  52% (11148/21437)
+2026-11-30T11:00:06.6683551Z Updating files:  52% (11334/21437)
+2026-11-30T11:00:06.7141785Z Updating files:  53% (11362/21437)
+2026-11-30T11:00:06.7572745Z Updating files:  54% (11576/21437)
+2026-11-30T11:00:06.8007265Z Updating files:  55% (11791/21437)
+2026-11-30T11:00:06.8419070Z Updating files:  56% (12005/21437)
+2026-11-30T11:00:06.8800406Z Updating files:  57% (12220/21437)
+2026-11-30T11:00:06.9192090Z Updating files:  58% (12434/21437)
+2026-11-30T11:00:06.9569105Z Updating files:  59% (12648/21437)
+2026-11-30T11:00:07.0020352Z Updating files:  60% (12863/21437)
+2026-11-30T11:00:07.0407251Z Updating files:  61% (13077/21437)
+2026-11-30T11:00:07.0799982Z Updating files:  62% (13291/21437)
+2026-11-30T11:00:07.1177273Z Updating files:  63% (13506/21437)
+2026-11-30T11:00:07.1560924Z Updating files:  64% (13720/21437)
+2026-11-30T11:00:07.1940438Z Updating files:  65% (13935/21437)
+2026-11-30T11:00:07.2324007Z Updating files:  66% (14149/21437)
+2026-11-30T11:00:07.2720443Z Updating files:  67% (14363/21437)
+2026-11-30T11:00:07.3103690Z Updating files:  68% (14578/21437)
+2026-11-30T11:00:07.3482200Z Updating files:  69% (14792/21437)
+2026-11-30T11:00:07.3868646Z Updating files:  70% (15006/21437)
+2026-11-30T11:00:07.4246525Z Updating files:  71% (15221/21437)
+2026-11-30T11:00:07.4641809Z Updating files:  72% (15435/21437)
+2026-11-30T11:00:07.5021329Z Updating files:  73% (15650/21437)
+2026-11-30T11:00:07.5417288Z Updating files:  74% (15864/21437)
+2026-11-30T11:00:07.5815732Z Updating files:  75% (16078/21437)
+2026-11-30T11:00:07.6207493Z Updating files:  76% (16293/21437)
+2026-11-30T11:00:07.6586361Z Updating files:  77% (16507/21437)
+2026-11-30T11:00:07.6691090Z Updating files:  78% (16721/21437)
+2026-11-30T11:00:07.6983073Z Updating files:  78% (16781/21437)
+2026-11-30T11:00:07.7368266Z Updating files:  79% (16936/21437)
+2026-11-30T11:00:07.7753544Z Updating files:  80% (17150/21437)
+2026-11-30T11:00:07.8138750Z Updating files:  81% (17364/21437)
+2026-11-30T11:00:07.8522165Z Updating files:  82% (17579/21437)
+2026-11-30T11:00:07.8900725Z Updating files:  83% (17793/21437)
+2026-11-30T11:00:07.9623903Z Updating files:  84% (18008/21437)
+2026-11-30T11:00:08.0766902Z Updating files:  85% (18222/21437)
+2026-11-30T11:00:08.1565973Z Updating files:  86% (18436/21437)
+2026-11-30T11:00:08.2040460Z Updating files:  87% (18651/21437)
+2026-11-30T11:00:08.2518469Z Updating files:  88% (18865/21437)
+2026-11-30T11:00:08.2995809Z Updating files:  89% (19079/21437)
+2026-11-30T11:00:08.3480531Z Updating files:  90% (19294/21437)
+2026-11-30T11:00:08.3999308Z Updating files:  91% (19508/21437)
+2026-11-30T11:00:08.4634190Z Updating files:  92% (19723/21437)
+2026-11-30T11:00:08.5440387Z Updating files:  93% (19937/21437)
+2026-11-30T11:00:08.6880788Z Updating files:  94% (20151/21437)
+2026-11-30T11:00:08.7279079Z Updating files:  94% (20311/21437)
+2026-11-30T11:00:09.0041328Z Updating files:  95% (20366/21437)
+2026-11-30T11:00:09.7017994Z Updating files:  96% (20580/21437)
+2026-11-30T11:00:09.8820671Z Updating files:  96% (20714/21437)
+2026-11-30T11:00:10.2698263Z Updating files:  97% (20794/21437)
+2026-11-30T11:00:10.3557015Z Updating files:  98% (21009/21437)
+2026-11-30T11:00:10.4215108Z Updating files:  99% (21223/21437)
+2026-11-30T11:00:10.4215539Z Updating files: 100% (21437/21437)
+2026-11-30T11:00:10.4215944Z Updating files: 100% (21437/21437), done.
+2026-11-30T11:00:10.4534910Z Note: switching to 'refs/remotes/pull/388/merge'.
+2026-11-30T11:00:10.4535319Z
+2026-11-30T11:00:10.4535627Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-30T11:00:10.4536338Z changes and commit them, and you can discard any commits you make in this
+2026-11-30T11:00:10.4537430Z state without impacting any branches by switching back to a branch.
+2026-11-30T11:00:10.4537822Z
+2026-11-30T11:00:10.4538074Z If you want to create a new branch to retain commits you create, you may
+2026-11-30T11:00:10.4538699Z do so (now or later) by using -c with the switch command. Example:
+2026-11-30T11:00:10.4539130Z
+2026-11-30T11:00:10.4539791Z   git switch -c <new-branch-name>
+2026-11-30T11:00:10.4540061Z
+2026-11-30T11:00:10.4540198Z Or undo this operation with:
+2026-11-30T11:00:10.4540423Z
+2026-11-30T11:00:10.4540537Z   git switch -
+2026-11-30T11:00:10.4540694Z
+2026-11-30T11:00:10.4541015Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-30T11:00:10.4541408Z
+2026-11-30T11:00:10.4541750Z HEAD is now at 8d6aa983 Merge ee9525544af68fa4968b19ec1ca546f54cee95bd into 195fc63f98a49cbe4c8cc71e25ff3946e6c495aa
+2026-11-30T11:00:10.5030115Z ##[endgroup]
+2026-11-30T11:00:10.5434803Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-11-30T11:00:10.5779201Z 8d6aa983a8cfd03a3c78c0e83eb042f73caccf38
+2026-11-30T11:00:10.5822678Z ##[group]Removing auth
+2026-11-30T11:00:10.5831600Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T11:00:10.6230112Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T11:00:11.1856740Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T11:00:11.2190615Z http.https://github.com/.extraheader
+2026-11-30T11:00:11.2232730Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-11-30T11:00:11.2622720Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T11:00:11.8576608Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T11:00:11.8958884Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T11:00:12.4549648Z ##[endgroup]
+2026-11-30T11:00:12.4954218Z ##[group]Run . ./tools/wwo-build-context.ps1
+2026-11-30T11:00:12.4954647Z [36;1m. ./tools/wwo-build-context.ps1[0m
+2026-11-30T11:00:12.4955218Z [36;1mSet-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation:($env:GITHUB_REF -ne 'refs/heads/main')[0m
+2026-11-30T11:00:12.4955889Z [36;1mcargo +stable build --release --locked --bin wwo-map-lab --bin wwo-formal-state[0m
+2026-11-30T11:00:12.5593013Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T11:00:12.5593391Z env:
+2026-11-30T11:00:12.5593592Z   GH_TOKEN:
+2026-11-30T11:00:12.5593777Z ##[endgroup]
+2026-11-30T11:00:19.4570434Z     Updating crates.io index
+2026-11-30T11:00:20.9684557Z  Downloading crates ...
+2026-11-30T11:00:21.1298793Z   Downloaded bitflags v1.3.2
+2026-11-30T11:00:21.1789713Z   Downloaded arrayvec v0.7.8
+2026-11-30T11:00:21.2043977Z   Downloaded adler2 v2.0.1
+2026-11-30T11:00:21.2238805Z   Downloaded bit-vec v0.8.0
+2026-11-30T11:00:21.2404425Z   Downloaded windows-link v0.2.1
+2026-11-30T11:00:21.2537654Z   Downloaded cfg-if v1.0.5
+2026-11-30T11:00:21.2673610Z   Downloaded equivalent v1.0.3
+2026-11-30T11:00:21.2817351Z   Downloaded gpu-descriptor v0.3.2
+2026-11-30T11:00:21.2929270Z   Downloaded windows-interface v0.58.0
+2026-11-30T11:00:21.3077137Z   Downloaded zmij v1.0.23
+2026-11-30T11:00:21.3268820Z   Downloaded gpu-alloc-types v0.3.1
+2026-11-30T11:00:21.3348825Z   Downloaded windows-targets v0.52.6
+2026-11-30T11:00:21.3426773Z   Downloaded lazy_static v1.5.1
+2026-11-30T11:00:21.3649817Z   Downloaded windows-strings v0.1.0
+2026-11-30T11:00:21.3833558Z   Downloaded glutin_wgl_sys v0.6.1
+2026-11-30T11:00:21.3913585Z   Downloaded windows-result v0.2.0
+2026-11-30T11:00:21.4100490Z   Downloaded pollster v0.4.0
+2026-11-30T11:00:21.4235328Z   Downloaded find-msvc-tools v0.1.15
+2026-11-30T11:00:21.4415934Z   Downloaded hexf-parse v0.2.1
+2026-11-30T11:00:21.4479976Z   Downloaded unicode-xid v0.2.6
+2026-11-30T11:00:21.4949729Z   Downloaded smol_str v0.2.2
+2026-11-30T11:00:21.5069169Z   Downloaded strum v0.26.3
+2026-11-30T11:00:21.5142791Z   Downloaded renderdoc-sys v1.1.0
+2026-11-30T11:00:21.5229164Z   Downloaded windows-implement v0.58.0
+2026-11-30T11:00:21.5301994Z   Downloaded heck v0.5.0
+2026-11-30T11:00:21.5486679Z   Downloaded rustc-hash v1.1.0
+2026-11-30T11:00:21.5576074Z   Downloaded inflections v1.1.1
+2026-11-30T11:00:21.5744021Z   Downloaded scopeguard v1.2.0
+2026-11-30T11:00:21.5926282Z   Downloaded itoa v1.0.19
+2026-11-30T11:00:21.6053527Z   Downloaded bit-set v0.8.0
+2026-11-30T11:00:21.6169511Z   Downloaded cfg_aliases v0.2.2
+2026-11-30T11:00:21.6260187Z   Downloaded document-features v0.2.12
+2026-11-30T11:00:21.6411699Z   Downloaded gltf-derive v1.4.1
+2026-11-30T11:00:21.6486209Z   Downloaded gpu-descriptor-types v0.2.0
+2026-11-30T11:00:21.6555121Z   Downloaded dpi v0.1.2
+2026-11-30T11:00:21.6647733Z   Downloaded winapi-util v0.1.11
+2026-11-30T11:00:21.6828923Z   Downloaded autocfg v1.5.1
+2026-11-30T11:00:21.6990072Z   Downloaded gpu-alloc v0.6.2
+2026-11-30T11:00:21.7136903Z   Downloaded cursor-icon v1.2.0
+2026-11-30T11:00:21.7342945Z   Downloaded gl_generator v0.14.0
+2026-11-30T11:00:21.7504392Z   Downloaded byteorder v1.5.0
+2026-11-30T11:00:21.7679347Z   Downloaded foldhash v0.1.5
+2026-11-30T11:00:21.7824853Z   Downloaded jobserver v0.1.35
+2026-11-30T11:00:21.8016537Z   Downloaded shlex v2.0.1
+2026-11-30T11:00:21.8146088Z   Downloaded profiling v1.0.18
+2026-11-30T11:00:21.8328269Z   Downloaded thiserror v2.0.21
+2026-11-30T11:00:21.9252766Z   Downloaded libloading v0.8.9
+2026-11-30T11:00:21.9517075Z   Downloaded pkg-config v0.3.34
+2026-11-30T11:00:21.9708471Z   Downloaded spirv v0.3.0+sdk-1.3.268.0
+2026-11-30T11:00:21.9784431Z   Downloaded lock_api v0.4.14
+2026-11-30T11:00:21.9906152Z   Downloaded rustversion v1.0.23
+2026-11-30T11:00:22.0257706Z   Downloaded termcolor v1.4.1
+2026-11-30T11:00:22.0376688Z   Downloaded quote v1.0.47
+2026-11-30T11:00:22.0706179Z   Downloaded khronos-egl v6.0.0
+2026-11-30T11:00:22.0898216Z   Downloaded ordered-float v4.6.0
+2026-11-30T11:00:22.1042450Z   Downloaded thiserror-impl v2.0.21
+2026-11-30T11:00:22.1263921Z   Downloaded static_assertions v1.1.0
+2026-11-30T11:00:22.4040596Z   Downloaded strum_macros v0.26.4
+2026-11-30T11:00:22.4374005Z   Downloaded bytemuck_derive v1.12.1
+2026-11-30T11:00:22.4509438Z   Downloaded fdeflate v0.3.7
+2026-11-30T11:00:22.4717293Z   Downloaded gltf-json v1.4.1
+2026-11-30T11:00:22.5067612Z   Downloaded pin-project-lite v0.2.17
+2026-11-30T11:00:22.5908522Z   Downloaded codespan-reporting v0.11.1
+2026-11-30T11:00:22.6812584Z   Downloaded raw-window-handle v0.6.2
+2026-11-30T11:00:22.7051154Z   Downloaded simd-adler32 v0.3.10
+2026-11-30T11:00:22.7269378Z   Downloaded smallvec v1.16.5
+2026-11-30T11:00:22.7428645Z   Downloaded parking_lot v0.12.5
+2026-11-30T11:00:22.7648922Z   Downloaded zstd v0.13.5
+2026-11-30T11:00:22.8040805Z   Downloaded zstd-safe v7.4.1
+2026-11-30T11:00:22.8225654Z   Downloaded once_cell v1.21.4
+2026-11-30T11:00:22.8517043Z   Downloaded bitflags v2.13.2
+2026-11-30T11:00:22.9046739Z   Downloaded getrandom v0.4.3
+2026-11-30T11:00:22.9471440Z   Downloaded windows-core v0.58.0
+2026-11-30T11:00:22.9820396Z   Downloaded proc-macro2 v1.0.107
+2026-11-30T11:00:23.0114512Z   Downloaded gltf v1.4.1
+2026-11-30T11:00:23.0569070Z   Downloaded unicode-ident v1.0.27
+2026-11-30T11:00:23.0912258Z   Downloaded litrs v1.0.1
+2026-11-30T11:00:23.1225070Z   Downloaded num-traits v0.2.19
+2026-11-30T11:00:23.1480421Z   Downloaded serde_derive v1.0.229
+2026-11-30T11:00:23.1822724Z   Downloaded parking_lot_core v0.9.12
+2026-11-30T11:00:23.2101662Z   Downloaded bytemuck v1.25.2
+2026-11-30T11:00:23.2425183Z   Downloaded tracing-core v0.1.36
+2026-11-30T11:00:23.2797308Z   Downloaded crc32fast v1.5.5
+2026-11-30T11:00:23.2969618Z   Downloaded log v0.4.35
+2026-11-30T11:00:23.3276909Z   Downloaded miniz_oxide v0.8.9
+2026-11-30T11:00:23.3522132Z   Downloaded serde_core v1.0.229
+2026-11-30T11:00:23.3839871Z   Downloaded xml-rs v0.8.29
+2026-11-30T11:00:23.4207199Z   Downloaded wgpu-types v24.0.0
+2026-11-30T11:00:23.4447354Z   Downloaded miniz_oxide v0.9.1
+2026-11-30T11:00:23.4903355Z   Downloaded flate2 v1.1.11
+2026-11-30T11:00:24.3033505Z   Downloaded serde v1.0.229
+2026-11-30T11:00:24.4538886Z   Downloaded base64 v0.22.1
+2026-11-30T11:00:24.6138913Z   Downloaded memchr v2.8.3
+2026-11-30T11:00:25.2269242Z   Downloaded indexmap v2.14.2
+2026-11-30T11:00:25.3474377Z   Downloaded unicode-segmentation v1.13.3
+2026-11-30T11:00:25.4689647Z   Downloaded png v0.17.16
+2026-11-30T11:00:25.5723537Z   Downloaded cc v1.11.1
+2026-11-30T11:00:25.6117817Z   Downloaded glow v0.16.0
+2026-11-30T11:00:25.7080116Z   Downloaded hashbrown v0.15.5
+2026-11-30T11:00:25.9553035Z   Downloaded hashbrown v0.17.1
+2026-11-30T11:00:26.2209572Z   Downloaded serde_json v1.0.154
+2026-11-30T11:00:26.3112378Z   Downloaded wgpu v24.0.5
+2026-11-30T11:00:26.7109914Z   Downloaded wgpu-core v24.0.5
+2026-11-30T11:00:26.8058023Z   Downloaded unicode-width v0.1.14
+2026-11-30T11:00:26.8225790Z   Downloaded syn v3.0.10
+2026-11-30T11:00:26.9188737Z   Downloaded syn v2.0.119
+2026-11-30T11:00:27.0124127Z   Downloaded wgpu-hal v24.0.4
+2026-11-30T11:00:27.1244076Z   Downloaded zlib-rs v0.6.8
+2026-11-30T11:00:27.1773318Z   Downloaded tracing v0.1.44
+2026-11-30T11:00:27.2658611Z   Downloaded ash v0.38.0+1.3.281
+2026-11-30T11:00:27.4061611Z   Downloaded khronos_api v3.1.0
+2026-11-30T11:00:27.5078986Z   Downloaded naga v24.0.0
+2026-11-30T11:00:27.6391841Z   Downloaded glam v0.30.10
+2026-11-30T11:00:28.7656199Z   Downloaded libc v0.2.191
+2026-11-30T11:00:29.8233295Z   Downloaded winit v0.30.12
+2026-11-30T11:00:30.0015447Z   Downloaded zstd-sys v2.1.3+zstd.1.5.7
+2026-11-30T11:00:30.1163111Z   Downloaded windows_x86_64_msvc v0.52.6
+2026-11-30T11:00:30.1369477Z   Downloaded windows-sys v0.61.2
+2026-11-30T11:00:30.4291421Z   Downloaded windows-sys v0.52.0
+2026-11-30T11:00:30.7207273Z   Downloaded windows v0.58.0
+2026-11-30T11:00:33.5835677Z    Compiling proc-macro2 v1.0.107
+2026-11-30T11:00:33.5837615Z    Compiling quote v1.0.47
+2026-11-30T11:00:33.5838037Z    Compiling unicode-ident v1.0.27
+2026-11-30T11:00:33.5838409Z    Compiling serde_core v1.0.229
+2026-11-30T11:00:42.7046719Z    Compiling cfg_aliases v0.2.2
+2026-11-30T11:00:42.7549286Z    Compiling windows-link v0.2.1
+2026-11-30T11:00:43.1418664Z    Compiling windows_x86_64_msvc v0.52.6
+2026-11-30T11:00:45.4738503Z    Compiling getrandom v0.4.3
+2026-11-30T11:00:45.5195634Z    Compiling windows-targets v0.52.6
+2026-11-30T11:00:45.5941188Z    Compiling cfg-if v1.0.5
+2026-11-30T11:00:45.7303078Z    Compiling khronos_api v3.1.0
+2026-11-30T11:00:46.6211602Z    Compiling rustversion v1.0.23
+2026-11-30T11:00:47.6971333Z    Compiling jobserver v0.1.35
+2026-11-30T11:00:47.8172115Z    Compiling windows-sys v0.61.2
+2026-11-30T11:00:48.6792200Z    Compiling log v0.4.35
+2026-11-30T11:00:48.8566039Z    Compiling syn v3.0.10
+2026-11-30T11:00:48.9892940Z    Compiling syn v2.0.119
+2026-11-30T11:00:50.4534828Z    Compiling find-msvc-tools v0.1.15
+2026-11-30T11:00:50.8353917Z    Compiling bitflags v2.13.2
+2026-11-30T11:00:51.5256977Z    Compiling xml-rs v0.8.29
+2026-11-30T11:00:51.7322470Z    Compiling autocfg v1.5.1
+2026-11-30T11:00:52.3010963Z    Compiling shlex v2.0.1
+2026-11-30T11:00:52.3745429Z    Compiling num-traits v0.2.19
+2026-11-30T11:00:52.5410389Z    Compiling cc v1.11.1
+2026-11-30T11:00:52.6095274Z    Compiling gl_generator v0.14.0
+2026-11-30T11:00:52.8464213Z    Compiling winapi-util v0.1.11
+2026-11-30T11:00:53.3092511Z    Compiling windows-result v0.2.0
+2026-11-30T11:00:53.7882149Z    Compiling parking_lot_core v0.9.12
+2026-11-30T11:00:54.0542914Z    Compiling heck v0.5.0
+2026-11-30T11:00:54.1989115Z    Compiling libc v0.2.191
+2026-11-30T11:00:54.3218636Z    Compiling thiserror v2.0.21
+2026-11-30T11:00:54.7106546Z    Compiling pkg-config v0.3.34
+2026-11-30T11:00:54.7202341Z    Compiling zmij v1.0.23
+2026-11-30T11:00:55.2420348Z    Compiling windows-strings v0.1.0
+2026-11-30T11:00:55.4645275Z    Compiling glutin_wgl_sys v0.6.1
+2026-11-30T11:00:55.5934628Z    Compiling strum_macros v0.26.4
+2026-11-30T11:00:55.6106019Z    Compiling zstd-sys v2.1.3+zstd.1.5.7
+2026-11-30T11:00:56.0839095Z    Compiling windows-interface v0.58.0
+2026-11-30T11:00:56.1932257Z    Compiling windows-implement v0.58.0
+2026-11-30T11:00:56.4952448Z    Compiling termcolor v1.4.1
+2026-11-30T11:00:57.1412016Z    Compiling thiserror-impl v2.0.21
+2026-11-30T11:00:57.3158002Z    Compiling libloading v0.8.9
+2026-11-30T11:00:57.4927531Z    Compiling naga v24.0.0
+2026-11-30T11:00:57.6848797Z    Compiling scopeguard v1.2.0
+2026-11-30T11:00:57.7934562Z    Compiling simd-adler32 v0.3.10
+2026-11-30T11:00:57.8314754Z    Compiling unicode-width v0.1.14
+2026-11-30T11:00:58.2990378Z    Compiling hashbrown v0.17.1
+2026-11-30T11:00:58.4815755Z    Compiling equivalent v1.0.3
+2026-11-30T11:00:58.5471695Z    Compiling smallvec v1.16.5
+2026-11-30T11:00:58.6417583Z    Compiling serde_json v1.0.154
+2026-11-30T11:00:58.8798999Z    Compiling bit-vec v0.8.0
+2026-11-30T11:00:58.8845930Z    Compiling khronos-egl v6.0.0
+2026-11-30T11:00:59.0967312Z    Compiling foldhash v0.1.5
+2026-11-30T11:00:59.2932685Z    Compiling serde v1.0.229
+2026-11-30T11:00:59.3275350Z    Compiling ash v0.38.0+1.3.281
+2026-11-30T11:00:59.4344018Z    Compiling indexmap v2.14.2
+2026-11-30T11:00:59.4729167Z    Compiling hashbrown v0.15.5
+2026-11-30T11:00:59.5445244Z    Compiling bit-set v0.8.0
+2026-11-30T11:00:59.9216717Z    Compiling strum v0.26.3
+2026-11-30T11:01:00.0510301Z    Compiling codespan-reporting v0.11.1
+2026-11-30T11:01:00.3412196Z    Compiling lock_api v0.4.14
+2026-11-30T11:01:00.6538774Z    Compiling windows-core v0.58.0
+2026-11-30T11:01:02.2239461Z    Compiling serde_derive v1.0.229
+2026-11-30T11:01:02.2531835Z    Compiling bytemuck_derive v1.12.1
+2026-11-30T11:01:02.8243877Z    Compiling gpu-alloc-types v0.3.1
+2026-11-30T11:01:03.2635520Z    Compiling gpu-descriptor-types v0.2.0
+2026-11-30T11:01:03.6055503Z    Compiling spirv v0.3.0+sdk-1.3.268.0
+2026-11-30T11:01:03.7194746Z    Compiling wgpu-hal v24.0.4
+2026-11-30T11:01:04.1094731Z    Compiling arrayvec v0.7.8
+2026-11-30T11:01:04.4370906Z    Compiling adler2 v2.0.1
+2026-11-30T11:01:04.6574547Z    Compiling crc32fast v1.5.5
+2026-11-30T11:01:05.0202959Z    Compiling rustc-hash v1.1.0
+2026-11-30T11:01:05.1445591Z    Compiling memchr v2.8.3
+2026-11-30T11:01:07.0724692Z    Compiling raw-window-handle v0.6.2
+2026-11-30T11:01:07.6845710Z    Compiling hexf-parse v0.2.1
+2026-11-30T11:01:08.0489535Z    Compiling unicode-xid v0.2.6
+2026-11-30T11:01:08.0664222Z    Compiling itoa v1.0.19
+2026-11-30T11:01:10.4943072Z    Compiling bytemuck v1.25.2
+2026-11-30T11:01:10.9438979Z    Compiling gpu-descriptor v0.3.2
+2026-11-30T11:01:11.7908409Z    Compiling gpu-alloc v0.6.2
+2026-11-30T11:01:15.7075396Z    Compiling ordered-float v4.6.0
+2026-11-30T11:01:16.9998288Z    Compiling windows v0.58.0
+2026-11-30T11:01:19.9011683Z    Compiling parking_lot v0.12.5
+2026-11-30T11:01:25.5059273Z    Compiling wgpu-types v24.0.0
+2026-11-30T11:01:27.6103789Z    Compiling wgpu-core v24.0.5
+2026-11-30T11:01:28.5300221Z    Compiling once_cell v1.21.4
+2026-11-30T11:01:29.0873344Z    Compiling renderdoc-sys v1.1.0
+2026-11-30T11:01:29.6722979Z    Compiling litrs v1.0.1
+2026-11-30T11:01:30.9037621Z    Compiling glow v0.16.0
+2026-11-30T11:01:31.0807847Z    Compiling inflections v1.1.1
+2026-11-30T11:01:31.7542849Z    Compiling zstd-safe v7.4.1
+2026-11-30T11:01:32.6032712Z    Compiling profiling v1.0.18
+2026-11-30T11:01:33.0315867Z    Compiling gltf-derive v1.4.1
+2026-11-30T11:01:34.0978088Z    Compiling document-features v0.2.12
+2026-11-30T11:01:37.7678692Z    Compiling miniz_oxide v0.9.1
+2026-11-30T11:01:37.8532345Z    Compiling winit v0.30.12
+2026-11-30T11:01:38.7734791Z    Compiling wgpu v24.0.5
+2026-11-30T11:01:39.7734791Z    Compiling pin-project-lite v0.2.17
+2026-11-30T11:01:40.1500288Z    Compiling tracing-core v0.1.36
+2026-11-30T11:01:41.7641205Z    Compiling tracing v0.1.44
+2026-11-30T11:01:42.0824787Z    Compiling flate2 v1.1.11
+2026-11-30T11:01:43.3131595Z    Compiling gltf-json v1.4.1
+2026-11-30T11:01:50.1760778Z    Compiling miniz_oxide v0.8.9
+2026-11-30T11:02:24.4625789Z    Compiling fdeflate v0.3.7
+2026-11-30T11:02:26.1318676Z    Compiling windows-sys v0.52.0
+2026-11-30T11:02:31.5084129Z    Compiling static_assertions v1.1.0
+2026-11-30T11:02:31.5735810Z    Compiling wwo-map-lab v0.1.0 (D:\a\wwo\wwo\rust\strategic-host)
+2026-11-30T11:02:31.9667190Z    Compiling lazy_static v1.5.1
+2026-11-30T11:02:32.0516374Z    Compiling smol_str v0.2.2
+2026-11-30T11:02:32.4627969Z    Compiling dpi v0.1.2
+2026-11-30T11:02:32.6684725Z    Compiling byteorder v1.5.0
+2026-11-30T11:02:32.9792163Z    Compiling cursor-icon v1.2.0
+2026-11-30T11:02:33.1534495Z    Compiling bitflags v1.3.2
+2026-11-30T11:02:33.2162913Z    Compiling unicode-segmentation v1.13.3
+2026-11-30T11:02:36.9308366Z    Compiling png v0.17.16
+2026-11-30T11:02:40.7932807Z    Compiling gltf v1.4.1
+2026-11-30T11:02:44.8347135Z    Compiling zstd v0.13.5
+2026-11-30T11:02:45.4739123Z    Compiling wwo-character-core v0.1.0 (D:\a\wwo\wwo\rust\character-core)
+2026-11-30T11:02:56.6298638Z    Compiling glam v0.30.10
+2026-11-30T11:02:58.9256824Z    Compiling pollster v0.4.0
+2026-11-30T11:02:59.0947589Z    Compiling base64 v0.22.1
+2026-11-30T11:03:05.0752150Z error: recursion limit reached while expanding `$crate::json_internal!`
+2026-11-30T11:03:05.0753030Z    --> src\formal_bootstrap\headless.rs:838:19
+2026-11-30T11:03:05.0753581Z     |
+2026-11-30T11:03:05.0754365Z 838 |       let summary = json!({"days_completed": days, "seed": seed, "start_date": "1900-01-01", "end_date": row["date"],
+2026-11-30T11:03:05.0755293Z     |  ___________________^
+2026-11-30T11:03:05.0756147Z 839 | |         "startup_ms": startup_ms, "simulation_ms": total_sim_ms, "mean_ms_per_day": total_sim_ms / f64::from(days),
+2026-11-30T11:03:05.0757333Z 840 | |         "wall_ms": wall.elapsed().as_secs_f64() * 1000., "terminal_validation_ms": validation_ms,
+2026-11-30T11:03:05.0759172Z 841 | |         "terminal_validation": {"status": if validation_ok { "passed" } else { "failed" }, "errors": validation_errors},
+2026-11-30T11:03:05.0760566Z ...   |
+2026-11-30T11:03:05.0761300Z 869 | |         "transport_income_pending": "Cash from earned transport service receipts converted through SOURCE, awaiting local househo...
+2026-11-30T11:03:05.0762823Z 870 | |         "history": "Ledger and credit journals reported separately, never counted as live entities"}});
+2026-11-30T11:03:05.0764260Z     | |______________________________________________________________________________________________________^
+2026-11-30T11:03:05.0765186Z     |
+2026-11-30T11:03:05.0765935Z     = help: consider increasing the recursion limit by adding a `#![recursion_limit = "256"]` attribute to your crate (`wwo_map_lab`)
+2026-11-30T11:03:05.0767588Z     = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `json` (in Nightly builds, run with -Z macro-backtrace for more info)
+2026-11-30T11:03:05.0768683Z
+2026-11-30T11:03:05.3752248Z error: could not compile `wwo-map-lab` (lib) due to 1 previous error
+2026-11-30T11:03:05.5546498Z ##[error]Process completed with exit code 1.
+2026-11-30T11:03:05.5927710Z Post job cleanup.
+2026-11-30T11:03:05.8011081Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-30T11:03:05.8388465Z git version 2.56.1.windows.1
+2026-11-30T11:03:05.8464982Z Temporarily overriding HOME='D:\a\_temp\2b328712-560a-4a6a-876e-41c7f4733f4e' before making global git config changes
+2026-11-30T11:03:05.8466095Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T11:03:05.8477311Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\wwo\wwo
+2026-11-30T11:03:05.8934342Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T11:03:05.9452853Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T11:03:06.6088470Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T11:03:06.6498070Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T11:03:07.2703119Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T11:03:07.3085613Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T11:03:07.8998321Z Cleaning up orphan processes
+2026-11-30T11:03:07.9652989Z Terminate orphan process: pid (8188) (vctip)
+2026-11-30T11:03:08.0462319Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

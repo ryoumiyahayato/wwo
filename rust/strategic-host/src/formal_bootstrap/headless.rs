@@ -835,19 +835,7 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
             });
         }
     }
-    let summary = json!({"days_completed": days, "seed": seed, "start_date": "1900-01-01", "end_date": row["date"],
-        "startup_ms": startup_ms, "simulation_ms": total_sim_ms, "mean_ms_per_day": total_sim_ms / f64::from(days),
-        "wall_ms": wall.elapsed().as_secs_f64() * 1000., "terminal_validation_ms": validation_ms,
-        "terminal_validation": {"status": if validation_ok { "passed" } else { "failed" }, "errors": validation_errors},
-        "initial": measurements.initial, "final": row, "yearly_performance": years,
-        "population_unit_endpoints": population_unit_endpoints,
-        "trade_terminal_diagnostics": trade_terminal_diagnostics,
-        "memory_and_transport": memory_and_transport_diagnostics(&world),
-        "transport_accounting": transport_accounting_diagnostics(&world),
-        "industrial_opportunities": industrial_diagnostics(&world),
-        "coverage": {"status": if coverage_issues.is_empty() { "available" } else { "partial" }, "issues": coverage_issues},
-        "redlines": redlines,
-        "metric_notes": {"prices": "Opening-population-weighted national quotes, opening=100; grain=wheat, iron=iron_ore, cloth=cotton_cloth",
+    let metric_notes = json!({"prices": "Opening-population-weighted national quotes, opening=100; grain=wheat, iron=iron_ore, cloth=cotton_cloth",
         "money": "denomination:formal_simulation_minor_v1", "debt_ratio": "100*debt/(cash+debt), not debt/GDP",
         "producer_receipts_due": "Outstanding producer receivables, a claim excluded from consolidated cash",
         "bank_capital": "Signed formal bank equity; deposits are liabilities. Negative-equity banks are counted separately without changing ledger validation",
@@ -867,7 +855,20 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         "entity_count": "population pools + named people + local markets + industrial plants + armies + fleets + banks + active loans + transport reservations",
         "cash_consolidation": "Formal ledger cash excluding scenario SOURCE clearing + local producer/household cash + separately held transport_income_pending + national gold reserves (same minor unit conversion); migration reservations and receipts_due are not double-counted",
         "transport_income_pending": "Cash from earned transport service receipts converted through SOURCE, awaiting local household allocation. It is a separate cash bucket, excluded from producer working capital and household cash until distributed; it is included once in consolidated cash. Uncompleted/refundable carriage fares stay in the transport ledger account",
-        "history": "Ledger and credit journals reported separately, never counted as live entities"}});
+        "history": "Ledger and credit journals reported separately, never counted as live entities"});
+    let summary = json!({"days_completed": days, "seed": seed, "start_date": "1900-01-01", "end_date": row["date"],
+        "startup_ms": startup_ms, "simulation_ms": total_sim_ms, "mean_ms_per_day": total_sim_ms / f64::from(days),
+        "wall_ms": wall.elapsed().as_secs_f64() * 1000., "terminal_validation_ms": validation_ms,
+        "terminal_validation": {"status": if validation_ok { "passed" } else { "failed" }, "errors": validation_errors},
+        "initial": measurements.initial, "final": row, "yearly_performance": years,
+        "population_unit_endpoints": population_unit_endpoints,
+        "trade_terminal_diagnostics": trade_terminal_diagnostics,
+        "memory_and_transport": memory_and_transport_diagnostics(&world),
+        "transport_accounting": transport_accounting_diagnostics(&world),
+        "industrial_opportunities": industrial_diagnostics(&world),
+        "coverage": {"status": if coverage_issues.is_empty() { "available" } else { "partial" }, "issues": coverage_issues},
+        "redlines": redlines,
+        "metric_notes": metric_notes});
     serde_json::to_writer_pretty(File::create(output.with_extension("summary.json"))?, &summary)?;
     if !validation_ok {
         eprintln!("HEADLESS TERMINAL_VALIDATION_FAILED days={days} end={} csv={} error={validation_error}",
