@@ -1,0 +1,80 @@
+name: Measure paired World Telegraph-era economies
+on:
+  push:
+    branches: [audit/wave7-b-collect-integrated]
+permissions:
+  contents: read
+  actions: read
+env:
+  OUT: local-artifacts/world-data-audit/wave7
+jobs:
+  calibration:
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [46350596449, 46350947276]
+    runs-on: ubuntu-latest
+    timeout-minutes: 140
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Read settled metrics
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MEASURED_RUN: ${{ matrix.run }}
+        run: |
+          while [ "$(gh run view "$MEASURED_RUN" --json status -q .status)" != completed ]; do sleep 30; done
+          gh run download "$MEASURED_RUN" -n wave7-b-after -D "$RUNNER_TEMP/actual"
+          python tools/world_data/wave7_b_paired_report.py "$RUNNER_TEMP/actual/wave7_b_after.csv"
+  pair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 140
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Collect three completed native runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in 46345439344 46348323650 46351100252; do
+            while [ "$(gh run view "$id" --json status -q .status)" != completed ]; do sleep 30; done
+            test "$(gh run view "$id" --json conclusion -q .conclusion)" = success
+          done
+          mkdir -p "$OUT" "$RUNNER_TEMP/expanded"
+          gh run download 46345439344 -n wave7-b-before -D "$OUT"
+          gh run download 46348323650 -n wave7-b-before -D "$RUNNER_TEMP/expanded"
+          cp "$RUNNER_TEMP/expanded/wave7_b_before.csv" "$OUT/wave7_b_before_observations.csv"
+          gh run download 46351100252 -n wave7-b-after -D "$OUT"
+      - name: Plot and summarize the same seed
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y fonts-noto-cjk
+          python -m pip install matplotlib numpy pillow
+          python tools/world_data/wave7_b_paired_report.py "$OUT" 46345439344 46348323650 46351100252 --capital-freight
+          python tools/world_data/plot_wave7_b.py --directory "$OUT" 2> "$RUNNER_TEMP/plot.stderr"
+          if grep -E 'Glyph .+ missing from font' "$RUNNER_TEMP/plot.stderr"; then exit 1; fi
+          python -c 'from pathlib import Path; from PIL import Image; import os; print([(p.name,Image.open(p).size) for p in Path(os.environ["OUT"]).glob("wave7_b_*.png")])'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave7-b-paired-measurements
+          path: local-artifacts/world-data-audit/wave7/wave7_b_*
+          if-no-files-found: error
+  save:
+    needs: pair
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {contents: write, actions: read}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2d2388e0e7cd456e72383c7df95fd6134b83e0f3
+      - uses: actions/download-artifact@v4
+        with:
+          name: wave7-b-paired-measurements
+          path: local-artifacts/world-data-audit/wave7
+      - name: Save the requested evidence on a reviewable result branch
+        run: |
+          git config user.name github-actions
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f -- "$OUT"/wave7_b_{before.csv,before.log,before_observations.csv,after.csv,after.log,10year_macro_dashboard.png,tuning_before_after_and_perf.png,decade_audit.md}
+          git commit -m "Record the paired 3,652-day native world runs, metrics and figures"
+          git push origin HEAD:refs/heads/audit/wave7-b-evidence-integrated
