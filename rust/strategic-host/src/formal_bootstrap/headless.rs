@@ -201,9 +201,18 @@ impl Measurements {
         let mut capacity = 0_i64;
         let mut alive = 0;
         let mut active = 0;
+        let (mut administration, mut liquidating, mut closed) = (0_usize, 0_usize, 0_usize);
         for (plant, _) in &plants {
             let organization = plant.organization();
             let state = credit.sites.get(&organization);
+            if let Some(site) = state {
+                match site.status {
+                    EnterpriseStatus::Administration => administration += 1,
+                    EnterpriseStatus::Liquidating => liquidating += 1,
+                    EnterpriseStatus::Closed => closed += 1,
+                    EnterpriseStatus::Operating | EnterpriseStatus::Acquired => {},
+                }
+            }
             if state.is_none_or(|s| matches!(s.status, EnterpriseStatus::Operating | EnterpriseStatus::Acquired)) {
                 alive += 1;
                 capacity += state.map_or(plant.daily_capacity, |s| s.daily_capacity);
@@ -214,7 +223,11 @@ impl Measurements {
         number(&mut row, "enterprises_total", plants.len());
         number(&mut row, "enterprises_alive", alive);
         number(&mut row, "enterprises_active", active);
+        // Compatibility total: reorganization/liquidation are not permanent closure.
         number(&mut row, "enterprises_bankrupt", plants.len() - alive);
+        number(&mut row, "enterprises_administration", administration);
+        number(&mut row, "enterprises_liquidating", liquidating);
+        number(&mut row, "enterprises_closed", closed);
         number(&mut row, "bankruptcy_cases_total", credit.cases.len());
         number(&mut row, "enterprise_utilization", fraction_percent(batches as f64, capacity as f64));
         let loans: i128 = credit.loans.values().filter(|l| !l.closed).map(|l| i128::from(l.remaining_principal)).sum();
@@ -520,10 +533,13 @@ mod tests {
         let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
         assert_eq!(restored.character.system.snapshot().seed, u64::MAX);
         assert_eq!(restored.character_actions.world_seed, u64::MAX);
-        let original = bootstrap.create("country_fra").unwrap();
+        let mut original = bootstrap.create("country_fra").unwrap();
+        let unseeded_snapshot = original.snapshot();
+        original.set_opening_seed(0).unwrap();
+        assert_eq!(original.snapshot(), unseeded_snapshot, "seed zero must preserve the exact main opening state");
         let old_state: Value = serde_json::from_str(&original.character.save_state().unwrap()).unwrap();
         assert!(old_state.get("seed").is_none());
-        let old_restored = bootstrap.restore_native(serde_json::from_value(original.snapshot()).unwrap()).unwrap();
+        let old_restored = bootstrap.restore_native(serde_json::from_value(unseeded_snapshot).unwrap()).unwrap();
         assert_eq!(old_restored.character.system.snapshot().seed, 0);
         assert_eq!(old_restored.character_actions.world_seed, 0);
         world.advance_headless_day().unwrap();

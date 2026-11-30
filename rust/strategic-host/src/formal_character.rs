@@ -177,6 +177,9 @@ pub(crate) fn set_opening_seed(
 ) -> Result<()> {
     if previous.day != 0 { return Err(Error("world seed can only be selected at opening".into())); }
     let mut snapshot = previous.system.snapshot();
+    // The original opening already uses zero. Preserve its exact object state
+    // without restoring, re-registering people or touching their event sequences.
+    if snapshot.seed == seed { return Ok(()); }
     snapshot.seed = seed;
     let world = snapshot.world_id.clone();
     let input = RuntimeRequest::new("restore", player, people, 0);

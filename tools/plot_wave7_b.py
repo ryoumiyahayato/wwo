@@ -261,9 +261,9 @@ def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
 
     ax = axs[2, 0]
     panel_heading(ax, "e", "Private banking: loans, reserves and NPL",
-                  "Loan and reserve balances use the formal ledger denomination")
+                  "Reserved cash includes policy reserves and pending withdrawals; it is part of total bank cash")
     ax.plot(x, run.values("private_loans_total") / 1e6, color="#416b9e", label="Outstanding loans", lw=2)
-    ax.plot(x, run.values("private_reserves_total") / 1e6, color=AFTER, label="Bank reserves", lw=2)
+    ax.plot(x, run.values("private_reserves_total") / 1e6, color=AFTER, label="Reserved bank cash", lw=2)
     ax.set_ylabel("Balance · million ledger minor units")
     right = right_axis(ax, "Non-performing loan share · %", BEFORE)
     right.plot(x, run.values("npl_ratio"), color=BEFORE, label="NPL", ls="--", lw=1.8)

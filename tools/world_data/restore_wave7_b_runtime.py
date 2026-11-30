@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Restore the published simulation metadata without rendering assets.
 
-Run in a trusted Actions job with GH_TOKEN and contents:read. The token is sent
+Run in a trusted Actions job with GH_TOKEN authorized to read draft releases.
+GitHub draft access requires repository push access, even though this script
+uses GET only. The token is sent
 only to api.github.com; neither it nor object-storage redirect URLs are logged.
 ZIP ranges normally transfer just the central directory and selected members.
 Servers without byte ranges may download a confirmed asset smaller than 100 MiB.
@@ -24,6 +26,7 @@ import json
 import math
 import os
 from pathlib import Path, PurePosixPath
+import re
 import sys
 import tempfile
 import urllib.error
@@ -63,19 +66,55 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def request(url: str, headers: dict[str, str], *, redirect: bool = True):
+def github_error_detail(error, headers):
+    """Keep useful API diagnostics without credentials or signed request URLs."""
+    try:
+        body = error.read(64 * 1024 + 1)
+        payload = json.loads(body) if len(body) <= 64 * 1024 else {}
+    except (OSError, ValueError):
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    message = payload.get("message", "")
+    if not isinstance(message, str):
+        message = ""
+    for secret in (os.environ.get("GH_TOKEN", ""), headers.get("Authorization", "")):
+        if secret:
+            message = message.replace(secret, "[redacted]")
+    message = re.sub(r"https?://\S+", "[redacted URL]", message)
+    message = re.sub(r"\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b", "[redacted token]", message)
+    message = " ".join(message.split())[:500]
+    details = [message] if message else []
+    documentation = payload.get("documentation_url", "")
+    if isinstance(documentation, str):
+        parsed = urllib.parse.urlsplit(documentation)
+        if parsed.scheme == "https" and parsed.netloc == "docs.github.com":
+            path = parsed.path
+            token = os.environ.get("GH_TOKEN", "")
+            if (not token or token not in path) and re.fullmatch(r"/[A-Za-z0-9_./%~-]*", path):
+                # Drop query/fragment components; they are unnecessary here.
+                details.append("docs=https://docs.github.com" + path)
+    permissions = error.headers.get("X-Accepted-GitHub-Permissions", "")
+    if permissions and re.fullmatch(r"[A-Za-z0-9_=;, -]{1,200}", permissions):
+        details.append("accepted_permissions=" + permissions)
+    return "; ".join(details)
+
+
+def request(url: str, headers: dict[str, str], *, redirect: bool = True, context: str = "runtime asset"):
     if urllib.parse.urlsplit(url).scheme != "https":
-        raise ValueError("runtime asset request must use HTTPS")
+        raise ValueError(f"{context}: request must use HTTPS")
     opener = urllib.request.build_opener() if redirect else urllib.request.build_opener(NoRedirect())
     try:
         return opener.open(urllib.request.Request(url, headers=headers), timeout=90)
     except urllib.error.HTTPError as error:
         if not redirect and error.code in (301, 302, 303, 307, 308):
             return error
-        raise RuntimeError(f"runtime asset HTTP request failed with status {error.code}") from None
+        details = github_error_detail(error, headers)
+        suffix = ": " + details if details else ""
+        raise RuntimeError(f"{context}: HTTP {error.code}{suffix}") from None
     except (urllib.error.URLError, TimeoutError) as error:
         # Exception strings may contain signed URLs. Report only their category.
-        raise RuntimeError(f"runtime asset request failed ({type(error).__name__})") from None
+        raise RuntimeError(f"{context}: request failed ({type(error).__name__})") from None
 
 
 def read_limited(stream, limit: int) -> bytes:
@@ -142,7 +181,7 @@ class RangeZip(io.RawIOBase):
             start, end = self.position, self.position + length - 1
             headers = {"User-Agent": "WWO-headless-runtime", "Range": f"bytes={start}-{end}", "Accept-Encoding": "identity"}
             # The object-storage request has no Authorization header.
-            with request(self.url, headers) as response:
+            with request(self.url, headers, context=f"asset {self.record['asset_id']} ZIP range {start}-{end}") as response:
                 self.record["http_requests"] += 1
                 if response.status == 200:
                     self.full_download(response)
@@ -173,7 +212,8 @@ def open_asset(asset: tuple[int, str, int], token: str, records: list[dict]) -> 
     asset_id, name, expected_size = asset
     api = f"https://api.github.com/repos/{REPOSITORY}/releases/assets/{asset_id}"
     headers = {"Authorization": f"Bearer {token}", "User-Agent": "WWO-headless-runtime", "X-GitHub-Api-Version": "2022-11-28"}
-    with request(api, {**headers, "Accept": "application/vnd.github+json"}, redirect=False) as response:
+    with request(api, {**headers, "Accept": "application/vnd.github+json"}, redirect=False,
+                 context=f"asset {asset_id} metadata GET") as response:
         if response.status != 200:
             raise ValueError("GitHub asset metadata unexpectedly redirected")
         metadata = json.loads(read_limited(response, 1024 * 1024))
@@ -183,7 +223,8 @@ def open_asset(asset: tuple[int, str, int], token: str, records: list[dict]) -> 
               "downloaded_bytes": 0, "http_requests": 1, "transfer": "http_ranges", "selected_entries": []}
     records.append(record)
     # Handle the authenticated API redirect ourselves so credentials cannot cross hosts.
-    with request(api, {**headers, "Accept": "application/octet-stream"}, redirect=False) as response:
+    with request(api, {**headers, "Accept": "application/octet-stream"}, redirect=False,
+                 context=f"asset {asset_id} download redirect GET") as response:
         record["http_requests"] += 1
         if response.status in (301, 302, 303, 307, 308):
             location = response.headers.get("Location", "")
@@ -416,7 +457,7 @@ def main():
     args = parser.parse_args()
     token = os.environ.get("GH_TOKEN")
     if not token:
-        parser.error("GH_TOKEN with repository contents:read is required")
+        parser.error("GH_TOKEN with access to the repository's draft releases is required")
     try:
         restore(args.data, token)
     except (ValueError, RuntimeError, OSError, KeyError, TypeError, zipfile.BadZipFile) as error:

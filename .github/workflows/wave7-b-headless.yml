@@ -26,7 +26,11 @@ jobs:
   decade:
     # Ordinary CI retains the 90-day test. A decade run is explicitly requested
     # or belongs to this tuning PR; unrelated PRs do not acquire this long job.
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'work/wave7-b-headless-balance'
+    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'work/wave7-b-headless-balance' && github.event.pull_request.head.repo.full_name == github.repository)
+    # Existing formal assets are unpublished release drafts. GitHub requires
+    # push-level Contents access to read drafts; the restoration script only GETs.
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -58,6 +62,41 @@ jobs:
           mkdir -p "$AUDIT_DIR"
           git rev-parse HEAD > "$AUDIT_DIR/current.commit.txt"
           /usr/bin/time -v rust/strategic-host/target/release/wwo-headless-sim --days "$SIMULATION_DAYS" --seed 0 --export-csv "$AUDIT_DIR/current.csv" 2>&1 | tee "$AUDIT_DIR/current.log"
+      - name: Print the native terminal diagnostic
+        if: always()
+        shell: bash
+        run: |
+          if test -f "$AUDIT_DIR/current.summary.json"; then
+            cat "$AUDIT_DIR/current.summary.json"
+          fi
+      - name: Preserve native measurements for the audit commit
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, urllib.request
+          directory = pathlib.Path(os.environ["AUDIT_DIR"])
+          files = list(directory.glob("current.*"))
+          sources = pathlib.Path("data/wave7_b_runtime_sources.json")
+          if sources.is_file():
+              files.append(sources)
+          for path in files:
+              if path.stat().st_size > 32 * 1024 * 1024:
+                  raise SystemExit(f"Diagnostic file exceeds 32 MiB: {path.name}")
+              body = json.dumps({"content": path.read_text(encoding="utf-8"), "encoding": "utf-8"}).encode()
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/git/blobs",
+                  data=body, method="POST",
+                  headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                           "Accept": "application/vnd.github+json",
+                           "Content-Type": "application/json",
+                           "X-GitHub-Api-Version": "2022-11-28"})
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  result = json.load(response)
+              print(json.dumps({"native_measurement_path": str(path), "git_blob": result["sha"]}))
+          PY
       - name: Preserve measurements even if the simulation fails
         if: always()
         uses: actions/upload-artifact@v4
