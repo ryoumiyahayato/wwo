@@ -193,6 +193,7 @@ fn thematic_active_crisis_has_independent_warning_and_resolved_crisis_clears() {
     // The independent 180-day acceptance exporter uses native triggers, never injected logs.
     world.dynamic_crises.log.push(Occurrence {
         id: 1000000, opened_day: 0, resolved_day: None, choice: None,
+        response_government: None,
         signal: Signal {
             kind: CrisisKind::Famine, scope: Scope::District(district), government: String::new(),
             center: None, leader: None,

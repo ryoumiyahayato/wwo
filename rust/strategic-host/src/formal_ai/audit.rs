@@ -1,13 +1,12 @@
 //! Observations are recorded after accepted domain orders; ordinary play has no telemetry.
 use super::super::{
-    bulk_trade::tests::three_continent_markets,
     organization_diplomacy::{DiplomaticAction, DiplomaticOrder},
     regime::{DistrictAction, GovernmentAction},
     WorldBootstrap, MINUTES_PER_DAY,
 };
 use super::*;
 use serde_json::{json, Value};
-use std::{cell::RefCell, fs};
+use std::{cell::RefCell, fs, path::PathBuf, sync::atomic::{AtomicUsize, Ordering}};
 
 thread_local! { static LOG: RefCell<Option<Vec<Value>>> = const { RefCell::new(None) }; }
 pub(super) fn record(event: Option<Value>) {
@@ -77,20 +76,90 @@ pub(super) fn construction_observation(
     )
 }
 
-fn audit_bootstrap() -> WorldBootstrap {
-    // Same official DC binding used by the administrative-market regression.
-    let mut b = three_continent_markets(&[(8964, "place:washington",
-        "modern_admin1_fallback:USA-3556:united_states_1900", "united_states_1900", 1)]);
+struct AuditPlans(PathBuf);
+
+impl AuditPlans {
+    fn new() -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!("wwo-wave7-scenario-{}-{}",
+            std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        fs::create_dir(&path).expect("create isolated annual AI scenario directory");
+        Self(path)
+    }
+}
+
+impl Drop for AuditPlans {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn install_audit_plans(b: &mut WorldBootstrap) -> AuditPlans {
+    let plans = AuditPlans::new();
+    let root = &plans.0;
+    let mut cities = Vec::new();
+    // City IDs are the formal historical crosswalk; only reserve geometry is synthetic.
+    for (name, city) in [("london", "reba:chandler:817"), ("berlin", "reba:chandler:162"),
+        ("tokyo", "reba:chandler:1429"), ("new_york", "reba:chandler:996"),
+        ("washington", "reba:chandler:1528")] {
+        let file = format!("{name}.geojson");
+        let reserve = |id: [i32; 2], capacity| json!({"type":"reserved_industrial", "parcel_id":id,
+            "availability":"unallocated", "capacity_m2":capacity});
+        let reserves = match name {
+            "london" => vec![reserve([-108, -1], 4940)],
+            "new_york" => Vec::new(),
+            "washington" => vec![reserve([1, 1], 400), reserve([1, 2], 400)],
+            _ => vec![reserve([1, 1], 400)],
+        };
+        fs::write(root.join(&file), json!({"wwo":{"city_id":city,"reserves":reserves}}).to_string())
+            .expect("write required annual AI city plan");
+        cities.push(json!({"id":city,"plan":file}));
+    }
+    fs::write(root.join("catalogue.json"), json!({"cities":cities}).to_string()).unwrap();
+    Arc::get_mut(&mut b.enterprise_opening).unwrap().city_models = root.clone();
     b.ai_calendar = Arc::new(
         Calendar::open(
             &b.organization_directory,
             &b.world,
             &b.administrative_opening,
-            &b.enterprise_opening.city_models,
+            root,
         )
         .unwrap(),
     );
-    b
+    for (place, expected) in [("place:london", 1), ("place:berlin", 1), ("place:tokyo", 1),
+        ("place:new_york", 0), ("place:washington", 2)] {
+        let city = b.ai_calendar.sites.places.get(place).expect("missing required annual AI city binding");
+        assert_eq!(b.ai_calendar.sites.slots[city].len(), expected, "unexpected annual AI parcels at {place}");
+    }
+    plans
+}
+
+fn audit_bootstrap() -> (WorldBootstrap, AuditPlans) {
+    let mut b = WorldBootstrap::load().unwrap();
+    // Always install the same official bindings, independently of any local map archive.
+    let rows = [
+        (503, "place:london", "administrative_region:gb_historic_middlesex", "british_isles_1900", 2),
+        (573, "place:berlin", "administrative_region:germany_prussia_brandenburg", "german_empire", 2),
+        (9544, "place:tokyo", "administrative_region:codh_jp_13", "empire_of_japan", 2),
+        (9671, "place:new_york", "administrative_region:newberry_us_ny_state", "united_states_1900", 2),
+        (4763, "place:rome", "modern_admin1_fallback:ITA-5422:kingdom_of_italy", "kingdom_of_italy", 2),
+        (2370, "place:zurich", "modern_admin1_fallback:CHE-176:swiss_confederation", "swiss_confederation", 2),
+        (8964, "place:washington", "modern_admin1_fallback:USA-3556:united_states_1900", "united_states_1900", 1),
+    ];
+    let places = rows.iter().map(|(id, place, ..)| (place.to_string(), json!(id)))
+        .collect::<serde_json::Map<_, _>>();
+    let mut admin = AdministrativeOpening::decode(&serde_json::to_vec(&json!({
+        "admin":rows.iter().map(|(id, _, region, polity, level)| json!({"id":region,"admin_id":id,"level":level,
+            "registration":{"polity_id":format!("state:{polity}")}})).collect::<Vec<_>>(),
+        "admin_state":rows.iter().map(|(id, _, region, polity, _)| json!({"region_id":region,"admin_id":id,
+            "state":{"legal_polity_id":format!("state:{polity}")}})).collect::<Vec<_>>(),
+        "administrative_places":places
+    })).unwrap()).unwrap();
+    admin.bind_opening_governments(|p| b.organization_directory.governments.for_polity(p),
+        |g| b.organization_directory.governments.contains(g)).unwrap();
+    b.administrative_opening = Arc::new(admin);
+    let plans = install_audit_plans(&mut b);
+    (b, plans)
 }
 const CASES: [(&str, &str); 4] = [
     ("german_empire", "place:berlin"),
@@ -100,33 +169,23 @@ const CASES: [(&str, &str); 4] = [
 ];
 
 #[test]
+fn annual_scenario_ignores_an_existing_empty_city_catalogue() {
+    let mut bootstrap = WorldBootstrap::load().unwrap();
+    let installed = AuditPlans::new();
+    let empty = br#"{"cities":[]}"#;
+    fs::write(installed.0.join("catalogue.json"), empty).unwrap();
+    Arc::get_mut(&mut bootstrap.enterprise_opening).unwrap().city_models = installed.0.clone();
+    let scenario = install_audit_plans(&mut bootstrap);
+    assert_ne!(scenario.0, installed.0);
+    assert_eq!(bootstrap.enterprise_opening.city_models, scenario.0);
+    assert_eq!(fs::read(installed.0.join("catalogue.json")).unwrap(), empty);
+    assert_eq!(bootstrap.ai_calendar.sites.places.len(), 5);
+}
+
+#[test]
 #[ignore = "annual native acceptance run; set WWO_WAVE7_EXPORT to retain the decision log"]
 fn wave7_native_year() {
-    let mut b = audit_bootstrap();
-    let plans = crate::formal_bootstrap::enterprise_construction::tests::london_plan(&mut b, "wave7_audit");
-    if plans.is_some() {
-        let root = &b.enterprise_opening.city_models;
-        let path = root.join("catalogue.json");
-        let mut catalogue: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-        // City IDs come from the formal candidate crosswalk. Only reserve geometry is synthetic.
-        for (name, city) in [("berlin", "reba:chandler:162"), ("tokyo", "reba:chandler:1429"),
-                             ("new_york", "reba:chandler:996"), ("washington", "reba:chandler:1528")] {
-            let file = format!("{name}.geojson");
-            let reserve = |id: i32| json!({"type":"reserved_industrial","parcel_id":[1,id],
-                "availability":"unallocated","capacity_m2":400});
-            // New York's opening lot is already occupied. Both firms may bid for Washington's two lots.
-            let reserves = match name {
-                "new_york" => Vec::new(),
-                "washington" => vec![reserve(1), reserve(2)],
-                _ => vec![reserve(1)],
-            };
-            fs::write(root.join(&file), json!({"wwo":{"city_id":city,"reserves":reserves}}).to_string()).unwrap();
-            catalogue["cities"].as_array_mut().unwrap().push(json!({"id":city,"plan":file}));
-        }
-        fs::write(path, catalogue.to_string()).unwrap();
-        b.ai_calendar = Arc::new(Calendar::open(&b.organization_directory, &b.world,
-            &b.administrative_opening, root).unwrap());
-    }
+    let (b, _plans) = audit_bootstrap();
     let mut w = b.create("country_fra").unwrap();
     for place in ["place:new_york", "place:berlin", "place:tokyo", "place:washington"] {
         w.register_arrival_organizations(place).unwrap();
@@ -295,26 +354,21 @@ fn wave7_native_year() {
     events.sort_by_key(|v| v["day"].as_i64());
     assert_eq!(days.len(), 365 * cases.len());
     assert!(events.iter().any(|e| e["kind"] == "tax"));
-    if plans.is_some() {
-        // This is the controlled source-only scenario. Installed city plans may offer different sites.
-        assert!(events.iter().any(|e| e["construction_kind"] == "new_factory"
-            && e["home"] != e["place"] && e["hit"] == true));
-        for financed in [false, true] {
-            assert!(events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed));
-        }
-        for action in ["relief", "police", "reform", "peace"] {
-            assert!(events.iter().any(|e| e["kind"] == action), "missing settled {action}");
-        }
-        for city in ["berlin", "tokyo", "new_york", "washington"] {
-            fs::remove_file(b.enterprise_opening.city_models.join(format!("{city}.geojson"))).unwrap();
-        }
+    assert!(events.iter().any(|e| e["construction_kind"] == "new_factory"
+        && e["home"] != e["place"] && e["hit"] == true), "missing cross-district construction");
+    for financed in [false, true] {
+        assert!(events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed),
+            "missing capacity investment, bank financed: {financed}");
+    }
+    for action in ["relief", "police", "reform", "peace"] {
+        assert!(events.iter().any(|e| e["kind"] == action), "missing settled {action}");
     }
     w.validate_private_credit().unwrap();
     assert_eq!(w.ledger.cash_conservation().0, w.ledger.cash_conservation().1);
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Every run uses an isolated deterministic city-plan scenario with the two Washington parcels open for competing firms."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }

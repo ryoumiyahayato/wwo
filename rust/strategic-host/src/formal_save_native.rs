@@ -286,6 +286,7 @@ impl WorldBootstrap {
         let battle_changes = || saved.land_battle_history.iter()
             .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change);
         world.restore_territory(saved.admin_state, battle_changes())?;
+        world.restore_constructed_enterprises()?;
         world.restore_research(saved.technology)?;
         let booked_technology = world.booked_transport_technology(battle_changes());
         world.transport = Operations::restore_with_freight_technology(&world.sources, minute, saved.transport, booked_technology)?;
@@ -399,6 +400,7 @@ impl WorldBootstrap {
         world.restore_dynamic_crises(saved.dynamic_crises)?;
         saved.world_telegraph.check(clock.current_day())?;
         world.telegraph = saved.world_telegraph;
+        world.restore_armistice_expiration_dispatches()?;
         world.refresh_administrative_markets();
         Ok(world)
     }

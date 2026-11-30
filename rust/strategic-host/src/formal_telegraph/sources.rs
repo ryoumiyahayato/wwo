@@ -363,6 +363,45 @@ impl InitialWorld {
         self.publish(section, Headline, a, title, body);
     }
 
+    pub(in crate::formal_bootstrap) fn report_armistice_expirations(&mut self) {
+        let pending: Vec<_> = self.armistice_expiration_events().iter()
+            .filter(|e| !self.telegraph.reported_armistice_expirations.contains(&e.event_id))
+            .cloned().collect();
+        for event in pending {
+            let [a, b] = &event.parties;
+            let (left, right) = (self.org_label(a), self.org_label(b));
+            self.publish(
+                Diplomacy,
+                Headline,
+                Attribution {
+                    source: event.event_id.clone(),
+                    orgs: event.parties.into(),
+                    ..Default::default()
+                },
+                format!("{left}与{right}休战期满复战"),
+                format!("两国休战期限于{}届满，交战状态自该日起恢复。", super::format_date(event.day)),
+            );
+            self.telegraph.reported_armistice_expirations.insert(event.event_id);
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn restore_armistice_expiration_dispatches(&mut self) -> std::io::Result<()> {
+        let valid: std::collections::BTreeSet<_> = self.armistice_expiration_events().iter()
+            .map(|e| e.event_id.clone()).collect();
+        if !self.telegraph.reported_armistice_expirations.is_subset(&valid) {
+            return Err(super::invalid("telegraph references an unknown armistice expiration"));
+        }
+        // Older archives can carry the dispatch without the durable consumed set.
+        for row in &self.telegraph.rows {
+            if valid.contains(&row.source_id) {
+                self.telegraph.reported_armistice_expirations.insert(row.source_id.clone());
+            }
+        }
+        // Also delivers an outcome saved after expiry but before publication.
+        self.report_armistice_expirations();
+        Ok(())
+    }
+
     pub(in crate::formal_bootstrap) fn report_territory(&mut self, i: usize) {
         let e = &self.territorial_events()[i];
         if e.rejected {

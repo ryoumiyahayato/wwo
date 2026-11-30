@@ -514,6 +514,7 @@ impl InitialWorld {
         let index = members.territory.apply(
             &self.organization_directory, &self.administrative_opening.initial, &mut self.administrative_state, order, minute,
         )?;
+        self.refresh_crisis_response_governments();
         self.refresh_transport_technology();
         if index == previous { self.report_territory(index); }
         Ok(&self.organization_members.territory.events[index])
@@ -551,6 +552,7 @@ impl InitialWorld {
                 );
             }
             let end = members.territory.events.len();
+            self.refresh_crisis_response_governments();
             for i in first..end { self.report_territory(i); }
             self.refresh_transport_technology();
         }

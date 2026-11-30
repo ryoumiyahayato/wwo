@@ -2,7 +2,7 @@
 use super::{invalid, GameClock, InitialWorld, MINUTES_PER_DAY};
 use crate::administrative::AdminId;
 use serde::{Deserialize, Serialize};
-use std::{collections::VecDeque, io};
+use std::{collections::{BTreeSet, VecDeque}, io};
 
 #[path = "formal_telegraph/sources.rs"]
 mod sources;
@@ -59,6 +59,8 @@ pub struct DispatchQuery<'a> {
 #[serde(default, deny_unknown_fields)]
 pub struct WorldTelegraph {
     rows: VecDeque<TelegraphDispatch>,
+    /// Keep consumption separate from the bounded newspaper window.
+    reported_armistice_expirations: BTreeSet<String>,
 }
 
 impl WorldTelegraph {

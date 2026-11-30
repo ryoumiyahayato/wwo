@@ -98,6 +98,97 @@ fn diplomatic(w: &mut InitialWorld, id: &str, decision: DiplomaticAction) {
     assert_eq!(w.telegraph.rows.len(), n);
 }
 
+#[test]
+fn armistice_expiry_is_reported_once_across_native_restore_and_archive_eviction() {
+    let b = three_continent_bootstrap();
+    let mut w = b.create("empire_of_japan").unwrap();
+    diplomatic(&mut w, "expiry_war", DiplomaticAction::DeclareWar);
+    diplomatic(&mut w, "expiry_truce", DiplomaticAction::Armistice { until_day: Some(2) });
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    assert!(w.armistice_expiration_events().is_empty());
+    let mut resumed = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    for world in [&mut w, &mut resumed] {
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert_eq!(world.bilateral_relation(JP, US).unwrap().conflict, Conflict::War);
+        assert_eq!(world.armistice_expiration_events().len(), 1);
+        assert_eq!(world.armistice_expiration_events()[0].day, 2);
+    }
+    let id = w.armistice_expiration_events()[0].event_id.clone();
+    assert_eq!(resumed.armistice_expiration_events()[0].event_id, id);
+    let dispatch = w.telegraph.rows.iter().find(|r| r.source_id == id).expect("expiry dispatch");
+    assert_eq!(dispatch.day, 2);
+    assert_eq!(dispatch.section, Section::Diplomacy);
+    assert!(dispatch.title.contains("休战期满复战"));
+    for _ in 0..2 {
+        w = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+        w.expire_diplomacy_day();
+        assert_eq!(w.telegraph.rows.iter().filter(|r| r.source_id == id).count(), 1);
+    }
+
+    // A native snapshot between the domain transition and its consumer must catch up.
+    let mut pending = w.snapshot();
+    pending["world_telegraph"]["rows"].as_array_mut().unwrap()
+        .retain(|r| r["source_id"].as_str() != Some(&id));
+    pending["world_telegraph"]["reported_armistice_expirations"] = serde_json::json!([]);
+    let caught_up = b.restore_native(serde_json::from_value(pending).unwrap()).unwrap();
+    assert_eq!(caught_up.telegraph.rows.iter().filter(|r| r.source_id == id).count(), 1);
+
+    let mut forged = w.snapshot();
+    forged["world_telegraph"]["reported_armistice_expirations"] = serde_json::json!(["unknown_expiration"]);
+    assert!(b.restore_native(serde_json::from_value(forged).unwrap()).is_err());
+
+    for _ in 0..WorldTelegraph::CAPACITY {
+        w.publish(Section::Society, Importance::Headline,
+            Attribution { place_label: Some("东京".into()), ..Default::default() },
+            "地方来电".into(), "本埠来电已收。".into());
+    }
+    assert!(!w.telegraph.rows.iter().any(|r| r.source_id == id));
+    let saved_archive = w.snapshot()["world_telegraph"].clone();
+    w = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    w.expire_diplomacy_day();
+    assert_eq!(w.snapshot()["world_telegraph"], saved_archive);
+    assert_eq!(w.armistice_expiration_events().len(), 1);
+}
+
+#[test]
+fn peace_before_armistice_deadline_does_not_report_resumed_war() {
+    let b = three_continent_bootstrap();
+    let mut w = b.create("empire_of_japan").unwrap();
+    diplomatic(&mut w, "expiry_peace_war", DiplomaticAction::DeclareWar);
+    diplomatic(&mut w, "expiry_peace_truce", DiplomaticAction::Armistice { until_day: Some(1) });
+    diplomatic(&mut w, "expiry_peace", DiplomaticAction::MakePeace { cede: Default::default() });
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    assert_eq!(w.bilateral_relation(JP, US).unwrap().conflict, Conflict::Peace);
+    assert!(w.armistice_expiration_events().is_empty());
+    assert!(!w.telegraph.rows.iter().any(|r| r.title.contains("休战期满复战")));
+}
+
+#[test]
+fn retired_government_expiry_uses_deadline_authority_during_live_play_and_restore() {
+    use crate::{administrative::Occupation, formal_bootstrap::organization_registration::{TerritorialChange, TerritorialOrder}};
+    let b = three_continent_bootstrap();
+    for merger_minute in [MINUTES_PER_DAY - 1, MINUTES_PER_DAY, MINUTES_PER_DAY + 1] {
+        let mut w = b.create("german_empire").unwrap();
+        diplomatic(&mut w, "merger_expiry_war", DiplomaticAction::DeclareWar);
+        diplomatic(&mut w, "merger_expiry_truce", DiplomaticAction::Armistice { until_day: Some(1) });
+        w.schedule_territorial_order(merger_minute, TerritorialOrder {
+            id: "expiry_merger".into(),
+            change: TerritorialChange::Merge { from: JP.into(), into: "organization:gov_german_empire".into() },
+            occupation: Occupation::Unoccupied,
+        }).unwrap();
+        w.advance_migrated_domains(MINUTES_PER_DAY + 1, &BTreeMap::new()).unwrap();
+        assert!(w.political_successor(JP).is_some());
+        let expected = usize::from(merger_minute >= MINUTES_PER_DAY);
+        assert_eq!(w.armistice_expiration_events().len(), expected, "merger minute {merger_minute}");
+        assert_eq!(w.telegraph.rows.iter().filter(|r| r.title.contains("休战期满复战")).count(), expected);
+        let saved = w.snapshot();
+        let mut resumed = b.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        resumed.expire_diplomacy_day();
+        assert_eq!(resumed.armistice_expiration_events(), w.armistice_expiration_events());
+        assert_eq!(resumed.snapshot()["world_telegraph"], saved["world_telegraph"]);
+    }
+}
+
 // A small deterministic roster at a formal objective. Only the combat resolver can transfer it.
 fn battle_at_new_york(w: &mut InitialWorld) {
     let d = w.administrative_opening.places["place:new_york"];

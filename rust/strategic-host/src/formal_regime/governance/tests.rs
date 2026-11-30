@@ -78,3 +78,32 @@ fn formal_regime_articles_and_officeholders_change_on_three_continents() {
         assert!(bootstrap.restore_native(serde_json::from_value(altered).unwrap()).is_err(), "{field}");
     }
 }
+
+#[test]
+fn ordinary_motion_dissent_round_trips_and_votes_can_change_before_rejection() {
+    const DE: &str = "organization:gov_german_empire";
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("german_empire").unwrap();
+    let cabinet = world.government_cabinet(DE).unwrap().clone();
+    let leader = cabinet.leader.unwrap();
+    let ministers: BTreeSet<_> = cabinet.ministers.into_iter().take(2).collect();
+    assert_eq!(ministers.len(), 2);
+    approve(&mut world, DE, &leader, GovernmentProposal::Transfer {
+        path: PowerTransfer::RoyalAppointment,
+        incoming: Cabinet { leader: Some(leader.clone()), ministers },
+    });
+    approve(&mut world, DE, &leader, GovernmentProposal::Amend(Amendment::Central(CentralDecision::VanguardParty)));
+    world.propose_government_change(DE, &leader, GovernmentProposal::Amend(Amendment::Local(LocalGovernance::WorkersPeasantsSoldiers))).unwrap();
+    let voter = world.government_cabinet(DE).unwrap().ministers.first().unwrap().clone();
+    world.vote_government_change(DE, &voter, false).unwrap();
+    let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    let motion = world.regime_government(DE).unwrap().motion.as_ref().unwrap();
+    assert!(motion.rejections.contains(&voter));
+    assert!(!motion.approvals.contains(&voter));
+    assert!(motion.crisis_reference.is_none());
+    world.vote_government_change(DE, &voter, true).unwrap();
+    assert!(world.regime_government(DE).unwrap().motion.as_ref().unwrap().rejections.is_empty());
+    world.enact_government_change(DE, &leader).unwrap();
+    let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    assert_eq!(restored.regime_government(DE).unwrap().clauses().local, LocalGovernance::WorkersPeasantsSoldiers);
+}
