@@ -1,0 +1,29 @@
+name: Full native Cargo suite
+on:
+  push:
+    branches: [audit/wave7-b-test-full-cargo]
+permissions: {contents: read}
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: {case: [cargo, annual]}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - run: python tools/restore_map_test_resources.py --data rust/data
+      - name: Execute all Cargo targets or the ignored annual controls
+        env: {SUITE: '${{ matrix.case }}'}
+        run: |
+          if [ "$SUITE" = annual ]; then
+            cargo test --locked --no-default-features --manifest-path rust/strategic-host/Cargo.toml --lib wave7_native_year -- --ignored --nocapture
+          else
+            cargo test --locked --manifest-path rust/strategic-host/Cargo.toml
+            cargo test --locked --manifest-path rust/character-core/Cargo.toml
+          fi
