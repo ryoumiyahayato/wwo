@@ -26,7 +26,18 @@ fn opening_regimental_station_uses_formal_lyon_place() {
 fn all_six_openings_select_a_person_in_the_same_world_sources() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let france = bootstrap.create("country_fra").unwrap();
-    assert_eq!(france.sources.polities().len(), 146);
+    // The January 24 GIS observation starts do not defer these two colonies'
+    // January 1 political opening. Correcting that provenance admits exactly two more.
+    assert_eq!(france.sources.polities().len(), 148);
+    for (id, flag) in [
+        ("cshapes_gw_522", "france_tricolour_1794"),
+        ("cshapes_gw_531", "italy_1861"),
+    ] {
+        let polity = france.sources.polities().get(id).expect("opening colony is present");
+        assert_eq!(polity.id, id);
+        assert_eq!(polity.flag_id, flag);
+        assert_eq!(polity.valid_from, "1900-01-01");
+    }
     assert_eq!(france.population_units().len(), 61);
     for (id, city, flag, population) in [
         ("country_fra", "paris", "france_tricolour_1794", 38_852_748),

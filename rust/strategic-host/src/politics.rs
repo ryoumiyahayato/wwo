@@ -1,6 +1,6 @@
 mod historical;
-pub(crate) use historical::restore_controllers;
-use crate::{compact::Raster, ui::active, world::World};
+pub(crate) use historical::restore_opening_politics;
+use crate::{compact::Raster, ui::active, world::{World, POLITICAL_OPENING_DATE}};
 use bytemuck::{Pod, Zeroable};
 use serde::Deserialize;
 use std::{fs::File, io::{self, Read}, path::Path};
@@ -107,7 +107,10 @@ impl PoliticalVisuals {
 }
 impl PoliticalVisual {
     pub fn active(&self, date: &str) -> bool {
-        self.flag != 0 && World::active_politics(date) && active(date, &self.valid_from, &self.valid_to)
+        // Keep the attested opening flag until simulation state changes its owner.
+        // A historical flag's end date is not a simulated regime-change command.
+        self.flag != 0 && World::active_politics(date)
+            && active(POLITICAL_OPENING_DATE, &self.valid_from, &self.valid_to)
     }
 
     pub fn fallback_color(&self) -> [u8; 4] {

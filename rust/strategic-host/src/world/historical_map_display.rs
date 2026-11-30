@@ -91,7 +91,7 @@ fn historical_map_display_and_pick() {
             let polity = &world.polities[entry];
             assert!(polity.display_only);
             assert_eq!(polity.map_id(), expected);
-            for date in ["1900-01-01", "1900-01-28", "1900-01-29", "1900-03-12"] {
+            for date in ["1900-01-01", "1900-01-28", "1900-01-29", "1900-03-12", "1900-12-31", "1901-01-01"] {
                 assert!(polity.active(date), "{expected} {date}");
                 assert!(
                     visuals.record(entry).active(date),
@@ -99,7 +99,6 @@ fn historical_map_display_and_pick() {
                 );
             }
             assert!(!polity.active("1899-12-31"));
-            assert!(!polity.active("1901-01-01"));
             if expected.starts_with("map_authority:") {
                 let visual = &visual_json["polities"][entry];
                 assert_eq!(visual["visual"], "bsac_company_1893");
@@ -121,6 +120,54 @@ fn historical_map_display_and_pick() {
             }
         }
     }
+}
+
+#[test]
+fn opening_registry_corrects_gis_observation_dates_on_released_territories() {
+    let data = std::env::var_os("WWO_DATA_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../data"));
+    let root = map_release::root(&data);
+    let world = map_release::open(&root).unwrap();
+    let visuals = crate::politics::PoliticalVisuals::open(&root, &world).unwrap();
+    let pixels = Pixels::read_version(&root, &world.tiles[0], Some(map_release::TILE_SIGNATURE), false).unwrap();
+    let covered: HashSet<_> = pixels.terrain.chunks_exact(4).enumerate()
+        .filter(|(_, terrain)| terrain[2] < 192)
+        .filter_map(|(at, _)| pixels.ids.at(at).0)
+        .collect();
+    for (id, flag) in [("cshapes_gw_522", "france_tricolour_1794"), ("cshapes_gw_531", "italy_1861")] {
+        let (index, polity) = world.polities.iter().enumerate().find(|(_, p)| p.id == id).unwrap();
+        assert!(covered.contains(&index), "{id} must have actual land pixels in the released map");
+        assert!(polity.active("1900-01-01"), "{id} must exist before the first GIS observation");
+        assert!(!polity.active("1899-12-31"));
+        assert!(visuals.record(index).active("1900-01-01"), "{id} must have an opening flag");
+        assert_eq!(visuals.record(index).visual, flag);
+    }
+}
+
+#[test]
+fn simulation_calendar_does_not_activate_future_or_expired_opening_records() {
+    let mut row = serde_json::json!({
+        "id":"fixture:future", "name":"Future historical record", "capital":"",
+        "coordinates":[0,0], "capital_coordinates":[0,0], "status":"fixture",
+        "controller_id":"", "from_date":"1901-01-01", "to_date":"1902-01-01", "rank":1
+    });
+    let future: Polity = serde_json::from_value(row.clone()).unwrap();
+    assert!(!future.active("1900-01-01"));
+    assert!(!future.active("1901-01-01"));
+    row["from_date"] = "1898-01-01".into();
+    row["to_date"] = "1900-01-01".into();
+    let expired: Polity = serde_json::from_value(row.clone()).unwrap();
+    assert!(!expired.active("1900-01-01"));
+    assert!(!expired.active("1901-01-01"));
+    row["to_date"] = "1901-01-01".into();
+    let opening: Polity = serde_json::from_value(row).unwrap();
+    assert!(!opening.active("1899-12-31"));
+    assert!(opening.active("1900-12-31"));
+    assert!(opening.active("1901-01-01"));
+    assert!(opening.active("1910-01-01"));
+    // The historical end date remains available as provenance.
+    assert_eq!(opening.to_date, "1901-01-01");
 }
 
 #[test]

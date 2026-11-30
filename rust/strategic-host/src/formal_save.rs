@@ -7,13 +7,22 @@ use crate::formal_population::Population;
 use crate::formal_wages::WageClaims;
 use crate::legacy_variant;
 use flate2::read::ZlibDecoder;
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::{BTreeMap, BTreeSet}, fs, io::{self, BufReader, Write}, path::Path, time::{SystemTime, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet}, fs, io::{self, BufRead, BufReader, Read, Write}, path::Path, time::{SystemTime, UNIX_EPOCH}};
 use wwo_character_core::SocialFacts;
 
 const TRANSFER_FORMAT: &str = "wwo_formal_transfer_v1";
 const NATIVE_FORMAT: &str = "wwo_rust_formal_world_v1";
+const NATIVE_ZSTD_FORMAT: &str = "wwo_rust_formal_world_zstd_v1";
+const NATIVE_HEADER_BYTES: u64 = 1024;
+const NATIVE_WINDOW_LOG: u32 = 23;
+// JSON includes full simulation history. Keep its bound independent of the
+// compressed file size, and also admit existing uncompressed year-end saves.
+const NATIVE_LIMITS: NativeLimits = NativeLimits {
+    encoded: 128 * 1024 * 1024,
+    decoded: 256 * 1024 * 1024,
+};
 const SOURCE_FORMAT: &str = "formal_world_exact_variant_v1";
 const SNAPSHOT_SCHEMA: &str = "formal_world_simulation_v15";
 const FRANCE_PLAYER: &str = "person:formal_generated_country_fra_0001";
@@ -41,40 +50,117 @@ impl NativeSlotSummary {
     }
 }
 
-pub fn native_slot_summary(path: &Path) -> io::Result<NativeSlotSummary> {
-    // The first line is the small slot header. The world follows as JSON.
-    use std::io::{BufRead, Read};
-    let file = fs::File::open(path)?;
-    let mut line = String::new();
-    BufReader::new(file).take(1024).read_line(&mut line)?;
-    let (format, summary): (String, NativeSlotSummary) = serde_json::from_str(&line)?;
-    if format != NATIVE_FORMAT || !line.ends_with('\n') {
-        return Err(invalid("invalid native save header"));
+#[derive(Clone, Copy)]
+enum NativeEncoding { Json, Zstd }
+
+#[derive(Clone, Copy)]
+struct NativeLimits { encoded: u64, decoded: u64 }
+
+struct NativeLimit<T> {
+    inner: T,
+    remaining: u64,
+    message: &'static str,
+}
+
+impl<T> NativeLimit<T> {
+    fn new(inner: T, remaining: u64, message: &'static str) -> Self {
+        Self { inner, remaining, message }
     }
+}
+
+impl<R: Read> Read for NativeLimit<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if buffer.is_empty() { return Ok(0); }
+        if self.remaining == 0 {
+            // A byte limit must not manufacture EOF: JSON and frame validation
+            // must still see real EOF, or fail on the first excess byte.
+            return match self.inner.read(&mut [0])? {
+                0 => Ok(0),
+                _ => Err(invalid(self.message)),
+            };
+        }
+        let length = self.remaining.min(buffer.len() as u64) as usize;
+        let read = self.inner.read(&mut buffer[..length])?;
+        self.remaining -= read as u64;
+        Ok(read)
+    }
+}
+
+impl<W: Write> Write for NativeLimit<W> {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+        if buffer.len() as u64 > self.remaining { return Err(invalid(self.message)); }
+        let written = self.inner.write(buffer)?;
+        self.remaining -= written as u64;
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> io::Result<()> { self.inner.flush() }
+}
+
+fn read_native_header(reader: &mut impl BufRead) -> io::Result<(NativeEncoding, NativeSlotSummary, u64)> {
+    let mut line = String::new();
+    reader.take(NATIVE_HEADER_BYTES).read_line(&mut line)?;
+    if !line.ends_with('\n') { return Err(invalid("invalid native save header")); }
+    let (format, summary): (String, NativeSlotSummary) = serde_json::from_str(&line)?;
+    let encoding = match format.as_str() {
+        NATIVE_FORMAT => NativeEncoding::Json,
+        NATIVE_ZSTD_FORMAT => NativeEncoding::Zstd,
+        _ => return Err(invalid("invalid native save header")),
+    };
+    Ok((encoding, summary, line.len() as u64))
+}
+
+pub fn native_slot_summary(path: &Path) -> io::Result<NativeSlotSummary> {
+    // Slot listing reads only the small header, for either body encoding.
+    let mut reader = BufReader::new(fs::File::open(path)?);
+    let (_, summary, _) = read_native_header(&mut reader)?;
     summary.validate()?;
     Ok(summary)
 }
 
 pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<InitialWorld> {
-    use std::io::{BufRead, Read};
     let file = fs::File::open(path)?;
-    if file.metadata()?.len() > 128 * 1024 * 1024 {
+    let length = file.metadata()?.len();
+    let mut reader = BufReader::new(file);
+    let (encoding, summary, header_bytes) = read_native_header(&mut reader)?;
+    let maximum = match encoding {
+        NativeEncoding::Json => NATIVE_LIMITS.decoded + header_bytes,
+        NativeEncoding::Zstd => NATIVE_LIMITS.encoded,
+    };
+    if length > maximum {
         return Err(invalid("native save is too large"));
     }
-    let mut reader = BufReader::new(file);
-    let mut header = String::new();
-    (&mut reader).take(1024).read_line(&mut header)?;
-    let (format, summary): (String, NativeSlotSummary) = serde_json::from_str(&header)?;
-    if format != NATIVE_FORMAT || !header.ends_with('\n') {
-        return Err(invalid("invalid native save header"));
-    }
     let clock = summary.validate()?;
-    let saved: WorldSnapshot = serde_json::from_reader(reader)?;
+    let saved: WorldSnapshot = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
     let world = bootstrap.restore_native_with_access(saved, Some(summary.written_access.unwrap_or(true)))?;
     if world.clock() != clock || world.opening_source() != summary.opening {
         return Err(invalid("native slot header and world do not match"));
     }
     Ok(world)
+}
+
+fn read_native_body<T: DeserializeOwned>(reader: impl Read, encoding: NativeEncoding,
+    header_bytes: u64, limits: NativeLimits) -> io::Result<T>
+{
+    match encoding {
+        NativeEncoding::Json => Ok(serde_json::from_reader(NativeLimit::new(
+            reader, limits.decoded, "native save JSON is too large"))?),
+        NativeEncoding::Zstd => {
+            let remaining = limits.encoded.checked_sub(header_bytes)
+                .ok_or_else(|| invalid("compressed native save is too large"))?;
+            let input = NativeLimit::new(reader, remaining, "compressed native save is too large");
+            let mut decoder = zstd::stream::read::Decoder::new(input)?.single_frame();
+            decoder.window_log_max(NATIVE_WINDOW_LOG)?;
+            // from_reader checks EOF after the JSON value, including the zstd
+            // footer/checksum. Buffer decoded bytes without collecting the body.
+            let saved = serde_json::from_reader(BufReader::new(NativeLimit::new(
+                &mut decoder, limits.decoded, "native save JSON is too large")))?;
+            if !decoder.finish().fill_buf()?.is_empty() {
+                return Err(invalid("trailing data after native save frame"));
+            }
+            Ok(saved)
+        }
+    }
 }
 
 pub fn write_native_slot(path: &Path, world: &InitialWorld) -> io::Result<()> {
@@ -83,12 +169,27 @@ pub fn write_native_slot(path: &Path, world: &InitialWorld) -> io::Result<()> {
         clock: world.clock().snapshot(),
         written_access: Some(world.can_read_opening_language()),
     };
+    write_native_container(path, &summary, &world.snapshot(), NATIVE_LIMITS)
+}
+
+fn write_native_container(path: &Path, summary: &NativeSlotSummary, snapshot: &impl Serialize,
+    limits: NativeLimits) -> io::Result<()>
+{
     let temporary = path.with_extension("json.rust-tmp");
     let result = (|| {
         let mut output = io::BufWriter::new(fs::File::create(&temporary)?);
-        serde_json::to_writer(&mut output, &(NATIVE_FORMAT, summary))?;
-        output.write_all(b"\n")?;
-        serde_json::to_writer(&mut output, &world.snapshot())?;
+        let mut encoded = NativeLimit::new(&mut output, limits.encoded, "compressed native save is too large");
+        {
+            let mut header = NativeLimit::new(&mut encoded, NATIVE_HEADER_BYTES, "native save header is too large");
+            serde_json::to_writer(&mut header, &(NATIVE_ZSTD_FORMAT, summary))?;
+            header.write_all(b"\n")?;
+        }
+        let mut encoder = zstd::stream::write::Encoder::new(encoded, 3)?;
+        encoder.window_log(NATIVE_WINDOW_LOG)?;
+        encoder.include_checksum(true)?;
+        serde_json::to_writer(NativeLimit::new(&mut encoder, limits.decoded,
+            "native save JSON is too large"), snapshot)?;
+        encoder.finish()?;
         output.flush()?;
         output.get_ref().sync_all()?;
         drop(output);
@@ -100,6 +201,10 @@ pub fn write_native_slot(path: &Path, world: &InitialWorld) -> io::Result<()> {
     if result.is_err() { let _ = fs::remove_file(&temporary); }
     result
 }
+
+#[cfg(test)]
+#[path = "formal_save_io_tests.rs"]
+mod native_io_tests;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]

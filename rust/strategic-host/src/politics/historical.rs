@@ -1,5 +1,5 @@
 use super::{PoliticalVisuals, Raster};
-use crate::world::World;
+use crate::world::{World, POLITICAL_OPENING_DATE as OPENING};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -11,7 +11,6 @@ const FLAGS: &str = include_str!("../../../../data/world_map/historical/flags_19
 const VISUALS: &str =
     include_str!("../../../../data/world_map/historical/political_visuals_1900.json");
 const ASSETS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/historical_flags.rs"));
-const OPENING: &str = "1900-01-01";
 
 #[derive(Deserialize)]
 struct Units {
@@ -23,6 +22,8 @@ struct Unit {
     flag_id: String,
     flag_mode: String,
     controller_id: String,
+    valid_from: String,
+    valid_to: String,
 }
 #[derive(Deserialize)]
 struct Registry {
@@ -57,16 +58,17 @@ pub(super) struct Source {
     asset: String,
 }
 
-pub(crate) fn restore_controllers(world: &mut World) -> io::Result<()> {
+pub(crate) fn restore_opening_politics(world: &mut World) -> io::Result<()> {
     let units: Units = serde_json::from_str(UNITS)?;
     let by_id: BTreeMap<_, _> = units
         .units
         .into_iter()
-        .map(|u| (u.id, u.controller_id))
+        .map(|u| (u.id.clone(), u))
         .collect();
     for polity in &mut world.polities {
-        if let Some(controller) = by_id.get(&polity.id) {
-            polity.controller_id.clone_from(controller);
+        if let Some(unit) = by_id.get(&polity.id) {
+            polity.controller_id.clone_from(&unit.controller_id);
+            polity.opening_active = Some(crate::ui::active(OPENING, &unit.valid_from, &unit.valid_to));
         }
     }
     Ok(())
@@ -111,6 +113,10 @@ impl PoliticalVisuals {
             slots.insert(id.as_str(), slot);
         }
         for (row, polity) in self.polities.iter_mut().zip(&world.polities) {
+            if !polity.active(OPENING) {
+                row.flag = 0;
+                continue;
+            }
             let unit = units
                 .get(row.id.as_str())
                 .or_else(|| units.get(polity.authority_id.as_str()));
