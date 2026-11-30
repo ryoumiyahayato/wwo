@@ -29,8 +29,8 @@ impl InitialWorld {
         let completed = self
             .enterprises
             .industry_batches
-            .as_ref()?
-            .get(&plant.firm())
+            .as_ref()
+            .and_then(|rows| rows.get(&plant.firm()))
             .copied()
             .unwrap_or(0);
         let financed = self

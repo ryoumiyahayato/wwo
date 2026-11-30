@@ -13,6 +13,11 @@ pub(crate) const TRANSPORT_ACCOUNT: &str = "account:transport_receipts";
 const TRANSPORT_OWNER: &str = "service:formal_transport";
 const TRANSPORT_ROLE: &str = "transport_receipts";
 
+fn payment_batch_limit(id: &str) -> usize {
+    // Each beneficiary owns at least one of the estate's 10,000 basis points.
+    if id.starts_with("estate_equity:") { 10_000 } else { 512 }
+}
+
 struct Account {
     owner: String,
     denomination: String,
@@ -698,7 +703,8 @@ impl Ledger {
         &mut self, id: &str, legs: &[PaymentLeg<'_>], minute: i64, releases: &BTreeMap<&str, i64>,
     ) -> io::Result<()> {
         let regional = self.regional.as_ref().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
-        if id.is_empty() || regional.payment_batches.contains_key(id) || legs.len() > 512
+        if id.is_empty() || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
+            || id.starts_with("estate_equity:") && legs.iter().any(|leg| leg.kind != "estate_equity_return")
             || (legs.is_empty() && !releases.is_empty()) || !(self.last_minute..=MAX_AMOUNT).contains(&minute)
         {
             return Err(invalid("invalid or repeated regional payment batch"));
@@ -856,7 +862,7 @@ impl Ledger {
             }).collect::<io::Result<Vec<_>>>()?;
             let releases = map(field(row, "releases")?)?;
             let minute = amount(field(row, "minute")?)?;
-            if row.len() != 3 || ids.len() > 512 || ids.is_empty() && !releases.is_empty() {
+            if row.len() != 3 || ids.len() > payment_batch_limit(id) || ids.is_empty() && !releases.is_empty() {
                 return Err(invalid("invalid ledger batch fields"));
             }
             for release in releases {
@@ -873,6 +879,10 @@ impl Ledger {
         let transactions = tagged(field(header, "transactions")?, "array")?;
         let receipts = transactions.iter().enumerate().map(|(index, row)| {
             let receipt = Receipt::read(row, native)?;
+            if batch_by_receipt.get(receipt.id).is_some_and(|id| id.starts_with("estate_equity:"))
+                && string(map(row)?, "kind")? != "estate_equity_return" {
+                return Err(invalid("estate equity batch contains a different payment kind"));
+            }
             if ledger.transaction_indexes.insert(receipt.id.to_owned(), index).is_some() || previous_minute > receipt.minute {
                 return Err(invalid("duplicate or out-of-order ledger receipt"));
             }
@@ -1020,7 +1030,7 @@ fn valid_kind(kind: &str, regional: bool) -> bool {
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
             | "crisis_relief" | "crisis_enforcement" | "crisis_charter"
-            | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bank_rescue" | "bank_liquidation" | "bank_equity_return")
+            | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bank_rescue" | "bank_liquidation" | "bank_equity_return" | "estate_equity_return")
 }
 
 fn amount(value: &Value) -> io::Result<i64> {

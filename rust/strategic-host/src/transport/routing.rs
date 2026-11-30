@@ -186,7 +186,7 @@ impl TransportNetwork {
                 let access = self.availability[arc.segment];
                 let supports = if let Some(class) = traffic {
                     operations::ServiceCapacity::with_freight_capacity(
-                        segment.profile.capacity_units, freight_technology.get(node).copied().unwrap_or(0),
+                        segment.profile.capacity_units, freight_technology.get(self.service_origin_index(arc.segment, node)).copied().unwrap_or(0),
                     ).zip(freight_policy::capacity_quanta(access.capacity_units))
                         .is_some_and(|(mut limits, line)| {
                             limits.line_limit = line;

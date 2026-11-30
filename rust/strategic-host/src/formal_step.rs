@@ -295,6 +295,53 @@ mod midnight_delivery_tests {
     use crate::transport::{operations::Traffic, ModeSet};
     use std::sync::Arc;
 
+    // Read the existing production gates; this does not quote a different
+    // recipe, post an order, pay a wage or consume any of the delivered fuel.
+    fn industrial_shift_diagnostic(world: &InitialWorld,
+        plant: &crate::formal_enterprise::IndustrialPlant, center: &str) -> serde_json::Value
+    {
+        use serde_json::json;
+        let node = &world.macro_economy.local[center];
+        let prior = world.industrial_plants().find(|(p, _)| p.firm() == plant.firm()).unwrap().1;
+        let site = world.private_credit().sites.get(&plant.organization());
+        let operator = site.map_or_else(|| plant.organization(), |state| state.operator.clone());
+        let crew = world.macro_economy.industrial_crew_per_batch(plant,
+            world.catchment_productivity(&plant.polity, center),
+            world.dynamic_crises.industry_bonus(&operator));
+        let wage_bp = world.dynamic_crises.wage_bp(plant.district_id, world.clock.current_day());
+        let wage = world.macro_economy.industrial_wage_bill(plant, crew, wage_bp);
+        let value = |rows: &BTreeMap<String, i64>| rows.iter()
+            .map(|(good, quantity)| node.goods[good].price_centimes as f64 * *quantity as f64 / 1000.)
+            .sum::<f64>();
+        let inputs = plant.inputs.iter().map(|(good, quantity)| (good, json!({
+            "required_milli": quantity, "plant_owned_milli": plant.remaining_material_milli(good, prior),
+            "market": node.goods.get(good), "input_orders": node.input_orders.get(good)})))
+            .collect::<BTreeMap<_, _>>();
+        let outputs = plant.outputs.iter().map(|(good, quantity)| (good, json!({
+            "batch_milli": quantity, "market": node.goods.get(good),
+            "input_orders": node.input_orders.get(good), "export_bids": node.export_bids.get(good),
+            "paid_orders": world.macro_economy.paid_investment_order_at(center, good)})))
+            .collect::<BTreeMap<_, _>>();
+        let opportunity = world.industrial_opportunity(plant).map(|signal| json!({
+            "margin": signal.margin, "needs_replenishment": signal.needs_replenishment,
+            "can_restart": signal.can_restart, "expansion_feasible": signal.feasible,
+            "glut": signal.glut, "gap": signal.gap}));
+        let population = world.administrative_market_book().and_then(|book| book.nodes.get(center))
+            .map(|market| json!({"residents": market.population.residents,
+                "annual_civilian_labor_hours": market.population.annual_civilian_labor_hours}));
+        json!({"minute": world.clock.snapshot().total_minutes, "firm": plant.firm(), "center": center,
+            "prior_batches": prior, "daily_batches": world.enterprises.industry_daily_batches.get(&plant.firm()),
+            "stopped": world.enterprises.stopped.contains(&plant.firm()),
+            "credit_status": site.map(|state| state.status),
+            "contested": world.administration().get(plant.district_id).is_some_and(|state| state.contested),
+            "strike": world.dynamic_crises.strikes(plant.district_id, world.clock.current_day()),
+            "capacity": plant.daily_capacity, "crew_per_batch": crew, "wage_bp": wage_bp,
+            "wage_per_batch": wage, "revenue_per_batch": value(&plant.outputs),
+            "materials_per_batch": value(&plant.inputs),
+            "producer_cash": node.producer_cash, "worked_hours": node.worked_hours,
+            "population": population, "inputs": inputs, "outputs": outputs, "opportunity": opportunity})
+    }
+
     #[test]
     fn paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once() {
         let mut bootstrap = three_continent_bootstrap();
@@ -362,13 +409,15 @@ mod midnight_delivery_tests {
             let row = world.macro_economy.local.get_mut(&destination).unwrap().goods.get_mut(good).unwrap();
             row.demanded = row.inventory + *quantity as f64 / 1000.;
         }
+        let before_midnight = industrial_shift_diagnostic(&world, &plant, &destination);
         let mut restored = bootstrap.restore_native(
             serde_json::from_value(world.snapshot()).unwrap()).unwrap();
 
         world.advance_migrated_domains(1, &BTreeMap::new()).unwrap();
         restored.advance_headless_day().unwrap();
         assert_eq!(world.enterprises.industry_daily_batches.get(&plant.firm()), Some(&1),
-            "midnight imports must be available before the registered plant buys fuel");
+            "midnight imports must be available before the registered plant buys fuel; before: {}; after: {}",
+            before_midnight, industrial_shift_diagnostic(&world, &plant, &destination));
         assert_eq!(world.macro_economy.last_arrivals().iter().filter(|s| s.id == shipment).count(), 1);
         assert!(!world.macro_economy.shipments().iter().any(|s| s.id == shipment));
         let buyer = format!("account:market_receipts:{}", world.macro_economy.markets()["german_empire"].id);

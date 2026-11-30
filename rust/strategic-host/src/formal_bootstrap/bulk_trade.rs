@@ -2,7 +2,7 @@
 use super::{administration::MarketBook, organization_diplomacy::TradeRestrictions, InitialWorld};
 use crate::{
     formal_clock::MINUTES_PER_DAY,
-    formal_macro::MAX_DAILY_SHIPMENTS,
+    formal_macro::{find_trade_lot, trade_goods_value, TradeLotQuote, MAX_DAILY_SHIPMENTS},
     transport::{ModeSet, TransportMode},
 };
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, io};
@@ -97,6 +97,39 @@ impl InitialWorld {
         self.assess_arrivals(first)
     }
 
+    /// A quotation never books capacity or spends money. The accepted tuple
+    /// retains the exact plan and invoice that passed the live financial checks.
+    fn quote_funded_center_lot(
+        &self, offer: &Offer, path: &crate::transport::operations::BulkRoute, maximum: u64,
+    ) -> Option<(u64, crate::transport::operations::Plan, i64)> {
+        let now = self.clock.snapshot().total_minutes;
+        let budget = self.macro_economy.markets()[&offer.buyer].trade_budget(&self.ledger);
+        let goods_cash = self.macro_economy.local[&offer.target_stock].producer_cash;
+        // Even the smallest shipment pays one whole tonne's base fare. Avoid
+        // repeated calendar searches when no positive funded lot can exist.
+        if maximum == 0 || offer.ask <= 0 || goods_cash < offer.ask as f64
+            || budget < path.base_fare_per_tonne() { return None; }
+        let (mass, _, _) = self.macro_economy.bulk_terms(&offer.good)?;
+        let (quantity, (plan, value)) = find_trade_lot(maximum, |q| mass.lower_tonne_boundary(q, 1000), |quantity| {
+            let Some(milli) = quantity.checked_mul(1000) else { return TradeLotQuote::TooLarge };
+            let Some(value) = trade_goods_value(milli, offer.ask) else { return TradeLotQuote::TooLarge };
+            let Ok(slots) = mass.slots_milli(milli as i64) else { return TradeLotQuote::TooLarge };
+            let Ok(plan) = self.transport.quote_bulk(path, slots, now, now + MINUTES_PER_DAY - 1)
+                else { return TradeLotQuote::TooLarge };
+            let duties = self.import_duties(&offer.seller, &offer.buyer, Some((&offer.from, &offer.to)), value)
+                .into_iter().try_fold(0_i64, |sum, (_, amount)| sum.checked_add(amount));
+            let Some(charges) = duties.and_then(|d| plan.fare_centimes().checked_add(d))
+                else { return TradeLotQuote::TooLarge };
+            if value as f64 > goods_cash || charges > budget { return TradeLotQuote::TooLarge; }
+            let landed = i128::from(value) + i128::from(charges);
+            if landed * 1000 >= i128::from(offer.bid) * i128::from(milli) {
+                return TradeLotQuote::Unprofitable;
+            }
+            TradeLotQuote::Ready((plan, value))
+        })?;
+        Some((quantity, plan, value))
+    }
+
     pub(super) fn settle_market_orders(&mut self) -> io::Result<()> {
         let now = self.clock.snapshot().total_minutes;
         let policy = self.trade_policy();
@@ -125,35 +158,14 @@ impl InitialWorld {
                 .min(offer.need - ordered.get(&target).unwrap_or(&0.0))
                 .min(self.macro_economy.local[&offer.source_stock].goods[&offer.good].inventory);
             if amount < 1.0 { continue; }
-            let budget = self.macro_economy.markets()[&offer.buyer].trade_budget(&self.ledger);
             let (mass, _, _) = self.macro_economy.bulk_terms(&offer.good).expect("bulk offer");
             let Some(path) = self.transport.bulk_route(&offer.from, &offer.to, offer.modes) else { continue };
             let affordable = self.macro_economy.local[&offer.target_stock].producer_cash / offer.ask as f64;
             let desired = amount.min(affordable).min(mass.units_fitting(path.ceiling)).floor();
             if desired < 1. { continue; }
-            let slots = mass.slots(desired)?;
-            // The published congestion supplement is at most one quarter of base fare.
-            // Only marginal budgets need a separate one-slot indicative quote.
-            let base = i128::from(path.base_fare_per_tonne());
-            let worst_fare = i128::from(slots) * ((base * 5 + 3) / 4);
-            let units = if i128::from(budget) >= worst_fare {
-                desired
-            } else {
-                let Ok(sample) = self.transport.quote_bulk(&path, 1, now, i64::MAX) else { continue };
-                desired.min(mass.affordable_units(path.ceiling, offer.ask, sample.fare_centimes(),
-                    self.macro_economy.local[&offer.target_stock].producer_cash, budget)).floor()
-            };
-            if units < 1. { continue; }
-            let Ok(plan) = self.transport.quote_bulk(&path, mass.slots(units)?, now, now + MINUTES_PER_DAY - 1) else { continue };
-            let value = (offer.ask as f64 * units).ceil() as i64;
-            let duties: i64 = self.import_duties(&offer.seller, &offer.buyer, Some((&offer.from, &offer.to)), value)
-                .into_iter().map(|(_, amount)| amount).sum();
-            let public_charges = plan.fare_centimes().saturating_add(duties);
-            let landed = value.saturating_add(public_charges);
-            // The wholesaler pays goods; the clearing pool pays freight and
-            // retains the existing conservative provision for arrival duties.
-            // Profitability still includes the complete landed invoice.
-            if value as f64 > self.macro_economy.local[&offer.target_stock].producer_cash || public_charges > budget || landed as f64 >= offer.bid as f64 * units { continue; }
+            let Some((quantity, plan, value)) = self.quote_funded_center_lot(&offer, &path, desired as u64)
+                else { continue };
+            let units = quantity as f64;
             self.macro_economy.book_trade(&offer.seller, &offer.buyer, &offer.good, units, value,
                 plan, Some([offer.from, offer.to]), Some([offer.source_stock,offer.target_stock]), &mut self.transport, &mut self.ledger, self.clock.current_hour())?;
             *used.entry(source).or_default() += units;

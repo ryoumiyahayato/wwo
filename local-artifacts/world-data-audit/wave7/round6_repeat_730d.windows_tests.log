@@ -1,0 +1,1370 @@
+﻿2026-11-30T12:21:17.2249732Z Current runner version: '2.338.2'
+2026-11-30T12:21:17.2274716Z ##[group]Runner Image Provisioner
+2026-11-30T12:21:17.2275345Z Hosted Compute Agent
+2026-11-30T12:21:17.2275831Z Version: 20261111.635
+2026-11-30T12:21:17.2276299Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-30T12:21:17.2276837Z Build Date: 2026-11-11T01:49:01Z
+2026-11-30T12:21:17.2277365Z Worker ID: {813dd7c3-2dac-419d-8268-02e11d88a7b3}
+2026-11-30T12:21:17.2277893Z Region: eastus2
+2026-11-30T12:21:17.2278333Z Cloud: Azure
+2026-11-30T12:21:17.2278723Z ##[endgroup]
+2026-11-30T12:21:17.2279747Z ##[group]Operating System
+2026-11-30T12:21:17.2280224Z Microsoft Windows Server 2025
+2026-11-30T12:21:17.2280677Z 10.0.26100
+2026-11-30T12:21:17.2281067Z Datacenter
+2026-11-30T12:21:17.2281446Z ##[endgroup]
+2026-11-30T12:21:17.2281846Z ##[group]Runner Image
+2026-11-30T12:21:17.2282306Z Image: windows-2025-vs2026
+2026-11-30T12:21:17.2282830Z Version: 20261123.321.1
+2026-11-30T12:21:17.2284024Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261123.321/images/windows/Windows2025-VS2026-Readme.md
+2026-11-30T12:21:17.2285277Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261123.321
+2026-11-30T12:21:17.2286073Z ##[endgroup]
+2026-11-30T12:21:17.2286887Z ##[group]GITHUB_TOKEN Permissions
+2026-11-30T12:21:17.2288695Z Contents: write
+2026-11-30T12:21:17.2289355Z Metadata: read
+2026-11-30T12:21:17.2289926Z ##[endgroup]
+2026-11-30T12:21:17.2292527Z Secret source: Actions
+2026-11-30T12:21:17.2293863Z Cache mode: write
+2026-11-30T12:21:17.2294637Z Prepare workflow directory
+2026-11-30T12:21:17.2609121Z Prepare all required actions
+2026-11-30T12:21:17.2651117Z Getting action download info
+2026-11-30T12:21:17.4817621Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-11-30T12:21:17.5960016Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-11-30T12:21:17.8872604Z Complete job name: Build Rust Windows game
+2026-11-30T12:21:18.0134070Z ##[group]Run actions/checkout@v4
+2026-11-30T12:21:18.0134955Z with:
+2026-11-30T12:21:18.0135279Z   persist-credentials: false
+2026-11-30T12:21:18.0135661Z   repository: ryoumiyahayato/wwo
+2026-11-30T12:21:18.0138837Z   token: ***
+2026-11-30T12:21:18.0139136Z   ssh-strict: true
+2026-11-30T12:21:18.0139441Z   ssh-user: git
+2026-11-30T12:21:18.0139730Z   clean: true
+2026-11-30T12:21:18.0140038Z   sparse-checkout-cone-mode: true
+2026-11-30T12:21:18.0140414Z   fetch-depth: 1
+2026-11-30T12:21:18.0140724Z   fetch-tags: false
+2026-11-30T12:21:18.0141032Z   show-progress: true
+2026-11-30T12:21:18.0141342Z   lfs: false
+2026-11-30T12:21:18.0141624Z   submodules: false
+2026-11-30T12:21:18.0141934Z   set-safe-directory: true
+2026-11-30T12:21:18.0142294Z   allow-unsafe-pr-checkout: false
+2026-11-30T12:21:18.0142888Z ##[endgroup]
+2026-11-30T12:21:18.1365944Z Syncing repository: ryoumiyahayato/wwo
+2026-11-30T12:21:18.1367305Z ##[group]Getting Git version info
+2026-11-30T12:21:18.1367807Z Working directory is 'D:\a\wwo\wwo'
+2026-11-30T12:21:18.2314545Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-30T12:21:18.5567413Z git version 2.56.1.windows.1
+2026-11-30T12:21:18.5608408Z ##[endgroup]
+2026-11-30T12:21:18.5624577Z Temporarily overriding HOME='D:\a\_temp\789ddd7e-077a-4c14-959c-08a47d64fc5c' before making global git config changes
+2026-11-30T12:21:18.5625584Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T12:21:18.5632757Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\wwo\wwo
+2026-11-30T12:21:18.6291899Z Deleting the contents of 'D:\a\wwo\wwo'
+2026-11-30T12:21:18.6297179Z ##[group]Initializing the repository
+2026-11-30T12:21:18.6304280Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\wwo\wwo
+2026-11-30T12:21:18.7048199Z Initialized empty Git repository in D:/a/wwo/wwo/.git/
+2026-11-30T12:21:18.7068355Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/ryoumiyahayato/wwo
+2026-11-30T12:21:18.7766959Z ##[endgroup]
+2026-11-30T12:21:18.7767883Z ##[group]Disabling automatic garbage collection
+2026-11-30T12:21:18.7774519Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-11-30T12:21:18.8102459Z ##[endgroup]
+2026-11-30T12:21:18.8103337Z ##[group]Setting up auth
+2026-11-30T12:21:18.8104255Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T12:21:18.8415627Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T12:21:20.3790404Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T12:21:20.4118830Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T12:21:20.8998846Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T12:21:20.9319730Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T12:21:21.4090148Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-11-30T12:21:21.4424277Z ##[endgroup]
+2026-11-30T12:21:21.4433892Z ##[group]Fetching the repository
+2026-11-30T12:21:21.4434750Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +3c4f3688274467ef6d83e1dd106f309418892bba:refs/remotes/pull/388/merge
+2026-11-30T12:21:31.1818887Z From https://github.com/ryoumiyahayato/wwo
+2026-11-30T12:21:31.1822465Z  * [new ref]           3c4f3688274467ef6d83e1dd106f309418892bba -> pull/388/merge
+2026-11-30T12:21:31.1862929Z ##[endgroup]
+2026-11-30T12:21:31.1863545Z ##[group]Determining the checkout info
+2026-11-30T12:21:31.1864780Z ##[endgroup]
+2026-11-30T12:21:31.1874208Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-11-30T12:21:31.2242879Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-11-30T12:21:31.2578286Z ##[group]Checking out the ref
+2026-11-30T12:21:31.2587891Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force refs/remotes/pull/388/merge
+2026-11-30T12:21:32.6872558Z Updating files:   5% (1075/21471)
+2026-11-30T12:21:32.7270792Z Updating files:   6% (1289/21471)
+2026-11-30T12:21:32.7699161Z Updating files:   7% (1503/21471)
+2026-11-30T12:21:32.8081220Z Updating files:   8% (1718/21471)
+2026-11-30T12:21:32.8450054Z Updating files:   9% (1933/21471)
+2026-11-30T12:21:32.8807229Z Updating files:  10% (2148/21471)
+2026-11-30T12:21:32.9189566Z Updating files:  11% (2362/21471)
+2026-11-30T12:21:32.9547466Z Updating files:  12% (2577/21471)
+2026-11-30T12:21:32.9909390Z Updating files:  13% (2792/21471)
+2026-11-30T12:21:33.0278337Z Updating files:  14% (3006/21471)
+2026-11-30T12:21:33.0677267Z Updating files:  15% (3221/21471)
+2026-11-30T12:21:33.1039597Z Updating files:  16% (3436/21471)
+2026-11-30T12:21:33.1394313Z Updating files:  17% (3651/21471)
+2026-11-30T12:21:33.1756980Z Updating files:  18% (3865/21471)
+2026-11-30T12:21:33.2118426Z Updating files:  19% (4080/21471)
+2026-11-30T12:21:33.2471656Z Updating files:  20% (4295/21471)
+2026-11-30T12:21:33.2843082Z Updating files:  21% (4509/21471)
+2026-11-30T12:21:33.3091310Z Updating files:  22% (4724/21471)
+2026-11-30T12:21:33.3201962Z Updating files:  22% (4870/21471)
+2026-11-30T12:21:33.3893180Z Updating files:  23% (4939/21471)
+2026-11-30T12:21:33.5491439Z Updating files:  24% (5154/21471)
+2026-11-30T12:21:33.6223505Z Updating files:  25% (5368/21471)
+2026-11-30T12:21:33.8219565Z Updating files:  26% (5583/21471)
+2026-11-30T12:21:33.8667622Z Updating files:  27% (5798/21471)
+2026-11-30T12:21:33.9931657Z Updating files:  28% (6012/21471)
+2026-11-30T12:21:34.0778947Z Updating files:  29% (6227/21471)
+2026-11-30T12:21:34.2111050Z Updating files:  30% (6442/21471)
+2026-11-30T12:21:34.2645431Z Updating files:  31% (6657/21471)
+2026-11-30T12:21:34.3228056Z Updating files:  32% (6871/21471)
+2026-11-30T12:21:34.3881901Z Updating files:  32% (6993/21471)
+2026-11-30T12:21:34.4602034Z Updating files:  33% (7086/21471)
+2026-11-30T12:21:34.5756858Z Updating files:  34% (7301/21471)
+2026-11-30T12:21:34.6162466Z Updating files:  35% (7515/21471)
+2026-11-30T12:21:34.7547313Z Updating files:  36% (7730/21471)
+2026-11-30T12:21:34.8921101Z Updating files:  37% (7945/21471)
+2026-11-30T12:21:34.9773688Z Updating files:  38% (8159/21471)
+2026-11-30T12:21:35.0162108Z Updating files:  39% (8374/21471)
+2026-11-30T12:21:35.0544326Z Updating files:  40% (8589/21471)
+2026-11-30T12:21:35.0957265Z Updating files:  41% (8804/21471)
+2026-11-30T12:21:35.1360139Z Updating files:  42% (9018/21471)
+2026-11-30T12:21:35.1739037Z Updating files:  43% (9233/21471)
+2026-11-30T12:21:35.2120219Z Updating files:  44% (9448/21471)
+2026-11-30T12:21:35.2491567Z Updating files:  45% (9662/21471)
+2026-11-30T12:21:35.4269439Z Updating files:  46% (9877/21471)
+2026-11-30T12:21:35.4295482Z Updating files:  46% (10078/21471)
+2026-11-30T12:21:35.4691355Z Updating files:  47% (10092/21471)
+2026-11-30T12:21:35.5076294Z Updating files:  48% (10307/21471)
+2026-11-30T12:21:35.5457546Z Updating files:  49% (10521/21471)
+2026-11-30T12:21:35.5848374Z Updating files:  50% (10736/21471)
+2026-11-30T12:21:35.6226099Z Updating files:  51% (10951/21471)
+2026-11-30T12:21:35.6748000Z Updating files:  52% (11165/21471)
+2026-11-30T12:21:35.7121488Z Updating files:  53% (11380/21471)
+2026-11-30T12:21:35.7491842Z Updating files:  54% (11595/21471)
+2026-11-30T12:21:35.7858074Z Updating files:  55% (11810/21471)
+2026-11-30T12:21:35.8206910Z Updating files:  56% (12024/21471)
+2026-11-30T12:21:35.8535796Z Updating files:  57% (12239/21471)
+2026-11-30T12:21:35.8866860Z Updating files:  58% (12454/21471)
+2026-11-30T12:21:35.9193684Z Updating files:  59% (12668/21471)
+2026-11-30T12:21:35.9525632Z Updating files:  60% (12883/21471)
+2026-11-30T12:21:35.9858637Z Updating files:  61% (13098/21471)
+2026-11-30T12:21:36.0189819Z Updating files:  62% (13313/21471)
+2026-11-30T12:21:36.0516923Z Updating files:  63% (13527/21471)
+2026-11-30T12:21:36.0851415Z Updating files:  64% (13742/21471)
+2026-11-30T12:21:36.1175002Z Updating files:  65% (13957/21471)
+2026-11-30T12:21:36.1506468Z Updating files:  66% (14171/21471)
+2026-11-30T12:21:36.1844795Z Updating files:  67% (14386/21471)
+2026-11-30T12:21:36.2208604Z Updating files:  68% (14601/21471)
+2026-11-30T12:21:36.2546762Z Updating files:  69% (14815/21471)
+2026-11-30T12:21:36.2881092Z Updating files:  70% (15030/21471)
+2026-11-30T12:21:36.3219440Z Updating files:  71% (15245/21471)
+2026-11-30T12:21:36.3289557Z Updating files:  72% (15460/21471)
+2026-11-30T12:21:36.3553570Z Updating files:  72% (15505/21471)
+2026-11-30T12:21:36.3889399Z Updating files:  73% (15674/21471)
+2026-11-30T12:21:36.4230520Z Updating files:  74% (15889/21471)
+2026-11-30T12:21:36.4567501Z Updating files:  75% (16104/21471)
+2026-11-30T12:21:36.4910628Z Updating files:  76% (16318/21471)
+2026-11-30T12:21:36.5240398Z Updating files:  77% (16533/21471)
+2026-11-30T12:21:36.5561610Z Updating files:  78% (16748/21471)
+2026-11-30T12:21:36.5891392Z Updating files:  79% (16963/21471)
+2026-11-30T12:21:36.6252455Z Updating files:  80% (17177/21471)
+2026-11-30T12:21:36.7587411Z Updating files:  81% (17392/21471)
+2026-11-30T12:21:36.7928132Z Updating files:  82% (17607/21471)
+2026-11-30T12:21:36.9528395Z Updating files:  83% (17821/21471)
+2026-11-30T12:21:36.9948086Z Updating files:  84% (18036/21471)
+2026-11-30T12:21:37.0875316Z Updating files:  85% (18251/21471)
+2026-11-30T12:21:37.1459285Z Updating files:  86% (18466/21471)
+2026-11-30T12:21:37.1864653Z Updating files:  87% (18680/21471)
+2026-11-30T12:21:37.2270138Z Updating files:  88% (18895/21471)
+2026-11-30T12:21:37.2690452Z Updating files:  89% (19110/21471)
+2026-11-30T12:21:37.3144701Z Updating files:  90% (19324/21471)
+2026-11-30T12:21:37.3289141Z Updating files:  91% (19539/21471)
+2026-11-30T12:21:37.3599215Z Updating files:  91% (19609/21471)
+2026-11-30T12:21:37.4093249Z Updating files:  92% (19754/21471)
+2026-11-30T12:21:37.4718786Z Updating files:  93% (19969/21471)
+2026-11-30T12:21:37.6774585Z Updating files:  94% (20183/21471)
+2026-11-30T12:21:37.8392176Z Updating files:  95% (20398/21471)
+2026-11-30T12:21:38.3336499Z Updating files:  96% (20613/21471)
+2026-11-30T12:21:38.7334717Z Updating files:  96% (20700/21471)
+2026-11-30T12:21:38.9650710Z Updating files:  97% (20827/21471)
+2026-11-30T12:21:39.0342126Z Updating files:  98% (21042/21471)
+2026-11-30T12:21:39.0882988Z Updating files:  99% (21257/21471)
+2026-11-30T12:21:39.0883621Z Updating files: 100% (21471/21471)
+2026-11-30T12:21:39.0883936Z Updating files: 100% (21471/21471), done.
+2026-11-30T12:21:39.1143548Z Note: switching to 'refs/remotes/pull/388/merge'.
+2026-11-30T12:21:39.1143884Z
+2026-11-30T12:21:39.1144136Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-30T12:21:39.1144734Z changes and commit them, and you can discard any commits you make in this
+2026-11-30T12:21:39.1145313Z state without impacting any branches by switching back to a branch.
+2026-11-30T12:21:39.1145654Z
+2026-11-30T12:21:39.1145879Z If you want to create a new branch to retain commits you create, you may
+2026-11-30T12:21:39.1146426Z do so (now or later) by using -c with the switch command. Example:
+2026-11-30T12:21:39.1146743Z
+2026-11-30T12:21:39.1146929Z   git switch -c <new-branch-name>
+2026-11-30T12:21:39.1147146Z
+2026-11-30T12:21:39.1147264Z Or undo this operation with:
+2026-11-30T12:21:39.1147776Z
+2026-11-30T12:21:39.1147888Z   git switch -
+2026-11-30T12:21:39.1148026Z
+2026-11-30T12:21:39.1148266Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-30T12:21:39.1148635Z
+2026-11-30T12:21:39.1149088Z HEAD is now at 3c4f3688 Merge 706f652dee8d871eaf0516f6ccc2534bfe538ca5 into 195fc63f98a49cbe4c8cc71e25ff3946e6c495aa
+2026-11-30T12:21:39.1565219Z ##[endgroup]
+2026-11-30T12:21:39.1899226Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-11-30T12:21:39.2179595Z 3c4f3688274467ef6d83e1dd106f309418892bba
+2026-11-30T12:21:39.2218404Z ##[group]Removing auth
+2026-11-30T12:21:39.2225917Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T12:21:39.2528749Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T12:21:39.7297408Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T12:21:39.7592488Z http.https://github.com/.extraheader
+2026-11-30T12:21:39.7636190Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-11-30T12:21:39.7994653Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T12:21:40.2970278Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T12:21:40.3286014Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T12:21:40.8189584Z ##[endgroup]
+2026-11-30T12:21:40.8534734Z ##[group]Run . ./tools/wwo-build-context.ps1
+2026-11-30T12:21:40.8535130Z [36;1m. ./tools/wwo-build-context.ps1[0m
+2026-11-30T12:21:40.8535579Z [36;1mSet-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation:($env:GITHUB_REF -ne 'refs/heads/main')[0m
+2026-11-30T12:21:40.8536110Z [36;1mcargo +stable build --release --locked --bin wwo-map-lab --bin wwo-formal-state[0m
+2026-11-30T12:21:40.9092119Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T12:21:40.9092427Z env:
+2026-11-30T12:21:40.9092584Z   GH_TOKEN:
+2026-11-30T12:21:40.9092730Z ##[endgroup]
+2026-11-30T12:21:47.0583955Z     Updating crates.io index
+2026-11-30T12:21:48.1784635Z  Downloading crates ...
+2026-11-30T12:21:48.2894967Z   Downloaded gpu-descriptor-types v0.2.0
+2026-11-30T12:21:48.3322366Z   Downloaded arrayvec v0.7.8
+2026-11-30T12:21:48.3600486Z   Downloaded bitflags v1.3.2
+2026-11-30T12:21:48.3966455Z   Downloaded windows-result v0.2.0
+2026-11-30T12:21:48.4065610Z   Downloaded gltf-derive v1.4.1
+2026-11-30T12:21:48.4120078Z   Downloaded foldhash v0.1.5
+2026-11-30T12:21:48.4239690Z   Downloaded gpu-alloc v0.6.2
+2026-11-30T12:21:48.4373474Z   Downloaded bytemuck_derive v1.12.1
+2026-11-30T12:21:48.4474500Z   Downloaded bytemuck v1.25.2
+2026-11-30T12:21:48.4849145Z   Downloaded jobserver v0.1.35
+2026-11-30T12:21:48.4989882Z   Downloaded zmij v1.0.23
+2026-11-30T12:21:48.5180378Z   Downloaded ordered-float v4.6.0
+2026-11-30T12:21:48.5272575Z   Downloaded unicode-xid v0.2.6
+2026-11-30T12:21:48.9957645Z   Downloaded pin-project-lite v0.2.17
+2026-11-30T12:21:49.0569668Z   Downloaded spirv v0.3.0+sdk-1.3.268.0
+2026-11-30T12:21:49.0627687Z   Downloaded bit-vec v0.8.0
+2026-11-30T12:21:49.0724438Z   Downloaded byteorder v1.5.0
+2026-11-30T12:21:49.0885217Z   Downloaded hexf-parse v0.2.1
+2026-11-30T12:21:49.0933183Z   Downloaded windows-strings v0.1.0
+2026-11-30T12:21:49.1065548Z   Downloaded windows-interface v0.58.0
+2026-11-30T12:21:49.1118987Z   Downloaded wgpu-core v24.0.5
+2026-11-30T12:21:49.1599031Z   Downloaded gl_generator v0.14.0
+2026-11-30T12:21:49.1760674Z   Downloaded litrs v1.0.1
+2026-11-30T12:21:49.1996939Z   Downloaded log v0.4.35
+2026-11-30T12:21:49.2173895Z   Downloaded tracing v0.1.44
+2026-11-30T12:21:49.3055685Z   Downloaded naga v24.0.0
+2026-11-30T12:21:49.4089577Z   Downloaded memchr v2.8.3
+2026-11-30T12:21:49.4498207Z   Downloaded zstd-safe v7.4.1
+2026-11-30T12:21:49.4608598Z   Downloaded windows-implement v0.58.0
+2026-11-30T12:21:49.4670905Z   Downloaded windows-link v0.2.1
+2026-11-30T12:21:49.4736835Z   Downloaded pkg-config v0.3.34
+2026-11-30T12:21:49.4869508Z   Downloaded cfg-if v1.0.5
+2026-11-30T12:21:49.4961721Z   Downloaded equivalent v1.0.3
+2026-11-30T12:21:49.5033413Z   Downloaded proc-macro2 v1.0.107
+2026-11-30T12:21:49.6493834Z   Downloaded khronos-egl v6.0.0
+2026-11-30T12:21:49.6611152Z   Downloaded ash v0.38.0+1.3.281
+2026-11-30T12:21:49.7487586Z   Downloaded adler2 v2.0.1
+2026-11-30T12:21:49.7570258Z   Downloaded winapi-util v0.1.11
+2026-11-30T12:21:49.8565285Z   Downloaded windows-targets v0.52.6
+2026-11-30T12:21:49.8630676Z   Downloaded bitflags v2.13.2
+2026-11-30T12:21:49.9070229Z   Downloaded cc v1.11.1
+2026-11-30T12:21:50.6407073Z   Downloaded lock_api v0.4.14
+2026-11-30T12:21:50.6480692Z   Downloaded lazy_static v1.5.1
+2026-11-30T12:21:50.6688412Z   Downloaded windows-core v0.58.0
+2026-11-30T12:21:50.6942038Z   Downloaded khronos_api v3.1.0
+2026-11-30T12:21:50.7763260Z   Downloaded serde_json v1.0.154
+2026-11-30T12:21:50.8436438Z   Downloaded unicode-ident v1.0.27
+2026-11-30T12:21:50.8627221Z   Downloaded codespan-reporting v0.11.1
+2026-11-30T12:21:50.9449240Z   Downloaded itoa v1.0.19
+2026-11-30T12:21:50.9577724Z   Downloaded once_cell v1.21.4
+2026-11-30T12:21:50.9877008Z   Downloaded renderdoc-sys v1.1.0
+2026-11-30T12:21:51.0014085Z   Downloaded flate2 v1.1.11
+2026-11-30T12:21:51.0479839Z   Downloaded xml-rs v0.8.29
+2026-11-30T12:21:51.0922648Z   Downloaded profiling v1.0.18
+2026-11-30T12:21:51.1101287Z   Downloaded serde_core v1.0.229
+2026-11-30T12:21:51.1329164Z   Downloaded tracing-core v0.1.36
+2026-11-30T12:21:51.1505425Z   Downloaded gpu-alloc-types v0.3.1
+2026-11-30T12:21:51.1572894Z   Downloaded inflections v1.1.1
+2026-11-30T12:21:51.1686278Z   Downloaded miniz_oxide v0.8.9
+2026-11-30T12:21:51.1876326Z   Downloaded fdeflate v0.3.7
+2026-11-30T12:21:51.2005682Z   Downloaded base64 v0.22.1
+2026-11-30T12:21:51.2273864Z   Downloaded wgpu-types v24.0.0
+2026-11-30T12:21:51.2370764Z   Downloaded zstd v0.13.5
+2026-11-30T12:21:51.2653543Z   Downloaded glam v0.30.10
+2026-11-30T12:21:52.5135101Z   Downloaded hashbrown v0.15.5
+2026-11-30T12:21:52.6400745Z   Downloaded smallvec v1.16.5
+2026-11-30T12:21:52.6589823Z   Downloaded scopeguard v1.2.0
+2026-11-30T12:21:52.7047579Z   Downloaded rustc-hash v1.1.0
+2026-11-30T12:21:52.9714424Z   Downloaded termcolor v1.4.1
+2026-11-30T12:21:53.0397466Z   Downloaded indexmap v2.14.2
+2026-11-30T12:21:53.1045739Z   Downloaded raw-window-handle v0.6.2
+2026-11-30T12:21:53.1222418Z   Downloaded shlex v2.0.1
+2026-11-30T12:21:53.1950600Z   Downloaded strum_macros v0.26.4
+2026-11-30T12:21:53.3160371Z   Downloaded gltf v1.4.1
+2026-11-30T12:21:53.5590319Z   Downloaded unicode-segmentation v1.13.3
+2026-11-30T12:21:53.6368298Z   Downloaded crc32fast v1.5.5
+2026-11-30T12:21:53.6509823Z   Downloaded getrandom v0.4.3
+2026-11-30T12:21:53.6814418Z   Downloaded heck v0.5.0
+2026-11-30T12:21:53.6957291Z   Downloaded parking_lot v0.12.5
+2026-11-30T12:21:53.7169023Z   Downloaded strum v0.26.3
+2026-11-30T12:21:53.7230138Z   Downloaded zlib-rs v0.6.8
+2026-11-30T12:21:53.7763238Z   Downloaded png v0.17.16
+2026-11-30T12:21:53.8329277Z   Downloaded serde_derive v1.0.229
+2026-11-30T12:21:53.8855322Z   Downloaded rustversion v1.0.23
+2026-11-30T12:21:53.9347913Z   Downloaded find-msvc-tools v0.1.15
+2026-11-30T12:21:53.9469877Z   Downloaded smol_str v0.2.2
+2026-11-30T12:21:53.9567175Z   Downloaded num-traits v0.2.19
+2026-11-30T12:21:53.9783455Z   Downloaded glow v0.16.0
+2026-11-30T12:21:53.9921338Z   Downloaded quote v1.0.47
+2026-11-30T12:21:54.0150034Z   Downloaded hashbrown v0.17.1
+2026-11-30T12:21:54.0491214Z   Downloaded unicode-width v0.1.14
+2026-11-30T12:21:54.0623441Z   Downloaded winit v0.30.12
+2026-11-30T12:21:54.7030756Z   Downloaded cursor-icon v1.2.0
+2026-11-30T12:21:54.7116850Z   Downloaded zstd-sys v2.1.3+zstd.1.5.7
+2026-11-30T12:21:54.8355594Z   Downloaded gpu-descriptor v0.3.2
+2026-11-30T12:21:54.8418166Z   Downloaded windows_x86_64_msvc v0.52.6
+2026-11-30T12:21:54.8583944Z   Downloaded syn v3.0.10
+2026-11-30T12:21:54.9554300Z   Downloaded simd-adler32 v0.3.10
+2026-11-30T12:21:54.9794114Z   Downloaded document-features v0.2.12
+2026-11-30T12:21:54.9927988Z   Downloaded bit-set v0.8.0
+2026-11-30T12:21:55.0012151Z   Downloaded parking_lot_core v0.9.12
+2026-11-30T12:21:55.0209334Z   Downloaded thiserror-impl v2.0.21
+2026-11-30T12:21:55.0319418Z   Downloaded miniz_oxide v0.9.1
+2026-11-30T12:21:55.0453801Z   Downloaded syn v2.0.119
+2026-11-30T12:21:55.1147917Z   Downloaded dpi v0.1.2
+2026-11-30T12:21:55.1220413Z   Downloaded windows-sys v0.52.0
+2026-11-30T12:21:56.5359547Z   Downloaded windows-sys v0.61.2
+2026-11-30T12:21:56.7617140Z   Downloaded autocfg v1.5.1
+2026-11-30T12:21:56.7751462Z   Downloaded wgpu-hal v24.0.4
+2026-11-30T12:21:56.8415060Z   Downloaded wgpu v24.0.5
+2026-11-30T12:21:56.9332695Z   Downloaded glutin_wgl_sys v0.6.1
+2026-11-30T12:21:56.9387842Z   Downloaded libloading v0.8.9
+2026-11-30T12:21:56.9547260Z   Downloaded static_assertions v1.1.0
+2026-11-30T12:21:56.9649238Z   Downloaded thiserror v2.0.21
+2026-11-30T12:21:57.3549617Z   Downloaded pollster v0.4.0
+2026-11-30T12:21:57.3623383Z   Downloaded libc v0.2.191
+2026-11-30T12:21:57.6356581Z   Downloaded gltf-json v1.4.1
+2026-11-30T12:21:57.6553862Z   Downloaded cfg_aliases v0.2.2
+2026-11-30T12:21:57.6613836Z   Downloaded serde v1.0.229
+2026-11-30T12:21:57.6821262Z   Downloaded windows v0.58.0
+2026-11-30T12:22:00.0013392Z    Compiling proc-macro2 v1.0.107
+2026-11-30T12:22:00.0015592Z    Compiling quote v1.0.47
+2026-11-30T12:22:00.0015907Z    Compiling unicode-ident v1.0.27
+2026-11-30T12:22:00.0016233Z    Compiling serde_core v1.0.229
+2026-11-30T12:22:09.9753527Z    Compiling cfg_aliases v0.2.2
+2026-11-30T12:22:10.0242407Z    Compiling windows-link v0.2.1
+2026-11-30T12:22:10.3665138Z    Compiling windows_x86_64_msvc v0.52.6
+2026-11-30T12:22:12.3411684Z    Compiling getrandom v0.4.3
+2026-11-30T12:22:12.3808692Z    Compiling windows-targets v0.52.6
+2026-11-30T12:22:12.4294657Z    Compiling cfg-if v1.0.5
+2026-11-30T12:22:12.4913946Z    Compiling khronos_api v3.1.0
+2026-11-30T12:22:13.1893868Z    Compiling rustversion v1.0.23
+2026-11-30T12:22:14.0746906Z    Compiling jobserver v0.1.35
+2026-11-30T12:22:14.2256867Z    Compiling windows-sys v0.61.2
+2026-11-30T12:22:15.4933760Z    Compiling syn v3.0.10
+2026-11-30T12:22:15.5914564Z    Compiling syn v2.0.119
+2026-11-30T12:22:17.0978625Z    Compiling bitflags v2.13.2
+2026-11-30T12:22:17.3905917Z    Compiling find-msvc-tools v0.1.15
+2026-11-30T12:22:17.6661579Z    Compiling shlex v2.0.1
+2026-11-30T12:22:17.8424278Z    Compiling log v0.4.35
+2026-11-30T12:22:18.0382362Z    Compiling xml-rs v0.8.29
+2026-11-30T12:22:18.5152678Z    Compiling autocfg v1.5.1
+2026-11-30T12:22:18.7374964Z    Compiling gl_generator v0.14.0
+2026-11-30T12:22:18.9631099Z    Compiling num-traits v0.2.19
+2026-11-30T12:22:19.1682115Z    Compiling cc v1.11.1
+2026-11-30T12:22:19.1862456Z    Compiling winapi-util v0.1.11
+2026-11-30T12:22:19.5090522Z    Compiling windows-result v0.2.0
+2026-11-30T12:22:19.8885927Z    Compiling zmij v1.0.23
+2026-11-30T12:22:20.1275973Z    Compiling thiserror v2.0.21
+2026-11-30T12:22:20.1479597Z    Compiling libc v0.2.191
+2026-11-30T12:22:20.4559183Z    Compiling parking_lot_core v0.9.12
+2026-11-30T12:22:20.6376185Z    Compiling heck v0.5.0
+2026-11-30T12:22:20.9399217Z    Compiling pkg-config v0.3.34
+2026-11-30T12:22:21.2201781Z    Compiling windows-strings v0.1.0
+2026-11-30T12:22:21.2494219Z    Compiling windows-interface v0.58.0
+2026-11-30T12:22:21.5348543Z    Compiling windows-implement v0.58.0
+2026-11-30T12:22:21.7024681Z    Compiling zstd-sys v2.1.3+zstd.1.5.7
+2026-11-30T12:22:22.0622917Z    Compiling strum_macros v0.26.4
+2026-11-30T12:22:22.1099150Z    Compiling glutin_wgl_sys v0.6.1
+2026-11-30T12:22:22.1172453Z    Compiling termcolor v1.4.1
+2026-11-30T12:22:22.6592298Z    Compiling thiserror-impl v2.0.21
+2026-11-30T12:22:22.8369175Z    Compiling libloading v0.8.9
+2026-11-30T12:22:23.1393445Z    Compiling naga v24.0.0
+2026-11-30T12:22:23.1759938Z    Compiling foldhash v0.1.5
+2026-11-30T12:22:23.4597359Z    Compiling unicode-width v0.1.14
+2026-11-30T12:22:23.6875164Z    Compiling serde v1.0.229
+2026-11-30T12:22:23.8098220Z    Compiling scopeguard v1.2.0
+2026-11-30T12:22:23.8855777Z    Compiling smallvec v1.16.5
+2026-11-30T12:22:23.9834548Z    Compiling equivalent v1.0.3
+2026-11-30T12:22:24.0531528Z    Compiling hashbrown v0.17.1
+2026-11-30T12:22:24.2058105Z    Compiling simd-adler32 v0.3.10
+2026-11-30T12:22:24.2098049Z    Compiling serde_json v1.0.154
+2026-11-30T12:22:24.5957216Z    Compiling bit-vec v0.8.0
+2026-11-30T12:22:24.6445433Z    Compiling khronos-egl v6.0.0
+2026-11-30T12:22:24.8236835Z    Compiling ash v0.38.0+1.3.281
+2026-11-30T12:22:24.9656000Z    Compiling bit-set v0.8.0
+2026-11-30T12:22:25.0210925Z    Compiling strum v0.26.3
+2026-11-30T12:22:25.1114891Z    Compiling indexmap v2.14.2
+2026-11-30T12:22:25.2046743Z    Compiling lock_api v0.4.14
+2026-11-30T12:22:25.2262569Z    Compiling codespan-reporting v0.11.1
+2026-11-30T12:22:25.5082759Z    Compiling hashbrown v0.15.5
+2026-11-30T12:22:26.2072932Z    Compiling windows-core v0.58.0
+2026-11-30T12:22:27.2738714Z    Compiling bytemuck_derive v1.12.1
+2026-11-30T12:22:27.4322166Z    Compiling serde_derive v1.0.229
+2026-11-30T12:22:27.6340594Z    Compiling gpu-descriptor-types v0.2.0
+2026-11-30T12:22:27.9193936Z    Compiling gpu-alloc-types v0.3.1
+2026-11-30T12:22:28.2392744Z    Compiling spirv v0.3.0+sdk-1.3.268.0
+2026-11-30T12:22:28.5134831Z    Compiling wgpu-hal v24.0.4
+2026-11-30T12:22:28.7613351Z    Compiling unicode-xid v0.2.6
+2026-11-30T12:22:28.8687418Z    Compiling arrayvec v0.7.8
+2026-11-30T12:22:29.1006793Z    Compiling rustc-hash v1.1.0
+2026-11-30T12:22:29.1754148Z    Compiling itoa v1.0.19
+2026-11-30T12:22:29.4853368Z    Compiling adler2 v2.0.1
+2026-11-30T12:22:29.6624159Z    Compiling hexf-parse v0.2.1
+2026-11-30T12:22:29.8650975Z    Compiling raw-window-handle v0.6.2
+2026-11-30T12:22:30.1918260Z    Compiling crc32fast v1.5.5
+2026-11-30T12:22:30.4463574Z    Compiling memchr v2.8.3
+2026-11-30T12:22:32.8742653Z    Compiling bytemuck v1.25.2
+2026-11-30T12:22:33.7326156Z    Compiling gpu-alloc v0.6.2
+2026-11-30T12:22:34.9007521Z    Compiling gpu-descriptor v0.3.2
+2026-11-30T12:22:36.4319015Z    Compiling ordered-float v4.6.0
+2026-11-30T12:22:37.3420183Z    Compiling windows v0.58.0
+2026-11-30T12:22:40.1424629Z    Compiling parking_lot v0.12.5
+2026-11-30T12:22:43.6866325Z    Compiling wgpu-types v24.0.0
+2026-11-30T12:22:45.4027615Z    Compiling wgpu-core v24.0.5
+2026-11-30T12:22:45.7068856Z    Compiling profiling v1.0.18
+2026-11-30T12:22:45.7583816Z    Compiling litrs v1.0.1
+2026-11-30T12:22:46.3407471Z    Compiling renderdoc-sys v1.1.0
+2026-11-30T12:22:46.5172365Z    Compiling inflections v1.1.1
+2026-11-30T12:22:46.7672121Z    Compiling glow v0.16.0
+2026-11-30T12:22:47.2018102Z    Compiling zstd-safe v7.4.1
+2026-11-30T12:22:47.3834699Z    Compiling once_cell v1.21.4
+2026-11-30T12:22:47.6635853Z    Compiling gltf-derive v1.4.1
+2026-11-30T12:22:48.0306261Z    Compiling document-features v0.2.12
+2026-11-30T12:22:49.4282570Z    Compiling miniz_oxide v0.9.1
+2026-11-30T12:22:50.9229059Z    Compiling wgpu v24.0.5
+2026-11-30T12:22:51.2864585Z    Compiling winit v0.30.12
+2026-11-30T12:22:51.6972428Z    Compiling pin-project-lite v0.2.17
+2026-11-30T12:22:51.7737382Z    Compiling tracing-core v0.1.36
+2026-11-30T12:22:52.0048162Z    Compiling flate2 v1.1.11
+2026-11-30T12:22:52.7322844Z    Compiling tracing v0.1.44
+2026-11-30T12:22:53.0453133Z    Compiling gltf-json v1.4.1
+2026-11-30T12:22:53.2043164Z    Compiling miniz_oxide v0.8.9
+2026-11-30T12:22:55.6714833Z    Compiling fdeflate v0.3.7
+2026-11-30T12:22:59.9067431Z    Compiling windows-sys v0.52.0
+2026-11-30T12:23:23.3835976Z    Compiling smol_str v0.2.2
+2026-11-30T12:23:23.7285971Z    Compiling bitflags v1.3.2
+2026-11-30T12:23:23.7849027Z    Compiling byteorder v1.5.0
+2026-11-30T12:23:24.0773387Z    Compiling dpi v0.1.2
+2026-11-30T12:23:24.2666077Z    Compiling lazy_static v1.5.1
+2026-11-30T12:23:24.3576552Z    Compiling cursor-icon v1.2.0
+2026-11-30T12:23:24.5247536Z    Compiling unicode-segmentation v1.13.3
+2026-11-30T12:23:25.4849204Z    Compiling static_assertions v1.1.0
+2026-11-30T12:23:25.5568234Z    Compiling wwo-map-lab v0.1.0 (D:\a\wwo\wwo\rust\strategic-host)
+2026-11-30T12:23:35.2183077Z    Compiling gltf v1.4.1
+2026-11-30T12:23:38.2392762Z    Compiling png v0.17.16
+2026-11-30T12:23:38.8093931Z    Compiling zstd v0.13.5
+2026-11-30T12:23:39.3384552Z    Compiling wwo-character-core v0.1.0 (D:\a\wwo\wwo\rust\character-core)
+2026-11-30T12:23:41.6754755Z    Compiling base64 v0.22.1
+2026-11-30T12:23:42.3183683Z    Compiling pollster v0.4.0
+2026-11-30T12:23:42.4559501Z    Compiling glam v0.30.10
+2026-11-30T12:24:07.4826121Z warning: methods `enlist_named_service`, `discharge_named_service`, and `register_birth` are never used
+2026-11-30T12:24:07.4826814Z     --> src\formal_bootstrap.rs:621:19
+2026-11-30T12:24:07.4827217Z      |
+2026-11-30T12:24:07.4827471Z  401 | impl InitialWorld {
+2026-11-30T12:24:07.4827852Z      | ----------------- methods in this implementation
+2026-11-30T12:24:07.4828220Z ...
+2026-11-30T12:24:07.4828532Z  621 |     pub(crate) fn enlist_named_service(
+2026-11-30T12:24:07.4828916Z      |                   ^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:24:07.4829318Z ...
+2026-11-30T12:24:07.4834465Z  635 |     pub(crate) fn discharge_named_service(&mut self, person: &str) -> io::Result<()> {
+2026-11-30T12:24:07.4835328Z      |                   ^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:24:07.4835586Z ...
+2026-11-30T12:24:07.4835943Z 1041 |     pub(crate) fn register_birth(&mut self, id: &str, name: String, place: &str) -> io::Result<()> {
+2026-11-30T12:24:07.4836341Z      |                   ^^^^^^^^^^^^^^
+2026-11-30T12:24:07.4836576Z      |
+2026-11-30T12:24:07.4836840Z      = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:24:07.4837095Z
+2026-11-30T12:24:07.4837190Z warning: method `settle` is never used
+2026-11-30T12:24:07.4837489Z    --> src\formal_macro.rs:672:19
+2026-11-30T12:24:07.4837726Z     |
+2026-11-30T12:24:07.4837927Z 255 | impl MacroEconomy {
+2026-11-30T12:24:07.4838187Z     | ----------------- method in this implementation
+2026-11-30T12:24:07.4838454Z ...
+2026-11-30T12:24:07.4838649Z 672 |     pub(crate) fn settle(
+2026-11-30T12:24:07.4838881Z     |                   ^^^^^^
+2026-11-30T12:24:07.4839028Z
+2026-11-30T12:24:07.4839168Z warning: method `process_industrial_materials` is never used
+2026-11-30T12:24:07.4839843Z   --> src\formal_enterprise\market_production.rs:77:19
+2026-11-30T12:24:07.4840134Z    |
+2026-11-30T12:24:07.4840329Z 14 | impl MacroEconomy {
+2026-11-30T12:24:07.4840612Z    | ----------------- method in this implementation
+2026-11-30T12:24:07.4840876Z ...
+2026-11-30T12:24:07.4841093Z 77 |     pub(crate) fn process_industrial_materials(
+2026-11-30T12:24:07.4841435Z    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:24:07.4841617Z
+2026-11-30T12:24:07.4841765Z warning: methods `alloc_cohort` and `arrive_person` are never used
+2026-11-30T12:24:07.4842117Z    --> src\formal_population\native.rs:285:19
+2026-11-30T12:24:07.4842443Z     |
+2026-11-30T12:24:07.4842641Z  74 | impl Population {
+2026-11-30T12:24:07.4842892Z     | --------------- methods in this implementation
+2026-11-30T12:24:07.4843159Z ...
+2026-11-30T12:24:07.4843360Z 285 |     pub(crate) fn alloc_cohort(
+2026-11-30T12:24:07.4843615Z     |                   ^^^^^^^^^^^^
+2026-11-30T12:24:07.4843854Z ...
+2026-11-30T12:24:07.4844220Z 327 |     pub(crate) fn arrive_person(&mut self, person: &str, unit: &str, minute: i64) -> io::Result<()> {
+2026-11-30T12:24:07.4844614Z     |                   ^^^^^^^^^^^^^
+2026-11-30T12:24:07.4844785Z
+2026-11-30T12:24:07.4844886Z warning: method `enlist_named` is never used
+2026-11-30T12:24:07.4845183Z   --> src\formal_service.rs:93:19
+2026-11-30T12:24:07.4845416Z    |
+2026-11-30T12:24:07.4845632Z 59 | impl ServiceRoster {
+2026-11-30T12:24:07.4845888Z    | ------------------ method in this implementation
+2026-11-30T12:24:07.4846156Z ...
+2026-11-30T12:24:07.4846501Z 93 |     pub(crate) fn enlist_named(&mut self, population: &Population, person: &str, target: ServiceTarget,
+2026-11-30T12:24:07.4846898Z    |                   ^^^^^^^^^^^^
+2026-11-30T12:24:07.4847061Z
+2026-11-30T12:24:07.4847168Z warning: fields `to` and `segment` are never read
+2026-11-30T12:24:07.4847489Z    --> src\transport\operations.rs:298:9
+2026-11-30T12:24:07.4847749Z     |
+2026-11-30T12:24:07.4848010Z 295 | pub(crate) struct CompletedTradeLeg<'a> {
+2026-11-30T12:24:07.4848308Z     |                   ----------------- fields in this struct
+2026-11-30T12:24:07.4848573Z ...
+2026-11-30T12:24:07.4848763Z 298 |     pub to: &'a str,
+2026-11-30T12:24:07.4848979Z     |         ^^
+2026-11-30T12:24:07.4849187Z 299 |     pub segment: &'a str,
+2026-11-30T12:24:07.4849414Z     |         ^^^^^^^
+2026-11-30T12:24:07.4849549Z
+2026-11-30T12:26:05.6408795Z warning: `wwo-map-lab` (lib) generated 6 warnings
+2026-11-30T12:26:08.1896538Z warning: a method with this name may be added to the standard library in the future
+2026-11-30T12:26:08.1910076Z    --> src\city_models.rs:500:25
+2026-11-30T12:26:08.1910793Z     |
+2026-11-30T12:26:08.1911194Z 500 |                 if last.is_empty() {
+2026-11-30T12:26:08.1911671Z     |                         ^^^^^^^^
+2026-11-30T12:26:08.1912097Z     |
+2026-11-30T12:26:08.1916070Z     = help: call with fully qualified syntax `std::ops::Range::<Idx>::is_empty(...)` to keep using the current method
+2026-11-30T12:26:08.1918861Z     = warning: once this associated item is added to the standard library, the ambiguity may cause an error or change in behavior!
+2026-11-30T12:26:08.1920293Z     = note: for more information, see issue #48919 <https://github.com/rust-lang/rust/issues/48919>
+2026-11-30T12:26:08.1976167Z     = note: `#[warn(unstable_name_collisions)]` (part of `#[warn(future_incompatible)]`) on by default
+2026-11-30T12:26:08.2137849Z
+2026-11-30T12:26:16.1306271Z warning: function `draw` is never used
+2026-11-30T12:26:16.1306640Z   --> src\bargaining_balance_ui.rs:94:8
+2026-11-30T12:26:16.1306914Z    |
+2026-11-30T12:26:16.1307495Z 94 | pub fn draw(balance: &Balance, rect: [f32; 4], skin: &Skin, solid: &mut Mesh, text: &mut Mesh) {
+2026-11-30T12:26:16.1307894Z    |        ^^^^
+2026-11-30T12:26:16.1308102Z    |
+2026-11-30T12:26:16.1308435Z    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:26:16.1308775Z
+2026-11-30T12:26:16.1314770Z warning: field `0` is never read
+2026-11-30T12:26:16.1316033Z  --> src\overlay.rs:6:18
+2026-11-30T12:26:16.1316666Z   |
+2026-11-30T12:26:16.1316982Z 6 | pub struct Atlas(HashMap<String, [f32; 3]>);
+2026-11-30T12:26:16.1317401Z   |            ----- ^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:26:16.1317771Z   |            |
+2026-11-30T12:26:16.1318067Z   |            field in this struct
+2026-11-30T12:26:16.1318389Z   |
+2026-11-30T12:26:16.1318691Z   = help: consider removing this field
+2026-11-30T12:26:16.1318945Z
+2026-11-30T12:26:16.1319101Z warning: method `glyph` is never used
+2026-11-30T12:26:16.1319461Z   --> src\overlay.rs:13:12
+2026-11-30T12:26:16.1349761Z    |
+2026-11-30T12:26:16.1350058Z  8 | impl Atlas {
+2026-11-30T12:26:16.1350309Z    | ---------- method in this implementation
+2026-11-30T12:26:16.1350605Z ...
+2026-11-30T12:26:16.1351801Z 13 |     pub fn glyph(&self, variant: usize, ch: char) -> [f32; 3] {
+2026-11-30T12:26:16.1354413Z    |            ^^^^^
+2026-11-30T12:26:16.1354563Z
+2026-11-30T12:26:16.1354720Z warning: method `text` is never used
+2026-11-30T12:26:16.1355027Z   --> src\overlay.rs:88:12
+2026-11-30T12:26:16.1355250Z    |
+2026-11-30T12:26:16.1355423Z 24 | impl Mesh {
+2026-11-30T12:26:16.1355670Z    | --------- method in this implementation
+2026-11-30T12:26:16.1355967Z ...
+2026-11-30T12:26:16.1356413Z 88 |     pub fn text(&mut self, atlas: &Atlas, variant: usize, text: &str, [mut x, y]: [f32; 2], color: [u8; 4]) {
+2026-11-30T12:26:16.1356869Z    |            ^^^^
+2026-11-30T12:26:16.1356959Z
+2026-11-30T12:26:16.1357055Z warning: method `prepare_battle` is never used
+2026-11-30T12:26:16.1357279Z     --> src\render.rs:1818:12
+2026-11-30T12:26:16.1357452Z      |
+2026-11-30T12:26:16.1357592Z 1509 | impl Renderer {
+2026-11-30T12:26:16.1357780Z      | ------------- method in this implementation
+2026-11-30T12:26:16.1357989Z ...
+2026-11-30T12:26:16.1358516Z 1818 |     pub fn prepare_battle(&mut self, terrain: &wwo_map_lab::battlefield_terrain::BattlefieldTerrain, root: &Path) -> io::Result<()> {
+2026-11-30T12:26:16.1358943Z      |            ^^^^^^^^^^^^^^
+2026-11-30T12:26:16.1359059Z
+2026-11-30T12:26:16.1359131Z warning: method `hit_test` is never used
+2026-11-30T12:26:16.1359333Z    --> src\resource_overlay.rs:178:12
+2026-11-30T12:26:16.1359515Z     |
+2026-11-30T12:26:16.1359643Z 177 | impl Snapshot {
+2026-11-30T12:26:16.1359867Z     | ------------- method in this implementation
+2026-11-30T12:26:16.1360218Z 178 |     pub fn hit_test(&self, [x, y]: [f32; 2]) -> Option<&ResourceHit> {
+2026-11-30T12:26:16.1360543Z     |            ^^^^^^^^
+2026-11-30T12:26:16.1360695Z
+2026-11-30T12:26:16.1360837Z warning: methods `frame`, `geometry`, and `hit_test` are never used
+2026-11-30T12:26:16.1361164Z    --> src\freight_overlay.rs:244:12
+2026-11-30T12:26:16.1361398Z     |
+2026-11-30T12:26:16.1361588Z 213 | impl State {
+2026-11-30T12:26:16.1361800Z     | ---------- methods in this implementation
+2026-11-30T12:26:16.1362858Z ...
+2026-11-30T12:26:16.1363114Z 244 |     pub fn frame(&self) -> &Frame { &self.frame }
+2026-11-30T12:26:16.1363384Z     |            ^^^^^
+2026-11-30T12:26:16.1363927Z 245 |     pub fn geometry(&self) -> impl Iterator<Item = &RouteGeometry> { self.geometry.values() }
+2026-11-30T12:26:16.1364320Z     |            ^^^^^^^^
+2026-11-30T12:26:16.1364596Z 246 |     pub fn hit_test(&self, cursor: [f64; 2]) -> Option<&Marker> {
+2026-11-30T12:26:16.1364896Z     |            ^^^^^^^^
+2026-11-30T12:26:16.1365033Z
+2026-11-30T12:26:16.1365148Z warning: function `interpolate_path` is never used
+2026-11-30T12:26:16.1365435Z    --> src\freight_overlay.rs:540:8
+2026-11-30T12:26:16.1365694Z     |
+2026-11-30T12:26:16.1366035Z 540 | pub fn interpolate_path(points: &[[f64;2]], progress: f64, reversed: bool) -> Option<PathSample> {
+2026-11-30T12:26:16.1366427Z     |        ^^^^^^^^^^^^^^^^
+2026-11-30T12:26:16.1366556Z
+2026-11-30T12:26:16.1366687Z warning: constant `GROUND_GRID` is never used
+2026-11-30T12:26:16.1366983Z   --> src\battle_render.rs:14:7
+2026-11-30T12:26:16.1367160Z    |
+2026-11-30T12:26:16.1367298Z 14 | const GROUND_GRID: usize = 20;
+2026-11-30T12:26:16.1367471Z    |       ^^^^^^^^^^^
+2026-11-30T12:26:16.1367744Z
+2026-11-30T12:26:16.1367840Z warning: associated function `new` is never used
+2026-11-30T12:26:16.1368061Z   --> src\battle_render.rs:25:8
+2026-11-30T12:26:16.1368218Z    |
+2026-11-30T12:26:16.1368343Z 24 | impl Vertex {
+2026-11-30T12:26:16.1368532Z    | ----------- associated function in this implementation
+2026-11-30T12:26:16.1368826Z 25 |     fn new(position: Vec3, normal: Vec3, color: [f32; 3]) -> Self {
+2026-11-30T12:26:16.1369078Z    |        ^^^
+2026-11-30T12:26:16.1369160Z
+2026-11-30T12:26:16.1369236Z warning: function `upload` is never used
+2026-11-30T12:26:16.1369427Z   --> src\battle_render.rs:53:4
+2026-11-30T12:26:16.1369585Z    |
+2026-11-30T12:26:16.1369904Z 53 | fn upload<T: Pod>(device: &wgpu::Device, label: &str, data: &[T], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+2026-11-30T12:26:16.1370259Z    |    ^^^^^^
+2026-11-30T12:26:16.1370349Z
+2026-11-30T12:26:16.1370436Z warning: associated function `new` is never used
+2026-11-30T12:26:16.1370657Z   --> src\battle_render.rs:67:8
+2026-11-30T12:26:16.1370816Z    |
+2026-11-30T12:26:16.1370946Z 66 | impl Indices {
+2026-11-30T12:26:16.1371148Z    | ------------ associated function in this implementation
+2026-11-30T12:26:16.1371433Z 67 |     fn new(device: &wgpu::Device, indices: &[u32]) -> Self {
+2026-11-30T12:26:16.1371665Z    |        ^^^
+2026-11-30T12:26:16.1371743Z
+2026-11-30T12:26:16.1371830Z warning: struct `Geometry` is never constructed
+2026-11-30T12:26:16.1372047Z   --> src\battle_render.rs:80:8
+2026-11-30T12:26:16.1372210Z    |
+2026-11-30T12:26:16.1372339Z 80 | struct Geometry {
+2026-11-30T12:26:16.1372486Z    |        ^^^^^^^^
+2026-11-30T12:26:16.1372580Z
+2026-11-30T12:26:16.1372664Z warning: associated function `new` is never used
+2026-11-30T12:26:16.1372883Z   --> src\battle_render.rs:91:8
+2026-11-30T12:26:16.1373056Z    |
+2026-11-30T12:26:16.1373181Z 90 | impl Mesh {
+2026-11-30T12:26:16.1373352Z    | --------- associated function in this implementation
+2026-11-30T12:26:16.1373634Z 91 |     fn new(device: &wgpu::Device, geometry: Geometry) -> Self {
+2026-11-30T12:26:16.1373868Z    |        ^^^
+2026-11-30T12:26:16.1373955Z
+2026-11-30T12:26:16.1374028Z warning: method `vertices` is never used
+2026-11-30T12:26:16.1374229Z    --> src\battle_render.rs:123:8
+2026-11-30T12:26:16.1374401Z     |
+2026-11-30T12:26:16.1374532Z 111 | impl Tile {
+2026-11-30T12:26:16.1374696Z     | --------- method in this implementation
+2026-11-30T12:26:16.1374900Z ...
+2026-11-30T12:26:16.1375190Z 123 |     fn vertices(self, device: &wgpu::Device, cells: usize, height: impl Fn(Vec2) -> f32) -> wgpu::Buffer {
+2026-11-30T12:26:16.1375529Z     |        ^^^^^^^^
+2026-11-30T12:26:16.1375620Z
+2026-11-30T12:26:16.1375699Z warning: function `edge` is never used
+2026-11-30T12:26:16.1376411Z    --> src\battle_render.rs:158:4
+2026-11-30T12:26:16.1376588Z     |
+2026-11-30T12:26:16.1376767Z 158 | fn edge(cells: usize, side: usize, along: usize) -> usize {
+2026-11-30T12:26:16.1376993Z     |    ^^^^
+2026-11-30T12:26:16.1377078Z
+2026-11-30T12:26:16.1377160Z warning: function `tile_indices` is never used
+2026-11-30T12:26:16.1377369Z    --> src\battle_render.rs:168:4
+2026-11-30T12:26:16.1377542Z     |
+2026-11-30T12:26:16.1377743Z 168 | fn tile_indices(device: &wgpu::Device, cells: usize) -> Indices {
+2026-11-30T12:26:16.1377993Z     |    ^^^^^^^^^^^^
+2026-11-30T12:26:16.1378079Z
+2026-11-30T12:26:16.1378173Z warning: associated function `new` is never used
+2026-11-30T12:26:16.1378390Z    --> src\battle_render.rs:205:8
+2026-11-30T12:26:16.1378551Z     |
+2026-11-30T12:26:16.1378677Z 204 | impl Ground {
+2026-11-30T12:26:16.1378870Z     | ----------- associated function in this implementation
+2026-11-30T12:26:16.1379183Z 205 |     fn new(device: &wgpu::Device, terrain: &BattlefieldTerrain) -> Self {
+2026-11-30T12:26:16.1379454Z     |        ^^^
+2026-11-30T12:26:16.1379543Z
+2026-11-30T12:26:16.1379629Z warning: associated function `new` is never used
+2026-11-30T12:26:16.1379844Z    --> src\battle_render.rs:243:12
+2026-11-30T12:26:16.1380018Z     |
+2026-11-30T12:26:16.1380145Z 242 | impl Scene {
+2026-11-30T12:26:16.1380329Z     | ---------- associated function in this implementation
+2026-11-30T12:26:16.1380552Z 243 |     pub fn new(
+2026-11-30T12:26:16.1380697Z     |            ^^^
+2026-11-30T12:26:16.1380790Z
+2026-11-30T12:26:16.1380875Z warning: function `game_ground_color` is never used
+2026-11-30T12:26:16.1381101Z    --> src\battle_render.rs:411:4
+2026-11-30T12:26:16.1381269Z     |
+2026-11-30T12:26:16.1381534Z 411 | fn game_ground_color(parcel: wwo_map_lab::battlefield_terrain::GameParcel) -> [u8; 4] {
+2026-11-30T12:26:16.1381845Z     |    ^^^^^^^^^^^^^^^^^
+2026-11-30T12:26:16.1381941Z
+2026-11-30T12:26:16.1382041Z warning: function `upload_ground_color` is never used
+2026-11-30T12:26:16.1382273Z    --> src\battle_render.rs:422:4
+2026-11-30T12:26:16.1382440Z     |
+2026-11-30T12:26:16.1382578Z 422 | fn upload_ground_color(
+2026-11-30T12:26:16.1382750Z     |    ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:26:16.1382856Z
+2026-11-30T12:26:16.1382946Z warning: function `reduce_ground_color` is never used
+2026-11-30T12:26:16.1383163Z    --> src\battle_render.rs:446:4
+2026-11-30T12:26:16.1383336Z     |
+2026-11-30T12:26:16.1383630Z 446 | fn reduce_ground_color(pixels: &[u8], [width, height]: [u32; 2], [out_width, out_height]: [u32; 2]) -> Vec<u8> {
+2026-11-30T12:26:16.1384143Z     |    ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:26:16.1384247Z
+2026-11-30T12:26:16.1384331Z warning: function `cuboid` is never used
+2026-11-30T12:26:16.1384536Z    --> src\battle_render.rs:484:4
+2026-11-30T12:26:16.1384705Z     |
+2026-11-30T12:26:16.1384915Z 484 | fn cuboid(mesh: &mut Geometry, min: Vec3, max: Vec3, color: [f32; 3]) {
+2026-11-30T12:26:16.1385172Z     |    ^^^^^^
+2026-11-30T12:26:16.1385268Z
+2026-11-30T12:26:16.1385354Z warning: function `fallback_vehicle` is never used
+2026-11-30T12:26:16.1385575Z    --> src\battle_render.rs:504:4
+2026-11-30T12:26:16.1385747Z     |
+2026-11-30T12:26:16.1385925Z 504 | fn fallback_vehicle() -> (Geometry, Geometry, Vec3, bool) {
+2026-11-30T12:26:16.1386165Z     |    ^^^^^^^^^^^^^^^^
+2026-11-30T12:26:16.1386258Z
+2026-11-30T12:26:16.1386347Z warning: function `load_vehicle` is never used
+2026-11-30T12:26:16.1386561Z    --> src\battle_render.rs:516:4
+2026-11-30T12:26:16.1386723Z     |
+2026-11-30T12:26:16.1386936Z 516 | fn load_vehicle(path: &Path) -> io::Result<(Geometry, Geometry, Vec3)> {
+2026-11-30T12:26:16.1387197Z     |    ^^^^^^^^^^^^
+2026-11-30T12:26:16.1387290Z
+2026-11-30T12:26:16.1387369Z warning: function `read_node` is never used
+2026-11-30T12:26:16.1387585Z    --> src\battle_render.rs:534:4
+2026-11-30T12:26:16.1387944Z     |
+2026-11-30T12:26:16.1388073Z 534 | fn read_node(
+2026-11-30T12:26:16.1388211Z     |    ^^^^^^^^^
+2026-11-30T12:26:16.1388460Z
+2026-11-30T12:26:16.1388554Z warning: struct `Palette` is never constructed
+2026-11-30T12:26:16.1388766Z    --> src\battle_render.rs:584:8
+2026-11-30T12:26:16.1388931Z     |
+2026-11-30T12:26:16.1389062Z 584 | struct Palette {
+2026-11-30T12:26:16.1389213Z     |        ^^^^^^^
+2026-11-30T12:26:16.1389306Z
+2026-11-30T12:26:16.1389438Z warning: associated items `read`, `from_png`, and `at` are never used
+2026-11-30T12:26:16.1389712Z    --> src\battle_render.rs:591:8
+2026-11-30T12:26:16.1389875Z     |
+2026-11-30T12:26:16.1390003Z 590 | impl Palette {
+2026-11-30T12:26:16.1390189Z     | ------------ associated items in this implementation
+2026-11-30T12:26:16.1390487Z 591 |     fn read(image: gltf::Image<'_>, blob: &[u8]) -> io::Result<Self> {
+2026-11-30T12:26:16.1390740Z     |        ^^^^
+2026-11-30T12:26:16.1390872Z ...
+2026-11-30T12:26:16.1391037Z 600 |     fn from_png(bytes: &[u8]) -> io::Result<Self> {
+2026-11-30T12:26:16.1391284Z     |        ^^^^^^^^
+2026-11-30T12:26:16.1391433Z ...
+2026-11-30T12:26:16.1391580Z 615 |     fn at(&self, uv: [f32; 2]) -> [f32; 3] {
+2026-11-30T12:26:16.1391789Z     |        ^^
+2026-11-30T12:26:16.1391868Z
+2026-11-30T12:26:16.1391959Z warning: associated function `new` is never used
+2026-11-30T12:26:16.1392178Z   --> src\battle_view.rs:25:8
+2026-11-30T12:26:16.1392342Z    |
+2026-11-30T12:26:16.1392471Z 24 | impl Camera {
+2026-11-30T12:26:16.1392656Z    | ----------- associated function in this implementation
+2026-11-30T12:26:16.1392993Z 25 |     fn new(cell: MilitaryCell, center: [f32; 2], terrain: &BattlefieldTerrain) -> Self {
+2026-11-30T12:26:16.1393292Z    |        ^^^
+2026-11-30T12:26:16.1393381Z
+2026-11-30T12:26:16.1393524Z warning: associated items `new`, `controls`, and `after_step` are never used
+2026-11-30T12:26:16.1393820Z    --> src\battle_view.rs:136:12
+2026-11-30T12:26:16.1393995Z     |
+2026-11-30T12:26:16.1394133Z 135 | impl View {
+2026-11-30T12:26:16.1394311Z     | --------- associated items in this implementation
+2026-11-30T12:26:16.1394662Z 136 |     pub fn new(terrain: &BattlefieldTerrain, cell: MilitaryCell, center: [f32; 2]) -> Self {
+2026-11-30T12:26:16.1394977Z     |            ^^^
+2026-11-30T12:26:16.1395118Z ...
+2026-11-30T12:26:16.1395285Z 147 |     pub fn controls(&self) -> LandBattleControls {
+2026-11-30T12:26:16.1395502Z     |            ^^^^^^^^
+2026-11-30T12:26:16.1395656Z ...
+2026-11-30T12:26:16.1395985Z 160 |     pub fn after_step(&mut self, battle: &LandBattle, terrain: &BattlefieldTerrain, before: Option<(UnitId, u8)>) {
+2026-11-30T12:26:16.1396348Z     |            ^^^^^^^^^^
+2026-11-30T12:26:16.1396446Z
+2026-11-30T12:27:17.9946807Z warning: `wwo-map-lab` (bin "wwo-map-lab") generated 31 warnings
+2026-11-30T12:27:17.9952009Z     Finished `release` profile [optimized] target(s) in 5m 35s
+2026-11-30T12:27:18.1547214Z ##[group]Run . ./tools/wwo-build-context.ps1
+2026-11-30T12:27:18.1547591Z [36;1m. ./tools/wwo-build-context.ps1[0m
+2026-11-30T12:27:18.1547929Z [36;1mSet-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation[0m
+2026-11-30T12:27:18.1548366Z [36;1mcargo +stable test --locked --lib formal_bootstrap -- --test-threads=2[0m
+2026-11-30T12:27:18.1548728Z [36;1mif ($LASTEXITCODE) { throw 'Formal bootstrap tests failed.' }[0m
+2026-11-30T12:27:18.1608797Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T12:27:18.1609105Z ##[endgroup]
+2026-11-30T12:27:18.9160357Z    Compiling proc-macro2 v1.0.107
+2026-11-30T12:27:18.9160784Z    Compiling unicode-ident v1.0.27
+2026-11-30T12:27:18.9161085Z    Compiling quote v1.0.47
+2026-11-30T12:27:18.9161360Z    Compiling serde_core v1.0.229
+2026-11-30T12:27:19.0198946Z    Compiling cfg-if v1.0.5
+2026-11-30T12:27:19.1420351Z    Compiling cfg_aliases v0.2.2
+2026-11-30T12:27:19.2245194Z    Compiling windows-link v0.2.1
+2026-11-30T12:27:19.2297046Z    Compiling windows_x86_64_msvc v0.52.6
+2026-11-30T12:27:19.2732724Z    Compiling getrandom v0.4.3
+2026-11-30T12:27:19.4715145Z    Compiling windows-targets v0.52.6
+2026-11-30T12:27:19.5056293Z    Compiling log v0.4.35
+2026-11-30T12:27:19.5155892Z    Compiling khronos_api v3.1.0
+2026-11-30T12:27:19.7625480Z    Compiling rustversion v1.0.23
+2026-11-30T12:27:19.8294528Z    Compiling jobserver v0.1.35
+2026-11-30T12:27:20.2274837Z    Compiling windows-sys v0.61.2
+2026-11-30T12:27:20.3030562Z    Compiling autocfg v1.5.1
+2026-11-30T12:27:20.4132207Z    Compiling syn v2.0.119
+2026-11-30T12:27:20.7506849Z    Compiling syn v3.0.10
+2026-11-30T12:27:21.6712806Z    Compiling xml-rs v0.8.29
+2026-11-30T12:27:21.9885424Z    Compiling bitflags v2.13.2
+2026-11-30T12:27:22.1847051Z    Compiling shlex v2.0.1
+2026-11-30T12:27:22.3986931Z    Compiling find-msvc-tools v0.1.15
+2026-11-30T12:27:22.7312808Z    Compiling gl_generator v0.14.0
+2026-11-30T12:27:23.3450878Z    Compiling cc v1.11.1
+2026-11-30T12:27:23.3584831Z    Compiling winapi-util v0.1.11
+2026-11-30T12:27:23.5613313Z    Compiling num-traits v0.2.19
+2026-11-30T12:27:23.7398336Z    Compiling windows-result v0.2.0
+2026-11-30T12:27:23.9637800Z    Compiling pkg-config v0.3.34
+2026-11-30T12:27:24.4136331Z    Compiling libc v0.2.191
+2026-11-30T12:27:24.5685910Z    Compiling thiserror v2.0.21
+2026-11-30T12:27:24.8752651Z    Compiling heck v0.5.0
+2026-11-30T12:27:24.8793508Z    Compiling zmij v1.0.23
+2026-11-30T12:27:25.0711595Z    Compiling parking_lot_core v0.9.12
+2026-11-30T12:27:25.2977712Z    Compiling windows-strings v0.1.0
+2026-11-30T12:27:25.4455529Z    Compiling thiserror-impl v2.0.21
+2026-11-30T12:27:25.5538137Z    Compiling termcolor v1.4.1
+2026-11-30T12:27:25.6755585Z    Compiling zstd-sys v2.1.3+zstd.1.5.7
+2026-11-30T12:27:25.9999835Z    Compiling glutin_wgl_sys v0.6.1
+2026-11-30T12:27:26.0658864Z    Compiling libloading v0.8.9
+2026-11-30T12:27:26.1677286Z    Compiling windows-interface v0.58.0
+2026-11-30T12:27:26.2664024Z    Compiling windows-implement v0.58.0
+2026-11-30T12:27:26.8909943Z    Compiling strum_macros v0.26.4
+2026-11-30T12:27:26.9492944Z    Compiling naga v24.0.0
+2026-11-30T12:27:26.9620949Z    Compiling foldhash v0.1.5
+2026-11-30T12:27:27.0265340Z    Compiling bit-vec v0.8.0
+2026-11-30T12:27:27.1093455Z    Compiling serde_json v1.0.154
+2026-11-30T12:27:27.3008774Z    Compiling khronos-egl v6.0.0
+2026-11-30T12:27:27.3207443Z    Compiling simd-adler32 v0.3.10
+2026-11-30T12:27:27.3564032Z    Compiling equivalent v1.0.3
+2026-11-30T12:27:27.4298142Z    Compiling ash v0.38.0+1.3.281
+2026-11-30T12:27:27.4717339Z    Compiling serde v1.0.229
+2026-11-30T12:27:27.5504327Z    Compiling smallvec v1.16.5
+2026-11-30T12:27:27.5960515Z    Compiling unicode-width v0.1.14
+2026-11-30T12:27:27.7613114Z    Compiling hashbrown v0.17.1
+2026-11-30T12:27:27.7684880Z    Compiling scopeguard v1.2.0
+2026-11-30T12:27:27.8424495Z    Compiling lock_api v0.4.14
+2026-11-30T12:27:27.8889695Z    Compiling codespan-reporting v0.11.1
+2026-11-30T12:27:28.4185180Z    Compiling indexmap v2.14.2
+2026-11-30T12:27:28.4648977Z    Compiling bit-set v0.8.0
+2026-11-30T12:27:28.4736222Z    Compiling hashbrown v0.15.5
+2026-11-30T12:27:28.6091887Z    Compiling windows-core v0.58.0
+2026-11-30T12:27:29.1680603Z    Compiling strum v0.26.3
+2026-11-30T12:27:29.3788320Z    Compiling bytemuck_derive v1.12.1
+2026-11-30T12:27:29.6601266Z    Compiling serde_derive v1.0.229
+2026-11-30T12:27:30.1069680Z    Compiling spirv v0.3.0+sdk-1.3.268.0
+2026-11-30T12:27:30.8095696Z    Compiling gpu-descriptor-types v0.2.0
+2026-11-30T12:27:30.9896430Z    Compiling gpu-alloc-types v0.3.1
+2026-11-30T12:27:31.2388030Z    Compiling wgpu-hal v24.0.4
+2026-11-30T12:27:31.5720130Z    Compiling unicode-xid v0.2.6
+2026-11-30T12:27:31.7090046Z    Compiling adler2 v2.0.1
+2026-11-30T12:27:31.8095392Z    Compiling memchr v2.8.3
+2026-11-30T12:27:32.0710637Z    Compiling arrayvec v0.7.8
+2026-11-30T12:27:32.2969608Z    Compiling hexf-parse v0.2.1
+2026-11-30T12:27:32.4087436Z    Compiling raw-window-handle v0.6.2
+2026-11-30T12:27:32.6042751Z    Compiling rustc-hash v1.1.0
+2026-11-30T12:27:32.6533687Z    Compiling crc32fast v1.5.5
+2026-11-30T12:27:32.6802450Z    Compiling itoa v1.0.19
+2026-11-30T12:27:32.9484826Z    Compiling gpu-alloc v0.6.2
+2026-11-30T12:27:33.4200084Z    Compiling gpu-descriptor v0.3.2
+2026-11-30T12:27:33.6200779Z    Compiling bytemuck v1.25.2
+2026-11-30T12:27:33.8128627Z    Compiling ordered-float v4.6.0
+2026-11-30T12:27:34.3158552Z    Compiling windows v0.58.0
+2026-11-30T12:27:34.6669241Z    Compiling parking_lot v0.12.5
+2026-11-30T12:27:35.0877026Z    Compiling wgpu-types v24.0.0
+2026-11-30T12:27:36.9963560Z    Compiling wgpu-core v24.0.5
+2026-11-30T12:27:37.2954741Z    Compiling litrs v1.0.1
+2026-11-30T12:27:37.8983664Z    Compiling glow v0.16.0
+2026-11-30T12:27:38.5019108Z    Compiling inflections v1.1.1
+2026-11-30T12:27:38.7547776Z    Compiling once_cell v1.21.4
+2026-11-30T12:27:38.9671348Z    Compiling profiling v1.0.18
+2026-11-30T12:27:39.0135671Z    Compiling renderdoc-sys v1.1.0
+2026-11-30T12:27:39.1194224Z    Compiling zstd-safe v7.4.1
+2026-11-30T12:27:39.3240410Z    Compiling gltf-derive v1.4.1
+2026-11-30T12:27:39.7914170Z    Compiling document-features v0.2.12
+2026-11-30T12:27:40.3876477Z    Compiling miniz_oxide v0.9.1
+2026-11-30T12:27:40.4229790Z    Compiling wgpu v24.0.5
+2026-11-30T12:27:40.8130466Z    Compiling winit v0.30.12
+2026-11-30T12:27:41.1938336Z    Compiling tracing-core v0.1.36
+2026-11-30T12:27:41.2534080Z    Compiling pin-project-lite v0.2.17
+2026-11-30T12:27:41.3388358Z    Compiling flate2 v1.1.11
+2026-11-30T12:27:41.7633947Z    Compiling tracing v0.1.44
+2026-11-30T12:27:41.9814332Z    Compiling gltf-json v1.4.1
+2026-11-30T12:27:42.1317946Z    Compiling miniz_oxide v0.8.9
+2026-11-30T12:27:42.9534208Z    Compiling fdeflate v0.3.7
+2026-11-30T12:27:43.4290510Z    Compiling windows-sys v0.52.0
+2026-11-30T12:27:46.1562101Z    Compiling bitflags v1.3.2
+2026-11-30T12:27:46.2088915Z    Compiling static_assertions v1.1.0
+2026-11-30T12:27:46.2653980Z    Compiling smol_str v0.2.2
+2026-11-30T12:27:46.4767066Z    Compiling wwo-map-lab v0.1.0 (D:\a\wwo\wwo\rust\strategic-host)
+2026-11-30T12:27:47.4136036Z    Compiling lazy_static v1.5.1
+2026-11-30T12:27:47.4835270Z    Compiling dpi v0.1.2
+2026-11-30T12:27:47.6652963Z    Compiling unicode-segmentation v1.13.3
+2026-11-30T12:27:48.0177662Z    Compiling byteorder v1.5.0
+2026-11-30T12:27:48.3870293Z    Compiling cursor-icon v1.2.0
+2026-11-30T12:27:48.4028483Z    Compiling gltf v1.4.1
+2026-11-30T12:27:48.8645297Z    Compiling png v0.17.16
+2026-11-30T12:27:49.6861941Z    Compiling zstd v0.13.5
+2026-11-30T12:27:49.9677868Z    Compiling wwo-character-core v0.1.0 (D:\a\wwo\wwo\rust\character-core)
+2026-11-30T12:27:50.1141512Z    Compiling pollster v0.4.0
+2026-11-30T12:27:50.2180812Z    Compiling glam v0.30.10
+2026-11-30T12:27:52.0674773Z    Compiling base64 v0.22.1
+2026-11-30T12:28:18.8374294Z warning: fields `to` and `segment` are never read
+2026-11-30T12:28:18.8374836Z    --> src\transport\operations.rs:298:9
+2026-11-30T12:28:18.8375195Z     |
+2026-11-30T12:28:18.8375492Z 295 | pub(crate) struct CompletedTradeLeg<'a> {
+2026-11-30T12:28:18.8375917Z     |                   ----------------- fields in this struct
+2026-11-30T12:28:18.8376284Z ...
+2026-11-30T12:28:18.8376528Z 298 |     pub to: &'a str,
+2026-11-30T12:28:18.8376827Z     |         ^^
+2026-11-30T12:28:18.8377107Z 299 |     pub segment: &'a str,
+2026-11-30T12:28:18.8377394Z     |         ^^^^^^^
+2026-11-30T12:28:18.8377638Z     |
+2026-11-30T12:28:18.8377962Z     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:28:18.8378276Z
+2026-11-30T12:31:16.2396924Z warning: `wwo-map-lab` (lib test) generated 1 warning
+2026-11-30T12:31:16.2400387Z     Finished `test` profile [unoptimized] target(s) in 3m 57s
+2026-11-30T12:31:16.2583339Z      Running unittests src\lib.rs (target\debug\build\wwo-map-lab/3241f01e2570c26d\out\wwo_map_lab-3241f01e2570c26d.exe)
+2026-11-30T12:31:16.2688422Z
+2026-11-30T12:31:16.2688912Z running 308 tests
+2026-11-30T12:31:16.8443463Z test formal_bootstrap::administration::markets::tests::census_descendants_keep_parent_resources_and_provincial_stops_are_not_city_residence ... ok
+2026-11-30T12:31:16.8507256Z test formal_bootstrap::administration::markets::tests::empty_inferred_city_catchments_keep_unlocated_workers_with_domestic_resources ... ok
+2026-11-30T12:31:17.3417236Z test formal_bootstrap::administration::markets::tests::same_tick_stock_changes_reprice_local_asks_and_empty_market_bids ... ok
+2026-11-30T12:31:17.5490653Z test formal_bootstrap::ai::audit::annual_scenario_ignores_an_existing_empty_city_catalogue ... ok
+2026-11-30T12:31:17.5491722Z test formal_bootstrap::ai::audit::wave7_native_year ... ignored, annual native acceptance run; set WWO_WAVE7_EXPORT to retain the decision log
+2026-11-30T12:31:18.1745017Z test formal_bootstrap::administration::markets::tests::global_district_markets_publish_prices_and_follow_population ... ok
+2026-11-30T12:31:21.6185878Z test formal_bootstrap::ai::construction_tests::ai_construction_rejects_unpaid_work_and_does_not_count_suspended_days ... ok
+2026-11-30T12:31:22.1252387Z test formal_bootstrap::ai::construction_tests::ai_cross_district_construction_completes_and_produces_at_destination ... ok
+2026-11-30T12:31:22.2612472Z test formal_bootstrap::ai::diplomacy::diplomacy_ii::four_chip_kinds_change_deals_for_actual_governments ... ok
+2026-11-30T12:31:23.2163611Z test formal_bootstrap::ai::diplomacy::diplomacy_ii::recipient_can_decline_the_same_trade_offer_and_pacts_protect_neighbors ... ok
+2026-11-30T12:31:23.6746685Z test formal_bootstrap::ai::diplomacy::diplomacy_ii::registered_armies_reverse_the_same_threat_offer_after_recruitment ... ok
+2026-11-30T12:31:24.4510978Z test formal_bootstrap::ai::diplomacy::diplomacy_ii::midnight_decision_replays_and_ai_requires_the_players_assent ... ok
+2026-11-30T12:31:24.5885744Z test formal_bootstrap::ai::diplomacy::diplomacy_ii::three_continents_conclude_alliances_and_directional_embargoes ... ok
+2026-11-30T12:31:25.0269109Z test formal_bootstrap::ai::diplomacy::diplomacy_ii::three_continents_declare_blockade_and_negotiate_peace_after_war_weariness ... ok
+2026-11-30T12:31:25.4689935Z test formal_bootstrap::ai::industry::tests::a_paid_machine_order_counts_as_replenishment_without_household_machine_demand ... ok
+2026-11-30T12:31:26.0743309Z test formal_bootstrap::ai::industry::tests::a_ten_batch_factory_restarts_with_one_batch_of_inputs_without_expanding ... ok
+2026-11-30T12:31:26.0745562Z test formal_bootstrap::ai::industry::tests::expansion_borrows_only_a_covered_shortfall_at_a_supported_return ... ok
+2026-11-30T12:31:26.5723943Z test formal_bootstrap::ai::industry::tests::industrial_quote_uses_the_settlers_actual_catchment_technology_and_crew ... ok
+2026-11-30T12:31:27.0455466Z test formal_bootstrap::ai::industry::tests::one_existing_batch_can_be_feasible_without_the_full_expansion_scale ... ok
+2026-11-30T12:31:30.0370077Z test formal_bootstrap::ai::tests::a_booked_shift_produces_only_while_the_factory_operates ... ok
+2026-11-30T12:31:33.3239289Z test formal_bootstrap::ai::tests::embarked_transport_guard_does_not_abort_the_remaining_daily_settlements ... ok
+2026-11-30T12:31:35.0484275Z test formal_bootstrap::ai::tests::funded_industrial_orders_use_the_firm_or_its_government_and_resume ... ok
+2026-11-30T12:31:48.1855595Z test formal_bootstrap::ai::tests::profitable_merchant_commissions_a_registered_parcel_on_its_review_day ... ok
+2026-11-30T12:32:11.1532804Z test formal_bootstrap::ai::industry::tests::a_healthy_published_buffer_does_not_stop_a_factory_and_real_orders_restart_it ... ok
+2026-11-30T12:32:11.1533599Z test formal_bootstrap::ai::tests::wave7_review_timing ... ignored, manual matched four-week review timing
+2026-11-30T12:32:30.0147977Z test formal_bootstrap::army::supply::tests::three_continents_allied_rail_and_sea_cut_daily_supply_then_resume ... ok
+2026-11-30T12:32:31.1546322Z test formal_bootstrap::army::tests::generated_reserve_board_restores_and_invalidates_on_release ... ok
+2026-11-30T12:32:31.1548622Z test formal_bootstrap::army::tests::march_crosses_clipped_bands_and_date_line_one_cell_per_day ... ok
+2026-11-30T12:32:32.1623234Z test formal_bootstrap::army::tests::old_location_flags_are_resolved_from_the_restored_world_without_settling_another_day ... ok
+2026-11-30T12:32:37.0868102Z test formal_bootstrap::army::tests::recruited_army_rebuilds_markets_before_the_next_day ... ok
+2026-11-30T12:32:43.3843432Z test formal_bootstrap::army::tests::researched_field_medicine_and_communications_change_service_losses_recovery_and_march ... ok
+2026-11-30T12:32:48.1862130Z test formal_bootstrap::ai::tests::three_continents_review_cash_flows_and_resume_from_a_midcycle_slot has been running for over 60 seconds
+2026-11-30T12:32:56.1514546Z test formal_bootstrap::army::tests::three_continents_recruit_march_and_resume_occupation_on_the_host_clock ... ok
+2026-11-30T12:32:59.9404734Z test formal_bootstrap::army::tests::warlord_army_contact_respects_peace_and_writes_cohort_losses_once ... ok
+2026-11-30T12:33:00.4035446Z test formal_bootstrap::army::tests::wave5::abandoned_fighting_districts_recover_without_an_army_remaining ... ok
+2026-11-30T12:33:01.6187128Z test formal_bootstrap::army::tests::wave5::armistice_partial_demobilization_and_multi_front_peace_do_not_duplicate_residents ... ok
+2026-11-30T12:33:02.3902134Z test formal_bootstrap::army::tests::wave5::armor_requires_both_calendar_and_registered_industrial_technology ... ok
+2026-11-30T12:33:02.3906354Z test formal_bootstrap::army::tests::wave5::combined_arms_change_actual_tactical_damage_and_terrain_mobility ... ok
+2026-11-30T12:33:12.1292919Z test formal_bootstrap::army::tests::wave5::composition_store_cash_and_survivors_are_conserved_on_three_continents ... ok
+2026-11-30T12:33:13.1320657Z test formal_bootstrap::army::tests::wave5::empty_treasury_or_stock_cannot_buy_full_combat_readiness ... ok
+2026-11-30T12:33:13.3844168Z test formal_bootstrap::ai::tests::three_continents_review_cash_flows_and_resume_from_a_midcycle_slot ... ok
+2026-11-30T12:33:20.0055971Z test formal_bootstrap::battle::battle_tech_tests::three_continents_completed_military_research_changes_equal_battle_and_resumes ... ok
+2026-11-30T12:33:27.8178197Z test formal_bootstrap::battle::tests::land_engagement_writes_global_admin_control_and_city_parcel_events ... ok
+2026-11-30T12:33:28.2732338Z test formal_bootstrap::battle::tests::previous_rust_battle_keeps_elapsed_steps_and_uses_realtime_after_load ... ok
+2026-11-30T12:33:29.2892175Z test formal_bootstrap::battle::tests::realtime_battle_steps_cross_midnight_once_and_resume_exactly ... ok
+2026-11-30T12:33:30.7502518Z test formal_bootstrap::bulk_trade::tests::autonomous_cycle_physical_delivery_and_legacy_stock ... ok
+2026-11-30T12:34:13.1329672Z test formal_bootstrap::army::tests::wave5::wave5_campaign_180_days_exports_formal_market_war_and_demobilization has been running for over 60 seconds
+2026-11-30T12:34:19.7345577Z test formal_bootstrap::bulk_trade::tests::autonomous_cycle_shutdown_famine_and_reopening ... ok
+2026-11-30T12:34:48.6734524Z test formal_bootstrap::army::tests::wave5::wave5_campaign_180_days_exports_formal_market_war_and_demobilization ... FAILED
+2026-11-30T12:34:50.0811063Z test formal_bootstrap::bulk_trade::tests::broken_bridge_reprices_rail_import_and_preserves_paid_custody ... FAILED
+2026-11-30T12:34:51.6344919Z test formal_bootstrap::bulk_trade::tests::daily_orders_pay_and_book_intercontinental_shipping_and_rail ... FAILED
+2026-11-30T12:34:54.2304791Z test formal_bootstrap::bulk_trade::tests::directional_blockade_and_embargo_reprice_and_stop_imports ... FAILED
+2026-11-30T12:35:00.4923200Z test formal_bootstrap::bulk_trade::tests::district_resources::class_income_bid_price_and_native_legacy ... ok
+2026-11-30T12:35:01.1278724Z test formal_bootstrap::bulk_trade::tests::district_resources::household_aggregate_uses_its_country_means_instead_of_world_wealth ... ok
+2026-11-30T12:35:01.7674719Z test formal_bootstrap::bulk_trade::tests::district_resources::household_wealth_report_preserves_regional_staples_and_service_identity ... ok
+2026-11-30T12:35:03.5408106Z test formal_bootstrap::bulk_trade::tests::district_resources::physical_ore_oil_and_processing_across_three_continents ... ok
+2026-11-30T12:35:07.4307401Z test formal_bootstrap::bulk_trade::tests::district_resources::wave3_resource_bindings_and_old_class_accounts_round_trip ... ok
+2026-11-30T12:35:08.9833864Z test formal_bootstrap::bulk_trade::tests::embargoed_cargo_keeps_ownership_but_leaves_fulfillable_inbound ... ok
+2026-11-30T12:35:09.2639315Z test formal_bootstrap::bulk_trade::tests::autonomous_cycle_two_months_and_native_slot ... FAILED
+2026-11-30T12:35:09.4778393Z test formal_bootstrap::bulk_trade::tests::held_aggregate_order_does_not_suppress_third_country_replenishment ... ok
+2026-11-30T12:35:41.5700071Z test formal_bootstrap::character_actions::tests::character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries ... FAILED
+2026-11-30T12:35:44.6033438Z test formal_bootstrap::character_actions::tests::character_actions_existing_enterprise_requires_owner_consent_and_restores_capital ... ok
+2026-11-30T12:36:09.2652222Z test formal_bootstrap::character_actions::tests::character_actions_180_day_lifecycle_exports_real_metrics has been running for over 60 seconds
+2026-11-30T12:36:10.3572731Z test formal_bootstrap::character_actions::tests::character_actions_global_membership_and_training_three_continents ... ok
+2026-11-30T12:36:11.5559354Z test formal_bootstrap::character_actions::tests::character_actions_npc_death_cancels_work_and_releases_reserved_capital ... ok
+2026-11-30T12:36:16.4745834Z test formal_bootstrap::character_actions::tests::character_actions_pending_native_slot_cancel_fees_and_reject_forgery ... ok
+2026-11-30T12:36:47.0847801Z test formal_bootstrap::character_actions::tests::character_actions_real_workshop_equity_and_dividend_rights ... ok
+2026-11-30T12:36:47.0849785Z test formal_bootstrap::character_actions::tests::character_actions_trait_modifiers_have_independent_expected_terms ... ok
+2026-11-30T12:36:47.7041309Z test formal_bootstrap::character_actions::tests::character_publication_pays_the_local_paper_price_and_consumes_stock_once ... ok
+2026-11-30T12:36:47.7043982Z test formal_bootstrap::character_actions::tests::ideology_transfer_has_independent_integer_expectations ... ok
+2026-11-30T12:37:01.8363108Z test formal_bootstrap::character_actions::tests::character_actions_180_day_lifecycle_exports_real_metrics ... FAILED
+2026-11-30T12:37:03.9026875Z test formal_bootstrap::character_lifecycle_tests::inherited_common_literacy_preserves_only_the_recorded_language ... ok
+2026-11-30T12:37:05.9452390Z test formal_bootstrap::character_lifecycle_tests::inherited_unknown_literacy_denies_all_reading_gates_but_allows_rest ... ok
+2026-11-30T12:37:07.9522970Z test formal_bootstrap::character_lifecycle_tests::legacy_unrestricted_header_migrates_without_granting_runtime_literacy ... ok
+2026-11-30T12:37:09.3541278Z test formal_bootstrap::character_lifecycle_tests::no_language_prologue_can_book_rest_and_resume_the_booking ... ok
+2026-11-30T12:37:10.5830715Z test formal_bootstrap::character_lifecycle_tests::profile_and_age_queries_read_only_the_typed_person_record ... ok
+2026-11-30T12:37:15.5730998Z test formal_bootstrap::character_lifecycle_tests::starving_npc_can_recover_physical_employment_after_food_returns ... ok
+2026-11-30T12:37:18.3494545Z test formal_bootstrap::character_lifecycle_tests::terminal_age_npc_dies_and_population_records_the_notice_once ... ok
+2026-11-30T12:37:26.7723815Z test formal_bootstrap::character_lifecycle_tests::timed_actions_count_actual_occupied_time_before_rest_and_after_restore ... ok
+2026-11-30T12:37:27.3918665Z test formal_bootstrap::counter::tests::counter_handover_uses_the_posted_local_price_instead_of_the_national_average ... ok
+2026-11-30T12:37:31.2484302Z test formal_bootstrap::counter::tests::counter_household_waits_for_catalogue_demand_and_restores_an_unfunded_shortfall ... FAILED
+2026-11-30T12:37:33.4310115Z test formal_bootstrap::counter::tests::counter_manager_freight_debits_the_business_and_resumes_the_same_lot ... ok
+2026-11-30T12:37:36.0465288Z test formal_bootstrap::counter::tests::counter_order_after_shift_start_expires_without_borrowing_elapsed_work ... ok
+2026-11-30T12:37:39.8257869Z test formal_bootstrap::counter::tests::counter_order_survives_resume_then_customer_receives_goods_and_staff_earn_wages ... ok
+2026-11-30T12:37:40.4470128Z test formal_bootstrap::counter::tests::effective_local_quotes_reject_stale_prices_and_charge_stock_and_freight_once ... ok
+2026-11-30T12:37:43.0424855Z test formal_bootstrap::counter::tests::paper_and_clothing_orders_use_the_local_market_and_counter_shift ... ok
+2026-11-30T12:37:47.7160995Z test formal_bootstrap::character_lifecycle_tests::inherited_1883_resident_uses_calendar_age_for_membership_and_restore has been running for over 60 seconds
+2026-11-30T12:37:47.7495112Z test formal_bootstrap::dynamic_crises::authority_tests::active_famine_changes_responder_after_transfer_and_native_restore ... ok
+2026-11-30T12:37:53.5206397Z test formal_bootstrap::dynamic_crises::authority_tests::legacy_unbound_reform_does_not_restore_a_free_unrest_concession ... ok
+2026-11-30T12:38:00.3865802Z test formal_bootstrap::dynamic_crises::authority_tests::rejected_and_withdrawn_reforms_release_pending_crisis_response ... ok
+2026-11-30T12:38:13.6836028Z test formal_bootstrap::dynamic_crises::authority_tests::suppression_and_martial_law_require_present_available_supplied_garrison ... ok
+2026-11-30T12:38:21.3450237Z test formal_bootstrap::dynamic_crises::authority_tests::three_voters_one_approval_cannot_claim_reform_unrest_reduction ... ok
+2026-11-30T12:38:21.3699061Z test formal_bootstrap::dynamic_crises::tests::all_six_detectors_require_continuity_recovery_and_full_cooldown ... ok
+2026-11-30T12:38:25.6044007Z test formal_bootstrap::dynamic_crises::tests::crisis_commands_require_current_authority_and_cannot_apply_twice ... ok
+2026-11-30T12:39:25.6058055Z test formal_bootstrap::dynamic_crises::tests::dynamic_crises_180_day_native_multiscenario has been running for over 60 seconds
+2026-11-30T12:43:11.6424119Z test formal_bootstrap::dynamic_crises::tests::dynamic_crises_180_day_native_multiscenario ... ok
+2026-11-30T12:43:16.3019158Z test formal_bootstrap::dynamic_crises::tests::old_saves_do_not_reannounce_opening_technology_and_reject_invalid_crisis_state ... ok
+2026-11-30T12:43:18.0258455Z test formal_bootstrap::dynamic_crises::tests::relief_and_requisition_preserve_stock_and_failed_payment_is_atomic ... ok
+2026-11-30T12:43:18.8991583Z test formal_bootstrap::dynamic_crises::tests::telegraph_publishes_once_on_each_crisis_transition ... ok
+2026-11-30T12:43:19.5389725Z test formal_bootstrap::economic_population::tests::contested_district_removes_its_labor_once_from_resource_and_total_hours ... ok
+2026-11-30T12:43:20.6715382Z test formal_bootstrap::character_lifecycle_tests::inherited_1883_resident_uses_calendar_age_for_membership_and_restore ... ok
+2026-11-30T12:43:20.8828947Z test formal_bootstrap::economy_read::overlay_read_tests::moving_freight_read_preserves_committed_windows_and_world_state ... ok
+2026-11-30T12:43:21.4294406Z test formal_bootstrap::events::chain_tests::wave1_b_alternate_choices_gate_war_and_apply_conventionist_branch ... ok
+2026-11-30T12:43:21.8320095Z test formal_bootstrap::enterprise_construction::tests::issue313_records_authorized_construction_on_a_city_parcel ... ok
+2026-11-30T12:43:21.9663510Z test formal_bootstrap::events::chain_tests::wave1_b_catalogue_ids_and_topology ... ok
+2026-11-30T12:43:22.3675905Z test formal_bootstrap::events::chain_tests::wave1_b_core_territory_routes_apply_without_dangling_governments ... ok
+2026-11-30T12:43:22.6799975Z test formal_bootstrap::events::tests::historical_events_default_secession_and_stale_control ... ok
+2026-11-30T12:43:25.1421446Z test formal_bootstrap::events::tests::historical_events_purchase_pending_and_once_only_survive_native_save ... ok
+2026-11-30T12:43:25.5049758Z test formal_bootstrap::events::tests::historical_events_market_release_and_cooldown_use_decision_minute ... ok
+2026-11-30T12:43:25.6434891Z test formal_bootstrap::events::tests::historical_events_six_continents_and_territorial_choice ... ok
+2026-11-30T12:43:26.5702847Z test formal_bootstrap::finance::credit_tests::paid_investment_demand_is_dated_once_and_relief_does_not_duplicate_household_needs ... ok
+2026-11-30T12:43:27.0624059Z test formal_bootstrap::finance::credit_tests::paid_materials_make_one_replenishment_order_without_reposting_factory_inputs ... ok
+2026-11-30T12:43:27.0635305Z test formal_bootstrap::finance::credit_tests::private_credit_amortizes_with_exact_interest_and_never_mints_cash ... ok
+2026-11-30T12:43:27.0647677Z test formal_bootstrap::finance::credit_tests::private_credit_bank_crisis_propagates_and_funded_rescue_restores_withdrawals ... ok
+2026-11-30T12:43:27.0653707Z test formal_bootstrap::finance::credit_tests::private_credit_bank_resolution_haircuts_claims_not_currency ... ok
+2026-11-30T12:43:27.0657047Z test formal_bootstrap::finance::credit_tests::private_credit_default_writes_down_assets_without_deleting_money ... ok
+2026-11-30T12:43:27.0662322Z test formal_bootstrap::finance::credit_tests::private_credit_deposits_and_withdrawals_do_not_create_a_second_cash_balance ... ok
+2026-11-30T12:43:27.0666269Z test formal_bootstrap::finance::credit_tests::private_credit_enforces_single_name_collateral_and_cash_limits_atomically ... ok
+2026-11-30T12:43:28.6068244Z test formal_bootstrap::finance::credit_tests::private_credit_enrollment_retains_observed_preloan_workers ... ok
+2026-11-30T12:43:28.6073721Z test formal_bootstrap::finance::credit_tests::private_credit_funded_estate_pays_accrued_interest_before_residual_equity ... ok
+2026-11-30T12:43:28.6074801Z test formal_bootstrap::finance::credit_tests::private_credit_late_estate_recovery_compensates_haircut_depositors ... ok
+2026-11-30T12:43:29.0723044Z test formal_bootstrap::finance::credit_tests::private_credit_liquidation_clears_sub_minor_unit_stock_without_minting_cash ... ok
+2026-11-30T12:43:32.0917362Z test formal_bootstrap::finance::credit_tests::private_credit_native_expansion_is_paid_and_roundtrips ... ok
+2026-11-30T12:43:34.0096349Z test formal_bootstrap::finance::credit_tests::private_credit_native_withdraws_owned_deposits_before_default ... ok
+2026-11-30T12:43:35.1448849Z test formal_bootstrap::finance::credit_tests::private_credit_old_native_save_defaults_and_new_orders_reject_unknown_fields ... ok
+2026-11-30T12:43:39.0222890Z test formal_bootstrap::finance::credit_tests::private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash ... ok
+2026-11-30T12:43:40.1253190Z test formal_bootstrap::finance::credit_tests::private_credit_pending_withdrawal_reserves_cash_and_roundtrips_immediately ... ok
+2026-11-30T12:43:40.1257946Z test formal_bootstrap::finance::credit_tests::private_credit_recovery_uses_largest_remainders_and_preserves_every_minor_unit ... ok
+2026-11-30T12:43:43.9566024Z test formal_bootstrap::finance::credit_tests::private_credit_rejects_native_phantom_principal_assets_and_deposits ... ok
+2026-11-30T12:43:44.4207051Z test formal_bootstrap::finance::credit_tests::private_credit_resolution_freezes_character_management_and_dividends ... ok
+2026-11-30T12:43:44.4208342Z test formal_bootstrap::finance::credit_tests::private_credit_resolved_estate_keeps_sweeping_late_deposit_returns ... ok
+2026-11-30T12:43:44.4210678Z test formal_bootstrap::finance::credit_tests::private_credit_solvent_bank_wind_down_returns_shareholder_capital ... ok
+2026-11-30T12:43:45.3802127Z test formal_bootstrap::finance::credit_tests::private_credit_working_materials_are_registered_paid_owned_and_idempotent ... ok
+2026-11-30T12:43:49.7473056Z test formal_bootstrap::finance::tests::funded_bonds_pay_interest_mature_and_recover_from_arrears ... ok
+2026-11-30T12:43:56.8395784Z test formal_bootstrap::finance::tests::opening_calendar_posts_three_continents_without_a_fiscal_command ... ok
+2026-11-30T12:43:59.6096868Z test formal_bootstrap::finance::tests::peace_installments_follow_midnight_and_native_slot ... ok
+2026-11-30T12:44:03.3206559Z test formal_bootstrap::finance::tests::pre_finance_slot_settles_new_import_once_at_arrival ... ok
+2026-11-30T12:44:04.7142466Z test formal_bootstrap::finance::tests::three_continents_collect_activity_tax_for_actual_controllers ... ok
+2026-11-30T12:44:05.9377363Z test formal_bootstrap::freight::policy_tests::blockade_does_not_retroactively_hold_a_sea_leg_that_finished_before_the_restriction ... ok
+2026-11-30T12:44:22.8898380Z test formal_bootstrap::freight::policy_tests::blockade_keeps_non_maritime_freight_open ... ok
+2026-11-30T12:44:25.5064644Z test formal_bootstrap::finance::credit_stress::private_credit_180_day_native_multicity_cross_continent_stress has been running for over 60 seconds
+2026-11-30T12:44:26.7901063Z test formal_bootstrap::freight::policy_tests::embargo_blocks_sale_of_delivered_personal_and_company_goods_without_losing_ownership ... ok
+2026-11-30T12:44:30.9463154Z test formal_bootstrap::freight::policy_tests::forwarding_through_a_third_country_does_not_erase_either_sources_restrictions ... ok
+2026-11-30T12:44:33.2111468Z test formal_bootstrap::freight::policy_tests::freight_boston_alias_dispatches_and_restores_without_relaxing_the_saved_chain ... ok
+2026-11-30T12:44:36.0497588Z test formal_bootstrap::freight::policy_tests::last_sea_leg_restrictions_keep_arrived_cargo_pending_through_restore_until_lifted ... ok
+2026-11-30T12:44:44.6420595Z test formal_bootstrap::freight::policy_tests::personal_and_company_freight_are_intercepted_and_refunded_once_before_resuming ... ok
+2026-11-30T12:44:48.2256285Z test formal_bootstrap::freight::policy_tests::personal_and_company_freight_reject_restricted_quotes_and_previously_open_quotes_atomically ... ok
+2026-11-30T12:45:23.9576231Z test formal_bootstrap::freight::tests::transport_freight_australian_wool_reaches_a_british_buyer_at_the_arrival_bid ... ok
+2026-11-30T12:45:25.8416836Z test formal_bootstrap::freight::tests::transport_freight_interruption_returns_untraveled_fare_and_one_lot_resumes_at_the_stop ... ok
+2026-11-30T12:45:35.1998333Z test formal_bootstrap::freight::tests::transport_freight_japanese_tea_clears_at_the_qing_market_bid ... ok
+2026-11-30T12:45:36.4636196Z test formal_bootstrap::freight::tests::transport_freight_prices_light_and_heavy_cargo_by_mass_and_honors_a_signed_old_fare ... ok
+2026-11-30T12:45:38.0291243Z test formal_bootstrap::freight::tests::transport_freight_purchase_delivery_and_sale_conserve_cash_and_goods_after_restore ... ok
+2026-11-30T12:45:39.2556283Z test formal_bootstrap::freight::tests::transport_freight_unfunded_destination_preserves_ownership_and_can_forward_the_lot ... ok
+2026-11-30T12:46:39.2561513Z test formal_bootstrap::headless::tests::ninety_day_formal_world_preserves_cash_and_finite_stocks has been running for over 60 seconds
+2026-11-30T12:46:56.0302014Z test formal_bootstrap::headless::tests::ninety_day_formal_world_preserves_cash_and_finite_stocks ... ok
+2026-11-30T12:47:56.0307776Z test formal_bootstrap::headless::tests::same_seed_reproduces_thirty_native_days has been running for over 60 seconds
+2026-11-30T12:48:18.2397883Z test formal_bootstrap::headless::tests::same_seed_reproduces_thirty_native_days ... ok
+2026-11-30T12:48:20.7636743Z test formal_bootstrap::headless::tests::seed_survives_native_save_and_default_zero_stays_backward_compatible ... ok
+2026-11-30T12:48:22.1276895Z test formal_bootstrap::headless::tests::strict_terminal_market_reader_rejects_a_negative_float_remainder ... ok
+2026-11-30T12:48:22.1279795Z test formal_bootstrap::headless::tests::ten_year_calendar_is_exactly_3652_days ... ok
+2026-11-30T12:48:22.1408852Z test formal_bootstrap::ideology::tests::ideology_all_53_sovereigns_have_conserved_nonnegative_baselines ... ok
+2026-11-30T12:48:22.3520416Z test formal_bootstrap::ideology::tests::ideology_every_override_has_registered_id_and_correct_historical_owner ... ok
+2026-11-30T12:48:22.3552766Z test formal_bootstrap::ideology::tests::ideology_policy_mapping_preserves_existing_five_axis_reference_values ... ok
+2026-11-30T12:48:22.3652689Z test formal_bootstrap::ideology::tests::ideology_query_priority_fallback_prefix_and_cross_polity_isolation ... ok
+2026-11-30T12:48:22.4112353Z test formal_bootstrap::ideology::tests::ideology_rejects_invalid_bps_instead_of_silently_normalizing ... ok
+2026-11-30T12:48:22.4804532Z test formal_bootstrap::ideology::tests::ideology_rejects_missing_duplicate_unknown_and_wrong_snapshot_records ... ok
+2026-11-30T12:48:22.4806670Z test formal_bootstrap::ideology::tests::ideology_tied_dominant_uses_documented_order ... ok
+2026-11-30T12:48:23.1256326Z test formal_bootstrap::industrial_settlement::tests::acquired_site_applies_equipment_and_retained_labor_as_independent_limits ... ok
+2026-11-30T12:48:23.6845048Z test formal_bootstrap::industrial_settlement::tests::factory_excludes_migrating_adults_in_a_shared_market ... ok
+2026-11-30T12:48:24.2898397Z test formal_bootstrap::industrial_settlement::tests::factory_excludes_migrating_unclassified_crew_in_a_shared_market ... ok
+2026-11-30T12:48:24.8968600Z test formal_bootstrap::industrial_settlement::tests::factory_excludes_migrating_unknown_age_cohorts_in_a_shared_market ... ok
+2026-11-30T12:48:25.5125669Z test formal_bootstrap::industrial_settlement::tests::runtime_workshop_initializes_its_own_pool_and_excludes_migrating_workers ... ok
+2026-11-30T12:48:26.5970200Z test formal_bootstrap::migration::tests::legacy_migration_freezes_saved_cash_without_minting_an_endowment ... ok
+2026-11-30T12:48:27.0648106Z test formal_bootstrap::migration::tests::migration_cash_accepts_native_decimal_tails_at_arrival ... ok
+2026-11-30T12:48:28.0556478Z test formal_bootstrap::migration::tests::migration_cash_rejects_household_rounding_loss_before_population_moves ... ok
+2026-11-30T12:48:28.5344619Z test formal_bootstrap::migration::tests::migration_cash_rejects_swallowed_or_rounded_up_payments_before_population_moves ... ok
+2026-11-30T12:48:28.5346535Z test formal_bootstrap::migration::tests::migration_cash_representation_preserves_fractional_balances ... ok
+2026-11-30T12:48:29.6851126Z test formal_bootstrap::migration::tests::migration_cash_survives_a_native_slot_and_arrives_exactly_once ... ok
+2026-11-30T12:48:31.2754501Z test formal_bootstrap::migration::tests::migration_releases_an_unrepresentable_subcentime_manifest_without_moving_anything ... ok
+2026-11-30T12:48:31.7649648Z test formal_bootstrap::migration::tests::migration_savings_belong_to_anonymous_households_not_named_residents ... ok
+2026-11-30T12:48:32.5072426Z test formal_bootstrap::migration::tests::oversized_migration_cash_is_rejected_before_moving_population ... ok
+2026-11-30T12:48:36.5976739Z test formal_bootstrap::finance::credit_stress::private_credit_180_day_native_multicity_cross_continent_stress ... ok
+2026-11-30T12:48:40.2134517Z test formal_bootstrap::navy::tests::corrupt_naval_references_and_overcapacity_landings_are_rejected ... ok
+2026-11-30T12:48:41.7733345Z test formal_bootstrap::navy::tests::coastal_garrison_enters_formal_battle_before_any_occupation_change ... ok
+2026-11-30T12:48:48.5584458Z test formal_bootstrap::navy::tests::forced_landing_loses_transports_and_survivors_must_return_by_sea ... ok
+2026-11-30T12:48:49.0491200Z test formal_bootstrap::navy::tests::declared_war_blockades_are_selective_and_cape_diversion_is_real ... ok
+2026-11-30T12:48:49.6395875Z test formal_bootstrap::navy::tests::opening_fleets_and_all_chokepoints_resolve_to_registered_transport ... ok
+2026-11-30T12:48:53.4169617Z test formal_bootstrap::navy::tests::shipyards_and_repairs_spend_existing_cash_coal_and_steel ... ok
+2026-11-30T12:49:04.7288944Z test formal_bootstrap::navy::tests::peace_aborts_a_convoy_without_teleporting_survivors_or_capturing_the_coast ... ok
+2026-11-30T12:49:04.7297181Z test formal_bootstrap::opening::office_seat_alias_tests::office_seat_rejects_wrong_polity_and_already_registered_source ... ok
+2026-11-30T12:49:04.7298459Z test formal_bootstrap::opening::office_seat_alias_tests::office_seat_uses_existing_dated_alias_without_changing_regions_or_other_places ... ok
+2026-11-30T12:49:05.9206229Z test formal_bootstrap::organization_activity::tests::organization_activity_counter_rehires_the_worker_who_handed_over_the_order ... ok
+2026-11-30T12:49:23.9593048Z test formal_bootstrap::organization_activity::tests::organization_activity_local_referral_changes_job_knowledge_and_respects_employee_permissions ... ok
+2026-11-30T12:49:49.0013733Z test formal_bootstrap::organization_activity::tests::organization_activity_remote_firms_trade_compete_and_continue_after_restore ... ok
+2026-11-30T12:49:50.4174260Z test formal_bootstrap::organization_activity::tests::organization_activity_unpaid_counter_worker_can_leave_after_a_failed_handover ... ok
+2026-11-30T12:49:52.9084240Z test formal_bootstrap::organization_diplomacy::tests::decisions_restrictions_and_armistice_expire_on_the_world_clock ... ok
+2026-11-30T12:49:53.3864941Z test formal_bootstrap::organization_diplomacy::tests::negotiation_balance_placement_controls_execution_and_cession ... ok
+2026-11-30T12:49:53.4185877Z test formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign has been running for over 60 seconds
+2026-11-30T12:49:53.8443358Z test formal_bootstrap::organization_diplomacy::tests::negotiation_balance_rejects_demands_and_executes_the_same_treaty_when_offered ... ok
+2026-11-30T12:49:54.8979383Z test formal_bootstrap::organization_diplomacy::tests::old_native_slot_seeds_diplomacy_at_its_saved_date ... ok
+2026-11-30T12:49:55.0967310Z test formal_bootstrap::organization_diplomacy::tests::opening_data_covers_all_registered_governments_without_invalid_pairs ... ok
+2026-11-30T12:49:55.2911193Z test formal_bootstrap::organization_diplomacy::tests::opening_does_not_import_later_alliances_protectorates_or_wars ... ok
+2026-11-30T12:49:55.7575847Z test formal_bootstrap::organization_diplomacy::tests::opening_treaties_in_europe_asia_africa_and_north_america ... ok
+2026-11-30T12:49:56.9627304Z test formal_bootstrap::organization_diplomacy::tests::sovereign_officer_can_research_negotiate_and_resume ... ok
+2026-11-30T12:50:11.0488038Z test formal_bootstrap::organization_diplomacy::tests::sovereign_officer_exists_for_each_registered_start ... ok
+2026-11-30T12:50:12.3368071Z test formal_bootstrap::organization_diplomacy::tests::sovereign_officer_receives_only_related_events ... ok
+2026-11-30T12:50:14.2990540Z test formal_bootstrap::organization_registration::territory::tests::issue313_commits_cross_continent_control_and_replays_saved_schedule ... ok
+2026-11-30T12:50:15.1962038Z test formal_bootstrap::organization_registration::territory::tests::issue313_preserves_battle_order_and_rejects_a_stale_scheduled_transfer ... ok
+2026-11-30T12:50:16.7646556Z test formal_bootstrap::organization_registration::territory::tests::organization_diplomacy_peace_cession_commits_to_admin_state_and_round_trips_native_slot ... ok
+2026-11-30T12:50:18.9213255Z test formal_bootstrap::organization_registration::tests::civic_membership_roundtrips_without_granting_capital_or_government ... ok
+2026-11-30T12:50:19.3747999Z test formal_bootstrap::organization_registration::tests::civic_opening_covers_sovereigns_and_preserves_old_kinds ... ok
+2026-11-30T12:50:21.4717902Z test formal_bootstrap::organization_registration::tests::historical_opening_government_members_and_industry_settle ... ok
+2026-11-30T12:50:28.2792042Z test formal_bootstrap::organization_registration::tests::historical_opening_offices_live_in_the_native_roster ... ok
+2026-11-30T12:50:30.6070047Z test formal_bootstrap::organization_registration::tests::merchant_registration_follows_an_actual_arrival_and_survives_a_slot ... ok
+2026-11-30T12:50:32.6189111Z test formal_bootstrap::organization_registration::tests::old_native_slot_registers_residents_and_zero_accounts_once ... ok
+2026-11-30T12:50:33.8728166Z test formal_bootstrap::organization_registration::tests::organization_capital_requires_owner_consent_and_real_cash ... ok
+2026-11-30T12:50:36.3632095Z test formal_bootstrap::player_prologue_tests::dated_birthplaces_register_residents_without_opening_reference_nodes ... ok
+2026-11-30T12:50:41.4171017Z test formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign ... FAILED
+2026-11-30T12:50:46.6186525Z test formal_bootstrap::player_prologue_tests::player_prologue_age_cash_npc_and_native_slots ... ok
+2026-11-30T12:50:47.5181053Z test formal_bootstrap::player_prologue_tests::player_prologue_learning_and_work_apply_combined_modifiers ... ok
+2026-11-30T12:50:49.9350423Z test formal_bootstrap::player_prologue_tests::player_prologue_selected_birthplace_survives_native_restore ... ok
+2026-11-30T12:50:51.2687665Z test formal_bootstrap::player_prologue_tests::player_prologue_without_reading_language_has_no_invented_literacy ... ok
+2026-11-30T12:50:52.6500127Z test formal_bootstrap::regime::conflict::tests::regime_competing_governments_take_districts_under_three_legal_polities ... ok
+2026-11-30T12:50:54.1824951Z test formal_bootstrap::regime::district_policy::tests::policing_requires_paid_local_garrison_and_preserves_stock_cooldown_and_backlash ... ok
+2026-11-30T12:50:55.5911159Z test formal_bootstrap::regime::district_policy::tests::relief_preserves_cash_and_transfers_only_paid_staples_to_households ... ok
+2026-11-30T12:50:57.3697169Z test formal_bootstrap::regime::governance::tests::formal_regime_articles_and_officeholders_change_on_three_continents ... ok
+2026-11-30T12:50:58.8023901Z test formal_bootstrap::regime::governance::tests::ordinary_motion_dissent_round_trips_and_votes_can_change_before_rejection ... ok
+2026-11-30T12:50:59.3767205Z test formal_bootstrap::player_prologue_tests::player_prologue_real_injury_recovery_and_death_settle_with_population_and_work ... ok
+2026-11-30T12:51:02.8298725Z test formal_bootstrap::regime::succession::tests::formal_regime_berlin_partners_estate_preserves_payer_and_stock_owner ... ok
+2026-11-30T12:51:04.0754150Z test formal_bootstrap::save::market_compat_tests::a85d2404_native_market_migration_rejects_corrupt_rosters ... ok
+2026-11-30T12:51:04.7105236Z test formal_bootstrap::save::market_compat_tests::a85d2404_native_market_migration_rejects_duplicate_catalog_fields ... ok
+2026-11-30T12:51:07.4264154Z test formal_bootstrap::regime::succession::tests::formal_regime_heirs_continue_three_continents_and_migrate_native_slots ... ok
+2026-11-30T12:51:08.1931395Z test formal_bootstrap::save::market_compat_tests::a85d2404_native_markets_preserve_history_and_resume ... ok
+2026-11-30T12:51:09.2650140Z test formal_bootstrap::tech::tests::active_freight_survives_controller_losing_the_booked_allowance ... ok
+2026-11-30T12:51:09.4713137Z test formal_bootstrap::tech::tests::all_53_sovereign_openings_are_prerequisite_closed ... ok
+2026-11-30T12:51:11.1287488Z test formal_bootstrap::tech::tests::autonomous_cycle_technology_and_price_elasticity ... ok
+2026-11-30T12:51:11.3484713Z test formal_bootstrap::tech::tests::every_sovereign_can_reach_the_entire_1925_technology_dag ... ok
+2026-11-30T12:51:13.2655278Z test formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once ... FAILED
+2026-11-30T12:51:13.9451916Z test formal_bootstrap::tech::tests::full_days_prerequisites_and_bonuses_are_isolated_per_organization ... ok
+2026-11-30T12:51:14.3848592Z test formal_bootstrap::tech::tests::opening_technology_and_modifiers_follow_registered_governments ... ok
+2026-11-30T12:51:15.5600832Z test formal_bootstrap::tech::tests::three_continents_transport_technology_boards_larger_freight ... ok
+2026-11-30T12:51:21.3061442Z test formal_bootstrap::telegraph::tests::armistice_expiry_is_reported_once_across_native_restore_and_archive_eviction ... ok
+2026-11-30T12:51:22.9267125Z test formal_bootstrap::telegraph::tests::bounded_archive_filters_and_native_roundtrip ... ok
+2026-11-30T12:51:23.5377155Z test formal_bootstrap::telegraph::tests::peace_before_armistice_deadline_does_not_report_resumed_war ... ok
+2026-11-30T12:51:27.2712344Z test formal_bootstrap::telegraph::tests::retired_government_expiry_uses_deadline_authority_during_live_play_and_restore ... ok
+2026-11-30T12:51:37.8907737Z test formal_bootstrap::tech::tests::native_slot_restores_unlocks_and_active_research_and_migrates_legacy_slots ... ok
+2026-11-30T12:51:39.8718465Z test formal_bootstrap::tests::all_six_openings_select_a_person_in_the_same_world_sources ... ok
+2026-11-30T12:51:43.1547816Z test formal_bootstrap::tests::anonymous_transfer_changes_market_demand_without_changing_supply ... ok
+2026-11-30T12:51:44.4189912Z test formal_bootstrap::tests::city_lookup_preserves_dated_census_with_separate_live_parent ... ok
+2026-11-30T12:51:44.9105262Z test formal_bootstrap::tests::consumption_uses_purchased_lots_without_charging_again ... ok
+2026-11-30T12:51:47.7290103Z test formal_bootstrap::tests::each_opening_pays_for_local_stock_and_learns_only_once ... ok
+2026-11-30T12:51:50.2676344Z test formal_bootstrap::tests::firm_work_cost_comes_from_completed_shifts_before_and_after_payment ... ok
+2026-11-30T12:51:51.8612762Z test formal_bootstrap::tests::historic_authority_and_map_parents_are_independent_of_population_bindings ... ok
+2026-11-30T12:51:53.0839980Z test formal_bootstrap::tests::historical_alaska_and_hawaii_keep_own_age_tables_and_missing_ages ... ok
+2026-11-30T12:52:06.5156296Z test formal_bootstrap::tests::historical_argentine_and_australian_ages_preserve_coverage_gaps ... ok
+2026-11-30T12:52:07.9231378Z test formal_bootstrap::tests::historical_austrian_census_uses_matching_territories_and_retains_language_unknowns ... ok
+2026-11-30T12:52:10.1759181Z test formal_bootstrap::tests::historical_baden_survey_adds_age_and_civil_status_without_changing_the_balance ... ok
+2026-11-30T12:52:13.3397394Z test formal_bootstrap::tests::historical_bengal_districts_preserve_the_opening_balance_and_local_sex_profiles ... ok
+2026-11-30T12:52:16.6401833Z test formal_bootstrap::tests::historical_bombay_common_jurisdiction_preserves_india_and_models_local_ages ... ok
+2026-11-30T12:52:19.6955132Z test formal_bootstrap::tests::historical_brazilian_local_ages_italian_residence_and_mysore_sex_close ... ok
+2026-11-30T12:52:21.9868134Z test formal_bootstrap::tests::historical_dietary_matches_use_the_opening_version_and_reported_religion ... ok
+2026-11-30T12:52:27.2724852Z test formal_bootstrap::telegraph::tests::world_telegraph_120_native_days has been running for over 60 seconds
+2026-11-30T12:52:31.4319645Z test formal_bootstrap::tests::historical_egypt_provinces_partition_the_control_with_known_sex_only ... ok
+2026-11-30T12:52:32.8547966Z test formal_bootstrap::tests::historical_england_wales_occupation_stays_at_the_census_scope ... ok
+2026-11-30T12:52:34.8357557Z test formal_bootstrap::tests::historical_german_civil_status_and_canadian_occupations_match_census_scopes ... ok
+2026-11-30T12:52:36.6888855Z test formal_bootstrap::tests::historical_hungarian_counties_preserve_parent_controls ... ok
+2026-11-30T12:52:38.9044235Z test formal_bootstrap::tests::historical_hungarian_work_status_keeps_occupation_and_county_scope_separate ... ok
+2026-11-30T12:52:39.4240124Z test formal_bootstrap::tests::historical_indian_age_tables_preserve_local_totals_and_unknown_ages ... ok
+2026-11-30T12:52:44.4304457Z test formal_bootstrap::tests::historical_indian_princely_ages_and_uk_occupations_keep_census_scopes ... ok
+2026-11-30T12:52:47.1575413Z test formal_bootstrap::tests::historical_italian_and_mexican_age_and_social_tables_preserve_census_scope ... ok
+2026-11-30T12:52:51.4205062Z test formal_bootstrap::tests::historical_local_italy_india_and_canadian_ancestry_preserve_their_sources ... ok
+2026-11-30T12:52:55.2071300Z test formal_bootstrap::tests::historical_oudh_italy_egypt_and_spain_opening_counts_close ... ok
+2026-11-30T12:52:55.6807045Z test formal_bootstrap::tests::historical_partition_admits_only_manifest_overrides ... ok
+2026-11-30T12:52:57.1378608Z test formal_bootstrap::tests::historical_partition_changes_residence_and_replays_one_service_claim ... ok
+2026-11-30T12:52:58.3033966Z test formal_bootstrap::tests::historical_partition_restores_legacy_journal_and_flat_openings ... ok
+2026-11-30T12:53:15.6957080Z test formal_bootstrap::tests::historical_population_structure_and_old_openings_restore ... ok
+2026-11-30T12:53:20.4437690Z test formal_bootstrap::tests::historical_portuguese_and_agra_districts_close_without_allocating_unlocated_people ... ok
+2026-11-30T12:53:21.8467472Z test formal_bootstrap::telegraph::tests::world_telegraph_120_native_days ... ok
+2026-11-30T12:53:22.4974903Z test formal_bootstrap::tests::historical_qing_prefectures_preserve_provinces_and_unknown_attributes ... ok
+2026-11-30T12:53:25.6925433Z test formal_bootstrap::tests::historical_russian_districts_keep_province_totals_and_census_residence ... ok
+2026-11-30T12:53:25.7552526Z test formal_bootstrap::tests::historical_sichuan_and_philippines_keep_separate_scope_balances ... ok
+2026-11-30T12:53:26.7379573Z test formal_bootstrap::tests::historical_social_scopes_preserve_parent_counts_and_unknown_leaves ... ok
+2026-11-30T12:53:28.5285906Z test formal_bootstrap::tests::historical_taiwan_register_has_a_separate_control_and_unlocated_residents ... ok
+2026-11-30T12:53:30.0893209Z test formal_bootstrap::tests::historical_spanish_belgian_faiyum_and_brazilian_opening_counts_close ... ok
+2026-11-30T12:53:33.2486474Z test formal_bootstrap::tests::macro_save_fields_restore_in_transit_cargo_and_resume_settlement ... ok
+2026-11-30T12:53:43.2483803Z test formal_bootstrap::tests::macro_transport_cross_day_interruption_refunds_and_rebooks_one_paid_lot ... ok
+2026-11-30T12:53:43.6973604Z test formal_bootstrap::tests::opening_regimental_station_uses_formal_lyon_place ... ok
+2026-11-30T12:53:44.5157122Z test formal_bootstrap::tests::opening_v42_danish_regions_close_to_the_domestic_census_control ... ok
+2026-11-30T12:53:45.1749159Z test formal_bootstrap::tests::opening_v42_philippine_provinces_debit_existing_archipelago ... ok
+2026-11-30T12:53:45.6259088Z test formal_bootstrap::tests::people_in_other_countries_can_transact_in_the_active_world ... ok
+2026-11-30T12:53:47.0295412Z test formal_bootstrap::tests::population_world_household_consumes_owned_surplus_and_restores ... ok
+2026-11-30T12:53:57.4618459Z test formal_bootstrap::tests::population_world_materializes_residents_and_restores_one_identity ... ok
+2026-11-30T12:54:00.4357461Z test formal_bootstrap::tests::population_world_service_fixture_stops_civilian_shifts_until_discharge ... ok
+2026-11-30T12:54:16.5597017Z test formal_bootstrap::tests::population_world_travel_and_native_resume_use_the_single_clock ... ok
+2026-11-30T12:54:16.5598130Z test formal_bootstrap::tests::population_world_year_measurement ... ignored, measure the formal-world opening and one year of gameplay
+2026-11-30T12:54:22.2424473Z test formal_bootstrap::tests::runtime_population_assets_keep_disk_save_versions ... ok
+2026-11-30T12:54:22.6878994Z test formal_bootstrap::thematic_overlays::aggregate::regression_tests::thematic_actual_paris_routes_and_opening_workshops_are_observed ... ok
+2026-11-30T12:54:22.6881151Z test formal_bootstrap::thematic_overlays::aggregate::regression_tests::thematic_flow_fed_market_without_idle_stock_is_not_a_severe_shortage ... ok
+2026-11-30T12:54:22.6883988Z test formal_bootstrap::thematic_overlays::aggregate::regression_tests::thematic_unknown_reach_is_not_full_supply_and_road_only_access_is_zero ... ok
+2026-11-30T12:54:22.6885668Z test formal_bootstrap::thematic_overlays::preview_tests::wave9_b_native_180_day_preview ... ignored, 180-day global native export; run explicitly with the prepared source catalogue
+2026-11-30T12:54:23.1927726Z test formal_bootstrap::thematic_overlays::tests::thematic_active_crisis_has_independent_warning_and_resolved_crisis_clears ... ok
+2026-11-30T12:54:23.1942421Z test formal_bootstrap::thematic_overlays::tests::thematic_color_normalization_and_legend_cover_all_basis_points ... ok
+2026-11-30T12:54:23.1947242Z test formal_bootstrap::thematic_overlays::tests::thematic_core_market_names_preserve_source_chinese_and_translate_verified_shanghai_aliases ... ok
+2026-11-30T12:54:23.9876547Z test formal_bootstrap::thematic_overlays::tests::thematic_full_world_cache_chinese_labels_read_only_and_performance ... ok
+2026-11-30T12:54:23.9878440Z test formal_bootstrap::thematic_overlays::tests::thematic_weights_preserve_missingness_and_bounded_contributions ... ok
+2026-11-30T12:54:24.4440529Z test formal_bootstrap::transport_earnings::tests::an_unpaid_positive_fare_cannot_become_local_service_income ... ok
+2026-11-30T12:54:25.9072420Z test formal_bootstrap::transport_earnings::tests::paid_completed_leg_preserves_future_refund_and_native_rebooking ... ok
+2026-11-30T12:54:25.9076356Z test formal_bootstrap::travel_live::tests::formal_regime_heir_keeps_its_own_ticket_and_station ... ok
+2026-11-30T12:54:28.5295017Z test formal_bootstrap::tests::macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock has been running for over 60 seconds
+2026-11-30T12:55:18.6027743Z test formal_bootstrap::travel_live::tests::global_population_transport_admits_each_supported_opening ... ok
+2026-11-30T12:55:44.5487964Z test formal_bootstrap::travel_live::tests::global_population_transport_background_flow_survives_native_slot_and_lands_once ... ok
+2026-11-30T12:55:51.9123167Z test formal_bootstrap::travel_live::tests::global_population_transport_named_opening_travels_across_north_america ... ok
+2026-11-30T12:55:54.2317349Z test formal_bootstrap::tests::macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock ... ok
+2026-11-30T12:55:56.4595367Z test formal_bootstrap::travel_live::tests::global_population_transport_traveler_keeps_residence_until_registered_move ... ok
+2026-11-30T12:55:56.5008150Z test formal_bootstrap::travel_live::tests::reporting_for_work_survives_travel_save_and_settles_a_shift ... ok
+2026-11-30T12:55:56.7157851Z test formal_bootstrap::travel_live::tests::transport_passenger_and_freight_share_timed_capacity_in_both_directions ... ok
+2026-11-30T12:55:58.0537774Z test formal_bootstrap::travel_live::tests::transport_legacy_native_ticket_arrives_without_new_charge ... ok
+2026-11-30T12:55:58.7793047Z test formal_bootstrap::travel_live::tests::transport_stop_refund_and_commute_use_work_and_native_save ... ok
+2026-11-30T12:56:06.4317878Z test formal_bootstrap::travel_live::tests::yokohama_port_work_pays_a_visiting_worker_after_a_round_trip_and_restore ... ok
+2026-11-30T12:56:06.4320380Z
+2026-11-30T12:56:06.4320547Z failures:
+2026-11-30T12:56:06.4328275Z
+2026-11-30T12:56:06.4332729Z ---- formal_bootstrap::army::tests::wave5::wave5_campaign_180_days_exports_formal_market_war_and_demobilization stdout ----
+2026-11-30T12:56:06.4333308Z wave5 campaign: day 15, exhaustion 972, deaths 1428
+2026-11-30T12:56:06.4333632Z wave5 campaign: day 30, exhaustion 2053, deaths 2608
+2026-11-30T12:56:06.4333939Z wave5 campaign: day 45, exhaustion 3133, deaths 3618
+2026-11-30T12:56:06.4334235Z wave5 campaign: day 60, exhaustion 4213, deaths 4489
+2026-11-30T12:56:06.4334528Z wave5 campaign: day 75, exhaustion 5463, deaths 5742
+2026-11-30T12:56:06.4334812Z wave5 campaign: day 90, exhaustion 6676, deaths 6491
+2026-11-30T12:56:06.4335000Z
+2026-11-30T12:56:06.4335768Z thread 'formal_bootstrap::army::tests::wave5::wave5_campaign_180_days_exports_formal_market_war_and_demobilization' (4748) panicked at src\formal_army\wave5_tests.rs:261:13:
+2026-11-30T12:56:06.4336525Z campaign native roundtrip changed world at day 95: $/admin_state/0/state/unrest_bp: saved=7563, restored=6563
+2026-11-30T12:56:06.4337061Z note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+2026-11-30T12:56:06.4337297Z
+2026-11-30T12:56:06.4337603Z ---- formal_bootstrap::bulk_trade::tests::broken_bridge_reprices_rail_import_and_preserves_paid_custody stdout ----
+2026-11-30T12:56:06.4337937Z
+2026-11-30T12:56:06.4338371Z thread 'formal_bootstrap::bulk_trade::tests::broken_bridge_reprices_rail_import_and_preserves_paid_custody' (7092) panicked at src\formal_bootstrap\bulk_trade\tests.rs:356:9:
+2026-11-30T12:56:06.4929952Z bridge rail:chiasso_como_san_giovanni, before 1013, after 1013; actual alternatives: {"fulfillable_inbound_units":9000.0,"global_daily_dispatch_limit":96,"native_nominal_offer_count":2,"notes":"Unbooked terminal quotes use live calendars. A supply-only probe is not a native accepted order. Earlier daily dispatches can have consumed today's capacity.","probes":[{"base_minor_per_tonne":125,"below_destination_bid":null,"customs_minor":35000,"fits_national_cash":null,"fits_producer_cash":true,"freight_terms":"scenario1900_v1","from":"area:swiss_confederation","full_lot":{"error":"线路容量不足。","load_tonnes":10000},"goods_invoice_minor":700000,"landed_invoice_minor":null,"landed_minor_per_unit":null,"legs":[{"abstract_cost_per_leg":13,"base_minor_per_tonne":4,"current":{"cargo_limit_tonnes":10000,"cargo_reserved_tonne_capacity":10000,"line_limit":13000,"line_used":10000,"seat_limit":7,"seats_used":0,"service_limit":10000,"service_used":10000},"from":"area:swiss_confederation","last_booked_clear_minute":46836,"mode":"Domestic","nominal_shared_line_load":13,"outstanding_booked_legs_both_directions":21,"outstanding_freight_tonne_minutes_both_directions":22023360,"outstanding_seat_minutes_both_directions":0,"segment":"access:swiss_confederation:hub:swiss_confederation:basel","source":"transport_compact.json/domestic_rows/swiss_confederation (developing_trunk); domestic_rows/swiss_confederation: national estimate 37 shared by 3 links, this link 13 (equal shares; remainders by segment ID)","to":"hub:swiss_confederation:basel","travel_minutes":2160},{"abstract_cost_per_leg":4,"base_minor_per_tonne":1,"current":{"cargo_limit_tonnes":132000,"cargo_reserved_tonne_capacity":0,"line_limit":184000,"line_used":0,"seat_limit":92,"seats_used":0,"service_limit":138000,"service_used":0},"from":"hub:swiss_confederation:basel","last_booked_clear_minute":44676,"mode":"PortTransfer","nominal_shared_line_load":184,"outstanding_booked_legs_both_directions":21,"outstanding_freight_tonne_minutes_both_directions":917640,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:landing:swiss_confederation:basel","source":"transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)","to":"landing:swiss_confederation:basel","travel_minutes":90},{"abstract_cost_per_leg":14,"base_minor_per_tonne":4,"current":{"cargo_limit_tonnes":132000,"cargo_reserved_tonne_capacity":0,"line_limit":184000,"line_used":0,"seat_limit":92,"seats_used":0,"service_limit":138000,"service_used":0},"from":"landing:swiss_confederation:basel","last_booked_clear_minute":44586,"mode":"InlandWaterway","nominal_shared_line_load":184,"outstanding_booked_legs_both_directions":21,"outstanding_freight_tonne_minutes_both_directions":17180260,"outstanding_seat_minutes_both_directions":0,"segment":"river:rhine:0","source":"transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)","to":"landing:german_empire:mannheim","travel_minutes":1685},{"abstract_cost_per_leg":4,"base_minor_per_tonne":1,"current":{"cargo_limit_tonnes":133000,"cargo_reserved_tonne_capacity":0,"line_limit":184000,"line_used":0,"seat_limit":92,"seats_used":0,"service_limit":138000,"service_used":0},"from":"landing:german_empire:mannheim","last_booked_clear_minute":42901,"mode":"PortTransfer","nominal_shared_line_load":184,"outstanding_booked_legs_both_directions":11,"outstanding_freight_tonne_minutes_both_directions":908370,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:landing:german_empire:mannheim","source":"transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)","to":"hub:german_empire:mannheim","travel_minutes":90},{"abstract_cost_per_leg":7,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":10000,"cargo_reserved_tonne_capacity":0,"line_limit":13000,"line_used":9,"seat_limit":7,"seats_used":0,"service_limit":10000,"service_used":0},"from":"hub:german_empire:mannheim","last_booked_clear_minute":42811,"mode":"Domestic","nominal_shared_line_load":13,"outstanding_booked_legs_both_directions":11,"outstanding_freight_tonne_minutes_both_directions":10900440,"outstanding_seat_minutes_both_directions":0,"segment":"access:german_empire:hub:german_empire:mannheim","source":"transport_compact.json/domestic_rows/german_empire (continental_dense); domestic_rows/german_empire: national estimate 104 shared by 8 links, this link 13 (equal shares; remainders by segment ID)","to":"area:german_empire","travel_minutes":1080},{"abstract_cost_per_leg":7,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":10000,"cargo_reserved_tonne_capacity":0,"line_limit":13000,"line_used":0,"seat_limit":7,"seats_used":0,"service_limit":10000,"service_used":0},"from":"area:german_empire","last_booked_clear_minute":13148,"mode":"Domestic","nominal_shared_line_load":13,"outstanding_booked_legs_both_directions":5,"outstanding_freight_tonne_minutes_both_directions":45360,"outstanding_seat_minutes_both_directions":0,"segment":"access:german_empire:place:strasbourg","source":"transport_compact.json/domestic_rows/german_empire (continental_dense); domestic_rows/german_empire: national estimate 104 shared by 8 links, this link 13 (equal shares; remainders by segment ID)","to":"place:strasbourg","travel_minutes":1080},{"abstract_cost_per_leg":231,"base_minor_per_tonne":58,"current":{"cargo_limit_tonnes":12000,"cargo_reserved_tonne_capacity":0,"line_limit":16000,"line_used":0,"seat_limit":8,"seats_used":0,"service_limit":12000,"service_used":0},"from":"place:strasbourg","last_booked_clear_minute":12068,"mode":"Road","nominal_shared_line_load":16,"outstanding_booked_legs_both_directions":5,"outstanding_freight_tonne_minutes_both_directions":120456,"outstanding_seat_minutes_both_directions":0,"segment":"road_lyon_strasbourg","source":"world_map/road_segments.json:road_lyon_strasbourg","to":"place:lyon","travel_minutes":2868},{"abstract_cost_per_leg":114,"base_minor_per_tonne":29,"current":{"cargo_limit_tonnes":87000,"cargo_reserved_tonne_capacity":0,"line_limit":120000,"line_used":0,"seat_limit":60,"seats_used":0,"service_limit":90000,"service_used":0},"from":"place:lyon","last_booked_clear_minute":14356,"mode":"Rail","nominal_shared_line_load":120,"outstanding_booked_legs_both_directions":5,"outstanding_freight_tonne_minutes_both_directions":2981133,"outstanding_seat_minutes_both_directions":0,"segment":"rail_lyon_marseille","source":"world_map/rail_segments.json:rail_lyon_marseille","to":"place:marseille","travel_minutes":417},{"abstract_cost_per_leg":5,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":13000,"cargo_reserved_tonne_capacity":0,"line_limit":17000,"line_used":0,"seat_limit":9,"seats_used":0,"service_limit":13000,"service_used":0},"from":"place:marseille","last_booked_clear_minute":14409,"mode":"PortTransfer","nominal_shared_line_load":17,"outstanding_booked_legs_both_directions":5,"outstanding_freight_tonne_minutes_both_directions":378897,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:port_marseille","source":"world_map/ports.json:transfer:port_marseille; domestic_rows/country_fra: national estimate 85 shared by 5 links, this link 17 (equal shares; remainders by segment ID)","to":"place:port_marseille","travel_minutes":53},{"abstract_cost_per_leg":40,"base_minor_per_tonne":10,"current":{"cargo_limit_tonnes":151000,"cargo_reserved_tonne_capacity":0,"line_limit":210000,"line_used":0,"seat_limit":105,"seats_used":0,"service_limit":158000,"service_used":0},"from":"place:port_marseille","last_booked_clear_minute":21609,"mode":"Shipping","nominal_shared_line_load":210,"outstanding_booked_legs_both_directions":2,"outstanding_freight_tonne_minutes_both_directions":49197600,"outstanding_seat_minutes_both_directions":0,"segment":"sea:038","source":"transport_compact.json/maritime_rows/sea:038 (5 days, capacity index 70)","to":"water:khedivate_of_egypt:port_said","travel_minutes":7200},{"abstract_cost_per_leg":32,"base_minor_per_tonne":8,"current":{"cargo_limit_tonnes":121000,"cargo_reserved_tonne_capacity":0,"line_limit":165000,"line_used":0,"seat_limit":83,"seats_used":0,"service_limit":124000,"service_used":0},"from":"water:khedivate_of_egypt:port_said","last_booked_clear_minute":32490,"mode":"Shipping","nominal_shared_line_load":165,"outstanding_booked_legs_both_directions":3,"outstanding_freight_tonne_minutes_both_directions":51840,"outstanding_seat_minutes_both_directions":0,"segment":"sea:039","source":"transport_compact.json/maritime_rows/sea:039 (4 days, capacity index 55)","to":"water:kingdom_of_italy:naples","travel_minutes":5760},{"abstract_cost_per_leg":4,"base_minor_per_tonne":1,"current":{"cargo_limit_tonnes":26000,"cargo_reserved_tonne_capacity":0,"line_limit":36000,"line_used":0,"seat_limit":18,"seats_used":0,"service_limit":27000,"service_used":0},"from":"water:kingdom_of_italy:naples","last_booked_clear_minute":32580,"mode":"PortTransfer","nominal_shared_line_load":36,"outstanding_booked_legs_both_directions":3,"outstanding_freight_tonne_minutes_both_directions":810,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:water:kingdom_of_italy:naples","source":"transport_compact.json/domestic_rows/kingdom_of_italy (port handling estimate); domestic_rows/kingdom_of_italy: national estimate 72 shared by 2 links, this link 36 (equal shares; remainders by segment ID)","to":"hub:kingdom_of_italy:naples","travel_minutes":90},{"abstract_cost_per_leg":9,"base_minor_per_tonne":3,"current":{"cargo_limit_tonnes":11000,"cargo_reserved_tonne_capacity":0,"line_limit":14000,"line_used":0,"seat_limit":7,"seats_used":0,"service_limit":11000,"service_used":0},"from":"hub:kingdom_of_italy:naples","last_booked_clear_minute":34020,"mode":"Domestic","nominal_shared_line_load":14,"outstanding_booked_legs_both_directions":3,"outstanding_freight_tonne_minutes_both_directions":12960,"outstanding_seat_minutes_both_directions":0,"segment":"access:kingdom_of_italy:hub:kingdom_of_italy:naples","source":"transport_compact.json/domestic_rows/kingdom_of_italy (national_dense); domestic_rows/kingdom_of_italy: national estimate 81 shared by 6 links, this link 14 (equal shares; remainders by segment ID)","to":"area:kingdom_of_italy","travel_minutes":1440}],"national_charges_minor":null,"native_nominal_match":true,"nominal_margin_minor_per_unit":818,"nominal_travel_minutes":24013,"one_tonne":{"error":"线路容量不足。","load_tonnes":1},"quoted_load_tonnes":10000,"quoted_units":10000.0,"requested_load_tonnes":12371,"requested_units_after_inbound_and_producer_cash":12371.0,"route_load_ceiling_tonnes":10000,"source_center":"market:legacy_aggregate:swiss_confederation","source_price_minor":70,"source_surplus_units":180000.0,"source_unit":"swiss_confederation","to":"area:kingdom_of_italy","tonnes_per_capacity_point":1000},{"base_minor_per_tonne":133,"below_destination_bid":true,"customs_minor":38500,"fits_national_cash":false,"fits_producer_cash":true,"freight_terms":"scenario1900_v1","from":"place:new_york","full_lot":{"arrival_minute":28952,"fare_minor":1468500,"first_departure_minute":1440,"load_tonnes":11000,"queue_minutes":53,"windows":[{"ends":1501,"starts":1440},{"ends":13021,"starts":1501},{"ends":13127,"starts":13074},{"ends":13235,"starts":13127},{"ends":13404,"starts":13235},{"ends":13992,"starts":13404},{"ends":14409,"starts":13992},{"ends":14462,"starts":14409},{"ends":21662,"starts":14462},{"ends":27422,"starts":21662},{"ends":27512,"starts":27422},{"ends":28952,"starts":27512}]},"goods_invoice_minor":770000,"landed_invoice_minor":2277000,"landed_minor_per_unit":207.0,"legs":[{"abstract_cost_per_leg":5,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":26000,"cargo_reserved_tonne_capacity":8789,"line_limit":34000,"line_used":8789,"seat_limit":17,"seats_used":0,"service_limit":26000,"service_used":8789},"from":"place:new_york","last_booked_clear_minute":27601,"mode":"PortTransfer","nominal_shared_line_load":34,"outstanding_booked_legs_both_directions":18,"outstanding_freight_tonne_minutes_both_directions":539545,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:port_new_york","source":"world_map/ports.json:transfer:port_new_york; domestic_rows/united_states_1900: national estimate 100 shared by 3 links, this link 34 (equal shares; remainders by segment ID)","to":"place:port_new_york","travel_minutes":61},{"abstract_cost_per_leg":64,"base_minor_per_tonne":16,"current":{"cargo_limit_tonnes":170000,"cargo_reserved_tonne_capacity":0,"line_limit":234000,"line_used":0,"seat_limit":117,"seats_used":0,"service_limit":176000,"service_used":0},"from":"place:port_new_york","last_booked_clear_minute":13021,"mode":"Shipping","nominal_shared_line_load":234,"outstanding_booked_legs_both_directions":4,"outstanding_freight_tonne_minutes_both_directions":82241280,"outstanding_seat_minutes_both_directions":0,"segment":"shipping_atlantic","source":"world_map/shipping_routes.json:shipping_atlantic + transport_compact.json/maritime_rows/sea:002 (8 days, capacity index 78)","to":"place:port_le_havre","travel_minutes":11520},{"abstract_cost_per_leg":5,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":13000,"cargo_reserved_tonne_capacity":0,"line_limit":17000,"line_used":0,"seat_limit":9,"seats_used":0,"service_limit":13000,"service_used":0},"from":"place:port_le_havre","last_booked_clear_minute":13074,"mode":"PortTransfer","nominal_shared_line_load":17,"outstanding_booked_legs_both_directions":4,"outstanding_freight_tonne_minutes_both_directions":378367,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:port_le_havre","source":"world_map/ports.json:transfer:port_le_havre; domestic_rows/country_fra: national estimate 85 shared by 5 links, this link 17 (equal shares; remainders by segment ID)","to":"place:le_havre","travel_minutes":53},{"abstract_cost_per_leg":31,"base_minor_per_tonne":8,"current":{"cargo_limit_tonnes":87000,"cargo_reserved_tonne_capacity":0,"line_limit":120000,"line_used":0,"seat_limit":60,"seats_used":0,"service_limit":90000,"service_used":0},"from":"place:le_havre","last_booked_clear_minute":13182,"mode":"Rail","nominal_shared_line_load":120,"outstanding_booked_legs_both_directions":4,"outstanding_freight_tonne_minutes_both_directions":771012,"outstanding_seat_minutes_both_directions":0,"segment":"rail_rouen_le_havre","source":"world_map/rail_segments.json:rail_rouen_le_havre","to":"place:rouen","travel_minutes":108},{"abstract_cost_per_leg":47,"base_minor_per_tonne":12,"current":{"cargo_limit_tonnes":87000,"cargo_reserved_tonne_capacity":0,"line_limit":120000,"line_used":0,"seat_limit":60,"seats_used":0,"service_limit":90000,"service_used":0},"from":"place:rouen","last_booked_clear_minute":13351,"mode":"Rail","nominal_shared_line_load":120,"outstanding_booked_legs_both_directions":4,"outstanding_freight_tonne_minutes_both_directions":1206491,"outstanding_seat_minutes_both_directions":0,"segment":"rail_paris_rouen","source":"world_map/rail_segments.json:rail_paris_rouen","to":"place:paris","travel_minutes":169},{"abstract_cost_per_leg":159,"base_minor_per_tonne":40,"current":{"cargo_limit_tonnes":87000,"cargo_reserved_tonne_capacity":2,"line_limit":120000,"line_used":2,"seat_limit":60,"seats_used":0,"service_limit":90000,"service_used":2},"from":"place:paris","last_booked_clear_minute":13939,"mode":"Rail","nominal_shared_line_load":120,"outstanding_booked_legs_both_directions":8,"outstanding_freight_tonne_minutes_both_directions":4216548,"outstanding_seat_minutes_both_directions":0,"segment":"rail_paris_lyon","source":"world_map/rail_segments.json:rail_paris_lyon","to":"place:lyon","travel_minutes":588},{"abstract_cost_per_leg":114,"base_minor_per_tonne":29,"current":{"cargo_limit_tonnes":87000,"cargo_reserved_tonne_capacity":0,"line_limit":120000,"line_used":0,"seat_limit":60,"seats_used":0,"service_limit":90000,"service_used":0},"from":"place:lyon","last_booked_clear_minute":14356,"mode":"Rail","nominal_shared_line_load":120,"outstanding_booked_legs_both_directions":5,"outstanding_freight_tonne_minutes_both_directions":2981133,"outstanding_seat_minutes_both_directions":0,"segment":"rail_lyon_marseille","source":"world_map/rail_segments.json:rail_lyon_marseille","to":"place:marseille","travel_minutes":417},{"abstract_cost_per_leg":5,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":13000,"cargo_reserved_tonne_capacity":0,"line_limit":17000,"line_used":0,"seat_limit":9,"seats_used":0,"service_limit":13000,"service_used":0},"from":"place:marseille","last_booked_clear_minute":14409,"mode":"PortTransfer","nominal_shared_line_load":17,"outstanding_booked_legs_both_directions":5,"outstanding_freight_tonne_minutes_both_directions":378897,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:port_marseille","source":"world_map/ports.json:transfer:port_marseille; domestic_rows/country_fra: national estimate 85 shared by 5 links, this link 17 (equal shares; remainders by segment ID)","to":"place:port_marseille","travel_minutes":53},{"abstract_cost_per_leg":40,"base_minor_per_tonne":10,"current":{"cargo_limit_tonnes":151000,"cargo_reserved_tonne_capacity":0,"line_limit":210000,"line_used":0,"seat_limit":105,"seats_used":0,"service_limit":158000,"service_used":0},"from":"place:port_marseille","last_booked_clear_minute":21609,"mode":"Shipping","nominal_shared_line_load":210,"outstanding_booked_legs_both_directions":2,"outstanding_freight_tonne_minutes_both_directions":49197600,"outstanding_seat_minutes_both_directions":0,"segment":"sea:038","source":"transport_compact.json/maritime_rows/sea:038 (5 days, capacity index 70)","to":"water:khedivate_of_egypt:port_said","travel_minutes":7200},{"abstract_cost_per_leg":32,"base_minor_per_tonne":8,"current":{"cargo_limit_tonnes":121000,"cargo_reserved_tonne_capacity":0,"line_limit":165000,"line_used":0,"seat_limit":83,"seats_used":0,"service_limit":124000,"service_used":0},"from":"water:khedivate_of_egypt:port_said","last_booked_clear_minute":32490,"mode":"Shipping","nominal_shared_line_load":165,"outstanding_booked_legs_both_directions":3,"outstanding_freight_tonne_minutes_both_directions":51840,"outstanding_seat_minutes_both_directions":0,"segment":"sea:039","source":"transport_compact.json/maritime_rows/sea:039 (4 days, capacity index 55)","to":"water:kingdom_of_italy:naples","travel_minutes":5760},{"abstract_cost_per_leg":4,"base_minor_per_tonne":1,"current":{"cargo_limit_tonnes":26000,"cargo_reserved_tonne_capacity":0,"line_limit":36000,"line_used":0,"seat_limit":18,"seats_used":0,"service_limit":27000,"service_used":0},"from":"water:kingdom_of_italy:naples","last_booked_clear_minute":32580,"mode":"PortTransfer","nominal_shared_line_load":36,"outstanding_booked_legs_both_directions":3,"outstanding_freight_tonne_minutes_both_directions":810,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:water:kingdom_of_italy:naples","source":"transport_compact.json/domestic_rows/kingdom_of_italy (port handling estimate); domestic_rows/kingdom_of_italy: national estimate 72 shared by 2 links, this link 36 (equal shares; remainders by segment ID)","to":"hub:kingdom_of_italy:naples","travel_minutes":90},{"abstract_cost_per_leg":9,"base_minor_per_tonne":3,"current":{"cargo_limit_tonnes":11000,"cargo_reserved_tonne_capacity":0,"line_limit":14000,"line_used":0,"seat_limit":7,"seats_used":0,"service_limit":11000,"service_used":0},"from":"hub:kingdom_of_italy:naples","last_booked_clear_minute":34020,"mode":"Domestic","nominal_shared_line_load":14,"outstanding_booked_legs_both_directions":3,"outstanding_freight_tonne_minutes_both_directions":12960,"outstanding_seat_minutes_both_directions":0,"segment":"access:kingdom_of_italy:hub:kingdom_of_italy:naples","source":"transport_compact.json/domestic_rows/kingdom_of_italy (national_dense); domestic_rows/kingdom_of_italy: national estimate 81 shared by 6 links, this link 14 (equal shares; remainders by segment ID)","to":"area:kingdom_of_italy","travel_minutes":1440}],"national_charges_minor":1507000,"native_nominal_match":true,"nominal_margin_minor_per_unit":810,"nominal_travel_minutes":27459,"one_tonne":{"arrival_minute":28899,"fare_minor":133,"first_departure_minute":1440,"load_tonnes":1,"queue_minutes":0,"windows":[{"ends":1501,"starts":1440},{"ends":13021,"starts":1501},{"ends":13074,"starts":13021},{"ends":13182,"starts":13074},{"ends":13351,"starts":13182},{"ends":13939,"starts":13351},{"ends":14356,"starts":13939},{"ends":14409,"starts":14356},{"ends":21609,"starts":14409},{"ends":27369,"starts":21609},{"ends":27459,"starts":27369},{"ends":28899,"starts":27459}]},"quoted_load_tonnes":11000,"quoted_units":11000.0,"requested_load_tonnes":12371,"requested_units_after_inbound_and_producer_cash":12371.0,"route_load_ceiling_tonnes":11000,"source_center":"market:center:place:new_york","source_price_minor":70,"source_surplus_units":180000.0,"source_unit":"united_states_1900","to":"area:kingdom_of_italy","tonnes_per_capacity_point":1000}],"target":{"center":"market:legacy_aggregate:kingdom_of_italy","demand_units_per_day":534.288,"good":"sugar","inventory_units":0.0,"national_trade_cash":146989,"producer_cash":49039602.62018955,"production_units_per_day":0.0,"requested_stock_units":21371.52,"station":"area:kingdom_of_italy","unit":"kingdom_of_italy","unit_price_minor":1013,"unmet_units_per_day":534.288}}
+2026-11-30T12:56:06.4981800Z
+2026-11-30T12:56:06.4982176Z ---- formal_bootstrap::bulk_trade::tests::daily_orders_pay_and_book_intercontinental_shipping_and_rail stdout ----
+2026-11-30T12:56:06.4982680Z
+2026-11-30T12:56:06.4983115Z thread 'formal_bootstrap::bulk_trade::tests::daily_orders_pay_and_book_intercontinental_shipping_and_rail' (7448) panicked at src\formal_bootstrap\bulk_trade\tests.rs:266:13:
+2026-11-30T12:56:06.5015599Z missing Shipping order from united_states_1900 to place:berlin stock market:center:place:berlin; actual quotes: {"fulfillable_inbound_units":10000.0,"global_daily_dispatch_limit":96,"native_nominal_offer_count":2,"notes":"Unbooked terminal quotes use live calendars. A supply-only probe is not a native accepted order. Earlier daily dispatches can have consumed today's capacity.","probes":[{"base_minor_per_tonne":14,"below_destination_bid":null,"customs_minor":35000,"fits_national_cash":null,"fits_producer_cash":true,"freight_terms":"scenario1900_v1","from":"area:swiss_confederation","full_lot":{"error":"线路容量不足。","load_tonnes":10000},"goods_invoice_minor":700000,"landed_invoice_minor":null,"landed_minor_per_unit":null,"legs":[{"abstract_cost_per_leg":13,"base_minor_per_tonne":4,"current":{"cargo_limit_tonnes":10000,"cargo_reserved_tonne_capacity":10000,"line_limit":13000,"line_used":10000,"seat_limit":7,"seats_used":0,"service_limit":10000,"service_used":10000},"from":"area:swiss_confederation","last_booked_clear_minute":46836,"mode":"Domestic","nominal_shared_line_load":13,"outstanding_booked_legs_both_directions":21,"outstanding_freight_tonne_minutes_both_directions":22023360,"outstanding_seat_minutes_both_directions":0,"segment":"access:swiss_confederation:hub:swiss_confederation:basel","source":"transport_compact.json/domestic_rows/swiss_confederation (developing_trunk); domestic_rows/swiss_confederation: national estimate 37 shared by 3 links, this link 13 (equal shares; remainders by segment ID)","to":"hub:swiss_confederation:basel","travel_minutes":2160},{"abstract_cost_per_leg":4,"base_minor_per_tonne":1,"current":{"cargo_limit_tonnes":132000,"cargo_reserved_tonne_capacity":0,"line_limit":184000,"line_used":0,"seat_limit":92,"seats_used":0,"service_limit":138000,"service_used":0},"from":"hub:swiss_confederation:basel","last_booked_clear_minute":44676,"mode":"PortTransfer","nominal_shared_line_load":184,"outstanding_booked_legs_both_directions":21,"outstanding_freight_tonne_minutes_both_directions":917640,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:landing:swiss_confederation:basel","source":"transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)","to":"landing:swiss_confederation:basel","travel_minutes":90},{"abstract_cost_per_leg":14,"base_minor_per_tonne":4,"current":{"cargo_limit_tonnes":132000,"cargo_reserved_tonne_capacity":0,"line_limit":184000,"line_used":0,"seat_limit":92,"seats_used":0,"service_limit":138000,"service_used":0},"from":"landing:swiss_confederation:basel","last_booked_clear_minute":44586,"mode":"InlandWaterway","nominal_shared_line_load":184,"outstanding_booked_legs_both_directions":21,"outstanding_freight_tonne_minutes_both_directions":17180260,"outstanding_seat_minutes_both_directions":0,"segment":"river:rhine:0","source":"transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)","to":"landing:german_empire:mannheim","travel_minutes":1685},{"abstract_cost_per_leg":4,"base_minor_per_tonne":1,"current":{"cargo_limit_tonnes":133000,"cargo_reserved_tonne_capacity":0,"line_limit":184000,"line_used":0,"seat_limit":92,"seats_used":0,"service_limit":138000,"service_used":0},"from":"landing:german_empire:mannheim","last_booked_clear_minute":42901,"mode":"PortTransfer","nominal_shared_line_load":184,"outstanding_booked_legs_both_directions":11,"outstanding_freight_tonne_minutes_both_directions":908370,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:landing:german_empire:mannheim","source":"transport_compact.json/river_rows/river:rhine (capacity 92, seasonality 900 bp; modeled duration)","to":"hub:german_empire:mannheim","travel_minutes":90},{"abstract_cost_per_leg":7,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":10000,"cargo_reserved_tonne_capacity":0,"line_limit":13000,"line_used":9,"seat_limit":7,"seats_used":0,"service_limit":10000,"service_used":0},"from":"hub:german_empire:mannheim","last_booked_clear_minute":42811,"mode":"Domestic","nominal_shared_line_load":13,"outstanding_booked_legs_both_directions":11,"outstanding_freight_tonne_minutes_both_directions":10900440,"outstanding_seat_minutes_both_directions":0,"segment":"access:german_empire:hub:german_empire:mannheim","source":"transport_compact.json/domestic_rows/german_empire (continental_dense); domestic_rows/german_empire: national estimate 104 shared by 8 links, this link 13 (equal shares; remainders by segment ID)","to":"area:german_empire","travel_minutes":1080},{"abstract_cost_per_leg":7,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":10000,"cargo_reserved_tonne_capacity":0,"line_limit":13000,"line_used":24,"seat_limit":7,"seats_used":0,"service_limit":10000,"service_used":0},"from":"area:german_empire","last_booked_clear_minute":7625,"mode":"Domestic","nominal_shared_line_load":13,"outstanding_booked_legs_both_directions":3,"outstanding_freight_tonne_minutes_both_directions":10825920,"outstanding_seat_minutes_both_directions":0,"segment":"access:german_empire:place:berlin","source":"transport_compact.json/domestic_rows/german_empire (continental_dense); domestic_rows/german_empire: national estimate 104 shared by 8 links, this link 13 (equal shares; remainders by segment ID)","to":"place:berlin","travel_minutes":1080}],"national_charges_minor":null,"native_nominal_match":true,"nominal_margin_minor_per_unit":929,"nominal_travel_minutes":6185,"one_tonne":{"error":"线路容量不足。","load_tonnes":1},"quoted_load_tonnes":10000,"quoted_units":10000.0,"requested_load_tonnes":11503,"requested_units_after_inbound_and_producer_cash":11503.0,"route_load_ceiling_tonnes":10000,"source_center":"market:legacy_aggregate:swiss_confederation","source_price_minor":70,"source_surplus_units":180000.0,"source_unit":"swiss_confederation","to":"place:berlin","tonnes_per_capacity_point":1000},{"base_minor_per_tonne":25,"below_destination_bid":true,"customs_minor":35000,"fits_national_cash":false,"fits_producer_cash":true,"freight_terms":"scenario1900_v1","from":"place:new_york","full_lot":{"arrival_minute":18871,"fare_minor":255000,"first_departure_minute":1440,"load_tonnes":10000,"queue_minutes":2160,"windows":[{"ends":1501,"starts":1440},{"ends":14461,"starts":1501},{"ends":14551,"starts":14461},{"ends":17791,"starts":16711},{"ends":18871,"starts":17791}]},"goods_invoice_minor":700000,"landed_invoice_minor":990000,"landed_minor_per_unit":99.0,"legs":[{"abstract_cost_per_leg":5,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":26000,"cargo_reserved_tonne_capacity":8789,"line_limit":34000,"line_used":8789,"seat_limit":17,"seats_used":0,"service_limit":26000,"service_used":8789},"from":"place:new_york","last_booked_clear_minute":27601,"mode":"PortTransfer","nominal_shared_line_load":34,"outstanding_booked_legs_both_directions":18,"outstanding_freight_tonne_minutes_both_directions":539545,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:port_new_york","source":"world_map/ports.json:transfer:port_new_york; domestic_rows/united_states_1900: national estimate 100 shared by 3 links, this link 34 (equal shares; remainders by segment ID)","to":"place:port_new_york","travel_minutes":61},{"abstract_cost_per_leg":72,"base_minor_per_tonne":18,"current":{"cargo_limit_tonnes":153000,"cargo_reserved_tonne_capacity":0,"line_limit":210000,"line_used":0,"seat_limit":105,"seats_used":0,"service_limit":158000,"service_used":0},"from":"place:port_new_york","last_booked_clear_minute":40561,"mode":"Shipping","nominal_shared_line_load":210,"outstanding_booked_legs_both_directions":6,"outstanding_freight_tonne_minutes_both_directions":751680,"outstanding_seat_minutes_both_directions":0,"segment":"sea:034","source":"transport_compact.json/maritime_rows/sea:034 (9 days, capacity index 70)","to":"water:german_empire:bremen","travel_minutes":12960},{"abstract_cost_per_leg":4,"base_minor_per_tonne":1,"current":{"cargo_limit_tonnes":33000,"cargo_reserved_tonne_capacity":0,"line_limit":44000,"line_used":0,"seat_limit":22,"seats_used":0,"service_limit":33000,"service_used":0},"from":"water:german_empire:bremen","last_booked_clear_minute":40651,"mode":"PortTransfer","nominal_shared_line_load":44,"outstanding_booked_legs_both_directions":6,"outstanding_freight_tonne_minutes_both_directions":5220,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:water:german_empire:bremen","source":"transport_compact.json/domestic_rows/german_empire (port handling estimate); domestic_rows/german_empire: national estimate 88 shared by 2 links, this link 44 (equal shares; remainders by segment ID)","to":"hub:german_empire:bremen","travel_minutes":90},{"abstract_cost_per_leg":7,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":10000,"cargo_reserved_tonne_capacity":0,"line_limit":13000,"line_used":0,"seat_limit":7,"seats_used":0,"service_limit":10000,"service_used":0},"from":"hub:german_empire:bremen","last_booked_clear_minute":41731,"mode":"Domestic","nominal_shared_line_load":13,"outstanding_booked_legs_both_directions":6,"outstanding_freight_tonne_minutes_both_directions":62640,"outstanding_seat_minutes_both_directions":0,"segment":"access:german_empire:hub:german_empire:bremen","source":"transport_compact.json/domestic_rows/german_empire (continental_dense); domestic_rows/german_empire: national estimate 104 shared by 8 links, this link 13 (equal shares; remainders by segment ID)","to":"area:german_empire","travel_minutes":1080},{"abstract_cost_per_leg":7,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":10000,"cargo_reserved_tonne_capacity":0,"line_limit":13000,"line_used":24,"seat_limit":7,"seats_used":0,"service_limit":10000,"service_used":0},"from":"area:german_empire","last_booked_clear_minute":7625,"mode":"Domestic","nominal_shared_line_load":13,"outstanding_booked_legs_both_directions":3,"outstanding_freight_tonne_minutes_both_directions":10825920,"outstanding_seat_minutes_both_directions":0,"segment":"access:german_empire:place:berlin","source":"transport_compact.json/domestic_rows/german_empire (continental_dense); domestic_rows/german_empire: national estimate 104 shared by 8 links, this link 13 (equal shares; remainders by segment ID)","to":"place:berlin","travel_minutes":1080}],"national_charges_minor":290000,"native_nominal_match":true,"nominal_margin_minor_per_unit":918,"nominal_travel_minutes":15271,"one_tonne":{"arrival_minute":16711,"fare_minor":25,"first_departure_minute":1440,"load_tonnes":1,"queue_minutes":0,"windows":[{"ends":1501,"starts":1440},{"ends":14461,"starts":1501},{"ends":14551,"starts":14461},{"ends":15631,"starts":14551},{"ends":16711,"starts":15631}]},"quoted_load_tonnes":10000,"quoted_units":10000.0,"requested_load_tonnes":11503,"requested_units_after_inbound_and_producer_cash":11503.0,"route_load_ceiling_tonnes":10000,"source_center":"market:center:place:new_york","source_price_minor":70,"source_surplus_units":180000.0,"source_unit":"united_states_1900","to":"place:berlin","tonnes_per_capacity_point":1000}],"target":{"center":"market:center:place:berlin","demand_units_per_day":537.586,"good":"sugar","inventory_units":0.0,"national_trade_cash":269206,"producer_cash":52254537.045040056,"production_units_per_day":0.0,"requested_stock_units":21503.44,"station":"place:berlin","unit":"german_empire","unit_price_minor":1013,"unmet_units_per_day":537.586}}
+2026-11-30T12:56:06.5045143Z
+2026-11-30T12:56:06.5045456Z ---- formal_bootstrap::bulk_trade::tests::directional_blockade_and_embargo_reprice_and_stop_imports stdout ----
+2026-11-30T12:56:06.5045798Z
+2026-11-30T12:56:06.5046230Z thread 'formal_bootstrap::bulk_trade::tests::directional_blockade_and_embargo_reprice_and_stop_imports' (8216) panicked at src\formal_bootstrap\bulk_trade\tests.rs:323:13:
+2026-11-30T12:56:06.5070167Z missing unrestricted Asian order; actual quotes: {"fulfillable_inbound_units":0.0,"global_daily_dispatch_limit":96,"native_nominal_offer_count":1,"notes":"Unbooked terminal quotes use live calendars. A supply-only probe is not a native accepted order. Earlier daily dispatches can have consumed today's capacity.","probes":[{"base_minor_per_tonne":46,"below_destination_bid":null,"customs_minor":24500,"fits_national_cash":null,"fits_producer_cash":true,"freight_terms":"scenario1900_v1","from":"place:new_york","full_lot":{"error":"线路容量不足。","load_tonnes":7000},"goods_invoice_minor":490000,"landed_invoice_minor":null,"landed_minor_per_unit":null,"legs":[{"abstract_cost_per_leg":7,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":7000,"cargo_reserved_tonne_capacity":4005,"line_limit":9000,"line_used":4031,"seat_limit":5,"seats_used":0,"service_limit":7000,"service_used":4005},"from":"place:new_york","last_booked_clear_minute":27540,"mode":"Domestic","nominal_shared_line_load":9,"outstanding_booked_legs_both_directions":18,"outstanding_freight_tonne_minutes_both_directions":9785880,"outstanding_seat_minutes_both_directions":0,"segment":"access:united_states_1900:place:new_york","source":"transport_compact.json/domestic_rows/united_states_1900 (continental_dense); domestic_rows/united_states_1900: national estimate 110 shared by 12 links, this link 9 (equal shares; remainders by segment ID)","to":"area:united_states_1900","travel_minutes":1080},{"abstract_cost_per_leg":7,"base_minor_per_tonne":2,"current":{"cargo_limit_tonnes":7000,"cargo_reserved_tonne_capacity":0,"line_limit":9000,"line_used":0,"seat_limit":5,"seats_used":0,"service_limit":7000,"service_used":0},"from":"area:united_states_1900","last_booked_clear_minute":26460,"mode":"Domestic","nominal_shared_line_load":9,"outstanding_booked_legs_both_directions":10,"outstanding_freight_tonne_minutes_both_directions":7464960,"outstanding_seat_minutes_both_directions":0,"segment":"access:united_states_1900:hub:united_states_1900:san_francisco","source":"transport_compact.json/domestic_rows/united_states_1900 (continental_dense); domestic_rows/united_states_1900: national estimate 110 shared by 12 links, this link 9 (equal shares; remainders by segment ID)","to":"hub:united_states_1900:san_francisco","travel_minutes":1080},{"abstract_cost_per_leg":4,"base_minor_per_tonne":1,"current":{"cargo_limit_tonnes":24000,"cargo_reserved_tonne_capacity":0,"line_limit":33000,"line_used":0,"seat_limit":17,"seats_used":0,"service_limit":25000,"service_used":0},"from":"hub:united_states_1900:san_francisco","last_booked_clear_minute":25380,"mode":"PortTransfer","nominal_shared_line_load":33,"outstanding_booked_legs_both_directions":10,"outstanding_freight_tonne_minutes_both_directions":622080,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:water:united_states_1900:san_francisco","source":"transport_compact.json/domestic_rows/united_states_1900 (port handling estimate); domestic_rows/united_states_1900: national estimate 100 shared by 3 links, this link 33 (equal shares; remainders by segment ID)","to":"water:united_states_1900:san_francisco","travel_minutes":90},{"abstract_cost_per_leg":128,"base_minor_per_tonne":32,"current":{"cargo_limit_tonnes":149000,"cargo_reserved_tonne_capacity":0,"line_limit":204000,"line_used":0,"seat_limit":102,"seats_used":0,"service_limit":153000,"service_used":0},"from":"water:united_states_1900:san_francisco","last_booked_clear_minute":34801,"mode":"Shipping","nominal_shared_line_load":204,"outstanding_booked_legs_both_directions":6,"outstanding_freight_tonne_minutes_both_directions":148815360,"outstanding_seat_minutes_both_directions":0,"segment":"sea:023","source":"transport_compact.json/maritime_rows/sea:023 (16 days, capacity index 68)","to":"water:empire_of_japan:yokohama","travel_minutes":23040},{"abstract_cost_per_leg":4,"base_minor_per_tonne":1,"current":{"cargo_limit_tonnes":19000,"cargo_reserved_tonne_capacity":0,"line_limit":25000,"line_used":0,"seat_limit":13,"seats_used":0,"service_limit":19000,"service_used":0},"from":"water:empire_of_japan:yokohama","last_booked_clear_minute":54314,"mode":"PortTransfer","nominal_shared_line_load":25,"outstanding_booked_legs_both_directions":11,"outstanding_freight_tonne_minutes_both_directions":133470,"outstanding_seat_minutes_both_directions":0,"segment":"transfer:water:empire_of_japan:yokohama","source":"transport_compact.json/domestic_rows/empire_of_japan (port handling estimate); domestic_rows/empire_of_japan: national estimate 75 shared by 3 links, this link 25 (equal shares; remainders by segment ID)","to":"hub:empire_of_japan:yokohama","travel_minutes":90},{"abstract_cost_per_leg":13,"base_minor_per_tonne":4,"current":{"cargo_limit_tonnes":10000,"cargo_reserved_tonne_capacity":0,"line_limit":13000,"line_used":6,"seat_limit":7,"seats_used":0,"service_limit":10000,"service_used":0},"from":"hub:empire_of_japan:yokohama","last_booked_clear_minute":56474,"mode":"Domestic","nominal_shared_line_load":13,"outstanding_booked_legs_both_directions":10,"outstanding_freight_tonne_minutes_both_directions":3190320,"outstanding_seat_minutes_both_directions":0,"segment":"access:empire_of_japan:hub:empire_of_japan:yokohama","source":"transport_compact.json/domestic_rows/empire_of_japan (developing_trunk); domestic_rows/empire_of_japan: national estimate 67 shared by 5 links, this link 13 (equal shares; remainders by segment ID)","to":"area:empire_of_japan","travel_minutes":2160},{"abstract_cost_per_leg":13,"base_minor_per_tonne":4,"current":{"cargo_limit_tonnes":10000,"cargo_reserved_tonne_capacity":0,"line_limit":13000,"line_used":3,"seat_limit":7,"seats_used":0,"service_limit":10000,"service_used":0},"from":"area:empire_of_japan","last_booked_clear_minute":58634,"mode":"Domestic","nominal_shared_line_load":13,"outstanding_booked_legs_both_directions":10,"outstanding_freight_tonne_minutes_both_directions":209520,"outstanding_seat_minutes_both_directions":0,"segment":"access:empire_of_japan:place:tokyo","source":"transport_compact.json/domestic_rows/empire_of_japan (developing_trunk); domestic_rows/empire_of_japan: national estimate 67 shared by 5 links, this link 13 (equal shares; remainders by segment ID)","to":"place:tokyo","travel_minutes":2160}],"national_charges_minor":null,"native_nominal_match":true,"nominal_margin_minor_per_unit":897,"nominal_travel_minutes":29700,"one_tonne":{"arrival_minute":31140,"fare_minor":46,"first_departure_minute":1440,"load_tonnes":1,"queue_minutes":0,"windows":[{"ends":2520,"starts":1440},{"ends":3600,"starts":2520},{"ends":3690,"starts":3600},{"ends":26730,"starts":3690},{"ends":26820,"starts":26730},{"ends":28980,"starts":26820},{"ends":31140,"starts":28980}]},"quoted_load_tonnes":7000,"quoted_units":7000.0,"requested_load_tonnes":8393,"requested_units_after_inbound_and_producer_cash":8393.0,"route_load_ceiling_tonnes":7000,"source_center":"market:center:place:new_york","source_price_minor":70,"source_surplus_units":180000.0,"source_unit":"united_states_1900","to":"place:tokyo","tonnes_per_capacity_point":1000}],"target":{"center":"market:center:place:tokyo","demand_units_per_day":209.847,"good":"sugar","inventory_units":0.0,"national_trade_cash":130421,"producer_cash":19446281.512183394,"production_units_per_day":0.0,"requested_stock_units":8393.880000000001,"station":"place:tokyo","unit":"empire_of_japan","unit_price_minor":1013,"unmet_units_per_day":209.847}}
+2026-11-30T12:56:06.5088085Z
+2026-11-30T12:56:06.5088365Z ---- formal_bootstrap::bulk_trade::tests::autonomous_cycle_two_months_and_native_slot stdout ----
+2026-11-30T12:56:06.5088876Z day 30: global nutritional fulfillment 0.991, residents in earning catchments 0.999
+2026-11-30T12:56:06.5089437Z day 60: global nutritional fulfillment 0.971, residents in earning catchments 0.997
+2026-11-30T12:56:06.5089687Z
+2026-11-30T12:56:06.5090085Z thread 'formal_bootstrap::bulk_trade::tests::autonomous_cycle_two_months_and_native_slot' (7392) panicked at src\formal_bootstrap\bulk_trade\tests.rs:425:17:
+2026-11-30T12:56:06.5090979Z market:center:place:new_york 60 bread CommodityState { inventory: 0.0011564480286997423, price_centimes: 121, demanded: 0.0, produced: 0.0, consumed: 0.0, unmet: 0.0, imports: 0.0, exports: 0.0 }
+2026-11-30T12:56:06.5091507Z
+2026-11-30T12:56:06.5091901Z ---- formal_bootstrap::character_actions::tests::character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries stdout ----
+2026-11-30T12:56:06.5092318Z
+2026-11-30T12:56:06.5092838Z thread 'formal_bootstrap::character_actions::tests::character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries' (2396) panicked at src\formal_character_actions\tests.rs:304:5:
+2026-11-30T12:56:06.5107897Z assertion `left == right` failed: native issue outcome: {"minute":50040,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[4500,1000,1800,1200,1500],"after":[4500,1000,1800,1200,1500]}
+2026-11-30T12:56:06.5108560Z   left: (0, 0)
+2026-11-30T12:56:06.5108771Z  right: (100, 60)
+2026-11-30T12:56:06.5108914Z
+2026-11-30T12:56:06.5109208Z ---- formal_bootstrap::character_actions::tests::character_actions_180_day_lifecycle_exports_real_metrics stdout ----
+2026-11-30T12:56:06.5109703Z wave4 day 0: cash 489, leader None
+2026-11-30T12:56:06.5109958Z wave4 day 30: cash 422, leader None
+2026-11-30T12:56:06.5110214Z wave4 day 60: cash 357, leader None
+2026-11-30T12:56:06.5110548Z wave4 day 90: cash 253, leader Some("person:formal_generated_country_fra_0001")
+2026-11-30T12:56:06.5110963Z wave4 day 120: cash 227, leader Some("person:formal_generated_country_fra_0001")
+2026-11-30T12:56:06.5111370Z wave4 day 150: cash 227, leader Some("person:formal_generated_country_fra_0001")
+2026-11-30T12:56:06.5111783Z wave4 day 180: cash 227, leader Some("person:formal_generated_country_fra_0001")
+2026-11-30T12:56:06.5112038Z
+2026-11-30T12:56:06.5112463Z thread 'formal_bootstrap::character_actions::tests::character_actions_180_day_lifecycle_exports_real_metrics' (5368) panicked at src\formal_character_actions\tests.rs:206:5:
+2026-11-30T12:56:06.5764691Z native publication history: [{"action_id":5,"editor":"person:formal_generated_country_fra_0001","organization":"organization:civic_fr_cgt","place":"place:paris","district":297,"ideology":"socialist","underground":true,"paper_milli":10,"founded_minute":17136,"next_issue_minute":269136,"closed":false,"issues":[{"minute":27216,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":37296,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":47376,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":57456,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":67536,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":77616,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":87696,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":97776,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":107856,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":117936,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":128016,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":138096,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":148176,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":158256,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":168336,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":178416,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":188496,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":198576,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":208656,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":218736,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":228816,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":238896,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":248976,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]},{"minute":259056,"paper_milli":0,"paid":0,"exposure":0,"shift_bps":0,"reason":"停刊一期：市场现货不足或数量无效。","before":[2500,3400,1800,1700,600],"after":[2500,3400,1800,1700,600]}]}]
+2026-11-30T12:56:06.5773790Z
+2026-11-30T12:56:06.5774252Z ---- formal_bootstrap::counter::tests::counter_household_waits_for_catalogue_demand_and_restores_an_unfunded_shortfall stdout ----
+2026-11-30T12:56:06.5774648Z
+2026-11-30T12:56:06.5775224Z thread 'formal_bootstrap::counter::tests::counter_household_waits_for_catalogue_demand_and_restores_an_unfunded_shortfall' (9140) panicked at src\formal_counter.rs:220:67:
+2026-11-30T12:56:06.5775847Z real stocked London coal quote
+2026-11-30T12:56:06.5776012Z
+2026-11-30T12:56:06.5776233Z ---- formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign stdout ----
+2026-11-30T12:56:06.5776708Z opening cotton demand 330.6224311288401, catalogue reserve 23143.570179018807
+2026-11-30T12:56:06.5778265Z naval day 20: {"arriving_cargo_lots":0,"arriving_units":-0.0,"blockade":false,"british_hull":10000,"cotton_flow":{"consumed_by_households":0.0,"exports":0.0,"imports":0.0,"produced":0.0,"spot_price":626,"stock_center":"market:legacy_aggregate:british_isles_1900","target_days":70.0},"day":20,"french_hull":10000,"landing":null,"morale":76,"raw_cotton_demand":8690.802935202828,"raw_cotton_price":626,"raw_cotton_stock":0.0,"receiving_stock_sea_lots":3,"sea_control":"Unpatrolled","shortage_days":0,"strength":985,"supply":"Connected","war_exhaustion":1565}
+2026-11-30T12:56:06.5780824Z naval day 40: {"arriving_cargo_lots":0,"arriving_units":-0.0,"blockade":true,"british_hull":10000,"cotton_flow":{"consumed_by_households":0.0,"exports":0.0,"imports":0.0,"produced":0.0,"spot_price":433,"stock_center":"market:legacy_aggregate:british_isles_1900","target_days":70.0},"day":40,"french_hull":10000,"landing":null,"morale":36,"raw_cotton_demand":730.0087305688204,"raw_cotton_price":477,"raw_cotton_stock":35325.69880865157,"receiving_stock_sea_lots":0,"sea_control":"EnemyControl","shortage_days":17,"strength":775,"supply":"CutOff","war_exhaustion":3309}
+2026-11-30T12:56:06.5783749Z naval day 60: {"arriving_cargo_lots":0,"arriving_units":-0.0,"blockade":true,"british_hull":10000,"cotton_flow":{"consumed_by_households":0.0,"exports":0.0,"imports":0.0,"produced":0.0,"spot_price":458,"stock_center":"market:legacy_aggregate:british_isles_1900","target_days":70.0},"day":60,"french_hull":10000,"landing":null,"morale":0,"raw_cotton_demand":656.4345403464438,"raw_cotton_price":511,"raw_cotton_stock":22929.204622041045,"receiving_stock_sea_lots":0,"sea_control":"EnemyControl","shortage_days":37,"strength":413,"supply":"CutOff","war_exhaustion":5540}
+2026-11-30T12:56:06.5786334Z naval day 80: {"arriving_cargo_lots":2,"arriving_units":1222.0,"blockade":false,"british_hull":8030,"cotton_flow":{"consumed_by_households":0.0,"exports":0.0,"imports":0.0,"produced":0.0,"spot_price":452,"stock_center":"market:legacy_aggregate:british_isles_1900","target_days":70.0},"day":80,"french_hull":4469,"landing":"Landed","morale":45,"raw_cotton_demand":540.7934210937107,"raw_cotton_price":452,"raw_cotton_stock":36666.72755303611,"receiving_stock_sea_lots":1,"sea_control":"Unpatrolled","shortage_days":27,"strength":352,"supply":"Connected","war_exhaustion":6821}
+2026-11-30T12:56:06.5788993Z naval day 100: {"arriving_cargo_lots":3,"arriving_units":14370.0,"blockade":false,"british_hull":8030,"cotton_flow":{"consumed_by_households":0.0,"exports":0.0,"imports":0.0,"produced":0.0,"spot_price":368,"stock_center":"market:legacy_aggregate:british_isles_1900","target_days":70.0},"day":100,"french_hull":7219,"landing":"Landed","morale":100,"raw_cotton_demand":488.36659864038387,"raw_cotton_price":368,"raw_cotton_stock":45026.79572343859,"receiving_stock_sea_lots":2,"sea_control":"Unpatrolled","shortage_days":7,"strength":352,"supply":"Connected","war_exhaustion":7026}
+2026-11-30T12:56:06.5791696Z naval day 120: {"arriving_cargo_lots":1,"arriving_units":157.0,"blockade":false,"british_hull":8030,"cotton_flow":{"consumed_by_households":0.0,"exports":0.0,"imports":0.0,"produced":0.0,"spot_price":319,"stock_center":"market:legacy_aggregate:british_isles_1900","target_days":70.0},"day":120,"french_hull":10000,"landing":"Landed","morale":100,"raw_cotton_demand":403.24217274358375,"raw_cotton_price":319,"raw_cotton_stock":57556.79572343859,"receiving_stock_sea_lots":0,"sea_control":"Unpatrolled","shortage_days":0,"strength":352,"supply":"Connected","war_exhaustion":5426}
+2026-11-30T12:56:06.5793222Z
+2026-11-30T12:56:06.5793579Z thread 'formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign' (6656) panicked at src\formal_navy\tests.rs:720:5:
+2026-11-30T12:56:06.5794204Z blockade must halve daily sea arrivals: days 11-20 = 2 lots / 10 days; days 31-60 = 11 lots / 30 days
+2026-11-30T12:56:06.5794482Z
+2026-11-30T12:56:06.5794814Z ---- formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once stdout ----
+2026-11-30T12:56:06.5795353Z
+2026-11-30T12:56:06.5795743Z thread 'formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once' (5708) panicked at src\formal_step.rs:370:9:
+2026-11-30T12:56:06.5796463Z assertion `left == right` failed: midnight imports must be available before the registered plant buys fuel
+2026-11-30T12:56:06.5796886Z   left: None
+2026-11-30T12:56:06.5797074Z  right: Some(1)
+2026-11-30T12:56:06.5797176Z
+2026-11-30T12:56:06.5797179Z
+2026-11-30T12:56:06.5797270Z failures:
+2026-11-30T12:56:06.5797639Z     formal_bootstrap::army::tests::wave5::wave5_campaign_180_days_exports_formal_market_war_and_demobilization
+2026-11-30T12:56:06.5798246Z     formal_bootstrap::bulk_trade::tests::autonomous_cycle_two_months_and_native_slot
+2026-11-30T12:56:06.5798734Z     formal_bootstrap::bulk_trade::tests::broken_bridge_reprices_rail_import_and_preserves_paid_custody
+2026-11-30T12:56:06.5799262Z     formal_bootstrap::bulk_trade::tests::daily_orders_pay_and_book_intercontinental_shipping_and_rail
+2026-11-30T12:56:06.5799796Z     formal_bootstrap::bulk_trade::tests::directional_blockade_and_embargo_reprice_and_stop_imports
+2026-11-30T12:56:06.5800324Z     formal_bootstrap::character_actions::tests::character_actions_180_day_lifecycle_exports_real_metrics
+2026-11-30T12:56:06.5800942Z     formal_bootstrap::character_actions::tests::character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries
+2026-11-30T12:56:06.5801591Z     formal_bootstrap::counter::tests::counter_household_waits_for_catalogue_demand_and_restores_an_unfunded_shortfall
+2026-11-30T12:56:06.5802110Z     formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign
+2026-11-30T12:56:06.5802632Z     formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once
+2026-11-30T12:56:06.5802989Z
+2026-11-30T12:56:06.5803235Z test result: FAILED. 294 passed; 10 failed; 4 ignored; 0 measured; 127 filtered out; finished in 1490.17s
+2026-11-30T12:56:06.5803521Z
+2026-11-30T12:56:06.6332329Z error: test failed, to rerun pass `--lib`
+2026-11-30T12:56:07.8553258Z [31;1mException: [0mD:\a\_temp\2d2a6a05-2cda-4b71-a1ab-a5aa7303bd9c.ps1:5[0m
+2026-11-30T12:56:07.8553953Z [31;1m[0m[36;1mLine |[0m
+2026-11-30T12:56:07.8554617Z [31;1m[0m[36;1m[36;1m   5 | [0m if ($LASTEXITCODE) { [36;1mthrow 'Formal bootstrap tests failed.'[0m }[0m
+2026-11-30T12:56:07.8555525Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m     | [31;1m                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+2026-11-30T12:56:07.8556361Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m[31;1m[31;1m[36;1m     | [31;1mFormal bootstrap tests failed.[0m
+2026-11-30T12:56:08.0164682Z ##[error]Process completed with exit code 1.
+2026-11-30T12:56:08.3310301Z Post job cleanup.
+2026-11-30T12:56:09.3634439Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-30T12:56:09.4792995Z git version 2.56.1.windows.1
+2026-11-30T12:56:09.4902933Z Temporarily overriding HOME='D:\a\_temp\9b6f5def-4428-43d9-bcc0-e35e55ff4424' before making global git config changes
+2026-11-30T12:56:09.4903756Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T12:56:09.4911949Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\wwo\wwo
+2026-11-30T12:56:09.5429962Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T12:56:09.5775274Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T12:56:10.1326741Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T12:56:10.1655907Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T12:56:10.6534816Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T12:56:10.6875254Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T12:56:11.1791602Z Cleaning up orphan processes
+2026-11-30T12:56:11.4146490Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

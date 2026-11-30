@@ -19,8 +19,9 @@ pub(super) fn record(event: Option<Value>) {
     }
 }
 pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
-    if !LOG.with_borrow(|r| r.is_some()) || w.clock.current_day() > 2 * REVIEW_DAYS
+    if !LOG.with_borrow(|r| r.is_some())
         || !matches!(org.place.as_str(), "place:washington" | "place:new_york") { return; }
+    let parcels = ReservedParcels::current(w);
     let candidates: Vec<_> = w.ai_calendar.industrial_places.get(&org.unit).into_iter().flatten().map(|place| {
         let center = w.stock_center(&org.unit, place);
         let node = &w.macro_economy.local[&center];
@@ -31,10 +32,19 @@ pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
                 "stock":row.inventory,"demand":row.demanded,"unmet":row.unmet,"output":row.produced}))
         }).collect();
         let city = &w.ai_calendar.sites.places[place];
-        json!({"place":place,"center":center,"installed_parcels":w.ai_calendar.sites.slots.get(city).map_or(0, |p| p.len()),"goods":goods})
+        let slots: Vec<_> = w.ai_calendar.sites.slots.get(city).into_iter().flatten().map(|(id, area)| {
+            json!({"parcel":id,"area_m2":area,
+                "occupied":parcels.occupied.get(city).is_some_and(|used| used.contains(id))})
+        }).collect();
+        let opening = w.sources.place_polity(place)
+            .and_then(|p| w.organization_directory.governments.for_polity(&p.runtime_id()));
+        let government = w.government_at(Some(place), opening);
+        json!({"place":place,"center":center,"installed_parcels":slots.len(),
+            "parcels":slots,"government":government,
+            "discretionary_cash":government.map(|g| w.discretionary_cash(g)),"goods":goods})
     }).collect();
     let signal = w.market_signal(org);
-    let intent = w.enterprise_intent(org, w.market_signal(org), &ReservedParcels::current(w));
+    let intent = w.enterprise_intent(org, w.market_signal(org), &parcels);
     let intent = match intent {
         Some(EnterpriseOrder::Operate(open)) => json!({"operate": open}),
         Some(EnterpriseOrder::Build { project, cost, public, .. }) =>
@@ -48,6 +58,7 @@ pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
         "operating_profit": org.account.as_deref().map(|account|
             w.ledger.operating_result(account, (w.clock.current_day() - REVIEW_DAYS + 1).max(0))),
         "stopped": org.firm.as_ref().is_some_and(|firm| w.enterprises.stopped.contains(firm)),
+        "active_project": parcels.active.contains(&org.id),
         "home_signal": {"offered": signal.offered, "shortage": signal.shortage,
             "firm_price_supported": signal.firm_price_supported},
         "intent": intent, "candidates":candidates})));
@@ -57,37 +68,42 @@ pub(super) fn construction_observation(
     w: &InitialWorld,
     org: &Organization,
     project: &ConstructionStart,
+    plant: &crate::formal_enterprise::IndustrialPlant,
     public: bool,
 ) -> Option<Value> {
     if !LOG.with_borrow(|r| r.is_some()) {
         return None;
     }
-    let place = w
-        .ai_calendar
-        .sites
-        .places
-        .iter()
-        .find(|(_, city)| **city == project.parcel.city_id)?
-        .0;
-    let center = w.stock_center(&org.unit, place);
-    let unit = &w.macro_economy.markets()[&org.unit];
-    let measures: Vec<_> = org
-        .goods
-        .iter()
-        .filter_map(|good| {
-            let r = w.macro_economy.local_good(&center, good)?;
-            let benchmark = unit.commodities.get(good)?.price_centimes;
-            Some(
-                json!({"good":good,"ask":r.price_centimes,"domestic":benchmark,"unmet":r.unmet,
-            "demand":r.demanded,"production":r.produced,"inventory":r.inventory,
-            "hit":r.price_centimes>=benchmark && (r.unmet>0. || r.produced<r.demanded && r.inventory<7.*r.demanded)}),
-            )
-        })
-        .collect();
-    Some(
-        json!({"day":w.clock.current_day(),"kind":"parcel","org":org.id,"unit":org.unit,"place":place,
-        "project":project.id,"construction_kind":project.kind,"home":org.place,"public":public,"hit":measures.iter().any(|v|v["hit"]==true),"quotes":measures}),
-    )
+    let place = w.ai_calendar.sites.places.iter()
+        .find(|(_, city)| **city == project.parcel.city_id)?.0;
+    let center = w.credit_center(plant).ok()?;
+    let node = w.macro_economy.local.get(&center)?;
+    let unit = &w.macro_economy.markets()[&plant.polity];
+    // Observe the exact scaled processor that the accepted order will fund.
+    // A different merchandise line must not stand in for its output demand.
+    let measures: Vec<_> = plant.outputs.keys().filter_map(|good| {
+        let row = node.goods.get(good)?;
+        let benchmark = unit.commodities.get(good)?.price_centimes;
+        let orders = row.demanded + row.exports
+            + node.input_orders.get(good).copied().unwrap_or(0.)
+            + node.export_bids.get(good).copied().unwrap_or(0.)
+            + w.macro_economy.paid_investment_order_at(&center, good);
+        let gap = (row.unmet.max(orders - row.produced - row.inventory / 7.)
+            / orders.max(1.)).clamp(0., 1.);
+        Some(json!({"good":good,"ask":row.price_centimes,"domestic":benchmark,
+            "unmet":row.unmet,"demand":row.demanded,"total_orders":orders,
+            "production":row.produced,"inventory":row.inventory,"gap":gap,
+            "hit":row.price_centimes>=benchmark && gap>0.}))
+    }).collect();
+    let inputs: Vec<_> = plant.inputs.iter().map(|(good, milli)| json!({
+        "good":good,"per_batch_milli":milli,
+        "available_stock":node.goods.get(good).map(|row| row.inventory),
+    })).collect();
+    Some(json!({"day":w.clock.current_day(),"kind":"parcel","org":org.id,"unit":org.unit,"place":place,
+        "project":project.id,"construction_kind":project.kind,"home":org.place,"public":public,
+        "recipe":plant.recipe,"footprint_m2":project.footprint_m2,"center":center,
+        "producer_cash":node.producer_cash,"inputs":inputs,
+        "hit":measures.iter().any(|v|v["hit"]==true),"quotes":measures}))
 }
 
 struct AuditPlans(PathBuf);

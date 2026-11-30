@@ -14,7 +14,9 @@ impl Drop for Plans {
     fn drop(&mut self) { fs::remove_dir_all(&self.0).unwrap(); }
 }
 
-fn opening() -> (WorldBootstrap, InitialWorld, Plans) {
+fn opening() -> (WorldBootstrap, InitialWorld, Plans) { opening_with_output_stock(true) }
+
+fn opening_with_output_stock(empty_output: bool) -> (WorldBootstrap, InitialWorld, Plans) {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let mut bootstrap = three_continent_markets(&[(8964, DESTINATION,
         "modern_admin1_fallback:USA-3556:united_states_1900", UNIT, 1)]);
@@ -38,15 +40,39 @@ fn opening() -> (WorldBootstrap, InitialWorld, Plans) {
     world.ledger.transfer("construction-fixture:fee", "account:opening_paris_workshop", &account,
         200, 0, "service_fee", SHOP).unwrap();
     world.refresh_administrative_markets();
-    let center = world.stock_center(UNIT, DESTINATION);
-    let goods = world.organization(SHOP).unwrap().goods.clone();
-    for good in goods {
-        let benchmark = world.macro_economy.markets()[UNIT].commodities[&good].price_centimes;
-        world.macro_economy.set_test_local_inventory(&center, &good, 1.);
-        let quote = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(&good).unwrap();
-        quote.demanded = 100.; quote.unmet = 100.; quote.produced = 0.; quote.price_centimes = benchmark;
+    let plant = prospective_processor(&world);
+    let center = world.credit_center(&plant).unwrap();
+    // Quote a real processing opportunity. Its input stocks and wholesale till
+    // are the native opening's; only the finished shelf may be depleted.
+    for (good, quantity) in &plant.inputs {
+        assert!(world.macro_economy.local[&center].goods[good].inventory >= *quantity as f64 / 1000.,
+            "native first-shift input {good} is absent");
+    }
+    for good in plant.outputs.keys() {
+        let benchmark = world.macro_economy.markets()[UNIT].commodities[good].price_centimes;
+        if empty_output { world.macro_economy.set_test_local_inventory(&center, good, 0.); }
+        let quote = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap();
+        quote.demanded = quote.inventory + 100.; quote.unmet = 100.;
+        quote.produced = 0.; quote.price_centimes = benchmark;
     }
     (bootstrap, world, plans)
+}
+
+
+fn prospective_processor(world: &InitialWorld) -> crate::formal_enterprise::IndustrialPlant {
+    let organization = world.organization(SHOP).unwrap();
+    let project = ConstructionStart {
+        id: format!("construction:ai_{}_{}", SHOP.strip_prefix("organization:").unwrap(), world.clock.current_day()),
+        organization: SHOP.into(), kind: ConstructionKind::NewFactory,
+        parcel: CityParcel { city_id: CITY.into(), parcel_id: [1, 1] }, footprint_m2: 72,
+    };
+    let recipient = format!("account:market_receipts:{}", world.macro_economy.markets()[UNIT].id);
+    world.prepare_construction_economy(&project, organization.account.as_deref().unwrap(),
+        &recipient, 72, false).unwrap().plant
+}
+
+fn construction_quote(world: &InitialWorld) -> Option<EnterpriseOrder> {
+    world.evaluate_enterprise_at_prices(world.organization(SHOP).unwrap(), Signal::default())
 }
 
 fn commission(world: &mut InitialWorld) -> ConstructionStart {
@@ -133,6 +159,146 @@ fn ai_cross_district_construction_completes_and_produces_at_destination() {
         ConstructionPhase::Completed, ConstructionPhase::Removed).unwrap();
     assert_eq!(map_capacity(&world), without_plant, "removed factory still contributes to market heat capacity");
     assert_eq!(world.industrial_plants().find(|(p, _)| p.firm() == plant.firm()).unwrap().1, batches);
+}
+
+
+#[test]
+fn empty_finished_shelf_with_native_inputs_can_be_quoted_without_creating_a_factory() {
+    let (_bootstrap, mut world, _plans) = opening();
+    let plant = prospective_processor(&world);
+    let center = world.credit_center(&plant).unwrap();
+    assert!(plant.outputs.keys().all(|good| world.macro_economy.local[&center].goods[good].inventory == 0.));
+    assert!(plant.inputs.iter().all(|(good, quantity)|
+        world.macro_economy.local[&center].goods[good].inventory >= *quantity as f64 / 1000.));
+    assert!(world.enterprises.industry_batches.as_ref().is_none_or(|rows| rows.is_empty()));
+    // Legacy openings may omit this empty map. No existing batch is erased.
+    world.enterprises.industry_batches = None;
+    let before = world.snapshot();
+    let order = construction_quote(&world).expect("a funded processor can replenish an empty finished shelf");
+    let EnterpriseOrder::Build { project, from, to, cost, public } = order else {
+        panic!("expected a quoted factory");
+    };
+    let quoted = world.prepare_construction_economy(&project, &from, &to, cost, public).unwrap();
+    assert_eq!(quoted.plant, plant, "assessment and payment must construct the identical scaled recipe");
+    assert_eq!(world.snapshot(), before, "quotation must not register, pay or produce");
+}
+
+#[test]
+fn finished_stock_cannot_substitute_for_inputs_or_first_shift_working_cash() {
+    let (bootstrap, world, _plans) = opening_with_output_stock(false);
+    let plant = prospective_processor(&world);
+    let center = world.credit_center(&plant).unwrap();
+    assert!(plant.outputs.keys().all(|good| world.macro_economy.local[&center].goods[good].inventory > 0.));
+    assert!(matches!(construction_quote(&world), Some(EnterpriseOrder::Build { .. })));
+    let before = world.snapshot();
+    let mut missing_material = bootstrap.restore_native(serde_json::from_value(before.clone()).unwrap()).unwrap();
+    let input = plant.inputs.keys().next().unwrap();
+    missing_material.macro_economy.set_test_local_inventory(&center, input, 0.);
+    let material_state = missing_material.snapshot();
+    assert!(construction_quote(&missing_material).is_none(),
+        "finished merchandise is not an input for this processor");
+    assert_eq!(missing_material.snapshot(), material_state);
+
+    let mut no_working_cash = bootstrap.restore_native(serde_json::from_value(before).unwrap()).unwrap();
+    // Move the existing till to its households in this negative quote fixture.
+    // No money is injected, no stock is supplied, and the funded sponsor stays rich.
+    let node = no_working_cash.macro_economy.local.get_mut(&center).unwrap();
+    let cash = std::mem::take(&mut node.producer_cash);
+    node.household_cash += cash;
+    if let Some(accounts) = node.class_accounts.as_mut() { accounts[0].cash += cash; }
+    let cash_state = no_working_cash.snapshot();
+    assert!(no_working_cash.ledger.default_account(
+        no_working_cash.organization(SHOP).unwrap().firm.as_deref().unwrap()).unwrap().available >= 72);
+    assert!(construction_quote(&no_working_cash).is_none(),
+        "paid construction capital is not the wholesaler's first-batch working cash");
+    assert_eq!(no_working_cash.snapshot(), cash_state);
+}
+
+#[test]
+fn another_merchandise_shortage_cannot_justify_the_wrong_factory_recipe() {
+    let (_bootstrap, mut world, _plans) = opening();
+    let plant = prospective_processor(&world);
+    let center = world.credit_center(&plant).unwrap();
+    let other = world.organization(SHOP).unwrap().goods.iter()
+        .find(|good| !plant.outputs.contains_key(*good)).unwrap().clone();
+    for good in plant.outputs.keys() {
+        let row = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap();
+        row.demanded = 0.; row.unmet = 0.; row.produced = 0.; row.exports = 0.;
+    }
+    let benchmark = world.macro_economy.markets()[UNIT].commodities[&other].price_centimes;
+    let row = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(&other).unwrap();
+    row.demanded = row.inventory + 100.; row.unmet = 100.; row.price_centimes = benchmark;
+    let before = world.snapshot();
+    assert!(construction_quote(&world).is_none(),
+        "a shortage of {other} must not commission the {} recipe", plant.recipe);
+    assert_eq!(world.snapshot(), before);
+}
+
+
+#[test]
+fn first_shift_quote_requires_the_native_rounded_invoice_and_exact_input_quantity() {
+    let (bootstrap, world, _plans) = opening();
+    let plant = prospective_processor(&world);
+    let center = world.credit_center(&plant).unwrap();
+    let revenue: f64 = plant.outputs.iter().map(|(good, quantity)|
+        world.macro_economy.local[&center].goods[good].price_centimes as f64 * *quantity as f64 / 1000.).sum();
+    assert!(revenue.round() > revenue, "the native bakery quote exercises an upward rounded minor unit");
+    let saved = world.snapshot();
+    for (cash, accepted) in [((revenue + revenue.round()) / 2., false), (revenue.round(), true)] {
+        let mut scenario = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        let node = scenario.macro_economy.local.get_mut(&center).unwrap();
+        assert!(node.producer_cash >= cash);
+        let returned = node.producer_cash - cash;
+        node.producer_cash = cash;
+        node.household_cash += returned;
+        if let Some(accounts) = node.class_accounts.as_mut() { accounts[0].cash += returned; }
+        let before = scenario.snapshot();
+        assert_eq!(matches!(construction_quote(&scenario), Some(EnterpriseOrder::Build { .. })), accepted,
+            "the first shift must cover the rounded native invoice: revenue={revenue}, cash={cash}");
+        assert_eq!(scenario.snapshot(), before);
+    }
+    let mut too_little = bootstrap.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
+    let (good, quantity) = plant.inputs.iter().next().unwrap();
+    let exact = *quantity as f64 / 1000.;
+    too_little.macro_economy.set_test_local_inventory(&center, good, f64::from_bits(exact.to_bits() - 1));
+    assert!(construction_quote(&too_little).is_none(), "a fractional remainder must not fund a whole input milli-unit");
+}
+
+#[test]
+fn processor_orders_keep_b2b_replenishment_and_profitable_home_intent() {
+    let (_bootstrap, mut world, _plans) = opening();
+    let plant = prospective_processor(&world);
+    let center = world.credit_center(&plant).unwrap();
+    assert_eq!(plant.outputs.len(), 1);
+    let good = plant.outputs.keys().next().unwrap().clone();
+    {
+        let node = world.macro_economy.local.get_mut(&center).unwrap();
+        let row = node.goods.get_mut(&good).unwrap();
+        row.demanded = 0.; row.unmet = 0.; row.produced = 1.;
+        node.input_orders.insert(good.clone(), 1.);
+    }
+    assert_eq!(world.construction_output_score(&plant, &center, true), Some(0.),
+        "home expansion must not acquire a new positive-gap gate");
+    assert!(world.construction_output_score(&plant, &center, false).is_none(),
+        "a remote factory still needs a real output gap");
+    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(&good).unwrap().produced = 0.;
+    for source in 0..4 {
+        let node = world.macro_economy.local.get_mut(&center).unwrap();
+        node.input_orders.clear(); node.export_bids.clear();
+        node.goods.get_mut(&good).unwrap().exports = 0.;
+        let mut paid = BTreeMap::new();
+        match source {
+            0 => { node.input_orders.insert(good.clone(), 1.); }
+            1 => { node.export_bids.insert(good.clone(), 1.); }
+            2 => { node.goods.get_mut(&good).unwrap().exports = 1.; }
+            _ => { paid.insert(center.clone(), BTreeMap::from([(good.clone(), 1.)])); }
+        }
+        world.macro_economy.set_paid_investment_orders(paid);
+        let before = world.snapshot();
+        assert!(matches!(construction_quote(&world), Some(EnterpriseOrder::Build { .. })),
+            "real non-household order source {source} must count for this processor");
+        assert_eq!(world.snapshot(), before);
+    }
 }
 
 #[test]

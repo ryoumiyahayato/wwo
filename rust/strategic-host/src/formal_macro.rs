@@ -76,6 +76,22 @@ impl FreightMass {
 
     pub(crate) fn units_fitting(self, slots: u32) -> f64 { f64::from(slots) * 1000.0 / f64::from(self.0) }
 
+    /// Largest quantity at/below the preceding whole-tonne boundary when
+    /// the current lot pays for a partly empty last tonne. Quantity ticks are
+    /// whole catalogue units (1,000 milli) or individual milli-units; never use
+    /// floating multiplication to round a physical boundary up.
+    pub(crate) fn lower_tonne_boundary(self, quantity: u64, milli_per_quantity: u64) -> Option<u64> {
+        if self.0 == 0 || milli_per_quantity == 0 { return None; }
+        let milli = quantity.checked_mul(milli_per_quantity)?;
+        if milli == 0 || milli > MAX_AMOUNT as u64 { return None; }
+        let grams = u128::from(milli) * u128::from(self.0);
+        if grams % 1_000_000 == 0 { return None; }
+        let full_tonne_grams = (grams / 1_000_000) * 1_000_000;
+        let denominator = u128::from(self.0) * u128::from(milli_per_quantity);
+        u64::try_from(full_tonne_grams / denominator).ok()
+            .filter(|q| *q > 0 && *q < quantity)
+    }
+
     /// Goods are funded by the local wholesaler; only carriage is funded by
     /// the national clearing pool. Freight buys whole one-tonne slots even when
     /// the commodity's catalogue unit is lighter than one tonne.
@@ -88,6 +104,83 @@ impl FreightMass {
         };
         (goods_budget.floor() / price as f64).min(self.units_fitting(slots))
     }
+}
+
+/// An unsuccessful margin check is not a capacity/cash upper bound: a small
+/// lot can lose money on a rounded tonne even when a larger lot earns a margin.
+pub(crate) enum TradeLotQuote<T> {
+    TooLarge,
+    Unprofitable,
+    Ready(T),
+}
+
+/// Try the full requested integer quantity first. The bounded fallback quotes
+/// at most 131 candidates (full, 64 bracket steps, at most one distinct rounded
+/// tonne boundary each, and the minimum). Typical successful lots need one.
+/// Candidate quotation is read only; exactly one accepted plan is booked later.
+/// This is a bounded opportunity search, not a global quantity optimum.
+pub(crate) fn find_trade_lot<T>(
+    maximum: u64,
+    lower_tonne_boundary: impl Fn(u64) -> Option<u64>,
+    mut quote: impl FnMut(u64) -> TradeLotQuote<T>,
+) -> Option<(u64, T)> {
+    fn boundary<T>(
+        quantity: u64, lower: &impl Fn(u64) -> Option<u64>,
+        quote: &mut impl FnMut(u64) -> TradeLotQuote<T>,
+        seen: &mut std::collections::BTreeSet<u64>, accepted: &mut Option<(u64, T)>,
+    ) {
+        let Some(candidate) = lower(quantity).filter(|q| *q > 0 && *q < quantity)
+            else { return };
+        if !seen.insert(candidate) { return; }
+        if let TradeLotQuote::Ready(result) = quote(candidate) {
+            if accepted.as_ref().is_none_or(|(best, _)| candidate > *best) {
+                *accepted = Some((candidate, result));
+            }
+        }
+    }
+    if maximum == 0 { return None; }
+    let mut seen = std::collections::BTreeSet::from([maximum]);
+    let mut accepted = None;
+    match quote(maximum) {
+        TradeLotQuote::Ready(result) => return Some((maximum, result)),
+        TradeLotQuote::Unprofitable =>
+            boundary(maximum, &lower_tonne_boundary, &mut quote, &mut seen, &mut accepted),
+        TradeLotQuote::TooLarge => {}
+    }
+    let (mut low, mut high) = (1, maximum - 1);
+    while low <= high {
+        let quantity = low + (high - low) / 2;
+        seen.insert(quantity);
+        match quote(quantity) {
+            TradeLotQuote::TooLarge => high = quantity - 1,
+            TradeLotQuote::Unprofitable => {
+                // Cash and calendar constraints passed. Seek their upper
+                // feasible bracket, but separately probe the lower full-tonne
+                // quantity: rounded slot costs make margin non-monotone.
+                boundary(quantity, &lower_tonne_boundary, &mut quote, &mut seen, &mut accepted);
+                low = quantity + 1;
+            }
+            TradeLotQuote::Ready(result) => {
+                if accepted.as_ref().is_none_or(|(best, _)| quantity > *best) {
+                    accepted = Some((quantity, result));
+                }
+                low = quantity + 1;
+            }
+        }
+    }
+    // A minimum lot can depart immediately when larger lots wait and pay the
+    // 25% congestion supplement. A middle-lot loss must not hide that trade.
+    if accepted.is_none() && seen.insert(1) {
+        if let TradeLotQuote::Ready(result) = quote(1) { return Some((1, result)); }
+    }
+    accepted
+}
+
+/// A physical milli-unit invoice, rounded up once to ledger minor units.
+pub(crate) fn trade_goods_value(milli: u64, price: i64) -> Option<i64> {
+    if milli == 0 || milli > MAX_AMOUNT as u64 || price <= 0 { return None; }
+    let value = (i128::from(milli) * i128::from(price) + 999) / 1000;
+    i64::try_from(value).ok().filter(|v| (1..=MAX_AMOUNT).contains(v))
 }
 
 struct TradeRoute {
@@ -930,12 +1023,28 @@ impl MacroEconomy {
                         .min(mass.affordable_units(ceiling, good.price_centimes, base_fare,
                             self.local[&self.markets[receiver].id].producer_cash, budget));
                     if units <= QUANTITY_EPSILON { continue; }
-                    let slots = mass.slots(units)?;
-                    let Ok(plan) = transport.quote_bulk(&path, slots, now, now + MINUTES_PER_DAY - 1) else { continue };
-                    let fare = plan.fare_centimes();
-                    let value = ((units * good.price_centimes as f64).ceil() as i64).max(1);
-                    let destination_value = (units * self.local[&self.markets[receiver].id].goods[commodity].price_centimes as f64).ceil() as i64;
-                    if value as f64 > self.local[&self.markets[receiver].id].producer_cash || fare > budget || value > MAX_AMOUNT || value + fare > destination_value { continue; }
+                    // A full lot may miss the departure window or its real
+                    // congestion fare may exceed the indicative budget. Keep
+                    // the original aggregate contract (goods + carriage here;
+                    // formal customs are assessed by the host on arrival),
+                    // and search smaller transferable quantities before giving up.
+                    let maximum = local::available_milli(units);
+                    let goods_cash = self.local[&self.markets[receiver].id].producer_cash;
+                    let bid_price = self.local[&self.markets[receiver].id].goods[commodity].price_centimes;
+                    let Some((milli, (plan, value))) = find_trade_lot(maximum, |q| mass.lower_tonne_boundary(q, 1), |milli| {
+                        let Some(value) = trade_goods_value(milli, good.price_centimes) else { return TradeLotQuote::TooLarge };
+                        let Ok(slots) = mass.slots_milli(milli as i64) else { return TradeLotQuote::TooLarge };
+                        let Ok(plan) = transport.quote_bulk(&path, slots, now, now + MINUTES_PER_DAY - 1)
+                            else { return TradeLotQuote::TooLarge };
+                        let fare = plan.fare_centimes();
+                        if value as f64 > goods_cash || fare > budget { return TradeLotQuote::TooLarge; }
+                        let Some(destination_value) = trade_goods_value(milli, bid_price) else { return TradeLotQuote::TooLarge };
+                        if value.checked_add(fare).is_none_or(|paid| paid > destination_value) {
+                            return TradeLotQuote::Unprofitable;
+                        }
+                        TradeLotQuote::Ready((plan, value))
+                    }) else { continue };
+                    let units = milli as f64 / 1000.;
                     self.book_trade(origin, receiver, commodity, units, value, plan, None, None, transport, ledger, hour)?;
                     remaining -= units;
                     dispatched += 1;
@@ -966,6 +1075,9 @@ impl MacroEconomy {
         }
         let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
         if self.local[&destination].producer_cash < value as f64 { return Err(invalid("importer working capital exhausted")); }
+        // Record only the goods money actually leaving this producer pool.
+        // Validate before reserving a carrier or making an irreversible payment.
+        let unrecovered_cost = self.local[&destination].production_cost_after(value as f64)?;
         let internal = origin == receiver;
         let buyer = &self.markets[receiver].id;
         let now = hour * MINUTES_PER_HOUR;
@@ -996,7 +1108,9 @@ impl MacroEconomy {
             transport.finish(reservation);
             return Err(error);
         }
-        self.local.get_mut(&destination).unwrap().producer_cash -= value as f64;
+        let importer = self.local.get_mut(&destination).unwrap();
+        importer.producer_cash -= value as f64;
+        importer.unrecovered_production_cost = unrecovered_cost;
         // The goods invoice has already arrived in the seller's account. Do
         // not leave it available to finance another country's/center's carriage
         // until tomorrow: that stranded 128.3M of real producer claims in the
@@ -1368,5 +1482,66 @@ mod freight_budget_tests {
         assert!(units < 1.);
         assert_eq!(heavy.slots(units).unwrap(), 3);
         assert_eq!(light.affordable_units(1, 100, 0, 500., 0), 5.);
+    }
+}
+
+#[cfg(test)]
+mod partial_lot_tests {
+    use super::{find_trade_lot, trade_goods_value, FreightMass, TradeLotQuote};
+
+    #[test]
+    fn queued_middle_lots_do_not_hide_a_profitable_immediate_minimum() {
+        let mut checked = Vec::new();
+        let (units, paid) = find_trade_lot(8, |q| FreightMass(1000).lower_tonne_boundary(q, 1000), |units| {
+            checked.push(units);
+            if units >= 8 { return TradeLotQuote::TooLarge; }
+            let base = 10 * units as i64;
+            // The free minimum leaves now; larger fundable lots must wait for
+            // the same leg and pay its published maximum 25% supplement.
+            let fare = base + if units == 1 { 0 } else { base / 4 };
+            let paid = trade_goods_value(units * 1000, 100).unwrap() + fare;
+            if paid >= 111 * units as i64 { return TradeLotQuote::Unprofitable; }
+            TradeLotQuote::Ready(paid)
+        }).unwrap();
+        assert_eq!((units, paid), (1, 110));
+        assert_eq!(checked[0], 8);
+        assert!(checked.iter().any(|q| (2..8).contains(q)));
+        assert!(checked.len() <= 8);
+    }
+
+    #[test]
+    fn partly_empty_second_tonne_does_not_hide_a_profitable_full_first_tonne() {
+        let mass = FreightMass(100);
+        let (units, paid) = find_trade_lot(18,
+            |q| mass.lower_tonne_boundary(q, 1000), |units| {
+                let slots = mass.slots_milli((units * 1000) as i64).unwrap();
+                let paid = trade_goods_value(units * 1000, 100).unwrap() + 100 * i64::from(slots);
+                if paid >= 111 * units as i64 { return TradeLotQuote::Unprofitable; }
+                TradeLotQuote::Ready(paid)
+            }).unwrap();
+        assert_eq!((units, paid), (10, 1100));
+        assert_eq!(mass.lower_tonne_boundary(18, 1000), Some(10));
+        assert_eq!(mass.lower_tonne_boundary(18_001, 1), Some(10_000));
+        assert_eq!(mass.lower_tonne_boundary(10, 1000), None);
+    }
+
+    #[test]
+    fn rounded_tonne_cost_does_not_reject_all_larger_profitable_lots() {
+        let light = FreightMass(50);
+        let mut checked = Vec::new();
+        let (units, bill) = find_trade_lot(21, |q| light.lower_tonne_boundary(q, 1000), |units| {
+            checked.push(units);
+            let tonnes = light.slots_milli((units * 1000) as i64).unwrap();
+            // One tonne is physically free, with ten minor units of carriage.
+            // Units 1..=10 cannot earn a positive margin; units 11..=20 can.
+            if tonnes > 1 { return TradeLotQuote::TooLarge; }
+            let invoice = trade_goods_value(units * 1000, 9).unwrap() + 10;
+            if invoice >= units as i64 * 10 { return TradeLotQuote::Unprofitable; }
+            TradeLotQuote::Ready(invoice)
+        }).unwrap();
+        assert_eq!((units, bill), (20, 190));
+        assert_eq!(checked[0], 21);
+        assert!(checked.contains(&10), "a rounded-lot loss must not discard the feasible upper bracket");
+        assert!(checked.len() <= 7);
     }
 }

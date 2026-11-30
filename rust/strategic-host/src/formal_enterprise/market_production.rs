@@ -181,6 +181,10 @@ impl MacroEconomy {
             // wholesale sale. Its operating surplus belongs to the legal firm.
             let surplus = invoice - purchase - payroll;
             if surplus > 0 {
+                // Only this net payment leaves the producer pool. The spot
+                // inputs are supplied within it, and actual wages are recorded
+                // later when the household payroll is paid.
+                let unrecovered_cost = node.production_cost_after(surplus as f64)?;
                 ledger.pay_with_market_reserve(
                     &market.id,
                     surplus,
@@ -198,7 +202,9 @@ impl MacroEconomy {
                         )
                     },
                 )?;
-                self.local.get_mut(center).unwrap().producer_cash -= surplus as f64;
+                let local = self.local.get_mut(center).unwrap();
+                local.producer_cash -= surplus as f64;
+                local.unrecovered_production_cost = unrecovered_cost;
             }
         }
         for (good, per_batch) in &plant.inputs {
@@ -365,6 +371,30 @@ mod tests {
             let firm_cash = ledger.default_account(&plant.firm()).unwrap().cash;
             assert_eq!(cash - ledger_before, i128::from(firm_cash));
             assert_eq!(firm_cash > 0, expected > 0);
+
+            assert_eq!(local.unrecovered_production_cost, firm_cash as f64,
+                "only the actual net payment to the legal firm is a producer cash cost");
+            let payroll = economy.industrial_payroll.get(&center).copied().unwrap_or(0.);
+            let inputs = economy.local.iter().map(|(id, node)| (id.clone(), crate::formal_macro::LocalInputs {
+                resources: crate::formal_macro::resources::ResourceDay::new(
+                    &std::sync::Arc::default(), 0, 1., &std::collections::BTreeMap::new(), |_| true),
+                people: node.residents_served, classes: [1., 0., 0., 0., 0.],
+                reserved_household_cash: [0.; 5], hours: 0., basket: std::collections::BTreeMap::new(),
+                technology: crate::formal_macro::Productivity::default(),
+            })).collect();
+            // Complete the same real commissioned shift. Its wage is paid once
+            // by the local agent; internal spot material netting is not paid again.
+            economy.settle_local_markets(&inputs);
+            let local = &economy.local[&center];
+            assert!((local.unrecovered_production_cost - firm_cash as f64 - payroll).abs() < 1e-7);
+            assert!((local.producer_cash - (cash_before - firm_cash as f64 - payroll)).abs() < 1e-7);
+            assert!((local.income - payroll).abs() < 1e-7);
+            let cost = local.unrecovered_production_cost;
+            let cash = local.producer_cash;
+            economy.settle_local_markets(&inputs);
+            assert_eq!(economy.local[&center].unrecovered_production_cost, cost,
+                "a later idle shift must not record the same wage or firm invoice twice");
+            assert_eq!(economy.local[&center].producer_cash, cash);
         }
     }
 

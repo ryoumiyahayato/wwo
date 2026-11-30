@@ -343,6 +343,16 @@ impl Operations {
             || state.restrictions.values().any(|a| capacity_quanta(a.capacity_units).is_none()) {
             return Err(invalid("transport capacity exceeds the physical freight representation"));
         }
+        // Shared-stop saves have one physical restriction, always under the
+        // released parent ID. Old saves never had these new child IDs. Reject
+        // them instead of letting map iteration order reopen a closed parent.
+        // Existing spelling aliases of an unsplit segment remain admissible.
+        if state.closed.iter().chain(state.restrictions.keys()).any(|id| {
+            network.segment(id).is_some_and(|segment|
+                network.service_id(id) != Some(segment.id.as_str()))
+        }) {
+            return Err(invalid("partial railway restrictions must use their parent service ID"));
+        }
         let mut incoming = vec![Vec::new(); network.nodes.len()];
         for (from, arcs) in network.outgoing.iter().enumerate() {
             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
@@ -402,7 +412,7 @@ impl Operations {
                     }
                     operations.occupied.entry(leg.segment_id.clone()).or_default().push((id, index));
                     let class = operations.booking_class(&leg.segment_id, &leg.from, reservation.traffic);
-                    operations.calendars.entry(leg.segment_id.clone()).or_default().adjust(*window, class, i64::from(reservation.plan.freight_terms.shared_load(reservation.plan.load, reservation.traffic.seats())
+                    operations.calendars.entry(operations.network.service_id(&leg.segment_id).expect("known service").to_owned()).or_default().adjust(*window, class, i64::from(reservation.plan.freight_terms.shared_load(reservation.plan.load, reservation.traffic.seats())
                         .ok_or_else(|| invalid("saved transport load exceeds capacity representation"))?));
                 }
             }
@@ -432,6 +442,17 @@ impl Operations {
     fn directional_limits(&self, from: &str, nominal: u32) -> ServiceCapacity {
         let bonus = self.network.node_ids.get(from).and_then(|&i| self.freight_technology.get(i));
         ServiceCapacity::with_freight_capacity(nominal, bonus.copied().unwrap_or(0)).expect("validated transport profile")
+    }
+
+    fn service_limits(&self, segment: &str, from: &str, nominal: u32) -> ServiceCapacity {
+        let origin = self.network.service_origin(segment, from).expect("known service direction");
+        self.directional_limits(origin, nominal)
+    }
+
+    fn service_bookings<'a>(&'a self, segment: &str) -> impl Iterator<Item = (u64, usize)> + 'a {
+        self.network.service_group(segment).into_iter().flatten().flat_map(move |&index| {
+            self.occupied.get(&self.network.segments[index].id).into_iter().flatten().copied()
+        })
     }
 
     pub fn destinations(&self) -> impl Iterator<Item = &str> {
@@ -537,7 +558,7 @@ impl Operations {
             let mut freight_tonne_minutes = 0_u64;
             let mut seat_minutes = 0_u64;
             let mut last_clear = now;
-            for &(id, index) in self.occupied.get(&leg.segment_id).into_iter().flatten() {
+            for (id, index) in self.service_bookings(&leg.segment_id) {
                 let trip = &self.state.reservations[&id];
                 let window = trip.plan.windows[index];
                 if !trip.occupies(index) || window.ends <= now { continue; }
@@ -553,6 +574,7 @@ impl Operations {
                 "abstract_cost_per_leg": leg.profile.cost_units,
                 "base_minor_per_tonne": FreightTerms::CURRENT.fare_per_load(leg.profile.cost_units),
                 "nominal_shared_line_load": leg.profile.capacity_units, "current": current,
+                "shared_service": self.network.service_id(&leg.segment_id),
                 "outstanding_booked_legs_both_directions": bookings,
                 "outstanding_freight_tonne_minutes_both_directions": freight_tonne_minutes,
                 "outstanding_seat_minutes_both_directions": seat_minutes,
@@ -594,7 +616,7 @@ impl Operations {
         let route = self.direct_route(segment, from, to)?;
         let plan = Plan { route, naval_origin: None, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false, freight_terms: FreightTerms::Legacy };
         self.validate_plan(&plan)?;
-        let limits = self.directional_limits(from, plan.route.legs[0].profile.capacity_units);
+        let limits = self.service_limits(segment, from, plan.route.legs[0].profile.capacity_units);
         if !(starts <= self.now && self.now < ends)
             || !self.fits(segment, plan.windows[0], 1, limits, Traffic::Passenger, FreightTerms::Legacy, from, false)
         {
@@ -618,7 +640,7 @@ impl Operations {
         for leg in &route.legs {
             let duration = i64::from(leg.profile.travel_minutes);
             let access = self.network.availability(&leg.segment_id).filter(|a| a.open).ok_or_else(|| invalid("线路中断。"))?;
-            let mut limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
+            let mut limits = self.service_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
             limits.line_limit = capacity_quanta(access.capacity_units).expect("validated transport access");
             let queue_latest = remaining_wait.map_or(i64::MAX, |left| at.saturating_add(left));
             let leg_latest = if windows.is_empty() { latest.min(queue_latest) } else { queue_latest };
@@ -660,7 +682,7 @@ impl Operations {
         for (index, leg) in plan.route.legs.iter().enumerate() {
             self.occupied.entry(leg.segment_id.clone()).or_default().push((id, index));
             let class = self.booking_class(&leg.segment_id, &leg.from, traffic);
-            self.calendars.entry(leg.segment_id.clone()).or_default().adjust(plan.windows[index], class, i64::from(plan.freight_terms.shared_load(plan.load, traffic.seats())
+            self.calendars.entry(self.network.service_id(&leg.segment_id).expect("known service").to_owned()).or_default().adjust(plan.windows[index], class, i64::from(plan.freight_terms.shared_load(plan.load, traffic.seats())
                 .ok_or_else(|| invalid("transport load exceeds capacity representation"))?));
         }
         if traffic.visible() { self.visible.insert(id); }
@@ -770,11 +792,12 @@ impl Operations {
         self.network.apply_availability(segment, access).map_err(io::Error::other)?;
         self.bulk_routes.clear();
         self.freight_rates.get_mut().unwrap().clear();
-        let segment = self.network.segment(segment).expect("known segment").id.as_str();
-        self.state.closed.remove(segment);
-        if access.open && self.network.segment(segment).is_some_and(|s| s.profile.capacity_units == access.capacity_units) {
-            self.state.restrictions.remove(segment);
-        } else {
+        let segment = self.network.service_id(segment).expect("known service");
+        // Clear saved spelling aliases of this service before recording its
+        // one canonical restriction. Native partial keys are rejected above.
+        self.state.closed.retain(|id| self.network.service_id(id) != Some(segment));
+        self.state.restrictions.retain(|id, _| self.network.service_id(id) != Some(segment));
+        if !(access.open && self.network.segment(segment).is_some_and(|s| s.profile.capacity_units == access.capacity_units)) {
             self.state.restrictions.insert(segment.into(), access);
         }
         Ok(())
@@ -894,7 +917,7 @@ impl Operations {
                 let next = (minutes + u64::from(profile.travel_minutes), fare + u64::from(FreightTerms::CURRENT.fare_per_load(profile.cost_units)));
                 if next < best[from] {
                     best[from] = next;
-                    let bonus = self.freight_technology.get(from).copied().unwrap_or(0);
+                    let bonus = self.freight_technology.get(self.network.service_origin_index(segment, from)).copied().unwrap_or(0);
                     let cargo = ServiceCapacity::with_freight_capacity(profile.capacity_units, bonus).expect("validated transport profile").cargo_limit;
                     let points = if nominal { profile.capacity_units } else { self.network.availability[segment].capacity_units };
                     let line = capacity_quanta(points).expect("validated transport access");
@@ -953,7 +976,7 @@ impl Operations {
     /// occupied windows at the time of each leg, including future connections.
     pub(crate) fn route_load_limit(&self, route: &Route, traffic: Traffic) -> u32 {
         route.legs.iter().map(|leg| {
-            let mut capacity = self.directional_limits(&leg.from, leg.profile.capacity_units);
+            let mut capacity = self.service_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
             self.network.availability(&leg.segment_id).filter(|a| a.open)
                 .map_or(0, |a| {
                     capacity.line_limit = capacity_quanta(a.capacity_units).expect("validated transport access");
@@ -966,15 +989,17 @@ impl Operations {
         let segment = self.network.segment(segment)?;
         if segment.from != from && !(segment.bidirectional && segment.to == from) { return None; }
         let access = self.network.availability(&segment.id)?;
-        let mut limits = self.directional_limits(from, segment.profile.capacity_units);
+        let mut limits = self.service_limits(&segment.id, from, segment.profile.capacity_units);
         limits.line_limit = if access.open { capacity_quanta(access.capacity_units)? } else { 0 };
-        for &(id, index) in self.occupied.get(&segment.id).into_iter().flatten() {
+        for (id, index) in self.service_bookings(&segment.id) {
             let trip = &self.state.reservations[&id];
             if trip.leg != index || trip.status != Status::Moving { continue; }
             let load = trip.plan.load;
             let shared = trip.plan.freight_terms.shared_load(load, trip.traffic.seats())?;
             limits.line_used = limits.line_used.checked_add(shared)?;
-            if trip.plan.route.legs[index].from == from {
+            let booked = &trip.plan.route.legs[index];
+            if self.booking_class(&booked.segment_id, &booked.from, Traffic::Trade)
+                == self.booking_class(&segment.id, from, Traffic::Trade) {
                 limits.service_used = limits.service_used.checked_add(shared)?;
                 if trip.traffic.seats() { limits.seats_used = limits.seats_used.checked_add(load)?; }
                 else { limits.cargo_used = limits.cargo_used.checked_add(shared)?; }
@@ -995,7 +1020,7 @@ impl Operations {
             }
             // Reallocation changes new quotes, not the service mix already booked.
             // Physical closure or a further explicit capacity cut still applies.
-            let booked = self.directional_limits(&leg.from, leg.profile.capacity_units);
+            let booked = self.service_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
             capacity.service_limit = booked.service_limit;
             capacity.cargo_limit = booked.cargo_limit;
             capacity.seat_limit = booked.seat_limit;
@@ -1006,7 +1031,7 @@ impl Operations {
                 } else {
                     booked.line_limit.min(capacity_quanta(access.capacity_units).expect("validated transport access"))
                 };
-                capacity.line_limit = self.state.restrictions.get(&segment.id)
+                capacity.line_limit = self.state.restrictions.get(self.network.service_id(&segment.id).expect("known service"))
                     .map_or(line, |recorded| line.min(capacity_quanta(recorded.capacity_units).expect("validated saved access")));
             }
         }
@@ -1059,18 +1084,21 @@ impl Operations {
         let Some(entries) = self.occupied.get_mut(edge) else { return };
         let Some(i) = entries.iter().position(|row| *row == (id, index)) else { return };
         entries.remove(i);
-        if entries.is_empty() {
-            self.occupied.remove(edge);
-            self.calendars.remove(edge);
-        } else {
-            let r = &self.state.reservations[&id];
-            let class = self.booking_class(edge, &r.plan.route.legs[index].from, r.traffic);
-            self.calendars.get_mut(edge).unwrap().adjust(r.plan.windows[index], class,
-                -i64::from(r.plan.freight_terms.shared_load(r.plan.load, r.traffic.seats()).expect("validated booked load")));
-        }
+        if entries.is_empty() { self.occupied.remove(edge); }
+        let r = &self.state.reservations[&id];
+        let class = self.booking_class(edge, &r.plan.route.legs[index].from, r.traffic);
+        let service = self.network.service_id(edge).expect("known service");
+        let calendar = self.calendars.get_mut(service).expect("booked shared calendar");
+        calendar.adjust(r.plan.windows[index], class,
+            -i64::from(r.plan.freight_terms.shared_load(r.plan.load, r.traffic.seats()).expect("validated booked load")));
+        // The last booking on this partial segment may not be the last booking
+        // on its parent service. Remove only an actually empty shared calendar.
+        if calendar.changes.is_empty() { self.calendars.remove(service); }
     }
 
     fn booking_class(&self, edge: &str, from: &str, traffic: Traffic) -> usize {
+        // All partial segments are admitted in the parent's forward direction.
+        // This keeps Paris->stop and stop->Lille in the same directional service.
         2 * usize::from(self.network.segment(edge).unwrap().from != from) + usize::from(traffic.seats())
     }
 
@@ -1078,7 +1106,7 @@ impl Operations {
     fn first_slot(&self, edge: &str, from: &str, traffic: Traffic, terms: FreightTerms, load: u32, limits: ServiceCapacity,
         service_limits: bool, starts: i64, duration: i64, latest: i64) -> Option<i64> {
         if !limits.admits(load, traffic, terms, service_limits) { return None; }
-        let Some(calendar) = self.calendars.get(edge) else { return Some(starts) };
+        let Some(calendar) = self.calendars.get(self.network.service_id(edge)?) else { return Some(starts) };
         let class = self.booking_class(edge, from, traffic);
         let total = i64::from(terms.shared_load(load, traffic.seats())?);
         calendar.earliest(starts, duration, latest, |used| {
@@ -1090,13 +1118,13 @@ impl Operations {
     fn fits_reserved(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic, terms: FreightTerms, service_limits: bool) -> bool {
         // validate_plan_profiles has already required an exact released profile.
         // Restore the complete booked line/cargo/seat limits, not just its line limit.
-        let limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
+        let limits = self.service_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
         self.fits(&leg.segment_id, window, load, limits, traffic, terms, &leg.from, service_limits)
     }
 
     fn fits_current(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic, terms: FreightTerms) -> bool {
         self.network.availability(&leg.segment_id).is_some_and(|access| {
-            let mut limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
+            let mut limits = self.service_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
             limits.line_limit = capacity_quanta(access.capacity_units).expect("validated transport access");
             access.open && self.fits(&leg.segment_id, window, load, limits, traffic, terms, &leg.from, true)
         })
@@ -1543,3 +1571,7 @@ mod tests {
 #[cfg(test)]
 #[path = "operations_queue_tests.rs"]
 mod queue_tests;
+
+#[cfg(test)]
+#[path = "operations_rail_stops_tests.rs"]
+mod rail_stops_tests;

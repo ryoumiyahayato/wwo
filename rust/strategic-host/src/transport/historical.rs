@@ -23,6 +23,8 @@ const RIVER_BINDINGS: &[u8] = include_bytes!(
 const MAP_IDENTITIES: &[u8] =
     include_bytes!("../../../../data/alpha/historical_transport_network_1900/map_identities.json");
 const BASELINE: &str = "1900-01-01";
+#[path = "historical_rail_stops.rs"]
+mod rail_stops;
 const RAIL: &[u8] = include_bytes!(
     "../../../../data/alpha/historical_transport_network_1900/international_rail.json"
 );
@@ -334,6 +336,7 @@ struct Builder {
     piers: BTreeMap<String, String>,
     positions: BTreeMap<String, [f64; 2]>,
     aliases: BTreeMap<String, String>,
+    shared_services: BTreeMap<String, Vec<String>>,
     river_bindings: BTreeMap<(String, String), String>,
 }
 fn invalid(msg: impl Into<String>) -> io::Error {
@@ -556,6 +559,7 @@ pub(super) fn load(
             .map(|(name, _, p)| (key(&name), p))
             .collect(),
         aliases: BTreeMap::new(),
+        shared_services: BTreeMap::new(),
         river_bindings,
     };
     for seg in &b.segments {
@@ -651,6 +655,7 @@ pub(super) fn load(
     if !b.river_bindings.is_empty() {
         return Err(invalid("unmatched river hub binding"));
     }
+    b.import_rail_stops(sources)?;
     b.bind_domestic();
     for (unit, name) in external {
         // The source explicitly labels the external gateway. Unknown host jurisdiction stays unknown.
@@ -680,6 +685,9 @@ pub(super) fn load(
         .map(|(id, kind)| TransportNode { id, kind })
         .collect();
     let mut network = TransportNetwork::new(nodes, b.segments, cache_limit).map_err(invalid)?;
+    for (parent, parts) in b.shared_services {
+        network.bind_shared_service(&parent, &parts).map_err(invalid)?;
+    }
     for (unit, id) in &b.catalogue.areas {
         for alias in [unit.clone(), format!("market:legacy_aggregate:{unit}")] {
             network.node_ids.insert(alias, network.node_ids[id]);

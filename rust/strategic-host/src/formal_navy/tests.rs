@@ -595,6 +595,21 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             s.destination == uk_unit && w.macro_economy.receiving_market(s) == uk_center
                 && (sea_lots.contains(&s.id) || catalogue().unwrap().routes.contains_key(&s.route_id)))
             .count();
+        // Compare physical cargo delivered to the quoted receiving stock. A
+        // paid overseas lot can be split or relayed after entering Britain;
+        // neither more lots nor a domestic relay is more overseas cargo.
+        let overseas_sea_arrivals: Vec<_> = w.macro_economy.last_arrivals().iter()
+            .filter(|s| s.destination == uk_unit && s.origin != uk_unit
+                && w.macro_economy.receiving_market(s) == uk_center
+                && (sea_lots.contains(&s.id)
+                    || catalogue().unwrap().routes.contains_key(&s.route_id)))
+            .collect();
+        let receiving_overseas_sea_tonnes: f64 = overseas_sea_arrivals.iter()
+            .map(|s| w.macro_economy.freight_tonnes(&s.commodity, s.units)
+                .expect("a shipped catalogue commodity must have a finite registered mass"))
+            .sum();
+        assert!(receiving_overseas_sea_tonnes.is_finite()
+            && receiving_overseas_sea_tonnes >= 0.);
         let arrival_evidence: Vec<_> = w.macro_economy.last_arrivals().iter()
             .filter(|s| s.destination == uk_unit).map(|shipment| {
                 let buyer = format!("account:market_receipts:{}", w.macro_economy.markets()[&shipment.destination].id);
@@ -619,7 +634,10 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             "target_days":w.macro_economy.bulk_terms("raw_cotton").unwrap().1});
         let a = &w.armies()["army:overseas"];
         rows.push(json!({"day":day,"arriving_cargo_lots":arrivals.len(),"arriving_units":arrivals.iter().map(|s|s.units).sum::<f64>(),
-            "receiving_stock_sea_lots":receiving_sea_lots,"cotton_flow":cotton_flow,"uk_arrival_evidence":arrival_evidence,
+            "receiving_stock_sea_lots":receiving_sea_lots,
+            "receiving_stock_overseas_sea_lots":overseas_sea_arrivals.len(),
+            "receiving_stock_overseas_sea_tonnes":receiving_overseas_sea_tonnes,
+            "cotton_flow":cotton_flow,"uk_arrival_evidence":arrival_evidence,
             "raw_cotton_price":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().unit_centimes,
             "raw_cotton_stock":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().allocated_stock_units,
             "raw_cotton_demand":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().demand_units_per_day,
@@ -678,11 +696,46 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             eprintln!("naval day {day}: {display}");
         }
     }
+    // Keep the original pre-order day-20 price baseline and the 10% threshold.
+    // Fleet travel makes the active blockade begin later; measure its complete
+    // first active interval, including the initial scarcity peak. This remains
+    // a single-world before/after measurement, not an isolated causal estimate.
+    let blockade_begin = rows.iter().position(|r| r["blockade"] == true)
+        .expect("the ordered blockade must become active");
+    let blockade_end = rows.iter().enumerate().skip(blockade_begin + 1)
+        .find(|(_, r)| r["blockade"] == false).map_or(rows.len(), |(i, _)| i);
+    let peak_row = rows[blockade_begin..blockade_end].iter()
+        .max_by_key(|r| r["raw_cotton_price"].as_u64().unwrap()).unwrap();
+    let peak = peak_row["raw_cotton_price"].as_u64().unwrap();
+    let baseline = rows[19]["raw_cotton_price"].as_u64().unwrap();
+    let last_inactive_price = blockade_begin.checked_sub(1)
+        .map(|i| rows[i]["raw_cotton_price"].as_u64().unwrap());
+    let before: f64 = rows[10..20].iter()
+        .map(|r| r["receiving_stock_overseas_sea_tonnes"].as_f64().unwrap()).sum();
+    let during: f64 = rows[30..60].iter()
+        .map(|r| r["receiving_stock_overseas_sea_tonnes"].as_f64().unwrap()).sum();
+    let before_lots: u64 = rows[10..20].iter()
+        .map(|r| r["receiving_stock_overseas_sea_lots"].as_u64().unwrap()).sum();
+    let during_lots: u64 = rows[30..60].iter()
+        .map(|r| r["receiving_stock_overseas_sea_lots"].as_u64().unwrap()).sum();
+    let blockade_effect = json!({
+        "receiving_stock":uk_center,"warm_days":[11,20],"blockade_flow_days":[31,60],
+        "warm_overseas_sea_tonnes":before,"warm_overseas_sea_lots":before_lots,
+        "blockade_overseas_sea_tonnes":during,"blockade_overseas_sea_lots":during_lots,
+        "warm_tonnes_per_day":before/10.,"blockade_tonnes_per_day":during/30.,
+        "price_baseline_day":20,"price_baseline":baseline,
+        "active_start_day":rows[blockade_begin]["day"],
+        "active_end_day":rows[blockade_end-1]["day"],
+        "first_clear_day":rows.get(blockade_end).map(|r| r["day"].clone()),
+        "last_inactive_price":last_inactive_price,
+        "active_peak_day":peak_row["day"],"active_peak_price":peak
+    });
     // Preserve the actual daily evidence even when a later campaign assertion fails.
     let summary = json!({"schema":"wwo-wave5-b-native-120-days-v1","rows":rows,"events":events,
+        "blockade_effect":blockade_effect,
         "naval_encounters":w.naval_encounters(),"landings":w.amphibious_landings(),
         "opening_fleets":catalogue().unwrap().fleets,
-        "flow_notes":"Original city-counter assertions remain unchanged pending paired evidence. receiving_stock_sea_lots uses the quoted stock center. uk_arrival_evidence includes every real UK arrival, including domestic transfers; null goods receipt means an internal producer transfer. observed_route is the last active plan seen before a daily advance, not proof of its future completion; its reservation ID exposes rebooking. Tonnes use each commodity's registered mass."});
+        "flow_notes":"The 50% arrival reduction measures registered physical tonnes per day for overseas sea cargo delivered to the quoted stock center; contracting-city and stock-center lot counts remain diagnostics. Domestic relays are excluded from overseas tonnage. The original day-20 price baseline and 10% threshold are unchanged; the peak uses the complete first actual blockade interval, and the last inactive price is reported separately. This single-world before/after comparison does not isolate every other market change. uk_arrival_evidence includes every real UK arrival; null goods receipt means an internal producer transfer. observed_route is the last active plan seen before a daily advance, not proof of its future completion; its reservation ID exposes rebooking. Tonnes use each commodity's registered mass."});
     if let Some(dir) = std::env::var_os("WWO_NAVY_AUDIT_DIR") {
         let dir = std::path::PathBuf::from(dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -709,27 +762,13 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         .iter()
         .any(|r| r["supply"] == "CutOff" || r["supply"] == "cut_off"));
     assert!(rows[55]["morale"].as_u64() < rows[15]["morale"].as_u64());
-    let before: u64 = rows[10..20]
-        .iter()
-        .map(|r| r["arriving_cargo_lots"].as_u64().unwrap())
-        .sum();
-    let during: u64 = rows[30..60]
-        .iter()
-        .map(|r| r["arriving_cargo_lots"].as_u64().unwrap())
-        .sum();
     assert!(
-        before > 0 && during < before * 3 / 2,
-        "blockade must halve daily sea arrivals: days 11-20 = {before} lots / 10 days; days 31-60 = {during} lots / 30 days"
+        before > 0. && during / 30. < before / 10. * 0.5,
+        "blockade must halve daily overseas sea tonnage to {uk_center}: days 11-20 = {before} tonnes ({before_lots} lots) / 10 days; days 31-60 = {during} tonnes ({during_lots} lots) / 30 days"
     );
-    let peak = rows[25..60]
-        .iter()
-        .map(|r| r["raw_cotton_price"].as_u64().unwrap())
-        .max()
-        .unwrap();
-    let baseline = rows[19]["raw_cotton_price"].as_u64().unwrap();
     assert!(
         peak > baseline * 11 / 10,
-        "scarcity quote must rise after blockade: {peak} vs {baseline}"
+        "scarcity quote must rise after blockade: actual active peak {peak} vs original day-20 baseline {baseline}; last inactive quote {last_inactive_price:?}; {blockade_effect}"
     );
     assert_eq!(
         rows[110]["supply"], "Connected",

@@ -217,7 +217,19 @@ mod tests {
         // resident. Never seed stock or grant either customer new money.
         assert!(world.livelihood.retail_shortfall(londoner, good) > 0);
         if !world.counters.orders.values().any(|order| order.customer == londoner) {
-            let offer = world.counter_quote(SHOP, londoner, good).expect("real stocked London coal quote");
+            let offer = world.counter_quote(SHOP, londoner, good).unwrap_or_else(|| {
+                let center = world.stock_center(&unit, "place:london");
+                let cash = world.ledger.default_account(londoner).unwrap();
+                let quote = world.retail_quote_at(&unit, &center, good, 1)
+                    .map(|q| (q.unit_centimes, q.amount_centimes)).map_err(|e| e.to_string());
+                panic!("real stocked London coal quote: {}",
+                    serde_json::json!({"day":world.clock.current_day(), "daily_rates":daily_rates,
+                        "person_place":world.current_place(londoner), "shop_open":world.counter_open(SHOP),
+                        "center":center, "good":world.macro_economy.local[&center].goods[good],
+                        "retail_quote":quote, "cash":cash.cash, "reserved":cash.reserved,
+                        "shortfall":world.livelihood.retail_shortfall(londoner,good),
+                        "orders":world.counters.orders, "recent":world.counters.recent.get(SHOP)}));
+            });
             world.place_counter_order(SHOP, londoner, good,
                 offer.goods_centimes + offer.service_centimes).unwrap();
         }

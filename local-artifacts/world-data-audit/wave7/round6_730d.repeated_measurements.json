@@ -1,0 +1,38 @@
+{
+  "schema": "wwo_wave7_b_repeated_export_comparison_v1",
+  "baseline_commit": "64d61cd51f277e7d00c8a8ae0286095237533211",
+  "repeated_commit": "706f652dee8d871eaf0516f6ccc2534bfe538ca5",
+  "baseline_run": 46414838684,
+  "repeated_run": 46417806688,
+  "seed": 0,
+  "days": 730,
+  "unchanged_production_model": true,
+  "csv": {
+    "baseline_blob": "b8146740c94e910ec0e8555cc2bb400c5cd26f76",
+    "repeated_blob": "878983be794f9069f347dbbc895aa8b9223c19c0",
+    "rows_including_day_zero": 731,
+    "columns_compared": 120,
+    "excluded_columns": [
+      "rss_kib"
+    ],
+    "differing_cells": 0,
+    "examples": []
+  },
+  "summary": {
+    "baseline_blob": "4b8fbeaef5dbb9f87cb54554f321cd6509c1ecba",
+    "repeated_blob": "bae6622dbfaca3dd63f051d7175faa9a6947af79",
+    "excluded_keys": [
+      "startup_ms",
+      "simulation_ms",
+      "mean_ms_per_day",
+      "wall_ms",
+      "terminal_validation_ms",
+      "p95_ms_per_day",
+      "rss_kib"
+    ],
+    "compared_scalar_values": 83535,
+    "differences": [],
+    "difference_count": 0
+  },
+  "interpretation": "This compares every exported macro cell exactly as text and all terminal summary values except measured timing/RSS. It does not replace the separate paired 30-day complete native-snapshot regression or assert identity of unsaved world state."
+}

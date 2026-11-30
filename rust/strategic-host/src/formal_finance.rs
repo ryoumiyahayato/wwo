@@ -17,6 +17,10 @@ pub mod private_credit;
 mod bankruptcy;
 #[path = "formal_finance/credit_world.rs"]
 mod credit_world;
+#[path = "formal_finance/credit_liquidation.rs"]
+mod credit_liquidation;
+#[path = "formal_finance/credit_resolution.rs"]
+mod credit_resolution;
 #[path = "formal_finance/credit_validation.rs"]
 mod credit_validation;
 #[path = "formal_finance/credit_orders.rs"]
@@ -25,6 +29,15 @@ pub use credit_orders::PrivateFinanceOrder;
 #[cfg(test)]
 #[path = "formal_finance/credit_tests.rs"]
 mod credit_tests;
+#[cfg(test)]
+#[path = "formal_finance/credit_audit_investment_tests.rs"]
+mod credit_audit_investment_tests;
+#[cfg(test)]
+#[path = "formal_finance/credit_audit_estate_tests.rs"]
+mod credit_audit_estate_tests;
+#[cfg(test)]
+#[path = "formal_finance/credit_audit_operator_tests.rs"]
+mod credit_audit_operator_tests;
 #[cfg(test)]
 #[path = "formal_finance/credit_stress.rs"]
 pub(in crate::formal_bootstrap) mod credit_stress;
@@ -462,7 +475,7 @@ impl InitialWorld {
             debt.defaulted |= debt.late(self.clock.current_day());
         }
         self.finance = book;
-        Ok(())
+        self.restore_private_credit_resolution()
     }
 
     fn district_owner(&self, id: crate::administrative::AdminId) -> Option<&str> {

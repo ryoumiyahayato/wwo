@@ -311,71 +311,104 @@ impl InitialWorld {
         let mut choices = self.ai_calendar.industrial_places.get(&org.unit).cloned().unwrap_or_default();
         if !choices.contains(&org.place) { choices.push(org.place.clone()); }
         if parcels.active.contains(&org.id) { return None; }
-        let (place, city, parcel_id, capacity, _) = choices.iter().filter_map(|place| {
+        let market = &self.macro_economy.markets().get(&org.unit)?.id;
+        let key = org.id.strip_prefix("organization:")?;
+        choices.iter().filter_map(|place| {
             let city = self.ai_calendar.sites.places.get(place)?;
             let slots = self.ai_calendar.sites.slots.get(city)?;
-            let (&parcel, &area) = slots.iter().find(|(id, a)| **a >= 36
+            let (&parcel_id, &capacity) = slots.iter().find(|(id, area)| **area >= 36
                 && parcels.occupied.get(city.as_str()).is_none_or(|used| !used.contains(*id)))?;
             let district = self.administrative_opening.places.get(place);
-            if district.and_then(|d| self.administration().get(*d)).is_some_and(|s| s.contested) {return None}
-            let book = self.administrative_market_book()?;
+            if district.and_then(|d| self.administration().get(*d)).is_some_and(|s| s.contested) { return None; }
             let home = place == &org.place;
             if home && !home_demand { return None; }
-            let center = district.and_then(|id| book.districts.get(id)).map(|p|p.0.as_str())
-                .unwrap_or(&self.macro_economy.markets()[&org.unit].id);
-            let market = self.macro_economy.local.get(center)?;
-            let score = org.goods.iter().filter_map(|g| {
-                let local = market.goods.get(g)?;
-                let domestic = &self.macro_economy.markets()[&org.unit].commodities[g];
-                let gap = (local.unmet.max(local.demanded - local.produced - local.inventory / 7.) / local.demanded.max(1.)).clamp(0.,1.);
-                // These registered merchants expand distribution premises. A new branch needs
-                // both an unsatisfied market and actual merchandise available to stock it.
-                let premium = local.price_centimes as f64 / domestic.price_centimes.max(1) as f64;
-                (home || gap > 0. && premium >= 1. && local.inventory >= 1.).then_some(gap * premium)
-            }).max_by(f64::total_cmp)?;
-            Some((place,city,parcel,area,(score,home)))
-        }).max_by(|a,b| a.4.0.total_cmp(&b.4.0).then(a.4.1.cmp(&b.4.1)))?;
-        // One workshop bay per order, budgeted at one centime per square metre (simulation terms).
-        let maximum = i64::from(capacity.min(200));
-        let market = &self.macro_economy.markets().get(&org.unit)?.id;
-        let opening = self
-            .sources
-            .place_polity(place)
-            .and_then(|p| self.organization_directory.governments.for_polity(&p.runtime_id()));
-        // Remote branches qualify on their destination quotes, including for public funding.
-        let remote = place != &org.place;
-        let public = self
-            .government_at(Some(place), opening)
-            .filter(|g| (remote || signal.shortage) && !self.player_directs(g))
-            .and_then(|g| Some((self.ledger.default_account(g)?, self.discretionary_cash(g))))
-            .filter(|(_, free)| (free / 2).min(maximum) >= 36);
-        let (from, to, funded, funds) = if let Some((budget, free)) = public {
-            (budget.account_id.to_owned(), format!("account:market_receipts:{market}"), true, free)
-        } else if profit > 0 && (cash / 2).min(maximum) >= 36 && (remote || signal.firm_price_supported) {
-            (account.to_owned(), format!("account:market_receipts:{market}"), false, cash)
-        } else {
-            return None;
-        };
-        let cost = maximum.min(funds / 2);
-        let footprint = cost as u32;
-        let key = org.id.strip_prefix("organization:")?;
-        let project = ConstructionStart {
+
+            // Price the actual payable footprint before assessing its processor.
+            // The existing public/private funding rules and one-centime/m² quote
+            // are unchanged; an unfunded candidate never registers a plant.
+            let maximum = i64::from(capacity.min(200));
+            let opening = self.sources.place_polity(place)
+                .and_then(|p| self.organization_directory.governments.for_polity(&p.runtime_id()));
+            let public = self.government_at(Some(place), opening)
+                .filter(|g| (!home || signal.shortage) && !self.player_directs(g))
+                .and_then(|g| Some((self.ledger.default_account(g)?, self.discretionary_cash(g))))
+                .filter(|(_, free)| (free / 2).min(maximum) >= 36);
+            let (from, to, funded, funds) = if let Some((budget, free)) = public {
+                (budget.account_id.to_owned(), format!("account:market_receipts:{market}"), true, free)
+            } else if profit > 0 && (cash / 2).min(maximum) >= 36 && (!home || signal.firm_price_supported) {
+                (account.to_owned(), format!("account:market_receipts:{market}"), false, cash)
+            } else { return None; };
+            let cost = maximum.min(funds / 2);
+            let project = ConstructionStart {
                 id: format!("construction:ai_{key}_{}", self.clock.current_day()),
                 organization: org.id.clone(),
-                kind: if place == &org.place { ConstructionKind::Expansion } else { ConstructionKind::NewFactory },
+                kind: if home { ConstructionKind::Expansion } else { ConstructionKind::NewFactory },
                 parcel: CityParcel { city_id: city.clone(), parcel_id },
-                footprint_m2: footprint,
+                footprint_m2: cost as u32,
             };
-        // Missing destination population/administration or an unsupported recipe
-        // is an unavailable investment, not a failure of the world's daily close.
-        self.prepare_construction_economy(&project, &from, &to, cost, funded).ok()?;
-        Some(EnterpriseOrder::Build {
-            project,
-            from,
-            to,
-            cost,
-            public: funded,
-        })
+            // This is the same pure constructor invoked when the capital is
+            // actually paid. The new premises manufacture this recipe's goods;
+            // they are not a distributor that must buy finished stock first.
+            let economy = self.prepare_construction_economy(&project, &from, &to, cost, funded).ok()?;
+            let plant = &economy.plant;
+            let opportunity = self.industrial_opportunity(plant)?;
+            if !opportunity.can_restart || !opportunity.needs_replenishment || opportunity.margin <= 0. {
+                return None;
+            }
+            let local = self.macro_economy.local.get(&opportunity.center)?;
+            // Use the same conservative milli-unit stock boundary as actual
+            // purchases, rather than trusting a float-times-1000 comparison.
+            if plant.inputs.iter().any(|(good, quantity)| self.macro_economy
+                .credit_spot_quote(&plant.polity, &opportunity.center, good, *quantity).is_err()) {
+                return None;
+            }
+            let crew = self.macro_economy.industrial_crew_per_batch(plant,
+                self.catchment_productivity(&plant.polity, &opportunity.center),
+                self.dynamic_crises.industry_bonus(&plant.organization()));
+            let (adults, unclassified) = self.industrial_labor_supply(&plant.labor_pool, self.clock);
+            if adults + unclassified.min(i64::from(plant.crew_from_unclassified)) < crew { return None; }
+            let node = self.administrative_market_book()?.nodes.get(&opportunity.center)?;
+            let labor = crate::formal_macro::resources::ResourceDay::new(&node.resources,
+                node.population.annual_civilian_labor_hours, 1. / 365., &node.population.district_hours,
+                |district| self.administration().get(district).is_none_or(|s| !s.contested));
+            if labor.available_labor_hours() < (crew * 8) as f64 { return None; }
+            let revenue: f64 = plant.outputs.iter().map(|(good, quantity)|
+                local.goods[good].price_centimes as f64 * *quantity as f64 / 1000.).sum();
+            // Review follows the completed daily close, after commissioned payroll
+            // has cleared. The wholesaler P, not the new firm's zero account,
+            // must finance the first real invoice just as in industrial settlement.
+            // The native batch gate uses its floating revenue; the eventual
+            // invoice rounds that revenue to whole minor units. Satisfy both.
+            if local.producer_cash < revenue.max(1.).max(revenue.round()) { return None; }
+            let score = self.construction_output_score(plant, &opportunity.center, home)?;
+            Some((EnterpriseOrder::Build { project, from, to, cost, public: funded }, score, home))
+        }).max_by(|a, b| a.1.total_cmp(&b.1).then(a.2.cmp(&b.2))).map(|(order, _, _)| order)
+    }
+
+
+    fn construction_output_score(&self, plant: &crate::formal_enterprise::IndustrialPlant,
+        center: &str, home: bool) -> Option<f64>
+    {
+        let local = self.macro_economy.local.get(center)?;
+        plant.outputs.keys().filter_map(|good| {
+            let row = local.goods.get(good)?;
+            let domestic = &self.macro_economy.markets()[&plant.polity].commodities[good];
+            // Match the production/industrial opportunity orders exactly,
+            // including funded intermediate, export and capital purchases.
+            let orders = row.demanded + row.exports
+                + local.input_orders.get(good).copied().unwrap_or(0.)
+                + local.export_bids.get(good).copied().unwrap_or(0.)
+                + self.macro_economy.paid_investment_order_at(center, good);
+            let days = self.macro_economy.commodity_target_stock_days(good)?.max(1.);
+            let replenishment = orders > 0. && row.inventory < days * orders;
+            let gap = ((orders - row.produced - row.inventory / 7.).max(row.unmet)
+                / orders.max(1.)).clamp(0., 1.);
+            let premium = row.price_centimes as f64 / domestic.price_centimes.max(1) as f64;
+            // Home retains its existing profitable-expansion intent, without a
+            // new positive-gap condition. A remote factory must meet a real gap
+            // in a good it will actually produce.
+            (replenishment && premium >= 1. && (home || gap > 0.)).then_some(gap * premium)
+        }).max_by(f64::total_cmp)
     }
 
     fn execute_enterprise(&mut self, id: &str, order: EnterpriseOrder) -> io::Result<()> {
@@ -408,13 +441,13 @@ impl InitialWorld {
                 self.enterprises.set_operating(&firm, open);
             }
             EnterpriseOrder::Build { project, from, to, cost, public } => {
-                #[cfg(test)]
-                let audit = audit::construction_observation(self, org, &project, public);
                 let key = project.id.clone();
                 if self.construction_records().any(|r| r.project.id == key) {
                     return Ok(());
                 }
                 let economy = self.prepare_construction_economy(&project, &from, &to, cost, public)?;
+                #[cfg(test)]
+                let audit = audit::construction_observation(self, org, &project, &economy.plant, public);
                 let market = self.macro_economy.markets()[&org.unit].id.clone();
                 self.ledger.ensure_market_seller(&market)?;
                 self.start_enterprise_construction(&actor, project)?;

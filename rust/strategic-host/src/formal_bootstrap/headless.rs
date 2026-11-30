@@ -169,6 +169,7 @@ impl Measurements {
                         "resource_slot_count": resource.map(|(count, _)| count),
                         "resource_land_weight": resource.map(|(_, land)| land),
                         "producer_cash": local.producer_cash, "household_cash": local.household_cash,
+                        "unrecovered_production_cost": local.unrecovered_production_cost,
                         "transport_income_pending": local.transport_income_pending,
                         "receipts_due": local.receipts_due, "nutrition_percent": 100. * local.nutrition,
                         "worked_hours": local.worked_hours, "sales": local.sales, "income": local.income,
@@ -182,6 +183,7 @@ impl Measurements {
                             "wheat", "rice", "potatoes", "pulses", "coal", "timber", "clothing",
                             "raw_cotton", "cotton_cloth", "iron_ore", "pig_iron", "steel", "machinery",
                             "bread", "flour", "maize", "rye", "vegetable_oil",
+                            "paper", "paper_pulp", "industrial_chemicals", "coke", "limestone",
                         ].contains(&good.as_str())).collect::<BTreeMap<_, _>>(),
                     })
                 }).collect();
@@ -193,6 +195,8 @@ impl Measurements {
                 "final_civilian_labor_hours_daily": (markets > 0).then_some(civilian_hours),
                 "final_producer_cash": (markets > 0).then(|| locals.iter().map(|local| local.producer_cash).sum::<f64>()),
                 "final_household_cash": (markets > 0).then(|| locals.iter().map(|local| local.household_cash).sum::<f64>()),
+                "final_unrecovered_production_cost": (markets > 0).then(|| locals.iter()
+                    .map(|local| local.unrecovered_production_cost).sum::<f64>()),
                 "final_transport_income_pending": (markets > 0).then(|| locals.iter().map(|local| i128::from(local.transport_income_pending)).sum::<i128>()),
                 "final_receipts_due": (markets > 0).then(|| locals.iter().map(|local| i128::from(local.receipts_due)).sum::<i128>() as f64),
                 "final_gold_reserve": national.map(|market| market.gold_reserve_units),
@@ -385,6 +389,9 @@ impl Measurements {
         }
         number(&mut row, "macro_producer_cash", world.macro_economy.local.values().map(|m| m.producer_cash).sum::<f64>());
         number(&mut row, "macro_household_cash", world.macro_economy.local.values().map(|m| m.household_cash).sum::<f64>());
+        // Previously paid costs awaiting sales recovery are not another cash account.
+        number(&mut row, "macro_unrecovered_production_cost", world.macro_economy.local.values()
+            .map(|m| m.unrecovered_production_cost).sum::<f64>());
         number(&mut row, "macro_transport_income_pending", world.macro_economy.local.values()
             .map(|m| i128::from(m.transport_income_pending)).sum::<i128>() as f64);
         number(&mut row, "macro_gold_reserve_units", world.macro_economy.markets().values().map(|m| m.gold_reserve_units).sum::<f64>());
@@ -402,7 +409,7 @@ impl Measurements {
         let mut residents = 0.;
         for local in world.macro_economy.local.values() {
             let scalars = [local.producer_cash, local.household_cash, local.residents_served, local.worked_hours,
-                local.income, local.sales, local.nutrition, local.satisfaction];
+                local.income, local.sales, local.nutrition, local.satisfaction, local.unrecovered_production_cost];
             if scalars.into_iter().any(|n| !n.is_finite() || n < -1e-6)
                 || !(0..=crate::formal_ledger::MAX_AMOUNT).contains(&local.transport_income_pending)
                 || local.goods.values().any(|g| [g.inventory, g.demanded, g.produced, g.consumed, g.unmet, g.imports, g.exports]
@@ -451,6 +458,26 @@ fn consolidated_cash(world: &InitialWorld) -> io::Result<f64> {
 
 /// Read the same opportunity assessment used by the AI; never reimplement its
 /// feasibility/profit rules or change operating, credit or purchase decisions.
+fn background_planning_diagnostics(world: &mut InitialWorld) -> BTreeMap<String, Value> {
+    let managed: BTreeMap<_, _> = world.population.named_counts().iter()
+        .filter_map(|(unit, &named)| world.population.totals().contains_key(unit)
+            .then_some((unit.clone(), named))).collect();
+    let inputs = world.local_economic_inputs(&managed);
+    [
+        "market:legacy_aggregate:swiss_confederation",
+        "market:legacy_aggregate:kingdom_of_romania",
+        "market:legacy_aggregate:khedivate_of_egypt",
+        "market:center:place:riga",
+        "market:center:place:london",
+        "market:center:place:paris",
+        "market:center:place:saint_denis",
+        "market:center:place:argentan",
+        "market:center:place:arras",
+    ].into_iter().filter_map(|center| {
+        Some((center.to_owned(), world.macro_economy.headless_background_plan(center, inputs.get(center)?)))
+    }).collect()
+}
+
 fn industrial_diagnostics(world: &InitialWorld) -> Vec<Value> {
     let cutoff = world.clock.current_day() - super::ai::REVIEW_DAYS + 1;
     world.industrial_plants().map(|(plant, completed)| {
@@ -817,6 +844,7 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
             "reason": "Consolidated cash drift, memory growth and yearly timing still require review; successful execution alone is not a numeric health certificate"}
     });
     let population_unit_endpoints = measurements.population_unit_endpoints(&world);
+    let background_plan_probes = background_planning_diagnostics(&mut world);
     let mut trade_terminal_diagnostics = json!({
         "boston_coal": super::bulk_trade::headless_trade_probes(&mut world,
             "market:center:place:boston", "coal", 4),
@@ -854,6 +882,8 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         "producer_receipts_due": "Outstanding producer receivables, a claim excluded from consolidated cash",
         "bank_capital": "Signed formal bank equity; deposits are liabilities. Negative-equity banks are counted separately without changing ledger validation",
         "macro_worked_hours": "Sum of local markets' worked_hours for the final settled day",
+        "unrecovered_production_cost": "Noncash memory of actual producer-funded goods, net commissioned-firm surplus and paid ordinary wages not yet recovered from realized sales. Sales recover this carry before an owner draw. This is pooled operating-cash recovery, not a per-commodity accrual inventory valuation. Missing legacy fields default to zero; no historical cost is invented. Excluded from consolidated cash",
+        "background_plan_probes": "Read-only background-shift counterfactuals at the terminal state, with cloned stocks and the same production planner. Compare native preproduction substitution with the preferred basket; no future arrival or named batch is assumed, no payment or consumer purchase is executed, and these are not reconstructed historical observations",
         "industrial_opportunities": "Endpoint observations from the existing AI industrial_opportunity assessment; stopped state, trailing 28-day ledger operating result, available firm cash and the actual local credit_spot_quote for 1000 milligoods of machinery. These observations do not execute an AI decision or purchase",
         "industrial_crew": "nominal_workers is the effective plant recipe staffing; actual_crew uses the shared native industrial_crew_per_batch helper with current catchment technology and the current operator's industry bonus. It is the endpoint requirement for a batch, not a retained count of workers employed in the last shift",
         "local_class_accounts": "Array order: manual, smallholder, salaried, proprietor, unclassified; original cash/income/spending and recorded survival-basket cost. Null means class accounts are absent",
@@ -878,6 +908,7 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         "initial": measurements.initial, "final": row, "yearly_performance": years,
         "population_unit_endpoints": population_unit_endpoints,
         "trade_terminal_diagnostics": trade_terminal_diagnostics,
+        "background_plan_probes": background_plan_probes,
         "memory_and_transport": memory_and_transport_diagnostics(&world),
         "transport_accounting": transport_accounting_diagnostics(&world),
         "industrial_opportunities": industrial_diagnostics(&world),

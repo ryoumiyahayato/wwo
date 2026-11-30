@@ -41,9 +41,10 @@ fn fixture() -> (PrivateCredit, Ledger) {
     credit.fund(&mut ledger, "capital", BANK, INVESTOR, 20_000, 0, false, false).unwrap();
     credit.sites.insert(BORROWER.into(), FinancedSite { organization: BORROWER.into(), firm: "firm:carnegie_steel".into(),
         site: "site:carnegie_steel".into(), operator: BORROWER.into(), settlement_account: "account:carnegie_steel".into(),
-        daily_capacity: 2, peak_capacity: 2, equipment_value: 20_000, purchased_materials_milli: BTreeMap::new(),
+        daily_capacity: 2, peak_capacity: 2, equipment_value: 20_000, equipment_disposals: BTreeMap::new(), purchased_materials_milli: BTreeMap::new(),
         prepaid_materials_milli: BTreeMap::new(), disposed_materials_milli: BTreeMap::new(), retained_workers_bp: 10_000,
-        employed: 0, staffed_positions: 0, original_equity_extinguished: false, status: EnterpriseStatus::Operating, illiquid_days: 0,
+        employed: 0, staffed_positions: 0, original_equity_extinguished: false, liquidation_estate: None,
+        status: EnterpriseStatus::Operating, illiquid_days: 0,
         enrolled_day: 0, baseline_batches: 0 });
     (credit, ledger)
 }
@@ -407,7 +408,7 @@ fn private_credit_liquidation_clears_sub_minor_unit_stock_without_minting_cash()
     world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("pig_iron").unwrap().price_centimes = 100;
     let before = world.ledger.cash_conservation();
     let stock = world.macro_economy.local[&center].goods["pig_iron"].inventory;
-    let result = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "pig_iron", 1, 0,
+    let result = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "pig_iron", 1,
         |_| panic!("a sub-minor-unit lot cannot create a cash receipt")).unwrap();
     assert_eq!(result, (1, 0)); // One thousandth at a 70-minor-unit price is below one minor unit.
     assert!((world.macro_economy.local[&center].goods["pig_iron"].inventory - stock - 0.001).abs() < 1e-9);
