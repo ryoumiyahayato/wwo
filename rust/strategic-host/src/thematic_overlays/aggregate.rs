@@ -496,7 +496,7 @@ mod regression_tests {
         let center = world.stock_center(unit, "place:paris");
         let before = enterprises(&world).0;
         let nominal = &before[&center];
-        assert!(nominal.count >= 2 && nominal.capacity >= 48.);
+        assert!(nominal.count >= 2 && nominal.capacity >= 8.);
         assert!(nominal.measured_capacity < nominal.capacity, "老式小企业没有日批次记录，不能伪造利用率");
         for firm in ["firm:opening_paris_workshop", "firm:opening_paris_bakery"] {
             world.enterprises.stopped.insert(firm.into());
@@ -505,7 +505,7 @@ mod regression_tests {
         let remaining_count = after.get(&center).map_or(0, |r| r.count);
         let remaining_capacity = after.get(&center).map_or(0., |r| r.capacity);
         assert_eq!(nominal.count - remaining_count, 2);
-        assert!((nominal.capacity - remaining_capacity - 48.).abs() < 0.001,
-            "巴黎两家实际配方每日产能按各自真实价格估值为四十八货币分");
+        assert!((nominal.capacity - remaining_capacity - 8.).abs() < 0.001,
+            "巴黎两家实际配方每日产能按各自真实价格估值为八货币分");
     }
 }

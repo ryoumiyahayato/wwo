@@ -351,22 +351,45 @@ def crisis_annotations(axis, snapshot):
         return
     candidates.sort(key=lambda row: (-row["unrest_bps"], row["admin_id"]))
     selected = []
-    for row in candidates:
+
+    def separated(row):
         x, y = row["coordinates"]
-        if all((x-other["coordinates"][0]) ** 2 + (y-other["coordinates"][1]) ** 2 > 25 ** 2
-               for other in selected):
-            selected.append(row)
+        return all((x-other["coordinates"][0]) ** 2 + (y-other["coordinates"][1]) ** 2 > 25 ** 2
+                   for other, _ in selected)
+
+    # Cover each actual active kind before filling the remaining callouts by
+    # severity and distance. A common famine must not hide a rarer native strike.
+    for kind in ("饥荒", "大罢工", "革命动荡"):
+        matching = [row for row in candidates if any(crisis["name_zh"] == kind
+                    for crisis in row["active_crises"])]
+        if not matching:
+            continue
+        unused = [row for row in matching if all(row["admin_id"] != other["admin_id"]
+                  for other, _ in selected)]
+        chosen = next((row for row in unused if separated(row)), None)
+        chosen = chosen or (unused or matching)[0]
+        focus = next(crisis for crisis in chosen["active_crises"] if crisis["name_zh"] == kind)
+        existing = next((entry for entry in selected if entry[0]["admin_id"] == chosen["admin_id"]), None)
+        if existing is not None:
+            existing[1].append(focus)
+        else:
+            selected.append((chosen, [focus]))
+    for row in candidates:
+        if all(row["admin_id"] != other["admin_id"] for other, _ in selected) and separated(row):
+            selected.append((row, []))
         if len(selected) == 4:
             break
     positions = [(-128, -31), (-20, -36), (94, -31), (147, 66)]
-    selected.sort(key=lambda row: row["coordinates"][0])
-    for row, target in zip(selected, positions):
+    selected.sort(key=lambda entry: entry[0]["coordinates"][0])
+    for (row, focus), target in zip(selected, positions):
         causes = sorted({crisis["name_zh"] for crisis in row["active_crises"]
                          if crisis["name_zh"] in ("饥荒", "大罢工", "革命动荡")})
         name = row["name_zh"]
         if len(name) > 15:
             name = name[:14] + "…"
-        cause = textwrap.fill("主因：" + row["main_cause_zh"], width=22)
+        cause = ("\n".join(textwrap.fill(crisis["name_zh"] + "主因：" + crisis["cause_zh"], width=22)
+                           for crisis in focus) if focus else
+                 textwrap.fill("主因：" + row["main_cause_zh"], width=22))
         text = f"{name}  {row['unrest_bps']/100:.1f}\n{'、'.join(causes)}\n{cause}"
         axis.annotate(text, xy=row["coordinates"], xytext=target, fontsize=9.5, color="#722d29",
                       ha="center", va="center", linespacing=1.45,
