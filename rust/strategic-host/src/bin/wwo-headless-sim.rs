@@ -47,6 +47,7 @@ fn main() -> io::Result<()> {
                 productive_sites.insert(site.to_owned());
             }
         }
+        if matches!(day, 90 | 365) { world.observe_industrial_constraints(); }
         let d = world.clock().current_date();
         if d.day != 1 && day != days { continue; }
         let mut row = world.macro_snapshot()?;
