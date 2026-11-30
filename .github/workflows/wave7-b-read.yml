@@ -1,0 +1,15 @@
+name: Read full Cargo regression outcomes
+on:
+  push:
+    branches: [audit/wave7-b-read-native-regressions]
+permissions: {contents: read, actions: read}
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize the full native test log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/jobs/141636881933/logs > "$RUNNER_TEMP/native.log"
+          grep -n -E -A8 ' FAILED|panicked at|test result:|^failures:|command failed|timed out|##\[error\]' "$RUNNER_TEMP/native.log" | tail -135
