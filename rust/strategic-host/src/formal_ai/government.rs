@@ -192,7 +192,7 @@ impl InitialWorld {
             }
         }
         if war {
-            self.protect_transport(owner, districts)?;
+            self.protect_transport(owner, districts);
         }
         Ok(())
     }
@@ -250,16 +250,16 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn protect_transport(&mut self, owner: &str, districts: &[AdminId]) -> io::Result<()> {
+    fn protect_transport(&mut self, owner: &str, districts: &[AdminId]) {
         // Choose one idle army and one controlled, operating terminal. Keep any current march.
         let army = self
             .armies()
             .iter()
             .filter(|(id, a)| {
-                a.organization == owner && a.strength > 0 && a.destination.is_none() && !self.armies.engaged(id)
+                a.destination.is_none() && self.can_order_army_march(owner, id)
             })
             .max_by_key(|(_, a)| (a.supply == ArmySupply::CutOff, a.strength));
-        let Some((id, a)) = army else { return Ok(()) };
+        let Some((id, a)) = army else { return };
         let net = self.transport.network();
         let target = districts.iter()
             .flat_map(|d| self.ai_calendar.terminals.get(d).into_iter().flatten())
@@ -282,8 +282,9 @@ impl InitialWorld {
             })
             .max_by_key(|(rank, _)| *rank);
         if let Some((_, cell)) = target.filter(|(_, c)| *c != a.cell) {
-            self.order_army_march(owner, &id.clone(), cell)?;
+            // This domain command rejects before mutating an army. A rejected
+            // autonomous intention must not abort the remaining daily settlements.
+            let _ = self.order_army_march(owner, &id.clone(), cell);
         }
-        Ok(())
     }
 }

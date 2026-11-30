@@ -20,7 +20,7 @@ mod operations;
 pub use landing::{AmphibiousLanding, LandingStatus, LandingTarget};
 #[cfg(test)]
 #[path = "formal_navy/tests.rs"]
-mod tests;
+pub(super) mod tests;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]

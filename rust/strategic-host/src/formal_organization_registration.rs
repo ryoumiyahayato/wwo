@@ -494,6 +494,12 @@ impl InitialWorld {
             if equity.manager == person { return Some(OrganizationRole::Manager); }
             if equity.shares.contains_key(person) { return Some(OrganizationRole::Member); }
         }
+        // A commissioned branch is owned by its sponsoring enterprise. Its
+        // manager need not move residence or acquire a fictitious local office.
+        if !self.enterprises.equity.contains_key(&org.id) && self.enterprises.construction.sponsor(&org.id)
+            .is_some_and(|sponsor| self.organization_can_manage(sponsor, person)) {
+            return Some(OrganizationRole::Manager);
+        }
         if let Some(officer) = org.officer.as_ref().filter(|o| o.person == person && self.organization_members.appointments.contains(&org.id) && !self.enterprises.equity.contains_key(&org.id)) {
             return Some(officer.role);
         }
@@ -988,6 +994,15 @@ mod tests {
 }
 
 impl Organization {
+    pub(super) fn runtime_factory(plant: &crate::formal_enterprise::IndustrialPlant, place: &str, sponsor: &Self) -> Self {
+        Self { id: plant.organization(), name: plant.name.clone(), place: place.into(), unit: plant.polity.clone(),
+            kind: OrganizationKind::Enterprise, basis: "企业付费建设并已竣工的生产车间", firm: Some(plant.firm()),
+            site: Some(plant.site()), account: Some(plant.account()), goods: plant.outputs.keys().cloned().collect(),
+            jobs: Vec::new(), officer: sponsor.officer.as_ref().map(|o| Officer {
+                person: o.person.clone(), name: o.name.clone(), role: OrganizationRole::Manager,
+            }), opening_member: None, historical_office: None, terms: None }
+    }
+
     pub(super) fn runtime_workshop(workshop: &crate::formal_enterprise::Workshop) -> Self {
         let plant = &workshop.plant;
         Self { id: plant.organization(), name: plant.name.clone(), place: workshop.place.clone(), unit: plant.polity.clone(),

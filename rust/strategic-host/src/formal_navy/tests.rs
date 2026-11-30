@@ -25,7 +25,7 @@ fn tick(w: &mut InitialWorld, days: i64) {
         w.advance_migrated_domains(1440, &BTreeMap::new()).unwrap();
     }
 }
-fn fund(w: &mut InitialWorld, owner: &str, cash: i64) {
+pub(in crate::formal_bootstrap) fn fund(w: &mut InitialWorld, owner: &str, cash: i64) {
     let id = format!("navy_fixture_{}", owner.replace(':', "_"));
     let account = format!("account:{id}");
     w.ledger
@@ -36,7 +36,7 @@ fn fund(w: &mut InitialWorld, owner: &str, cash: i64) {
         .transfer(&id, &account, &treasury, cash, 0, "opening_cash", owner)
         .unwrap();
 }
-fn stock(w: &mut InitialWorld, port: &str, units: f64) {
+pub(in crate::formal_bootstrap) fn stock(w: &mut InitialWorld, port: &str, units: f64) {
     let p = &catalogue().unwrap().ports[port];
     let u = w
         .market_unit_at(&p.transport_node_id)
@@ -194,7 +194,7 @@ fn shipyards_and_repairs_spend_existing_cash_coal_and_steel() {
     }
 }
 
-fn campaign_opening() -> WorldBootstrap {
+pub(in crate::formal_bootstrap) fn campaign_opening() -> WorldBootstrap {
     use crate::administrative::AdministrativeOpening;
     let mut b = WorldBootstrap::load().unwrap();
     // Real source-register IDs and real port/handling-station bindings, also in
@@ -250,7 +250,7 @@ fn campaign_opening() -> WorldBootstrap {
     })).unwrap()).unwrap().into();
     b
 }
-fn expedition(w: &mut InitialWorld, id: &str, members: u64) {
+pub(in crate::formal_bootstrap) fn expedition(w: &mut InitialWorld, id: &str, members: u64) {
     w.recruit_army(id, UK, "place:london", members, 50).unwrap();
     let destination = crate::military_grid::MilitaryCell::at(
         catalogue().unwrap().ports["port_london"].lon_lat.unwrap(),

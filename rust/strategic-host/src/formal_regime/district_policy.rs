@@ -77,6 +77,17 @@ impl InitialWorld {
             .last_security
             .get(&district)
             .is_none_or(|(day, _)| self.clock.current_day() - day >= 42)
+            && self.can_garrison(owner, district, army)
+    }
+
+    /// Shared deployment and readiness predicate for public order and crises.
+    /// The recruiting district is historical and supplies no current authority.
+    pub(in crate::formal_bootstrap) fn can_garrison(&self, owner: &str, district: AdminId, army: &str) -> bool {
+        self.political_successor(owner).is_none()
+            && self.administration().get(district)
+                .and_then(|row| row.controlling_government_org_id.as_deref()) == Some(owner)
+            && !self.army_embarked(army)
+            && !self.armies.pending.iter().any(|id| id == army)
             && self.armies().get(army).is_some_and(|a| {
                 a.organization == owner
                     && a.strength >= 50

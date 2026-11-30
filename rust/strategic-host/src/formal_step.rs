@@ -65,6 +65,7 @@ impl InitialWorld {
                 self.advance_navy_day()?;
                 self.settle_market_orders()?;
                 self.settle_customs()?;
+                self.advance_enterprise_construction_day()?;
                 self.review_ai_day()?;
                 self.service_government_debt()?;
                 self.service_private_credit()?;
@@ -204,7 +205,7 @@ impl InitialWorld {
         self.clock = boundary;
         self.recover_character_exposure();
         self.settle_will_succession()?;
-        self.diplomacy.expire(boundary.current_day());
+        self.expire_diplomacy_day();
         self.settle_transport_arrivals(minute)?;
         self.advance_commute(minute);
         self.review_background_migration(managed_population);

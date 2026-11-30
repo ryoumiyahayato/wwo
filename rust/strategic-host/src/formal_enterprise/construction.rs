@@ -8,6 +8,10 @@ use std::{
     path::{Component, Path},
 };
 
+#[path = "construction_economy.rs"]
+mod economy;
+pub(crate) use economy::ConstructionEconomy;
+
 pub use crate::battlefield_terrain::CityParcelId as CityParcel;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -67,6 +71,10 @@ pub struct ConstructionRecord {
     pub enterprise_id: String,
     pub expansion_site: Option<String>,
     pub transitions: Vec<ConstructionTransition>,
+    /// Paid production premises. Older parcel-only projects keep their original
+    /// transitions; funded AI projects are enrolled by the construction domain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) economy: Option<ConstructionEconomy>,
 }
 
 impl ConstructionRecord {
@@ -126,6 +134,7 @@ impl InitialWorld {
                 minute: self.clock().snapshot().total_minutes,
                 actor: actor.to_owned(),
             }],
+            economy: None,
         };
         self.parcel_revision = super::next_parcel_revision();
         Ok(self.enterprises.construction.0.entry(id).or_insert(record))
@@ -142,6 +151,14 @@ impl InitialWorld {
             return Err(invalid("construction phase changed or does not allow this transition"));
         }
         let minute = self.clock().snapshot().total_minutes;
+        if next == ConstructionPhase::Completed && record.economy.is_some()
+            && !self.construction_ready(record, minute)
+        {
+            return Err(invalid("construction still lacks paid capital or completed building time"));
+        }
+        if next == ConstructionPhase::Completed && record.economy.is_some() {
+            self.commission_constructed_enterprise(id)?;
+        }
         let record = self.enterprises.construction.0.get_mut(id).expect("validated project");
         record.transitions.push(ConstructionTransition { phase: next, minute, actor: actor.to_owned() });
         self.parcel_revision = super::next_parcel_revision();

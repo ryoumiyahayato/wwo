@@ -879,6 +879,7 @@ fn valid_kind(kind: &str, regional: bool) -> bool {
         || regional && matches!(kind, "producer_receipts" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
+            | "crisis_relief" | "crisis_enforcement" | "crisis_charter"
             | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bank_rescue" | "bank_liquidation" | "bank_equity_return" | "estate_equity_return")
 }
 
@@ -898,6 +899,44 @@ fn optional_map(value: Option<&Value>) -> io::Result<&[Value]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crisis_payments_debit_real_balances_round_trip_and_reject_unknown_kinds() {
+        let mut legacy = Ledger::initialize_people([("person:payer", 100), ("person:payee", 0)]).unwrap();
+        let legacy_before = legacy.snapshot();
+        assert!(legacy.transfer("legacy_crisis", "account:personal:payer", "account:personal:payee",
+            1, 1, "crisis_relief", "dynamic_crisis:1").is_err());
+        assert_eq!(legacy.snapshot(), legacy_before, "crisis kinds are restricted to regional ledgers");
+
+        let mut ledger = Ledger::initialize_people(std::iter::empty()).unwrap();
+        ledger.open_firm("firm:crisis_sponsor", "account:crisis_sponsor", 2000).unwrap();
+        let treasury = ledger.treasury_account("organization:crisis_government").unwrap();
+        ledger.transfer("crisis_test_budget", "account:crisis_sponsor", &treasury,
+            2000, 0, "opening_cash", "organization:crisis_government").unwrap();
+        ledger.ensure_market_seller("market:crisis_supplier").unwrap();
+        let supplier = "account:market_receipts:market:crisis_supplier";
+        ledger.transfer("dynamic_crisis:1", &treasury, supplier, 300, 1,
+            "crisis_relief", "dynamic_crisis:1").unwrap();
+        ledger.transfer("dynamic_crisis:2", &treasury, supplier, 500, 2,
+            "crisis_enforcement", "dynamic_crisis:2").unwrap();
+        ledger.transfer("dynamic_crisis:3", supplier, &treasury, 200, 3,
+            "crisis_charter", "dynamic_crisis:3").unwrap();
+        assert_eq!(ledger.default_account("organization:crisis_government").unwrap().cash, 1400);
+        assert_eq!(ledger.accounts[supplier].balance, 600);
+        assert_eq!(ledger.cash_conservation(), (2000, 2000));
+        let snapshot = ledger.snapshot();
+        let mut restored = Ledger::restore(&snapshot, true).unwrap();
+        restored.transfer("dynamic_crisis:3", supplier, &treasury, 200, 3,
+            "crisis_charter", "dynamic_crisis:3").unwrap();
+        assert!(restored.transfer("unknown_crisis_kind", &treasury, supplier, 1, 4,
+            "crisis_invented", "dynamic_crisis:4").is_err());
+        assert_eq!(restored.snapshot(), snapshot);
+        let mut fields = map(&snapshot).unwrap().to_vec();
+        let receipts = fields.iter_mut().find(|entry| entry[0] == "transactions").unwrap()[1][1].as_array_mut().unwrap();
+        let receipt = receipts.last_mut().unwrap()[1].as_array_mut().unwrap();
+        receipt.iter_mut().find(|entry| entry[0] == "kind").unwrap()[1] = json!("crisis_invented");
+        assert!(Ledger::restore(&json!(["map", fields]), true).is_err());
+    }
 
     #[test]
     fn trailing_operating_results_keep_both_reviews_and_rebuild_on_load() {

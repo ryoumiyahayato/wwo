@@ -49,7 +49,12 @@ pub struct GovernmentMotion {
     pub proposal: GovernmentProposal,
     pub electorate: BTreeSet<String>,
     pub approvals: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub rejections: BTreeSet<String>,
     pub introduced_minute: i64,
+    /// A crisis may sponsor one specific motion, retained in its ratification.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crisis_reference: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

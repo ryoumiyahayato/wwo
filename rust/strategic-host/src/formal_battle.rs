@@ -443,7 +443,10 @@ impl InitialWorld {
                 self.record_parcel_event(parcel, BuildingState::Damaged);
             }
         }
-        if control_changed { self.refresh_transport_technology(); }
+        if control_changed {
+            self.refresh_crisis_response_governments();
+            self.refresh_transport_technology();
+        }
         controls
     }
 
