@@ -84,8 +84,14 @@ impl InitialWorld {
         Ok(count)
     }
 
+    pub fn productive_sites(&self) -> impl Iterator<Item = &str> {
+        self.enterprises.industry_daily_batches.iter().filter(|(_, n)| **n > 0).map(|(id, _)| id.as_str())
+    }
+
     pub fn macro_snapshot(&self) -> io::Result<Snapshot> {
         let mut row = Snapshot::new();
+        row.insert("construction_parcels".into(), self.ai_calendar.sites.slots.values().map(|s| s.len()).sum::<usize>().to_string());
+        row.insert("construction_projects".into(), self.construction_records().count().to_string());
         let mut pop = BTreeMap::<_,u64>::new();
         for (unit, n) in self.population.totals().iter().chain(self.population.standalone_totals()) {
             *pop.entry(continent(unit)?).or_default() += n;

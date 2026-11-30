@@ -19,7 +19,7 @@ pub(crate) struct DistrictSlots {
     pub polity: String,
     pub parent: Option<Arc<str>>,
     pub point: [f64; 2],
-    land: f64,
+    pub(crate) land: f64,
     limits: Vec<(usize, f64)>,
     /// Geological/suitability ceiling, including undeveloped deposits.
     pub eligible_limits_milli: BTreeMap<usize, u64>,
