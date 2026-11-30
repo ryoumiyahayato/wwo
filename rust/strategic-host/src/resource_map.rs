@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::Path};
+use std::{cell::{Ref, RefCell}, collections::HashMap, path::Path};
 
 use wwo_map_lab::resource_geography::{
     agriculture::{self, suitability::{self, Scenario}, CellId, Field},
@@ -11,6 +11,7 @@ use crate::{
     formal_ui::{Display, Menu, Page},
     map_markers,
     overlay::Mesh,
+    resource_overlay::{self, ResourceKind},
     ui::{Action, Hit, Mode},
     world::World,
 };
@@ -23,6 +24,7 @@ const DARK: [u8; 4] = [13, 23, 31, 250];
 #[derive(Clone, Copy)]
 pub enum Command {
     Toggle,
+    Strategic(Option<ResourceKind>),
     Categories,
     Category(Category),
     Kind(ResourceType),
@@ -35,6 +37,8 @@ pub enum Command {
 #[derive(Default)]
 pub struct State {
     pub open: bool,
+    strategic: Option<Option<ResourceKind>>,
+    overlay: RefCell<Option<CachedOverlay>>,
     category_offset: usize,
     category: Option<Category>,
     kind: Option<ResourceType>,
@@ -42,6 +46,14 @@ pub struct State {
     suitability: suitability::Directory,
     crop: Option<CropView>,
     selected: Option<Selection>,
+}
+
+struct CachedOverlay {
+    camera: Camera,
+    size: [u32; 2],
+    year: i32,
+    filter: Option<ResourceKind>,
+    snapshot: resource_overlay::Snapshot,
 }
 
 enum CropView {
@@ -59,13 +71,37 @@ enum Selection {
 
 impl State {
     pub fn new(data: &Path) -> Self {
-        Self { suitability: suitability::Directory::open(data), ..Self::default() }
+        Self { suitability: suitability::Directory::open(data), strategic: Some(None), ..Self::default() }
+    }
+
+    /// A bounded, read-only hover snapshot shared by the renderer and future HUD.
+    /// Rebuilding is tied to projection/filter changes, not the frame counter.
+    pub fn strategic_snapshot(&self, camera: &Camera, size: [u32; 2], year: i32)
+        -> Option<Ref<'_, resource_overlay::Snapshot>> {
+        let filter = self.strategic?;
+        let changed = self.overlay.borrow().as_ref().is_none_or(|old|
+            old.camera != *camera || old.size != size || old.year != year || old.filter != filter);
+        if changed {
+            *self.overlay.borrow_mut() = Some(CachedOverlay { camera: camera.clone(), size,
+                year, filter, snapshot: resource_overlay::snapshot(camera, size, year, filter) });
+        }
+        Some(Ref::map(self.overlay.borrow(), |cached| &cached.as_ref().unwrap().snapshot))
     }
 
     pub fn command(&mut self, command: Command, polity: Option<usize>) {
+        self.overlay.get_mut().take();
         match command {
             Command::Toggle => self.open = !self.open,
+            Command::Strategic(filter) => {
+                self.strategic = Some(filter);
+                self.category = None;
+                self.kind = None;
+                self.agriculture = None;
+                self.crop = None;
+                self.selected = None;
+            }
             Command::Categories => {
+                self.strategic = None;
                 self.category = None;
                 self.kind = None;
                 self.agriculture = None;
@@ -73,6 +109,7 @@ impl State {
                 self.selected = None;
             }
             Command::Category(category) => {
+                self.strategic = None;
                 self.category = Some(category);
                 self.kind = None;
                 self.agriculture = None;
@@ -80,6 +117,7 @@ impl State {
                 self.selected = None;
             }
             Command::Kind(kind) => {
+                self.strategic = None;
                 self.kind = Some(kind);
                 self.crop = None;
                 self.agriculture = match kind {
@@ -107,7 +145,7 @@ impl State {
     }
 
     pub fn scroll_categories(&mut self, size: [u32; 2], point: [f64; 2], steps: f64) -> bool {
-        if !self.open || self.category.is_some() { return false; }
+        if !self.open || self.category.is_some() || self.strategic.is_some() { return false; }
         let (drawer, visible) = category_drawer(size);
         if !crate::lobby::contains(drawer, point) { return false; }
         let max = Category::ALL.len()-visible;
@@ -134,7 +172,8 @@ impl State {
 }
 
 pub fn available(mode: Mode, page: Page, menu: Menu, market_map: bool, transport: bool) -> bool {
-    mode == Mode::Economic && page == Page::Map && menu == Menu::None && !market_map && !transport
+    matches!(mode, Mode::Geographic | Mode::Economic) && page == Page::Map
+        && menu == Menu::None && !market_map && !transport
 }
 
 pub fn bounds([width, height]: [u32; 2]) -> [f32; 4] {
@@ -144,8 +183,27 @@ pub fn bounds([width, height]: [u32; 2]) -> [f32; 4] {
 
 fn category_drawer(size: [u32; 2]) -> ([f32; 4], usize) {
     let [x, y, w, h] = bounds(size);
-    let rows = (((h-49.)/29.).floor() as usize).min(Category::ALL.len());
+    // Keep the 42 px heading and 42 px footer separate from the scrollable rows.
+    let rows = (((h-84.)/29.).floor() as usize).min(Category::ALL.len());
     ([x+12.,y+42.,w-24.,rows as f32*29.-4.],rows)
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    #[test]
+    fn resource_category_rows_leave_the_overview_footer_clear() {
+        // Cover the minimum drawer and all row-count transitions to its maximum.
+        for height in 360..=720 {
+            let size = [640, height];
+            let [_, y, _, panel_height] = bounds(size);
+            let (drawer, rows) = category_drawer(size);
+            assert!((1..=Category::ALL.len()).contains(&rows));
+            let footer_top = y + panel_height - 31.;
+            assert!(drawer[1] + drawer[3] + 8. <= footer_top);
+        }
+    }
 }
 
 fn view(camera: &Camera, size: [u32; 2]) -> Bounds {
@@ -303,6 +361,10 @@ fn draw_area(map: &mut Mesh, camera: &Camera, size: [u32; 2], record: &Resource,
 }
 
 pub fn draw_layer(state: &State, camera: &Camera, size: [u32; 2], year: i32, map: &mut Mesh, hits: &mut Vec<Hit>) {
+    if let Some(snapshot) = state.strategic_snapshot(camera, size, year) {
+        resource_overlay::draw(&snapshot, map);
+        return;
+    }
     if let Some(category) = state.category {
         let areas = Directory::opening().areas_in_view(category, view(camera,size), year);
         let selected = |record: &Resource| matches!(state.selected, Some(Selection::Site(site,_)) if site.resource_id==record.resource_id);
@@ -373,6 +435,16 @@ pub fn draw_layer(state: &State, camera: &Camera, size: [u32; 2], year: i32, map
     }
 }
 
+pub fn draw_labels(state: &State, camera: &Camera, size: [u32; 2], year: i32,
+    formal: &Display<'_>, text: &mut Mesh) {
+    let Some(snapshot) = state.strategic_snapshot(camera, size, year) else { return; };
+    for label in &snapshot.labels {
+        let value: String = formal.skin.choose(&label.text_zh, &label.text_en).chars()
+            .take(resource_overlay::MAX_LABEL_GLYPHS).collect();
+        formal.skin.text(text, &value, 0, label.position, label.width, INK);
+    }
+}
+
 pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32; 2],
     year: i32, panel: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
     let [x, y, w, h] = bounds(size);
@@ -386,6 +458,36 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         formal.row(panel, text, hits, area, name, Some(Action::Resources(action)), active);
     label(text, skin.choose("资源分布", "Resources"), 8., INK);
     command([x + w - 74., y + 7., 62., 25.], skin.choose("关闭", "Close"), Command::Toggle, false, panel, text, hits);
+    if let Some(filter) = state.strategic {
+        command([x + 12., y + 41., w - 24., 25.], skin.choose("战略资源总览", "Strategic overview"),
+            Command::Strategic(None), filter.is_none(), panel, text, hits);
+        let column = (w - 29.) * 0.5;
+        for (i, kind) in ResourceKind::ALL.into_iter().enumerate() {
+            let left = x + 12. + (column + 5.) * (i % 2) as f32;
+            let top = y + 73. + (i / 2) as f32 * 29.;
+            command([left, top, column, 25.], &title(kind.name()),
+                Command::Strategic(Some(kind)), filter == Some(kind), panel, text, hits);
+            panel.rect(left + column - 8., top + 7., 3., 11., kind.color());
+        }
+        command([x + 12., y + 194., w - 24., 25.], skin.choose("详细资源目录", "Detailed catalogue"),
+            Command::Categories, false, panel, text, hits);
+        label(text, skin.choose("色块：土地覆盖 · 图标：产区", "Land cover / resource anchors"), 228., SUBTLE);
+        if h >= 290. {
+            label(text, skin.choose("容量为情景上限；储量未知", "Capacity ceilings; reserves unknown"), 250., SUBTLE);
+        }
+        if h >= 312. {
+            if let Some(cached) = state.overlay.borrow().as_ref() {
+                let stats = &cached.snapshot.stats;
+                label(text, &format!("{} {} / {} · {} {}", skin.choose("标记", "Markers"),
+                    stats.drawn_markers, stats.marker_budget, skin.choose("标签", "Labels"),
+                    cached.snapshot.labels.len()), 272., SUBTLE);
+            }
+        }
+        if h >= 334. {
+            label(text, skin.choose("渔港：邻近海岸资源参考", "Ports: nearby coastal potential"), 294., SUBTLE);
+        }
+        return;
+    }
     let Some(category) = state.category else {
         let (drawer, visible) = category_drawer(size);
         let offset = state.category_offset.min(Category::ALL.len()-visible);
@@ -399,6 +501,8 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             panel.rect(track[0],track[1],track[2],track[3],DARK);
             panel.rect(thumb[0]+3.,thumb[1],thumb[2]-6.,thumb[3],GOLD);
         }
+        command([x + 12., y + h - 31., w - 24., 25.], skin.choose("战略资源总览", "Strategic overview"),
+            Command::Strategic(None), false, panel, text, hits);
         return;
     };
     if let Some(field) = state.agriculture {
