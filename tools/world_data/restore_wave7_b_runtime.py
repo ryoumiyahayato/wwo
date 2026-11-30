@@ -306,10 +306,13 @@ def safe_plan_name(name):
 
 
 def validate_reserves(city, value):
-    if not isinstance(value, dict) or value.get("city_id") != city or not isinstance(value.get("reserves"), list):
+    # Match PlanMetadata/Reserve in formal_enterprise/construction.rs exactly.
+    # Zero-area and unavailable parcels are valid source records; IndustrialSites
+    # decides which positive, unallocated industrial parcels can actually be used.
+    if not isinstance(value, dict) or value.get("city_id") != city or not isinstance(value.get("reserves", []), list):
         raise ValueError(f"published city reserve metadata is missing or mismatched: {city}")
-    seen, kinds = set(), set()
-    for reserve in value["reserves"]:
+    seen = set()
+    for reserve in value.get("reserves", []):
         if not isinstance(reserve, dict):
             raise ValueError(f"published reserve is not an object: {city}")
         parcel = reserve.get("parcel_id")
@@ -318,17 +321,14 @@ def validate_reserves(city, value):
         if tuple(parcel) in seen:
             raise ValueError(f"published city has duplicate reserve IDs: {city}")
         seen.add(tuple(parcel))
-        if type(reserve.get("capacity_m2")) is not int or not 0 < reserve["capacity_m2"] < 2**32:
-            raise ValueError(f"published parcel capacity is invalid: {city}")
+        capacity = reserve.get("capacity_m2")
+        if type(capacity) is not int or not 0 <= capacity < 2**32:
+            raise ValueError(f"published parcel capacity is not a u32: {city}, parcel={parcel}, capacity={capacity!r}")
         if not isinstance(reserve.get("availability"), str) or not isinstance(reserve.get("type"), str):
             raise ValueError(f"published parcel classification is missing: {city}")
         point = reserve.get("point")
-        if not isinstance(point, list) or len(point) != 2 or any(type(v) not in (int, float) or not math.isfinite(v) for v in point) or not -180 <= point[0] <= 180 or not -90 <= point[1] <= 90:
-            raise ValueError(f"published parcel coordinates are invalid: {city}")
-        if reserve["availability"] == "unallocated":
-            kinds.add(reserve["type"])
-    if not {"reserved_industrial", "reserved_military"} <= kinds:
-        raise ValueError(f"published city is missing its industrial or military reserve: {city}")
+        if point is not None and (not isinstance(point, list) or len(point) != 2 or any(type(v) not in (int, float) or not math.isfinite(v) for v in point)):
+            raise ValueError(f"published optional parcel coordinates are invalid: {city}")
 
 
 def write_json(path, value):
@@ -423,7 +423,13 @@ def restore(data: Path, token: str):
             write_json(stage / "city-models" / name, {"wwo": value})
         provenance = {"schema_version": 1, "repository": REPOSITORY, "purpose": "formal headless simulation metadata",
                       "administration": admin_counts, "cities": len(required),
-                      "reserve_count": sum(len(v["reserves"]) for v in plans.values()),
+                      "reserve_count": sum(len(v.get("reserves", [])) for v in plans.values()),
+                      "usable_reserves": {kind: sum(r.get("type") == kind and r.get("availability") == "unallocated"
+                          and r.get("capacity_m2", 0) > 0 for v in plans.values() for r in v.get("reserves", []))
+                          for kind in ("reserved_industrial", "reserved_military")},
+                      "cities_without_usable_industrial_reserve": sorted(v["city_id"] for v in plans.values()
+                          if not any(r.get("type") == "reserved_industrial" and r.get("availability") == "unallocated"
+                                     and r.get("capacity_m2", 0) > 0 for r in v.get("reserves", []))),
                       "plan_representation": "Exact published city_id/reserves; rendering geometry is not installed.",
                       "assets": records, "city_sources": origins}
         write_json(stage / "wave7_b_runtime_sources.json", provenance)

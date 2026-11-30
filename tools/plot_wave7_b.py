@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+import textwrap
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -61,6 +63,7 @@ class Run:
     rows: list[dict[str, str]]
     dates: list[datetime]
     perf: list[dict[str, str]]
+    summary: dict | None = None
 
     def values(self, field: str) -> np.ndarray:
         try:
@@ -76,8 +79,34 @@ class Run:
         return int(self.rows[-1]["day"])
 
     @property
-    def missing_administration(self) -> bool:
-        return "admin_count" in self.rows[0] and int(self.rows[0]["admin_count"]) == 0
+    def coverage_gaps(self) -> list[str]:
+        # Read the runner's coverage verdict when available, and retain the
+        # same concrete omissions in CSV-only previews of interrupted runs.
+        gaps = []
+        row = self.rows[-1]
+        if "admin_count" not in row:
+            gaps.append("administrative coverage unreported")
+        elif int(row["admin_count"]) == 0:
+            gaps.append("no administrative map")
+        if "construction_city_plans" in row and int(row["construction_city_plans"]) == 0:
+            gaps.append("no construction city plans")
+        if "population_market_coverage" in row and float(row["population_market_coverage"]) < 99.999:
+            gaps.append("unmapped population")
+        if "population_unassigned" in row and int(row["population_unassigned"]) > 0:
+            gaps.append("unassigned continent attribution")
+        coverage = (self.summary or {}).get("coverage", {})
+        if coverage.get("status") == "partial" and not gaps:
+            gaps.append("partial coverage reported by runner; see summary")
+        return gaps
+
+    @property
+    def validation_failed(self) -> bool:
+        return (self.summary or {}).get("terminal_validation", {}).get("status") == "failed"
+
+    @property
+    def coverage_status(self) -> str:
+        gaps = self.coverage_gaps
+        return "INCOMPLETE (" + "; ".join(gaps) + ")" if gaps else "no reported coverage omissions"
 
     @property
     def coverage(self) -> str:
@@ -85,8 +114,9 @@ class Run:
                  ("local_market_count", "catchments"), ("enterprises_total", "enterprises"),
                  ("private_bank_count", "private banks"))
         items = [f"{int(self.rows[0][key]):,} {label}" for key, label in names if key in self.rows[0]]
-        suffix = "  |  WARNING: ADMINISTRATIVE COVERAGE MISSING" if self.missing_administration else ""
-        return "Opening coverage: " + " · ".join(items) + suffix
+        if "population_market_coverage" in self.rows[-1]:
+            items.append(f"{float(self.rows[-1]['population_market_coverage']):.3f}% population mapped at end")
+        return "Opening coverage: " + " · ".join(items)
 
     @property
     def label(self) -> str:
@@ -115,7 +145,9 @@ def read_run(path: Path, performance: Path | None, allow_partial: bool) -> Run:
     if not allow_partial and (days[-1] != 3652 or dates[-1] != datetime(1910, 1, 1)):
         raise ValueError(f"{path}: a final acceptance plot requires all 3,652 days; use --allow-partial only for preview")
     perf_path = performance or path.with_suffix(".performance.csv")
-    return Run(path, rows, dates, read_csv(perf_path))
+    summary_path = path.with_suffix(".summary.json")
+    summary = json.loads(summary_path.read_text(encoding="utf-8-sig")) if summary_path.exists() else None
+    return Run(path, rows, dates, read_csv(perf_path), summary)
 
 
 def style() -> None:
@@ -192,16 +224,24 @@ def panel_heading(ax: plt.Axes, letter: str, title: str, detail: str) -> None:
 
 def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
     fig, axs = plt.subplots(3, 2, figsize=(22, 17))
-    fig.subplots_adjust(left=0.065, right=0.93, bottom=0.075, top=0.875,
+    warning = bool(run.coverage_gaps) or run.validation_failed
+    fig.subplots_adjust(left=0.065, right=0.93, bottom=0.085, top=0.81 if warning else 0.875,
                         wspace=0.35, hspace=0.58)
     title = "WWO  |  Ten-year formal-world macro dashboard"
     if partial:
         title = "WWO  |  PARTIAL-RUN PREVIEW · formal-world macro dashboard"
-    elif run.missing_administration:
+    elif run.validation_failed:
+        title = "WWO  |  TERMINAL VALIDATION FAILED · macro dashboard"
+    elif run.coverage_gaps:
         title = "WWO  |  INCOMPLETE WORLD COVERAGE · macro dashboard"
     fig.text(0.065, 0.964, title, fontsize=23, weight="bold", color=INK)
     fig.text(0.065, 0.934, run.label + "  |  Pure backend · daily observations", fontsize=12, color=MUTED)
-    fig.text(0.065, 0.908, run.coverage, fontsize=9, color=BEFORE if run.missing_administration else MUTED)
+    fig.text(0.065, 0.908, run.coverage, fontsize=9, color=BEFORE if warning else MUTED)
+    if warning:
+        notice = run.coverage_status
+        if run.validation_failed:
+            notice += " | Terminal history validation failed; see companion summary."
+        fig.text(0.065, 0.888, textwrap.fill(notice, 155), fontsize=9, color=BEFORE, va="top")
     x = run.dates
 
     ax = axs[0, 0]
@@ -246,14 +286,15 @@ def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
 
     ax = axs[1, 1]
     panel_heading(ax, "d", "Intercontinental trade and enterprise survival",
-                  "Cargo = actual dispatches per day; dark line = trailing 30-day mean")
+                  "Cargo: daily dispatches + 30-day mean. Producing enterprises completed real batches.")
     trade = run.values("trade_batches_cross_continent_daily")
     ax.plot(x, trade, color="#a5c9e5", lw=0.55, alpha=0.8, label="Daily cargo batches")
     ax.plot(x, trailing_mean(trade), color="#346995", lw=2, label="Cargo · 30-day mean")
     ax.set_ylabel("Intercontinental cargo batches / day")
     right = right_axis(ax, "Enterprises · count")
     right.plot(x, run.values("enterprises_alive"), color=AFTER, label="Operating / acquired", lw=2)
-    right.plot(x, run.values("enterprises_bankrupt"), color=BEFORE, label="Non-operating", lw=1.5)
+    right.plot(x, run.values("enterprises_bankrupt"), color=BEFORE, label="Bankruptcy / closed states", lw=1.5)
+    right.plot(x, run.values("enterprises_active"), color="#7255a5", label="Actually producing", ls=":", lw=2)
     time_axis(ax, run)
     ax.set_ylim(bottom=0)
     right.set_ylim(bottom=0)
@@ -283,7 +324,9 @@ def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
 
     fig.text(0.065, 0.035,
              f"Source: {run.path.name}  ·  1900 is not a leap year; the interval to 1910-01-01 contains 3,652 days. "
-             "Population includes aggregate residents; enterprise counts describe formal registered enterprises.",
+             "Population includes aggregate residents.\n"
+             "Enterprise states: operating/acquired, actually producing, and Administration/Liquidating/Closed. "
+             "Bankruptcy states include recoverable cases; they are not all permanent closures.",
              fontsize=9, color=MUTED)
     fig.savefig(output, dpi=dpi)
     plt.close(fig)
@@ -345,15 +388,19 @@ def tuning_and_performance(before: Run, after: Run, output: Path, dpi: int, part
                            height_ratios=(1.08, 1), hspace=0.45)
     ax = fig.add_subplot(grid[0])
     # The long diagnostic labels belong inside the canvas, not off its left edge.
-    ax.set_position((0.31, 0.54, 0.60, 0.32))
+    warning = bool(before.coverage_gaps or after.coverage_gaps) or before.validation_failed or after.validation_failed
+    ax.set_position((0.31, 0.53, 0.60, 0.28 if warning else 0.33))
     fig.text(0.065, 0.96, "WWO  |  Numerical tuning and long-run performance", fontsize=23, color=INK, weight="bold")
     qualifier = "PARTIAL-RUN PREVIEW · " if partial else ""
     fig.text(0.065, 0.927, qualifier + f"Before: {before.label}   |   After: {after.label}", fontsize=11, color=MUTED)
-    coverage_warning = before.missing_administration or after.missing_administration
-    fig.text(0.065, 0.901,
-             "WARNING: A run has no administrative coverage; this is not full-system acceptance." if coverage_warning else
-             "Measured formal-state metrics. Lower anomaly percentages describe fewer failures; no target values are imposed on the simulation.",
-             fontsize=10, color=BEFORE if coverage_warning else MUTED)
+    notice = "Measured formal-state metrics. No acceptance thresholds are inferred from this comparison."
+    if warning:
+        notice = f"Before: {before.coverage_status}. After: {after.coverage_status}."
+        if before.validation_failed or after.validation_failed:
+            notice += " Terminal history validation failed in at least one run; see summaries."
+        notice += " This is not full-system acceptance."
+    fig.text(0.065, 0.901, textwrap.fill(notice, 160),
+             fontsize=10, color=BEFORE if warning else MUTED, va="top")
     left = anomalies(before)
     right = anomalies(after)
     labels = [item[0] for item in left]
@@ -382,14 +429,14 @@ def tuning_and_performance(before: Run, after: Run, output: Path, dpi: int, part
     ax.legend(loc="upper right", ncol=2, fontsize=10)
 
     ax = fig.add_subplot(grid[1])
-    right_ax = right_axis(ax, "Active runtime entities · year end")
+    right_ax = right_axis(ax, "Runtime entities · year end")
     for run, color, label, marker in ((before, BEFORE, "Before", "o"), (after, AFTER, "After", "s")):
         years = perf_column(run, "year")
         ax.plot(years, perf_column(run, "mean_ms_per_day"), color=color, label=f"{label} · ms/day",
                 marker=marker, lw=2, ms=6)
         right_ax.plot(years, perf_column(run, "entity_count"), color=color,
-                      label=f"{label} · active entities", ls="--", marker=marker, ms=4, alpha=0.65)
-    ax.set_title("(b)  Yearly mean daily simulation time and active-world size", loc="left", pad=24)
+                      label=f"{label} · runtime entities", ls="--", marker=marker, ms=4, alpha=0.65)
+    ax.set_title("(b)  Yearly mean daily simulation time and runtime-world size", loc="left", pad=24)
     ax.set_ylabel("Mean daily simulation time · ms/day")
     ax.set_xlabel("Simulation year · measured daily advances; export and startup excluded")
     ax.xaxis.set_major_locator(MaxNLocator(integer=True, nbins=10))
@@ -398,7 +445,7 @@ def tuning_and_performance(before: Run, after: Run, output: Path, dpi: int, part
     merged_legend(ax, right_ax, loc="upper left", ncol=4)
     ax.margins(x=0.035)
     fig.text(0.065, 0.042,
-             "Entity counts cover active formal-world objects, not cumulative transaction history. "
+             "Runtime entities include retained identities and industrial sites; cumulative journals are counted separately. "
              "Per-year day counts, RSS and ledger-history counts remain available in the companion performance CSVs.\n"
              "A zero-cash balance is a diagnostic symptom; it is not automatically a recorded sovereign default. "
              "Inactive trade means an entire trailing 30-day window without an intercontinental dispatch.",
