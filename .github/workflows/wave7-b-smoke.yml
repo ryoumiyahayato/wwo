@@ -1,0 +1,19 @@
+name: Starting cash, seed and credit control checks
+on:
+  push:
+    branches: [audit/wave7-b-smoke-and-credit-checks]
+permissions: {contents: read}
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Run the ordinary checked 90-day binary tests
+        run: cargo test --no-default-features --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-headless-sim -- --nocapture
+      - name: Run private credit, historical save and household market controls
+        run: |
+          for filter in wave3_b_ household_purchases_cannot a85d2404_native three_continents_review_cash; do
+            cargo test --no-default-features --locked --manifest-path rust/strategic-host/Cargo.toml --lib "$filter"
+          done
