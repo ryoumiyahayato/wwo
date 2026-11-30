@@ -52,7 +52,11 @@ impl InitialWorld {
             let inputs:Vec<_>=plant.inputs.iter().map(|(g,q)|(g,((n.goods[g].inventory*1000.+plant.remaining_material_milli(g,count) as f64)/(*q as f64)*10.).round()/10.,n.goods[g].price_centimes)).collect();
             let outputs:Vec<_>=plant.outputs.keys().map(|g|{let r=&n.goods[g];
                 (g,r.inventory.round() as i64,(r.demanded+r.exports+n.input_orders.get(g).copied().unwrap_or_default()+n.export_bids.get(g).copied().unwrap_or_default()).round() as i64,r.produced.round() as i64,r.price_centimes)}).collect();
-            eprintln!("PLANT day={day} firm={id} batches={count} today={} stopped={} capacity={} crew={} adults={} unspecified={} documented={} cash={} pool={} margin={:.0} wage={:.0} inputs={inputs:?} outputs={outputs:?} center={center}",
+            let arrivals: Vec<_> = plant.inputs.keys().map(|g| (g, self.macro_economy.shipments().iter()
+                .filter(|s| s.commodity == *g && self.macro_economy.receiving_market(s) == center && s.carriage.as_ref().is_some_and(|c| !c.held))
+                .map(|s| (s.units.round() as i64, s.arrival_hour/24-day)).collect::<Vec<_>>())).collect();
+            let budget=self.macro_economy.markets()[&plant.polity].trade_budget(&self.ledger);
+            eprintln!("PLANT budget={budget} inbound={arrivals:?} day={day} firm={id} batches={count} today={} stopped={} capacity={} crew={} adults={} unspecified={} documented={} cash={} pool={} margin={:.0} wage={:.0} inputs={inputs:?} outputs={outputs:?} center={center}",
                 self.enterprises.industry_daily_batches.get(&id).copied().unwrap_or(0),self.enterprises.stopped.contains(&id),plant.daily_capacity,plant.workers_per_batch,adults,other,plant.crew_from_unclassified,
                 self.ledger.default_account(&id).map_or(0,|a|a.available),n.producer_cash.round() as i64,revenue-cost-wages,wages);
         }
