@@ -261,7 +261,7 @@ impl Display<'_> {
 
     fn good_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,[x,y,w,_]:[f32;4]){
         let name=if v.good_label.is_empty() {
-            v.book.iter().find(|row|row.id==v.good).map_or(v.good.as_str(),|row|row.label.as_str())
+            v.book.iter().find(|row|row.id==v.good).map_or("未登记商品",|row|row.label.as_str())
         } else {&v.good_label};
         self.skin.text(t,name,1,[x,y],w-128.,IVORY);
         self.row(m,t,hits,[x+w-118.,y,118.,27.],"返回报价簿",command("quotes",0),false);

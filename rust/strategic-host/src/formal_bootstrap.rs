@@ -152,6 +152,8 @@ pub struct Polity {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct PolityCapital {
+    #[serde(default)]
+    pub name_zh: String,
     pub name: String,
     pub lon: f64,
     pub lat: f64,
@@ -391,6 +393,25 @@ pub struct Consumption {
 }
 
 impl InitialWorld {
+    pub fn polity_name(&self, id: &str) -> &str {
+        self.sources().polities().get(id.strip_prefix("state:").unwrap_or(id))
+            .map_or("未登记政权", |p| p.name_zh.as_str())
+    }
+
+    pub fn organization_name(&self, id: &str) -> &str {
+        self.organization(id).map(|org| org.name.as_str())
+            .or_else(|| self.political_organization(id).map(|org| org.identity.name.as_str()))
+            .map_or("未登记组织", |name| crate::display_names::translated(name, "未登记组织"))
+    }
+
+    pub fn market_name(&self, id: &str) -> String {
+        if let Some(place) = id.strip_prefix("market:center:") {
+            return format!("{}市场", self.place_name(place));
+        }
+        let unit = id.strip_prefix("market:legacy_aggregate:").unwrap_or(id);
+        self.sources().polities().get(unit).map_or_else(|| "地区市场".into(), |p| format!("{}市场", p.name_zh))
+    }
+
     pub fn goods_held(&self) -> impl Iterator<Item = (&str, i64, bool)> {
         self.holdings.get(&self.player).into_iter().flatten().filter_map(|(good, holding)| {
             let available = holding.available();

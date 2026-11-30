@@ -897,7 +897,7 @@ fn employer_label<'a>(world: &'a InitialWorld, id: &'a str) -> &'a str {
         "firm:opening_paris_workshop" => "巴黎工坊",
         "firm:opening_paris_bakery" => "巴黎面包坊",
         "market:legacy_aggregate:empire_of_japan" => "日本地区市场（横滨港）",
-        _ => id,
+        _ => "未登记雇主",
     }
 }
 
@@ -1031,7 +1031,7 @@ impl TransportPage {
             passenger_lines.extend(describe_plan(world, plan));
         }
         let lots: Vec<_> = world.freight_lots().rev().map(|lot| {
-            let name = world.macro_economy().commodity_info(&lot.good).map_or(lot.good.as_str(), |term| term.0);
+            let name = world.macro_economy().commodity_name(&lot.good);
             let status = match lot.state {
                 FreightState::Purchased => "待发运", FreightState::InTransit {..} => "在途",
                 FreightState::Interrupted {..} => "中断", FreightState::Delivered {..} => "已交割",
@@ -1150,7 +1150,7 @@ impl MarketPage {
     fn view(&self, world: &InitialWorld) -> Value {
         let economy = world.macro_economy();
         let market = &economy.markets()[&self.unit];
-        let label = |unit: &str| world.sources().polities().get(unit).map(|polity| polity.name_zh.clone()).unwrap_or_else(|| unit.into());
+        let label = |unit: &str| world.polity_name(unit).to_owned();
         let country = label(&self.unit);
         let minute = world.clock().snapshot().total_minutes;
         let mut book = Vec::new();
@@ -1227,7 +1227,7 @@ impl MarketPage {
                 details.push_str(&format!(" · 本次预约运费 {} 生丁", c.fare_centimes));
             }
             json!({"name":format!("{} → {} · {}",label(&shipment.origin),label(&shipment.destination),
-                economy.commodity_info(&shipment.commodity).map_or(shipment.commodity.as_str(), |(name,_,_)| name)),
+                economy.commodity_name(&shipment.commodity)),
                 "details":details})
         }).collect();
         let chart = market.commodities.get(&self.good).map(|row| json!([{"minute":minute,

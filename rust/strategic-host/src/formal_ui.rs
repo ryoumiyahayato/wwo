@@ -188,13 +188,6 @@ pub struct MapSymbol {
     pub world:bool,
     pub world_max_mpp:f64,
 }
-fn opening_names() -> &'static HashMap<String, String> {
-    static NAMES: std::sync::LazyLock<HashMap<String, String>> = std::sync::LazyLock::new(|| {
-        serde_json::from_str(include_str!("../../../data/character/prologue/place-names-zh.json"))
-            .expect("invalid opening place translations")
-    });
-    &NAMES
-}
 impl Skin {
     pub fn open(root:&Path)->io::Result<Self>{
         let messages:HashMap<String,String>=match File::open(root.join("messages-en-r68.json")){
@@ -226,23 +219,25 @@ impl Skin {
     pub fn choose<'a>(&self,zh:&'a str,en:&'a str)->&'a str {if self.english {en}else{zh}}
     pub(crate) fn geographic_name<'a>(&'a self,id:&str)->Option<&'a str>{
         let record=self.geography.names.get(id)?;
-        Some(self.choose(&record.zh,&record.en)).filter(|name|!name.is_empty())
+        if self.english { Some(record.en.as_str()).filter(|s| !s.is_empty()) }
+        else { Some(record.zh.as_str()).filter(|s| wwo_map_lab::display_names::chinese_name(s)) }
     }
     pub fn country_name<'a>(&'a self,p:&'a Polity)->&'a str{
         self.geographic_name(&p.map_id()).unwrap_or_else(||{
-            if self.english||p.name_zh.is_empty(){&p.name}else{&p.name_zh}
+            if self.english { &p.name } else { wwo_map_lab::display_names::translated(&p.name_zh, "未登记政权") }
         })
     }
     pub fn division_name<'a>(&'a self,admin:&'a Admin)->&'a str {
-        self.geographic_name(&admin.id).unwrap_or(&admin.name)
+        self.geographic_name(&admin.id).or_else(|| (!self.english).then(|| wwo_map_lab::display_names::place(&admin.id)).flatten())
+            .unwrap_or_else(|| if self.english { &admin.name } else { wwo_map_lab::display_names::translated(&admin.name, "未登记政区") })
     }
     pub(crate) fn opening_name<'a>(&'a self, world: &'a World, id: &str, fallback: &'a str) -> &'a str {
         if let Some(name) = self.geographic_name(id) { return name; }
         if self.english { return fallback; }
-        opening_names().get(id).map(String::as_str)
+        wwo_map_lab::display_names::place(id)
             .or_else(|| world.places.iter().find(|place| place.id == id && !place.name_zh.is_empty())
                 .map(|place| place.name_zh.as_str()))
-            .unwrap_or(fallback)
+            .unwrap_or_else(|| wwo_map_lab::display_names::translated(fallback, "未登记地点"))
     }
 
     pub(crate) fn wrapped_lines(&self, text: &str, font: usize, width: f32, scale: f32) -> Vec<String> {

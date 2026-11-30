@@ -13,6 +13,18 @@ const TOTAL_BPS: u32 = 10_000;
 #[serde(rename_all = "snake_case")]
 pub enum Ideology { Conservative, Liberal, Nationalist, Socialist, Militarist }
 
+impl Ideology {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Conservative => "保守主义",
+            Self::Liberal => "自由主义",
+            Self::Nationalist => "民族主义",
+            Self::Socialist => "社会主义",
+            Self::Militarist => "军国主义",
+        }
+    }
+}
+
 pub const IDEOLOGIES: [Ideology; 5] = [
     Ideology::Conservative, Ideology::Liberal, Ideology::Nationalist,
     Ideology::Socialist, Ideology::Militarist,

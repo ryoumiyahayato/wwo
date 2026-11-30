@@ -14,6 +14,16 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 pub enum TreatyKind { Alliance, NonAggression, TradeAgreement, Embargo, Blockade }
 
 impl TreatyKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Alliance => "同盟",
+            Self::TradeAgreement => "贸易协定",
+            Self::NonAggression => "互不侵犯",
+            Self::Embargo => "禁运",
+            Self::Blockade => "封锁",
+        }
+    }
+
     fn unilateral(self) -> bool { matches!(self, Self::Embargo | Self::Blockade) }
 }
 

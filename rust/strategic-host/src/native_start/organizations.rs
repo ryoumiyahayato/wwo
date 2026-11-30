@@ -184,7 +184,7 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
             let (name, _, unit) = world
                 .macro_economy()
                 .commodity_info(good)
-                .unwrap_or((good, "", ""));
+                .unwrap_or(("未登记商品", "", ""));
             let mut terms = Vec::new();
             let mut actions = Vec::new();
             let mut previous = None;
@@ -243,11 +243,7 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
             for good in &org.goods {
                 if let Some(offer) = world.organization_counter_offer(&org.id, good) {
                     let total = offer.goods_centimes + offer.service_centimes;
-                    let (name, _, unit) = world.macro_economy().commodity_info(good).unwrap_or((
-                        good.as_str(),
-                        "",
-                        "",
-                    ));
+                    let (name, _, unit) = world.macro_economy().commodity_info(good).unwrap_or(("未登记商品", "", ""));
                     let quantity = offer.quantity_milli as f64 / 1000.;
                     rows.push(section(
                         name,
