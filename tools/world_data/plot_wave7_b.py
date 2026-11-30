@@ -106,6 +106,11 @@ def dashboard(out, dates, rows):
     right.plot(dates, 100 * ratio(series(rows, "overdue_principal"), loans), label="有未偿本金月份的不良贷款率", color="C3", marker="o", ms=2.8)
     e.set_ylabel("贷款及准备金（最小货币单位，对称对数刻度）")
     right.set_ylabel("逾期本金占比（%，空白月份无未偿本金）")
+    valid_npl = 100 * ratio(series(rows, "overdue_principal"), loans)
+    observed = valid_npl[np.isfinite(valid_npl)]
+    right.set_ylim(0, max(1, observed.max() * 1.08) if observed.size else 1)
+    if observed.size and not observed.any():
+        right.set_yticks([0, .5, 1])
     if not loans.any():
         e.text(.03, .72, "全期无未偿贷款，不良率无分母", transform=e.transAxes)
     legend(e, right)
