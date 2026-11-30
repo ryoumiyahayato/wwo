@@ -319,7 +319,11 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let mut best = None;
             let domestic_only = world.macro_economy.bulk_terms(good).is_none();
             for &(source_stock, from, route, seller, ask, supply, potential) in sources {
-                if domestic_only && seller != node.unit { continue; }
+                let industrial_import = domestic_only && seller != node.unit;
+                // Regional stock normally clears domestically. A named mill can
+                // import a physically quoted input when its own demand and
+                // processing margin cover the actual international freight.
+                if industrial_import && mill.is_none() { continue; }
                 if from == *to || ask * 105 > highest * 100 { continue; }
                 let access = policy.access(from, to);
                 let land_only = ModeSet::ALL.without(TransportMode::Shipping);
@@ -346,6 +350,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                             margin:ceiling-landed, supply, need:volume.min(liquidity) });
                     }
                 }
+                if industrial_import { continue; }
                 if need>=1. && landed < bid && ask*105 <= bid*100 {
                     if potential && best.is_none_or(|(cost,_,_)| landed < cost) {
                         let funded = world.macro_economy.local[*key].producer_cash / landed.max(1) as f64;

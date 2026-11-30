@@ -196,6 +196,9 @@ fn wave7_native_year() {
     let washington = "organization:opening_washington_merchant";
     let review = 1 + w.ai_calendar.days.iter().position(|b| b.enterprises.iter().any(|id| id == washington)).unwrap() as i64;
     let food_review = 1 + w.ai_calendar.days.iter().position(|batch| batch.taxes.iter().any(|u| u == "german_empire")).unwrap() as i64;
+    let farm = "firm:dalrymple_farm";
+    let farm_org = "organization:dalrymple_farm";
+    let farm_review = 1 + w.ai_calendar.days.iter().position(|batch| batch.plants.iter().any(|id| id == farm_org)).unwrap() as i64;
     for day in 1..=365 {
         if day == food_review + REVIEW_DAYS {
             // An exogenous food-consumption shock coincides with the scheduled
@@ -222,22 +225,31 @@ fn wave7_native_year() {
             node.satisfaction = 0.05;
             events.push(json!({"day":day,"unit":cases[0].0,"kind":"scenario","shock":"basic_consumption"}));
         }
-        if day == 74 {
+        // In the controlled scenario the farm accepts bank-equity subscriptions
+        // while awaiting its next physical expansion. Price, deliveries, normal
+        // credit decisions and installment coverage are settled by the world.
+        let awaiting_finance = plans.is_some() && day >= 74 && !w.private_credit().loans().any(|l|
+            l.order.borrower == farm_org && l.order.purpose == super::super::finance::private_credit::LoanPurpose::Expansion);
+        if awaiting_finance && (day + 3 - farm_review).rem_euclid(REVIEW_DAYS) == 0 {
             // Demand deposits are liquid assets too. Withdraw them through the
             // ordinary bank queue before exchanging the farm's cash for equity.
-            let owner="firm:dalrymple_farm";
+            let owner = farm;
             let claims:Vec<_>=w.private_credit().banks().filter_map(|bank|
                 bank.deposits.get(owner).filter(|v|**v>0).map(|v|(bank.organization.clone(),*v))).collect();
             for (bank,claim) in claims {
                 w.request_bank_withdrawal(&bank,owner,claim).unwrap();
             }
         }
-        if day == 77 {
-            // The US farm purchases long-term bank equity immediately before its day-78 review.
-            // Use a farm served by a market able to settle a whole machine.
-            // It must subsequently meet the ordinary bank reserve and debt-service tests to expand.
+        let eligible = || {
+            let plant = &w.enterprise_opening.industry[farm];
+            let Some(signal) = w.industrial_opportunity(plant) else { return false; };
+            signal.feasible && signal.gap > 0. && signal.margin > 0.
+                && w.ledger.operating_result(&plant.account(), day - REVIEW_DAYS + 1) > 0
+                && w.macro_economy.credit_spot_quote(&plant.polity, &signal.center, "machinery", 1000).is_ok()
+        };
+        if awaiting_finance && (day - farm_review).rem_euclid(REVIEW_DAYS) == 0 && eligible() {
             let bank = "organization:civic_us_morgan";
-            let owner = "firm:dalrymple_farm";
+            let owner = farm;
             if !w.private_credit().banks.contains_key(bank) {
                 w.register_commercial_bank(bank, Default::default()).unwrap();
             }
@@ -251,7 +263,7 @@ fn wave7_native_year() {
             let reserve = (3 * quote + 7) / 8;
             let subscribed = (liquid - reserve).max(0);
             if subscribed > 0 {
-                w.subscribe_bank_capital("wave7_illiquid_farm_equity", bank, owner, subscribed).unwrap();
+                w.subscribe_bank_capital(&format!("wave7_farm_equity_{day}"), bank, owner, subscribed).unwrap();
                 events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"equity_subscription","paid":subscribed,"machinery_quote":quote,"cash_reserve":reserve}));
             }
         }
