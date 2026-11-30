@@ -63,6 +63,13 @@ impl InitialWorld {
                 return Err(invalid(format!("non-finite market state or nonpositive price at {unit}")));
             }
         }
+        for (id, n) in &self.macro_economy.local {
+            if [n.producer_cash, n.household_cash, n.nutrition, n.satisfaction, n.worked_hours,
+                n.sales, n.income, n.residents_served].iter().any(|v| !v.is_finite())
+                || n.goods.values().any(|c| c.price_centimes <= 0 || !c.inventory.is_finite() || c.inventory < -0.0001) {
+                return Err(invalid(format!("invalid cash, population, quote or inventory in local market {id}")));
+            }
+        }
         Ok(())
     }
 
@@ -83,7 +90,10 @@ impl InitialWorld {
         for (unit, n) in self.population.totals().iter().chain(self.population.standalone_totals()) {
             *pop.entry(continent(unit)?).or_default() += n;
         }
-        row.insert("population_world".into(), pop.values().sum::<u64>().to_string());
+        if pop.values().sum::<u64>() != self.population.global_total() {
+            return Err(invalid("continent accounts differ from the live population ledger"));
+        }
+        row.insert("population_world".into(), self.population.global_total().to_string());
         for (c, n) in pop { row.insert(format!("population_{c}"), n.to_string()); }
         for id in POWERS {
             row.insert(format!("population_{id}"), self.population.population_total(id).ok_or_else(|| invalid(id))?.to_string());
@@ -121,7 +131,27 @@ impl InitialWorld {
                 }
             }
         }
+        for id in POWERS {
+            let nodes = || self.macro_economy.local.values().filter(|n| n.unit == id);
+            let residents: f64 = nodes().map(|n| n.residents_served).sum();
+            let nutrition: f64 = nodes().map(|n| n.residents_served * n.nutrition).sum();
+            row.insert(format!("nutrition_{id}"), (nutrition / residents.max(1.)).to_string());
+            row.insert(format!("famine_deaths_{id}"), nodes().map(|n| n.famine_deaths).sum::<u64>().to_string());
+        }
+        let shipments = self.macro_economy.shipments();
+        row.insert("in_transit".into(), shipments.len().to_string());
+        row.insert("arrivals_last_day".into(), self.macro_economy.last_arrivals().len().to_string());
+        row.insert("max_delivery_days".into(), shipments.iter().map(|s| (s.arrival_hour-s.dispatch_hour)/24).max().unwrap_or(0).to_string());
+        row.insert("famine_deaths".into(), self.macro_economy.local.values().map(|n| n.famine_deaths).sum::<u64>().to_string());
+        row.insert("ledger_transactions".into(), self.ledger.transaction_count().to_string());
         let credit = self.private_credit();
+        row.insert("loan_contracts".into(), credit.loans().count().to_string());
+        row.insert("loans_disbursed".into(), credit.loans().map(|l| i128::from(l.order.principal)).sum::<i128>().to_string());
+        row.insert("loans_repaid".into(), credit.loans().map(|l| i128::from(l.paid_principal)).sum::<i128>().to_string());
+        row.insert("loans_written_off".into(), credit.loans().map(|l| i128::from(l.written_off)).sum::<i128>().to_string());
+        row.insert("industry_batches".into(), self.industrial_plants().map(|(_, n)| i128::from(n)).sum::<i128>().to_string());
+        row.insert("local_output_value".into(), markets.values().flat_map(|m| m.commodities.values())
+            .map(|c| c.produced * c.price_centimes as f64).sum::<f64>().to_string());
         let outstanding: i128 = credit.loans().map(|l| i128::from(l.remaining_principal)).sum();
         let npl: i128 = credit.loans().filter(|l| l.overdue(self.clock.current_day())).map(|l| i128::from(l.remaining_principal)).sum();
         let reserves: i128 = credit.banks().map(|b| self.ledger.default_account(&b.owner()).map(|a| i128::from(a.cash))

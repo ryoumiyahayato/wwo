@@ -580,8 +580,9 @@ impl LocalMarket {
                     + material_orders.get(&good.commodity_id).map_or(0., |q| q[0])
             })
             .collect();
+        let mut resources = pop.resources.clone();
         let (smallholder_wages, mut input_orders, mut inputs_used) =
-            self.produce(catalog, pop, rows, &orders, plant_hours, plant_wages);
+            self.produce(catalog, pop, rows, &orders, plant_hours, plant_wages, &mut resources);
         for (id, [ordered, bought]) in material_orders {
             let i = catalog.indexes[&id];
             input_orders[i] += ordered;
@@ -601,7 +602,7 @@ impl LocalMarket {
         self.producer_cash -= gross;
         let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
         substitute(catalog, rows, &mut household, &shelf);
-        let (effective, consumed, spending) = self.settle_class_purchases(
+        let (mut effective, mut consumed, spending) = self.settle_class_purchases(
             goods,
             rows,
             &household,
@@ -610,6 +611,7 @@ impl LocalMarket {
             wages,
             proprietor_income,
         );
+        self.harvest_for_own_use(catalog, pop, rows, &mut effective, &mut consumed, &mut resources);
         self.relief_food.retain(|_,q|*q>0.);
         self.input_orders.clear();
         let mut food = [0.; 2];
@@ -666,6 +668,54 @@ impl LocalMarket {
         self.producer_cash += self.sales;
         (commission, withholding)
     }
+    /// Households with unused agricultural labor can retain a physical harvest.
+    /// The commercial shift has already consumed its district slots and hours.
+    /// This only replaces missing calories and never credits a till or bank.
+    fn harvest_for_own_use(&mut self, catalog: &MarketInputs, pop: &LocalInputs, rows: &mut [CommodityState],
+        demand: &mut [f64], consumed: &mut [f64], resources: &mut super::resources::ResourceDay) {
+        let kcal = |i: usize| energy(&catalog.commodities[i].commodity_id) * f64::from(catalog.commodities[i].unit_mass_kg);
+        let missing: f64 = (0..rows.len()).map(|i| (demand[i] - consumed[i]).max(0.) * kcal(i)).sum();
+        // Smallholders can work their own plots. For unclassified households the
+        // opening gives no occupation, so only actual spare soil and labor count.
+        let grower_share = (pop.classes[1] + pop.classes[4]).clamp(0., 1.);
+        let mut remaining = missing * grower_share;
+        let mut hours = (pop.hours - self.worked_hours).max(0.) * grower_share;
+        if remaining <= 0. || hours <= 0. { return; }
+        let country = &catalog.countries[&self.unit];
+        let mut crops = Vec::new();
+        for recipe in &catalog.processes {
+            let (i, units) = recipe.outputs[0];
+            let item = &catalog.commodities[i];
+            if !recipe.inputs.is_empty() || !item.category.starts_with("agricultural") || kcal(i) <= 0. { continue; }
+            let output = units * country.production_factor(item) * (1. + pop.technology.crops) * (1. + pop.technology.efficiency);
+            if output > 0. { crops.push((i, recipe.hours / output)); }
+        }
+        crops.sort_by(|&(i, a), &(j, b)| (a / kcal(i)).total_cmp(&(b / kcal(j))).then(i.cmp(&j)));
+        let mut harvest = Vec::new();
+        for (i, hours_per_unit) in crops {
+            if remaining <= 0. || hours <= 0. { break; }
+            let units = resources.extract(i, (remaining / kcal(i)).min(hours / hours_per_unit), hours_per_unit, None);
+            if units > 0. {
+                remaining = (remaining - units * kcal(i)).max(0.);
+                let worked = units * hours_per_unit;
+                hours -= worked;
+                self.worked_hours += worked;
+                harvest.push((i, units));
+            }
+        }
+        // Replace preferences on an equal-energy basis. The total calorie target
+        // stays fixed and the harvest goes directly to consumption without sale.
+        let replaced = (missing * grower_share - remaining) / missing;
+        for i in 0..rows.len() {
+            if kcal(i) > 0. { demand[i] -= (demand[i] - consumed[i]).max(0.) * replaced; }
+        }
+        for (i, units) in harvest {
+            rows[i].produced += units;
+            demand[i] += units;
+            consumed[i] += units;
+        }
+    }
+
     fn produce(
         &mut self,
         catalog: &MarketInputs,
@@ -674,6 +724,7 @@ impl LocalMarket {
         household: &[f64],
         plant_hours: f64,
         plant_wages: f64,
+        resources: &mut super::resources::ResourceDay,
     ) -> (f64, Vec<f64>, Vec<f64>) {
         let goods = &catalog.commodities;
         let country = &catalog.countries[&self.unit];
@@ -682,7 +733,6 @@ impl LocalMarket {
             .zip(rows.iter_mut())
             .map(|(q, row)| q + std::mem::take(&mut row.exports))
             .collect();
-        let mut resources = pop.resources.clone();
         let mut plans = vec![(0., 0.); catalog.processes.len()];
         let mut labor = 0.;
         let mut payroll = 0.;

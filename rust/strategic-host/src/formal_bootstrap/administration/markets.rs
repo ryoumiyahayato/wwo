@@ -67,6 +67,17 @@ struct Center<'a> {
 }
 
 impl MarketBook {
+    pub(in crate::formal_bootstrap) fn plant_center(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> Option<&String> {
+        let physical = self.resource_centers.get(&plant.district_id);
+        let labor = self.pool_markets.get(&plant.labor_pool);
+        let district = self.districts.get(&plant.district_id).map(|(center, _)| center);
+        // Extraction consumes a specific physical slot, while a workshop uses the
+        // workers and goods in its inhabited catchment. AI and settlement must agree.
+        let preferred = if plant.inputs.is_empty() { physical } else { district.filter(|c| self.nodes[*c].population.residents > 0) };
+        [preferred, labor, district, physical].into_iter().flatten()
+            .find(|center| self.nodes[*center].unit == plant.polity)
+    }
+
     pub(super) fn open(world: &InitialWorld) -> Self {
         let opening = &world.administrative_opening;
         let economy = world.macro_economy.markets();
@@ -235,27 +246,30 @@ impl MarketBook {
                 cities.entry(node.unit.as_str()).or_default().push((id, point));
             }
         }
+        let located: BTreeSet<_> = pool_markets.iter()
+            .filter(|(pool, _)| world.population.resident_pool(pool).is_some_and(|n| n > 0))
+            .map(|(_, center)| center.as_str()).collect();
         let mut resource_centers = BTreeMap::new();
         let mut district_slots = BTreeMap::<String, Vec<_>>::new();
         for (&id, slot) in &world.district_resources.districts {
-            let center = districts.get(&id).map(|(center, _)| center).or_else(|| {
-                // Headless worlds use the same geographic endowments at the district's
-                // census or domestic market. Never assign an unlocated mine to a different polity.
-                if let Some(&center) = census_centers.get(&id) { return Some(center); }
-                let region = opening.region_id(id);
-                if let Some(center) = region.and_then(|r| pool_markets.get(r)) { return Some(center); }
-                let unit = world.sources.polity_population_bindings().get(&slot.polity)?;
-                if let Some(center) = slot.parent.as_deref().and_then(|r| pool_markets.get(r))
-                    .filter(|c| nodes[*c].unit == *unit) {
-                    return Some(center);
-                }
-                let nearby = cities.get(unit.as_str()).into_iter().flatten()
-                    .map(|(id, point)| (*id, distance_order(slot.point, *point)))
-                    .min_by(|a,b| a.1.total_cmp(&b.1));
-                // Mapless catchments extend two degrees of great-circle distance from their center.
-                nearby.filter(|(_,distance)| *distance <= 1_f64.to_radians().sin().powi(2))
-                    .map(|(id,_)| id).or_else(|| Some(&economy.get(unit)?.id))
-            });
+            let unit = world.sources.polity_population_bindings().get(&slot.polity);
+            // Census districts and their parent provinces have the first claim
+            // on their own soil. A nearest-city quote alone does not move an
+            // unlocated rural workforce or its farms into an empty city.
+            let center = census_centers.get(&id).copied()
+                .or_else(|| opening.region_id(id).and_then(|r| pool_markets.get(r)))
+                .or_else(|| slot.parent.as_deref().and_then(|r| pool_markets.get(r)))
+                .filter(|c| unit.is_some_and(|u| nodes[*c].unit == *u))
+                .or_else(|| {
+                    let unit = unit?;
+                    let nearby = cities.get(unit.as_str()).into_iter().flatten()
+                        .filter(|(center, _)| located.contains(center.as_str()))
+                        .map(|(center, point)| (*center, distance_order(slot.point, *point)))
+                        .min_by(|a,b| a.1.total_cmp(&b.1));
+                    nearby.filter(|(_, distance)| *distance <= 1_f64.to_radians().sin().powi(2))
+                        .map(|(center, _)| center)
+                        .or_else(|| Some(&economy.get(unit)?.id))
+                });
             if let Some(center) = center { resource_centers.insert(id,center.clone()); district_slots.entry(center.clone()).or_default().push(Arc::clone(slot)); }
         }
         for (center, resources) in district_slots {

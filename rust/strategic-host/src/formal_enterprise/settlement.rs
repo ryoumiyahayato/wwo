@@ -81,13 +81,7 @@ impl InitialWorld {
                 .as_ref()
                 .expect("opening market catchments");
             let extraction = plant.inputs.is_empty();
-            let center = book
-                .districts
-                .get(&plant.district_id)
-                .map(|(id, _)| id)
-                .or_else(|| book.resource_centers.get(&plant.district_id))
-                .or_else(|| book.pool_markets.get(&plant.labor_pool))
-                .filter(|id| book.nodes[*id].unit == plant.polity)
+            let center = book.plant_center(plant)
                 .unwrap_or(&self.macro_economy.markets()[&plant.polity].id)
                 .clone();
             let remaining = hours

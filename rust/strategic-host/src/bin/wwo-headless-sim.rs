@@ -44,6 +44,15 @@ fn main() -> io::Result<()> {
         let d = world.clock().current_date();
         if d.day != 1 && day != days { continue; }
         let mut row = world.macro_snapshot()?;
+        if day == 0 && days >= 365 && row["districts"] == "0" {
+            return Err(bad("the annual run requires the official administrative catalogue in WWO_DATA_DIR/maps"));
+        }
+        if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
+            if let Some(kib) = status.lines().find_map(|l| l.strip_prefix("VmRSS:"))
+                .and_then(|v| v.split_whitespace().next()) {
+                row.insert("rss_kib".into(), kib.to_owned());
+            }
+        }
         row.insert("date".into(), format!("{:04}-{:02}-{:02}",d.year,d.month,d.day));
         row.insert("day".into(), day.to_string());
         row.insert("seed".into(), seed.to_string());

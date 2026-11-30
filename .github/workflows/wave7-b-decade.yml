@@ -7,9 +7,6 @@ on:
         type: choice
         options: [before, after]
         default: after
-  pull_request:
-    branches: [main]
-    paths: ['.github/workflows/wave7-b-decade.yml']
   push:
     branches: [audit/wave7-b-baseline, audit/wave7-b-tuned]
 permissions:
