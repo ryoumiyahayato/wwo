@@ -29,6 +29,8 @@ struct SavedPerson {
 struct Save {
     schema: String,
     world: String,
+    #[serde(default)]
+    seed: u64,
     day: u32,
     rules: LifeRules,
     people: BTreeMap<String, SavedPerson>,
@@ -94,7 +96,7 @@ impl CharacterOutput {
     pub(crate) fn save_state(&self) -> Result<String> {
         let snapshot = self.system.snapshot();
         serde_json::to_string(&Save {
-            schema: SAVE_SCHEMA.into(), world: snapshot.world_id, day: snapshot.day, rules: snapshot.rules,
+            schema: SAVE_SCHEMA.into(), world: snapshot.world_id, seed: snapshot.seed, day: snapshot.day, rules: snapshot.rules,
             people: snapshot.people.into_iter().map(|record| (record.identity.id, SavedPerson {
                 registered_day: record.registered_day, health: record.health,
                 capabilities: record.identity.capabilities, experiences: record.experiences,
@@ -227,7 +229,14 @@ pub(crate) fn advance_opening_day(
 pub(crate) fn opening_profile(
     player: &str, people: &BTreeMap<String, Identity>, day: u32, state: &str,
 ) -> Result<CharacterOutput> {
-    let input = RuntimeRequest::new("restore", player, people, day);
+    seeded_opening_profile(player, people, day, state, 0)
+}
+
+pub(crate) fn seeded_opening_profile(
+    player: &str, people: &BTreeMap<String, Identity>, day: u32, state: &str, seed: u64,
+) -> Result<CharacterOutput> {
+    let mut input = RuntimeRequest::new("restore", player, people, day);
+    input.opening_seed = seed;
     let (system, migrated_legacy_literacy) = restore_system(SHARED_WORLD, day, state, &input)?;
     let mut result = execute(system, &input)?;
     result.migrated_legacy_literacy = migrated_legacy_literacy;
@@ -275,6 +284,7 @@ struct Request {
 }
 
 struct RuntimeRequest<'a> {
+    opening_seed: u64,
     operation: &'a str,
     day: u32,
     people: &'a BTreeMap<String, Identity>,
@@ -289,7 +299,7 @@ struct RuntimeRequest<'a> {
 
 impl<'a> RuntimeRequest<'a> {
     fn new(operation: &'a str, player: &'a str, people: &'a BTreeMap<String, Identity>, day: u32) -> Self {
-        Self {
+        Self { opening_seed: 0,
             operation, player, people, day, social: SocialFacts::default(), nutrition: None,
             work: None, quote: None, activity: None, political_death: None,
         }
@@ -358,7 +368,7 @@ fn restore_system(world: &str, day: u32, state: &str, input: &RuntimeRequest<'_>
         if input.operation != "restore" || input.day != day {
             return Err(Error("missing formal character state".into()));
         }
-        let mut system = CharacterSystem::new(world.into(), day, 0, LifeRules::default())?;
+        let mut system = CharacterSystem::new(world.into(), day, input.opening_seed, LifeRules::default())?;
         for (id, identity) in input.people {
             if !identity.alive { return Err(Error(format!("formal person coverage mismatch for {id}"))); }
             system.register(identity.seed(id, BTreeMap::new()), input)?;
@@ -378,253 +388,4 @@ fn restore_system(world: &str, day: u32, state: &str, input: &RuntimeRequest<'_>
             return Err(Error(format!("formal identity conflict for {id}")));
         }
         let literacy = match (saved.literacy, legacy) {
-            (Some(_), true) => return Err(Error("legacy character state contains current literacy".into())),
-            (Some(literacy), false) => literacy,
-            (None, true) => saved.player.as_mut().map(PlayerDevelopment::migrate_legacy_literacy)
-                .transpose()?.unwrap_or_default(),
-            (None, false) => return Err(Error(format!("missing named-person literacy for {id}"))),
-        };
-        Ok(PersonRecord {
-            identity: identity.seed(&id, saved.capabilities), registered_day: saved.registered_day,
-            health: saved.health, experiences: saved.experiences, event_sequence: saved.event_sequence,
-            literacy, player: saved.player,
-        })
-    }).collect::<Result<Vec<_>>>()?;
-    let system = CharacterSystem::from_snapshot(CharacterSnapshot {
-        schema: SNAPSHOT_SCHEMA.into(), world_id: save.world, day: save.day, seed: 0,
-        rules: save.rules, people,
-    }, world, day, input)?;
-    Ok((system, legacy))
-}
-
-fn execute(mut system: CharacterSystem, input: &RuntimeRequest<'_>) -> Result<CharacterOutput> {
-    if !input.people.contains_key(input.player) {
-        return Err(Error("selected player is missing from the formal world".into()));
-    }
-    let mut assessment = None;
-    let mut deaths = Vec::new();
-    match input.operation {
-        "restore" | "register" if input.day == system.day() => {}
-        "political_death" if input.day == system.day() => {
-            let (person, cause) = input.political_death.ok_or_else(|| Error("missing political outcome".into()))?;
-            deaths.push(system.apply_next_event(person, LifeEvent::Death { cause: cause.into() })?
-                .ok_or_else(|| Error("political death produced no mortality record".into()))?);
-        }
-        "day" if system.day().checked_add(1) == Some(input.day) => {
-            let active = system.player_development(input.player).is_some();
-            if let Some(activity) = input.activity {
-                for person in &activity.settled_meal_purchases {
-                    learning(&mut system, person, "market_purchase", "完成正式市场下单", 40)?;
-                }
-            }
-            deaths = system.advance_observed(input.day, input)?;
-            if let Some(activity) = input.activity {
-                for (person, job) in &activity.work {
-                    if system.death(person).is_some() { continue; }
-                    if active && person == input.player {
-                        let source = format!("shift:{job}:{}", input.day);
-                        let matches_apprenticeship = job == "job:opening_paris_workshop";
-                        system.completed_player_work(person, &source, matches_apprenticeship)?;
-                    } else {
-                        learning(&mut system, person, "employment", "完成正式工作", 35)?;
-                    }
-                }
-                if system.death(input.player).is_none() {
-                    if let Some((language, effort, source)) = &activity.lesson {
-                        system.completed_reading_lesson(input.player, *language, *effort, source)?;
-                    }
-                    if let Some((damage, loss)) = activity.injury {
-                        if let Some(death) = system.apply_next_event(input.player, LifeEvent::Injury {
-                            label: "班次中的工伤".into(), damage, permanent_loss: loss,
-                        })? { deaths.push(death); }
-                    }
-                }
-            } else if let Some(work) = input.work {
-                for person in work {
-                    if system.death(person).is_none() {
-                        learning(&mut system, person, "employment", "完成正式工作", 35)?;
-                    }
-                }
-            }
-        }
-        "purchase" if input.day == system.day() => {
-            let quote = input.quote.ok_or_else(|| Error("missing purchase quote".into()))?;
-            let spec = ActionSpec {
-                id: "purchase".into(), domain: "market_purchase".into(),
-                requirements: vec![
-                    Requirement::Funds { currency: quote.currency.clone(), minor_units: quote.amount },
-                    Requirement::MarketAccess { market: quote.market.clone() },
-                ],
-                knowledge_weight: 500, difficulty: 25, physical_demand: 180,
-            };
-            let decision = system.assess_action(input.player, &spec, quote)?;
-            if decision.ready { learning(&mut system, input.player, "market_purchase", "完成正式市场下单", 40)?; }
-            assessment = Some(decision);
-        }
-        _ => return Err(Error("invalid operation or formal day mismatch".into())),
-    }
-    CharacterOutput::from_system(system, input.player, input.social.clone(), assessment, deaths)
-}
-
-fn person_profile(system: &CharacterSystem, person: &str, social: SocialFacts) -> Result<PersonView> {
-    let mut profile = system.view(person, social)?;
-    profile.age_years = calendar_age(system, person)?;
-    let literacy = system.literacy(person)?;
-    let known_languages = [Language::French, Language::English, Language::German, Language::Russian,
-        Language::WrittenChinese, Language::Japanese].into_iter()
-        .filter(|&language| literacy.can_read(language)).map(Language::label).collect::<Vec<_>>();
-    if !known_languages.is_empty() {
-        profile.social.education = Some(format!("识字 · {}", known_languages.join("、")));
-    }
-    if let Some(player) = system.player_development(person) {
-        let origin = player.opening();
-        profile.social.family_background = Some(origin.family.label().into());
-        if known_languages.is_empty() { profile.social.education = Some(Education::HomeWork.label().into()); }
-        profile.history.splice(0..0, player.history().iter().map(|past| {
-            format!("{}-{} {}", past.start_year, past.end_year, past.label)
-        }));
-    }
-    Ok(profile)
-}
-
-fn calendar_age(system: &CharacterSystem, person: &str) -> Result<u32> {
-    let birth = calendar_date(system.birth_day(person)?);
-    let day = system.death(person).map_or(system.day(), |death| death.day);
-    let now = calendar_date(i64::from(day));
-    let before_birthday = (now.1, now.2) < (birth.1, birth.2);
-    u32::try_from(now.0 - birth.0 - i64::from(before_birthday))
-        .map_err(|_| Error("invalid calendar age".into()))
-}
-
-fn calendar_date(day: i64) -> (i64, u32, u32) {
-    // Normalize negative birth days into the same Gregorian 400-year cycle
-    // used by the host clock; retain full birthdays for runtime-born people.
-    const CYCLE_DAYS: i64 = 146_097;
-    let cycle = day.div_euclid(CYCLE_DAYS);
-    let mut clock = crate::formal_clock::GameClock::default();
-    clock.advance_minutes(day.rem_euclid(CYCLE_DAYS) * crate::formal_clock::MINUTES_PER_DAY).unwrap();
-    let date = clock.current_date();
-    (date.year + cycle * 400, date.month, date.day)
-}
-
-fn run(input: Request) -> Result<CharacterOutput> {
-    let mut request = RuntimeRequest::new(&input.operation, &input.player, &input.people, input.day);
-    request.social = input.social;
-    request.nutrition = Some(&input.nutrition);
-    request.work = Some(&input.work);
-    request.quote = input.quote.as_ref();
-    let (system, migrated_legacy_literacy) = restore_system(&input.world, input.settled_day, &input.state, &request)?;
-    let mut result = execute(system, &request)?;
-    result.migrated_legacy_literacy = migrated_legacy_literacy;
-    Ok(result)
-}
-
-#[derive(Deserialize)]
-struct Envelope { serial: u32, request: serde_json::Value }
-
-pub fn poll(folder: &Path) -> io::Result<()> {
-    let pending = folder.join("character-request.json");
-    let active = folder.join("character-active.json");
-    match fs::rename(pending, &active) {
-        Ok(()) => {}
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error),
-    }
-    let request = fs::read(&active);
-    let _ = fs::remove_file(&active);
-    let message: Envelope = serde_json::from_slice(&request?)?;
-    let outcome = serde_json::from_value(message.request)
-        .map_err(|error| Error(error.to_string()))
-        .and_then(run)
-        .and_then(|output| {
-            let state = output.save_state()?;
-            Ok(serde_json::json!({
-                "state": state, "profile": output.profile, "day": output.day,
-                "assessment": output.assessment, "able_to_work": output.able_to_work,
-            }))
-        });
-    let result = match outcome {
-        Ok(payload) => serde_json::json!({"serial":message.serial, "ok":true, "payload":payload}),
-        Err(error) => serde_json::json!({"serial":message.serial, "ok":false, "error":error.to_string()}),
-    };
-    let temp = folder.join("character-response.tmp");
-    fs::write(&temp, serde_json::to_vec(&result)?)?;
-    fs::rename(temp, folder.join("character-response.json"))?;
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use wwo_character_core::{Family, Prologue, Temperament, Youth};
-
-    #[test]
-    fn npc_calendar_age_uses_gregorian_year_and_stops_at_death() {
-        let mut people = BTreeMap::from([("person:npc".into(), opening_identity(1883).unwrap())]);
-        // 1900-12-28 is day 361. Leap days before 1900 do not make this
-        // seventeen-year-old an adult a few days before the new year.
-        let initial = opening_profile("person:npc", &people, 361, "").unwrap();
-        assert_eq!(initial.age_years("person:npc").unwrap(), 17);
-        assert_eq!(initial.person_profile("person:npc", SocialFacts::default()).unwrap().age_years, 17);
-        let mut deceased = political_death("person:npc", &people, 361, &initial, "person:npc", "test death").unwrap();
-        people.get_mut("person:npc").unwrap().record_death();
-        for day in 362..=365 {
-            deceased = advance_opening_day("person:npc", &people, day, &deceased, DayActivity::default()).unwrap();
-        }
-        assert_eq!(deceased.age_years("person:npc").unwrap(), 17);
-        let living_people = BTreeMap::from([("person:npc".into(), opening_identity(1883).unwrap())]);
-        assert_eq!(opening_profile("person:npc", &living_people, 365, "").unwrap().age_years("person:npc").unwrap(), 18);
-    }
-
-    #[test]
-    fn legacy_character_literacy_migrates_known_language_and_keeps_npc_unknown() {
-        let people = BTreeMap::from([
-            ("person:player".into(), opening_identity(1882).unwrap()),
-            ("person:npc".into(), opening_identity(1870).unwrap()),
-        ]);
-        let prologue = Prologue {
-            age: 18, family: Family::Ordinary, education: Education::ReadingLessons,
-            youth: Youth::Apprentice, temperament: Temperament::Practice,
-        }.build(Language::English).unwrap();
-        let current = opening_with_prologue("person:player", &people, prologue).unwrap();
-        let mut old: serde_json::Value = serde_json::from_str(&current.save_state().unwrap()).unwrap();
-        old["schema"] = LEGACY_SAVE_SCHEMA.into();
-        for person in old["people"].as_object_mut().unwrap().values_mut() {
-            person.as_object_mut().unwrap().remove("literacy");
-        }
-        old["people"]["person:player"]["player"]["reading"] = serde_json::json!({"English": 1000});
-        let mut incomplete = old.clone();
-        incomplete["people"]["person:player"]["player"].as_object_mut().unwrap().remove("reading");
-        assert!(opening_profile("person:player", &people, 0, &incomplete.to_string()).is_err());
-        incomplete["people"]["person:player"]["player"]["reading"] = serde_json::Value::Null;
-        assert!(opening_profile("person:player", &people, 0, &incomplete.to_string()).is_err());
-        let restored = opening_profile("person:player", &people, 0, &old.to_string()).unwrap();
-        assert!(restored.system.can_read("person:player", Language::English));
-        assert!(!restored.system.can_read("person:player", Language::French));
-        assert!(!restored.system.can_read("person:npc", Language::English));
-        assert!(!restored.system.can_read("person:npc", Language::French));
-        assert_eq!(restored.legacy_written_access(), None);
-        let mut inherited = restored.clone();
-        inherited.refresh_player("person:npc").unwrap();
-        assert_eq!(inherited.legacy_written_access(), Some(true));
-        assert!(!inherited.system.can_read("person:npc", Language::English));
-        let saved: serde_json::Value = serde_json::from_str(&restored.save_state().unwrap()).unwrap();
-        assert_eq!(saved["schema"], SAVE_SCHEMA);
-        assert!(saved["people"]["person:npc"]["literacy"].is_object());
-        assert!(saved["people"]["person:player"]["player"].get("reading").is_none());
-        let mut again = opening_profile("person:player", &people, 0, &saved.to_string()).unwrap();
-        assert_eq!(again.system, restored.system);
-        again.refresh_player("person:npc").unwrap();
-        assert_eq!(again.legacy_written_access(), None);
-    }
-
-    #[test]
-    fn current_character_schema_rejects_missing_literacy() {
-        let people = BTreeMap::from([("person:npc".into(), opening_identity(1870).unwrap())]);
-        let initial = opening_profile("person:npc", &people, 0, "").unwrap();
-        let mut malformed: serde_json::Value = serde_json::from_str(&initial.save_state().unwrap()).unwrap();
-        malformed["people"]["person:npc"].as_object_mut().unwrap().remove("literacy");
-        let error = opening_profile("person:npc", &people, 0, &malformed.to_string()).err().unwrap();
-        assert!(error.to_string().contains("missing named-person literacy"));
-    }
-}
+ 

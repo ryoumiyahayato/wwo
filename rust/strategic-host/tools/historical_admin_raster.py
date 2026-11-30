@@ -101,7 +101,7 @@ def sphere(lon, lat):
 
 class AdministrativeLayer:
     def __init__(self, world, source_root, previous, water):
-        self.water = WaterGeometry(water)
+        self.water = WaterGeometry(water) if water is not None else None
         self.world = world
         self.root = source_root
         self.history = source_root / "historical"
@@ -355,6 +355,33 @@ class AdministrativeLayer:
         new_ids = sorted(self.rows.keys() - registry.keys())
         next_id = max(registry.values(), default=0) + 1
         if next_id + len(new_ids) - 1 > 65535:
+            raise Value     registered = polity.removeprefix("state:") in self.polities
+            self.add(unit["id"], unit["historical_name"], self.source_geometry(feature), level,
+                     coverage, source_id, polity if registered else None, year,
+                     polity if registered and valid and year == 1900 else None)
+
+    def source_geometry(self, feature):
+        relative = Path(feature["detail_path"].removeprefix("res://data/world_map/historical/"))
+        document = read(self.history / relative)
+        if (document.get("id") or document.get("administrative_region_id")) != feature["id"]:
+            raise ValueError(f"administrative identity differs in {relative}")
+
+        def lon_lat(points):
+            return self.transform.transform(points[:, 0] + 648000, points[:, 1] + 6862000)
+
+        return geographic_polygons(document["local_polygons"], lon_lat)
+
+    def register(self):
+        registry = read(self.history / "admin_id_registry.json")
+        for name, token in self.previous.get("admin_id_registry", {}).items():
+            if registry.setdefault(name, token) != token:
+                raise ValueError(f"previous administrative ID conflicts with published key {name}")
+        if not all(type(id) is int and 0 < id <= 65535 for id in registry.values()) \
+                or len(set(registry.values())) != len(registry):
+            raise ValueError("invalid previous administrative ID registry")
+        new_ids = sorted(self.rows.keys() - registry.keys())
+        next_id = max(registry.values(), default=0) + 1
+        if next_id + len(new_ids) - 1 > 65535:
             raise ValueError("administrative IDs exceed u16 capacity")
         registry.update((region, next_id + offset) for offset, region in enumerate(new_ids))
         ordered = sorted(self.rows.values(), key=lambda row: (
@@ -413,6 +440,17 @@ class AdministrativeLayer:
             indexes = self.tree.query(Point(*place["coordinates"]), predicate="covered_by")
             if len(indexes):
                 result[place["id"]] = self.part_tokens[int(indexes.max())]
+        # Istanbul's port anchor falls on the unassigned shore fragment of the
+        # same modern province as its registered Ottoman seat. Keep the place
+        # in the dated jurisdiction without changing the coastline or raster.
+        registry = self.world["admin_id_registry"]
+        for office in read(self.history / "government_offices_1900.json")["governments"]:
+            district = office["district"]
+            suffix = ":" + office["polity"]
+            if district.startswith("modern_admin1_fallback:") and district.endswith(suffix):
+                fragment = registry.get(district.removesuffix(suffix))
+                if fragment is not None and result.get(office["seat"]) == fragment:
+                    result[office["seat"]] = registry[district]
         return result
 
     def raster(self, tile, subdivision=1):

@@ -171,7 +171,7 @@ impl WorldBootstrap {
             return Err(invalid("legacy market catalogue conflicts with the population opening version"));
         }
         let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
-            saved.opening_appointment.is_some())?;
+            saved.opening_appointment.is_some(), 0)?;
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
         if let Some(members) = &saved.organization_members {
             world.restore_organization_jobs(members)?;
