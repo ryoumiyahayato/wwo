@@ -131,6 +131,11 @@ jobs:
           key: wwo-map-test-750599396-v1
       - name: Restore the official pages needed by binary map tests
         run: python tools/restore_map_test_resources.py --data rust/data
+      - name: Test the telegraph archive and export 120 native days
+        shell: pwsh
+        env:
+          WWO_TELEGRAPH_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave6
+        run: cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib telegraph::tests:: -- --nocapture
       - name: Test bootstrap, historical industry and library regressions
         shell: pwsh
         # The host suite covers the character lifecycle library regressions.
@@ -138,7 +143,6 @@ jobs:
         env:
           WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
           WWO_NAVY_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave5
-          WWO_TELEGRAPH_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave6
           WWO_CRISIS_AUDIT_DIR: ${{ runner.temp }}/wwo-crisis-audit
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
@@ -169,7 +173,11 @@ jobs:
           if ($LASTEXITCODE) { throw 'Native naval acceptance plot failed.' }
       - name: Render the native telegraph acceptance pages
         shell: pwsh
-        run: python tools/world_data/plot_wave6_b_telegraph.py
+        run: |
+          $env:WWO_TELEGRAPH_FONT = Join-Path $env:RUNNER_TEMP 'NotoSerifCJKsc-Regular.otf'
+          curl.exe --fail --location --retry 3 'https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Serif/OTF/SimplifiedChinese/NotoSerifCJKsc-Regular.otf' -o $env:WWO_TELEGRAPH_FONT
+          if ($LASTEXITCODE) { throw 'Could not load the Chinese newspaper typeface.' }
+          python tools/world_data/plot_wave6_b_telegraph.py
       - name: Retain the 120-day dispatches and acceptance pages
         uses: actions/upload-artifact@v4
         with:

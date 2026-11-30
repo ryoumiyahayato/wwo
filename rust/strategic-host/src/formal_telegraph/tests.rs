@@ -68,17 +68,21 @@ fn battle_at_new_york(w:&mut InitialWorld) {
 #[test]
 fn world_telegraph_120_native_days() {
     let b=three_continent_bootstrap();
-    // Days 1–7 of the observation window also capitalize two real banks from retained earnings.
-    let mut w=credit_stress::initial_world(&b);
+    let mut w=b.create("united_states_1900").unwrap();
     let de="organization:gov_german_empire";
     w.start_research(de,"mendelian_breeding").unwrap();
     let d=w.administrative_opening.places["place:berlin"];
-    for day in 8..=120 {
-        if day<=90 { credit_stress::depress_exposed_quotes(&mut w); }
+    // The only globally unknown 1900 project takes 180 days. Observe its last 120.
+    for _ in 0..60 { w.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new()).unwrap(); }
+    let mut rows = Vec::new();
+    let mut cursor = w.telegraph.rows.back().map_or(0, |r|r.dispatch_id);
+    for day in 1..=120 {
+        if day==2 { credit_stress::fund_portfolio(&mut w); }
+        if (2..=91).contains(&day) { credit_stress::depress_exposed_quotes(&mut w); }
         if day==21 {AdminStateTable::set_contested(&mut w.administrative_state,d,true);}
         if day==46 {AdminStateTable::set_contested(&mut w.administrative_state,d,false);}
         w.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new()).unwrap();
-        assert_eq!(w.clock.current_day(),day);
+        assert_eq!(w.clock.current_day(),day+60);
         match day {
             12 => {
                 let opened = w.pending_historical_events().find(|(r,_)|r.event=="us_census_preparation").map(|(r,_)|r.opened);
@@ -93,10 +97,10 @@ fn world_telegraph_120_native_days() {
             110 => diplomatic(&mut w,"telegraph_alliance",DiplomaticAction::Conclude{treaty:TreatyKind::Alliance,until_day:None}),
             _ => (),
         }
+        for r in w.telegraph.rows.iter().filter(|r|r.dispatch_id>cursor) { rows.push(r.clone()); }
+        if let Some(last)=rows.last() { cursor=last.dispatch_id; }
     }
-    let rows:Vec<_>=w.telegraph.rows.iter().filter(|r|r.day>=1).collect();
-    // If this trajectory ever rolls over, collect each day's rows while stepping.
-    assert!(w.telegraph.rows.len()<WorldTelegraph::CAPACITY);
+    assert!(rows.windows(2).all(|w| w[0].dispatch_id + 1 == w[1].dispatch_id));
     assert!(rows.iter().any(|r|r.source_id.starts_with("bankruptcy:")),"no native insolvency");
     for section in [Section::Diplomacy,Section::Economy,Section::Military,Section::Science,Section::Society] {
         assert!(rows.iter().any(|r|r.section==section),"missing {section:?}");
@@ -109,6 +113,6 @@ fn world_telegraph_120_native_days() {
     if let Some(out)=std::env::var_os("WWO_TELEGRAPH_AUDIT_DIR"){
         let out=std::path::PathBuf::from(out);
         std::fs::create_dir_all(&out).unwrap();
-        std::fs::write(out.join("wave6_b_telegraph_dispatches.json"),serde_json::to_vec_pretty(&serde_json::json!({"first_day":1,"last_day":120,"dispatches":rows})).unwrap()).unwrap();
+        std::fs::write(out.join("wave6_b_telegraph_dispatches.json"),serde_json::to_vec_pretty(&serde_json::json!({"first_day":61,"last_day":180,"dispatches":rows})).unwrap()).unwrap();
     }
 }

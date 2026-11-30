@@ -11,7 +11,15 @@ impl InitialWorld {
         let place = def.region.split_once('·').map_or(def.region.as_str(), |(_,p)| p)
             .split(['／','与','和']).next().unwrap_or(&def.region);
         let mut a = Attribution { source:def.id.clone(),place_label:Some(chinese(place,"本埠").into()),..Default::default() };
-        for c in &def.conditions {
+        if let Some((id,_)) = Self::telegraph_place_names().iter().find(|(id,name)| id.starts_with("place:") && name.as_str()==place) {
+            a.locations.push(id.clone());
+        }
+        // Follow prerequisites for participants in a follow-up with no repeated party clauses.
+        let mut pending = vec![def];
+        let mut seen = std::collections::BTreeSet::new();
+        while let Some(prior) = pending.pop() {
+          if !seen.insert(&prior.id) { continue; }
+          for c in &prior.conditions {
             match c {
                 Condition::OrganizationActive{id} => unique(&mut a.orgs,id.clone()),
                 Condition::PersonAlive{id,..} => unique(&mut a.actors,id.clone()),
@@ -19,8 +27,16 @@ impl InitialWorld {
                     unique(&mut a.districts,*admin);
                     if let Some(g) = government { unique(&mut a.orgs,g.clone()); }
                 }
-                _ => (),
+                Condition::Chosen { event,.. } => {
+                    if let Some(parent)=self.historical_event_definition(event) { pending.push(parent); }
+                }
             }
+          }
+        }
+        if a.locations.is_empty() && a.orgs.is_empty() && a.districts.is_empty() {
+            a.polity=def.options.iter().find_map(|o| match &o.effect {
+                Effect::MarketReserve{unit,..}=>Some(unit.clone()), _=>None,
+            });
         }
         if let Some(o) = choice {
             match &o.effect {
@@ -131,15 +147,25 @@ impl InitialWorld {
         let (title,body)=if outcome==LandBattleOutcome::Draw {("两军交战未分胜负".into(),format!("{a}、{b}两军战罢，各未得胜。"))}
             else if captured {(format!("{winner}军攻克守区"),format!("守区战罢，{winner}军占得要地。原由{loser}驻守之政区，实控已移交。"))}
             else {(format!("{winner}军获胜"),format!("当地交锋已毕，{winner}军胜{loser}军，战果由驻地报到。"))};
-        self.publish(Military,Headline,Attribution{source:format!("battle:{id}"),districts:vec![district],orgs:vec![attacker.into(),defender.into()],..Default::default()},title,body);
+        let mut orgs=vec![attacker.into(),defender.into()];
+        for team in [crate::land_battle::LandTeam::Friendly,crate::land_battle::LandTeam::Opposing] {
+            if let Some(id)=self.battle_army_id(team) { unique(&mut orgs,id.to_owned()); }
+        }
+        self.publish(Military,Headline,Attribution{source:format!("battle:{id}"),districts:vec![district],orgs,..Default::default()},title,body);
     }
 
     pub(in crate::formal_bootstrap) fn report_firm(&mut self, source:String,org:&str,other:Option<&str>,action:&str,body:String) {
+        if self.telegraph.rows.iter().rev().take_while(|r| r.day == self.clock.current_day())
+            .any(|r| r.section == Economy && r.source_id == source && r.organizations.first().is_some_and(|id|id==org) && r.title.ends_with(action)) { return; }
         let name=self.org_label(org);
         let mut a=Attribution{source,orgs:vec![org.into()],..Default::default()};
         if let Some(plant)=self.organization(org).and_then(|o| o.firm.as_ref()).and_then(|f|self.enterprise_opening.industry.get(f)) {
             a.districts.push(plant.district_id); a.polity=Some(plant.polity.clone());
             a.locations.push(plant.district.clone());
+            // Keep the actual works as the filing site when this installation lacks district names.
+            if self.administrative_opening.market_regions.get(&plant.district_id).is_none_or(|d|!super::is_copy(&d.name)) {
+                a.place_label=Some(chinese(&plant.site_name,"本地厂区").to_owned());
+            }
         }
         if let Some(id)=other { a.orgs.push(id.into()); }
         self.publish(Economy,if action=="扩充厂务"{Brief}else{Headline},a,format!("{name}{action}"),body);
@@ -149,7 +175,7 @@ impl InitialWorld {
         let p=self.person_profile(actor).ok().map(|v|chinese(&v.name,"本埠候选人").to_owned()).unwrap_or_else(||"本埠候选人".into());
         let o=self.org_label(org);
         let (title,body)=if won {(format!("{p}当选{o}主事"),format!("{o}选举揭晓，推举{p}接掌会务。"))}
-            else {(format!("{p}出参与{o}改选"),format!("{o}改选在即，{p}已正式出面竞逐主事之职。"))};
+            else {(format!("{p}出面竞逐{o}主事"),format!("{o}改选在即，{p}已正式出面竞逐主事之职。"))};
         self.publish(Society,if won{Headline}else{Brief},Attribution{source:format!("character-action:{id}"),actors:vec![actor.into()],orgs:vec![org.into()],locations:vec![place.into()],..Default::default()},title,body);
     }
 

@@ -1,6 +1,7 @@
 """Render the 120-day newspaper audit from the native dispatch export."""
 import argparse
 import json
+import os
 import textwrap
 from collections import Counter
 from datetime import date, timedelta
@@ -19,6 +20,8 @@ OUT = Path("local-artifacts/world-data-audit/wave6")
 
 
 def fonts():
+    if path := os.environ.get("WWO_TELEGRAPH_FONT"):
+        fm.fontManager.addfont(path)
     available = {f.name for f in fm.fontManager.ttflist}
     for name in ("Noto Serif CJK SC", "Noto Serif CJK JP", "Source Han Serif SC", "SimSun", "Microsoft YaHei", "DengXian", "Yu Mincho"):
         if name in available:
@@ -43,7 +46,7 @@ def volume(rows, first, last, out):
         ax.bar(days,n,.90,bottom=base,label=label,color=color)
         base = [a+b for a,b in zip(base,n)]
     ax.set(xlim=(first-1,last+1), ylabel="当日发稿（则）", xlabel="游戏日期")
-    ticks = [first]+list(range(20,last+1,20))
+    ticks = [first]+list(range(((first // 20) + 1)*20,last+1,20))
     ax.set_xticks(ticks, [(date(1900,1,1)+timedelta(days=t)).strftime("%m/%d") for t in ticks])
     ax.set_axisbelow(True)
     ax.grid(axis="y",alpha=.22)
@@ -64,7 +67,7 @@ def volume(rows, first, last, out):
     plt.close(fig)
 
 
-def frontpage(rows, out):
+def frontpage(rows, last_day, out):
     # Retrospective special edition. Every dateline and article retains its own filing date.
     selected = []
     for key in ("Military", "Diplomacy", "Economy", "Science", "Society"):
@@ -79,9 +82,9 @@ def frontpage(rows, out):
         fig.add_artist(plt.Line2D([x,end],[y,y],transform=fig.transFigure,color=INK,lw=lw))
     rule(.958,2)
     txt(.5,.95,"世 界 电 讯 报",39,ha="center",weight="bold")
-    issue = date.fromisoformat(max(r["date"] for r in rows))
+    issue = date(1900, 1, 1) + timedelta(days=last_day)
     txt(.065,.878,"各埠来电汇刊",13,color=RED)
-    txt(.935,.878,f"公历 {issue.year} 年 {issue.month} 月 {issue.day} 日　·　春季电讯选刊",12,ha="right")
+    txt(.935,.878,f"公历 {issue.year} 年 {issue.month} 月 {issue.day} 日　·　各埠电讯选刊",12,ha="right")
     rule(.851,2)
     rule(.847,.6)
     lead,*rest=selected
@@ -118,4 +121,4 @@ if __name__ == "__main__":
     args.out.mkdir(parents=True,exist_ok=True)
     fonts()
     volume(rows,data["first_day"],data["last_day"],args.out)
-    frontpage(rows,args.out)
+    frontpage(rows,data["last_day"],args.out)

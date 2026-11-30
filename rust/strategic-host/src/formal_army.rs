@@ -404,13 +404,17 @@ impl InitialWorld {
         })
     }
 
-    pub(super) fn battle_army(&self, team: LandTeam) -> Option<&StrategicArmy> {
+    pub(super) fn battle_army_id(&self, team: LandTeam) -> Option<&str> {
         let contact = self.armies.contact.as_ref()?;
         let side = match team {
             LandTeam::Friendly => &contact.attacker,
             LandTeam::Opposing => contact.defender.as_ref()?,
         };
-        self.armies.units.get(&side.id)
+        Some(&side.id)
+    }
+
+    pub(super) fn battle_army(&self,team:LandTeam) -> Option<&StrategicArmy> {
+        self.armies.units.get(self.battle_army_id(team)?)
     }
 
     fn army_enemy(&self, id: &str) -> Option<String> {

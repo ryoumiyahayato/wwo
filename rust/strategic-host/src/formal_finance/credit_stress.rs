@@ -36,6 +36,10 @@ pub(in crate::formal_bootstrap) fn initial_world(bootstrap: &WorldBootstrap) -> 
     let mut world = bootstrap.create("united_states_1900").unwrap();
     // Established earnings precede subscriptions. This is a test scenario, not an opening grant.
     for _ in 0..7 { world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap(); }
+    fund_portfolio(&mut world);
+    world
+}
+pub(in crate::formal_bootstrap) fn fund_portfolio(world: &mut InitialWorld) {
     for bank in BANKS { world.register_commercial_bank(bank, BankPolicy::default()).unwrap(); }
     let excluded: BTreeSet<_> = FIRMS.iter().map(|s| format!("firm:{s}")).collect();
     let donors: Vec<_> = world.enterprise_opening.industry.keys().filter(|f| !excluded.contains(*f)).cloned().collect();
@@ -93,7 +97,6 @@ pub(in crate::formal_bootstrap) fn initial_world(bootstrap: &WorldBootstrap) -> 
         }
     }
     world.validate_private_credit().unwrap();
-    world
 }
 pub(in crate::formal_bootstrap) fn depress_exposed_quotes(world: &mut InitialWorld) {
     for key in &FIRMS[..3] {

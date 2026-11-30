@@ -19,7 +19,9 @@ pub struct TelegraphDispatch {
     pub day: i64,
     pub date: String,
     pub place: String,
-    pub polity: String,
+    /// Geographic polity, when the dispatch can be attributed to one jurisdiction.
+    pub polity: Option<String>,
+    pub polity_name: Option<String>,
     pub dateline: String,
     pub section: Section,
     pub importance: Importance,
@@ -68,7 +70,8 @@ impl WorldTelegraph {
     fn push(&mut self, mut row: TelegraphDispatch) {
         row.dispatch_id = self.rows.back().map_or(1, |r| r.dispatch_id + 1);
         if self.rows.len() == Self::CAPACITY {
-            let oldest = self.rows.iter().position(|r| r.importance == Importance::Brief).unwrap_or(0);
+            // Preserve a recent mixed window even after a long run of old headlines.
+            let oldest = self.rows.iter().take(Self::CAPACITY * 3 / 4).position(|r| r.importance == Importance::Brief).unwrap_or(0);
             self.rows.remove(oldest);
         }
         self.rows.push_back(row);
@@ -122,10 +125,14 @@ fn unique<T: PartialEq>(values: &mut Vec<T>, v: T) {
 impl InitialWorld {
     pub fn world_telegraph(&self) -> &WorldTelegraph { &self.telegraph }
 
-    fn place_label(&self,id:&str) -> Option<String> {
+    fn telegraph_place_names() -> &'static std::collections::BTreeMap<String,String> {
         static NAMES: std::sync::LazyLock<std::collections::BTreeMap<String,String>> = std::sync::LazyLock::new(||
             serde_json::from_str(include_str!("../../../data/character/prologue/place-names-zh.json")).expect("opening place translations"));
-        NAMES.get(id).map(String::as_str).or_else(|| Some(self.place_name(id)))
+        &NAMES
+    }
+
+    fn place_label(&self,id:&str) -> Option<String> {
+        Some(Self::telegraph_place_names().get(id).map_or_else(|| self.place_name(id), String::as_str))
             .filter(|s| is_copy(s)).map(str::to_owned)
     }
 
@@ -165,11 +172,13 @@ impl InitialWorld {
             if let Some(&d) = self.administrative_opening.places.get(id) { unique(&mut a.districts,d); }
         }
         let district = a.districts.first().and_then(|d| self.administrative_opening.market_regions.get(d));
-        let local = a.locations.iter().find_map(|p| self.market_unit_at(p))
+        let local = a.locations.iter().find_map(|p| self.sources.place_polity(p).map(|c|c.id.as_str())
+                .or_else(|| self.sources.dated_place_jurisdiction(p)).or_else(|| self.market_unit_at(p)))
             .or_else(|| district.and_then(|r| r.polity())).map(|p| p.trim_start_matches("state:").to_owned());
         if let Some(p) = &local { unique(&mut polities,p.clone()); }
-        let polity = local.or_else(|| polities.first().cloned()).unwrap_or_default();
-        let country = self.sources.polities().get(&polity);
+        let polity = local.or_else(|| polities.first().cloned());
+        let country = polity.as_ref().and_then(|p|self.sources.polities().get(p));
+        let polity_name = country.map(|p|chinese(&p.name_zh,"当地政权").to_owned());
         let place = a.place_label.filter(|s| is_copy(s))
             .or_else(|| a.locations.iter().find_map(|id| self.place_label(id)))
             .or_else(|| district.filter(|d| is_copy(&d.name)).map(|d| d.name.clone()))
@@ -178,12 +187,13 @@ impl InitialWorld {
             .unwrap_or_else(|| "本埠".into());
         let bureau = if place == "圣彼得堡" { "彼得堡" } else { &place };
         let dateline = format!("{bureau}电");
+        let mut location_ids: std::collections::BTreeSet<_> = a.locations.drain(..).collect();
         for d in &a.districts {
-            if let Some(id) = self.administrative_opening.region_id(*d) { unique(&mut a.locations,id.to_owned()); }
+            if let Some(id) = self.administrative_opening.region_id(*d) { location_ids.insert(id.to_owned()); }
         }
         let day = self.clock.current_day();
         self.telegraph.push(TelegraphDispatch { dispatch_id:0, day,date:format_date(day),dateline,place,
-            polity,section,importance,source_id:a.source,actors:a.actors,organizations:a.orgs,locations:a.locations,polities,
+            polity,polity_name,section,importance,source_id:a.source,actors:a.actors,organizations:a.orgs,locations:location_ids.into_iter().collect(),polities,
             districts:a.districts,title,summary });
     }
 }
