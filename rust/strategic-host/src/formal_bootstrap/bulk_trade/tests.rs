@@ -315,14 +315,13 @@ fn directional_blockade_and_embargo_reprice_and_stop_imports() {
     assert_eq!(price(&restored, BERLIN), blocked);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), BERLIN).is_none());
-    let asia = sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), TOKYO).cloned()
+    let (shipment, reservation) = sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), TOKYO)
+        .map(|s| (s.id.clone(), s.carriage.as_ref().unwrap().reservation))
         .unwrap_or_else(|| {
             let target = w.stock_center(w.market_unit_at(TOKYO).unwrap(), TOKYO);
             let probe = headless_trade_probes(&mut w, &target, SUGAR, 8);
             panic!("missing unrestricted Asian order; actual quotes: {probe}");
         });
-    let shipment = asia.id.clone();
-    let reservation = asia.carriage.as_ref().unwrap().reservation;
     restrict(&mut w, NEW_YORK, TOKYO, TreatyKind::Embargo, false);
     if w.transport.held(reservation).is_none() {
         let next = w.transport.plan(reservation).unwrap().route().legs[0].profile.travel_minutes;

@@ -1,0 +1,159 @@
+{
+  "schema": "wwo_wave7_b_native_run_provenance_v1",
+  "repository": "ryoumiyahayato/wwo",
+  "economic_revision": "64d61cd51f277e7d00c8a8ae0286095237533211",
+  "code_tree": "57293f61d4a8a3c9b9b4bdba07ac5a5da7412873",
+  "phase": "round6_730_day_intermediate_diagnostic",
+  "requested_days": 730,
+  "completed_days": 730,
+  "seed": 0,
+  "start_date": "1900-01-01",
+  "end_date": "1902-01-01",
+  "ten_year_acceptance": false,
+  "native_headless": {
+    "run_id": 46414838684,
+    "run_url": "https://github.com/ryoumiyahayato/wwo/actions/runs/46414838684",
+    "job_id": 141834775491,
+    "conclusion": "success",
+    "command": "rust/strategic-host/target/release/wwo-headless-sim --days 730 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/current.csv",
+    "profile": "release",
+    "default_features": false,
+    "overflow_checks": true,
+    "simulation_ms": 373629.942386,
+    "mean_ms_per_day": 511.82183888493154,
+    "startup_ms": 870.008003,
+    "internal_wall_ms": 375029.961595,
+    "external_wall_seconds": 377.84,
+    "maximum_rss_kib": 993320,
+    "terminal_validation": {
+      "errors": [],
+      "status": "passed"
+    },
+    "terminal_validation_ms": 129.04911199999998,
+    "yearly_performance": [
+      {
+        "days": 365,
+        "entity_count": 3756,
+        "ledger_transactions": 355760,
+        "mean_ms_per_day": 479.488743509589,
+        "p95_ms_per_day": 737.664448,
+        "rss_kib": 586936,
+        "year": 1900
+      },
+      {
+        "days": 365,
+        "entity_count": 3723,
+        "ledger_transactions": 706901,
+        "mean_ms_per_day": 544.154934260274,
+        "p95_ms_per_day": 644.479514,
+        "rss_kib": 963360,
+        "year": 1901
+      }
+    ]
+  },
+  "main_validation": {
+    "run_id": 46414838698,
+    "run_url": "https://github.com/ryoumiyahayato/wwo/actions/runs/46414838698",
+    "conclusion": "failure",
+    "source_checks": "passed",
+    "python_opening_data": "passed",
+    "windows": {
+      "job_id": 141834775342,
+      "host_tests": "not executed: test compilation failed"
+    },
+    "library": {
+      "job_id": 141834775380,
+      "host_tests": "not executed: test compilation failed"
+    },
+    "failure": "E0277 at formal_bootstrap/bulk_trade/tests.rs:318: diagnostic Option<&Shipment>::cloned() requires Shipment: Clone.",
+    "fix": "Copy only the existing shipment ID and reservation number; leave the shipment type and all acceptance assertions unchanged.",
+    "independently_passed": [
+      "Wave 9 resource/freight 6 + 12 tests and native export",
+      "character-core 4 unit + 20 integration tests"
+    ],
+    "not_executed": [
+      "180-day thematic host audit",
+      "annual AI audit",
+      "dedicated telegraph audit",
+      "full strategic-host tests"
+    ],
+    "annual_upload": "if: always() executed, but no annual JSON exists because host tests did not compile"
+  },
+  "measurements": [
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round6_730d.summary.json",
+      "git_blob": "4b8fbeaef5dbb9f87cb54554f321cd6509c1ecba"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round6_730d.csv",
+      "git_blob": "b8146740c94e910ec0e8555cc2bb400c5cd26f76"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round6_730d.performance.csv",
+      "git_blob": "34c4d633a8eb3f496e57912cc91afc3304c99803"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round6_730d.log",
+      "git_blob": "b0e497f89747fe84f25b4553be101c0ecaa5da64"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round6_730d.environment.json",
+      "git_blob": "c1be42f3a87c38741d1a6e53101bea412c752bb0"
+    }
+  ],
+  "closed_job_logs": [
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round6_730d.headless_actions.log",
+      "job_id": 141834775491,
+      "raw_git_blob": "140aebc2446c42878cbcbb3af5bf5bc2eab53351",
+      "git_blob": "d5df34fcd31525a44085cc3acee9d0352ff78d19"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round6_730d.windows_main.log",
+      "job_id": 141834775342,
+      "raw_git_blob": "5a61ba96eaeccfb5651c15cb5db4567fcfddf2ed",
+      "git_blob": "a3ba923c684a1c48bd53712fb05b38d44f45790b"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round6_730d.library_main.log",
+      "job_id": 141834775380,
+      "raw_git_blob": "e60d3d7e53ba7e942c5411a764ca2b45d5b1e655",
+      "git_blob": "80b30b3b94b2969acb7f2fa86f80afd74af73839"
+    }
+  ],
+  "log_normalization": "CRLF to LF; trailing horizontal whitespace removed; one final newline; original raw blobs retained. No log-body information changed.",
+  "observations": {
+    "population_initial": 1482050945,
+    "population_final": 1447615930,
+    "population_change_pct": -2.32347039865084,
+    "famine_deaths_total": 46196502,
+    "nutrition_mean": 88.25397116851155,
+    "producer_receipts_due": 0,
+    "consolidated_cash_delta": 0.0000019073486328125,
+    "consolidated_cash_relative_error": 9.316096971989512e-16,
+    "redlines": {
+      "activity_credit": {
+        "reason": "Inspect enterprise utilization, actual cross-continent shipments, bank portfolios and NPL",
+        "status": "not_evaluated"
+      },
+      "conservation_performance": {
+        "daily_ledger_and_credit_identities": "passed",
+        "reason": "Consolidated cash drift, memory growth and yearly timing still require review; successful execution alone is not a numeric health certificate",
+        "status": "not_evaluated"
+      },
+      "fiscal": {
+        "reason": "Inspect seven major powers and sovereign cash/default shares throughout the decade",
+        "status": "not_evaluated"
+      },
+      "population": {
+        "reason": "Inspect global and six-region trajectories, famine mortality and economically covered population",
+        "status": "not_evaluated"
+      },
+      "prices": {
+        "reason": "Inspect full time series, local min/max and persistent plateaus; no unverified historical band is imposed",
+        "status": "not_evaluated"
+      }
+    },
+    "interpretation": "Immediate paid sales clear the receivable balance, and stricter native-market/transport validation passes. Population still declines. This is not a healthy final decade or a green Main validation."
+  }
+}

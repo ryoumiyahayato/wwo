@@ -1,0 +1,1297 @@
+{
+  "schema": "wave7_b_round5_local_income_diagnosis_v1",
+  "status": "frozen_round5_endpoint_diagnosis_and_statically_reviewed_candidate_not_a_measured_recovery",
+  "provenance": {
+    "repository": "ryoumiyahayato/wwo",
+    "commit": "11e908ecc4b40fd4dc5c3d42564ad58f1674859c",
+    "actions_run": 46406204555,
+    "actions_job": 141805070538,
+    "actions_url": "https://github.com/ryoumiyahayato/wwo/actions/runs/46406204555",
+    "seed": 0,
+    "days_completed": 730,
+    "start_date": "1900-01-01",
+    "end_date": "1902-01-01",
+    "summary_blob": "398a4f2d24e5d205e8d704533263d97fe5bd53ff",
+    "csv_blob": "40ff59e0d19422fe2066719796d3a7c94304e4e4"
+  },
+  "units": {
+    "money": "denomination:formal_simulation_minor_v1; all cash and income figures use formal ledger minor units",
+    "nutrition_and_current_fulfilment": "percent, 0..100",
+    "annual_civilian_labor_hours": "registered annual civilian labor hours, not actual available hours on the observed day",
+    "worked_hours": "actual completed hours during the terminal day",
+    "source_fields_are_preserved": true
+  },
+  "definitions": {
+    "staple_kcal_per_kg": {
+      "bread": 2570,
+      "flour": 3640,
+      "maize": 3640,
+      "rice": 3560,
+      "rye": 3380,
+      "potatoes": 770,
+      "vegetable_oil": 8840,
+      "wheat": 3400,
+      "pulses": 3400
+    },
+    "staple_unit_mass_kg": {
+      "wheat": 1000,
+      "rye": 1000,
+      "maize": 1000,
+      "rice": 1000,
+      "potatoes": 1000,
+      "pulses": 1000,
+      "flour": 1000,
+      "bread": 1000,
+      "vegetable_oil": 1000
+    },
+    "food_energy_stock_days": "sum(inventory * unit_mass_kg * kcal_per_kg) / sum(terminal demanded * unit_mass_kg * kcal_per_kg); uses the nine recorded staples, not all food or a new recommended intake",
+    "current_food_fulfilment_percent": "100 * sum(consumed * unit_mass_kg * kcal_per_kg) / sum(demanded * unit_mass_kg * kcal_per_kg)",
+    "own_commodity_stock_covers_unmet": "For each of the nine staples, terminal inventory >= that staple's terminal unmet quantity. Does not imply household affordability or adequate coal/material inputs.",
+    "integer_class_cash": "Each class has its own purse; the household cash budget floors available cash after reservations. Values below 1 in every active class yield no spendable minor unit; classes are not pooled."
+  },
+  "sources": [
+    {
+      "path": "rust/strategic-host/src/formal_macro.rs",
+      "blob": "d8523066d160a0fba48dcb0c0d94ad1937cf5515",
+      "functions": [
+        "MacroEconomy::initialize",
+        "CountryInputs::production_factor",
+        "Commodity::daily_demand"
+      ],
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/11e908ecc4b40fd4dc5c3d42564ad58f1674859c/rust/strategic-host/src/formal_macro.rs"
+    },
+    {
+      "path": "rust/strategic-host/src/formal_macro/local.rs",
+      "blob": "89091bf3cbecdb75561fce3601e25dbdd6e5bd39",
+      "functions": [
+        "MacroEconomy::open_local",
+        "LocalMarket::settle",
+        "LocalMarket::produce",
+        "LocalMarket::settle_class_purchases"
+      ],
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/11e908ecc4b40fd4dc5c3d42564ad58f1674859c/rust/strategic-host/src/formal_macro/local.rs"
+    },
+    {
+      "path": "rust/strategic-host/src/formal_bootstrap/economic_population.rs",
+      "blob": "5fc71853471e2abd7fa40f9a415162e6d7f7acd1",
+      "functions": [
+        "InitialWorld::local_economic_inputs"
+      ],
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/11e908ecc4b40fd4dc5c3d42564ad58f1674859c/rust/strategic-host/src/formal_bootstrap/economic_population.rs"
+    },
+    {
+      "path": "rust/strategic-host/src/formal_population/households.rs",
+      "blob": "5cdbc35819e9ea93c7ef3bbe8e875e5ad535f294",
+      "functions": [
+        "regional_basket"
+      ],
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/11e908ecc4b40fd4dc5c3d42564ad58f1674859c/rust/strategic-host/src/formal_population/households.rs"
+    },
+    {
+      "path": "data/alpha/commodity_market_1900.json",
+      "blob": "a0ef81233677879c2330dc1b9ca8a09c223ad9dc",
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/11e908ecc4b40fd4dc5c3d42564ad58f1674859c/data/alpha/commodity_market_1900.json"
+    },
+    {
+      "path": "data/alpha/historical_world_economy_1900/countries_compact.json",
+      "blob": "401bed0060b2380ea31be428ff8f6e73a56a7d55",
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/11e908ecc4b40fd4dc5c3d42564ad58f1674859c/data/alpha/historical_world_economy_1900/countries_compact.json"
+    }
+  ],
+  "endpoints": [
+    {
+      "raw_endpoint": {
+        "annual_civilian_labor_hours": 15505718443,
+        "center": "market:center:place:riga",
+        "class_accounts": [
+          {
+            "basic_cost_centimes": 945913,
+            "cash": 0.4052632264588283,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 1257070,
+            "cash": 0.8209864631621713,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 248927,
+            "cash": 0.7088655931286212,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 37342,
+            "cash": 0.32165369019645595,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 0,
+            "cash": 0,
+            "income": 0,
+            "spending": 0
+          }
+        ],
+        "export_bids": {},
+        "goods": {
+          "bread": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 689.4434256135368,
+            "price_centimes": 121,
+            "produced": 0,
+            "unmet": 0
+          },
+          "clothing": {
+            "consumed": 0,
+            "demanded": 118.463,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 6506.676469526273,
+            "price_centimes": 830,
+            "produced": 0,
+            "unmet": 118.463
+          },
+          "coal": {
+            "consumed": 0,
+            "demanded": 727.459,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 727.4602724968387,
+            "price_centimes": 131,
+            "produced": 0,
+            "unmet": 727.459
+          },
+          "cotton_cloth": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.6242796693039452,
+            "price_centimes": 344,
+            "produced": 0,
+            "unmet": 0
+          },
+          "flour": {
+            "consumed": 0,
+            "demanded": 268.213,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 268.2152464097879,
+            "price_centimes": 187,
+            "produced": 0,
+            "unmet": 268.213
+          },
+          "iron_ore": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 6.510314242392036,
+            "price_centimes": 33,
+            "produced": 0,
+            "unmet": 0
+          },
+          "machinery": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 1.2588571144549798,
+            "price_centimes": 1172,
+            "produced": 0,
+            "unmet": 0
+          },
+          "maize": {
+            "consumed": 0,
+            "demanded": 1.334,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 1.3349999999994404,
+            "price_centimes": 139,
+            "produced": 0,
+            "unmet": 1.334
+          },
+          "pig_iron": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 1.1803821647922796,
+            "price_centimes": 110,
+            "produced": 0,
+            "unmet": 0
+          },
+          "potatoes": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 13271.931369555572,
+            "price_centimes": 38,
+            "produced": 0,
+            "unmet": 0
+          },
+          "pulses": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 2009.240862133379,
+            "price_centimes": 131,
+            "produced": 0,
+            "unmet": 0
+          },
+          "raw_cotton": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.8418048946687122,
+            "price_centimes": 177,
+            "produced": 0,
+            "unmet": 0
+          },
+          "rice": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.00019993041211330363,
+            "price_centimes": 62,
+            "produced": 0,
+            "unmet": 0
+          },
+          "rye": {
+            "consumed": 0,
+            "demanded": 2417.618,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 2417.6199195753015,
+            "price_centimes": 132,
+            "produced": 0,
+            "unmet": 2417.618
+          },
+          "steel": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 1.182110551106545,
+            "price_centimes": 195,
+            "produced": 0,
+            "unmet": 0
+          },
+          "timber": {
+            "consumed": 0,
+            "demanded": 10308.281,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 261439.92260816335,
+            "price_centimes": 111,
+            "produced": 0,
+            "unmet": 10308.281
+          },
+          "vegetable_oil": {
+            "consumed": 0,
+            "demanded": 152.707,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 152.7095993781314,
+            "price_centimes": 454,
+            "produced": 0,
+            "unmet": 152.707
+          },
+          "wheat": {
+            "consumed": 0,
+            "demanded": 4843.934,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 31852.977054954907,
+            "price_centimes": 155,
+            "produced": 0,
+            "unmet": 4843.934
+          }
+        },
+        "household_cash": 2.2567689729460767,
+        "income": 0,
+        "input_orders": {},
+        "nutrition_percent": 0.4158032495867897,
+        "paid_orders": null,
+        "producer_cash": 0,
+        "receipts_due": 0,
+        "residents": 17209766,
+        "resource_land_weight": 305816.33999999997,
+        "resource_slot_count": 60,
+        "sales": 0,
+        "transport_income_pending": 0,
+        "worked_hours": 0
+      },
+      "derived_endpoint": {
+        "unit": "russian_empire",
+        "center": "market:center:place:riga",
+        "residents": 17209766,
+        "nutrition": 0.4158032495867897,
+        "current_food": 0,
+        "stock_days": 5.102530102260615,
+        "category": "low_nutrition_sufficient_stock_cash_poor_classes",
+        "all_9_food_stocks_cover_unmet": true,
+        "physical_gap_percent": 0,
+        "producer_cash": 0,
+        "household_cash": 2.2567689729460767,
+        "pending": 0,
+        "receipts_due": 0,
+        "income": 0,
+        "sales": 0,
+        "basic_cost": 2489252,
+        "income_over_basic": 0,
+        "classes": {
+          "manual": {
+            "basic_cost_centimes": 945913,
+            "cash": 0.4052632264588283,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 4.2843604692908153e-7
+          },
+          "smallholder": {
+            "basic_cost_centimes": 1257070,
+            "cash": 0.8209864631621713,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 6.530952637181472e-7
+          },
+          "salaried": {
+            "basic_cost_centimes": 248927,
+            "cash": 0.7088655931286212,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 0.0000028476846349677663
+          },
+          "proprietor": {
+            "basic_cost_centimes": 37342,
+            "cash": 0.32165369019645595,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 0.000008613724229994535
+          },
+          "unclassified": {
+            "basic_cost_centimes": 0,
+            "cash": 0,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": null,
+            "cash_basic_days": null
+          }
+        }
+      },
+      "integer_cash_upper_bound_by_class": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "raw_endpoint": {
+        "annual_civilian_labor_hours": 67049140,
+        "center": "market:center:place:argentan",
+        "class_accounts": [
+          {
+            "basic_cost_centimes": 2848,
+            "cash": 0.26015955326849394,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 3787,
+            "cash": 0.07070775389101414,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 750,
+            "cash": 0.2423105657577338,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 118,
+            "cash": 320.34161830842834,
+            "income": 0,
+            "spending": 41
+          },
+          {
+            "basic_cost_centimes": 0,
+            "cash": 0,
+            "income": 0,
+            "spending": 0
+          }
+        ],
+        "export_bids": {},
+        "goods": {
+          "bread": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0014810250428369818,
+            "price_centimes": 121,
+            "produced": 0,
+            "unmet": 0
+          },
+          "clothing": {
+            "consumed": 0,
+            "demanded": 0.405,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.00006679565240866325,
+            "price_centimes": 1783,
+            "produced": 0,
+            "unmet": 0.405
+          },
+          "coal": {
+            "consumed": 0,
+            "demanded": 24.466,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0,
+            "price_centimes": 177,
+            "produced": 0,
+            "unmet": 24.466
+          },
+          "cotton_cloth": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0,
+            "price_centimes": 1595,
+            "produced": 0,
+            "unmet": 0
+          },
+          "flour": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0016139883911737716,
+            "price_centimes": 154,
+            "produced": 0,
+            "unmet": 0
+          },
+          "iron_ore": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.07949140247612417,
+            "price_centimes": 33,
+            "produced": 0,
+            "unmet": 0
+          },
+          "machinery": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.035267312366167765,
+            "price_centimes": 1172,
+            "produced": 0,
+            "unmet": 0
+          },
+          "maize": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0015650040506787304,
+            "price_centimes": 44,
+            "produced": 0,
+            "unmet": 0
+          },
+          "pig_iron": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.035267312366167765,
+            "price_centimes": 110,
+            "produced": 0,
+            "unmet": 0
+          },
+          "potatoes": {
+            "consumed": 0.327,
+            "demanded": 0.327,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 176.44812901644423,
+            "price_centimes": 29,
+            "produced": 0,
+            "unmet": 0
+          },
+          "pulses": {
+            "consumed": 0.044,
+            "demanded": 0.044,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 536.4142970318959,
+            "price_centimes": 75,
+            "produced": 0,
+            "unmet": 0
+          },
+          "raw_cotton": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.03291615820842325,
+            "price_centimes": 813,
+            "produced": 0,
+            "unmet": 0
+          },
+          "rice": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0015650040506787304,
+            "price_centimes": 62,
+            "produced": 0,
+            "unmet": 0
+          },
+          "rye": {
+            "consumed": 0.011,
+            "demanded": 0.011,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 618.2578221399243,
+            "price_centimes": 77,
+            "produced": 0,
+            "unmet": 0
+          },
+          "steel": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.035267312366167765,
+            "price_centimes": 195,
+            "produced": 0,
+            "unmet": 0
+          },
+          "timber": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0,
+            "price_centimes": 97,
+            "produced": 0,
+            "unmet": 0
+          },
+          "vegetable_oil": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.001036299295700275,
+            "price_centimes": 200,
+            "produced": 0,
+            "unmet": 0
+          },
+          "wheat": {
+            "consumed": 0.349,
+            "demanded": 31.9,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 715.0880169257049,
+            "price_centimes": 88,
+            "produced": 0,
+            "unmet": 31.551
+          }
+        },
+        "household_cash": 320.9147961813456,
+        "income": 0,
+        "input_orders": {
+          "coal": 0.36184172161962846,
+          "cotton_cloth": 0.5499016292157662,
+          "flour": 0.00013775845340741755,
+          "raw_cotton": 1.3355792243944404,
+          "wheat": 0.003532982428125346,
+          "wool": 0.4728797377013872,
+          "wool_cloth": 0.10998032584315326
+        },
+        "nutrition_percent": 6.023436966469653,
+        "paid_orders": null,
+        "producer_cash": 88322.21424873207,
+        "receipts_due": 0,
+        "residents": 65917,
+        "resource_land_weight": 1821.8000000000002,
+        "resource_slot_count": 1,
+        "sales": 40.18,
+        "transport_income_pending": 0,
+        "worked_hours": 0
+      },
+      "derived_endpoint": {
+        "unit": "country_fra",
+        "center": "market:center:place:argentan",
+        "residents": 65917,
+        "nutrition": 6.023436966469653,
+        "current_food": 1.4923703773153312,
+        "stock_days": 59.5114745372551,
+        "category": "low_nutrition_sufficient_stock_cash_poor_classes",
+        "all_9_food_stocks_cover_unmet": true,
+        "physical_gap_percent": 0,
+        "producer_cash": 88322.21424873207,
+        "household_cash": 320.9147961813456,
+        "pending": 0,
+        "receipts_due": 0,
+        "income": 0,
+        "sales": 40.18,
+        "basic_cost": 7503,
+        "income_over_basic": 0,
+        "classes": {
+          "manual": {
+            "basic_cost_centimes": 2848,
+            "cash": 0.26015955326849394,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 0.00009134815774876894
+          },
+          "smallholder": {
+            "basic_cost_centimes": 3787,
+            "cash": 0.07070775389101414,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 0.000018671178740695572
+          },
+          "salaried": {
+            "basic_cost_centimes": 750,
+            "cash": 0.2423105657577338,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 0.00032308075434364506
+          },
+          "proprietor": {
+            "basic_cost_centimes": 118,
+            "cash": 320.34161830842834,
+            "income": 0,
+            "spending": 41,
+            "income_over_basic": 0,
+            "cash_basic_days": 2.7147594771900705
+          },
+          "unclassified": {
+            "basic_cost_centimes": 0,
+            "cash": 0,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": null,
+            "cash_basic_days": null
+          }
+        }
+      },
+      "integer_cash_upper_bound_by_class": [
+        0,
+        0,
+        0,
+        320,
+        0
+      ]
+    },
+    {
+      "raw_endpoint": {
+        "annual_civilian_labor_hours": 153691980,
+        "center": "market:center:place:arras",
+        "class_accounts": [
+          {
+            "basic_cost_centimes": 6639,
+            "cash": 0.8440801685751786,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 8822,
+            "cash": 0.5691308818140328,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 1748,
+            "cash": 0.5343212765605792,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 262,
+            "cash": 0.4347510756772408,
+            "income": 0,
+            "spending": 0
+          },
+          {
+            "basic_cost_centimes": 0,
+            "cash": 0,
+            "income": 0,
+            "spending": 0
+          }
+        ],
+        "export_bids": {},
+        "goods": {
+          "bread": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0015411574219237898,
+            "price_centimes": 121,
+            "produced": 0,
+            "unmet": 0
+          },
+          "clothing": {
+            "consumed": 0,
+            "demanded": 0.93,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.00034812736609002304,
+            "price_centimes": 1783,
+            "produced": 0,
+            "unmet": 0.93
+          },
+          "coal": {
+            "consumed": 0,
+            "demanded": 56.061,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0,
+            "price_centimes": 177,
+            "produced": 0,
+            "unmet": 56.061
+          },
+          "cotton_cloth": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0,
+            "price_centimes": 1595,
+            "produced": 0,
+            "unmet": 0
+          },
+          "flour": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0006087644329064931,
+            "price_centimes": 145,
+            "produced": 0,
+            "unmet": 0
+          },
+          "iron_ore": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.18820678674112978,
+            "price_centimes": 33,
+            "produced": 0,
+            "unmet": 0
+          },
+          "machinery": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0835001941175435,
+            "price_centimes": 1172,
+            "produced": 0,
+            "unmet": 0
+          },
+          "maize": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0013668349018710474,
+            "price_centimes": 44,
+            "produced": 0,
+            "unmet": 0
+          },
+          "pig_iron": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0835001941175435,
+            "price_centimes": 110,
+            "produced": 0,
+            "unmet": 0
+          },
+          "potatoes": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 417.6851566317632,
+            "price_centimes": 29,
+            "produced": 0,
+            "unmet": 0
+          },
+          "pulses": {
+            "consumed": 0,
+            "demanded": 73.395,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 1269.6118794757542,
+            "price_centimes": 96,
+            "produced": 0,
+            "unmet": 73.395
+          },
+          "raw_cotton": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.07793351450970727,
+            "price_centimes": 813,
+            "produced": 0,
+            "unmet": 0
+          },
+          "rice": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0013668349018710474,
+            "price_centimes": 62,
+            "produced": 0,
+            "unmet": 0
+          },
+          "rye": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 1464.1706240526182,
+            "price_centimes": 73,
+            "produced": 0,
+            "unmet": 0
+          },
+          "steel": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0835001941175435,
+            "price_centimes": 195,
+            "produced": 0,
+            "unmet": 0
+          },
+          "timber": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0,
+            "price_centimes": 97,
+            "produced": 0,
+            "unmet": 0
+          },
+          "vegetable_oil": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 0.0012322136767647512,
+            "price_centimes": 200,
+            "produced": 0,
+            "unmet": 0
+          },
+          "wheat": {
+            "consumed": 0,
+            "demanded": 0,
+            "exports": 0,
+            "imports": 0,
+            "inventory": 1700.0125695675129,
+            "price_centimes": 74,
+            "produced": 0,
+            "unmet": 0
+          }
+        },
+        "household_cash": 2.3822834026270314,
+        "income": 0,
+        "input_orders": {
+          "coal": 0.8290118083423272,
+          "cotton_cloth": 1.2595157362027067,
+          "raw_cotton": 3.0590617679551575,
+          "wheat": 0.0015125457663496696,
+          "wool": 1.0856947646032091,
+          "wool_cloth": 0.25190314724054136
+        },
+        "nutrition_percent": 0.8243422004422074,
+        "paid_orders": null,
+        "producer_cash": 211687.8684092368,
+        "receipts_due": 0,
+        "residents": 150979,
+        "resource_land_weight": 1298.21,
+        "resource_slot_count": 1,
+        "sales": 0,
+        "transport_income_pending": 0,
+        "worked_hours": 0
+      },
+      "derived_endpoint": {
+        "unit": "country_fra",
+        "center": "market:center:place:arras",
+        "residents": 150979,
+        "nutrition": 0.8243422004422074,
+        "current_food": 0,
+        "stock_days": 61.58162848610749,
+        "category": "low_nutrition_sufficient_stock_cash_poor_classes",
+        "all_9_food_stocks_cover_unmet": true,
+        "physical_gap_percent": 0,
+        "producer_cash": 211687.8684092368,
+        "household_cash": 2.3822834026270314,
+        "pending": 0,
+        "receipts_due": 0,
+        "income": 0,
+        "sales": 0,
+        "basic_cost": 17471,
+        "income_over_basic": 0,
+        "classes": {
+          "manual": {
+            "basic_cost_centimes": 6639,
+            "cash": 0.8440801685751786,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 0.00012713965485392056
+          },
+          "smallholder": {
+            "basic_cost_centimes": 8822,
+            "cash": 0.5691308818140328,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 0.00006451268213716083
+          },
+          "salaried": {
+            "basic_cost_centimes": 1748,
+            "cash": 0.5343212765605792,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 0.00030567578750605217
+          },
+          "proprietor": {
+            "basic_cost_centimes": 262,
+            "cash": 0.4347510756772408,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": 0,
+            "cash_basic_days": 0.0016593552506764917
+          },
+          "unclassified": {
+            "basic_cost_centimes": 0,
+            "cash": 0,
+            "income": 0,
+            "spending": 0,
+            "income_over_basic": null,
+            "cash_basic_days": null
+          }
+        }
+      },
+      "integer_cash_upper_bound_by_class": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "opening_calibration": {
+    "formula": {
+      "D": "sum(Commodity::daily_demand(local residents, country income) * base_price_centimes)",
+      "total_till": "7 * D",
+      "producer_cash": "6 * D",
+      "household_cash": "D",
+      "initial_national_inventory": "max(Commodity::daily_demand(national population,income) * (8 + 22 * production_factor), production_factor * 40); distributed to local centers by opening resident shares",
+      "local_planning": "For each recipe output: stock gap uses max(target_stock_days,1) * current planned requirements - inventory, floored at zero; output cannot exceed the maximum recipe-output stock gap."
+    },
+    "country_parameter_recalculations": [
+      {
+        "unit": "country_fra",
+        "opening_household_cash_per_resident": 0.21376791818181817,
+        "opening_producer_cash_per_resident": 1.282607509090909,
+        "initial_stock": [
+          {
+            "id": "wheat",
+            "positive_catalog_demand": false,
+            "initial_catalog_demand_days": null,
+            "initial_floor_units": 15.600000000000001,
+            "target_stock_days": 30
+          },
+          {
+            "id": "rye",
+            "positive_catalog_demand": false,
+            "initial_catalog_demand_days": null,
+            "initial_floor_units": 15.600000000000001,
+            "target_stock_days": 25
+          },
+          {
+            "id": "potatoes",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 16.58,
+            "initial_floor_units": 15.600000000000001,
+            "target_stock_days": 8
+          },
+          {
+            "id": "pulses",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 16.58,
+            "initial_floor_units": 15.600000000000001,
+            "target_stock_days": 20
+          },
+          {
+            "id": "bread",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 17.9,
+            "initial_floor_units": 18,
+            "target_stock_days": 3
+          },
+          {
+            "id": "vegetable_oil",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 17.9,
+            "initial_floor_units": 18,
+            "target_stock_days": 35
+          },
+          {
+            "id": "coal",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 22.457142857142856,
+            "initial_floor_units": 26.285714285714285,
+            "target_stock_days": 45
+          },
+          {
+            "id": "clothing",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 17.9,
+            "initial_floor_units": 18,
+            "target_stock_days": 50
+          }
+        ]
+      },
+      {
+        "unit": "russian_empire",
+        "opening_household_cash_per_resident": 0.20598831818181823,
+        "opening_producer_cash_per_resident": 1.2359299090909093,
+        "initial_stock": [
+          {
+            "id": "wheat",
+            "positive_catalog_demand": false,
+            "initial_catalog_demand_days": null,
+            "initial_floor_units": 19.6,
+            "target_stock_days": 30
+          },
+          {
+            "id": "rye",
+            "positive_catalog_demand": false,
+            "initial_catalog_demand_days": null,
+            "initial_floor_units": 19.6,
+            "target_stock_days": 25
+          },
+          {
+            "id": "potatoes",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 18.78,
+            "initial_floor_units": 19.6,
+            "target_stock_days": 8
+          },
+          {
+            "id": "pulses",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 18.78,
+            "initial_floor_units": 19.6,
+            "target_stock_days": 20
+          },
+          {
+            "id": "bread",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 12.4,
+            "initial_floor_units": 8,
+            "target_stock_days": 3
+          },
+          {
+            "id": "vegetable_oil",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 12.4,
+            "initial_floor_units": 8,
+            "target_stock_days": 35
+          },
+          {
+            "id": "coal",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 24.97142857142857,
+            "initial_floor_units": 30.857142857142858,
+            "target_stock_days": 45
+          },
+          {
+            "id": "clothing",
+            "positive_catalog_demand": true,
+            "initial_catalog_demand_days": 12.4,
+            "initial_floor_units": 8,
+            "target_stock_days": 50
+          }
+        ]
+      }
+    ],
+    "coal_definition_comparison": [
+      {
+        "center": "market:center:place:argentan",
+        "terminal_coal_tonnes_per_million_residents_daily": 371.1637362137233,
+        "catalogue_coal_tonnes_per_million_daily": 4.0218181818181815,
+        "terminal_to_catalogue_ratio": 92.28754743107949,
+        "illustrative_catalogue_opening_stock_days_at_terminal_regional_demand": 0.24333881961609058,
+        "caveat": "The terminal regional population mix is not an opening snapshot. This density comparison demonstrates different definitions; it does not reconstruct actual opening stock or an early-day trajectory."
+      },
+      {
+        "center": "market:center:place:arras",
+        "terminal_coal_tonnes_per_million_residents_daily": 371.31654071095977,
+        "catalogue_coal_tonnes_per_million_daily": 4.0218181818181815,
+        "terminal_to_catalogue_ratio": 92.32554131601623,
+        "illustrative_catalogue_opening_stock_days_at_terminal_regional_demand": 0.24323868061900106,
+        "caveat": "The terminal regional population mix is not an opening snapshot. This density comparison demonstrates different definitions; it does not reconstruct actual opening stock or an early-day trajectory."
+      }
+    ],
+    "scope": "No opening cash ratios, commodity quantities, stock targets, prices, country parameters or population totals were changed by this diagnosis or the income-payment candidate."
+  },
+  "findings": [
+    {
+      "id": "riga_zero_spendable_cash",
+      "kind": "measured_endpoint_plus_code_constraint",
+      "statement": "Producer cash=0, all active class purses below 1, receipts_due=0, pending=0, income/work/sales=0. With positive planned payroll, producer cash/payroll forces actual production share to zero. Stock alone cannot create a buyer.",
+      "limits": "Terminal observations do not identify the historical cash outflow or first failure date. Future paid sales/completed transport income can change the state; none is invented here."
+    },
+    {
+      "id": "french_stock_and_input_bottleneck",
+      "kind": "measured_endpoint_plus_code_inference",
+      "statement": "Argentan/Arras retain substantial producer cash and 59.51/61.58 terminal food-demand days, but coal/cotton-cloth inventory is zero, input_orders remain positive, and actual work/income are zero. All plans being zero is ruled out by positive material orders; the exact daily recipe plan and its binding constraints are not exported.",
+      "limits": "Annual labor hours are not the exact available daily labor after controls. No named industrial plant is reported at either center in the endpoint opportunities."
+    },
+    {
+      "id": "realized_sales_blocked_by_today_work",
+      "kind": "source_proven_payment_timing_defect",
+      "statement": "In 11e, owner draw=max(previous sales - actual wages,0) is enabled only when today's worked_hours>0. End-of-day sales then overwrites the old value, retaining unallocated cash in producer funds without a separate payable claim. An idle replenishment day can therefore suppress distribution of a real prior stock sale.",
+      "limits": "This does not show that every retained producer minor unit is profit, nor authorize distributing all working capital."
+    },
+    {
+      "id": "opening_definitions_do_not_match",
+      "kind": "source_proven_measurement_mismatch",
+      "statement": "Opening cash and stock use Commodity::daily_demand; actual household needs use regional_basket. A catalogue day is not generally a regional consumption day. Some staples open above replenishment targets, while fuel may open far below regional needs.",
+      "limits": "The mismatch supports a possible startup feedback mechanism, not a proven per-center chronology. No new opening calibration is applied."
+    }
+  ],
+  "candidate": {
+    "path": "rust/strategic-host/src/formal_macro/local.rs",
+    "base_blob": "48fdec66a376ea2cd3b52a705cfd12ad0c31ac26",
+    "final_blob": "d3f9e7665992bfe9ed477b9c4042431b91b1d504",
+    "supersedes_blob": "b3454b8c1e78b604b9b71ddca531378c7f89b568",
+    "integrated_round6_commit": "64d61cd51f277e7d00c8a8ae0286095237533211",
+    "new_formula": "W=actual smallholder_wages+plant_wages; D= if people>0 && sum(classes)>0 {max(S_prev-W,0)} else {0}; paid_W=min(W,C); paid_D=min(D,max(C-paid_W,0)).",
+    "preserved": [
+      "actual-production wages and worked hours",
+      "wage-payment priority",
+      "separate source class weights",
+      "existing tax and withholding",
+      "actual producer cash bound",
+      "daily replacement of sales by newly realized receipts",
+      "existing snapshot schema and legacy defaults"
+    ],
+    "absent_recipient_behavior": "Keep cash in producer till; no draw, tax or income distribution. The work-hours condition is not reinstated.",
+    "repeat_payment_analysis": "The old sales figure is used once and replaced by today's actual retail net receipts. No new sales means zero next-period sales draw; prior working capital is not an eligible revenue source.",
+    "static_review": "Independent review by visualization and credit_trade_audit passed. Neither reviewer compiled or ran this candidate.",
+    "measured_after_result_available_at_recording": false,
+    "expected_unit_regression_not_execution": {
+      "test_name": "realized_inventory_sales_pay_income_on_idle_days_once_without_spending_old_capital",
+      "day1": {
+        "existing_bread_units": 10,
+        "actual_bread_sold": 1,
+        "initial_household_cash": 265,
+        "initial_producer_capital": 1000,
+        "retail_commission": 5.3,
+        "net_realized_sales": 259.7,
+        "producer_cash_after": 1259.7,
+        "household_cash_after": 0,
+        "actual_work_hours": 0,
+        "income": 0
+      },
+      "day2": {
+        "additional_orders": 0,
+        "actual_work_hours": 0,
+        "new_wages": 0,
+        "draw": 259.7,
+        "tax": 25.97,
+        "net_household_income": 233.73,
+        "producer_capital_retained": 1000,
+        "owner_source_manual_to_proprietor_weights": "18:175"
+      },
+      "day3": {
+        "new_sales": 0,
+        "draw": 0,
+        "tax": 0,
+        "work_hours": 0,
+        "producer_capital_retained": 1000,
+        "household_cash_retained": 233.73
+      },
+      "absence_branches": [
+        "people=0 with positive class weights",
+        "positive people with all class weights=0"
+      ],
+      "conservation": "Existing producer cash + household cash + retained retail commission + withheld tax remains 1265; bread remains 9 after the first day's real purchase. No processes are disabled in the fixture."
+    }
+  },
+  "interaction_with_parallel_fixes": [
+    {
+      "change": "Wages paid first and each income source normalized separately",
+      "effect": "Protects actual production wages and their allocation; alone it does not enable sales draws on zero-work days."
+    },
+    {
+      "change": "Immediate conversion of already-paid trade goods proceeds",
+      "effect": "Can restore real seller liquidity and contribute realized sales. It must be paired with the corrected sales-income timing when sellers are idle. Current zero receipts_due does not prove that earlier delayed payment had no role."
+    },
+    {
+      "change": "Current local sales-income candidate",
+      "effect": "Distributes eligible paid sales on an idle day. It cannot grant cash to Riga or distribute all old producer balances when previous sales are zero."
+    }
+  ],
+  "next_measured_comparison": {
+    "required_same_window": "730 completed days, identical seed and explicit commit/provenance; no ten-year acceptance claim",
+    "priorities": [
+      "1901 H2 population change, famine increment and nutrition mean/min/end",
+      "Counts/residents of low-nutrition centers with sufficient nine-staple stock but sub-unit class cash",
+      "Riga/Argentan/Arras income, sales, producer cash, current food fulfillment and actual work",
+      "Actual producing firms and utilization, not only legal Operating status",
+      "New Riga/London/Swiss/Romania actual freight probes, preserving distinctions among source availability, goods funds, freight funds, inbound orders and queue/capacity limits"
+    ]
+  },
+  "limitations": [
+    "Only the fixed 11e endpoint and global daily CSV are measured here; no local daily cashflow history exists in this evidence.",
+    "Nine-staple aggregate stock sufficiency does not prove all nutritional needs or industrial inputs are available.",
+    "Gold reserves are a cash stock; their size alone cannot prove continuing fiscal extraction. The prior full report records much slower growth in the second year.",
+    "The final candidate and regression expectations are static-review evidence, not successful cargo-test or simulation results.",
+    "Neither the 730-day observation nor this code candidate establishes ten-year redline acceptance."
+  ]
+}
