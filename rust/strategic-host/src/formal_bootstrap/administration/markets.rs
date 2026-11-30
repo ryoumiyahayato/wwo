@@ -251,7 +251,7 @@ impl MarketBook {
             *residents.entry(center.as_str()).or_insert(0_u64) += world.population.resident_pool(pool).unwrap_or(0);
         }
         let mut resource_centers = BTreeMap::new();
-        let mut assigned_land = BTreeMap::<String, f64>::new();
+        let mut assigned_land = BTreeMap::<String, [f64; 2]>::new();
         let mut unbound = Vec::new();
         for (&id, slot) in &world.district_resources.districts {
             let Some(unit) = world.sources.polity_population_bindings().get(&slot.polity) else { continue; };
@@ -261,7 +261,9 @@ impl MarketBook {
                 .filter(|c| nodes[*c].unit == *unit);
             if let Some(center) = center {
                 resource_centers.insert(id, center.clone());
-                *assigned_land.entry(center.clone()).or_default() += slot.land;
+                let areas = assigned_land.entry(center.clone()).or_default();
+                areas[0] += slot.land;
+                areas[1] += slot.cropland;
             } else if let Some(domestic) = economy.get(unit) {
                 unbound.push((slot, unit, &domestic.id));
             }
@@ -273,12 +275,26 @@ impl MarketBook {
             let nearby = cities.get(unit.as_str()).into_iter().flatten().filter(|(id, point)|
                 residents.get(id.as_str()).copied().unwrap_or(0) > 0
                     && distance_order(slot.point, *point) <= 1_f64.to_radians().sin().powi(2));
+            // A census market can be a broad regional hub. A coarse district's
+            // centroid may lie outside the urban search radius on every side.
+            // Include its nearest inhabited domestic hub when assigning otherwise
+            // unbound land, keeping the national remainder as a competing claimant.
+            let nearest = cities.get(unit.as_str()).into_iter().flatten()
+                .filter(|(id, _)| residents.get(id.as_str()).copied().unwrap_or(0) > 0)
+                .map(|(id, point)| (*id, distance_order(slot.point, *point)))
+                .min_by(|(a, x), (b, y)| x.total_cmp(y).then(a.cmp(b)));
             let candidates = nearby.map(|(id, point)| (*id, distance_order(slot.point, *point)))
+                .chain(nearest)
                 .chain(districts.get(&slot.id).filter(|(id, _)| nodes[id].unit == *unit)
                     .map(|(id, _)| (id, 0.5)))
                 .chain(std::iter::once((domestic, 1.)));
-            let score = |id: &String| (assigned_land.get(id).copied().unwrap_or(0.) + slot.land * 0.5)
-                / residents[id.as_str()] as f64;
+            // Forest and pasture cannot establish that a cereal-growing
+            // catchment has already received sufficient cultivated land.
+            let score = |id: &String| {
+                let areas = assigned_land.get(id).copied().unwrap_or_default();
+                let area = if slot.cropland > 0. { areas[1] + slot.cropland * 0.5 } else { areas[0] + slot.land * 0.5 };
+                area / residents[id.as_str()] as f64
+            };
             let center = candidates.filter(|(id, _)| residents.get(id.as_str()).copied().unwrap_or(0) > 0)
                 .min_by(|(a, x), (b, y)| score(a).total_cmp(&score(b)).then(x.total_cmp(y)).then(a.cmp(b)))
                 .map(|(center, _)| center)
@@ -289,7 +305,9 @@ impl MarketBook {
                     .map(|(id, _)| *id))
                 .unwrap_or(domestic);
             resource_centers.insert(slot.id, center.clone());
-            *assigned_land.entry(center.clone()).or_default() += slot.land;
+            let areas = assigned_land.entry(center.clone()).or_default();
+                areas[0] += slot.land;
+                areas[1] += slot.cropland;
         }
         let mut district_slots = BTreeMap::<String, Vec<_>>::new();
         for (id, center) in &resource_centers {

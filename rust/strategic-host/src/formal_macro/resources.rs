@@ -20,6 +20,7 @@ pub(crate) struct DistrictSlots {
     pub parent: Option<Arc<str>>,
     pub point: [f64; 2],
     pub(crate) land: f64,
+    pub(crate) cropland: f64,
     limits: Vec<(usize, f64)>,
     /// Geological/suitability ceiling, including undeveloped deposits.
     pub eligible_limits_milli: BTreeMap<usize, u64>,
@@ -136,6 +137,7 @@ impl ResourceOpening {
                         polity: calibration.market_aliases.get(&polity).cloned().unwrap_or(polity),
                         parent: parents.remove(&id),
                         point: [lon, lat],
+                        cropland: crops,
                         land: (crops + forest + pasture + coast).max(if limits.is_empty() {
                             0.
                         } else {
@@ -339,7 +341,7 @@ mod tests {
         let external = AdminId::from_pixel(2).unwrap();
         let slots = Arc::new(Catchment::from(vec![Arc::new(DistrictSlots {
             id: extraction, polity: "fixture".into(), parent: None, point: [0., 0.],
-            land: 1., limits: vec![(0, 1_000.)], eligible_limits_milli: BTreeMap::new(),
+            land: 1., cropland: 0., limits: vec![(0, 1_000.)], eligible_limits_milli: BTreeMap::new(),
         })]));
 
         // Ten located extraction hours, twenty located workshop hours, and

@@ -124,13 +124,18 @@ impl InitialWorld {
             const NATURAL_DEATHS_PER_PERSON_YEAR: f64 = 0.023;
             const ACUTE_FAMINE_DEATHS_PER_PERSON_YEAR: f64 = 0.035 * 365. / 30.;
             const NON_FOOD_FERTILITY_SHARE: f64 = 0.15;
+            const MODERATE_NUTRITION_BUFFER: f64 = 0.5;
             const SETTLEMENT_YEARS: f64 = 30. / 365.;
             let health = 1. + inputs[center].technology.health;
             let deprivation = (0.8 - node.nutrition).max(0.) / 0.8;
             let civilian_conditions = 1. - NON_FOOD_FERTILITY_SHARE * (1. - node.satisfaction);
+            // A missed fraction of the preferred food basket need not remove
+            // the same fraction of conceptions. Keep a smooth response and full
+            // suppression at zero nutrition. Acute mortality still uses real meals.
+            let fertility_nutrition = node.nutrition * (1. + MODERATE_NUTRITION_BUFFER * (1. - node.nutrition));
             let rates = [
                 BIRTHS_PER_EXPOSED_WOMAN_YEAR * mothers / available.max(1) as f64
-                    * node.nutrition * civilian_conditions,
+                    * fertility_nutrition * civilian_conditions,
                 NATURAL_DEATHS_PER_PERSON_YEAR / health,
                 ACUTE_FAMINE_DEATHS_PER_PERSON_YEAR * deprivation.powi(3) / health
                     * if self.crisis_famine_at(center) { 1.25 } else { 1. },
