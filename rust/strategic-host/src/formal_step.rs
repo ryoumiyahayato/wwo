@@ -309,19 +309,24 @@ mod midnight_delivery_tests {
         plant.daily_capacity = 1;
         let plant = plant.clone();
         let mut world = bootstrap.create("german_empire").unwrap();
-        // London and Berlin are connected source-network gateways. Zurich is
-        // registered as a place but has no refined endpoint in this catalogue.
         let source = world.stock_center("british_isles_1900", "place:london");
         let destination = world.credit_center(&plant).unwrap();
+        // Use the same inventory endpoint rule as native bulk orders: a city
+        // catchment uses its registered place; an aggregate uses its area's
+        // actual station. Source-only fixtures need not bind London as a city.
+        let from = source.strip_prefix("market:center:")
+            .or_else(|| world.transport.network().area_node("british_isles_1900")).unwrap().to_owned();
+        let to = destination.strip_prefix("market:center:")
+            .or_else(|| world.transport.network().area_node("german_empire")).unwrap().to_owned();
         let units = plant.inputs["coke"] as f64 / 1000.;
         let slots = world.macro_economy.freight_mass("coke").unwrap().slots(units).unwrap();
-        let probe = world.transport.quote_service("place:london", "place:berlin",
+        let probe = world.transport.quote_service(&from, &to,
             ModeSet::ALL, slots, 0, Traffic::Trade).unwrap();
         // No reservation has been made yet. Translate the real route's departure
         // so its final physical leg ends exactly on a daily boundary.
         let departure = (MINUTES_PER_DAY - probe.arrival_minute().rem_euclid(MINUTES_PER_DAY))
             .rem_euclid(MINUTES_PER_DAY);
-        let plan = world.transport.quote_service("place:london", "place:berlin",
+        let plan = world.transport.quote_service(&from, &to,
             ModeSet::ALL, slots, departure, Traffic::Trade).unwrap();
         let arrival = plan.arrival_minute();
         assert_eq!(arrival % MINUTES_PER_DAY, 0);
@@ -332,7 +337,7 @@ mod midnight_delivery_tests {
         assert!(source_stock >= units, "the real exporting warehouse must own the recipe fuel");
         let measurements = Measurements::new(&world).unwrap();
         world.macro_economy.book_trade("british_isles_1900", "german_empire", "coke",
-            units, invoice, plan, Some(["place:london".into(), "place:berlin".into()]),
+            units, invoice, plan, Some([from, to]),
             Some([source.clone(), destination.clone()]),
             &mut world.transport, &mut world.ledger, 0).unwrap();
         let shipment = world.macro_economy.shipments().last().unwrap().id.clone();

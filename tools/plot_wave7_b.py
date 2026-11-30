@@ -397,7 +397,7 @@ def anomalies(run: Run) -> list[tuple[str, float]]:
     assessed = run.values("day") >= FISCAL_CYCLE_DAYS
     if "sovereign_zero_cash_share" in run.rows[0]:
         zero_cash = run.values("sovereign_zero_cash_share")
-        scope = "sovereign"
+        scope = "fiscal-government"
     elif "government_zero_cash_share" in run.rows[0]:
         zero_cash = run.values("government_zero_cash_share")
         scope = "government"
@@ -543,7 +543,8 @@ def tuning_and_performance(before: Run, after: Run, output: Path, dpi: int, part
              "Runtime entities include retained identities and industrial sites; cumulative journals are counted separately. "
              "Per-year day counts, RSS and ledger-history counts remain in the companion performance CSVs.\n"
              f"Government cash starts at zero on day 0; the cash comparison uses day >= {FISCAL_CYCLE_DAYS} after the first fiscal cycle. "
-             "Zero cash does not automatically mean sovereign default.\n"
+             "Zero cash does not establish default.\n"
+             "Fiscal cash-share scope is independent + belligerent governments: opening 53 + 2 = 55; daily counts remain in CSV.\n"
              "Inactive trade means a complete trailing 30-day window without an intercontinental dispatch. "
              "Empty loan books have an undefined NPL ratio.",
              fontsize=9, color=MUTED, linespacing=1.6)

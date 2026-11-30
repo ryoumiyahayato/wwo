@@ -778,6 +778,12 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
     writer.flush()?;
     let validation = Instant::now();
     let mut validation_errors = Vec::new();
+    if let Err(error) = world.macro_economy.validate_native_market_state(world.population.totals(), world.clock) {
+        validation_errors.push(format!("native_markets: {error}"));
+    }
+    if let Err(error) = world.macro_economy.validate_transport(&world.transport, &world.ledger) {
+        validation_errors.push(format!("market_transport: {error}"));
+    }
     if let Err(error) = world.validate_private_credit() {
         validation_errors.push(format!("private_credit: {error}"));
     }
@@ -822,6 +828,14 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
             "market:center:place:saint_denis", "wheat", 4),
         "usa_domestic_wheat": super::bulk_trade::headless_trade_probes(&mut world,
             "market:legacy_aggregate:united_states_1900", "wheat", 4),
+        "swiss_wheat": super::bulk_trade::headless_trade_probes(&mut world,
+            "market:legacy_aggregate:swiss_confederation", "wheat", 4),
+        "riga_wheat": super::bulk_trade::headless_trade_probes(&mut world,
+            "market:center:place:riga", "wheat", 4),
+        "london_wheat": super::bulk_trade::headless_trade_probes(&mut world,
+            "market:center:place:london", "wheat", 4),
+        "romania_wheat": super::bulk_trade::headless_trade_probes(&mut world,
+            "market:legacy_aggregate:kingdom_of_romania", "wheat", 4),
     });
     for diagnostic in trade_terminal_diagnostics.as_object_mut().expect("trade diagnostic map").values_mut() {
         let stock_need = diagnostic["target"]["requested_stock_units"].as_f64();
@@ -852,6 +866,7 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         "population_unit_endpoints": "Nonoverlapping statistical country roots, including unserved standalone units; nutrition weights current national local-market residents, work hours are the final settled day, population coverage counts mapped resident pools. Null nutrition/work hours means no applicable market observation",
         "trade_daily": "Distinct actual shipments dispatched at the ending midnight; including newly arrived shipments",
         "performance": "Advance through full formal day including battles; excludes startup, measurements, CSV, terminal full-history validation",
+        "terminal_native_markets": "Strict original readers validate national and local numeric rows, class/pending cash and stock reconciliation, active shipments and last arrivals; the existing transport validator checks actual payment and reservation references. Only current market payloads are copied, never population or ledger journals",
         "entity_count": "population pools + named people + local markets + industrial plants + armies + fleets + banks + active loans + transport reservations",
         "cash_consolidation": "Formal ledger cash excluding scenario SOURCE clearing + local producer/household cash + separately held transport_income_pending + national gold reserves (same minor unit conversion); migration reservations and receipts_due are not double-counted",
         "transport_income_pending": "Cash from earned transport service receipts converted through SOURCE, awaiting local household allocation. It is a separate cash bucket, excluded from producer working capital and household cash until distributed; it is included once in consolidated cash. Uncompleted/refundable carriage fares stay in the transport ledger account",
@@ -904,7 +919,28 @@ mod tests {
         let measurement = Measurements::new(&world).unwrap();
         for _ in 0..90 { world.advance_headless_day().unwrap(); measurement.sample(&world).unwrap(); }
         assert_eq!(world.clock.current_day(), 90);
+        world.macro_economy.validate_native_market_state(world.population.totals(), world.clock).unwrap();
+        world.macro_economy.validate_transport(&world.transport, &world.ledger).unwrap();
         world.validate_private_credit().unwrap();
+    }
+
+    #[test]
+    fn strict_terminal_market_reader_rejects_a_negative_float_remainder() {
+        let mut world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        world.macro_economy.validate_native_market_state(world.population.totals(), world.clock).unwrap();
+        let (center, node) = world.macro_economy.local.iter_mut().next().unwrap();
+        let center = center.clone();
+        let original = node.goods["coal"].inventory;
+        // This is within the daily diagnostic's arithmetic tolerance, but a
+        // native slot must never contain negative physical stock.
+        node.goods.get_mut("coal").unwrap().inventory = -1e-17;
+        let error = world.macro_economy
+            .validate_native_market_state(world.population.totals(), world.clock).unwrap_err();
+        assert!(error.to_string().contains("invalid local commodity balance"), "{error}");
+        assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory, -1e-17,
+            "validation must neither clamp nor mutate the invalid shelf");
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().inventory = original;
+        world.macro_economy.validate_native_market_state(world.population.totals(), world.clock).unwrap();
     }
 
     #[test]

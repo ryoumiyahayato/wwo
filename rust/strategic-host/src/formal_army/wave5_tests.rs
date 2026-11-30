@@ -3,6 +3,53 @@
 use super::*;
 use crate::land_battle::{FormationTerrain, LandCombatModifiers};
 
+// Diagnose the first differing native leaf only after exact equality fails.
+// Keep the original roundtrip requirement; do not tolerate or rewrite values.
+fn first_native_difference(saved: &serde_json::Value, restored: &serde_json::Value, path: &str) -> Option<String> {
+    use serde_json::Value;
+    if saved == restored { return None; }
+    match (saved, restored) {
+        (Value::Object(left), Value::Object(right)) => {
+            for (key, value) in left {
+                let child = format!("{path}/{}", key.replace('~', "~0").replace('/', "~1"));
+                let Some(other) = right.get(key) else {
+                    return Some(format!("{child}: saved={value}, restored=<missing>"));
+                };
+                if let Some(difference) = first_native_difference(value, other, &child) {
+                    return Some(difference);
+                }
+            }
+            for (key, value) in right {
+                if !left.contains_key(key) {
+                    let child = format!("{path}/{}", key.replace('~', "~0").replace('/', "~1"));
+                    return Some(format!("{child}: saved=<missing>, restored={value}"));
+                }
+            }
+            None
+        }
+        (Value::Array(left), Value::Array(right)) => {
+            for (index, (value, other)) in left.iter().zip(right).enumerate() {
+                if let Some(difference) = first_native_difference(value, other, &format!("{path}/{index}")) {
+                    return Some(difference);
+                }
+            }
+            Some(format!("{path}/length: saved={}, restored={}", left.len(), right.len()))
+        }
+        (Value::String(left), Value::String(right))
+            if left.trim_start().starts_with(['{', '[']) && right.trim_start().starts_with(['{', '[']) => {
+            if let (Ok(left_json), Ok(right_json)) = (
+                serde_json::from_str::<Value>(left), serde_json::from_str::<Value>(right),
+            ) {
+                if let Some(difference) = first_native_difference(&left_json, &right_json, &format!("{path}::<json>")) {
+                    return Some(difference);
+                }
+            }
+            Some(format!("{path}: saved={saved}, restored={restored}"))
+        }
+        _ => Some(format!("{path}: saved={saved}, restored={restored}")),
+    }
+}
+
 fn fund(w: &mut InitialWorld, owner: &str, cash: i64, label: &str) {
     let firm = format!("firm:wave5_{label}");
     let account = format!("account:wave5_{label}");
@@ -210,7 +257,11 @@ fn wave5_campaign_180_days_exports_formal_market_war_and_demobilization() {
         if day==45 || day==95 {
             let snapshot=w.snapshot();
             let restored=b.restore_native(serde_json::from_value(snapshot.clone()).unwrap()).unwrap();
-            assert!(snapshot == restored.snapshot(),"campaign native roundtrip changed world");w=restored;
+            let restored_snapshot=restored.snapshot();
+            assert!(snapshot == restored_snapshot,
+                "campaign native roundtrip changed world at day {day}: {}",
+                first_native_difference(&snapshot, &restored_snapshot, "$").unwrap_or_else(|| "no differing leaf".into()));
+            w=restored;
         }
         if day%15==0 { eprintln!("wave5 campaign: day {day}, exhaustion {}, deaths {}",rows.last().unwrap()["war_exhaustion"],rows.last().unwrap()["deaths"]); }
     }

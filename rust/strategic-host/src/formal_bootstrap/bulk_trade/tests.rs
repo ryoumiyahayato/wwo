@@ -252,16 +252,20 @@ fn daily_orders_pay_and_book_intercontinental_shipping_and_rail() {
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     // Lack of literacy hides the player's commodity overlay, not real bookings.
     assert!(w.commodity_carriages(SUGAR).is_empty());
-    let us = w.market_unit_at(NEW_YORK).unwrap();
-    for (exporting_unit, place, mode) in [(us, BERLIN, TransportMode::Shipping), (us, TOKYO, TransportMode::Shipping), ("swiss_confederation", ROME, TransportMode::Rail)] {
+    let us = w.market_unit_at(NEW_YORK).unwrap().to_owned();
+    for (exporting_unit, place, mode) in [(us.as_str(), BERLIN, TransportMode::Shipping), (us.as_str(), TOKYO, TransportMode::Shipping), ("swiss_confederation", ROME, TransportMode::Rail)] {
         let buyer = w.market_unit_at(place).unwrap();
         let target = w.stock_center(buyer, place);
-        let row = w.macro_economy.shipments().iter().find(|s| {
+        let index = w.macro_economy.shipments().iter().position(|s| {
             let Some(c) = &s.carriage else { return false };
             s.commodity == SUGAR && s.origin == exporting_unit && s.destination == buyer
                 && w.macro_economy.receiving_market(s) == target
                 && w.transport.plan(c.reservation).unwrap().route().legs.iter().any(|leg| leg.mode == mode)
-        }).unwrap_or_else(|| panic!("missing {mode:?} order from {exporting_unit} to {place} stock {target}"));
+        }).unwrap_or_else(|| {
+            let probe = headless_trade_probes(&mut w, &target, SUGAR, 8);
+            panic!("missing {mode:?} order from {exporting_unit} to {place} stock {target}; actual quotes: {probe}");
+        });
+        let row = &w.macro_economy.shipments()[index];
         let c = row.carriage.as_ref().unwrap();
         let plan = w.transport.plan(c.reservation).unwrap();
         assert!(plan.route().legs.iter().any(|leg| leg.mode == mode), "{place}: {:?}",plan.route().legs);
@@ -311,7 +315,12 @@ fn directional_blockade_and_embargo_reprice_and_stop_imports() {
     assert_eq!(price(&restored, BERLIN), blocked);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), BERLIN).is_none());
-    let asia = sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), TOKYO).unwrap();
+    let asia = sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), TOKYO).cloned()
+        .unwrap_or_else(|| {
+            let target = w.stock_center(w.market_unit_at(TOKYO).unwrap(), TOKYO);
+            let probe = headless_trade_probes(&mut w, &target, SUGAR, 8);
+            panic!("missing unrestricted Asian order; actual quotes: {probe}");
+        });
     let shipment = asia.id.clone();
     let reservation = asia.carriage.as_ref().unwrap().reservation;
     restrict(&mut w, NEW_YORK, TOKYO, TreatyKind::Embargo, false);
@@ -341,7 +350,12 @@ fn broken_bridge_reprices_rail_import_and_preserves_paid_custody() {
     let bridge = leg.segment_id.clone();
     let before = price(&w, ROME);
     w.apply_segment_availability(&bridge, SegmentAvailability { open:false, capacity_units:0, cause:Some(InterruptionCause::BrokenBridge) }).unwrap();
-    assert!(price(&w, ROME) > before, "bridge {bridge}, before {before}, after {}", price(&w, ROME));
+    let after = price(&w, ROME);
+    if after <= before {
+        let target = w.stock_center(w.market_unit_at(ROME).unwrap(), ROME);
+        let probe = headless_trade_probes(&mut w, &target, SUGAR, 8);
+        panic!("bridge {bridge}, before {before}, after {after}; actual alternatives: {probe}");
+    }
     let crossing = w.transport.reserved_legs(&bridge).find(|leg| leg.id == reservation).unwrap().starts;
     w.advance_migrated_domains(crossing - w.clock.snapshot().total_minutes, &BTreeMap::new()).unwrap();
     assert!(w.transport.held(reservation).is_some());

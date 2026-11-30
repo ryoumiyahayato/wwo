@@ -424,6 +424,33 @@ impl Ledger {
         Ok(paid)
     }
 
+    /// A completed goods payment belongs to its dispatching producer. Redeem
+    /// this exact sale before another market order can spend the receipt as
+    /// national freight float. Existing debts and reserved money are untouched.
+    /// The buyer-to-seller goods receipt remains the authoritative sale proof.
+    pub(crate) fn redeem_trade_sale(&mut self, market: &str, center: &str,
+        shipment: &str, amount: i64, minute: i64) -> io::Result<bool> {
+        let seller = format!("account:market_receipts:{market}");
+        let goods = format!("goods:{shipment}");
+        let paid = self.transaction_indexes.get(&goods).and_then(|&i| self.transactions.get(i))
+            .is_some_and(|row| row.to.as_ref() == seller && row.amount == amount
+                && row.kind.as_ref() == "goods" && row.reference.as_ref() == shipment
+                && row.currency.as_ref() == CURRENCY
+                && self.accounts.get(row.from.as_ref()).is_some_and(|account|
+                    account.role == MARKET_ROLE && account.denomination == CURRENCY));
+        if !paid || !(1..=MAX_AMOUNT).contains(&amount) || center.is_empty() {
+            return Err(invalid("producer settlement lacks its exact paid trade sale"));
+        }
+        let id = format!("producer-sale:{shipment}");
+        if self.transaction_indexes.contains_key(&id) {
+            return if self.has_payment(&id, &seller, SOURCE, amount, "producer_receipts", center) {
+                Ok(false)
+            } else { Err(invalid("producer trade settlement ID conflict")) };
+        }
+        self.transfer(&id, &seller, SOURCE, amount, minute, "producer_receipts", center)?;
+        Ok(true)
+    }
+
     pub(crate) fn ensure_market_seller(&mut self, market: &str) -> io::Result<()> {
         let id = format!("account:market_receipts:{market}");
         let account = self.accounts.entry(id).or_insert_with(|| Account::new(market, MARKET_ROLE, 0));
@@ -1012,6 +1039,47 @@ fn optional_map(value: Option<&Value>) -> io::Result<&[Value]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paid_exports_settle_once_per_shipment_without_spending_other_reserved_cash() {
+        let mut ledger = Ledger::initialize_people(std::iter::empty()).unwrap();
+        ledger.open_firm("firm:export_fixture", "account:export_fixture", 1_000).unwrap();
+        let buyer = "market:importer";
+        let seller = "market:exporter";
+        ledger.ensure_market_seller(buyer).unwrap();
+        ledger.ensure_market_seller(seller).unwrap();
+        let buyer_account = format!("account:market_receipts:{buyer}");
+        let seller_account = format!("account:market_receipts:{seller}");
+        ledger.transfer("export-fixture:buyer", "account:export_fixture", &buyer_account,
+            500, 0, "opening_cash", buyer).unwrap();
+        ledger.transfer("export-fixture:reserved", "account:export_fixture", &seller_account,
+            20, 0, "opening_cash", seller).unwrap();
+        ledger.reserve("export-fixture:other-order", &seller_account, 20).unwrap();
+        let conserved = ledger.cash_conservation();
+        let mut statistical_producer_cash = 0_i64;
+        for shipment in ["formal_shipment:1", "formal_shipment:2"] {
+            ledger.transfer(&format!("goods:{shipment}"), &buyer_account, &seller_account,
+                125, 1, "goods", shipment).unwrap();
+            assert!(ledger.redeem_trade_sale(seller, "center:exporter", shipment, 125, 1).unwrap());
+            statistical_producer_cash += 125;
+            let balance = ledger.default_account(seller).unwrap();
+            assert_eq!((balance.cash, balance.reserved, balance.available), (20, 20, 0));
+            assert_eq!(ledger.cash_conservation(), conserved);
+            assert_eq!(ledger.accounts[SOURCE].balance, statistical_producer_cash);
+            let paid = ledger.snapshot();
+            assert!(!ledger.redeem_trade_sale(seller, "center:exporter", shipment, 125, 1).unwrap());
+            assert!(ledger.redeem_trade_sale(seller, "center:other", shipment, 125, 1).is_err());
+            assert!(ledger.redeem_trade_sale(seller, "center:exporter", shipment, 126, 1).is_err());
+            assert_eq!(ledger.snapshot(), paid);
+        }
+        let paid = ledger.snapshot();
+        assert!(ledger.redeem_trade_sale(seller, "center:exporter", "formal_shipment:3", 125, 1).is_err());
+        assert_eq!(ledger.snapshot(), paid);
+        let mut restored = Ledger::restore(&paid, true).unwrap();
+        assert!(!restored.redeem_trade_sale(seller, "center:exporter", "formal_shipment:2", 125, 1).unwrap());
+        assert_eq!(restored.snapshot(), paid);
+    }
+
 
     #[test]
     fn compact_receipts_preserve_legacy_order_history_and_idempotency() {

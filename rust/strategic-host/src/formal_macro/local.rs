@@ -640,16 +640,22 @@ impl LocalMarket {
         // A wage share of realized work plus smallholders' draw on yesterday's sales.
         // Both are funded by the same till that receives today's retail payments.
         let wages = smallholder_wages + plant_wages;
-        let proprietor_income = if self.worked_hours > 0. {
+        // Wages still require actual production. Already-paid inventory sales
+        // may fund a draw on an idle replenishment day: tying yesterday's
+        // receipts to today's work stranded cash whenever shelves were full.
+        // Only this realized-sales amount is eligible, never the whole till;
+        // today's actual retail receipts replace self.sales below.
+        // A center can lose its anonymous households through migration. Keep
+        // its cash in the till when there are no recipients, as for service income.
+        let proprietor_income = if pop.people > 0. && pop.classes.iter().sum::<f64>() > 0. {
             (self.sales - wages).max(0.)
-        } else {
-            0.
-        };
-        let ordinary_total = wages + proprietor_income;
-        let ordinary_gross = ordinary_total.min(self.producer_cash);
-        let ordinary_funded_share = if ordinary_total > 0. {
-            ordinary_gross / ordinary_total
         } else { 0. };
+        // Production already limits work to funded payroll. A draw against
+        // yesterday's sales is optional and cannot dilute those wages. This
+        // preserves the old total min(cash, wages + draw), without new cash.
+        let paid_wages = wages.min(self.producer_cash);
+        let paid_draw = proprietor_income.min((self.producer_cash - paid_wages).max(0.));
+        let ordinary_gross = paid_wages + paid_draw;
         // Carriage fees used to accumulate forever in the transport ledger.
         // Only completed, paid service reaches this cash bucket. It cannot be
         // spent on a factory batch/import before its workers and owners are paid.
@@ -661,10 +667,8 @@ impl LocalMarket {
         let withholding = gross * pop.technology.tax;
         self.income = gross - withholding;
         self.producer_cash -= ordinary_gross;
-        let paid_labor_income = wages * ordinary_funded_share
-            + VALUE_ADDED_LABOR_SHARE * transport_income;
-        let paid_owner_income = proprietor_income * ordinary_funded_share
-            + (1. - VALUE_ADDED_LABOR_SHARE) * transport_income;
+        let paid_labor_income = paid_wages + VALUE_ADDED_LABOR_SHARE * transport_income;
+        let paid_owner_income = paid_draw + (1. - VALUE_ADDED_LABOR_SHARE) * transport_income;
         let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
         substitute(catalog, rows, &mut household, &shelf);
         let (effective, consumed, spending) = self.settle_class_purchases(
@@ -890,16 +894,19 @@ impl LocalMarket {
         let accounts = self.class_accounts.as_mut().unwrap();
         let wages_by_class = [1., 0.85, 1.8, 1.5, 1.];
         let sales_by_class = [0.18, 1.8, 0.55, 7., 1.];
-        let claims = std::array::from_fn::<_, 5, _>(|c| {
-            shares[c] * (wages_by_class[c] * wages + sales_by_class[c] * proprietor_income)
-        });
-        let claimed: f64 = claims.iter().sum();
+        let labor_weights = std::array::from_fn::<_, 5, _>(|c| shares[c] * wages_by_class[c]);
+        let owner_weights = std::array::from_fn::<_, 5, _>(|c| shares[c] * sales_by_class[c]);
+        let labor_total: f64 = labor_weights.iter().sum();
+        let owner_total: f64 = owner_weights.iter().sum();
+        let gross_income = wages + proprietor_income;
+        let net_share = if gross_income > 0. { self.income / gross_income } else { 0. };
+        // Normalize each funded source separately. Combining raw weights first
+        // changed the labor/owner cash split with the local class composition,
+        // including the explicit 72/28 split of earned transport service.
         for (c, a) in accounts.iter_mut().enumerate() {
-            a.income = if claimed > 0. {
-                self.income * claims[c] / claimed
-            } else {
-                0.
-            };
+            let labor_income = if labor_total > 0. { wages * labor_weights[c] / labor_total } else { 0. };
+            let owner_income = if owner_total > 0. { proprietor_income * owner_weights[c] / owner_total } else { 0. };
+            a.income = net_share * (labor_income + owner_income);
             a.cash += a.income;
             a.spending = 0.;
         }
@@ -949,7 +956,7 @@ impl LocalMarket {
 /// a value just below an integer milli-unit up to that integer (for example
 /// next_down(0.117) * 1000 == 117). Keep that remainder with its current owner;
 /// never sell more than the original shelf and then hide a negative balance.
-fn available_milli(inventory: f64) -> u64 {
+pub(super) fn available_milli(inventory: f64) -> u64 {
     let mut milli = (inventory * 1000.).floor().clamp(0., MAX_AMOUNT as f64) as u64;
     while milli > 0 && milli as f64 / 1000. > inventory {
         milli -= 1;
@@ -1394,6 +1401,212 @@ mod physical_scarcity_price_tests {
     }
 }
 
+
+#[cfg(test)]
+mod income_distribution_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    fn market(cash: f64, sales: f64) -> LocalMarket {
+        LocalMarket {
+            relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
+            input_orders: BTreeMap::new(), export_bids: BTreeMap::new(),
+            producer_cash: cash, receipts_due: 0, transport_income_pending: 0,
+            household_cash: 0., class_accounts: None, residents_served: 100.,
+            worked_hours: 0., income: 0., sales, nutrition: 1., satisfaction: 1.,
+            famine_deaths: 0, demographic_remainders: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn funded_bakery_wages_precede_optional_draws_without_changing_cash_or_recipe_inputs() {
+        let mut catalog = MarketInputs::load(BTreeMap::from([("fixture".into(), CountryInputs {
+            income: 2_200, confidence: 5_000, agriculture: 100, industry: 100, minerals: [100; 5],
+        })])).unwrap();
+        let bread = catalog.indexes["bread"];
+        catalog.processes.retain(|process| process.outputs[0].0 == bread);
+        assert_eq!(catalog.processes.len(), 1);
+        let recipe = &catalog.processes[0];
+        assert_eq!(recipe.outputs.len(), 1);
+        assert!(!recipe.inputs.is_empty());
+        let materials = recipe.inputs.clone();
+        let bread_per_batch = recipe.outputs[0].1;
+        let value = |items: &[(usize, f64)]| items.iter()
+            .map(|&(i, q)| q * catalog.commodities[i].base_price_centimes as f64).sum::<f64>();
+        let wage_per_batch = VALUE_ADDED_LABOR_SHARE * (value(&recipe.outputs) - value(&materials));
+        assert!(wage_per_batch > 0.);
+        // One real recipe's materials, no household purchase orders. The large
+        // previous-sales figure is only a draw request, never additional money.
+        for cash_batches in [2_f64, 0.5, 0.] {
+            let cash = cash_batches * wage_per_batch;
+            let mut node = market(cash, 20. * wage_per_batch);
+            let mut rows: Vec<_> = catalog.commodities.iter().enumerate().map(|(i, good)| CommodityState {
+                price_centimes: good.base_price_centimes,
+                inventory: materials.iter().filter(|&&(j, _)| i == j).map(|&(_, q)| q).sum(),
+                ..CommodityState::default()
+            }).collect();
+            let pop = LocalInputs {
+                resources: resources::ResourceDay::new(&Arc::default(), 0, 1., &BTreeMap::new(), |_| true),
+                people: 100., classes: [0.8, 0., 0., 0.2, 0.], reserved_household_cash: [0.; 5],
+                hours: 1_000_000., basket: BTreeMap::new(),
+                technology: Productivity { tax: 0.1, ..Default::default() },
+            };
+            let paid_order = BTreeMap::from([("bread".into(), bread_per_batch)]);
+            let (commission, tax) = node.settle(&catalog, &pop, &mut rows, &BTreeMap::new(),
+                0., 0., BTreeMap::new(), &paid_order);
+            let batches = cash_batches.min(1.);
+            let actual_wages = batches * wage_per_batch;
+            let owner_draw = cash - actual_wages;
+            let tolerance = cash.max(1.) * 1e-9;
+            assert!((rows[bread].produced - batches * bread_per_batch).abs() < 1e-8);
+            assert!((rows[bread].inventory - rows[bread].produced).abs() < 1e-8);
+            for &(i, quantity) in &materials {
+                assert!((rows[i].inventory - quantity * (1. - batches)).abs() < 1e-8);
+            }
+            assert_eq!(node.worked_hours > 0., batches > 0.);
+            assert!(rows.iter().all(|row| row.consumed == 0.));
+            assert_eq!(commission, 0.);
+            assert!(node.producer_cash >= 0.);
+            assert!((node.producer_cash + node.household_cash + tax - cash).abs() < tolerance);
+            assert!((tax - 0.1 * cash).abs() < tolerance);
+            assert!((node.income - 0.9 * cash).abs() < tolerance);
+            let accounts = node.class_accounts.unwrap();
+            // Each source retains its amount. Labor's class weights are 8:3;
+            // owners' are 18:175. With only half a payroll in cash, production
+            // itself halves and no optional draw can take its remaining wage.
+            let manual = 0.9 * (actual_wages * 8. / 11. + owner_draw * 18. / 193.);
+            assert!((accounts[0].income - manual).abs() < tolerance);
+            assert!((accounts[3].income - (0.9 * cash - manual)).abs() < tolerance);
+            assert!(accounts.iter().enumerate().all(|(i, a)| i == 0 || i == 3 || a.income == 0.));
+        }
+    }
+
+    #[test]
+    fn realized_inventory_sales_pay_income_on_idle_days_once_without_spending_old_capital() {
+        let catalog = MarketInputs::load(BTreeMap::from([("fixture".into(), CountryInputs {
+            income: 2_200, confidence: 5_000, agriculture: 100, industry: 100, minerals: [100; 5],
+        })])).unwrap();
+        let bread = catalog.indexes["bread"];
+        let price = catalog.commodities[bread].base_price_centimes as f64;
+        let opening_stock = 10.;
+        let retained_capital = 1_000.;
+        let mut node = market(retained_capital, 0.);
+        node.household_cash = price;
+        let mut rows: Vec<_> = catalog.commodities.iter().enumerate().map(|(i, good)| CommodityState {
+            price_centimes: good.base_price_centimes,
+            inventory: if i == bread { opening_stock } else { 0. },
+            ..CommodityState::default()
+        }).collect();
+        let mut pop = LocalInputs {
+            resources: resources::ResourceDay::new(&Arc::default(), 0, 1., &BTreeMap::new(), |_| true),
+            people: 100., classes: [0.8, 0., 0., 0.2, 0.], reserved_household_cash: [0.; 5],
+            hours: 1_000_000., basket: BTreeMap::from([("bread", 1.)]),
+            technology: Productivity { tax: 0.1, ..Default::default() },
+        };
+        assert!(opening_stock - 1. > catalog.commodities[bread].target_stock_days);
+
+        // Day one sells one actual unit of old stock. A full shelf needs no new
+        // batch despite available labor; the household's payment is the sole
+        // source of the recorded sales, not a manually inserted income claim.
+        let (commission, first_tax) = node.settle(&catalog, &pop, &mut rows,
+            &BTreeMap::new(), 0., 0., BTreeMap::new(), &BTreeMap::new());
+        assert_eq!(rows[bread].consumed, 1.);
+        assert_eq!(rows[bread].inventory, opening_stock - 1.);
+        assert!(rows.iter().all(|row| row.produced == 0.));
+        assert_eq!((node.worked_hours, node.income, first_tax), (0., 0., 0.));
+        let spent: f64 = node.class_accounts.as_ref().unwrap().iter().map(|a| a.spending).sum();
+        assert_eq!(spent, price);
+        assert!((commission - 0.02 * price).abs() < 1e-9);
+        let paid_sales = price - commission;
+        assert!((node.sales - paid_sales).abs() < 1e-9);
+        assert!((node.producer_cash - retained_capital - paid_sales).abs() < 1e-9);
+        assert!(node.household_cash.abs() < 1e-9);
+        let total_cash = retained_capital + price;
+        assert!((node.producer_cash + node.household_cash + commission - total_cash).abs() < 1e-9);
+
+        // A departure can leave this paid stock-sale receipt behind. Neither
+        // an absent anonymous population nor absent class weights may turn the
+        // real cash into tax or income with no recipient.
+        for (people, classes) in [(0., pop.classes), (pop.people, [0.; 5])] {
+            let mut departed = node.clone();
+            let mut idle_rows = rows.clone();
+            let absent = LocalInputs {
+                resources: resources::ResourceDay::new(&Arc::default(), 0, 1., &BTreeMap::new(), |_| true),
+                people, classes, reserved_household_cash: [0.; 5],
+                hours: 0., basket: BTreeMap::new(),
+                technology: Productivity { tax: 0.1, ..Default::default() },
+            };
+            let payments = departed.settle(&catalog, &absent, &mut idle_rows,
+                &BTreeMap::new(), 0., 0., BTreeMap::new(), &BTreeMap::new());
+            assert_eq!(payments, (0., 0.));
+            assert_eq!((departed.worked_hours, departed.income), (0., 0.));
+            assert!((departed.producer_cash - node.producer_cash).abs() < 1e-9);
+            assert_eq!(departed.household_cash, node.household_cash);
+            assert!(departed.class_accounts.as_ref().unwrap().iter().all(|a| a.income == 0.));
+            assert!(idle_rows.iter().all(|row| row.produced == 0. && row.consumed == 0.));
+            assert_eq!(idle_rows[bread].inventory, opening_stock - 1.);
+            assert!((departed.producer_cash + departed.household_cash + commission - total_cash).abs() < 1e-9);
+        }
+
+        // Day two has no further orders or production. Pay only the previous
+        // realized receipt, with the existing owner weights and 10% tax.
+        pop.basket.clear();
+        let (second_commission, second_tax) = node.settle(&catalog, &pop, &mut rows,
+            &BTreeMap::new(), 0., 0., BTreeMap::new(), &BTreeMap::new());
+        let net_draw = 0.9 * paid_sales;
+        assert_eq!((node.worked_hours, second_commission, node.sales), (0., 0., 0.));
+        assert!(rows.iter().all(|row| row.produced == 0. && row.consumed == 0.));
+        assert_eq!(rows[bread].inventory, opening_stock - 1.);
+        assert!((second_tax - 0.1 * paid_sales).abs() < 1e-9);
+        assert!((node.producer_cash - retained_capital).abs() < 1e-9);
+        assert!((node.income - net_draw).abs() < 1e-9);
+        assert!((node.household_cash - net_draw).abs() < 1e-9);
+        let accounts = node.class_accounts.as_ref().unwrap();
+        // These are owner-income weights 18:175, not new production wages.
+        assert!((accounts[0].income - net_draw * 18. / 193.).abs() < 1e-9);
+        assert!((accounts[3].income - net_draw * 175. / 193.).abs() < 1e-9);
+        assert!((node.producer_cash + node.household_cash + commission + second_tax - total_cash).abs() < 1e-9);
+
+        // Day three cannot pay the same sale again or distribute old working
+        // capital merely because it still sits in the producer account.
+        let third = node.settle(&catalog, &pop, &mut rows,
+            &BTreeMap::new(), 0., 0., BTreeMap::new(), &BTreeMap::new());
+        assert_eq!(third, (0., 0.));
+        assert_eq!((node.worked_hours, node.income, node.sales), (0., 0., 0.));
+        assert!((node.producer_cash - retained_capital).abs() < 1e-9);
+        assert!((node.household_cash - net_draw).abs() < 1e-9);
+        assert!(node.class_accounts.as_ref().unwrap().iter().all(|a| a.income == 0.));
+        assert!(rows.iter().all(|row| row.produced == 0. && row.consumed == 0.));
+        assert_eq!(rows[bread].inventory, opening_stock - 1.);
+        assert!((node.producer_cash + node.household_cash + commission + second_tax - total_cash).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_single_income_source_keeps_existing_weights_and_household_savings() {
+        for (wages, owner, manual) in [
+            (100., 0., 90. * 8. / 11.),
+            (0., 100., 90. * 18. / 193.),
+        ] {
+            let mut node = market(0., 0.);
+            // The preceding income stage has funded 100 and withheld 10.
+            // Existing savings must survive this distribution and empty shelf.
+            node.income = 90.;
+            node.household_cash = 50.;
+            let (requested, bought, spent) = node.settle_class_purchases(&[], &mut [], &[],
+                [0.8, 0., 0., 0.2, 0.], [0.; 5], wages, owner);
+            assert!(requested.is_empty() && bought.is_empty());
+            assert_eq!(spent, 0.);
+            let accounts = node.class_accounts.unwrap();
+            assert!((accounts[0].income - manual).abs() < 1e-9);
+            assert!((accounts[3].income - (90. - manual)).abs() < 1e-9);
+            assert!((accounts[0].cash - (40. + manual)).abs() < 1e-9);
+            assert!((accounts[3].cash - (10. + 90. - manual)).abs() < 1e-9);
+            assert!((node.household_cash - 140.).abs() < 1e-9);
+            assert_eq!(node.producer_cash, 0.);
+        }
+    }
+}
+
 #[cfg(test)]
 mod transport_income_tests {
     use super::*;
@@ -1446,7 +1659,12 @@ mod transport_income_tests {
         assert!((market.income - 900.).abs() < 1e-9);
         assert!((market.household_cash + market.producer_cash + tax - 1_000.).abs() < 1e-9);
         let accounts = market.class_accounts.unwrap();
-        assert!(accounts[0].income > 0. && accounts[3].income > 0.);
+        // Paid 720 labor and 280 owner income retain their own amounts before
+        // the common 10% tax: labor weights 8/11, 3/11; owner weights 18/193,
+        // 175/193. A single normalization used to change the 72/28 source split.
+        assert!((accounts[0].income - 494.77531794630244).abs() < 1e-8);
+        assert!((accounts[3].income - 405.22468205369756).abs() < 1e-8);
+        assert!(accounts.iter().enumerate().all(|(i, a)| i == 0 || i == 3 || a.income == 0.));
         assert!((accounts.iter().map(|a| a.income).sum::<f64>() - 900.).abs() < 1e-9);
         assert!(rows.iter().all(|r| r.inventory == 0. && r.produced == 0. && r.consumed == 0.));
         assert_eq!((market.worked_hours, market.sales, market.producer_cash), (0., 0., 0.));
@@ -1456,5 +1674,6 @@ mod transport_income_tests {
         assert_eq!(second, (0., 0.));
         assert_eq!(market.income, 0.);
         assert_eq!(market.household_cash, income_cash);
+        assert!(market.class_accounts.unwrap().iter().all(|a| a.income == 0.));
     }
 }

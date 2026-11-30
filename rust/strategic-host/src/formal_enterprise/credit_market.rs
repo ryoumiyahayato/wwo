@@ -9,7 +9,7 @@ impl MacroEconomy {
         let node = self.local.get(center).filter(|n| n.unit == unit).ok_or_else(|| invalid("unregistered local credit market"))?;
         let stock = node.goods.get(good).ok_or_else(|| invalid("unregistered commodity"))?;
         if !(1..=1_000_000_000).contains(&milli) || !stock.inventory.is_finite()
-            || milli > (stock.inventory.max(0.) * 1000.).floor() as i64 || stock.price_centimes <= 0 {
+            || milli > super::local::available_milli(stock.inventory) as i64 || stock.price_centimes <= 0 {
             return Err(invalid("insufficient local inventory for funded investment"));
         }
         let amount = (i128::from(milli) * i128::from(stock.price_centimes) + 999) / 1000;
@@ -49,5 +49,77 @@ impl MacroEconomy {
         self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
         self.stock_revision += 1;
         Ok((quantity, amount))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{formal_bootstrap::WorldBootstrap, formal_ledger::Ledger};
+
+    #[test]
+    fn credit_spot_quantization_cannot_sell_more_than_the_actual_float_shelf() {
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let player = world.player.clone();
+        let clock = world.clock();
+        let mut ledger = Ledger::restore(&world.snapshot()["ledger"], true).unwrap();
+        let mut economy = MacroEconomy::initialize(
+            world.macro_economy().inputs.clone(), world.population().totals());
+        economy.local = world.macro_economy().local.clone();
+        for (unit, market) in world.macro_economy().markets() {
+            economy.markets.get_mut(unit).unwrap().commodities = market.commodities.clone();
+        }
+        let unit = "country_fra";
+        let center = economy.local.iter().find(|(_, node)| node.unit == unit).unwrap().0.clone();
+        let good = "coal";
+        // This value rounds up to 117 when multiplied by 1000, but converting
+        // 117 back to the shelf's unit exceeds the material actually present.
+        let original = f64::from_bits((117_f64 / 1000.).to_bits() - 1);
+        assert_eq!((original * 1000.).floor() as i64, 117);
+        assert!(original < 117_f64 / 1000.);
+        economy.set_test_local_inventory(&center, good, original);
+        let market = economy.markets[unit].id.clone();
+        ledger.ensure_market_seller(&market).unwrap();
+        let payer = ledger.default_account(&player).unwrap().account_id.to_owned();
+        let seller = format!("account:market_receipts:{market}");
+        let ledger_before = ledger.snapshot();
+        let market_before = (economy.persistent_fields(clock),
+            serde_json::to_value(&economy.local).unwrap(), economy.stock_revision());
+        let mut payment_attempted = false;
+
+        assert!(economy.credit_spot_quote(unit, &center, good, 117).is_err());
+        assert!(economy.credit_purchase(unit, &center, good, 117, |amount| {
+            payment_attempted = true;
+            ledger.transfer("rounding:rejected", &payer, &seller, amount, 0, "goods", &center)
+        }).is_err());
+        assert!(!payment_attempted, "an unowned milli-unit must be rejected before payment");
+        assert_eq!(ledger.snapshot(), ledger_before);
+        assert_eq!((economy.persistent_fields(clock),
+            serde_json::to_value(&economy.local).unwrap(), economy.stock_revision()), market_before);
+
+        let quoted = economy.credit_spot_quote(unit, &center, good, 116).unwrap();
+        assert!(ledger.default_account(&player).unwrap().available >= quoted.1,
+            "the actual opening buyer can fund the small material invoice");
+        let payer_before = ledger.default_account(&player).unwrap().cash;
+        let seller_before = ledger.market_cash(&market);
+        let aggregate_before = economy.markets[unit].commodities[good].inventory;
+        let receipts_before = economy.local[&center].receipts_due;
+        let conserved = ledger.cash_conservation();
+        let bought = economy.credit_purchase(unit, &center, good, 116, |amount| {
+            ledger.transfer("rounding:paid", &payer, &seller, amount, 0, "goods", &center)
+        }).unwrap();
+
+        assert_eq!(bought, quoted);
+        let remaining = economy.local[&center].goods[good].inventory;
+        assert!(remaining > 0.);
+        assert!((remaining + 116_f64 / 1000. - original).abs() <= f64::EPSILON);
+        assert!((aggregate_before - economy.markets[unit].commodities[good].inventory
+            - 116_f64 / 1000.).abs() < 1e-7);
+        assert_eq!(economy.local[&center].receipts_due, receipts_before + quoted.1);
+        assert_eq!(ledger.default_account(&player).unwrap().cash, payer_before - quoted.1);
+        assert_eq!(ledger.market_cash(&market),
+            seller_before + quoted.1);
+        assert_eq!(ledger.cash_conservation(), conserved);
+        assert_eq!(Ledger::restore(&ledger.snapshot(), true).unwrap().snapshot(), ledger.snapshot());
     }
 }

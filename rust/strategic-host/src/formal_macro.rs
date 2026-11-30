@@ -617,6 +617,26 @@ impl MacroEconomy {
         Ok(economy)
     }
 
+    /// Exercise the existing native market readers without materializing the
+    /// population or ledger journals. The current catchment directory supplies
+    /// the expected local identities; all saved numeric rows still pass through
+    /// the normal strict restore and local/consolidated-stock reconciliation.
+    pub(crate) fn validate_native_market_state(
+        &self, population: &BTreeMap<String, u64>, clock: GameClock,
+    ) -> io::Result<()> {
+        let saved = typed_map(self.persistent_fields(clock));
+        let migration = CatalogMigration::for_snapshot(&saved)?;
+        let mut restored = Self::restore(Arc::clone(&self.inputs), population, &saved, clock)?;
+        let local: BTreeMap<String, LocalMarket> =
+            serde_json::from_value(serde_json::to_value(&self.local)?)?;
+        restored.local = self.local.clone();
+        restored.restore_local(local, migration)?;
+        let arrivals: Vec<Shipment> =
+            serde_json::from_value(serde_json::to_value(&self.last_arrivals)?)?;
+        restored.restore_arrivals(arrivals, clock.snapshot().total_minutes)?;
+        Ok(())
+    }
+
     /// Values owned by the daily market simulation, in the original save schema.
     /// The composition root supplies the evidence references and seller accounts.
     pub fn persistent_fields(&self, clock: GameClock) -> [(&'static str, Value); 7] {
@@ -977,12 +997,18 @@ impl MacroEconomy {
             return Err(error);
         }
         self.local.get_mut(&destination).unwrap().producer_cash -= value as f64;
+        // The goods invoice has already arrived in the seller's account. Do
+        // not leave it available to finance another country's/center's carriage
+        // until tomorrow: that stranded 128.3M of real producer claims in the
+        // 730-day audit. Redeem only this sale, under its stable shipment ID.
+        // This is outside pay_order's atomic callback: it must never make an
+        // already successful goods/fare batch look like a rolled-back failure.
+        let settled = internal || ledger.redeem_trade_sale(
+            &self.markets[origin].id, &source, &id, value, now)?;
         let producer = self.local.get_mut(&source).unwrap();
-        if internal {
+        if settled {
             producer.producer_cash += value as f64;
             producer.sales += value as f64;
-        } else {
-            producer.receipts_due += value;
         }
         let good = self.markets.get_mut(origin).unwrap().commodities.get_mut(commodity).unwrap();
         let stock = self.local.get_mut(&source).unwrap().goods.get_mut(commodity).unwrap();

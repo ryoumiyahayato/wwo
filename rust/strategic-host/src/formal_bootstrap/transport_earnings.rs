@@ -114,29 +114,45 @@ mod tests {
     fn paid_completed_leg_preserves_future_refund_and_native_rebooking() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("country_fra").unwrap();
-        let from = "place:le_havre";
-        let to = "place:london";
-        let origin = world.market_unit_at(from).unwrap().to_owned();
-        let buyer = world.market_unit_at(to).unwrap().to_owned();
-        let source = world.stock_center(&origin, from);
-        let target = world.stock_center(&buyer, to);
-        let service_center = world.transport_service_center(from)
-            .expect("the documented departure has a populated native catchment");
-        let pending = world.macro_economy.local[&service_center].transport_income_pending;
+        let origin = world.market_unit_at("place:paris").unwrap().to_owned();
+        let buyer = world.market_unit_at("place:london").unwrap().to_owned();
+        let source = world.stock_center(&origin, "place:paris");
+        let target = world.stock_center(&buyer, "place:london");
+        // Source-only checkouts can retain a domestic catchment. Use exactly
+        // the same registered station rule as bulk matching and native restore,
+        // rather than assigning a city endpoint to aggregate-owned stock.
+        let from = source.strip_prefix("market:center:")
+            .or_else(|| world.transport.network().area_node(&origin)).unwrap().to_owned();
+        let to = target.strip_prefix("market:center:")
+            .or_else(|| world.transport.network().area_node(&buyer)).unwrap().to_owned();
         let quantity = 1.;
         let good = "wheat";
+        let inventory = world.macro_economy.local[&source].goods[good].inventory;
+        assert!(inventory >= quantity, "the native Paris source {source} owns only {inventory} wheat");
         let (_, value) = world.macro_economy.credit_spot_quote(&origin, &source, good, 1_000).unwrap();
         let load = world.macro_economy.freight_mass(good).unwrap().slots(quantity).unwrap();
-        let plan = world.transport.quote_service(from, to, ModeSet::ALL, load, 0, Traffic::Trade).unwrap();
+        let plan = world.transport.quote_service(&from, &to, ModeSet::ALL, load, 0, Traffic::Trade).unwrap();
         assert!(plan.route().legs.len() > 1);
+        let service_center = world.transport_service_center(&plan.route().legs[0].from)
+            .expect("the actual first departure has a populated native catchment");
+        let pending = world.macro_economy.local[&service_center].transport_income_pending;
         let first_arrival = plan.first_departure_minute() + i64::from(plan.route().legs[0].profile.travel_minutes);
         assert!((1..MINUTES_PER_DAY).contains(&first_arrival));
         let fare = plan.fare_centimes();
         let before = cash(&world);
-        let inventory = world.macro_economy.local[&source].goods[good].inventory;
+        let seller_cash = world.macro_economy.local[&source].producer_cash;
+        let seller_due = world.macro_economy.local[&source].receipts_due;
+        let seller_market = world.macro_economy.markets()[&origin].id.clone();
+        let seller_available = world.ledger.market_cash(&seller_market);
         world.macro_economy.book_trade(&origin, &buyer, good, quantity, value, plan,
-            Some([from.into(), to.into()]), Some([source.clone(), target.clone()]),
+            Some([from, to]), Some([source.clone(), target.clone()]),
             &mut world.transport, &mut world.ledger, 0).unwrap();
+        assert_eq!(world.macro_economy.local[&source].producer_cash, seller_cash + value as f64,
+            "the actual goods payment must reach its source producers before later freight orders");
+        assert_eq!(world.macro_economy.local[&source].receipts_due, seller_due,
+            "a newly paid export must not become another unpaid producer claim");
+        assert_eq!(world.ledger.market_cash(&seller_market), seller_available,
+            "this sale's settled goods value must not remain available as national freight cash");
         let shipment = world.macro_economy.shipments().last().unwrap().id.clone();
         let reservation = world.macro_economy.shipments().last().unwrap().carriage.as_ref().unwrap().reservation;
         assert_eq!(world.macro_economy.local[&source].goods[good].inventory, inventory - quantity);

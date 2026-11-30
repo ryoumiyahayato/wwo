@@ -197,6 +197,7 @@ jobs:
           python tools/world_data/plot_wave7_a.py --directory "${{ runner.temp }}/wave7"
           if ($LASTEXITCODE) { throw 'AI audit plots failed.' }
       - name: Retain the annual AI decisions and plots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: wave7-a-ai-decisions

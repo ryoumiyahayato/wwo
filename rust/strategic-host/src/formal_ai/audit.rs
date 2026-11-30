@@ -33,10 +33,24 @@ pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
         let city = &w.ai_calendar.sites.places[place];
         json!({"place":place,"center":center,"installed_parcels":w.ai_calendar.sites.slots.get(city).map_or(0, |p| p.len()),"goods":goods})
     }).collect();
+    let signal = w.market_signal(org);
+    let intent = w.enterprise_intent(org, w.market_signal(org), &ReservedParcels::current(w));
+    let intent = match intent {
+        Some(EnterpriseOrder::Operate(open)) => json!({"operate": open}),
+        Some(EnterpriseOrder::Build { project, cost, public, .. }) =>
+            json!({"project": project.id, "city": project.parcel.city_id,
+                "construction_kind": project.kind, "cost": cost, "public": public}),
+        None => Value::Null,
+    };
     record(Some(json!({"kind":"site_review","day":w.clock.current_day(),"unit":org.unit,"org":org.id,
         "authorized":org.principal().is_some_and(|actor| w.organization_can_manage(&org.id, actor)),
         "cash":org.firm.as_deref().and_then(|f| w.ledger.default_account(f)).map(|a| a.available),
-        "candidates":candidates})));
+        "operating_profit": org.account.as_deref().map(|account|
+            w.ledger.operating_result(account, (w.clock.current_day() - REVIEW_DAYS + 1).max(0))),
+        "stopped": org.firm.as_ref().is_some_and(|firm| w.enterprises.stopped.contains(firm)),
+        "home_signal": {"offered": signal.offered, "shortage": signal.shortage,
+            "firm_price_supported": signal.firm_price_supported},
+        "intent": intent, "candidates":candidates})));
 }
 
 pub(super) fn construction_observation(
@@ -360,17 +374,26 @@ fn wave7_native_year() {
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
     assert_eq!(days.len(), 365 * cases.len());
-    assert!(events.iter().any(|e| e["kind"] == "tax"));
-    assert!(events.iter().any(|e| e["construction_kind"] == "new_factory"
-        && e["home"] != e["place"] && e["hit"] == true), "missing cross-district construction");
+    // Report every unmet acceptance condition from this completed year. Retain
+    // the original requirements, while avoiding a new annual rerun per symptom.
+    let mut missing = Vec::new();
+    if !events.iter().any(|e| e["kind"] == "tax") { missing.push("tax".to_owned()); }
+    if !events.iter().any(|e| e["construction_kind"] == "new_factory"
+        && e["home"] != e["place"] && e["hit"] == true) {
+        missing.push("cross-district construction".to_owned());
+    }
     for financed in [false, true] {
-        assert!(events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed),
-            "missing capacity investment, bank financed: {financed}");
+        if !events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed) {
+            missing.push(format!("capacity investment, bank financed: {financed}"));
+        }
     }
     for action in ["relief", "police", "reform", "peace"] {
-        assert!(events.iter().any(|e| e["kind"] == action), "missing settled {action}");
+        if !events.iter().any(|e| e["kind"] == action) { missing.push(format!("settled {action}")); }
     }
     w.validate_private_credit().unwrap();
     assert_eq!(w.ledger.cash_conservation().0, w.ledger.cash_conservation().1);
-
+    let construction: Vec<_> = events.iter().filter(|e|
+        matches!(e["kind"].as_str(), Some("site_review" | "parcel" | "capacity"))).collect();
+    assert!(missing.is_empty(), "missing annual acceptance: {missing:?}; actual investment observations: {}",
+        serde_json::to_string(&construction).unwrap());
 }

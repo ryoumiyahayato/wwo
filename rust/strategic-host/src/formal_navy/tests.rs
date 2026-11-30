@@ -467,10 +467,24 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     let mut second_ordered = false;
     let start_day = w.clock.current_day();
     let mut sea_lots = BTreeSet::new();
+    let mut observed_routes = BTreeMap::<String, serde_json::Value>::new();
     for day in 1..=120 {
         // Completed reservations leave the transport book. Remember their actual
         // sea legs before settlement; do not count domestic rail lots as ships.
         for lot in w.macro_economy.shipments() {
+            if lot.destination == uk_unit {
+                if let Some((carriage, plan)) = lot.carriage.as_ref()
+                    .and_then(|c| w.transport.plan(c.reservation).map(|p| (c, p))) {
+                    let legs: Vec<_> = plan.route().legs.iter().map(|leg| json!({
+                        "segment":leg.segment_id, "from":leg.from, "to":leg.to,
+                        "mode":format!("{:?}",leg.mode),
+                        "naval_blocked":w.transport.naval_route_blocked(carriage.reservation,&leg.segment_id)
+                    })).collect();
+                    observed_routes.insert(lot.id.clone(), json!({
+                        "before_day":day, "reservation":carriage.reservation, "legs":legs
+                    }));
+                }
+            }
             if lot
                 .carriage
                 .as_ref()
@@ -573,8 +587,39 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
                     })
             })
             .collect();
+        // The old campaign counter names a contracting city. Record the actual
+        // receiving stock as well: domestic relays and aggregate/port endpoints
+        // need not have centers[1] == "place:london". Never infer created cotton
+        // from that counter alone or add unlike commodity units as physical mass.
+        let receiving_sea_lots = w.macro_economy.last_arrivals().iter().filter(|s|
+            s.destination == uk_unit && w.macro_economy.receiving_market(s) == uk_center
+                && (sea_lots.contains(&s.id) || catalogue().unwrap().routes.contains_key(&s.route_id)))
+            .count();
+        let arrival_evidence: Vec<_> = w.macro_economy.last_arrivals().iter()
+            .filter(|s| s.destination == uk_unit).map(|shipment| {
+                let buyer = format!("account:market_receipts:{}", w.macro_economy.markets()[&shipment.destination].id);
+                let seller = format!("account:market_receipts:{}", w.macro_economy.markets()[&shipment.origin].id);
+                let goods_paid = (shipment.origin != shipment.destination).then(|| w.ledger.has_payment(
+                    &format!("goods:{}",shipment.id), &buyer, &seller, shipment.value_centimes, "goods", &shipment.id));
+                json!({"id":shipment.id,"origin":shipment.origin,"commodity":shipment.commodity,
+                    "units":shipment.units,"tonnes":w.macro_economy.freight_tonnes(&shipment.commodity,shipment.units),
+                    "receiving_stock":w.macro_economy.receiving_market(shipment),
+                    "goods_value":shipment.value_centimes,"goods_receipt_verified":goods_paid,
+                    "dispatch_hour":shipment.dispatch_hour,"arrival_hour":shipment.arrival_hour,
+                    "route_id":shipment.route_id,"carriage":shipment.carriage,
+                    "observed_route":observed_routes.get(&shipment.id),
+                    "observed_shipping_plan":sea_lots.contains(&shipment.id),
+                    "freight_receipt_verified":shipment.carriage.as_ref()
+                        .map(|c| w.ledger.paid_trade_fare(c.reservation,c.fare_centimes))})
+            }).collect();
+        let cotton = &w.macro_economy.local[&uk_center].goods["raw_cotton"];
+        let cotton_flow = json!({"stock_center":uk_center,
+            "spot_price":cotton.price_centimes,"produced":cotton.produced,
+            "consumed_by_households":cotton.consumed,"imports":cotton.imports,"exports":cotton.exports,
+            "target_days":w.macro_economy.bulk_terms("raw_cotton").unwrap().1});
         let a = &w.armies()["army:overseas"];
         rows.push(json!({"day":day,"arriving_cargo_lots":arrivals.len(),"arriving_units":arrivals.iter().map(|s|s.units).sum::<f64>(),
+            "receiving_stock_sea_lots":receiving_sea_lots,"cotton_flow":cotton_flow,"uk_arrival_evidence":arrival_evidence,
             "raw_cotton_price":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().unit_centimes,
             "raw_cotton_stock":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().allocated_stock_units,
             "raw_cotton_demand":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().demand_units_per_day,
@@ -628,13 +673,16 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             w = restored;
         }
         if day % 20 == 0 {
-            eprintln!("naval day {day}: {}", rows.last().unwrap());
+            let mut display = rows.last().unwrap().clone();
+            display.as_object_mut().unwrap().remove("uk_arrival_evidence");
+            eprintln!("naval day {day}: {display}");
         }
     }
     // Preserve the actual daily evidence even when a later campaign assertion fails.
     let summary = json!({"schema":"wwo-wave5-b-native-120-days-v1","rows":rows,"events":events,
         "naval_encounters":w.naval_encounters(),"landings":w.amphibious_landings(),
-        "opening_fleets":catalogue().unwrap().fleets});
+        "opening_fleets":catalogue().unwrap().fleets,
+        "flow_notes":"Original city-counter assertions remain unchanged pending paired evidence. receiving_stock_sea_lots uses the quoted stock center. uk_arrival_evidence includes every real UK arrival, including domestic transfers; null goods receipt means an internal producer transfer. observed_route is the last active plan seen before a daily advance, not proof of its future completion; its reservation ID exposes rebooking. Tonnes use each commodity's registered mass."});
     if let Some(dir) = std::env::var_os("WWO_NAVY_AUDIT_DIR") {
         let dir = std::path::PathBuf::from(dir);
         std::fs::create_dir_all(&dir).unwrap();
