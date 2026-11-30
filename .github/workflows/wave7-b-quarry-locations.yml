@@ -1,0 +1,20 @@
+name: Check historical quarry coordinates against the actual polygon registration
+on:
+  push:
+    branches: [audit/wave7-b-observe-quarry-geography]
+permissions: {contents: read}
+jobs:
+  geography:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - run: |
+          python -m pip install numpy scipy shapely pyproj rasterio ispc_texcomp pyshp Pillow
+          python tools/restore_map_test_resources.py --data rust/data
+          python tools/world_data/locate_wave7_quarries.py
