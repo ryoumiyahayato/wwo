@@ -529,6 +529,11 @@ impl LocalMarket {
             *store-=ration;
             free_meals.push(ration);
             household.push(quantity-ration);
+            // Yesterday's carrier orders have just settled against yesterday's
+            // capacity. The next shift starts with newly produced services.
+            if g.expires_each_day() {
+                row.inventory = 0.;
+            }
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
             row.inventory += row.produced;
         }
