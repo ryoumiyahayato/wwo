@@ -632,7 +632,7 @@ impl LocalMarket {
         self.producer_cash -= gross;
         let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
         substitute(catalog, rows, &mut household, &shelf);
-        let (mut effective, mut consumed, spending) = self.settle_class_purchases(
+        let (mut effective, mut consumed, spending, farm_calorie_gap) = self.settle_class_purchases(
             goods,
             rows,
             &household,
@@ -641,7 +641,7 @@ impl LocalMarket {
             wages,
             proprietor_income,
         );
-        self.harvest_for_own_use(catalog, pop, rows, &mut effective, &mut consumed, &mut resources);
+        self.harvest_for_own_use(catalog, pop, rows, &mut effective, &mut consumed, &mut resources, farm_calorie_gap);
         self.relief_food.retain(|_,q|*q>0.);
         self.input_orders.clear();
         let mut food = [0.; 2];
@@ -709,13 +709,16 @@ impl LocalMarket {
     /// The commercial shift has already consumed its district slots and hours.
     /// This only replaces missing calories and never credits a till or bank.
     fn harvest_for_own_use(&mut self, catalog: &MarketInputs, pop: &LocalInputs, rows: &mut [CommodityState],
-        demand: &mut [f64], consumed: &mut [f64], resources: &mut super::resources::ResourceDay) {
+        demand: &mut [f64], consumed: &mut [f64], resources: &mut super::resources::ResourceDay, farm_calorie_gap: f64) {
         let kcal = |i: usize| energy(&catalog.commodities[i].commodity_id) * f64::from(catalog.commodities[i].unit_mass_kg);
         let missing: f64 = (0..rows.len()).map(|i| (demand[i] - consumed[i]).max(0.) * kcal(i)).sum();
         // Smallholders can work their own plots. For unclassified households the
         // opening gives no occupation, so only actual spare soil and labor count.
         let grower_share = (pop.classes[1] + pop.classes[4]).clamp(0., 1.);
-        let mut remaining = missing * grower_share;
+        // The five purses buy different amounts. Only uncovered meals of actual
+        // cultivating and unclassified households can be met by home harvest.
+        let initial_gap = missing.min(farm_calorie_gap);
+        let mut remaining = initial_gap;
         let mut hours = (pop.hours - self.worked_hours).max(0.) * grower_share;
         if remaining <= 0. || hours <= 0. { return; }
         let country = &catalog.countries[&self.unit];
@@ -742,7 +745,7 @@ impl LocalMarket {
         }
         // Replace preferences on an equal-energy basis. The total calorie target
         // stays fixed and the harvest goes directly to consumption without sale.
-        let replaced = (missing * grower_share - remaining) / missing;
+        let replaced = (initial_gap - remaining) / missing;
         for i in 0..rows.len() {
             if kcal(i) > 0. { demand[i] -= (demand[i] - consumed[i]).max(0.) * replaced; }
         }
@@ -909,7 +912,7 @@ impl LocalMarket {
         reserved: [f64; 5],
         wages: f64,
         proprietor_income: f64,
-    ) -> (Vec<f64>, Vec<f64>, f64) {
+    ) -> (Vec<f64>, Vec<f64>, f64, f64) {
         self.initialize_household_accounts(shares);
         let accounts = self.class_accounts.as_mut().unwrap();
         let wages_by_class = [1., 0.85, 1.8, 1.5, 1.];
@@ -962,10 +965,15 @@ impl LocalMarket {
             a.spending = fixed.spending as f64;
             a.cash -= a.spending;
         }
+        let farm_calorie_gap = goods.iter().enumerate().filter(|(i,g)| fixed_goods[*i].tier == Tier::Survival && staple(&g.commodity_id))
+            .map(|(i,g)| {
+                let unfilled = [1usize,4].iter().map(|&c| baskets[c][i].saturating_sub(purchases.by_class[i][c]) as f64).sum::<f64>();
+                unfilled / 1000. * energy(&g.commodity_id) * f64::from(g.unit_mass_kg)
+            }).sum();
         let bought = purchases.bought.into_iter().map(|q| q as f64 / 1000.).collect();
         let demand = purchases.demand.into_iter().map(|q| q as f64 / 1000.).collect();
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
-        (demand, bought, accounts.iter().map(|a| a.spending).sum())
+        (demand, bought, accounts.iter().map(|a| a.spending).sum(), farm_calorie_gap)
     }
 }
 
@@ -992,7 +1000,7 @@ mod migration_cash_tests {
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
         let mut stock = [CommodityState { inventory: 1., price_centimes: 100, ..CommodityState::default() }];
-        let (_, bought, spent) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], 0., 0.);
+        let (_, bought, spent, _) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], 0., 0.);
         assert_eq!(bought, [0.6]);
         assert_eq!(spent, 60.);
         assert_eq!(market.household_cash, 40.);

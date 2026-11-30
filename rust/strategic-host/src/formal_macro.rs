@@ -328,6 +328,10 @@ impl MacroEconomy {
         } else { self.bulk_terms(good) }
     }
 
+    pub(crate) fn stock_days(&self, good: &str) -> Option<f64> {
+        self.inputs.indexes.get(good).map(|i| self.inputs.commodities[*i].target_stock_days)
+    }
+
     pub(crate) fn stock_revision(&self) -> u64 { self.stock_revision }
 
     pub(crate) fn district_commodities(&self) -> impl Iterator<Item = DistrictCommodity<'_>> {

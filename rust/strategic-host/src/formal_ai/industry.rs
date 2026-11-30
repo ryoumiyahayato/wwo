@@ -9,6 +9,8 @@ pub(super) struct Opportunity {
     pub gap: f64,
     pub margin: f64,
     pub feasible: bool,
+    pub can_restart: bool,
+    pub needs_replenishment: bool,
     pub glut: bool,
     pub working_reserve: i64,
 }
@@ -43,12 +45,16 @@ impl InitialWorld {
             .administration()
             .get(plant.district_id)
             .is_some_and(|s| s.contested) && !self.dynamic_crises.strikes(plant.district_id, day);
+        let mut can_restart = feasible;
+        let mut needs_replenishment = false;
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
             let orders = row.demanded
                 + row.exports
                 + local.input_orders.get(good).copied().unwrap_or(0.)
                 + local.export_bids.get(good).copied().unwrap_or(0.);
+            let horizon = self.macro_economy.stock_days(good)?;
+            needs_replenishment |= orders > 0. && row.inventory < orders * horizon.max(1.);
             let width = orders.max(1.);
             gap = gap.max(((orders - row.produced - row.inventory / 7.).max(row.unmet) / width).clamp(0., 1.));
             premium = premium.max(row.price_centimes as f64 / domestic.get(good)?.price_centimes.max(1) as f64 - 1.);
@@ -61,6 +67,9 @@ impl InitialWorld {
                 .first()?
                 .commodity_id;
             let good = self.macro_economy.commodity_index(primary)?;
+            let batch = plant.outputs[primary] as u64;
+            can_restart &= self.district_resources.districts.get(&plant.district_id)
+                .is_some_and(|d| d.supports_working_capacity(good, batch));
             let required = (plant.outputs[primary] * (1 + plant.daily_capacity)) as u64;
             feasible &= self.district_resources.districts.get(&plant.district_id)
                 .is_some_and(|d| d.supports_working_capacity(good, required));
@@ -68,6 +77,7 @@ impl InitialWorld {
         for (good, qty) in &plant.inputs {
             let row = local.goods.get(good)?;
             let stock = row.inventory * 1000. + plant.remaining_material_milli(good, completed) as f64;
+            can_restart &= stock >= *qty as f64;
             feasible &= stock >= *qty as f64 * (plant.daily_capacity + 1) as f64;
             let prepaid = plant.remaining_material_milli(good, completed) as f64;
             working_cost += row.price_centimes as f64 * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
@@ -80,6 +90,8 @@ impl InitialWorld {
             margin: value,
             working_reserve: working_cost.ceil() as i64,
             feasible,
+            can_restart,
+            needs_replenishment,
             glut,
         })
     }
@@ -113,6 +125,39 @@ impl InitialWorld {
             self.subscribe_bank_capital(&format!("ai_subscription:{id}"), id, &investor, capital)?;
         }
         Ok(())
+    }
+
+    /// Firms keep one review cycle of payroll and inputs liquid. Half the genuine
+    /// surplus can be held on demand at a domestic bank. Retrieve that asset
+    /// before applying for new debt; the statutory withdrawal queue pays it.
+    fn manage_plant_deposit(&mut self, organization: &str, lenders: &[String]) -> io::Result<bool> {
+        if self.player_directs(organization) || lenders.is_empty() ||
+            self.private_credit().loans().any(|l| !l.closed && l.order.borrower == organization) ||
+            self.private_credit().sites.get(organization).is_some_and(|s| s.operator != organization ||
+                s.status != EnterpriseStatus::Operating) { return Ok(false); }
+        let Some(plant) = self.organization(organization).and_then(|o| o.firm.as_ref())
+            .and_then(|f| self.enterprise_opening.industry.get(f)) else {return Ok(false);};
+        let Some(signal) = self.industrial_opportunity(plant) else {return Ok(false);};
+        let firm = plant.firm();
+        let cash = self.ledger.default_account(&firm).map_or(0,|a| a.available);
+        let reserve = signal.working_reserve;
+        let day = self.clock.current_day();
+        let earnings = self.ledger.operating_result(&plant.account(), day - REVIEW_DAYS + 1);
+        let bank = lenders.iter().find(|id| self.private_credit().banks[*id].deposits.contains_key(&firm))
+            .unwrap_or(&lenders[0]).clone();
+        let balance = self.private_credit().banks[&bank].deposits.get(&firm).copied().unwrap_or(0);
+        if cash < reserve && balance > 0 {
+            let amount = (reserve - cash).min(balance);
+            self.request_bank_withdrawal(&bank, &firm, amount)?;
+            return Ok(true);
+        }
+        let target = (i128::from(cash) + i128::from(balance) - i128::from(reserve)).max(0) / 2;
+        let transfer = (target - i128::from(balance)).min(earnings.max(0)).max(0) as i64;
+        if transfer > 0 {
+            self.deposit_in_bank(&format!("deposit:{}:{day}", organization.trim_start_matches("organization:")),
+                &bank, &firm, transfer)?;
+        }
+        Ok(false)
     }
 
     /// Finance input deliveries until the next four-week procurement review. The bank pays
@@ -216,6 +261,17 @@ impl InitialWorld {
             .filter(|l| !l.closed)
             .map(|l| l.order.borrower.clone())
             .collect();
+        let mut banks = BTreeMap::<String, Vec<String>>::new();
+        for bank in self
+            .private_credit()
+            .banks()
+            .filter(|b| b.status == BankStatus::Operating && !self.player_directs(&b.organization))
+        {
+            if let Some(org) = self.organization(&bank.organization) {
+                banks.entry(org.unit.clone()).or_default().push(org.id.clone());
+            }
+        }
+        let mut retrieving = BTreeSet::new();
         let mut candidates = Vec::new();
         for id in &batch.plants {
             if self.player_directs(id)
@@ -226,6 +282,12 @@ impl InitialWorld {
                     .is_some_and(|s| s.operator != *id || s.status != EnterpriseStatus::Operating)
             {
                 continue;
+            }
+            if let Some(lenders) = self.organization(id).and_then(|o| banks.get(&o.unit)) {
+                if self.manage_plant_deposit(id, lenders)? {
+                    retrieving.insert(id.clone());
+                    continue;
+                }
             }
             let Some(plant) = self
                 .organization(id)
@@ -245,7 +307,7 @@ impl InitialWorld {
                 self.enterprises.set_operating(&firm, false);
                 continue;
             }
-            if self.enterprises.stopped.contains(&firm) && signal.margin > 0. && signal.gap > 0. && signal.feasible {
+            if self.enterprises.stopped.contains(&firm) && signal.margin > 0. && signal.needs_replenishment && signal.can_restart {
                 self.enterprises.set_operating(&firm, true);
             }
             if !signal.feasible
@@ -286,16 +348,6 @@ impl InitialWorld {
         }
         // Limited domestic bank reserves go to the most valuable feasible proposals first.
         candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        let mut banks = BTreeMap::<String, Vec<String>>::new();
-        for bank in self
-            .private_credit()
-            .banks()
-            .filter(|b| b.status == BankStatus::Operating && !self.player_directs(&b.organization))
-        {
-            if let Some(org) = self.organization(&bank.organization) {
-                banks.entry(org.unit.clone()).or_default().push(org.id.clone());
-            }
-        }
         for (_, borrower, unit, center, price, principal, annual_rate_bp) in candidates {
             // Earlier orders in this batch may already have bought the last machine.
             let Ok((_, invoice)) = self.macro_economy.credit_spot_quote(&unit, &center, "machinery", 1000) else {
@@ -332,7 +384,9 @@ impl InitialWorld {
         }
         for id in &batch.plants {
             if let Some(lenders) = self.organization(id).and_then(|o| banks.get(&o.unit)) {
-                self.review_working_capital(id, lenders)?;
+                if !retrieving.contains(id) {
+                    self.review_working_capital(id, lenders)?;
+                }
             }
         }
         Ok(())
