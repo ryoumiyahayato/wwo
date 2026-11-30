@@ -42,6 +42,7 @@ pub enum Action {
     PlaceFilter(Mode,PlaceFilter),
     Hud(crate::formal_ui::Command),
     Resources(crate::resource_map::Command),
+    Thematic(crate::thematic_map::Command),
 }
 #[derive(Clone,Copy)]
 pub struct Hit {pub area:[f32;4],pub action:Action}
@@ -63,6 +64,8 @@ pub struct Ui<'a> {
     pub econ_label:&'a str,
     pub econ_legend:&'a [(String,[u8;4])],
     pub resources: Option<&'a crate::resource_map::State>,
+    pub thematic: Option<&'a crate::thematic_map::State>,
+    pub thematic_hover: Option<crate::administrative::AdminId>,
     pub year: i32,
     pub labels:bool,
     pub transport_detail:Option<&'a crate::transport_ui::Detail>,
@@ -291,6 +294,10 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     if ui.formal.population_debug {occupied.push(crate::pop_debug_ui::bounds(ui.size));}
     if matches!(ui.selected,Some(Object::Place(_)|Object::Administration(_))){occupied.push([17.,73.,300.,213.]);}
     if let Some(rect)=ui.formal.page_rect(){occupied.push(rect);}
+    if let Some(thematic)=ui.thematic {
+        occupied.push(thematic.interaction_bounds(ui.size,ui.mode));
+        thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
+    }
     if let Some(resources)=ui.resources.filter(|resources| resources.open) {
         occupied.push(crate::resource_map::bounds(ui.size));
         crate::resource_map::draw_layer(resources,ui.camera,ui.size,ui.year,&mut map,&mut hits);
@@ -489,7 +496,8 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         }
     }
     let mut debug_right=145.;
-    if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some()) {
+    if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
+        && ui.thematic.is_none_or(|thematic|thematic.layer(ui.mode).is_none()) {
         let width=ui.econ_legend.iter().fold(skin.width(ui.econ_label,0)+25., |width, (label,_)| {
             width.max(skin.width(label,0)+46.)
         }).clamp(219.,374.);
@@ -511,6 +519,10 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             }
         }
         debug_right=182.+lines as f32*20.+extra;
+    }
+    if let Some(thematic)=ui.thematic {
+        thematic.draw_panel(&ui.formal,ui.thematic_hover,&mut panels,&mut hud_type,&mut hits);
+        if thematic.layer(ui.mode).is_some() {debug_right=350.;}
     }
     if ui.formal.hud.market_map && ui.formal.hud.menu==crate::formal_ui::Menu::None {
         if let Some(market)=ui.formal.session.and_then(|s|s.market.as_ref()) {

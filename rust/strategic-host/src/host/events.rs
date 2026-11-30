@@ -361,8 +361,12 @@ impl Host {
     }
 
     pub(super) fn world_view_changed(&mut self, had_session:bool, loaded:bool, now:Instant) {
-        self.last_palette=None;
         let connected=self.state.session.is_some();
+        // Ordinary ticks use the day and administration revision as the palette key.
+        if loaded || had_session!=connected {
+            self.last_palette=None;
+            self.thematic.invalidate();
+        }
         if self.config.managed&&(had_session!=connected||loaded){
             self.battle_view = None;
             self.population_debug=None;
@@ -467,6 +471,9 @@ impl Host {
                     match self.state.input(path,&self.world){
                         Ok(())=>{
                             self.version=version;self.feedback.clear();
+                            // Compatibility snapshots can replace legacy economic values
+                            // within one day without carrying an administrative revision.
+                            self.last_palette=None;
                             self.world_view_changed(had_session,false,now);
                         }
                         Err(e)=>self.feedback=format!("World snapshot: {e}"),

@@ -259,14 +259,51 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
     let print=mix(1.,.82*smoothstep(300.,700.,mpp),regional)*smoothstep(12.,48.,span);
     return vec4f(flag.rgb,flag.a*print);
 }
+// Reserved occupation bits 18..20 select read-only daily thematic ink.
+// The legal/control fields and the national display slot in bits 24..31 stay intact.
+fn thematic_admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,id:u32,state:vec4u,
+                        mpp:f32,regional:f32,relief:f32,width:f32) -> vec3f {
+    var color=base;
+    if (state.x&1048576u)!=0u {
+        let heat=unpack4x8unorm(state.w);
+        let form=mix(1.,relief,.22*regional);
+        color=mix(color,heat.rgb*form,heat.a*.86);
+    }
+    let crisis=(state.x&524288u)!=0u;
+    if crisis {
+        let stripe=(ll.x*max(.035,cos(radians(ll.y)))+ll.y)*111195.;
+        let pitch=max(2200.,mpp*14.);
+        let hatch=1.-smoothstep(.12,.30,abs(fract(stripe/pitch)-.5));
+        color=mix(color,vec3f(.43,.12,.14),.26*hatch);
+    }
+    if id!=0u {
+        let x=fixed_admin_id(ids(at+vec2i(1,0),dims));
+        let y=fixed_admin_id(ids(at+vec2i(0,1),dims));
+        let l=fixed_admin_id(ids(at-vec2i(1,0),dims));
+        let b=fixed_admin_id(ids(at-vec2i(0,1),dims));
+        if x!=id || y!=id || l!=id || b!=id {
+            let state_edge=(x!=id && control_boundary(state,x)) || (y!=id && control_boundary(state,y))
+                || (l!=id && control_boundary(state,l)) || (b!=id && control_boundary(state,b));
+            let boundary=select(mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional),
+                vec3f(.73,.18,.19),crisis);
+            color=mix(color,boundary,width*select(select(.36,.83,state_edge),.92,crisis));
+        }
+    }
+    return color;
+}
 fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
                regional:f32,relief:f32,width:f32) -> vec3f {
     let id=fixed_admin_id(pixel);
     let state=fixed_admin_state(id);
     let unknown=vec3f(147.,147.,131.)/255.;
+    let thematic=(state.x&262144u)!=0u;
     if view.settings.y>1.5 {
         let commodity=unpack4x8unorm(state.w);
-        return mix(base,mix(unknown,commodity.rgb,commodity.a),.78);
+        let economic=mix(base,mix(unknown,commodity.rgb,commodity.a),.78);
+        if thematic && (state.x&1048576u)!=0u {
+            return thematic_admin_color(base,ll,at,dims,id,state,mpp,regional,relief,width);
+        }
+        return economic;
     }
     let legal=country_ink(state.x&65535u);
     let controller=country_ink(state.y);
@@ -279,7 +316,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
     var color=mix(base,ink*form,mix(.86,.58,regional));
     let display=state.x>>24u;
     let show_flag=mpp>300. && display!=0u;
-    let occupied=((state.x>>16u)&255u)==2u;
+    let occupied=((state.x>>16u)&3u)==2u;
     if show_flag || occupied {
         let bounds=bitcast<vec4f>(palette[piece_row(land_piece(pixel))+1u]);
         if show_flag {
@@ -294,6 +331,9 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
             let hatching=1.-smoothstep(.22,.43,abs(fract(stripe/pitch)-.5));
             color=mix(color,mix(vec3f(.19,.20,.18),legal.rgb,legal.a*.65),.19*hatching);
         }
+    }
+    if thematic {
+        return thematic_admin_color(color,ll,at,dims,id,state,mpp,regional,relief,width);
     }
     if id!=0u {
         let x=fixed_admin_id(ids(at+vec2i(1,0),dims));

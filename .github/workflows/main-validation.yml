@@ -132,6 +132,30 @@ jobs:
           key: wwo-map-test-750599396-v1
       - name: Restore the official pages needed by binary map tests
         run: python tools/restore_map_test_resources.py --data rust/data
+      - name: Prepare the real global administrative catalogue for thematic previews
+        shell: pwsh
+        run: |
+          python -m pip install matplotlib numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard
+          if ($LASTEXITCODE) { throw 'Could not install the existing administrative packer dependencies.' }
+          python tools/world_data/plot_wave9_b.py --prepare
+          if ($LASTEXITCODE) { throw 'Global source catalogue preparation failed.' }
+      - name: Export the opening and 180 native days of thematic overlays
+        shell: pwsh
+        env:
+          WWO_WAVE9_EXPORT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave9
+          WWO_WAVE9_CATALOGUE: ${{ github.workspace }}/local-artifacts/world-data-audit/wave9/inputs/world.json
+        run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib wave9_b_native_180_day_preview -- --ignored --nocapture
+          if ($LASTEXITCODE) { throw 'Native thematic preview or full-map performance assertion failed.' }
+          python tools/world_data/plot_wave9_b.py
+          if ($LASTEXITCODE) { throw 'Thematic acceptance plotting failed.' }
+      - name: Retain the native thematic color tables and acceptance previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave9-b-thematic-overlays
+          path: local-artifacts/world-data-audit/wave9/wave9_b_*
+          if-no-files-found: error
+          retention-days: 14
       - name: Run the Wave 7 annual decision audit
         shell: pwsh
         env:

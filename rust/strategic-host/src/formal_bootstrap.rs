@@ -48,6 +48,8 @@ mod travel_live;
 pub mod freight;
 #[path = "formal_economy_read.rs"]
 pub mod economy_read;
+#[path = "thematic_overlays.rs"]
+pub mod thematic_overlays;
 #[path = "formal_migration.rs"]
 mod migration;
 #[path = "formal_battle.rs"]

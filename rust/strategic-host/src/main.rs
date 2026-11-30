@@ -25,6 +25,7 @@ mod map_release;
 mod menu_theme;
 mod interface;
 mod overlay;
+mod thematic_map;
 mod pop_debug_ui;
 mod politics;
 mod flag_territory;
