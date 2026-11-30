@@ -1,6 +1,7 @@
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
 mod catalog;
+mod clearing;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
 mod local;
@@ -671,12 +672,7 @@ impl MacroEconomy {
         self.deliver_legacy_shipments(hour);
         self.settle_transport(transport, ledger, minute)?;
 
-        for (id,node) in &mut self.local {
-            let paid = ledger.redeem_producer_receipts(&self.markets[&node.unit].id,id,node.receipts_due,minute)?;
-            node.receipts_due -= paid;
-            node.producer_cash += paid as f64;
-            node.sales += paid as f64;
-        }
+        self.redeem_producer_receipts(ledger, minute)?;
         self.settle_local_markets(inputs);
         self.last_settlement_hour = hour;
         self.stock_revision += 1;
@@ -1284,3 +1280,4 @@ fn load_routes(countries: &BTreeMap<String, CountryInputs>) -> io::Result<Vec<Tr
     }
     Ok(routes)
 }
+

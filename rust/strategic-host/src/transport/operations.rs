@@ -4,6 +4,13 @@ use crate::formal_bootstrap::WorldSources;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, RwLock}};
 
+// Wave 7-B scenario calibration: keep a new trade order's cumulative queue within
+// one four-week economic review. Previously only its first departure had a
+// deadline, so later bottlenecks could tie up goods and cash for many years.
+// This budgets waiting only; all published travel times and physical limits remain.
+const MAX_TRADE_QUEUE_DAYS: i64 = 28;
+const MAX_TRADE_QUEUE_MINUTES: i64 = MAX_TRADE_QUEUE_DAYS * crate::formal_clock::MINUTES_PER_DAY;
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Plan {
     route: Route,
@@ -478,13 +485,17 @@ impl Operations {
         if route.legs.iter().any(|l| self.network.blocked_for_trip(&route.from, &route.to).contains(&l.segment_id)) { return Err(invalid("belligerent cargo blocked at sea")); }
         let mut at = departure;
         let mut windows = Vec::with_capacity(route.legs.len());
+        let mut remaining_wait = (traffic == Traffic::Trade).then_some(MAX_TRADE_QUEUE_MINUTES);
         for leg in &route.legs {
             let duration = i64::from(leg.profile.travel_minutes);
             let access = self.network.availability(&leg.segment_id).filter(|a| a.open).ok_or_else(|| invalid("线路中断。"))?;
             let mut limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
             limits.line_limit = access.capacity_units;
-            let starts = self.first_slot(&leg.segment_id, &leg.from, traffic, load, limits, true, at, duration, if windows.is_empty() { latest } else { i64::MAX })
+            let queue_latest = remaining_wait.map_or(i64::MAX, |left| at.saturating_add(left));
+            let leg_latest = if windows.is_empty() { latest.min(queue_latest) } else { queue_latest };
+            let starts = self.first_slot(&leg.segment_id, &leg.from, traffic, load, limits, true, at, duration, leg_latest)
                 .ok_or_else(|| invalid("线路容量不足。"))?;
+            if let Some(left) = &mut remaining_wait { *left -= starts - at; }
             at = starts.checked_add(duration).ok_or_else(|| invalid("运输时间超出世界时钟范围。"))?;
             windows.push(Window { starts, ends: at });
         }
@@ -1174,3 +1185,7 @@ mod tests {
     }
 
 }
+
+#[cfg(test)]
+#[path = "operations_queue_tests.rs"]
+mod queue_tests;

@@ -413,3 +413,84 @@ fn private_credit_liquidation_clears_sub_minor_unit_stock_without_minting_cash()
     assert!((world.macro_economy.local[&center].goods["pig_iron"].inventory - stock - 0.001).abs() < 1e-9);
     assert_eq!(world.ledger.cash_conservation(), before);
 }
+
+
+#[test]
+fn private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash() {
+    const ACQUIRER: &str = "organization:bethlehem_steel";
+    let (bootstrap, mut world) = funded_world();
+    world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let plant = world.enterprise_opening.industry["firm:carnegie_steel"].clone();
+    let center = world.credit_center(&plant).unwrap();
+    let mut order = terms("takeover_working_capital", BORROWER, 1_000);
+    order.purpose = LoanPurpose::WorkingCapital;
+    order.period_days = 1;
+    order.periods = 1;
+    world.request_enterprise_loan(order).unwrap();
+
+    // Spend the firm's existing cash on real, paid materials, then exercise the
+    // same stop flag used by the AI. No cash or debt record is edited away.
+    let cash = world.ledger.default_account(&plant.firm()).unwrap().available;
+    let good = "pig_iron";
+    let stock = world.macro_economy.local[&center].goods[good];
+    let quantity = (i128::from(cash) * 1000 / i128::from(stock.price_centimes)) as i64;
+    assert!(quantity > 0 && quantity as f64 <= stock.inventory * 1000.);
+    world.invest_enterprise_loan("takeover_materials", "takeover_working_capital", good, quantity).unwrap();
+    assert_eq!(world.ledger.default_account(&plant.firm()).unwrap().available, 0);
+    world.enterprises.set_operating(&plant.firm(), false);
+    for _ in 0..3 {
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    }
+    assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Administration);
+    assert!(world.enterprises.stopped.contains(&plant.firm()));
+    assert!(world.private_credit().cases[BORROWER].workers_at_filing > 0);
+
+    let acquirer = world.organization(ACQUIRER).unwrap();
+    let acquirer_account = acquirer.account.clone().unwrap();
+    let acquirer_firm = acquirer.firm.clone().unwrap();
+    let site = &world.private_credit().sites[BORROWER];
+    let prior = world.enterprises.industry_batches.as_ref().unwrap()[&plant.firm()];
+    let inventory: i128 = plant.inputs.keys().map(|good| {
+        let quantity = plant.remaining_material_milli(good, prior)
+            + site.prepaid_materials_milli.get(good).copied().unwrap_or(0);
+        i128::from(quantity) * i128::from(world.macro_economy.local[&center].goods[good].price_centimes) * 7 / 10_000
+    }).sum();
+    let price = (i128::from(site.equipment_value) * 4 / 10 + inventory) as i64;
+    let needed = price + price / 4;
+    // A fixture subscription transfers existing private savings to the acquirer.
+    // The purchase price and estate waterfall remain the native implementation.
+    let mut remaining = (needed - world.ledger.default_account(&acquirer_firm).unwrap().available).max(0);
+    let donors: Vec<_> = world.named_people().filter_map(|person| {
+        let balance = world.ledger.default_account(person)?;
+        (balance.available > 0).then(|| (balance.account_id.to_owned(), balance.available))
+    }).collect();
+    for (index, (from, available)) in donors.into_iter().enumerate() {
+        if remaining == 0 { break; }
+        let amount = remaining.min(available);
+        world.ledger.transfer(&format!("takeover_subscription:{index}"), &from, &acquirer_account,
+            amount, world.clock.snapshot().total_minutes, "equity_issue", ACQUIRER).unwrap();
+        remaining -= amount;
+    }
+    assert_eq!(remaining, 0, "the acquisition must be financed by existing private cash");
+    let before = world.ledger.cash_conservation();
+    world.acquire_insolvent_enterprise(BORROWER, ACQUIRER).unwrap();
+    assert_eq!(world.ledger.cash_conservation(), before);
+    assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Acquired);
+    assert!(!world.enterprises.stopped.contains(&plant.firm()),
+        "the failed operator's stop decision must not permanently bind a funded successor");
+    let paid = world.ledger.snapshot();
+    let retained = world.private_credit().cases[BORROWER].workers_retained;
+    world.acquire_insolvent_enterprise(BORROWER, ACQUIRER).unwrap();
+    assert!(world.organization("organization:fried_krupp").is_some());
+    assert!(world.acquire_insolvent_enterprise(BORROWER, "organization:fried_krupp").is_err());
+    assert!(world.expand_with_retained_earnings("takeover_rejected_expansion", BORROWER).is_err());
+    assert_eq!(world.ledger.snapshot(), paid,
+        "replaying an acquisition or rejecting unsupported repeat acquisition/expansion cannot spend again");
+    assert_eq!(world.private_credit().cases[BORROWER].workers_retained, retained);
+    world.validate_private_credit().unwrap();
+    let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    let before = world.enterprises.industry_batches.as_ref().unwrap()[&plant.firm()];
+    world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    assert!(world.enterprises.industry_batches.as_ref().unwrap()[&plant.firm()] > before,
+        "the acquired factory must resume actual native production, subject to its existing inputs");
+}

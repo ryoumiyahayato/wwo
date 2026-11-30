@@ -1,0 +1,35 @@
+HEADLESS start=1900-01-01 days=3652 seed=0 startup_ms=799.9 markets=61 admin=9058 plants=72 banks=0
+HEADLESS year=1900 days=365 ms/day=352.303 p95=687.040 entities=20275 rss_mib=655.6 population=1150994737 ledger_error=0.0
+HEADLESS year=1901 days=365 ms/day=340.990 p95=395.007 entities=30949 rss_mib=1079.4 population=928576513 ledger_error=0.0
+HEADLESS year=1902 days=365 ms/day=388.675 p95=443.518 entities=36970 rss_mib=1436.8 population=778880869 ledger_error=0.0
+HEADLESS year=1903 days=365 ms/day=422.584 p95=469.175 entities=38758 rss_mib=1762.7 population=678530199 ledger_error=0.0
+HEADLESS year=1904 days=366 ms/day=426.463 p95=480.715 entities=38030 rss_mib=2058.2 population=607022987 ledger_error=0.0
+HEADLESS year=1905 days=365 ms/day=412.105 p95=468.013 entities=37455 rss_mib=2371.5 population=552756527 ledger_error=0.0
+HEADLESS year=1906 days=365 ms/day=411.517 p95=464.646 entities=37430 rss_mib=2660.9 population=515149116 ledger_error=0.0
+HEADLESS year=1907 days=365 ms/day=418.353 p95=471.112 entities=36361 rss_mib=2927.9 population=485045161 ledger_error=0.0
+HEADLESS year=1908 days=366 ms/day=414.649 p95=482.916 entities=35915 rss_mib=3201.5 population=464000949 ledger_error=0.0
+HEADLESS year=1909 days=365 ms/day=377.397 p95=429.814 entities=35121 rss_mib=3471.2 population=447561794 ledger_error=0.0
+HEADLESS COMPLETE days=3652 end="1910-01-01" simulation_ms=1448079.073 mean_ms/day=396.517 csv=local-artifacts/world-data-audit/wave7/current.csv
+	Command being timed: "rust/strategic-host/target/release/wwo-headless-sim --days 3652 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/current.csv"
+	User time (seconds): 1474.83
+	System time (seconds): 2.05
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 24:38.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3554360
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 899386
+	Voluntary context switches: 197
+	Involuntary context switches: 12720
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 6544
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

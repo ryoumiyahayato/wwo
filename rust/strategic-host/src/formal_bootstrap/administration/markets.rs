@@ -227,6 +227,57 @@ impl MarketBook {
         }
         let census_centers: BTreeMap<_,_> = census_districts.iter()
             .map(|(pool, &id)| (id, &pool_markets[pool])).collect();
+        let population_centers: BTreeSet<_> = pool_markets.values().map(String::as_str).collect();
+        let inhabited_centers: BTreeSet<_> = world.population.resident_pools()
+            .filter(|(_, residents)| *residents > 0)
+            .filter_map(|(pool, _)| pool_markets.get(pool).map(String::as_str)).collect();
+        let mut industrial_centers = BTreeMap::<AdminId, BTreeSet<String>>::new();
+        for (plant, _) in world.industrial_plants() {
+            if let Some(center) = pool_markets.get(&plant.labor_pool)
+                .filter(|center| nodes[*center].unit == plant.polity) {
+                industrial_centers.entry(plant.district_id).or_default().insert(center.clone());
+            }
+        }
+        // An administrative city anchor is not census residence. The full atlas
+        // previously assigned farms, mines and factories to empty city centers,
+        // while the same country's unlocated workers stayed at its domestic
+        // market (notably Qing, Australia and Peru). Match settlement precision
+        // to the available population evidence; do not invent city residents.
+        let resolved_center = |id: AdminId, center: &str| -> Option<String> {
+            let unit = &nodes[center].unit;
+            let domestic = &economy[unit].id;
+            if center == domestic.as_str() || population_centers.contains(center) {
+                return None;
+            }
+            let census = census_centers.get(&id).copied()
+                .or_else(|| opening.region_id(id).and_then(|region| pool_markets.get(region)))
+                .or_else(|| world.district_resources.districts.get(&id)
+                    .and_then(|slot| slot.parent.as_deref()).and_then(|parent| pool_markets.get(parent)))
+                .filter(|candidate| nodes[*candidate].unit == *unit);
+            let industrial: Vec<_> = industrial_centers.get(&id).into_iter().flatten()
+                .filter(|candidate| nodes[*candidate].unit == *unit).collect();
+            census.or_else(|| match industrial.as_slice() {
+                [center] => Some(*center),
+                [] => inhabited_centers.contains(domestic.as_str()).then_some(domestic),
+                // Conflicting documented labor pools need a finer binding;
+                // choosing one arbitrarily would move another plant's workers.
+                _ => None,
+            }).cloned()
+        };
+        for (&id, (center, scope)) in &mut districts {
+            if let Some(next) = resolved_center(id, center) {
+                let domestic = economy[&nodes[&next].unit].id.clone();
+                *scope = Arc::new(MarketScope {
+                    level: if next == domestic { MarketLevel::Domestic } else { MarketLevel::Regional },
+                    center_place: next.strip_prefix("market:center:").map(str::to_owned),
+                    domestic_market_id: domestic,
+                });
+                *center = next;
+            }
+        }
+        // Keep all existing city nodes for saved stock, reservations and route
+        // references. No population, inventory or endowment is copied between
+        // them; stock delivery still uses the freight system.
         // Source-only openings can still resolve the nearby freight city from its
         // registered coordinates. Distant rural districts retain the area station.
         let mut cities = BTreeMap::<_,Vec<_>>::new();
@@ -256,7 +307,15 @@ impl MarketBook {
                 nearby.filter(|(_,distance)| *distance <= 1_f64.to_radians().sin().powi(2))
                     .map(|(id,_)| id).or_else(|| Some(&economy.get(unit)?.id))
             });
-            if let Some(center) = center { resource_centers.insert(id,center.clone()); district_slots.entry(center.clone()).or_default().push(Arc::clone(slot)); }
+            if let Some(center) = center {
+                // Apply the same correction to source-only resource slots that
+                // have no district quote. Coordinates, polity, extraction rights
+                // and daily physical ceilings remain on the original slot.
+                let resolved = resolved_center(id, center);
+                let center = resolved.as_ref().unwrap_or(center);
+                resource_centers.insert(id, center.clone());
+                district_slots.entry(center.clone()).or_default().push(Arc::clone(slot));
+            }
         }
         for (center, resources) in district_slots {
             nodes.get_mut(&center).expect("district resource market").resources = Arc::new(resources.into());
@@ -607,6 +666,82 @@ mod tests {
         let bid = world.freight_bid_at(unit, &center, "coal", 25).unwrap();
         assert_eq!((bid.unit_centimes, bid.amount_centimes), (85, 2));
         assert!(world.quote_stock("coal", 1).is_err());
+    }
+
+
+    #[test]
+    fn empty_inferred_city_catchments_keep_unlocated_workers_with_domestic_resources() {
+        // A small atlas reproduces the full-atlas nearest-city assignment using
+        // registered districts and real opening census populations. The first
+        // three cities have no census residence binding; Berlin and Paris do.
+        let samples = [
+            (2463, "place:hankou", "modern_admin1_fallback:CHN-1807:qing_empire", "qing_empire", 1),
+            (9579, "place:sydney", "administrative_region:colony_gw_901", "cshapes_gw_901", 1),
+            (6783, "place:lima", "modern_admin1_fallback:PER-587:peru_1900", "peru_1900", 1),
+            (573, "place:berlin", "administrative_region:germany_prussia_brandenburg", "german_empire", 2),
+            (297, "place:paris", "administrative_region:france_arrondissement_751", "country_fra", 2),
+        ];
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("german_empire").unwrap();
+        let places: Map<String, Value> = samples.iter()
+            .map(|&(id, place, ..)| (place.to_owned(), json!(id))).collect();
+        world.administrative_opening = Arc::new(AdministrativeOpening::decode(
+            &serde_json::to_vec(&json!({
+                "admin": samples.iter().map(|&(id, _, region, polity, level)| json!({
+                    "id": region, "admin_id": id, "level": level,
+                    "registration": { "polity_id": polity }
+                })).collect::<Vec<_>>(),
+                "administrative_places": places
+            })).unwrap()
+        ).unwrap());
+        let mut book = MarketBook::open(&world);
+        book.collect_population(&world);
+
+        for (pixel, place, unit) in [
+            (2463, "place:hankou", "qing_empire"),
+            (9579, "place:sydney", "australia_colonies_1900"),
+            (6783, "place:lima", "peru_1900"),
+        ] {
+            let id = AdminId::from_pixel(pixel).unwrap();
+            let city = format!("market:center:{place}");
+            let domestic = &world.macro_economy.markets()[unit].id;
+            // District quotes and industrial settlement use the same coarse
+            // catchment as their workforce. Old city stock/route keys survive.
+            let (center, scope) = &book.districts[&id];
+            assert_eq!(center, domestic);
+            assert_eq!(scope.level, MarketLevel::Domestic);
+            assert_eq!(scope.center_place, None);
+            assert_eq!(&scope.domestic_market_id, domestic);
+            assert!(book.nodes.contains_key(&city));
+            assert_eq!(book.nodes[&city].population.residents, 0, "{unit}");
+            assert!(!book.pool_markets.values().any(|center| center == &city));
+            assert!(book.nodes[domestic].population.residents > 0, "{unit}");
+            assert!(book.nodes[domestic].population.annual_civilian_labor_hours > 0, "{unit}");
+            assert_eq!(&book.resource_centers[&id], domestic, "{unit}");
+            let slot = book.nodes[domestic].resources.districts.iter()
+                .find(|slot| slot.id == id).expect("same physical resource slot");
+            assert!(Arc::ptr_eq(slot, &world.district_resources.districts[&id]));
+            assert_eq!(world.sources.polity_population_bindings().get(&slot.polity)
+                .map(String::as_str), Some(unit));
+            assert_eq!(book.nodes.values().filter(|node| node.unit == unit)
+                .map(|node| node.population.residents).sum::<u64>(),
+                world.population.population_total(unit).unwrap());
+        }
+
+        for (pixel, place) in [(573, "place:berlin"), (297, "place:paris")] {
+            let id = AdminId::from_pixel(pixel).unwrap();
+            let city = format!("market:center:{place}");
+            assert!(book.nodes[&city].population.residents > 0, "{place}");
+            assert_eq!(&book.districts[&id].0, &city, "{place}");
+            assert_eq!(book.districts[&id].1.center_place.as_deref(), Some(place));
+            assert_eq!(&book.resource_centers[&id], &city, "{place}");
+            assert!(book.nodes[&city].resources.districts.iter().any(|slot| slot.id == id));
+        }
+        // Every assigned physical slot appears once, with no copied endowment.
+        let assigned: Vec<_> = book.nodes.values()
+            .flat_map(|node| node.resources.districts.iter().map(|slot| slot.id)).collect();
+        assert_eq!(assigned.len(), book.resource_centers.len());
+        assert_eq!(assigned.iter().copied().collect::<BTreeSet<_>>().len(), assigned.len());
     }
 
     #[test]

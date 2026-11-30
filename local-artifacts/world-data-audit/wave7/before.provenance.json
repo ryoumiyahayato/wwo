@@ -1,0 +1,15 @@
+{
+  "base_main": "6a7ffca6f96c9a48d664d215e60a7f43e9d6106e",
+  "measurement_commit": "2192edcb9ec7e85859556ccdb2287318bec64f07",
+  "run_url": "https://github.com/ryoumiyahayato/wwo/actions/runs/46367438156",
+  "validation_url": "https://github.com/ryoumiyahayato/wwo/actions/runs/46367438152",
+  "seed": 0,
+  "days_completed": 3652,
+  "start_date": "1900-01-01",
+  "end_date": "1910-01-01",
+  "economic_formulas_and_parameters": "Unchanged from base main",
+  "bootstrap_prerequisite": "Canonicalize the single Istanbul office-seat alias from unowned modern_admin1_fallback:TUR-2265 (8458) to its existing polity-specific Ottoman counterpart (8459), under strict source/target polity and level checks. Original main failed strict office validation before day 0; that failure is preserved separately.",
+  "resource_manifest": "before.runtime_sources.json",
+  "financial_unit": "denomination:formal_simulation_minor_v1",
+  "notes": "This is the first completed ten-year untuned-economics baseline. Files are retained unchanged; day 0 plus 3652 complete days."
+}

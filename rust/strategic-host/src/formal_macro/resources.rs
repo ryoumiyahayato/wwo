@@ -179,6 +179,11 @@ pub(crate) struct Catchment {
 pub(crate) type CatchmentSlots = Arc<Catchment>;
 
 impl Catchment {
+    /// Read-only endpoint coverage: physical slots and their existing labor-allocation weight.
+    pub(crate) fn headless_resource_totals(&self) -> (usize, f64) {
+        (self.districts.len(), self.districts.iter().map(|slot| slot.land).sum())
+    }
+
     pub fn produces(&self, good: usize) -> bool {
         self.by_good.contains_key(&good)
     }

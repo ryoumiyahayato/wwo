@@ -10,7 +10,8 @@ Example (from the repository root):
 The companion YEARLY files are discovered as before.performance.csv and
 after.performance.csv. No simulation, smoothing of balances, fabricated
 series, or replacement values for missing metrics is performed here. A labelled
-30-day mean is drawn over the actual daily cargo observations for readability.
+30-day mean is drawn over the actual daily cargo observations for readability;
+the enterprise inactivity comparison is also an explicitly labelled 30-day mean.
 All rates exported by the runner, including debt_ratio and NPL, are percentages.
 Debt ratio means debt / (cash + debt), NOT debt / GDP.
 """
@@ -350,11 +351,17 @@ def anomalies(run: Run) -> list[tuple[str, float]]:
     population = run.values("population_world")
     drawdown = float(np.max((np.maximum.accumulate(population) - population)
                             / np.maximum.accumulate(population)) * 100)
-    alive = run.values("enterprises_alive")
-    bankrupt = run.values("enterprises_bankrupt")
-    total = alive + bankrupt
-    nonoperating = float(np.max(np.divide(bankrupt[1:], total[1:],
-                                          out=np.zeros_like(total[1:]), where=total[1:] > 0)) * 100)
+    total = run.values("enterprises_total")[1:]
+    producing = run.values("enterprises_active")[1:]
+    if np.any(total <= 0) or np.any((producing < 0) | (producing > total)):
+        raise ValueError(f"{run.path}: invalid actually-producing enterprise count/denominator")
+    # Legal Operating/Acquired status can persist through years of zero output.
+    # Measure real completed batches, excluding the pre-simulation opening row,
+    # and average over a month so a scheduled idle day is not called a collapse.
+    inactive_share = (1. - producing / total) * 100.
+    enterprise_window = min(30, len(inactive_share))
+    nonproducing = float(np.max(np.convolve(
+        inactive_share, np.ones(enterprise_window) / enterprise_window, mode="valid")))
     npl = float(np.max(run.values("npl_ratio")[1:]))
     trade = run.values("trade_batches_cross_continent_daily")[1:]
     # Sustained inactivity: entire rolling month has zero dispatches. This does
@@ -366,7 +373,7 @@ def anomalies(run: Run) -> list[tuple[str, float]]:
         ("Largest core-price deviation from opening", deviation),
         (empty_label, empty_share),
         ("Largest world-population drawdown", drawdown),
-        ("Peak non-operating enterprise share", nonoperating),
+        ("Peak 30-day mean enterprise nonproduction share", nonproducing),
         ("Peak private-credit NPL share", npl),
         ("Rolling months with no cross-continent cargo", idle_months),
     ]

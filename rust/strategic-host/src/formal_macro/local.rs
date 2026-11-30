@@ -745,7 +745,12 @@ impl LocalMarket {
                     requirements[j] * (1.4 - 0.4 * coverage).clamp(0., 1.6) / qty
                 })
                 .fold(0., f64::max);
-            let mut batches = orders * capacity.sqrt() * margin.sqrt();
+            // Wave 7-B: productivity belongs in hours per batch below. Multiplying
+            // orders by sqrt(productivity) as well cut demand-driven plans a
+            // second time even with idle workers, land, inputs and funded
+            // payroll. Prices still steer profitable
+            // orders; actual output remains limited by all those resources.
+            let mut batches = orders * margin.sqrt();
             if process.inputs.is_empty() {
                 let (primary, units) = process.outputs[0];
                 batches = batches.min(
@@ -877,6 +882,63 @@ impl LocalMarket {
 
 fn essential(id: &str) -> bool {
     staple(id) || matches!(id, "salt" | "coal" | "timber" | "clothing")
+}
+
+#[cfg(test)]
+mod production_planning_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    fn bakery(industry: u64, hours: f64, cash: f64, flour: f64) -> (f64, f64, f64) {
+        let mut catalog = MarketInputs::load(BTreeMap::from([("fixture".into(), CountryInputs {
+            income: 2_200, confidence: 5_000, agriculture: 100, industry, minerals: [100; 5],
+        })])).unwrap();
+        let bread = catalog.indexes["bread"];
+        catalog.processes.retain(|p| p.outputs[0].0 == bread);
+        assert_eq!(catalog.processes.len(), 1);
+        let mut rows: Vec<_> = catalog.commodities.iter().map(|g| CommodityState {
+            price_centimes: g.base_price_centimes,
+            inventory: if g.commodity_id == "flour" { flour }
+                else if g.commodity_id == "coal" { 1_000. } else { 0. },
+            ..CommodityState::default()
+        }).collect();
+        let mut market = LocalMarket {
+            relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
+            input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: cash,
+            receipts_due: 0, household_cash: 0., class_accounts: None, residents_served: 0.,
+            worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
+            famine_deaths: 0, demographic_remainders: BTreeMap::new(),
+        };
+        let pop = LocalInputs {
+            resources: resources::ResourceDay::new(&Arc::default(), 0, 1., &BTreeMap::new(), |_| true),
+            people: 0., classes: [0.; 5], reserved_household_cash: [0.; 5], hours,
+            basket: BTreeMap::new(), technology: Productivity::default(),
+        };
+        let mut orders = vec![0.; rows.len()];
+        orders[bread] = 100.;
+        let (wages, _, _) = market.produce(&catalog, &pop, &mut rows, &orders, 0., 0.);
+        (rows[bread].produced, market.worked_hours, wages)
+    }
+
+    #[test]
+    fn idle_labor_can_fill_funded_orders_without_a_second_productivity_haircut() {
+        let efficient = bakery(100, 10_000_000., 1_000_000., 1_000.);
+        let slower = bakery(10, 10_000_000., 1_000_000., 1_000.);
+        // Both fill 100 ordered tonnes plus the existing 40% empty-shelf buffer.
+        assert!((efficient.0 - 140.).abs() < 1e-8);
+        assert!((slower.0 - efficient.0).abs() < 1e-8);
+        assert!((slower.1 / efficient.1 - 10.).abs() < 1e-8);
+        assert!((slower.2 - efficient.2).abs() < 1e-8);
+
+        // Scarcity is retained: no inputs/no payroll means no free output, and
+        // half the required real working hours produces only half the batches.
+        assert_eq!(bakery(10, 10_000_000., 1_000_000., 0.).0, 0.);
+        assert_eq!(bakery(10, 10_000_000., 0., 1_000.).0, 0.);
+        let labor_limited = bakery(10, slower.1 / 2., 1_000_000., 1_000.);
+        assert!((labor_limited.0 - slower.0 / 2.).abs() < 1e-8);
+        let cash_limited = bakery(10, 10_000_000., slower.2 / 2., 1_000.);
+        assert!((cash_limited.0 - slower.0 / 2.).abs() < 1e-8);
+    }
 }
 
 #[cfg(test)]

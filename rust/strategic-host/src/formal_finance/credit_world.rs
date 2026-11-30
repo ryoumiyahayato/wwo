@@ -244,6 +244,9 @@ impl InitialWorld {
             credit.pay(&mut self.ledger, &format!("acquired_cash:{borrower}"), &plant.account(), &to,
                 residual, self.clock.snapshot().total_minutes, "asset_trade", borrower)?;
         }
+        // A funded successor replaces the failed operator's stop decision.
+        // Daily production still requires labor, materials, cash and territorial access.
+        self.enterprises.set_operating(&plant.firm(), true);
         self.publish_liquidity_notices();
         self.report_firm(format!("acquire:{borrower}"), borrower, Some(acquirer), "易主",
             format!("接管手续已毕，现由{}承购厂产并接办生产。", self.org_label(acquirer)));

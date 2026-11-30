@@ -39,7 +39,8 @@ jobs:
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 256
       WWO_DATA_DIR: ${{ github.workspace }}/data
       AUDIT_DIR: local-artifacts/world-data-audit/wave7
-      SIMULATION_DAYS: ${{ inputs.days || 3652 }}
+      # Short diagnostic while tuning; restore 3652 for the final acceptance commit.
+      SIMULATION_DAYS: ${{ inputs.days || 90 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,9 +67,21 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if test -f "$AUDIT_DIR/current.summary.json"; then
-            cat "$AUDIT_DIR/current.summary.json"
-          fi
+          python - <<'PY'
+          import json, os, pathlib
+          path = pathlib.Path(os.environ["AUDIT_DIR"]) / "current.summary.json"
+          if path.is_file():
+              summary = json.loads(path.read_text())
+              # Country goods and catchments remain in the full retained JSON.
+              summary.pop("population_unit_endpoints", None)
+              print(json.dumps(summary, indent=2))
+          PY
+      - name: Render the two requested decade acceptance figures
+        if: success() && env.SIMULATION_DAYS == '3652'
+        shell: bash
+        run: |
+          python -m pip install matplotlib
+          python tools/plot_wave7_b.py --before "$AUDIT_DIR/before.csv" --after "$AUDIT_DIR/current.csv" --output-dir "$AUDIT_DIR"
       - name: Preserve native measurements for the audit commit
         if: always()
         env:
@@ -76,16 +89,20 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import json, os, pathlib, urllib.request
+          import base64, json, os, pathlib, urllib.request
           directory = pathlib.Path(os.environ["AUDIT_DIR"])
           files = list(directory.glob("current.*"))
+          if os.environ["SIMULATION_DAYS"] == "3652":
+              files.extend(directory.glob("wave7_b_*.png"))
           sources = pathlib.Path("data/wave7_b_runtime_sources.json")
           if sources.is_file():
               files.append(sources)
           for path in files:
               if path.stat().st_size > 32 * 1024 * 1024:
                   raise SystemExit(f"Diagnostic file exceeds 32 MiB: {path.name}")
-              body = json.dumps({"content": path.read_text(encoding="utf-8"), "encoding": "utf-8"}).encode()
+              binary = path.suffix == ".png"
+              content = base64.b64encode(path.read_bytes()).decode("ascii") if binary else path.read_text(encoding="utf-8")
+              body = json.dumps({"content": content, "encoding": "base64" if binary else "utf-8"}).encode()
               request = urllib.request.Request(
                   f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/git/blobs",
                   data=body, method="POST",
@@ -104,6 +121,7 @@ jobs:
           name: wave7-b-headless-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             local-artifacts/world-data-audit/wave7/current.*
+            local-artifacts/world-data-audit/wave7/wave7_b_*.png
             data/wave7_b_runtime_sources.json
             data/maps/regional-2026-11-14/world.json
             data/maps/regional-2026-11-14/world.wcm

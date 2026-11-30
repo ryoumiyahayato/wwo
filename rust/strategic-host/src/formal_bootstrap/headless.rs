@@ -154,11 +154,39 @@ impl Measurements {
                 .fold((0_usize, 0_f64, 0_f64, 0_f64), |(markets, served, nutrition, worked), local|
                     (markets + 1, served + local.residents_served,
                      nutrition + local.nutrition * local.residents_served, worked + local.worked_hours));
+            let locals: Vec<_> = world.macro_economy.local.values().filter(|local| local.unit == unit).collect();
+            let national = world.macro_economy.markets().get(&unit);
+            let civilian_hours: f64 = world.administrative_market_book.as_ref().into_iter()
+                .flat_map(|book| book.nodes.values()).filter(|node| node.unit == unit)
+                .map(|node| node.population.annual_civilian_labor_hours as f64 / 365.).sum();
+            let local_markets: Vec<_> = world.macro_economy.local.iter().filter(|(_, local)| local.unit == unit)
+                .map(|(center, local)| {
+                    let node = world.administrative_market_book.as_ref().and_then(|book| book.nodes.get(center));
+                    let resource = node.map(|node| node.resources.headless_resource_totals());
+                    json!({
+                        "center": center, "residents": local.residents_served,
+                        "annual_civilian_labor_hours": node.map(|node| node.population.annual_civilian_labor_hours),
+                        "resource_slot_count": resource.map(|(count, _)| count),
+                        "resource_land_weight": resource.map(|(_, land)| land),
+                        "producer_cash": local.producer_cash, "household_cash": local.household_cash,
+                        "receipts_due": local.receipts_due, "nutrition_percent": 100. * local.nutrition,
+                        "worked_hours": local.worked_hours, "sales": local.sales, "income": local.income,
+                    })
+                }).collect();
             let endpoint = json!({
                 "opening_population": self.opening_populations.get(&unit).copied().unwrap_or(0),
                 "final_population": population,
                 "final_nutrition_percent": (served > 0.).then(|| fraction_percent(nutrition, served)),
                 "final_worked_hours": (markets > 0).then_some(worked),
+                "final_civilian_labor_hours_daily": (markets > 0).then_some(civilian_hours),
+                "final_producer_cash": (markets > 0).then(|| locals.iter().map(|local| local.producer_cash).sum::<f64>()),
+                "final_household_cash": (markets > 0).then(|| locals.iter().map(|local| local.household_cash).sum::<f64>()),
+                "final_receipts_due": (markets > 0).then(|| locals.iter().map(|local| i128::from(local.receipts_due)).sum::<i128>() as f64),
+                "final_gold_reserve": national.map(|market| market.gold_reserve_units),
+                "final_sales": (markets > 0).then(|| locals.iter().map(|local| local.sales).sum::<f64>()),
+                "final_income": (markets > 0).then(|| locals.iter().map(|local| local.income).sum::<f64>()),
+                "final_goods": national.map(|market| &market.commodities),
+                "final_local_markets": (markets > 0).then_some(local_markets),
                 "final_population_economically_served": served,
                 "final_population_mapped_to_markets": mapped,
                 "final_population_market_coverage_percent": (population > 0).then(|| fraction_percent(mapped as f64, population as f64)),
@@ -267,12 +295,19 @@ impl Measurements {
         let late: i128 = credit.loans.values().filter(|l| l.overdue(day)).map(|l| i128::from(l.remaining_principal)).sum();
         let mut bank_cash = 0_i128;
         let mut reserves = 0_i128;
+        let mut bank_capital = 0_i128;
+        let mut bank_deposits = 0_i128;
+        let mut negative_capital_banks = 0_usize;
         for bank in credit.banks.values() {
             let balance = world.ledger.default_account(&bank.owner()).ok_or_else(|| invalid("bank has no ledger account"))?;
             bank_cash += i128::from(balance.cash); reserves += i128::from(balance.reserved);
+            let capital = i128::from(bank.capital());
+            let deposits = i128::from(bank.deposit_total());
+            bank_capital += capital; bank_deposits += deposits;
+            negative_capital_banks += usize::from(capital < 0);
             let portfolio: i128 = credit.loans.values().filter(|l| l.order.lender == bank.organization && !l.closed)
                 .map(|l| i128::from(l.remaining_principal)).sum();
-            if bank_cash < 0 || i128::from(balance.cash) + portfolio != i128::from(bank.capital()) + i128::from(bank.deposit_total()) {
+            if bank_cash < 0 || i128::from(balance.cash) + portfolio != capital + deposits {
                 return Err(invalid(format!("bank cash + loans != equity + deposits: {}", bank.organization)));
             }
         }
@@ -284,6 +319,9 @@ impl Measurements {
         number(&mut row, "private_loans_total", loans as f64);
         number(&mut row, "private_loan_contracts", credit.loans.len());
         number(&mut row, "private_bank_cash", bank_cash as f64);
+        number(&mut row, "private_bank_capital_total", bank_capital as f64);
+        number(&mut row, "private_bank_deposits_total", bank_deposits as f64);
+        number(&mut row, "private_banks_negative_capital", negative_capital_banks);
         number(&mut row, "private_reserves_total", reserves as f64);
         number(&mut row, "npl_ratio", fraction_percent(late as f64, loans as f64));
         number(&mut row, "credit_production_records", credit.production.len());
@@ -335,6 +373,10 @@ impl Measurements {
         number(&mut row, "macro_producer_cash", world.macro_economy.local.values().map(|m| m.producer_cash).sum::<f64>());
         number(&mut row, "macro_household_cash", world.macro_economy.local.values().map(|m| m.household_cash).sum::<f64>());
         number(&mut row, "macro_gold_reserve_units", world.macro_economy.markets().values().map(|m| m.gold_reserve_units).sum::<f64>());
+        // Receivables are claims on already-booked money, never additional cash.
+        number(&mut row, "macro_producer_receipts_due", world.macro_economy.local.values()
+            .map(|m| i128::from(m.receipts_due)).sum::<i128>() as f64);
+        number(&mut row, "macro_worked_hours", world.macro_economy.local.values().map(|m| m.worked_hours).sum::<f64>());
         let entities = world.population.resident_pools().count() + world.identities.len() + world.macro_economy.local.len()
             + plants.len() + world.armies().len() + world.naval_fleets().len() + credit.banks.len()
             + credit.loans.values().filter(|l| !l.closed).count() + world.transport.reservation_ids().count();
@@ -388,6 +430,46 @@ fn consolidated_cash(world: &InitialWorld) -> io::Result<f64> {
     Ok((ledger_cash - clearing) as f64
         + world.macro_economy.local.values().map(|m| m.producer_cash + m.household_cash).sum::<f64>()
         + world.macro_economy.markets().values().map(|m| m.gold_reserve_units).sum::<f64>())
+}
+
+fn memory_and_transport_diagnostics(world: &InitialWorld) -> Value {
+    let mut held = 0_usize;
+    let mut moving = 0_usize;
+    let mut scheduled = 0_usize;
+    let mut completed = 0_usize;
+    let mut remaining = Vec::new();
+    let mut queued = Vec::new();
+    let now = world.clock.snapshot().total_minutes;
+    for shipment in world.macro_economy.shipments() {
+        let Some(carriage) = &shipment.carriage else { continue };
+        let id = carriage.reservation;
+        if world.transport.held(id).is_some() { held += 1; }
+        else if world.transport.moving(id) { moving += 1; }
+        else if world.transport.completed(id).is_some() { completed += 1; }
+        else if world.transport.plan(id).is_some() { scheduled += 1; }
+        if let Some(plan) = world.transport.plan(id) {
+            remaining.push((plan.arrival_minute() - now).max(0) as f64 / MINUTES_PER_DAY as f64);
+            queued.push((plan.arrival_minute() - plan.departure_minute()
+                - plan.route().travel_minutes as i64).max(0) as f64 / MINUTES_PER_DAY as f64);
+        }
+    }
+    remaining.sort_by(f64::total_cmp);
+    queued.sort_by(f64::total_cmp);
+    let percentile = |rows: &[f64], percent: usize| rows.get((rows.len() * percent / 100)
+        .min(rows.len().saturating_sub(1))).copied();
+    json!({
+        "ledger_journal_owned_payload_bytes": world.ledger.headless_journal_payload_bytes(),
+        "population_history_records": world.population.journal_revision(),
+        "trade_held": held, "trade_moving": moving, "trade_scheduled": scheduled,
+        "trade_completed_pending_delivery": completed,
+        "trade_remaining_days_median": percentile(&remaining, 50),
+        "trade_remaining_days_p95": percentile(&remaining, 95),
+        "trade_remaining_days_max": remaining.last(),
+        "trade_booked_queue_days_median": percentile(&queued, 50),
+        "trade_booked_queue_days_p95": percentile(&queued, 95),
+        "trade_booked_queue_days_max": queued.last(),
+        "notes": "Journal bytes count owned receipt storage and string buffers, excluding allocator metadata and indexes; this is not total RSS. Shipment horizons use current booked plans and may change after disruption; queue days exclude nominal physical travel. No records are deleted."
+    })
 }
 
 fn resident_memory_kib() -> u64 {
@@ -457,7 +539,13 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         year.samples.push(sim.elapsed().as_secs_f64() * 1000.);
         row = measurements.sample(&world).map_err(|e| io::Error::new(e.kind(), format!("invariant day {day}: {e}")))?;
         write_row(&mut writer, &columns, &row)?;
-        if day % 14 == 0 { writer.flush()?; }
+        if day % 14 == 0 {
+            writer.flush()?;
+            if days <= 365 {
+                eprintln!("HEADLESS progress day={day}/{days} date={} wall_s={:.3} rss_mib={:.1}",
+                    row["date"], wall.elapsed().as_secs_f64(), row["rss_kib"].as_u64().unwrap_or(0) as f64 / 1024.);
+            }
+        }
         if world.clock.current_date().year != year.year || day == days {
             year.finish(&row);
             eprintln!("HEADLESS year={} days={} ms/day={:.3} p95={:.3} entities={} rss_mib={:.1} population={} ledger_error={}",
@@ -508,10 +596,15 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         "terminal_validation": {"status": if validation_ok { "passed" } else { "failed" }, "errors": validation_errors},
         "initial": measurements.initial, "final": row, "yearly_performance": years,
         "population_unit_endpoints": population_unit_endpoints,
+        "memory_and_transport": memory_and_transport_diagnostics(&world),
         "coverage": {"status": if coverage_issues.is_empty() { "available" } else { "partial" }, "issues": coverage_issues},
         "redlines": redlines,
         "metric_notes": {"prices": "Opening-population-weighted national quotes, opening=100; grain=wheat, iron=iron_ore, cloth=cotton_cloth",
         "money": "denomination:formal_simulation_minor_v1", "debt_ratio": "100*debt/(cash+debt), not debt/GDP",
+        "producer_receipts_due": "Outstanding producer receivables, a claim excluded from consolidated cash",
+        "bank_capital": "Signed formal bank equity; deposits are liabilities. Negative-equity banks are counted separately without changing ledger validation",
+        "macro_worked_hours": "Sum of local markets' worked_hours for the final settled day",
+        "country_economy_endpoints": "Cash, receivable claims and last settled daily sales/income aggregate local markets. Goods use the existing consolidated national commodity report. Civilian labor hours are the last collected annual civilian capacity divided by 365, before contested/managed labor adjustments; missing markets remain null. Local resource land is the existing catchment allocation weight, not a new area estimate",
         "rates": "All ratio/utilization/unrest/exhaustion fields are percentages",
         "population_regions": "Existing population research-region attribution, with GW regional range fallback and North/South America split; nonoverlapping roots only. Cross-continent empires retain one region; unassigned is explicit",
         "population_unit_endpoints": "Nonoverlapping statistical country roots, including unserved standalone units; nutrition weights current national local-market residents, work hours are the final settled day, population coverage counts mapped resident pools. Null nutrition/work hours means no applicable market observation",
@@ -556,6 +649,31 @@ mod tests {
         for _ in 0..90 { world.advance_headless_day().unwrap(); measurement.sample(&world).unwrap(); }
         assert_eq!(world.clock.current_day(), 90);
         world.validate_private_credit().unwrap();
+    }
+
+    #[test]
+    fn same_seed_reproduces_thirty_native_days() {
+        // Independent bootstraps also reconstruct the transport lookup maps.
+        // Native payloads exclude wall-clock save envelopes, RSS and timings.
+        // Thirty days include the first monthly demography and 28-day AI review.
+        let first_bootstrap = WorldBootstrap::load().unwrap();
+        let second_bootstrap = WorldBootstrap::load().unwrap();
+        let mut first = first_bootstrap.create("country_fra").unwrap();
+        let mut second = second_bootstrap.create("country_fra").unwrap();
+        first.set_opening_seed(0x7b_1900_1910).unwrap();
+        second.set_opening_seed(0x7b_1900_1910).unwrap();
+        for day in 0..=30 {
+            if day > 0 {
+                first.advance_headless_day().unwrap();
+                second.advance_headless_day().unwrap();
+            }
+            let left = first.snapshot();
+            let right = second.snapshot();
+            assert!(left == right, "same seed diverged on day {day}; differing native domains: {:?}",
+                left.as_object().unwrap().keys().chain(right.as_object().unwrap().keys())
+                    .collect::<BTreeSet<_>>().into_iter()
+                    .filter(|key| left.get(*key) != right.get(*key)).collect::<Vec<_>>());
+        }
     }
 
     #[test]
