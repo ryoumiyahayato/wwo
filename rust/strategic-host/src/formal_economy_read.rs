@@ -13,6 +13,7 @@ pub use super::administration::MarketPopulation;
 pub enum ShipmentStatus {
     Scheduled,
     InTransit,
+    Returning,
     Held,
     Delivered,
     LegacyInTransit,
@@ -36,10 +37,13 @@ pub struct EconomicTransportFlow<'a> {
     pub from: &'a str,
     pub to: &'a str,
     pub load_units: u32,
-    /// The current physical leg's committed GameClock window.
+    /// Capacity occupancy window for this leg; its end may extend during return.
     pub starts: i64,
     pub ends: i64,
-    /// Final booked arrival, including subsequent legs and terminal waits.
+    /// Actual reverse-direction progress when intercepted at sea. Capacity
+    /// windows remain booked occupancy, not a vehicle-position clock.
+    pub return_progress: Option<f64>,
+    /// Final booked arrival, or the actual return-to-port event after interception.
     pub arrival_minute: i64,
 }
 
@@ -186,14 +190,20 @@ impl InitialWorld {
     pub fn economic_transport_on(&self, segment: &str) -> impl Iterator<Item = EconomicTransportFlow<'_>> {
         self.transport.reserved_legs(segment)
             .filter(|row| row.moving && carries_freight(row.traffic))
-            .map(|row| EconomicTransportFlow {
-                reservation_id: row.id,
-                from: &row.leg.from,
-                to: &row.leg.to,
-                load_units: row.load_units,
-                starts: row.starts,
-                ends: row.ends,
-                arrival_minute: self.transport.plan(row.id).expect("reserved leg has a plan").arrival_minute(),
+            .map(|row| {
+                let returning = self.transport.return_arrival_minute(row.id);
+                let vehicle = returning.and_then(|_| self.transport.active_vehicle(row.id));
+                EconomicTransportFlow {
+                    reservation_id: row.id,
+                    from: vehicle.as_ref().map_or(row.leg.from.as_str(), |vehicle| vehicle.from),
+                    to: vehicle.as_ref().map_or(row.leg.to.as_str(), |vehicle| vehicle.to),
+                    load_units: row.load_units,
+                    starts: row.starts,
+                    ends: row.ends,
+                    return_progress: vehicle.map(|vehicle| f64::from(vehicle.progress)),
+                    arrival_minute: returning.unwrap_or_else(||
+                        self.transport.plan(row.id).expect("reserved leg has a plan").arrival_minute()),
+                }
             })
     }
 
@@ -278,9 +288,12 @@ impl InitialWorld {
         };
         if let Some(carriage) = &shipment.carriage {
             let id = carriage.reservation;
+            let return_arrival = self.transport.return_arrival_minute(id);
             read.at = self.transport.location(id);
             read.status = if arrived {
                 ShipmentStatus::Delivered
+            } else if return_arrival.is_some() {
+                ShipmentStatus::Returning
             } else if carriage.held {
                 ShipmentStatus::Held
             } else if self.transport.moving(id) {
@@ -288,7 +301,8 @@ impl InitialWorld {
             } else {
                 ShipmentStatus::Scheduled
             };
-            read.arrival_minute = (read.status != ShipmentStatus::Held).then_some(carriage.arrival_minute);
+            read.arrival_minute = return_arrival.or_else(||
+                (read.status != ShipmentStatus::Held).then_some(carriage.arrival_minute));
             read.load_units = carriage.mass_slots.or_else(|| self.transport.plan(id).map(|plan| plan.load_units()));
             read.goods_payment = self.ledger.payment(&format!("goods:{}", shipment.id));
             read.freight_payment = self.ledger.payment(&format!("carriage:{id}"));

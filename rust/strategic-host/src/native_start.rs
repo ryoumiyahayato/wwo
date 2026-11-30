@@ -764,7 +764,9 @@ impl NativeSession {
         let mut work = Vec::new();
         let current = world.player_current_place();
         let home = place_label(world, world.player_home());
-        let location = if let Some(plan) = world.travel_plan() {
+        let location = if let Some((port, arrival)) = world.passenger_return_progress() {
+            format!("返航 · {} · 预计 {} 返港", place_label(world, port), minute_text(arrival))
+        } else if let Some(plan) = world.travel_plan() {
             format!("在途 · {} → {} · 预计 {} 到达", place_label(world, &plan.route().from),
                 place_label(world, &plan.route().to), minute_text(plan.arrival_minute()))
         } else {
@@ -1026,21 +1028,29 @@ impl TransportPage {
         let preview = self.passenger_quote(world);
         let mut passenger_lines = Vec::new();
         if let Some(plan) = world.travel_plan().or(preview) {
-            let status = if world.passenger_moving() { "在途" } else if world.passenger_in_transit() { "等候发车或换乘" } else { "报价" };
-            passenger_lines.push(format!("{status} · {}", world.place_name(&plan.route().to)));
-            passenger_lines.extend(describe_plan(world, plan));
+            if let Some((port, arrival)) = world.passenger_return_progress() {
+                passenger_lines.push(format!("返航 · {} · 预计 {} 返港", world.place_name(port), minute_text(arrival)));
+                passenger_lines.push(format!("原约目的地 {} · 运费 {} 生丁", world.place_name(&plan.route().to), plan.fare_centimes()));
+            } else {
+                let status = if world.passenger_moving() { "在途" } else if world.passenger_in_transit() { "等候发车或换乘" } else { "报价" };
+                passenger_lines.push(format!("{status} · {}", world.place_name(&plan.route().to)));
+                passenger_lines.extend(describe_plan(world, plan));
+            }
         }
         let lots: Vec<_> = world.freight_lots().rev().map(|lot| {
             let name = world.macro_economy().commodity_info(&lot.good).map_or(lot.good.as_str(), |term| term.0);
             let status = match lot.state {
+                FreightState::InTransit {reservation_id, ..} if world.transport_return_arrival_minute(reservation_id).is_some() => "返航",
                 FreightState::Purchased => "待发运", FreightState::InTransit {..} => "在途",
                 FreightState::Interrupted {..} => "中断", FreightState::Delivered {..} => "已交割",
                 FreightState::Sold {..} => "已出售",
             };
             let owner = if lot.owner() == world.player().id {"个人"} else {employer_label(world,lot.owner())};
-            let place = match &lot.state {
+            let place: &str = match &lot.state {
                 FreightState::Purchased => &lot.origin,
                 FreightState::Interrupted { place } => place,
+                FreightState::InTransit { reservation_id, .. } if world.transport_return_arrival_minute(*reservation_id).is_some() =>
+                    world.freight_progress(*reservation_id).0.unwrap_or(&lot.origin),
                 FreightState::InTransit { destination, .. } | FreightState::Delivered { destination }
                     | FreightState::Sold { destination, .. } => destination,
             };
@@ -1062,8 +1072,13 @@ impl TransportPage {
             match &lot.state {
                 FreightState::InTransit {reservation_id, destination} => {
                     let (at, plan) = world.freight_progress(*reservation_id);
-                    freight_lines.push(format!("上一站 {} · 目的地 {}", world.place_name(at.unwrap_or(&lot.origin)), world.place_name(destination)));
-                    if let Some(plan) = plan { freight_lines.extend(describe_plan(world, plan)); }
+                    if let Some(arrival) = world.transport_return_arrival_minute(*reservation_id) {
+                        freight_lines.push(format!("返航 · {} · 预计 {} 返港", world.place_name(at.unwrap_or(&lot.origin)), minute_text(arrival)));
+                        freight_lines.push(format!("原约目的地 {}", world.place_name(destination)));
+                    } else {
+                        freight_lines.push(format!("上一站 {} · 目的地 {}", world.place_name(at.unwrap_or(&lot.origin)), world.place_name(destination)));
+                        if let Some(plan) = plan { freight_lines.extend(describe_plan(world, plan)); }
+                    }
                 }
                 FreightState::Sold { destination, revenue_centimes, net_centimes } => {
                     freight_lines.push(format!("{} · 售价合计 {revenue_centimes} · 净收益 {net_centimes:+}",world.place_name(destination)));
@@ -1211,7 +1226,10 @@ impl MarketPage {
             self.scope == "international" || shipment.origin == self.unit || shipment.destination == self.unit
         }).map(|(shipment, arrived)| {
             let timing = if let Some(c) = &shipment.carriage {
-                if c.held {
+                if let Some(arrival) = world.transport_return_arrival_minute(c.reservation) {
+                    let stop = world.transport_stop_for_reservation(c.reservation).map(|id| world.place_name(id)).unwrap_or_default();
+                    format!("返航 · {stop} · 预计 {} 返港", minute_text(arrival))
+                } else if c.held {
                     let stop = world.transport_stop_for_reservation(c.reservation).map(|id| world.place_name(id)).unwrap_or_default();
                     format!("停运待续 · {stop}")
                 } else {

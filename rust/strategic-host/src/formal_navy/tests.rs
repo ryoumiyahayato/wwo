@@ -765,9 +765,13 @@ fn corrupt_naval_references_and_overcapacity_landings_are_rejected() {
         .is_err());
     assert!(before == w.snapshot());
 }
-#[test]
-fn coastal_garrison_enters_formal_battle_before_any_occupation_change() {
-    let b = campaign_opening();
+fn guarded_landing_at_marseille() -> (WorldBootstrap, InitialWorld) {
+    let mut b = campaign_opening();
+    let point = catalogue().unwrap().ports["port_marseille"].lon_lat.unwrap();
+    // Locate the real beachhead in its registered district, including after a
+    // change of controller; the recruiting district remains London.
+    std::sync::Arc::get_mut(&mut b.administrative_opening).unwrap()
+        .set_district_sample([point[0] - 0.25, point[1] - 0.25, point[0] + 0.25, point[1] + 0.25], 1, &[375]);
     let mut w = b.create("british_isles_1900").unwrap();
     fund(&mut w, UK, 10_000_000_000);
     stock(&mut w, "port_london", 1_000_000.);
@@ -804,6 +808,35 @@ fn coastal_garrison_enters_formal_battle_before_any_occupation_change() {
         tick(&mut w, 1);
     }
     assert!(w.land_battle_in_progress());
+    (b, w)
+}
+
+fn assert_failed_landing_cannot_garrison_retaken_coast(b: &WorldBootstrap, world: &InitialWorld, army: &str) {
+    use crate::formal_bootstrap::organization_registration::{TerritorialChange, TerritorialOrder};
+    let mut w = b.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    let district = w.administrative_opening.places["place:marseille"];
+    w.apply_territorial_order(TerritorialOrder {
+        id: "retake_failed_beachhead".into(),
+        change: TerritorialChange::Transfer { regions: [district].into(), from: FR.into(), to: UK.into() },
+        occupation: crate::administrative::Occupation::Occupied,
+    }).unwrap();
+    assert_eq!(w.port_owner("port_marseille").as_deref(), Some(UK));
+    let a = &w.armies()[army];
+    assert_eq!(a.organization, UK);
+    assert!(a.strength >= 50);
+    assert_eq!(a.supply, crate::formal_bootstrap::army::ArmySupply::Connected);
+    assert_eq!(w.deployed_district(a), Some(district));
+    assert!(a.destination.is_none());
+    assert!(w.political_successor(UK).is_none());
+    assert!(!w.armies.engaged(army));
+    assert!(!w.armies.pending.iter().any(|id| id == army));
+    assert!(!w.army_embarked(army), "withdrawal and detention are not sea passage");
+    assert!(!w.can_garrison(UK, district, army), "control and supply do not release a withdrawing or detained formation");
+}
+
+#[test]
+fn coastal_garrison_enters_formal_battle_before_any_occupation_change() {
+    let (b, w) = guarded_landing_at_marseille();
     assert!(w
         .battle_army(crate::land_battle::LandTeam::Opposing)
         .is_some());
@@ -815,4 +848,131 @@ fn coastal_garrison_enters_formal_battle_before_any_occupation_change() {
     assert!(w.navy_army_supplied("army:guarded_landing"));
     b.restore_native(serde_json::from_value(w.snapshot()).unwrap())
         .unwrap();
+}
+
+#[test]
+fn repelled_assault_reserves_its_escort_and_returns_survivors_to_the_actual_origin() {
+    let (b, mut w) = guarded_landing_at_marseille();
+    let army = "army:guarded_landing";
+    let fleet = "fleet:royal_home";
+    let landing = "guarded_landing";
+    assert_eq!(w.naval_fleets()[fleet].embarked_army.as_deref(), Some(army));
+    assert!(!w.army_embarked(army), "the assaulting soldiers are ashore");
+    assert!(!w.can_order_army_march(UK, army), "active combat also excludes AI march selection");
+    let assault = w.snapshot();
+    assert!(w.return_naval_fleet(UK, fleet).is_err());
+    assert_eq!(assault, w.snapshot());
+    // An old save may lack only the escort reservation. It must still name the
+    // exact offshore fleet; restoration must never recall one from another port.
+    let mut legacy = assault.clone();
+    legacy["navy"]["fleets"][fleet]["embarked_army"] = json!(null);
+    let restored = b.restore_native(serde_json::from_value(legacy.clone()).unwrap()).unwrap();
+    assert_eq!(assault, restored.snapshot());
+    legacy["navy"]["fleets"][fleet]["station"] = json!({"port":"port_london"});
+    assert!(b.restore_native(serde_json::from_value(legacy).unwrap()).is_err());
+
+    let beach = w.armies()[army].cell;
+    let battle_id = w.land_battle_record().unwrap().id;
+    w.finish_land_battle();
+    assert_eq!(w.amphibious_landings()[landing].status, LandingStatus::Withdrawing);
+    assert!(w.army_unavailable_for_land(army));
+    assert!(!w.can_order_army_march(UK, army), "AI and orders share the withdrawal restriction");
+    assert_failed_landing_cannot_garrison_retaken_coast(&b, &w, army);
+    assert!(w.order_army_march(UK, army, beach).is_err());
+    assert!(w.demobilize_army(UK, army, 10_000).is_err());
+    let withdrawal = w.snapshot();
+    let mut w = b.restore_native(serde_json::from_value(withdrawal.clone()).unwrap()).unwrap();
+    assert_eq!(withdrawal, w.snapshot());
+    assert!(!w.can_order_army_march(UK, army));
+    let fuel = w.naval_fleets()[fleet].fuel_milli;
+    tick(&mut w, 1);
+    assert_eq!(w.amphibious_landings()[landing].status, LandingStatus::Repelled);
+    assert!(w.amphibious_landings()[landing].returning);
+    assert!(w.army_embarked(army));
+    assert_eq!(w.armies()[army].cell, beach, "no instant inland return");
+    let voyage = w.naval_fleets()[fleet].voyage.as_ref().unwrap();
+    assert!(voyage.arrival_day > w.clock.current_day());
+    let arrival = voyage.arrival_day;
+    let at_sea = w.snapshot();
+    let mut w = b.restore_native(serde_json::from_value(at_sea.clone()).unwrap()).unwrap();
+    assert_eq!(at_sea, w.snapshot());
+    while w.clock.current_day() < arrival {
+        assert!(!w.land_battle_in_progress());
+        assert_eq!(w.land_battle_record().unwrap().id, battle_id);
+        tick(&mut w, 1);
+    }
+    assert!(!w.army_unavailable_for_land(army));
+    assert!(w.can_order_army_march(UK, army), "actual return restores march eligibility");
+    assert!(!w.amphibious_landings()[landing].returning);
+    assert!(w.naval_fleets()[fleet].embarked_army.is_none());
+    assert_eq!(w.naval_fleets()[fleet].station, NavalStation::Port("port_london".into()));
+    assert!(w.naval_fleets()[fleet].fuel_milli < fuel);
+    let origin = catalogue().unwrap().ports["port_london"].lon_lat.unwrap();
+    assert_eq!(w.armies()[army].cell,
+        crate::military_grid::MilitaryCell::at(origin, w.armies()[army].cell.size_km).unwrap());
+    assert_eq!(w.port_owner("port_marseille").as_deref(), Some(FR));
+    b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+}
+
+#[test]
+fn repelled_assault_without_return_fuel_detains_living_personnel_at_the_beachhead() {
+    for make_peace in [false, true] {
+        let (b, mut w) = guarded_landing_at_marseille();
+        let army = "army:guarded_landing";
+        let fleet = "fleet:royal_home";
+        let landing = "guarded_landing";
+        let beach = w.armies()[army].cell;
+        let members = w.armies()[army].strength + w.armies()[army].condition.wounded;
+        let pool = w.armies()[army].pool.clone();
+        // Exhaust the existing bunker; no replacement coal or rescue route exists.
+        w.navy.fleets.get_mut(fleet).unwrap().fuel_milli = 0;
+        if make_peace {
+            w.apply_diplomatic_order(DiplomaticOrder {
+                id: "peace_at_failed_beachhead".into(), issuer: UK.into(), counterparty: FR.into(),
+                decision: DiplomaticAction::MakePeace { cede: BTreeSet::new() },
+            }).unwrap();
+        } else {
+            w.finish_land_battle();
+        }
+        assert_eq!(w.amphibious_landings()[landing].status, LandingStatus::Withdrawing);
+        let population = w.population.resident_pool(&pool).unwrap();
+        // Settle the existing return decision at the same clock instant so the
+        // comparison isolates detention from unrelated daily population changes.
+        w.advance_landings().unwrap();
+        assert_eq!(w.amphibious_landings()[landing].status,
+            if make_peace { LandingStatus::Interned } else { LandingStatus::Captured });
+        assert_eq!(w.amphibious_landings()[landing].detained_by.as_deref(), Some(FR));
+        assert_eq!(w.armies()[army].cell, beach);
+        assert_eq!(w.armies()[army].strength + w.armies()[army].condition.wounded, members);
+        assert_eq!(w.population.resident_pool(&pool).unwrap(), population);
+        let target = crate::formal_service::ServiceTarget::Strategic(army.into());
+        let assigned: u64 = w.service.assigned_cohorts(&pool, &target).map(|(_, n)| n).sum();
+        assert_eq!(assigned, members);
+        assert!(w.naval_fleets()[fleet].embarked_army.is_none());
+        assert!(w.naval_fleets()[fleet].voyage.is_none());
+        assert!(w.army_detained(army));
+        assert!(!w.can_order_army_march(UK, army), "captured and interned units are unavailable to AI");
+        assert_failed_landing_cannot_garrison_retaken_coast(&b, &w, army);
+        assert!(w.order_army_march(UK, army, beach).is_err());
+        assert!(w.demobilize_army(UK, army, 10_000).is_err());
+        assert!(w.mobilize_army(UK, army).is_err());
+        assert!(w.set_army_composition(UK, army,
+            crate::formal_bootstrap::army::ArmyComposition::infantry(members)).is_err());
+        assert!(w.recruit_army(army, UK, "place:london", 1, 50).is_err());
+        let detained = w.snapshot();
+        let mut w = b.restore_native(serde_json::from_value(detained.clone()).unwrap()).unwrap();
+        assert_eq!(detained, w.snapshot());
+        assert!(!w.can_order_army_march(UK, army));
+        for (field, value) in [("detained_by", json!("organization:invented_captor")),
+            ("detained_minute", json!(-1)), ("returning", json!(true))] {
+            let mut corrupt = detained.clone();
+            corrupt["navy"]["landings"][landing][field] = value;
+            assert!(b.restore_native(serde_json::from_value(corrupt).unwrap()).is_err());
+        }
+        tick(&mut w, 1);
+        assert!(!w.land_battle_in_progress());
+        assert_eq!(w.armies()[army].strength + w.armies()[army].condition.wounded, members);
+        assert_eq!(w.armies()[army].cell, beach);
+        b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    }
 }

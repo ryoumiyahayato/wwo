@@ -93,6 +93,7 @@ pub struct NavalFleet {
     #[serde(default)]
     pub blockade_target: Option<String>,
     #[serde(default)]
+    /// Embarked soldiers, or their transport reservation during an assault/withdrawal.
     pub embarked_army: Option<String>,
     #[serde(default)]
     pub opening_theater: String,
@@ -425,7 +426,11 @@ impl InitialWorld {
             }
         }
         self.transport.set_naval_access(owners, restrictions)?;
-        Ok(())
+        // A command may be followed immediately by a native save. Keep held
+        // manifests and refunds consistent without delivering pending arrivals.
+        self.macro_economy.settle_held_transport(
+            &self.transport, &mut self.ledger, self.clock.snapshot().total_minutes,
+        )
     }
     pub(super) fn naval_blockade_pressure(&self, owner: &str) -> bool {
         self.transport.network().has_sea_blockade(owner)

@@ -19,9 +19,12 @@ impl LandingTarget {
 pub enum LandingStatus {
     Sailing,
     Assault,
+    Withdrawing,
     Landed,
     Repelled,
     Intercepted,
+    Captured,
+    Interned,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -39,6 +42,10 @@ pub struct AmphibiousLanding {
     pub force: bool,
     #[serde(default)]
     pub returning: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detained_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detained_minute: Option<i64>,
     pub battle_id: Option<u64>,
     pub beachhead_until_day: Option<i64>,
     /// Provisions purchased before boarding, in personnel-days.
@@ -53,12 +60,22 @@ impl InitialWorld {
             .values()
             .any(|l| l.army == id && (l.status == LandingStatus::Sailing || l.returning))
     }
+    pub(in crate::formal_bootstrap) fn army_detained(&self, id: &str) -> bool {
+        self.navy.landings.values().any(|l| {
+            l.army == id && matches!(l.status, LandingStatus::Captured | LandingStatus::Interned)
+        })
+    }
+    pub(in crate::formal_bootstrap) fn army_unavailable_for_land(&self, id: &str) -> bool {
+        self.army_embarked(id) || self.army_detained(id)
+            || self.navy.landings.values().any(|l| l.army == id && l.status == LandingStatus::Withdrawing)
+    }
     pub(in crate::formal_bootstrap) fn navy_army_supplied(&self, id: &str) -> bool {
         self.navy.landings.values().any(|l| {
             l.army == id
                 && l.provisions > 0
                 && (l.status == LandingStatus::Sailing
                     || l.returning
+                    || l.status == LandingStatus::Withdrawing
                     || matches!(l.status, LandingStatus::Assault | LandingStatus::Landed)
                         && l.beachhead_until_day
                             .is_some_and(|d| self.clock.current_day() < d))
@@ -97,7 +114,7 @@ impl InitialWorld {
             || id.is_empty()
             || id.len() > 128
             || self.navy.landings.contains_key(id)
-            || self.army_embarked(army_id)
+            || self.army_unavailable_for_land(army_id)
         {
             return Err(invalid("invalid or duplicate landing order"));
         }
@@ -183,9 +200,13 @@ impl InitialWorld {
             ));
         }
         let days = route.travel_minutes.div_ceil(1440).max(1) as i64;
-        if f.fuel_milli < f.daily_coal_milli() * (days + 1) as u64 {
-            return Err(invalid("escort lacks passage fuel"));
-        }
+        let voyage = FleetVoyage {
+            destination: NavalStation::Port(target.port().into()),
+            route_ids: routes.clone(),
+            departure_day: self.clock.current_day(),
+            arrival_day: self.clock.current_day() + days,
+        };
+        self.check_fleet_voyage_fuel(fleet_id, &voyage)?;
         // Verify the actual land objective before charging resources or moving units.
         self.landing_district(target.port(), cell)?;
         let provisions = members
@@ -206,12 +227,7 @@ impl InitialWorld {
         let f = self.navy.fleets.get_mut(fleet_id).unwrap();
         f.embarked_army = Some(army_id.into());
         f.blockade_target = None;
-        f.voyage = Some(FleetVoyage {
-            destination: NavalStation::Port(target.port().into()),
-            route_ids: routes.clone(),
-            departure_day: self.clock.current_day(),
-            arrival_day: self.clock.current_day() + days,
-        });
+        self.commit_fleet_voyage(fleet_id, voyage)?;
         self.navy.landings.insert(
             id.into(),
             AmphibiousLanding {
@@ -227,6 +243,8 @@ impl InitialWorld {
                 status: LandingStatus::Sailing,
                 force,
                 returning: false,
+                detained_by: None,
+                detained_minute: None,
                 battle_id: None,
                 beachhead_until_day: None,
                 provisions,
@@ -260,7 +278,7 @@ impl InitialWorld {
             if l.returning
                 || matches!(
                     l.status,
-                    LandingStatus::Sailing | LandingStatus::Assault | LandingStatus::Landed
+                    LandingStatus::Sailing | LandingStatus::Assault | LandingStatus::Withdrawing | LandingStatus::Landed
                 )
             {
                 let members = self.armies.units[&l.army].strength
@@ -268,20 +286,31 @@ impl InitialWorld {
                 self.navy.landings.get_mut(&id).unwrap().provisions =
                     l.provisions.saturating_sub(members);
             }
+            if l.status == LandingStatus::Withdrawing {
+                if self.start_landing_return(&id).is_ok() {
+                    let row = self.navy.landings.get_mut(&id).unwrap();
+                    row.status = LandingStatus::Repelled;
+                    row.returning = true;
+                } else {
+                    self.detain_failed_landing(&id)?;
+                }
+                continue;
+            }
             if l.returning {
                 if self.navy.fleets[&l.fleet].voyage.is_none()
                     && self.navy.fleets[&l.fleet].station
                         == NavalStation::Port(l.origin_port_id.clone())
+                    && self.port_owner(&l.origin_port_id)
+                        .is_some_and(|owner| self.naval_friend(&l.government, &owner))
                 {
+                    let point = c.ports[&l.origin_port_id].lon_lat
+                        .ok_or_else(|| invalid("return port has no registered position"))?;
+                    self.return_army_to_port(&l.army, point)?;
                     self.navy.fleets.get_mut(&l.fleet).unwrap().embarked_army = None;
                     self.navy.landings.get_mut(&id).unwrap().returning = false;
                     self.demobilize_after_peace(&[l.government.clone(), l.government.clone()])?;
                 } else if self.navy.fleets[&l.fleet].voyage.is_none() {
-                    if let Ok(v) =
-                        self.fleet_voyage(&l.fleet, NavalStation::Port(l.origin_port_id.clone()))
-                    {
-                        self.navy.fleets.get_mut(&l.fleet).unwrap().voyage = Some(v);
-                    }
+                    let _ = self.start_landing_return(&id);
                 }
                 continue;
             }
@@ -356,7 +385,9 @@ impl InitialWorld {
             row.battle_id = self.land_battle.as_ref().map(|b| b.id);
             row.beachhead_until_day = Some(day + 14);
             let f = self.navy.fleets.get_mut(&l.fleet).unwrap();
-            f.embarked_army = None;
+            // Reserve the transports for evacuation while the soldiers fight ashore.
+            // army_embarked deliberately excludes Assault.
+            f.embarked_army = Some(l.army.clone());
             // Escort waits offshore until the land battle takes the hostile harbour.
             f.station = NavalStation::Sea {
                 route_id: edge.clone(),
@@ -368,7 +399,7 @@ impl InitialWorld {
     }
     fn return_landing(&mut self, id: &str) -> io::Result<()> {
         let l = &self.navy.landings[id];
-        let (fleet, origin) = (l.fleet.clone(), l.origin_port_id.clone());
+        let fleet = l.fleet.clone();
         let elapsed = (self.clock.current_day() - l.departure_day).max(0) as u64 * 1440;
         let mut end = 0u64;
         let edge = l
@@ -397,9 +428,40 @@ impl InitialWorld {
         f.voyage = None;
         // The unit is absent from the land board throughout the return passage.
         self.navy.landings.get_mut(id).unwrap().returning = true;
-        if let Ok(v) = self.fleet_voyage(&fleet, NavalStation::Port(origin)) {
-            self.navy.fleets.get_mut(&fleet).unwrap().voyage = Some(v);
+        // A stranded convoy remains at sea if the route or coal is unavailable;
+        // it cannot return until an actual voyage can be paid for.
+        let _ = self.start_landing_return(id);
+        Ok(())
+    }
+    fn start_landing_return(&mut self, id: &str) -> io::Result<()> {
+        let l = &self.navy.landings[id];
+        if !self.port_owner(&l.origin_port_id)
+            .is_some_and(|owner| self.naval_friend(&l.government, &owner))
+        {
+            return Err(invalid("landing return harbour is no longer friendly"));
         }
+        let fleet = l.fleet.clone();
+        let voyage = self.fleet_voyage(&fleet, NavalStation::Port(l.origin_port_id.clone()))?;
+        self.commit_fleet_voyage(&fleet, voyage)
+    }
+    fn detain_failed_landing(&mut self, id: &str) -> io::Result<()> {
+        let l = &self.navy.landings[id];
+        let detainer = self.port_owner(l.target.port())
+            .ok_or_else(|| invalid("failed landing coast has no controller"))?;
+        let status = if self.naval_war(&l.government, &detainer) {
+            LandingStatus::Captured
+        } else {
+            LandingStatus::Interned
+        };
+        self.navy.fleets.get_mut(&l.fleet).unwrap().embarked_army = None;
+        self.armies.units.get_mut(&l.army).unwrap().destination = None;
+        self.armies.pending.retain(|army| army != &l.army);
+        let l = self.navy.landings.get_mut(id).unwrap();
+        l.status = status;
+        l.returning = false;
+        l.beachhead_until_day = None;
+        l.detained_by = Some(detainer);
+        l.detained_minute = Some(self.clock.snapshot().total_minutes);
         Ok(())
     }
     pub(in crate::formal_bootstrap) fn finish_amphibious_battle(
@@ -410,25 +472,68 @@ impl InitialWorld {
         let captured = self
             .land_battle_record()
             .is_some_and(|b| b.control_change().is_some());
-        for l in self
+        let ids: Vec<_> = self
             .navy
             .landings
-            .values_mut()
-            .filter(|l| l.army == army && l.status == LandingStatus::Assault)
-        {
+            .iter()
+            .filter(|(_, l)| l.army == army && l.status == LandingStatus::Assault)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in ids {
+            let l = self.navy.landings.get_mut(&id).unwrap();
             l.status = if outcome == LandBattleOutcome::FriendlyVictory && captured {
                 LandingStatus::Landed
             } else {
-                LandingStatus::Repelled
+                LandingStatus::Withdrawing
             };
-            if l.status == LandingStatus::Repelled {
+            if l.status == LandingStatus::Withdrawing {
                 l.beachhead_until_day = None;
+                let a = self.armies.units.get_mut(army).unwrap();
+                a.destination = None;
+                if a.strength == 0 && a.condition.wounded == 0 {
+                    l.status = LandingStatus::Repelled;
+                }
+                self.armies.pending.retain(|pending| pending != army);
+            }
+            if l.status != LandingStatus::Withdrawing {
+                self.navy.fleets.get_mut(&l.fleet).unwrap().embarked_army = None;
             }
         }
     }
+    fn landing_offshore_station(&self, l: &AmphibiousLanding) -> io::Result<NavalStation> {
+        let c = catalogue()?;
+        let edge = l.route_ids.last()
+            .and_then(|id| c.routes.get(id))
+            .ok_or_else(|| invalid("landing has no registered final sea leg"))?;
+        let zone = edge.sea_zones.last()
+            .ok_or_else(|| invalid("landing sea leg has no registered zone"))?;
+        Ok(NavalStation::Sea { route_id: edge.id.clone(), zone: zone.clone() })
+    }
+    pub(in crate::formal_bootstrap) fn restore_landing_reservations(&mut self) -> io::Result<()> {
+        // Old Assault saves released the transport reservation even though the
+        // escort was still at the beachhead. Only migrate that exact location;
+        // a fleet that has sailed away cannot be teleported back by restoration.
+        let ids: Vec<_> = self.navy.landings.iter()
+            .filter(|(_, l)| l.status == LandingStatus::Assault)
+            .map(|(id, _)| id.clone()).collect();
+        for id in ids {
+            let l = &self.navy.landings[&id];
+            let station = self.landing_offshore_station(l)?;
+            let f = self.navy.fleets.get_mut(&l.fleet)
+                .ok_or_else(|| invalid("landing references unknown escort"))?;
+            if f.station != station || f.voyage.is_some() || f.repairing
+                || f.embarked_army.as_ref().is_some_and(|army| army != &l.army)
+            {
+                return Err(invalid("saved assault escort is not available at its beachhead"));
+            }
+            f.embarked_army = Some(l.army.clone());
+        }
+        Ok(())
+    }
     pub(in crate::formal_bootstrap) fn validate_landings(&self) -> io::Result<()> {
         let c = catalogue()?;
-        let mut embarked = BTreeSet::new();
+        let mut unavailable = BTreeSet::new();
+        let mut reserved = BTreeMap::new();
         for (id, l) in &self.navy.landings {
             let Some(a) = self.armies.units.get(&l.army) else {
                 return Err(invalid("landing references unknown army"));
@@ -448,19 +553,59 @@ impl InitialWorld {
                 || l.route_ids.iter().any(|id| !c.routes.contains_key(id))
                 || l.provisions > MAX_PROVISIONS
                 || self.landing_point(&l.target).is_err()
-                || (l.status == LandingStatus::Sailing || l.returning)
-                    && (!embarked.insert(&l.army) || f.embarked_army.as_ref() != Some(&l.army))
                 || l.status == LandingStatus::Assault
                     && self
                         .land_battle_record()
-                        .is_none_or(|b| Some(b.id) != l.battle_id)
+                        .is_none_or(|b| Some(b.id) != l.battle_id || b.battle.outcome.is_some())
+                || l.returning && !matches!(l.status, LandingStatus::Repelled | LandingStatus::Intercepted)
             {
                 return Err(invalid("invalid saved amphibious landing"));
+            }
+            let detained = matches!(l.status, LandingStatus::Captured | LandingStatus::Interned);
+            let needs_transport = l.returning || matches!(l.status,
+                LandingStatus::Sailing | LandingStatus::Assault | LandingStatus::Withdrawing);
+            if needs_transport {
+                if !unavailable.insert(l.army.as_str())
+                    || reserved.insert(l.fleet.as_str(), l.army.as_str()).is_some()
+                    || f.embarked_army.as_ref() != Some(&l.army) || a.destination.is_some()
+                {
+                    return Err(invalid("invalid landing transport reservation"));
+                }
+            }
+            if matches!(l.status, LandingStatus::Assault | LandingStatus::Withdrawing)
+                && (f.station != self.landing_offshore_station(l)? || f.voyage.is_some() || f.repairing)
+            {
+                return Err(invalid("landing escort has left its beachhead"));
+            }
+            if l.status == LandingStatus::Withdrawing || detained {
+                let battle = self.land_battle_history().iter().chain(self.land_battle_record())
+                    .find(|b| Some(b.id) == l.battle_id)
+                    .ok_or_else(|| invalid("failed landing lacks its land battle"))?;
+                let (point, cell) = self.landing_point(&l.target)?;
+                if battle.battle.outcome.is_none() || battle.control_change().is_some()
+                    || battle.cell() != cell || MilitaryCell::at(point, a.cell.size_km) != Some(a.cell)
+                    || a.destination.is_some() || self.armies.engaged(&l.army)
+                    || self.armies.pending.contains(&l.army) || l.beachhead_until_day.is_some() || l.returning
+                {
+                    return Err(invalid("invalid failed beachhead state"));
+                }
+                if detained && (!unavailable.insert(l.army.as_str())
+                    || f.embarked_army.as_ref() == Some(&l.army)
+                    || l.detained_by.as_ref().is_none_or(|owner| self.political_organization(owner).is_none()
+                        || l.status == LandingStatus::Captured && owner == &l.government)
+                    || l.detained_minute.is_none_or(|minute|
+                        !(battle.ended_minute.unwrap_or(0)..=self.clock.snapshot().total_minutes).contains(&minute)))
+                {
+                    return Err(invalid("invalid landing detention record"));
+                }
+            }
+            if !detained && (l.detained_by.is_some() || l.detained_minute.is_some()) {
+                return Err(invalid("active landing has an orphan detention record"));
             }
         }
         for f in self.navy.fleets.values() {
             if let Some(a) = &f.embarked_army {
-                if !embarked.contains(a) {
+                if reserved.get(f.id.as_str()).copied() != Some(a.as_str()) {
                     return Err(invalid("orphan embarked army"));
                 }
             }

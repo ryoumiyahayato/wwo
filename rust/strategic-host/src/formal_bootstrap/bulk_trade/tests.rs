@@ -3,7 +3,7 @@ use crate::{
     administrative::AdministrativeOpening,
     formal_bootstrap::{organization_diplomacy::{DiplomaticAction, DiplomaticOrder, TreatyKind}, WorldBootstrap},
     legacy_variant::encode_number,
-    transport::{operations::Traffic, InterruptionCause, SegmentAvailability},
+    transport::{operations::Traffic, InterruptionCause, SegmentAvailability, TransportMode},
 };
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -179,6 +179,62 @@ fn embargoed_cargo_keeps_ownership_but_leaves_fulfillable_inbound() {
 }
 
 #[test]
+fn immediate_naval_hold_settles_paid_macro_freight_before_native_save() {
+    const FR: &str = "organization:gov_country_fra";
+    const DE: &str = "organization:gov_german_empire";
+    const FLEET: &str = "fleet:french_atlantic";
+    let (b, mut w) = opening(false);
+    w.deploy_naval_fleet(FR, FLEET, "sea:031", "north_atlantic").unwrap();
+    let departure = w.naval_fleets()[FLEET].voyage.as_ref().unwrap().arrival_day * MINUTES_PER_DAY + 1;
+    let origin = w.market_unit_at(NEW_YORK).unwrap().to_owned();
+    let receiver = w.market_unit_at(BERLIN).unwrap().to_owned();
+    let source = w.stock_center(&origin, NEW_YORK);
+    let destination = w.stock_center(&receiver, BERLIN);
+    let plan = w.transport.quote_service(NEW_YORK, BERLIN, ModeSet::ALL, 1, departure, Traffic::Trade).unwrap();
+    let sea = plan.route().legs.iter().find(|leg| leg.mode == TransportMode::Shipping).unwrap().segment_id.clone();
+    let fare = plan.fare_centimes();
+    w.macro_economy.book_trade(&origin, &receiver, SUGAR, 1., 300, plan,
+        Some([NEW_YORK.into(), BERLIN.into()]), Some([source, destination]),
+        &mut w.transport, &mut w.ledger, 0).unwrap();
+    let shipment = w.macro_economy.shipments().last().unwrap();
+    let id = shipment.id.clone();
+    let reservation = shipment.carriage.as_ref().unwrap().reservation;
+    let starts = w.transport.reserved_legs(&sea).find(|leg| leg.id == reservation).unwrap().starts;
+
+    // Ordinary inland/harbour legs have finished, but the sea leg has travelled
+    // zero minutes. Its unused fare is refundable without undoing those legs.
+    w.advance_migrated_domains(starts, &BTreeMap::new()).unwrap();
+    assert!(w.naval_fleets()[FLEET].voyage.is_none());
+    assert!(w.transport.reserved_legs(&sea).any(|leg|
+        leg.id == reservation && leg.moving && leg.starts == w.clock.snapshot().total_minutes));
+    w.apply_diplomatic_order(DiplomaticOrder {
+        id: "immediate_macro_naval_hold".into(), issuer: FR.into(), counterparty: DE.into(),
+        decision: DiplomaticAction::DeclareWar,
+    }).unwrap();
+    w.set_naval_blockade(FR, FLEET, Some(DE)).unwrap();
+
+    assert!(!w.naval_segment_open(DE, &sea));
+    assert!(w.transport.held(reservation).is_some());
+    let refund = w.transport.unused_fare(reservation).unwrap();
+    assert!(refund > 0 && refund < fare, "completed inland/harbour legs must remain paid");
+    let row = w.trade_shipments().find(|row| row.shipment.id == id).unwrap();
+    assert!(row.shipment.carriage.as_ref().unwrap().held);
+    assert_eq!(row.goods_payment.unwrap().amount, 300);
+    assert_eq!(row.freight_payment.unwrap().amount, fare);
+    assert_eq!(row.refund.unwrap().amount, refund);
+    w.macro_economy.validate_transport(&w.transport, &w.ledger).unwrap();
+
+    let ledger = w.ledger.snapshot();
+    let mut restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    assert_eq!(restored.ledger.snapshot(), ledger);
+    assert_eq!(restored.macro_economy.shipments(), w.macro_economy.shipments());
+    restored.refresh_naval_access().unwrap();
+    restored.refresh_naval_access().unwrap();
+    assert_eq!(restored.ledger.snapshot(), ledger);
+    restored.macro_economy.validate_transport(&restored.transport, &restored.ledger).unwrap();
+}
+
+#[test]
 fn held_aggregate_order_does_not_suppress_third_country_replenishment() {
     let b = three_continent_bootstrap();
     let mut w = b.create("german_empire").unwrap();
@@ -277,12 +333,21 @@ fn daily_orders_pay_and_book_intercontinental_shipping_and_rail() {
 }
 
 #[test]
-fn directional_blockade_and_embargo_reprice_and_stop_imports() {
+fn directional_embargo_reprices_and_stops_imports_without_a_treaty_blockade_shortcut() {
     let (b, mut w) = opening(false);
     let base = price(&w, BERLIN);
     restrict(&mut w, BERLIN, NEW_YORK, TreatyKind::Embargo, false);
     assert_eq!(price(&w, BERLIN), base);
-    restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Blockade, false);
+    let before = w.snapshot();
+    assert!(w.apply_diplomatic_order(DiplomaticOrder {
+        id: "rejected_paper_blockade".into(),
+        issuer: "organization:gov_united_states_1900".into(),
+        counterparty: "organization:gov_german_empire".into(),
+        decision: DiplomaticAction::Conclude { treaty: TreatyKind::Blockade, until_day: None },
+    }).is_err());
+    assert_eq!(w.snapshot(), before);
+    assert_eq!(price(&w, BERLIN), base);
+    restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
     let blocked = price(&w, BERLIN);
     assert!(blocked > base, "{blocked} <= {base}");
     // The same active-policy quote reaches the retail boundary. Supply a small
@@ -308,7 +373,7 @@ fn directional_blockade_and_embargo_reprice_and_stop_imports() {
     }
     let held = w.trade_shipments().find(|s| s.shipment.id == shipment).unwrap();
     assert!(held.shipment.carriage.as_ref().unwrap().held && held.refund.is_some());
-    restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Blockade, true);
+    restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, true);
     restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), BERLIN).is_none());

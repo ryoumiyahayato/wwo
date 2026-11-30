@@ -249,8 +249,10 @@ impl InitialWorld {
         let allowed = self.freight_trade_modes(&self.freight.lots[&id], from, to, &self.trade_policy())
             .ok_or_else(|| invalid("现行贸易限制禁止本批货物发运。"))?;
         let from = from.to_owned();
+        let origin = self.freight.lots[&id].origin.clone();
         self.transport
-            .quote_service(&from, to, modes.intersection(allowed), units, self.clock.snapshot().total_minutes, Traffic::PlayerFreight)
+            .quote_service_from_origin(&from, to, &origin, modes.intersection(allowed), units,
+                self.clock.snapshot().total_minutes, Traffic::PlayerFreight)
     }
 
     pub fn dispatch_freight(&mut self, id: u64, to: &str, modes: ModeSet) -> io::Result<u64> {
@@ -262,6 +264,10 @@ impl InitialWorld {
         let (location, units) = self.freight_departure(id)?;
         if self.transport.network().routing_node(location) != Some(plan.route().from.as_str()) || units != plan.load_units() {
             return Err(invalid("运输报价与本批货物的所在地或载荷不符。"));
+        }
+        let origin = &self.freight.lots[&id].origin;
+        if self.transport.network().routing_node(plan.naval_origin()) != self.transport.network().routing_node(origin) {
+            return Err(invalid("运输报价未保留本批货物的原始货源地，请重新查询。"));
         }
         let allowed = self.freight_trade_modes(&self.freight.lots[&id], location, &plan.route().to, &self.trade_policy());
         if allowed.is_none_or(|modes| plan.route().legs.iter().any(|leg| !modes.contains(leg.mode))) {
@@ -567,6 +573,12 @@ impl InitialWorld {
         }
         if self.ledger.freight_transaction_counts() != (self.freight.lots.len(), sales) {
             return Err(invalid("账载购销笔数与货批数量不符。"));
+        }
+        // Old slots did not copy a forwarded lot's purchase origin into Plan.
+        // Bind it only after the lot, dispatch chain and payments have validated;
+        // reject conflicting explicit origins instead of laundering a saved plan.
+        for (&reservation, &id) in &moving {
+            self.transport.bind_freight_origin(reservation, &self.freight.lots[&id].origin)?;
         }
         self.freight.moving = moving;
         Ok(())
