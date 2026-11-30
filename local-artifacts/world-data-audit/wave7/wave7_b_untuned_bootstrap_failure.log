@@ -1,0 +1,25 @@
+Error: Custom { kind: InvalidData, error: "invalid historical office person:historical_abdulhamid_ii" }
+Command exited with non-zero status 1
+	Command being timed: "rust/strategic-host/target/release/wwo-headless-sim --days 3652 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/current.csv"
+	User time (seconds): 0.20
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.27
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 132796
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 39847
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1

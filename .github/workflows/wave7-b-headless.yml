@@ -54,33 +54,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python tools/world_data/restore_wave7_b_runtime.py --data data
-      - name: Diagnose historical office bindings before compilation
-        shell: bash
-        run: |
-          python - <<'PY'
-          import json, pathlib
-          root = pathlib.Path('data/world_map/historical')
-          registry = json.loads((root / 'admin_id_registry.json').read_text())
-          offices = json.loads((root / 'government_offices_1900.json').read_text())['governments']
-          world = json.loads(pathlib.Path('data/maps/regional-2026-11-14/world.json').read_text())
-          rows = {row['admin_id']: row for row in world['admin'] if row.get('admin_id') is not None}
-          mismatches = []
-          for office in offices:
-              expected = registry[office['district']]
-              actual = world.get('administrative_places', {}).get(office['seat'])
-              expected_row = rows.get(expected, {})
-              actual_row = rows.get(actual, {})
-              polity = expected_row.get('registration', {}).get('polity_id')
-              if (actual is not None and actual != expected) or (expected_row and expected_row['id'] != office['district']) or (polity and polity.removeprefix('state:') != office['polity']):
-                  mismatches.append({'polity': office['polity'], 'seat': office['seat'],
-                      'expected_id': expected, 'expected_key': office['district'],
-                      'expected_row': {key: expected_row.get(key) for key in ['id', 'level', 'registration']},
-                      'actual_id': actual,
-                      'actual_row': {key: actual_row.get(key) for key in ['id', 'level', 'registration']}})
-          print(json.dumps({'office_binding_mismatches': mismatches}, ensure_ascii=False, indent=2))
-          if mismatches:
-              raise SystemExit('Formal historical office bindings disagree with installed administrative metadata')
-          PY
       - name: Build the pure backend release binary
         run: cargo build --locked --release --no-default-features --manifest-path rust/strategic-host/Cargo.toml --bin wwo-headless-sim
       - name: Run the complete formal world

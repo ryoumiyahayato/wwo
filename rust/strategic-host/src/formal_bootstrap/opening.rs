@@ -7,7 +7,7 @@ use super::{
     WorldBootstrap, WorldSources, OPENINGS,
 };
 use crate::{
-    administrative::{AdministrativeOpening, REGIONAL_MAP_RELEASE},
+    administrative::{AdminId, AdministrativeOpening, REGIONAL_MAP_RELEASE},
     formal_character, formal_clock::GameClock, formal_enterprise::{EnterpriseOpening, Enterprises},
     formal_household::Households, formal_ledger::{Ledger, CURRENCY, MAX_AMOUNT}, formal_livelihood::Livelihood,
     formal_macro::{CountryInputs, MacroEconomy, MarketInputs},
@@ -19,6 +19,33 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 use wwo_character_core::{Language, Prologue, ASSUMPTION};
+
+/// Older published catalogues can bind a named seat to an unregistered modern
+/// fallback instead of its existing dated polity variant. The office roster is
+/// authoritative for this named point only; no region, state or raster changes.
+fn normalize_historical_office_seat(
+    map: &mut AdministrativeOpening, seat: &str, expected: AdminId, region_id: &str, polity: &str,
+) -> io::Result<()> {
+    let Some(current) = map.places.get(seat).copied() else { return Ok(()); };
+    if current == expected { return Ok(()); }
+    let compatible = match (map.region_id(current), map.region_id(expected),
+        map.market_regions.get(&current), map.market_regions.get(&expected)) {
+        (Some(generic), Some(variant), Some(source), Some(target)) => {
+            generic.starts_with("modern_admin1_fallback:")
+                && variant == region_id && region_id == format!("{generic}:{polity}")
+                && source.polity().is_none()
+                && source.market_polity().is_some_and(|id| id.strip_prefix("state:").unwrap_or(id) == polity)
+                && target.polity().is_some_and(|id| id.strip_prefix("state:").unwrap_or(id) == polity)
+                && source.level == target.level
+        }
+        _ => false,
+    };
+    if !compatible {
+        return Err(invalid(format!("invalid historical office seat {seat}: {:?} is not the dated alias of {region_id}", map.region_id(current))));
+    }
+    map.places.insert(seat.to_owned(), expected);
+    Ok(())
+}
 
 impl WorldBootstrap {
     pub fn load() -> io::Result<Self> {
@@ -122,7 +149,12 @@ impl WorldBootstrap {
                 .or_else(|| network.node_label(id)).unwrap_or(id);
             (person.opening_source_id.clone(), label.to_owned())
         }).collect();
-        let districts = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/admin_id_registry.json"))?;
+        let districts: BTreeMap<String, AdminId> = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/admin_id_registry.json"))?;
+        for office in super::organization_registration::historical_offices()? {
+            let district = *districts.get(office.district)
+                .ok_or_else(|| invalid(format!("unknown office district {}", office.district)))?;
+            normalize_historical_office_seat(&mut administrative_opening, office.seat, district, office.district, office.polity)?;
+        }
         let district_resources = Arc::new(crate::formal_macro::resources::ResourceOpening::load(&markets, &districts)?);
         enterprise_opening.load_industry(&districts, &administrative_opening, &markets, |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
@@ -661,4 +693,57 @@ fn unsigned_columns<const N: usize>(row: &[Value], fields: [usize; N]) -> io::Re
         *value = row[index].as_u64().ok_or_else(|| invalid("invalid unsigned country source number"))?;
     }
     Ok(values)
+}
+
+#[cfg(test)]
+mod office_seat_alias_tests {
+    use super::*;
+    use serde_json::json;
+
+    const GENERIC: &str = "modern_admin1_fallback:TUR-2265";
+    const DATED: &str = "modern_admin1_fallback:TUR-2265:ottoman_empire";
+
+    fn catalogue(source_polity: &str, source_market: &str, target_polity: &str) -> AdministrativeOpening {
+        AdministrativeOpening::decode(&serde_json::to_vec(&json!({
+            "admin": [
+                {"id": GENERIC, "admin_id": 1, "level": 2,
+                 "registration": {"polity_id": source_polity, "market_polity_id": source_market}},
+                {"id": DATED, "admin_id": 2, "level": 2,
+                 "registration": {"polity_id": target_polity}}
+            ],
+            "administrative_places": {"place:istanbul": 1, "place:unrelated": 1}
+        })).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn office_seat_uses_existing_dated_alias_without_changing_regions_or_other_places() {
+        let mut map = catalogue("", "state:ottoman_empire", "state:ottoman_empire");
+        let original_states = Arc::clone(&map.initial);
+        let generic = AdminId::from_pixel(1).unwrap();
+        let dated = AdminId::from_pixel(2).unwrap();
+        normalize_historical_office_seat(&mut map, "place:istanbul", dated, DATED, "ottoman_empire").unwrap();
+        assert_eq!(map.places["place:istanbul"], dated);
+        assert_eq!(map.places["place:unrelated"], generic);
+        assert_eq!(map.region_id(generic), Some(GENERIC));
+        assert_eq!(map.region_id(dated), Some(DATED));
+        assert!(Arc::ptr_eq(&map.initial, &original_states));
+        // Multiple members of one cabinet resolve the same seat idempotently.
+        normalize_historical_office_seat(&mut map, "place:istanbul", dated, DATED, "ottoman_empire").unwrap();
+    }
+
+    #[test]
+    fn office_seat_rejects_wrong_polity_and_already_registered_source() {
+        for (source, market, target) in [
+            ("", "russian_empire", "ottoman_empire"),
+            ("", "ottoman_empire", "russian_empire"),
+            ("russian_empire", "ottoman_empire", "ottoman_empire"),
+            ("ottoman_empire", "ottoman_empire", "ottoman_empire"),
+        ] {
+            let mut map = catalogue(source, market, target);
+            let old_places = map.places.clone();
+            assert!(normalize_historical_office_seat(&mut map, "place:istanbul",
+                AdminId::from_pixel(2).unwrap(), DATED, "ottoman_empire").is_err());
+            assert_eq!(map.places, old_places);
+        }
+    }
 }
