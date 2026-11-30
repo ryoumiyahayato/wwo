@@ -42,11 +42,14 @@ jobs:
           path: rust/data/maps/regional-2026-11-14
           key: wwo-map-test-750599396-v1
       - name: Assemble the official administrative opening
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python -m pip install numpy scipy shapely pyproj rasterio ispc_texcomp pyshp Pillow
           python tools/restore_map_test_resources.py --data rust/data
           python tools/world_data/prepare_wave7_b_opening.py rust/data/maps/regional-2026-11-14/world.json
-          python audit-tools/tools/world_data/prepare_wave7_b_cities.py --data data
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/807398517" > "$RUNNER_TEMP/cities-r14.zip"
+          python audit-tools/tools/world_data/prepare_wave7_b_cities.py --archive "$RUNNER_TEMP/cities-r14.zip" --data data
           tar -czf "${RUNNER_TEMP}/wave7_b_city_inputs.tar.gz" -C data city-models
       - uses: actions/upload-artifact@v4
         with:

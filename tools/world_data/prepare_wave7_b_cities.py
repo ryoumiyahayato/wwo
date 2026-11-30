@@ -4,27 +4,20 @@ import hashlib
 import io
 import json
 from pathlib import Path, PurePosixPath
-from urllib.request import urlopen
 from zipfile import ZipFile
 
-RELEASE = ("https://github.com/ryoumiyahayato/wwo/releases/download/"
-           "wwo-world-wonders-city-r14-20261129/world-wonders-city-r14.zip")
 DIGEST = "1017067162da76b7e982f24eabde1b0ec6325b61c3769e8c67795ef7f12272c2"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
-    parser.add_argument("--archive", type=Path, help="Use an already downloaded R14 release archive")
+    parser.add_argument("--archive", type=Path, required=True, help="Official R14 asset 807398517")
     args = parser.parse_args()
     root = args.data / "city-models"
     if root.exists():
         parser.error(f"{root} already exists; select a fresh runtime directory")
-    if args.archive:
-        data = args.archive.read_bytes()
-    else:
-        with urlopen(RELEASE, timeout=120) as response:
-            data = response.read()
+    data = args.archive.read_bytes()
     if hashlib.sha256(data).hexdigest() != DIGEST:
         raise ValueError("unexpected R14 archive SHA-256")
     files = {}
