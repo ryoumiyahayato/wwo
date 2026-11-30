@@ -466,15 +466,12 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     let mut rescued = false;
     let mut second_ordered = false;
     let start_day = w.clock.current_day();
-    let mut sea_lots = BTreeSet::new();
-    for day in 1..=120 {
-        // Completed reservations leave the transport book. Remember their actual
-        // sea legs before settlement; do not count domestic rail lots as ships.
-        for lot in w.macro_economy.shipments() {
+    let remember_sea_legs = |world: &InitialWorld, sea_lots: &mut BTreeSet<String>| {
+        for lot in world.macro_economy.shipments() {
             if lot
                 .carriage
                 .as_ref()
-                .and_then(|c| w.transport.plan(c.reservation))
+                .and_then(|c| world.transport.plan(c.reservation))
                 .is_some_and(|p| {
                     p.route()
                         .legs
@@ -485,6 +482,33 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
                 sea_lots.insert(lot.id.clone());
             }
         }
+
+    };
+    let london_arrivals = |world: &InitialWorld, sea_lots: &BTreeSet<String>| {
+        let arrivals: Vec<_> = world
+            .macro_economy
+            .last_arrivals()
+            .iter()
+            .filter(|s| {
+                s.destination == uk_unit
+                    && (sea_lots.contains(&s.id)
+                        || catalogue().unwrap().routes.contains_key(&s.route_id))
+                    && s.carriage.as_ref().is_some_and(|c| {
+                        c.centers
+                            .as_ref()
+                            .is_some_and(|[_, to]| to == "place:london")
+                    })
+            })
+            .collect();
+        (arrivals.len() as u64, arrivals.iter().map(|s| s.units).sum::<f64>(),
+         arrivals.iter().filter(|s| s.origin != uk_unit).count() as u64)
+    };
+    let mut sea_lots = BTreeSet::new();
+    let mut open_lots = BTreeSet::new();
+    let mut control: Option<InitialWorld> = None;
+    let mut paired = Vec::new();
+    for day in 1..=120 {
+        remember_sea_legs(&w, &mut sea_lots);
         let target = (start_day + day) * 1440;
         w.advance_migrated_domains(target - w.clock.snapshot().total_minutes, &BTreeMap::new())
             .unwrap();
@@ -495,6 +519,10 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             events.push(json!({"day":day,"event":"First overseas beachhead captured"}));
         }
         if day == 20 {
+            // Branch immediately before the intervention. Both economies have
+            // identical cash, stock, paid cargo, war status and trade partners.
+            control = Some(b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap());
+            open_lots.clone_from(&sea_lots);
             w.deploy_naval_fleet(
                 FR,
                 "fleet:french_mediterranean",
@@ -558,23 +586,18 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             conclude_landing(&mut w, "second_beachhead");
             events.push(json!({"day":day,"event":"Marseille beachhead captured"}));
         }
-        let arrivals: Vec<_> = w
-            .macro_economy
-            .last_arrivals()
-            .iter()
-            .filter(|s| {
-                s.destination == uk_unit
-                    && (sea_lots.contains(&s.id)
-                        || catalogue().unwrap().routes.contains_key(&s.route_id))
-                    && s.carriage.as_ref().is_some_and(|c| {
-                        c.centers
-                            .as_ref()
-                            .is_some_and(|[_, to]| to == "place:london")
-                    })
-            })
-            .collect();
+        let (arrivals, quantity, foreign) = london_arrivals(&w, &sea_lots);
+        if (21..=60).contains(&day) {
+            let open = control.as_mut().unwrap();
+            remember_sea_legs(open, &mut open_lots);
+            open.advance_migrated_domains(target - open.clock.snapshot().total_minutes, &BTreeMap::new()).unwrap();
+            let (unrestricted, _, foreign_open) = london_arrivals(open, &open_lots);
+            let quote = |world: &InitialWorld| world.local_market_quote(&uk_unit, &uk_center, "raw_cotton").unwrap().unit_centimes;
+            paired.push((day, arrivals, unrestricted, quote(&w), quote(open),foreign,foreign_open));
+            if day == 60 { control = None; }
+        }
         let a = &w.armies()["army:overseas"];
-        rows.push(json!({"day":day,"arriving_cargo_lots":arrivals.len(),"arriving_units":arrivals.iter().map(|s|s.units).sum::<f64>(),
+        rows.push(json!({"day":day,"arriving_cargo_lots":arrivals,"arriving_units":quantity,
             "raw_cotton_price":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().unit_centimes,
             "raw_cotton_stock":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().allocated_stock_units,
             "raw_cotton_demand":w.local_market_quote(&uk_unit,&uk_center,"raw_cotton").unwrap().demand_units_per_day,
@@ -648,28 +671,19 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         .iter()
         .any(|r| r["supply"] == "CutOff" || r["supply"] == "cut_off"));
     assert!(rows[55]["morale"].as_u64() < rows[15]["morale"].as_u64());
-    let before: u64 = rows[10..20]
-        .iter()
-        .map(|r| r["arriving_cargo_lots"].as_u64().unwrap())
-        .sum();
-    let during: u64 = rows[30..60]
-        .iter()
-        .map(|r| r["arriving_cargo_lots"].as_u64().unwrap())
-        .sum();
-    assert!(
-        before > 0 && 2 * during <= 3 * before,
-        "blockade must halve daily sea arrivals: {before} in 10 days before, {during} in 30 days during"
-    );
-    let peak = rows[25..60]
-        .iter()
-        .map(|r| r["raw_cotton_price"].as_u64().unwrap())
-        .max()
-        .unwrap();
-    let baseline = rows[19]["raw_cotton_price"].as_u64().unwrap();
-    assert!(
-        peak > baseline * 11 / 10,
-        "scarcity quote must rise after blockade: {peak} vs {baseline}"
-    );
+    // Compare the same thirty calendar days. An opening stock drawdown can
+    // by itself change traffic and quotes even with identical transport access.
+    let window: Vec<_> = paired.iter().filter(|r| r.0 >= 31).collect();
+    let restricted: u64 = window.iter().map(|r| r.1).sum();
+    let unrestricted: u64 = window.iter().map(|r| r.2).sum();
+    let restricted_import: u64 = window.iter().map(|r| r.5).sum();
+    let open_import: u64 = window.iter().map(|r| r.6).sum();
+    let peak = paired.iter().filter(|r| r.0 >= 26)
+        .map(|r| (r.3 * 10_000 / r.4.max(1), r.0, r.3, r.4)).max().unwrap();
+    eprintln!("COMPARISON sea {restricted}/{unrestricted}, foreign {restricted_import}/{open_import}, cotton {peak:?}");
+    assert!(unrestricted > 0 && 2 * restricted <= unrestricted,
+        "daily sea arrivals must fall by half: {restricted} versus {unrestricted}");
+    assert!(peak.0 > 11_000, "cotton must exceed its same-date unblocked quote by 10%: {peak:?}");
     assert_eq!(
         rows[110]["supply"], "Connected",
         "sea relief must restore army supply"
