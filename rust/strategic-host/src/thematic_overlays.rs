@@ -7,10 +7,13 @@ use crate::administrative::AdminId;
 use serde::Serialize;
 use std::{collections::BTreeMap, time::Instant};
 
+#[path = "thematic_overlays/aggregate.rs"]
 mod aggregate;
 #[cfg(test)]
+#[path = "thematic_overlays/tests.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "thematic_overlays/preview_tests.rs"]
 mod preview_tests;
 
 pub const UNREST_WEIGHTS: [u16; 5] = [3000, 2500, 1500, 2000, 1000];
@@ -195,7 +198,8 @@ impl ThematicSnapshot {
         } else {
             lines.push(format!("所属市场：{}；辐射可达度：{}", row.market_name_zh,
                 row.coverage_bps.map(percentage).unwrap_or_else(|| "坐标资料不足".into())));
-            lines.push(format!("所属市场供应缺口：{}", row.shortage_bps.map(percentage).unwrap_or_else(|| "资料未覆盖".into())));
+            let shortage_label = if self.day == 0 { "所属市场储粮不足风险" } else { "所属市场供应缺口" };
+            lines.push(format!("{shortage_label}：{}", row.shortage_bps.map(percentage).unwrap_or_else(|| "资料未覆盖".into())));
             lines.push(match row.daily_turnover_centimes {
                 Some(value) => format!("所属市场日销售收入：{:.0} 货币分", value),
                 None if row.market_observed_weight_bps == 0 => "所属市场日销售收入：资料未覆盖".into(),

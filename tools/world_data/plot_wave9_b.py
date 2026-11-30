@@ -485,6 +485,9 @@ def render(directory):
 
 
 def main():
+    # Windows Actions captures stdout with a legacy code page by default.
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--prepare", action="store_true")
