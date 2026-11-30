@@ -235,6 +235,13 @@ impl Population {
         self.opening.as_ref()?.estimate(unit)
     }
 
+    /// Immutable source scope, not the transport stop chosen for routing.
+    /// Provincial accounts may mention a capital without being city residents.
+    pub(crate) fn opening_is_urban_municipality(&self, unit: &str) -> bool {
+        self.opening.as_ref().and_then(|opening| opening.partitions.get(unit))
+            .is_some_and(|part| part.urban_municipality)
+    }
+
     pub(crate) fn opening_version(&self) -> Option<u32> {
         self.opening.as_ref().map(|opening| opening.version())
     }

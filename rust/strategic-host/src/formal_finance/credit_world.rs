@@ -12,6 +12,29 @@ impl InitialWorld {
     }
     pub fn private_credit(&self) -> &PrivateCredit { &self.finance.private_credit }
 
+    /// Replenish only capital and materials actually bought during the last day.
+    /// Investment records already contain the paid quantity and effective minute.
+    /// Rebuild this forecast after loading instead of persisting another order book.
+    pub(crate) fn paid_investment_orders(&self, since: i64, through: i64)
+        -> io::Result<BTreeMap<String, BTreeMap<String, f64>>>
+    {
+        if since < 0 || through < since { return Err(invalid("invalid investment demand interval")); }
+        let mut milli = BTreeMap::<String, BTreeMap<String, i64>>::new();
+        for investment in self.finance.private_credit.investments.values()
+            .filter(|i| since <= i.minute && i.minute < through)
+        {
+            let plant = self.credit_plant(&investment.organization)?;
+            let center = self.credit_center(plant)?;
+            let total = milli.entry(center).or_default().entry(investment.commodity.clone()).or_default();
+            *total = total.checked_add(investment.quantity_milli)
+                .filter(|n| (0..=crate::formal_ledger::MAX_AMOUNT).contains(n))
+                .ok_or_else(|| invalid("paid investment demand exceeds bounds"))?;
+        }
+        Ok(milli.into_iter().map(|(center, goods)| (center, goods.into_iter()
+            .map(|(good, quantity)| (good, quantity as f64 / 1000.)).collect())).collect())
+    }
+
+
     /// A simulation-system order, like government BondOrder; a player-facing command
     /// must first check the organization's management mandate. No funds are created.
     pub fn register_commercial_bank(&mut self, organization: &str, policy: BankPolicy) -> io::Result<()> {

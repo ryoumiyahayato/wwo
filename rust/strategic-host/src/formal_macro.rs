@@ -111,6 +111,8 @@ pub struct MacroEconomy {
     pub(crate) local: BTreeMap<String, LocalMarket>,
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
     industrial_orders: BTreeMap<String,BTreeMap<String,[f64;2]>>,
+    // One daily forecast rebuilt from actual paid Investment records; no save state.
+    paid_investment_orders: BTreeMap<String, BTreeMap<String, f64>>,
     industrial_payroll: BTreeMap<String,f64>,
     industrial_hours: BTreeMap<String,f64>,
 }
@@ -270,7 +272,7 @@ impl MacroEconomy {
 
             });
         }
-        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), industrial_orders:BTreeMap::new(),paid_investment_orders:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
@@ -1280,4 +1282,3 @@ fn load_routes(countries: &BTreeMap<String, CountryInputs>) -> io::Result<Vec<Tr
     }
     Ok(routes)
 }
-

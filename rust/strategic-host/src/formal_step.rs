@@ -185,6 +185,11 @@ impl InitialWorld {
         self.settle_background_migrations(minute)?;
         let managed = self.managed_residents(managed_population)?;
         let mut local = self.local_economic_inputs(&managed);
+        let since = self.macro_economy.last_settlement_hour()
+            .checked_mul(crate::formal_clock::MINUTES_PER_HOUR)
+            .ok_or_else(|| invalid("investment demand interval exceeds world clock"))?;
+        let paid_orders = self.paid_investment_orders(since, minute)?;
+        self.macro_economy.set_paid_investment_orders(paid_orders);
         self.settle_industrial_plants(boundary,&mut local)?;
         let first_arrival = self.macro_economy.settle(boundary, self.population.totals(), &managed, &local, &mut self.transport, &mut self.ledger)?;
         self.assess_arrivals(first_arrival)?;

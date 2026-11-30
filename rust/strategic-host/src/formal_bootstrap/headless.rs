@@ -75,7 +75,7 @@ fn fraction_percent(numerator: f64, denominator: f64) -> f64 { if denominator > 
 /// Regional labels follow the repository's existing political statistical units
 /// and COW/GW catalogue codes. Cross-continent empires remain in their catalogue
 /// region; no invented subdivision of their population is performed.
-fn continent_codes(world: &InitialWorld) -> io::Result<BTreeMap<String, String>> {
+pub(super) fn continent_codes(world: &InitialWorld) -> io::Result<BTreeMap<String, String>> {
     let source: Value = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/political_units_1900.json"))?;
     let mut result = BTreeMap::new();
     for row in source["units"].as_array().ok_or_else(|| invalid("political unit catalogue missing"))? {
@@ -171,6 +171,11 @@ impl Measurements {
                         "producer_cash": local.producer_cash, "household_cash": local.household_cash,
                         "receipts_due": local.receipts_due, "nutrition_percent": 100. * local.nutrition,
                         "worked_hours": local.worked_hours, "sales": local.sales, "income": local.income,
+                        "class_accounts": local.class_accounts,
+                        "goods": local.goods.iter().filter(|(good, _)| [
+                            "wheat", "rice", "potatoes", "pulses", "coal", "timber", "clothing",
+                            "raw_cotton", "cotton_cloth", "iron_ore", "pig_iron", "steel", "machinery",
+                        ].contains(&good.as_str())).collect::<BTreeMap<_, _>>(),
                     })
                 }).collect();
             let endpoint = json!({
@@ -432,7 +437,48 @@ fn consolidated_cash(world: &InitialWorld) -> io::Result<f64> {
         + world.macro_economy.markets().values().map(|m| m.gold_reserve_units).sum::<f64>())
 }
 
+/// Read the same opportunity assessment used by the AI; never reimplement its
+/// feasibility/profit rules or change operating, credit or purchase decisions.
+fn industrial_diagnostics(world: &InitialWorld) -> Vec<Value> {
+    let cutoff = world.clock.current_day() - super::ai::REVIEW_DAYS + 1;
+    world.industrial_plants().map(|(plant, _)| {
+        let firm = plant.firm();
+        let organization = plant.organization();
+        let signal = world.industrial_opportunity(plant);
+        let center = signal.as_ref().map(|signal| signal.center.as_str());
+        let local = center.and_then(|id| world.macro_economy.local.get(id));
+        let node = center.and_then(|id| world.administrative_market_book.as_ref()?.nodes.get(id));
+        let cash = world.ledger.default_account(&firm);
+        let machinery = center.map(|center| match world.macro_economy
+            .credit_spot_quote(&plant.polity, center, "machinery", 1000) {
+                Ok((unit_price, price)) => json!({"available": true,
+                    "unit_price_minor": unit_price, "invoice_minor": price, "error": null}),
+                Err(error) => json!({"available": false,
+                    "unit_price_minor": null, "invoice_minor": null, "error": error.to_string()}),
+            });
+        json!({
+            "firm": firm, "organization": organization, "unit": plant.polity, "recipe": plant.recipe,
+            "center": center,
+            "opportunity": signal.as_ref().map(|signal| json!({
+                "feasible": signal.feasible, "gap": signal.gap, "margin": signal.margin,
+                "premium": signal.premium, "glut": signal.glut,
+                "working_reserve": signal.working_reserve,
+            })),
+            "stopped": world.enterprises.stopped.contains(&plant.firm()),
+            "operating_result_last_28_days": world.ledger.operating_result(&plant.account(), cutoff),
+            "firm_cash": cash.as_ref().map(|balance| balance.cash),
+            "firm_available_cash": cash.as_ref().map(|balance| balance.available),
+            "machinery_1000_milli_quote": machinery,
+            "daily_batches": world.enterprises.industry_daily_batches.get(&plant.firm()).copied().unwrap_or(0),
+            "center_residents": local.map(|local| local.residents_served),
+            "center_worked_hours": local.map(|local| local.worked_hours),
+            "center_annual_civilian_labor_hours": node.map(|node| node.population.annual_civilian_labor_hours),
+        })
+    }).collect()
+}
+
 fn memory_and_transport_diagnostics(world: &InitialWorld) -> Value {
+    let (population_capacity, population_event_bytes, population_string_bytes) = world.population.headless_history_storage();
     let mut held = 0_usize;
     let mut moving = 0_usize;
     let mut scheduled = 0_usize;
@@ -460,6 +506,10 @@ fn memory_and_transport_diagnostics(world: &InitialWorld) -> Value {
     json!({
         "ledger_journal_owned_payload_bytes": world.ledger.headless_journal_payload_bytes(),
         "population_history_records": world.population.journal_revision(),
+        "population_history_vector_capacity": population_capacity,
+        "population_history_event_size_bytes": population_event_bytes,
+        "population_history_string_bytes": population_string_bytes,
+        "population_history_owned_payload_bytes": population_capacity * population_event_bytes + population_string_bytes,
         "trade_held": held, "trade_moving": moving, "trade_scheduled": scheduled,
         "trade_completed_pending_delivery": completed,
         "trade_remaining_days_median": percentile(&remaining, 50),
@@ -468,7 +518,7 @@ fn memory_and_transport_diagnostics(world: &InitialWorld) -> Value {
         "trade_booked_queue_days_median": percentile(&queued, 50),
         "trade_booked_queue_days_p95": percentile(&queued, 95),
         "trade_booked_queue_days_max": queued.last(),
-        "notes": "Journal bytes count owned receipt storage and string buffers, excluding allocator metadata and indexes; this is not total RSS. Shipment horizons use current booked plans and may change after disruption; queue days exclude nominal physical travel. No records are deleted."
+        "notes": "Journal bytes count owned receipt storage and string buffers; population bytes count the event vector capacity plus string buffers. Both exclude allocator metadata and derived indexes; neither is total RSS. Shipment horizons use current booked plans and may change after disruption; queue days exclude nominal physical travel. No records are deleted."
     })
 }
 
@@ -597,6 +647,7 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         "initial": measurements.initial, "final": row, "yearly_performance": years,
         "population_unit_endpoints": population_unit_endpoints,
         "memory_and_transport": memory_and_transport_diagnostics(&world),
+        "industrial_opportunities": industrial_diagnostics(&world),
         "coverage": {"status": if coverage_issues.is_empty() { "available" } else { "partial" }, "issues": coverage_issues},
         "redlines": redlines,
         "metric_notes": {"prices": "Opening-population-weighted national quotes, opening=100; grain=wheat, iron=iron_ore, cloth=cotton_cloth",
@@ -604,6 +655,9 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         "producer_receipts_due": "Outstanding producer receivables, a claim excluded from consolidated cash",
         "bank_capital": "Signed formal bank equity; deposits are liabilities. Negative-equity banks are counted separately without changing ledger validation",
         "macro_worked_hours": "Sum of local markets' worked_hours for the final settled day",
+        "industrial_opportunities": "Endpoint observations from the existing AI industrial_opportunity assessment; stopped state, trailing 28-day ledger operating result, available firm cash and the actual local credit_spot_quote for 1000 milligoods of machinery. These observations do not execute an AI decision or purchase",
+        "local_class_accounts": "Array order: manual, smallholder, salaried, proprietor, unclassified; original cash/income/spending and recorded survival-basket cost. Null means class accounts are absent",
+        "local_goods": "Selected existing CommodityState rows at each local market, copied without recomputing demand/production; commodity IDs absent from the catalogue are omitted, not reported as zero",
         "country_economy_endpoints": "Cash, receivable claims and last settled daily sales/income aggregate local markets. Goods use the existing consolidated national commodity report. Civilian labor hours are the last collected annual civilian capacity divided by 365, before contested/managed labor adjustments; missing markets remain null. Local resource land is the existing catchment allocation weight, not a new area estimate",
         "rates": "All ratio/utilization/unrest/exhaustion fields are percentages",
         "population_regions": "Existing population research-region attribution, with GW regional range fallback and North/South America split; nonoverlapping roots only. Cross-continent empires retain one region; unassigned is explicit",

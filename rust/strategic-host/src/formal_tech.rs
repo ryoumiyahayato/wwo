@@ -491,7 +491,8 @@ mod tests {
             }
         }
         let mut control = b.create("german_empire").unwrap();
-        for w in [&mut advanced, &mut expensive, &mut control] {
+        let mut reference = b.create("german_empire").unwrap();
+        for w in [&mut advanced, &mut expensive, &mut control, &mut reference] {
             // Compare staffed bakeries with retail orders and sufficient inputs in all three catchments.
             for ((id,farm), crop) in ids.iter().zip(&farms).zip(crops) {
                 w.macro_economy.local.get_mut(farm).unwrap().goods.get_mut(crop).unwrap().inventory = 0.;
@@ -502,8 +503,36 @@ mod tests {
                     node.goods.get_mut(good).unwrap().inventory += order;
                 }
             }
-            w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
-                .unwrap();
+        }
+        // Full opening staffing now meets these orders even without technology.
+        // Measure that work, then offer every comparison the same half-length
+        // shift. People, demand, land, inputs and money remain identical; only
+        // the existing technology modifiers and the posted price differ.
+        let settle = |w: &mut InitialWorld, limits: &BTreeMap<String, f64>| {
+            let managed = BTreeMap::new();
+            let mut inputs = w.local_economic_inputs(&managed);
+            for (id, &hours) in limits {
+                let input = inputs.get_mut(id).unwrap();
+                input.hours = input.hours.min(hours);
+            }
+            let mut boundary = w.clock;
+            boundary.advance_minutes(MINUTES_PER_DAY).unwrap();
+            w.settle_industrial_plants(boundary, &mut inputs).unwrap();
+            w.macro_economy.settle(boundary, w.population.totals(), &managed,
+                &inputs, &mut w.transport, &mut w.ledger).unwrap();
+        };
+        settle(&mut reference, &BTreeMap::new());
+        let limits: BTreeMap<_, _> = farms.iter().chain(&ids).map(|id| {
+            let work = reference.macro_economy.local[id].worked_hours;
+            assert!(work > 0., "{id} must have actual reference production");
+            (id.clone(), work * 0.5)
+        }).collect();
+        for w in [&mut advanced, &mut expensive, &mut control] {
+            settle(w, &limits);
+            for (id, &hours) in &limits {
+                assert!(w.macro_economy.local[id].worked_hours <= hours + hours.max(1.) * 1e-9,
+                    "{id} exceeded the shared shift budget");
+            }
         }
         for ((id,city), crop) in farms.into_iter().zip(ids).zip(crops) {
             let a = &advanced.macro_economy.local[&id];

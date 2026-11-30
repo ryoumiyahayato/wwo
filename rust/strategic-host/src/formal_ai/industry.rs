@@ -3,7 +3,7 @@ use super::super::finance::private_credit::{BankPolicy, BankStatus, EnterpriseSt
 use super::*;
 use crate::formal_enterprise::IndustrialPlant;
 
-pub(super) struct Opportunity {
+pub(in crate::formal_bootstrap) struct Opportunity {
     pub center: String,
     pub premium: f64,
     pub gap: f64,
@@ -14,7 +14,7 @@ pub(super) struct Opportunity {
 }
 
 impl InitialWorld {
-    pub(super) fn industrial_opportunity(&self, plant: &IndustrialPlant) -> Option<Opportunity> {
+    pub(in crate::formal_bootstrap) fn industrial_opportunity(&self, plant: &IndustrialPlant) -> Option<Opportunity> {
         let center = self.credit_center(plant).ok()?;
         let local = self.macro_economy.local.get(&center)?;
         let domestic = &self.macro_economy.markets().get(&plant.polity)?.commodities;

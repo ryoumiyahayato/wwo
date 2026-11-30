@@ -73,6 +73,57 @@ pub(super) struct Process {
     hours: f64,
 }
 
+impl Process {
+    fn productivity(&self, good: &Commodity, country: &CountryInputs, technology: Productivity) -> f64 {
+        // Geological availability is district-local; historical national mineral
+        // output is not a workers' efficiency limit.
+        let base = if self.inputs.is_empty()
+            && matches!(good.category.as_str(), "mineral_raw" | "energy_raw") {
+            (country.industry as f64 / 100.).max(0.03)
+        } else if good.commodity_id == "timber" {
+            (country.agriculture as f64 / 100.).max(0.05)
+        } else {
+            country.production_factor(good)
+        };
+        base * (1. + technology.efficiency)
+            * (1. + if self.inputs.is_empty() && good.category.starts_with("agricultural") {
+                technology.crops
+            } else if !self.inputs.is_empty() {
+                technology.industry
+            } else { 0. })
+    }
+}
+
+/// Estimate obtainable substitutes with the same recipe hours and productivity
+/// used by actual production. These are per-recipe upper bounds, not a shared
+/// allocation of the remaining workday. Treating each raw tonne as one worker-hour made
+/// coal look plentiful, so households never ordered locally obtainable firewood.
+/// This is only an order forecast: it creates no stock and spends no resources.
+fn physical_forecast(catalog: &MarketInputs, unit: &str, pop: &LocalInputs,
+    rows: &[CommodityState], plant_hours: f64) -> Vec<f64> {
+    // The shelf already contains this day's completed industrial output.
+    let mut forecast: Vec<_> = rows.iter().map(|row| row.inventory).collect();
+    let country = &catalog.countries[unit];
+    let remaining_hours = (pop.hours - plant_hours).max(0.);
+    for process in &catalog.processes {
+        let (i, units) = process.outputs[0];
+        let good = &catalog.commodities[i];
+        let capacity = process.productivity(good, country, pop.technology);
+        if capacity <= 0. { continue; }
+        if process.inputs.is_empty() {
+            if staple(&good.commodity_id) || matches!(good.commodity_id.as_str(), "timber" | "coal") {
+                forecast[i] += pop.resources.capacity(i, process.hours / (capacity * units), None)
+                    .min(remaining_hours * capacity * units / process.hours);
+            }
+        } else if staple(&good.commodity_id) {
+            let batches = process.inputs.iter().map(|&(j, q)| forecast[j] / q)
+                .fold(f64::INFINITY, f64::min);
+            forecast[i] += units * batches.min(remaining_hours * capacity / process.hours);
+        }
+    }
+    forecast
+}
+
 pub(super) fn processes(
     goods: &[Commodity],
     index: &BTreeMap<String, usize>,
@@ -339,6 +390,7 @@ impl MacroEconomy {
                 .map(|g| node.goods[&g.commodity_id])
                 .collect();
             let crew = self.industrial_hours.remove(id).unwrap_or(0.);
+            let paid_orders = self.paid_investment_orders.remove(id).unwrap_or_default();
             let (commission, withholding) = node.settle(
                 catalog,
                 population,
@@ -347,6 +399,7 @@ impl MacroEconomy {
                 crew,
                 self.industrial_payroll.remove(id).unwrap_or(0.),
                 self.industrial_orders.remove(id).unwrap_or_default(),
+                &paid_orders,
             );
             // Surplus wholesale float returns to the producers who supplied this market.
             let reserve_target = 7. * node.sales;
@@ -513,6 +566,7 @@ impl LocalMarket {
         plant_hours: f64,
         plant_wages: f64,
         material_orders: BTreeMap<String, [f64; 2]>,
+        paid_orders: &BTreeMap<String, f64>,
     ) -> (f64, f64) {
         self.residents_served = pop.people;
         let goods = &catalog.commodities;
@@ -533,31 +587,7 @@ impl LocalMarket {
             row.inventory += row.produced;
         }
         // Yesterday's funded discretionary orders guide the next shift and its upstream purchases.
-        let mut forecast = rows
-            .iter()
-            .enumerate()
-            .map(|(i, r)| {
-                let local = if staple(&goods[i].commodity_id)
-                    || matches!(goods[i].commodity_id.as_str(), "timber" | "coal")
-                {
-                    pop.resources.capacity(i, 1., None)
-                } else {
-                    0.
-                };
-                r.inventory + r.produced.max(local)
-            })
-            .collect::<Vec<_>>();
-        for process in catalog.processes.iter().filter(|p| !p.inputs.is_empty()) {
-            let (i, qty) = process.outputs[0];
-            if staple(&goods[i].commodity_id) {
-                let batches = process
-                    .inputs
-                    .iter()
-                    .map(|&(j, q)| forecast[j] / q)
-                    .fold(f64::INFINITY, f64::min);
-                forecast[i] += qty * batches.min(pop.hours / process.hours);
-            }
-        }
+        let forecast = physical_forecast(catalog, &self.unit, pop, rows, plant_hours);
         let mut planned = household.clone();
         substitute(catalog, rows, &mut planned, &forecast);
 
@@ -578,6 +608,7 @@ impl LocalMarket {
                         .copied()
                         .unwrap_or(0.)
                     + material_orders.get(&good.commodity_id).map_or(0., |q| q[0])
+                    + paid_orders.get(&good.commodity_id).copied().unwrap_or(0.)
             })
             .collect();
         let (smallholder_wages, mut input_orders, mut inputs_used) =
@@ -634,7 +665,10 @@ impl LocalMarket {
                 self.input_orders
                     .insert(g.commodity_id.clone(), input_orders[i]);
             }
-            let total_orders = q + input_orders[i];
+            // These business orders were already paid and delivered. They inform
+            // today's replenishment and price, never a second debit or unmet meal.
+            // Do not retain them in input_orders: the dated Investment is used once.
+            let total_orders = q + input_orders[i] + paid_orders.get(&g.commodity_id).copied().unwrap_or(0.);
             let target = total_orders * g.target_stock_days;
             let pressure = if target + row.inventory > 0. {
                 (target - row.inventory) / (target + row.inventory)
@@ -690,27 +724,7 @@ impl LocalMarket {
         for (process, plan) in catalog.processes.iter().zip(&mut plans).rev() {
             let (i, _) = process.outputs[0];
             let g = &goods[i];
-            // Geological availability is entirely district-local. Historical
-            // national output of a mineral is not a limit on its workers' efficiency.
-            let productivity = if process.inputs.is_empty()
-                && matches!(g.category.as_str(), "mineral_raw" | "energy_raw")
-            {
-                (country.industry as f64 / 100.).max(0.03)
-            } else if g.commodity_id == "timber" {
-                (country.agriculture as f64 / 100.).max(0.05)
-            } else {
-                country.production_factor(g)
-            };
-            let capacity = productivity
-                * (1. + pop.technology.efficiency)
-                * (1.
-                    + if process.inputs.is_empty() && g.category.starts_with("agricultural") {
-                        pop.technology.crops
-                    } else if !process.inputs.is_empty() {
-                        pop.technology.industry
-                    } else {
-                        0.
-                    });
+            let capacity = process.productivity(g, country, pop.technology);
             if capacity <= 0. {
                 continue;
             }
@@ -921,6 +935,51 @@ mod production_planning_tests {
     }
 
     #[test]
+    fn substitute_forecast_obeys_real_extraction_hours_and_counts_completed_output_once() {
+        let catalog = MarketInputs::load(BTreeMap::from([("fixture".into(), CountryInputs {
+            income: 2_200, confidence: 5_000, agriculture: 100, industry: 10, minerals: [100; 5],
+        })])).unwrap();
+        let coal = catalog.indexes["coal"];
+        let timber = catalog.indexes["timber"];
+        let registry = serde_json::from_str(include_str!(
+            "../../../../data/world_map/historical/admin_id_registry.json")).unwrap();
+        let opening = resources::ResourceOpening::load(&catalog, &registry).unwrap();
+        let slot = opening.districts.values().find(|slot|
+            slot.supports_working_capacity(coal, 1_000) && slot.supports_working_capacity(timber, 1)).unwrap();
+        let slots = Arc::new(resources::Catchment::from(vec![Arc::clone(slot)]));
+        let resource_day = resources::ResourceDay::new(&slots, 365, 1. / 365., &BTreeMap::new(), |_| true);
+        let pop = LocalInputs {
+            hours: resource_day.available_labor_hours(), resources: resource_day,
+            people: 0., classes: [0.; 5], reserved_household_cash: [0.; 5],
+            basket: BTreeMap::new(), technology: Productivity::default(),
+        };
+        let mut rows: Vec<_> = catalog.commodities.iter().map(|good| CommodityState {
+            price_centimes: good.base_price_centimes, ..CommodityState::default()
+        }).collect();
+        rows[coal].inventory = 10.;
+        rows[coal].produced = 10.; // already physically on the shelf
+        let process = catalog.processes.iter().find(|p| p.outputs[0].0 == coal).unwrap();
+        let productivity = process.productivity(&catalog.commodities[coal],
+            &catalog.countries["fixture"], pop.technology);
+        let hours_per_tonne = process.hours / (productivity * process.outputs[0].1);
+        assert!(hours_per_tonne > 1.);
+        let obtainable = pop.resources.capacity(coal, hours_per_tonne, None);
+        let forecast = physical_forecast(&catalog, "fixture", &pop, &rows, 0.);
+        assert!((forecast[coal] - 10. - obtainable).abs() < 1e-8);
+        assert!(obtainable < pop.resources.capacity(coal, 1., None));
+        let exhausted = physical_forecast(&catalog, "fixture", &pop, &rows, pop.hours);
+        assert_eq!(exhausted[coal], 10., "registered plants already spent the workday");
+        assert_eq!(exhausted[timber], rows[timber].inventory);
+
+        let mut heat = vec![0.; rows.len()];
+        heat[coal] = forecast[coal] + forecast[timber] / 4.;
+        let original = heat[coal];
+        substitute(&catalog, &rows, &mut heat, &forecast);
+        assert!(heat[coal] < original && heat[timber] > 0.,
+            "a constrained coal shift must allow a physically obtainable wood substitute");
+    }
+
+    #[test]
     fn idle_labor_can_fill_funded_orders_without_a_second_productivity_haircut() {
         let efficient = bakery(100, 10_000_000., 1_000_000., 1_000.);
         let slower = bakery(10, 10_000_000., 1_000_000., 1_000.);
@@ -938,6 +997,56 @@ mod production_planning_tests {
         assert!((labor_limited.0 - slower.0 / 2.).abs() < 1e-8);
         let cash_limited = bakery(10, 10_000_000., slower.2 / 2., 1_000.);
         assert!((cash_limited.0 - slower.0 / 2.).abs() < 1e-8);
+    }
+}
+
+
+#[cfg(test)]
+mod investment_demand_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn paid_business_orders_replenish_once_without_becoming_household_or_upstream_demand() {
+        let mut catalog = MarketInputs::load(BTreeMap::from([("fixture".into(), CountryInputs {
+            income: 2_200, confidence: 5_000, agriculture: 100, industry: 100, minerals: [100; 5],
+        })])).unwrap();
+        let machinery = catalog.indexes["machinery"];
+        catalog.processes.retain(|p| p.outputs[0].0 == machinery);
+        assert_eq!(catalog.processes.len(), 1);
+        let mut rows: Vec<_> = catalog.commodities.iter().map(|g| CommodityState {
+            price_centimes: g.base_price_centimes,
+            inventory: if matches!(g.commodity_id.as_str(), "steel" | "copper" | "coal") { 1_000. } else { 0. },
+            ..CommodityState::default()
+        }).collect();
+        let mut market = LocalMarket {
+            relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
+            input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 1_000_000.,
+            receipts_due: 0, household_cash: 0., class_accounts: None, residents_served: 0.,
+            worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
+            famine_deaths: 0, demographic_remainders: BTreeMap::new(),
+        };
+        let pop = LocalInputs {
+            resources: resources::ResourceDay::new(&Arc::default(), 0, 1., &BTreeMap::new(), |_| true),
+            people: 0., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
+            hours: 10_000_000., basket: BTreeMap::new(), technology: Productivity::default(),
+        };
+        let paid = BTreeMap::from([("machinery".into(), 1.), ("steel".into(), 3.)]);
+        market.settle(&catalog, &pop, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new(), &paid);
+        assert!((rows[machinery].produced - 1.4).abs() < 1e-8,
+            "one paid machine plus the existing empty-shelf buffer drives a real recipe");
+        assert_eq!(rows[machinery].demanded, 0., "households did not buy machinery");
+        assert_eq!(rows[machinery].exports, 0., "domestic investment is not an export");
+        assert!(!market.input_orders.contains_key("machinery"));
+        assert!((market.input_orders["steel"] - 4.2).abs() < 1e-8,
+            "only the recipe's 3 x 1.4 tonnes persist as ordinary input orders, not the extra paid three");
+        assert!(rows[machinery].price_centimes >= catalog.commodities[machinery].base_price_centimes);
+        assert!((market.producer_cash + market.household_cash - 1_000_000.).abs() < 1e-8);
+
+        market.settle(&catalog, &pop, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new(), &BTreeMap::new());
+        assert_eq!(rows[machinery].produced, 0., "a used business order cannot replay on the next day");
+        assert!(!market.input_orders.contains_key("machinery"));
+        assert!(!market.input_orders.contains_key("steel"));
     }
 }
 

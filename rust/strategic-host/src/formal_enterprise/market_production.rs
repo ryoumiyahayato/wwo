@@ -12,6 +12,11 @@ impl super::MarketInputs {
 }
 
 impl MacroEconomy {
+    pub(crate) fn set_paid_investment_orders(&mut self, orders: std::collections::BTreeMap<String,
+        std::collections::BTreeMap<String, f64>>) {
+        self.paid_investment_orders = orders;
+    }
+
     pub(crate) fn agricultural_recipe(&self, id: &str) -> bool {
         crate::formal_population::workforce::production_recipe(id)
             .and_then(|r| r.outputs.first())
@@ -92,7 +97,8 @@ impl MacroEconomy {
                     let orders = row.demanded
                         + node.input_orders.get(id).copied().unwrap_or(0.)
                         + node.export_bids.get(id).copied().unwrap_or(0.)
-                        + row.exports;
+                        + row.exports
+                        + self.paid_investment_orders.get(center).and_then(|goods| goods.get(id)).copied().unwrap_or(0.);
                     let days = self.inputs.commodities[self.inputs.indexes[id]].target_stock_days;
                     ((orders * days - row.inventory).max(0.) * 1000. / *qty as f64).ceil() as i64
                 })
@@ -195,6 +201,39 @@ impl MacroEconomy {
 mod tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn a_paid_capital_order_reaches_a_registered_machine_plant_without_household_demand() {
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let (plant, _) = world.industrial_plants().find(|(plant, _)| plant.recipe == "machine_works" && plant.polity == "german_empire").unwrap();
+        let center = world.credit_center(plant).unwrap();
+        let mut economy = MacroEconomy::initialize(world.macro_economy().inputs.clone(), world.population().totals());
+        economy.local = world.macro_economy().local.clone();
+        economy.last_settlement_hour = 24;
+        economy.local.get_mut(&center).unwrap().producer_cash = 1_000_000.;
+        for good in plant.inputs.keys() { economy.set_test_local_inventory(&center, good, 1_000.); }
+        for good in plant.outputs.keys() {
+            economy.set_test_local_inventory(&center, good, 0.);
+            let local = economy.local.get_mut(&center).unwrap();
+            local.goods.get_mut(good).unwrap().demanded = 0.;
+            local.goods.get_mut(good).unwrap().exports = 0.;
+            local.input_orders.remove(good);
+            local.export_bids.remove(good);
+        }
+        let mut ledger = crate::formal_ledger::Ledger::restore(&world.snapshot()["ledger"], true).unwrap();
+        let minute = crate::formal_clock::MINUTES_PER_DAY;
+        assert_eq!(economy.process_industrial_materials(plant, &center, 0, 1,
+            plant.workers_per_batch, &mut ledger, minute).unwrap(), 0);
+        economy.set_paid_investment_orders(std::collections::BTreeMap::from([(center.clone(),
+            std::collections::BTreeMap::from([("machinery".into(), 1.)]))]));
+        assert_eq!(economy.process_industrial_materials(plant, &center, 0, 1,
+            plant.workers_per_batch, &mut ledger, minute).unwrap(), 1);
+        assert_eq!(economy.industrial_output_milli[&center]["machinery"], plant.outputs["machinery"]);
+        assert_eq!(economy.local[&center].goods["machinery"].demanded, 0.);
+        assert_eq!(economy.local[&center].goods["machinery"].exports, 0.);
+        let (cash, budget) = ledger.cash_conservation();
+        assert_eq!(cash, budget);
+    }
 
     #[test]
     fn historical_opening_refinery_uses_every_input_and_accounts_for_both_outputs() {

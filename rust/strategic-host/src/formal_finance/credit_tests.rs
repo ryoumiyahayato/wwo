@@ -422,20 +422,42 @@ fn private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash(
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     let plant = world.enterprise_opening.industry["firm:carnegie_steel"].clone();
     let center = world.credit_center(&plant).unwrap();
-    let mut order = terms("takeover_working_capital", BORROWER, 1_000);
+    // The first day establishes actual staffed positions and realized profit.
+    // An explicit share-register fixture lets its owner withdraw that profit
+    // through the native dividend path before borrowing, without editing cash.
+    let owner = world.player.clone();
+    world.enterprises.equity.insert(BORROWER.into(), crate::formal_enterprise::EnterpriseEquity {
+        manager: owner.clone(), shares: BTreeMap::from([(owner.clone(), 10_000)]),
+    });
+    let profit = world.ledger.default_account(&plant.firm()).unwrap().available;
+    assert!(profit > 0);
+    let before = world.ledger.cash_conservation();
+    world.distribute_character_dividend(&owner, BORROWER, profit).unwrap();
+    assert_eq!(world.ledger.cash_conservation(), before);
+    assert_eq!(world.ledger.default_account(&plant.firm()).unwrap().available, 0);
+
+    // Borrow precisely one existing material invoice. A richer first-day firm
+    // must not imply that its local market holds enough stock to absorb all of
+    // its cash; quotes, stock and the real investment ledger remain authoritative.
+    let (good, quantity, principal) = plant.inputs.keys().find_map(|good| {
+        let stock = world.macro_economy.local[&center].goods[good];
+        let quantity = (stock.inventory * 1000.).floor().min(1000.) as i64;
+        if quantity <= 0 { return None; }
+        world.macro_economy.credit_spot_quote(&plant.polity, &center, good, quantity)
+            .ok().filter(|(_, bill)| (1..=1_000).contains(bill))
+            .map(|(_, bill)| (good.clone(), quantity, bill))
+    }).expect("the real local market must offer a funded input for the default fixture");
+    let mut order = terms("takeover_working_capital", BORROWER, principal);
     order.purpose = LoanPurpose::WorkingCapital;
     order.period_days = 1;
     order.periods = 1;
     world.request_enterprise_loan(order).unwrap();
-
-    // Spend the firm's existing cash on real, paid materials, then exercise the
-    // same stop flag used by the AI. No cash or debt record is edited away.
-    let cash = world.ledger.default_account(&plant.firm()).unwrap().available;
-    let good = "pig_iron";
-    let stock = world.macro_economy.local[&center].goods[good];
-    let quantity = (i128::from(cash) * 1000 / i128::from(stock.price_centimes)) as i64;
-    assert!(quantity > 0 && quantity as f64 <= stock.inventory * 1000.);
-    world.invest_enterprise_loan("takeover_materials", "takeover_working_capital", good, quantity).unwrap();
+    let stock = world.macro_economy.local[&center].goods[&good].inventory;
+    let before = world.ledger.cash_conservation();
+    world.invest_enterprise_loan("takeover_materials", "takeover_working_capital", &good, quantity).unwrap();
+    assert_eq!(world.ledger.cash_conservation(), before);
+    assert_eq!(world.macro_economy.local[&center].goods[&good].inventory, stock - quantity as f64 / 1000.);
+    assert_eq!(world.private_credit().sites[BORROWER].prepaid_materials_milli[&good], quantity);
     assert_eq!(world.ledger.default_account(&plant.firm()).unwrap().available, 0);
     world.enterprises.set_operating(&plant.firm(), false);
     for _ in 0..3 {
@@ -493,4 +515,62 @@ fn private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash(
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(world.enterprises.industry_batches.as_ref().unwrap()[&plant.firm()] > before,
         "the acquired factory must resume actual native production, subject to its existing inputs");
+}
+
+
+#[test]
+fn paid_investment_demand_is_dated_once_and_relief_does_not_duplicate_household_needs() {
+    let (bootstrap, mut world) = funded_world();
+    let borrower = "organization:fried_krupp";
+    world.request_enterprise_loan(terms("demand_machine", borrower, 2_800)).unwrap();
+    world.invest_enterprise_loan("demand_machine_purchase", "demand_machine", "machinery", 1_000).unwrap();
+    let plant = world.enterprise_opening.industry["firm:fried_krupp"].clone();
+    let center = world.credit_center(&plant).unwrap();
+    let expected = BTreeMap::from([(center.clone(), BTreeMap::from([("machinery".into(), 1.)]))]);
+    let cash = world.ledger.cash_conservation();
+    assert_eq!(world.paid_investment_orders(0, MINUTES_PER_DAY).unwrap(), expected);
+    assert!(world.paid_investment_orders(0, 0).unwrap().is_empty(),
+        "an exact-boundary purchase belongs to the following day's settlement");
+    assert!(world.paid_investment_orders(MINUTES_PER_DAY, 2 * MINUTES_PER_DAY).unwrap().is_empty());
+
+    world.invest_enterprise_loan("demand_machine_purchase", "demand_machine", "machinery", 1_000).unwrap();
+    assert_eq!(world.paid_investment_orders(0, MINUTES_PER_DAY).unwrap(), expected,
+        "retrying the paid investment ID cannot create another replenishment order");
+
+    let market = world.macro_economy.markets()[&plant.polity].id.clone();
+    let (_, bill) = world.macro_economy.credit_spot_quote(&plant.polity, &center, "wheat", 1_000).unwrap();
+    let payer = world.named_people().find(|person| world.ledger.default_account(person)
+        .is_some_and(|account| account.available >= bill)).unwrap().to_owned();
+    let ledger = &mut world.ledger;
+    world.macro_economy.procure_crisis_relief(&plant.polity, &center, "wheat", 1_000, false,
+        |amount| ledger.buy_from_market(&payer, &market, "demand_relief", amount, 0)).unwrap();
+    assert_eq!(world.paid_investment_orders(0, MINUTES_PER_DAY).unwrap(), expected,
+        "the shared credit_purchase helper must not turn relief into extra business demand");
+    assert_eq!(world.ledger.cash_conservation(), cash);
+
+    let saved = world.snapshot();
+    let restored = bootstrap.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
+    assert_eq!(restored.paid_investment_orders(0, MINUTES_PER_DAY).unwrap(), expected);
+    assert!(restored.paid_investment_orders(MINUTES_PER_DAY, 2 * MINUTES_PER_DAY).unwrap().is_empty());
+}
+
+#[test]
+fn paid_materials_make_one_replenishment_order_without_reposting_factory_inputs() {
+    let (_, mut world) = funded_world();
+    let borrower = "organization:fried_krupp";
+    let plant = world.enterprise_opening.industry["firm:fried_krupp"].clone();
+    let center = world.credit_center(&plant).unwrap();
+    let good = plant.inputs.keys().find(|good| world.macro_economy
+        .credit_spot_quote(&plant.polity, &center, good, 1_000).is_ok_and(|(_, price)| price <= 2_800))
+        .unwrap().clone();
+    let ordinary_orders = world.macro_economy.local[&center].input_orders.clone();
+    let mut loan = terms("demand_materials", borrower, 2_800);
+    loan.purpose = LoanPurpose::WorkingCapital;
+    world.request_enterprise_loan(loan).unwrap();
+    world.invest_enterprise_loan("demand_material_purchase", "demand_materials", &good, 1_000).unwrap();
+    let expected = BTreeMap::from([(center.clone(), BTreeMap::from([(good.clone(), 1.)]))]);
+    assert_eq!(world.paid_investment_orders(0, MINUTES_PER_DAY).unwrap(), expected);
+    assert_eq!(world.macro_economy.local[&center].input_orders, ordinary_orders,
+        "purchase records do not also append the same units to yesterday's factory orders");
+    assert_eq!(world.private_credit().sites[borrower].prepaid_materials_milli[&good], 1_000);
 }

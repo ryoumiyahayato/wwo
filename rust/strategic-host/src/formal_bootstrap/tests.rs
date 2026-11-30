@@ -1651,6 +1651,8 @@ fn macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock() {
     let mut france = bootstrap.create("country_fra").unwrap();
     let mut batch = bootstrap.create("country_fra").unwrap();
     let managed = BTreeMap::new();
+    let measurements = headless::Measurements::new(&france).unwrap();
+    let continents = headless::continent_codes(&france).unwrap();
     let grain_before = france.macro_economy().markets()["qing_empire"].commodities["potatoes"].inventory;
     france.advance_migrated_domains(MINUTES_PER_DAY - 1, &managed).unwrap();
     assert_eq!(france.macro_economy().last_settlement_hour(), 0);
@@ -1663,7 +1665,8 @@ fn macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock() {
     let mut received_units = BTreeMap::<String, BTreeMap<String, f64>>::new();
     let mut tonnes = BTreeMap::<String, (f64, f64, f64)>::new();
     let mut first_dispatch = None;
-    let mut first_australian_delivery = None;
+    let mut first_foreign_delivery = None;
+    let mut delivered_continents = BTreeSet::new();
     for day in 1..=90 {
         if day > 1 { france.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap(); }
         for s in france.macro_economy.shipments().iter().filter(|s| s.dispatch_hour == day * 24) {
@@ -1677,8 +1680,17 @@ fn macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock() {
             tonnes.entry(s.origin.clone()).or_default().2 += mass;
         }
         for s in france.macro_economy.last_arrivals() {
-            if s.destination == "australia_colonies_1900" {
-                first_australian_delivery.get_or_insert_with(|| (s.id.clone(), s.origin.clone(), s.commodity.clone(), s.units, s.dispatch_hour, s.arrival_hour));
+            if s.origin != s.destination && s.destination != "country_fra" {
+                first_foreign_delivery.get_or_insert_with(|| (s.id.clone(), s.origin.clone(), s.destination.clone(),
+                    s.commodity.clone(), s.units, s.dispatch_hour, s.arrival_hour));
+                if let Some(continent) = continents.get(&s.destination) {
+                    delivered_continents.insert(continent.clone());
+                }
+                assert!(s.units > 0. && s.dispatch_hour < s.arrival_hour && s.arrival_hour <= day * 24);
+                let buyer = format!("account:market_receipts:{}", france.macro_economy.markets()[&s.destination].id);
+                let seller = format!("account:market_receipts:{}", france.macro_economy.markets()[&s.origin].id);
+                assert!(france.ledger.has_payment(&format!("goods:{}", s.id), &buyer, &seller,
+                    s.value_centimes, "goods", &s.id), "unpaid delivered cargo: {}", s.id);
             }
             flows.entry(s.destination.clone()).or_default().2 += s.units;
             tonnes.entry(s.destination.clone()).or_default().1 += france.macro_economy.freight_mass(&s.commodity).unwrap().tonnes(s.units);
@@ -1686,8 +1698,12 @@ fn macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock() {
             *received_units.entry(s.destination.clone()).or_default().entry(scale.into()).or_default() += s.units;
         }
     }
-    assert!(first_australian_delivery.is_some(), "Australia must receive a natural overseas market delivery");
-    println!("First natural shipment (day, seller, buyer, arrival hour): {first_dispatch:?}; first Australian receipt: {first_australian_delivery:?}");
+    // Import demand follows actual local supply. A self-sufficient Australia
+    // need not import, but autonomous paid deliveries must reach foreign markets
+    // on several continents while all 61 markets settle the same calendar.
+    assert!(first_foreign_delivery.is_some(), "foreign markets must receive natural paid deliveries");
+    assert!(delivered_continents.len() >= 3, "natural arrivals covered only {delivered_continents:?}");
+    println!("First natural shipment (day, seller, buyer, arrival hour): {first_dispatch:?}; first foreign receipt: {first_foreign_delivery:?}; arrival continents: {delivered_continents:?}");
     for (unit, market) in france.macro_economy.markets() {
         let (sold, bought, arrived, freight) = flows.get(unit).copied().unwrap_or_default();
         let unmet: f64 = market.commodities.values().map(|c| c.unmet).sum();
@@ -1700,6 +1716,11 @@ fn macro_days_settle_other_countries_and_deliver_trade_using_the_same_clock() {
     assert_eq!(france.character.system, batch.character.system);
     let all_markets = france.macro_economy().markets();
     assert_eq!(france.clock(), batch.clock());
+    assert_eq!(france.ledger.snapshot(), batch.ledger.snapshot(), "batch and daily payments differ");
+    france.macro_economy.validate_transport(&france.transport, &france.ledger).unwrap();
+    let endpoint = measurements.sample(&france).unwrap();
+    assert!(endpoint["consolidated_cash_relative_error"].as_f64().unwrap().abs() < 1e-9,
+        "closed cash changed: {endpoint:?}");
     assert!(all_markets.iter().all(|(id, market)| market.commodities == batch.macro_economy().markets()[id].commodities));
     assert!(france.macro_economy().shipments().iter().all(|shipment| shipment.arrival_hour > 90 * 24
         || shipment.carriage.as_ref().is_some_and(|c| c.held

@@ -107,7 +107,34 @@ class Run:
     @property
     def coverage_status(self) -> str:
         gaps = self.coverage_gaps
-        return "INCOMPLETE (" + "; ".join(gaps) + ")" if gaps else "no reported coverage omissions"
+        return "INCOMPLETE GLOBAL COVERAGE (" + "; ".join(gaps) + ")" if gaps else "no reported coverage omissions"
+
+    @property
+    def target_scope(self) -> str:
+        """Distinguish the source catalogue's target states from extra population roots."""
+        endpoints = (self.summary or {}).get("population_unit_endpoints", {})
+        if not endpoints:
+            return ""
+        try:
+            catalogue = json.loads((ROOT / "data/world_map/historical/political_units_1900.json").read_text())
+            crosswalk = json.loads((ROOT / "data/world_map/historical/major_economy_polity_crosswalk_1900.json").read_text())
+        except FileNotFoundError:
+            return ""
+        aliases = {polity: row["economy_entity_id"] for row in crosswalk["records"]
+                   for polity in row["polity_ids"]}
+        targets = {aliases.get(row["id"], row["id"]) for row in catalogue["units"]
+                   if row.get("status") == "sovereign"}
+        if not targets:
+            return ""
+        mapped = sum(endpoints.get(unit, {}).get("final_population_market_coverage_percent") == 100
+                     for unit in targets)
+        extra = [row for unit, row in endpoints.items()
+                 if unit not in targets and row.get("final_population", 0) > 0
+                 and row.get("final_population_market_coverage_percent") == 0]
+        residents = sum(row["final_population"] for row in extra)
+        return (f"Target sovereign states fully mapped: {mapped}/{len(targets)}. "
+                f"Additional statistical roots without modeled markets: {len(extra)} "
+                f"({residents / 1e6:,.2f}m residents).")
 
     @property
     def coverage(self) -> str:
@@ -240,6 +267,8 @@ def macro_dashboard(run: Run, output: Path, dpi: int, partial: bool) -> None:
     fig.text(0.065, 0.908, run.coverage, fontsize=9, color=BEFORE if warning else MUTED)
     if warning:
         notice = run.coverage_status
+        if run.target_scope:
+            notice += " | " + run.target_scope
         if run.validation_failed:
             notice += " | Terminal history validation failed; see companion summary."
         fig.text(0.065, 0.888, textwrap.fill(notice, 155), fontsize=9, color=BEFORE, va="top")
@@ -405,7 +434,12 @@ def tuning_and_performance(before: Run, after: Run, output: Path, dpi: int, part
         notice = f"Before: {before.coverage_status}. After: {after.coverage_status}."
         if before.validation_failed or after.validation_failed:
             notice += " Terminal history validation failed in at least one run; see summaries."
-        notice += " This is not full-system acceptance."
+        if before.target_scope and before.target_scope == after.target_scope:
+            notice += " " + after.target_scope
+        elif before.target_scope or after.target_scope:
+            notice += " Before: " + before.target_scope + " After: " + after.target_scope
+        if before.target_scope or after.target_scope:
+            notice += " Global population includes all statistical roots."
     fig.text(0.065, 0.901, textwrap.fill(notice, 160),
              fontsize=10, color=BEFORE if warning else MUTED, va="top")
     left = anomalies(before)
@@ -416,7 +450,7 @@ def tuning_and_performance(before: Run, after: Run, output: Path, dpi: int, part
     previous = np.array([item[1] for item in left])
     current = np.array([item[1] for item in right])
     y = np.arange(len(labels))[::-1]
-    ax.barh(y + 0.15, previous, height=0.25, color=BEFORE, alpha=0.9, label="First unmodified baseline")
+    ax.barh(y + 0.15, previous, height=0.25, color=BEFORE, alpha=0.9, label="Untuned economics baseline")
     ax.barh(y - 0.15, current, height=0.25, color=AFTER, alpha=0.95, label="Final tuned baseline")
     ax.set_yticks(y, labels, fontsize=10)
     ax.set_title("(a)  Observed anomalies over the recorded interval", loc="left", pad=20)
@@ -463,7 +497,7 @@ def tuning_and_performance(before: Run, after: Run, output: Path, dpi: int, part
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--before", type=Path, required=True, help="Unmodified-main daily CSV")
+    parser.add_argument("--before", type=Path, required=True, help="Untuned-economics daily CSV (first completed baseline)")
     parser.add_argument("--after", type=Path, required=True, help="Final tuned daily CSV")
     parser.add_argument("--before-performance", type=Path)
     parser.add_argument("--after-performance", type=Path)
