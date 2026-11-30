@@ -116,7 +116,8 @@ jobs:
   rust-tests:
     name: Rust library tests (bootstrap and historical industry)
     runs-on: windows-latest
-    timeout-minutes: 50
+    # Native suites take about 40 minutes; AI PRs also rebuild and time the main parent.
+    timeout-minutes: 60
     env:
       RUST_BACKTRACE: full
       CARGO_PROFILE_TEST_DEBUG: 1
