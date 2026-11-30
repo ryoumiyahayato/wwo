@@ -3,7 +3,7 @@ use crate::{
     administrative::AdminStateTable,
     battlefield_terrain::{BattlefieldTerrain, BattleWorldSite},
     formal_bootstrap::{bulk_trade::tests::three_continent_bootstrap, finance::credit_stress,
-        organization_diplomacy::{DiplomaticAction, DiplomaticOrder, TreatyKind}},
+        organization_diplomacy::{Conflict, DiplomaticAction, DiplomaticOrder, TreatyKind}},
     land_battle::{LandBattle, LandBattleControls, LandTeam},
     military_grid::MilitaryCell,
 };
@@ -39,7 +39,7 @@ const JP:&str="organization:gov_empire_of_japan";
 
 fn diplomatic(w:&mut InitialWorld,id:&str,decision:DiplomaticAction) {
     let o=DiplomaticOrder{id:id.into(),issuer:JP.into(),counterparty:US.into(),decision};
-    w.apply_diplomatic_order(o.clone()).unwrap();
+    w.apply_diplomatic_order(o.clone()).unwrap_or_else(|e| panic!("{id} on day {}: {e}",w.clock.current_day()));
     let n=w.telegraph.rows.len();
     w.apply_diplomatic_order(o).unwrap();
     assert_eq!(w.telegraph.rows.len(),n);
@@ -92,15 +92,38 @@ fn world_telegraph_120_native_days() {
             }
             75 => { let saved=w.snapshot(); w=b.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
                 assert_eq!(saved["world_telegraph"],w.snapshot()["world_telegraph"]); }
-            98 => {diplomatic(&mut w,"telegraph_declaration",DiplomaticAction::DeclareWar);battle_at_new_york(&mut w);}
-            100 => diplomatic(&mut w,"telegraph_peace",DiplomaticAction::MakePeace{cede:Default::default()}),
-            110 => diplomatic(&mut w,"telegraph_alliance",DiplomaticAction::Conclude{treaty:TreatyKind::Alliance,until_day:None}),
+            98 => {
+                // The autonomous cabinets may already have signed an alliance or a non-aggression pact.
+                // End those instruments through diplomacy before requesting the scripted declaration.
+                if w.bilateral_relation(JP,US).unwrap().conflict != Conflict::Peace {
+                    diplomatic(&mut w,"telegraph_prior_peace",DiplomaticAction::MakePeace{cede:Default::default()});
+                }
+                for (treaty,id) in [(TreatyKind::Alliance,"end_previous_alliance"),(TreatyKind::NonAggression,"end_previous_pact")] {
+                    if w.bilateral_relation(JP,US).unwrap().treaties.iter().any(|t|t.kind==treaty) {
+                        diplomatic(&mut w,id,DiplomaticAction::Terminate{treaty});
+                    }
+                }
+                diplomatic(&mut w,"telegraph_declaration",DiplomaticAction::DeclareWar);
+                battle_at_new_york(&mut w);
+                let district=w.administrative_opening.places["place:new_york"];
+                diplomatic(&mut w,"telegraph_peace",DiplomaticAction::MakePeaceWithReparations{
+                    cede:std::collections::BTreeSet::from([district]),
+                    terms:crate::formal_bootstrap::finance::Reparations{periods:2,installment:100,period_days:14}
+                });
+            }
+            110 if !w.bilateral_relation(JP,US).unwrap().treaties.iter().any(|t|t.kind==TreatyKind::Alliance) => {
+                if w.bilateral_relation(JP,US).unwrap().conflict != Conflict::Peace {
+                    diplomatic(&mut w,"telegraph_renew_peace",DiplomaticAction::MakePeace{cede:Default::default()});
+                }
+                diplomatic(&mut w,"telegraph_alliance",DiplomaticAction::Conclude{treaty:TreatyKind::Alliance,until_day:None});
+            }
             _ => (),
         }
         for r in w.telegraph.rows.iter().filter(|r|r.dispatch_id>cursor) { rows.push(r.clone()); }
         if let Some(last)=rows.last() { cursor=last.dispatch_id; }
     }
     assert!(rows.windows(2).all(|w| w[0].dispatch_id + 1 == w[1].dispatch_id));
+    eprintln!("120 native days: {} dispatches, {} insolvencies, {} crises",rows.len(),w.private_credit().bankruptcies().count(),w.dynamic_crisis_log().len());
     assert!(rows.iter().any(|r|r.source_id.starts_with("bankruptcy:")),"no native insolvency");
     for section in [Section::Diplomacy,Section::Economy,Section::Military,Section::Science,Section::Society] {
         assert!(rows.iter().any(|r|r.section==section),"missing {section:?}");

@@ -202,6 +202,7 @@ fn character_actions_180_day_lifecycle_exports_real_metrics() {
         if day < 180 { advance(&mut world, MINUTES_PER_DAY); }
     }
     assert_eq!(world.civic_leader(org), Some(actor.as_str()));
+    assert!(world.world_telegraph().query(Default::default()).any(|r|r.actors.contains(&actor) && r.title.contains("当选")));
     assert!(world.publications().any(|p| p.editor == actor && p.issues.iter().any(|i| i.paper_milli > 0)));
     assert!(world.district_ideology_bps(district).unwrap()[3] > initial[3]);
     assert!(world.character_action_records().any(|r| r.actor == npc && r.outcome == ActionOutcome::Succeeded));
@@ -299,6 +300,7 @@ fn character_actions_clandestine_press_stops_without_money_and_replays_minute_bo
     advance(&mut world, ISSUE_INTERVAL);
     let issue = &world.character_actions.publications[&id].issues[1];
     assert_eq!((issue.paper_milli, issue.shift_bps), (100, 60));
+    assert_eq!(world.world_telegraph().query(Default::default()).filter(|r|r.source_id==format!("underground-press:{id}")).count(),1);
     assert!(issue.paid > 0);
     assert_eq!(issue.after.iter().map(|&n| u32::from(n)).sum::<u32>(), 10000);
     assert_restore(&bootstrap, &world);

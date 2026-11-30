@@ -185,8 +185,17 @@ impl InitialWorld {
             .or_else(|| country.and_then(|p| p.capital.as_ref()).filter(|c| is_copy(&c.name)).map(|c| c.name.clone()))
             .or_else(|| country.filter(|p| is_copy(&p.name_zh)).map(|p| p.name_zh.clone()))
             .unwrap_or_else(|| "本埠".into());
-        let bureau = if place == "圣彼得堡" { "彼得堡" } else { &place };
-        let dateline = format!("{bureau}电");
+        let local_bureau = a.locations.iter().filter(|id|id.starts_with("place:"))
+            .find_map(|id| self.place_label(id));
+        let bureau = local_bureau.or_else(|| match place.as_str() {
+            "华北" | "直隶" => Some("北京".into()),
+            "长江下游" => Some("上海".into()),
+            _ => None,
+        }).or_else(|| polity.as_deref().and_then(|p|self.transport.network().capital_node(p))
+            .and_then(|seat|self.place_label(seat))).unwrap_or_else(||place.clone());
+        let signature = if bureau == "圣彼得堡" { "彼得堡" } else { &bureau };
+        let dateline = format!("{signature}电");
+        let summary = if bureau != place { format!("据{place}来讯，{summary}") } else { summary };
         let mut location_ids: std::collections::BTreeSet<_> = a.locations.drain(..).collect();
         for d in &a.districts {
             if let Some(id) = self.administrative_opening.region_id(*d) { location_ids.insert(id.to_owned()); }

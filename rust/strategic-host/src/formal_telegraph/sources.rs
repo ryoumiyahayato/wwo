@@ -140,18 +140,30 @@ impl InitialWorld {
         self.publish(Diplomacy,Headline,a,"政区管辖易手".into(),format!("接地方电，原由{old}管辖之地已交{new}接掌，此次共及{}处。",e.changes.len()));
     }
 
-    pub(in crate::formal_bootstrap) fn report_battle(&mut self, id:u64, district:AdminId, attacker:&str, defender:&str, won:bool, captured:bool, outcome:LandBattleOutcome) {
+    pub(in crate::formal_bootstrap) fn report_battle(&mut self, id:u64, district:AdminId, city:Option<String>, attacker:&str, defender:&str, won:bool, captured:bool, outcome:LandBattleOutcome) {
         if outcome == LandBattleOutcome::Disengaged {return}
         let (a,b)=(self.org_label(attacker),self.org_label(defender));
         let (winner,loser)=if won {(&a,&b)} else {(&b,&a)};
         let (title,body)=if outcome==LandBattleOutcome::Draw {("两军交战未分胜负".into(),format!("{a}、{b}两军战罢，各未得胜。"))}
-            else if captured {(format!("{winner}军攻克守区"),format!("守区战罢，{winner}军占得要地。原由{loser}驻守之政区，实控已移交。"))}
+            else if captured {
+                let objective=city.as_deref().and_then(|p|self.place_label(p)).unwrap_or_else(||"守区".into());
+                (format!("{winner}军攻克{objective}"),format!("{winner}军夺得{objective}。原由{loser}驻守之政区，实控已移交。"))
+            }
             else {(format!("{winner}军获胜"),format!("当地交锋已毕，{winner}军胜{loser}军，战果由驻地报到。"))};
         let mut orgs=vec![attacker.into(),defender.into()];
         for team in [crate::land_battle::LandTeam::Friendly,crate::land_battle::LandTeam::Opposing] {
             if let Some(id)=self.battle_army_id(team) { unique(&mut orgs,id.to_owned()); }
         }
-        self.publish(Military,Headline,Attribution{source:format!("battle:{id}"),districts:vec![district],orgs,..Default::default()},title,body);
+        self.publish(Military,Headline,Attribution{source:format!("battle:{id}"),districts:vec![district],locations:city.into_iter().collect(),orgs,..Default::default()},title,body);
+    }
+
+    pub(in crate::formal_bootstrap) fn report_construction(&mut self, p:&crate::formal_bootstrap::ConstructionStart) {
+        let org=self.org_label(&p.organization);
+        let place=format!("place:{}",p.parcel.city_id);
+        let action=if p.kind==crate::formal_bootstrap::ConstructionKind::Expansion { "扩厂告竣" } else { "新厂落成" };
+        let district=self.parcel_district(&p.parcel);
+        self.publish(Economy,Brief,Attribution{source:p.id.clone(),orgs:vec![p.organization.clone()],locations:vec![place],districts:district.into_iter().collect(),..Default::default()},
+            format!("{org}{action}"),format!("该号报称厂房工程完竣，此次工程占地{}平方米。",p.footprint_m2));
     }
 
     pub(in crate::formal_bootstrap) fn report_firm(&mut self, source:String,org:&str,other:Option<&str>,action:&str,body:String) {
