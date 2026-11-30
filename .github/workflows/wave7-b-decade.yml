@@ -8,7 +8,7 @@ on:
         options: [before, after]
         default: after
   push:
-    branches: [audit/wave7-b-baseline, 'audit/wave7-b-tuned*']
+    branches: [audit/wave7-b-observe-regional-rations]
 concurrency:
   group: decade-${{ github.ref }}-${{ inputs.variant }}
   cancel-in-progress: true
@@ -40,14 +40,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
-      VARIANT: ${{ inputs.variant || (startsWith(github.ref_name, 'audit/wave7-b-tuned') && 'after') || 'before' }}
+      VARIANT: ${{ 'after' }}
       CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: 'true'
       WWO_DATA_DIR: ${{ github.workspace }}/data
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ (inputs.variant == 'after' || (github.event_name == 'push' && startsWith(github.ref_name, 'audit/wave7-b-tuned'))) && github.sha || '528372c7cb4b96a8a596f14d758a95fb4a3647bc' }}
+          ref: ${{ github.sha }}
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -84,13 +84,11 @@ jobs:
           set -o pipefail
           out=local-artifacts/world-data-audit/wave7
           mkdir -p "$out"
-          /usr/bin/time -v rust/strategic-host/target/release/wwo-headless-sim --years 10 --seed 0 \
+          /usr/bin/time -v rust/strategic-host/target/release/wwo-headless-sim --days 365 --seed 0 \
             --export-csv "$out/wave7_b_${VARIANT}.csv" 2>&1 | tee "$out/wave7_b_${VARIANT}.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: wave7-b-${{ env.VARIANT }}
-          path: |
-            local-artifacts/world-data-audit/wave7/wave7_b_${{ env.VARIANT }}.csv
-            local-artifacts/world-data-audit/wave7/wave7_b_${{ env.VARIANT }}.log
+          path: local-artifacts/world-data-audit/wave7/wave7_b_*
           if-no-files-found: warn
