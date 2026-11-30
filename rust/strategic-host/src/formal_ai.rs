@@ -350,7 +350,7 @@ impl InitialWorld {
             .and_then(|g| Some((self.ledger.default_account(g)?, self.discretionary_cash(g))))
             .filter(|(_, free)| (free / 2).min(maximum) >= 36);
         let (from, to, funded, funds) = if let Some((budget, free)) = public {
-            (budget.account_id.to_owned(), account.to_owned(), true, free)
+            (budget.account_id.to_owned(), format!("account:market_receipts:{market}"), true, free)
         } else if profit > 0 && (cash / 2).min(maximum) >= 36 && (remote || signal.firm_price_supported) {
             (account.to_owned(), format!("account:market_receipts:{market}"), false, cash)
         } else {
@@ -359,14 +359,18 @@ impl InitialWorld {
         let cost = maximum.min(funds / 2);
         let footprint = cost as u32;
         let key = org.id.strip_prefix("organization:")?;
-        Some(EnterpriseOrder::Build {
-            project: ConstructionStart {
+        let project = ConstructionStart {
                 id: format!("construction:ai_{key}_{}", self.clock.current_day()),
                 organization: org.id.clone(),
                 kind: if place == &org.place { ConstructionKind::Expansion } else { ConstructionKind::NewFactory },
                 parcel: CityParcel { city_id: city.clone(), parcel_id },
                 footprint_m2: footprint,
-            },
+            };
+        // Missing destination population/administration or an unsupported recipe
+        // is an unavailable investment, not a failure of the world's daily close.
+        self.prepare_construction_economy(&project, &from, &to, cost, funded).ok()?;
+        Some(EnterpriseOrder::Build {
+            project,
             from,
             to,
             cost,
@@ -410,10 +414,9 @@ impl InitialWorld {
                 if self.construction_records().any(|r| r.project.id == key) {
                     return Ok(());
                 }
-                if !public {
-                    let market = self.macro_economy.markets()[&org.unit].id.clone();
-                    self.ledger.ensure_market_seller(&market)?;
-                }
+                let economy = self.prepare_construction_economy(&project, &from, &to, cost, public)?;
+                let market = self.macro_economy.markets()[&org.unit].id.clone();
+                self.ledger.ensure_market_seller(&market)?;
                 self.start_enterprise_construction(&actor, project)?;
                 let kind = if public { "public_construction" } else { "capital_equipment" };
                 if let Err(e) =
@@ -422,6 +425,7 @@ impl InitialWorld {
                     self.enterprises.construction.undo_new(&key);
                     return Err(e);
                 }
+                self.fund_construction_economy(&key, economy);
                 #[cfg(test)]
                 audit::record(audit);
             }
@@ -484,7 +488,8 @@ impl InitialWorld {
     pub(super) fn validate_ai_accounts(&self) -> io::Result<()> {
         if self.ledger.treasuries().any(|id| self.political_organization(id).is_none())
             || self.enterprises.stopped.iter().any(|firm| {
-                !self.enterprise_opening.industry.contains_key(firm) && !self.enterprises.workshops.contains_key(firm) && self.work_opening
+                !self.enterprise_opening.industry.contains_key(firm) && !self.enterprises.workshops.contains_key(firm)
+                    && self.enterprises.construction.plant(firm).is_none() && self.work_opening
                     .organization(firm)
                     .and_then(|id| self.organization(id))
                     .is_none_or(|org| org.firm.as_ref() != Some(firm))
@@ -503,3 +508,7 @@ mod tests;
 #[cfg(test)]
 #[path = "formal_ai/audit.rs"]
 mod audit;
+
+#[cfg(test)]
+#[path = "formal_ai/construction_tests.rs"]
+mod construction_tests;

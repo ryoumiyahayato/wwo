@@ -21,6 +21,17 @@ pub struct EnterpriseEquity {
     pub manager: String,
 }
 impl IndustrialPlant {
+    pub(crate) fn construction_plant(key: &str, name: &str, polity: &str, district: &str,
+        district_id: AdminId, labor_pool: &str, recipe_id: &str, footprint_m2: u32) -> io::Result<Self> {
+        let mut plant = Self::workshop_plant(0, name, polity, district, district_id, labor_pool, recipe_id)?;
+        plant.key = format!("construction_{key}");
+        // Same workshop-scale production recipe as a paid character venture.
+        // One 36 m² bay holds one daily batch; construction budget caps the site.
+        plant.daily_capacity = i64::from(footprint_m2 / 36).max(1);
+        plant.source = "runtime_paid_construction; gameplay capacity: one 1/100 catalogue batch/day per 36 m2".into();
+        Ok(plant)
+    }
+
     pub(crate) fn workshop_plant(action_id: u64, name: &str, polity: &str, district: &str,
         district_id: AdminId, labor_pool: &str, recipe_id: &str) -> io::Result<Self> {
         let recipe = crate::formal_population::workforce::production_recipe(recipe_id)

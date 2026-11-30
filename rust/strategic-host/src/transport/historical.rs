@@ -1872,8 +1872,11 @@ mod tests {
         let mut ops = Operations::restore(bootstrap.sources(), 1,
             serde_json::from_value(serde_json::to_value(first.state()).unwrap()).unwrap()).unwrap();
         assert_eq!(ops.network().availability(segment).unwrap().capacity_units, 25);
+        // This is a new physical-tonnage request, not the legacy point-sized
+        // load in the saved reservation above. Preserve that old contract verbatim.
         assert!(ops.quote_service(from, to, ModeSet::only(TransportMode::PortTransfer),
-            30, 1, Traffic::PlayerFreight).is_err(), "new cargo must still use the current allocation");
+            30 * crate::transport::freight_policy::FREIGHT_TONNES_PER_CAPACITY_POINT_V1,
+            1, Traffic::PlayerFreight).is_err(), "new cargo must still use the current allocation");
         ops.advance(10);
         assert_eq!(ops.moving(1), starts, "raw 37-slot restriction with old booked load {load}");
         if !starts { assert_eq!(ops.held(1), Some(from)); }

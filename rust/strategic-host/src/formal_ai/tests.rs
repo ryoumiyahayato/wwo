@@ -6,6 +6,70 @@ use crate::{
 };
 
 #[test]
+fn embarked_transport_guard_does_not_abort_the_remaining_daily_settlements() {
+    use super::super::{
+        finance::{BondOrder, BondPurpose},
+        navy::{catalogue, tests::{campaign_opening, fund, stock}, LandingTarget},
+        organization_diplomacy::{DiplomaticAction, DiplomaticOrder},
+    };
+    let b = campaign_opening();
+    let mut w = b.create("empire_of_japan").unwrap();
+    let owner = "organization:gov_british_isles_1900";
+    let army = "army:ai_embarked_guard";
+    fund(&mut w, owner, 100_000_000);
+    stock(&mut w, "port_london", 1_000_000.);
+    w.recruit_army(army, owner, "place:london", 1000, 5).unwrap();
+    let port = catalogue().unwrap().ports["port_london"].lon_lat.unwrap();
+    let port_cell = MilitaryCell::at(port, 5).unwrap();
+    if w.armies()[army].cell != port_cell {
+        w.order_army_march(owner, army, port_cell).unwrap();
+        for _ in 0..8 {
+            w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            if w.armies()[army].cell == port_cell { break; }
+        }
+    }
+    assert_eq!(w.armies()[army].cell, port_cell);
+    w.apply_diplomatic_order(DiplomaticOrder {
+        id: "ai_embarked_war".into(), issuer: owner.into(),
+        counterparty: "organization:gov_country_fra".into(), decision: DiplomaticAction::DeclareWar,
+    }).unwrap();
+    w.order_amphibious_landing(owner, "ai_embarked", army, "fleet:royal_home", "port_london",
+        LandingTarget::Port("port_marseille".into()), true).unwrap();
+    let next_day = w.clock.current_day() + 1;
+    assert!(w.amphibious_landings()["ai_embarked"].arrival_day > next_day);
+    w.recruit_army("army:ai_home_guard", owner, "place:london", 50, 5).unwrap();
+    let district = w.armies()[army].district;
+    let mut calendar = Calendar::open(&w.organization_directory, &w.sources,
+        &w.administrative_opening, &w.enterprise_opening.city_models).unwrap();
+    for batch in &mut calendar.days { batch.taxes.retain(|unit| unit != "british_isles_1900"); }
+    calendar.days[((next_day - 1) % REVIEW_DAYS) as usize].taxes.push("british_isles_1900".into());
+    // Select the controlled London rail terminal, not the embarkation harbour.
+    calendar.terminals.insert(district, vec!["place:london".into()]);
+    w.ai_calendar = Arc::new(calendar);
+    let net = w.transport.network();
+    let rail_cell = MilitaryCell::at(net.node_coordinates(net.routing_node("place:london").unwrap()).unwrap(), 5).unwrap();
+    assert_ne!(rail_cell, port_cell, "the counterexample requires an actual march intention");
+    assert!(!w.can_order_army_march(owner, army));
+    assert!(w.order_army_march(owner, army, rail_cell).is_err());
+    w.issue_government_bond(BondOrder {
+        id: "ai_guard_due_tomorrow".into(), government: owner.into(),
+        investor: "firm:opening_paris_workshop".into(), purpose: BondPurpose::Construction,
+        principal: 100, coupon_bp: 0, period_days: 1, periods: 1,
+    }).unwrap();
+
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+
+    assert_eq!(w.clock.current_day(), next_day);
+    assert!(w.army_embarked(army));
+    assert_eq!(w.armies()[army].destination, None);
+    assert_eq!(w.bond_payments("ai_guard_due_tomorrow").unwrap().principal, 100);
+    assert_eq!(w.private_credit().settled_day, next_day);
+    assert!(w.work.booked_workers().next().is_some(), "employment must rebook after the day's shifts close");
+    assert_eq!(w.armies()["army:ai_home_guard"].ordnance.last_day, Some(next_day));
+    assert_eq!(w.dynamic_crises.last_day, Some(next_day));
+}
+
+#[test]
 fn three_continents_review_cash_flows_and_resume_from_a_midcycle_slot() {
     let b = WorldBootstrap::load().unwrap();
     let mut w = b.create("empire_of_japan").unwrap();
@@ -122,7 +186,7 @@ fn funded_industrial_orders_use_the_firm_or_its_government_and_resume() {
         let market = &world.macro_economy.markets()["british_isles_1900"].id;
         let seller = format!("account:market_receipts:{market}");
         let (from, to, kind) = if shortage {
-            (&treasury, &firm_account, "public_construction")
+            (&treasury, &seller, "public_construction")
         } else {
             (&firm_account, &seller, "capital_equipment")
         };

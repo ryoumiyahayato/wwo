@@ -4,6 +4,32 @@ use super::{Ledger, MacroEconomy};
 use std::io;
 
 impl MacroEconomy {
+    /// Convert an existing earned carrier payment into separately held service
+    /// income. The transport account retains every unearned/refundable leg.
+    /// A replay never credits the statistical cashbook twice.
+    pub(crate) fn credit_earned_transport_income(
+        &mut self, ledger: &mut Ledger, center: &str, amount: i64,
+        reference: &str, minute: i64,
+    ) -> io::Result<()> {
+        use crate::formal_ledger::MAX_AMOUNT;
+        use crate::formal_save::invalid;
+        if !(1..=MAX_AMOUNT).contains(&amount) {
+            return Err(invalid("invalid earned transport service amount"));
+        }
+        if ledger.has_earned_transport_service(center, amount, reference) {
+            return Ok(());
+        }
+        let node = self.local.get_mut(center)
+            .ok_or_else(|| invalid("unknown transport service income center"))?;
+        let pending = node.transport_income_pending.checked_add(amount)
+            .filter(|cash| *cash <= MAX_AMOUNT)
+            .ok_or_else(|| invalid("transport service income exceeds the formal cash bound"))?;
+        if ledger.pay_earned_transport_service(center, amount, reference, minute)? {
+            node.transport_income_pending = pending;
+        }
+        Ok(())
+    }
+
     /// Back matured market-employer wages with that market's own existing
     /// reserve. This is the same cash conversion used for its paid purchases,
     /// not a subsidy; reservations, other markets and unfunded arrears survive.
@@ -116,7 +142,7 @@ mod tests {
         // receipts_due is an unpaid claim, and is intentionally not added here.
         let source = books.ledger.default_account("scenario:livelihood_r1").unwrap().cash;
         let background = books.economy.local.values()
-            .flat_map(|node| [node.producer_cash, node.household_cash])
+            .flat_map(|node| [node.producer_cash, node.household_cash, node.transport_income_pending as f64])
             .chain(books.economy.markets.values().map(|market| market.gold_reserve_units))
             .collect();
         Cash { formal_spendable: total - i128::from(source), background }
@@ -247,6 +273,42 @@ mod tests {
             let restored_wages = WageClaims::restore_shifts(claims, &opening, &restored, clock, |_| true).unwrap();
             assert_eq!(restored_wages.completed_firm_work(&books.market, 1)[0].unpaid_wages, 24 - available_float);
         }
+    }
+
+    #[test]
+    fn completed_service_cash_is_converted_once_without_using_a_producer_till() {
+        use crate::formal_ledger::TRANSPORT_ACCOUNT;
+        let mut books = native_books();
+        let customer = books.ledger.default_account(&books.buyer).unwrap().account_id.to_owned();
+        // Existing customer money pays the carrier, as a native booking does.
+        books.ledger.transfer("service-test-fare", &customer, TRANSPORT_ACCOUNT, 101,
+            0, "freight", "service-test-trip").unwrap();
+        let producer = books.economy.local[&books.center].producer_cash;
+        let household = books.economy.local[&books.center].household_cash;
+        let before = cash(&books);
+        let posted = books.ledger.snapshot();
+        assert!(books.economy.credit_earned_transport_income(&mut books.ledger, &books.center,
+            102, "earned-carriage:service-test:unfunded", 1).is_err());
+        assert_eq!(books.ledger.snapshot(), posted);
+        assert_eq!(books.economy.local[&books.center].transport_income_pending, 0);
+
+        books.economy.credit_earned_transport_income(&mut books.ledger, &books.center,
+            101, "earned-carriage:service-test:paid", 1).unwrap();
+        let local = &books.economy.local[&books.center];
+        assert_eq!(local.transport_income_pending, 101);
+        assert_eq!((local.producer_cash, local.household_cash), (producer, household));
+        assert_conserved(&before, &books);
+        let paid = books.ledger.snapshot();
+        let encoded = serde_json::to_value(local).unwrap();
+        let restored: crate::formal_macro::LocalMarket = serde_json::from_value(encoded).unwrap();
+        assert_eq!(restored.transport_income_pending, 101);
+        books.economy.credit_earned_transport_income(&mut books.ledger, &books.center,
+            101, "earned-carriage:service-test:paid", 1).unwrap();
+        assert_eq!(books.ledger.snapshot(), paid);
+        assert_eq!(books.economy.local[&books.center].transport_income_pending, 101);
+        assert_conserved(&before, &books);
+        let restored_ledger = Ledger::restore(&paid, true).unwrap();
+        assert_eq!(restored_ledger.cash_conservation(), books.ledger.cash_conservation());
     }
 
 }

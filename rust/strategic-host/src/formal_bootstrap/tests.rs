@@ -2132,17 +2132,23 @@ fn macro_transport_cross_day_interruption_refunds_and_rebooks_one_paid_lot() {
             let c = row.carriage.as_ref()?;
             let plan = world.transport.plan(c.reservation)?;
             let second = plan.route().legs.get(1)?;
-            (world.transport.moving(c.reservation) && plan.departure_minute() == world.clock.snapshot().total_minutes)
+            let second_departure = world.transport.reserved_legs(&second.segment_id)
+                .find(|leg| leg.id == c.reservation && leg.leg.from == second.from && leg.leg.to == second.to)?.starts;
+            // Observe the interruption at its actual booked departure. A queue
+            // between the first and second legs is part of the paid timetable.
+            // Avoid midnight's autonomous retry so the native Held state is observable.
+            (world.transport.moving(c.reservation) && plan.departure_minute() == world.clock.snapshot().total_minutes
+                && second_departure % MINUTES_PER_DAY != 0)
                 .then(|| (row.id.clone(), row.origin.clone(), row.destination.clone(), row.commodity.clone(),
-                    row.units, c.reservation, second.segment_id.clone(), plan.route().legs[0].profile.travel_minutes))
+                    row.units, c.reservation, second.segment_id.clone(), second_departure))
         });
         if active.is_some() { break; }
     }
-    let (id, origin, destination, commodity, units, reservation, segment, first_minutes) = active.unwrap();
+    let (id, origin, destination, commodity, units, reservation, segment, second_departure) = active.unwrap();
     println!("paid shipment {id}: {origin} -> {destination}, {commodity}, {units}");
     let nominal = world.transport.network().segment(&segment).unwrap().profile.capacity_units;
     world.set_segment_access(&segment, false, 0).unwrap();
-    world.advance_migrated_domains(i64::from(first_minutes), &responsibility).unwrap();
+    world.advance_migrated_domains(second_departure - world.clock.snapshot().total_minutes, &responsibility).unwrap();
     let row = world.macro_economy.shipments().iter().find(|r| r.id == id).unwrap();
     assert!(row.carriage.as_ref().unwrap().held);
     let station = world.transport.held(reservation).unwrap().to_owned();

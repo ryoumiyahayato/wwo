@@ -92,6 +92,7 @@ impl InitialWorld {
         let approvals = electorate.contains(actor).then(|| actor.to_owned()).into_iter().collect();
         self.regime.governance.0.get_mut(id).unwrap().motion = Some(GovernmentMotion {
             proposer: actor.into(), proposal, electorate, approvals, introduced_minute: self.clock.snapshot().total_minutes,
+            rejections: BTreeSet::new(), crisis_reference: None,
         });
         Ok(())
     }
@@ -103,7 +104,17 @@ impl InitialWorld {
         let motion = self.regime.governance.0.get_mut(id).and_then(|gov| gov.motion.as_mut())
             .ok_or_else(|| invalid("no pending government proposal"))?;
         if !motion.electorate.contains(voter) { return Err(invalid("person has no vote on this proposal")); }
-        if approve { motion.approvals.insert(voter.to_owned()); } else { motion.approvals.remove(voter); }
+        if approve {
+            motion.rejections.remove(voter);
+            motion.approvals.insert(voter.to_owned());
+        } else {
+            motion.approvals.remove(voter);
+            motion.rejections.insert(voter.to_owned());
+        }
+        if motion.rejections.len() > motion.electorate.len() / 2 {
+            self.regime.governance.0.get_mut(id).unwrap().motion = None;
+        }
+        self.refresh_crisis_reform_choices();
         Ok(())
     }
 
@@ -114,6 +125,7 @@ impl InitialWorld {
         if motion.proposer != officer && gov.cabinet().leader.as_deref() != Some(officer)
             && self.population.unit_for_person(&motion.proposer).is_some() { return Err(invalid("proposal belongs to another officer")); }
         gov.motion = None;
+        self.refresh_crisis_reform_choices();
         Ok(())
     }
 
@@ -143,6 +155,7 @@ impl InitialWorld {
             }
         }
         self.remember_player_office();
+        self.refresh_crisis_reform_choices();
         Ok(())
     }
 }
@@ -150,7 +163,7 @@ impl InitialWorld {
 impl InitialWorld {
     /// A crisis concession enters the same constitutional procedure as any other
     /// amendment. It never manufactures votes for a cabinet or popular electorate.
-    pub(in crate::formal_bootstrap) fn propose_crisis_reform(&mut self,id:&str)->io::Result<()> {
+    pub(in crate::formal_bootstrap) fn propose_crisis_reform(&mut self,id:&str, reference:&str)->io::Result<()> {
         let gov=self.regime_government(id).ok_or_else(||invalid("unknown reform government"))?;
         let leader=gov.cabinet().leader.clone().ok_or_else(||invalid("government has no serving leader"))?;
         let article=if gov.clauses().central!=CentralDecision::ParliamentaryMajority {
@@ -159,6 +172,7 @@ impl InitialWorld {
             Amendment::Local(LocalGovernance::ElectedCouncils)
         } else {return Err(invalid("parliamentary and local elections already established"));};
         self.propose_government_change(id,&leader,GovernmentProposal::Amend(article))?;
+        self.regime.governance.0.get_mut(id).unwrap().motion.as_mut().unwrap().crisis_reference = Some(reference.into());
         let motion=self.regime_government(id).unwrap().motion.as_ref().unwrap();
         if motion.approvals.len()>motion.electorate.len()/2 {self.enact_government_change(id,&leader)?;}
         Ok(())

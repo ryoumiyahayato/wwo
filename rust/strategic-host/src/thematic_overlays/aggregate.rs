@@ -120,6 +120,7 @@ fn enterprises(world: &InitialWorld) -> (BTreeMap<String, EnterpriseMetric>, BTr
         organizations.insert(org.clone(), center.to_owned());
         let site = sites.get(org.as_str());
         if world.enterprises.stopped.contains(&plant.firm())
+            || world.enterprises.construction.removed(&plant.firm())
             || world.administration().get(plant.district_id).is_some_and(|s| s.contested)
             || site.is_some_and(|s| !matches!(s.status, EnterpriseStatus::Operating | EnterpriseStatus::Acquired)) {
             continue;

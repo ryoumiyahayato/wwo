@@ -169,6 +169,7 @@ impl Measurements {
                         "resource_slot_count": resource.map(|(count, _)| count),
                         "resource_land_weight": resource.map(|(_, land)| land),
                         "producer_cash": local.producer_cash, "household_cash": local.household_cash,
+                        "transport_income_pending": local.transport_income_pending,
                         "receipts_due": local.receipts_due, "nutrition_percent": 100. * local.nutrition,
                         "worked_hours": local.worked_hours, "sales": local.sales, "income": local.income,
                         "class_accounts": local.class_accounts,
@@ -192,6 +193,7 @@ impl Measurements {
                 "final_civilian_labor_hours_daily": (markets > 0).then_some(civilian_hours),
                 "final_producer_cash": (markets > 0).then(|| locals.iter().map(|local| local.producer_cash).sum::<f64>()),
                 "final_household_cash": (markets > 0).then(|| locals.iter().map(|local| local.household_cash).sum::<f64>()),
+                "final_transport_income_pending": (markets > 0).then(|| locals.iter().map(|local| i128::from(local.transport_income_pending)).sum::<i128>()),
                 "final_receipts_due": (markets > 0).then(|| locals.iter().map(|local| i128::from(local.receipts_due)).sum::<i128>() as f64),
                 "final_gold_reserve": national.map(|market| market.gold_reserve_units),
                 "final_sales": (markets > 0).then(|| locals.iter().map(|local| local.sales).sum::<f64>()),
@@ -383,6 +385,8 @@ impl Measurements {
         }
         number(&mut row, "macro_producer_cash", world.macro_economy.local.values().map(|m| m.producer_cash).sum::<f64>());
         number(&mut row, "macro_household_cash", world.macro_economy.local.values().map(|m| m.household_cash).sum::<f64>());
+        number(&mut row, "macro_transport_income_pending", world.macro_economy.local.values()
+            .map(|m| i128::from(m.transport_income_pending)).sum::<i128>() as f64);
         number(&mut row, "macro_gold_reserve_units", world.macro_economy.markets().values().map(|m| m.gold_reserve_units).sum::<f64>());
         // Receivables are claims on already-booked money, never additional cash.
         number(&mut row, "macro_producer_receipts_due", world.macro_economy.local.values()
@@ -400,6 +404,7 @@ impl Measurements {
             let scalars = [local.producer_cash, local.household_cash, local.residents_served, local.worked_hours,
                 local.income, local.sales, local.nutrition, local.satisfaction];
             if scalars.into_iter().any(|n| !n.is_finite() || n < -1e-6)
+                || !(0..=crate::formal_ledger::MAX_AMOUNT).contains(&local.transport_income_pending)
                 || local.goods.values().any(|g| [g.inventory, g.demanded, g.produced, g.consumed, g.unmet, g.imports, g.exports]
                     .into_iter().any(|n| !n.is_finite() || n < -1e-6) || g.price_centimes <= 0)
                 || local.class_accounts.is_some_and(|accounts| accounts.into_iter().any(|a|
@@ -439,7 +444,8 @@ fn consolidated_cash(world: &InitialWorld) -> io::Result<f64> {
     let role_cash = world.ledger.headless_cash_by_role();
     let clearing = role_cash.get("opening_source").copied().unwrap_or(0);
     Ok((ledger_cash - clearing) as f64
-        + world.macro_economy.local.values().map(|m| m.producer_cash + m.household_cash).sum::<f64>()
+        + world.macro_economy.local.values().map(|m| m.producer_cash + m.household_cash
+            + m.transport_income_pending as f64).sum::<f64>()
         + world.macro_economy.markets().values().map(|m| m.gold_reserve_units).sum::<f64>())
 }
 
@@ -476,7 +482,7 @@ fn industrial_diagnostics(world: &InitialWorld) -> Vec<Value> {
             "actual_crew": actual_crew,
             "operator": operator,
             "opportunity": signal.as_ref().map(|signal| json!({
-                "feasible": signal.feasible, "operating_feasible": signal.operating_feasible,
+                "feasible": signal.feasible, "operating_feasible": signal.can_restart,
                 "needs_replenishment": signal.needs_replenishment,
                 "gap": signal.gap, "margin": signal.margin,
                 "premium": signal.premium, "glut": signal.glut,
@@ -537,6 +543,153 @@ fn memory_and_transport_diagnostics(world: &InitialWorld) -> Value {
         "trade_booked_queue_days_p95": percentile(&queued, 95),
         "trade_booked_queue_days_max": queued.last(),
         "notes": "Journal bytes count owned receipt storage and string buffers; population bytes count the event vector capacity plus string buffers. Both exclude allocator metadata and derived indexes; neither is total RSS. Shipment horizons use current booked plans and may change after disruption; queue days exclude nominal physical travel. No records are deleted."
+    })
+}
+
+/// Reconcile the shared transport cash account with original paid contracts.
+/// Read the immutable receipt journal only once at the endpoint. An unfinished
+/// leg keeps its entire original fare, including a moving leg held by blockade.
+fn transport_accounting_diagnostics(world: &InitialWorld) -> Value {
+    use crate::formal_ledger::TRANSPORT_ACCOUNT;
+    use crate::transport::operations::Traffic;
+    let mut incoming_by_kind = BTreeMap::<&str, i128>::new();
+    let mut outgoing_by_kind = BTreeMap::<&str, i128>::new();
+    let mut trade_fares = 0_i128;
+    let mut trade_refunds = 0_i128;
+    let mut trade_service_income = 0_i128;
+    let mut other_incoming = 0_i128;
+    let mut other_outgoing = 0_i128;
+    let mut receipt_count = 0_usize;
+    let mut errors = Vec::new();
+    let source = world.ledger.default_account("scenario:livelihood_r1");
+    for receipt in world.ledger.personal_receipts("service:formal_transport") {
+        receipt_count += 1;
+        let amount = i128::from(receipt.amount);
+        if receipt.incoming {
+            *incoming_by_kind.entry(receipt.kind).or_default() += amount;
+            if receipt.kind == "freight" && receipt.reference.starts_with("formal_shipment:") {
+                trade_fares += amount;
+            } else {
+                other_incoming += amount;
+            }
+        } else {
+            *outgoing_by_kind.entry(receipt.kind).or_default() += amount;
+            if receipt.kind == "cargo_refund" && receipt.reference.starts_with("formal_shipment:") {
+                trade_refunds += amount;
+            } else if receipt.kind == "transport_service_income" {
+                // The dedicated earned-trade-service path retains the recipient
+                // center as its reference; the original contract is in its ID.
+                if !receipt.id.starts_with("earned-carriage:") || !source.as_ref().is_some_and(|source|
+                    world.ledger.has_payment(receipt.id, TRANSPORT_ACCOUNT, source.account_id,
+                        receipt.amount, receipt.kind, receipt.reference)) {
+                    errors.push(format!("unrecognized transport service allocation: {}", receipt.id));
+                }
+                trade_service_income += amount;
+            } else {
+                other_outgoing += amount;
+            }
+        }
+    }
+
+    let mut trade_reservations = BTreeSet::new();
+    let mut current_trade_contract_fares = 0_i128;
+    let mut current_trade_completed_fares = 0_i128;
+    let mut refundable_trade_fares = 0_i128;
+    let mut held_already_refunded = 0_i128;
+    for shipment in world.macro_economy.shipments() {
+        let Some(carriage) = &shipment.carriage else { continue };
+        let id = carriage.reservation;
+        if !trade_reservations.insert(id) {
+            errors.push(format!("duplicate trade reservation {id}"));
+            continue;
+        }
+        let Some(plan) = world.transport.plan(id) else {
+            errors.push(format!("missing trade reservation {id}"));
+            continue;
+        };
+        let fare = plan.fare_centimes();
+        let buyer = world.macro_economy.markets().get(&shipment.destination)
+            .map(|market| format!("account:market_receipts:{}", market.id));
+        if world.transport.traffic(id) != Some(Traffic::Trade)
+            || fare != carriage.fare_centimes || fare < 0 || buyer.is_none()
+            || fare > 0 && !buyer.as_ref().is_some_and(|buyer| world.ledger.has_payment(
+                &format!("carriage:{id}"), buyer, TRANSPORT_ACCOUNT, fare, "freight", &shipment.id)) {
+            errors.push(format!("trade reservation {id} lacks its matching original payment"));
+        }
+        let completed: i128 = world.transport.completed_trade_legs(id)
+            .map(|leg| i128::from(leg.fare_centimes)).sum();
+        let unused = i128::from(fare) - completed;
+        current_trade_contract_fares += i128::from(fare);
+        current_trade_completed_fares += completed;
+        if unused < 0 || carriage.held != world.transport.held(id).is_some() {
+            errors.push(format!("trade reservation {id} has inconsistent completed/held progress"));
+        }
+        if carriage.held {
+            // Held cargo remains in the shipment list after its unused fare has
+            // already been refunded. Its retained Plan is not a second claim.
+            if unused > 0 && !buyer.as_ref().is_some_and(|buyer| world.ledger.has_payment(
+                &format!("held-refund:{id}"), TRANSPORT_ACCOUNT, buyer,
+                unused.try_into().unwrap_or(-1), "cargo_refund", &shipment.id)) {
+                errors.push(format!("held trade reservation {id} lacks its recorded unused-fare refund"));
+            }
+            held_already_refunded += unused;
+        } else {
+            if world.ledger.payment_minute(&format!("held-refund:{id}")).is_some() {
+                errors.push(format!("active trade reservation {id} was already refunded"));
+            }
+            refundable_trade_fares += unused;
+        }
+    }
+    let mut non_trade_contracts = 0_usize;
+    let mut non_trade_full_fare_upper_bound = 0_i128;
+    for id in world.transport.reservation_ids() {
+        if world.transport.traffic(id) == Some(Traffic::Trade) {
+            if !trade_reservations.contains(&id) {
+                errors.push(format!("trade reservation {id} has no shipment"));
+            }
+        } else if let Some(plan) = world.transport.plan(id) {
+            non_trade_contracts += 1;
+            // Conservative only: this includes every still-retained plan's full
+            // original fare, even legacy unpaid or partly completed contracts.
+            non_trade_full_fare_upper_bound += i128::from(plan.fare_centimes());
+        }
+    }
+    let balance = world.ledger.default_account("service:formal_transport")
+        .map_or(0, |account| i128::from(account.cash));
+    let trade_retained_cash = trade_fares - trade_refunds - trade_service_income;
+    let other_net_cash = other_incoming - other_outgoing;
+    let reconciliation_error = balance - trade_retained_cash - other_net_cash;
+    if reconciliation_error != 0 {
+        errors.push("transport cash differs from its zero-opening-balance receipt history".to_owned());
+    }
+    let unallocated_earned = trade_retained_cash - refundable_trade_fares;
+    if unallocated_earned < 0 {
+        errors.push("trade refundable fare exceeds its retained paid cash".to_owned());
+    }
+    let verified = errors.is_empty();
+    json!({
+        "status": if verified { "reconciled" } else { "unverified" },
+        "errors": errors,
+        "ledger_cash": balance,
+        "receipt_count": receipt_count,
+        "incoming_by_kind": incoming_by_kind,
+        "outgoing_by_kind": outgoing_by_kind,
+        "cash_reconciliation_error": reconciliation_error,
+        "trade_fares_received_cumulative": trade_fares,
+        "trade_unused_fares_refunded_cumulative": trade_refunds,
+        "trade_earned_service_allocations_cumulative": trade_service_income,
+        "trade_retained_cash": trade_retained_cash,
+        "trade_current_contract_fares": current_trade_contract_fares,
+        "trade_current_completed_original_leg_fares": current_trade_completed_fares,
+        "trade_active_uncompleted_unrefunded_fares": verified.then_some(refundable_trade_fares),
+        "trade_held_fares_already_refunded": held_already_refunded,
+        "trade_unallocated_earned_cash": verified.then_some(unallocated_earned),
+        "non_trade_receipts_cumulative": other_incoming,
+        "non_trade_outflows_cumulative": other_outgoing,
+        "non_trade_net_cash": other_net_cash,
+        "non_trade_retained_contracts": non_trade_contracts,
+        "non_trade_full_original_fare_liability_upper_bound": non_trade_full_fare_upper_bound,
+        "notes": "Trade is identified by original freight/cargo_refund receipts referencing formal_shipment IDs. The dedicated transport_service_income outflow is checked against TRANSPORT-to-SOURCE payments and keeps the recipient center as reference. Outstanding Trade liability uses original frozen Plan leg fares from current progress to the end, including a moving leg; held fares already refunded are excluded. Unallocated earned Trade cash is cumulative fares minus refunds, outstanding liability and service allocations. Old deleted contracts may leave earned cash without a surviving route attribution; this observation does not distribute it. Non-Trade full-fare liability is only an upper bound and may include unpaid legacy plans; no non-Trade income is released by this measurement."
     })
 }
 
@@ -690,6 +843,7 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         "population_unit_endpoints": population_unit_endpoints,
         "trade_terminal_diagnostics": trade_terminal_diagnostics,
         "memory_and_transport": memory_and_transport_diagnostics(&world),
+        "transport_accounting": transport_accounting_diagnostics(&world),
         "industrial_opportunities": industrial_diagnostics(&world),
         "coverage": {"status": if coverage_issues.is_empty() { "available" } else { "partial" }, "issues": coverage_issues},
         "redlines": redlines,
@@ -711,7 +865,8 @@ pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
         "trade_daily": "Distinct actual shipments dispatched at the ending midnight; including newly arrived shipments",
         "performance": "Advance through full formal day including battles; excludes startup, measurements, CSV, terminal full-history validation",
         "entity_count": "population pools + named people + local markets + industrial plants + armies + fleets + banks + active loans + transport reservations",
-        "cash_consolidation": "Formal ledger cash excluding scenario SOURCE clearing + local producer/household cash + national gold reserves (same minor unit conversion); migration reservations and receipts_due are not double-counted",
+        "cash_consolidation": "Formal ledger cash excluding scenario SOURCE clearing + local producer/household cash + separately held transport_income_pending + national gold reserves (same minor unit conversion); migration reservations and receipts_due are not double-counted",
+        "transport_income_pending": "Cash from earned transport service receipts converted through SOURCE, awaiting local household allocation. It is a separate cash bucket, excluded from producer working capital and household cash until distributed; it is included once in consolidated cash. Uncompleted/refundable carriage fares stay in the transport ledger account",
         "history": "Ledger and credit journals reported separately, never counted as live entities"}});
     serde_json::to_writer_pretty(File::create(output.with_extension("summary.json"))?, &summary)?;
     if !validation_ok {

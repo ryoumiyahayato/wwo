@@ -91,6 +91,7 @@ impl InitialWorld {
                 self.transport.stop(c.reservation)?;
             }
         }
+        self.settle_earned_transport_services(self.clock.snapshot().total_minutes)?;
         let first = self.macro_economy.last_arrivals().len();
         self.macro_economy.settle_transport(&mut self.transport, &mut self.ledger, self.clock.snapshot().total_minutes)?;
         self.assess_arrivals(first)
@@ -135,19 +136,24 @@ impl InitialWorld {
             // Only marginal budgets need a separate one-slot indicative quote.
             let base = i128::from(path.base_fare_per_tonne());
             let worst_fare = i128::from(slots) * ((base * 5 + 3) / 4);
-            let units = if i128::from(budget) >= (offer.ask as f64 * desired).ceil() as i128 + worst_fare {
+            let units = if i128::from(budget) >= worst_fare {
                 desired
             } else {
                 let Ok(sample) = self.transport.quote_bulk(&path, 1, now, i64::MAX) else { continue };
-                desired.min(mass.affordable_units(path.ceiling, offer.ask, sample.fare_centimes(), budget)).floor()
+                desired.min(mass.affordable_units(path.ceiling, offer.ask, sample.fare_centimes(),
+                    self.macro_economy.local[&offer.target_stock].producer_cash, budget)).floor()
             };
             if units < 1. { continue; }
             let Ok(plan) = self.transport.quote_bulk(&path, mass.slots(units)?, now, now + MINUTES_PER_DAY - 1) else { continue };
             let value = (offer.ask as f64 * units).ceil() as i64;
             let duties: i64 = self.import_duties(&offer.seller, &offer.buyer, Some((&offer.from, &offer.to)), value)
                 .into_iter().map(|(_, amount)| amount).sum();
-            let landed = value.saturating_add(plan.fare_centimes()).saturating_add(duties);
-            if value as f64 > self.macro_economy.local[&offer.target_stock].producer_cash || landed > budget || landed as f64 >= offer.bid as f64 * units { continue; }
+            let public_charges = plan.fare_centimes().saturating_add(duties);
+            let landed = value.saturating_add(public_charges);
+            // The wholesaler pays goods; the clearing pool pays freight and
+            // retains the existing conservative provision for arrival duties.
+            // Profitability still includes the complete landed invoice.
+            if value as f64 > self.macro_economy.local[&offer.target_stock].producer_cash || public_charges > budget || landed as f64 >= offer.bid as f64 * units { continue; }
             self.macro_economy.book_trade(&offer.seller, &offer.buyer, &offer.good, units, value,
                 plan, Some([offer.from, offer.to]), Some([offer.source_stock,offer.target_stock]), &mut self.transport, &mut self.ledger, self.clock.current_hour())?;
             *used.entry(source).or_default() += units;
@@ -252,7 +258,8 @@ pub(super) fn headless_trade_probes(world: &mut InitialWorld, center: &str, good
         let duties: i64 = world.import_duties(&offer.seller, &offer.buyer, Some((&offer.from,&offer.to)), value)
             .into_iter().map(|(_, amount)| amount).sum();
         let budget = world.macro_economy.markets()[&offer.buyer].trade_budget(&world.ledger);
-        let invoice = probe["full_lot"]["fare_minor"].as_i64().map(|fare| value.saturating_add(fare).saturating_add(duties));
+        let public_charges = probe["full_lot"]["fare_minor"].as_i64().map(|fare| fare.saturating_add(duties));
+        let invoice = public_charges.map(|charges| value.saturating_add(charges));
         probe["source_center"] = json!(offer.source_stock);
         probe["source_unit"] = json!(offer.seller);
         probe["native_nominal_match"] = json!(accepted);
@@ -264,7 +271,10 @@ pub(super) fn headless_trade_probes(world: &mut InitialWorld, center: &str, good
         probe["customs_minor"] = json!(duties);
         probe["landed_invoice_minor"] = json!(invoice);
         probe["landed_minor_per_unit"] = json!(invoice.filter(|_| units > 0.).map(|n| n as f64/units));
-        probe["fits_national_cash"] = json!(invoice.map(|n| n <= budget));
+        probe["goods_invoice_minor"] = json!(value);
+        probe["national_charges_minor"] = json!(public_charges);
+        probe["fits_producer_cash"] = json!(value as f64 <= cash);
+        probe["fits_national_cash"] = json!(public_charges.map(|n| n <= budget));
         probe["below_destination_bid"] = json!(invoice.map(|n| (n as f64) < offer.bid as f64*units));
         probes.push(probe);
     }

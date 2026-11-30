@@ -34,6 +34,11 @@ pub(crate) struct LocalMarket {
     pub export_bids: BTreeMap<String, f64>,
     pub producer_cash: f64,
     pub receipts_due: i64,
+    /// Cash already paid for completed transport service, awaiting the next
+    /// household income settlement. It is neither producer working capital nor
+    /// an unpaid receivable and must be counted once in consolidated cash.
+    #[serde(default, skip_serializing_if = "no_pending_transport_income")]
+    pub transport_income_pending: i64,
     pub household_cash: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class_accounts: Option<[ClassAccount; 5]>,
@@ -46,6 +51,8 @@ pub(crate) struct LocalMarket {
     pub famine_deaths: u64,
     pub demographic_remainders: BTreeMap<String, [f64; 3]>,
 }
+
+fn no_pending_transport_income(amount: &i64) -> bool { *amount == 0 }
 
 /// Class order follows the population module: manual, smallholder, salaried, proprietor, unclassified.
 #[derive(Clone, Copy, Default, Deserialize, Serialize)]
@@ -69,6 +76,11 @@ impl LocalMarket {
 
 // Existing price response strengths; scarcity now means unavailable physical
 // supply rather than a household's inability to pay. No price band is imposed.
+// The existing background-production assumption also allocates the value
+// added by completed aggregate carrier service: 72% labor, 28% proprietors.
+// This is a scenario income split, not a historical measured payroll ratio.
+const VALUE_ADDED_LABOR_SHARE: f64 = 0.72;
+
 const PRICE_SCARCITY_WEIGHT: f64 = 0.55;
 const PRICE_STOCK_WEIGHT: f64 = 0.55;
 const PRICE_ADJUSTMENT_SHARE: f64 = 0.25;
@@ -278,7 +290,7 @@ impl MacroEconomy {
                     input_orders: BTreeMap::new(),
                     export_bids: BTreeMap::new(),
                     producer_cash: till * 6. / 7.,
-                    receipts_due: 0,
+                    receipts_due: 0, transport_income_pending: 0,
                     household_cash: till / 7.,
                     class_accounts: None,
                     residents_served: n as f64,
@@ -318,6 +330,7 @@ impl MacroEconomy {
                 }) || (accounts.iter().map(|a| a.cash).sum::<f64>() - node.household_cash).abs()
                     > node.household_cash.max(1.) * 1e-9
             }) || !(0..=MAX_AMOUNT).contains(&node.receipts_due)
+                || !(0..=MAX_AMOUNT).contains(&node.transport_income_pending)
                 || node
                     .demographic_remainders
                     .values()
@@ -632,10 +645,26 @@ impl LocalMarket {
         } else {
             0.
         };
-        let gross = (wages + proprietor_income).min(self.producer_cash);
+        let ordinary_total = wages + proprietor_income;
+        let ordinary_gross = ordinary_total.min(self.producer_cash);
+        let ordinary_funded_share = if ordinary_total > 0. {
+            ordinary_gross / ordinary_total
+        } else { 0. };
+        // Carriage fees used to accumulate forever in the transport ledger.
+        // Only completed, paid service reaches this cash bucket. It cannot be
+        // spent on a factory batch/import before its workers and owners are paid.
+        // Keep cash pending if no anonymous service households are present.
+        let transport_income = if pop.people > 0. && pop.classes.iter().sum::<f64>() > 0. {
+            std::mem::take(&mut self.transport_income_pending) as f64
+        } else { 0. };
+        let gross = ordinary_gross + transport_income;
         let withholding = gross * pop.technology.tax;
         self.income = gross - withholding;
-        self.producer_cash -= gross;
+        self.producer_cash -= ordinary_gross;
+        let paid_labor_income = wages * ordinary_funded_share
+            + VALUE_ADDED_LABOR_SHARE * transport_income;
+        let paid_owner_income = proprietor_income * ordinary_funded_share
+            + (1. - VALUE_ADDED_LABOR_SHARE) * transport_income;
         let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
         substitute(catalog, rows, &mut household, &shelf);
         let (effective, consumed, spending) = self.settle_class_purchases(
@@ -644,8 +673,8 @@ impl LocalMarket {
             &household,
             pop.classes,
             pop.reserved_household_cash,
-            wages,
-            proprietor_income,
+            paid_labor_income,
+            paid_owner_income,
         );
         self.relief_food.retain(|_,q|*q>0.);
         self.input_orders.clear();
@@ -796,7 +825,7 @@ impl LocalMarket {
             let hours = batches * process.hours / capacity;
             *plan = (batches, hours);
             labor += hours;
-            payroll += 0.72 * batches * (revenue - cost).max(0.);
+            payroll += VALUE_ADDED_LABOR_SHARE * batches * (revenue - cost).max(0.);
             for &(j, q) in &process.inputs {
                 requirements[j] += batches * q;
             }
@@ -842,7 +871,7 @@ impl LocalMarket {
                 added_value += actual * q * rows[i].price_centimes as f64;
             }
             self.worked_hours += hours * actual / batches;
-            wages += 0.72 * added_value.max(0.);
+            wages += VALUE_ADDED_LABOR_SHARE * added_value.max(0.);
         }
         (wages, input_orders, inputs_used)
     }
@@ -895,7 +924,7 @@ impl LocalMarket {
         let basic: [u64;5] = std::array::from_fn(|c| fixed_goods.iter().zip(&baskets[c])
             .filter(|(g,_)| g.tier == Tier::Survival)
             .fold(0u64, |sum,(g,&q)| sum.saturating_add(demand::expense(q,g.price))));
-        let mut stock: Vec<_> = rows.iter().map(|r| quantize(r.inventory * 1000.)).collect();
+        let mut stock: Vec<_> = rows.iter().map(|r| available_milli(r.inventory)).collect();
         let mut fixed_accounts = std::array::from_fn(|c| Account {
             cash: quantize((accounts[c].cash - reserved[c]).max(0.)),
             income: quantize(accounts[c].income), spending: 0,
@@ -914,6 +943,18 @@ impl LocalMarket {
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
         (demand, bought, accounts.iter().map(|a| a.spending).sum())
     }
+}
+
+/// Quantize physical stock conservatively. A floating multiplication can round
+/// a value just below an integer milli-unit up to that integer (for example
+/// next_down(0.117) * 1000 == 117). Keep that remainder with its current owner;
+/// never sell more than the original shelf and then hide a negative balance.
+fn available_milli(inventory: f64) -> u64 {
+    let mut milli = (inventory * 1000.).floor().clamp(0., MAX_AMOUNT as f64) as u64;
+    while milli > 0 && milli as f64 / 1000. > inventory {
+        milli -= 1;
+    }
+    milli
 }
 
 fn essential(id: &str) -> bool {
@@ -941,7 +982,7 @@ mod production_planning_tests {
         let mut market = LocalMarket {
             relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
             input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: cash,
-            receipts_due: 0, household_cash: 0., class_accounts: None, residents_served: 0.,
+            receipts_due: 0, transport_income_pending: 0, household_cash: 0., class_accounts: None, residents_served: 0.,
             worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
         };
@@ -1160,7 +1201,7 @@ mod investment_demand_tests {
         let mut market = LocalMarket {
             relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
             input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 1_000_000.,
-            receipts_due: 0, household_cash: 0., class_accounts: None, residents_served: 0.,
+            receipts_due: 0, transport_income_pending: 0, household_cash: 0., class_accounts: None, residents_served: 0.,
             worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
         };
@@ -1193,11 +1234,44 @@ mod migration_cash_tests {
     use super::*;
 
     #[test]
+    fn household_fixed_point_sales_keep_fractional_stock_without_negative_tail() {
+        for milli in [117u64, 203, 234] {
+            let exact = milli as f64 / 1000.;
+            let original = f64::from_bits(exact.to_bits() - 1);
+            assert!((original * 1000.).floor() as u64 >= milli - 1);
+            assert_eq!(available_milli(original), milli - 1);
+            let mut market = LocalMarket {
+                relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
+                input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 0.,
+                receipts_due: 0, transport_income_pending: 0, household_cash: 1_000.,
+                class_accounts: None, residents_served: 1., worked_hours: 0., income: 0.,
+                sales: 0., nutrition: 1., satisfaction: 1., famine_deaths: 0,
+                demographic_remainders: BTreeMap::new(),
+            };
+            let coal = Commodity {
+                commodity_id: "coal".into(), name_zh: "煤".into(), category: "fuel".into(),
+                unit_name_zh: "吨".into(), unit_mass_kg: 1000, base_price_centimes: 100,
+                base_daily_units_per_million: 1., income_elasticity_bp: 0,
+                international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
+            };
+            let mut rows = [CommodityState { inventory: original, price_centimes: 100,
+                ..CommodityState::default() }];
+            let (_, bought, spent) = market.settle_class_purchases(&[coal], &mut rows,
+                &[1.], [1., 0., 0., 0., 0.], [0.; 5], 0., 0.);
+            assert_eq!(bought, [(milli - 1) as f64 / 1000.]);
+            assert!(rows[0].inventory >= 0.);
+            assert!(bought[0] <= original);
+            assert_eq!(rows[0].inventory + bought[0], original);
+            assert_eq!(market.household_cash + spent, 1_000.);
+        }
+    }
+
+    #[test]
     fn household_purchases_cannot_spend_departed_families_savings() {
         let mut market = LocalMarket {
             relief_food: BTreeMap::new(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(),
-            producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
+            producer_cash: 0., receipts_due: 0, transport_income_pending: 0, household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
         };
@@ -1280,7 +1354,7 @@ mod physical_scarcity_price_tests {
             let mut market = LocalMarket {
                 relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
                 input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 0.,
-                receipts_due: 0, household_cash: cash, class_accounts: None, residents_served: 0.,
+                receipts_due: 0, transport_income_pending: 0, household_cash: cash, class_accounts: None, residents_served: 0.,
                 worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
                 famine_deaths: 0, demographic_remainders: BTreeMap::new(),
             };
@@ -1317,5 +1391,70 @@ mod physical_scarcity_price_tests {
         let covered = settle(12., 0., 6., 6.);
         assert_eq!(mixed.price_centimes, single.price_centimes);
         assert!(mixed.price_centimes > covered.price_centimes);
+    }
+}
+
+#[cfg(test)]
+mod transport_income_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn earned_service_cash_survives_save_and_pays_income_and_tax_once_without_new_output() {
+        let mut catalog = MarketInputs::load(BTreeMap::from([("fixture".into(), CountryInputs {
+            income: 2_200, confidence: 5_000, agriculture: 100, industry: 100, minerals: [100; 5],
+        })])).unwrap();
+        // Isolate the service-to-household cash bridge. Real routes and their
+        // paid/completed legs are tested by transport_earnings; no new goods or
+        // hours may be attributed to distributing previously earned income.
+        catalog.processes.clear();
+        let mut market = LocalMarket {
+            relief_food: BTreeMap::new(), unit: "fixture".into(), goods: BTreeMap::new(),
+            input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), producer_cash: 0.,
+            receipts_due: 0, transport_income_pending: 1_000, household_cash: 0.,
+            class_accounts: None, residents_served: 100., worked_hours: 0., income: 0.,
+            sales: 0., nutrition: 1., satisfaction: 1., famine_deaths: 0,
+            demographic_remainders: BTreeMap::new(),
+        };
+        let saved = serde_json::to_value(&market).unwrap();
+        market = serde_json::from_value(saved.clone()).unwrap();
+        assert_eq!(market.transport_income_pending, 1_000);
+        let mut old = saved.clone();
+        old.as_object_mut().unwrap().remove("transport_income_pending");
+        let legacy: LocalMarket = serde_json::from_value(old).unwrap();
+        assert_eq!(legacy.transport_income_pending, 0);
+        assert!(serde_json::to_value(&legacy).unwrap().get("transport_income_pending").is_none());
+        let inputs = |people| LocalInputs {
+            resources: resources::ResourceDay::new(&Arc::default(), 0, 1., &BTreeMap::new(), |_| true),
+            people, classes: [0.8, 0., 0., 0.2, 0.], reserved_household_cash: [0.; 5],
+            hours: 0., basket: BTreeMap::new(),
+            technology: Productivity { tax: 0.1, ..Default::default() },
+        };
+        let mut rows: Vec<_> = catalog.commodities.iter().map(|good| CommodityState {
+            price_centimes: good.base_price_centimes, ..Default::default()
+        }).collect();
+        // No anonymous recipient means retained cash, never silent destruction.
+        let empty = market.settle(&catalog, &inputs(0.), &mut rows, &BTreeMap::new(),
+            0., 0., BTreeMap::new(), &BTreeMap::new());
+        assert_eq!(empty, (0., 0.));
+        assert_eq!(market.transport_income_pending, 1_000);
+        assert_eq!(market.household_cash, 0.);
+        let (commission, tax) = market.settle(&catalog, &inputs(100.), &mut rows, &BTreeMap::new(),
+            0., 0., BTreeMap::new(), &BTreeMap::new());
+        assert_eq!((commission, tax), (0., 100.));
+        assert_eq!(market.transport_income_pending, 0);
+        assert!((market.income - 900.).abs() < 1e-9);
+        assert!((market.household_cash + market.producer_cash + tax - 1_000.).abs() < 1e-9);
+        let accounts = market.class_accounts.unwrap();
+        assert!(accounts[0].income > 0. && accounts[3].income > 0.);
+        assert!((accounts.iter().map(|a| a.income).sum::<f64>() - 900.).abs() < 1e-9);
+        assert!(rows.iter().all(|r| r.inventory == 0. && r.produced == 0. && r.consumed == 0.));
+        assert_eq!((market.worked_hours, market.sales, market.producer_cash), (0., 0., 0.));
+        let income_cash = market.household_cash;
+        let second = market.settle(&catalog, &inputs(100.), &mut rows, &BTreeMap::new(),
+            0., 0., BTreeMap::new(), &BTreeMap::new());
+        assert_eq!(second, (0., 0.));
+        assert_eq!(market.income, 0.);
+        assert_eq!(market.household_cash, income_cash);
     }
 }

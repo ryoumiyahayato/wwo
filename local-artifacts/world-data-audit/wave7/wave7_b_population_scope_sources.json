@@ -1,0 +1,1163 @@
+{
+  "schema": "wwo-wave7-b-population-scope-source-check-v1",
+  "evidence_run": {
+    "commit": "0aea4beb24413254235462a4b08c6aa91c851485",
+    "days_completed": 365,
+    "end_date": "1901-01-01",
+    "summary_local_path": "/tmp/wwo-wave7-b-evidence/0aea.summary.json",
+    "summary_git_blob": "01061688a347fd535e374d470dda64ddad0aa479",
+    "scope": "人口范围来源核对；不是最终十年验收"
+  },
+  "counts": {
+    "target_definition": "political_units_1900.json status == sovereign；应用已存在的经济crosswalk",
+    "sovereign_target_polities": 53,
+    "distinct_target_economic_roots": 53,
+    "targets_with_country_inputs": 53,
+    "targets_with_observed_100_percent_population_market_coverage": 53,
+    "economic_units_in_country_inputs": 61,
+    "statistical_country_roots_in_run": 87,
+    "unmodeled_extra_statistical_roots": 26,
+    "unmodeled_extra_opening_population": 71090457,
+    "unmodeled_extra_final_population": 71090457,
+    "opening_global_population": 1482050945,
+    "opening_global_population_market_coverage_percent": 95.20323796966372,
+    "observed_final_global_population": 1484325013,
+    "observed_final_global_population_market_coverage_percent": 95.21058687434515
+  },
+  "sources": [
+    {
+      "id": "political_units",
+      "path": "data/world_map/historical/political_units_1900.json",
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/0aea4beb24413254235462a4b08c6aa91c851485/data/world_map/historical/political_units_1900.json",
+      "role": "151个政治单元的status、名称、controller_id；本核对选status=sovereign的53个目标。"
+    },
+    {
+      "id": "economic_parameters",
+      "path": "data/alpha/historical_world_economy_1900/countries_compact.json",
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/0aea4beb24413254235462a4b08c6aa91c851485/data/alpha/historical_world_economy_1900/countries_compact.json",
+      "role": "61个经济单位及income、农业、工业、矿产参数。"
+    },
+    {
+      "id": "economic_crosswalk",
+      "path": "data/world_map/historical/major_economy_polity_crosswalk_1900.json",
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/0aea4beb24413254235462a4b08c6aa91c851485/data/world_map/historical/major_economy_polity_crosswalk_1900.json",
+      "role": "仅澳洲六殖民地合计和卢森堡历史旧名两个显式映射。"
+    },
+    {
+      "id": "crosswalk_loader",
+      "path": "rust/strategic-host/src/formal_bootstrap/historical_places.rs",
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/0aea4beb24413254235462a4b08c6aa91c851485/rust/strategic-host/src/formal_bootstrap/historical_places.rs",
+      "role": "load_population_bindings；authority单独解释政治控制，不能替代经济映射。"
+    },
+    {
+      "id": "country_loader",
+      "path": "rust/strategic-host/src/formal_bootstrap/opening.rs",
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/0aea4beb24413254235462a4b08c6aa91c851485/rust/strategic-host/src/formal_bootstrap/opening.rs",
+      "role": "load_countries生成CountryInputs，人口新版本不自动扩充经济参数表。"
+    },
+    {
+      "id": "population_parent",
+      "path": "rust/strategic-host/src/formal_population.rs",
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/0aea4beb24413254235462a4b08c6aa91c851485/rust/strategic-host/src/formal_population.rs",
+      "role": "initialize_historical将standalone加入全球分母；parent_unit返回分区的统计根或standalone根自身。"
+    },
+    {
+      "id": "market_population_binding",
+      "path": "rust/strategic-host/src/formal_bootstrap.rs",
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/0aea4beb24413254235462a4b08c6aa91c851485/rust/strategic-host/src/formal_bootstrap.rs",
+      "role": "market_unit_for_population仅在该人口根已有宏观market时返回映射。"
+    },
+    {
+      "id": "population_runtime_loader",
+      "path": "rust/strategic-host/src/formal_population/opening.rs",
+      "url": "https://github.com/ryoumiyahayato/wwo/blob/0aea4beb24413254235462a4b08c6aa91c851485/rust/strategic-host/src/formal_population/opening.rs",
+      "role": "OpeningAssets::open/opening_groups从runtime-manifest加载当前opening及inherits链；HistoricalOpening保留standalone和collective_scope。"
+    },
+    {
+      "id": "runtime_population_manifest",
+      "path": "data/historical_population_1900/runtime-manifest.json",
+      "role": "正式运行资源。current_version所指opening文件及inherits链提供逐根source_id/locator/scope；运行资源路径不等于已提交的Git文件。",
+      "version_resolution": "versions[current_version].opening，递归继承各opening JSON中的inherits；本次保全不猜测资源文件名或未复查的版本号。"
+    }
+  ],
+  "population_scope_examples": [
+    {
+      "population_root": "cshapes_gw_850",
+      "finding_zh": "荷属东印度人口范围明确与荷兰分开；荷兰本土人口源明确排除海外属地。",
+      "compared_roots": [
+        "cshapes_gw_850",
+        "kingdom_of_netherlands"
+      ]
+    },
+    {
+      "population_root": "taiwan_under_japan",
+      "finding_zh": "台湾和澎湖人口单列，与日本本土和清朝范围分开。",
+      "compared_roots": [
+        "taiwan_under_japan",
+        "empire_of_japan"
+      ]
+    },
+    {
+      "population_root": "statistical_area:bosnia_herzegovina_1900",
+      "finding_zh": "奥匈两个本体人口均排除波黑；波黑为另列民用人口合计，不能据此把人口任意分配给两个地图单元。",
+      "compared_roots": [
+        "statistical_area:bosnia_herzegovina_1900",
+        "austria_hungary"
+      ]
+    }
+  ],
+  "related_root_source_scope": {
+    "kingdom_of_netherlands": {
+      "source_id": "nl_cbs_census_1899_age_marital",
+      "locator": "Fourth part, printed RY117, all ages. CBS StatLine 7379vt NL1000 LFTOTL.",
+      "scope": "Usual residents of European Netherlands, including 158 people whose municipality was not established. Overseas possessions are outside the census scope.",
+      "method": "Use the published usual-residence census at the midnight opening, without extrapolation."
+    },
+    "empire_of_japan": {
+      "source_id": "ft_world_v5",
+      "locator": "Country series!DH103 and Country series!DH104; Appendix I, printed pp. 79",
+      "scope": "Home islands. Table 2.1 of Historical Statistics of Japan and the 1920 census anchor. Taiwan is a separate study series and WWO dependency.",
+      "method": "linear between nominal July 1 midyear values in thousands, multiply by 1000 then round once; elapsed fraction 184/365"
+    },
+    "austria_hungary": {
+      "source_id": "ah_census_fassmann_table7",
+      "locator": "Table 7, p. 160, Austria, Hungary and the two territories combined. Source credited to Österreichisches Statistisches Zentralamt, Beiträge zur Österreichischen Statistik 550 A (1979), tables A 1.1–1.2.",
+      "scope": null,
+      "method": "Linear interpolation across 3,287 of 3,652 elapsed days from the midnight ending each census date. The equivalent opening instants are 1 January 1891 and 1901. Round each half to whole persons and apportion its total among its census divisions by largest remainder, with unit ID breaking ties. Both halves exclude separately administered Bosnia-Herzegovina."
+    }
+  },
+  "interpretation_limits_zh": [
+    "独立统计根表示单独计数的人口范围，不表示政治主权独立。",
+    "53/53目标主权国人口映射100%不能表述为全球人口100%建模；全球分母还包含26个未建模统计根。",
+    "这26根有政治控制关系，仍缺少自身CountryInputs和正式宏观market；现有crosswalk没有把它们作为宗主国同一统计根的别名。",
+    "直接归入宗主国市场会引入新的经济范围、生产参数与地理可达性假设，不能作为已有别名修复冒充完成。",
+    "26根在该运行中开局与终点人口相同，因为它们不参与市场驱动人口更新；这不是自然增长或营养健康的证据。",
+    "未修改经济参数、市场投影或人口增长。后续运行应重新读取实际CSV和summary验证当次覆盖值。"
+  ],
+  "target_sovereign_states": [
+    {
+      "political_id": "argentina_1900",
+      "name_zh": "阿根廷共和国",
+      "economic_population_root": "argentina_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "austria_hungary",
+      "name_zh": "奥匈帝国",
+      "economic_population_root": "austria_hungary",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "bolivia_1900",
+      "name_zh": "玻利维亚共和国",
+      "economic_population_root": "bolivia_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "brazil_1900",
+      "name_zh": "巴西合众国",
+      "economic_population_root": "brazil_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "british_isles_1900",
+      "name_zh": "大不列颠及爱尔兰联合王国",
+      "economic_population_root": "british_isles_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "chile_1900",
+      "name_zh": "智利共和国",
+      "economic_population_root": "chile_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "congo_free_state",
+      "name_zh": "刚果自由邦",
+      "economic_population_root": "congo_free_state",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "costa_rica_1900",
+      "name_zh": "哥斯达黎加共和国",
+      "economic_population_root": "costa_rica_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "country_fra",
+      "name_zh": "法兰西第三共和国",
+      "economic_population_root": "country_fra",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "dominican_republic_1900",
+      "name_zh": "多米尼加共和国",
+      "economic_population_root": "dominican_republic_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "ecuador_1900",
+      "name_zh": "厄瓜多尔共和国",
+      "economic_population_root": "ecuador_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "el_salvador_1900",
+      "name_zh": "萨尔瓦多共和国",
+      "economic_population_root": "el_salvador_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "emirate_of_afghanistan",
+      "name_zh": "阿富汗酋长国",
+      "economic_population_root": "emirate_of_afghanistan",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "empire_of_japan",
+      "name_zh": "大日本帝国",
+      "economic_population_root": "empire_of_japan",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "ethiopian_empire",
+      "name_zh": "埃塞俄比亚帝国",
+      "economic_population_root": "ethiopian_empire",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "german_empire",
+      "name_zh": "德意志帝国",
+      "economic_population_root": "german_empire",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "grand_duchy_of_luxembourg",
+      "name_zh": "卢森堡大公国",
+      "economic_population_root": "kingdom_of_luxembourg",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "guatemala_1900",
+      "name_zh": "危地马拉共和国",
+      "economic_population_root": "guatemala_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "haiti_1900",
+      "name_zh": "海地共和国",
+      "economic_population_root": "haiti_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "honduras_1900",
+      "name_zh": "洪都拉斯共和国",
+      "economic_population_root": "honduras_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_belgium",
+      "name_zh": "比利时王国",
+      "economic_population_root": "kingdom_of_belgium",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_bhutan",
+      "name_zh": "不丹王国",
+      "economic_population_root": "kingdom_of_bhutan",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_denmark",
+      "name_zh": "丹麦王国",
+      "economic_population_root": "kingdom_of_denmark",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_greece",
+      "name_zh": "希腊王国",
+      "economic_population_root": "kingdom_of_greece",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_italy",
+      "name_zh": "意大利王国",
+      "economic_population_root": "kingdom_of_italy",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_nepal",
+      "name_zh": "尼泊尔王国",
+      "economic_population_root": "kingdom_of_nepal",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_netherlands",
+      "name_zh": "尼德兰王国",
+      "economic_population_root": "kingdom_of_netherlands",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_portugal",
+      "name_zh": "葡萄牙王国",
+      "economic_population_root": "kingdom_of_portugal",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_romania",
+      "name_zh": "罗马尼亚王国",
+      "economic_population_root": "kingdom_of_romania",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_serbia",
+      "name_zh": "塞尔维亚王国",
+      "economic_population_root": "kingdom_of_serbia",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_siam",
+      "name_zh": "暹罗王国",
+      "economic_population_root": "kingdom_of_siam",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "kingdom_of_spain",
+      "name_zh": "西班牙王国",
+      "economic_population_root": "kingdom_of_spain",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "korean_empire",
+      "name_zh": "大韩帝国",
+      "economic_population_root": "korean_empire",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "mexican_republic",
+      "name_zh": "墨西哥合众国",
+      "economic_population_root": "mexican_republic",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "moroccan_sultanate",
+      "name_zh": "摩洛哥苏丹国",
+      "economic_population_root": "moroccan_sultanate",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "nicaragua_1900",
+      "name_zh": "尼加拉瓜共和国",
+      "economic_population_root": "nicaragua_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "ottoman_empire",
+      "name_zh": "奥斯曼帝国",
+      "economic_population_root": "ottoman_empire",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "paraguay_1900",
+      "name_zh": "巴拉圭共和国",
+      "economic_population_root": "paraguay_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "persia_qajar",
+      "name_zh": "卡扎尔波斯",
+      "economic_population_root": "persia_qajar",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "peru_1900",
+      "name_zh": "秘鲁共和国",
+      "economic_population_root": "peru_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "principality_of_bulgaria",
+      "name_zh": "保加利亚公国",
+      "economic_population_root": "principality_of_bulgaria",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "principality_of_montenegro",
+      "name_zh": "黑山公国",
+      "economic_population_root": "principality_of_montenegro",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "qing_empire",
+      "name_zh": "大清帝国",
+      "economic_population_root": "qing_empire",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "republic_of_colombia_1900",
+      "name_zh": "哥伦比亚共和国",
+      "economic_population_root": "republic_of_colombia_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "republic_of_liberia",
+      "name_zh": "利比里亚共和国",
+      "economic_population_root": "republic_of_liberia",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "russian_empire",
+      "name_zh": "俄罗斯帝国",
+      "economic_population_root": "russian_empire",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "sultanate_of_muscat_oman",
+      "name_zh": "马斯喀特和阿曼苏丹国",
+      "economic_population_root": "sultanate_of_muscat_oman",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "sultanate_of_zanzibar",
+      "name_zh": "桑给巴尔苏丹国",
+      "economic_population_root": "sultanate_of_zanzibar",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "sweden_norway_union",
+      "name_zh": "瑞典—挪威联合王国",
+      "economic_population_root": "sweden_norway_union",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "swiss_confederation",
+      "name_zh": "瑞士联邦",
+      "economic_population_root": "swiss_confederation",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "united_states_1900",
+      "name_zh": "美利坚合众国",
+      "economic_population_root": "united_states_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "uruguay_1900",
+      "name_zh": "乌拉圭东岸共和国",
+      "economic_population_root": "uruguay_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    },
+    {
+      "political_id": "venezuela_1900",
+      "name_zh": "委内瑞拉合众国",
+      "economic_population_root": "venezuela_1900",
+      "country_inputs_present": true,
+      "observed_market_coverage_percent": 100.0
+    }
+  ],
+  "unmodeled_extra_statistical_roots": [
+    {
+      "population_root": "cshapes_gw_850",
+      "name_zh": "荷属东印度",
+      "opening_population": 44363679,
+      "observed_final_population": 44363679,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_850"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "kingdom_of_netherlands"
+      ],
+      "controller_names_zh": [
+        "尼德兰王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!DA103 and Country series!DA104; Appendix I, printed pp. 73-74",
+      "population_source_scope": "Java, the Outer Islands and western New Guinea. Excludes East Timor, the British Borneo territories and Brunei. Separate from the Netherlands. Country study pp. 3–4 and workbook rows 101–102 (https://doi.org/10.21950/E09BKS); Appendix I pp. 73–75. Java and Madura are a distinct civilian statistical subdivision. The research account balance remains an arithmetic unlocated pool including any date, coverage or definition differences. It does not establish the total of the Outer Islands.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "cshapes_gw_840",
+      "name_zh": "菲律宾群岛",
+      "opening_population": 6961339,
+      "observed_final_population": 6961339,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_840"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "united_states_1900"
+      ],
+      "controller_names_zh": [
+        "美利坚合众国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ph_us_census_1900_plehn",
+      "population_source_locator": "Bulletin 149, printed p. 16, Table 13 discussion, and Table 17, Philippine Islands",
+      "population_source_scope": "Estimated population of the Philippine archipelago. The extent of the 1898 treaty boundary and the coverage of outlying islands are unresolved.",
+      "population_partition_source": "collections/philippines_opening_1900/geography_crosswalk.csv"
+    },
+    {
+      "population_root": "cshapes_gw_780",
+      "name_zh": "英属锡兰",
+      "opening_population": 3469224,
+      "observed_final_population": 3469224,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_780"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ceylon_gazette_5741_q1_1900",
+      "population_source_locator": "Section I, p. 1, island population at 31 March and increase during quarter",
+      "population_source_scope": null,
+      "population_partition_source": "collections/eastern/ceylon_opening.json"
+    },
+    {
+      "population_root": "taiwan_under_japan",
+      "name_zh": "日治台湾",
+      "opening_population": 2796343,
+      "observed_final_population": 2796343,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "taiwan_under_japan"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "empire_of_japan"
+      ],
+      "controller_names_zh": [
+        "大日本帝国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!DB103 and Country series!DB104; Appendix I, printed pp. 91; Taiwan registers, Tables XVII and XL",
+      "population_source_scope": "Taiwan and Penghu under Japanese administration. Separate from the Japanese home islands and the Qing control.",
+      "population_partition_source": "collections/japan_taiwan/observations.jsonl"
+    },
+    {
+      "population_root": "cshapes_gw_580",
+      "name_zh": "法属马达加斯加",
+      "opening_population": 2644620,
+      "observed_final_population": 2644620,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_580"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "country_fra"
+      ],
+      "controller_names_zh": [
+        "法兰西第三共和国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!AB103 and Country series!AB104; Appendix I, printed pp. 51",
+      "population_source_scope": "Madagascar and near-shore dependencies in the 1900 colony. Nosy Be and Sainte-Marie are included and the latter is missing from the simplified map outline. Comoros, Mayotte and Reunion are separate research units. The reconstructed total uses the Frankema–Jerven series. The near-date administrative alternatives omit some regions or categories.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "cshapes_gw_561",
+      "name_zh": "开普殖民地",
+      "opening_population": 2265556,
+      "observed_final_population": 2265556,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_561"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "cape_colony_1899_imperial_conference",
+      "population_source_locator": "Cape of Good Hope row, Population column. The Canadian statistical year-book cross-check dates the estimate to 1899.",
+      "population_source_scope": "Cape Colony in its historical legal extent, including Pondoland and annexed British Bechuanaland. The Bechuanaland Protectorate, Basutoland, Natal, the Orange Free State and the South African Republic are outside this scope. Mafeking and Walfish Bay remain part of the Cape scope. The opening map places their points on the South African Republic and German South West Africa polygons respectively. The source month and day are unknown. The difference from the 1904 census cannot isolate wartime migration.",
+      "population_partition_source": "collections/cape_population/observations.jsonl"
+    },
+    {
+      "population_root": "beylicate_of_tunis",
+      "name_zh": "突尼斯贝伊国",
+      "opening_population": 1713013,
+      "observed_final_population": 1713013,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "beylicate_of_tunis"
+      ],
+      "political_statuses": [
+        "protectorate"
+      ],
+      "controller_ids": [
+        "country_fra"
+      ],
+      "controller_names_zh": [
+        "法兰西第三共和国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!AT103 and Country series!AT104; Appendix I, printed pp. 54",
+      "population_source_scope": "The Regency of Tunis under the French protectorate. Separate from metropolitan France, Algeria and the retained Ottoman economy. Appendix I uses a modeled growth rate before 1906 because early enumerations covered the French population only. Adopt the territorial reconstruction without assigning provincial populations.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "statistical_area:bosnia_herzegovina_1900",
+      "name_zh": "波斯尼亚和黑塞哥维那占领区合计",
+      "opening_population": 1668263,
+      "observed_final_population": 1668263,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_3461",
+        "cshapes_gw_3462"
+      ],
+      "political_statuses": [
+        "occupied"
+      ],
+      "controller_ids": [
+        "austria_hungary"
+      ],
+      "controller_names_zh": [
+        "奥匈帝国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "bosnia_herzegovina_admin_population_1910",
+      "population_source_locator": "Printed p. 17 (PDF p. 10), Table 1, 1895 row. The official 1912 report, printed pp. iv–v, identifies the 1895 enumeration date and coverage by local presence. / Austrian Academy appendix, PDF p. 64, BOSNA I HERCEGOVINA, civilian total and sex columns. Demography 2024, printed p. 17, Table 1, 1910 row independently reports the same counts.",
+      "population_source_scope": "Common province total for occupied Bosnia and Herzegovina. The censuses exclude active military from this civilian series. Novi Pazar is outside the civil administration. The map displays two units; no separate population is assigned to either one.",
+      "population_partition_source": "collections/bosnia_herzegovina_population/observations.jsonl"
+    },
+    {
+      "population_root": "cshapes_gw_6",
+      "name_zh": "波多黎各",
+      "opening_population": 960208,
+      "observed_final_population": 960208,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_6"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "united_states_1900"
+      ],
+      "controller_names_zh": [
+        "美利坚合众国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!CF103 and Country series!CF104; Appendix I, printed pp. 61",
+      "population_source_scope": "Puerto Rico separately enumerated under US administration; independent 1899 War Department census. Continental US opening excludes it.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "cshapes_gw_562",
+      "name_zh": "纳塔尔殖民地",
+      "opening_population": 929970,
+      "observed_final_population": 929970,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_562"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "natal_statistical_yearbook_1909_macdonald",
+      "population_source_locator": "MacDonald, p. 27, Figure 1, Population Statistics, Colony of Natal, 1852–1909. Row 1900, Natal and Zululand before the Northern Districts transfer.",
+      "population_source_scope": "Natal and incorporated Zululand before the 1903 transfer from Transvaal. The estimate excludes the Cape Colony, Basutoland, Orange Free State and the Transvaal districts of Vryheid, Utrecht and the transferred part of Wakkerstroom later returned as Paulpietersburg.",
+      "population_partition_source": "collections/african_returns/natal_v3_geography.json"
+    },
+    {
+      "population_root": "cshapes_gw_51",
+      "name_zh": "牙买加",
+      "opening_population": 742520,
+      "observed_final_population": 742520,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_51"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!BW103 and Country series!BW104; Appendix I, printed pp. 59",
+      "population_source_scope": "Jamaica island. Cayman and Turks and Caicos are separate study series. Appendix I uses Bulmer-Thomas Tables A.1 and C.1. Jamaica did not take the 1901 imperial census, so the opening uses the historical reconstruction.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "cshapes_gw_590",
+      "name_zh": "毛里求斯殖民地",
+      "opening_population": 373995,
+      "observed_final_population": 373995,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_590"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "mauritius_census_1891",
+      "population_source_locator": "1891 census, paragraph 1; 1911 census, Statistical Abstracts, Table I. Rodrigues is reported separately in paragraph 50 and section II.",
+      "population_source_scope": "Mauritius and its nearby census islets, plus Rodrigues. The district totals exclude barracks, shipping and other separately reported dependencies.",
+      "population_partition_source": "collections/eastern/mauritius_opening.json"
+    },
+    {
+      "population_root": "cshapes_gw_570",
+      "name_zh": "巴苏陀兰",
+      "opening_population": 305255,
+      "observed_final_population": 305255,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_570"
+      ],
+      "political_statuses": [
+        "protectorate"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "uk_colonial_tables_35",
+      "population_source_locator": "Basutoland, p. 302, Table 1. 1891, 1904, 1911 census columns. Row 1891, Basutoland. / Basutoland, p. 302, Table 1. 1891, 1904, 1911 census columns. Row 1904-04-18, Basutoland.",
+      "population_source_scope": "Basutoland excluding Cape, Natal and Orange Free State.",
+      "population_partition_source": "collections/african_returns/basutoland_opening.json"
+    },
+    {
+      "population_root": "cshapes_gw_52",
+      "name_zh": "特立尼达和多巴哥",
+      "opening_population": 266739,
+      "observed_final_population": 266739,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_52"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!CL103 and Country series!CL104; Appendix I, printed pp. 62",
+      "population_source_scope": "The two islands were administered together at opening. Bulmer-Thomas tabulates both separately before 1900 and jointly thereafter.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "colony_of_newfoundland",
+      "name_zh": "纽芬兰殖民地",
+      "opening_population": 218307,
+      "observed_final_population": 218307,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "colony_of_newfoundland"
+      ],
+      "political_statuses": [
+        "colony"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "nf_census_1901_table1",
+      "population_source_locator": "1901 Census, Table I, p. viii, grand total; Newfoundland Historical Statistics (1994), Table A-1, footnote 2 for dates",
+      "population_source_scope": null,
+      "population_partition_source": "collections/americas/newfoundland_opening.json"
+    },
+    {
+      "population_root": "cshapes_gw_66",
+      "name_zh": "马提尼克",
+      "opening_population": 212734,
+      "observed_final_population": 212734,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_66"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "country_fra"
+      ],
+      "controller_names_zh": [
+        "法兰西第三共和国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!BY103 and Country series!BY104; Appendix I, printed pp. 60",
+      "population_source_scope": "Martinique island. Separate from the metropolitan France opening and from Guadeloupe. Bulmer-Thomas series includes 1894 and 1900, before the 1902 eruption.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "cshapes_gw_53",
+      "name_zh": "巴巴多斯",
+      "opening_population": 193861,
+      "observed_final_population": 193861,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_53"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!AY103 and Country series!AY104; Appendix I, printed pp. 55",
+      "population_source_scope": "Barbados island, independent of the Windward Islands statistical series. Bulmer-Thomas Tables A.1 and C.1.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "cshapes_gw_338",
+      "name_zh": "马耳他殖民地",
+      "opening_population": 182672,
+      "observed_final_population": 182672,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_338"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!FC103 and Country series!FC104; Appendix I, printed pp. 103",
+      "population_source_scope": "Maltese islands series from Statistical Yearbook Malta; separate from United Kingdom.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "cshapes_gw_585",
+      "name_zh": "留尼汪",
+      "opening_population": 173254,
+      "observed_final_population": 173254,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_585"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "country_fra"
+      ],
+      "controller_names_zh": [
+        "法兰西第三共和国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "league_africa_1932",
+      "population_source_locator": "Section VI, Réunion and Mauritius, p. 182; Seychelles, p. 183. Row 1897, La Réunion. / Table 69, p. 254, history of enumerations and censuses on the island. Row 1902, La Réunion.",
+      "population_source_scope": "Réunion island alone; outside metropolitan France, Mauritius and Madagascar.",
+      "population_partition_source": "collections/african_returns/reunion_island_opening.json"
+    },
+    {
+      "population_root": "cshapes_gw_4",
+      "name_zh": "夏威夷领地",
+      "opening_population": 151193,
+      "observed_final_population": 151193,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_4"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "united_states_1900"
+      ],
+      "controller_names_zh": [
+        "美利坚合众国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "us_twelfth_census_vol1",
+      "population_source_locator": "pp. xix-xx, Table III, Hawaii, with footnote",
+      "population_source_scope": null,
+      "population_partition_source": "collections/americas/hawaii_opening.json"
+    },
+    {
+      "population_root": "cshapes_gw_402",
+      "name_zh": "佛得角",
+      "opening_population": 146008,
+      "observed_final_population": 146008,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_402"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "kingdom_of_portugal"
+      ],
+      "controller_names_zh": [
+        "葡萄牙王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!H103 and Country series!H104; Appendix I, printed pp. 47",
+      "population_source_scope": "Cape Verde archipelago, separate from Portuguese Guinea, São Tomé and metropolitan Portugal. Appendix I p. 47 uses Carreira p. 42 and adjusts interpolations for famines. The 1895 and 1900 government island series and retrospective INE total provide separate comparators.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "cshapes_gw_950",
+      "name_zh": "斐济殖民地",
+      "opening_population": 120255,
+      "observed_final_population": 120255,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_950"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "british_empire_census_1901",
+      "population_source_locator": "Summary table 2, p. 6, Fiji Islands and Rotuma",
+      "population_source_scope": "Fiji Islands and Rotuma, after Rotuma joined the colony in 1881. The 1901 return separately tabulates the two components. Their 1900 values are unavailable.",
+      "population_partition_source": "collections/eastern/observations.jsonl"
+    },
+    {
+      "population_root": "iceland_under_denmark",
+      "name_zh": "冰岛",
+      "opening_population": 78086,
+      "observed_final_population": 78086,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "iceland_under_denmark"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "kingdom_of_denmark"
+      ],
+      "controller_names_zh": [
+        "丹麦王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!EV103 and Country series!EV104; Appendix I, printed pp. 101",
+      "population_source_scope": "Iceland, enumerated separately from the Danish metropole. Danish yearbook provides independent 1901 territorial control.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "cshapes_gw_3",
+      "name_zh": "阿拉斯加领地",
+      "opening_population": 62288,
+      "observed_final_population": 62288,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_3"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "united_states_1900"
+      ],
+      "controller_names_zh": [
+        "美利坚合众国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "us_twelfth_census_vol1",
+      "population_source_locator": "p. xx, Table III, Alaska; Census Bureau Alaska fieldwork chronology",
+      "population_source_scope": null,
+      "population_partition_source": "collections/americas/alaska_opening.json"
+    },
+    {
+      "population_root": "cshapes_gw_31",
+      "name_zh": "巴哈马",
+      "opening_population": 54404,
+      "observed_final_population": 54404,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_31"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!AX103 and Country series!AX104; Appendix I, printed pp. 55",
+      "population_source_scope": "Bahamas colony. Turks and Caicos form a separate research series. Bulmer-Thomas Tables A.1 and C.1.",
+      "population_partition_source": null
+    },
+    {
+      "population_root": "cshapes_gw_80",
+      "name_zh": "英属洪都拉斯",
+      "opening_population": 36671,
+      "observed_final_population": 36671,
+      "observed_market_coverage_percent": 0.0,
+      "political_ids": [
+        "cshapes_gw_80"
+      ],
+      "political_statuses": [
+        "dependency"
+      ],
+      "controller_ids": [
+        "british_isles_1900"
+      ],
+      "controller_names_zh": [
+        "大不列颠及爱尔兰联合王国"
+      ],
+      "country_inputs_present": false,
+      "economic_crosswalk_alias_present": false,
+      "population_source_id": "ft_world_v5",
+      "population_source_locator": "Country series!BD103 and Country series!BD104; Appendix I, printed pp. 56",
+      "population_source_scope": "British Honduras within colonial boundaries, separate from Honduras, Guatemala and Mexico. Appendix I uses Bulmer-Thomas Tables A.1 and C.1 and compares with Kuczynski vol. III p. 4 and the 1901 colonial census.",
+      "population_partition_source": null
+    }
+  ]
+}

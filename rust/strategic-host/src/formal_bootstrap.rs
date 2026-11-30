@@ -41,6 +41,7 @@ mod opening;
 mod administration;
 mod economic_population;
 pub(crate) mod bulk_trade;
+mod transport_earnings;
 pub(crate) use save::WorldSnapshot;
 #[cfg(test)]
 use step::day_measurement;

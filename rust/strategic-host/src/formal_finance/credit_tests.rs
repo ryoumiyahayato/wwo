@@ -578,6 +578,37 @@ fn private_credit_paid_takeover_reopens_a_stopped_factory_without_creating_cash(
             "outputs": outputs, "inputs": inputs, "signal": signal,
         })
     };
+    // This regression tests whether the paid successor can operate the site.
+    // The opening economy can legitimately have zero steel orders and a loss
+    // on day five. Establish one explicit, profitable wholesale order in the
+    // test fixture; it must still be financed by the existing producer cash,
+    // use real retained/market inputs, pay wages and create the actual batch.
+    // These are quoted market conditions, never a grant or a production result.
+    let prior = world.enterprises.industry_batches.as_ref().unwrap()[&plant.firm()];
+    let current = plant.financed(&world.private_credit().sites[BORROWER], prior);
+    assert_eq!(current.outputs.len(), 1, "this controlled quote is for a single-output steelworks");
+    let crew = world.macro_economy.industrial_crew_per_batch(&current,
+        world.catchment_productivity(&plant.polity, &center),
+        world.dynamic_crises.industry_bonus(ACQUIRER));
+    let wages = world.macro_economy.industrial_wage_bill(&current, crew,
+        world.dynamic_crises.wage_bp(plant.district_id, world.clock.current_day()));
+    let materials: f64 = current.inputs.iter().map(|(good, quantity)| {
+        world.macro_economy.local[&center].goods[good].price_centimes as f64 * *quantity as f64 / 1000.
+    }).sum();
+    let (output, per_batch) = current.outputs.iter().next().unwrap();
+    let units = *per_batch as f64 / 1000.;
+    let quote = ((materials + wages) * 1.25 / units).ceil() as i64;
+    assert!(quote as f64 * units > materials + wages, "the explicit test order must fund profitable production");
+    let days = world.macro_economy.commodity_target_stock_days(output).unwrap().max(1.);
+    let existing_cash = world.macro_economy.local[&center].producer_cash;
+    assert!(existing_cash > quote as f64 * units);
+    let existing_inventory = world.macro_economy.local[&center].goods[output].inventory;
+    let row = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(output).unwrap();
+    row.price_centimes = quote;
+    row.demanded = (row.inventory + units) / days;
+    assert!(row.demanded * days - row.inventory + 1e-9 >= units);
+    assert_eq!(row.inventory, existing_inventory, "a quote cannot create or discard stock");
+    assert_eq!(world.macro_economy.local[&center].producer_cash, existing_cash);
     let before = world.enterprises.industry_batches.as_ref().unwrap()[&plant.firm()];
     let opening_conditions = production_conditions(&world);
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();

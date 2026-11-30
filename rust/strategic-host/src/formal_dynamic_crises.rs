@@ -17,6 +17,9 @@ mod sensors;
 #[cfg(test)]
 #[path = "formal_dynamic_crises/tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "formal_dynamic_crises/authority_tests.rs"]
+mod authority_tests;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CrisisKind {
@@ -117,6 +120,13 @@ pub struct Choice {
     pub day: i64,
     pub decision: Decision,
     pub paid_centimes: i64,
+    /// The government which actually made (and paid for) this decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub government: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reform_motion: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reform_enacted_day: Option<i64>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -125,6 +135,9 @@ pub struct Occurrence {
     pub opened_day: i64,
     pub resolved_day: Option<i64>,
     pub signal: Signal,
+    /// Current jurisdiction; `signal.government` remains the historical trigger.
+    #[serde(default)]
+    pub response_government: Option<String>,
     pub choice: Option<Choice>,
 }
 impl Occurrence {
@@ -135,10 +148,13 @@ impl Occurrence {
         format!("dynamic_crisis:{}", self.id)
     }
     pub(super) fn policy(&self, day: i64) -> Option<&Decision> {
-        self.choice
-            .as_ref()
-            .filter(|c| day >= c.day && day < c.day + 60)
-            .map(|c| &c.decision)
+        let choice = self.choice.as_ref()?;
+        let start = if choice.decision == Decision::ParliamentaryReform {
+            choice.reform_enacted_day?
+        } else {
+            choice.day
+        };
+        (day >= start && day < start + 60).then_some(&choice.decision)
     }
 }
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -217,6 +233,7 @@ impl CrisisBook {
             id: i as u64 + 1,
             opened_day: day,
             resolved_day: None,
+            response_government: Some(signal.government.clone()),
             signal,
             choice: None,
         });
@@ -254,6 +271,50 @@ impl InitialWorld {
     pub fn active_dynamic_crises(&self) -> impl Iterator<Item = &Occurrence> {
         self.dynamic_crises.log.iter().filter(|r| r.active())
     }
+    pub(in crate::formal_bootstrap) fn refresh_crisis_response_governments(&mut self) {
+        let administration = &self.administrative_state;
+        for row in self.dynamic_crises.log.iter_mut().filter(|r| r.active()) {
+            row.response_government = match row.signal.scope {
+                Scope::District(district) => administration
+                    .get(district)
+                    .and_then(|state| state.controlling_government_org_id.clone()),
+                _ => Some(row.signal.government.clone()),
+            };
+        }
+    }
+
+    /// Reconcile pending concessions with their exact constitutional motion.
+    /// Introducing a motion supplies no benefit; only a ratification starts it.
+    pub(in crate::formal_bootstrap) fn refresh_crisis_reform_choices(&mut self) {
+        use super::regime::GovernmentAction;
+        let changes: Vec<_> = self.dynamic_crises.log.iter().enumerate().filter_map(|(index, row)| {
+            let choice = row.choice.as_ref()?;
+            if choice.decision != Decision::ParliamentaryReform { return None; }
+            let owner = choice.government.as_deref().unwrap_or(&row.signal.government);
+            let reference = choice.reform_motion.as_deref();
+            let government = self.regime_government(owner);
+            let enacted = government.and_then(|g| g.records.iter().find_map(|record| match &record.action {
+                GovernmentAction::Ratified { motion, .. }
+                    if reference.is_some() && motion.crisis_reference.as_deref() == reference =>
+                        Some(record.minute / crate::formal_clock::MINUTES_PER_DAY),
+                _ => None,
+            }));
+            let pending = reference.is_some() && government.and_then(|g| g.motion.as_ref())
+                .is_some_and(|motion| motion.crisis_reference.as_deref() == reference);
+            (enacted != choice.reform_enacted_day || enacted.is_none() && !pending)
+                .then_some((index, enacted, pending))
+        }).collect();
+        if changes.is_empty() { return; }
+        for (index, enacted, pending) in changes {
+            let row = &mut self.dynamic_crises.log[index];
+            if enacted.is_none() && !pending {
+                row.choice = None;
+            } else if let Some(choice) = &mut row.choice {
+                choice.reform_enacted_day = enacted;
+            }
+        }
+        self.administrative_markets = None;
+    }
     pub(super) fn initialize_crisis_technology(&mut self) {
         if !self.dynamic_crises.technology_initialized {
             self.dynamic_crises.technology_seen =
@@ -268,6 +329,8 @@ impl InitialWorld {
     }
 
     pub(super) fn inspect_dynamic_crises(&mut self) -> io::Result<()> {
+        self.refresh_crisis_response_governments();
+        self.refresh_crisis_reform_choices();
         let day = self.clock.current_day();
         if self.dynamic_crises.last_day.is_some_and(|d| day <= d) {
             return Ok(());

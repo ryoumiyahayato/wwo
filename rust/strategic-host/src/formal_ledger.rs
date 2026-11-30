@@ -504,6 +504,51 @@ impl Ledger {
             && row.reference.as_ref() == reference
     }
 
+    /// The aggregate carrier may distribute only a paid macro consignment's
+    /// frozen fare. This indexed lookup never scans the transaction history.
+    pub(crate) fn paid_trade_fare(&self, reservation: u64, fare: i64) -> bool {
+        let id = format!("carriage:{reservation}");
+        self.transaction_indexes.get(&id).and_then(|&i| self.transactions.get(i)).is_some_and(|row| {
+            row.to.as_ref() == TRANSPORT_ACCOUNT && row.kind.as_ref() == "freight"
+                && row.currency.as_ref() == CURRENCY && row.amount == fare
+                && row.reference.starts_with("formal_shipment:")
+                && self.accounts.get(row.from.as_ref()).is_some_and(|account|
+                    account.role == MARKET_ROLE && account.denomination == CURRENCY)
+        })
+    }
+
+    /// Return the already paid destination of this exact earned-service receipt.
+    /// A conflicting receipt ID is an error, not permission to pay a second time.
+    pub(crate) fn earned_transport_service(&self, reference: &str, amount: i64) -> io::Result<Option<&str>> {
+        let Some(row) = self.transaction_indexes.get(reference).and_then(|&i| self.transactions.get(i)) else {
+            return Ok(None);
+        };
+        if row.from.as_ref() != TRANSPORT_ACCOUNT || row.to.as_ref() != SOURCE
+            || row.kind.as_ref() != "transport_service_income" || row.currency.as_ref() != CURRENCY
+            || row.amount != amount {
+            return Err(invalid("earned transport service receipt conflicts with its completed leg"));
+        }
+        Ok(Some(row.reference.as_ref()))
+    }
+
+    pub(crate) fn has_earned_transport_service(&self, center: &str, amount: i64, reference: &str) -> bool {
+        self.has_payment(reference, TRANSPORT_ACCOUNT, SOURCE, amount, "transport_service_income", center)
+    }
+
+    /// Convert only existing, available carrier cash into the receiving local
+    /// service cashbook. The caller must add the same amount there exactly once.
+    /// No reserve conversion, new cash or unused-fare liability is introduced.
+    pub(crate) fn pay_earned_transport_service(&mut self, center: &str, amount: i64,
+        reference: &str, minute: i64) -> io::Result<bool> {
+        if self.transaction_indexes.contains_key(reference) {
+            return if self.has_earned_transport_service(center, amount, reference) {
+                Ok(false)
+            } else { Err(invalid("earned transport service receipt ID conflict")) };
+        }
+        self.transfer(reference, TRANSPORT_ACCOUNT, SOURCE, amount, minute, "transport_service_income", center)?;
+        Ok(true)
+    }
+
     pub(crate) fn material_receipt_count(&self) -> usize {
         self.transaction_indexes.range("material:".to_owned()..)
             .take_while(|(id, _)| id.starts_with("material:")).count()
@@ -943,10 +988,11 @@ impl<'a> Receipt<'a> {
 }
 
 fn valid_kind(kind: &str, regional: bool) -> bool {
-    matches!(kind, "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
+    matches!(kind, "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale" | "transport_service_income")
         || regional && matches!(kind, "producer_receipts" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
+            | "crisis_relief" | "crisis_enforcement" | "crisis_charter"
             | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bank_rescue" | "bank_liquidation" | "bank_equity_return")
 }
 
@@ -1009,6 +1055,44 @@ mod tests {
     }
 
     #[test]
+    fn crisis_payments_debit_real_balances_round_trip_and_reject_unknown_kinds() {
+        let mut legacy = Ledger::initialize_people([("person:payer", 100), ("person:payee", 0)]).unwrap();
+        let legacy_before = legacy.snapshot();
+        assert!(legacy.transfer("legacy_crisis", "account:personal:payer", "account:personal:payee",
+            1, 1, "crisis_relief", "dynamic_crisis:1").is_err());
+        assert_eq!(legacy.snapshot(), legacy_before, "crisis kinds are restricted to regional ledgers");
+
+        let mut ledger = Ledger::initialize_people(std::iter::empty()).unwrap();
+        ledger.open_firm("firm:crisis_sponsor", "account:crisis_sponsor", 2000).unwrap();
+        let treasury = ledger.treasury_account("organization:crisis_government").unwrap();
+        ledger.transfer("crisis_test_budget", "account:crisis_sponsor", &treasury,
+            2000, 0, "opening_cash", "organization:crisis_government").unwrap();
+        ledger.ensure_market_seller("market:crisis_supplier").unwrap();
+        let supplier = "account:market_receipts:market:crisis_supplier";
+        ledger.transfer("dynamic_crisis:1", &treasury, supplier, 300, 1,
+            "crisis_relief", "dynamic_crisis:1").unwrap();
+        ledger.transfer("dynamic_crisis:2", &treasury, supplier, 500, 2,
+            "crisis_enforcement", "dynamic_crisis:2").unwrap();
+        ledger.transfer("dynamic_crisis:3", supplier, &treasury, 200, 3,
+            "crisis_charter", "dynamic_crisis:3").unwrap();
+        assert_eq!(ledger.default_account("organization:crisis_government").unwrap().cash, 1400);
+        assert_eq!(ledger.accounts[supplier].balance, 600);
+        assert_eq!(ledger.cash_conservation(), (2000, 2000));
+        let snapshot = ledger.snapshot();
+        let mut restored = Ledger::restore(&snapshot, true).unwrap();
+        restored.transfer("dynamic_crisis:3", supplier, &treasury, 200, 3,
+            "crisis_charter", "dynamic_crisis:3").unwrap();
+        assert!(restored.transfer("unknown_crisis_kind", &treasury, supplier, 1, 4,
+            "crisis_invented", "dynamic_crisis:4").is_err());
+        assert_eq!(restored.snapshot(), snapshot);
+        let mut fields = map(&snapshot).unwrap().to_vec();
+        let receipts = fields.iter_mut().find(|entry| entry[0] == "transactions").unwrap()[1][1].as_array_mut().unwrap();
+        let receipt = receipts.last_mut().unwrap()[1].as_array_mut().unwrap();
+        receipt.iter_mut().find(|entry| entry[0] == "kind").unwrap()[1] = json!("crisis_invented");
+        assert!(Ledger::restore(&json!(["map", fields]), true).is_err());
+    }
+
+    #[test]
     fn trailing_operating_results_keep_both_reviews_and_rebuild_on_load() {
         let mut ledger = Ledger::initialize_people([("person:worker", 0)]).unwrap();
         ledger.open_firm("firm:test", "account:test", 100).unwrap();
@@ -1022,6 +1106,54 @@ mod tests {
             assert_eq!(book.operating_result("account:test", 1), -15);
             assert_eq!(book.operating_result("account:test", 29), -3);
         }
+    }
+
+    #[test]
+    fn earned_transport_service_spends_existing_cash_once_and_preserves_unearned_refunds() {
+        let mut ledger = Ledger::initialize_people(std::iter::empty::<(&str, i64)>()).unwrap();
+        ledger.open_firm("firm:customer", "account:customer", 1_000).unwrap();
+        ledger.ensure_transport_account().unwrap();
+        let market = "market:destination";
+        let market_account = format!("account:market_receipts:{market}");
+        ledger.buy_from_market("firm:customer", market, "carriage-funding", 300, 0).unwrap();
+        ledger.transfer("carriage:7", &market_account, TRANSPORT_ACCOUNT, 300, 0,
+            "freight", "formal_shipment:7").unwrap();
+        assert!(ledger.paid_trade_fare(7, 300));
+        assert!(!ledger.paid_trade_fare(7, 301));
+        assert!(!ledger.paid_trade_fare(8, 300));
+        let original = ledger.cash_conservation();
+        let center = "market:center:place:le_havre";
+        let reference = "earned-carriage:7:0:place:le_havre";
+        // An explicit native hold isolates the same available-cash condition
+        // used by real refunds; the earnings helper cannot spend this reserve.
+        ledger.reserve("future-freight", TRANSPORT_ACCOUNT, 200).unwrap();
+        let before = ledger.snapshot();
+        assert!(ledger.pay_earned_transport_service(center, 101, reference, 10).is_err());
+        assert_eq!(ledger.snapshot(), before);
+        assert!(ledger.pay_earned_transport_service(center, 100, reference, 10).unwrap());
+        assert_eq!(ledger.cash_conservation(), original);
+        assert_eq!(ledger.default_account(TRANSPORT_OWNER).unwrap().cash, 200);
+        assert_eq!(ledger.default_account(TRANSPORT_OWNER).unwrap().reserved, 200);
+        assert_eq!(ledger.earned_transport_service(reference, 100).unwrap(), Some(center));
+        assert!(ledger.has_earned_transport_service(center, 100, reference));
+        let paid = ledger.snapshot();
+        assert!(!ledger.pay_earned_transport_service(center, 100, reference, 10).unwrap());
+        assert!(ledger.pay_earned_transport_service(center, 101, reference, 10).is_err());
+        assert!(ledger.pay_earned_transport_service("market:other", 100, reference, 10).is_err());
+        assert_eq!(ledger.snapshot(), paid);
+
+        let mut restored = Ledger::restore(&paid, true).unwrap();
+        assert_eq!(restored.snapshot(), paid);
+        assert!(!restored.pay_earned_transport_service(center, 100, reference, 10).unwrap());
+        restored.release("future-freight", 200).unwrap();
+        restored.transfer("held-refund:7", TRANSPORT_ACCOUNT, &market_account, 200, 10,
+            "cargo_refund", "formal_shipment:7").unwrap();
+        assert_eq!(restored.default_account(TRANSPORT_OWNER).unwrap().cash, 0);
+        assert_eq!(restored.cash_conservation(), original);
+        let refunded = restored.snapshot();
+        assert!(restored.pay_earned_transport_service(center, 1,
+            "earned-carriage:7:1:water:le_havre", 10).is_err());
+        assert_eq!(restored.snapshot(), refunded);
     }
 
     #[test]

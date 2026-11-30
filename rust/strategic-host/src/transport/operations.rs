@@ -290,6 +290,17 @@ impl BulkRoute {
     }
 }
 
+/// One physically completed leg at the fare frozen in its paid reservation.
+/// Current availability, future tariff changes and uncompleted legs are irrelevant.
+pub(crate) struct CompletedTradeLeg<'a> {
+    pub index: usize,
+    pub from: &'a str,
+    pub to: &'a str,
+    pub segment: &'a str,
+    pub completed_minute: i64,
+    pub fare_centimes: i64,
+}
+
 pub struct Operations {
     network: TransportNetwork,
     freight_technology: Vec<u64>,
@@ -300,6 +311,8 @@ pub struct Operations {
     freight_rates: RwLock<BTreeMap<(usize, u8, bool, Vec<String>), Arc<Vec<Option<FreightAccess>>>>>,
     incoming: Vec<Vec<(usize, usize)>>,
     trade_event: bool,
+    // Derived work list, rebuilt from active completed progress on native restore.
+    trade_income_dirty: BTreeSet<u64>,
     visible: BTreeSet<u64>,
     events: BTreeSet<(i64, u64)>,
     freight_movement_revision: u64,
@@ -334,7 +347,7 @@ impl Operations {
         for (from, arcs) in network.outgoing.iter().enumerate() {
             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
         }
-        let mut operations = Self { network, freight_technology, state, incoming, trade_event: false, calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
+        let mut operations = Self { network, freight_technology, state, incoming, trade_event: false, trade_income_dirty: BTreeSet::new(), calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
         if operations.state.next_id == 0 {
             return Err(invalid("运输预约编号无效。"));
         }
@@ -364,6 +377,9 @@ impl Operations {
         }
         for (&id, reservation) in &operations.state.reservations {
             if reservation.traffic.visible() { operations.visible.insert(id); }
+            if reservation.traffic == Traffic::Trade && reservation.leg > 0 {
+                operations.trade_income_dirty.insert(id);
+            }
             operations.validate_plan_profiles(&reservation.plan, true)?;
             let count = reservation.plan.windows.len();
             let status_valid = match reservation.status {
@@ -683,6 +699,26 @@ impl Operations {
         (reservation.status == status).then(|| reservation.station())
     }
 
+    pub(crate) fn trade_income_reservations(&self) -> impl Iterator<Item = u64> + '_ {
+        self.trade_income_dirty.iter().copied()
+    }
+
+    /// The saved leg cursor advances only after physical arrival. Thus [0, leg)
+    /// is earned and [leg, len) is still reserved for future service or refund.
+    pub(crate) fn completed_trade_legs(&self, id: u64) -> impl Iterator<Item = CompletedTradeLeg<'_>> {
+        self.state.reservations.get(&id).filter(|r| r.traffic == Traffic::Trade)
+            .into_iter().flat_map(|reservation| (0..reservation.leg).map(move |index| {
+                let leg = &reservation.plan.route.legs[index];
+                CompletedTradeLeg { index, from: &leg.from, to: &leg.to, segment: &leg.segment_id,
+                    completed_minute: reservation.plan.windows[index].ends,
+                    fare_centimes: reservation.plan.leg_fare(index) }
+            }))
+    }
+
+    pub(crate) fn clear_trade_income(&mut self, id: u64) {
+        self.trade_income_dirty.remove(&id);
+    }
+
     pub fn unused_fare(&self, id: u64) -> Option<i64> {
         let reservation = self.state.reservations.get(&id)?;
         (reservation.status == Status::Held).then(|| (reservation.leg..reservation.plan.route.legs.len())
@@ -706,6 +742,7 @@ impl Operations {
     }
 
     pub fn finish(&mut self, id: u64) {
+        self.trade_income_dirty.remove(&id);
         self.visible.remove(&id);
         if let Some(reservation) = self.state.reservations.get(&id) {
             let edges: Vec<_> = reservation.plan.route.legs.iter().map(|leg| leg.segment_id.clone()).collect();
@@ -788,7 +825,10 @@ impl Operations {
                     r.status = if r.leg == r.plan.windows.len() { Status::Arrived }
                         else if r.stop_at_next || blocked_next { Status::Held } else { Status::Scheduled };
                     r.stop_at_next = false;
-                    if r.traffic == Traffic::Trade && matches!(r.status, Status::Held | Status::Arrived) { self.trade_event = true; }
+                    if r.traffic == Traffic::Trade {
+                        self.trade_event = true;
+                        self.trade_income_dirty.insert(id);
+                    }
                     self.release_unused(id);
                 }
                 let r = &self.state.reservations[&id];
@@ -1154,6 +1194,57 @@ mod tests {
     }
 
     #[test]
+    fn earned_trade_legs_follow_physical_completion_and_restore_dirty_progress() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        for legacy in [false, true] {
+            let mut ops = Operations::restore(bootstrap.sources(), 0, OperationsState::default()).unwrap();
+            let mut plan = ops.quote_service("place:le_havre", "place:london",
+                ModeSet::ALL, 1, 0, Traffic::Trade).unwrap();
+            assert!(plan.route.legs.len() > 1);
+            if legacy { plan.freight_terms = FreightTerms::Legacy; }
+            let full_fare = plan.fare_centimes();
+            let first_fare = plan.leg_fare(0);
+            let first_arrival = plan.windows[0].ends;
+            let first_departure = plan.route.legs[0].from.clone();
+            let station = plan.route.legs[0].to.clone();
+            let id = ops.reserve_trade(plan).unwrap();
+            ops.advance(first_arrival - 1);
+            assert_eq!(ops.completed_trade_legs(id).count(), 0,
+                "a moving leg has not earned any of its fare");
+            assert_eq!(ops.trade_income_reservations().count(), 0);
+            ops.stop(id).unwrap();
+            ops.advance(first_arrival);
+            assert_eq!(ops.held(id), Some(station.as_str()));
+            let earned: Vec<_> = ops.completed_trade_legs(id)
+                .map(|leg| (leg.index, leg.from.to_owned(), leg.completed_minute, leg.fare_centimes)).collect();
+            assert_eq!(earned, vec![(0, first_departure, first_arrival, first_fare)]);
+            assert_eq!(first_fare + ops.unused_fare(id).unwrap(), full_fare,
+                "earned service and the native unused-fare refund are exact complements");
+            assert!(ops.trade_income_reservations().any(|pending| pending == id));
+            ops.clear_trade_income(id);
+            assert_eq!(ops.trade_income_reservations().count(), 0);
+
+            let saved = serde_json::to_value(ops.state()).unwrap();
+            let mut restored = Operations::restore(bootstrap.sources(), first_arrival,
+                serde_json::from_value(saved.clone()).unwrap()).unwrap();
+            assert_eq!(serde_json::to_value(restored.state()).unwrap(), saved,
+                "derived dirty work must not alter native state");
+            assert!(restored.trade_income_reservations().any(|pending| pending == id));
+            let next = restored.quote_held_trade(id, &station, "place:london",
+                ModeSet::ALL, 1, first_arrival).unwrap();
+            let next_arrival = next.arrival_minute();
+            let next_fare = next.fare_centimes();
+            let next_id = restored.reserve_trade(next).unwrap();
+            restored.finish(id);
+            assert!(!restored.trade_income_reservations().any(|pending| pending == id));
+            restored.advance(next_arrival);
+            assert_eq!(restored.completed_trade_legs(next_id)
+                .map(|leg| leg.fare_centimes).sum::<i64>(), next_fare);
+            assert_eq!(restored.completed_trade_legs(id).count(), 0);
+        }
+    }
+
+    #[test]
     fn former_profiles_restore_all_service_limits_and_keep_committed_departures() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let reference = Operations::restore(bootstrap.sources(), 0, OperationsState::default()).unwrap();
@@ -1197,9 +1288,10 @@ mod tests {
         let raw = ops.network.segment(edge).unwrap().profile;
         assert_eq!(limits.line_limit, raw.capacity_units*FREIGHT_TONNES_PER_CAPACITY_POINT_V1);
         assert_eq!(limits.seat_limit, raw.capacity_units.div_ceil(2));
-        let mut ledger = Ledger::initialize_people([("person:cargo_payer",100_000_000)]).unwrap();
+        let mut ledger = Ledger::initialize_people(std::iter::empty::<(&str,i64)>()).unwrap();
+        ledger.open_firm("firm:cargo_payer","account:cargo_payer",100_000_000).unwrap();
         ledger.ensure_transport_account().unwrap();
-        let payer = ledger.default_account("person:cargo_payer").unwrap().account_id.to_owned();
+        let payer = ledger.default_account("firm:cargo_payer").unwrap().account_id.to_owned();
         let money = ledger.cash_conservation();
 
         let mut old = ops.quote_service(from,to,rail,1,0,Traffic::Trade).unwrap();
@@ -1224,7 +1316,7 @@ mod tests {
         let rider_fare = rider.fare_centimes();
         assert_eq!(rider_fare,i64::from(raw.cost_units)*i64::from(seats));
         let rider_id = ops.reserve_migration(rider).unwrap();
-        ledger.transfer("paid_riders",&payer,TRANSPORT_ACCOUNT,rider_fare,0,"transport","riders").unwrap();
+        ledger.transfer("paid_riders",&payer,TRANSPORT_ACCOUNT,rider_fare,0,"transport_fare","riders").unwrap();
         assert_eq!(ledger.cash_conservation(),money);
 
         let occupied = ops.service_capacity(edge,from).unwrap();
@@ -1286,9 +1378,10 @@ mod tests {
         let old_id = ops.reserve_trade(old).unwrap();
         let current = ops.quote_service(from,to,rail,cap-FREIGHT_TONNES_PER_CAPACITY_POINT_V1,60,Traffic::Trade).unwrap();
         ops.reserve_trade(current).unwrap();
-        let mut ledger = Ledger::initialize_people([("person:refund_payer",1_000_000)]).unwrap();
+        let mut ledger = Ledger::initialize_people(std::iter::empty::<(&str,i64)>()).unwrap();
+        ledger.open_firm("firm:refund_payer","account:refund_payer",1_000_000).unwrap();
         ledger.ensure_transport_account().unwrap();
-        let payer = ledger.default_account("person:refund_payer").unwrap().account_id.to_owned();
+        let payer = ledger.default_account("firm:refund_payer").unwrap().account_id.to_owned();
         let money = ledger.cash_conservation();
         ledger.transfer("legacy_fare",&payer,TRANSPORT_ACCOUNT,fare,0,"freight","legacy").unwrap();
         ops.stop(old_id).unwrap();
@@ -1439,6 +1532,10 @@ mod tests {
         restored.set_naval_access(owners, blocked).unwrap();
         assert_eq!(saved, serde_json::to_value(restored.state()).unwrap());
         assert_eq!(ops.unused_fare(lot), restored.unused_fare(lot));
+        let earned = ops.completed_trade_legs(lot).map(|leg| leg.fare_centimes).sum::<i64>();
+        assert_eq!(earned + ops.unused_fare(lot).unwrap(), ops.plan(lot).unwrap().fare_centimes());
+        assert!(ops.completed_trade_legs(lot).all(|leg| leg.index < sea),
+            "the blockaded sailing must remain refundable, not earned");
     }
 
 }

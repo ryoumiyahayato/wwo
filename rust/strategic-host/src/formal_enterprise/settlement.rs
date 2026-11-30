@@ -24,12 +24,13 @@ impl InitialWorld {
     }
 
     pub fn industrial_plants(&self) -> impl Iterator<Item = (&IndustrialPlant, i64)> {
-        self.enterprise_opening.industry.iter().chain(self.enterprises.workshops.iter().map(|(id, w)| (id, &w.plant))).map(|(id, plant)| {
+        self.enterprise_opening.industry.values().chain(self.enterprises.workshops.values().map(|w| &w.plant))
+            .chain(self.enterprises.construction.registered_plants()).map(|plant| {
             let completed = self
                 .enterprises
                 .industry_batches
                 .as_ref()
-                .and_then(|rows| rows.get(id))
+                .and_then(|rows| rows.get(&plant.firm()))
                 .copied()
                 .unwrap_or(0);
             (plant, completed)
@@ -50,7 +51,8 @@ impl InitialWorld {
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.
         for plant in self.enterprise_opening.industry.values()
-            .chain(self.enterprises.workshops.values().map(|workshop| &workshop.plant)) {
+            .chain(self.enterprises.workshops.values().map(|workshop| &workshop.plant))
+            .chain(self.enterprises.construction.registered_plants()) {
             labor.entry(plant.labor_pool.as_str())
                 .or_insert_with(|| self.industrial_labor_supply(&plant.labor_pool, boundary));
         }
@@ -58,9 +60,11 @@ impl InitialWorld {
             .enterprises
             .industry_batches
             .get_or_insert_with(BTreeMap::new);
-        for (firm, plant) in self.enterprise_opening.industry.iter().chain(self.enterprises.workshops.iter().map(|(id, w)| (id, &w.plant))) {
+        for plant in self.enterprise_opening.industry.values().chain(self.enterprises.workshops.values().map(|w| &w.plant))
+            .chain(self.enterprises.construction.registered_plants()) {
+            let firm = plant.firm();
             let original = plant;
-            let prior = batches.get(firm).copied().unwrap_or(0);
+            let prior = batches.get(&firm).copied().unwrap_or(0);
             // The resolution record fixes actual workers retained at acquisition.
             // staffed_positions changes with daily utilization and is not that baseline.
             let retained_workers = self.finance.private_credit.cases.get(&plant.organization())
@@ -72,7 +76,7 @@ impl InitialWorld {
             }
             let financed = credit.as_ref().map(|state| plant.financed(state, prior));
             let plant = financed.as_ref().unwrap_or(plant);
-            if self.enterprises.stopped.contains(firm)
+            if self.enterprises.stopped.contains(&firm) || self.enterprises.construction.removed(&firm)
                 || self
                     .administrative_state
                     .get(plant.district_id)
@@ -99,7 +103,7 @@ impl InitialWorld {
                 .expect("registered industrial catchment");
             let (adults, unclassified) = labor.get_mut(plant.labor_pool.as_str())
                 .expect("registered industrial labor pool");
-            let prior = batches.get(firm).copied().unwrap_or(0);
+            let prior = batches.get(&firm).copied().unwrap_or(0);
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
             let inputs = local.get_mut(&center).expect("industrial market");
             let operator = credit.as_ref().map_or_else(|| plant.organization(), |s| s.operator.clone());

@@ -76,12 +76,17 @@ impl FreightMass {
 
     pub(crate) fn units_fitting(self, slots: u32) -> f64 { f64::from(slots) * 1000.0 / f64::from(self.0) }
 
-    pub(crate) fn affordable_units(self, ceiling: u32, price: i64, slot_fare: i64, budget: i64) -> f64 {
-        let smooth_price = price as f64 + self.tonnes(1.0) * slot_fare as f64;
-        let full = self.tonnes(budget as f64 / smooth_price).floor().clamp(0.0, f64::from(ceiling)) as u32;
-        let next = full.saturating_add(1).min(ceiling);
-        let after_fare = budget.saturating_sub(slot_fare.saturating_mul(i64::from(next)));
-        self.units_fitting(full).max(self.units_fitting(next).min(after_fare as f64 / price as f64))
+    /// Goods are funded by the local wholesaler; only carriage is funded by
+    /// the national clearing pool. Freight buys whole one-tonne slots even when
+    /// the commodity's catalogue unit is lighter than one tonne.
+    pub(crate) fn affordable_units(self, ceiling: u32, price: i64, slot_fare: i64,
+        goods_budget: f64, freight_budget: i64) -> f64 {
+        if self.0 == 0 || price <= 0 || slot_fare < 0 || !goods_budget.is_finite()
+            || goods_budget < 1. || freight_budget < 0 { return 0.; }
+        let slots = if slot_fare == 0 { ceiling } else {
+            u32::try_from(freight_budget / slot_fare).unwrap_or(u32::MAX).min(ceiling)
+        };
+        (goods_budget.floor() / price as f64).min(self.units_fitting(slots))
     }
 }
 
@@ -902,14 +907,15 @@ impl MacroEconomy {
                     let good = self.local[&self.markets[origin].id].goods[commodity];
                     let affordable = self.local[&self.markets[receiver].id].producer_cash / good.price_centimes as f64;
                     let units = remaining.min(good.surplus()).min(affordable.floor())
-                        .min(mass.affordable_units(ceiling, good.price_centimes, base_fare, budget));
+                        .min(mass.affordable_units(ceiling, good.price_centimes, base_fare,
+                            self.local[&self.markets[receiver].id].producer_cash, budget));
                     if units <= QUANTITY_EPSILON { continue; }
                     let slots = mass.slots(units)?;
                     let Ok(plan) = transport.quote_bulk(&path, slots, now, now + MINUTES_PER_DAY - 1) else { continue };
                     let fare = plan.fare_centimes();
                     let value = ((units * good.price_centimes as f64).ceil() as i64).max(1);
                     let destination_value = (units * self.local[&self.markets[receiver].id].goods[commodity].price_centimes as f64).ceil() as i64;
-                    if value as f64 > self.local[&self.markets[receiver].id].producer_cash || value > budget - fare || value > MAX_AMOUNT || value + fare > destination_value { continue; }
+                    if value as f64 > self.local[&self.markets[receiver].id].producer_cash || fare > budget || value > MAX_AMOUNT || value + fare > destination_value { continue; }
                     self.book_trade(origin, receiver, commodity, units, value, plan, None, None, transport, ledger, hour)?;
                     remaining -= units;
                     dispatched += 1;
@@ -1306,4 +1312,35 @@ fn load_routes(countries: &BTreeMap<String, CountryInputs>) -> io::Result<Vec<Tr
         }
     }
     Ok(routes)
+}
+
+#[cfg(test)]
+mod freight_budget_tests {
+    use super::FreightMass;
+
+    #[test]
+    fn goods_and_carriage_use_their_actual_separate_cash_pools() {
+        let tonne = FreightMass(1_000);
+        assert_eq!(tonne.affordable_units(100, 1_000, 10, 1_000., 15), 1.,
+            "a solvent wholesaler need not fund its goods a second time from national cash");
+        assert!(tonne.affordable_units(100, 1_000, 10, 999., 1_000_000) < 1.,
+            "national money cannot cover missing local goods cash");
+        assert_eq!(tonne.affordable_units(100, 1_000, 10, 1_000_000., 9), 0.,
+            "local goods cash cannot pay an unfunded national freight slot");
+        assert_eq!(tonne.affordable_units(100, 1_000, 10, 1_000.9, 15), 1.,
+            "the invoice rounds to whole minor units");
+    }
+
+    #[test]
+    fn split_cash_still_pays_whole_tonne_slots_and_respects_physical_capacity() {
+        let light = FreightMass(50);
+        assert_eq!(light.affordable_units(1_000, 100, 10, 500., 9), 0.);
+        assert_eq!(light.affordable_units(1_000, 100, 10, 500., 10), 5.);
+        assert_eq!(light.slots(5.).unwrap(), 1);
+        let heavy = FreightMass(3_500);
+        let units = heavy.affordable_units(3, 100, 10, 1_000_000., 1_000_000);
+        assert!(units < 1.);
+        assert_eq!(heavy.slots(units).unwrap(), 3);
+        assert_eq!(light.affordable_units(1, 100, 0, 500., 0), 5.);
+    }
 }

@@ -831,10 +831,19 @@ mod tests {
         assert!(world.transport_destinations().any(|place| place == PORT));
         assert!(world.apply_for_work(JOB).is_err());
         travel_to(&mut world, PORT);
-        let price = world.quote_stock("tea", 100).unwrap().unit_centimes;
+        // This is a wage/commute test. Fund the employer through a real small
+        // purchase from the port's current shelf; a depleted tea shelf does not
+        // establish whether a completed shift can be paid.
+        let available = world.balance().unwrap().available;
+        let (good, quote) = ["tea", "rice", "wheat", "coal", "cotton_cloth"].into_iter()
+            .find_map(|good| world.quote_stock(good, 100).ok()
+                .filter(|quote| quote.amount_centimes <= available).map(|quote| (good, quote)))
+            .expect("the visited port must offer an affordable, physically stocked consignment");
         let receipts = world.ledger.market_cash(MARKET);
-        world.buy_freight("tea", 100, price).unwrap();
-        assert_eq!(world.ledger.market_cash(MARKET), receipts + (price + 9) / 10);
+        let cash_before_purchase = world.balance().unwrap().cash;
+        world.buy_freight(good, 100, quote.unit_centimes).unwrap();
+        assert_eq!(world.ledger.market_cash(MARKET), receipts + quote.amount_centimes);
+        assert_eq!(world.balance().unwrap().cash, cash_before_purchase - quote.amount_centimes);
         world.consult_local_work(&player).unwrap();
         assert!(world.jobs().any(|(job, free)| job.id == JOB && free == 2));
         world.apply_for_work(JOB).unwrap();
