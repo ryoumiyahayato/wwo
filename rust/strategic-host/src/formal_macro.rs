@@ -319,7 +319,11 @@ impl MacroEconomy {
     /// domestic factory over the same paid rail, river or coastal channels.
     pub(crate) fn regional_freight(&self, good: &str) -> Option<(FreightMass, f64, f64)> {
         let item = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
-        if item.trade_class == "regional_mass" && item.international_liquidity_units > 0 && item.unit_mass_kg > 0 {
+        // A whole machine or railway vehicle moves as domestic capital cargo
+        // by its real mass. International bulk privileges remain catalogue-specific.
+        let domestic = item.trade_class == "regional_mass" ||
+            (item.trade_class == "international_specialty" && item.category == "capital_good");
+        if domestic && item.international_liquidity_units > 0 && item.unit_mass_kg > 0 {
             Some((FreightMass(item.unit_mass_kg), item.target_stock_days, item.international_liquidity_units as f64))
         } else { self.bulk_terms(good) }
     }
