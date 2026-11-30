@@ -9,6 +9,9 @@ on:
         default: after
   push:
     branches: [audit/wave7-b-baseline, audit/wave7-b-tuned]
+concurrency:
+  group: decade-${{ github.ref }}-${{ inputs.variant }}
+  cancel-in-progress: true
 permissions:
   contents: read
 
@@ -25,6 +28,12 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ (inputs.variant == 'after' || github.ref_name == 'audit/wave7-b-tuned') && github.sha || '3ef7ac3575f25fa9ee00cb30a62fa6972e7db483' }}
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: audit-tools
+          sparse-checkout: tools/world_data
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -37,6 +46,12 @@ jobs:
           python -m pip install numpy scipy shapely pyproj rasterio ispc_texcomp pyshp Pillow
           python tools/restore_map_test_resources.py --data rust/data
           python tools/world_data/prepare_wave7_b_opening.py rust/data/maps/regional-2026-11-14/world.json
+          python audit-tools/tools/world_data/prepare_wave7_b_cities.py --data data
+          tar -czf "${RUNNER_TEMP}/wave7_b_city_inputs.tar.gz" -C data city-models
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave7-b-city-inputs
+          path: ${{ runner.temp }}/wave7_b_city_inputs.tar.gz
       - name: Build the windowless host with checked integer arithmetic
         run: cargo build --manifest-path rust/strategic-host/Cargo.toml --locked --release --no-default-features --bin wwo-headless-sim
       - name: Settle every day and record elapsed time and peak memory
