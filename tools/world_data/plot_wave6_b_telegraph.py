@@ -72,8 +72,9 @@ def frontpage(rows, last_day, out):
     selected = []
     for key in ("Military", "Diplomacy", "Economy", "Science", "Society"):
         candidates = [r for r in rows if r["section"] == key]
-        if key == "Economy":
-            candidates = [r for r in candidates if r["source_id"].startswith("bankruptcy:")] or candidates
+        preferred = {"Military": "battle:", "Diplomacy": "telegraph_peace", "Economy": "bankruptcy:"}.get(key)
+        if preferred:
+            candidates = [r for r in candidates if r["source_id"].startswith(preferred)] or candidates
         selected.append(max(candidates, key=lambda r:(r["importance"]=="Headline", r["day"])))
     fig = plt.figure(figsize=(10.6,12.6),facecolor=PAPER)
     def txt(x,y,s,size,**kw):

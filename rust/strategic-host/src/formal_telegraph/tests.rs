@@ -1,9 +1,12 @@
 use super::*;
 use crate::{
     administrative::AdminStateTable,
-    battlefield_terrain::{BattlefieldTerrain, BattleWorldSite},
-    formal_bootstrap::{bulk_trade::tests::three_continent_bootstrap, finance::credit_stress,
-        organization_diplomacy::{Conflict, DiplomaticAction, DiplomaticOrder, TreatyKind}},
+    battlefield_terrain::{BattleWorldSite, BattlefieldTerrain},
+    formal_bootstrap::{
+        bulk_trade::tests::three_continent_bootstrap,
+        finance::credit_stress,
+        organization_diplomacy::{Conflict, DiplomaticAction, DiplomaticOrder, TreatyKind},
+    },
     land_battle::{LandBattle, LandBattleControls, LandTeam},
     military_grid::MilitaryCell,
 };
@@ -11,131 +14,298 @@ use std::collections::BTreeMap;
 
 #[test]
 fn bounded_archive_filters_and_native_roundtrip() {
-    let b=three_continent_bootstrap();
-    let mut w=b.create("german_empire").unwrap();
-    let mut legacy=w.snapshot();
+    let b = three_continent_bootstrap();
+    let mut w = b.create("german_empire").unwrap();
+    let mut legacy = w.snapshot();
     legacy.as_object_mut().unwrap().remove("world_telegraph");
-    let old=b.restore_native(serde_json::from_value(legacy).unwrap()).unwrap();
-    assert_eq!(old.world_telegraph().query(Default::default()).count(),0);
-    w.telegraph=WorldTelegraph::default();
-    let d=AdminId::from_pixel(573).unwrap();
+    let old = b
+        .restore_native(serde_json::from_value(legacy).unwrap())
+        .unwrap();
+    assert_eq!(old.world_telegraph().query(Default::default()).count(), 0);
+    w.telegraph = WorldTelegraph::default();
+    let d = AdminId::from_pixel(573).unwrap();
     for i in 0..405 {
-        let a=Attribution{districts:vec![d],polity:Some("german_empire".into()),place_label:Some("柏林".into()),..Default::default()};
-        w.publish(Section::Society,if i==0 {Importance::Headline}else{Importance::Brief},a,"地方来电".into(),"本埠来电已收。".into());
+        let a = Attribution {
+            districts: vec![d],
+            polity: Some("german_empire".into()),
+            place_label: Some("柏林".into()),
+            ..Default::default()
+        };
+        w.publish(
+            Section::Society,
+            if i == 0 {
+                Importance::Headline
+            } else {
+                Importance::Brief
+            },
+            a,
+            "地方来电".into(),
+            "本埠来电已收。".into(),
+        );
     }
-    let saved=w.snapshot();
-    let reloaded=b.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
-    assert_eq!(saved["world_telegraph"],reloaded.snapshot()["world_telegraph"]);
-    assert_eq!(w.telegraph.rows.len(),400);
-    assert_eq!(w.telegraph.rows[1].dispatch_id,7);
-    assert_eq!(w.telegraph.query(DispatchQuery{section:Some(Section::Society),polity:Some("german_empire"),district:Some(d),from_day:Some(0),through_day:Some(0),headlines_only:true}).next().unwrap().dispatch_id,1);
-    assert!(w.telegraph.query(DispatchQuery{from_day:Some(1),..Default::default()}).next().is_none());
-    assert_eq!(chinese("上海_org:test","本埠"),"本埠");
-    assert_eq!(format_date(365),"1901-01-01");
+    let saved = w.snapshot();
+    let reloaded = b
+        .restore_native(serde_json::from_value(saved.clone()).unwrap())
+        .unwrap();
+    assert_eq!(
+        saved["world_telegraph"],
+        reloaded.snapshot()["world_telegraph"]
+    );
+    assert_eq!(w.telegraph.rows.len(), 400);
+    assert_eq!(w.telegraph.rows[1].dispatch_id, 7);
+    assert_eq!(
+        w.telegraph
+            .query(DispatchQuery {
+                section: Some(Section::Society),
+                polity: Some("german_empire"),
+                district: Some(d),
+                from_day: Some(0),
+                through_day: Some(0),
+                headlines_only: true
+            })
+            .next()
+            .unwrap()
+            .dispatch_id,
+        1
+    );
+    assert!(w
+        .telegraph
+        .query(DispatchQuery {
+            from_day: Some(1),
+            ..Default::default()
+        })
+        .next()
+        .is_none());
+    assert_eq!(chinese("上海_org:test", "本埠"), "本埠");
+    assert_eq!(w.org_label("organization:civic_us_morgan"), "摩根金融集团");
+    assert_eq!(format_date(365), "1901-01-01");
 }
 
-const US:&str="organization:gov_united_states_1900";
-const JP:&str="organization:gov_empire_of_japan";
+const US: &str = "organization:gov_united_states_1900";
+const JP: &str = "organization:gov_empire_of_japan";
 
-fn diplomatic(w:&mut InitialWorld,id:&str,decision:DiplomaticAction) {
-    let o=DiplomaticOrder{id:id.into(),issuer:JP.into(),counterparty:US.into(),decision};
-    w.apply_diplomatic_order(o.clone()).unwrap_or_else(|e| panic!("{id} on day {}: {e}",w.clock.current_day()));
-    let n=w.telegraph.rows.len();
+fn diplomatic(w: &mut InitialWorld, id: &str, decision: DiplomaticAction) {
+    let o = DiplomaticOrder {
+        id: id.into(),
+        issuer: JP.into(),
+        counterparty: US.into(),
+        decision,
+    };
+    w.apply_diplomatic_order(o.clone())
+        .unwrap_or_else(|e| panic!("{id} on day {}: {e}", w.clock.current_day()));
+    let n = w.telegraph.rows.len();
     w.apply_diplomatic_order(o).unwrap();
-    assert_eq!(w.telegraph.rows.len(),n);
+    assert_eq!(w.telegraph.rows.len(), n);
 }
 
 // A small deterministic roster at a formal objective. Only the combat resolver can transfer it.
-fn battle_at_new_york(w:&mut InitialWorld) {
-    let d=w.administrative_opening.places["place:new_york"];
-    let cell=MilitaryCell::at([-74.006,40.713],1).unwrap();
-    let region=cell.region();
-    let target=cell.center_lon_lat();
-    let terrain=BattlefieldTerrain::from_game_parcels(50_000,vec![Default::default();4]).unwrap()
-        .with_world_sites(move |point| BattleWorldSite{admin_id:(MilitaryCell::at(point,1)==Some(cell)).then_some(d),building_parcel:None});
-    let [x,z]=region.local_at(target).unwrap();
-    let mut battle=LandBattle::new([x,z]);
-    for u in &mut battle.units {u.health=0;}
-    let loser=battle.units.iter().position(|u|u.team==LandTeam::Opposing).unwrap();
-    battle.units[0].position=[x,z]; battle.units[0].health=100;
-    battle.units[loser].position=[x,z+8.]; battle.units[loser].health=30; battle.units[loser].ammo=0;
-    w.start_land_engagement(cell,target,LandTeam::Friendly,JP,&terrain,battle).unwrap();
-    let controls=LandBattleControls{manual:true,fire_once:true,..Default::default()};
-    w.advance_active_land_battle(1,Some((region,&terrain)),controls).unwrap();
+fn battle_at_new_york(w: &mut InitialWorld) {
+    let d = w.administrative_opening.places["place:new_york"];
+    let cell = MilitaryCell::at([-74.006, 40.713], 1).unwrap();
+    let region = cell.region();
+    let target = cell.center_lon_lat();
+    let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4])
+        .unwrap()
+        .with_world_sites(move |point| BattleWorldSite {
+            admin_id: (MilitaryCell::at(point, 1) == Some(cell)).then_some(d),
+            building_parcel: None,
+        });
+    let [x, z] = region.local_at(target).unwrap();
+    let mut battle = LandBattle::new([x, z]);
+    for u in &mut battle.units {
+        u.health = 0;
+    }
+    let loser = battle
+        .units
+        .iter()
+        .position(|u| u.team == LandTeam::Opposing)
+        .unwrap();
+    battle.units[0].position = [x, z];
+    battle.units[0].health = 100;
+    battle.units[loser].position = [x, z + 8.];
+    battle.units[loser].health = 30;
+    battle.units[loser].ammo = 0;
+    w.start_land_engagement(cell, target, LandTeam::Friendly, JP, &terrain, battle)
+        .unwrap();
+    let controls = LandBattleControls {
+        manual: true,
+        fire_once: true,
+        ..Default::default()
+    };
+    w.advance_active_land_battle(1, Some((region, &terrain)), controls)
+        .unwrap();
     assert!(w.land_battle_record().unwrap().control_change().is_some());
 }
 
 #[test]
 fn world_telegraph_120_native_days() {
-    let b=three_continent_bootstrap();
-    let mut w=b.create("united_states_1900").unwrap();
-    let de="organization:gov_german_empire";
-    w.start_research(de,"mendelian_breeding").unwrap();
-    let d=w.administrative_opening.places["place:berlin"];
+    let b = three_continent_bootstrap();
+    let mut w = b.create("united_states_1900").unwrap();
+    let de = "organization:gov_german_empire";
+    w.start_research(de, "mendelian_breeding").unwrap();
+    let d = w.administrative_opening.places["place:berlin"];
     // The only globally unknown 1900 project takes 180 days. Observe its last 120.
-    for _ in 0..60 { w.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new()).unwrap(); }
+    for _ in 0..60 {
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+            .unwrap();
+    }
     let mut rows = Vec::new();
-    let mut cursor = w.telegraph.rows.back().map_or(0, |r|r.dispatch_id);
+    let mut cursor = w.telegraph.rows.back().map_or(0, |r| r.dispatch_id);
     for day in 1..=120 {
-        if day==2 { credit_stress::fund_portfolio(&mut w); }
-        if (2..=91).contains(&day) { credit_stress::depress_exposed_quotes(&mut w); }
-        if day==21 {AdminStateTable::set_contested(&mut w.administrative_state,d,true);}
-        if day==46 {AdminStateTable::set_contested(&mut w.administrative_state,d,false);}
-        w.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new()).unwrap();
-        assert_eq!(w.clock.current_day(),day+60);
+        if day == 2 {
+            credit_stress::fund_portfolio(&mut w);
+        }
+        if (2..=91).contains(&day) {
+            credit_stress::depress_exposed_quotes(&mut w);
+        }
+        if day == 21 {
+            AdminStateTable::set_contested(&mut w.administrative_state, d, true);
+        }
+        if day == 46 {
+            AdminStateTable::set_contested(&mut w.administrative_state, d, false);
+        }
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+            .unwrap();
+        assert_eq!(w.clock.current_day(), day + 60);
         match day {
             12 => {
-                let opened = w.pending_historical_events().find(|(r,_)|r.event=="us_census_preparation").map(|(r,_)|r.opened);
-                if let Some(opened)=opened {
-                    w.choose_historical_event("us_census_preparation",opened,"review").unwrap();
+                let opened = w
+                    .pending_historical_events()
+                    .find(|(r, _)| r.event == "us_census_preparation")
+                    .map(|(r, _)| r.opened);
+                if let Some(opened) = opened {
+                    w.choose_historical_event("us_census_preparation", opened, "review")
+                        .unwrap();
                 }
             }
-            75 => { let saved=w.snapshot(); w=b.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
-                assert_eq!(saved["world_telegraph"],w.snapshot()["world_telegraph"]); }
+            75 => {
+                let saved = w.snapshot();
+                w = b
+                    .restore_native(serde_json::from_value(saved.clone()).unwrap())
+                    .unwrap();
+                assert_eq!(saved["world_telegraph"], w.snapshot()["world_telegraph"]);
+            }
             98 => {
                 // The autonomous cabinets may already have signed an alliance or a non-aggression pact.
                 // End those instruments through diplomacy before requesting the scripted declaration.
-                if w.bilateral_relation(JP,US).unwrap().conflict != Conflict::Peace {
-                    diplomatic(&mut w,"telegraph_prior_peace",DiplomaticAction::MakePeace{cede:Default::default()});
+                if w.bilateral_relation(JP, US).unwrap().conflict != Conflict::Peace {
+                    diplomatic(
+                        &mut w,
+                        "telegraph_prior_peace",
+                        DiplomaticAction::MakePeace {
+                            cede: Default::default(),
+                        },
+                    );
                 }
-                for (treaty,id) in [(TreatyKind::Alliance,"end_previous_alliance"),(TreatyKind::NonAggression,"end_previous_pact")] {
-                    if w.bilateral_relation(JP,US).unwrap().treaties.iter().any(|t|t.kind==treaty) {
-                        diplomatic(&mut w,id,DiplomaticAction::Terminate{treaty});
+                for (treaty, id) in [
+                    (TreatyKind::Alliance, "end_previous_alliance"),
+                    (TreatyKind::NonAggression, "end_previous_pact"),
+                ] {
+                    if w.bilateral_relation(JP, US)
+                        .unwrap()
+                        .treaties
+                        .iter()
+                        .any(|t| t.kind == treaty)
+                    {
+                        diplomatic(&mut w, id, DiplomaticAction::Terminate { treaty });
                     }
                 }
-                diplomatic(&mut w,"telegraph_declaration",DiplomaticAction::DeclareWar);
+                diplomatic(
+                    &mut w,
+                    "telegraph_declaration",
+                    DiplomaticAction::DeclareWar,
+                );
                 battle_at_new_york(&mut w);
-                let district=w.administrative_opening.places["place:new_york"];
-                diplomatic(&mut w,"telegraph_peace",DiplomaticAction::MakePeaceWithReparations{
-                    cede:std::collections::BTreeSet::from([district]),
-                    terms:crate::formal_bootstrap::finance::Reparations{periods:2,installment:100,period_days:14}
-                });
+                let district = w.administrative_opening.places["place:new_york"];
+                diplomatic(
+                    &mut w,
+                    "telegraph_peace",
+                    DiplomaticAction::MakePeaceWithReparations {
+                        cede: std::collections::BTreeSet::from([district]),
+                        terms: crate::formal_bootstrap::finance::Reparations {
+                            periods: 2,
+                            installment: 100,
+                            period_days: 14,
+                        },
+                    },
+                );
             }
-            110 if !w.bilateral_relation(JP,US).unwrap().treaties.iter().any(|t|t.kind==TreatyKind::Alliance) => {
-                if w.bilateral_relation(JP,US).unwrap().conflict != Conflict::Peace {
-                    diplomatic(&mut w,"telegraph_renew_peace",DiplomaticAction::MakePeace{cede:Default::default()});
+            110 if !w
+                .bilateral_relation(JP, US)
+                .unwrap()
+                .treaties
+                .iter()
+                .any(|t| t.kind == TreatyKind::Alliance) =>
+            {
+                if w.bilateral_relation(JP, US).unwrap().conflict != Conflict::Peace {
+                    diplomatic(
+                        &mut w,
+                        "telegraph_renew_peace",
+                        DiplomaticAction::MakePeace {
+                            cede: Default::default(),
+                        },
+                    );
                 }
-                diplomatic(&mut w,"telegraph_alliance",DiplomaticAction::Conclude{treaty:TreatyKind::Alliance,until_day:None});
+                diplomatic(
+                    &mut w,
+                    "telegraph_alliance",
+                    DiplomaticAction::Conclude {
+                        treaty: TreatyKind::Alliance,
+                        until_day: None,
+                    },
+                );
             }
             _ => (),
         }
-        for r in w.telegraph.rows.iter().filter(|r|r.dispatch_id>cursor) { rows.push(r.clone()); }
-        if let Some(last)=rows.last() { cursor=last.dispatch_id; }
+        for r in w.telegraph.rows.iter().filter(|r| r.dispatch_id > cursor) {
+            rows.push(r.clone());
+        }
+        if let Some(last) = rows.last() {
+            cursor = last.dispatch_id;
+        }
     }
-    assert!(rows.windows(2).all(|w| w[0].dispatch_id + 1 == w[1].dispatch_id));
-    eprintln!("120 native days: {} dispatches, {} insolvencies, {} crises",rows.len(),w.private_credit().bankruptcies().count(),w.dynamic_crisis_log().len());
-    assert!(rows.iter().any(|r|r.source_id.starts_with("bankruptcy:")),"no native insolvency");
-    for section in [Section::Diplomacy,Section::Economy,Section::Military,Section::Science,Section::Society] {
-        assert!(rows.iter().any(|r|r.section==section),"missing {section:?}");
+    assert!(rows
+        .windows(2)
+        .all(|w| w[0].dispatch_id + 1 == w[1].dispatch_id));
+    eprintln!(
+        "120 native days: {} dispatches, {} insolvencies, {} crises",
+        rows.len(),
+        w.private_credit().bankruptcies().count(),
+        w.dynamic_crisis_log().len()
+    );
+    assert!(
+        rows.iter().any(|r| r.source_id.starts_with("bankruptcy:")),
+        "no native insolvency"
+    );
+    for section in [
+        Section::Diplomacy,
+        Section::Economy,
+        Section::Military,
+        Section::Science,
+        Section::Society,
+    ] {
+        assert!(
+            rows.iter().any(|r| r.section == section),
+            "missing {section:?}"
+        );
     }
     for row in &rows {
         assert!(is_copy(&row.title) && is_copy(&row.summary) && is_copy(&row.place));
-        assert_eq!(row.date,format_date(row.day));
+        assert_eq!(row.date, format_date(row.day));
     }
-    assert!(rows.iter().any(|r|r.source_id.starts_with("dynamic_crisis:") && r.section!=Section::Science));
-    if let Some(out)=std::env::var_os("WWO_TELEGRAPH_AUDIT_DIR"){
-        let out=std::path::PathBuf::from(out);
+    assert!(rows
+        .iter()
+        .any(|r| r.source_id.starts_with("dynamic_crisis:") && r.section != Section::Science));
+    if let Some(out) = std::env::var_os("WWO_TELEGRAPH_AUDIT_DIR") {
+        let out = std::path::PathBuf::from(out);
         std::fs::create_dir_all(&out).unwrap();
-        std::fs::write(out.join("wave6_b_telegraph_dispatches.json"),serde_json::to_vec_pretty(&serde_json::json!({"first_day":61,"last_day":180,"dispatches":rows})).unwrap()).unwrap();
+        std::fs::write(
+            out.join("wave6_b_telegraph_dispatches.json"),
+            serde_json::to_vec_pretty(
+                &serde_json::json!({"first_day":61,"last_day":180,"dispatches":rows}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
     }
 }

@@ -141,6 +141,7 @@ impl InitialWorld {
         }
         let market = self.macro_economy.markets()[&plant.polity].id.clone();
         self.ledger.ensure_market_seller(&market)?;
+        let previous_capacity = site.daily_capacity;
         let from = site.settlement_account.clone();
         let to = format!("account:market_receipts:{market}");
         let minute = self.clock.snapshot().total_minutes;
@@ -160,8 +161,8 @@ impl InitialWorld {
         }
         credit.investments.insert(id.into(), Investment { id: id.into(), organization: org.clone(), commodity: commodity.into(),
             quantity_milli, unit_price, amount, minute, expansion });
-        if expansion && (quantity_milli / 1000) * 10 >= plant.daily_capacity {
-            self.report_firm(id.into(), &org, None, "扩充厂务", format!("机器已经交割装妥，每日可增产{}批。", quantity_milli / 1000));
+        if expansion && (quantity_milli / 1000) * 10 >= previous_capacity {
+            self.report_firm(format!("investment:{id}"), &org, None, "扩充厂务", format!("机器已经交割装妥，每日可增产{}批。", quantity_milli / 1000));
         }
         Ok(())
     }
