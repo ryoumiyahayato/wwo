@@ -1,0 +1,146 @@
+opening: 53 sovereigns, 8713 level-2 districts, 0 banks
+1900-01-01 day=0/3652 step_ms=0.0 world_population=1482050945 entities=528
+1900-02-01 day=31/3652 step_ms=33286.7 world_population=1483539081 entities=1071
+1900-03-01 day=59/3652 step_ms=36143.8 world_population=1483539080 entities=1137
+1900-04-01 day=90/3652 step_ms=38069.5 world_population=1485772012 entities=1144
+1900-05-01 day=120/3652 step_ms=16332.4 world_population=1486805791 entities=1162
+1900-06-01 day=151/3652 step_ms=11777.7 world_population=1487822685 entities=1165
+1900-07-01 day=181/3652 step_ms=11381.2 world_population=1488818323 entities=1172
+1900-08-01 day=212/3652 step_ms=11579.0 world_population=1489776440 entities=1219
+1900-09-01 day=243/3652 step_ms=12590.5 world_population=1490706076 entities=1206
+1900-10-01 day=273/3652 step_ms=11897.4 world_population=1491621937 entities=1221
+1900-11-01 day=304/3652 step_ms=12391.9 world_population=1492527091 entities=1219
+1900-12-01 day=334/3652 step_ms=11703.2 world_population=1493429907 entities=1230
+1901-01-01 day=365/3652 step_ms=12349.7 world_population=1494325660 entities=1227
+1901-02-01 day=396/3652 step_ms=12379.3 world_population=1495271890 entities=1251
+1901-03-01 day=424/3652 step_ms=10921.2 world_population=1496189980 entities=1255
+1901-04-01 day=455/3652 step_ms=12302.5 world_population=1497086014 entities=1261
+1901-05-01 day=485/3652 step_ms=11931.6 world_population=1497961304 entities=1276
+1901-06-01 day=516/3652 step_ms=12080.8 world_population=1498815825 entities=1281
+1901-07-01 day=546/3652 step_ms=11904.6 world_population=1499658767 entities=1267
+1901-08-01 day=577/3652 step_ms=11852.7 world_population=1500472624 entities=1258
+1901-09-01 day=608/3652 step_ms=12158.3 world_population=1501259047 entities=1254
+1901-10-01 day=638/3652 step_ms=11886.2 world_population=1502033313 entities=1216
+1901-11-01 day=669/3652 step_ms=12204.5 world_population=1502791303 entities=1173
+1901-12-01 day=699/3652 step_ms=11903.8 world_population=1503535065 entities=1205
+1902-01-01 day=730/3652 step_ms=12453.2 world_population=1504260071 entities=1201
+1902-02-01 day=761/3652 step_ms=12048.8 world_population=1505020129 entities=1184
+1902-03-01 day=789/3652 step_ms=10988.3 world_population=1505767705 entities=1208
+1902-04-01 day=820/3652 step_ms=12026.1 world_population=1506506211 entities=1196
+1902-05-01 day=850/3652 step_ms=11763.0 world_population=1507235679 entities=1196
+1902-06-01 day=881/3652 step_ms=11863.6 world_population=1507961778 entities=1208
+1902-07-01 day=911/3652 step_ms=11472.2 world_population=1508677364 entities=1213
+1902-08-01 day=942/3652 step_ms=12047.7 world_population=1509388129 entities=1188
+1902-09-01 day=973/3652 step_ms=12280.5 world_population=1510090678 entities=1257
+1902-10-01 day=1003/3652 step_ms=12288.0 world_population=1510786604 entities=1214
+1902-11-01 day=1034/3652 step_ms=12370.1 world_population=1511474618 entities=1216
+1902-12-01 day=1064/3652 step_ms=11925.0 world_population=1512158289 entities=1208
+1903-01-01 day=1095/3652 step_ms=12325.6 world_population=1512830252 entities=1216
+1903-02-01 day=1126/3652 step_ms=12345.8 world_population=1513571112 entities=1222
+1903-03-01 day=1154/3652 step_ms=11281.7 world_population=1514305863 entities=1172
+1903-04-01 day=1185/3652 step_ms=12729.0 world_population=1515034983 entities=1231
+1903-05-01 day=1215/3652 step_ms=11920.7 world_population=1515759105 entities=1273
+1903-06-01 day=1246/3652 step_ms=12456.7 world_population=1516484354 entities=1247
+1903-07-01 day=1276/3652 step_ms=11873.1 world_population=1517211284 entities=1217
+1903-08-01 day=1307/3652 step_ms=12719.6 world_population=1517933348 entities=1246
+1903-09-01 day=1338/3652 step_ms=12374.0 world_population=1518649319 entities=1233
+1903-10-01 day=1368/3652 step_ms=12217.9 world_population=1519359589 entities=1239
+1903-11-01 day=1399/3652 step_ms=12561.4 world_population=1520061034 entities=1231
+1903-12-01 day=1429/3652 step_ms=12234.5 world_population=1520755740 entities=1233
+1904-01-01 day=1460/3652 step_ms=12597.7 world_population=1521442404 entities=1220
+1904-02-01 day=1491/3652 step_ms=12549.7 world_population=1522189058 entities=1265
+1904-03-01 day=1520/3652 step_ms=11671.8 world_population=1522934289 entities=1325
+1904-04-01 day=1551/3652 step_ms=12389.4 world_population=1523670541 entities=1317
+1904-05-01 day=1581/3652 step_ms=12278.0 world_population=1524401208 entities=1270
+1904-06-01 day=1612/3652 step_ms=12641.8 world_population=1525128229 entities=1270
+1904-07-01 day=1642/3652 step_ms=12059.4 world_population=1525845149 entities=1259
+1904-08-01 day=1673/3652 step_ms=12226.1 world_population=1526554060 entities=1284
+1904-09-01 day=1704/3652 step_ms=12193.7 world_population=1527259041 entities=1298
+1904-10-01 day=1734/3652 step_ms=12030.4 world_population=1527959299 entities=1283
+1904-11-01 day=1765/3652 step_ms=12314.9 world_population=1528652309 entities=1294
+1904-12-01 day=1795/3652 step_ms=11726.5 world_population=1529335832 entities=1312
+1905-01-01 day=1826/3652 step_ms=12106.4 world_population=1530012084 entities=1292
+1905-02-01 day=1857/3652 step_ms=12102.0 world_population=1530799324 entities=1346
+1905-03-01 day=1885/3652 step_ms=11366.3 world_population=1531579463 entities=1338
+1905-04-01 day=1916/3652 step_ms=12599.2 world_population=1532349744 entities=1350
+1905-05-01 day=1946/3652 step_ms=12093.4 world_population=1533115377 entities=1334
+1905-06-01 day=1977/3652 step_ms=12463.1 world_population=1533870131 entities=1358
+1905-07-01 day=2007/3652 step_ms=12364.0 world_population=1534618128 entities=1352
+1905-08-01 day=2038/3652 step_ms=12534.1 world_population=1535356550 entities=1368
+1905-09-01 day=2069/3652 step_ms=12365.8 world_population=1536086179 entities=1419
+1905-10-01 day=2099/3652 step_ms=12239.2 world_population=1536802955 entities=1375
+1905-11-01 day=2130/3652 step_ms=12771.8 world_population=1538216521 entities=1426
+1905-12-01 day=2160/3652 step_ms=12027.8 world_population=1538929225 entities=1414
+1906-01-01 day=2191/3652 step_ms=12408.3 world_population=1539629623 entities=1433
+1906-02-01 day=2222/3652 step_ms=12565.8 world_population=1540399029 entities=1472
+1906-03-01 day=2250/3652 step_ms=11366.6 world_population=1541153904 entities=1389
+1906-04-01 day=2281/3652 step_ms=12108.0 world_population=1541915587 entities=1474
+1906-05-01 day=2311/3652 step_ms=11836.4 world_population=1542666928 entities=1459
+1906-06-01 day=2342/3652 step_ms=12177.2 world_population=1543403928 entities=1440
+1906-07-01 day=2372/3652 step_ms=11921.7 world_population=1544140312 entities=1373
+1906-08-01 day=2403/3652 step_ms=12159.7 world_population=1544867966 entities=1440
+1906-09-01 day=2434/3652 step_ms=12694.1 world_population=1545590458 entities=1415
+1906-10-01 day=2464/3652 step_ms=12495.9 world_population=1546298958 entities=1451
+1906-11-01 day=2495/3652 step_ms=12492.9 world_population=1547003042 entities=1491
+1906-12-01 day=2525/3652 step_ms=12835.9 world_population=1547718855 entities=1484
+1907-01-01 day=2556/3652 step_ms=13441.6 world_population=1548431296 entities=1441
+1907-02-01 day=2587/3652 step_ms=13116.3 world_population=1549211238 entities=1439
+1907-03-01 day=2615/3652 step_ms=11155.4 world_population=1549983565 entities=1424
+1907-04-01 day=2646/3652 step_ms=12631.4 world_population=1550757374 entities=1461
+1907-05-01 day=2676/3652 step_ms=11831.2 world_population=1551525346 entities=1434
+1907-06-01 day=2707/3652 step_ms=12075.8 world_population=1552288539 entities=1482
+1907-07-01 day=2737/3652 step_ms=12045.4 world_population=1553045492 entities=1437
+1907-08-01 day=2768/3652 step_ms=11800.5 world_population=1553797446 entities=1460
+1907-09-01 day=2799/3652 step_ms=12063.5 world_population=1554543169 entities=1434
+1907-10-01 day=2829/3652 step_ms=11860.8 world_population=1555279346 entities=1427
+1907-11-01 day=2860/3652 step_ms=12128.9 world_population=1556008367 entities=1405
+1907-12-01 day=2890/3652 step_ms=11793.6 world_population=1556732313 entities=1414
+1908-01-01 day=2921/3652 step_ms=11993.3 world_population=1557452052 entities=1400
+1908-02-01 day=2952/3652 step_ms=12204.8 world_population=1558237219 entities=1395
+1908-03-01 day=2981/3652 step_ms=11439.0 world_population=1559008994 entities=1394
+1908-04-01 day=3012/3652 step_ms=11925.0 world_population=1559778078 entities=1379
+1908-05-01 day=3042/3652 step_ms=11907.5 world_population=1560540974 entities=1367
+1908-06-01 day=3073/3652 step_ms=11975.3 world_population=1561291110 entities=1361
+1908-07-01 day=3103/3652 step_ms=11801.6 world_population=1562030213 entities=1305
+1908-08-01 day=3134/3652 step_ms=12272.9 world_population=1562774615 entities=1345
+1908-09-01 day=3165/3652 step_ms=12029.8 world_population=1563512328 entities=1308
+1908-10-01 day=3195/3652 step_ms=11751.0 world_population=1564244487 entities=1367
+1908-11-01 day=3226/3652 step_ms=11968.7 world_population=1564966300 entities=1334
+1908-12-01 day=3256/3652 step_ms=11879.9 world_population=1565684933 entities=1326
+1909-01-01 day=3287/3652 step_ms=12280.1 world_population=1566388964 entities=1350
+1909-02-01 day=3318/3652 step_ms=12096.5 world_population=1567148477 entities=1378
+1909-03-01 day=3346/3652 step_ms=10990.6 world_population=1567896496 entities=1418
+1909-04-01 day=3377/3652 step_ms=12124.8 world_population=1568643393 entities=1407
+1909-05-01 day=3407/3652 step_ms=11911.9 world_population=1569376135 entities=1311
+1909-06-01 day=3438/3652 step_ms=12048.0 world_population=1570096292 entities=1345
+1909-07-01 day=3468/3652 step_ms=11723.2 world_population=1570809359 entities=1381
+1909-08-01 day=3499/3652 step_ms=12112.6 world_population=1571509614 entities=1349
+1909-09-01 day=3530/3652 step_ms=12205.7 world_population=1572206227 entities=1337
+1909-10-01 day=3560/3652 step_ms=12089.6 world_population=1572897505 entities=1321
+1909-11-01 day=3591/3652 step_ms=12126.7 world_population=1573580693 entities=1328
+1909-12-01 day=3621/3652 step_ms=11834.2 world_population=1574255466 entities=1319
+1910-01-01 day=3652/3652 step_ms=12346.4 world_population=1574922924 entities=1339
+completed 3652 days, seed 0, wall 1527.506s
+	Command being timed: "rust/strategic-host/target/release/wwo-headless-sim --years 10 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/wave7_b_after.csv"
+	User time (seconds): 1528.19
+	System time (seconds): 0.68
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 25:29.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 586436
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 157418
+	Voluntary context switches: 13
+	Involuntary context switches: 10086
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 608
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
