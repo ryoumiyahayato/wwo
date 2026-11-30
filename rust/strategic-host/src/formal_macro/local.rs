@@ -561,7 +561,16 @@ impl LocalMarket {
         let mut planned = household.clone();
         substitute(catalog, rows, &mut planned, &forecast);
 
-        let orders: Vec<_> = rows
+        // The historical production chains end at real users of capital goods.
+        // Reserve 2% of yesterday's realized sales for replacement of worn tools
+        // and equipment. This is a scenario turnover rate, not an opening grant.
+        const REPLACEMENT_SHARE: f64 = 0.02;
+        let machinery = catalog.indexes["machinery"];
+        let replacement_budget = if self.worked_hours > 0. {
+            (self.sales * REPLACEMENT_SHARE).min(self.producer_cash)
+        } else { 0. };
+        let replacement_order = replacement_budget / rows[machinery].price_centimes.max(1) as f64;
+        let mut orders: Vec<_> = rows
             .iter()
             .zip(goods)
             .zip(&planned)
@@ -580,6 +589,7 @@ impl LocalMarket {
                     + material_orders.get(&good.commodity_id).map_or(0., |q| q[0])
             })
             .collect();
+        orders[machinery] += replacement_order;
         let mut resources = pop.resources.clone();
         let (smallholder_wages, mut input_orders, mut inputs_used) =
             self.produce(catalog, pop, rows, &orders, plant_hours, plant_wages, &mut resources);
@@ -588,6 +598,16 @@ impl LocalMarket {
             input_orders[i] += ordered;
             inputs_used[i] += bought;
         }
+        // Wages and physical supplier commitments have priority. A replacement
+        // moves machinery off the shelf and is a sale to the domestic trade sector.
+        let equipment_quote = rows[machinery].price_centimes.max(1) as f64;
+        let equipment = replacement_order.min(rows[machinery].inventory.max(0.))
+            .min((self.producer_cash - smallholder_wages - plant_wages).max(0.) / equipment_quote);
+        let equipment_payment = equipment * equipment_quote;
+        rows[machinery].inventory -= equipment;
+        self.producer_cash -= equipment_payment;
+        input_orders[machinery] += replacement_order;
+        inputs_used[machinery] += equipment;
         // A wage share of realized work plus smallholders' draw on yesterday's sales.
         // Both are funded by the same till that receives today's retail payments.
         let wages = smallholder_wages + plant_wages;
@@ -664,7 +684,7 @@ impl LocalMarket {
         self.satisfaction += (fulfillment(basic) - self.satisfaction) / 10.;
         // The distributor retains its retail commission to finance freight and replenishment.
         let commission = spending * 0.02;
-        self.sales = spending - commission;
+        self.sales = spending - commission + equipment_payment;
         self.producer_cash += self.sales;
         (commission, withholding)
     }
