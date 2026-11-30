@@ -23,6 +23,8 @@ pub mod ai;
 pub mod character_actions;
 #[path = "formal_step.rs"]
 mod step;
+/// Headless execution and read-only daily diagnostics of the formal world.
+pub mod headless;
 #[path = "formal_tech.rs"]
 pub mod tech;
 #[path = "formal_events.rs"]

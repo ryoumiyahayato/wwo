@@ -174,6 +174,23 @@ impl Ledger {
             .map(|a| i128::from(a.balance)).sum(), i128::from(self.budget))
     }
 
+    /// O(accounts), independent of the accumulated transaction journal.
+    pub(crate) fn headless_audit(&self) -> io::Result<(i128, i128, usize, usize)> {
+        let (cash, budget) = self.cash_conservation();
+        if cash != budget || self.accounts.values().any(|a| {
+            !(0..=MAX_AMOUNT).contains(&a.balance) || !(0..=a.balance).contains(&a.reserved)
+        }) { return Err(invalid("headless ledger cash/reservation conservation failure")); }
+        Ok((cash, budget, self.accounts.len(), self.transactions.len()))
+    }
+
+    pub(crate) fn headless_cash_by_role(&self) -> BTreeMap<&str, i128> {
+        let mut totals = BTreeMap::new();
+        for account in self.accounts.values() {
+            *totals.entry(account.role.as_str()).or_default() += i128::from(account.balance);
+        }
+        totals
+    }
+
     pub(crate) fn private_credit_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, i64, i64)> {
         self.transactions.iter().filter_map(|row| {
             let fields = map(row).ok()?;

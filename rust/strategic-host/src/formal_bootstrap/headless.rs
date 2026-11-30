@@ -1,0 +1,532 @@
+//! Pure backend execution of the same formal world used by the graphical host.
+//! Measurements read authoritative state. They do not replenish, cap, skip or
+//! otherwise repair any subsystem. Prices use fixed opening population weights.
+use super::{invalid, InitialWorld, WorldBootstrap};
+use super::finance::private_credit::EnterpriseStatus;
+use crate::formal_clock::{ClockSnapshot, GameClock, MINUTES_PER_DAY};
+use crate::land_battle::LandBattleControls;
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::{collections::{BTreeMap, BTreeSet}, fs::File, io::{self, BufWriter, Write}, path::Path, time::Instant};
+
+pub const MAJOR_POWERS: [(&str, &str); 7] = [
+    ("gbr", "british_isles_1900"), ("fra", "country_fra"), ("deu", "german_empire"),
+    ("rus", "russian_empire"), ("qing", "qing_empire"), ("jpn", "empire_of_japan"),
+    ("usa", "united_states_1900"),
+];
+const GOODS: [(&str, &str); 4] = [("grain", "wheat"), ("coal", "coal"), ("iron", "iron_ore"), ("cloth", "cotton_cloth")];
+const CONTINENTS: [&str; 6] = ["africa", "asia", "europe", "north_america", "south_america", "oceania"];
+
+pub type Snapshot = BTreeMap<String, Value>;
+
+pub fn days_in_years(years: u32) -> io::Result<u32> {
+    if years == 0 || years > 100 { return Err(invalid("--years must be in 1..=100")); }
+    Ok((1900..1900 + years).map(|year| 365 + crate::calendar::month_length(year as i32, 2) - 28).sum())
+}
+
+impl InitialWorld {
+    /// Seed both existing stochastic streams. The original main uses zero.
+    /// Restrict this to opening so already-recorded draws remain valid on restore.
+    pub fn set_opening_seed(&mut self, seed: u64) -> io::Result<()> {
+        if self.clock != GameClock::default() || !self.character_actions.records.is_empty() {
+            return Err(invalid("world seed must be selected before advancing or recording actions"));
+        }
+        crate::formal_character::set_opening_seed(&self.player, &self.identities, &mut self.character, seed)
+            .map_err(io::Error::other)?;
+        self.character_actions.world_seed = seed;
+        Ok(())
+    }
+
+    /// Run exactly through the next midnight, including real fixed-step battles.
+    /// No window, terrain renderer, alternate battle result or skipped domain.
+    pub fn advance_headless_day(&mut self) -> io::Result<()> {
+        let minute = (self.clock.current_day() + 1).checked_mul(MINUTES_PER_DAY)
+            .ok_or_else(|| invalid("headless clock overflow"))?;
+        let target = GameClock::restore(ClockSnapshot { total_minutes: minute, minute_remainder: 0, subminute_millis: 0 })?;
+        let managed = BTreeMap::new();
+        while self.clock != target {
+            let previous = self.clock;
+            self.start_pending_army_battle()?;
+            if self.land_battle_in_progress() {
+                let steps = u64::try_from(target.fixed_steps_since(self.clock))
+                    .map_err(|_| invalid("headless simulation overran midnight"))?.min(1_200);
+                self.advance_active_land_battle(steps, None, LandBattleControls::default())?;
+            } else {
+                self.advance_migrated_domains_to(target, &managed)?;
+            }
+            if self.clock == previous { return Err(invalid("headless simulation did not advance")); }
+        }
+        Ok(())
+    }
+}
+
+pub struct Measurements {
+    weights: BTreeMap<String, u64>,
+    initial_prices: BTreeMap<String, f64>,
+    continents: BTreeMap<String, String>,
+    initial_cash_total: f64,
+    pub initial: Snapshot,
+}
+
+fn number(row: &mut Snapshot, key: impl Into<String>, value: impl Into<Value>) { row.insert(key.into(), value.into()); }
+fn fraction_percent(numerator: f64, denominator: f64) -> f64 { if denominator > 0. { 100. * numerator / denominator } else { 0. } }
+
+/// Regional labels follow the repository's existing political statistical units
+/// and COW/GW catalogue codes. Cross-continent empires remain in their catalogue
+/// region; no invented subdivision of their population is performed.
+fn continent_codes(world: &InitialWorld) -> io::Result<BTreeMap<String, String>> {
+    let source: Value = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/political_units_1900.json"))?;
+    let mut result = BTreeMap::new();
+    for row in source["units"].as_array().ok_or_else(|| invalid("political unit catalogue missing"))? {
+        let (Some(id), Some(code)) = (row["id"].as_str(), row["gwcode"].as_u64()) else { continue };
+        let code = if code >= 1_000 { code / 10 } else { code };
+        let region = match code { 1..=99 => "north_america", 100..=199 => "south_america", 200..=399 => "europe",
+            400..=629 => "africa", 630..=899 => "asia", 900..=999 => "oceania", _ => continue };
+        result.insert(id.to_owned(), region.to_owned());
+    }
+    for (polity, unit) in world.sources.polity_population_bindings() {
+        if !result.contains_key(unit) {
+            if let Some(region) = result.get(polity).cloned() { result.insert(unit.clone(), region); }
+        }
+    }
+    // Population aliases absent from the political GIS are explicit statistical roots.
+    for (id, region) in [("british_isles_1900", "europe"), ("austria_hungary", "europe"),
+        ("australia_colonies_1900", "oceania"), ("colony_of_newfoundland", "north_america"),
+        ("iceland_under_denmark", "europe"), ("taiwan_under_japan", "asia")] {
+        result.insert(id.into(), region.into());
+    }
+    // Prefer the existing population catalogue's regional attribution. Its
+    // "America" is split by the GW identity above; Egypt and Hawaii therefore
+    // retain Africa/Oceania despite political code ranges.
+    let coverage: Value = serde_json::from_reader(File::open(
+        crate::formal_population::default_data_directory()?.join("historical_population_1900/structure_coverage_1900.json"))?)?;
+    if let Some(roots) = coverage["opening_roots"].as_object() {
+        for (unit, row) in roots {
+            let Some(regions) = row["research_regions"].as_array().filter(|r| r.len() == 1) else { continue };
+            let region = match regions[0].as_str() {
+                Some("Africa") => "africa", Some("Asia") => "asia", Some("Europe") => "europe",
+                Some("Oceania") => "oceania", _ => continue,
+            };
+            result.insert(unit.clone(), region.into());
+        }
+    }
+    Ok(result)
+}
+
+impl Measurements {
+    pub fn new(world: &InitialWorld) -> io::Result<Self> {
+        let weights = world.population.totals().clone();
+        let mut result = Self { weights, initial_prices: BTreeMap::new(), continents: continent_codes(world)?,
+            initial_cash_total: consolidated_cash(world)?, initial: BTreeMap::new() };
+        for (label, good) in GOODS { result.initial_prices.insert(label.into(), result.weighted_price(world, good)); }
+        result.initial = result.sample(world)?;
+        Ok(result)
+    }
+
+    fn weighted_price(&self, world: &InitialWorld, good: &str) -> f64 {
+        let (total, weights) = world.macro_economy.markets().iter().filter_map(|(unit, market)| {
+            Some((market.commodities.get(good)?.price_centimes as f64, *self.weights.get(unit)? as f64))
+        }).fold((0., 0.), |(total, weights), (price, weight)| (total + price * weight, weights + weight));
+        if weights > 0. { total / weights } else { 0. }
+    }
+
+    fn continent<'a>(&'a self, unit: &str) -> Option<&'a str> {
+        self.continents.get(unit.strip_prefix("opening_avatar:").unwrap_or(unit)).map(String::as_str)
+    }
+
+    pub fn sample(&self, world: &InitialWorld) -> io::Result<Snapshot> {
+        let mut row = Snapshot::new();
+        let day = world.clock.current_day();
+        let date = world.clock.current_date();
+        number(&mut row, "day", day);
+        number(&mut row, "date", format!("{:04}-{:02}-{:02}", date.year, date.month, date.day));
+        number(&mut row, "population_world", world.population.global_total());
+        let mut regions = BTreeMap::<&str, u64>::new();
+        for (unit, &count) in world.population.totals().iter().chain(world.population.standalone_totals()) {
+            *regions.entry(self.continent(unit).unwrap_or("unassigned")).or_default() += count;
+        }
+        for region in CONTINENTS.into_iter().chain(["unassigned"]) {
+            number(&mut row, format!("population_{region}"), regions.get(region).copied().unwrap_or(0));
+        }
+        for (label, unit) in MAJOR_POWERS {
+            number(&mut row, format!("population_{label}"), world.population.population_total(unit).unwrap_or(0));
+        }
+        for (label, good) in GOODS {
+            let initial = self.initial_prices[label];
+            if initial <= 0. { return Err(invalid(format!("missing opening price for {good}"))); }
+            number(&mut row, format!("price_index_{label}"), 100. * self.weighted_price(world, good) / initial);
+            let prices = world.macro_economy.local.values().filter_map(|m| m.goods.get(good)).map(|g| g.price_centimes);
+            number(&mut row, format!("price_min_{label}"), prices.clone().min().unwrap_or(0));
+            number(&mut row, format!("price_max_{label}"), prices.max().unwrap_or(0));
+        }
+        let governments: Vec<_> = world.government_roster().filter(|o| world.political_successor(&o.identity.id).is_none()).collect();
+        let mut cash_total = 0_i128;
+        let mut debt_total = 0_i128;
+        let mut zero_cash = 0;
+        let mut defaulted = 0;
+        let mut majors = BTreeMap::<String, (i128, i128)>::new();
+        let mut exhaustion = 0_u64;
+        let (mut sovereigns, mut sovereign_zero, mut sovereign_default) = (0_usize, 0_usize, 0_usize);
+        for government in &governments {
+            let id = &government.identity.id;
+            let cash = i128::from(world.ledger.default_account(id).map_or(0, |b| b.cash));
+            let (debt, default) = world.government_debt_metrics(id);
+            cash_total += cash; debt_total += debt; zero_cash += usize::from(cash == 0); defaulted += usize::from(default);
+            exhaustion += u64::from(world.war_exhaustion(id).map_or(0, |w| w.war_exhaustion));
+            if let Some(polity) = government.opening_polity_id.as_deref().map(|id| id.strip_prefix("state:").unwrap_or(id)) {
+                if world.sources.polities().get(polity).is_some_and(|p| matches!(p.relationship.as_str(), "independent_state" | "belligerent_state")) {
+                    sovereigns += 1; sovereign_zero += usize::from(cash == 0); sovereign_default += usize::from(default);
+                }
+                let unit = world.sources.polity_population_bindings().get(polity).map(String::as_str).unwrap_or(polity);
+                let current = majors.entry(unit.to_owned()).or_default(); current.0 += cash; current.1 += debt;
+            }
+        }
+        number(&mut row, "government_count", governments.len());
+        number(&mut row, "sovereign_government_count", sovereigns);
+        number(&mut row, "sovereign_zero_cash_share", fraction_percent(sovereign_zero as f64, sovereigns as f64));
+        number(&mut row, "sovereign_default_count", sovereign_default);
+        number(&mut row, "government_zero_cash_share", fraction_percent(zero_cash as f64, governments.len() as f64));
+        number(&mut row, "government_default_count", defaulted);
+        number(&mut row, "treasury_cash_world", cash_total as f64);
+        number(&mut row, "government_debt_world", debt_total as f64);
+        number(&mut row, "war_exhaustion_mean", exhaustion as f64 / governments.len().max(1) as f64 / 100.);
+        for (label, unit) in MAJOR_POWERS {
+            let (cash, debt) = majors.get(unit).copied().unwrap_or_default();
+            number(&mut row, format!("treasury_cash_{label}"), cash as f64);
+            number(&mut row, format!("government_debt_{label}"), debt as f64);
+            number(&mut row, format!("debt_ratio_{label}"), fraction_percent(debt as f64, (cash + debt) as f64));
+        }
+        let plants: Vec<_> = world.industrial_plants().collect();
+        let credit = world.private_credit();
+        let mut capacity = 0_i64;
+        let mut alive = 0;
+        let mut active = 0;
+        for (plant, _) in &plants {
+            let organization = plant.organization();
+            let state = credit.sites.get(&organization);
+            if state.is_none_or(|s| matches!(s.status, EnterpriseStatus::Operating | EnterpriseStatus::Acquired)) {
+                alive += 1;
+                capacity += state.map_or(plant.daily_capacity, |s| s.daily_capacity);
+            }
+            active += usize::from(world.enterprises.industry_daily_batches.get(&plant.firm()).copied().unwrap_or(0) > 0);
+        }
+        let batches: i64 = world.enterprises.industry_daily_batches.values().sum();
+        number(&mut row, "enterprises_total", plants.len());
+        number(&mut row, "enterprises_alive", alive);
+        number(&mut row, "enterprises_active", active);
+        number(&mut row, "enterprises_bankrupt", plants.len() - alive);
+        number(&mut row, "bankruptcy_cases_total", credit.cases.len());
+        number(&mut row, "enterprise_utilization", fraction_percent(batches as f64, capacity as f64));
+        let loans: i128 = credit.loans.values().filter(|l| !l.closed).map(|l| i128::from(l.remaining_principal)).sum();
+        let late: i128 = credit.loans.values().filter(|l| l.overdue(day)).map(|l| i128::from(l.remaining_principal)).sum();
+        let mut bank_cash = 0_i128;
+        let mut reserves = 0_i128;
+        for bank in credit.banks.values() {
+            let balance = world.ledger.default_account(&bank.owner()).ok_or_else(|| invalid("bank has no ledger account"))?;
+            bank_cash += i128::from(balance.cash); reserves += i128::from(balance.reserved);
+            let portfolio: i128 = credit.loans.values().filter(|l| l.order.lender == bank.organization && !l.closed)
+                .map(|l| i128::from(l.remaining_principal)).sum();
+            if bank_cash < 0 || i128::from(balance.cash) + portfolio != i128::from(bank.capital()) + i128::from(bank.deposit_total()) {
+                return Err(invalid(format!("bank cash + loans != equity + deposits: {}", bank.organization)));
+            }
+        }
+        for loan in credit.loans.values() {
+            if i128::from(loan.order.principal) != i128::from(loan.remaining_principal) + i128::from(loan.paid_principal) + i128::from(loan.written_off)
+                || loan.remaining_principal < 0 { return Err(invalid("private loan principal conservation failure")); }
+        }
+        number(&mut row, "private_bank_count", credit.banks.len());
+        number(&mut row, "private_loans_total", loans as f64);
+        number(&mut row, "private_loan_contracts", credit.loans.len());
+        number(&mut row, "private_bank_cash", bank_cash as f64);
+        number(&mut row, "private_reserves_total", reserves as f64);
+        number(&mut row, "npl_ratio", fraction_percent(late as f64, loans as f64));
+        number(&mut row, "credit_production_records", credit.production.len());
+        number(&mut row, "credit_flow_records", credit.flows.len());
+        // Daily orders are booked at the ending midnight. Include same-day
+        // arrivals, which have already left the in-transit container.
+        let shipments = world.macro_economy.shipments().iter().chain(world.macro_economy.last_arrivals());
+        let dispatched: BTreeSet<_> = shipments.clone().filter(|s| day > 0 && s.dispatch_hour / 24 == day)
+            .map(|s| &s.id).collect();
+        let intercontinental: BTreeSet<_> = shipments.filter(|s| dispatched.contains(&s.id)
+            && self.continent(&s.origin).zip(self.continent(&s.destination)).is_some_and(|(a,b)| a != b))
+            .map(|s| &s.id).collect();
+        number(&mut row, "trade_batches_daily", dispatched.len());
+        number(&mut row, "trade_batches_cross_continent_daily", intercontinental.len());
+        number(&mut row, "trade_batches_in_transit", world.macro_economy.shipments().len());
+        let (districts, unrest) = world.administration().states().fold((0_usize, 0_u64), |(count, unrest), district|
+            (count + 1, unrest + u64::from(district.unrest_bp)));
+        number(&mut row, "admin_count", districts);
+        number(&mut row, "turmoil_mean", unrest as f64 / districts.max(1) as f64 / 100.);
+        let mapped_population: u64 = world.administrative_market_book.as_ref().into_iter()
+            .flat_map(|book| book.pool_markets.keys()).filter_map(|pool| world.population.resident_pool(pool)).sum();
+        number(&mut row, "population_mapped_to_markets", mapped_population);
+        number(&mut row, "population_economically_served", world.macro_economy.local.values().map(|m| m.residents_served).sum::<f64>());
+        number(&mut row, "population_market_coverage", fraction_percent(mapped_population as f64, world.population.global_total() as f64));
+        number(&mut row, "market_count", world.macro_economy.markets().len());
+        number(&mut row, "construction_city_plans", world.ai_calendar.sites.slots.len());
+        number(&mut row, "construction_bound_places", world.ai_calendar.sites.places.len());
+        number(&mut row, "industrial_reserve_slots", world.ai_calendar.sites.slots.values().map(BTreeMap::len).sum::<usize>());
+        number(&mut row, "local_market_count", world.macro_economy.local.len());
+        number(&mut row, "population_pool_count", world.population.resident_pools().count());
+        number(&mut row, "named_person_count", world.identities.len());
+        number(&mut row, "crises_active", world.active_dynamic_crises().count());
+        number(&mut row, "crisis_history_records", world.dynamic_crisis_log().len());
+        let (cash, budget, accounts, transactions) = world.ledger.headless_audit()?;
+        number(&mut row, "ledger_cash_total", cash as f64);
+        number(&mut row, "ledger_declared_budget", budget as f64);
+        let closed_cash = consolidated_cash(world)?;
+        number(&mut row, "consolidated_cash_total", closed_cash);
+        number(&mut row, "consolidated_cash_delta", closed_cash - self.initial_cash_total);
+        number(&mut row, "consolidated_cash_relative_error", (closed_cash - self.initial_cash_total) / self.initial_cash_total.max(1.));
+        number(&mut row, "ledger_cash_error", (cash - budget) as f64);
+        number(&mut row, "ledger_transactions", transactions);
+        number(&mut row, "ledger_accounts", accounts);
+        let role_cash = world.ledger.headless_cash_by_role();
+        for (label, role) in [("named", "personal_cash"), ("firm", "r1_firm"), ("market_receipts", "market_receipts"),
+            ("transport", "transport_receipts"), ("treasury", "public_treasury"), ("bank", "commercial_bank"), ("clearing", "opening_source")] {
+            number(&mut row, format!("ledger_cash_{label}"), role_cash.get(role).copied().unwrap_or(0) as f64);
+        }
+        number(&mut row, "macro_producer_cash", world.macro_economy.local.values().map(|m| m.producer_cash).sum::<f64>());
+        number(&mut row, "macro_household_cash", world.macro_economy.local.values().map(|m| m.household_cash).sum::<f64>());
+        number(&mut row, "macro_gold_reserve_units", world.macro_economy.markets().values().map(|m| m.gold_reserve_units).sum::<f64>());
+        let entities = world.population.resident_pools().count() + world.identities.len() + world.macro_economy.local.len()
+            + plants.len() + world.armies().len() + world.naval_fleets().len() + credit.banks.len()
+            + credit.loans.values().filter(|l| !l.closed).count() + world.transport.reservation_ids().count();
+        number(&mut row, "entity_count", entities);
+        number(&mut row, "rss_kib", resident_memory_kib());
+        let mut famine_deaths = 0_u64;
+        let mut nutrition = 0.;
+        let mut residents = 0.;
+        for local in world.macro_economy.local.values() {
+            let scalars = [local.producer_cash, local.household_cash, local.residents_served, local.worked_hours,
+                local.income, local.sales, local.nutrition, local.satisfaction];
+            if scalars.into_iter().any(|n| !n.is_finite() || n < -1e-6)
+                || local.goods.values().any(|g| [g.inventory, g.demanded, g.produced, g.consumed, g.unmet, g.imports, g.exports]
+                    .into_iter().any(|n| !n.is_finite() || n < -1e-6) || g.price_centimes <= 0)
+                || local.class_accounts.is_some_and(|accounts| accounts.into_iter().any(|a|
+                    [a.cash, a.income, a.spending].into_iter().any(|n| !n.is_finite() || n < -1e-6))) {
+                return Err(invalid(format!("nonfinite, negative or zero-price local state: {}", local.unit)));
+            }
+            famine_deaths += local.famine_deaths;
+            nutrition += local.nutrition * local.residents_served;
+            residents += local.residents_served;
+        }
+        number(&mut row, "famine_deaths_total", famine_deaths);
+        number(&mut row, "nutrition_mean", fraction_percent(nutrition, residents));
+        for market in world.macro_economy.markets().values() {
+            if !market.gold_reserve_units.is_finite() || market.gold_reserve_units < 0.
+                || market.commodities.values().any(|g| g.price_centimes <= 0
+                    || [g.inventory, g.demanded, g.produced, g.consumed, g.unmet, g.imports, g.exports]
+                        .into_iter().any(|n| !n.is_finite() || n < -1e-6)) {
+                return Err(invalid(format!("nonfinite or negative national market state: {}", market.id)));
+            }
+        }
+        if world.macro_economy.shipments().iter().any(|s| !s.units.is_finite() || s.units <= 0. || s.value_centimes < 0) {
+            return Err(invalid("invalid in-transit physical shipment"));
+        }
+        if row.values().any(|v| v.is_null() || v.is_number() && v.as_f64().is_none_or(|n| !n.is_finite())) {
+            return Err(invalid("nonfinite headless measurement"));
+        }
+        Ok(row)
+    }
+}
+
+/// The scenario SOURCE is a conversion clearing account, not spendable wealth.
+/// A producer redemption moves ledger money there and credits the statistical
+/// cashbook. Migration holds remain in their origin household until arrival;
+/// receipts_due are claims on money already counted in the formal ledger.
+fn consolidated_cash(world: &InitialWorld) -> io::Result<f64> {
+    let ledger_cash = world.ledger.headless_audit()?.0;
+    let role_cash = world.ledger.headless_cash_by_role();
+    let clearing = role_cash.get("opening_source").copied().unwrap_or(0);
+    Ok((ledger_cash - clearing) as f64
+        + world.macro_economy.local.values().map(|m| m.producer_cash + m.household_cash).sum::<f64>()
+        + world.macro_economy.markets().values().map(|m| m.gold_reserve_units).sum::<f64>())
+}
+
+fn resident_memory_kib() -> u64 {
+    std::fs::read_to_string("/proc/self/status").ok().and_then(|text| text.lines()
+        .find(|line| line.starts_with("VmRSS:"))?.split_whitespace().nth(1)?.parse().ok()).unwrap_or(0)
+}
+
+fn write_row(writer: &mut impl Write, columns: &[String], row: &Snapshot) -> io::Result<()> {
+    for (i, name) in columns.iter().enumerate() {
+        if i > 0 { write!(writer, ",")?; }
+        match row.get(name) {
+            Some(Value::String(s)) => write!(writer, "{}", s)?,
+            Some(value) => write!(writer, "{value}")?,
+            None => return Err(invalid(format!("missing CSV metric {name}"))),
+        }
+    }
+    writeln!(writer)
+}
+
+#[derive(Default, Serialize)]
+struct YearPerformance {
+    year: i64, days: usize, mean_ms_per_day: f64, p95_ms_per_day: f64,
+    entity_count: u64, ledger_transactions: u64, rss_kib: u64,
+    #[serde(skip)] samples: Vec<f64>,
+}
+impl YearPerformance {
+    fn finish(&mut self, row: &Snapshot) {
+        self.days = self.samples.len();
+        self.mean_ms_per_day = self.samples.iter().sum::<f64>() / self.days.max(1) as f64;
+        self.samples.sort_by(f64::total_cmp);
+        self.p95_ms_per_day = self.samples.get((self.days * 95 / 100).min(self.days.saturating_sub(1))).copied().unwrap_or(0.);
+        self.entity_count = row["entity_count"].as_u64().unwrap();
+        self.ledger_transactions = row["ledger_transactions"].as_u64().unwrap();
+        self.rss_kib = row["rss_kib"].as_u64().unwrap();
+    }
+}
+
+/// CSV is streamed daily. A failure preserves every completed day's measurements.
+pub fn run(days: u32, seed: u64, output: &Path) -> io::Result<()> {
+    let maximum_days = days_in_years(100)?;
+    if !(1..=maximum_days).contains(&days) {
+        return Err(invalid(format!("--days must be in 1..={maximum_days} (the supported 1900-2000 runner horizon)")));
+    }
+    if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) { std::fs::create_dir_all(parent)?; }
+    let startup = Instant::now();
+    let bootstrap = WorldBootstrap::load()?;
+    let mut world = bootstrap.create("country_fra")?;
+    world.set_opening_seed(seed)?;
+    let measurements = Measurements::new(&world)?;
+    let startup_ms = startup.elapsed().as_secs_f64() * 1000.;
+    let mut writer = BufWriter::new(File::create(output)?);
+    let columns: Vec<_> = measurements.initial.keys().cloned().collect();
+    writeln!(writer, "{}", columns.join(","))?;
+    write_row(&mut writer, &columns, &measurements.initial)?;
+    writer.flush()?;
+    eprintln!("HEADLESS start=1900-01-01 days={days} seed={seed} startup_ms={startup_ms:.1} markets={} admin={} plants={} banks={}",
+        measurements.initial["market_count"], measurements.initial["admin_count"], measurements.initial["enterprises_total"], measurements.initial["private_bank_count"]);
+    if measurements.initial["admin_count"] == 0 { eprintln!("COVERAGE WARNING: no administrative map loaded; this run cannot certify district-dependent crises/AI."); }
+    if measurements.initial["construction_city_plans"] == 0 { eprintln!("COVERAGE WARNING: no economic city plans loaded; new-factory/expansion AI has no installed reserve slots."); }
+    let wall = Instant::now();
+    let mut years = Vec::new();
+    let mut year = YearPerformance { year: 1900, ..Default::default() };
+    let mut row = measurements.initial.clone();
+    for day in 1..=days {
+        let sim = Instant::now();
+        world.advance_headless_day().map_err(|e| io::Error::new(e.kind(), format!("simulation day {day}: {e}")))?;
+        year.samples.push(sim.elapsed().as_secs_f64() * 1000.);
+        row = measurements.sample(&world).map_err(|e| io::Error::new(e.kind(), format!("invariant day {day}: {e}")))?;
+        write_row(&mut writer, &columns, &row)?;
+        if day % 14 == 0 { writer.flush()?; }
+        if world.clock.current_date().year != year.year || day == days {
+            year.finish(&row);
+            eprintln!("HEADLESS year={} days={} ms/day={:.3} p95={:.3} entities={} rss_mib={:.1} population={} ledger_error={}",
+                year.year, year.days, year.mean_ms_per_day, year.p95_ms_per_day, year.entity_count, year.rss_kib as f64 / 1024., row["population_world"], row["ledger_cash_error"]);
+            years.push(year);
+            year = YearPerformance { year: world.clock.current_date().year, ..Default::default() };
+        }
+    }
+    writer.flush()?;
+    let validation = Instant::now();
+    let mut validation_errors = Vec::new();
+    if let Err(error) = world.validate_private_credit() {
+        validation_errors.push(format!("private_credit: {error}"));
+    }
+    if let Err(error) = world.validate_character_actions() {
+        validation_errors.push(format!("character_actions: {error}"));
+    }
+    let validation_ok = validation_errors.is_empty();
+    let validation_error = validation_errors.join("; ");
+    let validation_ms = validation.elapsed().as_secs_f64() * 1000.;
+    let total_sim_ms: f64 = years.iter().map(|y| y.mean_ms_per_day * y.days as f64).sum();
+    let perf = output.with_extension("performance.csv");
+    let mut performance = BufWriter::new(File::create(&perf)?);
+    writeln!(performance, "year,days,mean_ms_per_day,p95_ms_per_day,entity_count,ledger_transactions,rss_kib")?;
+    for y in &years { writeln!(performance, "{},{},{:.6},{:.6},{},{},{}", y.year, y.days, y.mean_ms_per_day, y.p95_ms_per_day, y.entity_count, y.ledger_transactions, y.rss_kib)?; }
+    performance.flush()?;
+    let mut coverage_issues = Vec::new();
+    if row["admin_count"] == 0 { coverage_issues.push("No administrative map: district crises, control and dependent AI cannot be certified"); }
+    if row["construction_city_plans"] == 0 { coverage_issues.push("No bound city plans: construction AI has no installed industrial sites"); }
+    if row["population_unassigned"].as_u64().unwrap_or(0) > 0 { coverage_issues.push("Some population roots have no regional assignment; six-region coverage is partial"); }
+    if row["population_market_coverage"].as_f64().unwrap_or(0.) < 99.999 {
+        coverage_issues.push("Some resident pools have no macro market; these populations are outside market-driven monthly demography");
+    }
+    let review_status = if days < 3652 || !coverage_issues.is_empty() { "not_evaluated" } else { "requires_metric_review" };
+    let redlines = json!({
+        "prices": {"status": review_status, "reason": "Inspect full time series, local min/max and persistent plateaus; no unverified historical band is imposed"},
+        "fiscal": {"status": review_status, "reason": "Inspect seven major powers and sovereign cash/default shares throughout the decade"},
+        "population": {"status": review_status, "reason": "Inspect global and six-region trajectories, famine mortality and economically covered population"},
+        "activity_credit": {"status": review_status, "reason": "Inspect enterprise utilization, actual cross-continent shipments, bank portfolios and NPL"},
+        "conservation_performance": {"status": if validation_ok { review_status } else { "failed" },
+            "daily_ledger_and_credit_identities": if validation_ok { "passed" } else { "completed_but_terminal_validation_failed" },
+            "reason": "Consolidated cash drift, memory growth and yearly timing still require review; successful execution alone is not a numeric health certificate"}
+    });
+    let summary = json!({"days_completed": days, "seed": seed, "start_date": "1900-01-01", "end_date": row["date"],
+        "startup_ms": startup_ms, "simulation_ms": total_sim_ms, "mean_ms_per_day": total_sim_ms / f64::from(days),
+        "wall_ms": wall.elapsed().as_secs_f64() * 1000., "terminal_validation_ms": validation_ms,
+        "terminal_validation": {"status": if validation_ok { "passed" } else { "failed" }, "errors": validation_errors},
+        "initial": measurements.initial, "final": row, "yearly_performance": years,
+        "coverage": {"status": if coverage_issues.is_empty() { "available" } else { "partial" }, "issues": coverage_issues},
+        "redlines": redlines,
+        "metric_notes": {"prices": "Opening-population-weighted national quotes, opening=100; grain=wheat, iron=iron_ore, cloth=cotton_cloth",
+        "money": "denomination:formal_simulation_minor_v1", "debt_ratio": "100*debt/(cash+debt), not debt/GDP",
+        "rates": "All ratio/utilization/unrest/exhaustion fields are percentages",
+        "population_regions": "Existing population research-region attribution, with GW regional range fallback and North/South America split; nonoverlapping roots only. Cross-continent empires retain one region; unassigned is explicit",
+        "trade_daily": "Distinct actual shipments dispatched at the ending midnight; including newly arrived shipments",
+        "performance": "Advance through full formal day including battles; excludes startup, measurements, CSV, terminal full-history validation",
+        "entity_count": "population pools + named people + local markets + industrial plants + armies + fleets + banks + active loans + transport reservations",
+        "cash_consolidation": "Formal ledger cash excluding scenario SOURCE clearing + local producer/household cash + national gold reserves (same minor unit conversion); migration reservations and receipts_due are not double-counted",
+        "history": "Ledger and credit journals reported separately, never counted as live entities"}});
+    serde_json::to_writer_pretty(File::create(output.with_extension("summary.json"))?, &summary)?;
+    if !validation_ok {
+        eprintln!("HEADLESS TERMINAL_VALIDATION_FAILED days={days} end={} csv={} error={validation_error}",
+            summary["end_date"], output.display());
+        return Err(invalid(format!("headless terminal validation failed after {days} completed days: {validation_error}")));
+    }
+    eprintln!("HEADLESS COMPLETE days={days} end={} simulation_ms={total_sim_ms:.3} mean_ms/day={:.3} csv={}",
+        summary["end_date"], total_sim_ms / f64::from(days), output.display());
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ten_year_calendar_is_exactly_3652_days() {
+        assert_eq!(days_in_years(10).unwrap(), 3652);
+        assert_eq!(days_in_years(100).unwrap(), 36_524);
+        assert!(days_in_years(0).is_err());
+        assert!(days_in_years(u32::MAX).is_err());
+        let mut clock = GameClock::default();
+        clock.advance_minutes(3652 * MINUTES_PER_DAY).unwrap();
+        let date = clock.current_date();
+        assert_eq!((date.year, date.month, date.day), (1910, 1, 1));
+    }
+
+    #[test]
+    fn ninety_day_formal_world_preserves_cash_and_finite_stocks() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("country_fra").unwrap();
+        world.set_opening_seed(0).unwrap();
+        let measurement = Measurements::new(&world).unwrap();
+        for _ in 0..90 { world.advance_headless_day().unwrap(); measurement.sample(&world).unwrap(); }
+        assert_eq!(world.clock.current_day(), 90);
+        world.validate_private_credit().unwrap();
+    }
+
+    #[test]
+    fn seed_survives_native_save_and_default_zero_stays_backward_compatible() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("country_fra").unwrap();
+        world.set_opening_seed(u64::MAX).unwrap();
+        let saved: Value = serde_json::from_str(&world.character.save_state().unwrap()).unwrap();
+        assert_eq!(saved["seed"].as_u64(), Some(u64::MAX));
+        assert_eq!(world.character_actions.world_seed, u64::MAX);
+        let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+        assert_eq!(restored.character.system.snapshot().seed, u64::MAX);
+        assert_eq!(restored.character_actions.world_seed, u64::MAX);
+        let original = bootstrap.create("country_fra").unwrap();
+        let old_state: Value = serde_json::from_str(&original.character.save_state().unwrap()).unwrap();
+        assert!(old_state.get("seed").is_none());
+        let old_restored = bootstrap.restore_native(serde_json::from_value(original.snapshot()).unwrap()).unwrap();
+        assert_eq!(old_restored.character.system.snapshot().seed, 0);
+        assert_eq!(old_restored.character_actions.world_seed, 0);
+        world.advance_headless_day().unwrap();
+        assert!(world.set_opening_seed(1).is_err());
+    }
+}

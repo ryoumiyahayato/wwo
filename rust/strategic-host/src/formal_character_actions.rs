@@ -202,6 +202,8 @@ pub struct EquityOffer { pub id: u64, pub organization: String, pub seller: Stri
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct CharacterActions {
+    /// Reproducible stochastic stream; zero preserves pre-seed saves.
+    #[serde(default, skip_serializing_if = "seed_is_zero")] pub(super) world_seed: u64,
     pub(super) people: BTreeMap<String, CharacterResources>,
     pub(super) records: BTreeMap<u64, CharacterActionRecord>,
     pub(super) publications: BTreeMap<u64, Publication>,
@@ -240,9 +242,11 @@ fn catalog() -> io::Result<&'static IdeologyCatalog> {
     static CATALOG: OnceLock<io::Result<IdeologyCatalog>> = OnceLock::new();
     CATALOG.get_or_init(IdeologyCatalog::load).as_ref().map_err(|e| invalid(e.to_string()))
 }
-fn draw(actor: &str, id: u64, minute: i64) -> u16 {
+fn seed_is_zero(seed: &u64) -> bool { *seed == 0 }
+
+fn draw(actor: &str, id: u64, minute: i64, world_seed: u64) -> u16 {
     // Stable simulation PRNG; consumes the persisted global sequence, not user-chosen request IDs.
-    let mut seed = id.wrapping_mul(0x9e3779b97f4a7c15) ^ minute as u64;
+    let mut seed = id.wrapping_mul(0x9e3779b97f4a7c15) ^ minute as u64 ^ world_seed;
     for b in actor.bytes() { seed = (seed ^ u64::from(b)).wrapping_mul(0x100000001b3); }
     seed ^= seed >> 30; seed = seed.wrapping_mul(0xbf58476d1ce4e5b9);
     seed ^= seed >> 27; seed = seed.wrapping_mul(0x94d049bb133111eb);

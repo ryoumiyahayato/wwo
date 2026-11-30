@@ -315,6 +315,16 @@ impl InitialWorld {
         })
     }
 
+    /// Remaining contractual principal, including reparations, and any historical default.
+    pub(crate) fn government_debt_metrics(&self, government: &str) -> (i128, bool) {
+        self.finance.debts.values().filter(|d| d.government == government)
+            .fold((0, false), |(principal, defaulted), d| {
+                (principal + i128::from(d.principal_per_period) * i128::from(d.periods)
+                    + i128::from(d.maturity_principal) - i128::from(d.paid.principal),
+                 defaulted || d.defaulted)
+            })
+    }
+
     pub fn fiscal_standing(&self, government: &str) -> Option<FiscalStanding> {
         self.political_organization(government)?;
         let mut standing = FiscalStanding {

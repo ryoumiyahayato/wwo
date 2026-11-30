@@ -27,12 +27,16 @@ struct SavedPerson {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Save {
+    #[serde(default, skip_serializing_if = "seed_is_zero")]
+    seed: u64,
     schema: String,
     world: String,
     day: u32,
     rules: LifeRules,
     people: BTreeMap<String, SavedPerson>,
 }
+
+fn seed_is_zero(seed: &u64) -> bool { *seed == 0 }
 
 const SAVE_SCHEMA: &str = "formal_character_state_v2";
 const LEGACY_SAVE_SCHEMA: &str = "formal_character_state_v1";
@@ -94,7 +98,7 @@ impl CharacterOutput {
     pub(crate) fn save_state(&self) -> Result<String> {
         let snapshot = self.system.snapshot();
         serde_json::to_string(&Save {
-            schema: SAVE_SCHEMA.into(), world: snapshot.world_id, day: snapshot.day, rules: snapshot.rules,
+            schema: SAVE_SCHEMA.into(), seed: snapshot.seed, world: snapshot.world_id, day: snapshot.day, rules: snapshot.rules,
             people: snapshot.people.into_iter().map(|record| (record.identity.id, SavedPerson {
                 registered_day: record.registered_day, health: record.health,
                 capabilities: record.identity.capabilities, experiences: record.experiences,
@@ -165,6 +169,19 @@ pub(crate) fn assess_purchase(
         return Err(Error("当前人物状态不允许这笔购买".into()));
     }
     Ok(result)
+}
+
+/// Change the stochastic stream only before any elapsed time or recorded action.
+pub(crate) fn set_opening_seed(
+    player: &str, people: &BTreeMap<String, Identity>, previous: &mut CharacterOutput, seed: u64,
+) -> Result<()> {
+    if previous.day != 0 { return Err(Error("world seed can only be selected at opening".into())); }
+    let mut snapshot = previous.system.snapshot();
+    snapshot.seed = seed;
+    let world = snapshot.world_id.clone();
+    let input = RuntimeRequest::new("restore", player, people, 0);
+    previous.system = CharacterSystem::from_snapshot(snapshot, &world, 0, &input)?;
+    Ok(())
 }
 
 pub(crate) fn opening_with_prologue(
@@ -391,7 +408,7 @@ fn restore_system(world: &str, day: u32, state: &str, input: &RuntimeRequest<'_>
         })
     }).collect::<Result<Vec<_>>>()?;
     let system = CharacterSystem::from_snapshot(CharacterSnapshot {
-        schema: SNAPSHOT_SCHEMA.into(), world_id: save.world, day: save.day, seed: 0,
+        schema: SNAPSHOT_SCHEMA.into(), world_id: save.world, day: save.day, seed: save.seed,
         rules: save.rules, people,
     }, world, day, input)?;
     Ok((system, legacy))

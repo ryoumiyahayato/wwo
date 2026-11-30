@@ -1,0 +1,70 @@
+name: Wave 7-B headless decade
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Daily formal settlements (3652 = 1900-1910)
+        type: number
+        default: 3652
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/wave7-b-headless.yml'
+      - 'rust/strategic-host/**'
+      - 'rust/character-core/**'
+      - 'tools/world_data/restore_wave7_b_runtime.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wave7-b-headless-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  decade:
+    # Ordinary CI retains the 90-day test. A decade run is explicitly requested
+    # or belongs to this tuning PR; unrelated PRs do not acquire this long job.
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'work/wave7-b-headless-balance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUST_BACKTRACE: full
+      CARGO_BUILD_JOBS: 1
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 256
+      WWO_DATA_DIR: ${{ github.workspace }}/data
+      AUDIT_DIR: local-artifacts/world-data-audit/wave7
+      SIMULATION_DAYS: ${{ inputs.days || 3652 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check diagnostic Python entry points
+        run: python -m py_compile tools/world_data/restore_wave7_b_runtime.py tools/plot_wave7_b.py
+      - name: Restore the formal administrative and city metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/world_data/restore_wave7_b_runtime.py --data data
+      - name: Build the pure backend release binary
+        run: cargo build --locked --release --no-default-features --manifest-path rust/strategic-host/Cargo.toml --bin wwo-headless-sim
+      - name: Run the complete formal world
+        shell: bash
+        run: |
+          mkdir -p "$AUDIT_DIR"
+          git rev-parse HEAD > "$AUDIT_DIR/current.commit.txt"
+          /usr/bin/time -v rust/strategic-host/target/release/wwo-headless-sim --days "$SIMULATION_DAYS" --seed 0 --export-csv "$AUDIT_DIR/current.csv" 2>&1 | tee "$AUDIT_DIR/current.log"
+      - name: Preserve measurements even if the simulation fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave7-b-headless-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            local-artifacts/world-data-audit/wave7/current.*
+            data/wave7_b_runtime_sources.json
+          if-no-files-found: warn
+          retention-days: 30
