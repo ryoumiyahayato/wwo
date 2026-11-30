@@ -70,11 +70,17 @@ impl InitialWorld {
         for (id, n) in &self.macro_economy.local {
             if [n.producer_cash, n.household_cash, n.nutrition, n.satisfaction, n.worked_hours,
                 n.sales, n.income, n.residents_served].iter().any(|v| !v.is_finite())
+                || n.class_accounts.iter().flatten().any(|a| [a.cash, a.income, a.spending].iter().any(|v| !v.is_finite()))
+                || n.demographic_remainders.values().flatten().any(|v| !v.is_finite() || !(0.0..1.0).contains(v))
                 || n.goods.values().any(|c| !valid_commodity(c))
                 || n.input_orders.values().chain(n.export_bids.values()).chain(n.relief_food.values())
                     .any(|v| !v.is_finite()) {
                 return Err(invalid(format!("invalid cash, population, quote or inventory in local market {id}")));
             }
+        }
+        if self.macro_economy.shipments().iter().chain(self.macro_economy.last_arrivals())
+            .any(|s| !s.units.is_finite() || s.units <= 0.) {
+            return Err(invalid("invalid physical shipment quantity"));
         }
         for loan in self.private_credit().loans() {
             if i128::from(loan.order.principal) != i128::from(loan.remaining_principal)

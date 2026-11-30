@@ -75,6 +75,11 @@ impl FreightMass {
 
     pub(crate) fn units_fitting(self, slots: u32) -> f64 { f64::from(slots) * 1000.0 / f64::from(self.0) }
 
+    pub(crate) fn units_at_fare(self, ceiling: u32, slot_fare: i64, budget: i64) -> f64 {
+        let slots = if slot_fare > 0 { (budget.max(0) / slot_fare).min(i64::from(ceiling)) as u32 } else { ceiling };
+        self.units_fitting(slots)
+    }
+
     pub(crate) fn affordable_units(self, ceiling: u32, price: i64, slot_fare: i64, budget: i64) -> f64 {
         let smooth_price = price as f64 + self.tonnes(1.0) * slot_fare as f64;
         let full = self.tonnes(budget as f64 / smooth_price).floor().clamp(0.0, f64::from(ceiling)) as u32;
@@ -951,14 +956,14 @@ impl MacroEconomy {
                     let good = self.local[&self.markets[origin].id].goods[commodity];
                     let affordable = self.local[&self.markets[receiver].id].producer_cash / good.price_centimes as f64;
                     let units = remaining.min(good.surplus()).min(affordable.floor())
-                        .min(mass.affordable_units(ceiling, good.price_centimes, base_fare, budget));
+                        .min(mass.units_at_fare(ceiling, base_fare, budget));
                     if units <= QUANTITY_EPSILON { continue; }
                     let slots = mass.slots(units)?;
                     let Ok(plan) = transport.quote_bulk(&path, slots, now, now + MINUTES_PER_DAY - 1) else { continue };
                     let fare = plan.fare_centimes();
                     let value = ((units * good.price_centimes as f64).ceil() as i64).max(1);
                     let destination_value = (units * self.local[&self.markets[receiver].id].goods[commodity].price_centimes as f64).ceil() as i64;
-                    if value as f64 > self.local[&self.markets[receiver].id].producer_cash || value > budget - fare || value > MAX_AMOUNT || value + fare > destination_value { continue; }
+                    if value as f64 > self.local[&self.markets[receiver].id].producer_cash || fare > budget || value > MAX_AMOUNT - fare || value + fare > destination_value { continue; }
                     self.book_trade(origin, receiver, commodity, units, value, plan, None, None, transport, ledger, hour)?;
                     remaining -= units;
                     dispatched += 1;

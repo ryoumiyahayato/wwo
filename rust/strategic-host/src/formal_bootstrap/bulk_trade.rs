@@ -135,11 +135,11 @@ impl InitialWorld {
             // Only marginal budgets need a separate one-slot indicative quote.
             let base = path.route.cost_units as i128;
             let worst_fare = i128::from(slots) * ((base * 5 + 3) / 4);
-            let units = if i128::from(budget) >= (offer.ask as f64 * desired).ceil() as i128 + worst_fare {
+            let units = if i128::from(budget) >= worst_fare {
                 desired
             } else {
                 let Ok(sample) = self.transport.quote_bulk(&path, 1, now, i64::MAX) else { continue };
-                desired.min(mass.affordable_units(path.ceiling, offer.ask, sample.fare_centimes(), budget)).floor()
+                desired.min(mass.units_at_fare(path.ceiling, sample.fare_centimes(), budget)).floor()
             };
             if units < 1. { continue; }
             let Ok(plan) = self.transport.quote_bulk(&path, mass.slots(units)?, now, now + MINUTES_PER_DAY - 1) else { continue };
@@ -147,7 +147,12 @@ impl InitialWorld {
             let duties: i64 = self.import_duties(&offer.seller, &offer.buyer, Some((&offer.from, &offer.to)), value)
                 .into_iter().map(|(_, amount)| amount).sum();
             let landed = value.saturating_add(plan.fare_centimes()).saturating_add(duties);
-            if value as f64 > self.macro_economy.local[&offer.target_stock].producer_cash || landed > budget || landed as f64 >= offer.bid as f64 * units { continue; }
+            // The local wholesaler already funds the goods. Domestic payments move
+            // between local tills; for imports book_trade converts that same payment
+            // at the clearing house. Only freight and customs need additional float.
+            if value as f64 > self.macro_economy.local[&offer.target_stock].producer_cash
+                || plan.fare_centimes().saturating_add(duties) > budget || landed > crate::formal_ledger::MAX_AMOUNT
+                || landed as f64 >= offer.bid as f64 * units { continue; }
             self.macro_economy.book_trade(&offer.seller, &offer.buyer, &offer.good, units, value,
                 plan, Some([offer.from, offer.to]), Some([offer.source_stock,offer.target_stock]), &mut self.transport, &mut self.ledger, self.clock.current_hour())?;
             *used.entry(source).or_default() += units;
