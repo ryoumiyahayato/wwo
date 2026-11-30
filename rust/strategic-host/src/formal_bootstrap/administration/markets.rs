@@ -67,7 +67,22 @@ struct Center<'a> {
 }
 
 impl MarketBook {
+    pub(in crate::formal_bootstrap) fn plant_center(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> Option<&String> {
+        let physical = self.resource_centers.get(&plant.district_id);
+        let labor = self.pool_markets.get(&plant.labor_pool);
+        let district = self.districts.get(&plant.district_id).map(|(center, _)| center);
+        // Extraction consumes a specific physical slot, while a workshop uses the
+        // workers and goods in its inhabited catchment. AI and settlement must agree.
+        let preferred = if plant.inputs.is_empty() { physical } else { district.filter(|c| self.nodes[*c].population.residents > 0) };
+        [preferred, labor, district, physical].into_iter().flatten()
+            .find(|center| self.nodes[*center].unit == plant.polity)
+    }
+
     pub(super) fn open(world: &InitialWorld) -> Self {
+        Self::open_with_allocation(world, None)
+    }
+
+    pub(super) fn open_with_allocation(world: &InitialWorld, opening_centers: Option<&BTreeMap<AdminId, String>>) -> Self {
         let opening = &world.administrative_opening;
         let economy = world.macro_economy.markets();
         let network = world.transport.network();
@@ -235,28 +250,74 @@ impl MarketBook {
                 cities.entry(node.unit.as_str()).or_default().push((id, point));
             }
         }
+        let mut residents = BTreeMap::new();
+        for (pool, center) in &pool_markets {
+            *residents.entry(center.as_str()).or_insert(0_u64) += world.population.resident_pool(pool).unwrap_or(0);
+        }
         let mut resource_centers = BTreeMap::new();
-        let mut district_slots = BTreeMap::<String, Vec<_>>::new();
+        let mut assigned_land = BTreeMap::<String, [f64; 2]>::new();
+        let mut unbound = Vec::new();
         for (&id, slot) in &world.district_resources.districts {
-            let center = districts.get(&id).map(|(center, _)| center).or_else(|| {
-                // Headless worlds use the same geographic endowments at the district's
-                // census or domestic market. Never assign an unlocated mine to a different polity.
-                if let Some(&center) = census_centers.get(&id) { return Some(center); }
-                let region = opening.region_id(id);
-                if let Some(center) = region.and_then(|r| pool_markets.get(r)) { return Some(center); }
-                let unit = world.sources.polity_population_bindings().get(&slot.polity)?;
-                if let Some(center) = slot.parent.as_deref().and_then(|r| pool_markets.get(r))
-                    .filter(|c| nodes[*c].unit == *unit) {
-                    return Some(center);
-                }
-                let nearby = cities.get(unit.as_str()).into_iter().flatten()
-                    .map(|(id, point)| (*id, distance_order(slot.point, *point)))
-                    .min_by(|a,b| a.1.total_cmp(&b.1));
-                // Mapless catchments extend two degrees of great-circle distance from their center.
-                nearby.filter(|(_,distance)| *distance <= 1_f64.to_radians().sin().powi(2))
-                    .map(|(id,_)| id).or_else(|| Some(&economy.get(unit)?.id))
-            });
-            if let Some(center) = center { resource_centers.insert(id,center.clone()); district_slots.entry(center.clone()).or_default().push(Arc::clone(slot)); }
+            let Some(unit) = world.sources.polity_population_bindings().get(&slot.polity) else { continue; };
+            let center = opening_centers.and_then(|centers| centers.get(&id))
+                .filter(|center| nodes.get(*center).is_some_and(|n| n.unit == *unit))
+                .or_else(|| census_centers.get(&id).copied())
+                .or_else(|| opening.region_id(id).and_then(|r| pool_markets.get(r)))
+                .or_else(|| slot.parent.as_deref().and_then(|r| pool_markets.get(r)))
+                .filter(|c| nodes[*c].unit == *unit);
+            if let Some(center) = center {
+                resource_centers.insert(id, center.clone());
+                let areas = assigned_land.entry(center.clone()).or_default();
+                areas[0] += slot.land;
+                areas[1] += slot.cropland;
+            } else if let Some(domestic) = economy.get(unit) {
+                unbound.push((slot, unit, &domestic.id));
+            }
+        }
+        // All exact census bindings are known before allocating the unlocated
+        // hinterland. In a small country the nearest port must not capture every
+        // farm while millions of unlocated residents remain at its domestic market.
+        for (slot, unit, domestic) in unbound {
+            let nearby = cities.get(unit.as_str()).into_iter().flatten().filter(|(id, point)|
+                residents.get(id.as_str()).copied().unwrap_or(0) > 0
+                    && distance_order(slot.point, *point) <= 1_f64.to_radians().sin().powi(2));
+            // A census market can be a broad regional hub. A coarse district's
+            // centroid may lie outside the urban search radius on every side.
+            // Include its nearest inhabited domestic hub when assigning otherwise
+            // unbound land, keeping the national remainder as a competing claimant.
+            let nearest = cities.get(unit.as_str()).into_iter().flatten()
+                .filter(|(id, _)| residents.get(id.as_str()).copied().unwrap_or(0) > 0)
+                .map(|(id, point)| (*id, distance_order(slot.point, *point)))
+                .min_by(|(a, x), (b, y)| x.total_cmp(y).then(a.cmp(b)));
+            let candidates = nearby.map(|(id, point)| (*id, distance_order(slot.point, *point)))
+                .chain(nearest)
+                .chain(districts.get(&slot.id).filter(|(id, _)| nodes[id].unit == *unit)
+                    .map(|(id, _)| (id, 0.5)))
+                .chain(std::iter::once((domestic, 1.)));
+            // Forest and pasture cannot establish that a cereal-growing
+            // catchment has already received sufficient cultivated land.
+            let score = |id: &String| {
+                let areas = assigned_land.get(id).copied().unwrap_or_default();
+                let area = if slot.cropland > 0. { areas[1] + slot.cropland * 0.5 } else { areas[0] + slot.land * 0.5 };
+                area / residents[id.as_str()] as f64
+            };
+            let center = candidates.filter(|(id, _)| residents.get(id.as_str()).copied().unwrap_or(0) > 0)
+                .min_by(|(a, x), (b, y)| score(a).total_cmp(&score(b)).then(x.total_cmp(y)).then(a.cmp(b)))
+                .map(|(center, _)| center)
+                .or_else(|| cities.get(unit.as_str())?.iter()
+                    .filter(|(id, _)| residents.get(id.as_str()).copied().unwrap_or(0) > 0)
+                    .min_by(|(a, x), (b, y)| distance_order(slot.point, *x)
+                        .total_cmp(&distance_order(slot.point, *y)).then(a.cmp(b)))
+                    .map(|(id, _)| *id))
+                .unwrap_or(domestic);
+            resource_centers.insert(slot.id, center.clone());
+            let areas = assigned_land.entry(center.clone()).or_default();
+                areas[0] += slot.land;
+                areas[1] += slot.cropland;
+        }
+        let mut district_slots = BTreeMap::<String, Vec<_>>::new();
+        for (id, center) in &resource_centers {
+            district_slots.entry(center.clone()).or_default().push(Arc::clone(&world.district_resources.districts[id]));
         }
         for (center, resources) in district_slots {
             nodes.get_mut(&center).expect("district resource market").resources = Arc::new(resources.into());

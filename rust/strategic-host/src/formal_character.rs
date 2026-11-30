@@ -29,6 +29,8 @@ struct SavedPerson {
 struct Save {
     schema: String,
     world: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    seed: Option<u64>,
     day: u32,
     rules: LifeRules,
     people: BTreeMap<String, SavedPerson>,
@@ -94,7 +96,7 @@ impl CharacterOutput {
     pub(crate) fn save_state(&self) -> Result<String> {
         let snapshot = self.system.snapshot();
         serde_json::to_string(&Save {
-            schema: SAVE_SCHEMA.into(), world: snapshot.world_id, day: snapshot.day, rules: snapshot.rules,
+            schema: SAVE_SCHEMA.into(), world: snapshot.world_id, seed: (snapshot.seed != 0).then_some(snapshot.seed), day: snapshot.day, rules: snapshot.rules,
             people: snapshot.people.into_iter().map(|record| (record.identity.id, SavedPerson {
                 registered_day: record.registered_day, health: record.health,
                 capabilities: record.identity.capabilities, experiences: record.experiences,
@@ -227,7 +229,14 @@ pub(crate) fn advance_opening_day(
 pub(crate) fn opening_profile(
     player: &str, people: &BTreeMap<String, Identity>, day: u32, state: &str,
 ) -> Result<CharacterOutput> {
-    let input = RuntimeRequest::new("restore", player, people, day);
+    seeded_opening_profile(player, people, day, state, 0)
+}
+
+pub(crate) fn seeded_opening_profile(
+    player: &str, people: &BTreeMap<String, Identity>, day: u32, state: &str, seed: u64,
+) -> Result<CharacterOutput> {
+    let mut input = RuntimeRequest::new("restore", player, people, day);
+    input.opening_seed = seed;
     let (system, migrated_legacy_literacy) = restore_system(SHARED_WORLD, day, state, &input)?;
     let mut result = execute(system, &input)?;
     result.migrated_legacy_literacy = migrated_legacy_literacy;
@@ -275,6 +284,7 @@ struct Request {
 }
 
 struct RuntimeRequest<'a> {
+    opening_seed: u64,
     operation: &'a str,
     day: u32,
     people: &'a BTreeMap<String, Identity>,
@@ -289,7 +299,7 @@ struct RuntimeRequest<'a> {
 
 impl<'a> RuntimeRequest<'a> {
     fn new(operation: &'a str, player: &'a str, people: &'a BTreeMap<String, Identity>, day: u32) -> Self {
-        Self {
+        Self { opening_seed: 0,
             operation, player, people, day, social: SocialFacts::default(), nutrition: None,
             work: None, quote: None, activity: None, political_death: None,
         }
@@ -358,7 +368,7 @@ fn restore_system(world: &str, day: u32, state: &str, input: &RuntimeRequest<'_>
         if input.operation != "restore" || input.day != day {
             return Err(Error("missing formal character state".into()));
         }
-        let mut system = CharacterSystem::new(world.into(), day, 0, LifeRules::default())?;
+        let mut system = CharacterSystem::new(world.into(), day, input.opening_seed, LifeRules::default())?;
         for (id, identity) in input.people {
             if !identity.alive { return Err(Error(format!("formal person coverage mismatch for {id}"))); }
             system.register(identity.seed(id, BTreeMap::new()), input)?;
@@ -391,7 +401,7 @@ fn restore_system(world: &str, day: u32, state: &str, input: &RuntimeRequest<'_>
         })
     }).collect::<Result<Vec<_>>>()?;
     let system = CharacterSystem::from_snapshot(CharacterSnapshot {
-        schema: SNAPSHOT_SCHEMA.into(), world_id: save.world, day: save.day, seed: 0,
+        schema: SNAPSHOT_SCHEMA.into(), world_id: save.world, day: save.day, seed: save.seed.unwrap_or(0),
         rules: save.rules, people,
     }, world, day, input)?;
     Ok((system, legacy))

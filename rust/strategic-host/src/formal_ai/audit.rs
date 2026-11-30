@@ -195,7 +195,19 @@ fn wave7_native_year() {
     LOG.with_borrow_mut(|r| *r = Some(Vec::new()));
     let washington = "organization:opening_washington_merchant";
     let review = 1 + w.ai_calendar.days.iter().position(|b| b.enterprises.iter().any(|id| id == washington)).unwrap() as i64;
+    let food_review = 1 + w.ai_calendar.days.iter().position(|batch| batch.taxes.iter().any(|u| u == "german_empire")).unwrap() as i64;
+    let farm = "firm:dalrymple_farm";
+    let farm_org = "organization:dalrymple_farm";
+    let farm_review = 1 + w.ai_calendar.days.iter().position(|batch| batch.plants.iter().any(|id| id == farm_org)).unwrap() as i64;
     for day in 1..=365 {
+        if day == food_review + REVIEW_DAYS {
+            // An exogenous food-consumption shock coincides with the scheduled
+            // review. The legal order must still buy a real, available staple.
+            let node = w.macro_economy.local.get_mut(&cases[0].3).unwrap();
+            node.nutrition = 0.12;
+            node.satisfaction = 0.22;
+            events.push(json!({"day":day,"unit":cases[0].0,"kind":"scenario","shock":"food_consumption"}));
+        }
         if day == REVIEW_DAYS + review {
             // The second paid delivery contract falls before the inland merchant's scheduled review.
             let account = w.organization(washington).unwrap().account.clone().unwrap();
@@ -204,7 +216,7 @@ fn wave7_native_year() {
                 160, w.clock.snapshot().total_minutes, "service_fee", washington).unwrap();
             events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"delivery_contract","paid":160}));
         }
-        if day == 21 {
+        if day == food_review {
             // Non-food purchasing-power shock in Berlin after the emergency ration has covered meals.
             // The normal market settlement computes unrest and the government chooses its own response.
             let center = &cases[0].3;
@@ -213,19 +225,46 @@ fn wave7_native_year() {
             node.satisfaction = 0.05;
             events.push(json!({"day":day,"unit":cases[0].0,"kind":"scenario","shock":"basic_consumption"}));
         }
-        if day == 81 {
-            // The US forestry firm exchanges liquid retained earnings for long-term bank equity.
-            // It must subsequently meet the ordinary bank reserve and debt-service tests to expand.
+        // In the controlled scenario the farm accepts bank-equity subscriptions
+        // while awaiting its next physical expansion. Price, deliveries, normal
+        // credit decisions and installment coverage are settled by the world.
+        let awaiting_finance = plans.is_some() && day >= 74 && !w.private_credit().loans().any(|l|
+            l.order.borrower == farm_org && l.order.purpose == super::super::finance::private_credit::LoanPurpose::Expansion);
+        if awaiting_finance && (day + 3 - farm_review).rem_euclid(REVIEW_DAYS) == 0 {
+            // Demand deposits are liquid assets too. Withdraw them through the
+            // ordinary bank queue before exchanging the farm's cash for equity.
+            let owner = farm;
+            let claims:Vec<_>=w.private_credit().banks().filter_map(|bank|
+                bank.deposits.get(owner).filter(|v|**v>0).map(|v|(bank.organization.clone(),*v))).collect();
+            for (bank,claim) in claims {
+                w.request_bank_withdrawal(&bank,owner,claim).unwrap();
+            }
+        }
+        let eligible = || {
+            let plant = &w.enterprise_opening.industry[farm];
+            let Some(signal) = w.industrial_opportunity(plant) else { return false; };
+            signal.feasible && signal.gap > 0. && signal.margin > 0.
+                && w.ledger.operating_result(&plant.account(), day - REVIEW_DAYS + 1) > 0
+                && w.macro_economy.credit_spot_quote(&plant.polity, &signal.center, "machinery", 1000).is_ok()
+        };
+        if awaiting_finance && (day - farm_review).rem_euclid(REVIEW_DAYS) == 0 && eligible() {
             let bank = "organization:civic_us_morgan";
-            let owner = "firm:finch_pruyn_forest";
+            let owner = farm;
             if !w.private_credit().banks.contains_key(bank) {
                 w.register_commercial_bank(bank, Default::default()).unwrap();
             }
             let liquid = w.ledger.default_account(owner).unwrap().available;
-            let subscribed = (liquid - 450).max(0);
+            // Keep one installment plus a liquidity cushion at the actual
+            // machine quote. A fixed 450 only covered that exposure at the old
+            // 1,172-centime quote, even for an otherwise profitable operator.
+            let plant = &w.enterprise_opening.industry[owner];
+            let center = w.credit_center(plant).unwrap();
+            let quote = w.macro_economy.local[&center].goods["machinery"].price_centimes;
+            let reserve = (3 * quote + 7) / 8;
+            let subscribed = (liquid - reserve).max(0);
             if subscribed > 0 {
-                w.subscribe_bank_capital("wave7_illiquid_forestry_equity", bank, owner, subscribed).unwrap();
-                events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"equity_subscription","paid":subscribed}));
+                w.subscribe_bank_capital(&format!("wave7_farm_equity_{day}"), bank, owner, subscribed).unwrap();
+                events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"equity_subscription","paid":subscribed,"machinery_quote":quote,"cash_reserve":reserve}));
             }
         }
         let before = w.diplomatic_events().len();
@@ -300,7 +339,9 @@ fn wave7_native_year() {
         assert!(events.iter().any(|e| e["construction_kind"] == "new_factory"
             && e["home"] != e["place"] && e["hit"] == true));
         for financed in [false, true] {
-            assert!(events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed));
+            assert!(events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed),
+                "missing expansion with bank financing={financed}; actual expansions {:?}",
+                events.iter().filter(|e| e["kind"] == "capacity").collect::<Vec<_>>());
         }
         for action in ["relief", "police", "reform", "peace"] {
             assert!(events.iter().any(|e| e["kind"] == action), "missing settled {action}");
@@ -314,7 +355,7 @@ fn wave7_native_year() {
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Different shocks on consecutive Berlin reviews: first non-food purchasing power, then food consumption. Day 74 US farm requests its bank deposits. Day 77 it subscribes cash above three eighths of the prevailing machinery quote in bank equity. One-time paid treasury levies. Source-only builds use registered historical city plans with the two Washington parcels open for competing firms."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }

@@ -1,0 +1,96 @@
+name: World decade audit
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Run the frozen pre-tuning world or this revision
+        type: choice
+        options: [before, after]
+        default: after
+  push:
+    branches: [audit/wave7-b-baseline, 'audit/wave7-b-tuned*']
+concurrency:
+  group: decade-${{ github.ref }}-${{ inputs.variant }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+jobs:
+  city-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # GitHub gates draft release downloads on repository push access. Only this
+    # fixed GET runs with that permission. It checks out no repository code.
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the dated R14 city archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/807398517" > cities-r14.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: city-r14-source
+          path: cities-r14.zip
+          retention-days: 1
+
+  simulate:
+    needs: city-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      VARIANT: ${{ inputs.variant || (startsWith(github.ref_name, 'audit/wave7-b-tuned') && 'after') || 'before' }}
+      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: 'true'
+      WWO_DATA_DIR: ${{ github.workspace }}/data
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ (inputs.variant == 'after' || (github.event_name == 'push' && startsWith(github.ref_name, 'audit/wave7-b-tuned'))) && github.sha || '528372c7cb4b96a8a596f14d758a95fb4a3647bc' }}
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: audit-tools
+          sparse-checkout: tools/world_data
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: city-r14-source
+          path: ${{ runner.temp }}
+      - name: Assemble the official administrative opening
+        run: |
+          python -m pip install numpy scipy shapely pyproj rasterio ispc_texcomp pyshp Pillow
+          python tools/restore_map_test_resources.py --data rust/data
+          python tools/world_data/prepare_wave7_b_opening.py rust/data/maps/regional-2026-11-14/world.json
+          python audit-tools/tools/world_data/prepare_wave7_b_cities.py --archive "$RUNNER_TEMP/cities-r14.zip" --data data
+          tar -czf "${RUNNER_TEMP}/wave7_b_city_inputs.tar.gz" -C data city-models
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave7-b-city-inputs
+          path: ${{ runner.temp }}/wave7_b_city_inputs.tar.gz
+      - name: Build the windowless host with checked integer arithmetic
+        run: cargo build --manifest-path rust/strategic-host/Cargo.toml --locked --release --no-default-features --bin wwo-headless-sim
+      - name: Settle every day and record elapsed time and peak memory
+        shell: bash
+        run: |
+          set -o pipefail
+          out=local-artifacts/world-data-audit/wave7
+          mkdir -p "$out"
+          /usr/bin/time -v rust/strategic-host/target/release/wwo-headless-sim --years 10 --seed 0 \
+            --export-csv "$out/wave7_b_${VARIANT}.csv" 2>&1 | tee "$out/wave7_b_${VARIANT}.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wave7-b-${{ env.VARIANT }}
+          path: |
+            local-artifacts/world-data-audit/wave7/wave7_b_${{ env.VARIANT }}.csv
+            local-artifacts/world-data-audit/wave7/wave7_b_${{ env.VARIANT }}.log
+          if-no-files-found: warn

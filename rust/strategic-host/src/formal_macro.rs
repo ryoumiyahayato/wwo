@@ -75,6 +75,11 @@ impl FreightMass {
 
     pub(crate) fn units_fitting(self, slots: u32) -> f64 { f64::from(slots) * 1000.0 / f64::from(self.0) }
 
+    pub(crate) fn units_at_fare(self, ceiling: u32, slot_fare: i64, budget: i64) -> f64 {
+        let slots = if slot_fare > 0 { (budget.max(0) / slot_fare).min(i64::from(ceiling)) as u32 } else { ceiling };
+        self.units_fitting(slots)
+    }
+
     pub(crate) fn affordable_units(self, ceiling: u32, price: i64, slot_fare: i64, budget: i64) -> f64 {
         let smooth_price = price as f64 + self.tonnes(1.0) * slot_fare as f64;
         let full = self.tonnes(budget as f64 / smooth_price).floor().clamp(0.0, f64::from(ceiling)) as u32;
@@ -252,7 +257,9 @@ impl MacroEconomy {
             let commodities = inputs.commodities.iter().map(|commodity| {
                 let demand = commodity.daily_demand(population, country.income);
                 let factor = country.production_factor(commodity);
-                let inventory = (demand * (8.0 + 22.0 * factor)).max(factor * 40.0);
+                let inventory = if commodity.expires_each_day() { 0.0 } else {
+                    (demand * (8.0 + 22.0 * factor)).max(factor * 40.0)
+                };
                 (commodity.commodity_id.clone(), CommodityState {
                     inventory, price_centimes: commodity.base_price_centimes, ..Default::default()
                 })
@@ -311,6 +318,23 @@ impl MacroEconomy {
         let item = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
         (item.trade_class == "global_bulk" && item.international_liquidity_units > 0 && item.unit_mass_kg > 0)
             .then_some((FreightMass(item.unit_mass_kg), item.target_stock_days, item.international_liquidity_units as f64))
+    }
+
+    /// Regional mass cargoes (such as coke and limestone) can replenish a
+    /// domestic factory over the same paid rail, river or coastal channels.
+    pub(crate) fn regional_freight(&self, good: &str) -> Option<(FreightMass, f64, f64)> {
+        let item = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
+        // A whole machine or railway vehicle moves as domestic capital cargo
+        // by its real mass. International bulk privileges remain catalogue-specific.
+        let domestic = item.trade_class == "regional_mass" ||
+            (item.trade_class == "international_specialty" && item.category == "capital_good");
+        if domestic && item.international_liquidity_units > 0 && item.unit_mass_kg > 0 {
+            Some((FreightMass(item.unit_mass_kg), item.target_stock_days, item.international_liquidity_units as f64))
+        } else { self.bulk_terms(good) }
+    }
+
+    pub(crate) fn stock_days(&self, good: &str) -> Option<f64> {
+        self.inputs.indexes.get(good).map(|i| self.inputs.commodities[*i].target_stock_days)
     }
 
     pub(crate) fn stock_revision(&self) -> u64 { self.stock_revision }
@@ -678,9 +702,62 @@ impl MacroEconomy {
             node.sales += paid as f64;
         }
         self.settle_local_markets(inputs);
+        self.settle_carrier_costs(ledger, minute)?;
         self.last_settlement_hour = hour;
         self.stock_revision += 1;
         Ok(first_arrival)
+    }
+
+    /// Loading and receiving terminals each supply part of the paid transport
+    /// work. The two budgets add back to one operating share of one fare.
+    fn carrier_budgets<'a>(&self, cargo: impl Iterator<Item=&'a Shipment>) -> BTreeMap<String,i64> {
+        const OPERATING_PERCENT: i64 = 65;
+        let mut budgets=BTreeMap::<String,i64>::new();
+        for shipment in cargo {
+            let Some(c)=shipment.carriage.as_ref().filter(|c|!c.held) else {continue;};
+            let domestic=&self.markets[&shipment.origin].id;
+            let origin=c.stock_markets.as_ref().map(|m|m[0].clone())
+                .or_else(||c.centers.as_ref().map(|p|format!("market:center:{}",p[0])))
+                .filter(|id|self.local.get(id).is_some_and(|n|n.unit==shipment.origin))
+                .unwrap_or_else(||domestic.clone());
+            let total=c.fare_centimes*OPERATING_PERCENT/100;
+            let unloading=total/2;
+            *budgets.entry(origin).or_default()+=total-unloading;
+            *budgets.entry(self.receiving_market(shipment)).or_default()+=unloading;
+        }
+        budgets
+    }
+
+    /// The shift sees real booked work due today. Payment waits for completed
+    /// carriages and is limited to the service physically produced this shift.
+    pub(crate) fn schedule_carrier_shifts(&mut self, boundary: GameClock) {
+        let hour=boundary.current_hour();
+        let due=self.last_arrivals.iter().chain(self.shipments.iter()).filter(|s|
+            s.arrival_hour>hour-HOURS_PER_DAY && s.arrival_hour<=hour);
+        for (center,budget) in self.carrier_budgets(due) {
+            let price=self.local[&center].goods["freight_service"].price_centimes as f64;
+            self.industrial_orders.entry(center).or_default().entry("freight_service".into()).or_default()[0]
+                +=budget as f64/price;
+        }
+    }
+
+    fn settle_carrier_costs(&mut self, ledger: &mut Ledger, minute: i64) -> io::Result<()> {
+        for (center,budget) in self.carrier_budgets(self.last_arrivals.iter()) {
+            let node=self.local.get_mut(&center).expect("registered carrier catchment");
+            let good=node.goods.get_mut("freight_service").expect("freight capacity in catalogue");
+            let price=good.price_centimes as f64;
+            let paid=budget.min((good.inventory.max(0.)*price).floor() as i64);
+            if paid==0 {continue;}
+            let domestic=self.markets.get_mut(&node.unit).expect("registered national market");
+            ledger.ensure_market_seller(&domestic.id)?;
+            ledger.transfer(&format!("carrier-costs:{center}:{minute}"),TRANSPORT_ACCOUNT,
+                &format!("account:market_receipts:{}",domestic.id),paid,minute,"goods",&center)?;
+            let quantity=paid as f64/price;
+            good.inventory-=quantity;
+            domestic.commodities.get_mut("freight_service").unwrap().inventory-=quantity;
+            node.receipts_due+=paid;
+        }
+        Ok(())
     }
 
     fn deliver_legacy_shipments(&mut self, hour: i64) {
@@ -879,14 +956,14 @@ impl MacroEconomy {
                     let good = self.local[&self.markets[origin].id].goods[commodity];
                     let affordable = self.local[&self.markets[receiver].id].producer_cash / good.price_centimes as f64;
                     let units = remaining.min(good.surplus()).min(affordable.floor())
-                        .min(mass.affordable_units(ceiling, good.price_centimes, base_fare, budget));
+                        .min(mass.units_at_fare(ceiling, base_fare, budget));
                     if units <= QUANTITY_EPSILON { continue; }
                     let slots = mass.slots(units)?;
                     let Ok(plan) = transport.quote_bulk(&path, slots, now, now + MINUTES_PER_DAY - 1) else { continue };
                     let fare = plan.fare_centimes();
                     let value = ((units * good.price_centimes as f64).ceil() as i64).max(1);
                     let destination_value = (units * self.local[&self.markets[receiver].id].goods[commodity].price_centimes as f64).ceil() as i64;
-                    if value as f64 > self.local[&self.markets[receiver].id].producer_cash || value > budget - fare || value > MAX_AMOUNT || value + fare > destination_value { continue; }
+                    if value as f64 > self.local[&self.markets[receiver].id].producer_cash || fare > budget || value > MAX_AMOUNT - fare || value + fare > destination_value { continue; }
                     self.book_trade(origin, receiver, commodity, units, value, plan, None, None, transport, ledger, hour)?;
                     remaining -= units;
                     dispatched += 1;
@@ -1184,6 +1261,12 @@ impl CountryInputs {
 }
 
 impl Commodity {
+    /// A booked shift can be used once. Unsold electricity and freight work
+    /// cannot be accumulated in a warehouse for a later day's customers.
+    fn expires_each_day(&self) -> bool {
+        self.trade_class == "local_service" && self.target_stock_days == 0.0
+    }
+
     fn daily_demand(&self, population: u64, income: u64) -> f64 {
         let income = (income as f64 / 2200.0).clamp(0.25, 3.0);
         let elasticity = self.income_elasticity_bp as f64 / BASIS_POINTS as f64;

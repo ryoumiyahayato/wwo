@@ -174,7 +174,7 @@ impl WorldBootstrap {
             return Err(invalid("legacy market catalogue conflicts with the population opening version"));
         }
         let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
-            saved.opening_appointment.is_some())?;
+            saved.opening_appointment.is_some(), 0)?;
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
         if let Some(members) = &saved.organization_members {
             world.restore_organization_jobs(members)?;
@@ -376,8 +376,7 @@ impl WorldBootstrap {
         }
         if migrate_regime { world.settle_will_succession()?; }
         world.validate_will_succession(&deaths)?;
-        world.administrative_market_book = None;
-        world.refresh_administrative_markets();
+        world.reopen_administrative_markets();
         if let Some(local) = saved.local_markets {
             world.macro_economy.restore_local(local, catalog_migration)?;
             world.refresh_administrative_markets();

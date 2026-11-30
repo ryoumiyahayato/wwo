@@ -77,10 +77,7 @@ impl InitialWorld {
     }
     pub(crate) fn credit_center(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> io::Result<String> {
         let book = self.administrative_market_book.as_ref().ok_or_else(|| invalid("market catchments not initialized"))?;
-        book.districts.get(&plant.district_id).map(|(id, _)| id)
-            .or_else(|| book.resource_centers.get(&plant.district_id))
-            .or_else(|| book.pool_markets.get(&plant.labor_pool))
-            .filter(|id| book.nodes[*id].unit == plant.polity).cloned()
+        book.plant_center(plant).cloned()
             .ok_or_else(|| invalid("plant has no registered local market"))
     }
     fn enroll_plant(&mut self, organization: &str, plant: &crate::formal_enterprise::IndustrialPlant) -> io::Result<bool> {
@@ -129,10 +126,18 @@ impl InitialWorld {
 
     /// A retained-earnings machinery order uses the same inventory, invoice and capacity ledger as credit.
     pub fn expand_with_retained_earnings(&mut self, id: &str, org: &str) -> io::Result<()> {
+        self.purchase_from_earnings(id, org, true, "machinery", 1000)
+    }
+
+    pub(crate) fn stock_from_earnings(&mut self, id: &str, org: &str, good: &str, quantity_milli: i64) -> io::Result<()> {
+        self.purchase_from_earnings(id, org, false, good, quantity_milli)
+    }
+
+    fn purchase_from_earnings(&mut self, id: &str, org: &str, expansion: bool, good: &str, quantity_milli: i64) -> io::Result<()> {
         let plant = self.credit_plant(org)?.clone();
         self.credit_center(&plant)?;
         let enrolled = self.enroll_plant(org, &plant)?;
-        let result = self.purchase_plant_investment(id, org, true, "machinery", 1000);
+        let result = self.purchase_plant_investment(id, org, expansion, good, quantity_milli);
         if enrolled && result.is_err() { self.finance.private_credit.sites.remove(org); }
         result
     }
