@@ -538,6 +538,14 @@ impl Operations {
     pub fn plan(&self, id: u64) -> Option<&Plan> { Some(&self.state.reservations.get(&id)?.plan) }
     pub fn traffic(&self, id: u64) -> Option<Traffic> { Some(self.state.reservations.get(&id)?.traffic) }
     pub fn is_freight(&self, id: u64) -> bool { self.state.reservations.get(&id).is_some_and(|r| r.freight) }
+    /// Read the same origin-sensitive access result used when this trip boards.
+    /// A neutral booking is not blocked merely because another government is
+    /// denied the same geographical sea segment.
+    pub fn naval_route_blocked(&self, id: u64, segment: &str) -> bool {
+        self.plan(id).is_some_and(|plan| self.network
+            .blocked_for_trip(plan.naval_origin.as_deref().unwrap_or(&plan.route.from), &plan.route.to)
+            .contains(segment))
+    }
     pub fn reservation_ids(&self) -> impl Iterator<Item = u64> + '_ { self.state.reservations.keys().copied() }
     pub fn location(&self, id: u64) -> Option<&str> { Some(self.state.reservations.get(&id)?.station()) }
     pub fn moving(&self, id: u64) -> bool { self.state.reservations.get(&id).is_some_and(|r| r.status == Status::Moving) }

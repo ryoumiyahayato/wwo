@@ -177,6 +177,27 @@ jobs:
           path: ${{ runner.temp }}/wave7/
           if-no-files-found: error
           retention-days: 7
+      - name: Export the native Wave 9 resource and freight overlays
+        shell: pwsh
+        env:
+          WWO_WAVE9_EXPORT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave9
+          WWO_WAVE9_BASEMAP_DIR: ${{ github.workspace }}/rust/data/maps/regional-2026-11-14
+        run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab wave9_overlay_headless_export -- --nocapture
+          if ($LASTEXITCODE) { throw 'Native Wave 9 overlay export failed.' }
+          python tools/render_wave9_overlays.py local-artifacts/world-data-audit/wave9
+          if ($LASTEXITCODE) { throw 'Wave 9 overlay preview rendering failed.' }
+      - name: Retain the actual Wave 9 overlay projection and previews
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave9-a-resource-freight-overlays
+          path: |
+            local-artifacts/world-data-audit/wave9/wave9_overlay_projection.json
+            local-artifacts/world-data-audit/wave9/wave9_a_*.png
+            local-artifacts/world-data-audit/wave9/*_reference_relief.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Compare the checked-in decision journal with the native run
         shell: pwsh
         run: |

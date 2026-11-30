@@ -1107,6 +1107,7 @@ impl TransportScene {
         camera: &Camera,
         size: [u32; 2],
         world: &InitialWorld,
+        draw_freight_markers: bool,
         models: &mut Vec<VisibleModel>,
         ready: impl Fn(&VisibleModel) -> bool,
     ) -> Mesh {
@@ -1132,6 +1133,12 @@ impl TransportScene {
             if (view.mode == Mode::Political && !selected)
                 || (view.mode == Mode::Economic && !vehicle.freight && !selected)
             {
+                continue;
+            }
+            // Wave 9 owns moving freight glyphs in economic mode. Keep
+            // close-up models, alongside handling and the selected vehicle.
+            let legacy_marker=draw_freight_markers || !vehicle.freight || selected;
+            if !legacy_marker && camera.mpp>40. && vehicle.alongside_seaport.is_none() {
                 continue;
             }
             let object = || ObjectId::Vehicle {
@@ -1216,7 +1223,7 @@ impl TransportScene {
             for model in models[before..before + parts_added].iter().filter(|model| ready(model)) {
                 hits.push(VehicleHit { area: model.screen_bounds, id: object() });
             }
-            if first_hit == hits.len() && markers_left > 0 && visible(position, size, 10.) {
+            if legacy_marker && first_hit == hits.len() && markers_left > 0 && visible(position, size, 10.) {
                 if camera.mpp > 40. {
                     activity_light(&mut markers, position, vehicle.freight);
                 } else {

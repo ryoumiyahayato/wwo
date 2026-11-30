@@ -42,6 +42,10 @@ mod landscape_models;
 mod timeline;
 mod ui;
 mod resource_map;
+mod resource_overlay;
+mod freight_overlay;
+#[cfg(test)]
+mod wave9_overlay_export;
 mod world;
 mod battle_render;
 mod battle_view;
