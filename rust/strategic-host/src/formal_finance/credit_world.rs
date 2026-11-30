@@ -1,5 +1,5 @@
 //! Native-world financial orders and the daily insolvency dispatcher.
-use super::{private_credit::*, invalid, InitialWorld, MINUTES_PER_DAY};
+use super::{private_credit::*, invalid, InitialWorld};
 use super::super::organization_registration::OrganizationKind;
 use std::{collections::BTreeMap, io};
 
@@ -93,13 +93,14 @@ impl InitialWorld {
                 organization: organization.to_owned(), firm: plant.firm(), site: plant.site(), operator: organization.to_owned(),
                 settlement_account: plant.account(), daily_capacity: plant.daily_capacity, peak_capacity: plant.daily_capacity,
                 // Opening equipment book value per documented operating line: a scenario assumption.
-                equipment_value: plant.daily_capacity * 10_000, purchased_materials_milli: BTreeMap::new(),
+                equipment_value: plant.daily_capacity * 10_000, equipment_disposals: BTreeMap::new(), purchased_materials_milli: BTreeMap::new(),
                 prepaid_materials_milli: BTreeMap::new(), disposed_materials_milli: BTreeMap::new(),
                 retained_workers_bp: 10_000, employed: 0,
                 staffed_positions: self.enterprises.industry_staffed_positions.get(&plant.firm()).copied().unwrap_or(0),
-                original_equity_extinguished: false,
+                original_equity_extinguished: false, liquidation_estate: None,
                 status: EnterpriseStatus::Operating, illiquid_days: 0, enrolled_day: day, baseline_batches: batches,
             });
+            self.finance.private_credit.rebuild_operator_assets();
         }
         Ok(newly_enrolled)
     }
@@ -114,7 +115,10 @@ impl InitialWorld {
         let borrower = order.borrower.clone();
         let result = self.finance.private_credit.issue(&mut self.ledger, order, self.clock.snapshot().total_minutes);
         self.publish_liquidity_notices();
-        if result.is_err() && newly_enrolled { self.finance.private_credit.sites.remove(&borrower); }
+        if result.is_err() && newly_enrolled {
+            self.finance.private_credit.sites.remove(&borrower);
+            self.finance.private_credit.rebuild_operator_assets();
+        }
         result
     }
     /// A machinery catalogue unit installs one additional daily batch at the existing site.
@@ -133,11 +137,19 @@ impl InitialWorld {
         self.credit_center(&plant)?;
         let enrolled = self.enroll_plant(org, &plant)?;
         let result = self.purchase_plant_investment(id, org, true, "machinery", 1000);
-        if enrolled && result.is_err() { self.finance.private_credit.sites.remove(org); }
+        if enrolled && result.is_err() {
+            self.finance.private_credit.sites.remove(org);
+            self.finance.private_credit.rebuild_operator_assets();
+        }
         result
     }
 
     fn purchase_plant_investment(&mut self, id: &str, org: &str, expansion: bool, commodity: &str, quantity_milli: i64) -> io::Result<()> {
+        if let Some(old) = self.finance.private_credit.investments.get(id) {
+            return if old.organization == org && old.commodity == commodity && old.quantity_milli == quantity_milli && old.expansion == expansion {
+                Ok(())
+            } else { Err(invalid("investment ID conflict")) };
+        }
         let org = org.to_owned();
         let plant = self.credit_plant(&org)?.clone();
         let site = &self.finance.private_credit.sites[&org];
@@ -147,11 +159,6 @@ impl InitialWorld {
             || quantity_milli <= 0 || quantity_milli > 1_000_000_000
             || expansion && site.daily_capacity + quantity_milli / 1000 > 1_000 {
             return Err(invalid("investment is inconsistent with the funded purpose or site"));
-        }
-        if let Some(old) = self.finance.private_credit.investments.get(id) {
-            return if old.organization == org && old.commodity == commodity && old.quantity_milli == quantity_milli && old.expansion == expansion {
-                Ok(())
-            } else { Err(invalid("investment ID conflict")) };
         }
         let center = self.credit_center(&plant)?;
         let (_, invoice) = self.macro_economy.credit_spot_quote(&plant.polity, &center, commodity, quantity_milli)?;
@@ -191,6 +198,7 @@ impl InitialWorld {
     /// a creditor consortium may acquire through its own operating cash, never deposits.
     pub fn acquire_insolvent_enterprise(&mut self, borrower: &str, acquirer: &str) -> io::Result<()> {
         let plant = self.credit_plant(borrower)?.clone();
+        self.capture_estate_equity()?;
         let case = self.finance.private_credit.cases.get(borrower).ok_or_else(|| invalid("enterprise is not in administration"))?;
         if case.acquirer.as_deref() == Some(acquirer) { return Ok(()); }
         let site = &self.finance.private_credit.sites[borrower];
@@ -198,6 +206,7 @@ impl InitialWorld {
         let peer = self.credit_plant(acquirer).is_ok_and(|p| p.recipe == plant.recipe);
         let creditor = self.finance.private_credit.loans.values().any(|l| l.order.borrower == borrower && l.order.lender == acquirer);
         if borrower == acquirer || site.status != EnterpriseStatus::Administration || !peer && !creditor
+            || case.controlled_sites.iter().any(|id| self.finance.private_credit.sites[id].status != EnterpriseStatus::Closed)
             || self.finance.private_credit.sites.get(acquirer).is_some_and(|s| s.status != EnterpriseStatus::Operating)
             || self.finance.private_credit.loans.values().any(|l| l.order.borrower == acquirer && l.overdue(self.clock.current_day()))
             || self.finance.private_credit.banks.get(acquirer).is_some_and(|b| b.status != BankStatus::Operating)
@@ -234,7 +243,7 @@ impl InitialWorld {
         case.acquirer = Some(acquirer.into());
         case.resolved_day = Some(day);
         case.proceeds += price;
-        case.workers_retained = case.workers_at_filing * 6 / 10;
+        case.workers_retained = (case.workers_at_filing - case.controlled_workers_released) * 6 / 10;
         case.workers_released = case.workers_at_filing - case.workers_retained;
         credit.sites.get_mut(borrower).unwrap().staffed_positions = case.workers_retained;
         credit.distribute_estate(&mut self.ledger, borrower, day, true)?;
@@ -244,6 +253,7 @@ impl InitialWorld {
             credit.pay(&mut self.ledger, &format!("acquired_cash:{borrower}"), &plant.account(), &to,
                 residual, self.clock.snapshot().total_minutes, "asset_trade", borrower)?;
         }
+        credit.rebuild_operator_assets();
         self.publish_liquidity_notices();
         self.report_firm(format!("acquire:{borrower}"), borrower, Some(acquirer), "易主",
             format!("接管手续已毕，现由{}承购厂产并接办生产。", self.org_label(acquirer)));
@@ -284,7 +294,10 @@ impl InitialWorld {
         for bank in banks { self.finance.private_credit.settle_withdrawals(&mut self.ledger, &bank, day)?; }
         self.finance.private_credit.service(&mut self.ledger, day)?;
         self.publish_liquidity_notices();
-        for borrower in self.finance.private_credit.open_insolvencies(&self.ledger, day) {
+        let opened = self.finance.private_credit.open_insolvencies(&self.ledger, day);
+        self.capture_estate_equity()?;
+        self.cascade_insolvent_assets()?;
+        for borrower in opened {
             self.report_firm(format!("bankruptcy:{borrower}"), &borrower, None, "破产受管",
                 "该号到期债务未能清偿，厂务今交接管，所欠款项待核。".into());
         }
@@ -293,6 +306,13 @@ impl InitialWorld {
         for borrower in cases {
             let case = &self.finance.private_credit.cases[&borrower];
             if case.acquirer.is_some() || case.resolved_day.is_some() || day <= case.opened_day { continue; }
+            let controlled: Vec<_> = case.controlled_sites.iter().cloned().collect();
+            for asset in &controlled {
+                if self.finance.private_credit.sites[asset].status == EnterpriseStatus::Liquidating
+                    && self.liquidate_enterprise_assets(asset, &borrower, day)? {
+                    self.finance.private_credit.sites.get_mut(asset).unwrap().status = EnterpriseStatus::Closed;
+                }
+            }
             if self.finance.private_credit.sites[&borrower].status == EnterpriseStatus::Administration {
                 let plant = self.credit_plant(&borrower)?.clone();
                 let candidates: Vec<_> = self.enterprise_opening.industry.values().filter(|p| p.recipe == plant.recipe)
@@ -303,54 +323,27 @@ impl InitialWorld {
                     if self.acquire_insolvent_enterprise(&borrower, &candidate).is_ok() { acquired = true; break; }
                 }
                 if acquired { continue; }
-                if day - self.finance.private_credit.cases[&borrower].opened_day < 3 { continue; }
-                let site = self.finance.private_credit.sites.get_mut(&borrower).unwrap();
-                site.status = EnterpriseStatus::Liquidating;
-                site.daily_capacity = 0;
-                site.retained_workers_bp = 0;
-                site.employed = 0;
-                site.staffed_positions = 0;
+                if day - self.finance.private_credit.cases[&borrower].opened_day < 3 {
+                    self.finance.private_credit.distribute_estate(&mut self.ledger, &borrower, day, false)?;
+                    continue;
+                }
+                self.begin_enterprise_liquidation(&borrower)?;
+            }
+            let own_assets_done = self.liquidate_enterprise_assets(&borrower, &borrower, day)?;
+            let done = own_assets_done && controlled.iter()
+                .all(|id| self.finance.private_credit.sites[id].status == EnterpriseStatus::Closed);
+            let credit = &mut self.finance.private_credit;
+            credit.distribute_estate(&mut self.ledger, &borrower, day, done)?;
+            if done {
+                credit.return_estate_equity(&mut self.ledger, &borrower, day)?;
+                let site = credit.sites.get_mut(&borrower).unwrap();
+                site.status = EnterpriseStatus::Closed;
                 site.original_equity_extinguished = true;
                 self.enterprises.equity.remove(&borrower);
-                self.enterprises.stopped.insert(site.firm.clone());
-                let case = self.finance.private_credit.cases.get_mut(&borrower).unwrap();
-                case.workers_released = case.workers_at_filing;
+                credit.cases.get_mut(&borrower).unwrap().resolved_day = Some(day);
             }
-            self.liquidate_enterprise_inventory(&borrower, day)?;
         }
         self.publish_liquidity_notices();
-        Ok(())
-    }
-    fn liquidate_enterprise_inventory(&mut self, borrower: &str, day: i64) -> io::Result<()> {
-        let plant = self.credit_plant(borrower)?.clone();
-        let prior = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&plant.firm())).copied().unwrap_or(0);
-        let center = self.credit_center(&plant)?;
-        let market = self.macro_economy.markets()[&plant.polity].id.clone();
-        self.ledger.ensure_market_seller(&market)?;
-        let from = format!("account:market_receipts:{market}");
-        let to = plant.account();
-        let mut remaining = 0;
-        for good in plant.inputs.keys() {
-            let site = &self.finance.private_credit.sites[borrower];
-            let offered = (plant.remaining_material_milli(good, prior)
-                + site.prepaid_materials_milli.get(good).copied().unwrap_or(0)
-                - site.disposed_materials_milli.get(good).copied().unwrap_or(0)).max(0);
-            if offered == 0 { continue; }
-            let cash = self.ledger.market_cash(&market);
-            let credit = &mut self.finance.private_credit;
-            let (sold, amount) = self.macro_economy.credit_liquidation_sale(&plant.polity, &center, good, offered, cash, |amount| {
-                credit.pay(&mut self.ledger, &format!("inventory:{borrower}:{good}:{day}"), &from, &to, amount,
-                    day * MINUTES_PER_DAY, "goods", borrower).map(|_| ())
-            })?;
-            *credit.sites.get_mut(borrower).unwrap().disposed_materials_milli.entry(good.clone()).or_default() += sold;
-            credit.cases.get_mut(borrower).unwrap().proceeds += amount;
-            remaining += offered - sold;
-        }
-        self.finance.private_credit.distribute_estate(&mut self.ledger, borrower, day, true)?;
-        if remaining == 0 {
-            self.finance.private_credit.sites.get_mut(borrower).unwrap().status = EnterpriseStatus::Closed;
-            self.finance.private_credit.cases.get_mut(borrower).unwrap().resolved_day = Some(day);
-        }
         Ok(())
     }
 }
