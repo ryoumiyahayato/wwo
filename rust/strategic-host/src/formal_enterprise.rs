@@ -22,6 +22,15 @@ pub(crate) struct EnterpriseOpening {
     stock_horizon: i64,
 }
 
+/// Borrowed metadata for enabled opening production; does not settle or alter a site.
+pub(crate) struct ProductionSiteReadout<'a> {
+    pub firm: &'a str,
+    pub place: &'a str,
+    pub nominal_daily_batches: i64,
+    pub outputs: &'a BTreeMap<String, i64>,
+    pub prices: &'a BTreeMap<String, i64>,
+}
+
 #[derive(Deserialize)]
 struct Firm { id: String, sites: Vec<Site> }
 
@@ -156,6 +165,15 @@ impl EnterpriseOpening {
             })
         };
         Some(value(&recipe.outputs)? - value(&recipe.materials)? - i128::from(hourly_wage) * i128::from(recipe.hours))
+    }
+
+    pub(crate) fn enabled_production_sites(&self) -> impl Iterator<Item = ProductionSiteReadout<'_>> {
+        self.sites().filter_map(move |(firm, site)| {
+            let recipe = site.activities.first()?;
+            (self.production_enabled && site.enabled && site.production_enabled && recipe.enabled).then_some(
+                ProductionSiteReadout { firm: &firm.id, place: &site.place_id,
+                    nominal_daily_batches: recipe.capacity_units, outputs: &recipe.outputs, prices: &site.prices })
+        })
     }
 
     fn sites(&self) -> impl Iterator<Item = (&Firm, &Site)> {

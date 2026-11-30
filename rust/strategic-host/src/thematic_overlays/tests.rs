@@ -54,6 +54,34 @@ fn thematic_weights_preserve_missingness_and_bounded_contributions() {
 }
 
 #[test]
+fn thematic_core_market_names_preserve_source_chinese_and_translate_verified_shanghai_aliases() {
+    let cities: serde_json::Value = serde_json::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"), "/../../data/world_map/cities.json"
+    ))).unwrap();
+    for (id, expected) in [
+        ("london", "伦敦"), ("paris", "巴黎"), ("berlin", "柏林"),
+        ("new_york", "纽约"), ("tokyo", "东京"),
+    ] {
+        let source_name = cities["cities"].as_array().unwrap().iter()
+            .find(|row| row["id"].as_str() == Some(id)).unwrap()["name"].as_str().unwrap();
+        let actual = aggregate::market_place_name(&format!("place:{id}"), Some(source_name)).unwrap();
+        assert_eq!(actual, expected);
+        chinese_display(&actual);
+    }
+    for id in ["place:shanghai", "hub:qing_empire:shanghai"] {
+        for source_name in [Some("Shanghai"), None] {
+            let actual = aggregate::market_place_name(id, source_name).unwrap();
+            assert_eq!(actual, "上海");
+            chinese_display(&actual);
+        }
+    }
+    // Similar labels at unrelated identities must not invent a Shanghai binding.
+    assert_eq!(aggregate::market_place_name("place:unmapped", Some("Shanghai")).as_deref(),
+        Some("中心市场（译名待补）"));
+    assert_eq!(aggregate::market_place_name("place:unmapped", None), None);
+}
+
+#[test]
 fn thematic_full_world_cache_chinese_labels_read_only_and_performance() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("german_empire").unwrap();
@@ -87,11 +115,30 @@ fn thematic_full_world_cache_chinese_labels_read_only_and_performance() {
         }
         assert!(row.daily_turnover_centimes.is_none(), "开局不得伪造日销售流量");
         assert!(row.market_components.iter().take(2).all(|c| c.value_bps.is_none()));
-        if row.coverage_bps.is_none() {
+        if row.market_observed_weight_bps == 0 {
             assert!(row.market_capacity_bps.is_none());
             assert_eq!(row.market_rgba, NO_DATA_RGBA);
+        } else {
+            assert!(row.market_capacity_bps.is_some(), "真实市场能力不应因位置缺失而丢弃");
+            let center = world.administrative_market_book.as_ref().and_then(|book| {
+                book.districts.get(&row.admin_id).map(|(id, _)| id.as_str())
+                    .or_else(|| book.resource_centers.get(&row.admin_id).map(String::as_str))
+            }).or_else(|| world.administration().get(row.admin_id)?.market_id.as_deref());
+            let node = center.and_then(|id| id.strip_prefix("market:center:"))
+                .and_then(|place| world.transport().routing_node(place));
+            if node.is_none() {
+                assert_eq!(row.market_components[3].value_bps, None,
+                    "缺少可定位运输节点的汇总市场，不能声称铁路港口接入为零");
+            }
+        }
+        assert!(row.enterprise_daily_coverage_bps.is_none(), "开局不得伪造企业日利用率");
+        if row.coverage_bps.is_none() && row.market_capacity_bps.is_some() {
+            assert!(snapshot.hover(row.admin_id, ThematicLayer::MarketCapacity).iter()
+                .any(|line| line.contains("辐射位置资料未覆盖")));
         }
     }
+    assert!(snapshot.districts.iter().any(|row| row.coverage_bps.is_none() && row.market_capacity_bps.is_some()),
+        "真实汇总市场没有地理定位时仍应保留其能力底色");
     for hub in &snapshot.hubs {
         chinese_display(&hub.name_zh);
         assert!(hub.capacity_bps <= 10000 && hub.shortage_bps <= 10000);

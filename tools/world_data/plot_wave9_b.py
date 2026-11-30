@@ -3,7 +3,9 @@
 
 Preparation reuses the released map's polity catalogue and the production
 AdministrativeLayer source-polygon builder. It creates a source-only catalogue,
-which the existing headless loader supports. It never manufactures QWG pixels.
+which the existing headless loader supports. Native office-seat registrations
+are preserved with any neighboring-district geometry discrepancy disclosed.
+It never manufactures QWG pixels.
 
 Examples (from the repository root)::
 
@@ -129,6 +131,34 @@ def stage_runtime_data(destination, catalogue):
     return stages
 
 
+def reconcile_opening_seats(world):
+    """Honor existing native office registrations, keeping source geometry intact."""
+    source_path = ROOT / "data/world_map/historical/government_offices_1900.json"
+    rows = {row["admin_id"]: row for row in world["admin"] if row.get("admin_id")}
+    registry = world["admin_id_registry"]
+    changes = []
+    for office in read(source_path)["governments"]:
+        seat, district = office["seat"], office["district"]
+        previous = world["administrative_places"].get(seat)
+        if previous is None:
+            continue  # Do not manufacture new map places for an absent seat.
+        registered = registry[district]
+        if previous == registered:
+            continue
+        if previous not in rows or registered not in rows or rows[registered]["id"] != district:
+            raise ValueError(f"native office seat references an inactive district: {seat}")
+        polity = office["polity"]
+        if any(rows[key]["registration"]["polity_id"].removeprefix("state:") != polity
+               for key in (previous, registered)):
+            raise ValueError(f"native office seat would cross a polity boundary: {seat}")
+        changes.append({"seat": seat, "polygon_admin_id": previous, "opening_admin_id": registered,
+                        "polygon_region": rows[previous]["id"], "opening_region": district,
+                        "source": "data/world_map/historical/government_offices_1900.json",
+                        "basis_zh": "沿用已有原生官署驻地登记；地图显示坐标与登记政区存在邻区差异，几何与法理状态未改写"})
+        world["administrative_places"][seat] = registered
+    return changes
+
+
 def prepare(base_world, output):
     """Use the production polygon builder; do not infer district ownership."""
     from shapely.geometry import mapping
@@ -151,6 +181,7 @@ def prepare(base_world, output):
                                   "coordinates": place["lon_lat"], "name": place["name"]}
     world["places"] = sorted(places.values(), key=lambda place: place["id"])
     layer = AdministrativeLayer(world, ROOT / "data/world_map", world)
+    seat_adjustments = reconcile_opening_seats(world)
     resource_ids = {row[0] for row in read(
         ROOT / "data/world_map/historical/district_resources_1900.json")["districts"]}
     active_ids = {row["admin_id"] for row in world["admin"] if row.get("admin_id")}
@@ -198,8 +229,11 @@ def prepare(base_world, output):
     result = {"resource_districts": len(resource_ids), "active_administrative_rows": len(active_ids),
               "formal_place_bindings": len(world["administrative_places"]),
               "runtime_assets": staged,
+              "opening_seat_adjustments": seat_adjustments,
+              "opening_seat_note_zh": ("伦敦模拟驻地沿用萨里郡登记，地图显示坐标落在邻近米德尔塞克斯。"
+                  if any(row["seat"] == "place:london" for row in seat_adjustments) else ""),
               "core_place_bindings": {place: world["administrative_places"][place] for place in CORE_PLACES},
-              "geometry_basis_zh": "正式打包器的已登记政区源矢量；只读元数据，不生成或替换正式水陆像素"}
+              "geometry_basis_zh": "正式打包器的已登记政区源矢量；官署驻地沿用既有原生登记，邻区差异另列；不生成或替换正式水陆像素"}
     write(destination / "preparation.json", result)
     print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
 
@@ -266,7 +300,7 @@ def draw_districts(axis, geometry, snapshot, field, bounds=(-180, -58, 180, 85),
             continue
         row = district.get(identifier)
         paths.append(path)
-        colors.append(row[field] if row else [.45, .48, .50, .20])
+        colors.append(row[field] if row else snapshot["legends"]["no_data"]["rgba"])
         if warnings and row and any(crisis["name_zh"] in ("饥荒", "大罢工", "革命动荡")
                                     for crisis in row["active_crises"]):
             alert_paths.append(path)
@@ -362,16 +396,17 @@ def plot_unrest(directory, geometry, opening, later, scenario):
         axis.text(.0, -.11, f"指标覆盖 {len(observed):,} / {len(rows):,} 政区    高危 {high:,}    活跃危机政区 {active:,}",
                   transform=axis.transAxes, color="#486066", fontsize=11)
     add_legend(figure, opening, "unrest", [.185, .188, .63, .026], "综合动荡指数：0—100（对应 0—10000 基点）")
-    figure.legend(handles=[Patch(facecolor="#b7bec277", label="资料未覆盖"),
+    figure.legend(handles=[Patch(facecolor=opening["legends"]["no_data"]["rgba"],
+                           label=opening["legends"]["no_data"]["label_zh"]),
                            Patch(facecolor="none", edgecolor="#9d332a", hatch="///", label="当前活跃危机")],
                   loc="lower right", bbox_to_anchor=(.977, .09), frameon=False, ncol=2, fontsize=11)
     counts = "  ·  ".join(f"{row['name_zh']} {row['active']} 处活跃 / {row['total']} 次触发"
                            for row in scenario["crisis_counts"])
     figure.text(.035, .099, "第180天原生记录：" + counts, color="#6e473a", fontsize=12)
-    figure.text(.035, .062, "情景输入：德国—美国宣战，各征募120名步兵；第125天起柏林、东京、纽约供应政区进入争夺。",
+    figure.text(.035, .062, "情景输入：德国—美国宣战；德国汉堡、美国纽约各原生征募120名步兵；第125天起柏林、东京、纽约供应政区进入争夺。",
                 color="#526469", fontsize=11)
-    figure.text(.035, .029, "图面使用正式打包器的已登记源矢量，保留其年代与几何精度限制；本图用于专题色表验收，游戏水陆边界仍由正式水域几何决定。",
-                color="#6a7878", fontsize=10)
+    figure.text(.035, .029, "图面使用已登记源矢量，保留其年代与几何精度限制；游戏水陆边界仍由正式水域几何决定。"
+                + scenario["catalogue_adaptation_zh"], color="#6a7878", fontsize=10)
     target = directory / "wave9_b_unrest_and_crisis_overlay_preview.png"
     figure.savefig(target, dpi=250)
     plt.close(figure)
@@ -419,14 +454,14 @@ def annotate_hubs(axis, hubs, offsets):
                       arrowprops={"arrowstyle": "-", "color": "#406d69", "lw": .8}, zorder=9)
 
 
-def plot_market(directory, geometry, opening):
+def plot_market(directory, geometry, opening, catalogue_note_zh):
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
 
     figure = plt.figure(figsize=(25, 16))
     figure.text(.04, .958, "1900年 · 市场能力与供应辐射", fontsize=29, weight="bold", color="#253f42")
-    figure.text(.04, .924, "政区底色来自真实库存、市场交易、交通、企业和信贷；圆环大小表示中心市场能级，连线表示正式供应辖区。",
+    figure.text(.04, .924, "政区底色显示所属市场汇总能力（库存、交易、交通、企业、信贷）；圆环表示市场能级，连线仅显示实际可定位的供给辖区。",
                 fontsize=13, color="#536866")
     axis = figure.add_axes([.04, .418, .92, .472])
     draw_districts(axis, geometry, opening, "market_rgba")
@@ -452,17 +487,18 @@ def plot_market(directory, geometry, opening):
         annotate_hubs(detail, selected, callouts)
         detail.set_title(title, fontsize=13, weight="bold", color="#335454", pad=10)
     covered = sum(row["market_capacity_bps"] is not None for row in opening["districts"])
-    figure.legend(handles=[Line2D([], [], color="#316e66", alpha=.5, lw=1, label="实际供应辖区连线"),
+    figure.legend(handles=[Line2D([], [], color="#316e66", alpha=.5, lw=1, label="可定位供给辖区连线"),
                            Line2D([], [], marker="o", markerfacecolor="none", color="#205b60", ls="", markersize=9,
                                   label="中心市场能级圆环"),
                            Line2D([], [], marker="x", color="#ae4a35", ls="", markersize=7,
                                   label="关键品缺口≥40%"),
-                           Patch(facecolor="#b7bec277", label="资料未覆盖")],
+                           Patch(facecolor=opening["legends"]["no_data"]["rgba"],
+                           label=opening["legends"]["no_data"]["label_zh"])],
                   loc="lower center", bbox_to_anchor=(.5, .063), ncol=4, frameon=False, fontsize=11)
     figure.text(.04, .047, f"覆盖 {covered:,} / {len(opening['districts']):,} 个政区  ·  {len(opening['hubs']):,} 个实际中心市场  ·  "
                 "开局尚无已结算交易日；库存缺口表示开局备粮风险，不能当作历史饥荒结论。", fontsize=11, color="#526469")
-    figure.text(.04, .021, "这里展示1900开局模拟的能力梯度；权重是界面解释约定。源矢量预览不替代游戏水陆边界，未覆盖指标不会补成虚构产能或成交额。",
-                fontsize=10, color="#6a7878")
+    figure.text(.04, .021, "1900开局模拟能力梯度；权重为界面解释约定，未覆盖指标保持未知。"
+                + catalogue_note_zh, fontsize=10, color="#6a7878")
     target = directory / "wave9_b_market_capacity_overlay_preview.png"
     figure.savefig(target, dpi=250)
     plt.close(figure)
@@ -479,9 +515,15 @@ def render(directory):
         raise ValueError("snapshot administrative identity coverage differs")
     with gzip.open(directory / "inputs/district_shapes.json.gz", "rt", encoding="utf-8") as stream:
         geometry = polygon_paths(json.load(stream))
-    scenario = read(directory / "wave9_b_scenario.json")
+    scenario_path = directory / "wave9_b_scenario.json"
+    scenario = read(scenario_path)
+    preparation = read(directory / "inputs/preparation.json")
+    scenario["catalogue_adaptation_zh"] = preparation["opening_seat_note_zh"]
+    scenario["opening_seat_adjustments"] = preparation["opening_seat_adjustments"]
+    # Append input provenance only; retain every exported native simulation metric.
+    write(scenario_path, scenario)
     plot_unrest(directory, geometry, opening, later, scenario)
-    plot_market(directory, geometry, opening)
+    plot_market(directory, geometry, opening, scenario["catalogue_adaptation_zh"])
 
 
 def main():

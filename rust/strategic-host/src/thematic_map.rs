@@ -256,8 +256,11 @@ impl State {
         panels.rect(x + 12., y + 212., 14., 11., color);
         formal.skin.text(text, unknown.label_zh, 0, [x + 35., y + 208.], width - 47., [198, 196, 181, 255]);
         let note = if layer == ThematicLayer::Unrest { "指数为万分比；斜线与红框标示活跃危机" }
+            else if snapshot.day == 0 { "圆环大小为能级；红菱形表示储粮不足风险" }
             else { "圆环大小为能级；红菱形表示严重缺货" };
-        formal.skin.text(text, note, 0, [x + 12., y + 233.], width - 24., [193, 192, 174, 255]);
+        for (i, line) in note.split('；').enumerate() {
+            formal.skin.text(text, line, 0, [x + 12., y + 233. + i as f32 * 18.], width - 24., [193, 192, 174, 255]);
+        }
         let Some(id) = hover else { return; };
         let Some(district) = snapshot.district(id) else { return; };
         let fields = if layer == ThematicLayer::Unrest { &district.unrest_components } else { &district.market_components };

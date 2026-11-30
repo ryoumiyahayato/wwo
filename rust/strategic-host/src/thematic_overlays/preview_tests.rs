@@ -21,6 +21,7 @@ fn export(snapshot: &ThematicSnapshot) -> serde_json::Value {
     value["legends"] = json!({
         "unrest":snapshot.legend(ThematicLayer::Unrest),
         "market":snapshot.legend(ThematicLayer::MarketCapacity),
+        "no_data":snapshot.no_data_legend(),
     });
     value
 }
@@ -97,7 +98,9 @@ fn wave9_b_native_180_day_preview() {
         event.order.id == "wave9_native_war"
             && event.order.decision == DiplomaticAction::DeclareWar
     }), "the scenario must record an actual accepted declaration of war");
-    world.recruit_army("army:wave9_berlin", DE, "place:berlin", 120, 50).unwrap();
+    // Berlin and Cologne share the Prussian census pool across districts.
+    // Hamburg has its own registered resident pool and retains native eligibility checks.
+    world.recruit_army("army:wave9_hamburg", DE, "place:hamburg", 120, 50).unwrap();
     world.recruit_army("army:wave9_new_york", US, "place:new_york", 120, 50).unwrap();
     world.refresh_administrative_markets();
     let affected_centers: Vec<_> = ["place:berlin", "place:tokyo", "place:new_york"]
@@ -182,7 +185,7 @@ fn wave9_b_native_180_day_preview() {
     std::fs::write(output.join("wave9_b_day180.json"),
         serde_json::to_vec(&export(final_snapshot)).unwrap()).unwrap();
     std::fs::write(output.join("wave9_b_scenario.json"), serde_json::to_vec_pretty(&json!({
-        "description_zh":"1900开局后德国与美国宣战，各从真实人口池征募120名步兵；允许自治决策自然停战与和谈。第125天起柏林、东京、纽约供应政区进入争夺。原生每日结算推进至第180天，无直接写入专题数值或危机记录。",
+        "description_zh":"1900开局后德国与美国宣战，德国汉堡、美国纽约各从真实人口池征募120名步兵；允许自治决策自然停战与和谈。第125天起柏林、东京、纽约供应政区进入争夺。原生每日结算推进至第180天，无直接写入专题数值或危机记录。",
         "dates_zh":["1900年1月1日","1900年6月30日"],
         "geometry_basis_zh":"正式打包器按已登记源矢量建立的全球政区目录；预览边界保留源资料精度，不替代正式水陆几何。",
         "affected_districts":affected, "crisis_counts":crisis_counts,

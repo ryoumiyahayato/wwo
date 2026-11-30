@@ -131,6 +131,7 @@ pub struct DistrictThematic {
     pub shortage_bps: Option<u16>,
     pub daily_turnover_centimes: Option<f64>,
     pub active_enterprises: u32,
+    pub enterprise_daily_coverage_bps: Option<u16>,
     pub credit_outstanding_centimes: i64,
 }
 
@@ -146,6 +147,7 @@ pub struct MarketHub {
     pub observed_weight_bps: u16,
     pub daily_turnover_centimes: Option<f64>,
     pub active_enterprises: u32,
+    pub enterprise_daily_coverage_bps: Option<u16>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -197,7 +199,7 @@ impl ThematicSnapshot {
             }
         } else {
             lines.push(format!("所属市场：{}；辐射可达度：{}", row.market_name_zh,
-                row.coverage_bps.map(percentage).unwrap_or_else(|| "坐标资料不足".into())));
+                row.coverage_bps.map(percentage).unwrap_or_else(|| "辐射位置资料未覆盖".into())));
             let shortage_label = if self.day == 0 { "所属市场储粮不足风险" } else { "所属市场供应缺口" };
             lines.push(format!("{shortage_label}：{}", row.shortage_bps.map(percentage).unwrap_or_else(|| "资料未覆盖".into())));
             lines.push(match row.daily_turnover_centimes {
@@ -208,6 +210,13 @@ impl ThematicSnapshot {
             lines.push(if row.market_observed_weight_bps == 0 { "所属市场企业与信贷：资料未覆盖".into() } else {
                 format!("所属市场活跃企业：{}；信贷本金余额：{} 货币分", row.active_enterprises, row.credit_outstanding_centimes)
             });
+            let daily_coverage = match row.enterprise_daily_coverage_bps {
+                Some(value) => percentage(value),
+                None if row.market_observed_weight_bps == 0 => "资料未覆盖".into(),
+                None if self.day == 0 => "尚未日结".into(),
+                None => "无可计量产能".into(),
+            };
+            lines.push(format!("企业日利用率产能覆盖：{daily_coverage}"));
         }
         for field in fields {
             lines.push(format!("{}：{}；权重：{}", field.label_zh,

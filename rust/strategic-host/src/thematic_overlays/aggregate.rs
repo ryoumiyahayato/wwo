@@ -55,7 +55,9 @@ fn transport_access(world: &InitialWorld, owners: &BTreeMap<String, String>) -> 
     };
     let mut nodes = BTreeMap::<String, Access>::new();
     let mut transfers = Vec::new();
-    for segment in network.segments().filter(|s| !s.prototype_only) {
+    // Source provenance is not operational availability: native routing also uses
+    // estimated opening segments. Preserve its open/capacity/blockade conditions.
+    for segment in network.segments() {
         let Some(availability) = network.availability(&segment.id).filter(|a| a.open && a.capacity_units > 0) else { continue; };
         let capacity = u64::from(availability.capacity_units);
         if segment.mode == TransportMode::PortTransfer {
@@ -104,7 +106,7 @@ fn center_for(world: &InitialWorld, id: AdminId) -> Option<&str> {
 }
 
 #[derive(Default)]
-struct EnterpriseMetric { count: u32, capacity: f64, output: f64 }
+struct EnterpriseMetric { count: u32, capacity: f64, measured_capacity: f64, output: f64 }
 fn enterprises(world: &InitialWorld) -> (BTreeMap<String, EnterpriseMetric>, BTreeMap<String, String>) {
     let sites: BTreeMap<_, _> = world.private_credit().sites().map(|s| (s.organization.as_str(), s)).collect();
     let mut result = BTreeMap::<String, EnterpriseMetric>::new();
@@ -131,7 +133,24 @@ fn enterprises(world: &InitialWorld) -> (BTreeMap<String, EnterpriseMetric>, BTr
         let row = result.entry(center.to_owned()).or_default();
         row.count = row.count.saturating_add(1);
         row.capacity += batch_value * capacity as f64;
+        row.measured_capacity += batch_value * capacity as f64;
         row.output += batch_value * world.enterprises.industry_daily_batches.get(&plant.firm()).copied().unwrap_or(0).max(0) as f64;
+    }
+    // These opening workshops have their own priced units. Value their actual
+    // recipes at site prices, never at an incompatible bulk-market unit price.
+    // Only cumulative batches exist, so they cannot enter daily utilization.
+    for site in world.enterprise_opening.enabled_production_sites() {
+        if world.enterprises.stopped.contains(site.firm) || site.nominal_daily_batches <= 0 { continue; }
+        let Some(unit) = world.market_unit_at(site.place) else { continue; };
+        let center = world.stock_center(unit, site.place);
+        if !world.macro_economy.local.contains_key(&center) { continue; }
+        let value: Option<f64> = site.outputs.iter().filter(|(_, amount)| **amount > 0)
+            .try_fold(0., |sum, (good, amount)| site.prices.get(good)
+                .map(|price| sum + *amount as f64 * (*price).max(0) as f64));
+        let Some(value) = value else { continue; };
+        let row = result.entry(center).or_default();
+        row.count = row.count.saturating_add(1);
+        row.capacity += nonnegative(value) * site.nominal_daily_batches as f64;
     }
     (result, organizations)
 }
@@ -185,10 +204,20 @@ fn district_point(world: &InitialWorld, id: AdminId) -> Option<[f64; 2]> {
 struct MarketMetric {
     name: String, point: Option<[f64; 2]>, district: Option<AdminId>,
     score: u16, observed: u16, values: [Option<u16>; 6], shortage: u16,
-    turnover: Option<f64>, enterprises: u32, credit: i64, base_unrest: u16, deprivation: u16, access: u16,
+    turnover: Option<f64>, enterprises: u32, enterprise_daily_coverage: Option<u16>, credit: i64,
+    base_unrest: u16, deprivation: u16, access: u16,
 }
 const MARKET_LABELS: [&str; 6] = ["所属市场日销售规模", "所属市场交易活跃度", "所属市场关键商品备货", "所属市场铁路港口接入", "所属市场活跃企业产能", "所属市场信贷活力"];
 const UNREST_LABELS: [&str; 5] = ["基础动荡度", "活跃危机压力", "战争疲惫", "粮食与温饱缺口", "激进思潮张力"];
+
+// The historical transport identities and their routing alias are source-backed.
+// This display translation does not create a market or change its district binding.
+pub(super) fn market_place_name(place: &str, source_name: Option<&str>) -> Option<String> {
+    match place {
+        "place:shanghai" | "hub:qing_empire:shanghai" => Some("上海".into()),
+        _ => source_name.map(|name| chinese_name(name, "中心市场（译名待补）")),
+    }
+}
 
 fn metrics(world: &InitialWorld, access: &BTreeMap<String, Access>) -> BTreeMap<String, MarketMetric> {
     let (enterprises, organizations) = enterprises(world);
@@ -202,9 +231,8 @@ fn metrics(world: &InitialWorld, access: &BTreeMap<String, Access>) -> BTreeMap<
         let place = center.strip_prefix("market:center:");
         let point = place.and_then(|p| world.place_coordinates(p)).and_then(valid_point);
         let district = place.and_then(|p| world.administrative_opening.station_district(world.transport(), p));
-        let name = place.and_then(|p| world.sources.places.get(p).map(|v| v.name.as_str())
-            .or_else(|| world.transport().routing_node(p).and_then(|n| world.transport().node_label(n))))
-            .map(|name| chinese_name(name, "中心市场（译名待补）"))
+        let name = place.and_then(|p| market_place_name(p, world.sources.places.get(p).map(|v| v.name.as_str())
+            .or_else(|| world.transport().routing_node(p).and_then(|n| world.transport().node_label(n)))))
             .unwrap_or_else(|| {
                 let label = world.sources.polities.get(&local.unit).map(|p| p.name_zh.as_str()).unwrap_or("");
                 format!("{}综合市场", chinese_name(label, "区域"))
@@ -239,12 +267,17 @@ fn metrics(world: &InitialWorld, access: &BTreeMap<String, Access>) -> BTreeMap<
         let deprivation = normalize_bps(0.5 * f64::from(10000 - normalize_bps(local.nutrition * 10000.))
             + 0.25 * f64::from(10000 - normalize_bps(local.satisfaction * 10000.))
             + 0.25 * f64::from(10000 - food_cover));
-        let access = place.and_then(|p| world.transport().routing_node(p)).and_then(|n| access.get(n)).copied().unwrap_or_default().score();
+        let access_observation = place.and_then(|p| world.transport().routing_node(p))
+            .map(|node| access.get(node).copied().unwrap_or_default().score());
+        let access = access_observation.unwrap_or(0);
         let enterprise = enterprises.get(center);
         let capacity = enterprise.map_or(0., |r| r.capacity);
         let scale = logarithmic(capacity, maximum_capacity);
-        let enterprise_score = if settled {
-            normalize_bps(0.6 * f64::from(scale) + 0.4 * f64::from(ratio(enterprise.map_or(0., |r| r.output), capacity)))
+        let measured_capacity = enterprise.map_or(0., |r| r.measured_capacity);
+        let enterprise_daily_coverage = (settled && capacity > 0.).then(|| ratio(measured_capacity, capacity));
+        let enterprise_score = if settled && measured_capacity > 0. {
+            normalize_bps(0.6 * f64::from(scale)
+                + 0.4 * f64::from(ratio(enterprise.map_or(0., |r| r.output), measured_capacity)))
         } else { scale };
         let credit = credits.get(center);
         let quality = credit.filter(|r| r.outstanding > 0).map_or(10000, |r| ratio(r.performing, r.outstanding as f64));
@@ -252,12 +285,13 @@ fn metrics(world: &InitialWorld, access: &BTreeMap<String, Access>) -> BTreeMap<
         let values = [
             settled.then(|| logarithmic(local.sales, maximum_turnover)),
             settled.then(|| ratio(f64::from(active), f64::from(eligible))),
-            stock, Some(access), Some(enterprise_score), Some(credit_score as u16),
+            stock, access_observation, Some(enterprise_score), Some(credit_score as u16),
         ];
         let (_, score, observed) = components(MARKET_LABELS, values, MARKET_WEIGHTS);
         result.insert(center.clone(), MarketMetric { name, point, district, score: score.unwrap_or(0), observed,
             values, shortage: supply_shortage, turnover: settled.then(|| nonnegative(local.sales)),
-            enterprises: enterprise.map_or(0, |r| r.count), credit: credit.map_or(0, |r| r.outstanding),
+            enterprises: enterprise.map_or(0, |r| r.count), enterprise_daily_coverage,
+            credit: credit.map_or(0, |r| r.outstanding),
             base_unrest: local.unrest_bp().min(10000), deprivation, access });
     }
     result
@@ -314,7 +348,7 @@ pub(super) fn build(world: &InitialWorld) -> ThematicSnapshot {
         hubs.push(MarketHub { market_id: id.clone(), name_zh: market.name.clone(), coordinates: point,
             admin_id: market.district, capacity_bps: market.score, shortage_bps: market.shortage,
             observed_weight_bps: market.observed, daily_turnover_centimes: market.turnover,
-            active_enterprises: market.enterprises });
+            active_enterprises: market.enterprises, enterprise_daily_coverage_bps: market.enterprise_daily_coverage });
     }
     let mut district_crises = BTreeMap::<AdminId, Vec<&Occurrence>>::new();
     let mut government_crises = BTreeMap::<String, Vec<&Occurrence>>::new();
@@ -383,14 +417,16 @@ pub(super) fn build(world: &InitialWorld) -> ThematicSnapshot {
         } else if observed { "暂未观测到显著压力".into() } else { "模拟资料不足".into() };
         let coverage = market.and_then(|m| reach_bps(m.district, id, m.point, point,
             m.access.max(district_access.get(&id).copied().unwrap_or_default().score())));
-        let market_score = market.zip(coverage).map(|(m, reach)| (u32::from(m.score) * u32::from(reach) / 10000) as u16);
+        // The heat layer is an observed center aggregate. Missing geometry only
+        // limits the separate radiation layer; it must not erase economic data.
+        let market_score = market.map(|m| m.score);
         let market_components = market.map_or_else(|| components(MARKET_LABELS, [None; 6], MARKET_WEIGHTS).0,
             |m| components(MARKET_LABELS, m.values, MARKET_WEIGHTS).0);
         if let (Some(center), Some(market), Some(to), Some(reach)) = (center, market, point, coverage) {
             if let (Some(&index), Some(from)) = (hub_index.get(center), market.point) {
                 if distance_km(from, to) > 1. {
                     supply_links.push(SupplyLink { hub_index: index, admin_id: id, from, to,
-                        capacity_bps: market_score.unwrap_or(0), coverage_bps: reach });
+                        capacity_bps: (u32::from(market.score) * u32::from(reach) / 10000) as u16, coverage_bps: reach });
                 }
             }
         }
@@ -406,6 +442,7 @@ pub(super) fn build(world: &InitialWorld) -> ThematicSnapshot {
             market_name_zh: market.map_or_else(|| "市场资料未覆盖".into(), |m| m.name.clone()),
             coverage_bps: coverage, shortage_bps: market.map(|m| m.shortage),
             daily_turnover_centimes: market.and_then(|m| m.turnover), active_enterprises: market.map_or(0, |m| m.enterprises),
+            enterprise_daily_coverage_bps: market.and_then(|m| m.enterprise_daily_coverage),
             credit_outstanding_centimes: market.map_or(0, |m| m.credit) });
     }
     let date = world.clock().current_date();
@@ -415,8 +452,10 @@ pub(super) fn build(world: &InitialWorld) -> ThematicSnapshot {
             "基础动荡读取市场原值；已含战争及危机调整的政区公布值单列，避免重复累加。".into(),
             "开局尚无日销售与交易流量，按已观测权重归一；资料未覆盖不作零值。".into(),
             "关键商品备货按七日需求衡量；日结后缺口警示读取实际未满足需求与温饱缺口，开局仅提示粮食储备风险。".into(),
-            "政区市场能力等于所属中心市场指数乘以辐射可达度；坐标缺失时可达度及政区市场能力均标为未知。".into(),
-            "圆环和连线只使用真实市场归属；连线表示供给范围，不冒充已经执行的货运路线。".into(),
+            "政区底色读取真实所属市场的能力指数，同一市场同值；坐标缺失只使辐射位置未知，不抹去市场经济读数。".into(),
+            "铁路与港口读取正式运输网络的当前开放、运力及封锁状态，包含原生路由实际使用的既有估计运力。".into(),
+            "企业产能包含具有正式配方且在营的小企业，按其自身实际售价估值；日利用率只由具有日批次记录的工业企业计算，覆盖比例另列。".into(),
+            "圆环和连线只使用真实市场归属；距离可达度只调节连线显示，表示供给范围，不冒充已经执行的货运路线。".into(),
             "所属市场日销售收入为账面扣除佣金后的销售额；企业与信贷读数为中心市场汇总，不是每个政区的独立产出。".into(),
             "危机标注显示触发时读数；当前压力另列。译名缺失明确标记待补，不显示英文内部编号。".into(),
         ] }
@@ -440,5 +479,33 @@ mod regression_tests {
         assert!(Access { rail: 100, port: 0, links: 1 }.score() > 0);
         assert_eq!(reach_bps(Some(district), district, None, None, 0), None);
         assert_eq!(reach_bps(Some(district), district, Some([0., 0.]), Some([0., 0.]), 0), Some(10000));
+    }
+    #[test]
+    fn thematic_actual_paris_routes_and_opening_workshops_are_observed() {
+        let bootstrap = crate::formal_bootstrap::WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("german_empire").unwrap();
+        let owners = government_owners(&world);
+        let (access, _) = transport_access(&world, &owners);
+        let paris = world.transport().routing_node("place:paris").unwrap();
+        let rail = world.transport().segment("rail_paris_rouen").unwrap();
+        assert!(rail.prototype_only, "该实际运行路线保留来源估计标记");
+        assert!(world.transport().availability(&rail.id).is_some_and(|a| a.open && a.capacity_units > 0));
+        assert!(access.get(paris).is_some_and(|a| a.rail > 0 && a.score() > 0),
+            "实际开放巴黎铁路不能因来源标记而被专题漏计");
+        let unit = world.market_unit_at("place:paris").unwrap();
+        let center = world.stock_center(unit, "place:paris");
+        let before = enterprises(&world).0;
+        let nominal = &before[&center];
+        assert!(nominal.count >= 2 && nominal.capacity >= 48.);
+        assert!(nominal.measured_capacity < nominal.capacity, "老式小企业没有日批次记录，不能伪造利用率");
+        for firm in ["firm:opening_paris_workshop", "firm:opening_paris_bakery"] {
+            world.enterprises.stopped.insert(firm.into());
+        }
+        let after = enterprises(&world).0;
+        let remaining_count = after.get(&center).map_or(0, |r| r.count);
+        let remaining_capacity = after.get(&center).map_or(0., |r| r.capacity);
+        assert_eq!(nominal.count - remaining_count, 2);
+        assert!((nominal.capacity - remaining_capacity - 48.).abs() < 0.001,
+            "巴黎两家实际配方每日产能按各自真实价格估值为四十八货币分");
     }
 }

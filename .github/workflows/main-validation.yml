@@ -117,8 +117,6 @@ jobs:
     name: Rust library tests (bootstrap and historical industry)
     runs-on: windows-latest
     timeout-minutes: 50
-    permissions:
-      contents: write
     env:
       RUST_BACKTRACE: full
       CARGO_PROFILE_TEST_DEBUG: 1
@@ -151,29 +149,6 @@ jobs:
           if ($LASTEXITCODE) { throw 'Native thematic preview or full-map performance assertion failed.' }
           python tools/world_data/plot_wave9_b.py
           if ($LASTEXITCODE) { throw 'Thematic acceptance plotting failed.' }
-      - name: Retain reviewable thematic preview blobs
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Store only the requested rendered evidence as immutable Git objects.
-          # The run does not create commits, move refs, or publish a release.
-          $paths = @(
-            'local-artifacts/world-data-audit/wave9/wave9_b_unrest_and_crisis_overlay_preview.png',
-            'local-artifacts/world-data-audit/wave9/wave9_b_market_capacity_overlay_preview.png',
-            'local-artifacts/world-data-audit/wave9/wave9_b_scenario.json'
-          )
-          foreach ($path in $paths) {
-            $payload = @{
-              content = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $path)))
-              encoding = 'base64'
-            } | ConvertTo-Json -Compress
-            $response = $payload | gh api --method POST "repos/$env:GITHUB_REPOSITORY/git/blobs" --input -
-            if ($LASTEXITCODE) { throw "Could not retain preview object for $path" }
-            $blob = $response | ConvertFrom-Json
-            Write-Output "WWO_WAVE9_ARTIFACT $path $($blob.sha)"
-          }
       - name: Retain the native thematic color tables and acceptance previews
         uses: actions/upload-artifact@v4
         with:
