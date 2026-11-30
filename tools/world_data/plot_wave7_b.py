@@ -71,7 +71,8 @@ def dashboard(out, dates, rows):
         debt = series(rows, "bond_debt_" + k)
         c.plot(dates, cash / 1e6, label=label, color=f"C{i}")
         right.plot(dates, 100 * ratio(debt, cash), ls=":", color=f"C{i}")
-    c.set_ylabel("国库现金（百万最小货币单位）")
+    c.set_yscale("symlog", linthresh=.001)
+    c.set_ylabel("国库现金（百万最小货币单位，对称对数刻度）")
     right.set_ylabel("虚线为未偿债券本金 / 国库现金（%）")
     right.set_ylim(bottom=0)
     if all(not series(rows, "bond_debt_" + k).any() for k in POWERS):
@@ -102,9 +103,9 @@ def dashboard(out, dates, rows):
     e.set_yscale("symlog", linthresh=100)
     e.plot(dates, series(rows, "bank_reserves"), label="银行现金准备金", color="C2", ls="--")
     e.plot(dates, loans, label="未偿贷款本金", color="C0")
-    right.plot(dates, 100 * ratio(series(rows, "overdue_principal"), loans), label="不良贷款率", color="C3")
+    right.plot(dates, 100 * ratio(series(rows, "overdue_principal"), loans), label="有未偿本金月份的不良贷款率", color="C3", marker="o", ms=2.8)
     e.set_ylabel("贷款及准备金（最小货币单位，对称对数刻度）")
-    right.set_ylabel("逾期本金占比（%）")
+    right.set_ylabel("逾期本金占比（%，空白月份无未偿本金）")
     if not loans.any():
         e.text(.03, .72, "全期无未偿贷款，不良率无分母", transform=e.transAxes)
     legend(e, right)
@@ -121,34 +122,43 @@ def dashboard(out, dates, rows):
     plt.close(fig)
 
 
-def comparison(out, dates, before, after):
-    def score(rows):
-        days = sum(int(r["interval_days"]) for r in rows)
-        live = series(rows, "firms_live")[1:]
-        return [
-            100 * (float(rows[-1]["population_world"]) / float(rows[0]["population_world"]) - 1),
-            sum(series(rows, "intercontinental_dispatches")) / days,
-            100 * np.mean(series(rows, "plants_operating")[1:] / live),
-            np.count_nonzero(series(rows, "loan_principal")[1:]),
-            int(rows[-1]["entities"]),
-        ]
+def comparison(out, dates, before, after, *, original_timing):
+    def tail_rate(rows):
+        last = rows[-12:]
+        return sum(int(r["intercontinental_dispatches"]) for r in last) / sum(int(r["interval_days"]) for r in last)
 
-    fig = plt.figure(figsize=(15, 9), layout="constrained")
-    grid = fig.add_gridspec(2, 5, height_ratios=[1, 1.6])
-    labels = ["十年人口变化（%）", "日均跨洲货批", "月末实际开工率均值（%）", "有贷款余额的月份", "终点活动实体数"]
+    measures = [
+        ("十年人口变化（%）", lambda r: 100 * (float(r[-1]["population_world"]) / float(r[0]["population_world"]) - 1), 1),
+        ("末年日均跨洲货批", tail_rate, 2),
+        ("有未偿贷款的月末数", lambda r: np.count_nonzero(series(r, "loan_principal")[1:]), 0),
+    ]
+    # The additional raw replay contains real deaths, manufacturing shifts and
+    # shipment durations. Its shared macro fields are reconciled by the audit.
+    if all("famine_deaths" in r[0] for r in (before, after)):
+        measures.insert(1, ("累计饥荒死亡（百万人）", lambda r: float(r[-1]["famine_deaths"]) / 1e6, 1))
+    if all("max_delivery_days" in r[0] for r in (before, after)):
+        measures.insert(2, ("终点最长在途计划（日）", lambda r: int(r[-1]["max_delivery_days"]), 0))
+    if all("interval_plant_days" in r[0] for r in (before, after)):
+        measures.append(("末年日均实际开工厂数", lambda r: sum(int(v["interval_plant_days"]) for v in r[-12:]) / 365, 2))
+    else:
+        measures.append(("月末实际开工率均值（%）", lambda r: 100 * np.mean(series(r, "plants_operating")[1:] / series(r, "firms_live")[1:]), 1))
+
+    fig = plt.figure(figsize=(17, 9), layout="constrained")
+    grid = fig.add_gridspec(2, len(measures), height_ratios=[1, 1.6])
     colors = ["#727f8f", "#087e83"]
-    for i, (label, first, final) in enumerate(zip(labels, score(before), score(after))):
+    for i, (label, measure, decimals) in enumerate(measures):
         panel = fig.add_subplot(grid[0, i])
-        bars = panel.bar([0, 1], [first, final], color=colors, width=.62)
-        panel.bar_label(bars, labels=[f"{n:,.1f}" if i < 3 else f"{n:,.0f}" for n in [first, final]], padding=4)
+        values = [measure(run) for run in (before, after)]
+        bars = panel.bar([0, 1], values, color=colors, width=.62)
+        panel.bar_label(bars, labels=[f"{v:,.{decimals}f}" for v in values], padding=4)
         panel.axhline(0, linewidth=.7, color="#4b525a")
         panel.set_xticks([0, 1], ["调平前", "调平后"])
-        panel.margins(y=.22)
-        panel.set_title(label, fontsize=11)
+        panel.margins(y=.25)
+        panel.set_title(label, fontsize=10.5)
     perf = fig.add_subplot(grid[1, :])
     twin = perf.twinx()
     years_ = np.arange(1900, 1910)
-    for rows, color, name in [(before, "#727f8f", "调平前"), (after, "#087e83", "调平后")]:
+    for rows, color, name in [(original_timing, "#727f8f", "调平前"), (after, "#087e83", "调平后")]:
         costs, entities = [], []
         for year in years_:
             group = [r for prev, r in zip(dates, rows[1:]) if prev.year == year]
@@ -180,7 +190,14 @@ def main():
                          "axes.unicode_minus": False, "axes.spines.top": False, "axes.grid": True, "grid.alpha": .18,
                          "axes.axisbelow": True, "axes.titleweight": "bold"})
     dashboard(out, dates, after)
-    comparison(out, dates, before, after)
+    observations = out / "wave7_b_before_observations.csv"
+    original = before
+    if observations.exists():
+        replay_dates, original = read(observations)
+        if replay_dates != dates or any(a["seed"] != b["seed"] or a["population_world"] != b["population_world"]
+                                        for a, b in zip(before, original)):
+            raise ValueError("raw observations do not match the original baseline")
+    comparison(out, dates, original, after, original_timing=before)
 
 
 if __name__ == "__main__":
