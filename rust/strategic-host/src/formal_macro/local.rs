@@ -660,7 +660,7 @@ impl LocalMarket {
         self.producer_cash -= gross;
         let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
         substitute(catalog, rows, &mut household, &shelf);
-        let (mut effective, mut consumed, spending, farm_calorie_gap) = self.settle_class_purchases(
+        let (mut effective, mut consumed, spending, farm_calorie_gap, paid_orders) = self.settle_class_purchases(
             goods,
             rows,
             &household,
@@ -695,7 +695,12 @@ impl LocalMarket {
                 self.input_orders
                     .insert(g.commodity_id.clone(), input_orders[i]);
             }
-            let total_orders = q + input_orders[i];
+            // A family's caloric deficit is physical need, but a wholesaler
+            // can price only retail sales and bids backed by a remaining purse.
+            // Home-grown food and relief have already covered part of that need.
+            let (retail_sales, bids) = paid_orders[i];
+            let unfilled_bids = bids.min(unmet);
+            let total_orders = retail_sales + unfilled_bids + input_orders[i];
             let target = total_orders * g.target_stock_days.max(1.);
             let pressure = if target + row.inventory > 0. {
                 (target - row.inventory) / (target + row.inventory)
@@ -703,7 +708,7 @@ impl LocalMarket {
                 0.
             };
             let lack = if total_orders > 0. {
-                (unmet + input_orders[i] - inputs_used[i]).max(0.) / total_orders
+                (unfilled_bids + input_orders[i] - inputs_used[i]).max(0.) / total_orders
             } else {
                 0.
             };
@@ -942,7 +947,7 @@ impl LocalMarket {
         next_shift: &[f64],
         wages: f64,
         proprietor_income: f64,
-    ) -> (Vec<f64>, Vec<f64>, f64, f64) {
+    ) -> (Vec<f64>, Vec<f64>, f64, f64, Vec<(f64, f64)>) {
         self.initialize_household_accounts(shares);
         let accounts = self.class_accounts.as_mut().unwrap();
         let wages_by_class = [1., 0.85, 1.8, 1.5, 1.];
@@ -1000,10 +1005,40 @@ impl LocalMarket {
                 let unfilled = [1usize,4].iter().map(|&c| baskets[c][i].saturating_sub(purchases.by_class[i][c]) as f64).sum::<f64>();
                 unfilled / 1000. * energy(&g.commodity_id) * f64::from(g.unit_mass_kg)
             }).sum();
+        // Price discovery visits each purse once. Remaining cash may bid for
+        // missing staples, then for other necessities. It is never debited until
+        // a delivery actually settles. Survival and hunger still use full needs.
+        let mut paid_orders: Vec<_> = purchases.bought.iter()
+            .map(|&q| (q as f64 / 1000., 0.)).collect();
+        for (c, purse) in fixed_accounts.iter().enumerate() {
+            let mut remaining = purse.cash as f64;
+            for food_first in [true, false] {
+                if remaining < 1. { break; }
+                let missing = |i: usize, g: &Good| {
+                    if g.tier == Tier::Survival && g.staple == food_first {
+                        baskets[c][i].saturating_sub(purchases.by_class[i][c]) as f64 / 1000.
+                    } else { 0. }
+                };
+                let cost: f64 = fixed_goods.iter().enumerate()
+                    .map(|(i,g)| missing(i,g) * g.price as f64).sum();
+                if cost <= 0. { continue; }
+                let budget = remaining.min(cost);
+                for (i,g) in fixed_goods.iter().enumerate() {
+                    paid_orders[i].1 += missing(i,g) * (budget / cost);
+                }
+                remaining -= budget;
+            }
+        }
+        for (i,g) in fixed_goods.iter().enumerate() {
+            if g.tier != Tier::Survival {
+                // Engel-curve discretionary orders were already budgeted at checkout.
+                paid_orders[i].1 = purchases.demand[i].saturating_sub(purchases.bought[i]) as f64 / 1000.;
+            }
+        }
         let bought = purchases.bought.into_iter().map(|q| q as f64 / 1000.).collect();
         let demand = purchases.demand.into_iter().map(|q| q as f64 / 1000.).collect();
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
-        (demand, bought, accounts.iter().map(|a| a.spending).sum(), farm_calorie_gap)
+        (demand, bought, accounts.iter().map(|a| a.spending).sum(), farm_calorie_gap, paid_orders)
     }
 }
 
@@ -1030,8 +1065,9 @@ mod migration_cash_tests {
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
         let mut stock = [CommodityState { inventory: 1., price_centimes: 100, ..CommodityState::default() }];
-        let (_, bought, spent, _) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], &[0.], 0., 0.);
+        let (_, bought, spent, _, orders) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], &[0.], 0., 0.);
         assert_eq!(bought, [0.6]);
+        assert_eq!(orders, [(0.6, 0.)]);
         assert_eq!(spent, 60.);
         assert_eq!(market.household_cash, 40.);
         assert_eq!(market.class_accounts.unwrap()[0].cash, 40.);
