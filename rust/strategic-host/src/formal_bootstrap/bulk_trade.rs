@@ -200,11 +200,19 @@ impl InitialWorld {
                 self.dynamic_crises.wage_bp(p.district_id,self.clock.current_day()));
             let margin=revenue-cost-wages;
             if orders<1. || cost<=0. || margin<=0. || node.producer_cash<revenue {continue;}
+            // Co-inputs already on the shelf do not compete for the freight
+            // premium of a missing input. Across all missing materials the
+            // marginal premiums still consume at most half a batch's surplus.
+            let missing_cost:f64=p.inputs.iter().filter(|(g,q)| {
+                let stock=node.goods[g.as_str()].inventory*1000.+p.remaining_material_milli(g,completed) as f64;
+                stock+1000.<=orders*(**q as f64)
+            }).map(|(g,q)|node.goods[g].price_centimes as f64 * *q as f64 / 1000.).sum();
+            if missing_cost<=0. {continue;}
             for (g,&per_batch) in &p.inputs {
                 let local=&node.goods[g];
                 let need=(orders*per_batch as f64-p.remaining_material_milli(g,completed) as f64)/1000.-local.inventory;
                 if need < 1. {continue;}
-                let ceiling=(local.price_centimes as f64*(1.+FREIGHT_SHARE_OF_MARGIN*margin/cost)).floor() as i64;
+                let ceiling=(local.price_centimes as f64*(1.+FREIGHT_SHARE_OF_MARGIN*margin/missing_cost)).floor() as i64;
                 let e=bids.entry(center.clone()).or_default().entry(g.clone()).or_default();
                 if ceiling>e.0 {*e=(ceiling,need);} else if ceiling==e.0 {e.1=e.1.max(need);}
             }

@@ -124,6 +124,12 @@ impl InitialWorld {
             row.insert(format!("price_min_{good}"), prices.iter().min().unwrap().to_string());
             row.insert(format!("price_max_{good}"), prices.iter().max().unwrap().to_string());
         }
+        // Totals include physical output from registered factories and the
+        // other local processors. Registered plant-days are reported separately.
+        for good in ["pig_iron","steel","cotton_cloth","machinery"] {
+            let units=markets.values().map(|m|m.commodities[good].produced).sum::<f64>();
+            row.insert(format!("physical_output_{good}"),units.to_string());
+        }
         let mut funded = 0;
         let mut sovereigns = 0;
         let mut defaults = 0;

@@ -128,10 +128,16 @@ row("有贷款月份中最高期末 NPL",*[(dec(max(rs))+"%" if (rs:=[100*value(
 row("同期现金准备金覆盖法定准备金的最小盈余",*[count(min(value(r,"bank_reserves")-value(r,"bank_required_reserve") for r in s[1:])) for s in [extra,a]])
 for k,label in [("wheat","小麦"),("coal","煤"),("pig_iron","生铁"),("cotton_cloth","棉布")]:
     row(label+"全图所有市场报价相同的月数",*[sum(value(r,"price_min_"+k)==value(r,"price_max_"+k) for r in s[1:]) for s in [extra,a]])
+if "physical_output_pig_iron" in a[-1]:
+    lines+=["","下列为终点当天各市场实际完成的实物产量，包含登记工厂与其他加工单位。"]
+    table(["1910-01-01 产品","实物单位/日"])
+    for k,n in [("pig_iron","生铁"),("steel","钢"),("cotton_cloth","棉布"),("machinery","机器")]:
+        row(n,dec(end(a,"physical_output_"+k)))
 title("世界与六洲人口")
 table(["居住根账户","1900 开局","1910 未调平","十年变化","1910 调平后","十年变化"])
 for key,label in [("world","全球"),("asia","亚洲"),("europe","欧洲"),("africa","非洲"),("north_america","北美洲"),("south_america","南美洲"),("oceania","大洋洲")]:
     k="population_"+key;row(label,count(value(a[0],k)),count(end(b,k)),percent(growth(b,k)),count(end(a,k)),percent(growth(a,k)))
+lines+=["","1900 年开局人口来自游戏中有账的居住根账户。联合国人口司对历史世界人口的估计为 1900 年约 16.5 亿、1910 年约 17.5 亿，十年约 +6.1%。游戏覆盖与估计不同，绝对人数单独列示。[联合国《The World at Six Billion》表 1](https://www.un.org/development/desa/pd/sites/www.un.org.development.desa.pd/files/files/documents/2020/Jan/un_1999_6billion.pdf)"]
 title("七国人口及财政")
 table(["主权国","1910 人口","人口十年变化","国库现金","未偿债券本金","债务 / 现金"])
 for k,label in [("british_isles_1900","英国"),("country_fra","法国"),("german_empire","德国"),("russian_empire","俄国"),("qing_empire","清朝"),("empire_of_japan","日本"),("united_states_1900","美国")]:
