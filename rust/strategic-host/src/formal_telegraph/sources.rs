@@ -10,7 +10,7 @@ use crate::land_battle::LandBattleOutcome;
 // Scenario descriptions also contain branch instructions. Print the reported event
 // and the agreed decision, leaving simulation mechanics in the source definition.
 fn history_title(def: &Definition) -> &str {
-    let title = match def.title.as_str() {
+    let title = match crate::display_names::entity_ref("events", &def.id, false).unwrap_or(&def.title) {
         "七月危机：国际调停分支" => "七月危机议请国际调停",
         s if s.contains("路线：") || s.contains("分支：") => {
             s.split_once('：').map_or(s, |(_, news)| news)
@@ -190,10 +190,11 @@ impl InitialWorld {
         let gov = self.org_label(&s.government);
         let (section, title, summary) = match (&s.kind, &s.scope, closed) {
             (TechFirstBreakthrough, Scope::Technology(id), done) => {
-                let tech = self
+                let original = self
                     .technologies()
                     .get(id)
-                    .map_or("新法", |t| chinese(&t.name, "新法"));
+                    .map_or("", |t| t.name.as_str());
+                let tech = crate::display_names::entity_or("technologies", id, original, false);
                 let mut names = a
                     .orgs
                     .iter()
@@ -235,10 +236,11 @@ impl InitialWorld {
                 }
             }
             (IndustrialMonopoly, Scope::Commodity { good, .. }, done) => {
-                let good = self
+                let original = self
                     .macro_economy
                     .commodity_info(good)
-                    .map_or("货品", |g| chinese(g.0, "货品"));
+                    .map_or("", |g| g.0);
+                let good = crate::display_names::entity_or("commodities", good, original, false);
                 let leader = self.org_label(s.leader.as_deref().unwrap_or(""));
                 if done {
                     (
@@ -573,7 +575,9 @@ impl InitialWorld {
                 .get(&plant.district_id)
                 .is_none_or(|d| !super::is_copy(&d.name))
             {
-                a.place_label = Some(chinese(&plant.site_name, "本地厂区").to_owned());
+                let label = crate::display_names::field_ref("enterprises", &plant.firm(), "site_name_zh")
+                    .unwrap_or(&plant.site_name);
+                a.place_label = Some(chinese(label, "本地厂区").to_owned());
             }
         }
         if let Some(id) = other {
@@ -603,8 +607,8 @@ impl InitialWorld {
         let p = self
             .person_profile(actor)
             .ok()
-            .map(|v| chinese(&v.name, "本埠候选人").to_owned())
-            .unwrap_or_else(|| "本埠候选人".into());
+            .map(|v| crate::display_names::entity_or("people", actor, &v.name, false))
+            .unwrap_or_else(|| crate::display_names::entity("people", actor, false));
         let o = self.org_label(org);
         let (title, body) = if won {
             (

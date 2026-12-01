@@ -129,9 +129,9 @@ fn format_date(day: i64) -> String {
 
 fn is_copy(s: &str) -> bool {
     s.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c))
-        && !s
-            .chars()
-            .any(|c| c.is_ascii_alphabetic() || c == '_' || c.is_control())
+        && !s.chars().any(|c| c == '_' || c.is_control())
+        && !["organization:", "person:", "place:", "state:", "firm:", "character-action:"]
+            .iter().any(|prefix| s.contains(*prefix))
 }
 
 fn chinese<'a>(s: &'a str, fallback: &'a str) -> &'a str {
@@ -176,26 +176,14 @@ impl InitialWorld {
     }
 
     fn place_label(&self, id: &str) -> Option<String> {
-        Some(
-            Self::telegraph_place_names()
-                .get(id)
-                .map_or_else(|| self.place_name(id), String::as_str),
-        )
-        .filter(|s| is_copy(s))
+        Some(crate::display_names::place_ref(id, false).unwrap_or_else(|| self.place_name(id)))
+        .filter(|s| is_copy(s) && *s != "未知地点")
         .map(str::to_owned)
     }
 
     pub(super) fn org_label(&self, id: &str) -> String {
-        let label = self
-            .political_organization(id)
-            .map(|g| g.identity.name.as_str())
-            .or_else(|| self.organization(id).map(|o| o.name.as_str()))
-            .unwrap_or("");
-        let label = match label {
-            "J.P.摩根金融集团" => "摩根金融集团",
-            other => other,
-        };
-        chinese(label, "当地机构").to_owned()
+        let label = self.organization_display_name(id, false);
+        chinese(&label, "当地机构").to_owned()
     }
 
     fn org_polity(&self, id: &str) -> Option<String> {
@@ -270,26 +258,23 @@ impl InitialWorld {
         }
         let polity = local.or_else(|| polities.first().cloned());
         let country = polity.as_ref().and_then(|p| self.sources.polities().get(p));
-        let polity_name = country.map(|p| chinese(&p.name_zh, "当地政权").to_owned());
+        let polity_name = country.map(|p| crate::display_names::entity_or("political_units", &p.id, &p.name_zh, false));
         let place = a
             .place_label
             .filter(|s| is_copy(s))
             .or_else(|| a.locations.iter().find_map(|id| self.place_label(id)))
             .or_else(|| {
-                district
-                    .filter(|d| is_copy(&d.name))
-                    .map(|d| d.name.clone())
+                a.districts.first().and_then(|d| self.administrative_opening.region_id(*d))
+                    .map(|id| crate::display_names::entity_or("admin1", id, district.map_or("", |d| d.name.as_str()), false))
+                    .filter(|name| is_copy(name))
             })
             .or_else(|| {
-                country
-                    .and_then(|p| p.capital.as_ref())
-                    .filter(|c| is_copy(&c.name))
-                    .map(|c| c.name.clone())
+                country.and_then(|p| p.capital.as_ref().map(|capital|
+                    crate::display_names::entity_or("capitals", &p.id, &capital.name, false)))
+                    .filter(|name| is_copy(name))
             })
             .or_else(|| {
-                country
-                    .filter(|p| is_copy(&p.name_zh))
-                    .map(|p| p.name_zh.clone())
+                polity_name.clone().filter(|name| is_copy(name))
             })
             .unwrap_or_else(|| "本埠".into());
         let local_bureau = a

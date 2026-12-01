@@ -218,8 +218,19 @@ impl InitialWorld {
     }
 
     pub fn place_name<'a>(&'a self, id: &'a str) -> &'a str {
-        self.sources.places().get(id).map(|place| place.name.as_str())
-            .or_else(|| self.transport.network().node_label(id)).or_else(||self.opening_capital(id).map(|c|c.name.as_str())).unwrap_or(id)
+        self.place_display_name(id, false)
+    }
+
+    /// Display preference never changes the location key used by routing or saves.
+    pub fn place_display_name<'a>(&'a self, id: &'a str, english: bool) -> &'a str {
+        crate::display_names::place_ref(id, english)
+            .or_else(|| id.strip_prefix("place:government_seat_")
+                .and_then(|polity| crate::display_names::entity_ref("capitals", polity, english)))
+            .or_else(|| self.sources.places().get(id).map(|place| place.name.as_str())
+                .or_else(|| self.transport.network().node_label(id))
+                .or_else(|| self.opening_capital(id).map(|capital| capital.name.as_str()))
+                .filter(|name| !name.is_empty() && *name != id && !name.contains('_') && !name.contains(':')))
+            .unwrap_or(if english { "Unknown place" } else { "未知地点" })
     }
 
     pub fn place_coordinates(&self, id: &str) -> Option<[f64; 2]> {

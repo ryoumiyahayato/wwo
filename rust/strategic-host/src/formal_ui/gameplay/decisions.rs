@@ -1,11 +1,12 @@
 use super::pages::{instant, treaty_name};
 use super::*;
+use wwo_map_lab::display_names as names;
 use wwo_map_lab::formal_bootstrap::{
     events::{Effect, Outcome},
     organization_registration::TerritorialChange,
 };
 
-fn effect_label(w: &InitialWorld, e: &Effect) -> String {
+fn effect_label(w: &InitialWorld, e: &Effect, english: bool) -> String {
     match e {
         Effect::Record => "记入历史日志".into(),
         Effect::Procurement {
@@ -14,12 +15,11 @@ fn effect_label(w: &InitialWorld, e: &Effect) -> String {
             quantity_milli,
         } => format!(
             "{}采购并使用 {:.3} 单位{}",
-            w.organization(organization)
-                .map_or(organization, |o| &o.name),
+            names::entity_or("civic_organizations", organization,
+                w.organization(organization).map_or("", |o| o.name.as_str()), english),
             *quantity_milli as f64 / 1000.,
-            w.macro_economy()
-                .commodity_info(good)
-                .map_or(good.as_str(), |c| c.0)
+            names::entity_or("commodities", good,
+                w.macro_economy().commodity_info(good).map_or("", |c| c.0), english)
         ),
         Effect::MarketReserve {
             unit,
@@ -27,10 +27,8 @@ fn effect_label(w: &InitialWorld, e: &Effect) -> String {
             days,
         } => format!(
             "{}市场预留 {} 生丁，{} 天",
-            w.sources()
-                .polities()
-                .get(unit)
-                .map_or(unit, |p| &p.name_zh),
+            names::entity_or("political_units", unit,
+                w.sources().polities().get(unit).map_or("", |p| p.name_zh.as_str()), english),
             centimes,
             days
         ),
@@ -38,21 +36,22 @@ fn effect_label(w: &InitialWorld, e: &Effect) -> String {
             TerritorialChange::Transfer { regions, to, .. } => format!(
                 "将 {} 个政区移交{}",
                 regions.len(),
-                w.political_organization(to)
-                    .map_or(to.as_str(), |o| &o.identity.name)
+                names::entity_or("civic_organizations", to,
+                    w.political_organization(to).map_or("", |o| o.identity.name.as_str()), english)
             ),
             TerritorialChange::Initialize { regions, .. } => {
                 format!("登记 {} 个政区的实控政府", regions.len())
             }
             TerritorialChange::Secede {
                 regions, founded, ..
-            } => format!("{} 个政区独立，成立{}", regions.len(), founded.name),
+            } => format!("{} 个政区独立，成立{}", regions.len(),
+                names::entity_or("civic_organizations", &founded.id, &founded.name, english)),
             TerritorialChange::Merge { from, into } => format!(
                 "{}并入{}",
-                w.political_organization(from)
-                    .map_or(from.as_str(), |o| &o.identity.name),
-                w.political_organization(into)
-                    .map_or(into.as_str(), |o| &o.identity.name)
+                names::entity_or("civic_organizations", from,
+                    w.political_organization(from).map_or("", |o| o.identity.name.as_str()), english),
+                names::entity_or("civic_organizations", into,
+                    w.political_organization(into).map_or("", |o| o.identity.name.as_str()), english)
             ),
         },
     }
@@ -67,14 +66,14 @@ impl Display<'_> {
             let Some(d) = w.historical_event_definition(&r.event) else {
                 continue;
             };
-            list.heading(format!("{}   {}", instant(r.opened), d.title));
+            list.heading(format!("{}   {}", instant(r.opened), names::entity_or("events", &r.event, &d.title, self.skin.english())));
             match &r.outcome {
                 None if w.player_event(&r.event) => list.button("待决 · 阅读并选择", Control::Reopen(i)),
                 None => { list.note("世界事件 · 当地待决"); list.text(&d.background); }
                 Some(Outcome::Chosen { option, at, .. }) => {
                     if let Some(o) = d.options.iter().find(|o| &o.id == option) {
                         list.text(format!("{} · {}", instant(*at), o.label));
-                        list.note(effect_label(w, &o.effect));
+                        list.note(effect_label(w, &o.effect, self.skin.english()));
                     }
                 }
                 Some(Outcome::Lapsed { reason, .. }) => {
@@ -99,11 +98,12 @@ impl Display<'_> {
         let [sw, sh] = self.size.map(|s| s as f32);
         let width = 660_f32.min(sw - 32.);
         let inner = width - 40.;
-        let mut blocks = vec![(&d.title[..], 1usize), (&d.background[..], 0)];
+        let title = names::entity_or("events", &r.event, &d.title, self.skin.english());
+        let mut blocks = vec![(title.as_str(), 1usize), (&d.background[..], 0)];
         let options: Vec<_> = d
             .options
             .iter()
-            .map(|o| format!("{}  ·  {}", o.label, effect_label(w, &o.effect)))
+            .map(|o| format!("{}  ·  {}", o.label, effect_label(w, &o.effect, self.skin.english())))
             .collect();
         blocks.extend(options.iter().map(|s| (s.as_str(), 0)));
         let available = (sh - 52.).max(100.);
@@ -189,9 +189,8 @@ impl Display<'_> {
     }
 
     pub(super) fn proposal_terms(&self,list:&mut List,w:&InitialWorld,map:&World,order:&DiplomaticOrder,a:&ProposalAssessment) {
-        let target = w
-            .political_organization(&order.counterparty)
-            .map_or("政府", |o| o.identity.name.as_str());
+        let target = names::entity_or("civic_organizations", &order.counterparty,
+            w.political_organization(&order.counterparty).map_or("", |o| o.identity.name.as_str()), self.skin.english());
         let terms = match &order.decision {
             DiplomaticAction::Conclude { treaty, .. } => treaty_name(*treaty).to_string(),
             DiplomaticAction::Armistice { .. } => "停战".into(),
@@ -243,13 +242,15 @@ impl Desk {
                 w.character_for_player().name
             } else {
                 member
-                    .and_then(|m| w.person_profile(m.person).ok())
-                    .map_or_else(|| "代表未具名".into(), |p| p.name)
+                    .map(|m| names::entity_or("people", m.person,
+                        &w.person_profile(m.person).map_or_else(|_| String::new(), |p| p.name), skin.english()))
+                    .unwrap_or_else(|| "代表未具名".into())
             };
             Participant {
                 name,
                 office: role.into(),
-                polity: government.map_or_else(String::new, |g| g.identity.name.clone()),
+                polity: names::entity_or("civic_organizations", party,
+                    government.map_or("", |g| g.identity.name.as_str()), skin.english()),
                 polity_index,
             }
         };
@@ -278,7 +279,7 @@ impl Desk {
         if let DiplomaticAction::MakePeace { cede } = &order.decision {
             if !cede.is_empty() {
                 let names = cede.iter().map(|id| map.fixed_admin_index(*id)
-                    .map_or_else(|| format!("政区 {}", id.index()), |i| skin.division_name(&map.admin[i]).to_string()))
+                    .map_or_else(|| "未载明政区".to_owned(), |i| skin.division_name(&map.admin[i]).to_string()))
                     .collect::<Vec<_>>().join("、");
                 chips[wwo_map_lab::negotiation_balance::ChipKind::Material.index()].label = format!("割让{names}");
             }

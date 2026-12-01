@@ -7,6 +7,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use wwo_map_lab::{
+    display_names as names,
     formal_bootstrap::{economy_read::ShipmentStatus, mode_name, InitialWorld},
     transport::{NodeCoverage, TransportMode, TransportSegment},
 };
@@ -59,9 +60,9 @@ impl Detail {
             availability: c.world.transport().availability_revision(),
             title: String::new(), summary: vec![], details: vec![], links: vec![],
         };
-        let id = match selected {
-            ObjectId::Node(id) => { c.node(id, &mut d)?; id }
-            ObjectId::Segment(id) => { c.segment(id, None, &mut d)?; id }
+        match selected {
+            ObjectId::Node(id) => { c.node(id, &mut d)?; }
+            ObjectId::Segment(id) => { c.segment(id, None, &mut d)?; }
             ObjectId::Vehicle { segment, reservation } => {
                 c.segment(segment, Some(*reservation), &mut d)?;
                 if c.world.is_player_transport_reservation(*reservation) {
@@ -70,10 +71,8 @@ impl Detail {
                 if let Some(lot) = c.world.freight_for_reservation(*reservation) {
                     d.links.push(("查看在途货物".into(), Link::Freight(lot.id)));
                 }
-                segment
             }
-        };
-        if c.debug { d.details.insert(0, id.clone()); }
+        }
         Some(d)
     }
 
@@ -94,7 +93,7 @@ impl Detail {
 
 impl Context<'_> {
     fn place<'a>(&'a self, id: &'a str) -> &'a str {
-        self.skin.geographic_name(id).unwrap_or_else(|| self.world.place_name(id))
+        self.world.place_display_name(id, self.skin.english())
     }
 
     fn destination(&self, id: &str, label: String, d: &mut Detail) {
@@ -113,7 +112,9 @@ impl Context<'_> {
             return None;
         }
         Some(self.map.polities.iter().find(|row| row.id == polity.id && row.active(self.date))
-            .map_or(polity.name_zh.as_str(), |row| self.skin.country_name(row)))
+            .map_or_else(|| names::entity_ref("political_units", &polity.id, self.skin.english())
+                .unwrap_or_else(|| names::safe_label(&polity.name_zh, self.skin.english(),
+                    self.skin.choose("政体名称未录", "Unnamed polity"))), |row| self.skin.country_name(row)))
     }
 
     fn edge(&self, id: &str) -> Option<&TransportSegment> {
@@ -194,7 +195,8 @@ impl Context<'_> {
         if self.mode == Mode::Economic {
             let load = self.scene.segment_freight_load(id);
             if let Some(good) = self.world.administration().commodity_id() {
-                d.summary.push(format!("{good} · {load} {}", self.skin.choose("在途货位", "freight slots in transit")));
+                d.summary.push(format!("{} · {load} {}", names::entity("commodities", good, self.skin.english()),
+                    self.skin.choose("在途货位", "freight slots in transit")));
                 self.cargo_records(id, vehicle, good, d);
             } else if load > 0 {
                 d.summary.push(format!("{} {load}", self.skin.choose("在途货位", "Freight slots in transit")));
@@ -231,6 +233,7 @@ impl Context<'_> {
     fn cargo_records(&self, segment: &str, vehicle: Option<u64>, good: &str, d: &mut Detail) {
         let Some(records) = self.world.transport_economy(segment) else { return; };
         let unit = self.world.macro_economy().commodity_info(good).map_or("", |(_, _, unit)| unit);
+        let commodity = names::entity("commodities", good, self.skin.english());
         for row in records.trade.iter().chain(&records.interrupted_trade).chain(&records.last_arrivals) {
             let shipment = row.shipment;
             if shipment.commodity != good || !self.world.can_read_polity_record(&shipment.origin)
@@ -246,7 +249,10 @@ impl Context<'_> {
                 ShipmentStatus::Held => self.skin.choose("中断待运", "Held"),
                 ShipmentStatus::Delivered => self.skin.choose("已送达", "Delivered"),
             };
-            d.details.push(format!("{status} · {} · {good} × {:.3} {unit}", shipment.id, shipment.units));
+            // Numeric public references remain useful; internal shipment keys are not display labels.
+            let reference = shipment.id.parse::<u64>().map(|number|
+                format!("{} {number} · ", self.skin.choose("货运编号", "Shipment no."))).unwrap_or_default();
+            d.details.push(format!("{status} · {reference}{commodity} × {:.3} {unit}", shipment.units));
         }
         for row in &records.reservations {
             if vehicle.is_some_and(|id| id != row.reservation_id) { continue; }
@@ -255,7 +261,7 @@ impl Context<'_> {
             let status = if self.world.transport_return_arrival_minute(row.reservation_id).is_some() {
                 self.skin.choose("返航", "Returning")
             } else if row.moving { self.skin.choose("在途", "In transit") } else { self.skin.choose("待运", "Awaiting departure") };
-            d.details.push(format!("{status} · {label} {} · {good} × {:.3} {unit}", lot.id, lot.quantity_milli as f64 / 1000.));
+            d.details.push(format!("{status} · {label} {} · {commodity} × {:.3} {unit}", lot.id, lot.quantity_milli as f64 / 1000.));
             if vehicle.is_none() && !d.links.iter().any(|(_, link)| matches!(link, Link::Freight(_))) {
                 d.links.push((format!("{label} {}", lot.id), Link::Freight(lot.id)));
             }
@@ -380,7 +386,8 @@ impl Display<'_> {
             }
             let rows = ((h-76.)/32.).max(0.) as usize;
             for (i, row) in v.destinations.iter().take(rows).enumerate() {
-                self.row(m,t,hits,[x,y+76.+i as f32*32.,w,28.],&row.label,transport("destination",i),false);
+                self.row(m,t,hits,[x,y+76.+i as f32*32.,w,28.],
+                    &names::entity_or("places", &row.id, &row.label, self.skin.english()),transport("destination",i),false);
             }
             return;
         }
@@ -388,7 +395,7 @@ impl Display<'_> {
         let cargo = freight || v.cargo;
         let mut top = y;
         let heading = if v.destination_label.is_empty() { "选择目的地".to_owned() }
-            else { format!("运往 {}", v.destination_label) };
+            else { format!("运往 {}", names::entity_or("places", &v.destination, &v.destination_label, self.skin.english())) };
         self.skin.text(t,&heading,1,[x,top],w,IVORY);
         top += 30.;
         if v.planning() {
@@ -408,12 +415,12 @@ impl Display<'_> {
                 return;
             }
             let lot = v.lots.iter().find(|lot| lot.selected).map_or("选择货物", |lot| &lot.label);
-            self.row(m,t,hits,[x,top,w,28.],lot,action(Command::TransportLots),self.hud.transport_lots_open);
+            self.row(m,t,hits,[x,top,w,28.],&names::text(lot, self.skin.english()),action(Command::TransportLots),self.hud.transport_lots_open);
             top += 35.;
             if self.hud.transport_lots_open {
                 let rows = ((y+h-top)/31.).max(0.) as usize;
                 for (i, lot) in v.lots.iter().enumerate().skip(self.hud.lot_offset).take(rows) {
-                    self.row(m,t,hits,[x,top,w,27.],&lot.label,transport("lot",i),lot.selected);
+                    self.row(m,t,hits,[x,top,w,27.],&names::text(&lot.label, self.skin.english()),transport("lot",i),lot.selected);
                     top += 31.;
                 }
                 return;
@@ -436,7 +443,7 @@ impl Display<'_> {
             self.transport_lines(t,[x,top,w,y+h-top],&v.freight_lines,&v.freight_notice,4);
         } else {
             let station = if v.station_location.is_empty() { &v.location } else { &v.station_location };
-            self.skin.text(t,&format!("{} {station}",if v.active { "上一站" } else { "出发地" }),0,[x,top],w,MUTED);
+            self.skin.text(t,&format!("{} {}",if v.active { "上一站" } else { "出发地" }, names::text(station, self.skin.english())),0,[x,top],w,MUTED);
             top += 25.;
             let mut buttons = Vec::new();
             if v.active {
@@ -469,7 +476,7 @@ impl Display<'_> {
         if buttons.is_empty() { return y; }
         let cell=w/buttons.len() as f32;
         for (i,(label,action)) in buttons.iter().enumerate() {
-            self.row(m,t,hits,[x+i as f32*cell,y,cell-4.,29.],label,*action,false);
+            self.row(m,t,hits,[x+i as f32*cell,y,cell-4.,29.],&names::text(label, self.skin.english()),*action,false);
         }
         y+36.
     }
@@ -477,13 +484,13 @@ impl Display<'_> {
     fn transport_lines(&self, t:&mut Mesh,[x,y,w,h]:[f32;4],lines:&[String],notice:&str,summary:usize) {
         let mut top = y;
         if !notice.is_empty() {
-            self.skin.paragraph(t, notice, 0, [x,top,w,37.], MUTED, 1.);
+            self.skin.paragraph(t, &names::text(notice, self.skin.english()), 0, [x,top,w,37.], MUTED, 1.);
             top += 40.;
         }
         let limit = if self.hud.transport_steps { lines.len() } else { summary };
         for (i,line) in lines.iter().take(limit).enumerate() {
             if top+22. > y+h { break; }
-            self.skin.text(t,line,usize::from(i==1),[x,top],w,IVORY);
+            self.skin.text(t,&names::text(line, self.skin.english()),usize::from(i==1),[x,top],w,IVORY);
             top += 24.;
         }
     }

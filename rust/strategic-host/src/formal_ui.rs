@@ -3,7 +3,7 @@ use crate::{overlay::Mesh, ui::{Action,CountryAction,CountryPanel,CountryView,Hi
 pub(crate) mod gameplay;
 pub(crate) mod system_glyphs;
 use serde::Deserialize;
-use wwo_map_lab::formal_bootstrap::PersonalActivity;
+use wwo_map_lab::{display_names as names, formal_bootstrap::PersonalActivity};
 use std::{collections::HashMap, fs::File, io, path::Path};
 
 #[derive(Deserialize)]
@@ -228,21 +228,28 @@ impl Skin {
         let record=self.geography.names.get(id)?;
         Some(self.choose(&record.zh,&record.en)).filter(|name|!name.is_empty())
     }
-    pub fn country_name<'a>(&'a self,p:&'a Polity)->&'a str{
-        self.geographic_name(&p.map_id()).unwrap_or_else(||{
-            if self.english||p.name_zh.is_empty(){&p.name}else{&p.name_zh}
-        })
+    pub fn country_name<'a>(&'a self,p:&'a Polity)->&'a str {
+        names::entity_ref("political_units", &p.id, self.english)
+            .or_else(|| self.geographic_name(&p.map_id()))
+            .unwrap_or_else(|| names::safe_label(if self.english { &p.name } else { &p.name_zh },
+                self.english, self.choose("未载明政体", "Unnamed polity")))
     }
     pub fn division_name<'a>(&'a self,admin:&'a Admin)->&'a str {
-        self.geographic_name(&admin.id).unwrap_or(&admin.name)
+        names::entity_ref("admin1", &admin.id, self.english)
+            .or_else(|| self.geographic_name(&admin.id))
+            // Untranslated grassroots records keep their historical source names.
+            .unwrap_or_else(|| names::safe_label(&admin.name, true,
+                self.choose("未载明政区", "Unnamed district")))
     }
     pub(crate) fn opening_name<'a>(&'a self, world: &'a World, id: &str, fallback: &'a str) -> &'a str {
-        if let Some(name) = self.geographic_name(id) { return name; }
-        if self.english { return fallback; }
+        if let Some(name) = names::place_ref(id, self.english)
+            .or_else(|| names::entity_ref("admin1", id, self.english))
+            .or_else(|| self.geographic_name(id)) { return name; }
+        if self.english { return names::safe_label(fallback, true, "Unnamed place"); }
         opening_names().get(id).map(String::as_str)
             .or_else(|| world.places.iter().find(|place| place.id == id && !place.name_zh.is_empty())
                 .map(|place| place.name_zh.as_str()))
-            .unwrap_or(fallback)
+            .unwrap_or_else(|| names::safe_label(fallback, true, "未载明地点"))
     }
 
     pub(crate) fn wrapped_lines(&self, text: &str, font: usize, width: f32, scale: f32) -> Vec<String> {
@@ -297,7 +304,7 @@ impl Skin {
     }
     fn localized<'a>(&'a self,value:&'a str)->std::borrow::Cow<'a,str> {
         use std::borrow::Cow;
-        if !self.english {return Cow::Borrowed(value);}
+        if !self.english {return Cow::Owned(names::text(value, false));}
         if let Some(translated)=self.messages.get(value) {return Cow::Borrowed(translated);}
         if !value.chars().any(|c|('\u{3400}'..='\u{9fff}').contains(&c)){return Cow::Borrowed(value);}
         let mut result=value.to_owned();
@@ -815,7 +822,8 @@ impl Display<'_> {
                 if !summary {skin.sprite(art,"country_crest",[x+w*0.5-103.,y-40.,206.,44.]);}
                 skin.paragraph(t,name,1,[x+18.,y+38.,w-36.,54.],IVORY,1.);
                 let status=polity_status(skin,p);
-                let capital=skin.geographic_name(&format!("name:{}",p.capital))
+                let capital=names::entity_ref("capitals", &p.id, skin.english())
+                    .or_else(|| skin.geographic_name(&format!("name:{}",p.capital)))
                     .or_else(||world.places.iter().find(|place|place.name==p.capital &&
                         (place.coordinates[0]-p.capital_coordinates[0]).abs()<0.5 &&
                         (place.coordinates[1]-p.capital_coordinates[1]).abs()<0.5)
@@ -837,9 +845,6 @@ impl Display<'_> {
                         rows.push(format!("{} · {text}",say("历史管辖","Historical authority")));
                     }
                     rows.push(format!("{} · {}",say("资料来源","Source"),if p.display_only && !p.authority_id.is_empty(){&p.authority_id}else{"WWO / CShapes 2.0"}));
-                    if p.authority_note.is_empty(){
-                        rows.push(p.map_id());
-                    }
                 }
                 for (i,row) in rows.iter().enumerate(){
                     skin.text(t,row,0,[x+18.,y+96.+i as f32*23.],if i<2{width}else{w-36.},IVORY);
@@ -851,7 +856,7 @@ impl Display<'_> {
                         let boundary=if p.boundary_kind.starts_with("APPROXIMATE") {
                             say("近似历史边界","Approximate historical boundary")
                         }else{say("历史边界参考","Historical boundary reference")};
-                        let source=format!("{boundary} · {}  {}",p.geometry_feature_id,p.source_geometry_date);
+                        let source=format!("{boundary} · {}",p.source_geometry_date);
                         skin.text(t,&source,0,[x+18.,bottom-25.],w-36.,MUTED);
                     }
                     if !p.authority_note.is_empty() {
@@ -993,7 +998,8 @@ impl Display<'_> {
         };
         panel(m,[x,y,w,height],FACE);
         arc(m,[x+w*0.5,y+height-5.],10.,3.142,6.283,4.,BRASS);
-        self.skin.text(t,selected.map_or(say("组织与工作","Organisations and work"),|row|row.label.as_str()),1,[x+20.,y+14.],w-110.,IVORY);
+        let selected_name=selected.map(|row| names::entity_or("civic_organizations", &row.id, &row.label, self.skin.english()));
+        self.skin.text(t,selected_name.as_deref().unwrap_or(say("组织与工作","Organisations and work")),1,[x+20.,y+14.],w-110.,IVORY);
         self.row(m,t,hits,[x+w-80.,y+12.,64.,26.],say("返回","Back"),Some(Action::Hud(
             if selected.is_some(){Command::Relation(None)}else{Command::Page(Page::Map)})),false);
         let Some(view)=view else {
@@ -1001,7 +1007,10 @@ impl Display<'_> {
             return;
         };
         if let Some(row)=selected.filter(|_|!view.has_local) {
-            for (i,value) in [&row.kind,&row.role,&row.place,&row.basis].into_iter().filter(|v|!v.is_empty()).enumerate() {
+            let values=[names::label("organization_kinds", &row.kind, self.skin.english()),
+                names::label("organization_roles", &row.role, self.skin.english()),
+                names::entity_or("places", &row.place, &row.place, self.skin.english()), row.basis.clone()];
+            for (i,value) in values.iter().filter(|v|!v.is_empty()).enumerate() {
                 self.skin.text(t,value,0,[x+20.,y+74.+i as f32*29.],w-40.,IVORY);
             }
             return;
@@ -1070,7 +1079,9 @@ impl Display<'_> {
         let capacity=((height-166.)/34.).max(1.) as usize;
         for (i,row) in view.rows.iter().enumerate().skip(offset).take(capacity) {
             self.row(m,t,hits,[x+20.,y+126.+(i-offset) as f32*34.,w-40.,29.],
-                &format!("{} · {} · {}",row.label,row.kind,row.role),Some(Action::Hud(Command::Relation(Some(i)))),false);
+                &format!("{} · {} · {}",names::entity_or("civic_organizations", &row.id, &row.label, self.skin.english()),
+                    names::label("organization_kinds", &row.kind, self.skin.english()),
+                    names::label("organization_roles", &row.role, self.skin.english())),Some(Action::Hud(Command::Relation(Some(i)))),false);
         }
         if offset>0 || offset+capacity<view.rows.len(){
             for (index,(label,step,enabled)) in [(say("向上","Up"),-1,offset>0),
@@ -1278,11 +1289,11 @@ impl Display<'_> {
             for (i,row) in p.milestones.iter().enumerate().take(3){
                 let top=start+i as f32*36.;
                 self.skin.text(t,&row.date,0,[x+24.,top+3.],145.,MUTED);
-                self.row(m,t,hits,[x+173.,top,w-199.,28.],&row.title,Some(Action::Hud(Command::Milestone(i))),self.hud.milestone==i);
+                self.row(m,t,hits,[x+173.,top,w-199.,28.],&names::entity_or("technologies", &row.title, &row.title, self.skin.english()),Some(Action::Hud(Command::Milestone(i))),self.hud.milestone==i);
             }
             if let Some(row)=p.milestones.get(self.hud.milestone).or_else(||p.milestones.last()){
-                self.skin.text(t,&row.kind,0,[x+22.,y+h-79.],w-44.,MUTED);
-                self.skin.text(t,&row.effect,0,[x+22.,y+h-54.],w-44.,IVORY);
+                self.skin.text(t,&names::label("technology_categories", &row.kind, self.skin.english()),0,[x+22.,y+h-79.],w-44.,MUTED);
+                self.skin.text(t,&names::label("technology_modifiers", &row.effect, self.skin.english()),0,[x+22.,y+h-54.],w-44.,IVORY);
             }
             return;
         }
@@ -1298,7 +1309,7 @@ impl Display<'_> {
             for j in 0..(width/16.) as usize {m.rect(left+j as f32*16.,start+28.,0.7,146.,[112,125,124,90]);}
             for j in 0..10 {m.rect(left,start+28.+j as f32*16.,width,0.7,[112,125,124,90]);}
             Self::engraving(m,[left+width*0.5,start+73.],&entry.kind);
-            self.skin.text(t,&entry.title,0,[left+9.,start+99.],width-18.,IVORY);
+            self.skin.text(t,&names::entity_or("technologies", &entry.title, &entry.title, self.skin.english()),0,[left+9.,start+99.],width-18.,IVORY);
             self.skin.text(t,&entry.description,0,[left+9.,start+123.],width-18.,MUTED);
         }
         if !public && self.written_world.is_some() {

@@ -118,9 +118,10 @@ impl WorldBootstrap {
         }
         let opening_place_names = opening_people.values().map(|person| {
             let id = &person.place_id;
-            let label = world.places.get(id).map(|place| place.name.as_str())
-                .or_else(|| network.node_label(id)).unwrap_or(id);
-            (person.opening_source_id.clone(), label.to_owned())
+            let original = world.places.get(id).map(|place| place.name.as_str())
+                .or_else(|| network.node_label(id)).unwrap_or("");
+            let label = crate::display_names::entity_or("places", id, original, false);
+            (person.opening_source_id.clone(), label)
         }).collect();
         let districts = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/admin_id_registry.json"))?;
         let district_resources = Arc::new(crate::formal_macro::resources::ResourceOpening::load(&markets, &districts)?);
@@ -535,11 +536,12 @@ fn opening_sites(
         } else {
             None
         }.map(str::to_owned);
-        let label = network.node_label(id).or_else(|| sources.places.get(id).map(|place| place.name.as_str())).unwrap_or(id);
+        let original = network.node_label(id).or_else(|| sources.places.get(id).map(|place| place.name.as_str())).unwrap_or("");
+        let label = crate::display_names::entity_or("places", id, original, false);
         let path = pool.into_iter().flat_map(|unit| population.opening_geography(unit))
-            .filter(|(_, name)| *name != label)
-            .map(|(id, label)| OpeningArea { id: id.into(), label: label.into() }).collect();
-        sites.entry(owner.into()).or_default().push(OpeningSite { id: id.into(), label: label.into(), coordinates, path, unavailable });
+            .map(|(id, original)| OpeningArea { id: id.into(), label: crate::display_names::entity_or("places", id, original, false) })
+            .filter(|area| area.label != label).collect();
+        sites.entry(owner.into()).or_default().push(OpeningSite { id: id.into(), label, coordinates, path, unavailable });
     }
     for rows in sites.values_mut() {
         rows.sort_by(|a, b| a.unavailable.is_some().cmp(&b.unavailable.is_some()).then(a.label.cmp(&b.label)));

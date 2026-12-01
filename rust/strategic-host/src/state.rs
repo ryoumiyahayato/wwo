@@ -1,6 +1,7 @@
 use crate::administrative::{AdminId, AdminState, AdminStateRecord, AdminStateTable, MarketDisplay, MarketPriceRange, Occupation};
 use crate::{politics::PoliticalVisuals,timeline::{self,Date,Timeline},world::World};
 use serde::{Deserialize,Serialize};
+use wwo_map_lab::display_names as names;
 use std::{collections::BTreeMap,io,path::Path,sync::Arc};
 
 const ECON:[[u8;4];5]=[[221,232,188,255],[171,204,155,255],[113,166,131,255],[62,124,105,255],[35,86,84,255]];
@@ -250,7 +251,7 @@ impl State {
                 (false, true) => "市场物价",
                 (false, false) => "关联市场报价",
             };
-            let title = self.admin_state.commodity_id().map_or_else(|| title.to_owned(), |id| format!("{title} · {id}"));
+            let title = self.admin_state.commodity_id().map_or_else(|| title.to_owned(), |id| format!("{title} · {}", names::entity("commodities", id, english)));
             let mut entries = Vec::new();
             if let Some(range) = range {
                 let currency = if english { "centimes" } else { "生丁" };

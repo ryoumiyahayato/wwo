@@ -1,4 +1,5 @@
 use super::*;
+use wwo_map_lab::display_names as names;
 use wwo_map_lab::formal_bootstrap::{
     organization_diplomacy::Conflict,
     tech::{Category, Modifier},
@@ -65,8 +66,9 @@ impl Display<'_> {
         let gov = state.controlling_government_org_id.as_deref();
         list.text(format!(
             "实控政府   {}",
-            gov.and_then(|g| world.political_organization(g))
-                .map_or("未登记", |g| &g.identity.name)
+            gov.map(|id| names::entity_or("civic_organizations", id,
+                world.political_organization(id).map_or("", |g| g.identity.name.as_str()), self.skin.english()))
+                .unwrap_or_else(|| "未登记".into())
         ));
         let fighting = gov
             .and_then(|g| world.active_opponent(g))
@@ -77,7 +79,7 @@ impl Display<'_> {
                 "本区争夺中".into()
             } else {
                 fighting.map_or("暂无交战记录".into(), |g| {
-                    format!("与{}交战", g.identity.name)
+                    format!("与{}交战", names::entity_or("civic_organizations", &g.identity.id, &g.identity.name, self.skin.english()))
                 })
             }
         ));
@@ -99,7 +101,7 @@ impl Display<'_> {
         list.heading("中心市场与报价");
         if let Some(s) = &state.market_scope {
             list.text(s.center_place.as_deref().map_or_else(
-                || s.domestic_market_id.clone(),
+                || names::name(&s.domestic_market_id, self.skin.english()),
                 |p| world.place_name(p).into(),
             ));
         } else {
@@ -110,10 +112,8 @@ impl Display<'_> {
             "grain", "coal", "steel", "cotton", "bread", "iron_ore", "timber",
         ] {
             if let Some(q) = world.administrative_market_quote(id, good) {
-                let name = world
-                    .macro_economy()
-                    .commodity_info(good)
-                    .map_or(good, |v| v.0);
+                let name = names::entity_or("commodities", good,
+                    world.macro_economy().commodity_info(good).map_or("", |v| v.0), self.skin.english());
                 list.text(format!("{name}   {} 生丁/{}", q.unit_centimes, q.unit));
                 list.note(format!("有效至 {}", instant(q.valid_until_minute)));
                 count += 1;
@@ -179,13 +179,14 @@ impl Display<'_> {
             list.heading("未修复战损");
         }
         for (city, parcel) in damaged {
-            list.text(format!("{city} · ({}, {})", parcel[0], parcel[1]));
+            list.text(format!("{} · ({}, {})", names::place(city, self.skin.english()), parcel[0], parcel[1]));
         }
     }
 
     pub(super) fn economy(&self, list: &mut List, w: &InitialWorld) {
         let gov = owner(w);
-        list.heading(&w.sources().polities()[w.opening_source()].name_zh);
+        list.heading(names::entity_or("political_units", w.opening_source(),
+            &w.sources().polities()[w.opening_source()].name_zh, self.skin.english()));
         if let Some(a) = w.ledger().default_account(&gov) {
             list.text(format!("国库可用余额   {} 生丁", a.available));
         }
@@ -210,7 +211,7 @@ impl Display<'_> {
         list.heading("国内市场报价");
         for (id, c) in &m.commodities {
             if let Some((name, _, unit)) = w.macro_economy().commodity_info(id) {
-                list.text(format!("{name}   {} 生丁/{unit}", c.price_centimes));
+                list.text(format!("{}   {} 生丁/{unit}", names::entity_or("commodities", id, name, self.skin.english()), c.price_centimes));
             }
         }
     }
@@ -218,7 +219,8 @@ impl Display<'_> {
     pub(super) fn research(&self, list: &mut List, w: &InitialWorld) {
         let gov = owner(w);
         if let Some(p) = w.research_progress(&gov) {
-            list.heading(format!("在研   {}", w.technologies()[p.technology].name));
+            list.heading(format!("在研   {}", names::entity_or("technologies", p.technology,
+                &w.technologies()[p.technology].name, self.skin.english())));
             list.0.push(Entry::Progress(
                 format!("{} / {} 天", p.elapsed_days, p.required_days),
                 p.elapsed_days as f32 / f32::from(p.required_days),
@@ -271,7 +273,7 @@ impl Display<'_> {
                     list.button(
                         format!(
                             "{} · {} 天 · {}",
-                            row.name,
+                            names::entity_or("technologies", id, &row.name, self.skin.english()),
                             row.research_days,
                             if w.research_progress(&gov).is_some() {
                                 "切换研究"
@@ -284,7 +286,7 @@ impl Display<'_> {
                 } else {
                     list.text(format!(
                         "{}   {}",
-                        row.name,
+                        names::entity_or("technologies", id, &row.name, self.skin.english()),
                         if unlocked {
                             "已解锁"
                         } else if active {
@@ -297,8 +299,8 @@ impl Display<'_> {
                 let prereqs: Vec<_> = row
                     .prerequisites
                     .iter()
-                    .filter_map(|id| w.technologies().get(id))
-                    .map(|r| r.name.as_str())
+                    .map(|id| names::entity_or("technologies", id,
+                        w.technologies().get(id).map_or("", |r| r.name.as_str()), self.skin.english()))
                     .collect();
                 list.note(format!(
                     "{} 年 · 前置 {}",
@@ -358,7 +360,7 @@ impl Display<'_> {
         ));
         if let Some(id) = &pair.suzerain {
             if let Some(g) = w.political_organization(id) {
-                list.text(format!("宗主   {}", g.identity.name));
+                list.text(format!("宗主   {}", names::entity_or("civic_organizations", &g.identity.id, &g.identity.name, self.skin.english())));
             }
         }
         for t in &pair.treaties {
@@ -366,7 +368,7 @@ impl Display<'_> {
                 .issuer
                 .as_ref()
                 .and_then(|s| w.political_organization(s))
-                .map(|g| format!(" · {}发起", g.identity.name))
+                .map(|g| format!(" · {}发起", names::entity_or("civic_organizations", &g.identity.id, &g.identity.name, self.skin.english())))
                 .unwrap_or_default();
             list.text(format!(
                 "{}{} · {}",
