@@ -488,14 +488,10 @@ fn simulate(options: &Options, document: &mut Value) -> io::Result<()> {
         if day == FALLBACK_DAYS && options.days > FALLBACK_DAYS {
             let path = options.output.parent().unwrap_or(Path::new(".")).join("wave7_b1_baseline_metrics_1095.json");
             let mut saved = document.clone(); saved["metadata"]["status"] = json!("fallback_1095");
+            // The projection is diagnostic only. Actually attempt the requested
+            // horizon until the wall-clock budget is spent before falling back.
+            saved["metadata"]["projected_requested_seconds"] = json!(predicted);
             write_document(&path, &saved)?; fallback = Some(saved);
-            if options.max_seconds.is_some_and(|budget| predicted > budget) {
-                *document = fallback.take().unwrap();
-                document["metadata"]["fallback_reason"] = json!("projected_requested_horizon_exceeds_time_budget");
-                document["metadata"]["projected_requested_seconds"] = json!(predicted);
-                write_document(&options.output, document)?;
-                return Ok(());
-            }
         }
         if day >= FALLBACK_DAYS && options.max_seconds.is_some_and(|budget| start.elapsed().as_secs_f64() >= budget) && day < options.days {
             if let Some(mut saved) = fallback.take() {
