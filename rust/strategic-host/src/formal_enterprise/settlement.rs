@@ -342,7 +342,7 @@ mod tests {
     }
 
     #[test]
-    fn acquired_factory_ramps_to_six_batches_and_six_hundred_workers_after_restore() {
+    fn acquired_factory_respects_restart_ramp_and_owned_materials_after_restore() {
         use crate::formal_bootstrap::{WorldBootstrap, MINUTES_PER_DAY};
         use crate::formal_bootstrap::finance::private_credit::{BankPolicy, EnterpriseStatus, LoanOrder, LoanPurpose};
         const FIRM: &str = "firm:fried_krupp";
@@ -423,10 +423,12 @@ mod tests {
         let saved = world.snapshot();
         let mut restored = bootstrap.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
         for candidate in [&mut world, &mut restored] {
-            // A stopped plant resumes at one batch and ramps within the acquired
-            // workforce limit; the seven installed lines do not create new crew.
-            for batches in 1..=6 {
-                let day = 4 + batches;
+            // The ramp is a ceiling, not a production guarantee. After the first
+            // ten batches, only eighteen of the original twenty-eight remain.
+            // Days 5--9 use fifteen, leaving three (not six) for day 10.
+            let mut cumulative_batches = 10;
+            for (offset, batches) in [1_i64, 2, 3, 4, 5, 3].into_iter().enumerate() {
+                let day = 5 + offset as i64;
                 let workers = 100 * batches;
                 fund_orders(candidate);
                 candidate.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
@@ -441,11 +443,15 @@ mod tests {
                 let production = candidate.private_credit().production.iter()
                     .find(|row| row.organization == BORROWER && row.day == day).unwrap();
                 assert_eq!((production.batches, production.workers), (batches, workers));
+                cumulative_batches += batches;
+                assert_eq!(candidate.enterprises.industry_batches.as_ref().unwrap()[FIRM], cumulative_batches);
                 let (cash, budget) = candidate.ledger.cash_conservation();
                 assert_eq!(cash, budget);
                 candidate.validate_private_credit().unwrap();
                 bootstrap.restore_native(serde_json::from_value(candidate.snapshot()).unwrap()).unwrap();
             }
+            assert_eq!(cumulative_batches, 28);
+            assert!(plant.inputs.keys().all(|good| plant.remaining_material_milli(good, cumulative_batches) == 0));
         }
     }
 }

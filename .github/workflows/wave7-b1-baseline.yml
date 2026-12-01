@@ -15,7 +15,7 @@ on:
         type: number
         default: 3650
       before_ref:
-        description: Pre-stabilization commit (PR runs use the main parent)
+        description: Optional pre-stabilization commit to run a paired before/after comparison
         type: string
         default: ''
       time_budget_seconds:
@@ -27,7 +27,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: wave7-b1-${{ github.event.pull_request.number || github.ref }}
+  # Keep a baseline already observing the pre-change main while the candidate is repaired.
+  group: wave7-b1-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -38,7 +39,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [before, after]
+        # PR updates observe the candidate. A supplied before_ref also retains
+        # an independent pre-change run without rerunning it on every repair.
+        phase: ${{ fromJSON(inputs.before_ref && '["before","after"]' || '["after"]') }}
     env:
       CARGO_BUILD_JOBS: '2'
       CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: 'true'

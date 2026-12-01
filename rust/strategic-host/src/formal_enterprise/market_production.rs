@@ -1,4 +1,4 @@
-use super::MacroEconomy;
+use super::{local::available_stock_milli, MacroEconomy};
 use crate::formal_enterprise::IndustrialPlant;
 
 impl super::MarketInputs {
@@ -113,7 +113,7 @@ impl MacroEconomy {
                 .local
                 .get(center)
                 .map_or(stock.inventory, |node| node.goods[good].inventory);
-            let market_milli = (inventory.max(0.) * 1000.).floor() as i64;
+            let market_milli = available_stock_milli(inventory);
             let reserve = plant.remaining_material_milli(good, prior);
             batches = batches.min(reserve.saturating_add(market_milli) / per_batch);
         }

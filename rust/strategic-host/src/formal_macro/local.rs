@@ -77,6 +77,14 @@ pub(super) struct Process {
     hours: f64,
 }
 
+/// Whole milli-units that can actually be withdrawn from the legacy float stock.
+/// Multiplication can round a sub-milli remainder up to an integer; check the
+/// reverse conversion before selling it and leave that remainder with its owner.
+pub(super) fn available_stock_milli(inventory: f64) -> i64 {
+    let milli = (inventory * 1000.).floor().clamp(0., MAX_AMOUNT as f64) as i64;
+    if milli > 0 && milli as f64 / 1000. > inventory { milli - 1 } else { milli }
+}
+
 pub(super) fn processes(
     goods: &[Commodity],
     index: &BTreeMap<String, usize>,
@@ -254,8 +262,8 @@ impl MacroEconomy {
             return Err(invalid("saved market catchments differ"));
         }
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
-        for (id, node) in &local {
-            let expected = &self.local[id];
+        for (center, node) in &local {
+            let expected = &self.local[center];
             if node.economic_unrest_bp.is_some_and(|value| value > 10_000)
                 || node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
                 || node.class_accounts.is_some_and(|accounts| {
@@ -296,20 +304,17 @@ impl MacroEconomy {
                 return Err(invalid("invalid local market accounts"));
             }
             for (id, row) in &node.goods {
-                if !(0..=i32::MAX as i64).contains(&row.price_centimes)
-                    || ![
-                        row.inventory,
-                        row.produced,
-                        row.demanded,
-                        row.consumed,
-                        row.unmet,
-                        row.imports,
-                        row.exports,
-                    ]
-                    .into_iter()
-                    .all(|x| x.is_finite() && x >= 0.)
-                {
-                    return Err(invalid("invalid local commodity balance"));
+                if !(0..=i32::MAX as i64).contains(&row.price_centimes) {
+                    return Err(invalid(format!("invalid local commodity balance at {center}.{id}.price_centimes: {}", row.price_centimes)));
+                }
+                for (field, value) in [
+                    ("inventory", row.inventory), ("produced", row.produced),
+                    ("demanded", row.demanded), ("consumed", row.consumed),
+                    ("unmet", row.unmet), ("imports", row.imports), ("exports", row.exports),
+                ] {
+                    if !value.is_finite() || value < 0. {
+                        return Err(invalid(format!("invalid local commodity balance at {center}.{id}.{field}: {value}")));
+                    }
                 }
                 *stocks.entry((&node.unit, id)).or_default() += row.inventory;
             }
@@ -912,7 +917,7 @@ impl LocalMarket {
         let basic: [u64;5] = std::array::from_fn(|c| fixed_goods.iter().zip(&baskets[c])
             .filter(|(g,_)| g.tier == Tier::Survival)
             .fold(0u64, |sum,(g,&q)| sum.saturating_add(demand::expense(q,g.price))));
-        let mut stock: Vec<_> = rows.iter().map(|r| quantize(r.inventory * 1000.)).collect();
+        let mut stock: Vec<_> = rows.iter().map(|r| available_stock_milli(r.inventory) as u64).collect();
         let mut fixed_accounts = std::array::from_fn(|c| Account {
             cash: quantize((accounts[c].cash - reserved[c]).max(0.)),
             income: quantize(accounts[c].income), spending: 0,
@@ -941,9 +946,8 @@ fn essential(id: &str) -> bool {
 mod migration_cash_tests {
     use super::*;
 
-    #[test]
-    fn household_purchases_cannot_spend_departed_families_savings() {
-        let mut market = LocalMarket {
+    fn market_and_coal() -> (LocalMarket, Commodity) {
+        let market = LocalMarket {
             relief_food: BTreeMap::new(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(),
             producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
@@ -956,6 +960,12 @@ mod migration_cash_tests {
             unit_mass_kg: 1000, base_price_centimes: 100, base_daily_units_per_million: 1., income_elasticity_bp: 0,
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
+        (market, coal)
+    }
+
+    #[test]
+    fn household_purchases_cannot_spend_departed_families_savings() {
+        let (mut market, coal) = market_and_coal();
         let mut stock = [CommodityState { inventory: 1., price_centimes: 100, ..CommodityState::default() }];
         let (_, bought, spent) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], 0., 0.);
         assert_eq!(bought, [0.6]);
@@ -964,6 +974,24 @@ mod migration_cash_tests {
         assert_eq!(market.class_accounts.unwrap()[0].cash, 40.);
         assert_eq!(stock[0].inventory, 0.4);
     }
+
+    #[test]
+    fn household_purchase_keeps_a_sub_milli_remainder_in_stock() {
+        // The lower float still multiplies to 117.0. Selling 117 milli-units
+        // from it would leave a negative inventory and make the slot unloadable.
+        for (inventory, expected) in [(0.117, 0.117), (0.11699999999999999, 0.116)] {
+            let (mut market, coal) = market_and_coal();
+            let mut stock = [CommodityState { inventory, price_centimes: 100, ..CommodityState::default() }];
+            let (_, bought, spent) = market.settle_class_purchases(&[coal], &mut stock,
+                &[1.], [1., 0., 0., 0., 0.], [0.; 5], 0., 0.);
+            assert_eq!(bought, [expected]);
+            assert_eq!(spent, 12.);
+            assert_eq!(market.household_cash, 88.);
+            assert!(bought[0] <= inventory);
+            assert_eq!(stock[0].inventory, inventory - bought[0]);
+            assert!(stock[0].inventory >= 0.);
+        }
+    }
 }
 
 impl MacroEconomy {
@@ -971,7 +999,7 @@ impl MacroEconomy {
     pub(crate) fn relief_limit(&self, center: &str, good: &str) -> i64 {
         if !staple(good) { return 0; }
         self.local_good(center, good).map_or(0, |r| {
-            (r.unmet.min(r.inventory).max(0.) * 1000.).floor().min(1_000_000_000.) as i64
+            available_stock_milli(r.unmet.min(r.inventory)).min(1_000_000_000)
         })
     }
 

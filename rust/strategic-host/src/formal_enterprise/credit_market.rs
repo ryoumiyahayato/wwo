@@ -1,6 +1,6 @@
 //! Fixed-point financial boundary to the existing statistical spot inventory.
 //! Only the legacy inventory representation is converted; prices and invoices stay integral.
-use super::MacroEconomy;
+use super::{local::available_stock_milli, MacroEconomy};
 use crate::{formal_ledger::MAX_AMOUNT, formal_save::invalid};
 use std::io;
 
@@ -9,7 +9,7 @@ impl MacroEconomy {
         let node = self.local.get(center).filter(|n| n.unit == unit).ok_or_else(|| invalid("unregistered local credit market"))?;
         let stock = node.goods.get(good).ok_or_else(|| invalid("unregistered commodity"))?;
         if !(1..=1_000_000_000).contains(&milli) || !stock.inventory.is_finite()
-            || milli > (stock.inventory.max(0.) * 1000.).floor() as i64 || stock.price_centimes <= 0 {
+            || milli > available_stock_milli(stock.inventory) || stock.price_centimes <= 0 {
             return Err(invalid("insufficient local inventory for funded investment"));
         }
         let amount = (i128::from(milli) * i128::from(stock.price_centimes) + 999) / 1000;
