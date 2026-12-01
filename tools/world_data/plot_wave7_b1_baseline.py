@@ -118,7 +118,7 @@ def findings(data: dict) -> list[Finding]:
     daily = data["daily_metrics"]
     candidates: list[Finding] = []
     error = data.get("error")
-    if error:
+    if error and data["status"] == "failed":
         row = {"day": error["day"], "date": error["date"]}
         candidates.append(Finding(0, "runtime", "原生推演中断", "global", row, row, 1,
             f"阶段 `{error['phase']}`：{error['message']}。最后完整日为 {data['completed_days']}。",
@@ -398,7 +398,17 @@ def report(data: dict, selected: list[Finding], output: Path) -> Path:
              f"| 总计时（含初始化；不含编译、绘图和当前最终写出） | {number(perf['elapsed_seconds'])} 秒 |",
              f"| 原生推进速度 | {number(perf['days_per_second'])} 天/秒 |",
              f"| 含观测与已完成写出的推进速度 | {number(perf['wall_days_per_second'])} 天/秒 |", ""]
-    hotspots = sorted(perf.get("hotspots", []), key=lambda item: item["seconds"], reverse=True)
+    if data["status"] == "time_budget_exceeded":
+        lines += ["**本次因耗时预算终止。** 这是性能与可运行时长的限制，不计入 P0 宏观崩盘或运行异常。"
+                  "已完成日的真实指标仍用于下文体检。", ""]
+        if data.get("error"):
+            stop = data["error"]
+            lines += [f"预算终止位置：{at(stop)}，阶段 `{stop['phase']}`；{stop['message']}。", ""]
+    # Observation and checkpoint I/O are already reported above and are not part
+    # of simulation_seconds; keep them out of the native-stage percentage table.
+    hotspots = sorted((item for item in perf.get("hotspots", [])
+                       if item["name"] not in {"observation", "previous_checkpoint_io"}),
+                      key=lambda item: item["seconds"], reverse=True)
     if hotspots:
         lines += ["原生阶段计时（用于定位耗时阶段，不是函数级 CPU 采样）：", "",
                   "| 阶段 | 累计秒 | 占原生推演耗时 |", "|---|---:|---:|"]

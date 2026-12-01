@@ -141,7 +141,7 @@ fn advance_to_midnight(world: &mut InitialWorld, day: u32, managed: &BTreeMap<St
 }
 
 impl BaselineRun {
-    fn checkpoint(&mut self, options: &Options, started: Instant, phase_micros: [u128; 5]) -> io::Result<()> {
+    fn checkpoint(&mut self, options: &Options, started: Instant, phase_micros: [u128; 12]) -> io::Result<()> {
         self.performance.elapsed_seconds = started.elapsed().as_secs_f64();
         let p = &mut self.performance;
         p.days_per_second = if p.simulation_seconds > 0.0 { f64::from(self.completed_days) / p.simulation_seconds } else { 0.0 };
@@ -149,7 +149,9 @@ impl BaselineRun {
         p.wall_days_per_second = if wall > 0.0 { f64::from(self.completed_days) / wall } else { 0.0 };
         p.hotspots.clear();
         if cfg!(feature = "baseline-profile") {
-            let names = ["wages_and_work", "enterprise_and_organization", "named_livelihood", "character_health_and_actions", "industry_markets_and_monthly_population"];
+            let names = ["wages_and_work", "enterprise_and_organization", "named_livelihood", "character_health_and_actions", "industry_markets_and_monthly_population",
+                "settle_day_tail", "daily_navy_orders_construction", "daily_ai_review", "daily_finance_households_organizations",
+                "daily_army_crises", "administrative_market_refresh", "boundary_actions_events"];
             for (name, micros) in names.into_iter().zip(phase_micros) {
                 p.hotspots.push(Hotspot { name, seconds: micros as f64 / 1_000_000.0 });
             }
@@ -196,7 +198,7 @@ pub fn run_cli(args: impl Iterator<Item = OsString>) -> io::Result<()> {
         metric_definitions: baseline_metrics::metric_definitions(),
         performance: Performance::default(), samples: Vec::new(), daily_metrics: Vec::new(),
     };
-    let mut phase_micros = [0_u128; 5];
+    let mut phase_micros = [0_u128; 12];
     // Personal selection chooses one identity in the unmodified global opening.
     let bootstrap = protected(|| {
         let bootstrap = if std::env::var_os("WWO_DATA_DIR").is_none()
@@ -237,7 +239,10 @@ pub fn run_cli(args: impl Iterator<Item = OsString>) -> io::Result<()> {
                 run.performance.slowest_day_seconds = seconds;
             }
             #[cfg(feature = "baseline-profile")]
-            for (total, micros) in phase_micros.iter_mut().zip(super::step::day_measurement::take()) { *total += micros; }
+            {
+                for (total, micros) in phase_micros[..5].iter_mut().zip(super::step::day_measurement::take()) { *total += micros; }
+                for (total, micros) in phase_micros[5..].iter_mut().zip(super::step::day_measurement::take_extra()) { *total += micros; }
+            }
             if let Err(error) = outcome { run.fail(day, world.clock(), "native_advance", error); break; }
         }
         let observing = Instant::now();

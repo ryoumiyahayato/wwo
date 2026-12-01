@@ -55,33 +55,55 @@ impl InitialWorld {
             } else {
                 self.settle_day(boundary, managed_population)?;
             }
+            #[cfg(feature = "baseline-profile")]
+            let mut boundary_measure = day_measurement::start_extra();
             self.settle_character_actions()?;
             self.apply_scheduled_territorial_orders();
             self.settle_historical_events()?;
+            #[cfg(feature = "baseline-profile")]
+            day_measurement::mark_extra(&mut boundary_measure, 6);
             if Some(minute) == day_boundary {
                 // A landing can start a battle before the army settlement.
                 // Stop at that exact boundary, including its subminute clock.
                 let already_fighting = self.land_battle_in_progress();
+                #[cfg(feature = "baseline-profile")]
+                let mut daily_measure = day_measurement::start_extra();
                 self.advance_navy_day()?;
                 self.settle_market_orders()?;
                 self.settle_customs()?;
                 self.advance_enterprise_construction_day()?;
+                #[cfg(feature = "baseline-profile")]
+                day_measurement::mark_extra(&mut daily_measure, 1);
                 self.review_ai_day()?;
+                #[cfg(feature = "baseline-profile")]
+                day_measurement::mark_extra(&mut daily_measure, 2);
                 self.service_government_debt()?;
                 self.service_private_credit()?;
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
+                #[cfg(feature = "baseline-profile")]
+                day_measurement::mark_extra(&mut daily_measure, 3);
                 self.advance_army_day()?;
                 self.inspect_dynamic_crises()?;
+                #[cfg(feature = "baseline-profile")]
+                day_measurement::mark_extra(&mut daily_measure, 4);
                 if !already_fighting && self.land_battle_in_progress() {
                     // Return at contact. The next host tick uses the battle clock.
+                    #[cfg(feature = "baseline-profile")]
+                    let mut refresh_measure = day_measurement::start_extra();
                     self.refresh_administrative_markets();
+                    #[cfg(feature = "baseline-profile")]
+                    day_measurement::mark_extra(&mut refresh_measure, 5);
                     return Ok(());
                 }
             }
         }
         self.clock = target;
+        #[cfg(feature = "baseline-profile")]
+        let mut refresh_measure = day_measurement::start_extra();
         self.refresh_administrative_markets();
+        #[cfg(feature = "baseline-profile")]
+        day_measurement::mark_extra(&mut refresh_measure, 5);
         Ok(())
     }
 
@@ -91,7 +113,11 @@ impl InitialWorld {
         // day's counter/livelihood batch, instead of rebuilding per buyer.
         if self.administrative_market_book.is_none()
             || self.macro_economy.last_settlement_hour() == 0 {
+            #[cfg(feature = "baseline-profile")]
+            let mut refresh_measure = day_measurement::start_extra();
             self.refresh_administrative_markets();
+            #[cfg(feature = "baseline-profile")]
+            day_measurement::mark_extra(&mut refresh_measure, 5);
         }
         let minute = boundary.snapshot().total_minutes;
         let day = u32::try_from(boundary.current_day()).map_err(|_| invalid("unsupported formal character date"))?;
@@ -194,6 +220,8 @@ impl InitialWorld {
         }
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 4);
+        #[cfg(feature = "baseline-profile")]
+        let mut tail_measure = day_measurement::start_extra();
         self.work.complete();
         self.character = character;
         if booking == Some(PersonalActivity::ReadNotice) && self.player_alive() {
@@ -209,6 +237,8 @@ impl InitialWorld {
         self.settle_transport_arrivals(minute)?;
         self.advance_commute(minute);
         self.review_background_migration(managed_population);
+        #[cfg(feature = "baseline-profile")]
+        day_measurement::mark_extra(&mut tail_measure, 0);
         Ok(())
     }
 
@@ -251,9 +281,15 @@ pub(super) mod day_measurement {
 
     thread_local! {
         static TOTALS: Cell<Option<[u128; 5]>> = const { Cell::new(None) };
+        #[cfg(feature = "baseline-profile")]
+        static EXTRA_TOTALS: Cell<[u128; 7]> = const { Cell::new([0; 7]) };
     }
 
-    pub(in crate::formal_bootstrap) fn enable() { TOTALS.set(Some([0; 5])); }
+    pub(in crate::formal_bootstrap) fn enable() {
+        TOTALS.set(Some([0; 5]));
+        #[cfg(feature = "baseline-profile")]
+        EXTRA_TOTALS.set([0; 7]);
+    }
 
     pub(super) fn start() -> Option<Instant> {
         TOTALS.get().map(|_| Instant::now())
@@ -270,4 +306,24 @@ pub(super) mod day_measurement {
     }
 
     pub(in crate::formal_bootstrap) fn take() -> [u128; 5] { TOTALS.take().expect("measurement is active") }
+
+    #[cfg(feature = "baseline-profile")]
+    pub(super) fn start_extra() -> Option<Instant> { start() }
+
+    #[cfg(feature = "baseline-profile")]
+    pub(super) fn mark_extra(measure: &mut Option<Instant>, stage: usize) {
+        if let Some(previous) = measure {
+            let now = Instant::now();
+            let mut totals = EXTRA_TOTALS.get();
+            totals[stage] += now.duration_since(*previous).as_micros();
+            EXTRA_TOTALS.set(totals);
+            *previous = now;
+        }
+    }
+
+    /// Extra, nonoverlapping microsecond buckets: day tail; navy/orders/construction;
+    /// AI review; finance/households/employment; army/crises; administrative refresh;
+    /// boundary actions/events. The original five-bucket test API stays unchanged.
+    #[cfg(feature = "baseline-profile")]
+    pub(in crate::formal_bootstrap) fn take_extra() -> [u128; 7] { EXTRA_TOTALS.take() }
 }
