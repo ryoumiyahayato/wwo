@@ -220,8 +220,35 @@ impl Host {
     pub(super) fn hud_clock_hit(&self) -> bool {
         !(self.gameplay_visible() && self.gameplay_modal()) && formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle)
     }
+    pub(super) fn stop_map_drag(&mut self) {
+        if let Some(drag)=self.drag.take() {
+            if !drag.bearing {self.map_pointer_release=true;}
+            self.country_click=None;
+        }
+        if self.velocity!=[0.;2] {self.country_click=None;}
+        self.velocity=[0.;2];
+    }
+    pub(super) fn dismiss_gameplay(&mut self) {
+        if self.hud.desk.operations.dismiss() || self.hud.desk.briefings.dismiss() {
+            self.hud.desk.offset=0;
+            self.hud.desk.message.clear();
+            self.dirty=true;
+        } else { self.gameplay_action(Control::Open(Drawer::Closed)); }
+    }
+    pub(super) fn scroll_gameplay(&mut self, point:[f64;2], steps:f64)->bool {
+        if !self.gameplay_visible() {return false;}
+        if self.gameplay_modal() {self.stop_map_drag();return true;}
+        let [x,y,w,h]=gameplay::drawer_rect(self.size).map(f64::from);
+        if self.hud.desk.drawer==Drawer::Closed || point[0]<x || point[0]>x+w || point[1]<y || point[1]>y+h {return false;}
+        self.hud.desk.offset=self.hud.desk.offset.saturating_add_signed(-(steps.signum() as isize)*3)
+            .min(self.hud.desk.row_count.get().saturating_sub(1));
+        self.stop_map_drag();self.dirty=true;
+        true
+    }
     pub(super) fn gameplay_action(&mut self, control: Control) {
+        self.stop_map_drag();
         if matches!(control, Control::Open(_)) {
+            self.select_transport(None);
             if self.hud.page != Page::Map {
                 self.hud_action(formal_ui::Command::Page(Page::Map));
             }
@@ -253,7 +280,10 @@ impl Host {
             && w.player_organization_role(&gov) != Some(wwo_map_lab::formal_bootstrap::organization_registration::OrganizationRole::Officeholder) {
             return Err(invalid("此举须以本国政府任职人物办理"));
         }
+        let mut locate=None;
         match control {
+            Control::Operations(c) => gameplay::operations::apply(c,desk,w,&self.world)?,
+            Control::Briefings(c) => locate=gameplay::briefings::apply(c,desk,w,&self.world)?,
             Control::Open(d) => {
                 self.country = None;
                 self.country_click = None;
@@ -320,7 +350,9 @@ impl Host {
                     w.apply_diplomatic_order(order)?;
                     desk.message = "外交决定已生效".into();
                 } else {
-                    let assessment = w.assess_proposal(&order)?;
+                    let assessment = if let Some(id)=desk.leverage {
+                        w.assess_proposal_with_leverage(&w.character().id,&order,id)?
+                    } else { w.assess_proposal(&order)? };
                     desk.begin_meeting(w, &self.world, &self.skin, order, assessment, self.hud.reduce_opening_motion)?;
                     self.drag=None;
                     self.velocity=[0.;2];
@@ -337,7 +369,11 @@ impl Host {
             Control::Submit => {
                 let (order, assessment) = desk.proposal.as_ref().ok_or_else(|| invalid("提案已关闭"))?;
                 let meeting=assessment.meeting.as_deref().ok_or_else(||invalid("谈判尚未开始"))?;
-                let accepted=w.submit_placed_proposal(order.clone(),meeting.choices())?;
+                let accepted=if let Some(id)=desk.leverage {
+                    let actor=w.character().id.clone();
+                    w.submit_placed_proposal_with_leverage(&actor,order.clone(),meeting.choices(),id)?
+                } else {w.submit_placed_proposal(order.clone(),meeting.choices())?};
+                desk.leverage=None;
                 desk.proposal=None;
                 desk.message = if accepted {
                     "对方接受，协议已生效"
@@ -377,12 +413,15 @@ impl Host {
                 | Control::Embargo
                 | Control::Research(_)
                 | Control::CancelResearch
+                | Control::Operations(_)
+                | Control::Briefings(_)
         ) {
             w.refresh_administrative_markets();
             native.update_view(&mut self.state)?;
             self.thematic.invalidate();
             self.last_palette=None;
         }
+        if let Some(point)=locate {self.locate(point,self.camera.mpp.min(1500.));}
         Ok(())
     }
 }

@@ -61,7 +61,7 @@ impl Host {
                 return;
             }
             if key==Key::Named(NamedKey::Escape) && self.hud.desk.drawer!=Drawer::Closed {
-                self.gameplay_action(Control::Open(Drawer::Closed));return;
+                self.dismiss_gameplay();return;
             }
         }
         if key==Key::Named(NamedKey::F7) && !self.in_lobby() && self.written_world().is_some() && !self.hud.menu.modal() {
@@ -217,13 +217,15 @@ impl Host {
             self.dirty=true;return;
         }
         if self.hud.menu.modal() && !matches!(&key,Key::Named(NamedKey::Escape)){return;}
+        let military_input = self.gameplay_visible()
+            && self.hud.desk.drawer == formal_ui::gameplay::Drawer::Closed && self.hud.clock_drag.is_none();
         #[cfg(windows)]
         if let (Key::Character(value), Some(selection)) = (&key, self.visible_military_selection()) {
-            if selection.cell.size_km > 1 && self.army_key(&value.to_ascii_lowercase(), selection) { return; }
+            if military_input && selection.cell.size_km > 1 && self.army_key(&value.to_ascii_lowercase(), selection) { return; }
         }
-        if key == Key::Named(NamedKey::Enter) && self.visible_military_selection().is_some() {
-            self.feedback.clear();
-            self.dirty = true;
+        if military_input && key == Key::Named(NamedKey::Enter) && self.visible_military_selection().is_some() {
+            #[cfg(windows)]
+            self.enter_selected_battle();
             return;
         }
         if matches!(&key, Key::Character(value) if value == "]")
@@ -370,6 +372,7 @@ impl Host {
             self.thematic.invalidate();
         }
         if self.config.managed&&(had_session!=connected||loaded){
+            self.battle_pointer_release |= self.battle_view.is_some();
             self.battle_view = None;
             self.population_debug=None;
             self.transport_scene = None;
@@ -448,6 +451,7 @@ impl Host {
             let a=lerp(f64::from(i)/f64::from(steps));let b=lerp(f64::from(i+1)/f64::from(steps));self.rotate(a,b,false);
             i+=1;if i<steps{self.trial.movement=Some((from,to,steps,i));}
         }
+        if self.is_panel(self.cursor) {self.stop_map_drag();}
         if self.drag.is_none() && self.velocity[0].hypot(self.velocity[1])>9. {
             let dt=now.duration_since(self.moved_at).as_secs_f64().min(0.035);
             let center=self.size.map(|x|f64::from(x)/2.);
@@ -492,10 +496,26 @@ impl Host {
         if let Some(native)=&mut self.config.native {
             let profile=self.trial.timing && self.trial.profile_frames;
             let tick_start=profile.then(Instant::now);
-            let advanced=native.tick(now,None,Default::default());
+            let (same_battle, can_command, before) = native.active_world().map_or((false, false, None), |world| {
+                let same = world.land_battle_record().is_some_and(|record|
+                    self.battle_view.as_ref().is_some_and(|view| view.battle_id == record.id));
+                (same, same && world.player_commands_land_battle(), world.land_battle().and_then(|battle| battle.selected_ammunition()))
+            });
+            if let Some(view) = &mut self.battle_view { view.set_commandable(can_command); }
+            let controls = self.battle_view.as_ref().filter(|_| same_battle).map_or_else(Default::default, |view| view.controls());
+            let terrain = self.battle_terrain.as_ref().filter(|_| same_battle).map(|(cell, terrain)| (*cell, terrain.as_ref()));
+            let advanced=native.tick(now,terrain,controls);
             if let Some(start)=tick_start { self.trial.tick_time+=start.elapsed(); }
             let result=advanced.and_then(|changed| {
                 if changed {
+                    if let (Some(view), Some((_, terrain)), Some(world)) = (
+                        &mut self.battle_view, &self.battle_terrain, native.active_world(),
+                    ) {
+                        if let Some(record) = world.land_battle_record().filter(|record| record.id == view.battle_id) {
+                            view.set_commandable(world.player_commands_land_battle());
+                            view.after_step(&record.battle, terrain, before);
+                        }
+                    }
                     let view_start=profile.then(Instant::now);
                     native.update_after_tick(&mut self.state)?;
                     if let Some(start)=view_start { self.trial.session_view_time+=start.elapsed(); }
@@ -509,6 +529,10 @@ impl Host {
                     self.feedback=format!("游戏时钟推进失败：{error}");self.dirty=true;
                 }
             }
+        }
+        if self.battle_view.as_ref().is_some_and(|view|
+            self.written_world().and_then(|world| world.land_battle_record()).is_none_or(|record| record.id != view.battle_id)) {
+            self.leave_battle_view();
         }
         self.refresh_population_debug();
         #[cfg(windows)]
@@ -783,6 +807,10 @@ impl ApplicationHandler<HostEvent> for Host {
             WindowEvent::CursorLeft{..} if self.meeting_active()=>{
                 self.meeting_mut().unwrap().cancel(); self.dirty=true;
             }
+            WindowEvent::CursorLeft{..} if self.battle_view.is_some()=>{
+                if let Some(view) = &mut self.battle_view { view.clear_controls(); }
+                self.cursor = [-1.; 2];
+            }
             WindowEvent::CursorLeft{..} if self.military_grid_active() && self.drag.is_none()=>{
                 self.cursor=[-1.;2];self.dirty=true;
             }
@@ -808,6 +836,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
                 if self.hud.volume_drag {self.slide_volume();return;}
                 if self.hud.clock_drag.is_some(){self.hud.clock_drag=Some(formal_ui::clock_angle(next,self.size[0]));self.dirty=true;return;}
+                if self.is_panel(next) {self.stop_map_drag();self.dirty=true;return;}
                 if let Some(mut d)=self.drag.take(){
                     if (next[0]-d.origin[0]).hypot(next[1]-d.origin[1])>3. {d.moved=true;self.country_click=None;}
                     if d.moved {
@@ -822,6 +851,15 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.dirty=true;
             }
             WindowEvent::MouseInput{state,button,..} if matches!(button,MouseButton::Left|MouseButton::Right)=>{
+                if button == MouseButton::Left {
+                    if state == ElementState::Pressed {
+                        self.battle_pointer_release=false;self.map_pointer_release=false;self.panel_pointer_press=false;
+                    } else {
+                        let blocked=std::mem::take(&mut self.battle_pointer_release) | std::mem::take(&mut self.map_pointer_release);
+                        let from_panel=std::mem::take(&mut self.panel_pointer_press);
+                        if blocked || from_panel && !self.is_panel(self.cursor) {return;}
+                    }
+                }
                 if self.meeting_active() {
                     use wwo_map_lab::negotiation_balance::meeting::{logical,Action};
                     use formal_ui::gameplay::Control;
@@ -853,10 +891,11 @@ impl ApplicationHandler<HostEvent> for Host {
                         }
                     } else if down {
                         #[cfg(windows)]
-                        if let Some(battle) = self.config.native.as_mut().and_then(native_start::NativeSession::active_world_mut)
-                            .and_then(|world| world.land_battle_mut())
+                        if let Some(world) = self.config.native.as_mut().and_then(native_start::NativeSession::active_world_mut)
                         {
-                            view.order(self.cursor, self.size, battle, terrain);
+                            view.set_commandable(world.player_commands_land_battle()
+                                && world.land_battle_record().is_some_and(|record| record.id == view.battle_id));
+                            if let Some(battle) = world.land_battle_mut() { view.order(self.cursor, self.size, battle, terrain); }
                         }
                     }
                     return;
@@ -895,6 +934,7 @@ impl ApplicationHandler<HostEvent> for Host {
                         self.dirty=true;return;
                     }
                     let clock_surface=self.hud_clock_hit();
+                    self.panel_pointer_press=button==MouseButton::Left&&self.is_panel(self.cursor);
                     self.drag=(!clock_surface&&!self.is_panel(self.cursor)).then(||Drag{
                         at:self.cursor,origin:self.cursor,last:Instant::now(),bearing:button==MouseButton::Right,moved:false});
                 } else if self.population_debug.is_some() {
@@ -930,7 +970,11 @@ impl ApplicationHandler<HostEvent> for Host {
                 if self.opening_transition_active() {return;}
                 self.country_click=None;
                 let steps=match delta {MouseScrollDelta::LineDelta(_,y)=>f64::from(y),MouseScrollDelta::PixelDelta(p)=>p.y/96.};
-                if let Some(view) = &mut self.battle_view { view.zoom(steps); self.dirty = true; return; }
+                if let Some(view) = &mut self.battle_view {
+                    if battle_view::battlefield_at(self.cursor, self.size) { view.zoom(steps); }
+                    self.dirty = true; return;
+                }
+                if self.scroll_gameplay(self.cursor,steps) {return;}
                 if self.scroll_population_debug(self.cursor,steps) {return;}
                 if self.scroll_countries(self.cursor,steps) {return;}
                 if self.scroll_place_filters(self.cursor,steps) {return;}

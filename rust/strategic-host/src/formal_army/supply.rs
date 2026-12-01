@@ -453,6 +453,10 @@ impl Sites {
     }
 
     pub(super) fn army_supplied(&self, world: &InitialWorld, army: &StrategicArmy) -> bool {
+        self.army_supplied_excluding(world, army, None)
+    }
+
+    pub(super) fn army_supplied_excluding(&self, world: &InitialWorld, army: &StrategicArmy, exclude: Option<&str>) -> bool {
         let Some(cell) = MilitaryCell::at(army.point, 5) else {
             return false;
         };
@@ -463,7 +467,7 @@ impl Sites {
             enemies: world
                 .armies()
                 .iter()
-                .filter(|(id,a)| !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.organization, &a.organization))
+                .filter(|(id,a)| exclude != Some(id.as_str()) && !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.organization, &a.organization))
                 .map(|(_,a)| a.cell)
                 .collect(),
         };

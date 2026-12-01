@@ -15,6 +15,8 @@ use wwo_map_lab::{
 
 mod decisions;
 mod pages;
+pub(crate) mod operations;
+pub(crate) mod briefings;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Drawer {
@@ -26,10 +28,18 @@ pub enum Drawer {
     Diplomacy,
     Register,
     Events,
+    Actions,
+    Government,
+    Forces,
+    Finance,
+    Telegraph,
+    Crises,
 }
 
 #[derive(Clone, Copy)]
 pub enum Control {
+    Operations(operations::Control),
+    Briefings(briefings::Control),
     Open(Drawer),
     Category(usize),
     Scroll(usize),
@@ -59,6 +69,10 @@ pub enum Terms {
 
 #[derive(Default)]
 pub struct Desk {
+    pub operations: operations::State,
+    pub briefings: briefings::State,
+    pub row_count: std::cell::Cell<usize>,
+    pub leverage: Option<u64>,
     pub drawer: Drawer,
     pub offset: usize,
     pub category: usize,
@@ -71,6 +85,10 @@ pub struct Desk {
 
 impl Desk {
     pub fn open(&mut self, drawer: Drawer) {
+        if self.drawer != drawer {
+            while self.operations.dismiss() {}
+            while self.briefings.dismiss() {}
+        }
         self.drawer = drawer;
         self.proposal = None;
         self.offset = 0;
@@ -160,6 +178,16 @@ impl List {
     fn link(&mut self, v: impl Into<String>, cmd: Command) {
         self.0.push(Entry::Button(v.into(), Action::Hud(cmd)));
     }
+    fn disabled(&mut self, label: impl Into<String>, reason: impl Into<String>) {
+        self.note(format!("{} · {}", label.into(), reason.into()));
+    }
+    // Functional choices remain ordinary rows in the original scrolling list.
+    fn tabs(&mut self, choices: Vec<(String, Control, bool)>) {
+        for (label, control, selected) in choices {
+            if selected { self.heading(format!("当前 · {label}")); }
+            else { self.button(label, control); }
+        }
+    }
 }
 
 impl Display<'_> {
@@ -228,12 +256,24 @@ impl Display<'_> {
                 list.link("赴任与通勤", Command::Page(super::Page::Travel));
                 list.button("历史事件日志", Control::Open(Drawer::Events));
                 list.button("财政与市场", Control::Open(Drawer::Economy));
+                list.button("个人行动", Control::Open(Drawer::Actions));
+                list.button("政务与继承", Control::Open(Drawer::Government));
+                list.button("陆海军指挥", Control::Open(Drawer::Forces));
+                list.button("银行与企业", Control::Open(Drawer::Finance));
+                list.button("世界电讯报", Control::Open(Drawer::Telegraph));
+                list.button("动态危机", Control::Open(Drawer::Crises));
                 "政务簿"
             }
             Drawer::Events => {
                 self.events(&mut list, world);
                 "事件日志"
             }
+            Drawer::Actions => { operations::draw(self, &mut list, map, world, operations::Panel::Actions); "个人行动" }
+            Drawer::Government => { operations::draw(self, &mut list, map, world, operations::Panel::Government); "政务与继承" }
+            Drawer::Forces => { operations::draw(self, &mut list, map, world, operations::Panel::Forces); "陆海军指挥" }
+            Drawer::Finance => { operations::draw(self, &mut list, map, world, operations::Panel::Finance); "银行与企业" }
+            Drawer::Telegraph => { briefings::draw(self, &mut list, map, world, false); "世界电讯报" }
+            Drawer::Crises => { briefings::draw(self, &mut list, map, world, true); "动态危机" }
         };
         self.desk_list(title, list, m, t, hits);
     }
@@ -266,6 +306,7 @@ impl Display<'_> {
                 other => entries.push(other),
             }
         }
+        self.hud.desk.row_count.set(entries.len());
         let offset = self.hud.desk.offset.min(entries.len().saturating_sub(1));
         let mut yy = y + 47.;
         let mut end = offset;

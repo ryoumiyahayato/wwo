@@ -7,7 +7,7 @@ use crate::{
     military_grid::MilitaryCell,
 };
 use serde::{Deserialize, Serialize};
-use std::{collections::{BTreeMap, BTreeSet}, io};
+use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 
 #[derive(Deserialize, Serialize)]
 struct BattleTiming {
@@ -85,6 +85,12 @@ impl WorldLandBattle {
     }
 
     pub fn cell(&self) -> MilitaryCell { self.deployment_cell.unwrap_or(self.region) }
+
+    pub fn occupies_cell(&self, cell: MilitaryCell) -> bool {
+        let deployed = self.cell();
+        let (inner, outer) = if cell.size_km <= deployed.size_km { (cell, deployed) } else { (deployed, cell) };
+        std::iter::successors(Some(inner), |cell| cell.parent()).any(|cell| cell == outer)
+    }
 
     pub fn control_change(&self) -> Option<&BattleControlChange> { self.control_change.as_ref() }
 
@@ -207,6 +213,26 @@ impl InitialWorld {
     pub fn land_battle_history(&self) -> &[WorldLandBattle] { &self.land_battle_history }
 
     pub fn land_battle_in_progress(&self) -> bool { self.land_battle().is_some_and(|state| state.outcome.is_none()) }
+
+    /// Reuse the same world sites and parcel terrain that advance the active battle.
+    pub fn active_land_battle_terrain(&mut self) -> io::Result<Option<Arc<BattlefieldTerrain>>> {
+        let Some(active) = self.land_battle.as_ref().filter(|state| state.battle.outcome.is_none()) else { return Ok(None); };
+        let region = active.region;
+        let objective = active.engagement.as_ref().map(|e| (e.objective, e.admin_id));
+        self.army_board(region, objective).map(Some)
+    }
+
+    /// The existing tactical controller selects units on the friendly side only.
+    pub fn player_commands_land_battle(&self) -> bool {
+        self.land_battle_in_progress() && (
+            self.battle_army(LandTeam::Friendly).is_some_and(|army| self.player_directs(&army.organization))
+            || self.land_battle_record().and_then(WorldLandBattle::active_parties).is_some_and(
+                |(attacker, defender, attacking_team, _, _)| self.player_directs(
+                    if attacking_team == LandTeam::Friendly { attacker } else { defender },
+                ),
+            )
+        )
+    }
 
     pub fn needs_land_deployment(&self, cell: MilitaryCell) -> bool {
         self.land_battle_record().is_none_or(|state| state.battle.outcome.is_some() && state.cell() != cell)
