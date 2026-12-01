@@ -29,7 +29,7 @@ impl Default for ArmyCondition {
     }
 }
 
-/// Carry sub-person (or sub-cell) amounts across game days and native saves.
+/// Carry sub-person (or sub-metre) amounts across game days and native saves.
 fn accrue(count: u64, rate: u64, credit: &mut u16) -> u64 {
     let amount = u128::from(count) * u128::from(rate) + u128::from(*credit);
     *credit = (amount % u128::from(FULL)) as u16;
@@ -49,8 +49,16 @@ impl ArmyCondition {
             .all(|n| n < FULL)
     }
 
+    pub(super) fn march_metres(&mut self, base_metres: u64, communications: u64) -> u64 {
+        // The old slot held a fraction of one cell. Keep its bounded numeric
+        // remainder as a fraction of one metre; never multiply legacy credit
+        // by a display cell's size when restoring the new distance budget.
+        base_metres + accrue(base_metres, communications, &mut self.march_credit)
+    }
+
+    #[cfg(test)]
     pub(super) fn march_steps(&mut self, communications: u64) -> u64 {
-        1 + accrue(1, communications, &mut self.march_credit)
+        self.march_metres(1, communications)
     }
 }
 

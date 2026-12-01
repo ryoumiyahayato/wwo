@@ -4,6 +4,7 @@ pub mod negotiation_balance;
 pub mod battlefield_terrain;
 pub mod land_battle;
 pub mod military_grid;
+pub mod water_geometry;
 pub mod calendar;
 pub mod formal_bootstrap;
 pub mod formal_character;

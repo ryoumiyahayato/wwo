@@ -28,6 +28,24 @@ impl GovernmentProposal {
         }
         if clauses.local == LocalGovernance::ElectedCouncils { Residents } else { WorkerDelegates }
     }
+
+    pub(super) fn vacancy_electorate(&self, clauses: GovernanceClauses, has_leader: bool, has_cabinet: bool) -> Electorate {
+        let franchise = self.electorate_under(clauses);
+        if !matches!(self, Self::Transfer { .. }) { return franchise; }
+        // The surviving cabinet can settle a vacant crown's appointments.
+        // An extinguished royal cabinet has no mandate to invent a new dynasty.
+        if franchise == Electorate::Ruler && !has_leader && has_cabinet {
+            return Electorate::Cabinet;
+        }
+        if franchise == Electorate::Cabinet && !has_cabinet {
+            return match clauses.local {
+                LocalGovernance::ElectedCouncils => Electorate::Residents,
+                LocalGovernance::WorkersPeasantsSoldiers => Electorate::WorkerDelegates,
+                LocalGovernance::Gentry => Electorate::Cabinet,
+            };
+        }
+        franchise
+    }
 }
 
 impl InitialWorld {
@@ -49,7 +67,9 @@ impl InitialWorld {
     }
 
     fn government_electorate(&self, id: &str, cabinet: &Cabinet, clauses: GovernanceClauses, proposal: &GovernmentProposal) -> BTreeSet<String> {
-        let franchise = proposal.electorate_under(clauses);
+        let franchise = proposal.vacancy_electorate(clauses,
+            cabinet.leader.as_ref().is_some_and(|p| self.population.unit_for_person(p).is_some()),
+            cabinet.members().any(|p| self.population.unit_for_person(p).is_some()));
         if franchise == Electorate::Ruler {
             return cabinet.leader.iter().filter(|p| self.population.unit_for_person(p).is_some()).cloned().collect();
         }
@@ -60,6 +80,28 @@ impl InitialWorld {
                 self.service.named_target(person).is_some() || self.work.contract(&self.work_opening, person).is_some())
             .map(str::to_owned));
         electorate
+    }
+
+    fn may_manage_government_motion(&self, id: &str, gov: &Government, actor: &str, proposal: &GovernmentProposal) -> bool {
+        if self.political_successor(id).is_some() { return false; }
+        if self.regime_office_for(actor) == Some(id) { return true; }
+        // Only an eligible incoming head may initiate or execute a constitutional
+        // transfer after every incumbent is gone. This never authorizes amendments.
+        !gov.cabinet().members().any(|person| self.population.unit_for_person(person).is_some())
+            && matches!(proposal, GovernmentProposal::Transfer { path, incoming }
+                if gov.clauses().permits_transfer(*path) && incoming.leader.as_deref() == Some(actor))
+            && self.eligible_resident(id, gov.cabinet(), actor)
+            && self.government_electorate(id, gov.cabinet(), gov.clauses(), proposal).contains(actor)
+    }
+
+    fn may_complete_vacancy_transfer(&self, id: &str, gov: &Government, actor: &str, motion: &GovernmentMotion) -> bool {
+        self.political_successor(id).is_none()
+            && !gov.cabinet().leader.as_ref().is_some_and(|person| self.population.unit_for_person(person).is_some())
+            && self.population.known_dead(&motion.proposer)
+            && motion.approvals.len() > motion.electorate.len() / 2
+            && matches!(&motion.proposal, GovernmentProposal::Transfer { incoming, .. }
+                if incoming.leader.as_deref() == Some(actor))
+            && self.eligible_resident(id, gov.cabinet(), actor)
     }
 
     fn check_government_proposal(&self, id: &str, gov: &Government, proposal: &GovernmentProposal) -> io::Result<()> {
@@ -83,16 +125,17 @@ impl InitialWorld {
 
     pub fn propose_government_change(&mut self, id: &str, actor: &str, proposal: GovernmentProposal) -> io::Result<()> {
         let gov = self.regime.governance.0.get(id).ok_or_else(|| invalid("unknown government"))?;
-        if self.regime_office_for(actor) != Some(id) || gov.motion.is_some() {
-            return Err(invalid("proposal requires a serving officer and an unoccupied agenda"));
+        if !self.may_manage_government_motion(id, gov, actor, &proposal) || gov.motion.is_some() {
+            return Err(invalid("proposal requires a serving officer or a qualified vacancy successor and an unoccupied agenda"));
         }
         self.check_government_proposal(id, gov, &proposal)?;
         let electorate = self.government_electorate(id, gov.cabinet(), gov.clauses(), &proposal);
         if electorate.is_empty() { return Err(invalid("no eligible electorate")); }
         let approvals = electorate.contains(actor).then(|| actor.to_owned()).into_iter().collect();
+        let introduced_record_count = Some(gov.records.len());
         self.regime.governance.0.get_mut(id).unwrap().motion = Some(GovernmentMotion {
             proposer: actor.into(), proposal, electorate, approvals, introduced_minute: self.clock.snapshot().total_minutes,
-            rejections: BTreeSet::new(), crisis_reference: None,
+            introduced_record_count, rejections: BTreeSet::new(), crisis_reference: None,
         });
         Ok(())
     }
@@ -101,8 +144,8 @@ impl InitialWorld {
         if self.political_successor(id).is_some() || self.population.unit_for_person(voter).is_none() {
             return Err(invalid("government or voter is inactive"));
         }
-        let motion = self.regime.governance.0.get_mut(id).and_then(|gov| gov.motion.as_mut())
-            .ok_or_else(|| invalid("no pending government proposal"))?;
+        let gov = self.regime.governance.0.get_mut(id).ok_or_else(|| invalid("unknown government"))?;
+        let motion = gov.motion.as_mut().ok_or_else(|| invalid("no pending government proposal"))?;
         if !motion.electorate.contains(voter) { return Err(invalid("person has no vote on this proposal")); }
         if approve {
             motion.rejections.remove(voter);
@@ -111,30 +154,37 @@ impl InitialWorld {
             motion.approvals.remove(voter);
             motion.rejections.insert(voter.to_owned());
         }
-        if motion.rejections.len() > motion.electorate.len() / 2 {
-            self.regime.governance.0.get_mut(id).unwrap().motion = None;
+        let vacancy_mandate_lost = motion.introduced_record_count.is_some_and(|cursor| cursor < gov.records.len())
+            && motion.approvals.len() <= motion.electorate.len() / 2;
+        if motion.rejections.len() > motion.electorate.len() / 2 || vacancy_mandate_lost {
+            gov.motion = None;
         }
         self.refresh_crisis_reform_choices();
         Ok(())
     }
 
     pub fn withdraw_government_change(&mut self, id: &str, officer: &str) -> io::Result<()> {
-        if self.regime_office_for(officer) != Some(id) { return Err(invalid("withdrawal requires a serving officer")); }
-        let gov = self.regime.governance.0.get_mut(id).unwrap();
+        let gov = self.regime.governance.0.get(id).ok_or_else(|| invalid("unknown government"))?;
         let motion = gov.motion.as_ref().ok_or_else(|| invalid("no pending government proposal"))?;
+        if !self.may_manage_government_motion(id, gov, officer, &motion.proposal) {
+            return Err(invalid("withdrawal requires an authorized officer or vacancy proposer"));
+        }
         if motion.proposer != officer && gov.cabinet().leader.as_deref() != Some(officer)
             && self.population.unit_for_person(&motion.proposer).is_some() { return Err(invalid("proposal belongs to another officer")); }
-        gov.motion = None;
+        self.regime.governance.0.get_mut(id).unwrap().motion = None;
         self.refresh_crisis_reform_choices();
         Ok(())
     }
 
     pub fn enact_government_change(&mut self, id: &str, actor: &str) -> io::Result<()> {
-        if self.regime_office_for(actor) != Some(id) { return Err(invalid("enactment requires a serving officer")); }
-        let gov = &self.regime.governance.0[id];
+        let gov = self.regime.governance.0.get(id).ok_or_else(|| invalid("unknown government"))?;
         let motion = gov.motion.as_ref().ok_or_else(|| invalid("no pending government proposal"))?;
+        if !self.may_manage_government_motion(id, gov, actor, &motion.proposal)
+            && !self.may_complete_vacancy_transfer(id, gov, actor, motion) {
+            return Err(invalid("enactment requires a serving officer or qualified vacancy successor"));
+        }
         self.check_government_proposal(id, gov, &motion.proposal)?;
-        if motion.approvals.iter().filter(|voter| self.population.unit_for_person(voter).is_some()).count() <= motion.electorate.len() / 2 {
+        if motion.approvals.len() <= motion.electorate.len() / 2 {
             return Err(invalid("government proposal lacks the required majority"));
         }
         let clauses = gov.clauses();

@@ -388,7 +388,7 @@ impl InitialWorld {
         self.historical_events.defs.get(id)
     }
 
-    /// World history is shared. Only parties to an event may answer it from the personal HUD.
+    /// Visibility in the personal HUD. Local interest does not confer decision or spending authority.
     pub fn player_event(&self, event: &str) -> bool {
         let Some(polity) = self.sources.polities.get(self.opening_source()) else { return false };
         let polity_id = polity.runtime_id();
@@ -431,6 +431,95 @@ impl InitialWorld {
             }) { return true; }
         }
         false
+    }
+
+    fn represents_event_party(&self, organization: &str, actor: &str) -> bool {
+        self.serves_government(organization, actor)
+            || self.organization_can_manage(organization, actor)
+            || self.civic_leader(organization) == Some(actor)
+            || self.active_coordinator(organization) == Some(actor)
+    }
+
+    fn event_effect_authorized(&self, effect: &Effect, actor: &str) -> bool {
+        match effect {
+            Effect::Record => false,
+            Effect::Procurement { organization, .. } => {
+                // The command spends the firm's account, not the observer's personal cash.
+                self.organization_can_manage(organization, actor)
+                    && self.organization(organization).is_some_and(|org| {
+                        org.firm.as_deref().and_then(|firm| self.ledger.default_account(firm))
+                            .is_some_and(|account| Some(account.account_id) == org.account.as_deref())
+                    })
+            }
+            Effect::MarketReserve { unit, .. } => {
+                // A shared market account cannot be frozen on the authority of just one
+                // of its current jurisdictions. Unknown ownership grants no mandate.
+                let owners = self.customs_shares(unit, None);
+                !owners.is_empty() && owners.keys().all(|owner| {
+                    owner.as_deref().is_some_and(|government| self.serves_government(government, actor))
+                }) && self.macro_economy.markets().get(unit).is_some_and(|market| {
+                    self.ledger.default_account(&market.id).is_some_and(|account| {
+                        account.account_id == format!("account:market_receipts:{}", market.id)
+                    })
+                })
+            }
+            Effect::Territory { change, .. } => match change {
+                TerritorialChange::Initialize { controller: InitialController::Existing(id), .. } => {
+                    self.serves_government(id, actor)
+                }
+                // Founding an unrepresented government is a world adjudication, not a citizen command.
+                TerritorialChange::Initialize { controller: InitialController::Founded(_), .. } => false,
+                TerritorialChange::Transfer { from, to, .. }
+                | TerritorialChange::Merge { from, into: to } => {
+                    self.serves_government(from, actor) && self.serves_government(to, actor)
+                }
+                TerritorialChange::Secede { from, .. } => self.serves_government(from, actor),
+            },
+        }
+    }
+
+    fn event_decision_authorized(&self, event: &str, actor: &str) -> bool {
+        let Some(def) = self.historical_event_definition(event) else { return false };
+        for condition in &def.conditions {
+            match condition {
+                Condition::OrganizationActive { id } if self.represents_event_party(id, actor) => return true,
+                Condition::PersonAlive { id, alive: true } => {
+                    if id == actor || self.regime_office_for(id)
+                        .is_some_and(|government| self.serves_government(government, actor)) {
+                        return true;
+                    }
+                }
+                Condition::Controller { admin, government } => {
+                    if government.as_deref().is_some_and(|id| self.serves_government(id, actor))
+                        || self.administration().get(*admin)
+                            .and_then(|row| row.controlling_government_org_id.as_deref())
+                            .is_some_and(|id| self.serves_government(id, actor)) {
+                        return true;
+                    }
+                }
+                // Causal prerequisites cross borders. They confer visibility, never a
+                // mandate over a later country's decisions. Unassigned decisions stay
+                // with the world's existing default adjudication.
+                _ => {}
+            }
+        }
+        def.options.iter().any(|option| self.event_effect_authorized(&option.effect, actor))
+    }
+
+    /// Personal decisions are authorized against the selected effect's actual owners.
+    /// A different option's parties, birthplace or mere membership supply no spending mandate.
+    pub fn choose_player_historical_event(&mut self, event: &str, opened: i64, choice: &str) -> io::Result<()> {
+        if !self.player_alive() { return Err(invalid("人物已故，不能办理事件决定")); }
+        let def = self.historical_event_definition(event).ok_or_else(|| invalid("unknown historical event"))?;
+        let option = def.option(choice).ok_or_else(|| invalid("unknown historical option"))?;
+        let authorized = match &option.effect {
+            Effect::Record => self.event_decision_authorized(event, &self.player),
+            effect => self.event_effect_authorized(effect, &self.player),
+        };
+        if !authorized {
+            return Err(invalid("当前人物无权代表该选项涉及的政府、组织或付款账户"));
+        }
+        self.choose_historical_event(event, opened, choice)
     }
 
     pub fn pending_historical_events(&self) -> impl Iterator<Item = (&Occurrence, &'static Definition)> {
@@ -500,8 +589,9 @@ impl InitialWorld {
         Ok(())
     }
 
-    /// Commit an adjudicated world decision. The occurrence minute protects a later repeat from a stale command.
-    pub fn choose_historical_event(&mut self, event: &str, opened: i64, option: &str) -> io::Result<()> {
+    /// Internal world adjudication; personal commands must use the authorized entry point above.
+    /// The occurrence minute protects a later repeat from a stale command.
+    pub(super) fn choose_historical_event(&mut self, event: &str, opened: i64, option: &str) -> io::Result<()> {
         let def = self.historical_event_definition(event).ok_or_else(|| invalid("unknown historical event"))?;
         let &index = self.historical_events.latest.get(event).ok_or_else(|| invalid("event has not opened"))?;
         let row = &self.historical_event_log()[index];

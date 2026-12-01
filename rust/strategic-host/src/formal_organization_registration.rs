@@ -326,6 +326,90 @@ impl InitialWorld {
         Ok(())
     }
 
+    /// Model a serving official's subsistence, not a historical salary scale.
+    /// The allowance is the actual local cost of one daily staple ration.
+    fn official_food_allowance(&self, person: &str) -> Option<i64> {
+        let target = self.activities.meal_milli_for_recovery;
+        if let Some(offer) = self.local_bread_offer_for(person, target) {
+            return offer.price.checked_mul(target);
+        }
+        let unit = self.market_unit_for_person(person)?;
+        let center = self.stock_center(unit, self.current_place(person)?);
+        let mut offers = crate::formal_livelihood::STAPLES.iter().filter_map(|&good| {
+            let stock = (self.macro_economy.local_good(&center, good)?.inventory * 1000.).floor() as i64;
+            let price = self.retail_quote_at(unit, &center, good, 1).ok()?.unit_centimes;
+            (stock > 0 && price > 0).then_some((price, stock))
+        }).collect::<Vec<_>>();
+        offers.sort_unstable();
+        let mut remaining = target;
+        let mut cost = 0_i64;
+        for (price, stock) in offers {
+            let quantity = remaining.min(stock);
+            cost = cost.checked_add(quantity.checked_mul(price)?.checked_add(999)? / 1000)?;
+            remaining -= quantity;
+            if remaining == 0 { break; }
+        }
+        (cost > 0).then_some(cost)
+    }
+
+    pub(in crate::formal_bootstrap) fn official_support_reserve(&self, government: &str, days: i64) -> i64 {
+        self.government_cabinet(government).into_iter().flat_map(|cabinet| cabinet.members())
+            .filter(|person| self.serves_government(government, person))
+            .filter_map(|person| {
+                let cost = self.official_food_allowance(person)?;
+                let cash = self.ledger.default_account(person).map_or(0, |account| account.available);
+                Some(cost.saturating_mul(days).saturating_sub(cash).max(0))
+            }).fold(0_i64, i64::saturating_add)
+            .min(crate::formal_ledger::MAX_AMOUNT)
+    }
+
+    /// One opening fiscal advance covers the interval before the first scheduled
+    /// tax review. Existing market receipts/reserves fund it; no cash is endowed.
+    /// This is called only for a new world, never while restoring a save.
+    pub(super) fn initialize_official_support(&mut self) -> io::Result<()> {
+        let mut appropriations = BTreeMap::<String, i64>::new();
+        for person in self.named_people() {
+            if let (Some(government), Some(cost)) = (self.regime_office_for(person), self.official_food_allowance(person)) {
+                let amount = appropriations.entry(government.to_owned()).or_default();
+                *amount = amount.saturating_add(cost.saturating_mul(super::ai::REVIEW_DAYS + 1))
+                    .min(crate::formal_ledger::MAX_AMOUNT);
+            }
+        }
+        for (government, budget) in appropriations {
+            let Some(unit) = self.political_organization(&government)
+                .and_then(|org| org.opening_polity_id.as_deref()).and_then(|id| id.strip_prefix("state:"))
+                .and_then(|polity| self.sources.polity_population_bindings().get(polity)).cloned()
+                .filter(|unit| self.macro_economy.markets().contains_key(unit)) else { continue };
+            let amount = budget.min(self.macro_economy.markets()[&unit].trade_budget(&self.ledger));
+            if amount > 0 {
+                let treasury = self.ledger.treasury_account(&government)?;
+                self.macro_economy.remit_levy(&unit, &mut self.ledger, &treasury, 0, amount)?;
+            }
+        }
+        self.settle_official_support(0)
+    }
+
+    pub(super) fn settle_official_support(&mut self, minute: i64) -> io::Result<()> {
+        let day = minute / super::MINUTES_PER_DAY;
+        let claims: Vec<_> = self.named_people().filter_map(|person| {
+            let government = self.regime_office_for(person)?;
+            let budget = self.ledger.default_account(person)?;
+            let due = self.official_food_allowance(person)?.saturating_sub(budget.available).max(0);
+            (due > 0).then(|| (government.to_owned(), person.to_owned(), budget.account_id.to_owned(), due))
+        }).collect();
+        for (government, person, account, due) in claims {
+            let payment = format!("official_support:{government}:{person}:{day}");
+            if self.ledger.payment(&payment).is_some() { continue; }
+            let Some(treasury) = self.ledger.default_account(&government) else { continue };
+            let amount = due.min(treasury.available);
+            if amount > 0 {
+                let from = treasury.account_id.to_owned();
+                self.ledger.transfer(&payment, &from, &account, amount, minute, "wage", &government)?;
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn register_arrival_organizations(&mut self, place: &str) -> io::Result<()> {
         if self.organization_members.visited_cities.contains(place) { return Ok(()); }
         let directory = Arc::clone(&self.organization_directory);

@@ -256,7 +256,7 @@ impl InitialWorld {
                     }
                 }
                 // Defecting officers take a new seat in the rival's founding cabinet.
-                GovernmentAction::Defection { remaining, .. } => seated = remaining.contains(person),
+                GovernmentAction::Defection { remaining, .. } | GovernmentAction::Vacated { remaining, .. } => seated = remaining.contains(person),
             }
         }
         // A #313 merger may be settled by the succession domain at the next

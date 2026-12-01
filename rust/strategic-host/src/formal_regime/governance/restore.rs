@@ -37,19 +37,31 @@ impl InitialWorld {
             let mut prior = gov.founded_minute;
             let mut clauses = gov.founding_clauses;
             let mut cabinet = &gov.founding_cabinet;
-            for record in &gov.records {
+            for (index, record) in gov.records.iter().enumerate() {
                 if !(prior..=now).contains(&record.minute) { return Err(invalid("government chronology exceeds the world clock")); }
                 match &record.action {
                     GovernmentAction::Ratified { motion, enacted_by, resulting_clauses, name_before, name_after } => {
-                        self.validate_motion(motion, cabinet, clauses, prior, record.minute)?;
-                        if !cabinet.contains(enacted_by) || motion.approvals.len() <= motion.electorate.len() / 2
+                        self.validate_recorded_motion(gov, motion, index, record.minute)?;
+                        let alive = |person: &str| self.population.death_minute(person).is_none_or(|death| death >= record.minute);
+                        let vacancy_successor = matches!(&motion.proposal, GovernmentProposal::Transfer { incoming, .. }
+                            if incoming.leader.as_deref() == Some(enacted_by)
+                                && (!cabinet.members().any(alive) && motion.electorate.contains(enacted_by)
+                                    || cabinet.leader.as_ref().is_none_or(|person| !alive(person))
+                                        && self.population.known_dead(&motion.proposer)
+                                        && self.population.death_minute(&motion.proposer).is_none_or(|death| death <= record.minute)));
+                        if !cabinet.contains(enacted_by) && !vacancy_successor || motion.approvals.len() <= motion.electorate.len() / 2
                             || self.population.death_minute(enacted_by).is_some_and(|death| death < record.minute) {
                             return Err(invalid("ratification has no valid mandate"));
                         }
                         let before = clauses;
                         match &motion.proposal {
                             GovernmentProposal::Amend(article) => clauses = clauses.amended(*article),
-                            GovernmentProposal::Transfer { incoming, .. } => cabinet = incoming,
+                            GovernmentProposal::Transfer { incoming, .. } => {
+                                if incoming.members().any(|person| !alive(person)) {
+                                    return Err(invalid("incoming cabinet contains a deceased nominee"));
+                                }
+                                cabinet = incoming;
+                            }
                         }
                         if before.regime_name() != *name_before || clauses != *resulting_clauses || clauses.regime_name() != *name_after {
                             return Err(invalid("regime name or articles disagree with ratification"));
@@ -65,10 +77,20 @@ impl InitialWorld {
                         }
                         cabinet = remaining;
                     }
+                    GovernmentAction::Vacated { deceased, remaining } => {
+                        if !cabinet.contains(deceased) || !remaining.valid()
+                            || !self.population.known_dead(deceased)
+                            || self.population.death_minute(deceased).is_some_and(|death| death > record.minute)
+                            || remaining.leader.as_ref() != cabinet.leader.as_ref().filter(|person| *person != deceased)
+                            || remaining.ministers != cabinet.ministers.iter().filter(|person| *person != deceased).cloned().collect() {
+                            return Err(invalid("government vacancy does not match a recorded death"));
+                        }
+                        cabinet = remaining;
+                    }
                 }
                 prior = record.minute;
             }
-            if let Some(motion) = &gov.motion { self.validate_motion(motion, cabinet, clauses, prior, now)?; }
+            if let Some(motion) = &gov.motion { self.validate_recorded_motion(gov, motion, gov.records.len(), now)?; }
             if self.political_successor(id).is_none() && cabinet.members().any(|p| !serving.insert(p)) {
                 return Err(invalid("person serves in conflicting cabinets"));
             }
@@ -76,12 +98,30 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn validate_recorded_motion(&self, gov: &Government, motion: &GovernmentMotion, before: usize, end: i64) -> io::Result<()> {
+        let cursor = motion.introduced_record_count.unwrap_or(before);
+        if cursor > before || cursor < before && (motion.approvals.len() <= motion.electorate.len() / 2
+            || !matches!(motion.proposal, GovernmentProposal::Transfer { .. })
+            || motion.introduced_minute > gov.records[cursor].minute
+            || gov.records[cursor..before].iter().any(|record| !matches!(record.action, GovernmentAction::Vacated { .. }))) {
+            return Err(invalid("government motion refers to an invalid authorization history"));
+        }
+        let start = if cursor == 0 { gov.founded_minute } else { gov.records[cursor - 1].minute };
+        self.validate_motion(motion, gov.cabinet_after(cursor), gov.clauses_after(cursor), start, end)
+    }
+
     fn validate_motion(&self, motion: &GovernmentMotion, cabinet: &Cabinet, clauses: GovernanceClauses, start: i64, end: i64) -> io::Result<()> {
         let minute = motion.introduced_minute;
         let existed = |person: &str| self.identities.contains_key(person)
             && self.population.death_minute(person).is_none_or(|death| death >= minute)
             && self.runtime_people.get(person).and_then(|row| row.born_day).is_none_or(|birth| i64::from(birth) <= minute / crate::formal_clock::MINUTES_PER_DAY);
-        if !(start..=end).contains(&minute) || !existed(&motion.proposer) || !cabinet.contains(&motion.proposer)
+        let has_cabinet = cabinet.members().any(existed);
+        let has_leader = cabinet.leader.as_ref().is_some_and(|person| existed(person));
+        let vacancy_proposer = !has_cabinet
+            && matches!(&motion.proposal, GovernmentProposal::Transfer { incoming, .. }
+                if incoming.leader.as_deref() == Some(motion.proposer.as_str()))
+            && motion.electorate.contains(&motion.proposer);
+        if !(start..=end).contains(&minute) || !existed(&motion.proposer) || !cabinet.contains(&motion.proposer) && !vacancy_proposer
             || motion.electorate.is_empty() || motion.electorate.iter().any(|p| !existed(p))
             || !motion.approvals.is_subset(&motion.electorate)
             || !motion.rejections.is_subset(&motion.electorate)
@@ -96,7 +136,7 @@ impl InitialWorld {
             }) {
             return Err(invalid("invalid politicians, electorate or dates on government proposal"));
         }
-        let electorate = motion.proposal.electorate_under(clauses);
+        let electorate = motion.proposal.vacancy_electorate(clauses, has_leader, has_cabinet);
         if electorate == motions::Electorate::Ruler && (motion.electorate.len() != 1 || cabinet.leader.as_ref().is_none_or(|p| !motion.electorate.contains(p)))
             || electorate == motions::Electorate::Cabinet && motion.electorate.iter().any(|p| !cabinet.contains(p)) {
             return Err(invalid("electorate contradicts the government articles"));

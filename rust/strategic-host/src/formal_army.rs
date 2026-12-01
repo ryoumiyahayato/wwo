@@ -121,47 +121,45 @@ fn same_space(a: MilitaryCell, b: MilitaryCell) -> bool {
     std::iter::successors(Some(small), |c| c.parent()).any(|c| c == large)
 }
 
-// Advance to the next cell on a bounded game-map segment. Retaining the
-// position inside the cell keeps clipped band edges and mixed zoom orders continuous.
+// Scenario movement assumption: 25 ground kilometres per day before the
+// existing communications, formation and equipment modifiers. Display scale
+// chooses a destination only; every movement leg has the same physical budget.
+const DAILY_MARCH_METRES: u64 = 25_000;
+const MARCH_LEG_METRES: u64 = 5_000;
+
+fn ground_distance_metres(start: [f64; 2], end: [f64; 2]) -> f64 {
+    let dlon = ((end[0] - start[0] + 180.).rem_euclid(360.) - 180.).to_radians();
+    let dlat = (end[1] - start[1]).to_radians();
+    let a = (dlat * 0.5).sin().powi(2)
+        + start[1].to_radians().cos() * end[1].to_radians().cos() * (dlon * 0.5).sin().powi(2);
+    2. * crate::military_grid::GRID_EARTH_RADIUS_M * a.clamp(0., 1.).sqrt().asin()
+}
+
+fn march_leg(start: [f64; 2], end: [f64; 2], budget_metres: f64) -> ([f64; 2], bool) {
+    let distance = ground_distance_metres(start, end);
+    if distance <= budget_metres { return (end, true); }
+    let longitude = start[0].to_radians();
+    let latitude = start[1].to_radians();
+    let target_latitude = end[1].to_radians();
+    let dlon = ((end[0] - start[0] + 180.).rem_euclid(360.) - 180.).to_radians();
+    let bearing = (dlon.sin() * target_latitude.cos()).atan2(
+        latitude.cos() * target_latitude.sin() - latitude.sin() * target_latitude.cos() * dlon.cos());
+    let arc = budget_metres / crate::military_grid::GRID_EARTH_RADIUS_M;
+    let next_latitude = (latitude.sin() * arc.cos()
+        + latitude.cos() * arc.sin() * bearing.cos()).clamp(-1., 1.).asin();
+    let next_longitude = longitude + (bearing.sin() * arc.sin() * latitude.cos())
+        .atan2(arc.cos() - latitude.sin() * next_latitude.sin());
+    ([(next_longitude.to_degrees() + 180.).rem_euclid(360.) - 180., next_latitude.to_degrees()], false)
+}
+
+#[cfg(test)]
 fn march(army: &mut StrategicArmy) {
     let Some(goal) = army.destination else { return };
     let end = goal.interior_point().expect("validated strategic order");
-    let start = army.point;
-    let size = goal.size_km;
-    let here = MilitaryCell::at(start, size).expect("validated army position");
-    let dlon = (end[0] - start[0] + 180.).rem_euclid(360.) - 180.;
-    let point = |t: f64| {
-        [
-            ((start[0] + t * dlon) + 180.).rem_euclid(360.) - 180.,
-            start[1] + t * (end[1] - start[1]),
-        ]
-    };
-    let exit = |cell, mut lo: f64| {
-        let mut hi = 1.;
-        for _ in 0..52 {
-            let mid = (lo + hi) * 0.5;
-            if MilitaryCell::at(point(mid), size) == Some(cell) {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        }
-        hi
-    };
-    if here == goal {
-        army.cell = goal;
-        army.destination = None;
-        return;
-    }
-    let first = exit(here, 0.);
-    let next = MilitaryCell::at(point(first), size).unwrap_or(goal);
-    if next == goal {
-        army.point = end;
-        army.destination = None;
-    } else {
-        army.point = point((first + exit(next, first)) * 0.5);
-    }
-    army.cell = MilitaryCell::at(army.point, size).expect("point on strategic map");
+    let (point, arrived) = march_leg(army.point, end, MARCH_LEG_METRES as f64);
+    army.point = point;
+    army.cell = MilitaryCell::at(point, goal.size_km).expect("validated land march position");
+    if arrived { army.destination = None; }
 }
 
 impl InitialWorld {
@@ -392,6 +390,11 @@ impl InitialWorld {
         {
             return Err(invalid("unavailable strategic order"));
         }
+        let start = self.armies.units[id].point;
+        let end = destination.interior_point().expect("validated strategic destination");
+        if !self.land_march_connected(start, end)? {
+            return Err(invalid("land march crosses water; use an explicit naval transport order"));
+        }
         let army = self
             .armies
             .units
@@ -399,6 +402,32 @@ impl InitialWorld {
             .expect("march eligibility checked the commanded army");
         army.destination = Some(destination);
         Ok(())
+    }
+
+    fn land_march_connected(&self, mut start: [f64; 2], end: [f64; 2]) -> io::Result<bool> {
+        // These are the same physical legs used in the daily settlement. Check
+        // full shoreline intersections inside each leg, not just its endpoints.
+        loop {
+            let (next, arrived) = march_leg(start, end, MARCH_LEG_METRES as f64);
+            if MilitaryCell::at(next, 5).is_none()
+                || !self.administrative_opening.land_segment(start, next)? {
+                return Ok(false);
+            }
+            if arrived { return Ok(true); }
+            start = next;
+        }
+    }
+
+    fn cancel_invalid_army_march(&mut self, id: &str, cause: impl ToString) {
+        self.armies.units.get_mut(id).unwrap().destination = None;
+        let mut diagnostic = crate::diagnostics::Diagnostic::warning(
+            "ARMY_MARCH_CANCELLED", "army.movement", "simulation.army_day",
+            "陆军行军命令已取消，部队停留在最后有效位置；其余每日结算继续。", cause,
+        ).with_record(id).with_dependency("QWG water geometry");
+        if let Some(path) = self.administrative_opening.water_geometry_path() {
+            diagnostic = diagnostic.with_path(path);
+        }
+        crate::diagnostics::record(diagnostic);
     }
 
     fn at_war(&self, a: &str, b: &str) -> bool {
@@ -488,9 +517,9 @@ impl InitialWorld {
             let army = self.armies.units.get_mut(id).unwrap();
             let mobility = army.formation_modifiers()
                 .mobility_bp(crate::land_battle::FormationTerrain::Open);
-            let base_steps = army.condition.march_steps(communications);
-            let steps = army.ordnance.march_steps(mobility * base_steps);
-            for _ in 0..steps {
+            let base_metres = army.condition.march_metres(DAILY_MARCH_METRES, communications);
+            let mut budget_metres = army.ordnance.march_metres(base_metres, mobility);
+            while budget_metres > 0 {
                 let army = &self.armies.units[id];
                 if army.destination.is_none()
                     || self.army_enemy(id).is_some()
@@ -500,7 +529,32 @@ impl InitialWorld {
                 {
                     break;
                 }
-                march(self.armies.units.get_mut(id).unwrap());
+                let goal = army.destination.unwrap();
+                let allowance = budget_metres.min(MARCH_LEG_METRES);
+                let (next, arrived) = march_leg(army.point, goal.interior_point().unwrap(), allowance as f64);
+                let Some(cell) = MilitaryCell::at(next, goal.size_km) else {
+                    self.cancel_invalid_army_march(id, "march leaves the supported military map");
+                    break;
+                };
+                // Old slots can contain routes which were never checked against
+                // water. A missing/corrupt resource cancels that command once;
+                // it must not abort a partially completed global daily settlement.
+                match self.administrative_opening.land_segment(army.point, next) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        self.cancel_invalid_army_march(id, "land march crosses water; explicit naval transport required");
+                        break;
+                    }
+                    Err(error) => {
+                        self.cancel_invalid_army_march(id, error);
+                        break;
+                    }
+                }
+                let army = self.armies.units.get_mut(id).unwrap();
+                army.point = next;
+                army.cell = cell;
+                if arrived { army.destination = None; }
+                budget_metres -= allowance;
             }
         }
         // Resolve supply against the day's final positions, including queued and fighting armies.
@@ -812,6 +866,9 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(super) fn return_army_to_port(&mut self, id: &str, point: [f64; 2]) -> io::Result<()> {
+        if !self.army_embarked(id) {
+            return Err(invalid("return to port requires an embarked army"));
+        }
         let army = self.armies.units.get_mut(id).ok_or_else(|| invalid("unknown returning army"))?;
         let cell = MilitaryCell::at(point, army.cell.size_km)
             .ok_or_else(|| invalid("invalid return port position"))?;
@@ -833,6 +890,9 @@ impl InitialWorld {
         self.record_army_deaths(id, losses)
     }
     pub(super) fn disembark_army(&mut self, id: &str, point: [f64;2], cell: MilitaryCell, district: AdminId) -> io::Result<()> {
+        if !self.army_embarked(id) {
+            return Err(invalid("disembarkation requires an embarked army"));
+        }
         let objective = MilitaryCell::at(point, 1).ok_or_else(||invalid("invalid landing objective"))?;
         let army = self.armies.units.get_mut(id).ok_or_else(||invalid("unknown landing army"))?;
         army.point = point; army.cell = cell; army.destination = None;

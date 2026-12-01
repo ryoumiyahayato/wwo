@@ -204,8 +204,7 @@ impl InitialWorld {
                 if !self.player_directs(&owner) && reviewed.insert(owner.clone()) {
                     self.review_government(&owner, area, controlled.get(&owner).map(Vec::as_slice).unwrap_or_default())?;
                     if let Some(project) = self.evaluate_research(&owner, unit) {
-                        let market = self.macro_economy.markets()[unit].id.clone();
-                        self.order_research(&owner, &project, Some(&market))?;
+                        self.start_research(&owner, &project)?;
                     }
                 }
             }
