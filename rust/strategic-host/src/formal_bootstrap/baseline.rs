@@ -62,26 +62,46 @@ struct ScopeMetrics {
     #[serde(skip)] unrest_sum: u64,
 }
 
-struct OpeningPrices(BTreeMap<String, BTreeMap<String, (f64, f64)>>);
+struct OpeningPrices {
+    quotes: BTreeMap<String, BTreeMap<String, (f64, f64)>>,
+    populations: BTreeMap<String, u64>,
+}
 impl OpeningPrices {
     fn read(world: &InitialWorld) -> Self {
-        Self(world.macro_economy.markets().iter().map(|(unit, market)| (unit.clone(),
+        Self { quotes: world.macro_economy.markets().iter().map(|(unit, market)| (unit.clone(),
             market.commodities.iter().map(|(good, row)| (good.clone(),
                 (row.price_centimes as f64, world.macro_economy.resident_daily_milli(unit, good)
-                    * world.population.totals()[unit] as f64 / 1000.))).collect())).collect())
+                    * world.population.totals()[unit] as f64 / 1000.))).collect())).collect(),
+            populations: world.population.totals().clone() }
     }
-    fn index(&self, world: &InitialWorld, unit: Option<&str>, goods: &[&str]) -> Option<f64> {
+    fn index(&self, world: &InitialWorld, unit: Option<&str>, group: &str, goods: &[&str]) -> Option<f64> {
+        self.index_with_quotes(unit, group, goods, |country, good|
+            Some(world.macro_economy.markets().get(country)?.commodities.get(good)?.price_centimes as f64))
+    }
+    fn index_with_quotes(&self, unit: Option<&str>, group: &str, goods: &[&str],
+        quote: impl Fn(&str, &str) -> Option<f64>) -> Option<f64> {
+        // Native household demand is zero for these industrial goods. Their
+        // observer-only basket averages price relatives, without inventing demand.
+        let price_relatives = matches!(group, "iron_steel" | "textiles");
         let mut opening = 0.; let mut current = 0.;
-        for (country, rows) in &self.0 {
+        for (country, rows) in &self.quotes {
             if unit.is_some_and(|u| u != country) { continue; }
-            let market = world.macro_economy.markets().get(country)?;
             for good in goods {
                 let &(base, quantity) = rows.get(*good)?;
-                opening += base * quantity;
-                current += market.commodities.get(*good)?.price_centimes as f64 * quantity;
+                let price = quote(country, good)?;
+                if base <= 0. || price <= 0. || !base.is_finite() || !price.is_finite() { return None; }
+                if price_relatives {
+                    let weight = *self.populations.get(country)? as f64 / goods.len() as f64;
+                    opening += weight;
+                    current += weight * price / base;
+                } else {
+                    opening += base * quantity;
+                    current += price * quantity;
+                }
             }
         }
-        (opening > 0.).then_some(100. * current / opening)
+        let index = 100. * current / opening;
+        (opening > 0. && index.is_finite()).then_some(index)
     }
 }
 
@@ -181,7 +201,7 @@ fn read_metrics(world: &InitialWorld, prices: &OpeningPrices) -> io::Result<BTre
     let mut rows: BTreeMap<_, _> = std::iter::once("global").chain(COUNTRIES)
         .map(|id| (id.to_owned(), ScopeMetrics::default())).collect();
     for (unit, market) in world.macro_economy.markets() {
-        let base = prices.0.get(unit).ok_or_else(|| io::Error::other("new market lacks an opening price basis"))?;
+        let base = prices.quotes.get(unit).ok_or_else(|| io::Error::other("new market lacks an opening price basis"))?;
         for scope in scopes_mut(&mut rows, unit) {
             scope.market_count += 1;
             for (good, commodity) in &market.commodities {
@@ -283,7 +303,7 @@ fn read_metrics(world: &InitialWorld, prices: &OpeningPrices) -> io::Result<BTre
         let observed = scope.enterprises.total - scope.enterprises.unobserved;
         scope.enterprises.operating_rate = (observed > 0).then_some(scope.enterprises.operating as f64 / observed as f64);
         scope.price_indices = GROUPS.iter().map(|&(key, goods)| (key.to_owned(), prices.index(world,
-            (unit != "global").then_some(unit.as_str()), goods))).collect();
+            (unit != "global").then_some(unit.as_str()), key, goods))).collect();
         if !scope.output_constant_minor.is_finite() || !scope.output_current_minor.is_finite()
             || !scope.nutrition_sum.is_finite() || !scope.nutrition_population_covered.is_finite()
             || scope.nutrition_mean.is_some_and(|v| !v.is_finite())
@@ -410,6 +430,14 @@ fn simulate(options: &Options, document: &mut Value) -> io::Result<()> {
     let mut world = bootstrap.create("country_fra")?;
     let prices = OpeningPrices::read(&world);
     let opening = read_metrics(&world, &prices)?;
+    for (scope, row) in &opening {
+        for (group, _) in GROUPS {
+            if !row.price_indices.get(group).copied().flatten()
+                .is_some_and(|index| index.is_finite() && (index - 100.).abs() < 1e-8) {
+                return Err(io::Error::other(format!("missing or invalid native opening price basis for {scope}/{group}")));
+            }
+        }
+    }
     for country in COUNTRIES {
         let row = &opening[country];
         if row.market_count != 1 || row.population == 0 || row.admin_regions_with_markets == 0 {
@@ -527,7 +555,7 @@ pub fn run_cli(args: impl Iterator<Item = OsString>) -> io::Result<()> {
         "scenario":"Unmodified WorldBootstrap::create(country_fra) global native opening. No player orders, synthetic wars, cash injections, inventory edits, or forced enterprise registration.",
         "metric_definitions":{
             "output":"Latest daily produced commodity flow, summed once from consolidated national markets. Constant value uses each national commodity opening price; not GDP/value added. Day zero is opening initialization, not a settled day; breach comparisons use day one.",
-            "price_indices":"Laspeyres index, fixed opening calibrated demand per commodity and country from native resident_daily_milli times opening population (before daily flows exist); opening=100. Staples=wheat/rye/maize/rice/potatoes; coal=coal; iron_steel=iron_ore/pig_iron/steel; textiles=cotton_cloth/wool_cloth. Empty demand basket is null.",
+            "price_indices":"Opening=100. Staples (wheat/rye/maize/rice/potatoes) and coal use Laspeyres fixed opening calibrated native resident demand times opening population. Iron/steel (iron_ore/pig_iron/steel) and textiles (cotton_cloth/wool_cloth) have zero native resident demand: their country index is the equal-weight arithmetic mean of each actual quote divided by its opening quote; the global index weights country indices by fixed opening national population. These industrial reference baskets are observer-only and never alter native demand. All four groups require valid positive opening quotes for global and all eight countries; missing quotes or bases fail before simulation.",
             "currency":"denomination:formal_simulation_minor_v1; common simulation minor units, not historical pounds/francs/marks or exchange-rate conversions.",
             "debt":"Outstanding principal of all native government debt schedules, including bonds and reparations; excludes future interest.",
             "enterprises":"Unique formal physical plants plus actually registered firm organizations. Day-zero physical activity is unobserved because no daily settlement has occurred. Operating means positive native latest daily physical batches; stopped means zero batches or explicit stop; bankrupt means administration/liquidating/closed. Services/workshops without a daily production counter are unobserved, excluded from operating-rate denominator.",
@@ -570,16 +598,30 @@ mod tests {
         assert_eq!(options.days, 1095);
     }
     #[test]
-    fn baseline_opening_baskets_use_native_calibration_before_any_daily_flow_exists() {
+    fn baseline_opening_baskets_cover_zero_demand_industrial_quotes() {
         let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
         assert!(world.macro_economy.markets().values().all(|market|
             market.commodities.values().all(|row| row.demanded == 0.)));
         let prices = OpeningPrices::read(&world);
         for unit in std::iter::once(None).chain(COUNTRIES.map(Some)) {
-            for (_, goods) in GROUPS {
-                let index = prices.index(&world, unit, goods).expect("opening basket must be available");
+            for (group, goods) in GROUPS {
+                let index = prices.index(&world, unit, group, goods).expect("opening basket must be available");
                 assert!((index - 100.).abs() < 1e-10);
             }
+        }
+        for (group, goods) in [GROUPS[2], GROUPS[3]] {
+            assert!(prices.quotes.values().all(|rows| goods.iter().all(|good| rows[*good].1 == 0.)));
+            let quote = |country: &str, good: &str| Some(
+                world.macro_economy.markets().get(country)?.commodities.get(good)?.price_centimes as f64
+                    * if country == "country_fra" && good == goods[0] { 2. } else { 1. });
+            // Doubling one French quote changes its equal-weight national index
+            // by 100 / basket size, regardless of commodity units or zero demand.
+            let country = prices.index_with_quotes(Some("country_fra"), group, goods, quote).unwrap();
+            assert!((country - (100. + 100. / goods.len() as f64)).abs() < 1e-10);
+            let global = prices.index_with_quotes(None, group, goods, quote).unwrap();
+            let population: u64 = prices.quotes.keys().map(|unit| prices.populations[unit]).sum();
+            let expected = 100. + 100. / goods.len() as f64 * prices.populations["country_fra"] as f64 / population as f64;
+            assert!((global - expected).abs() < 1e-10);
         }
     }
     #[test]

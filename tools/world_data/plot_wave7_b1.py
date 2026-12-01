@@ -84,6 +84,9 @@ def validate_metrics(data: dict) -> dict:
                                  f"{sorted(required.difference(scope))}")
             if {"staple", "coal", "iron_steel", "textiles"}.difference(scope["price_indices"]):
                 raise ValueError(f"Day {row['day']} has an incomplete price basket")
+            for group in ("staple", "coal", "iron_steel", "textiles"):
+                if type(scope["price_indices"][group]) not in (int, float):
+                    raise ValueError(f"Day {row['day']} is missing a core price observation: {group}")
             rate = scope["enterprises"].get("operating_rate")
             if rate is not None and not 0 <= rate <= 1:
                 raise ValueError("Enterprise operating rate must be in [0, 1] or null")
@@ -165,6 +168,7 @@ def render(data: dict, destination: Path) -> None:
     samples, meta = data["samples"], data["metadata"]
     days = [row["day"] for row in samples]
     with plt.rc_context({"font.size": 10, "axes.titlesize": 12, "axes.titleweight": "bold",
+                         "axes.titlepad": 22,
                          "axes.spines.top": False, "axes.spines.right": False,
                          "axes.grid": True, "grid.alpha": .15,
                          "figure.facecolor": "#f8f9fb", "axes.facecolor": "#f8f9fb"}):
@@ -185,8 +189,8 @@ def render(data: dict, destination: Path) -> None:
         ax.set(title="A   Global gross daily output at opening prices",
                ylabel="Simulation minor units / day")
         ax.yaxis.set_major_formatter(EngFormatter())
-        ax.text(.02, .95, "Gross production value; intermediate goods are included.\nThis is not GDP.",
-                transform=ax.transAxes, va="top", fontsize=8, color="#52606b")
+        ax.text(0, 1.015, "Gross production value, including intermediate goods; not GDP.",
+                transform=ax.transAxes, va="bottom", fontsize=8, color="#52606b")
 
         ax = axes[0, 1]
         for key, label, color in (("staple", "Staple food", "#c09124"),
@@ -195,7 +199,10 @@ def render(data: dict, destination: Path) -> None:
                                   ("textiles", "Textiles", "#447eaa")):
             ax.plot(days, series(samples, f"price_indices.{key}"), label=label, color=color, lw=1.8)
         ax.axhline(100, color="#7c8790", lw=.8, ls=":")
-        ax.set(title="B   Global core price indices", ylabel="Opening = 100; fixed opening demand weights")
+        ax.set(title="B   Global core price indices", ylabel="Opening = 100")
+        ax.text(0, 1.015,
+                "Food / coal: demand baskets; metals / textiles: population-weighted quote indices.",
+                transform=ax.transAxes, va="bottom", fontsize=8, color="#52606b")
         ax.legend(frameon=False, ncol=2, fontsize=9)
 
         def country_lines(ax, field, title, ylabel, scale=1, global_line=False):
@@ -329,7 +336,10 @@ def write_report(data: dict, destination: Path) -> None:
                      f"{administration.get('geometry_basis_zh', '')}。")
     lines += ["", "## 指标口径与可比性", "",
               "- 总产出按实际生产流量乘固定开局价格计量，是总产值；包括中间产品，不是 GDP。另存当期价格总产值。",
-              "- 主食、煤、铁钢、纺织价格指数以开局为 100，使用固定开局需求权重。缺失指标保持 null。",
+              "- 四类价格指数均以开局为 100。主食、煤沿用固定开局校准居民需求的 Laspeyres 篮子；"
+              "铁钢、纺织先在各国内对商品报价相对值等权平均，即 100 × mean(当期报价 / 开局报价)，"
+              "全球再以固定开局国家人口加权国家指数。后两组是只读报价参考，不代表新增或被修改的居民需求。"
+              "核心报价缺失或非有限即验收失败，不能以空曲线充当四类覆盖。",
               "- 国库现金与政府债务均用模拟共用的 minor unit，不换算为历史英镑、法郎或各国货币。",
               "- 营养是原生居民加权指标；低于 0.8 的人口和原生累计饥荒死亡分列，不能把营养不足人数当作死亡数。",
               "- 动荡度范围 0–10,000 基点；均值和峰值只覆盖原生已绑定市场的二级政区。"

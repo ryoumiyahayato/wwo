@@ -19,7 +19,7 @@ def fixture(days=30, requested=None, status="completed"):
     scope = {
         "output_constant_minor": 1200.0, "output_current_minor": 1300.0,
         "price_indices": {"staple": 100.0, "coal": 101.0,
-                          "iron_steel": 102.0, "textiles": None},
+                          "iron_steel": 102.0, "textiles": 103.0},
         "treasury_cash_minor": 200, "government_debt_minor": 0,
         "enterprises": {"total": 2, "operating": 1, "stopped": 1,
                         "bankrupt": 0, "unobserved": 0, "operating_rate": .5},
@@ -87,11 +87,25 @@ class BaselineReporting(unittest.TestCase):
 
     def test_missing_country_is_not_fabricated_and_null_remains_a_gap(self):
         data = fixture()
+        for sample in data["samples"]:
+            sample["global"]["nutrition_mean"] = None
+            sample["global"]["nutrition_population_covered"] = 0.0
         plot.validate_metrics(data)
-        self.assertTrue(all(value != value for value in plot.series(data["samples"], "price_indices.textiles")))
+        self.assertTrue(all(value != value for value in plot.series(data["samples"], "nutrition_mean")))
         del data["samples"][-1]["countries"]["qing_empire"]
         with self.assertRaisesRegex(ValueError, "qing_empire"):
             plot.validate_metrics(data)
+
+    def test_missing_core_price_indices_cannot_pass_as_empty_curves(self):
+        for unit in ["global", *(country[0] for country in plot.COUNTRIES)]:
+            for group in ("staple", "coal", "iron_steel", "textiles"):
+                with self.subTest(unit=unit, group=group):
+                    data = fixture()
+                    scope = (data["samples"][-1]["global"] if unit == "global" else
+                             data["samples"][-1]["countries"][unit])
+                    scope["price_indices"][group] = None
+                    with self.assertRaisesRegex(ValueError, "missing a core price observation"):
+                        plot.validate_metrics(data)
 
     def test_missing_daily_ledger_day_is_rejected(self):
         data = fixture()
