@@ -151,6 +151,7 @@ impl InitialWorld {
         // Succession can materialize a deputy; include that person in all of
         // the day's livelihood and recovery facts before advancing characters.
         self.prepare_will_circle()?;
+        self.settle_official_support(minute)?;
         let (mut nutrition_by_person, settled_meal_purchases) =
             self.settle_named_livelihood(day, minute, self.activities.meal_milli_for_recovery);
         #[cfg(any(test, feature = "baseline-profile"))]
@@ -246,6 +247,7 @@ impl InitialWorld {
         self.stop_character_actions_on_death(person, minute)?;
         self.population.record_death(person, minute)?;
         self.identities.get_mut(person).expect("registered resident").record_death();
+        self.vacate_government_offices(person, minute);
         self.work.forget_actor(person);
         self.stop_transport_on_death(person);
         self.homes.remove(person);

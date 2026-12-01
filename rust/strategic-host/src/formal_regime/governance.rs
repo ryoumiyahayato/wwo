@@ -52,6 +52,10 @@ pub struct GovernmentMotion {
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub rejections: BTreeSet<String>,
     pub introduced_minute: i64,
+    /// The office/constitutional state which authorized the proposal, retained
+    /// when an approved transfer outlives its proposer or approving officers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub introduced_record_count: Option<usize>,
     /// A crisis may sponsor one specific motion, retained in its ratification.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crisis_reference: Option<String>,
@@ -62,6 +66,7 @@ pub enum GovernmentAction {
     Ratified { motion: GovernmentMotion, enacted_by: String, resulting_clauses: GovernanceClauses,
         name_before: RegimeName, name_after: RegimeName },
     Defection { to: String, remaining: Cabinet },
+    Vacated { deceased: String, remaining: Cabinet },
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -84,16 +89,17 @@ impl Government {
     fn founded(clauses: GovernanceClauses, cabinet: Cabinet, minute: i64) -> Self {
         Self { founding_clauses: clauses, founding_cabinet: cabinet, founded_minute: minute, records: Vec::new(), motion: None }
     }
-    pub fn clauses(&self) -> GovernanceClauses {
-        self.records.iter().rev().find_map(|record| match &record.action {
+    fn clauses_after(&self, count: usize) -> GovernanceClauses {
+        self.records[..count].iter().rev().find_map(|record| match &record.action {
             GovernmentAction::Ratified { resulting_clauses, .. } => Some(*resulting_clauses),
             _ => None,
         }).unwrap_or(self.founding_clauses)
     }
+    pub fn clauses(&self) -> GovernanceClauses { self.clauses_after(self.records.len()) }
     fn cabinet_after(&self, count: usize) -> &Cabinet {
         self.records[..count].iter().rev().find_map(|record| match &record.action {
             GovernmentAction::Ratified { motion: GovernmentMotion { proposal: GovernmentProposal::Transfer { incoming, .. }, .. }, .. } => Some(incoming),
-            GovernmentAction::Defection { remaining, .. } => Some(remaining),
+            GovernmentAction::Defection { remaining, .. } | GovernmentAction::Vacated { remaining, .. } => Some(remaining),
             _ => None,
         }).unwrap_or(&self.founding_cabinet)
     }
@@ -165,6 +171,7 @@ impl InitialWorld {
         let Some(gov) = self.regime_government(id) else { return false };
         let index = count.unwrap_or_else(|| gov.records.partition_point(|record| record.minute <= minute));
         index <= gov.records.len() && gov.founded_minute <= minute
+            && self.population.death_minute(person).is_none_or(|death| death >= minute)
             && (index == 0 || gov.records[index - 1].minute <= minute)
             && gov.records.get(index).is_none_or(|record| record.minute >= minute)
             && gov.cabinet_after(index).contains(person)
@@ -204,6 +211,44 @@ impl InitialWorld {
         }
         self.regime.governance = Governance(rows);
         Ok(())
+    }
+
+    /// Keep founding and ratified cabinets as history; only the current office
+    /// projection loses the deceased. Preserve already-approved transfers; other
+    /// affected agendas must be proposed anew by a valid surviving electorate.
+    pub(in crate::formal_bootstrap) fn vacate_government_offices(&mut self, person: &str, minute: i64) {
+        for gov in self.regime.governance.0.values_mut() {
+            let preserve_transfer = gov.motion.as_ref().is_some_and(|motion|
+                motion.approvals.len() > motion.electorate.len() / 2
+                    && matches!(&motion.proposal, GovernmentProposal::Transfer { incoming, .. }
+                        if !incoming.contains(person)));
+            if gov.cabinet().contains(person) {
+                if preserve_transfer {
+                    gov.motion.as_mut().unwrap().introduced_record_count.get_or_insert(gov.records.len());
+                }
+                let mut remaining = gov.cabinet().clone();
+                if remaining.leader.as_deref() == Some(person) { remaining.leader = None; }
+                remaining.ministers.remove(person);
+                gov.records.push(GovernmentRecord { minute, action: GovernmentAction::Vacated {
+                    deceased: person.to_owned(), remaining,
+                } });
+                if !preserve_transfer { gov.motion = None; }
+            } else if gov.motion.as_ref().is_some_and(|motion| motion.proposer == person
+                || motion.electorate.contains(person)
+                || matches!(&motion.proposal, GovernmentProposal::Transfer { incoming, .. } if incoming.contains(person))) {
+                if !preserve_transfer { gov.motion = None; }
+            }
+        }
+        self.refresh_crisis_reform_choices();
+    }
+
+    /// Old saves may retain dead incumbents. Recognize those vacancies at the
+    /// restored clock without rewriting or backdating their political history.
+    pub(in crate::formal_bootstrap) fn reconcile_government_vacancies(&mut self) {
+        let deceased: Vec<_> = self.identities.keys()
+            .filter(|person| self.population.known_dead(person)).cloned().collect();
+        let minute = self.clock.snapshot().total_minutes;
+        for person in deceased { self.vacate_government_offices(&person, minute); }
     }
 
     pub(in crate::formal_bootstrap) fn install_competing_cabinet(&mut self, parent: &str, founded: &str, leader: &str, ministers: BTreeSet<String>) {

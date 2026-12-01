@@ -13,13 +13,12 @@ use std::{
 };
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
-const WATER_COLUMNS: usize = 256;
-const WATER_ROWS: usize = 128;
-const WATER_PAGES: usize = WATER_COLUMNS * WATER_ROWS;
+use wwo_map_lab::water_geometry::{
+    page_point_is_water, valid_water_page, MAX_PAGE_BYTES, WATER_COLUMNS, WATER_ROWS, WATER_PAGES,
+};
 // Detailed water stays in a single bounded store. Backends with a smaller
 // storage binding limit retain the same page selection and fallback.
 const WATER_BUFFER_BYTES: u32 = 64 * 1024 * 1024;
-const MAX_PAGE_BYTES: u64 = 3 * 1024 * 1024;
 pub const WATER_MPP: f64 = 4200.;
 const WATER_PREFETCH_MPP: f64 = 5000.;
 const WATER_PREFETCH: f64 = 320.;
@@ -144,28 +143,6 @@ fn water_cap(lon: f64, lat: f64, half_width: f64, half_height: f64) -> (V3, f64)
     (axis, radius)
 }
 
-fn valid_water_page(words: &[u32]) -> bool {
-    const CELLS: usize = 64;
-    const BAND_HEADER: usize = 10;
-    words[..CELLS].iter().all(|&entry| {
-        if entry <= 3 {
-            return true;
-        }
-        let start = entry as usize - 4;
-        let Some(header) = words.get(start..start + BAND_HEADER) else {
-            return false;
-        };
-        start >= CELLS
-            && header[1] == BAND_HEADER as u32
-            && start + header[BAND_HEADER - 1] as usize <= words.len()
-            && header[1..].windows(2).all(|offsets| {
-                offsets[1]
-                    .checked_sub(offsets[0])
-                    .is_some_and(|size| size % 3 == 0)
-            })
-    })
-}
-
 impl WaterPages {
     pub fn point_is_water(&self, [lon, lat]: [f64; 2]) -> Option<bool> {
         let x = ((lon as f32 / 360. + 0.5).rem_euclid(1.)).min(0.99999994) * WATER_COLUMNS as f32;
@@ -177,31 +154,7 @@ impl WaterPages {
         }
 
         let words = &self.resident.get(&key)?.words[1..];
-        let qx = x.fract();
-        let qy = (1. - y.fract()).min(0.99999994);
-        let cell = (qy * 8.) as usize * 8 + (qx * 8.) as usize;
-        let start = *words.get(cell)? as usize;
-        if start <= 3 {
-            return Some(start > 1);
-        }
-        let at = start - 4;
-        let band = (qy * 64.) as usize % 8;
-        let mut bits = *words.get(at)?;
-        let first = at + *words.get(at + band + 1)? as usize;
-        let end = at + *words.get(at + band + 2)? as usize;
-        let px = qx * 65_472.;
-        let py = qy * 65_472.;
-        for edge in words.get(first..end)?.chunks_exact(3) {
-            let [a, b, flag] = [edge[0], edge[1], edge[2]];
-            let (ay, by) = ((a >> 16) as f32, (b >> 16) as f32);
-            if ay <= py && py < by {
-                let (ax, bx) = ((a & 65535) as f32, (b & 65535) as f32);
-                if px < ax + (bx - ax) * (py - ay) / (by - ay) {
-                    bits ^= flag;
-                }
-            }
-        }
-        Some(bits >> 4 != 0 || bits & 8 != 0 || bits & 4 == 0 && (bits & 2 != 0 || bits & 1 == 0))
+        page_point_is_water(words, [f64::from(x.fract()), f64::from((1. - y.fract()).min(0.99999994))])
     }
 
     pub fn open(path: &Path, queue: &wgpu::Queue, buffer: &wgpu::Buffer) -> io::Result<Self> {

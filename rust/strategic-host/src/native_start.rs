@@ -119,14 +119,14 @@ impl NativeSession {
         self.world.as_mut()
     }
 
-    pub fn start(data: &Path, resume:bool) -> io::Result<Self> {
+    pub fn start(data: &Path, water_geometry: &Path, resume:bool) -> io::Result<Self> {
         let (profile, lock) = lock_profile()?;
         let preferences = profile.join("WWO_R68_Candidate/interface_settings.cfg");
         let save_dir = profile.join("formal-world");
         fs::create_dir_all(&save_dir)
             .map_err(|error| io::Error::other(format!("无法创建存档目录 {} · {error}", save_dir.display())))?;
         crate::desktop_start::require_writable_directory(&save_dir)?;
-        let bootstrap = WorldBootstrap::load_from(data)
+        let bootstrap = WorldBootstrap::load_from_with_water_geometry(data, water_geometry)
             .map_err(|error| DiagnosticReport::from_error("startup.world", &error).into_io())?;
         let mut session = Self {
             bootstrap, world: None, revision: 0, save_dir, preferences, _lock: lock,

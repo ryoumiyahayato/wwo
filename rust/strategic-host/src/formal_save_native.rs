@@ -354,6 +354,7 @@ impl WorldBootstrap {
         if migrate_organizations { world.initialize_organization_members()?; }
         if migrate_regime { world.initialize_governance()?; }
         world.validate_governance()?;
+        world.reconcile_government_vacancies();
         world.validate_regime_conflicts()?;
         world.validate_organization_members()?;
         world.restore_diplomacy(saved.diplomacy)?;

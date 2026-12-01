@@ -26,6 +26,12 @@ impl WorldBootstrap {
     }
 
     pub fn load_from(data: &std::path::Path) -> io::Result<Self> {
+        let water = data.join("worldcrs84quad-15s-v2-hydrology").join("water-geometry.qwg");
+        Self::load_from_with_water_geometry(data, &water)
+    }
+
+    /// The live host supplies the same QWG selected for rendering and preflight.
+    pub fn load_from_with_water_geometry(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         let population_assets = OpeningAssets::open(data)?;
         let map = data.join("maps").join(REGIONAL_MAP_RELEASE).join("world.json");
         let mut administrative_opening = match AdministrativeOpening::open(&map) {
@@ -33,6 +39,7 @@ impl WorldBootstrap {
             Err(error) if error.kind() == io::ErrorKind::NotFound => AdministrativeOpening::default(),
             Err(error) => return Err(error),
         };
+        administrative_opening.bind_water_geometry(water)?;
         let polities = load_polities()?;
         let (populations, countries) = load_countries()?;
         let (polity_units, population_name_aliases) = load_population_bindings(&polities, &populations)?;
@@ -227,6 +234,7 @@ impl WorldBootstrap {
             world.character.refresh_player(&world.player).map_err(io::Error::other)?;
         }
         world.initialize_governance()?;
+        world.initialize_official_support()?;
         world.settle_will_succession()?;
         world.plan_household_orders()?;
         world.settle_organization_employment()?;

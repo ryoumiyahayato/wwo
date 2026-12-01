@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::{collections::{BTreeMap, BTreeSet}, fs, io, num::NonZeroU16, path::Path, sync::Arc};
+use std::{collections::{BTreeMap, BTreeSet}, fs, io, num::NonZeroU16, path::{Path, PathBuf}, sync::Arc};
 use crate::{formal_clock::ClockSnapshot, military_grid::MilitaryCell};
 
 #[allow(dead_code)]
@@ -182,6 +182,8 @@ pub struct AdminStateTable {
 #[derive(Default)]
 pub(crate) struct AdministrativeOpening {
     geography: Option<DistrictRaster>,
+    water: Option<crate::water_geometry::WaterGeometry>,
+    water_source: Option<PathBuf>,
     regions: BTreeMap<AdminId, String>,
     pub(crate) market_regions: BTreeMap<AdminId, MarketRegion>,
     pub(crate) places: BTreeMap<String, AdminId>,
@@ -366,7 +368,26 @@ impl AdministrativeOpening {
         }));
         let initial = AdminStateTable::from_records(records, size,
             |id, region| active.get(&id).is_some_and(|name| name == region))?;
-        Ok(Self { geography: None, regions, market_regions, places: file.administrative_places, initial: Arc::new(initial) })
+        Ok(Self { geography: None, water: None, water_source: None, regions, market_regions, places: file.administrative_places, initial: Arc::new(initial) })
+    }
+
+    pub(crate) fn bind_water_geometry(&mut self, path: &Path) -> io::Result<()> {
+        self.water_source = Some(path.to_owned());
+        self.water = match crate::water_geometry::WaterGeometry::open(path) {
+            Ok(water) => Some(water),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error),
+        };
+        Ok(())
+    }
+
+    pub(crate) fn water_geometry_path(&self) -> Option<&Path> {
+        self.water_source.as_deref()
+    }
+
+    pub(crate) fn land_segment(&self, start: [f64; 2], end: [f64; 2]) -> io::Result<bool> {
+        self.water.as_ref().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound,
+            "land march requires the formal QWG water geometry"))?.land_segment(start, end)
     }
 
     pub(crate) fn district_at(&self, point: [f64; 2]) -> Option<AdminId> {

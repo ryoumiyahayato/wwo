@@ -365,7 +365,7 @@ impl Host {
                     .historical_event_definition(&id)
                     .ok_or_else(|| invalid("没有事件定义"))?;
                 let option = d.options.get(j).ok_or_else(|| invalid("无此选项"))?;
-                w.choose_historical_event(&id, opened, &option.id)?;
+                w.choose_player_historical_event(&id, opened, &option.id)?;
                 desk.message = format!("{} · {}", d.title, option.label);
             }
         }
