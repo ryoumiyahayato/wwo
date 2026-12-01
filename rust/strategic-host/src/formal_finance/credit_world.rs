@@ -144,6 +144,21 @@ impl InitialWorld {
         result
     }
 
+    /// Working inputs use the same paid inventory and ownership records as a
+    /// funded loan, but draw only on cash already held by the operating firm.
+    pub(crate) fn replenish_with_retained_earnings(&mut self, id: &str, org: &str,
+        commodity: &str, quantity_milli: i64) -> io::Result<()> {
+        let plant = self.credit_plant(org)?.clone();
+        self.credit_center(&plant)?;
+        let enrolled = self.enroll_plant(org, &plant)?;
+        let result = self.purchase_plant_investment(id, org, false, commodity, quantity_milli);
+        if enrolled && result.is_err() {
+            self.finance.private_credit.sites.remove(org);
+            self.finance.private_credit.rebuild_operator_assets();
+        }
+        result
+    }
+
     fn purchase_plant_investment(&mut self, id: &str, org: &str, expansion: bool, commodity: &str, quantity_milli: i64) -> io::Result<()> {
         if let Some(old) = self.finance.private_credit.investments.get(id) {
             return if old.organization == org && old.commodity == commodity && old.quantity_milli == quantity_milli && old.expansion == expansion {

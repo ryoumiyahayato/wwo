@@ -6,12 +6,49 @@ use super::super::{
 use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY, transport::TransportMode};
 
+#[derive(Default)]
+struct FiscalPeriod {
+    receipts: i64,
+    taxes: i64,
+    spending: i64,
+    relief: i64,
+}
+
 impl InitialWorld {
     pub(super) fn discretionary_cash(&self, owner: &str) -> i64 {
         let cash = self.ledger.default_account(owner).map_or(0, |a| a.available);
         let spending = self.war_exhaustion(owner).map_or(0, |s| s.daily_spending);
         let due = self.upcoming_debt(owner, 7);
         (cash - due.min(cash)).saturating_sub(spending.saturating_mul(7)).max(0)
+    }
+
+    fn fiscal_periods(&self, owner: &str, now: i64) -> [FiscalPeriod; 2] {
+        let mut periods: [FiscalPeriod; 2] = Default::default();
+        let span = REVIEW_DAYS * MINUTES_PER_DAY;
+        for row in self.ledger.personal_receipts(owner)
+            .take_while(|r| r.minute >= now - 2 * span)
+        {
+            // Closed [start, end) periods include relief paid at the preceding
+            // review. The old exclusive lower bound missed that entire payment.
+            // Opening cash and newly assessed taxes are not historical surpluses.
+            if row.minute >= now || row.kind == "opening_cash" { continue; }
+            let index = if row.minute >= now - span { 0 } else { 1 };
+            let period = &mut periods[index];
+            if row.incoming {
+                period.receipts = period.receipts.saturating_add(row.amount);
+                if matches!(row.kind, "import_duty" | "market_levy") {
+                    period.taxes = period.taxes.saturating_add(row.amount);
+                }
+            } else {
+                period.spending = period.spending.saturating_add(row.amount);
+                if row.kind == "crisis_relief"
+                    || row.kind == "purchase" && row.id.starts_with("district_policy:")
+                {
+                    period.relief = period.relief.saturating_add(row.amount);
+                }
+            }
+        }
+        periods
     }
 
     pub(super) fn review_government(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<()> {
@@ -55,17 +92,29 @@ impl InitialWorld {
             .take_while(|r| r.minute > now - REVIEW_DAYS * MINUTES_PER_DAY)
         {
             if row.incoming && matches!(row.kind, "import_duty" | "market_levy") {
-                income += row.amount;
+                income = income.saturating_add(row.amount);
             }
             if !row.incoming {
-                expense += row.amount;
+                expense = expense.saturating_add(row.amount);
                 if row.kind == "bond_interest" {
-                    interest += row.amount;
+                    interest = interest.saturating_add(row.amount);
                 }
             }
         }
         let due = self.upcoming_debt(owner, REVIEW_DAYS);
         let strain = due > cash || interest > income / 4 || expense > income && cash < expense;
+        let periods = self.fiscal_periods(owner, now);
+        let falling_reserves = periods.iter().all(|p| p.spending > p.receipts);
+        let repeated_relief = periods.iter().all(|p| p.relief > 0)
+            && periods[0].spending > periods[0].receipts;
+        let deficit = expense > income || periods[0].spending > periods[0].taxes;
+        let fiscal_pressure = strain || cash == 0 || deficit || falling_reserves || repeated_relief;
+        // Development policy: retain debt due plus one observed review period's
+        // spending before discretionary relief. No reserve is created in cash.
+        let reserve = due.saturating_add(periods.iter().map(|p| p.spending).max().unwrap_or(0));
+        let recovered = day >= 2 * REVIEW_DAYS
+            && !deficit && periods.iter().all(|p| p.spending <= p.taxes)
+            && cash >= reserve.saturating_mul(2);
         let war = self.active_opponent(owner).is_some();
         let tired = self.war_exhaustion(owner).is_some_and(|w| w.war_exhaustion >= 6000);
         let rates = self.tax_rates(owner).unwrap();
@@ -76,10 +125,14 @@ impl InitialWorld {
                     .is_some_and(|local| local.nutrition < 0.70 || local.satisfaction < 0.65)
         });
         let consumer_stress = household_stress || food > 0.25 || unrest >= 3500;
-        let target: u16 = if consumer_stress {
-            5
-        } else if strain || cash == 0 || war {
+        // Consumer stress must not permanently veto fiscal recovery at 5 bp.
+        // Ease only after two settled periods and a rebuilt spending buffer.
+        let target: u16 = if fiscal_pressure || war {
             45
+        } else if !recovered {
+            rates.domestic_bp.max(10)
+        } else if consumer_stress {
+            5
         } else {
             10
         };
@@ -98,7 +151,8 @@ impl InitialWorld {
             }
         }
         let next = TaxRates {
-            domestic_bp: step(rates.domestic_bp, target, 10).max(3),
+            domestic_bp: step(rates.domestic_bp, target,
+                if target > rates.domestic_bp { 5 } else { 2 }).max(3),
             import_bp: step(rates.import_bp, import, 100),
         };
         if next != rates {
@@ -159,7 +213,9 @@ impl InitialWorld {
                 day
             );
             if !flexible || food > 0.25 {
-                let relief = self.ai_relief(owner, id);
+                let relief_cash = self.discretionary_cash(owner)
+                    .min(cash.saturating_sub(reserve).max(0)) / 4;
+                let relief = self.ai_relief(id, relief_cash);
                 if let Some((good, quantity_milli)) = relief {
                     self.apply_district_order(DistrictOrder {
                         id: key.clone(),
@@ -197,10 +253,9 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn ai_relief(&self, owner: &str, district: AdminId) -> Option<(String, i64)> {
+    fn ai_relief(&self, district: AdminId, cash: i64) -> Option<(String, i64)> {
         let book = self.administrative_market_book()?;
         let center = &book.districts.get(&district)?.0;
-        let cash = self.discretionary_cash(owner) / 4;
         let market = self.macro_economy.local.get(center)?;
         if market.nutrition >= 0.8 { return None; }
         market.goods

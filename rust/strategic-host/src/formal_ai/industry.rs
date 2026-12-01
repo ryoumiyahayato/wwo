@@ -121,6 +121,62 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn replenish_recovering_plant(&mut self, id: &str, original: &IndustrialPlant,
+        signal: &Opportunity) -> io::Result<()> {
+        let firm = original.firm();
+        let cash = self.ledger.default_account(&firm).map_or(0, |b| b.available);
+        if cash <= 0 || original.inputs.is_empty() { return Ok(()); }
+        let day = self.clock.current_day();
+        let prior = self.enterprises.industry_batches.as_ref()
+            .and_then(|b| b.get(&firm)).copied().unwrap_or(0);
+        let financed = self.private_credit().sites.get(id).map(|s| original.financed(s, prior));
+        let plant = financed.as_ref().unwrap_or(original);
+        let last = self.enterprises.industry_daily_batches.get(&firm).copied().unwrap_or(0);
+        // Scenario damping: at most 1--3 complete batches and one quarter of
+        // existing cash per review, after reserving the next review's debt service.
+        let target = last.saturating_add(1).clamp(1, 3).min(plant.daily_capacity);
+        let debt_reserve: i128 = self.private_credit().loans()
+            .filter(|l| l.order.borrower == id && !l.closed)
+            .map(|l| {
+                i128::from((l.scheduled_principal(day + REVIEW_DAYS) - l.paid_principal).max(0))
+                    + i128::from((l.accrued_interest - l.paid_interest).max(0))
+                    + (i128::from(l.remaining_principal) * i128::from(l.order.annual_rate_bp)
+                        * i128::from(REVIEW_DAYS) + 3_649_999) / 3_650_000
+            }).sum();
+        let wages = self.macro_economy.industrial_wage_bill(plant, plant.workers_per_batch,
+            self.dynamic_crises.wage_bp(plant.district_id, day)).ceil() as i64;
+        let budget = (i128::from(cash) / 4)
+            .min((i128::from(cash) - debt_reserve - i128::from(wages)).max(0));
+        if budget <= 0 { return Ok(()); }
+        for batches in (1..=target).rev() {
+            let mut orders = Vec::new();
+            let mut total = 0i128;
+            let mut feasible = true;
+            for (good, qty) in &plant.inputs {
+                let needed = (batches * qty - plant.remaining_material_milli(good, prior)).max(0);
+                if needed == 0 { continue; }
+                let order = format!("ai_restock:{}:{day}:{good}", original.organization());
+                if self.private_credit().investments.contains_key(&order) { return Ok(()); }
+                let Ok((_, invoice)) = self.macro_economy
+                    .credit_spot_quote(&plant.polity, &signal.center, good, needed) else {
+                        feasible = false;
+                        break;
+                    };
+                total += i128::from(invoice);
+                orders.push((order, good.clone(), needed));
+            }
+            if !feasible || total > budget { continue; }
+            // Quote the entire recipe before purchasing any component. Every
+            // deduction, delivery and prepaid-material balance uses the existing
+            // formal credit transaction; no new loan or subsidy is created.
+            for (order, good, needed) in orders {
+                self.replenish_with_retained_earnings(&order, id, &good, needed)?;
+            }
+            break;
+        }
+        Ok(())
+    }
+
     pub(super) fn review_industrial_capital(&mut self, batch: &Batch) -> io::Result<()> {
         let day = self.clock.current_day();
         if day < REVIEW_DAYS {
@@ -150,22 +206,27 @@ impl InitialWorld {
                 .organization(id)
                 .and_then(|o| o.firm.as_ref())
                 .and_then(|f| self.enterprise_opening.industry.get(f))
+                .cloned()
             else {
                 continue;
             };
-            let Some(signal) = self.industrial_opportunity(plant) else {
+            let Some(signal) = self.industrial_opportunity(&plant) else {
                 continue;
             };
             let firm = plant.firm();
             let result = self.ledger.operating_result(&plant.account(), day - REVIEW_DAYS + 1);
-            let repeated_loss = result < 0 && day >= 2 * REVIEW_DAYS
-                && self.ledger.operating_result(&plant.account(), day - 2 * REVIEW_DAYS + 1) < result;
-            if signal.glut || result < 0 && signal.margin < 0. || repeated_loss {
+            // Historical losses must not veto a restart after current input
+            // availability and replacement-cost margin have recovered.
+            if signal.glut || result < 0 && signal.margin <= 0. {
                 self.enterprises.set_operating(&firm, false);
                 continue;
             }
-            if self.enterprises.stopped.contains(&firm) && signal.margin > 0. && signal.gap > 0. && signal.can_restart {
+            let installed = self.private_credit().sites.get(id).map_or(plant.daily_capacity, |s| s.daily_capacity);
+            let recovering = self.enterprises.stopped.contains(&firm)
+                || self.enterprises.industry_daily_batches.get(&firm).copied().unwrap_or(0) < installed;
+            if recovering && signal.margin > 0. && signal.gap > 0. && signal.can_restart {
                 self.enterprises.set_operating(&firm, true);
+                self.replenish_recovering_plant(id, &plant, &signal)?;
             }
             if !signal.feasible
                 || signal.gap <= 0.

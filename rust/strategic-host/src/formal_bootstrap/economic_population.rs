@@ -14,9 +14,12 @@ impl InitialWorld {
             .expect("opening markets");
         book.collect_population(self);
         let mut market_open = BTreeMap::<&str, bool>::new();
+        let mut market_peace = BTreeMap::<&str, bool>::new();
         for (&district, (center, _)) in &book.districts {
-            *market_open.entry(center.as_str()).or_default() |= self.administration()
+            let uncontested = self.administration()
                 .get(district).is_none_or(|state| !state.contested);
+            *market_open.entry(center.as_str()).or_default() |= uncontested;
+            *market_peace.entry(center.as_str()).or_insert(true) &= uncontested;
         }
         let inputs = book
             .nodes
@@ -25,8 +28,10 @@ impl InitialWorld {
                 let shares = self.customs_shares(&node.unit, id.strip_prefix("market:center:"));
                 let count = shares.values().sum::<i64>().max(1) as f64;
                 let mut tech = Productivity::default();
+                let mut peacetime = market_peace.get(id.as_str()).copied().unwrap_or(true);
                 for (owner, n) in shares {
                     let Some(owner) = owner else { continue };
+                    if n > 0 && self.active_opponent(&owner).is_some() { peacetime = false; }
                     let weight = n as f64 / count / 10_000.;
                     let bonus = |kind| {
                         self.technology_modifier_basis_points(&owner, kind)
@@ -77,6 +82,7 @@ impl InitialWorld {
                             })
                             .collect(),
                         technology: tech,
+                        peacetime,
                     },
                 )
             })

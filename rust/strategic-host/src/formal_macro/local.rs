@@ -19,6 +19,7 @@ pub(crate) struct LocalInputs {
     pub hours: f64,
     pub basket: BTreeMap<&'static str, f64>,
     pub technology: Productivity,
+    pub peacetime: bool,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -43,6 +44,9 @@ pub(crate) struct LocalMarket {
     pub sales: f64,
     pub nutrition: f64,
     pub satisfaction: f64,
+    /// Economic pressure only; war and political crisis effects stay in their owners.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economic_unrest_bp: Option<u16>,
     pub famine_deaths: u64,
     pub demographic_remainders: BTreeMap<String, [f64; 3]>,
 }
@@ -230,6 +234,7 @@ impl MacroEconomy {
                     sales: 0.,
                     nutrition: 1.,
                     satisfaction: 1.,
+                    economic_unrest_bp: None,
                     famine_deaths: 0,
                     demographic_remainders: BTreeMap::new(),
                 },
@@ -251,7 +256,8 @@ impl MacroEconomy {
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         for (id, node) in &local {
             let expected = &self.local[id];
-            if node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
+            if node.economic_unrest_bp.is_some_and(|value| value > 10_000)
+                || node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
                 || node.class_accounts.is_some_and(|accounts| {
                 accounts.iter().any(|a| {
                     a.basic_cost_centimes.is_some_and(|q| q > MAX_AMOUNT as u64)
@@ -322,6 +328,9 @@ impl MacroEconomy {
     pub(super) fn settle_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>) {
         let catalog = &self.inputs;
         let mut weighted = BTreeMap::<String, f64>::new();
+        for (id, node) in &self.local {
+            *weighted.entry(node.unit.clone()).or_default() += inputs[id].people;
+        }
         for market in self.markets.values_mut() {
             market.daily_totals = Some(DailyTotals::default());
             for row in market.commodities.values_mut() {
@@ -350,12 +359,27 @@ impl MacroEconomy {
             );
             // Surplus wholesale float returns to the producers who supplied this market.
             let reserve_target = 7. * node.sales;
-            let rebate = commission.min((market.gold_reserve_units - reserve_target).max(0.));
+            // A zero-sales market used to receive zero rebate forever, even with
+            // surplus cash in its distributor. Recycle that existing reserve into
+            // at most two days of basic working capital, over a 28-day horizon.
+            // Development damping: each catchment may draw only its population
+            // share of 1/28 of the reserve per day. No new cash or stock is issued.
+            let basic_cost: f64 = catalog.commodities.iter()
+                .filter(|g| essential(&g.commodity_id))
+                .map(|g| population.basket.get(g.commodity_id.as_str()).copied().unwrap_or(0.)
+                    * g.base_price_centimes as f64)
+                .sum();
+            let recovery = if population.peacetime {
+                ((2. * basic_cost - node.producer_cash).max(0.) / 28.)
+                    .min(market.gold_reserve_units.max(0.) / 28.
+                        * population.people / weighted[&node.unit].max(1.))
+            } else { 0. };
+            let rebate = (commission + recovery)
+                .min((market.gold_reserve_units - reserve_target).max(0.));
             node.producer_cash += rebate;
             node.sales += rebate;
             market.gold_reserve_units -= rebate;
             market.gold_reserve_units += commission + withholding;
-            *weighted.entry(node.unit.clone()).or_default() += population.people;
             let totals = market.daily_totals.as_mut().unwrap();
             for (i, (g, row)) in catalog.commodities.iter().zip(rows).enumerate() {
                 let sum = market.commodities.get_mut(&g.commodity_id).unwrap();
@@ -501,7 +525,12 @@ fn affordable_staples(
 
 impl LocalMarket {
     pub(crate) fn unrest_bp(&self) -> u16 {
-        ((1. - (0.7 * self.nutrition + 0.3 * self.satisfaction)) * 10_000.).round() as u16
+        self.economic_unrest_bp.unwrap_or_else(|| self.deprivation_unrest_bp())
+    }
+
+    fn deprivation_unrest_bp(&self) -> u16 {
+        ((1. - (0.7 * self.nutrition + 0.3 * self.satisfaction)) * 10_000.)
+            .round().clamp(0., 10_000.) as u16
     }
 
     fn settle(
@@ -514,6 +543,7 @@ impl LocalMarket {
         plant_wages: f64,
         material_orders: BTreeMap<String, [f64; 2]>,
     ) -> (f64, f64) {
+        let previous_unrest = self.unrest_bp();
         self.residents_served = pop.people;
         let goods = &catalog.commodities;
         let mut household = Vec::with_capacity(goods.len());
@@ -647,9 +677,20 @@ impl LocalMarket {
                 0.
             };
             let target_price = g.base_price_centimes as f64 * (1. + 0.55 * lack + 0.55 * pressure);
-            row.price_centimes = (0.75 * row.price_centimes as f64 + 0.25 * target_price)
-                .round()
-                .max(1.) as i64;
+            let current = row.price_centimes.max(1) as f64;
+            row.price_centimes = if pop.peacetime {
+                // Development bounds on the local economic quote. Trade/war
+                // premiums and paid transactions remain in their existing paths.
+                let target = target_price.clamp(g.base_price_centimes as f64 * 0.5,
+                    g.base_price_centimes as f64 * 2.1).round().max(1.);
+                let limit = (current * 0.03).floor().max(1.);
+                let change = ((target - current) / 8.).round();
+                // Integer-centime quotes must still converge for cheap staples.
+                let change = if change == 0. && target != current { (target - current).signum() } else { change };
+                (current + change.clamp(-limit, limit)).max(1.) as i64
+            } else {
+                (0.75 * current + 0.25 * target_price).round().max(1.) as i64
+            };
         }
         let fulfillment = |[bought, needed]: [f64; 2]| {
             if needed > 0. {
@@ -658,8 +699,25 @@ impl LocalMarket {
                 1.
             }
         };
-        self.nutrition += (fulfillment(food) - self.nutrition) / 10.;
-        self.satisfaction += (fulfillment(basic) - self.satisfaction) / 10.;
+        let meals = fulfillment(food);
+        let basics = fulfillment(basic);
+        self.nutrition += (meals - self.nutrition) / 10.;
+        self.satisfaction += (basics - self.satisfaction) / 10.;
+        let target = self.deprivation_unrest_bp();
+        self.economic_unrest_bp = Some(if !pop.peacetime {
+            target
+        } else if target > previous_unrest {
+            // Persistent real hunger still reaches its full pressure. A short
+            // consumption shock cannot become an instantaneous nationwide revolt.
+            let limit = if meals < 0.70 { 300 } else { 100 };
+            previous_unrest + ((target - previous_unrest).div_ceil(14)).min(limit)
+        } else {
+            let recovered = meals >= 0.95 && basics >= 0.85
+                && self.income > 0. && self.worked_hours > 0.;
+            let days = if recovered { 7 } else { 28 };
+            let limit = if recovered { 250 } else { 100 };
+            previous_unrest - ((previous_unrest - target).div_ceil(days)).min(limit)
+        });
         // The distributor retains its retail commission to finance freight and replenishment.
         let commission = spending * 0.02;
         self.sales = spending - commission;
@@ -890,6 +948,7 @@ mod migration_cash_tests {
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(),
             producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
+            economic_unrest_bp: None,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
         };
         let coal = Commodity {

@@ -42,7 +42,7 @@ impl InitialWorld {
         boundary: GameClock,
         local: &mut BTreeMap<String, crate::formal_macro::LocalInputs>,
     ) -> std::io::Result<()> {
-        self.enterprises.industry_daily_batches.clear();
+        let prior_daily = std::mem::take(&mut self.enterprises.industry_daily_batches);
         let mut hours: BTreeMap<_, _> = local
             .iter()
             .map(|(id, node)| (id.clone(), node.hours))
@@ -129,6 +129,13 @@ impl InitialWorld {
                 .daily_capacity
                 .min((*adults + documented) / crew)
                 .min((*remaining / (8 * crew) as f64).floor() as i64);
+            // A recovered plant first orders one batch; established throughput
+            // can grow by 25% per day. This damps restocking after a supply gap
+            // without changing installed capacity or the initial opening shift.
+            if prior > 0 {
+                let last = prior_daily.get(&firm).copied().unwrap_or(0);
+                capacity = capacity.min(last.saturating_add((last / 4).max(1)));
+            }
             if let Some(state) = credit.as_ref() {
                 if state.status == super::finance::private_credit::EnterpriseStatus::Acquired {
                     let retained = self.finance.private_credit.cases[&state.organization].workers_retained;
