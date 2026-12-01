@@ -477,3 +477,31 @@ python tools/render_wave9_overlays.py local-artifacts/world-data-audit/wave9
 无头测试推进 180 个原生结算日。第 168 天通过已有外交与海军命令让法国地中海舰队在苏伊士对英国实施封锁，用于检验图层对真实状态的读取；不注入货批、现金、燃料或修改模拟参数。日常 `cargo test` 未设置导出目录时只验证相同构建器及有限坐标/索引，不重复运行长情景。
 
 `wave9_overlay_projection.json` 保存真实投影、颜色、三角形索引、只读命中数据与逐日统计；Python 仅合成已经投影的图元，生成 `wave9_a_geo_resources_overlay_preview.png` 和 `wave9_a_econ_in_transit_freight_preview.png`。底图为现有 ETOPO 包的参考地形；验收图验证图层与投影，不冒充 QWG 地形、精细城市模型或完整 Windows 游戏窗口截图。
+
+### Wave 7-B1 原生长程基线
+
+`wwo-formal-state baseline` 是独立无头子命令，默认推进 3,650 天、每 30 天保存一次 JSON 检查点。每天另存完整指标和账本对账，供报告精确定位首发日；异常保留最后成功日和失败字段。默认 `cargo test` 不运行长程基线。它创建完整原生世界中的普通个人开局，不执行主权玩家命令、不注资、不修改库存、AI 或任何玩法参数；陆战继续使用正式固定步长和领域结算。
+
+远端工作流 **Wave 7 B1 native baseline** 使用 Release、整数溢出检查和可选 `baseline-profile` 阶段计时。它复用 Main validation 的正式地图恢复与源政区目录准备，不允许缺失目录时静默退为无政区世界。编译、资源准备、绘图时间与推演时间分开。无头输入的城市模型安装覆盖保存在 `runtime_coverage`，没有安装城市地块时不得把扩建缺失直接归为数值调平问题。
+
+已准备运行目录后，可从仓库根目录复现（Linux 构建需加 `--features baseline-profile,winit/x11`，Windows 使用 `--features baseline-profile`）：
+
+```bash
+export WWO_DATA_DIR="$PWD/local-artifacts/world-data-audit/wave7/b1-inputs/inputs/data"
+export WWO_BASELINE_PREPARATION="$PWD/local-artifacts/world-data-audit/wave7/b1-inputs/inputs/preparation.json"
+export WWO_BASELINE_SOURCE_COMMIT="$(git rev-parse HEAD)"
+export WWO_BASELINE_BUILD_PROFILE=release
+export WWO_BASELINE_OVERFLOW_CHECKS=true
+CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true cargo build --release --locked \
+  --manifest-path rust/strategic-host/Cargo.toml --bin wwo-formal-state \
+  --features baseline-profile,winit/x11
+rust/strategic-host/target/release/wwo-formal-state baseline \
+  --days 3650 --sample-every 30 --time-budget-seconds 1200 --fallback-days 1095
+python tools/world_data/plot_wave7_b1_baseline.py
+```
+
+本轮禁止在云端协作容器运行上述 Release 构建；构建与长程推演只在授权的 GitHub Actions 执行。`--output` 可指定 JSON；默认输出目录为 `local-artifacts/world-data-audit/wave7`，绘图脚本同目录生成 `wave7_b1_baseline_health_check.png` 和 `wave7_b1_baseline_report.md`。
+
+在第 1,095 天检查累计墙时：若按实际速度估算 3,650 天将超过 1,200 秒，则保存三年结果并标为 `fallback_projected_budget`。否则继续，累计到 20 分钟时保留当前检查点。不到三年即耗尽预算或原生状态出错时明确失败；不跳过坏日、不强制结束战争。默认天数是用户指定的名义十年；Gregorian 时钟的实际终点为 **1909-12-30**。
+
+JSON 内保存指标定义。总产出是含中间品的商品总产值，不是 GDP；物价是固定开局基准的组内等权价格相对数；企业开工率同时披露无法观察日生产的服务/零售企业；营养不足暴露人数与累计饥荒死亡分开。五个日结计时桶仅定位阶段，剩余原生耗时单列 `unattributed_native`；`output_seconds` 计已完成检查点写出，当前最终写出不在该文件快照内。
