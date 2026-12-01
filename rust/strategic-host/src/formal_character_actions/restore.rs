@@ -64,6 +64,8 @@ impl InitialWorld {
                 CharacterAction::FoundWorkshop { capital, .. } if (100..=MAX_AMOUNT / 2).contains(capital) => *capital,
                 CharacterAction::Invest { offer } => b.offers.get(offer).filter(|o| o.investor == r.actor && o.minute <= r.start_minute)
                     .ok_or_else(|| invalid("action has no matching investor offer"))?.amount,
+                CharacterAction::SubvertTroops { funds, .. } if (100..=MAX_AMOUNT / 2).contains(funds) => *funds,
+                CharacterAction::SubvertTroops { .. } => return Err(invalid("invalid subversion capital")),
                 CharacterAction::FoundWorkshop { .. } => return Err(invalid("invalid workshop capital")),
                 _ => 0,
             };
@@ -94,6 +96,14 @@ impl InitialWorld {
                 }
             }
             if r.outcome == ActionOutcome::Succeeded && capital > 0 {
+                if let CharacterAction::SubvertTroops { army, .. } = &r.order {
+                    let receipt = format!("character-subversion:{id}");
+                    if !self.ledger.has_payment(&receipt, from, SERVICE_ACCOUNT, capital, "service_fee", army)
+                        || self.ledger.payment_minute(&receipt) != r.completed_minute {
+                        return Err(invalid("missing paid subversion receipt"));
+                    }
+                    continue;
+                }
                 let org = match &r.order { CharacterAction::FoundWorkshop { .. } => format!("organization:character_workshop_{id}"),
                     CharacterAction::Invest { offer } => b.offers[offer].organization.clone(), _ => unreachable!() };
                 let to = self.organization(&org).and_then(|o| o.account.as_deref()).ok_or_else(|| invalid("capital has no enterprise"))?;
@@ -163,6 +173,7 @@ impl InitialWorld {
                 state.contacts -= r.quote.contacts; state.exposure += r.quote.exposure;
             } else if event == 2 && r.outcome == ActionOutcome::Succeeded {
                 match &r.order {
+                    CharacterAction::GatherLeverage { .. } | CharacterAction::SubvertTroops { .. } => (),
                     CharacterAction::Join { organization, covert: hidden } => {
                         influence(&mut people, &r.actor, organization, 600);
                         if *hidden { covert.entry(organization.clone()).or_default().insert(r.actor.clone()); }
@@ -262,6 +273,6 @@ impl InitialWorld {
                 return Err(invalid("covert membership lacks an admission"));
             }
         }
-        Ok(())
+        self.validate_character_intrigue()
     }
 }

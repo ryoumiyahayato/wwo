@@ -422,8 +422,8 @@ impl WorldBootstrap {
                 }
             }
         }
-        world.validate_character_actions()?;
         world.restore_dynamic_crises(saved.dynamic_crises)?;
+        world.validate_character_actions()?;
         world.telegraph = saved.world_telegraph;
         world.restore_armistice_expiration_dispatches()?;
         world.refresh_administrative_markets();

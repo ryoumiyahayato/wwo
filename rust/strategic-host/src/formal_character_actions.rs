@@ -9,6 +9,9 @@ use std::{collections::{BTreeMap, BTreeSet}, io, sync::OnceLock};
 mod execution;
 #[path = "formal_character_actions/restore.rs"]
 mod restore;
+#[path = "formal_character_actions/intrigue.rs"]
+mod intrigue;
+pub use intrigue::{LeverageDossier, LeverageSource, LeverageUse, SubversionTarget};
 #[cfg(test)]
 #[path = "formal_character_actions/tests.rs"]
 mod tests;
@@ -80,11 +83,13 @@ pub enum CharacterAction {
         #[serde(default = "default_print_run")] paper_milli: i64 },
     FoundWorkshop { name: String, recipe: String, capital: i64 },
     Invest { offer: u64 },
+    GatherLeverage { government: String },
+    SubvertTroops { army: String, government: String, funds: i64 },
     Train { trait_id: CharacterTrait },
 }
 impl CharacterAction {
     pub fn kind(&self) -> ActionKind {
-        match self { Self::Join { .. } => ActionKind::Infiltration, Self::Organize { .. } => ActionKind::Organize,
+        match self { Self::Join { .. } | Self::GatherLeverage { .. } | Self::SubvertTroops { .. } => ActionKind::Infiltration, Self::Organize { .. } => ActionKind::Organize,
             Self::Campaign { .. } => ActionKind::Campaign, Self::Lobby { .. } => ActionKind::Lobby,
             Self::FoundPress { .. } => ActionKind::Press, Self::FoundWorkshop { .. } | Self::Invest { .. } => ActionKind::Business,
             Self::Train { .. } => ActionKind::Train }
@@ -116,6 +121,8 @@ impl ActionQuote {
             CharacterAction::FoundPress { underground, .. } => (7, 25, 100, if *underground { 700 } else { 150 }, 7000),
             CharacterAction::FoundWorkshop { .. } => (14, 50, 0, 100, 7500),
             CharacterAction::Invest { .. } => (3, 10, 0, 80, 8500),
+            CharacterAction::GatherLeverage { .. } => (5, 20, 100, 600, 6500),
+            CharacterAction::SubvertTroops { .. } => (7, 30, 250, 1500, 4500),
             CharacterAction::Train { .. } => (5, 10, 0, 0, 9000),
         };
         let mut effect = TraitEffect::default();
@@ -156,6 +163,8 @@ pub struct CharacterActionRecord {
     pub roll_bps: u16,
     pub outcome: ActionOutcome,
     pub reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    intrigue: Option<intrigue::IntrigueContext>,
 }
 impl CharacterActionRecord {
     fn reference(&self) -> String { format!("character-action:{}", self.id) }
@@ -210,6 +219,7 @@ pub(super) struct CharacterActions {
     pub(super) district_ideology: BTreeMap<AdminId, [u16; 5]>,
     pub(super) covert_members: BTreeMap<String, BTreeSet<String>>,
     pub(super) offers: BTreeMap<u64, EquityOffer>,
+    #[serde(default)] pub(super) leverage: BTreeMap<u64, LeverageDossier>,
     #[serde(default)] pub(super) sequence: u64,
 }
 

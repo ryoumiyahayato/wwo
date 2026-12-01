@@ -40,6 +40,8 @@ impl InitialWorld {
             }
         }
         match order {
+            CharacterAction::GatherLeverage { government } => self.gatherable_leverage(actor, government).map(|_| ()),
+            CharacterAction::SubvertTroops { army, government, funds } => self.validate_subversion(actor, army, government, *funds),
             CharacterAction::Train { trait_id } if self.character_resources(actor).unwrap().traits.contains(trait_id) =>
                 Err(invalid("trait already unlocked")),
             CharacterAction::FoundWorkshop { name, recipe, capital } => {
@@ -84,6 +86,7 @@ impl InitialWorld {
         quote.capital = match order {
             CharacterAction::FoundWorkshop { capital, .. } => *capital,
             CharacterAction::Invest { offer } => self.character_actions.offers[offer].amount,
+            CharacterAction::SubvertTroops { funds, .. } => *funds,
             _ => 0,
         };
         if resources.contacts < quote.contacts || u32::from(resources.exposure) + u32::from(quote.exposure) > 10000
@@ -99,10 +102,11 @@ impl InitialWorld {
         let start = self.clock.snapshot().total_minutes;
         let end = start.checked_add(quote.duration_minutes).filter(|&t| t <= MAX_AMOUNT)
             .ok_or_else(|| invalid("character action exceeds supported clock"))?;
+        let intrigue = self.character_intrigue_context(actor, &order)?;
         let record = CharacterActionRecord { id, actor: actor.into(), order, place: self.current_place(actor).unwrap().into(),
             start_minute: start, end_minute: end, completed_minute: None, quote,
             resources_before: self.character_resources(actor).unwrap(), roll_bps: draw(actor, id, start),
-            outcome: ActionOutcome::Pending, reason: "行动进行中".into() };
+            outcome: ActionOutcome::Pending, reason: "行动进行中".into(), intrigue };
         if self.ledger.default_account(SERVICE).is_none() { self.ledger.open_firm(SERVICE, SERVICE_ACCOUNT, 0)?; }
         let from = self.ledger.default_account(actor).unwrap().account_id.to_owned();
         if quote.capital > 0 { self.ledger.reserve(&record.hold(), &from, quote.capital)?; }
@@ -187,6 +191,7 @@ impl InitialWorld {
     fn apply_character_success(&mut self, r: &CharacterActionRecord) -> io::Result<()> {
         let now = self.clock.snapshot().total_minutes;
         match &r.order {
+            CharacterAction::GatherLeverage { .. } | CharacterAction::SubvertTroops { .. } => self.complete_character_intrigue(r)?,
             CharacterAction::Join { organization, covert } => {
                 if *covert { self.character_actions.covert_members.entry(organization.clone()).or_default().insert(r.actor.clone()); }
                 else { self.admit_character_member(organization, &r.actor); }

@@ -163,6 +163,25 @@ fn march(army: &mut StrategicArmy) {
 }
 
 impl InitialWorld {
+    /// Prepare a loyalty change without touching personnel, equipment or their
+    /// original service reservations. The caller commits only after paid terms.
+    pub(in crate::formal_bootstrap) fn prepare_subverted_army(&mut self, id: &str, government: &str) -> io::Result<StrategicArmy> {
+        if self.armies.engaged(id) || self.armies.pending.iter().any(|pending| pending == id)
+            || self.amphibious_landings().values().any(|landing| landing.army == id)
+            || !self.diplomatic_actor(government) {
+            return Err(invalid("军团正交战、候战或涉及海军运输，不能改变效忠"));
+        }
+        let mut army = self.armies.units.get(id).filter(|army| army.strength > 0 && army.destination.is_none())
+            .cloned().ok_or_else(|| invalid("只能策反仍在驻守的现存军团"))?;
+        if army.effective_composition().armor > 0 && !self.armor_available(government) {
+            return Err(invalid("接收政府尚不能维持该军团的装甲编制"));
+        }
+        let sites = self.army_sites()?;
+        army.organization = government.into();
+        army.supply = if sites.army_supplied_excluding(self, &army, Some(id)) { ArmySupply::Connected } else { ArmySupply::CutOff };
+        Ok(army)
+    }
+
     pub(super) fn deployed_district(&self, army: &StrategicArmy) -> Option<AdminId> {
         self.administrative_opening.district_at(army.point).or_else(|| {
             let origin = self.place_coordinates(&army.recruiting_place)?;

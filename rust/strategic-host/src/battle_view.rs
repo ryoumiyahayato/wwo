@@ -126,6 +126,8 @@ struct Held {
 
 pub struct View {
     pub camera: Camera,
+    pub battle_id: u64,
+    can_command: bool,
     held: Held,
     aim: Option<[f32; 2]>,
     pointer_fire: bool,
@@ -133,8 +135,14 @@ pub struct View {
 }
 
 impl View {
-    pub fn new(terrain: &BattlefieldTerrain, cell: MilitaryCell, center: [f32; 2]) -> Self {
-        Self { camera: Camera::new(cell, center, terrain), held: Held::default(), aim: None, pointer_fire: false, queued_fire: false }
+    pub fn new(terrain: &BattlefieldTerrain, cell: MilitaryCell, center: [f32; 2], battle_id: u64, can_command: bool) -> Self {
+        Self { camera: Camera::new(cell, center, terrain), battle_id, can_command,
+            held: Held::default(), aim: None, pointer_fire: false, queued_fire: false }
+    }
+
+    pub fn set_commandable(&mut self, can_command: bool) {
+        if !can_command { self.clear_controls(); }
+        self.can_command = can_command;
     }
 
     pub fn clear_controls(&mut self) {
@@ -145,6 +153,7 @@ impl View {
     }
 
     pub fn controls(&self) -> LandBattleControls {
+        if !self.can_command { return LandBattleControls::default(); }
         let axis = |positive, negative| f32::from(u8::from(positive)) - f32::from(u8::from(negative));
         LandBattleControls {
             manual: true,
@@ -181,13 +190,13 @@ impl View {
     pub fn key(&mut self, key: Key, state: ElementState, repeat: bool, terrain: &BattlefieldTerrain) -> Option<Command> {
         let down = state == ElementState::Pressed;
         match key.as_ref() {
-            Key::Character("w" | "W") => self.held.forward = down,
-            Key::Character("s" | "S") => self.held.reverse = down,
-            Key::Character("a" | "A") => self.held.left = down,
-            Key::Character("d" | "D") => self.held.right = down,
-            Key::Character("q" | "Q") => { self.aim = None; self.held.gun_left = down; }
-            Key::Character("e" | "E") => { self.aim = None; self.held.gun_right = down; }
-            Key::Named(NamedKey::Space) => { self.held.fire = down; self.queued_fire |= down && !repeat; }
+            Key::Character("w" | "W") if self.can_command => self.held.forward = down,
+            Key::Character("s" | "S") if self.can_command => self.held.reverse = down,
+            Key::Character("a" | "A") if self.can_command => self.held.left = down,
+            Key::Character("d" | "D") if self.can_command => self.held.right = down,
+            Key::Character("q" | "Q") if self.can_command => { self.aim = None; self.held.gun_left = down; }
+            Key::Character("e" | "E") if self.can_command => { self.aim = None; self.held.gun_right = down; }
+            Key::Named(NamedKey::Space) if self.can_command => { self.held.fire = down; self.queued_fire |= down && !repeat; }
             Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::ArrowUp | NamedKey::ArrowDown) if down => {
                 let direction = match key {
                     Key::Named(NamedKey::ArrowLeft) => Vec2::NEG_X,
@@ -201,7 +210,7 @@ impl View {
             }
             _ if !down || repeat => (),
             Key::Named(NamedKey::Escape) => return Some(Command::Back),
-            Key::Named(NamedKey::Tab) => return Some(Command::Next),
+            Key::Named(NamedKey::Tab) if self.can_command => return Some(Command::Next),
             Key::Character("p" | "P") => return Some(Command::Pause),
             Key::Character("+" | "=") => return Some(Command::SpeedUp),
             Key::Character("-") => return Some(Command::SpeedDown),
@@ -216,7 +225,7 @@ impl View {
     pub fn command(&mut self, command: Command, battle: &mut LandBattle, terrain: &BattlefieldTerrain) {
         match command {
             Command::View(scale) => self.camera.set_scale(scale, battle, terrain),
-            Command::Next if battle.outcome.is_none() => {
+            Command::Next if self.can_command && battle.outcome.is_none() => {
                 battle.select_next();
                 self.aim = None;
                 self.queued_fire = false;
@@ -234,10 +243,10 @@ impl View {
         let [x, y] = pixel.map(|value| value as f32);
         for ([left, top, width, height], _, command) in buttons(size) {
             if (left..=left + width).contains(&x) && (top..=top + height).contains(&y) {
-                return Some(command);
+                return (self.can_command || !matches!(command, Command::End | Command::Next)).then_some(command);
             }
         }
-        if y > 86. && y < size[1] as f32 - 74. && self.camera.view == Scale::Vehicle {
+        if self.can_command && battlefield_at(pixel, size) && self.camera.view == Scale::Vehicle {
             self.aim = self.camera.point_at(pixel, size, terrain);
             self.pointer_fire = self.aim.is_some();
             self.queued_fire |= self.pointer_fire;
@@ -246,18 +255,27 @@ impl View {
     }
 
     pub fn aim(&mut self, pixel: [f64; 2], size: [u32; 2], terrain: &BattlefieldTerrain) {
+        if !battlefield_at(pixel, size) {
+            self.pointer_fire = false;
+            self.queued_fire = false;
+            return;
+        }
         if self.pointer_fire {
             self.aim = self.camera.point_at(pixel, size, terrain);
         }
     }
 
     pub fn order(&self, pixel: [f64; 2], size: [u32; 2], battle: &mut LandBattle, terrain: &BattlefieldTerrain) {
-        if (86.0..size[1] as f64 - 74.).contains(&pixel[1]) {
+        if self.can_command && battlefield_at(pixel, size) {
             if let Some(point) = self.camera.point_at(pixel, size, terrain) {
                 battle.order_selected_formation(point);
             }
         }
     }
+}
+
+pub fn battlefield_at(pixel: [f64; 2], size: [u32; 2]) -> bool {
+    (0.0..f64::from(size[0])).contains(&pixel[0]) && pixel[1] >= 87. && pixel[1] < f64::from(size[1]) - 74.
 }
 
 fn buttons([width, _]: [u32; 2]) -> [([f32; 4], &'static str, Command); 7] {
