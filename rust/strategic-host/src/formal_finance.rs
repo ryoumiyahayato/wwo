@@ -328,6 +328,15 @@ impl InitialWorld {
         })
     }
 
+    /// Read-only principal stock, including reparations, for the baseline observer.
+    /// Future coupons are flows and are deliberately not added to principal debt.
+    pub(super) fn baseline_debt_principal(&self, government: &str) -> i128 {
+        self.finance.debts.values().filter(|d| d.government == government).map(|d| {
+            i128::from(d.principal_per_period) * i128::from(d.periods)
+                + i128::from(d.maturity_principal) - i128::from(d.paid.principal)
+        }).sum()
+    }
+
     pub fn fiscal_standing(&self, government: &str) -> Option<FiscalStanding> {
         self.political_organization(government)?;
         let mut standing = FiscalStanding {

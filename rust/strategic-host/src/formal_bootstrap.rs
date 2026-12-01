@@ -38,6 +38,7 @@ pub mod ideology;
 mod opening;
 mod administration;
 mod economic_population;
+pub mod baseline;
 pub(crate) mod bulk_trade;
 pub(crate) use save::WorldSnapshot;
 #[cfg(test)]
