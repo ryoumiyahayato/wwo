@@ -932,7 +932,7 @@
     {
       "key": "union_steamship_nz",
       "name": "新西兰联合轮船公司",
-      "site_name": "达尼丁航运经营站",
+      "site_name": "但尼丁航运经营站",
       "polity": "cshapes_gw_920",
       "district": "modern_admin1_fallback:NZL-3407:cshapes_gw_920",
       "labor_pool": "cshapes_gw_920",
@@ -992,7 +992,7 @@
     {
       "key": "nz_refrigerating",
       "name": "新西兰冷藏公司",
-      "site_name": "达尼丁伯恩赛德肉类加工厂",
+      "site_name": "但尼丁伯恩赛德肉类加工厂",
       "polity": "cshapes_gw_920",
       "district": "modern_admin1_fallback:NZL-3407:cshapes_gw_920",
       "labor_pool": "cshapes_gw_920",
