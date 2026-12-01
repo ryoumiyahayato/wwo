@@ -1,0 +1,7452 @@
+{
+  "schema_version": 1,
+  "locale": "zh-CN",
+  "core_policy_zh": "核心实体以稳定标识符绑定中文展示名；原始标识符和参与派生标识符的原名不变。已有中文展示字段可直接复用。",
+  "long_tail_policy_zh": "基层地名按所属政体与原始记录保留原文并独立统计；固定行政类型标签使用中文，不按跨国同名城市猜配译名。",
+  "entities": {
+    "political_units": {
+      "united_states_1900": {
+        "name_zh": "美利坚合众国",
+        "short_name_zh": "美利坚合众国"
+      },
+      "cshapes_gw_3": {
+        "name_zh": "阿拉斯加领地",
+        "short_name_zh": "阿拉斯加领地"
+      },
+      "cshapes_gw_4": {
+        "name_zh": "夏威夷领地",
+        "short_name_zh": "夏威夷领地"
+      },
+      "cshapes_gw_6": {
+        "name_zh": "波多黎各",
+        "short_name_zh": "波多黎各"
+      },
+      "dominion_of_canada": {
+        "name_zh": "加拿大自治领",
+        "short_name_zh": "加拿大自治领"
+      },
+      "colony_of_newfoundland": {
+        "name_zh": "纽芬兰殖民地",
+        "short_name_zh": "纽芬兰殖民地"
+      },
+      "cshapes_gw_31": {
+        "name_zh": "巴哈马",
+        "short_name_zh": "巴哈马"
+      },
+      "cuba_occupation_1900": {
+        "name_zh": "古巴军事占领区",
+        "short_name_zh": "古巴军事占领区"
+      },
+      "haiti_1900": {
+        "name_zh": "海地共和国",
+        "short_name_zh": "海地共和国"
+      },
+      "dominican_republic_1900": {
+        "name_zh": "多米尼加共和国",
+        "short_name_zh": "多米尼加共和国"
+      },
+      "cshapes_gw_51": {
+        "name_zh": "牙买加",
+        "short_name_zh": "牙买加"
+      },
+      "cshapes_gw_52": {
+        "name_zh": "特立尼达和多巴哥",
+        "short_name_zh": "特立尼达和多巴哥"
+      },
+      "cshapes_gw_53": {
+        "name_zh": "巴巴多斯",
+        "short_name_zh": "巴巴多斯"
+      },
+      "cshapes_gw_65": {
+        "name_zh": "瓜德罗普",
+        "short_name_zh": "瓜德罗普"
+      },
+      "cshapes_gw_66": {
+        "name_zh": "马提尼克",
+        "short_name_zh": "马提尼克"
+      },
+      "mexican_republic": {
+        "name_zh": "墨西哥合众国",
+        "short_name_zh": "墨西哥合众国"
+      },
+      "cshapes_gw_80": {
+        "name_zh": "英属洪都拉斯",
+        "short_name_zh": "英属洪都拉斯"
+      },
+      "guatemala_1900": {
+        "name_zh": "危地马拉共和国",
+        "short_name_zh": "危地马拉共和国"
+      },
+      "honduras_1900": {
+        "name_zh": "洪都拉斯共和国",
+        "short_name_zh": "洪都拉斯共和国"
+      },
+      "el_salvador_1900": {
+        "name_zh": "萨尔瓦多共和国",
+        "short_name_zh": "萨尔瓦多共和国"
+      },
+      "nicaragua_1900": {
+        "name_zh": "尼加拉瓜共和国",
+        "short_name_zh": "尼加拉瓜共和国"
+      },
+      "costa_rica_1900": {
+        "name_zh": "哥斯达黎加共和国",
+        "short_name_zh": "哥斯达黎加共和国"
+      },
+      "republic_of_colombia_1900": {
+        "name_zh": "哥伦比亚共和国",
+        "short_name_zh": "哥伦比亚共和国"
+      },
+      "venezuela_1900": {
+        "name_zh": "委内瑞拉合众国",
+        "short_name_zh": "委内瑞拉合众国"
+      },
+      "cshapes_gw_110": {
+        "name_zh": "英属圭亚那",
+        "short_name_zh": "英属圭亚那"
+      },
+      "cshapes_gw_115": {
+        "name_zh": "荷属圭亚那",
+        "short_name_zh": "荷属圭亚那"
+      },
+      "cshapes_gw_120": {
+        "name_zh": "法属圭亚那",
+        "short_name_zh": "法属圭亚那"
+      },
+      "ecuador_1900": {
+        "name_zh": "厄瓜多尔共和国",
+        "short_name_zh": "厄瓜多尔共和国"
+      },
+      "peru_1900": {
+        "name_zh": "秘鲁共和国",
+        "short_name_zh": "秘鲁共和国"
+      },
+      "brazil_1900": {
+        "name_zh": "巴西合众国",
+        "short_name_zh": "巴西合众国"
+      },
+      "bolivia_1900": {
+        "name_zh": "玻利维亚共和国",
+        "short_name_zh": "玻利维亚共和国"
+      },
+      "paraguay_1900": {
+        "name_zh": "巴拉圭共和国",
+        "short_name_zh": "巴拉圭共和国"
+      },
+      "chile_1900": {
+        "name_zh": "智利共和国",
+        "short_name_zh": "智利共和国"
+      },
+      "argentina_1900": {
+        "name_zh": "阿根廷共和国",
+        "short_name_zh": "阿根廷共和国"
+      },
+      "uruguay_1900": {
+        "name_zh": "乌拉圭东岸共和国",
+        "short_name_zh": "乌拉圭东岸共和国"
+      },
+      "british_isles_1900": {
+        "name_zh": "大不列颠及爱尔兰联合王国",
+        "short_name_zh": "大不列颠及爱尔兰联合王国"
+      },
+      "kingdom_of_netherlands": {
+        "name_zh": "尼德兰王国",
+        "short_name_zh": "尼德兰王国"
+      },
+      "kingdom_of_belgium": {
+        "name_zh": "比利时王国",
+        "short_name_zh": "比利时王国"
+      },
+      "grand_duchy_of_luxembourg": {
+        "name_zh": "卢森堡大公国",
+        "short_name_zh": "卢森堡大公国"
+      },
+      "country_fra": {
+        "name_zh": "法兰西第三共和国",
+        "short_name_zh": "法兰西第三共和国"
+      },
+      "swiss_confederation": {
+        "name_zh": "瑞士联邦",
+        "short_name_zh": "瑞士联邦"
+      },
+      "kingdom_of_spain": {
+        "name_zh": "西班牙王国",
+        "short_name_zh": "西班牙王国"
+      },
+      "kingdom_of_portugal": {
+        "name_zh": "葡萄牙王国",
+        "short_name_zh": "葡萄牙王国"
+      },
+      "german_empire": {
+        "name_zh": "德意志帝国",
+        "short_name_zh": "德意志帝国"
+      },
+      "austria_hungary": {
+        "name_zh": "奥匈帝国",
+        "short_name_zh": "奥匈帝国"
+      },
+      "kingdom_of_italy": {
+        "name_zh": "意大利王国",
+        "short_name_zh": "意大利王国"
+      },
+      "cshapes_gw_338": {
+        "name_zh": "马耳他殖民地",
+        "short_name_zh": "马耳他殖民地"
+      },
+      "kingdom_of_serbia": {
+        "name_zh": "塞尔维亚王国",
+        "short_name_zh": "塞尔维亚王国"
+      },
+      "principality_of_montenegro": {
+        "name_zh": "黑山公国",
+        "short_name_zh": "黑山公国"
+      },
+      "kingdom_of_greece": {
+        "name_zh": "希腊王国",
+        "short_name_zh": "希腊王国"
+      },
+      "principality_of_bulgaria": {
+        "name_zh": "保加利亚公国",
+        "short_name_zh": "保加利亚公国"
+      },
+      "kingdom_of_romania": {
+        "name_zh": "罗马尼亚王国",
+        "short_name_zh": "罗马尼亚王国"
+      },
+      "russian_empire": {
+        "name_zh": "俄罗斯帝国",
+        "short_name_zh": "俄罗斯帝国"
+      },
+      "sweden_norway_union": {
+        "name_zh": "瑞典—挪威联合王国",
+        "short_name_zh": "瑞典—挪威联合王国"
+      },
+      "kingdom_of_denmark": {
+        "name_zh": "丹麦王国",
+        "short_name_zh": "丹麦王国"
+      },
+      "iceland_under_denmark": {
+        "name_zh": "冰岛",
+        "short_name_zh": "冰岛"
+      },
+      "cshapes_gw_402": {
+        "name_zh": "佛得角",
+        "short_name_zh": "佛得角"
+      },
+      "cshapes_gw_404": {
+        "name_zh": "葡属几内亚",
+        "short_name_zh": "葡属几内亚"
+      },
+      "cshapes_gw_411": {
+        "name_zh": "西属几内亚",
+        "short_name_zh": "西属几内亚"
+      },
+      "cshapes_gw_420": {
+        "name_zh": "冈比亚殖民地",
+        "short_name_zh": "冈比亚殖民地"
+      },
+      "cshapes_gw_430": {
+        "name_zh": "法属西非内陆领地",
+        "short_name_zh": "法属西非内陆领地"
+      },
+      "cshapes_gw_433": {
+        "name_zh": "塞内加尔",
+        "short_name_zh": "塞内加尔"
+      },
+      "cshapes_gw_434": {
+        "name_zh": "达荷美",
+        "short_name_zh": "达荷美"
+      },
+      "cshapes_gw_437": {
+        "name_zh": "象牙海岸",
+        "short_name_zh": "象牙海岸"
+      },
+      "cshapes_gw_438": {
+        "name_zh": "法属几内亚",
+        "short_name_zh": "法属几内亚"
+      },
+      "republic_of_liberia": {
+        "name_zh": "利比里亚共和国",
+        "short_name_zh": "利比里亚共和国"
+      },
+      "cshapes_gw_451": {
+        "name_zh": "塞拉利昂殖民地",
+        "short_name_zh": "塞拉利昂殖民地"
+      },
+      "cshapes_gw_452": {
+        "name_zh": "黄金海岸殖民地",
+        "short_name_zh": "黄金海岸殖民地"
+      },
+      "cshapes_gw_460": {
+        "name_zh": "德属多哥兰",
+        "short_name_zh": "德属多哥兰"
+      },
+      "cshapes_gw_470": {
+        "name_zh": "德属喀麦隆",
+        "short_name_zh": "德属喀麦隆"
+      },
+      "cshapes_gw_481": {
+        "name_zh": "加蓬",
+        "short_name_zh": "加蓬"
+      },
+      "cshapes_gw_484": {
+        "name_zh": "法属刚果",
+        "short_name_zh": "法属刚果"
+      },
+      "congo_free_state": {
+        "name_zh": "刚果自由邦",
+        "short_name_zh": "刚果自由邦"
+      },
+      "cshapes_gw_500": {
+        "name_zh": "乌干达保护国",
+        "short_name_zh": "乌干达保护国"
+      },
+      "cshapes_gw_501": {
+        "name_zh": "东非保护国",
+        "short_name_zh": "东非保护国"
+      },
+      "cshapes_gw_510": {
+        "name_zh": "德属东非",
+        "short_name_zh": "德属东非"
+      },
+      "sultanate_of_zanzibar": {
+        "name_zh": "桑给巴尔苏丹国",
+        "short_name_zh": "桑给巴尔苏丹国"
+      },
+      "cshapes_gw_521": {
+        "name_zh": "英属索马里兰",
+        "short_name_zh": "英属索马里兰"
+      },
+      "cshapes_gw_522": {
+        "name_zh": "法属索马里海岸",
+        "short_name_zh": "法属索马里海岸"
+      },
+      "ethiopian_empire": {
+        "name_zh": "埃塞俄比亚帝国",
+        "short_name_zh": "埃塞俄比亚帝国"
+      },
+      "cshapes_gw_531": {
+        "name_zh": "厄立特里亚殖民地",
+        "short_name_zh": "厄立特里亚殖民地"
+      },
+      "cshapes_gw_540": {
+        "name_zh": "葡属安哥拉",
+        "short_name_zh": "葡属安哥拉"
+      },
+      "cshapes_gw_541": {
+        "name_zh": "葡属莫桑比克",
+        "short_name_zh": "葡属莫桑比克"
+      },
+      "cshapes_gw_552": {
+        "name_zh": "南罗得西亚",
+        "short_name_zh": "南罗得西亚"
+      },
+      "cshapes_gw_553": {
+        "name_zh": "尼亚萨兰",
+        "short_name_zh": "尼亚萨兰"
+      },
+      "cshapes_gw_561": {
+        "name_zh": "开普殖民地",
+        "short_name_zh": "开普殖民地"
+      },
+      "cshapes_gw_562": {
+        "name_zh": "纳塔尔殖民地",
+        "short_name_zh": "纳塔尔殖民地"
+      },
+      "south_african_republic": {
+        "name_zh": "南非共和国",
+        "short_name_zh": "南非共和国"
+      },
+      "orange_free_state": {
+        "name_zh": "奥兰治自由邦",
+        "short_name_zh": "奥兰治自由邦"
+      },
+      "cshapes_gw_565": {
+        "name_zh": "德属西南非洲",
+        "short_name_zh": "德属西南非洲"
+      },
+      "cshapes_gw_570": {
+        "name_zh": "巴苏陀兰",
+        "short_name_zh": "巴苏陀兰"
+      },
+      "cshapes_gw_571": {
+        "name_zh": "贝专纳兰",
+        "short_name_zh": "贝专纳兰"
+      },
+      "cshapes_gw_572": {
+        "name_zh": "斯威士兰",
+        "short_name_zh": "斯威士兰"
+      },
+      "cshapes_gw_580": {
+        "name_zh": "法属马达加斯加",
+        "short_name_zh": "法属马达加斯加"
+      },
+      "cshapes_gw_585": {
+        "name_zh": "留尼汪",
+        "short_name_zh": "留尼汪"
+      },
+      "cshapes_gw_590": {
+        "name_zh": "毛里求斯殖民地",
+        "short_name_zh": "毛里求斯殖民地"
+      },
+      "moroccan_sultanate": {
+        "name_zh": "摩洛哥苏丹国",
+        "short_name_zh": "摩洛哥苏丹国"
+      },
+      "cshapes_gw_610": {
+        "name_zh": "西属西非",
+        "short_name_zh": "西属西非"
+      },
+      "cshapes_gw_615": {
+        "name_zh": "法属阿尔及利亚",
+        "short_name_zh": "法属阿尔及利亚"
+      },
+      "beylicate_of_tunis": {
+        "name_zh": "突尼斯贝伊国",
+        "short_name_zh": "突尼斯贝伊国"
+      },
+      "cshapes_gw_625": {
+        "name_zh": "英埃苏丹",
+        "short_name_zh": "英埃苏丹"
+      },
+      "persia_qajar": {
+        "name_zh": "卡扎尔波斯",
+        "short_name_zh": "卡扎尔波斯"
+      },
+      "ottoman_empire": {
+        "name_zh": "奥斯曼帝国",
+        "short_name_zh": "奥斯曼帝国"
+      },
+      "khedivate_of_egypt": {
+        "name_zh": "埃及赫迪夫国",
+        "short_name_zh": "埃及赫迪夫国"
+      },
+      "trucial_states": {
+        "name_zh": "特鲁西尔诸酋长国",
+        "short_name_zh": "特鲁西尔诸酋长国"
+      },
+      "sultanate_of_muscat_oman": {
+        "name_zh": "马斯喀特和阿曼苏丹国",
+        "short_name_zh": "马斯喀特和阿曼苏丹国"
+      },
+      "emirate_of_afghanistan": {
+        "name_zh": "阿富汗酋长国",
+        "short_name_zh": "阿富汗酋长国"
+      },
+      "qing_empire": {
+        "name_zh": "大清帝国",
+        "short_name_zh": "大清帝国"
+      },
+      "taiwan_under_japan": {
+        "name_zh": "日治台湾",
+        "short_name_zh": "日治台湾"
+      },
+      "korean_empire": {
+        "name_zh": "大韩帝国",
+        "short_name_zh": "大韩帝国"
+      },
+      "empire_of_japan": {
+        "name_zh": "大日本帝国",
+        "short_name_zh": "大日本帝国"
+      },
+      "cshapes_gw_750": {
+        "name_zh": "英属印度",
+        "short_name_zh": "英属印度"
+      },
+      "kingdom_of_bhutan": {
+        "name_zh": "不丹王国",
+        "short_name_zh": "不丹王国"
+      },
+      "cshapes_gw_780": {
+        "name_zh": "英属锡兰",
+        "short_name_zh": "英属锡兰"
+      },
+      "cshapes_gw_781": {
+        "name_zh": "马尔代夫苏丹国",
+        "short_name_zh": "马尔代夫苏丹国"
+      },
+      "kingdom_of_nepal": {
+        "name_zh": "尼泊尔王国",
+        "short_name_zh": "尼泊尔王国"
+      },
+      "kingdom_of_siam": {
+        "name_zh": "暹罗王国",
+        "short_name_zh": "暹罗王国"
+      },
+      "cshapes_gw_811": {
+        "name_zh": "柬埔寨保护国",
+        "short_name_zh": "柬埔寨保护国"
+      },
+      "cshapes_gw_812": {
+        "name_zh": "老挝保护国",
+        "short_name_zh": "老挝保护国"
+      },
+      "cshapes_gw_815": {
+        "name_zh": "法属印度支那越南诸保护地",
+        "short_name_zh": "法属印度支那越南诸保护地"
+      },
+      "cshapes_gw_821": {
+        "name_zh": "马来联邦",
+        "short_name_zh": "马来联邦"
+      },
+      "cshapes_gw_822": {
+        "name_zh": "马来属邦",
+        "short_name_zh": "马来属邦"
+      },
+      "cshapes_gw_823": {
+        "name_zh": "北婆罗洲",
+        "short_name_zh": "北婆罗洲"
+      },
+      "cshapes_gw_824": {
+        "name_zh": "砂拉越王国",
+        "short_name_zh": "砂拉越王国"
+      },
+      "cshapes_gw_827": {
+        "name_zh": "海峡殖民地",
+        "short_name_zh": "海峡殖民地"
+      },
+      "sultanate_of_brunei": {
+        "name_zh": "文莱苏丹国",
+        "short_name_zh": "文莱苏丹国"
+      },
+      "cshapes_gw_840": {
+        "name_zh": "菲律宾群岛",
+        "short_name_zh": "菲律宾群岛"
+      },
+      "cshapes_gw_850": {
+        "name_zh": "荷属东印度",
+        "short_name_zh": "荷属东印度"
+      },
+      "cshapes_gw_860": {
+        "name_zh": "葡属帝汶",
+        "short_name_zh": "葡属帝汶"
+      },
+      "cshapes_gw_901": {
+        "name_zh": "新南威尔士殖民地",
+        "short_name_zh": "新南威尔士殖民地"
+      },
+      "cshapes_gw_902": {
+        "name_zh": "西澳大利亚殖民地",
+        "short_name_zh": "西澳大利亚殖民地"
+      },
+      "cshapes_gw_903": {
+        "name_zh": "南澳大利亚殖民地",
+        "short_name_zh": "南澳大利亚殖民地"
+      },
+      "cshapes_gw_904": {
+        "name_zh": "维多利亚殖民地",
+        "short_name_zh": "维多利亚殖民地"
+      },
+      "cshapes_gw_905": {
+        "name_zh": "昆士兰殖民地",
+        "short_name_zh": "昆士兰殖民地"
+      },
+      "cshapes_gw_906": {
+        "name_zh": "塔斯马尼亚殖民地",
+        "short_name_zh": "塔斯马尼亚殖民地"
+      },
+      "cshapes_gw_911": {
+        "name_zh": "英属新几内亚",
+        "short_name_zh": "英属新几内亚"
+      },
+      "cshapes_gw_912": {
+        "name_zh": "德属新几内亚",
+        "short_name_zh": "德属新几内亚"
+      },
+      "cshapes_gw_920": {
+        "name_zh": "新西兰殖民地",
+        "short_name_zh": "新西兰殖民地"
+      },
+      "cshapes_gw_930": {
+        "name_zh": "法属新喀里多尼亚",
+        "short_name_zh": "法属新喀里多尼亚"
+      },
+      "cshapes_gw_940": {
+        "name_zh": "英属所罗门群岛",
+        "short_name_zh": "英属所罗门群岛"
+      },
+      "cshapes_gw_950": {
+        "name_zh": "斐济殖民地",
+        "short_name_zh": "斐济殖民地"
+      },
+      "cshapes_gw_3461": {
+        "name_zh": "波斯尼亚占领区",
+        "short_name_zh": "波斯尼亚占领区"
+      },
+      "cshapes_gw_3462": {
+        "name_zh": "黑塞哥维那占领区",
+        "short_name_zh": "黑塞哥维那占领区"
+      },
+      "cshapes_gw_4781": {
+        "name_zh": "拉各斯殖民地",
+        "short_name_zh": "拉各斯殖民地"
+      },
+      "cshapes_gw_4783": {
+        "name_zh": "南尼日利亚保护国",
+        "short_name_zh": "南尼日利亚保护国"
+      },
+      "cshapes_gw_4784": {
+        "name_zh": "北尼日利亚保护国",
+        "short_name_zh": "北尼日利亚保护国"
+      },
+      "cshapes_gw_5200": {
+        "name_zh": "意属索马里兰",
+        "short_name_zh": "意属索马里兰"
+      },
+      "cshapes_gw_5518": {
+        "name_zh": "东北罗得西亚",
+        "short_name_zh": "东北罗得西亚"
+      },
+      "cshapes_gw_5519": {
+        "name_zh": "西北罗得西亚",
+        "short_name_zh": "西北罗得西亚"
+      },
+      "emirate_of_bukhara": {
+        "name_zh": "布哈拉酋长国",
+        "short_name_zh": "布哈拉酋长国"
+      },
+      "khanate_of_khiva": {
+        "name_zh": "希瓦汗国",
+        "short_name_zh": "希瓦汗国"
+      }
+    },
+    "capitals": {
+      "united_states_1900": {
+        "name_zh": "华盛顿"
+      },
+      "cshapes_gw_3": {
+        "name_zh": "朱诺"
+      },
+      "cshapes_gw_4": {
+        "name_zh": "檀香山"
+      },
+      "cshapes_gw_6": {
+        "name_zh": "圣胡安"
+      },
+      "dominion_of_canada": {
+        "name_zh": "渥太华"
+      },
+      "colony_of_newfoundland": {
+        "name_zh": "圣约翰斯"
+      },
+      "cshapes_gw_31": {
+        "name_zh": "拿骚"
+      },
+      "cuba_occupation_1900": {
+        "name_zh": "哈瓦那"
+      },
+      "haiti_1900": {
+        "name_zh": "太子港"
+      },
+      "dominican_republic_1900": {
+        "name_zh": "圣多明各"
+      },
+      "cshapes_gw_51": {
+        "name_zh": "金斯敦"
+      },
+      "cshapes_gw_52": {
+        "name_zh": "西班牙港"
+      },
+      "cshapes_gw_53": {
+        "name_zh": "布里奇敦"
+      },
+      "cshapes_gw_65": {
+        "name_zh": "巴斯特尔"
+      },
+      "cshapes_gw_66": {
+        "name_zh": "法兰西堡"
+      },
+      "mexican_republic": {
+        "name_zh": "墨西哥城"
+      },
+      "cshapes_gw_80": {
+        "name_zh": "伯利兹城"
+      },
+      "guatemala_1900": {
+        "name_zh": "危地马拉城"
+      },
+      "honduras_1900": {
+        "name_zh": "特古西加尔巴"
+      },
+      "el_salvador_1900": {
+        "name_zh": "圣萨尔瓦多"
+      },
+      "nicaragua_1900": {
+        "name_zh": "马那瓜"
+      },
+      "costa_rica_1900": {
+        "name_zh": "圣何塞"
+      },
+      "republic_of_colombia_1900": {
+        "name_zh": "波哥大"
+      },
+      "venezuela_1900": {
+        "name_zh": "加拉加斯"
+      },
+      "cshapes_gw_110": {
+        "name_zh": "乔治敦"
+      },
+      "cshapes_gw_115": {
+        "name_zh": "帕拉马里博"
+      },
+      "cshapes_gw_120": {
+        "name_zh": "卡宴"
+      },
+      "ecuador_1900": {
+        "name_zh": "基多"
+      },
+      "peru_1900": {
+        "name_zh": "利马"
+      },
+      "brazil_1900": {
+        "name_zh": "里约热内卢"
+      },
+      "bolivia_1900": {
+        "name_zh": "拉巴斯"
+      },
+      "paraguay_1900": {
+        "name_zh": "亚松森"
+      },
+      "chile_1900": {
+        "name_zh": "圣地亚哥"
+      },
+      "argentina_1900": {
+        "name_zh": "布宜诺斯艾利斯"
+      },
+      "uruguay_1900": {
+        "name_zh": "蒙得维的亚"
+      },
+      "british_isles_1900": {
+        "name_zh": "伦敦"
+      },
+      "kingdom_of_netherlands": {
+        "name_zh": "阿姆斯特丹"
+      },
+      "kingdom_of_belgium": {
+        "name_zh": "布鲁塞尔"
+      },
+      "grand_duchy_of_luxembourg": {
+        "name_zh": "卢森堡"
+      },
+      "country_fra": {
+        "name_zh": "巴黎"
+      },
+      "swiss_confederation": {
+        "name_zh": "伯尔尼"
+      },
+      "kingdom_of_spain": {
+        "name_zh": "马德里"
+      },
+      "kingdom_of_portugal": {
+        "name_zh": "里斯本"
+      },
+      "german_empire": {
+        "name_zh": "柏林"
+      },
+      "austria_hungary": {
+        "name_zh": "维也纳"
+      },
+      "kingdom_of_italy": {
+        "name_zh": "罗马"
+      },
+      "cshapes_gw_338": {
+        "name_zh": "瓦莱塔"
+      },
+      "kingdom_of_serbia": {
+        "name_zh": "贝尔格莱德"
+      },
+      "principality_of_montenegro": {
+        "name_zh": "采蒂涅"
+      },
+      "kingdom_of_greece": {
+        "name_zh": "雅典"
+      },
+      "principality_of_bulgaria": {
+        "name_zh": "索非亚"
+      },
+      "kingdom_of_romania": {
+        "name_zh": "布加勒斯特"
+      },
+      "russian_empire": {
+        "name_zh": "圣彼得堡"
+      },
+      "sweden_norway_union": {
+        "name_zh": "斯德哥尔摩"
+      },
+      "kingdom_of_denmark": {
+        "name_zh": "哥本哈根"
+      },
+      "iceland_under_denmark": {
+        "name_zh": "雷克雅未克"
+      },
+      "cshapes_gw_402": {
+        "name_zh": "普拉亚"
+      },
+      "cshapes_gw_404": {
+        "name_zh": "博拉马"
+      },
+      "cshapes_gw_411": {
+        "name_zh": "马拉博"
+      },
+      "cshapes_gw_420": {
+        "name_zh": "班珠尔"
+      },
+      "cshapes_gw_430": {
+        "name_zh": "圣路易"
+      },
+      "cshapes_gw_433": {
+        "name_zh": "达喀尔"
+      },
+      "cshapes_gw_434": {
+        "name_zh": "波多诺伏"
+      },
+      "cshapes_gw_437": {
+        "name_zh": "大巴萨姆"
+      },
+      "cshapes_gw_438": {
+        "name_zh": "科纳克里"
+      },
+      "republic_of_liberia": {
+        "name_zh": "蒙罗维亚"
+      },
+      "cshapes_gw_451": {
+        "name_zh": "弗里敦"
+      },
+      "cshapes_gw_452": {
+        "name_zh": "阿克拉"
+      },
+      "cshapes_gw_460": {
+        "name_zh": "洛美"
+      },
+      "cshapes_gw_470": {
+        "name_zh": "杜阿拉"
+      },
+      "cshapes_gw_481": {
+        "name_zh": "利伯维尔"
+      },
+      "cshapes_gw_484": {
+        "name_zh": "布拉柴维尔"
+      },
+      "congo_free_state": {
+        "name_zh": "博马"
+      },
+      "cshapes_gw_500": {
+        "name_zh": "坎帕拉"
+      },
+      "cshapes_gw_501": {
+        "name_zh": "蒙巴萨"
+      },
+      "cshapes_gw_510": {
+        "name_zh": "多多马"
+      },
+      "sultanate_of_zanzibar": {
+        "name_zh": "桑给巴尔城"
+      },
+      "cshapes_gw_521": {
+        "name_zh": "柏培拉"
+      },
+      "cshapes_gw_522": {
+        "name_zh": "吉布提市"
+      },
+      "ethiopian_empire": {
+        "name_zh": "亚的斯亚贝巴"
+      },
+      "cshapes_gw_531": {
+        "name_zh": "阿斯马拉"
+      },
+      "cshapes_gw_540": {
+        "name_zh": "罗安达"
+      },
+      "cshapes_gw_541": {
+        "name_zh": "马普托"
+      },
+      "cshapes_gw_552": {
+        "name_zh": "哈拉雷"
+      },
+      "cshapes_gw_553": {
+        "name_zh": "利隆圭"
+      },
+      "cshapes_gw_561": {
+        "name_zh": "开普敦"
+      },
+      "cshapes_gw_562": {
+        "name_zh": "彼得马里茨堡"
+      },
+      "south_african_republic": {
+        "name_zh": "比勒陀利亚"
+      },
+      "orange_free_state": {
+        "name_zh": "布隆方丹"
+      },
+      "cshapes_gw_565": {
+        "name_zh": "温得和克"
+      },
+      "cshapes_gw_570": {
+        "name_zh": "马塞卢"
+      },
+      "cshapes_gw_571": {
+        "name_zh": "哈博罗内"
+      },
+      "cshapes_gw_572": {
+        "name_zh": "姆巴巴内"
+      },
+      "cshapes_gw_580": {
+        "name_zh": "塔那那利佛"
+      },
+      "cshapes_gw_585": {
+        "name_zh": "圣但尼"
+      },
+      "cshapes_gw_590": {
+        "name_zh": "路易港"
+      },
+      "moroccan_sultanate": {
+        "name_zh": "拉巴特"
+      },
+      "cshapes_gw_610": {
+        "name_zh": "西斯内罗斯镇"
+      },
+      "cshapes_gw_615": {
+        "name_zh": "阿尔及尔"
+      },
+      "beylicate_of_tunis": {
+        "name_zh": "突尼斯市"
+      },
+      "cshapes_gw_625": {
+        "name_zh": "喀土穆"
+      },
+      "persia_qajar": {
+        "name_zh": "德黑兰"
+      },
+      "ottoman_empire": {
+        "name_zh": "君士坦丁堡"
+      },
+      "khedivate_of_egypt": {
+        "name_zh": "开罗"
+      },
+      "trucial_states": {
+        "name_zh": "阿布扎比"
+      },
+      "sultanate_of_muscat_oman": {
+        "name_zh": "马斯喀特"
+      },
+      "emirate_of_afghanistan": {
+        "name_zh": "喀布尔"
+      },
+      "qing_empire": {
+        "name_zh": "北京"
+      },
+      "taiwan_under_japan": {
+        "name_zh": "台北"
+      },
+      "korean_empire": {
+        "name_zh": "汉城"
+      },
+      "empire_of_japan": {
+        "name_zh": "东京"
+      },
+      "cshapes_gw_750": {
+        "name_zh": "加尔各答"
+      },
+      "kingdom_of_bhutan": {
+        "name_zh": "廷布"
+      },
+      "cshapes_gw_780": {
+        "name_zh": "科伦坡"
+      },
+      "cshapes_gw_781": {
+        "name_zh": "马累"
+      },
+      "kingdom_of_nepal": {
+        "name_zh": "加德满都"
+      },
+      "kingdom_of_siam": {
+        "name_zh": "曼谷"
+      },
+      "cshapes_gw_811": {
+        "name_zh": "金边"
+      },
+      "cshapes_gw_812": {
+        "name_zh": "万象"
+      },
+      "cshapes_gw_815": {
+        "name_zh": "顺化"
+      },
+      "cshapes_gw_821": {
+        "name_zh": "吉隆坡"
+      },
+      "cshapes_gw_822": {
+        "name_zh": "新山"
+      },
+      "cshapes_gw_823": {
+        "name_zh": "山打根"
+      },
+      "cshapes_gw_824": {
+        "name_zh": "古晋"
+      },
+      "cshapes_gw_827": {
+        "name_zh": "新加坡"
+      },
+      "sultanate_of_brunei": {
+        "name_zh": "斯里巴加湾市"
+      },
+      "cshapes_gw_840": {
+        "name_zh": "马尼拉"
+      },
+      "cshapes_gw_850": {
+        "name_zh": "巴达维亚"
+      },
+      "cshapes_gw_860": {
+        "name_zh": "帝力"
+      },
+      "cshapes_gw_901": {
+        "name_zh": "悉尼"
+      },
+      "cshapes_gw_902": {
+        "name_zh": "珀斯"
+      },
+      "cshapes_gw_903": {
+        "name_zh": "阿德莱德"
+      },
+      "cshapes_gw_904": {
+        "name_zh": "墨尔本"
+      },
+      "cshapes_gw_905": {
+        "name_zh": "布里斯班"
+      },
+      "cshapes_gw_906": {
+        "name_zh": "霍巴特"
+      },
+      "cshapes_gw_911": {
+        "name_zh": "莫尔兹比港"
+      },
+      "cshapes_gw_912": {
+        "name_zh": "科科波"
+      },
+      "cshapes_gw_920": {
+        "name_zh": "惠灵顿"
+      },
+      "cshapes_gw_930": {
+        "name_zh": "努美阿"
+      },
+      "cshapes_gw_940": {
+        "name_zh": "图拉吉"
+      },
+      "cshapes_gw_950": {
+        "name_zh": "苏瓦"
+      },
+      "cshapes_gw_3461": {
+        "name_zh": "萨拉热窝"
+      },
+      "cshapes_gw_3462": {
+        "name_zh": "莫斯塔尔"
+      },
+      "cshapes_gw_4781": {
+        "name_zh": "拉各斯"
+      },
+      "cshapes_gw_4783": {
+        "name_zh": "老卡拉巴尔"
+      },
+      "cshapes_gw_4784": {
+        "name_zh": "洛科贾"
+      },
+      "cshapes_gw_5200": {
+        "name_zh": "摩加迪沙"
+      },
+      "cshapes_gw_5518": {
+        "name_zh": "詹姆森堡"
+      },
+      "cshapes_gw_5519": {
+        "name_zh": "利文斯通"
+      },
+      "emirate_of_bukhara": {
+        "name_zh": "布哈拉"
+      },
+      "khanate_of_khiva": {
+        "name_zh": "希瓦"
+      }
+    },
+    "admin1": {
+      "administrative_region:codh_jp_01": {
+        "name_zh": "北海道"
+      },
+      "administrative_region:codh_jp_02": {
+        "name_zh": "青森县"
+      },
+      "administrative_region:codh_jp_03": {
+        "name_zh": "岩手县"
+      },
+      "administrative_region:codh_jp_04": {
+        "name_zh": "宫城县"
+      },
+      "administrative_region:codh_jp_05": {
+        "name_zh": "秋田县"
+      },
+      "administrative_region:codh_jp_06": {
+        "name_zh": "山形县"
+      },
+      "administrative_region:codh_jp_07": {
+        "name_zh": "福岛县"
+      },
+      "administrative_region:codh_jp_08": {
+        "name_zh": "茨城县"
+      },
+      "administrative_region:codh_jp_09": {
+        "name_zh": "栃木县"
+      },
+      "administrative_region:codh_jp_10": {
+        "name_zh": "群马县"
+      },
+      "administrative_region:codh_jp_11": {
+        "name_zh": "埼玉县"
+      },
+      "administrative_region:codh_jp_12": {
+        "name_zh": "千叶县"
+      },
+      "administrative_region:codh_jp_13": {
+        "name_zh": "东京府"
+      },
+      "administrative_region:codh_jp_14": {
+        "name_zh": "神奈川县"
+      },
+      "administrative_region:codh_jp_15": {
+        "name_zh": "新潟县"
+      },
+      "administrative_region:codh_jp_16": {
+        "name_zh": "富山县"
+      },
+      "administrative_region:codh_jp_17": {
+        "name_zh": "石川县"
+      },
+      "administrative_region:codh_jp_18": {
+        "name_zh": "福井县"
+      },
+      "administrative_region:codh_jp_19": {
+        "name_zh": "山梨县"
+      },
+      "administrative_region:codh_jp_20": {
+        "name_zh": "长野县"
+      },
+      "administrative_region:codh_jp_21": {
+        "name_zh": "岐阜县"
+      },
+      "administrative_region:codh_jp_22": {
+        "name_zh": "静冈县"
+      },
+      "administrative_region:codh_jp_23": {
+        "name_zh": "爱知县"
+      },
+      "administrative_region:codh_jp_24": {
+        "name_zh": "三重县"
+      },
+      "administrative_region:codh_jp_25": {
+        "name_zh": "滋贺县"
+      },
+      "administrative_region:codh_jp_26": {
+        "name_zh": "京都府"
+      },
+      "administrative_region:codh_jp_27": {
+        "name_zh": "大阪府"
+      },
+      "administrative_region:codh_jp_28": {
+        "name_zh": "兵库县"
+      },
+      "administrative_region:codh_jp_29": {
+        "name_zh": "奈良县"
+      },
+      "administrative_region:codh_jp_30": {
+        "name_zh": "和歌山县"
+      },
+      "administrative_region:codh_jp_31": {
+        "name_zh": "鸟取县"
+      },
+      "administrative_region:codh_jp_32": {
+        "name_zh": "岛根县"
+      },
+      "administrative_region:codh_jp_33": {
+        "name_zh": "冈山县"
+      },
+      "administrative_region:codh_jp_34": {
+        "name_zh": "广岛县"
+      },
+      "administrative_region:codh_jp_35": {
+        "name_zh": "山口县"
+      },
+      "administrative_region:codh_jp_36": {
+        "name_zh": "德岛县"
+      },
+      "administrative_region:codh_jp_37": {
+        "name_zh": "香川县"
+      },
+      "administrative_region:codh_jp_38": {
+        "name_zh": "爱媛县"
+      },
+      "administrative_region:codh_jp_39": {
+        "name_zh": "高知县"
+      },
+      "administrative_region:codh_jp_40": {
+        "name_zh": "福冈县"
+      },
+      "administrative_region:codh_jp_41": {
+        "name_zh": "佐贺县"
+      },
+      "administrative_region:codh_jp_42": {
+        "name_zh": "长崎县"
+      },
+      "administrative_region:codh_jp_43": {
+        "name_zh": "熊本县"
+      },
+      "administrative_region:codh_jp_44": {
+        "name_zh": "大分县"
+      },
+      "administrative_region:codh_jp_45": {
+        "name_zh": "宫崎县"
+      },
+      "administrative_region:codh_jp_46": {
+        "name_zh": "鹿儿岛县"
+      },
+      "administrative_region:codh_jp_47": {
+        "name_zh": "冲绳县"
+      },
+      "administrative_region:ibge_br_alagoas": {
+        "name_zh": "阿拉戈斯州"
+      },
+      "administrative_region:ibge_br_amazonas": {
+        "name_zh": "亚马孙州"
+      },
+      "administrative_region:ibge_br_bahia": {
+        "name_zh": "巴伊亚州"
+      },
+      "administrative_region:ibge_br_ceara": {
+        "name_zh": "塞阿拉州"
+      },
+      "administrative_region:ibge_br_districto_federal": {
+        "name_zh": "联邦区"
+      },
+      "administrative_region:ibge_br_espirito_santo": {
+        "name_zh": "圣埃斯皮里图州"
+      },
+      "administrative_region:ibge_br_goyaz": {
+        "name_zh": "戈亚斯州"
+      },
+      "administrative_region:ibge_br_maranhao": {
+        "name_zh": "马拉尼昂州"
+      },
+      "administrative_region:ibge_br_matto_grosso": {
+        "name_zh": "马托格罗索州"
+      },
+      "administrative_region:ibge_br_minas_geraes": {
+        "name_zh": "米纳斯吉拉斯州"
+      },
+      "administrative_region:ibge_br_para": {
+        "name_zh": "帕拉州"
+      },
+      "administrative_region:ibge_br_parahyba": {
+        "name_zh": "帕拉伊巴州"
+      },
+      "administrative_region:ibge_br_parana": {
+        "name_zh": "巴拉那州"
+      },
+      "administrative_region:ibge_br_pernambuco": {
+        "name_zh": "伯南布哥州"
+      },
+      "administrative_region:ibge_br_piauhy": {
+        "name_zh": "皮奥伊州"
+      },
+      "administrative_region:ibge_br_rio_de_janeiro": {
+        "name_zh": "里约热内卢州"
+      },
+      "administrative_region:ibge_br_rio_grande_do_norte": {
+        "name_zh": "北里奥格朗德州"
+      },
+      "administrative_region:ibge_br_rio_grande_do_sul": {
+        "name_zh": "南里奥格朗德州"
+      },
+      "administrative_region:ibge_br_santa_catharina": {
+        "name_zh": "圣卡塔琳娜州"
+      },
+      "administrative_region:ibge_br_sao_paulo": {
+        "name_zh": "圣保罗州"
+      },
+      "administrative_region:ibge_br_sergipe": {
+        "name_zh": "塞尔希培州"
+      },
+      "administrative_region:jhu_mx_aguascalientes": {
+        "name_zh": "阿瓜斯卡连特斯州"
+      },
+      "administrative_region:jhu_mx_baja_california": {
+        "name_zh": "下加利福尼亚领地"
+      },
+      "administrative_region:jhu_mx_campeche": {
+        "name_zh": "坎佩切州"
+      },
+      "administrative_region:jhu_mx_chiapas": {
+        "name_zh": "恰帕斯州"
+      },
+      "administrative_region:jhu_mx_chihuahua": {
+        "name_zh": "奇瓦瓦州"
+      },
+      "administrative_region:jhu_mx_coahuila": {
+        "name_zh": "科阿韦拉州"
+      },
+      "administrative_region:jhu_mx_colima": {
+        "name_zh": "科利马州"
+      },
+      "administrative_region:jhu_mx_distrito_federal": {
+        "name_zh": "联邦区"
+      },
+      "administrative_region:jhu_mx_durango": {
+        "name_zh": "杜兰戈州"
+      },
+      "administrative_region:jhu_mx_guanajuato": {
+        "name_zh": "瓜纳华托州"
+      },
+      "administrative_region:jhu_mx_guerrero": {
+        "name_zh": "格雷罗州"
+      },
+      "administrative_region:jhu_mx_hidalgo": {
+        "name_zh": "伊达尔戈州"
+      },
+      "administrative_region:jhu_mx_jalisco": {
+        "name_zh": "哈利斯科州"
+      },
+      "administrative_region:jhu_mx_mexico": {
+        "name_zh": "墨西哥州"
+      },
+      "administrative_region:jhu_mx_michoacan": {
+        "name_zh": "米却肯州"
+      },
+      "administrative_region:jhu_mx_morelos": {
+        "name_zh": "莫雷洛斯州"
+      },
+      "administrative_region:jhu_mx_nuevo_leon": {
+        "name_zh": "新莱昂州"
+      },
+      "administrative_region:jhu_mx_oaxaca": {
+        "name_zh": "瓦哈卡州"
+      },
+      "administrative_region:jhu_mx_puebla": {
+        "name_zh": "普埃布拉州"
+      },
+      "administrative_region:jhu_mx_queretaro": {
+        "name_zh": "克雷塔罗州"
+      },
+      "administrative_region:jhu_mx_san_luis_potosi": {
+        "name_zh": "圣路易斯波托西州"
+      },
+      "administrative_region:jhu_mx_sinaloa": {
+        "name_zh": "锡那罗亚州"
+      },
+      "administrative_region:jhu_mx_sonora": {
+        "name_zh": "索诺拉州"
+      },
+      "administrative_region:jhu_mx_tabasco": {
+        "name_zh": "塔巴斯科州"
+      },
+      "administrative_region:jhu_mx_tamaulipas": {
+        "name_zh": "塔毛利帕斯州"
+      },
+      "administrative_region:jhu_mx_territorio_de_tepic": {
+        "name_zh": "特皮克领地"
+      },
+      "administrative_region:jhu_mx_tlaxcala": {
+        "name_zh": "特拉斯卡拉州"
+      },
+      "administrative_region:jhu_mx_veracruz": {
+        "name_zh": "韦拉克鲁斯州"
+      },
+      "administrative_region:jhu_mx_yucatan": {
+        "name_zh": "尤卡坦州"
+      },
+      "administrative_region:jhu_mx_zacatecas": {
+        "name_zh": "萨卡特卡斯州"
+      },
+      "administrative_region:newberry_us_ak_district": {
+        "name_zh": "阿拉斯加区"
+      },
+      "administrative_region:newberry_us_al_state": {
+        "name_zh": "阿拉巴马州"
+      },
+      "administrative_region:newberry_us_ar_state": {
+        "name_zh": "阿肯色州"
+      },
+      "administrative_region:newberry_us_az_terr": {
+        "name_zh": "亚利桑那领地"
+      },
+      "administrative_region:newberry_us_ca_state": {
+        "name_zh": "加利福尼亚州"
+      },
+      "administrative_region:newberry_us_co_state": {
+        "name_zh": "科罗拉多州"
+      },
+      "administrative_region:newberry_us_ct_state": {
+        "name_zh": "康涅狄格州"
+      },
+      "administrative_region:newberry_us_dc": {
+        "name_zh": "哥伦比亚特区"
+      },
+      "administrative_region:newberry_us_de_state": {
+        "name_zh": "特拉华州"
+      },
+      "administrative_region:newberry_us_fl_state": {
+        "name_zh": "佛罗里达州"
+      },
+      "administrative_region:newberry_us_ga_state": {
+        "name_zh": "佐治亚州"
+      },
+      "administrative_region:newberry_us_hi_annexation": {
+        "name_zh": "夏威夷领地"
+      },
+      "administrative_region:newberry_us_ia_state": {
+        "name_zh": "艾奥瓦州"
+      },
+      "administrative_region:newberry_us_id_state": {
+        "name_zh": "爱达荷州"
+      },
+      "administrative_region:newberry_us_il_state": {
+        "name_zh": "伊利诺伊州"
+      },
+      "administrative_region:newberry_us_in_state": {
+        "name_zh": "印第安纳州"
+      },
+      "administrative_region:newberry_us_it_indianterr": {
+        "name_zh": "印第安领地"
+      },
+      "administrative_region:newberry_us_ks_state": {
+        "name_zh": "堪萨斯州"
+      },
+      "administrative_region:newberry_us_ky_state": {
+        "name_zh": "肯塔基州"
+      },
+      "administrative_region:newberry_us_la_state": {
+        "name_zh": "路易斯安那州"
+      },
+      "administrative_region:newberry_us_ma_state": {
+        "name_zh": "马萨诸塞州"
+      },
+      "administrative_region:newberry_us_md_state": {
+        "name_zh": "马里兰州"
+      },
+      "administrative_region:newberry_us_me_state": {
+        "name_zh": "缅因州"
+      },
+      "administrative_region:newberry_us_mi_state": {
+        "name_zh": "密歇根州"
+      },
+      "administrative_region:newberry_us_mn_state": {
+        "name_zh": "明尼苏达州"
+      },
+      "administrative_region:newberry_us_mo_state": {
+        "name_zh": "密苏里州"
+      },
+      "administrative_region:newberry_us_ms_state": {
+        "name_zh": "密西西比州"
+      },
+      "administrative_region:newberry_us_mt_state": {
+        "name_zh": "蒙大拿州"
+      },
+      "administrative_region:newberry_us_nc_state": {
+        "name_zh": "北卡罗来纳州"
+      },
+      "administrative_region:newberry_us_nd_state": {
+        "name_zh": "北达科他州"
+      },
+      "administrative_region:newberry_us_ne_state": {
+        "name_zh": "内布拉斯加州"
+      },
+      "administrative_region:newberry_us_nh_state": {
+        "name_zh": "新罕布什尔州"
+      },
+      "administrative_region:newberry_us_nj_state": {
+        "name_zh": "新泽西州"
+      },
+      "administrative_region:newberry_us_nm_terr": {
+        "name_zh": "新墨西哥领地"
+      },
+      "administrative_region:newberry_us_nv_state": {
+        "name_zh": "内华达州"
+      },
+      "administrative_region:newberry_us_ny_state": {
+        "name_zh": "纽约州"
+      },
+      "administrative_region:newberry_us_oh_state": {
+        "name_zh": "俄亥俄州"
+      },
+      "administrative_region:newberry_us_ok_terr": {
+        "name_zh": "俄克拉何马领地"
+      },
+      "administrative_region:newberry_us_or_state": {
+        "name_zh": "俄勒冈州"
+      },
+      "administrative_region:newberry_us_pa_state": {
+        "name_zh": "宾夕法尼亚州"
+      },
+      "administrative_region:newberry_us_ri_state": {
+        "name_zh": "罗得岛州"
+      },
+      "administrative_region:newberry_us_sc_state": {
+        "name_zh": "南卡罗来纳州"
+      },
+      "administrative_region:newberry_us_sd_state": {
+        "name_zh": "南达科他州"
+      },
+      "administrative_region:newberry_us_tn_state": {
+        "name_zh": "田纳西州"
+      },
+      "administrative_region:newberry_us_tx_state": {
+        "name_zh": "得克萨斯州"
+      },
+      "administrative_region:newberry_us_ut_state": {
+        "name_zh": "犹他州"
+      },
+      "administrative_region:newberry_us_va_state": {
+        "name_zh": "弗吉尼亚州"
+      },
+      "administrative_region:newberry_us_vt_state": {
+        "name_zh": "佛蒙特州"
+      },
+      "administrative_region:newberry_us_wa_state": {
+        "name_zh": "华盛顿州"
+      },
+      "administrative_region:newberry_us_wi_state": {
+        "name_zh": "威斯康星州"
+      },
+      "administrative_region:newberry_us_wv_state": {
+        "name_zh": "西弗吉尼亚州"
+      },
+      "administrative_region:newberry_us_wy_state": {
+        "name_zh": "怀俄明州"
+      },
+      "administrative_region:nrcan_ca_british_columbia": {
+        "name_zh": "不列颠哥伦比亚省"
+      },
+      "administrative_region:nrcan_ca_district_of_alberta": {
+        "name_zh": "艾伯塔区"
+      },
+      "administrative_region:nrcan_ca_district_of_assiniboia": {
+        "name_zh": "阿西尼博亚区"
+      },
+      "administrative_region:nrcan_ca_district_of_athabaska": {
+        "name_zh": "阿萨巴斯卡区"
+      },
+      "administrative_region:nrcan_ca_district_of_franklin": {
+        "name_zh": "富兰克林区"
+      },
+      "administrative_region:nrcan_ca_district_of_keewatin": {
+        "name_zh": "基瓦廷区"
+      },
+      "administrative_region:nrcan_ca_district_of_mackenzie": {
+        "name_zh": "麦肯齐区"
+      },
+      "administrative_region:nrcan_ca_district_of_saskatchewan": {
+        "name_zh": "萨斯喀彻温区"
+      },
+      "administrative_region:nrcan_ca_district_of_ungava": {
+        "name_zh": "昂加瓦区"
+      },
+      "administrative_region:nrcan_ca_manitoba": {
+        "name_zh": "曼尼托巴省"
+      },
+      "administrative_region:nrcan_ca_new_brunswick": {
+        "name_zh": "新不伦瑞克省"
+      },
+      "administrative_region:nrcan_ca_newfoundland": {
+        "name_zh": "纽芬兰殖民地"
+      },
+      "administrative_region:nrcan_ca_nova_scotia": {
+        "name_zh": "新斯科舍省"
+      },
+      "administrative_region:nrcan_ca_ontario": {
+        "name_zh": "安大略省"
+      },
+      "administrative_region:nrcan_ca_prince_edward_island": {
+        "name_zh": "爱德华王子岛省"
+      },
+      "administrative_region:nrcan_ca_quebec": {
+        "name_zh": "魁北克省"
+      },
+      "administrative_region:nrcan_ca_yukon_district": {
+        "name_zh": "育空地区"
+      }
+    },
+    "historical_admin1": {
+      "german_empire::普鲁士王国": {
+        "name_zh": "普鲁士王国"
+      },
+      "german_empire::巴伐利亚王国": {
+        "name_zh": "巴伐利亚王国"
+      },
+      "german_empire::萨克森王国": {
+        "name_zh": "萨克森王国"
+      },
+      "german_empire::符腾堡王国": {
+        "name_zh": "符腾堡王国"
+      },
+      "german_empire::巴登大公国": {
+        "name_zh": "巴登大公国"
+      },
+      "german_empire::黑森大公国": {
+        "name_zh": "黑森大公国"
+      },
+      "german_empire::梅克伦堡-什未林大公国": {
+        "name_zh": "梅克伦堡-什未林大公国"
+      },
+      "german_empire::梅克伦堡-施特雷利茨大公国": {
+        "name_zh": "梅克伦堡-施特雷利茨大公国"
+      },
+      "german_empire::萨克森-魏玛-艾森纳赫大公国": {
+        "name_zh": "萨克森-魏玛-艾森纳赫大公国"
+      },
+      "german_empire::奥尔登堡大公国": {
+        "name_zh": "奥尔登堡大公国"
+      },
+      "german_empire::不伦瑞克公国": {
+        "name_zh": "不伦瑞克公国"
+      },
+      "german_empire::萨克森-迈宁根公国": {
+        "name_zh": "萨克森-迈宁根公国"
+      },
+      "german_empire::萨克森-阿尔滕堡公国": {
+        "name_zh": "萨克森-阿尔滕堡公国"
+      },
+      "german_empire::萨克森-科堡-哥达公国": {
+        "name_zh": "萨克森-科堡-哥达公国"
+      },
+      "german_empire::安哈尔特公国": {
+        "name_zh": "安哈尔特公国"
+      },
+      "german_empire::施瓦茨堡-鲁多尔施塔特侯国": {
+        "name_zh": "施瓦茨堡-鲁多尔施塔特侯国"
+      },
+      "german_empire::施瓦茨堡-松德斯豪森侯国": {
+        "name_zh": "施瓦茨堡-松德斯豪森侯国"
+      },
+      "german_empire::瓦尔德克和皮尔蒙特侯国": {
+        "name_zh": "瓦尔德克和皮尔蒙特侯国"
+      },
+      "german_empire::罗伊斯长系侯国": {
+        "name_zh": "罗伊斯长系侯国"
+      },
+      "german_empire::罗伊斯幼系侯国": {
+        "name_zh": "罗伊斯幼系侯国"
+      },
+      "german_empire::绍姆堡-利珀侯国": {
+        "name_zh": "绍姆堡-利珀侯国"
+      },
+      "german_empire::利珀侯国": {
+        "name_zh": "利珀侯国"
+      },
+      "german_empire::吕贝克自由汉萨市": {
+        "name_zh": "吕贝克自由汉萨市"
+      },
+      "german_empire::不来梅自由汉萨市": {
+        "name_zh": "不来梅自由汉萨市"
+      },
+      "german_empire::汉堡自由汉萨市": {
+        "name_zh": "汉堡自由汉萨市"
+      },
+      "german_empire::阿尔萨斯—洛林帝国直辖领": {
+        "name_zh": "阿尔萨斯—洛林帝国直辖领"
+      },
+      "austria_hungary::下奥地利": {
+        "name_zh": "下奥地利"
+      },
+      "austria_hungary::上奥地利": {
+        "name_zh": "上奥地利"
+      },
+      "austria_hungary::萨尔茨堡": {
+        "name_zh": "萨尔茨堡"
+      },
+      "austria_hungary::施蒂里亚": {
+        "name_zh": "施蒂里亚"
+      },
+      "austria_hungary::克恩顿": {
+        "name_zh": "克恩顿"
+      },
+      "austria_hungary::卡尼奥拉": {
+        "name_zh": "卡尼奥拉"
+      },
+      "austria_hungary::蒂罗尔和福拉尔贝格": {
+        "name_zh": "蒂罗尔和福拉尔贝格"
+      },
+      "austria_hungary::奥地利西里西亚": {
+        "name_zh": "奥地利西里西亚"
+      },
+      "austria_hungary::波希米亚": {
+        "name_zh": "波希米亚"
+      },
+      "austria_hungary::摩拉维亚": {
+        "name_zh": "摩拉维亚"
+      },
+      "austria_hungary::加利西亚和洛多梅里亚": {
+        "name_zh": "加利西亚和洛多梅里亚"
+      },
+      "austria_hungary::布科维纳": {
+        "name_zh": "布科维纳"
+      },
+      "austria_hungary::达尔马提亚": {
+        "name_zh": "达尔马提亚"
+      },
+      "austria_hungary::奥地利滨海地区": {
+        "name_zh": "奥地利滨海地区"
+      },
+      "austria_hungary::匈牙利王国本部": {
+        "name_zh": "匈牙利王国本部"
+      },
+      "austria_hungary::克罗地亚-斯拉沃尼亚王国": {
+        "name_zh": "克罗地亚-斯拉沃尼亚王国"
+      },
+      "austria_hungary::阜姆及其地区": {
+        "name_zh": "阜姆及其地区"
+      },
+      "austria_hungary::波斯尼亚和黑塞哥维那共管领地": {
+        "name_zh": "波斯尼亚和黑塞哥维那共管领地"
+      },
+      "kingdom_of_spain::阿拉瓦": {
+        "name_zh": "阿拉瓦"
+      },
+      "kingdom_of_spain::阿尔瓦塞特": {
+        "name_zh": "阿尔瓦塞特"
+      },
+      "kingdom_of_spain::阿利坎特": {
+        "name_zh": "阿利坎特"
+      },
+      "kingdom_of_spain::阿尔梅里亚": {
+        "name_zh": "阿尔梅里亚"
+      },
+      "kingdom_of_spain::阿维拉": {
+        "name_zh": "阿维拉"
+      },
+      "kingdom_of_spain::巴达霍斯": {
+        "name_zh": "巴达霍斯"
+      },
+      "kingdom_of_spain::巴利阿里群岛": {
+        "name_zh": "巴利阿里群岛"
+      },
+      "kingdom_of_spain::巴塞罗那": {
+        "name_zh": "巴塞罗那"
+      },
+      "kingdom_of_spain::布尔戈斯": {
+        "name_zh": "布尔戈斯"
+      },
+      "kingdom_of_spain::卡塞雷斯": {
+        "name_zh": "卡塞雷斯"
+      },
+      "kingdom_of_spain::加的斯": {
+        "name_zh": "加的斯"
+      },
+      "kingdom_of_spain::加那利群岛": {
+        "name_zh": "加那利群岛"
+      },
+      "kingdom_of_spain::卡斯特利翁": {
+        "name_zh": "卡斯特利翁"
+      },
+      "kingdom_of_spain::雷阿尔城": {
+        "name_zh": "雷阿尔城"
+      },
+      "kingdom_of_spain::科尔多瓦": {
+        "name_zh": "科尔多瓦"
+      },
+      "kingdom_of_spain::拉科鲁尼亚": {
+        "name_zh": "拉科鲁尼亚"
+      },
+      "kingdom_of_spain::昆卡": {
+        "name_zh": "昆卡"
+      },
+      "kingdom_of_spain::赫罗纳": {
+        "name_zh": "赫罗纳"
+      },
+      "kingdom_of_spain::格拉纳达": {
+        "name_zh": "格拉纳达"
+      },
+      "kingdom_of_spain::瓜达拉哈拉": {
+        "name_zh": "瓜达拉哈拉"
+      },
+      "kingdom_of_spain::吉普斯夸": {
+        "name_zh": "吉普斯夸"
+      },
+      "kingdom_of_spain::韦尔瓦": {
+        "name_zh": "韦尔瓦"
+      },
+      "kingdom_of_spain::韦斯卡": {
+        "name_zh": "韦斯卡"
+      },
+      "kingdom_of_spain::哈恩": {
+        "name_zh": "哈恩"
+      },
+      "kingdom_of_spain::莱昂": {
+        "name_zh": "莱昂"
+      },
+      "kingdom_of_spain::莱里达": {
+        "name_zh": "莱里达"
+      },
+      "kingdom_of_spain::洛格罗尼奥": {
+        "name_zh": "洛格罗尼奥"
+      },
+      "kingdom_of_spain::卢戈": {
+        "name_zh": "卢戈"
+      },
+      "kingdom_of_spain::马德里": {
+        "name_zh": "马德里"
+      },
+      "kingdom_of_spain::马拉加": {
+        "name_zh": "马拉加"
+      },
+      "kingdom_of_spain::穆尔西亚": {
+        "name_zh": "穆尔西亚"
+      },
+      "kingdom_of_spain::纳瓦拉": {
+        "name_zh": "纳瓦拉"
+      },
+      "kingdom_of_spain::奥伦塞": {
+        "name_zh": "奥伦塞"
+      },
+      "kingdom_of_spain::奥维耶多": {
+        "name_zh": "奥维耶多"
+      },
+      "kingdom_of_spain::帕伦西亚": {
+        "name_zh": "帕伦西亚"
+      },
+      "kingdom_of_spain::庞特维德拉": {
+        "name_zh": "庞特维德拉"
+      },
+      "kingdom_of_spain::萨拉曼卡": {
+        "name_zh": "萨拉曼卡"
+      },
+      "kingdom_of_spain::桑坦德": {
+        "name_zh": "桑坦德"
+      },
+      "kingdom_of_spain::塞戈维亚": {
+        "name_zh": "塞戈维亚"
+      },
+      "kingdom_of_spain::塞维利亚": {
+        "name_zh": "塞维利亚"
+      },
+      "kingdom_of_spain::索里亚": {
+        "name_zh": "索里亚"
+      },
+      "kingdom_of_spain::塔拉戈纳": {
+        "name_zh": "塔拉戈纳"
+      },
+      "kingdom_of_spain::特鲁埃尔": {
+        "name_zh": "特鲁埃尔"
+      },
+      "kingdom_of_spain::托莱多": {
+        "name_zh": "托莱多"
+      },
+      "kingdom_of_spain::巴伦西亚": {
+        "name_zh": "巴伦西亚"
+      },
+      "kingdom_of_spain::巴利亚多利德": {
+        "name_zh": "巴利亚多利德"
+      },
+      "kingdom_of_spain::比斯开": {
+        "name_zh": "比斯开"
+      },
+      "kingdom_of_spain::萨莫拉": {
+        "name_zh": "萨莫拉"
+      },
+      "kingdom_of_spain::萨拉戈萨": {
+        "name_zh": "萨拉戈萨"
+      },
+      "kingdom_of_belgium::安特卫普省": {
+        "name_zh": "安特卫普省"
+      },
+      "kingdom_of_belgium::布拉班特省": {
+        "name_zh": "布拉班特省"
+      },
+      "kingdom_of_belgium::西佛兰德省": {
+        "name_zh": "西佛兰德省"
+      },
+      "kingdom_of_belgium::东佛兰德省": {
+        "name_zh": "东佛兰德省"
+      },
+      "kingdom_of_belgium::埃诺省": {
+        "name_zh": "埃诺省"
+      },
+      "kingdom_of_belgium::列日省": {
+        "name_zh": "列日省"
+      },
+      "kingdom_of_belgium::林堡省": {
+        "name_zh": "林堡省"
+      },
+      "kingdom_of_belgium::卢森堡省": {
+        "name_zh": "卢森堡省"
+      },
+      "kingdom_of_belgium::那慕尔省": {
+        "name_zh": "那慕尔省"
+      },
+      "kingdom_of_netherlands::北布拉班特省": {
+        "name_zh": "北布拉班特省"
+      },
+      "kingdom_of_netherlands::海尔德兰省": {
+        "name_zh": "海尔德兰省"
+      },
+      "kingdom_of_netherlands::南荷兰省": {
+        "name_zh": "南荷兰省"
+      },
+      "kingdom_of_netherlands::北荷兰省": {
+        "name_zh": "北荷兰省"
+      },
+      "kingdom_of_netherlands::泽兰省": {
+        "name_zh": "泽兰省"
+      },
+      "kingdom_of_netherlands::乌得勒支省": {
+        "name_zh": "乌得勒支省"
+      },
+      "kingdom_of_netherlands::弗里斯兰省": {
+        "name_zh": "弗里斯兰省"
+      },
+      "kingdom_of_netherlands::上艾瑟尔省": {
+        "name_zh": "上艾瑟尔省"
+      },
+      "kingdom_of_netherlands::格罗宁根省": {
+        "name_zh": "格罗宁根省"
+      },
+      "kingdom_of_netherlands::德伦特省": {
+        "name_zh": "德伦特省"
+      },
+      "kingdom_of_netherlands::林堡省": {
+        "name_zh": "林堡省"
+      },
+      "grand_duchy_of_luxembourg::卢森堡区": {
+        "name_zh": "卢森堡区"
+      },
+      "grand_duchy_of_luxembourg::迪基希区": {
+        "name_zh": "迪基希区"
+      },
+      "grand_duchy_of_luxembourg::格雷文马赫区": {
+        "name_zh": "格雷文马赫区"
+      },
+      "british_isles_1900::英格兰": {
+        "name_zh": "英格兰"
+      },
+      "british_isles_1900::威尔士": {
+        "name_zh": "威尔士"
+      },
+      "british_isles_1900::苏格兰": {
+        "name_zh": "苏格兰"
+      },
+      "british_isles_1900::爱尔兰": {
+        "name_zh": "爱尔兰"
+      },
+      "russian_empire::波兰王国总督区": {
+        "name_zh": "波兰王国总督区"
+      },
+      "russian_empire::芬兰大公国": {
+        "name_zh": "芬兰大公国"
+      },
+      "russian_empire::波罗的海诸省": {
+        "name_zh": "波罗的海诸省"
+      },
+      "russian_empire::西部诸省": {
+        "name_zh": "西部诸省"
+      },
+      "russian_empire::中央工业区诸省": {
+        "name_zh": "中央工业区诸省"
+      },
+      "russian_empire::北部诸省": {
+        "name_zh": "北部诸省"
+      },
+      "russian_empire::伏尔加诸省": {
+        "name_zh": "伏尔加诸省"
+      },
+      "russian_empire::南俄罗斯诸省": {
+        "name_zh": "南俄罗斯诸省"
+      },
+      "russian_empire::高加索总督区": {
+        "name_zh": "高加索总督区"
+      },
+      "russian_empire::草原总督区": {
+        "name_zh": "草原总督区"
+      },
+      "russian_empire::突厥斯坦总督区": {
+        "name_zh": "突厥斯坦总督区"
+      },
+      "russian_empire::西西伯利亚诸省": {
+        "name_zh": "西西伯利亚诸省"
+      },
+      "russian_empire::东西伯利亚诸省": {
+        "name_zh": "东西伯利亚诸省"
+      },
+      "russian_empire::远东滨海州群": {
+        "name_zh": "远东滨海州群"
+      },
+      "united_states_1900::阿拉巴马州": {
+        "name_zh": "阿拉巴马州"
+      },
+      "united_states_1900::阿肯色州": {
+        "name_zh": "阿肯色州"
+      },
+      "united_states_1900::加利福尼亚州": {
+        "name_zh": "加利福尼亚州"
+      },
+      "united_states_1900::科罗拉多州": {
+        "name_zh": "科罗拉多州"
+      },
+      "united_states_1900::康涅狄格州": {
+        "name_zh": "康涅狄格州"
+      },
+      "united_states_1900::特拉华州": {
+        "name_zh": "特拉华州"
+      },
+      "united_states_1900::佛罗里达州": {
+        "name_zh": "佛罗里达州"
+      },
+      "united_states_1900::佐治亚州": {
+        "name_zh": "佐治亚州"
+      },
+      "united_states_1900::爱达荷州": {
+        "name_zh": "爱达荷州"
+      },
+      "united_states_1900::伊利诺伊州": {
+        "name_zh": "伊利诺伊州"
+      },
+      "united_states_1900::印第安纳州": {
+        "name_zh": "印第安纳州"
+      },
+      "united_states_1900::艾奥瓦州": {
+        "name_zh": "艾奥瓦州"
+      },
+      "united_states_1900::堪萨斯州": {
+        "name_zh": "堪萨斯州"
+      },
+      "united_states_1900::肯塔基州": {
+        "name_zh": "肯塔基州"
+      },
+      "united_states_1900::路易斯安那州": {
+        "name_zh": "路易斯安那州"
+      },
+      "united_states_1900::缅因州": {
+        "name_zh": "缅因州"
+      },
+      "united_states_1900::马里兰州": {
+        "name_zh": "马里兰州"
+      },
+      "united_states_1900::马萨诸塞州": {
+        "name_zh": "马萨诸塞州"
+      },
+      "united_states_1900::密歇根州": {
+        "name_zh": "密歇根州"
+      },
+      "united_states_1900::明尼苏达州": {
+        "name_zh": "明尼苏达州"
+      },
+      "united_states_1900::密西西比州": {
+        "name_zh": "密西西比州"
+      },
+      "united_states_1900::密苏里州": {
+        "name_zh": "密苏里州"
+      },
+      "united_states_1900::蒙大拿州": {
+        "name_zh": "蒙大拿州"
+      },
+      "united_states_1900::内布拉斯加州": {
+        "name_zh": "内布拉斯加州"
+      },
+      "united_states_1900::内华达州": {
+        "name_zh": "内华达州"
+      },
+      "united_states_1900::新罕布什尔州": {
+        "name_zh": "新罕布什尔州"
+      },
+      "united_states_1900::新泽西州": {
+        "name_zh": "新泽西州"
+      },
+      "united_states_1900::纽约州": {
+        "name_zh": "纽约州"
+      },
+      "united_states_1900::北卡罗来纳州": {
+        "name_zh": "北卡罗来纳州"
+      },
+      "united_states_1900::北达科他州": {
+        "name_zh": "北达科他州"
+      },
+      "united_states_1900::俄亥俄州": {
+        "name_zh": "俄亥俄州"
+      },
+      "united_states_1900::俄勒冈州": {
+        "name_zh": "俄勒冈州"
+      },
+      "united_states_1900::宾夕法尼亚州": {
+        "name_zh": "宾夕法尼亚州"
+      },
+      "united_states_1900::罗得岛州": {
+        "name_zh": "罗得岛州"
+      },
+      "united_states_1900::南卡罗来纳州": {
+        "name_zh": "南卡罗来纳州"
+      },
+      "united_states_1900::南达科他州": {
+        "name_zh": "南达科他州"
+      },
+      "united_states_1900::田纳西州": {
+        "name_zh": "田纳西州"
+      },
+      "united_states_1900::得克萨斯州": {
+        "name_zh": "得克萨斯州"
+      },
+      "united_states_1900::犹他州": {
+        "name_zh": "犹他州"
+      },
+      "united_states_1900::佛蒙特州": {
+        "name_zh": "佛蒙特州"
+      },
+      "united_states_1900::弗吉尼亚州": {
+        "name_zh": "弗吉尼亚州"
+      },
+      "united_states_1900::华盛顿州": {
+        "name_zh": "华盛顿州"
+      },
+      "united_states_1900::西弗吉尼亚州": {
+        "name_zh": "西弗吉尼亚州"
+      },
+      "united_states_1900::威斯康星州": {
+        "name_zh": "威斯康星州"
+      },
+      "united_states_1900::怀俄明州": {
+        "name_zh": "怀俄明州"
+      },
+      "united_states_1900::阿拉斯加区": {
+        "name_zh": "阿拉斯加区"
+      },
+      "united_states_1900::亚利桑那领地": {
+        "name_zh": "亚利桑那领地"
+      },
+      "united_states_1900::新墨西哥领地": {
+        "name_zh": "新墨西哥领地"
+      },
+      "united_states_1900::俄克拉何马领地": {
+        "name_zh": "俄克拉何马领地"
+      },
+      "united_states_1900::印第安领地": {
+        "name_zh": "印第安领地"
+      },
+      "united_states_1900::夏威夷领地": {
+        "name_zh": "夏威夷领地"
+      },
+      "united_states_1900::波多黎各": {
+        "name_zh": "波多黎各"
+      },
+      "dominion_of_canada::安大略省": {
+        "name_zh": "安大略省"
+      },
+      "dominion_of_canada::魁北克省": {
+        "name_zh": "魁北克省"
+      },
+      "dominion_of_canada::新斯科舍省": {
+        "name_zh": "新斯科舍省"
+      },
+      "dominion_of_canada::新不伦瑞克省": {
+        "name_zh": "新不伦瑞克省"
+      },
+      "dominion_of_canada::曼尼托巴省": {
+        "name_zh": "曼尼托巴省"
+      },
+      "dominion_of_canada::不列颠哥伦比亚省": {
+        "name_zh": "不列颠哥伦比亚省"
+      },
+      "dominion_of_canada::爱德华王子岛省": {
+        "name_zh": "爱德华王子岛省"
+      },
+      "dominion_of_canada::西北地区": {
+        "name_zh": "西北地区"
+      },
+      "dominion_of_canada::育空地区": {
+        "name_zh": "育空地区"
+      },
+      "dominion_of_canada::基瓦廷区": {
+        "name_zh": "基瓦廷区"
+      },
+      "cshapes_gw_750::孟加拉管辖区": {
+        "name_zh": "孟加拉管辖区"
+      },
+      "cshapes_gw_750::孟买管辖区": {
+        "name_zh": "孟买管辖区"
+      },
+      "cshapes_gw_750::马德拉斯管辖区": {
+        "name_zh": "马德拉斯管辖区"
+      },
+      "cshapes_gw_750::旁遮普省": {
+        "name_zh": "旁遮普省"
+      },
+      "cshapes_gw_750::西北省和奥德": {
+        "name_zh": "西北省和奥德"
+      },
+      "cshapes_gw_750::中央省": {
+        "name_zh": "中央省"
+      },
+      "cshapes_gw_750::阿萨姆省": {
+        "name_zh": "阿萨姆省"
+      },
+      "cshapes_gw_750::英属缅甸": {
+        "name_zh": "英属缅甸"
+      },
+      "cshapes_gw_750::阿杰梅尔-梅尔瓦拉": {
+        "name_zh": "阿杰梅尔-梅尔瓦拉"
+      },
+      "cshapes_gw_750::库格": {
+        "name_zh": "库格"
+      },
+      "cshapes_gw_750::俾路支斯坦署理区": {
+        "name_zh": "俾路支斯坦署理区"
+      },
+      "cshapes_gw_750::海得拉巴土邦": {
+        "name_zh": "海得拉巴土邦"
+      },
+      "cshapes_gw_750::迈索尔土邦": {
+        "name_zh": "迈索尔土邦"
+      },
+      "cshapes_gw_750::拉杰普塔纳诸土邦": {
+        "name_zh": "拉杰普塔纳诸土邦"
+      },
+      "cshapes_gw_750::中印度诸土邦": {
+        "name_zh": "中印度诸土邦"
+      },
+      "cshapes_gw_750::克什米尔土邦": {
+        "name_zh": "克什米尔土邦"
+      },
+      "qing_empire::直隶省": {
+        "name_zh": "直隶省"
+      },
+      "qing_empire::山东省": {
+        "name_zh": "山东省"
+      },
+      "qing_empire::山西省": {
+        "name_zh": "山西省"
+      },
+      "qing_empire::河南省": {
+        "name_zh": "河南省"
+      },
+      "qing_empire::江苏省": {
+        "name_zh": "江苏省"
+      },
+      "qing_empire::安徽省": {
+        "name_zh": "安徽省"
+      },
+      "qing_empire::江西省": {
+        "name_zh": "江西省"
+      },
+      "qing_empire::浙江省": {
+        "name_zh": "浙江省"
+      },
+      "qing_empire::福建省": {
+        "name_zh": "福建省"
+      },
+      "qing_empire::湖北省": {
+        "name_zh": "湖北省"
+      },
+      "qing_empire::湖南省": {
+        "name_zh": "湖南省"
+      },
+      "qing_empire::陕西省": {
+        "name_zh": "陕西省"
+      },
+      "qing_empire::甘肃省": {
+        "name_zh": "甘肃省"
+      },
+      "qing_empire::四川省": {
+        "name_zh": "四川省"
+      },
+      "qing_empire::广东省": {
+        "name_zh": "广东省"
+      },
+      "qing_empire::广西省": {
+        "name_zh": "广西省"
+      },
+      "qing_empire::云南省": {
+        "name_zh": "云南省"
+      },
+      "qing_empire::贵州省": {
+        "name_zh": "贵州省"
+      },
+      "qing_empire::奉天将军辖区": {
+        "name_zh": "奉天将军辖区"
+      },
+      "qing_empire::吉林将军辖区": {
+        "name_zh": "吉林将军辖区"
+      },
+      "qing_empire::黑龙江将军辖区": {
+        "name_zh": "黑龙江将军辖区"
+      },
+      "qing_empire::新疆省": {
+        "name_zh": "新疆省"
+      },
+      "qing_empire::蒙古各盟旗": {
+        "name_zh": "蒙古各盟旗"
+      },
+      "qing_empire::西藏地方": {
+        "name_zh": "西藏地方"
+      },
+      "empire_of_japan::东京府": {
+        "name_zh": "东京府"
+      },
+      "empire_of_japan::京都府": {
+        "name_zh": "京都府"
+      },
+      "empire_of_japan::大阪府": {
+        "name_zh": "大阪府"
+      },
+      "empire_of_japan::神奈川县": {
+        "name_zh": "神奈川县"
+      },
+      "empire_of_japan::兵库县": {
+        "name_zh": "兵库县"
+      },
+      "empire_of_japan::长崎县": {
+        "name_zh": "长崎县"
+      },
+      "empire_of_japan::新潟县": {
+        "name_zh": "新潟县"
+      },
+      "empire_of_japan::埼玉县": {
+        "name_zh": "埼玉县"
+      },
+      "empire_of_japan::群马县": {
+        "name_zh": "群马县"
+      },
+      "empire_of_japan::千叶县": {
+        "name_zh": "千叶县"
+      },
+      "empire_of_japan::茨城县": {
+        "name_zh": "茨城县"
+      },
+      "empire_of_japan::栃木县": {
+        "name_zh": "栃木县"
+      },
+      "empire_of_japan::三重县": {
+        "name_zh": "三重县"
+      },
+      "empire_of_japan::爱知县": {
+        "name_zh": "爱知县"
+      },
+      "empire_of_japan::静冈县": {
+        "name_zh": "静冈县"
+      },
+      "empire_of_japan::山梨县": {
+        "name_zh": "山梨县"
+      },
+      "empire_of_japan::滋贺县": {
+        "name_zh": "滋贺县"
+      },
+      "empire_of_japan::岐阜县": {
+        "name_zh": "岐阜县"
+      },
+      "empire_of_japan::长野县": {
+        "name_zh": "长野县"
+      },
+      "empire_of_japan::宫城县": {
+        "name_zh": "宫城县"
+      },
+      "empire_of_japan::福岛县": {
+        "name_zh": "福岛县"
+      },
+      "empire_of_japan::岩手县": {
+        "name_zh": "岩手县"
+      },
+      "empire_of_japan::青森县": {
+        "name_zh": "青森县"
+      },
+      "empire_of_japan::山形县": {
+        "name_zh": "山形县"
+      },
+      "empire_of_japan::秋田县": {
+        "name_zh": "秋田县"
+      },
+      "empire_of_japan::福井县": {
+        "name_zh": "福井县"
+      },
+      "empire_of_japan::石川县": {
+        "name_zh": "石川县"
+      },
+      "empire_of_japan::富山县": {
+        "name_zh": "富山县"
+      },
+      "empire_of_japan::鸟取县": {
+        "name_zh": "鸟取县"
+      },
+      "empire_of_japan::岛根县": {
+        "name_zh": "岛根县"
+      },
+      "empire_of_japan::冈山县": {
+        "name_zh": "冈山县"
+      },
+      "empire_of_japan::广岛县": {
+        "name_zh": "广岛县"
+      },
+      "empire_of_japan::山口县": {
+        "name_zh": "山口县"
+      },
+      "empire_of_japan::和歌山县": {
+        "name_zh": "和歌山县"
+      },
+      "empire_of_japan::德岛县": {
+        "name_zh": "德岛县"
+      },
+      "empire_of_japan::香川县": {
+        "name_zh": "香川县"
+      },
+      "empire_of_japan::爱媛县": {
+        "name_zh": "爱媛县"
+      },
+      "empire_of_japan::高知县": {
+        "name_zh": "高知县"
+      },
+      "empire_of_japan::福冈县": {
+        "name_zh": "福冈县"
+      },
+      "empire_of_japan::大分县": {
+        "name_zh": "大分县"
+      },
+      "empire_of_japan::佐贺县": {
+        "name_zh": "佐贺县"
+      },
+      "empire_of_japan::熊本县": {
+        "name_zh": "熊本县"
+      },
+      "empire_of_japan::宫崎县": {
+        "name_zh": "宫崎县"
+      },
+      "empire_of_japan::鹿儿岛县": {
+        "name_zh": "鹿儿岛县"
+      },
+      "empire_of_japan::冲绳县": {
+        "name_zh": "冲绳县"
+      },
+      "empire_of_japan::奈良县": {
+        "name_zh": "奈良县"
+      },
+      "empire_of_japan::北海道": {
+        "name_zh": "北海道"
+      },
+      "kingdom_of_italy::皮埃蒙特诸省": {
+        "name_zh": "皮埃蒙特诸省"
+      },
+      "kingdom_of_italy::伦巴第诸省": {
+        "name_zh": "伦巴第诸省"
+      },
+      "kingdom_of_italy::威尼托诸省": {
+        "name_zh": "威尼托诸省"
+      },
+      "kingdom_of_italy::利古里亚诸省": {
+        "name_zh": "利古里亚诸省"
+      },
+      "kingdom_of_italy::艾米利亚诸省": {
+        "name_zh": "艾米利亚诸省"
+      },
+      "kingdom_of_italy::托斯卡纳诸省": {
+        "name_zh": "托斯卡纳诸省"
+      },
+      "kingdom_of_italy::翁布里亚省": {
+        "name_zh": "翁布里亚省"
+      },
+      "kingdom_of_italy::马尔凯诸省": {
+        "name_zh": "马尔凯诸省"
+      },
+      "kingdom_of_italy::拉齐奥省": {
+        "name_zh": "拉齐奥省"
+      },
+      "kingdom_of_italy::阿布鲁齐和莫利塞诸省": {
+        "name_zh": "阿布鲁齐和莫利塞诸省"
+      },
+      "kingdom_of_italy::坎帕尼亚诸省": {
+        "name_zh": "坎帕尼亚诸省"
+      },
+      "kingdom_of_italy::普利亚诸省": {
+        "name_zh": "普利亚诸省"
+      },
+      "kingdom_of_italy::巴西利卡塔省": {
+        "name_zh": "巴西利卡塔省"
+      },
+      "kingdom_of_italy::卡拉布里亚诸省": {
+        "name_zh": "卡拉布里亚诸省"
+      },
+      "kingdom_of_italy::西西里诸省": {
+        "name_zh": "西西里诸省"
+      },
+      "kingdom_of_italy::撒丁诸省": {
+        "name_zh": "撒丁诸省"
+      },
+      "ottoman_empire::伊斯坦布尔": {
+        "name_zh": "伊斯坦布尔"
+      },
+      "ottoman_empire::埃迪尔内维拉耶特": {
+        "name_zh": "埃迪尔内维拉耶特"
+      },
+      "ottoman_empire::萨洛尼卡维拉耶特": {
+        "name_zh": "萨洛尼卡维拉耶特"
+      },
+      "ottoman_empire::科索沃维拉耶特": {
+        "name_zh": "科索沃维拉耶特"
+      },
+      "ottoman_empire::约阿尼纳维拉耶特": {
+        "name_zh": "约阿尼纳维拉耶特"
+      },
+      "ottoman_empire::马纳斯提尔维拉耶特": {
+        "name_zh": "马纳斯提尔维拉耶特"
+      },
+      "ottoman_empire::阿达纳维拉耶特": {
+        "name_zh": "阿达纳维拉耶特"
+      },
+      "ottoman_empire::安卡拉维拉耶特": {
+        "name_zh": "安卡拉维拉耶特"
+      },
+      "ottoman_empire::艾登维拉耶特": {
+        "name_zh": "艾登维拉耶特"
+      },
+      "ottoman_empire::布尔萨维拉耶特": {
+        "name_zh": "布尔萨维拉耶特"
+      },
+      "ottoman_empire::卡斯塔莫努维拉耶特": {
+        "name_zh": "卡斯塔莫努维拉耶特"
+      },
+      "ottoman_empire::科尼亚维拉耶特": {
+        "name_zh": "科尼亚维拉耶特"
+      },
+      "ottoman_empire::锡瓦斯维拉耶特": {
+        "name_zh": "锡瓦斯维拉耶特"
+      },
+      "ottoman_empire::特拉布宗维拉耶特": {
+        "name_zh": "特拉布宗维拉耶特"
+      },
+      "ottoman_empire::埃尔祖鲁姆维拉耶特": {
+        "name_zh": "埃尔祖鲁姆维拉耶特"
+      },
+      "ottoman_empire::凡城维拉耶特": {
+        "name_zh": "凡城维拉耶特"
+      },
+      "ottoman_empire::迪亚巴克尔维拉耶特": {
+        "name_zh": "迪亚巴克尔维拉耶特"
+      },
+      "ottoman_empire::马穆雷特-阿齐兹维拉耶特": {
+        "name_zh": "马穆雷特-阿齐兹维拉耶特"
+      },
+      "ottoman_empire::阿勒颇维拉耶特": {
+        "name_zh": "阿勒颇维拉耶特"
+      },
+      "ottoman_empire::叙利亚维拉耶特": {
+        "name_zh": "叙利亚维拉耶特"
+      },
+      "ottoman_empire::贝鲁特维拉耶特": {
+        "name_zh": "贝鲁特维拉耶特"
+      },
+      "ottoman_empire::巴格达维拉耶特": {
+        "name_zh": "巴格达维拉耶特"
+      },
+      "ottoman_empire::巴士拉维拉耶特": {
+        "name_zh": "巴士拉维拉耶特"
+      },
+      "ottoman_empire::摩苏尔维拉耶特": {
+        "name_zh": "摩苏尔维拉耶特"
+      },
+      "ottoman_empire::也门维拉耶特": {
+        "name_zh": "也门维拉耶特"
+      },
+      "ottoman_empire::汉志维拉耶特": {
+        "name_zh": "汉志维拉耶特"
+      },
+      "ottoman_empire::耶路撒冷独立桑贾克": {
+        "name_zh": "耶路撒冷独立桑贾克"
+      },
+      "ottoman_empire::黎巴嫩山穆塔萨勒夫领": {
+        "name_zh": "黎巴嫩山穆塔萨勒夫领"
+      }
+    },
+    "ports": {
+      "port_le_havre": {
+        "name_zh": "勒阿弗尔港"
+      },
+      "port_calais": {
+        "name_zh": "加来港"
+      },
+      "port_brest": {
+        "name_zh": "布雷斯特港"
+      },
+      "port_bordeaux": {
+        "name_zh": "波尔多港"
+      },
+      "port_marseille": {
+        "name_zh": "马赛港"
+      },
+      "port_london": {
+        "name_zh": "伦敦港"
+      },
+      "port_new_york": {
+        "name_zh": "纽约港"
+      },
+      "port_alexandria": {
+        "name_zh": "亚历山大港"
+      },
+      "port_liverpool": {
+        "name_zh": "利物浦港"
+      },
+      "port_hamburg": {
+        "name_zh": "汉堡港"
+      },
+      "port_rotterdam": {
+        "name_zh": "鹿特丹港"
+      },
+      "port_antwerp": {
+        "name_zh": "安特卫普港"
+      },
+      "port_trieste": {
+        "name_zh": "的里雅斯特港"
+      },
+      "port_genoa": {
+        "name_zh": "热那亚港"
+      },
+      "port_kolkata": {
+        "name_zh": "加尔各答港"
+      },
+      "port_bombay": {
+        "name_zh": "孟买港"
+      },
+      "port_sydney": {
+        "name_zh": "悉尼港"
+      },
+      "port_montreal": {
+        "name_zh": "蒙特利尔港"
+      },
+      "port_odessa": {
+        "name_zh": "敖德萨港"
+      },
+      "port_istanbul": {
+        "name_zh": "君士坦丁堡港"
+      },
+      "port_vladivostok": {
+        "name_zh": "符拉迪沃斯托克港"
+      },
+      "port_yokohama": {
+        "name_zh": "横滨港"
+      },
+      "port_shanghai": {
+        "name_zh": "上海港"
+      },
+      "port_kobe": {
+        "name_zh": "神户港"
+      },
+      "port_busan": {
+        "name_zh": "釜山港"
+      },
+      "port_zanzibar": {
+        "name_zh": "桑给巴尔港"
+      },
+      "port_lisbon": {
+        "name_zh": "里斯本港"
+      },
+      "port_rio_de_janeiro": {
+        "name_zh": "里约热内卢港"
+      },
+      "port_buenos_aires": {
+        "name_zh": "布宜诺斯艾利斯港"
+      },
+      "port_havana": {
+        "name_zh": "哈瓦那港"
+      },
+      "port_veracruz": {
+        "name_zh": "韦拉克鲁斯港"
+      },
+      "port_san_francisco": {
+        "name_zh": "旧金山港"
+      },
+      "port_valparaiso": {
+        "name_zh": "瓦尔帕莱索港"
+      },
+      "port_montevideo": {
+        "name_zh": "蒙得维的亚港"
+      },
+      "port_callao": {
+        "name_zh": "卡亚俄港"
+      },
+      "port_cartagena": {
+        "name_zh": "卡塔赫纳港"
+      },
+      "port_la_guaira": {
+        "name_zh": "拉瓜伊拉港"
+      },
+      "port_guangzhou": {
+        "name_zh": "广州港"
+      },
+      "port_southampton": {
+        "name_zh": "南安普敦港"
+      },
+      "port_boston": {
+        "name_zh": "波士顿港"
+      },
+      "port_bremen": {
+        "name_zh": "不来梅港"
+      },
+      "port_halifax": {
+        "name_zh": "哈利法克斯港"
+      },
+      "port_port_said": {
+        "name_zh": "塞得港"
+      },
+      "port_naples": {
+        "name_zh": "那不勒斯港"
+      },
+      "port_nagasaki": {
+        "name_zh": "长崎港"
+      },
+      "port_vancouver": {
+        "name_zh": "温哥华港"
+      },
+      "port_melbourne": {
+        "name_zh": "墨尔本港"
+      },
+      "port_adelaide": {
+        "name_zh": "阿德莱德港"
+      },
+      "port_santos": {
+        "name_zh": "桑托斯港"
+      },
+      "port_cadiz": {
+        "name_zh": "加的斯港"
+      },
+      "port_st_petersburg": {
+        "name_zh": "圣彼得堡港"
+      }
+    },
+    "shipping_routes": {
+      "shipping_channel": {
+        "name_zh": "英吉利海峡航线"
+      },
+      "shipping_atlantic": {
+        "name_zh": "北大西洋航线"
+      },
+      "shipping_mediterranean": {
+        "name_zh": "地中海东部航线"
+      },
+      "sea:001": {
+        "name_zh": "利物浦港—纽约港航线"
+      },
+      "sea:003": {
+        "name_zh": "汉堡港—纽约港航线"
+      },
+      "sea:004": {
+        "name_zh": "鹿特丹港—伦敦港航线"
+      },
+      "sea:005": {
+        "name_zh": "安特卫普港—伦敦港航线"
+      },
+      "sea:007": {
+        "name_zh": "的里雅斯特港—亚历山大港航线"
+      },
+      "sea:008": {
+        "name_zh": "热那亚港—亚历山大港航线"
+      },
+      "sea:009": {
+        "name_zh": "伦敦港—加尔各答港航线"
+      },
+      "sea:010": {
+        "name_zh": "伦敦港—孟买港航线"
+      },
+      "sea:011": {
+        "name_zh": "伦敦港—悉尼港航线"
+      },
+      "sea:012": {
+        "name_zh": "伦敦港—蒙特利尔港航线"
+      },
+      "sea:013": {
+        "name_zh": "敖德萨港—君士坦丁堡港航线"
+      },
+      "sea:014": {
+        "name_zh": "符拉迪沃斯托克港—横滨港航线"
+      },
+      "sea:015": {
+        "name_zh": "横滨港—上海港航线"
+      },
+      "sea:016": {
+        "name_zh": "神户港—釜山港航线"
+      },
+      "sea:017": {
+        "name_zh": "孟买港—桑给巴尔港航线"
+      },
+      "sea:018": {
+        "name_zh": "亚历山大港—孟买港航线"
+      },
+      "sea:019": {
+        "name_zh": "里斯本港—里约热内卢港航线"
+      },
+      "sea:020": {
+        "name_zh": "利物浦港—布宜诺斯艾利斯港航线"
+      },
+      "sea:021": {
+        "name_zh": "纽约港—哈瓦那港航线"
+      },
+      "sea:022": {
+        "name_zh": "纽约港—韦拉克鲁斯港航线"
+      },
+      "sea:023": {
+        "name_zh": "旧金山港—横滨港航线"
+      },
+      "sea:024": {
+        "name_zh": "瓦尔帕莱索港—旧金山港航线"
+      },
+      "sea:025": {
+        "name_zh": "布宜诺斯艾利斯港—蒙得维的亚港航线"
+      },
+      "sea:026": {
+        "name_zh": "里约热内卢港—布宜诺斯艾利斯港航线"
+      },
+      "sea:027": {
+        "name_zh": "卡亚俄港—瓦尔帕莱索港航线"
+      },
+      "sea:028": {
+        "name_zh": "卡塔赫纳港—纽约港航线"
+      },
+      "sea:029": {
+        "name_zh": "拉瓜伊拉港—纽约港航线"
+      },
+      "sea:030": {
+        "name_zh": "上海港—广州港航线"
+      },
+      "sea:031": {
+        "name_zh": "伦敦港—纽约港航线"
+      },
+      "sea:032": {
+        "name_zh": "南安普敦港—纽约港航线"
+      },
+      "sea:033": {
+        "name_zh": "利物浦港—波士顿港航线"
+      },
+      "sea:034": {
+        "name_zh": "不来梅港—纽约港航线"
+      },
+      "sea:035": {
+        "name_zh": "鹿特丹港—纽约港航线"
+      },
+      "sea:036": {
+        "name_zh": "安特卫普港—纽约港航线"
+      },
+      "sea:037": {
+        "name_zh": "利物浦港—哈利法克斯港航线"
+      },
+      "sea:038": {
+        "name_zh": "马赛港—塞得港航线"
+      },
+      "sea:039": {
+        "name_zh": "那不勒斯港—塞得港航线"
+      },
+      "sea:040": {
+        "name_zh": "君士坦丁堡港—亚历山大港航线"
+      },
+      "sea:041": {
+        "name_zh": "塞得港—孟买港航线"
+      },
+      "sea:042": {
+        "name_zh": "塞得港—加尔各答港航线"
+      },
+      "sea:043": {
+        "name_zh": "孟买港—神户港航线"
+      },
+      "sea:044": {
+        "name_zh": "上海港—神户港航线"
+      },
+      "sea:045": {
+        "name_zh": "神户港—横滨港航线"
+      },
+      "sea:046": {
+        "name_zh": "上海港—长崎港航线"
+      },
+      "sea:047": {
+        "name_zh": "温哥华港—横滨港航线"
+      },
+      "sea:048": {
+        "name_zh": "旧金山港—悉尼港航线"
+      },
+      "sea:049": {
+        "name_zh": "神户港—悉尼港航线"
+      },
+      "sea:050": {
+        "name_zh": "悉尼港—墨尔本港航线"
+      },
+      "sea:051": {
+        "name_zh": "墨尔本港—阿德莱德港航线"
+      },
+      "sea:052": {
+        "name_zh": "南安普敦港—里斯本港航线"
+      },
+      "sea:053": {
+        "name_zh": "南安普敦港—里约热内卢港航线"
+      },
+      "sea:054": {
+        "name_zh": "里约热内卢港—桑托斯港航线"
+      },
+      "sea:055": {
+        "name_zh": "桑托斯港—蒙得维的亚港航线"
+      },
+      "sea:056": {
+        "name_zh": "伦敦港—墨尔本港航线"
+      },
+      "sea:057": {
+        "name_zh": "利物浦港—瓦尔帕莱索港航线"
+      },
+      "sea:058": {
+        "name_zh": "马赛港—墨尔本港航线"
+      },
+      "shipping_cape_bombay": {
+        "name_zh": "伦敦港—孟买港航线"
+      },
+      "shipping_cadiz_lisbon": {
+        "name_zh": "加的斯港—里斯本港航线"
+      },
+      "shipping_cadiz_marseille": {
+        "name_zh": "加的斯港—马赛港航线"
+      },
+      "shipping_baltic_hamburg": {
+        "name_zh": "圣彼得堡港—汉堡港航线"
+      },
+      "shipping_london_marseille": {
+        "name_zh": "伦敦港—马赛港航线"
+      }
+    },
+    "transport_gateways": {
+      "united_states_1900::New York": {
+        "name_zh": "纽约"
+      },
+      "united_states_1900::Boston": {
+        "name_zh": "波士顿"
+      },
+      "united_states_1900::Philadelphia": {
+        "name_zh": "费城"
+      },
+      "united_states_1900::Baltimore": {
+        "name_zh": "巴尔的摩"
+      },
+      "united_states_1900::New Orleans": {
+        "name_zh": "新奥尔良"
+      },
+      "united_states_1900::San Francisco": {
+        "name_zh": "旧金山"
+      },
+      "british_isles_1900::London": {
+        "name_zh": "伦敦"
+      },
+      "british_isles_1900::Liverpool": {
+        "name_zh": "利物浦"
+      },
+      "british_isles_1900::Glasgow": {
+        "name_zh": "格拉斯哥"
+      },
+      "british_isles_1900::Southampton": {
+        "name_zh": "南安普敦"
+      },
+      "british_isles_1900::Belfast": {
+        "name_zh": "贝尔法斯特"
+      },
+      "german_empire::Hamburg": {
+        "name_zh": "汉堡"
+      },
+      "german_empire::Bremen": {
+        "name_zh": "不来梅"
+      },
+      "german_empire::Kiel": {
+        "name_zh": "基尔"
+      },
+      "german_empire::Stettin": {
+        "name_zh": "斯德丁"
+      },
+      "russian_empire::Saint Petersburg": {
+        "name_zh": "圣彼得堡"
+      },
+      "russian_empire::Odessa": {
+        "name_zh": "敖德萨"
+      },
+      "russian_empire::Riga": {
+        "name_zh": "里加"
+      },
+      "russian_empire::Vladivostok": {
+        "name_zh": "符拉迪沃斯托克"
+      },
+      "russian_empire::Batumi": {
+        "name_zh": "巴统"
+      },
+      "qing_empire::Shanghai": {
+        "name_zh": "上海"
+      },
+      "qing_empire::Tianjin": {
+        "name_zh": "天津"
+      },
+      "qing_empire::Guangzhou": {
+        "name_zh": "广州"
+      },
+      "qing_empire::Hankou": {
+        "name_zh": "汉口"
+      },
+      "qing_empire::Fuzhou": {
+        "name_zh": "福州"
+      },
+      "country_fra::Marseille": {
+        "name_zh": "马赛"
+      },
+      "country_fra::Le Havre": {
+        "name_zh": "勒阿弗尔"
+      },
+      "country_fra::Bordeaux": {
+        "name_zh": "波尔多"
+      },
+      "country_fra::Dunkirk": {
+        "name_zh": "敦刻尔克"
+      },
+      "country_fra::Nantes": {
+        "name_zh": "南特"
+      },
+      "austria_hungary::Trieste": {
+        "name_zh": "的里雅斯特"
+      },
+      "austria_hungary::Fiume": {
+        "name_zh": "阜姆"
+      },
+      "empire_of_japan::Yokohama": {
+        "name_zh": "横滨"
+      },
+      "empire_of_japan::Kobe": {
+        "name_zh": "神户"
+      },
+      "empire_of_japan::Nagasaki": {
+        "name_zh": "长崎"
+      },
+      "empire_of_japan::Osaka": {
+        "name_zh": "大阪"
+      },
+      "kingdom_of_italy::Genoa": {
+        "name_zh": "热那亚"
+      },
+      "kingdom_of_italy::Naples": {
+        "name_zh": "那不勒斯"
+      },
+      "kingdom_of_italy::Venice": {
+        "name_zh": "威尼斯"
+      },
+      "kingdom_of_italy::Palermo": {
+        "name_zh": "巴勒莫"
+      },
+      "ottoman_empire::Constantinople": {
+        "name_zh": "君士坦丁堡"
+      },
+      "ottoman_empire::Smyrna": {
+        "name_zh": "士麦那"
+      },
+      "ottoman_empire::Salonica": {
+        "name_zh": "萨洛尼卡"
+      },
+      "ottoman_empire::Beirut": {
+        "name_zh": "贝鲁特"
+      },
+      "kingdom_of_spain::Barcelona": {
+        "name_zh": "巴塞罗那"
+      },
+      "kingdom_of_spain::Bilbao": {
+        "name_zh": "毕尔巴鄂"
+      },
+      "kingdom_of_spain::Valencia": {
+        "name_zh": "巴伦西亚"
+      },
+      "kingdom_of_spain::Cadiz": {
+        "name_zh": "加的斯"
+      },
+      "dominion_of_canada::Montreal": {
+        "name_zh": "蒙特利尔"
+      },
+      "dominion_of_canada::Halifax": {
+        "name_zh": "哈利法克斯"
+      },
+      "dominion_of_canada::Quebec": {
+        "name_zh": "魁北克"
+      },
+      "dominion_of_canada::Vancouver": {
+        "name_zh": "温哥华"
+      },
+      "cshapes_gw_750::Calcutta": {
+        "name_zh": "加尔各答"
+      },
+      "cshapes_gw_750::Bombay": {
+        "name_zh": "孟买"
+      },
+      "cshapes_gw_750::Madras": {
+        "name_zh": "马德拉斯"
+      },
+      "cshapes_gw_750::Karachi": {
+        "name_zh": "卡拉奇"
+      },
+      "cshapes_gw_750::Rangoon": {
+        "name_zh": "仰光"
+      },
+      "brazil_1900::Rio de Janeiro": {
+        "name_zh": "里约热内卢"
+      },
+      "brazil_1900::Santos": {
+        "name_zh": "桑托斯"
+      },
+      "brazil_1900::Recife": {
+        "name_zh": "累西腓"
+      },
+      "brazil_1900::Salvador": {
+        "name_zh": "萨尔瓦多"
+      },
+      "mexican_republic::Veracruz": {
+        "name_zh": "韦拉克鲁斯"
+      },
+      "mexican_republic::Tampico": {
+        "name_zh": "坦皮科"
+      },
+      "mexican_republic::Progreso": {
+        "name_zh": "普罗格雷索"
+      },
+      "mexican_republic::Acapulco": {
+        "name_zh": "阿卡普尔科"
+      },
+      "kingdom_of_netherlands::Rotterdam": {
+        "name_zh": "鹿特丹"
+      },
+      "kingdom_of_netherlands::Amsterdam": {
+        "name_zh": "阿姆斯特丹"
+      },
+      "kingdom_of_belgium::Antwerp": {
+        "name_zh": "安特卫普"
+      },
+      "kingdom_of_belgium::Ostend": {
+        "name_zh": "奥斯坦德"
+      },
+      "sweden_norway_union::Gothenburg": {
+        "name_zh": "哥德堡"
+      },
+      "sweden_norway_union::Stockholm": {
+        "name_zh": "斯德哥尔摩"
+      },
+      "sweden_norway_union::Christiania": {
+        "name_zh": "克里斯蒂安尼亚"
+      },
+      "sweden_norway_union::Bergen": {
+        "name_zh": "卑尔根"
+      },
+      "kingdom_of_portugal::Lisbon": {
+        "name_zh": "里斯本"
+      },
+      "kingdom_of_portugal::Porto": {
+        "name_zh": "波尔图"
+      },
+      "australia_colonies_1900::Sydney": {
+        "name_zh": "悉尼"
+      },
+      "australia_colonies_1900::Melbourne": {
+        "name_zh": "墨尔本"
+      },
+      "australia_colonies_1900::Adelaide": {
+        "name_zh": "阿德莱德"
+      },
+      "australia_colonies_1900::Brisbane": {
+        "name_zh": "布里斯班"
+      },
+      "australia_colonies_1900::Fremantle": {
+        "name_zh": "弗里曼特尔"
+      },
+      "kingdom_of_romania::Constanta": {
+        "name_zh": "康斯坦察"
+      },
+      "kingdom_of_romania::Galati": {
+        "name_zh": "加拉茨"
+      },
+      "kingdom_of_greece::Piraeus": {
+        "name_zh": "比雷埃夫斯"
+      },
+      "kingdom_of_greece::Patras": {
+        "name_zh": "帕特雷"
+      },
+      "kingdom_of_serbia::Belgrade": {
+        "name_zh": "贝尔格莱德"
+      },
+      "principality_of_bulgaria::Varna": {
+        "name_zh": "瓦尔纳"
+      },
+      "principality_of_bulgaria::Burgas": {
+        "name_zh": "布尔加斯"
+      },
+      "principality_of_bulgaria::Ruse": {
+        "name_zh": "鲁塞"
+      },
+      "kingdom_of_denmark::Copenhagen": {
+        "name_zh": "哥本哈根"
+      },
+      "kingdom_of_denmark::Aarhus": {
+        "name_zh": "奥胡斯"
+      },
+      "swiss_confederation::Basel": {
+        "name_zh": "巴塞尔"
+      },
+      "persia_qajar::Bushehr": {
+        "name_zh": "布什尔"
+      },
+      "persia_qajar::Bandar Abbas": {
+        "name_zh": "阿巴斯港"
+      },
+      "persia_qajar::Anzali": {
+        "name_zh": "安扎利"
+      },
+      "korean_empire::Incheon": {
+        "name_zh": "仁川"
+      },
+      "korean_empire::Busan": {
+        "name_zh": "釜山"
+      },
+      "korean_empire::Wonsan": {
+        "name_zh": "元山"
+      },
+      "kingdom_of_siam::Bangkok": {
+        "name_zh": "曼谷"
+      },
+      "argentina_1900::Buenos Aires": {
+        "name_zh": "布宜诺斯艾利斯"
+      },
+      "argentina_1900::Rosario": {
+        "name_zh": "罗萨里奥"
+      },
+      "chile_1900::Valparaiso": {
+        "name_zh": "瓦尔帕莱索"
+      },
+      "chile_1900::Iquique": {
+        "name_zh": "伊基克"
+      },
+      "south_african_republic::Lourenco Marques (external gateway)": {
+        "name_zh": "洛伦索·马贵斯（境外门户）"
+      },
+      "orange_free_state::Port Elizabeth (external gateway)": {
+        "name_zh": "伊丽莎白港（境外门户）"
+      },
+      "ethiopian_empire::Djibouti (external gateway)": {
+        "name_zh": "吉布提市（境外门户）"
+      },
+      "ethiopian_empire::Massawa (external gateway)": {
+        "name_zh": "马萨瓦（境外门户）"
+      },
+      "moroccan_sultanate::Tangier": {
+        "name_zh": "丹吉尔"
+      },
+      "moroccan_sultanate::Casablanca": {
+        "name_zh": "卡萨布兰卡"
+      },
+      "moroccan_sultanate::Mogador": {
+        "name_zh": "莫加多尔"
+      },
+      "khedivate_of_egypt::Alexandria": {
+        "name_zh": "亚历山大港"
+      },
+      "khedivate_of_egypt::Port Said": {
+        "name_zh": "塞得港"
+      },
+      "khedivate_of_egypt::Suez": {
+        "name_zh": "苏伊士"
+      },
+      "congo_free_state::Matadi": {
+        "name_zh": "马塔迪"
+      },
+      "congo_free_state::Boma": {
+        "name_zh": "博马"
+      },
+      "republic_of_colombia_1900::Cartagena": {
+        "name_zh": "卡塔赫纳"
+      },
+      "republic_of_colombia_1900::Barranquilla": {
+        "name_zh": "巴兰基亚"
+      },
+      "republic_of_colombia_1900::Buenaventura": {
+        "name_zh": "布埃纳文图拉"
+      },
+      "venezuela_1900::La Guaira": {
+        "name_zh": "拉瓜伊拉"
+      },
+      "venezuela_1900::Maracaibo": {
+        "name_zh": "马拉开波"
+      },
+      "peru_1900::Callao": {
+        "name_zh": "卡亚俄"
+      },
+      "peru_1900::Mollendo": {
+        "name_zh": "莫延多"
+      },
+      "bolivia_1900::Antofagasta (external gateway)": {
+        "name_zh": "安托法加斯塔（境外门户）"
+      },
+      "bolivia_1900::Arica (external gateway)": {
+        "name_zh": "阿里卡（境外门户）"
+      },
+      "emirate_of_afghanistan::Karachi (external gateway)": {
+        "name_zh": "卡拉奇（境外门户）"
+      },
+      "emirate_of_afghanistan::Peshawar (external gateway)": {
+        "name_zh": "白沙瓦（境外门户）"
+      },
+      "kingdom_of_nepal::Calcutta (external gateway)": {
+        "name_zh": "加尔各答（境外门户）"
+      },
+      "sultanate_of_zanzibar::Zanzibar": {
+        "name_zh": "桑给巴尔"
+      },
+      "republic_of_liberia::Monrovia": {
+        "name_zh": "蒙罗维亚"
+      },
+      "paraguay_1900::Asuncion": {
+        "name_zh": "亚松森"
+      },
+      "uruguay_1900::Montevideo": {
+        "name_zh": "蒙得维的亚"
+      },
+      "cshapes_gw_920::Auckland": {
+        "name_zh": "奥克兰"
+      },
+      "cshapes_gw_920::Wellington": {
+        "name_zh": "惠灵顿"
+      },
+      "cshapes_gw_920::Lyttelton": {
+        "name_zh": "利特尔顿"
+      },
+      "cshapes_gw_920::Dunedin": {
+        "name_zh": "但尼丁"
+      },
+      "cuba_occupation_1900::Havana": {
+        "name_zh": "哈瓦那"
+      },
+      "cuba_occupation_1900::Santiago de Cuba": {
+        "name_zh": "圣地亚哥－德古巴"
+      },
+      "kingdom_of_luxembourg::Antwerp (external gateway)": {
+        "name_zh": "安特卫普（境外门户）"
+      },
+      "kingdom_of_luxembourg::Rotterdam (external gateway)": {
+        "name_zh": "鹿特丹（境外门户）"
+      }
+    },
+    "maritime_corridors": {
+      "sea:001": {
+        "name_zh": "利物浦港—纽约港航线"
+      },
+      "sea:002": {
+        "name_zh": "勒阿弗尔港—纽约港航线"
+      },
+      "sea:003": {
+        "name_zh": "汉堡港—纽约港航线"
+      },
+      "sea:004": {
+        "name_zh": "鹿特丹港—伦敦港航线"
+      },
+      "sea:005": {
+        "name_zh": "安特卫普港—伦敦港航线"
+      },
+      "sea:006": {
+        "name_zh": "马赛港—亚历山大港航线"
+      },
+      "sea:007": {
+        "name_zh": "的里雅斯特港—亚历山大港航线"
+      },
+      "sea:008": {
+        "name_zh": "热那亚港—亚历山大港航线"
+      },
+      "sea:009": {
+        "name_zh": "伦敦港—加尔各答港航线"
+      },
+      "sea:010": {
+        "name_zh": "伦敦港—孟买港航线"
+      },
+      "sea:011": {
+        "name_zh": "伦敦港—悉尼港航线"
+      },
+      "sea:012": {
+        "name_zh": "伦敦港—蒙特利尔港航线"
+      },
+      "sea:013": {
+        "name_zh": "敖德萨港—君士坦丁堡港航线"
+      },
+      "sea:014": {
+        "name_zh": "符拉迪沃斯托克港—横滨港航线"
+      },
+      "sea:015": {
+        "name_zh": "横滨港—上海港航线"
+      },
+      "sea:016": {
+        "name_zh": "神户港—釜山港航线"
+      },
+      "sea:017": {
+        "name_zh": "孟买港—桑给巴尔港航线"
+      },
+      "sea:018": {
+        "name_zh": "亚历山大港—孟买港航线"
+      },
+      "sea:019": {
+        "name_zh": "里斯本港—里约热内卢港航线"
+      },
+      "sea:020": {
+        "name_zh": "利物浦港—布宜诺斯艾利斯港航线"
+      },
+      "sea:021": {
+        "name_zh": "纽约港—哈瓦那港航线"
+      },
+      "sea:022": {
+        "name_zh": "纽约港—韦拉克鲁斯港航线"
+      },
+      "sea:023": {
+        "name_zh": "旧金山港—横滨港航线"
+      },
+      "sea:024": {
+        "name_zh": "瓦尔帕莱索港—旧金山港航线"
+      },
+      "sea:025": {
+        "name_zh": "布宜诺斯艾利斯港—蒙得维的亚港航线"
+      },
+      "sea:026": {
+        "name_zh": "里约热内卢港—布宜诺斯艾利斯港航线"
+      },
+      "sea:027": {
+        "name_zh": "卡亚俄港—瓦尔帕莱索港航线"
+      },
+      "sea:028": {
+        "name_zh": "卡塔赫纳港—纽约港航线"
+      },
+      "sea:029": {
+        "name_zh": "拉瓜伊拉港—纽约港航线"
+      },
+      "sea:030": {
+        "name_zh": "上海港—广州港航线"
+      },
+      "sea:031": {
+        "name_zh": "伦敦港—纽约港航线"
+      },
+      "sea:032": {
+        "name_zh": "南安普敦港—纽约港航线"
+      },
+      "sea:033": {
+        "name_zh": "利物浦港—波士顿港航线"
+      },
+      "sea:034": {
+        "name_zh": "不来梅港—纽约港航线"
+      },
+      "sea:035": {
+        "name_zh": "鹿特丹港—纽约港航线"
+      },
+      "sea:036": {
+        "name_zh": "安特卫普港—纽约港航线"
+      },
+      "sea:037": {
+        "name_zh": "利物浦港—哈利法克斯港航线"
+      },
+      "sea:038": {
+        "name_zh": "马赛港—塞得港航线"
+      },
+      "sea:039": {
+        "name_zh": "那不勒斯港—塞得港航线"
+      },
+      "sea:040": {
+        "name_zh": "君士坦丁堡港—亚历山大港航线"
+      },
+      "sea:041": {
+        "name_zh": "塞得港—孟买港航线"
+      },
+      "sea:042": {
+        "name_zh": "塞得港—加尔各答港航线"
+      },
+      "sea:043": {
+        "name_zh": "孟买港—神户港航线"
+      },
+      "sea:044": {
+        "name_zh": "上海港—神户港航线"
+      },
+      "sea:045": {
+        "name_zh": "神户港—横滨港航线"
+      },
+      "sea:046": {
+        "name_zh": "上海港—长崎港航线"
+      },
+      "sea:047": {
+        "name_zh": "温哥华港—横滨港航线"
+      },
+      "sea:048": {
+        "name_zh": "旧金山港—悉尼港航线"
+      },
+      "sea:049": {
+        "name_zh": "神户港—悉尼港航线"
+      },
+      "sea:050": {
+        "name_zh": "悉尼港—墨尔本港航线"
+      },
+      "sea:051": {
+        "name_zh": "墨尔本港—阿德莱德港航线"
+      },
+      "sea:052": {
+        "name_zh": "南安普敦港—里斯本港航线"
+      },
+      "sea:053": {
+        "name_zh": "南安普敦港—里约热内卢港航线"
+      },
+      "sea:054": {
+        "name_zh": "里约热内卢港—桑托斯港航线"
+      },
+      "sea:055": {
+        "name_zh": "桑托斯港—蒙得维的亚港航线"
+      },
+      "sea:056": {
+        "name_zh": "伦敦港—墨尔本港航线"
+      },
+      "sea:057": {
+        "name_zh": "利物浦港—瓦尔帕莱索港航线"
+      },
+      "sea:058": {
+        "name_zh": "马赛港—墨尔本港航线"
+      }
+    },
+    "river_corridors": {
+      "river:mississippi": {
+        "name_zh": "密西西比河航运走廊"
+      },
+      "river:great_lakes_st_lawrence": {
+        "name_zh": "五大湖—圣劳伦斯河航运走廊"
+      },
+      "river:rhine": {
+        "name_zh": "莱茵河航运走廊"
+      },
+      "river:danube": {
+        "name_zh": "多瑙河航运走廊"
+      },
+      "river:volga_caspian": {
+        "name_zh": "伏尔加河—里海航运走廊"
+      },
+      "river:yangtze": {
+        "name_zh": "长江航运走廊"
+      },
+      "river:ganges_brahmaputra": {
+        "name_zh": "恒河—布拉马普特拉河航运走廊"
+      },
+      "river:irrawaddy": {
+        "name_zh": "伊洛瓦底江航运走廊"
+      },
+      "river:nile": {
+        "name_zh": "尼罗河航运走廊"
+      },
+      "river:parana_plata": {
+        "name_zh": "巴拉那河—拉普拉塔河航运走廊"
+      },
+      "river:amazon": {
+        "name_zh": "亚马孙河航运走廊"
+      },
+      "river:congo": {
+        "name_zh": "刚果河航运走廊"
+      },
+      "river:chao_phraya_mekong": {
+        "name_zh": "湄南河—湄公河航运走廊"
+      }
+    },
+    "river_hubs": {
+      "river:mississippi::St Louis": {
+        "name_zh": "圣路易斯"
+      },
+      "river:mississippi::Memphis": {
+        "name_zh": "孟菲斯"
+      },
+      "river:mississippi::New Orleans": {
+        "name_zh": "新奥尔良"
+      },
+      "river:great_lakes_st_lawrence::Chicago": {
+        "name_zh": "芝加哥"
+      },
+      "river:great_lakes_st_lawrence::Detroit": {
+        "name_zh": "底特律"
+      },
+      "river:great_lakes_st_lawrence::Buffalo": {
+        "name_zh": "布法罗"
+      },
+      "river:great_lakes_st_lawrence::Montreal": {
+        "name_zh": "蒙特利尔"
+      },
+      "river:rhine::Basel": {
+        "name_zh": "巴塞尔"
+      },
+      "river:rhine::Mannheim": {
+        "name_zh": "曼海姆"
+      },
+      "river:rhine::Cologne": {
+        "name_zh": "科隆"
+      },
+      "river:rhine::Rotterdam": {
+        "name_zh": "鹿特丹"
+      },
+      "river:danube::Vienna": {
+        "name_zh": "维也纳"
+      },
+      "river:danube::Budapest": {
+        "name_zh": "布达佩斯"
+      },
+      "river:danube::Belgrade": {
+        "name_zh": "贝尔格莱德"
+      },
+      "river:danube::Galati": {
+        "name_zh": "加拉茨"
+      },
+      "river:volga_caspian::Nizhny Novgorod": {
+        "name_zh": "下诺夫哥罗德"
+      },
+      "river:volga_caspian::Kazan": {
+        "name_zh": "喀山"
+      },
+      "river:volga_caspian::Samara": {
+        "name_zh": "萨马拉"
+      },
+      "river:volga_caspian::Astrakhan": {
+        "name_zh": "阿斯特拉罕"
+      },
+      "river:yangtze::Shanghai": {
+        "name_zh": "上海"
+      },
+      "river:yangtze::Nanjing": {
+        "name_zh": "南京"
+      },
+      "river:yangtze::Hankou": {
+        "name_zh": "汉口"
+      },
+      "river:yangtze::Chongqing": {
+        "name_zh": "重庆"
+      },
+      "river:ganges_brahmaputra::Calcutta": {
+        "name_zh": "加尔各答"
+      },
+      "river:ganges_brahmaputra::Patna": {
+        "name_zh": "巴特那"
+      },
+      "river:ganges_brahmaputra::Benares": {
+        "name_zh": "贝拿勒斯"
+      },
+      "river:ganges_brahmaputra::Bengal delta": {
+        "name_zh": "孟加拉三角洲"
+      },
+      "river:irrawaddy::Rangoon": {
+        "name_zh": "仰光"
+      },
+      "river:irrawaddy::Prome": {
+        "name_zh": "卑谬"
+      },
+      "river:irrawaddy::Mandalay": {
+        "name_zh": "曼德勒"
+      },
+      "river:nile::Cairo": {
+        "name_zh": "开罗"
+      },
+      "river:nile::Aswan": {
+        "name_zh": "阿斯旺"
+      },
+      "river:nile::Alexandria delta": {
+        "name_zh": "亚历山大港三角洲"
+      },
+      "river:parana_plata::Asuncion": {
+        "name_zh": "亚松森"
+      },
+      "river:parana_plata::Rosario": {
+        "name_zh": "罗萨里奥"
+      },
+      "river:parana_plata::Buenos Aires": {
+        "name_zh": "布宜诺斯艾利斯"
+      },
+      "river:parana_plata::Montevideo": {
+        "name_zh": "蒙得维的亚"
+      },
+      "river:amazon::Iquitos": {
+        "name_zh": "伊基托斯"
+      },
+      "river:amazon::Manaus": {
+        "name_zh": "马瑙斯"
+      },
+      "river:amazon::Belem": {
+        "name_zh": "贝伦"
+      },
+      "river:congo::Stanley Pool": {
+        "name_zh": "斯坦利池"
+      },
+      "river:congo::Matadi": {
+        "name_zh": "马塔迪"
+      },
+      "river:congo::Boma": {
+        "name_zh": "博马"
+      },
+      "river:chao_phraya_mekong::Bangkok": {
+        "name_zh": "曼谷"
+      },
+      "river:chao_phraya_mekong::Ayutthaya": {
+        "name_zh": "大城"
+      },
+      "river:chao_phraya_mekong::Mekong frontier": {
+        "name_zh": "湄公河边境"
+      }
+    },
+    "people": {
+      "person:historical_john_hay": {
+        "name_zh": "约翰·海",
+        "title_zh": "国务卿"
+      },
+      "person:historical_lyman_gage": {
+        "name_zh": "莱曼·盖奇",
+        "title_zh": "财政部长"
+      },
+      "person:historical_elihu_root": {
+        "name_zh": "伊莱休·鲁特",
+        "title_zh": "陆军部长"
+      },
+      "person:historical_john_davis_long": {
+        "name_zh": "约翰·戴维斯·朗",
+        "title_zh": "海军部长"
+      },
+      "person:historical_ethan_hitchcock": {
+        "name_zh": "伊桑·艾伦·希区柯克",
+        "title_zh": "内政部长"
+      },
+      "person:historical_charles_emory_smith": {
+        "name_zh": "查尔斯·埃默里·史密斯",
+        "title_zh": "邮政部长"
+      },
+      "person:historical_john_griggs": {
+        "name_zh": "约翰·格里格斯",
+        "title_zh": "司法部长"
+      },
+      "person:historical_nelson_miles": {
+        "name_zh": "纳尔逊·迈尔斯",
+        "title_zh": "陆军司令"
+      },
+      "person:historical_arthur_balfour": {
+        "name_zh": "阿瑟·贝尔福",
+        "title_zh": "第一财政大臣"
+      },
+      "person:historical_joseph_chamberlain": {
+        "name_zh": "约瑟夫·张伯伦",
+        "title_zh": "殖民地事务大臣"
+      },
+      "person:historical_victoria": {
+        "name_zh": "维多利亚",
+        "title_zh": "英国女王"
+      },
+      "person:historical_lansdowne": {
+        "name_zh": "亨利·佩蒂-菲茨莫里斯",
+        "title_zh": "陆军大臣"
+      },
+      "person:historical_george_goschen": {
+        "name_zh": "乔治·戈申",
+        "title_zh": "海军大臣"
+      },
+      "person:historical_michael_hicks_beach": {
+        "name_zh": "迈克尔·希克斯-比奇",
+        "title_zh": "财政大臣"
+      },
+      "person:historical_garnet_wolseley": {
+        "name_zh": "加内特·沃尔斯利",
+        "title_zh": "陆军总司令"
+      },
+      "person:historical_redvers_buller": {
+        "name_zh": "雷德弗斯·布勒",
+        "title_zh": "驻南非陆军将领"
+      },
+      "person:historical_meiji": {
+        "name_zh": "睦仁",
+        "title_zh": "天皇"
+      },
+      "person:historical_aoki_shuzo": {
+        "name_zh": "青木周藏",
+        "title_zh": "外务大臣"
+      },
+      "person:historical_katsura_taro": {
+        "name_zh": "桂太郎",
+        "title_zh": "陆军大臣"
+      },
+      "person:historical_yamamoto_gonnohyoe": {
+        "name_zh": "山本权兵卫",
+        "title_zh": "海军大臣"
+      },
+      "person:historical_matsukata_masayoshi": {
+        "name_zh": "松方正义",
+        "title_zh": "大藏大臣"
+      },
+      "person:historical_oyama_iwao": {
+        "name_zh": "大山岩",
+        "title_zh": "参谋总长"
+      },
+      "person:historical_ito_hirobumi": {
+        "name_zh": "伊藤博文",
+        "title_zh": "枢密院议长"
+      },
+      "person:historical_emile_loubet": {
+        "name_zh": "埃米尔·卢贝",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_waldeck_rousseau": {
+        "name_zh": "皮埃尔·瓦尔德克-卢梭",
+        "title_zh": "部长会议主席兼内政部长"
+      },
+      "person:historical_theophile_delcasse": {
+        "name_zh": "泰奥菲尔·德尔卡塞",
+        "title_zh": "外交部长"
+      },
+      "person:historical_gaston_galliffet": {
+        "name_zh": "加斯东·德·加利费",
+        "title_zh": "陆军部长"
+      },
+      "person:historical_jean_lanessan": {
+        "name_zh": "让·德·拉内桑",
+        "title_zh": "海军部长"
+      },
+      "person:historical_joseph_caillaux": {
+        "name_zh": "约瑟夫·卡约",
+        "title_zh": "财政部长"
+      },
+      "person:historical_edouard_laferriere": {
+        "name_zh": "爱德华·拉费里埃",
+        "title_zh": "阿尔及利亚总督"
+      },
+      "person:historical_wilhelm_ii": {
+        "name_zh": "威廉二世",
+        "title_zh": "德意志皇帝"
+      },
+      "person:historical_hohenlohe_schillingsfurst": {
+        "name_zh": "克洛德维希·霍恩洛厄-席灵斯菲斯特",
+        "title_zh": "帝国宰相"
+      },
+      "person:historical_alfred_waldersee": {
+        "name_zh": "阿尔弗雷德·冯·瓦德西",
+        "title_zh": "第三军队监察区总监"
+      },
+      "person:historical_wilhelm_hahnke": {
+        "name_zh": "威廉·冯·哈恩克",
+        "title_zh": "军事内阁首长"
+      },
+      "person:historical_alfred_tirpitz": {
+        "name_zh": "阿尔弗雷德·冯·提尔皮茨",
+        "title_zh": "帝国海军局国务秘书"
+      },
+      "person:historical_bernhard_bulow": {
+        "name_zh": "伯恩哈德·冯·比洛",
+        "title_zh": "外交国务秘书"
+      },
+      "person:historical_johannes_miquel": {
+        "name_zh": "约翰内斯·冯·米克尔",
+        "title_zh": "普鲁士财政大臣"
+      },
+      "person:historical_alfred_schlieffen": {
+        "name_zh": "阿尔弗雷德·冯·施里芬",
+        "title_zh": "总参谋长"
+      },
+      "person:historical_nicholas_ii": {
+        "name_zh": "尼古拉二世",
+        "title_zh": "全俄罗斯皇帝"
+      },
+      "person:historical_sergei_witte": {
+        "name_zh": "谢尔盖·维特",
+        "title_zh": "财政大臣"
+      },
+      "person:historical_alexei_kuropatkin": {
+        "name_zh": "阿列克谢·库罗帕特金",
+        "title_zh": "陆军大臣"
+      },
+      "person:historical_nikolay_bogolepov": {
+        "name_zh": "尼古拉·博戈列波夫",
+        "title_zh": "国民教育大臣"
+      },
+      "person:historical_dmitry_sipyagin": {
+        "name_zh": "德米特里·西皮亚金",
+        "title_zh": "内务大臣"
+      },
+      "person:historical_konstantin_pobedonostsev": {
+        "name_zh": "康斯坦丁·波别多诺斯采夫",
+        "title_zh": "宗教院总检察长"
+      },
+      "person:historical_franz_joseph_i": {
+        "name_zh": "弗朗茨·约瑟夫一世",
+        "title_zh": "奥地利皇帝兼匈牙利国王"
+      },
+      "person:historical_agenor_goluchowski": {
+        "name_zh": "阿格诺尔·戈武霍夫斯基",
+        "title_zh": "共同外交大臣"
+      },
+      "person:historical_heinrich_wittek": {
+        "name_zh": "海因里希·维特克",
+        "title_zh": "奥地利代理首相"
+      },
+      "person:historical_kalman_szell": {
+        "name_zh": "卡尔曼·塞尔",
+        "title_zh": "匈牙利首相"
+      },
+      "person:historical_benjamin_kallay": {
+        "name_zh": "本亚明·卡拉伊",
+        "title_zh": "共同财政大臣"
+      },
+      "person:historical_umberto_i": {
+        "name_zh": "翁贝托一世",
+        "title_zh": "意大利国王"
+      },
+      "person:historical_luigi_pelloux": {
+        "name_zh": "路易吉·佩卢",
+        "title_zh": "大臣会议主席"
+      },
+      "person:historical_giuseppe_saracco": {
+        "name_zh": "朱塞佩·萨拉科",
+        "title_zh": "参议院议长"
+      },
+      "person:historical_emilio_visconti_venosta": {
+        "name_zh": "埃米利奥·维斯孔蒂-韦诺斯塔",
+        "title_zh": "外交大臣"
+      },
+      "person:historical_giovanni_bettolo": {
+        "name_zh": "乔瓦尼·贝托洛",
+        "title_zh": "海军大臣"
+      },
+      "person:historical_leopold_ii": {
+        "name_zh": "利奥波德二世",
+        "title_zh": "比利时人之王"
+      },
+      "person:historical_paul_de_smet_de_naeyer": {
+        "name_zh": "保罗·德斯梅特·德纳耶尔",
+        "title_zh": "内阁首席大臣兼财政大臣"
+      },
+      "person:historical_paul_favereau": {
+        "name_zh": "保罗·德·法弗罗",
+        "title_zh": "外交大臣"
+      },
+      "person:historical_jules_van_den_heuvel": {
+        "name_zh": "朱尔·范登赫费尔",
+        "title_zh": "司法大臣"
+      },
+      "person:historical_guangxu": {
+        "name_zh": "载湉",
+        "title_zh": "光绪皇帝"
+      },
+      "person:historical_cixi": {
+        "name_zh": "慈禧",
+        "title_zh": "训政皇太后"
+      },
+      "person:historical_li_hongzhang": {
+        "name_zh": "李鸿章",
+        "title_zh": "两广总督"
+      },
+      "person:historical_zhang_zhidong": {
+        "name_zh": "张之洞",
+        "title_zh": "湖广总督"
+      },
+      "person:historical_yuan_shikai": {
+        "name_zh": "袁世凯",
+        "title_zh": "山东巡抚"
+      },
+      "person:historical_ronglu": {
+        "name_zh": "荣禄",
+        "title_zh": "军机大臣"
+      },
+      "person:historical_yikuang": {
+        "name_zh": "奕劻",
+        "title_zh": "总理各国事务衙门大臣"
+      },
+      "person:historical_porfirio_diaz": {
+        "name_zh": "波菲里奥·迪亚斯",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_jose_limantour": {
+        "name_zh": "何塞·伊夫·利曼图尔",
+        "title_zh": "财政部长"
+      },
+      "person:historical_ignacio_mariscal": {
+        "name_zh": "伊格纳西奥·马里斯卡尔",
+        "title_zh": "外交部长"
+      },
+      "person:historical_felipe_berriozabal": {
+        "name_zh": "费利佩·贝里奥萨瓦尔",
+        "title_zh": "陆军与海军部长"
+      },
+      "person:historical_julio_argentino_roca": {
+        "name_zh": "胡利奥·阿根蒂诺·罗卡",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_norberto_quirno_costa": {
+        "name_zh": "诺韦托·基尔诺·科斯塔",
+        "title_zh": "共和国副总统"
+      },
+      "person:historical_luis_maria_campos": {
+        "name_zh": "路易斯·马里亚·坎波斯",
+        "title_zh": "陆军部长"
+      },
+      "person:historical_campos_sales": {
+        "name_zh": "曼努埃尔·坎波斯·萨莱斯",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_rosa_e_silva": {
+        "name_zh": "弗朗西斯科·罗萨·席尔瓦",
+        "title_zh": "共和国副总统"
+      },
+      "person:historical_joaquim_murtinho": {
+        "name_zh": "若阿金·穆尔蒂纽",
+        "title_zh": "财政部长"
+      },
+      "person:historical_paul_kruger": {
+        "name_zh": "保罗·克鲁格",
+        "title_zh": "国家总统"
+      },
+      "person:historical_francis_william_reitz": {
+        "name_zh": "弗朗西斯·威廉·赖茨",
+        "title_zh": "国务秘书"
+      },
+      "person:historical_piet_joubert": {
+        "name_zh": "彼得·茹贝尔",
+        "title_zh": "共和国军总司令"
+      },
+      "person:historical_jan_smuts": {
+        "name_zh": "扬·史末资",
+        "title_zh": "国家检察长"
+      },
+      "person:historical_maria_cristina": {
+        "name_zh": "玛丽亚·克里斯蒂娜",
+        "title_zh": "摄政王太后"
+      },
+      "person:historical_francisco_silvela": {
+        "name_zh": "弗朗西斯科·西尔韦拉",
+        "title_zh": "大臣会议主席"
+      },
+      "person:historical_alfonso_xiii": {
+        "name_zh": "阿方索十三世",
+        "title_zh": "西班牙国王"
+      },
+      "person:historical_eduardo_dato": {
+        "name_zh": "爱德华多·达托",
+        "title_zh": "内政大臣"
+      },
+      "person:historical_carlos_i": {
+        "name_zh": "卡洛斯一世",
+        "title_zh": "葡萄牙国王"
+      },
+      "person:historical_jose_luciano_de_castro": {
+        "name_zh": "若泽·卢西亚诺·德卡斯特罗",
+        "title_zh": "大臣会议主席"
+      },
+      "person:historical_jose_maria_alpoim": {
+        "name_zh": "若泽·马里亚·德·阿尔波因",
+        "title_zh": "司法大臣"
+      },
+      "person:historical_christian_ix": {
+        "name_zh": "克里斯蒂安九世",
+        "title_zh": "丹麦国王"
+      },
+      "person:historical_hugo_horring": {
+        "name_zh": "胡戈·赫林",
+        "title_zh": "大臣会议主席"
+      },
+      "person:historical_hans_nicolai_hansen": {
+        "name_zh": "汉斯·尼古拉·汉森",
+        "title_zh": "上议院议员"
+      },
+      "person:historical_carol_i": {
+        "name_zh": "卡罗尔一世",
+        "title_zh": "罗马尼亚国王"
+      },
+      "person:historical_gheorghe_cantacuzino": {
+        "name_zh": "格奥尔基·格里戈雷·坎塔库齐诺",
+        "title_zh": "大臣会议主席"
+      },
+      "person:historical_take_ionescu": {
+        "name_zh": "塔克·约内斯库",
+        "title_zh": "宗教与公共教育大臣"
+      },
+      "person:historical_chulalongkorn": {
+        "name_zh": "朱拉隆功",
+        "title_zh": "暹罗国王"
+      },
+      "person:historical_damrong_rajanubhab": {
+        "name_zh": "丹龙·拉差努帕",
+        "title_zh": "内务大臣"
+      },
+      "person:historical_devawongse": {
+        "name_zh": "德瓦旺·瓦罗巴干",
+        "title_zh": "外交大臣"
+      },
+      "person:historical_walter_hauser": {
+        "name_zh": "瓦尔特·豪泽尔",
+        "title_zh": "联邦主席"
+      },
+      "person:historical_adolf_deucher": {
+        "name_zh": "阿道夫·多伊歇尔",
+        "title_zh": "联邦委员（工商农业部）"
+      },
+      "person:historical_ernst_brenner": {
+        "name_zh": "恩斯特·布伦纳",
+        "title_zh": "联邦委员（司法警察部）"
+      },
+      "person:historical_eduard_muller": {
+        "name_zh": "爱德华·米勒",
+        "title_zh": "联邦委员（军事部）"
+      },
+      "person:historical_joseph_zemp": {
+        "name_zh": "约瑟夫·曾普",
+        "title_zh": "联邦委员（邮政铁路部）"
+      },
+      "person:historical_tiresias_simon_sam": {
+        "name_zh": "蒂雷西亚·西蒙·桑",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_juan_isidro_jimenes": {
+        "name_zh": "胡安·伊西德罗·希梅内斯",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_horacio_vasquez": {
+        "name_zh": "奥拉西奥·巴斯克斯",
+        "title_zh": "共和国副总统"
+      },
+      "person:historical_manuel_estrada_cabrera": {
+        "name_zh": "曼努埃尔·埃斯特拉达·卡夫雷拉",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_terencio_sierra": {
+        "name_zh": "特伦西奥·谢拉",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_tomas_regalado": {
+        "name_zh": "托马斯·雷加拉多",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_jose_santos_zelaya": {
+        "name_zh": "何塞·桑托斯·塞拉亚",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_rafael_iglesias": {
+        "name_zh": "拉斐尔·伊格莱西亚斯",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_manuel_sanclemente": {
+        "name_zh": "曼努埃尔·安东尼奥·桑克莱门特",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_jose_marroquin": {
+        "name_zh": "何塞·曼努埃尔·马罗金",
+        "title_zh": "共和国副总统"
+      },
+      "person:historical_cipriano_castro": {
+        "name_zh": "西普里亚诺·卡斯特罗",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_juan_vicente_gomez": {
+        "name_zh": "胡安·比森特·戈麦斯",
+        "title_zh": "陆军将领"
+      },
+      "person:historical_eloy_alfaro": {
+        "name_zh": "埃洛伊·阿尔法罗",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_eduardo_lopez_romana": {
+        "name_zh": "爱德华多·洛佩斯·德·罗马尼亚",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_jose_manuel_pando": {
+        "name_zh": "何塞·曼努埃尔·潘多",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_emilio_aceval": {
+        "name_zh": "埃米利奥·阿塞瓦尔",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_hector_carvallo": {
+        "name_zh": "埃克托尔·卡瓦略",
+        "title_zh": "共和国副总统"
+      },
+      "person:historical_federico_errazuriz": {
+        "name_zh": "费德里科·埃拉苏里斯·埃乔伦",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_jorge_montt": {
+        "name_zh": "豪尔赫·蒙特",
+        "title_zh": "海军总监"
+      },
+      "person:historical_juan_lindolfo_cuestas": {
+        "name_zh": "胡安·林多尔福·奎斯塔斯",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_jose_batlle": {
+        "name_zh": "何塞·巴特列-奥多涅斯",
+        "title_zh": "参议院议长"
+      },
+      "person:historical_wilhelmina": {
+        "name_zh": "威廉明娜",
+        "title_zh": "荷兰女王"
+      },
+      "person:historical_nicolaas_pierson": {
+        "name_zh": "尼古拉斯·皮尔松",
+        "title_zh": "大臣会议主席兼财政大臣"
+      },
+      "person:historical_willem_beaufort": {
+        "name_zh": "威廉·亨德里克·德·博福特",
+        "title_zh": "外交大臣"
+      },
+      "person:historical_adolphe_luxembourg": {
+        "name_zh": "阿道夫",
+        "title_zh": "卢森堡大公"
+      },
+      "person:historical_paul_eyschen": {
+        "name_zh": "保罗·艾申",
+        "title_zh": "政府首脑"
+      },
+      "person:historical_alexander_obrenovic": {
+        "name_zh": "亚历山大一世·奥布雷诺维奇",
+        "title_zh": "塞尔维亚国王"
+      },
+      "person:historical_vladan_djordjevic": {
+        "name_zh": "弗拉丹·乔尔杰维奇",
+        "title_zh": "大臣会议主席"
+      },
+      "person:historical_nikola_montenegro": {
+        "name_zh": "尼古拉一世",
+        "title_zh": "黑山亲王"
+      },
+      "person:historical_bozo_petrovic": {
+        "name_zh": "博若·彼得罗维奇-涅戈什",
+        "title_zh": "国务委员会主席"
+      },
+      "person:historical_george_greece": {
+        "name_zh": "乔治一世",
+        "title_zh": "希腊国王"
+      },
+      "person:historical_georgios_theotokis": {
+        "name_zh": "乔治斯·特奥托基斯",
+        "title_zh": "首相"
+      },
+      "person:historical_ferdinand_bulgaria": {
+        "name_zh": "斐迪南一世",
+        "title_zh": "保加利亚亲王"
+      },
+      "person:historical_todor_ivanchov": {
+        "name_zh": "托多尔·伊万乔夫",
+        "title_zh": "大臣会议主席"
+      },
+      "person:historical_oscar_ii": {
+        "name_zh": "奥斯卡二世",
+        "title_zh": "瑞典与挪威国王"
+      },
+      "person:historical_erik_bostrom": {
+        "name_zh": "埃里克·古斯塔夫·博斯特伦",
+        "title_zh": "瑞典首相"
+      },
+      "person:historical_johannes_steen": {
+        "name_zh": "约翰内斯·斯滕",
+        "title_zh": "挪威首相"
+      },
+      "person:historical_william_coleman": {
+        "name_zh": "威廉·戴维·科尔曼",
+        "title_zh": "共和国总统"
+      },
+      "person:historical_garretson_gibson": {
+        "name_zh": "加勒特森·沃纳·吉布森",
+        "title_zh": "国务卿"
+      },
+      "person:historical_theophile_wahis": {
+        "name_zh": "泰奥菲尔·瓦伊斯",
+        "title_zh": "总督"
+      },
+      "person:historical_hamoud_zanzibar": {
+        "name_zh": "哈穆德·本·穆罕默德",
+        "title_zh": "桑给巴尔苏丹"
+      },
+      "person:historical_lloyd_mathews": {
+        "name_zh": "劳埃德·马修斯",
+        "title_zh": "首席大臣"
+      },
+      "person:historical_menelik_ii": {
+        "name_zh": "孟尼利克二世",
+        "title_zh": "埃塞俄比亚皇帝"
+      },
+      "person:historical_taytu_betul": {
+        "name_zh": "塔伊图·贝图尔",
+        "title_zh": "埃塞俄比亚皇后"
+      },
+      "person:historical_ras_makonnen": {
+        "name_zh": "拉斯·马康南",
+        "title_zh": "哈勒尔总督"
+      },
+      "person:historical_abdelaziz_morocco": {
+        "name_zh": "阿卜杜勒-阿齐兹",
+        "title_zh": "摩洛哥苏丹"
+      },
+      "person:historical_mozaffar_shah": {
+        "name_zh": "穆扎法尔丁·沙",
+        "title_zh": "波斯沙阿"
+      },
+      "person:historical_abdulhamid_ii": {
+        "name_zh": "阿卜杜勒-哈米德二世",
+        "title_zh": "奥斯曼苏丹"
+      },
+      "person:historical_halil_rifat_pasha": {
+        "name_zh": "哈利勒·里法特帕夏",
+        "title_zh": "大维齐尔"
+      },
+      "person:historical_ahmed_tevfik_pasha": {
+        "name_zh": "艾哈迈德·陶菲克帕夏",
+        "title_zh": "外交大臣"
+      },
+      "person:historical_faisal_oman": {
+        "name_zh": "费萨尔·本·图尔基",
+        "title_zh": "马斯喀特和阿曼苏丹"
+      },
+      "person:historical_abdur_rahman_khan": {
+        "name_zh": "阿卜杜勒·拉赫曼汗",
+        "title_zh": "阿富汗埃米尔"
+      },
+      "person:historical_gojong": {
+        "name_zh": "李熙",
+        "title_zh": "大韩帝国皇帝"
+      },
+      "person:historical_ugyen_wangchuck": {
+        "name_zh": "乌颜·旺楚克",
+        "title_zh": "通萨本洛"
+      },
+      "person:historical_prithvi_nepal": {
+        "name_zh": "普里特维·比尔·比克拉姆·沙阿",
+        "title_zh": "尼泊尔国王"
+      },
+      "person:historical_bir_shumsher": {
+        "name_zh": "比尔·沙姆谢尔·拉纳",
+        "title_zh": "首相"
+      },
+      "person:historical_salisbury": {
+        "name_zh": "罗伯特·加斯科因-塞西尔",
+        "title_zh": "英国首相"
+      },
+      "person:historical_yamagata_aritomo": {
+        "name_zh": "山县有朋",
+        "title_zh": "内阁总理大臣"
+      },
+      "person:historical_william_mckinley": {
+        "name_zh": "威廉·麦金莱",
+        "title_zh": "美国总统"
+      }
+    },
+    "enterprises": {
+      "fried_krupp": {
+        "name_zh": "克虏伯",
+        "site_name_zh": "埃森铸钢厂"
+      },
+      "carnegie_steel": {
+        "name_zh": "卡内基钢铁公司",
+        "site_name_zh": "霍姆斯特德钢厂"
+      },
+      "standard_oil_nj": {
+        "name_zh": "新泽西标准石油公司",
+        "site_name_zh": "贝永炼油厂"
+      },
+      "mitsubishi_goshi": {
+        "name_zh": "三菱合资会社",
+        "site_name_zh": "大阪制炼所"
+      },
+      "vickers_sons_maxim": {
+        "name_zh": "维克斯父子与马克沁公司",
+        "site_name_zh": "谢菲尔德顿河钢厂"
+      },
+      "schneider_cie": {
+        "name_zh": "施耐德公司",
+        "site_name_zh": "勒克勒佐钢厂"
+      },
+      "hanyang_iron_works": {
+        "name_zh": "汉阳铁厂",
+        "site_name_zh": "湖北汉阳高炉"
+      },
+      "suez_canal_company": {
+        "name_zh": "苏伊士运河公司",
+        "site_name_zh": "塞得港运河运营站"
+      },
+      "thyssen_deutscher_kaiser": {
+        "name_zh": "德意志皇帝矿业公司",
+        "site_name_zh": "汉博恩平炉炼钢厂"
+      },
+      "dillinger_hutte": {
+        "name_zh": "迪林根冶金公司",
+        "site_name_zh": "迪林根钢厂"
+      },
+      "hoesch": {
+        "name_zh": "赫施钢铁公司",
+        "site_name_zh": "多特蒙德威斯特法伦钢厂"
+      },
+      "rheinmetall": {
+        "name_zh": "莱茵金属公司",
+        "site_name_zh": "杜塞尔多夫德伦多夫兵工厂"
+      },
+      "mauser": {
+        "name_zh": "毛瑟公司",
+        "site_name_zh": "奥伯恩多夫枪械厂"
+      },
+      "basf": {
+        "name_zh": "巴登苯胺与纯碱厂",
+        "site_name_zh": "路德维希港化工厂"
+      },
+      "bayer": {
+        "name_zh": "弗里德里希·拜耳公司",
+        "site_name_zh": "勒沃库森化工厂"
+      },
+      "siemens_halske": {
+        "name_zh": "西门子与哈尔斯克公司",
+        "site_name_zh": "柏林夏洛滕堡电机厂"
+      },
+      "henschel": {
+        "name_zh": "亨舍尔父子公司",
+        "site_name_zh": "卡塞尔机车厂"
+      },
+      "borsig": {
+        "name_zh": "博尔西希公司",
+        "site_name_zh": "柏林泰格尔机车厂"
+      },
+      "armstrong_whitworth": {
+        "name_zh": "阿姆斯特朗·惠特沃思公司",
+        "site_name_zh": "纽卡斯尔埃尔斯威克兵工厂"
+      },
+      "great_western_railway": {
+        "name_zh": "大西部铁路公司",
+        "site_name_zh": "斯温登铁路工场"
+      },
+      "midland_railway": {
+        "name_zh": "米德兰铁路公司",
+        "site_name_zh": "德比铁路工场"
+      },
+      "cunard": {
+        "name_zh": "丘纳德轮船公司",
+        "site_name_zh": "利物浦航运经营站"
+      },
+      "p_and_o": {
+        "name_zh": "半岛东方轮船公司",
+        "site_name_zh": "伦敦航运经营站"
+      },
+      "horrockses": {
+        "name_zh": "霍罗克斯棉业公司",
+        "site_name_zh": "普雷斯顿棉纺织厂"
+      },
+      "salts": {
+        "name_zh": "萨尔特父子公司",
+        "site_name_zh": "索尔泰尔毛纺织厂"
+      },
+      "lever_brothers": {
+        "name_zh": "利华兄弟公司",
+        "site_name_zh": "阳光港肥皂厂"
+      },
+      "saint_gobain": {
+        "name_zh": "圣戈班公司",
+        "site_name_zh": "圣戈班玻璃厂"
+      },
+      "fives_lille": {
+        "name_zh": "菲沃-里尔公司",
+        "site_name_zh": "里尔机车制造厂"
+      },
+      "hotchkiss": {
+        "name_zh": "霍奇基斯公司",
+        "site_name_zh": "圣但尼枪械厂"
+      },
+      "skoda": {
+        "name_zh": "斯柯达工厂",
+        "site_name_zh": "比尔森兵工厂"
+      },
+      "steyr_arms": {
+        "name_zh": "奥地利武器工厂公司",
+        "site_name_zh": "施泰尔枪械厂"
+      },
+      "bofors": {
+        "name_zh": "博福斯公司",
+        "site_name_zh": "卡尔斯库加兵工厂"
+      },
+      "sulzer": {
+        "name_zh": "苏尔寿兄弟公司",
+        "site_name_zh": "温特图尔机械厂"
+      },
+      "branobel": {
+        "name_zh": "诺贝尔兄弟石油公司",
+        "site_name_zh": "巴库炼油厂"
+      },
+      "putilov": {
+        "name_zh": "普梯洛夫工厂",
+        "site_name_zh": "圣彼得堡钢厂"
+      },
+      "tula_arms": {
+        "name_zh": "图拉帝国兵工厂",
+        "site_name_zh": "图拉枪械厂"
+      },
+      "jiangnan_arsenal": {
+        "name_zh": "江南制造总局",
+        "site_name_zh": "上海江南兵工厂"
+      },
+      "foochoo_arsenal": {
+        "name_zh": "福州船政局",
+        "site_name_zh": "马尾轮机制造厂"
+      },
+      "sumitomo_besshi": {
+        "name_zh": "住友别子矿业",
+        "site_name_zh": "新居滨炼铜厂"
+      },
+      "kawasaki_dockyard": {
+        "name_zh": "川崎造船所",
+        "site_name_zh": "神户轮机工场"
+      },
+      "ishikawajima": {
+        "name_zh": "石川岛造船所",
+        "site_name_zh": "东京轮机工场"
+      },
+      "tata_empress_mills": {
+        "name_zh": "中央印度纺织制造公司",
+        "site_name_zh": "那格浦尔女皇棉纺织厂"
+      },
+      "bombay_dyeing": {
+        "name_zh": "孟买染织公司",
+        "site_name_zh": "孟买棉织厂"
+      },
+      "china_merchants": {
+        "name_zh": "轮船招商局",
+        "site_name_zh": "上海航运经营站"
+      },
+      "nippon_yusen": {
+        "name_zh": "日本邮船会社",
+        "site_name_zh": "东京航运经营站"
+      },
+      "bethlehem_steel": {
+        "name_zh": "伯利恒钢铁公司",
+        "site_name_zh": "南伯利恒钢厂"
+      },
+      "baldwin_locomotive": {
+        "name_zh": "鲍尔温机车厂",
+        "site_name_zh": "费城机车制造厂"
+      },
+      "pullman": {
+        "name_zh": "普尔曼宫车公司",
+        "site_name_zh": "芝加哥普尔曼车辆厂"
+      },
+      "remington_arms": {
+        "name_zh": "雷明顿军械公司",
+        "site_name_zh": "伊利昂枪械厂"
+      },
+      "colt": {
+        "name_zh": "柯尔特制造公司",
+        "site_name_zh": "哈特福德枪械厂"
+      },
+      "winchester": {
+        "name_zh": "温彻斯特连发武器公司",
+        "site_name_zh": "纽黑文枪械厂"
+      },
+      "amoskeag": {
+        "name_zh": "阿莫斯基格制造公司",
+        "site_name_zh": "曼彻斯特棉纺织厂"
+      },
+      "canadian_pacific": {
+        "name_zh": "加拿大太平洋铁路公司",
+        "site_name_zh": "蒙特利尔铁路经营站"
+      },
+      "ogilvie": {
+        "name_zh": "奥吉尔维父子面粉企业",
+        "site_name_zh": "蒙特利尔皇家面粉厂"
+      },
+      "buenos_aires_great_southern": {
+        "name_zh": "布宜诺斯艾利斯大南方铁路公司",
+        "site_name_zh": "布宜诺斯艾利斯铁路经营站"
+      },
+      "central_argentine": {
+        "name_zh": "阿根廷中央铁路公司",
+        "site_name_zh": "罗萨里奥铁路经营站"
+      },
+      "bangu": {
+        "name_zh": "巴西工业进步公司",
+        "site_name_zh": "里约热内卢班古棉纺织厂"
+      },
+      "chilean_state_railways": {
+        "name_zh": "智利国家铁路公司",
+        "site_name_zh": "圣地亚哥铁路经营站"
+      },
+      "peruvian_corporation": {
+        "name_zh": "秘鲁公司",
+        "site_name_zh": "卡亚俄铁路经营站"
+      },
+      "union_steamship_nz": {
+        "name_zh": "新西兰联合轮船公司",
+        "site_name_zh": "但尼丁航运经营站"
+      },
+      "kaiapoi_woollen": {
+        "name_zh": "凯阿波伊毛纺织公司",
+        "site_name_zh": "凯阿波伊毛纺织厂"
+      },
+      "mosgiel_woollen": {
+        "name_zh": "莫斯吉尔毛纺织公司",
+        "site_name_zh": "莫斯吉尔毛纺织厂"
+      },
+      "northern_steamship_nz": {
+        "name_zh": "北方轮船公司",
+        "site_name_zh": "奥克兰航运经营站"
+      },
+      "nz_refrigerating": {
+        "name_zh": "新西兰冷藏公司",
+        "site_name_zh": "但尼丁伯恩赛德肉类加工厂"
+      },
+      "egyptian_state_railways": {
+        "name_zh": "埃及国家铁路",
+        "site_name_zh": "开罗铁路经营站"
+      },
+      "congo_railway_company": {
+        "name_zh": "刚果铁路公司",
+        "site_name_zh": "马塔迪铁路经营站"
+      },
+      "zollverein_colliery": {
+        "name_zh": "关税同盟煤矿",
+        "site_name_zh": "埃森矿区"
+      },
+      "bradford_oil_producers": {
+        "name_zh": "布拉德福德油区生产者",
+        "site_name_zh": "宾夕法尼亚油田"
+      },
+      "daye_iron_mine": {
+        "name_zh": "大冶铁矿",
+        "site_name_zh": "大冶铁山"
+      },
+      "dalrymple_farm": {
+        "name_zh": "达尔林普尔农场",
+        "site_name_zh": "卡斯县小麦农场"
+      },
+      "finch_pruyn_forest": {
+        "name_zh": "芬奇普鲁因公司",
+        "site_name_zh": "阿迪朗达克林场"
+      },
+      "magnolia_plantation": {
+        "name_zh": "木兰种植园",
+        "site_name_zh": "纳基托什棉田"
+      }
+    },
+    "civic_organizations": {
+      "organization:civic_af_muhammadzai": {
+        "name_zh": "穆罕默德查伊王朝贵族网络",
+        "location_name_zh": "喀布尔",
+        "location_source_name": "Kabul"
+      },
+      "organization:civic_ah_christian": {
+        "name_zh": "奥地利基督教社会党",
+        "location_name_zh": "维也纳",
+        "location_source_name": "Vienna"
+      },
+      "organization:civic_ah_hungarian_liberal": {
+        "name_zh": "匈牙利自由党",
+        "location_name_zh": "布达佩斯",
+        "location_source_name": "Budapest"
+      },
+      "organization:civic_ah_independence": {
+        "name_zh": "匈牙利独立与四八党",
+        "location_name_zh": "布达佩斯",
+        "location_source_name": "Budapest"
+      },
+      "organization:civic_ah_sdap": {
+        "name_zh": "奥地利社会民主工党",
+        "location_name_zh": "维也纳",
+        "location_source_name": "Vienna"
+      },
+      "organization:civic_ah_skoda": {
+        "name_zh": "斯柯达工业集团",
+        "location_name_zh": "比尔森",
+        "location_source_name": "Plzen"
+      },
+      "organization:civic_ah_trade_unions": {
+        "name_zh": "奥地利工会委员会",
+        "location_name_zh": "维也纳",
+        "location_source_name": "Vienna"
+      },
+      "organization:civic_ah_young_czechs": {
+        "name_zh": "青年捷克党",
+        "location_name_zh": "布拉格",
+        "location_source_name": "Prague"
+      },
+      "organization:civic_ar_pan": {
+        "name_zh": "阿根廷民族自治党",
+        "location_name_zh": "布宜诺斯艾利斯",
+        "location_source_name": "Buenos Aires"
+      },
+      "organization:civic_ar_rural": {
+        "name_zh": "阿根廷农村协会",
+        "location_name_zh": "布宜诺斯艾利斯",
+        "location_source_name": "Buenos Aires"
+      },
+      "organization:civic_ar_socialist": {
+        "name_zh": "阿根廷社会党",
+        "location_name_zh": "布宜诺斯艾利斯",
+        "location_source_name": "Buenos Aires"
+      },
+      "organization:civic_ar_ucr": {
+        "name_zh": "阿根廷激进公民联盟",
+        "location_name_zh": "布宜诺斯艾利斯",
+        "location_source_name": "Buenos Aires"
+      },
+      "organization:civic_ar_uia": {
+        "name_zh": "阿根廷工业联盟",
+        "location_name_zh": "布宜诺斯艾利斯",
+        "location_source_name": "Buenos Aires"
+      },
+      "organization:civic_au_awu": {
+        "name_zh": "澳大利亚工人联合会新南威尔士网络",
+        "location_name_zh": "悉尼",
+        "location_source_name": "Sydney"
+      },
+      "organization:civic_au_nsw_labour": {
+        "name_zh": "新南威尔士劳工选举联盟",
+        "location_name_zh": "悉尼",
+        "location_source_name": "Sydney"
+      },
+      "organization:civic_au_vthc": {
+        "name_zh": "维多利亚工会会馆理事会",
+        "location_name_zh": "墨尔本",
+        "location_source_name": "Melbourne"
+      },
+      "organization:civic_be_catholic": {
+        "name_zh": "比利时天主教党",
+        "location_name_zh": "布鲁塞尔",
+        "location_source_name": "Brussels"
+      },
+      "organization:civic_be_liberal": {
+        "name_zh": "比利时自由党",
+        "location_name_zh": "布鲁塞尔",
+        "location_source_name": "Brussels"
+      },
+      "organization:civic_be_sgb": {
+        "name_zh": "比利时兴业银行财团",
+        "location_name_zh": "布鲁塞尔",
+        "location_source_name": "Brussels"
+      },
+      "organization:civic_be_workers": {
+        "name_zh": "比利时工人党",
+        "location_name_zh": "布鲁塞尔",
+        "location_source_name": "Brussels"
+      },
+      "organization:civic_bg_agrarian": {
+        "name_zh": "保加利亚农民联盟",
+        "location_name_zh": "索非亚",
+        "location_source_name": "Sofia"
+      },
+      "organization:civic_bg_socialdem": {
+        "name_zh": "保加利亚工人社会民主党",
+        "location_name_zh": "索非亚",
+        "location_source_name": "Sofia"
+      },
+      "organization:civic_bg_supreme": {
+        "name_zh": "马其顿最高委员会",
+        "location_name_zh": "索非亚",
+        "location_source_name": "Sofia"
+      },
+      "organization:civic_bo_conservative": {
+        "name_zh": "玻利维亚保守党",
+        "location_name_zh": "苏克雷",
+        "location_source_name": "Sucre"
+      },
+      "organization:civic_bo_liberal": {
+        "name_zh": "玻利维亚自由党",
+        "location_name_zh": "拉巴斯",
+        "location_source_name": "La Paz"
+      },
+      "organization:civic_br_acrj": {
+        "name_zh": "里约热内卢商业协会",
+        "location_name_zh": "里约热内卢",
+        "location_source_name": "Rio de Janeiro"
+      },
+      "organization:civic_br_prm": {
+        "name_zh": "米纳斯共和党",
+        "location_name_zh": "贝洛奥里藏特",
+        "location_source_name": "Belo Horizonte"
+      },
+      "organization:civic_br_prp": {
+        "name_zh": "圣保罗共和党",
+        "location_name_zh": "圣保罗",
+        "location_source_name": "Sao Paulo"
+      },
+      "organization:civic_br_prr": {
+        "name_zh": "南里奥格朗德共和党",
+        "location_name_zh": "阿雷格里港",
+        "location_source_name": "Porto Alegre"
+      },
+      "organization:civic_bt_trongsa": {
+        "name_zh": "通萨本洛旺楚克支持派",
+        "location_name_zh": "通萨",
+        "location_source_name": "Trongsa"
+      },
+      "organization:civic_ca_conservative": {
+        "name_zh": "加拿大自由保守党",
+        "location_name_zh": "渥太华",
+        "location_source_name": "Ottawa"
+      },
+      "organization:civic_ca_liberal": {
+        "name_zh": "加拿大自由党",
+        "location_name_zh": "渥太华",
+        "location_source_name": "Ottawa"
+      },
+      "organization:civic_ca_tlc": {
+        "name_zh": "加拿大职工大会",
+        "location_name_zh": "渥太华",
+        "location_source_name": "Ottawa"
+      },
+      "organization:civic_cg_abir": {
+        "name_zh": "英比天然橡胶公司财团",
+        "location_name_zh": "博马",
+        "location_source_name": "Boma"
+      },
+      "organization:civic_cg_ccci": {
+        "name_zh": "刚果贸易工业公司财团",
+        "location_name_zh": "博马",
+        "location_source_name": "Boma"
+      },
+      "organization:civic_ch_fdp": {
+        "name_zh": "瑞士自由民主党",
+        "location_name_zh": "伯尔尼",
+        "location_source_name": "Bern"
+      },
+      "organization:civic_ch_sgb": {
+        "name_zh": "瑞士工会联合会",
+        "location_name_zh": "伯尔尼",
+        "location_source_name": "Bern"
+      },
+      "organization:civic_ch_sp": {
+        "name_zh": "瑞士社会民主党",
+        "location_name_zh": "伯尔尼",
+        "location_source_name": "Bern"
+      },
+      "organization:civic_ch_vorort": {
+        "name_zh": "瑞士商业工业协会",
+        "location_name_zh": "伯尔尼",
+        "location_source_name": "Bern"
+      },
+      "organization:civic_cl_conservative": {
+        "name_zh": "智利保守党",
+        "location_name_zh": "圣地亚哥",
+        "location_source_name": "Santiago"
+      },
+      "organization:civic_cl_democrat": {
+        "name_zh": "智利民主党",
+        "location_name_zh": "圣地亚哥",
+        "location_source_name": "Santiago"
+      },
+      "organization:civic_cl_radical": {
+        "name_zh": "智利激进党",
+        "location_name_zh": "圣地亚哥",
+        "location_source_name": "Santiago"
+      },
+      "organization:civic_cl_sofofa": {
+        "name_zh": "智利工业发展协会",
+        "location_name_zh": "圣地亚哥",
+        "location_source_name": "Santiago"
+      },
+      "organization:civic_cn_boxers": {
+        "name_zh": "义和拳山东网络",
+        "location_name_zh": "济南",
+        "location_source_name": "Jinan"
+      },
+      "organization:civic_cn_cms": {
+        "name_zh": "轮船招商局官督商办集团",
+        "location_name_zh": "上海",
+        "location_source_name": "Shanghai"
+      },
+      "organization:civic_cn_court_conservative": {
+        "name_zh": "清廷慈禧保守派网络",
+        "location_name_zh": "北京",
+        "location_source_name": "Beijing"
+      },
+      "organization:civic_cn_gelaohui": {
+        "name_zh": "哥老会川渝网络",
+        "location_name_zh": "重庆",
+        "location_source_name": "Chongqing"
+      },
+      "organization:civic_cn_green_gang": {
+        "name_zh": "青帮上海网络",
+        "location_name_zh": "上海",
+        "location_source_name": "Shanghai"
+      },
+      "organization:civic_cn_kaiping": {
+        "name_zh": "开平矿务官商集团",
+        "location_name_zh": "唐山",
+        "location_source_name": "Tangshan"
+      },
+      "organization:civic_cn_native_bankers": {
+        "name_zh": "上海钱业公所",
+        "location_name_zh": "上海",
+        "location_source_name": "Shanghai"
+      },
+      "organization:civic_cn_self_strengthening": {
+        "name_zh": "洋务派官商政治网络",
+        "location_name_zh": "北京",
+        "location_source_name": "Beijing"
+      },
+      "organization:civic_cn_xingzhong": {
+        "name_zh": "兴中会",
+        "location_name_zh": "广州",
+        "location_source_name": "Guangzhou"
+      },
+      "organization:civic_co_chamber": {
+        "name_zh": "波哥大商会",
+        "location_name_zh": "波哥大",
+        "location_source_name": "Bogota"
+      },
+      "organization:civic_co_conservative": {
+        "name_zh": "哥伦比亚保守党",
+        "location_name_zh": "波哥大",
+        "location_source_name": "Bogota"
+      },
+      "organization:civic_co_liberal": {
+        "name_zh": "哥伦比亚自由党",
+        "location_name_zh": "波哥大",
+        "location_source_name": "Bogota"
+      },
+      "organization:civic_cr_civil": {
+        "name_zh": "哥斯达黎加公民党",
+        "location_name_zh": "圣何塞",
+        "location_source_name": "San Jose"
+      },
+      "organization:civic_de_centre": {
+        "name_zh": "德国中央党",
+        "location_name_zh": "柏林",
+        "location_source_name": "Berlin"
+      },
+      "organization:civic_de_conservative": {
+        "name_zh": "德意志保守党",
+        "location_name_zh": "柏林",
+        "location_source_name": "Berlin"
+      },
+      "organization:civic_de_free_unions": {
+        "name_zh": "德国工会总委员会（自由工会）",
+        "location_name_zh": "柏林",
+        "location_source_name": "Berlin"
+      },
+      "organization:civic_de_krupp": {
+        "name_zh": "克虏伯工业集团",
+        "location_name_zh": "埃森",
+        "location_source_name": "Essen"
+      },
+      "organization:civic_de_metal": {
+        "name_zh": "德国金属工人协会",
+        "location_name_zh": "斯图加特",
+        "location_source_name": "Stuttgart"
+      },
+      "organization:civic_de_miners": {
+        "name_zh": "德国矿工协会",
+        "location_name_zh": "波鸿",
+        "location_source_name": "Bochum"
+      },
+      "organization:civic_de_national_liberal": {
+        "name_zh": "民族自由党",
+        "location_name_zh": "柏林",
+        "location_source_name": "Berlin"
+      },
+      "organization:civic_de_neues_leben": {
+        "name_zh": "《新生活》柏林无政府主义圈",
+        "location_name_zh": "柏林",
+        "location_source_name": "Berlin"
+      },
+      "organization:civic_de_rwks": {
+        "name_zh": "莱茵—威斯特法伦煤炭辛迪加",
+        "location_name_zh": "埃森",
+        "location_source_name": "Essen"
+      },
+      "organization:civic_de_spd": {
+        "name_zh": "德国社会民主党",
+        "location_name_zh": "柏林",
+        "location_source_name": "Berlin"
+      },
+      "organization:civic_dk_hojre": {
+        "name_zh": "丹麦右翼党",
+        "location_name_zh": "哥本哈根",
+        "location_source_name": "Copenhagen"
+      },
+      "organization:civic_dk_socialdem": {
+        "name_zh": "丹麦社会民主党",
+        "location_name_zh": "哥本哈根",
+        "location_source_name": "Copenhagen"
+      },
+      "organization:civic_dk_unions": {
+        "name_zh": "丹麦工会联合会",
+        "location_name_zh": "哥本哈根",
+        "location_source_name": "Copenhagen"
+      },
+      "organization:civic_dk_venstre": {
+        "name_zh": "丹麦左翼改革党",
+        "location_name_zh": "哥本哈根",
+        "location_source_name": "Copenhagen"
+      },
+      "organization:civic_do_blue": {
+        "name_zh": "多米尼加蓝党",
+        "location_name_zh": "圣多明各",
+        "location_source_name": "Santo Domingo"
+      },
+      "organization:civic_do_red": {
+        "name_zh": "多米尼加红党",
+        "location_name_zh": "圣多明各",
+        "location_source_name": "Santo Domingo"
+      },
+      "organization:civic_ec_chamber": {
+        "name_zh": "瓜亚基尔商会",
+        "location_name_zh": "瓜亚基尔",
+        "location_source_name": "Guayaquil"
+      },
+      "organization:civic_ec_conservative": {
+        "name_zh": "厄瓜多尔保守党",
+        "location_name_zh": "基多",
+        "location_source_name": "Quito"
+      },
+      "organization:civic_ec_liberal": {
+        "name_zh": "厄瓜多尔激进自由党",
+        "location_name_zh": "基多",
+        "location_source_name": "Quito"
+      },
+      "organization:civic_es_conservative": {
+        "name_zh": "西班牙自由保守党",
+        "location_name_zh": "马德里",
+        "location_source_name": "Madrid"
+      },
+      "organization:civic_es_liberal": {
+        "name_zh": "西班牙自由党",
+        "location_name_zh": "马德里",
+        "location_source_name": "Madrid"
+      },
+      "organization:civic_es_pnv": {
+        "name_zh": "巴斯克民族主义党",
+        "location_name_zh": "毕尔巴鄂",
+        "location_source_name": "Bilbao"
+      },
+      "organization:civic_es_psoe": {
+        "name_zh": "西班牙社会主义工人党",
+        "location_name_zh": "马德里",
+        "location_source_name": "Madrid"
+      },
+      "organization:civic_es_ugt": {
+        "name_zh": "劳动者总联盟",
+        "location_name_zh": "马德里",
+        "location_source_name": "Madrid"
+      },
+      "organization:civic_et_taytu": {
+        "name_zh": "塔伊图皇后北方贵族支持派",
+        "location_name_zh": "亚的斯亚贝巴",
+        "location_source_name": "Addis Ababa"
+      },
+      "organization:civic_fr_anarchist_temps": {
+        "name_zh": "《新时代》无政府主义团体",
+        "location_name_zh": "巴黎",
+        "location_source_name": "Paris"
+      },
+      "organization:civic_fr_cdf": {
+        "name_zh": "法国冶金委员会",
+        "location_name_zh": "巴黎",
+        "location_source_name": "Paris"
+      },
+      "organization:civic_fr_cgt": {
+        "name_zh": "法国总工会",
+        "location_name_zh": "巴黎",
+        "location_source_name": "Paris"
+      },
+      "organization:civic_fr_fstsf": {
+        "name_zh": "法国社会主义工人联盟",
+        "location_name_zh": "巴黎",
+        "location_source_name": "Paris"
+      },
+      "organization:civic_fr_glf": {
+        "name_zh": "法国共济会大总会",
+        "location_name_zh": "巴黎",
+        "location_source_name": "Paris"
+      },
+      "organization:civic_fr_godf": {
+        "name_zh": "法国大东方共济会",
+        "location_name_zh": "巴黎",
+        "location_source_name": "Paris"
+      },
+      "organization:civic_fr_pof": {
+        "name_zh": "法国工人党",
+        "location_name_zh": "巴黎",
+        "location_source_name": "Paris"
+      },
+      "organization:civic_fr_posr": {
+        "name_zh": "革命社会主义工人党",
+        "location_name_zh": "巴黎",
+        "location_source_name": "Paris"
+      },
+      "organization:civic_fr_radicals": {
+        "name_zh": "法国激进派议会网络",
+        "location_name_zh": "巴黎",
+        "location_source_name": "Paris"
+      },
+      "organization:civic_fr_rothschild": {
+        "name_zh": "巴黎罗斯柴尔德金融集团",
+        "location_name_zh": "巴黎",
+        "location_source_name": "Paris"
+      },
+      "organization:civic_gr_national": {
+        "name_zh": "希腊民族党",
+        "location_name_zh": "雅典",
+        "location_source_name": "Athens"
+      },
+      "organization:civic_gr_new_party": {
+        "name_zh": "希腊新党",
+        "location_name_zh": "雅典",
+        "location_source_name": "Athens"
+      },
+      "organization:civic_gt_liberal": {
+        "name_zh": "危地马拉自由党网络",
+        "location_name_zh": "危地马拉城",
+        "location_source_name": "Guatemala City"
+      },
+      "organization:civic_hn_liberal": {
+        "name_zh": "洪都拉斯自由党",
+        "location_name_zh": "特古西加尔巴",
+        "location_source_name": "Tegucigalpa"
+      },
+      "organization:civic_ht_liberal": {
+        "name_zh": "海地自由党",
+        "location_name_zh": "太子港",
+        "location_source_name": "Port-au-Prince"
+      },
+      "organization:civic_ht_national": {
+        "name_zh": "海地民族党",
+        "location_name_zh": "太子港",
+        "location_source_name": "Port-au-Prince"
+      },
+      "organization:civic_in_bombay_millhands": {
+        "name_zh": "孟买工厂工人协会",
+        "location_name_zh": "孟买",
+        "location_source_name": "Mumbai"
+      },
+      "organization:civic_in_congress": {
+        "name_zh": "印度国民大会",
+        "location_name_zh": "加尔各答",
+        "location_source_name": "Calcutta"
+      },
+      "organization:civic_ir_ekhwat": {
+        "name_zh": "伊朗兄弟协会",
+        "location_name_zh": "德黑兰",
+        "location_source_name": "Tehran"
+      },
+      "organization:civic_it_ansaldo": {
+        "name_zh": "安萨尔多工业集团",
+        "location_name_zh": "热那亚",
+        "location_source_name": "Genoa"
+      },
+      "organization:civic_it_grand_orient": {
+        "name_zh": "意大利大东方共济会",
+        "location_name_zh": "罗马",
+        "location_source_name": "Rome"
+      },
+      "organization:civic_it_historical_left": {
+        "name_zh": "意大利历史左派",
+        "location_name_zh": "罗马",
+        "location_source_name": "Rome"
+      },
+      "organization:civic_it_labour_milan": {
+        "name_zh": "米兰劳动会所",
+        "location_name_zh": "米兰",
+        "location_source_name": "Milan"
+      },
+      "organization:civic_it_radical": {
+        "name_zh": "意大利激进派议会网络",
+        "location_name_zh": "罗马",
+        "location_source_name": "Rome"
+      },
+      "organization:civic_it_socialist": {
+        "name_zh": "意大利社会党",
+        "location_name_zh": "米兰",
+        "location_source_name": "Milan"
+      },
+      "organization:civic_jp_choshu": {
+        "name_zh": "长州藩阀政治网络",
+        "location_name_zh": "东京",
+        "location_source_name": "Tokyo"
+      },
+      "organization:civic_jp_genyosha": {
+        "name_zh": "玄洋社",
+        "location_name_zh": "福冈",
+        "location_source_name": "Fukuoka"
+      },
+      "organization:civic_jp_kensei_honto": {
+        "name_zh": "宪政本党",
+        "location_name_zh": "东京",
+        "location_source_name": "Tokyo"
+      },
+      "organization:civic_jp_kenseito": {
+        "name_zh": "宪政党（1898年后自由党系）",
+        "location_name_zh": "东京",
+        "location_source_name": "Tokyo"
+      },
+      "organization:civic_jp_kiseikai": {
+        "name_zh": "劳动组合期成会",
+        "location_name_zh": "东京",
+        "location_source_name": "Tokyo"
+      },
+      "organization:civic_jp_metal": {
+        "name_zh": "铁工组合",
+        "location_name_zh": "东京",
+        "location_source_name": "Tokyo"
+      },
+      "organization:civic_jp_mitsubishi": {
+        "name_zh": "三菱家族企业集团",
+        "location_name_zh": "东京",
+        "location_source_name": "Tokyo"
+      },
+      "organization:civic_jp_mitsui": {
+        "name_zh": "三井家族企业集团",
+        "location_name_zh": "东京",
+        "location_source_name": "Tokyo"
+      },
+      "organization:civic_jp_rail": {
+        "name_zh": "日本铁道矫正会",
+        "location_name_zh": "东京",
+        "location_source_name": "Tokyo"
+      },
+      "organization:civic_jp_sumitomo": {
+        "name_zh": "住友家族企业集团",
+        "location_name_zh": "大阪",
+        "location_source_name": "Osaka"
+      },
+      "organization:civic_jp_yasuda": {
+        "name_zh": "安田金融家族集团",
+        "location_name_zh": "东京",
+        "location_source_name": "Tokyo"
+      },
+      "organization:civic_kr_sangmusa": {
+        "name_zh": "大韩商务社商民联合网络",
+        "location_name_zh": "汉城",
+        "location_source_name": "Seoul"
+      },
+      "organization:civic_kr_tonghak": {
+        "name_zh": "东学地下信众网络",
+        "location_name_zh": "全州",
+        "location_source_name": "Jeonju"
+      },
+      "organization:civic_lr_masons": {
+        "name_zh": "利比里亚共济会大总会",
+        "location_name_zh": "蒙罗维亚",
+        "location_source_name": "Monrovia"
+      },
+      "organization:civic_lr_whig": {
+        "name_zh": "利比里亚真正辉格党",
+        "location_name_zh": "蒙罗维亚",
+        "location_source_name": "Monrovia"
+      },
+      "organization:civic_lu_chamber": {
+        "name_zh": "卢森堡商会",
+        "location_name_zh": "卢森堡",
+        "location_source_name": "Luxembourg"
+      },
+      "organization:civic_ma_darqawa": {
+        "name_zh": "达尔卡维教团政治网络",
+        "location_name_zh": "非斯",
+        "location_source_name": "Fez"
+      },
+      "organization:civic_ma_wazzani": {
+        "name_zh": "瓦赞教团与谢里夫网络",
+        "location_name_zh": "瓦赞",
+        "location_source_name": "Ouazzane"
+      },
+      "organization:civic_me_petrovic": {
+        "name_zh": "彼得罗维奇王朝支持派",
+        "location_name_zh": "采蒂涅",
+        "location_source_name": "Cetinje"
+      },
+      "organization:civic_mx_canaco": {
+        "name_zh": "墨西哥城商会",
+        "location_name_zh": "墨西哥城",
+        "location_source_name": "Mexico City"
+      },
+      "organization:civic_mx_cientificos": {
+        "name_zh": "墨西哥“科学派”",
+        "location_name_zh": "墨西哥城",
+        "location_source_name": "Mexico City"
+      },
+      "organization:civic_mx_monterrey": {
+        "name_zh": "蒙特雷加尔萨—萨达商业集团",
+        "location_name_zh": "蒙特雷",
+        "location_source_name": "Monterrey"
+      },
+      "organization:civic_ni_conservative": {
+        "name_zh": "尼加拉瓜保守党",
+        "location_name_zh": "格拉纳达",
+        "location_source_name": "Granada"
+      },
+      "organization:civic_ni_liberal": {
+        "name_zh": "尼加拉瓜自由党",
+        "location_name_zh": "马那瓜",
+        "location_source_name": "Managua"
+      },
+      "organization:civic_nl_arp": {
+        "name_zh": "荷兰反革命党",
+        "location_name_zh": "阿姆斯特丹",
+        "location_source_name": "Amsterdam"
+      },
+      "organization:civic_nl_liberal": {
+        "name_zh": "荷兰自由联盟",
+        "location_name_zh": "阿姆斯特丹",
+        "location_source_name": "Amsterdam"
+      },
+      "organization:civic_nl_nas": {
+        "name_zh": "荷兰全国劳工秘书处",
+        "location_name_zh": "阿姆斯特丹",
+        "location_source_name": "Amsterdam"
+      },
+      "organization:civic_nl_sdap": {
+        "name_zh": "荷兰社会民主工人党",
+        "location_name_zh": "阿姆斯特丹",
+        "location_source_name": "Amsterdam"
+      },
+      "organization:civic_np_shamsher": {
+        "name_zh": "沙姆谢尔拉纳家族派系",
+        "location_name_zh": "加德满都",
+        "location_source_name": "Kathmandu"
+      },
+      "organization:civic_nz_liberal": {
+        "name_zh": "新西兰自由党",
+        "location_name_zh": "惠灵顿",
+        "location_source_name": "Wellington"
+      },
+      "organization:civic_nz_union_steam": {
+        "name_zh": "新西兰联合轮船商业集团",
+        "location_name_zh": "但尼丁",
+        "location_source_name": "Dunedin"
+      },
+      "organization:civic_om_ghafiri": {
+        "name_zh": "阿曼加菲里部族政治联盟",
+        "location_name_zh": "马斯喀特",
+        "location_source_name": "Masqat"
+      },
+      "organization:civic_om_hinawi": {
+        "name_zh": "阿曼希纳维部族政治联盟",
+        "location_name_zh": "马斯喀特",
+        "location_source_name": "Masqat"
+      },
+      "organization:civic_ot_chamber": {
+        "name_zh": "君士坦丁堡商会",
+        "location_name_zh": "君士坦丁堡",
+        "location_source_name": "Istanbul"
+      },
+      "organization:civic_ot_cup": {
+        "name_zh": "奥斯曼统一进步组织地下网络",
+        "location_name_zh": "君士坦丁堡",
+        "location_source_name": "Istanbul"
+      },
+      "organization:civic_ot_hunchak": {
+        "name_zh": "社会民主亨恰克党境内支部",
+        "location_name_zh": "君士坦丁堡",
+        "location_source_name": "Istanbul"
+      },
+      "organization:civic_ot_imro": {
+        "name_zh": "马其顿—亚德里亚堡革命组织",
+        "location_name_zh": "萨洛尼卡",
+        "location_source_name": "Thessaloniki"
+      },
+      "organization:civic_ot_ottoman_bank": {
+        "name_zh": "奥斯曼银行金融财团网络",
+        "location_name_zh": "君士坦丁堡",
+        "location_source_name": "Istanbul"
+      },
+      "organization:civic_ot_tobacco_regie": {
+        "name_zh": "奥斯曼烟草专卖财团",
+        "location_name_zh": "君士坦丁堡",
+        "location_source_name": "Istanbul"
+      },
+      "organization:civic_pe_chamber": {
+        "name_zh": "利马商会",
+        "location_name_zh": "利马",
+        "location_source_name": "Lima"
+      },
+      "organization:civic_pe_civilista": {
+        "name_zh": "秘鲁文官党",
+        "location_name_zh": "利马",
+        "location_source_name": "Lima"
+      },
+      "organization:civic_pe_democratic": {
+        "name_zh": "秘鲁民主党",
+        "location_name_zh": "利马",
+        "location_source_name": "Lima"
+      },
+      "organization:civic_pt_grand_orient": {
+        "name_zh": "葡萄牙卢西塔尼亚共济会",
+        "location_name_zh": "里斯本",
+        "location_source_name": "Lisbon"
+      },
+      "organization:civic_pt_progressive": {
+        "name_zh": "葡萄牙进步党",
+        "location_name_zh": "里斯本",
+        "location_source_name": "Lisbon"
+      },
+      "organization:civic_pt_regenerator": {
+        "name_zh": "葡萄牙复兴党",
+        "location_name_zh": "里斯本",
+        "location_source_name": "Lisbon"
+      },
+      "organization:civic_pt_republican": {
+        "name_zh": "葡萄牙共和党",
+        "location_name_zh": "里斯本",
+        "location_source_name": "Lisbon"
+      },
+      "organization:civic_py_colorado": {
+        "name_zh": "巴拉圭红党",
+        "location_name_zh": "亚松森",
+        "location_source_name": "Asuncion"
+      },
+      "organization:civic_py_liberal": {
+        "name_zh": "巴拉圭自由党",
+        "location_name_zh": "亚松森",
+        "location_source_name": "Asuncion"
+      },
+      "organization:civic_ro_conservative": {
+        "name_zh": "罗马尼亚保守党",
+        "location_name_zh": "布加勒斯特",
+        "location_source_name": "Bucharest"
+      },
+      "organization:civic_ro_pnl": {
+        "name_zh": "罗马尼亚国家自由党",
+        "location_name_zh": "布加勒斯特",
+        "location_source_name": "Bucharest"
+      },
+      "organization:civic_rs_radical": {
+        "name_zh": "塞尔维亚人民激进党",
+        "location_name_zh": "贝尔格莱德",
+        "location_source_name": "Belgrade"
+      },
+      "organization:civic_ru_armenian_arf": {
+        "name_zh": "亚美尼亚革命联盟",
+        "location_name_zh": "第比利斯",
+        "location_source_name": "Tbilisi"
+      },
+      "organization:civic_ru_bund": {
+        "name_zh": "立陶宛波兰俄罗斯犹太工人总联盟",
+        "location_name_zh": "维尔纽斯",
+        "location_source_name": "Vilnius"
+      },
+      "organization:civic_ru_lithuanian_sdp": {
+        "name_zh": "立陶宛社会民主党",
+        "location_name_zh": "维尔纽斯",
+        "location_source_name": "Vilnius"
+      },
+      "organization:civic_ru_morozov": {
+        "name_zh": "莫罗佐夫家族纺织集团",
+        "location_name_zh": "莫斯科",
+        "location_source_name": "Moscow"
+      },
+      "organization:civic_ru_national_democracy": {
+        "name_zh": "波兰民族联盟",
+        "location_name_zh": "华沙",
+        "location_source_name": "Warsaw"
+      },
+      "organization:civic_ru_nobel": {
+        "name_zh": "诺贝尔兄弟石油集团",
+        "location_name_zh": "巴库",
+        "location_source_name": "Baku"
+      },
+      "organization:civic_ru_nobility_moscow": {
+        "name_zh": "莫斯科贵族会议政治网络",
+        "location_name_zh": "莫斯科",
+        "location_source_name": "Moscow"
+      },
+      "organization:civic_ru_pps": {
+        "name_zh": "波兰社会党",
+        "location_name_zh": "华沙",
+        "location_source_name": "Warsaw"
+      },
+      "organization:civic_ru_rsdlp": {
+        "name_zh": "俄国社会民主工党",
+        "location_name_zh": "圣彼得堡",
+        "location_source_name": "Saint Petersburg (Petrograd)"
+      },
+      "organization:civic_ru_struggle": {
+        "name_zh": "彼得堡工人阶级解放斗争协会",
+        "location_name_zh": "圣彼得堡",
+        "location_source_name": "Saint Petersburg (Petrograd)"
+      },
+      "organization:civic_sn_hoyre": {
+        "name_zh": "挪威右翼党",
+        "location_name_zh": "克里斯蒂安尼亚",
+        "location_source_name": "Oslo"
+      },
+      "organization:civic_sn_labour": {
+        "name_zh": "挪威工党",
+        "location_name_zh": "克里斯蒂安尼亚",
+        "location_source_name": "Oslo"
+      },
+      "organization:civic_sn_lo_norway": {
+        "name_zh": "挪威工会联合会",
+        "location_name_zh": "克里斯蒂安尼亚",
+        "location_source_name": "Oslo"
+      },
+      "organization:civic_sn_lo_sweden": {
+        "name_zh": "瑞典工会联合会",
+        "location_name_zh": "斯德哥尔摩",
+        "location_source_name": "Stockholm"
+      },
+      "organization:civic_sn_sap": {
+        "name_zh": "瑞典社会民主工人党",
+        "location_name_zh": "斯德哥尔摩",
+        "location_source_name": "Stockholm"
+      },
+      "organization:civic_sn_venstre": {
+        "name_zh": "挪威左翼党",
+        "location_name_zh": "克里斯蒂安尼亚",
+        "location_source_name": "Oslo"
+      },
+      "organization:civic_sv_concordia": {
+        "name_zh": "萨尔瓦多“和谐”手工业者协会",
+        "location_name_zh": "圣萨尔瓦多",
+        "location_source_name": "San Salvador"
+      },
+      "organization:civic_th_borneo": {
+        "name_zh": "婆罗洲公司暹罗贸易网络",
+        "location_name_zh": "曼谷",
+        "location_source_name": "Bangkok"
+      },
+      "organization:civic_th_hongmen": {
+        "name_zh": "暹罗洪门华人秘密结社网络",
+        "location_name_zh": "曼谷",
+        "location_source_name": "Bangkok"
+      },
+      "organization:civic_th_young_siam": {
+        "name_zh": "青年暹罗改革派网络",
+        "location_name_zh": "曼谷",
+        "location_source_name": "Bangkok"
+      },
+      "organization:civic_uk_ase": {
+        "name_zh": "机械师联合会",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_asrs": {
+        "name_zh": "铁路雇员联合会",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_conservative": {
+        "name_zh": "英国保守党",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_fabian": {
+        "name_zh": "费边社",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_ilp": {
+        "name_zh": "独立工党",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_irb": {
+        "name_zh": "爱尔兰共和兄弟会",
+        "location_name_zh": "都柏林",
+        "location_source_name": "Dublin"
+      },
+      "organization:civic_uk_liberal": {
+        "name_zh": "英国自由党",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_liberal_unionists": {
+        "name_zh": "自由统一党",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_london_chamber": {
+        "name_zh": "伦敦商会",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_miners": {
+        "name_zh": "英国矿工联合会",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_rothschild": {
+        "name_zh": "伦敦罗斯柴尔德金融家族集团",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_tuc": {
+        "name_zh": "英国职工大会",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_uk_unionist_commons": {
+        "name_zh": "下院保守党议会派",
+        "location_name_zh": "伦敦",
+        "location_source_name": "London"
+      },
+      "organization:civic_us_afl": {
+        "name_zh": "美国劳工联合会",
+        "location_name_zh": "华盛顿",
+        "location_source_name": "Washington"
+      },
+      "organization:civic_us_clan": {
+        "name_zh": "盖尔族社",
+        "location_name_zh": "纽约",
+        "location_source_name": "New York"
+      },
+      "organization:civic_us_democratic": {
+        "name_zh": "美国民主党",
+        "location_name_zh": "华盛顿",
+        "location_source_name": "Washington"
+      },
+      "organization:civic_us_morgan": {
+        "name_zh": "约翰·皮尔庞特·摩根金融集团",
+        "location_name_zh": "纽约",
+        "location_source_name": "New York"
+      },
+      "organization:civic_us_nam": {
+        "name_zh": "美国制造商协会",
+        "location_name_zh": "辛辛那提",
+        "location_source_name": "Cincinnati"
+      },
+      "organization:civic_us_populist": {
+        "name_zh": "美国人民党",
+        "location_name_zh": "华盛顿",
+        "location_source_name": "Washington"
+      },
+      "organization:civic_us_republican": {
+        "name_zh": "美国共和党",
+        "location_name_zh": "华盛顿",
+        "location_source_name": "Washington"
+      },
+      "organization:civic_us_slp": {
+        "name_zh": "美国社会主义劳工党",
+        "location_name_zh": "纽约",
+        "location_source_name": "New York"
+      },
+      "organization:civic_us_standard": {
+        "name_zh": "标准石油控股集团",
+        "location_name_zh": "纽约",
+        "location_source_name": "New York"
+      },
+      "organization:civic_us_sugar": {
+        "name_zh": "美国糖业精炼托拉斯",
+        "location_name_zh": "纽约",
+        "location_source_name": "New York"
+      },
+      "organization:civic_us_umw": {
+        "name_zh": "美国矿工联合会",
+        "location_name_zh": "印第安纳波利斯",
+        "location_source_name": "Indianapolis"
+      },
+      "organization:civic_us_wfm": {
+        "name_zh": "西部矿工联合会",
+        "location_name_zh": "丹佛",
+        "location_source_name": "Denver"
+      },
+      "organization:civic_uy_colorado": {
+        "name_zh": "乌拉圭红党",
+        "location_name_zh": "蒙得维的亚",
+        "location_source_name": "Montevideo"
+      },
+      "organization:civic_uy_national": {
+        "name_zh": "乌拉圭民族党（白党）",
+        "location_name_zh": "蒙得维的亚",
+        "location_source_name": "Montevideo"
+      },
+      "organization:civic_ve_liberal": {
+        "name_zh": "委内瑞拉自由党",
+        "location_name_zh": "加拉加斯",
+        "location_source_name": "Caracas"
+      },
+      "organization:civic_zz_karimjee": {
+        "name_zh": "卡里姆吉·吉万吉商贸家族",
+        "location_name_zh": "桑给巴尔城",
+        "location_source_name": "Zanzibar City"
+      }
+    },
+    "commodities": {
+      "wheat": {
+        "name_zh": "小麦"
+      },
+      "rye": {
+        "name_zh": "黑麦"
+      },
+      "maize": {
+        "name_zh": "玉米"
+      },
+      "rice": {
+        "name_zh": "稻米"
+      },
+      "potatoes": {
+        "name_zh": "马铃薯"
+      },
+      "pulses": {
+        "name_zh": "豆类"
+      },
+      "flour": {
+        "name_zh": "面粉"
+      },
+      "bread": {
+        "name_zh": "面包"
+      },
+      "meat": {
+        "name_zh": "鲜肉"
+      },
+      "fish": {
+        "name_zh": "鱼类"
+      },
+      "milk": {
+        "name_zh": "鲜奶"
+      },
+      "butter": {
+        "name_zh": "黄油及食用脂"
+      },
+      "preserved_food": {
+        "name_zh": "罐藏与腌制食品"
+      },
+      "sugar": {
+        "name_zh": "糖"
+      },
+      "salt": {
+        "name_zh": "食盐"
+      },
+      "coffee": {
+        "name_zh": "咖啡"
+      },
+      "tea": {
+        "name_zh": "茶叶"
+      },
+      "cocoa": {
+        "name_zh": "可可"
+      },
+      "tobacco": {
+        "name_zh": "烟草"
+      },
+      "oilseeds": {
+        "name_zh": "油料作物"
+      },
+      "vegetable_oil": {
+        "name_zh": "植物油"
+      },
+      "livestock": {
+        "name_zh": "牲畜"
+      },
+      "raw_cotton": {
+        "name_zh": "原棉"
+      },
+      "wool": {
+        "name_zh": "羊毛"
+      },
+      "raw_silk": {
+        "name_zh": "生丝"
+      },
+      "jute": {
+        "name_zh": "黄麻"
+      },
+      "hides": {
+        "name_zh": "生皮"
+      },
+      "natural_rubber": {
+        "name_zh": "天然橡胶"
+      },
+      "coal": {
+        "name_zh": "煤炭"
+      },
+      "coke": {
+        "name_zh": "焦炭"
+      },
+      "iron_ore": {
+        "name_zh": "铁矿石"
+      },
+      "pig_iron": {
+        "name_zh": "生铁"
+      },
+      "steel": {
+        "name_zh": "钢材"
+      },
+      "copper_ore": {
+        "name_zh": "铜矿石"
+      },
+      "copper": {
+        "name_zh": "精炼铜"
+      },
+      "crude_petroleum": {
+        "name_zh": "原油"
+      },
+      "kerosene": {
+        "name_zh": "煤油及照明油"
+      },
+      "timber": {
+        "name_zh": "原木"
+      },
+      "lumber": {
+        "name_zh": "锯材"
+      },
+      "phosphate_guano": {
+        "name_zh": "磷矿与鸟粪肥"
+      },
+      "nitrates": {
+        "name_zh": "硝石与硝酸盐"
+      },
+      "sulfur": {
+        "name_zh": "硫磺"
+      },
+      "limestone": {
+        "name_zh": "石灰石"
+      },
+      "industrial_chemicals": {
+        "name_zh": "基础化学品"
+      },
+      "paper_pulp": {
+        "name_zh": "纸浆"
+      },
+      "electricity_service": {
+        "name_zh": "电力服务"
+      },
+      "freight_service": {
+        "name_zh": "货运能力"
+      },
+      "cotton_cloth": {
+        "name_zh": "棉布"
+      },
+      "wool_cloth": {
+        "name_zh": "毛呢"
+      },
+      "clothing": {
+        "name_zh": "普通成衣"
+      },
+      "leather_goods": {
+        "name_zh": "皮革与普通鞋具"
+      },
+      "soap": {
+        "name_zh": "肥皂"
+      },
+      "candles_matches": {
+        "name_zh": "蜡烛与火柴"
+      },
+      "paper": {
+        "name_zh": "纸张与纸板"
+      },
+      "glass": {
+        "name_zh": "平板玻璃与普通玻璃器"
+      },
+      "cement": {
+        "name_zh": "水泥"
+      },
+      "machinery": {
+        "name_zh": "通用机械"
+      },
+      "railway_equipment": {
+        "name_zh": "铁路设备"
+      },
+      "small_arms": {
+        "name_zh": "轻武器"
+      },
+      "ammunition": {
+        "name_zh": "弹药"
+      },
+      "fine_clothing": {
+        "name_zh": "高档衣物"
+      },
+      "silk_goods": {
+        "name_zh": "丝织品"
+      },
+      "perfume_cosmetics": {
+        "name_zh": "香水与高档化妆品"
+      },
+      "jewelry_watches": {
+        "name_zh": "珠宝与钟表"
+      },
+      "porcelain_fine_glass": {
+        "name_zh": "瓷器与高档玻璃器"
+      },
+      "fine_wine_spirits": {
+        "name_zh": "高档葡萄酒与烈酒"
+      },
+      "cigars": {
+        "name_zh": "雪茄与高档烟草制品"
+      }
+    },
+    "recipes": {
+      "farm_wheat": {
+        "name_zh": "小麦农场"
+      },
+      "farm_rye": {
+        "name_zh": "黑麦农场"
+      },
+      "farm_maize": {
+        "name_zh": "玉米农场"
+      },
+      "farm_potatoes": {
+        "name_zh": "马铃薯农场"
+      },
+      "farm_livestock": {
+        "name_zh": "畜牧场"
+      },
+      "fishery": {
+        "name_zh": "渔业"
+      },
+      "flour_mill": {
+        "name_zh": "面粉厂"
+      },
+      "bakery": {
+        "name_zh": "面包房"
+      },
+      "meat_processing": {
+        "name_zh": "屠宰与肉类加工"
+      },
+      "preserving": {
+        "name_zh": "食品罐藏厂"
+      },
+      "oil_press": {
+        "name_zh": "榨油厂"
+      },
+      "coal_mine": {
+        "name_zh": "煤矿"
+      },
+      "iron_mine": {
+        "name_zh": "铁矿"
+      },
+      "copper_mine": {
+        "name_zh": "铜矿"
+      },
+      "timber_camp": {
+        "name_zh": "林场"
+      },
+      "sawmill": {
+        "name_zh": "锯木厂"
+      },
+      "coke_works": {
+        "name_zh": "焦化厂"
+      },
+      "blast_furnace": {
+        "name_zh": "高炉炼铁"
+      },
+      "steelworks": {
+        "name_zh": "钢铁厂"
+      },
+      "copper_smelter": {
+        "name_zh": "炼铜厂"
+      },
+      "oil_refinery": {
+        "name_zh": "炼油厂"
+      },
+      "chemical_works": {
+        "name_zh": "化工厂"
+      },
+      "pulp_mill": {
+        "name_zh": "纸浆厂"
+      },
+      "paper_mill": {
+        "name_zh": "造纸厂"
+      },
+      "cotton_mill": {
+        "name_zh": "棉纺织厂"
+      },
+      "wool_mill": {
+        "name_zh": "毛纺织厂"
+      },
+      "clothing_factory": {
+        "name_zh": "成衣厂"
+      },
+      "fine_clothing_workshop": {
+        "name_zh": "高级服装工坊"
+      },
+      "tannery": {
+        "name_zh": "制革厂"
+      },
+      "soap_works": {
+        "name_zh": "肥皂厂"
+      },
+      "glassworks": {
+        "name_zh": "玻璃厂"
+      },
+      "cement_works": {
+        "name_zh": "水泥厂"
+      },
+      "machine_works": {
+        "name_zh": "机械厂"
+      },
+      "railway_works": {
+        "name_zh": "铁路设备厂"
+      },
+      "arms_factory": {
+        "name_zh": "武器制造厂"
+      },
+      "ammunition_factory": {
+        "name_zh": "弹药厂"
+      },
+      "thermal_power": {
+        "name_zh": "火力发电厂"
+      },
+      "freight_network": {
+        "name_zh": "货运企业"
+      },
+      "oil_well": {
+        "name_zh": "油田"
+      },
+      "margarine_works": {
+        "name_zh": "人造奶油厂"
+      },
+      "match_and_candle_works": {
+        "name_zh": "灯烛火柴作坊"
+      },
+      "silk_weaving": {
+        "name_zh": "丝织作坊"
+      },
+      "perfumery": {
+        "name_zh": "香水与化妆品作坊"
+      },
+      "watchmakers": {
+        "name_zh": "钟表作坊"
+      },
+      "fine_glassworks": {
+        "name_zh": "精细玻璃工场"
+      },
+      "distillery": {
+        "name_zh": "蒸馏酒工场"
+      },
+      "cigar_rolling": {
+        "name_zh": "雪茄卷制作坊"
+      },
+      "cotton_plantation": {
+        "name_zh": "棉花种植园"
+      }
+    },
+    "technologies": {
+      "ironworks": {
+        "name_zh": "近代高炉炼铁"
+      },
+      "turbine_generation": {
+        "name_zh": "汽轮发电机组"
+      },
+      "metric_standards": {
+        "name_zh": "公制长度基准传递"
+      },
+      "abrasive_wheels": {
+        "name_zh": "碳化硅磨料加工"
+      },
+      "synthetic_graphite": {
+        "name_zh": "电炉人造石墨"
+      },
+      "electrolytic_aluminium": {
+        "name_zh": "电解炼铝"
+      },
+      "gauge_blocks": {
+        "name_zh": "组合量块校准"
+      },
+      "process_air_control": {
+        "name_zh": "车间空气调湿"
+      },
+      "thermionic_diode": {
+        "name_zh": "热电子整流管"
+      },
+      "froth_flotation": {
+        "name_zh": "泡沫浮选选矿"
+      },
+      "foundry_reference_samples": {
+        "name_zh": "铸铁成分标准样品"
+      },
+      "phenolic_moulding": {
+        "name_zh": "酚醛树脂模塑"
+      },
+      "self_aligning_bearings": {
+        "name_zh": "调心球轴承"
+      },
+      "electrostatic_collection": {
+        "name_zh": "工业烟尘静电捕集"
+      },
+      "moving_assembly": {
+        "name_zh": "移动装配线"
+      },
+      "stainless_steel": {
+        "name_zh": "耐蚀铬钢冶炼"
+      },
+      "refinery_cracking": {
+        "name_zh": "炼油厂热裂化"
+      },
+      "telephone_repeaters": {
+        "name_zh": "长途电话电子管中继"
+      },
+      "crystal_analysis": {
+        "name_zh": "X射线晶体结构分析"
+      },
+      "centrifugal_chillers": {
+        "name_zh": "离心式集中制冷"
+      },
+      "statistical_process_control": {
+        "name_zh": "生产质量控制图"
+      },
+      "electrical_recording": {
+        "name_zh": "唱片电气录音"
+      },
+      "field_trials": {
+        "name_zh": "农事试验站与田间对照"
+      },
+      "census_tabulation": {
+        "name_zh": "穿孔卡人口制表"
+      },
+      "mendelian_breeding": {
+        "name_zh": "孟德尔作物杂交育种"
+      },
+      "qanat_irrigation": {
+        "name_zh": "坎儿井自流灌溉"
+      },
+      "soil_survey": {
+        "name_zh": "农业土壤调查制图"
+      },
+      "crop_reporting": {
+        "name_zh": "农情通讯员月报"
+      },
+      "vital_registers": {
+        "name_zh": "死亡登记与人口统计"
+      },
+      "seed_testing": {
+        "name_zh": "种子纯度与发芽检验"
+      },
+      "cream_separator": {
+        "name_zh": "乳品离心分离"
+      },
+      "butterfat_testing": {
+        "name_zh": "收奶乳脂定量检验"
+      },
+      "early_wheat": {
+        "name_zh": "短生育期春小麦选育"
+      },
+      "meat_inspection": {
+        "name_zh": "屠宰与肉品卫生检验"
+      },
+      "municipal_disinfection": {
+        "name_zh": "城市供水常规消毒"
+      },
+      "synthetic_nitrogen": {
+        "name_zh": "合成氨氮肥工业"
+      },
+      "farm_extension": {
+        "name_zh": "农业试验与推广网络"
+      },
+      "birth_statistics": {
+        "name_zh": "跨地区出生登记汇编"
+      },
+      "grain_grading": {
+        "name_zh": "商品谷物统一分级"
+      },
+      "farm_tractors": {
+        "name_zh": "批量制造农用拖拉机"
+      },
+      "double_cross_maize": {
+        "name_zh": "玉米双交制种"
+      },
+      "row_crop_tractors": {
+        "name_zh": "中耕作物通用拖拉机"
+      },
+      "milk_hygiene": {
+        "name_zh": "市售乳品卫生规程"
+      },
+      "experimental_plot_statistics": {
+        "name_zh": "田间试验方差分析"
+      },
+      "steam_railway": {
+        "name_zh": "蒸汽铁路运营"
+      },
+      "electric_tramway": {
+        "name_zh": "城市有轨电车"
+      },
+      "electric_metro": {
+        "name_zh": "电力地下铁路"
+      },
+      "rail_air_brakes": {
+        "name_zh": "列车自动空气制动"
+      },
+      "rail_standard_time": {
+        "name_zh": "铁路标准时刻制"
+      },
+      "railway_post": {
+        "name_zh": "铁路邮车途中分拣"
+      },
+      "refrigerated_shipping": {
+        "name_zh": "冷藏船舱运输"
+      },
+      "coastal_lights": {
+        "name_zh": "沿岸透镜灯塔"
+      },
+      "powered_flight": {
+        "name_zh": "可控动力飞行"
+      },
+      "maritime_radio": {
+        "name_zh": "船岸无线电互通"
+      },
+      "ac_mainline": {
+        "name_zh": "交流干线铁路电气化"
+      },
+      "road_inventory": {
+        "name_zh": "公路里程与路面调查"
+      },
+      "marine_gyrocompass": {
+        "name_zh": "船用陀螺罗盘"
+      },
+      "ocean_diesel": {
+        "name_zh": "远洋柴油机货轮"
+      },
+      "electric_canal_locks": {
+        "name_zh": "大型运河电动船闸"
+      },
+      "flying_boat_service": {
+        "name_zh": "水上飞机定期客运"
+      },
+      "scheduled_airmail": {
+        "name_zh": "定班航空邮运"
+      },
+      "civil_air_navigation": {
+        "name_zh": "国际民航技术标准"
+      },
+      "aerodrome_control": {
+        "name_zh": "机场塔台调度"
+      },
+      "interregional_highways": {
+        "name_zh": "跨区干线公路衔接"
+      },
+      "lighted_airways": {
+        "name_zh": "灯标航路与夜间邮航"
+      },
+      "uniform_road_signs": {
+        "name_zh": "干线公路编号与标志"
+      },
+      "field_telegraph": {
+        "name_zh": "军用有线电报"
+      },
+      "field_hospital": {
+        "name_zh": "野战医院与伤员收治"
+      },
+      "observation_balloon": {
+        "name_zh": "系留观测气球"
+      },
+      "triangulation_mapping": {
+        "name_zh": "军用三角测绘"
+      },
+      "hospital_ships": {
+        "name_zh": "海上医院船"
+      },
+      "field_telephone": {
+        "name_zh": "军用有线电话"
+      },
+      "military_nursing": {
+        "name_zh": "常设军队护理队"
+      },
+      "naval_wireless": {
+        "name_zh": "海军舰岸无线电报"
+      },
+      "military_aviation": {
+        "name_zh": "军用飞机与飞行员训练"
+      },
+      "motor_ambulance": {
+        "name_zh": "汽车救护车队"
+      },
+      "mobile_radiology": {
+        "name_zh": "流动放射诊断车"
+      },
+      "ambulance_trains": {
+        "name_zh": "铁路伤员后送"
+      },
+      "steel_helmet": {
+        "name_zh": "制式钢盔"
+      },
+      "aerial_survey_photography": {
+        "name_zh": "航空摄影测图"
+      },
+      "fracture_splints": {
+        "name_zh": "伤员转运骨折固定"
+      },
+      "service_weather": {
+        "name_zh": "军用气象观测勤务"
+      },
+      "military_switchboards": {
+        "name_zh": "军用交换台与接线勤务"
+      },
+      "military_rehabilitation": {
+        "name_zh": "军医院伤后功能康复"
+      },
+      "aircrew_parachutes": {
+        "name_zh": "飞行员背负式救生伞"
+      },
+      "aviation_medicine": {
+        "name_zh": "航空军医与飞行体检"
+      },
+      "air_medical_transport": {
+        "name_zh": "航空医疗后送"
+      },
+      "naval_echo_survey": {
+        "name_zh": "海军水道回声测深"
+      },
+      "machine_tools": {
+        "name_zh": "机床与互换零件"
+      },
+      "electric_generators": {
+        "name_zh": "发电机与城市供电"
+      },
+      "ac_distribution": {
+        "name_zh": "交流输配电"
+      },
+      "chemical_processing": {
+        "name_zh": "基础化工与染料工艺"
+      },
+      "petroleum_distillation": {
+        "name_zh": "石油分馏炼制"
+      },
+      "internal_combustion": {
+        "name_zh": "四冲程内燃机"
+      },
+      "compression_ignition": {
+        "name_zh": "实用压燃柴油机"
+      },
+      "thermionic_triode": {
+        "name_zh": "三极管信号放大"
+      },
+      "high_pressure_catalysis": {
+        "name_zh": "工业高压催化设备"
+      },
+      "mechanical_reaping": {
+        "name_zh": "畜力收割与脱粒机械"
+      },
+      "superphosphate": {
+        "name_zh": "过磷酸钙施肥"
+      },
+      "cadastral_survey": {
+        "name_zh": "近代地籍测绘"
+      },
+      "professional_civil_service": {
+        "name_zh": "专业文官与行政文书"
+      },
+      "budget_audit": {
+        "name_zh": "年度决算与财政审计"
+      },
+      "tax_assessment": {
+        "name_zh": "近代税籍与征收记录"
+      },
+      "executive_budget": {
+        "name_zh": "统一行政预算编制"
+      },
+      "civil_telegraph": {
+        "name_zh": "有线电报网络"
+      },
+      "rail_block_signalling": {
+        "name_zh": "铁路闭塞与联锁"
+      },
+      "rail_dispatch": {
+        "name_zh": "铁路时刻表与电报调度"
+      },
+      "civil_telephone": {
+        "name_zh": "人工交换电话网"
+      },
+      "automatic_exchange": {
+        "name_zh": "步进式自动电话交换"
+      }
+    },
+    "events": {
+      "tokyo_exhibition_catalogue": {
+        "title_zh": "东京商号筹备巴黎世博会展品目录"
+      },
+      "us_census_preparation": {
+        "title_zh": "美国第十二次人口普查筹备"
+      },
+      "boxer_escalation": {
+        "title_zh": "义和团活动扩展至京津"
+      },
+      "us_census_enumeration": {
+        "title_zh": "美国第十二次人口普查登记"
+      },
+      "boxer_local_restraint": {
+        "title_zh": "地方约束路线：组织居民避险"
+      },
+      "boxer_legation_siege": {
+        "title_zh": "北京使馆区围困"
+      },
+      "boxer_war_edict": {
+        "title_zh": "清廷对列强宣战诏书"
+      },
+      "boxer_southeast_compact": {
+        "title_zh": "东南互保"
+      },
+      "us_census_tabulation": {
+        "title_zh": "美国普查首次公布城市人口"
+      },
+      "boxer_beijing_fall": {
+        "title_zh": "联军进入北京"
+      },
+      "boxer_court_flight": {
+        "title_zh": "清廷西行与改革议论"
+      },
+      "hejaz_start": {
+        "title_zh": "汉志铁路开工"
+      },
+      "galveston_relief": {
+        "title_zh": "加尔维斯顿飓风后的救济周转"
+      },
+      "maori_councils": {
+        "title_zh": "毛利议会接办村社卫生事务"
+      },
+      "australian_federation": {
+        "title_zh": "澳大利亚联邦成立"
+      },
+      "qing_new_policies": {
+        "title_zh": "清廷下诏征求变法建议"
+      },
+      "british_census": {
+        "title_zh": "英国 1901 年人口普查夜"
+      },
+      "qing_reform_office": {
+        "title_zh": "督办政务处设立"
+      },
+      "melbourne_parliament": {
+        "title_zh": "墨尔本首届联邦议会开幕筹办"
+      },
+      "beijing_protocol": {
+        "title_zh": "北京《辛丑条约》签订后的结算"
+      },
+      "boxer_protocol_followup": {
+        "title_zh": "辛丑条约后的财政与改革选择"
+      },
+      "first_nobel_prizes": {
+        "title_zh": "首届诺贝尔奖颁发"
+      },
+      "anglo_japanese_alliance": {
+        "title_zh": "第一次英日同盟协定"
+      },
+      "manchuria_withdrawal": {
+        "title_zh": "中俄东三省交收条约"
+      },
+      "cuban_inauguration": {
+        "title_zh": "古巴共和国政府就职"
+      },
+      "vereeniging_peace": {
+        "title_zh": "南非和约与民间复市"
+      },
+      "australian_franchise": {
+        "title_zh": "澳大利亚联邦选举权法获准"
+      },
+      "edward_coronation": {
+        "title_zh": "爱德华七世加冕"
+      },
+      "pacific_cable": {
+        "title_zh": "太平洋海缆全线接通"
+      },
+      "venezuela_blockade": {
+        "title_zh": "委内瑞拉债务封锁危机"
+      },
+      "aswan_barrage": {
+        "title_zh": "阿斯旺低坝启用"
+      },
+      "dire_dawa_train": {
+        "title_zh": "吉布提铁路班车抵达德雷达瓦"
+      },
+      "venezuela_protocols": {
+        "title_zh": "委内瑞拉危机华盛顿议定书"
+      },
+      "japan_russia_negotiations": {
+        "title_zh": "日俄就满洲与朝鲜问题交涉"
+      },
+      "maori_inspections": {
+        "title_zh": "毛利村社卫生员的住房调查"
+      },
+      "panama_separation": {
+        "title_zh": "巴拿马脱离哥伦比亚"
+      },
+      "qing_school_regulations": {
+        "title_zh": "癸卯学制颁布"
+      },
+      "herero_resistance": {
+        "title_zh": "赫雷罗人反抗德国殖民统治"
+      },
+      "russo_japanese_war": {
+        "title_zh": "日俄开战后的民船账期"
+      },
+      "acre_handover": {
+        "title_zh": "《彼得罗波利斯条约》生效"
+      },
+      "entente_cordiale": {
+        "title_zh": "英法协约"
+      },
+      "st_louis_exposition": {
+        "title_zh": "圣路易斯世博会开幕"
+      },
+      "rj_yalu": {
+        "title_zh": "鸭绿江战役"
+      },
+      "isthmus_works": {
+        "title_zh": "美国接办地峡运河工程"
+      },
+      "waterberg_displacement": {
+        "title_zh": "瓦特贝格战后寻找失散家属"
+      },
+      "rj_liaoyang": {
+        "title_zh": "辽阳会战"
+      },
+      "bolivia_pacific_access": {
+        "title_zh": "智利与玻利维亚签订和平友好条约"
+      },
+      "rio_vaccine_revolt": {
+        "title_zh": "里约热内卢疫苗起义"
+      },
+      "roosevelt_corollary": {
+        "title_zh": "罗斯福推论"
+      },
+      "commonwealth_arbitration": {
+        "title_zh": "澳大利亚设立联邦劳资仲裁制度"
+      },
+      "port_arthur_surrender": {
+        "title_zh": "旅顺俄军投降"
+      },
+      "bloody_sunday": {
+        "title_zh": "流血星期日"
+      },
+      "mukden_battle": {
+        "title_zh": "奉天会战"
+      },
+      "tangier_visit": {
+        "title_zh": "德皇访问丹吉尔"
+      },
+      "tsushima": {
+        "title_zh": "对马海战"
+      },
+      "norway_union": {
+        "title_zh": "挪威议会宣布解除瑞挪联盟"
+      },
+      "potemkin_mutiny": {
+        "title_zh": "波将金号起义"
+      },
+      "maji_maji": {
+        "title_zh": "马及马及起义与强制种棉"
+      },
+      "portsmouth_negotiations": {
+        "title_zh": "朴次茅斯和谈"
+      },
+      "tongmenghui": {
+        "title_zh": "中国同盟会成立"
+      },
+      "prairie_provinces": {
+        "title_zh": "加拿大草原两省成立"
+      },
+      "qing_exams": {
+        "title_zh": "清廷下令停止科举"
+      },
+      "hibiya_riot": {
+        "title_zh": "日比谷骚乱"
+      },
+      "portsmouth_treaty": {
+        "title_zh": "《朴次茅斯和约》签订"
+      },
+      "bengal_partition": {
+        "title_zh": "孟加拉分治生效"
+      },
+      "october_manifesto": {
+        "title_zh": "十月宣言"
+      },
+      "eulsa_treaty": {
+        "title_zh": "乙巳条约与韩国外交权被剥夺"
+      },
+      "moscow_uprising_1905": {
+        "title_zh": "莫斯科十二月起义"
+      },
+      "taubate_coffee": {
+        "title_zh": "陶巴特咖啡协定"
+      },
+      "morocco_port_petition": {
+        "title_zh": "阿尔赫西拉斯会后核对摩洛哥港务条款"
+      },
+      "algeciras_settlement": {
+        "title_zh": "阿尔赫西拉斯会议后的列强协调"
+      },
+      "first_duma": {
+        "title_zh": "俄国第一届国家杜马开幕"
+      },
+      "cananea_strike": {
+        "title_zh": "卡纳内阿矿工罢工"
+      },
+      "duma_dissolution": {
+        "title_zh": "第一届杜马被解散"
+      },
+      "valparaiso_quake": {
+        "title_zh": "瓦尔帕莱索港震灾"
+      },
+      "qing_constitution_promise": {
+        "title_zh": "清廷宣布预备立宪"
+      },
+      "transvaal_protest": {
+        "title_zh": "约翰内斯堡集会反对强制登记"
+      },
+      "cuba_second_occupation": {
+        "title_zh": "美国第二次占领古巴"
+      },
+      "persian_assembly": {
+        "title_zh": "波斯第一届国民议会开幕"
+      },
+      "rio_blanco_strike": {
+        "title_zh": "里奥布兰科纺织工人冲突"
+      },
+      "finnish_election": {
+        "title_zh": "芬兰新议会首次普选"
+      },
+      "hague_korean_envoys": {
+        "title_zh": "韩国密使赴海牙"
+      },
+      "june_third_law": {
+        "title_zh": "六月政变与选举法改动"
+      },
+      "korean_army_disbanded": {
+        "title_zh": "韩国军队解散与义兵抵抗"
+      },
+      "anglo_russian_convention": {
+        "title_zh": "英俄协约"
+      },
+      "nz_dominion": {
+        "title_zh": "新西兰宣布成为自治领"
+      },
+      "philippine_assembly": {
+        "title_zh": "菲律宾首届民选议会开幕"
+      },
+      "hague_conference": {
+        "title_zh": "第二次海牙和平会议闭幕"
+      },
+      "knickerbocker": {
+        "title_zh": "纽约信托公司挤兑"
+      },
+      "harvester_wage": {
+        "title_zh": "哈维斯特案裁定基本工资"
+      },
+      "patagonia_oil": {
+        "title_zh": "科莫多罗里瓦达维亚钻井出油"
+      },
+      "iquique_nitrate": {
+        "title_zh": "伊基克硝石工人的罢工与屠杀"
+      },
+      "budi_utomo": {
+        "title_zh": "布迪·乌托莫成立"
+      },
+      "ottoman_constitution": {
+        "title_zh": "奥斯曼恢复宪政"
+      },
+      "qing_constitution_outline": {
+        "title_zh": "钦定宪法大纲公布"
+      },
+      "medina_station": {
+        "title_zh": "汉志铁路通抵麦地那"
+      },
+      "ford_model_t": {
+        "title_zh": "福特推出 T 型车"
+      },
+      "yogyakarta_congress": {
+        "title_zh": "日惹大会审议办学提案"
+      },
+      "bosnian_annexation": {
+        "title_zh": "奥匈吞并波斯尼亚危机"
+      },
+      "north_island_rail": {
+        "title_zh": "新西兰北岛铁路主干线接轨"
+      },
+      "congo_annexation": {
+        "title_zh": "比利时接管刚果自由邦"
+      },
+      "messina_relief": {
+        "title_zh": "墨西拿海峡地震与海啸"
+      },
+      "cuba_restored_1909": {
+        "title_zh": "古巴恢复本国政府执政"
+      },
+      "bosnian_crisis_settlement": {
+        "title_zh": "波斯尼亚危机暂告平息"
+      },
+      "peoples_budget": {
+        "title_zh": "英国人民预算案提交下院"
+      },
+      "samoan_exiles": {
+        "title_zh": "萨摩亚反殖民运动领袖被流放"
+      },
+      "qing_provincial_assemblies": {
+        "title_zh": "四川咨议局开议"
+      },
+      "qing_parliament_petitions": {
+        "title_zh": "立宪派国会请愿"
+      },
+      "andes_rail": {
+        "title_zh": "横贯安第斯铁路通车"
+      },
+      "south_african_union": {
+        "title_zh": "南非联邦成立"
+      },
+      "korea_annexation": {
+        "title_zh": "日本公布吞并韩国条约"
+      },
+      "madero_call": {
+        "title_zh": "《圣路易斯计划》约定的起事日"
+      },
+      "rio_sailors": {
+        "title_zh": "里约水兵反对鞭刑"
+      },
+      "huanghuagang": {
+        "title_zh": "广州黄花岗起义"
+      },
+      "qing_royal_cabinet": {
+        "title_zh": "皇族内阁与立宪信任危机"
+      },
+      "sichuan_rail": {
+        "title_zh": "清廷宣布铁路干线国有"
+      },
+      "juarez_accord": {
+        "title_zh": "华雷斯城协议"
+      },
+      "agadir_crisis": {
+        "title_zh": "阿加迪尔危机"
+      },
+      "parliament_act": {
+        "title_zh": "英国《议会法》生效"
+      },
+      "sichuan_rail_crisis": {
+        "title_zh": "成都血案与保路危机"
+      },
+      "italo_turkish_war": {
+        "title_zh": "意土战争爆发"
+      },
+      "wuchang_rising": {
+        "title_zh": "武昌起义与江上商运"
+      },
+      "agadir_compromise": {
+        "title_zh": "法德就摩洛哥问题达成协议"
+      },
+      "madero_inauguration": {
+        "title_zh": "马德罗就任墨西哥总统"
+      },
+      "plan_ayala": {
+        "title_zh": "阿亚拉计划"
+      },
+      "nanjing_capture": {
+        "title_zh": "革命军攻占南京"
+      },
+      "delhi_durbar": {
+        "title_zh": "德里庆典宣布迁都并撤销孟加拉分治"
+      },
+      "morelos_branch": {
+        "title_zh": "土地革命路线：莫雷洛斯地方政权"
+      },
+      "republic_inauguration": {
+        "title_zh": "南京临时政府成立"
+      },
+      "sannc_founding": {
+        "title_zh": "南非原住民国民大会成立"
+      },
+      "saenz_pena": {
+        "title_zh": "阿根廷通过萨恩斯·培尼亚选举法"
+      },
+      "qing_abdication": {
+        "title_zh": "清帝退位与南北议和"
+      },
+      "beiyang_control": {
+        "title_zh": "袁世凯就任临时大总统"
+      },
+      "republic_provisional_constitution": {
+        "title_zh": "中华民国临时约法公布"
+      },
+      "balkan_league": {
+        "title_zh": "塞保同盟与巴尔干联盟形成"
+      },
+      "fez_treaty": {
+        "title_zh": "非斯条约与法国保护国制度"
+      },
+      "lena_goldfields": {
+        "title_zh": "勒拿金矿惨案"
+      },
+      "putumayo_report": {
+        "title_zh": "普图马约橡胶产区调查报告公开"
+      },
+      "madeira_mamore": {
+        "title_zh": "马德拉—马莫雷铁路全线启用"
+      },
+      "nullarbor_rail": {
+        "title_zh": "横贯澳大利亚铁路动工"
+      },
+      "first_balkan_war": {
+        "title_zh": "第一次巴尔干战争"
+      },
+      "tragic_ten_days": {
+        "title_zh": "墨西哥城悲惨十日"
+      },
+      "capital_named": {
+        "title_zh": "澳大利亚联邦首都定名堪培拉"
+      },
+      "song_jiaoren_crisis": {
+        "title_zh": "宋教仁遇刺身亡后的政治危机"
+      },
+      "plan_guadalupe": {
+        "title_zh": "瓜达卢佩计划"
+      },
+      "highland_assembly": {
+        "title_zh": "海兰帕克试行流水装配"
+      },
+      "london_balkan_treaty": {
+        "title_zh": "伦敦条约"
+      },
+      "natives_land_act": {
+        "title_zh": "南非土地法与佃农陈情"
+      },
+      "second_balkan_war": {
+        "title_zh": "第二次巴尔干战争"
+      },
+      "second_revolution": {
+        "title_zh": "二次革命"
+      },
+      "bucharest_treaty": {
+        "title_zh": "布加勒斯特条约"
+      },
+      "wellington_strike": {
+        "title_zh": "惠灵顿码头罢工"
+      },
+      "federal_reserve_act": {
+        "title_zh": "美国《联邦储备法》签署"
+      },
+      "ford_pay": {
+        "title_zh": "海兰帕克工厂实施五美元工作日"
+      },
+      "veracruz_intervention": {
+        "title_zh": "美国占领韦拉克鲁斯港"
+      },
+      "sarajevo": {
+        "title_zh": "萨拉热窝遇刺事件"
+      },
+      "blank_cheque": {
+        "title_zh": "德国向奥匈提供支持承诺"
+      },
+      "huerta_resigns": {
+        "title_zh": "韦尔塔辞职"
+      },
+      "july_ultimatum": {
+        "title_zh": "奥匈最后通牒与边境在途货物"
+      },
+      "austria_serbia_war": {
+        "title_zh": "奥匈向塞尔维亚宣战"
+      },
+      "july_mediation": {
+        "title_zh": "七月危机：国际调停分支"
+      },
+      "russian_mobilization": {
+        "title_zh": "俄国总动员"
+      },
+      "germany_russia_war": {
+        "title_zh": "德国向俄国宣战"
+      },
+      "july_conference": {
+        "title_zh": "调停分支：协商监督措施"
+      },
+      "belgium_invasion": {
+        "title_zh": "德国入侵比利时与英国参战"
+      },
+      "canal_opens": {
+        "title_zh": "安孔号通过巴拿马运河"
+      },
+      "brussels_occupation": {
+        "title_zh": "德军占领布鲁塞尔"
+      },
+      "tannenberg": {
+        "title_zh": "坦能堡战役"
+      },
+      "apia_occupation": {
+        "title_zh": "新西兰军队进入阿皮亚"
+      },
+      "qingdao_siege": {
+        "title_zh": "日英围攻青岛"
+      },
+      "marne": {
+        "title_zh": "第一次马恩河战役"
+      },
+      "bita_paka": {
+        "title_zh": "比塔帕卡战斗"
+      },
+      "aguascalientes_convention": {
+        "title_zh": "阿瓜斯卡连特斯会议"
+      },
+      "belgian_refugees": {
+        "title_zh": "安特卫普陷落后的难民接待"
+      },
+      "first_ypres": {
+        "title_zh": "第一次伊普尔战役"
+      },
+      "ottoman_black_sea": {
+        "title_zh": "黑海袭击与奥斯曼参战"
+      },
+      "coronel": {
+        "title_zh": "科罗内尔海战"
+      },
+      "tanga": {
+        "title_zh": "坦噶战役"
+      },
+      "qingdao_surrender": {
+        "title_zh": "青岛德军投降"
+      },
+      "basra": {
+        "title_zh": "英印军占领巴士拉"
+      },
+      "convention_mexico_city": {
+        "title_zh": "会议派进入墨西哥城"
+      },
+      "falklands_battle": {
+        "title_zh": "福克兰群岛海战"
+      },
+      "sarikamish": {
+        "title_zh": "萨勒卡默什战役"
+      },
+      "convention_land_branch": {
+        "title_zh": "会议派路线：土地与联合政府"
+      },
+      "celaya": {
+        "title_zh": "塞拉亚战役"
+      },
+      "gallipoli_landings": {
+        "title_zh": "加里波利登陆"
+      },
+      "gorlice_tarnow": {
+        "title_zh": "戈尔利采—塔尔努夫攻势"
+      },
+      "lusitania": {
+        "title_zh": "卢西塔尼亚号沉没"
+      },
+      "italy_enters_war": {
+        "title_zh": "意大利向奥匈宣战"
+      },
+      "haiti_occupation": {
+        "title_zh": "美国占领海地"
+      },
+      "carranza_capital": {
+        "title_zh": "宪政派稳定控制首都"
+      },
+      "russian_war_strain": {
+        "title_zh": "沙皇亲掌统帅权"
+      },
+      "serbian_retreat": {
+        "title_zh": "塞尔维亚遭联合进攻"
+      },
+      "yuan_monarchy": {
+        "title_zh": "袁世凯接受帝位"
+      },
+      "national_protection": {
+        "title_zh": "云南宣布独立与护国战争"
+      },
+      "gallipoli_evacuation": {
+        "title_zh": "加里波利撤退完成"
+      },
+      "verdun": {
+        "title_zh": "凡尔登战役"
+      },
+      "punitive_expedition": {
+        "title_zh": "美国出兵追击比利亚"
+      },
+      "yuan_monarchy_cancelled": {
+        "title_zh": "帝制取消"
+      },
+      "kut_surrender": {
+        "title_zh": "库特守军投降"
+      },
+      "jutland": {
+        "title_zh": "日德兰海战"
+      },
+      "brusilov": {
+        "title_zh": "布鲁西洛夫攻势"
+      },
+      "yuan_death_succession": {
+        "title_zh": "袁世凯去世与北洋权力重组"
+      },
+      "arab_revolt": {
+        "title_zh": "阿拉伯起义"
+      },
+      "somme": {
+        "title_zh": "索姆河战役"
+      },
+      "australian_conscription": {
+        "title_zh": "澳大利亚征兵公投"
+      },
+      "dominican_occupation": {
+        "title_zh": "美国在多米尼加建立军政府"
+      },
+      "lucknow_pact": {
+        "title_zh": "勒克瑙协定"
+      },
+      "unrestricted_submarines": {
+        "title_zh": "德国恢复无限制潜艇战"
+      },
+      "mexican_constitution": {
+        "title_zh": "墨西哥一九一七年宪法"
+      },
+      "february_revolution": {
+        "title_zh": "二月革命开始"
+      },
+      "baghdad_fall": {
+        "title_zh": "英军占领巴格达"
+      },
+      "nicholas_abdication": {
+        "title_zh": "尼古拉二世退位"
+      },
+      "us_enters_war": {
+        "title_zh": "美国对德国宣战"
+      },
+      "april_theses": {
+        "title_zh": "列宁提出四月提纲"
+      },
+      "manchu_restoration": {
+        "title_zh": "张勋复辟"
+      },
+      "republic_restored": {
+        "title_zh": "复辟失败与共和复归"
+      },
+      "restoration_branch": {
+        "title_zh": "复辟路线：直隶控制权争夺"
+      },
+      "july_days": {
+        "title_zh": "七月事件"
+      },
+      "passchendaele": {
+        "title_zh": "第三次伊普尔战役"
+      },
+      "constitutional_protection": {
+        "title_zh": "广州非常国会与护法"
+      },
+      "kornilov_affair": {
+        "title_zh": "科尔尼洛夫事件"
+      },
+      "caporetto": {
+        "title_zh": "卡波雷托战役"
+      },
+      "october_revolution": {
+        "title_zh": "十月革命"
+      },
+      "soviet_local_consolidation": {
+        "title_zh": "彼得格勒周边政权交接"
+      },
+      "provisional_constituent_branch": {
+        "title_zh": "临时政府路线：举行制宪选举"
+      },
+      "jerusalem": {
+        "title_zh": "英军进入耶路撒冷"
+      },
+      "australian_second_referendum": {
+        "title_zh": "澳大利亚第二次征兵公投"
+      },
+      "constituent_assembly": {
+        "title_zh": "俄国立宪会议被解散"
+      },
+      "provisional_peace_branch": {
+        "title_zh": "制宪路线：战争与土地议案"
+      },
+      "brest_litovsk": {
+        "title_zh": "布列斯特—立托夫斯克条约"
+      },
+      "german_spring_offensive": {
+        "title_zh": "德国春季攻势"
+      },
+      "czechoslovak_legion": {
+        "title_zh": "捷克斯洛伐克军团与西伯利亚冲突"
+      },
+      "cordoba_reform": {
+        "title_zh": "科尔多瓦大学改革运动"
+      },
+      "romanov_execution": {
+        "title_zh": "罗曼诺夫一家被处决"
+      },
+      "hundred_days": {
+        "title_zh": "协约国百日攻势"
+      },
+      "vardar_offensive": {
+        "title_zh": "瓦尔达尔攻势"
+      },
+      "megiddo": {
+        "title_zh": "米吉多战役"
+      },
+      "vittorio_veneto": {
+        "title_zh": "维托里奥·韦内托战役"
+      },
+      "mudros_armistice": {
+        "title_zh": "穆德洛斯停战协定"
+      },
+      "kiel_mutiny": {
+        "title_zh": "基尔水兵起义"
+      },
+      "samoa_influenza": {
+        "title_zh": "萨摩亚流感灾难"
+      },
+      "german_armistice": {
+        "title_zh": "康边停战协定"
+      },
+      "kolchak_coup": {
+        "title_zh": "高尔察克在鄂木斯克掌权"
+      },
+      "brussels_liberation": {
+        "title_zh": "比利时国王返回布鲁塞尔"
+      },
+      "east_africa_armistice": {
+        "title_zh": "东非德军缴械"
+      },
+      "argentina_tragic_week": {
+        "title_zh": "阿根廷悲惨一周"
+      },
+      "paris_conference": {
+        "title_zh": "巴黎和会开幕"
+      },
+      "korea_march_first": {
+        "title_zh": "朝鲜三一运动"
+      },
+      "egypt_1919": {
+        "title_zh": "埃及一九一九年革命"
+      },
+      "zapata_killed": {
+        "title_zh": "萨帕塔被杀"
+      },
+      "korean_provisional_government": {
+        "title_zh": "大韩民国临时政府成立"
+      },
+      "amritsar": {
+        "title_zh": "阿姆利则惨案"
+      },
+      "may_fourth": {
+        "title_zh": "五四运动"
+      },
+      "versailles": {
+        "title_zh": "凡尔赛条约签署"
+      },
+      "denikin_advance": {
+        "title_zh": "邓尼金向莫斯科进军"
+      },
+      "saint_germain": {
+        "title_zh": "圣日耳曼条约"
+      },
+      "league_of_nations": {
+        "title_zh": "国际联盟成立"
+      },
+      "agua_prieta": {
+        "title_zh": "阿瓜普列塔计划"
+      },
+      "alessandri_election": {
+        "title_zh": "阿莱桑德里当选智利总统"
+      },
+      "sevres": {
+        "title_zh": "色佛尔条约"
+      },
+      "non_cooperation": {
+        "title_zh": "印度不合作运动"
+      },
+      "wrangel_crimea": {
+        "title_zh": "弗兰格尔撤离克里米亚"
+      },
+      "obregon_inauguration": {
+        "title_zh": "奥夫雷贡就任总统"
+      },
+      "pacific_mandates": {
+        "title_zh": "太平洋委任统治安排"
+      },
+      "kronstadt": {
+        "title_zh": "喀琅施塔得起义"
+      },
+      "new_economic_policy": {
+        "title_zh": "新经济政策转向"
+      },
+      "london_reparations": {
+        "title_zh": "伦敦赔款计划"
+      },
+      "annual": {
+        "title_zh": "安瓦勒战役"
+      },
+      "ccp_first_congress": {
+        "title_zh": "中国共产党第一次全国代表大会"
+      },
+      "washington_conference": {
+        "title_zh": "华盛顿会议开幕"
+      },
+      "shandong_restitution": {
+        "title_zh": "华盛顿会议山东问题协定"
+      },
+      "chauri_chaura": {
+        "title_zh": "乔里乔拉事件与不合作运动暂停"
+      },
+      "washington_naval_treaty": {
+        "title_zh": "五国海军条约"
+      },
+      "egypt_independence": {
+        "title_zh": "英国宣布有条件承认埃及独立"
+      },
+      "copacabana_revolt": {
+        "title_zh": "科帕卡巴纳要塞起义"
+      },
+      "vladivostok_1922": {
+        "title_zh": "远东红军进入海参崴"
+      },
+      "ussr_foundation": {
+        "title_zh": "苏维埃社会主义共和国联盟成立"
+      },
+      "swaraj_party": {
+        "title_zh": "印度自治党成立"
+      },
+      "ruhr_occupation": {
+        "title_zh": "法国和比利时占领鲁尔"
+      },
+      "egypt_constitution": {
+        "title_zh": "埃及宪法颁布"
+      },
+      "lausanne": {
+        "title_zh": "洛桑条约"
+      },
+      "bucareli": {
+        "title_zh": "布卡雷利协议与美墨关系"
+      },
+      "first_united_front": {
+        "title_zh": "国民党第一次全国代表大会"
+      },
+      "lenin_death": {
+        "title_zh": "列宁去世后的领导层问题"
+      },
+      "soviet_constitution": {
+        "title_zh": "苏联首部宪法通过"
+      },
+      "sao_paulo_revolt": {
+        "title_zh": "圣保罗起义"
+      },
+      "dawes_plan": {
+        "title_zh": "伦敦会议接受道威斯计划"
+      },
+      "chile_military_1924": {
+        "title_zh": "智利军人政变"
+      },
+      "dominican_withdrawal": {
+        "title_zh": "美军撤离多米尼加"
+      },
+      "calles_inauguration": {
+        "title_zh": "卡列斯就任总统"
+      },
+      "rif_war_1925": {
+        "title_zh": "里夫战争扩展至法属区域"
+      },
+      "may_thirtieth": {
+        "title_zh": "五卅运动"
+      },
+      "canton_national_government": {
+        "title_zh": "广州国民政府成立"
+      },
+      "syria_revolt": {
+        "title_zh": "叙利亚大起义"
+      },
+      "bank_mexico": {
+        "title_zh": "墨西哥银行成立"
+      },
+      "alhucemas": {
+        "title_zh": "阿尔胡塞马登陆"
+      },
+      "chile_constitution": {
+        "title_zh": "智利一九二五年宪法颁布"
+      },
+      "locarno": {
+        "title_zh": "洛迦诺诸条约正式签署"
+      },
+      "soviet_congress_1925": {
+        "title_zh": "联共第十四次代表大会"
+      }
+    }
+  },
+  "enums": {
+    "ideologies": {
+      "conservative": "保守主义",
+      "liberal": "自由主义",
+      "nationalist": "民族主义",
+      "socialist": "社会主义",
+      "militarist": "军国主义"
+    },
+    "treaties": {
+      "alliance": "同盟条约",
+      "non_aggression": "互不侵犯条约",
+      "trade_agreement": "通商协定",
+      "embargo": "禁运",
+      "blockade": "封锁"
+    },
+    "diplomatic_actions": {
+      "set_relation": "调整外交关系",
+      "conclude": "缔结条约",
+      "terminate": "终止条约",
+      "declare_war": "宣战",
+      "armistice": "停战",
+      "make_peace": "议和",
+      "make_peace_with_reparations": "附赔款议和"
+    },
+    "conflicts": {
+      "peace": "和平",
+      "war": "战争",
+      "armistice": "停战"
+    },
+    "opening_ties": {
+      "alliance": "同盟",
+      "suzerainty": "宗藩关系",
+      "trade_agreement": "通商协定",
+      "rivalry": "竞争",
+      "war": "战争"
+    },
+    "crisis_kinds": {
+      "Famine": "饥荒",
+      "GeneralStrike": "总罢工",
+      "BankingPanic": "银行恐慌",
+      "IndustrialMonopoly": "工业垄断",
+      "TechFirstBreakthrough": "技术首次突破",
+      "RevolutionaryUpheaval": "革命动荡"
+    },
+    "crisis_decisions": {
+      "Relief": "发放赈济",
+      "DutyHoliday": "紧急免税进口",
+      "Requisition": "征用物资",
+      "MediateWages": "调解工资",
+      "LimitedConcession": "有限让步",
+      "Suppress": "镇压",
+      "Rescue": "注资救助",
+      "WindDown": "有序清算",
+      "PriceCap": "价格上限",
+      "Charter": "特许保护换取税收",
+      "ParliamentaryReform": "议会改革",
+      "MartialLaw": "戒严"
+    },
+    "organization_kinds": {
+      "Enterprise": "企业",
+      "MutualAid": "互助会",
+      "Government": "政府",
+      "PoliticalParty": "政党",
+      "LaborUnion": "工会",
+      "Conglomerate": "财团",
+      "Syndicate": "商会与辛迪加",
+      "ParliamentaryFaction": "议会与政治派系",
+      "SecretSociety": "秘密结社",
+      "Underground": "地下组织"
+    },
+    "organization_roles": {
+      "Owner": "创办人",
+      "Manager": "经营负责人",
+      "Coordinator": "联络员",
+      "Employee": "雇员",
+      "Member": "会员",
+      "Officeholder": "在任官员"
+    },
+    "civic_legality": {
+      "legal": "合法",
+      "semi_legal": "半合法",
+      "underground": "地下"
+    },
+    "civic_career_tracks": {
+      "party_leader": "政党领袖",
+      "industrialist": "实业家",
+      "revolutionary": "革命者"
+    },
+    "unit_types": {
+      "infantry": "步兵",
+      "cavalry": "骑兵",
+      "artillery": "炮兵",
+      "armor": "装甲兵"
+    },
+    "ship_types": {
+      "battleships": "战列舰",
+      "cruisers": "巡洋舰",
+      "escorts": "护航舰艇",
+      "transports": "运输舰"
+    },
+    "building_types": {
+      "industrial": "工业设施",
+      "mining": "矿业设施",
+      "government": "政府建筑",
+      "military_base": "军事基地",
+      "aviation": "航空设施"
+    },
+    "building_states": {
+      "Vacant": "空置",
+      "Standing": "完好",
+      "Damaged": "受损",
+      "Cleared": "已清理"
+    },
+    "construction_kinds": {
+      "expansion": "扩建",
+      "new_factory": "新建工厂"
+    },
+    "construction_phases": {
+      "building": "施工中",
+      "suspended": "已停工",
+      "completed": "已竣工",
+      "cancelled": "已取消",
+      "removed": "已拆除"
+    },
+    "technology_categories": {
+      "industry": "工业",
+      "agriculture_population": "农业与人口",
+      "transport": "交通",
+      "military": "军事"
+    },
+    "technology_modifiers": {
+      "production_efficiency": "生产效率",
+      "industrial_capacity": "工业产能",
+      "transport_capacity": "运输能力",
+      "crop_yield": "农作物产量",
+      "census_efficiency": "人口普查效率",
+      "population_health": "人口健康",
+      "military_communications": "军事通信",
+      "military_observation": "军事观测",
+      "military_medical_support": "军事医疗保障",
+      "military_protection": "军事防护"
+    },
+    "army_supply": {
+      "Connected": "补给畅通",
+      "CutOff": "补给中断",
+      "HomeDistrict": "驻地补给",
+      "InField": "野外补给"
+    },
+    "naval_stations": {
+      "port": "港内驻泊",
+      "sea": "海上驻泊"
+    },
+    "sea_control": {
+      "Unpatrolled": "无巡逻舰队",
+      "FriendlyControl": "友军控制",
+      "Contested": "交战争夺",
+      "EnemyControl": "敌军控制"
+    },
+    "landing_targets": {
+      "port": "港口",
+      "coastal_cell": "沿海地域"
+    },
+    "landing_statuses": {
+      "Sailing": "航行中",
+      "Assault": "登陆突击",
+      "Withdrawing": "撤离中",
+      "Landed": "已登陆",
+      "Repelled": "被击退",
+      "Intercepted": "被拦截",
+      "Captured": "被俘获",
+      "Interned": "被扣留"
+    },
+    "political_organization_kinds": {
+      "government": "政府",
+      "warlord": "军阀"
+    },
+    "crisis_scopes": {
+      "District": "政区",
+      "Bank": "银行",
+      "Commodity": "商品",
+      "Technology": "科技",
+      "Government": "政府"
+    },
+    "ideology_match_levels": {
+      "PolityDefault": "政体默认分布",
+      "DistrictOverride": "政区专属分布"
+    },
+    "civic_ideologies": {
+      "agrarian": "农本主义",
+      "anarchist": "无政府主义",
+      "conservative": "保守主义",
+      "liberal": "自由主义",
+      "militarist": "军国主义",
+      "nationalist": "民族主义",
+      "reformist": "改良主义",
+      "republican": "共和主义",
+      "socialist": "社会主义",
+      "syndicalist": "工团主义"
+    },
+    "civic_entity_forms": {
+      "association_network": "社团网络",
+      "business_network": "商业网络",
+      "informal_political_network": "非正式政治网络",
+      "organized_association": "有组织社团"
+    },
+    "polity_statuses": {
+      "colony": "殖民地",
+      "condominium": "共管地",
+      "contested": "争议政体",
+      "dependency": "属地",
+      "dominion": "自治领",
+      "occupied": "被占领地区",
+      "protectorate": "保护国或保护地",
+      "sovereign": "主权国家"
+    },
+    "polity_relationships": {
+      "administered_territory": "受管辖领地",
+      "belligerent_state": "交战国",
+      "controlled_territory": "受控领地",
+      "crown_colony": "直辖殖民地",
+      "dual_control": "共同管治地区",
+      "independent_state": "独立国家",
+      "military_occupation": "军事占领区",
+      "protected_state": "被保护国",
+      "protected_territory": "被保护领地",
+      "self_governing_dominion": "自治领",
+      "wartime_local_administration": "战时地方行政区"
+    },
+    "authority_kinds": {
+      "Administration": "行政管辖",
+      "Occupation": "军事占领",
+      "Protection": "保护关系",
+      "LegacyController": "既有控制权"
+    }
+  }
+}

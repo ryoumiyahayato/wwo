@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import copy
 import json
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -11,17 +13,37 @@ sys.path.insert(0, str(ROOT))
 from tools import world_data_regression_corpus as corpus  # noqa: E402
 
 
+@lru_cache(maxsize=1)
+def _repository_corpus_fixture() -> dict:
+    # The repository stays unchanged within this module. Share only the input
+    # fixture; production validation still independently rereads every source.
+    return corpus.build_corpus(ROOT)
+
+
+def _repository_corpus() -> dict:
+    return copy.deepcopy(_repository_corpus_fixture())
+
+
 def test_corpus_covers_all_files_and_validates() -> None:
-    result = corpus.build_corpus(ROOT)
+    result = _repository_corpus()
     assert result["validation"]["valid"], result["validation"]["errors"]
-    assert result["file_count"] == 184
-    assert len(result["categories"]) == 6
+    data_root = ROOT / "data/world_map"
+    source_paths = {path.relative_to(data_root).as_posix() for path in data_root.rglob("*.json")}
+    assert result["file_count"] == len(source_paths)
+    assert {record["path"] for record in result["records"]} == source_paths
+    assert set(result["categories"]) == {
+        "runtime_loader", "runtime_supporting", "historical", "city_detail_metadata",
+        "city_detail_country_shard", "city_detail_region_shard", "uncategorized",
+    }
+    assert {record["path"] for record in result["records"] if record["category"] == "uncategorized"} == {
+        "shipping_geometry.json", "territory_source_registry.json",
+    }
     assert len(result["corpus_sha256"]) == 64
     assert all(record["sample_sha256"] for record in result["records"])
 
 
 def test_corpus_replay_is_deterministic() -> None:
-    first = corpus.build_corpus(ROOT)
+    first = _repository_corpus()
     second = corpus.build_corpus(ROOT)
     first_text = json.dumps(first, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     second_text = json.dumps(second, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -30,7 +52,7 @@ def test_corpus_replay_is_deterministic() -> None:
 
 
 def test_corpus_has_representative_runtime_and_geometry_samples() -> None:
-    result = corpus.build_corpus(ROOT)
+    result = _repository_corpus()
     by_path = {record["path"]: record for record in result["records"]}
     assert by_path["countries.json"]["sample"]["representative_ids"]
     assert by_path["cities.json"]["sample"]["representative_ids"]
@@ -42,13 +64,13 @@ def test_corpus_has_representative_runtime_and_geometry_samples() -> None:
 
 
 def test_corpus_validator_detects_changed_source_hash() -> None:
-    result = corpus.build_corpus(ROOT)
+    result = _repository_corpus()
     result["records"][0]["sha256"] = "0" * 64
     errors = corpus.validate_corpus(result, ROOT)
     assert any(error.startswith("source hash drift:") for error in errors)
 
 def _assert_detects(mutator, expected_fragment: str) -> None:
-    result = corpus.build_corpus(ROOT)
+    result = _repository_corpus()
     mutator(result)
     errors = corpus.validate_corpus(result, ROOT)
     assert any(expected_fragment in error for error in errors), errors
@@ -88,7 +110,7 @@ def test_corpus_validator_detects_altered_summary() -> None:
 
 
 def test_corpus_validator_detects_missing_source_file_without_source_change() -> None:
-    result = corpus.build_corpus(ROOT)
+    result = _repository_corpus()
     result["records"][0]["path"] = "missing-source.json"
     errors = corpus.validate_corpus(result, ROOT)
     assert any(error.startswith("missing source inventory entry:") for error in errors)

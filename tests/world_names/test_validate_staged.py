@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import copy
+import gzip
 import json
 import sys
 import tempfile
@@ -92,11 +93,8 @@ class StagedValidatorTests(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        candidates = json.loads(
-            (REPOSITORY_ROOT / "data/staging/world_names/review_candidates.json").read_text(
-                encoding="utf-8"
-            )
-        )
+        candidate_path = REPOSITORY_ROOT / "data/staging/world_names/review_candidates.json.gz"
+        candidates = json.loads(gzip.decompress(candidate_path.read_bytes()).decode("utf-8"))
         self.assertEqual(
             manifest["summary"]["artifact_file_count"],
             len(ARTIFACT_SPECS),
@@ -104,9 +102,54 @@ class StagedValidatorTests(unittest.TestCase):
         self.assertEqual(manifest["summary"]["entity_count"], len(inventory["entities"]))
         self.assertEqual(manifest["summary"]["review_candidate_count"], len(candidates["candidates"]))
         self.assertEqual(manifest["summary"]["record_counts"]["aliases.json"], len(aliases["aliases"]))
-        self.assertEqual(manifest["summary"]["record_counts"]["review_candidates.json"], len(candidates["candidates"]))
+        self.assertEqual(manifest["summary"]["record_counts"]["review_candidates.json.gz"], len(candidates["candidates"]))
         self.assertEqual(manifest["policy"]["observational_benchmark_excluded"], True)
         self.assertEqual(manifest["validation"]["status"], "PASS")
+
+
+class CompressedCandidateTests(unittest.TestCase):
+    def test_gzip_preserves_every_record_and_is_filename_independent(self) -> None:
+        from tools.world_names.review_candidates import _canonical_json, _write_json
+        from tools.world_names.validate_staged import _read_json
+
+        document = {"schema_version": 1, "candidates": [{"name": "中文原名"}, {"name": "Montréal"}]}
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = Path(directory) / "first.json.gz", Path(directory) / "second.json.gz"
+            _write_json(first, document)
+            _write_json(second, document)
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            self.assertEqual(gzip.decompress(first.read_bytes()).decode("utf-8"), _canonical_json(document))
+            self.assertEqual(_read_json(first), (document, []))
+
+    def test_invalid_truncated_and_noncanonical_gzip_fail(self) -> None:
+        from tools.world_names.validate_staged import _read_json
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "review_candidates.json.gz"
+            compressed = gzip.compress(b"{}\n")
+            corrupt_deflate = compressed[:10] + b"\xff\xff" + compressed[12:]
+            for payload in (b"not gzip", compressed[:-4], corrupt_deflate, gzip.compress(b"{broken")):
+                path.write_bytes(payload)
+                document, errors = _read_json(path)
+                self.assertIsNone(document)
+                self.assertTrue(errors)
+            path.write_bytes(gzip.compress(b'{"schema_version":1}'))
+            document, errors = _read_json(path)
+            self.assertEqual(document, {"schema_version": 1})
+            self.assertTrue(any("not canonical JSON" in error for error in errors))
+
+    def test_obsolete_plain_and_unexpected_compressed_artifacts_are_rejected(self) -> None:
+        from tools.world_names.validate_staged import _validate_artifact_set
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            artifacts = root / "data/staging/world_names"
+            artifacts.mkdir(parents=True)
+            (artifacts / "review_candidates.json").write_text("{}\n", encoding="utf-8")
+            (artifacts / "unexpected.json.gz").write_bytes(gzip.compress(b"{}\n"))
+            errors = _validate_artifact_set(root)
+            self.assertTrue(any("review_candidates.json" in error for error in errors))
+            self.assertTrue(any("unexpected.json.gz" in error for error in errors))
 
 
 if __name__ == "__main__":

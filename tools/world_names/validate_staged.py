@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import math
 import sys
+import zlib
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -23,8 +25,8 @@ ARTIFACT_SPECS: tuple[tuple[str, str], ...] = (
     ("coverage_manifest.json", "repository coverage manifest"),
     ("remaining_gaps.json", "remaining-gap ledger"),
     ("deterministic_corpus.json", "deterministic regression corpus"),
-    ("review_candidates.json", "non-authoritative review candidates"),
-    ("candidate_collision_ledger.json", "review-candidate collision ledger"),
+    ("review_candidates.json.gz", "non-authoritative review candidates"),
+    ("candidate_collision_ledger.json.gz", "review-candidate collision ledger"),
 )
 OBSERVATIONAL_ARTIFACTS: tuple[str, ...] = ("performance_benchmark.json",)
 MANIFEST_FILENAME = "artifact_manifest.json"
@@ -36,8 +38,8 @@ RECORD_COUNT_KEYS: dict[str, str] = {
     "coverage_manifest.json": "files",
     "remaining_gaps.json": "source_files",
     "deterministic_corpus.json": "source_hashes",
-    "review_candidates.json": "candidates",
-    "candidate_collision_ledger.json": "collisions",
+    "review_candidates.json.gz": "candidates",
+    "candidate_collision_ledger.json.gz": "collisions",
 }
 
 
@@ -59,9 +61,11 @@ def _read_json(path: Path) -> tuple[dict[str, Any] | None, list[str]]:
         return None, [f"missing artifact: {path.as_posix()}"]
     try:
         raw_bytes = path.read_bytes()
+        if path.suffix == ".gz":
+            raw_bytes = gzip.decompress(raw_bytes)
         raw = raw_bytes.decode("utf-8")
         document = json.loads(raw)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+    except (OSError, EOFError, zlib.error, UnicodeDecodeError, json.JSONDecodeError) as error:
         return None, [f"could not read JSON artifact {path.as_posix()}: {error}"]
     if not isinstance(document, dict):
         return None, [f"artifact is not a JSON object: {path.as_posix()}"]
@@ -90,7 +94,8 @@ def _validate_artifact_set(root: Path) -> list[str]:
     errors: list[str] = []
     if not artifact_root.is_dir():
         return [f"missing staging artifact directory: {artifact_root.as_posix()}"]
-    actual = {path.name for path in artifact_root.glob("*.json")}
+    actual = {path.name for pattern in ("*.json", "*.json.gz")
+              for path in artifact_root.glob(pattern)}
     unexpected = sorted(actual - allowed)
     if unexpected:
         errors.append(f"unexpected staged artifacts: {unexpected}")
@@ -176,7 +181,9 @@ def _manifest_files(root: Path) -> list[dict[str, Any]]:
     files: list[dict[str, Any]] = []
     for filename, role in ARTIFACT_SPECS:
         path = artifact_root / filename
-        document = json.loads(path.read_text(encoding="utf-8"))
+        document, errors = _read_json(path)
+        if errors or document is None:
+            raise ValueError("; ".join(errors) or f"invalid artifact: {path}")
         files.append(
             {
                 "path": f"data/staging/world_names/{filename}",
@@ -199,7 +206,9 @@ def build_artifact_manifest(
     files = _manifest_files(root)
     inventory = json.loads((artifact_root / "name_inventory.json").read_text(encoding="utf-8"))
     coverage = json.loads((artifact_root / "coverage_manifest.json").read_text(encoding="utf-8"))
-    candidates = json.loads((artifact_root / "review_candidates.json").read_text(encoding="utf-8"))
+    candidates, errors = _read_json(artifact_root / "review_candidates.json.gz")
+    if errors or candidates is None:
+        raise ValueError("; ".join(errors) or "invalid review candidates")
     return {
         "schema_version": wn.SCHEMA_VERSION,
         "manifest_kind": "world_names_staging",
@@ -318,8 +327,8 @@ def validate_staged(root: Path) -> list[str]:
     coverage = documents["coverage_manifest.json"]
     gaps = documents["remaining_gaps.json"]
     corpus = documents["deterministic_corpus.json"]
-    candidates = documents["review_candidates.json"]
-    ledger = documents["candidate_collision_ledger.json"]
+    candidates = documents["review_candidates.json.gz"]
+    ledger = documents["candidate_collision_ledger.json.gz"]
     errors.extend(
         wn.validate_artifacts(
             base["name_inventory.json"],

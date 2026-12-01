@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import struct
+import subprocess
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 from tools.map_preprocessing import pipeline
@@ -274,13 +276,80 @@ class R1SafetyTests(unittest.TestCase):
 
     def test_repository_crosswalk_counts_and_no_source_status(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
+        # The historical catalogue grows independently of this test. Check the
+        # complete registered input set, rather than a pre-expansion file count.
+        registered = subprocess.run(
+            ["git", "-C", str(repository_root), "ls-files", "--cached", "--others", "-z"],
+            check=True, capture_output=True,
+        ).stdout.decode("utf-8").split("\0")
+        visual_formats = {
+            ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff",
+            ".svg", ".geojson", ".topojson", ".shp", ".kml", ".wkt",
+        }
+        source_formats = {".json", ".geojson", ".topojson", ".wkt", ".gd", ".tscn", ".tres"}
+        expected_paths = set()
+        for name in registered:
+            if not name:
+                continue
+            path = Path(name)
+            lower = path.as_posix().lower()
+            if path.parts[0].lower() in {".git", ".godot", "artifacts", "build", "builds"}:
+                continue
+            if lower.startswith("scripts/vnext/spatial/"):
+                continue
+            visual = path.suffix.lower() in visual_formats
+            map_source = path.suffix.lower() in source_formats and (
+                lower.startswith("data/world_map/")
+                or any(token in lower for token in ("map", "geometry", "coast", "admin1", "country", "region", "port", "rail", "road"))
+            )
+            map_scene = lower.startswith(("scripts/map/", "scripts/world_map/", "scenes/map/", "scenes/world/")) and path.suffix.lower() in source_formats | {".gdshader", ".shader"}
+            if visual or map_source or map_scene:
+                expected_paths.add(path.as_posix())
+        self.assertTrue(expected_paths)
+        self.assertEqual(
+            sorted(name for name in expected_paths if not (repository_root / name).is_file()),
+            [], "Repository inventory inputs must be checked out before validation",
+        )
         inventory = pipeline.build_inventory(repository_root)
-        self.assertEqual(inventory["summary"]["asset_count"], 282)
-        self.assertNotIn("scripts/vnext/spatial/spatial_map_projection.gd", {item["path"] for item in inventory["files"]})
+        actual_paths = [item["path"] for item in inventory["files"]]
+        self.assertEqual(set(actual_paths), expected_paths)
+        self.assertEqual(len(actual_paths), len(expected_paths), "Inventory must not duplicate inputs")
+        self.assertEqual(inventory["summary"]["asset_count"], len(expected_paths))
+        self.assertNotIn("scripts/vnext/spatial/spatial_map_projection.gd", actual_paths)
         crosswalk = pipeline.build_crosswalk(repository_root, inventory)
-        self.assertEqual(crosswalk["summary"]["entity_count"], 560)
-        self.assertEqual(crosswalk["summary"]["current_country_geometry_resolved"], 177)
-        self.assertEqual(crosswalk["summary"]["historical_unit_geometry_resolved"], 151)
+        source_collections = {
+            "country": ("countries.json", "countries", "id"),
+            "administrative_unit": ("regions.json", "administrative_units", "id"),
+            "macro_region": ("regions.json", "regions", "id"),
+            "city": ("cities.json", "cities", "id"),
+            "port": ("ports.json", "ports", "id"),
+            "rail_segment": ("rail_segments.json", "segments", "id"),
+            "historical_political_unit_1900": ("historical/political_units_1900.json", "units", "id"),
+            "historical_political_entity_1900": ("historical_political_entities_1900.json", "entities", "id"),
+            "historical_admin1_group_1900": ("historical/historical_admin1_1900.json", "countries", "entity_id"),
+        }
+        expected_entities = {}
+        for entity_type, (name, collection, key) in source_collections.items():
+            document = json.loads((repository_root / "data/world_map" / name).read_text(encoding="utf-8"))
+            identifiers = [row[key] for row in document[collection]]
+            self.assertEqual(len(identifiers), len(set(identifiers)), entity_type)
+            expected_entities[entity_type] = set(identifiers)
+        self.assertEqual(
+            Counter((row["entity_type"], row["entity_id"]) for row in crosswalk["records"]),
+            Counter((kind, identity) for kind, identities in expected_entities.items() for identity in identities),
+        )
+        expected_counts = {kind: len(identities) for kind, identities in expected_entities.items()}
+        self.assertEqual(crosswalk["summary"]["entity_type_counts"], expected_counts)
+        self.assertEqual(crosswalk["summary"]["entity_count"], sum(expected_counts.values()))
+        for kind, summary_key in (
+            ("country", "current_country_geometry_resolved"),
+            ("historical_political_unit_1900", "historical_unit_geometry_resolved"),
+        ):
+            self.assertEqual(
+                {row["entity_id"] for row in crosswalk["records"] if row["entity_type"] == kind and row["geometry_status"] == "resolved"},
+                expected_entities[kind],
+            )
+            self.assertEqual(crosswalk["summary"][summary_key], expected_counts[kind])
         self.assertEqual(crosswalk["summary"]["candidate_masks_generated"], 0)
         self.assertEqual(crosswalk["summary"]["candidate_mask_block_reason"], "BLOCKED_NO_SOURCE_MAP_ASSET")
 

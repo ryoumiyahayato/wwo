@@ -193,9 +193,18 @@ class WorldDataValidatorTests(unittest.TestCase):
         self.assertIn("CITY_DETAIL_INDEX_COUNT_MISMATCH", codes)
         self.assertIn("CITY_DETAIL_INDEX_BOUNDS_MISMATCH", codes)
 
-    def test_unified_validation_invokes_world_data_regressions(self) -> None:
-        script = (REPOSITORY_ROOT / "tools" / "run_validation.ps1").read_text(encoding="utf-8")
-        self.assertIn('unittest discover -s "$ProjectPath/tests/world_data"', script)
+    def test_main_validation_invokes_current_python_data_checks(self) -> None:
+        workflow = (REPOSITORY_ROOT / ".github/workflows/main-validation.yml").read_text(encoding="utf-8")
+        python_job = workflow.split("  python-tests:\n", 1)[1].split("  rust-tests:\n", 1)[0]
+        for command in (
+            "python -m unittest discover -s tests/tools -v",
+            "python tools/test_wave1_b_events.py",
+            "python tools/world_data/test_audit_wave1_d_diplomacy.py",
+            "python tools/world_data/test_audit_wave1_e_tech.py",
+            "python tools/audit_wave1_a.py --require-targets",
+            "python tools/provenance/generate_historical_provenance.py --check",
+        ):
+            self.assertIn(command, python_job)
 
     def test_geometry_helpers_detect_self_intersection_and_rotation_equivalence(self) -> None:
         simple_ring = [[0.0, 0.0], [2.0, 0.0], [2.0, 2.0], [0.0, 0.0]]

@@ -1960,7 +1960,7 @@
     },
     {
       "recipe_id": "perfumery",
-      "name_zh": "香料作坊",
+      "name_zh": "香水与化妆品作坊",
       "inputs": [
         {
           "commodity_id": "vegetable_oil",
@@ -2056,7 +2056,7 @@
     },
     {
       "recipe_id": "cigar_rolling",
-      "name_zh": "卷烟作坊",
+      "name_zh": "雪茄卷制作坊",
       "inputs": [
         {
           "commodity_id": "tobacco",

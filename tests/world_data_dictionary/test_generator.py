@@ -148,17 +148,26 @@ class SyntheticReviewRegressionTests(unittest.TestCase):
             source_path = root / "scripts" / "vnext" / "politics" / "state_politics.gd"
             data_path.parent.mkdir(parents=True)
             source_path.parent.mkdir(parents=True)
-            data_path.write_text(json.dumps({"state_id": "state:test", "capacity": {}}), encoding="utf-8")
+            data_path.write_text(json.dumps({"state_id": "state:test", "capacity": {},
+                                            "regime_type": "parliamentary_republic",
+                                            "government_id": "organization:test"}), encoding="utf-8")
+            organizations_path = root / "data" / "world_map" / "organizations.json"
+            organizations_path.parent.mkdir(parents=True)
+            organizations_path.write_text(json.dumps({"catalog": [{"id": "test"}]}), encoding="utf-8")
             source_path.write_text(
+                'const REGIME_TYPES: Array[String] = ["parliamentary_republic", "federal_republic"]\n'
                 'static func _snapshot_from_config(config: Dictionary) -> Dictionary:\n'
                 '    for required_field: String in ["state_id", "capacity"]:\n'
                 '        if not config.has(required_field):\n'
                 '            return {}\n'
                 '    var period_index := _normalize_int(config.get("period_index", 0), 0, 10)\n'
+                '    var regime := str(config.get("regime_type", "parliamentary_republic"))\n'
                 'static func _validate_snapshot(snapshot_value: Dictionary) -> bool:\n'
                 '    for required_field: String in ["period_index", "crisis_stage"]:\n'
                 '        if not snapshot_value.has(required_field):\n'
                 '            return false\n'
+                '    if not _valid_id(snapshot_value.get("government_id", ""), "organization"):\n'
+                '        return false\n'
                 '    return true\n',
                 encoding="utf-8",
             )
@@ -172,6 +181,19 @@ class SyntheticReviewRegressionTests(unittest.TestCase):
             self.assertTrue(runtime_period["runtime_snapshot_required"])
             self.assertEqual(runtime_period["required_status"], "runtime-snapshot-required")
             self.assertTrue(any(item["kind"] == "runtime_snapshot_field_not_source_config" for item in result["findings"]))
+            # Keep the archived Godot parser contracts in a real source fixture;
+            # the current Rust repository no longer contains that old loader.
+            regime = next(item for item in dataset["fields"] if item["field"] == "regime_type")
+            self.assertTrue(regime["declared"])
+            self.assertIn("parliamentary_republic", regime["declared_enum_values"])
+            government = next(item for item in dataset["fields"] if item["field"] == "government_id")
+            self.assertEqual(government["declared_id_kinds"], [])
+            self.assertEqual(government["declared_foreign_key_targets"], [])
+            runtime_government = next(item for item in dataset["fields"] if item["field"] == "runtime_snapshot.government_id")
+            self.assertEqual(runtime_government["declared_id_kinds"], ["organization"])
+            self.assertEqual(government["foreign_key"]["evidence"], "HEURISTIC_FK_CANDIDATE")
+            self.assertEqual(government["foreign_key"]["confidence"], "ambiguous")
+            self.assertEqual(result["summary"]["foreign_key_relationships"], 0)
 
     def test_ambiguous_fk_and_stable_id_kind_remain_non_declared(self) -> None:
         ambiguous_field = {
@@ -272,20 +294,30 @@ class RealRepositoryTests(unittest.TestCase):
         self.assertTrue(country_id["observed"])
         self.assertTrue(country_id["id_field"])
         self.assertTrue(countries["loader_evidence"])
+        for dataset in datasets.values():
+            for evidence in dataset["loader_evidence"]:
+                self.assertTrue((REPOSITORY_ROOT / evidence["source"]).is_file(), evidence["source"])
         flags = datasets["world_map.historical.flags_1900"]
+        flag_source = json.loads((REPOSITORY_ROOT / "data/world_map/historical/flags_1900.json").read_text(encoding="utf-8"))
         flag_record = next(item for item in flags["fields"] if item["field"] == "records.<key>")
-        self.assertEqual(flag_record["record_count"], 61)
+        self.assertEqual(flag_record["record_count"], len(flag_source["records"]))
+        self.assertEqual(flag_record["record_count"], flag_source["record_count"])
         flag_hash = next(item for item in flags["fields"] if item["field"] == "records.<key>.asset_sha256")
-        self.assertEqual(flag_hash["missing_count"], 1)
+        self.assertEqual(flag_hash["missing_count"], sum("asset_sha256" not in row for row in flag_source["records"].values()))
         politics = datasets["vnext.politics.state_politics_1900"]
+        politics_source = json.loads((REPOSITORY_ROOT / "data/vnext/politics/state_politics_1900.json").read_text(encoding="utf-8"))
         regime = next(item for item in politics["fields"] if item["field"] == "regime_type")
-        self.assertTrue(regime["declared"])
-        self.assertIn("parliamentary_republic", regime["declared_enum_values"])
+        self.assertTrue(regime["observed"])
+        self.assertIn(politics_source["regime_type"], regime["example_values"])
+        # The Python/Godot scanner must not invent declarations from the removed
+        # state_politics.gd or claim to parse the current Rust implementation.
+        self.assertFalse(regime["declared"])
+        self.assertEqual(regime["declared_enum_values"], [])
         government = next(item for item in politics["fields"] if item["field"] == "government_id")
         self.assertEqual(government["declared_id_kinds"], [])
         self.assertEqual(government["declared_foreign_key_targets"], [])
-        runtime_government = next(item for item in politics["fields"] if item["field"] == "runtime_snapshot.government_id")
-        self.assertEqual(runtime_government["declared_id_kinds"], ["organization"])
+        self.assertIn(politics_source["government_id"], government["example_values"])
+        self.assertFalse(any(item["field"].startswith("runtime_snapshot.") for item in politics["fields"]))
         self.assertEqual(government["foreign_key"]["evidence"], "HEURISTIC_FK_CANDIDATE")
         self.assertEqual(government["foreign_key"]["confidence"], "ambiguous")
         self.assertEqual(self.dictionary["summary"]["foreign_key_relationships"], 0)

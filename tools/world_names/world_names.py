@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import unicodedata
+from calendar import monthrange
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date
@@ -463,11 +464,32 @@ def validate_alias_evidence(
     return errors
 
 
-def _parse_date(value: Any) -> date | None:
-    if not isinstance(value, str) or not value:
+@dataclass(frozen=True)
+class _DateBounds:
+    earliest: date
+    latest: date
+
+
+def _parse_date(value: Any) -> _DateBounds | None:
+    """Interpret only YYYY, YYYY-MM or YYYY-MM-DD at their recorded precision.
+
+    These bounds are for validation, not replacement dates. The original date
+    string remains in the source and generated aliases. A year or month cannot
+    establish a more precise date, so an interval is certainly inverted only
+    when its earliest possible start is after its latest possible end.
+    """
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?", value):
         return None
     try:
-        return date.fromisoformat(value)
+        parts = [int(part) for part in value.split("-")]
+        year = parts[0]
+        if len(parts) == 1:
+            return _DateBounds(date(year, 1, 1), date(year, 12, 31))
+        if len(parts) == 2:
+            month = parts[1]
+            return _DateBounds(date(year, month, 1), date(year, month, monthrange(year, month)[1]))
+        day = date(*parts)
+        return _DateBounds(day, day)
     except ValueError:
         return None
 
@@ -1737,7 +1759,7 @@ def validate_artifacts(
             errors.append(f"alias {index} has invalid valid_to: {valid_to}")
         from_date = _parse_date(valid_from)
         to_date = _parse_date(valid_to)
-        if from_date is not None and to_date is not None and from_date > to_date:
+        if from_date is not None and to_date is not None and from_date.earliest > to_date.latest:
             errors.append(f"alias {index} has an inverted date range")
         if not alias.get("source") or not alias.get("source_file"):
             errors.append(f"alias {index} has no source reference")

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import platform
@@ -31,6 +32,14 @@ def _canonical_json(document: Any) -> str:
 
 def _write_json(path: Path, document: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    if path.suffix == ".gz":
+        # Large derived catalogues can exceed the single-file Git storage limit.
+        # Preserve every record and canonical JSON byte; omit time and filename
+        # metadata so independently generated gzip containers are identical.
+        with path.open("wb") as output:
+            with gzip.GzipFile(filename="", mode="wb", fileobj=output, mtime=0) as handle:
+                handle.write(_canonical_json(document).encode("utf-8"))
+        return
     with path.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(_canonical_json(document))
 
@@ -241,7 +250,7 @@ def _validate_candidate_dates(item: dict[str, Any], candidate_id: str) -> list[s
             errors.append(f"candidate {candidate_id} has invalid {field}")
     valid_from = wn._parse_date(item.get("valid_from"))
     valid_to = wn._parse_date(item.get("valid_to"))
-    if valid_from is not None and valid_to is not None and valid_from > valid_to:
+    if valid_from is not None and valid_to is not None and valid_from.earliest > valid_to.latest:
         errors.append(f"candidate {candidate_id} has an inverted date range")
     return errors
 
@@ -674,8 +683,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"ERROR: {error}", file=sys.stderr)
         return 1
 
-    _write_json(output_root / "review_candidates.json", artifacts["review_candidates"])
-    _write_json(output_root / "candidate_collision_ledger.json", artifacts["collision_ledger"])
+    _write_json(output_root / "review_candidates.json.gz", artifacts["review_candidates"])
+    _write_json(output_root / "candidate_collision_ledger.json.gz", artifacts["collision_ledger"])
     _write_json(output_root / "performance_benchmark.json", artifacts["performance_benchmark"])
     report_path = (root / args.report_path).resolve()
     report_path.parent.mkdir(parents=True, exist_ok=True)
