@@ -24,13 +24,14 @@ use std::{
 };
 use winit::{event_loop::EventLoop, window::Window};
 use wwo_map_lab::{battlefield_terrain::BattlefieldTerrain, military_grid::MilitaryCell};
+use wwo_map_lab::diagnostics::{self, Diagnostic, DiagnosticReport, Severity};
 
 pub(crate) enum HostEvent {
     Map(Completion),
     Terrain(terrain::Completion),
     TerrainRegional(terrain::Key,io::Result<Vec<u8>>),
-    TerrainDetail(usize,io::Result<Vec<u8>>),
-    Rivers(io::Result<hydrology::Rivers>),
+    TerrainDetail(usize,Result<Vec<u8>,Diagnostic>),
+    Rivers(Result<hydrology::Rivers, Diagnostic>),
     Model(u64,landmarks::ModelKey, io::Result<landmarks::ModelMesh>, Option<Arc<crate::city_models::CityLoadMemory>>),
     CityTile(u64,usize,io::Result<crate::city_models::CityPage>),
     CityPlan(u64,usize,io::Result<crate::city_plan::Plan>),
@@ -78,7 +79,7 @@ struct Host {
     freight_overlay: Option<crate::freight_overlay::State>,
     thematic: crate::thematic_map::State,
     config:Config,window:Option<Arc<Window>>,renderer:Option<Renderer>,
-    map_root:PathBuf,map_signature:Option<&'static [u8;8]>,fatal_error:Option<String>,
+    map_root:PathBuf,map_signature:Option<&'static [u8;8]>,fatal_error:Option<DiagnosticReport>,
     resource_warnings: Vec<String>,
     flag_frames:crate::flag_territory::TerritoryFrames,
     base_pixels:Option<(crate::world::Pixels,Option<crate::flag_territory::PieceTexture>)>,
@@ -109,25 +110,91 @@ struct Host {
     battle_view:Option<battle_view::View>,
 }
 pub(super) fn font(path:&Path)->io::Result<Raster> {
-    decode_rgba(File::open(path)?)
+    let (_, expected) = image_asset_contract(path);
+    File::open(path).and_then(|file| decode_rgba_checked(file, expected))
+        .map_err(|error| image_asset_error(path, error).into_io())
 }
 pub(super) fn decode_rgba(source:impl Read)->io::Result<Raster> {
-    let mut reader=png::Decoder::new(source).read_info()?;
+    decode_rgba_checked(source, None)
+}
+fn image_asset_contract(path: &Path) -> (&'static str, Option<[u32; 2]>) {
+    match path.file_name().and_then(|name| name.to_str()) {
+        Some("type.png") => ("ui.map_text", Some([1024,1024])),
+        Some("hud-art.png") => ("ui.hud_art", Some([1024,1024])),
+        Some("hud-type.png") => ("ui.hud_text", Some([
+            crate::formal_ui::HUD_TYPE_WIDTH, crate::formal_ui::HUD_TYPE_BASE_HEIGHT,
+        ])),
+        _ => ("renderer.image", None),
+    }
+}
+fn image_asset_error(path: &Path, cause: impl ToString) -> wwo_map_lab::diagnostics::Diagnostic {
+    let (module, size) = image_asset_contract(path);
+    let expected = size.map_or_else(|| "RGBA8 PNG".to_owned(), |[w,h]|format!("RGBA8 PNG, {w} x {h}"));
+    wwo_map_lab::diagnostics::Diagnostic::error(
+        "ui.image.load", module, "asset-load", "图像或字库无法加载", cause,
+    ).with_path(path).with_expected(expected)
+}
+fn validate_png_layout(width:u32, height:u32, color:png::ColorType, depth:png::BitDepth,
+    expected:Option<[u32;2]>) -> io::Result<()>
+{
+    if color != png::ColorType::Rgba || depth != png::BitDepth::Eight {
+        return Err(io::Error::new(io::ErrorKind::InvalidData,
+            format!("PNG 格式不符：需要 RGBA8，实际 {color:?}/{depth:?}，{width} x {height}")));
+    }
+    if let Some([w,h]) = expected {
+        if [width,height] != [w,h] {
+            return Err(io::Error::new(io::ErrorKind::InvalidData,
+                format!("PNG 尺寸不符：需要 {w} x {h}，实际 {width} x {height}")));
+        }
+    }
+    Ok(())
+}
+fn decode_rgba_checked(source:impl Read,expected:Option<[u32;2]>)->io::Result<Raster> {
+    let mut reader=png::Decoder::new(source).read_info().map_err(|error|
+        io::Error::new(io::ErrorKind::InvalidData,format!("PNG 头部无法解析：{error}")))?;
+    let info=reader.info();
+    validate_png_layout(info.width,info.height,info.color_type,info.bit_depth,expected)?;
     let mut pixels=vec![0;reader.output_buffer_size()];
-    let info=reader.next_frame(&mut pixels)?;
-    if info.color_type!=png::ColorType::Rgba || info.bit_depth!=png::BitDepth::Eight {return Err(io::Error::other("invalid type atlas"));}
+    let info=reader.next_frame(&mut pixels).map_err(|error|
+        io::Error::new(io::ErrorKind::InvalidData,format!("PNG 像素数据无法解码：{error}")))?;
+    validate_png_layout(info.width,info.height,info.color_type,info.bit_depth,expected)?;
     pixels.truncate(info.buffer_size());
     Ok(Raster{size:[info.width,info.height],pixels})
+}
+pub(super) fn validate_image_assets(root:&Path)->Vec<wwo_map_lab::diagnostics::Diagnostic> {
+    let mut diagnostics=Vec::new();
+    for name in ["type.png","hud-art.png","hud-type.png"] {
+        let path=root.join(name);
+        // Check each header independently before allocating any decoded atlas.
+        // Pixel stream decoding remains in font(), with the same asset context.
+        let result=File::open(&path)
+            .and_then(|file|png::Decoder::new(file).read_info().map_err(io::Error::from));
+        match result {
+            Ok(reader)=>{
+                let info=reader.info();
+                if let Err(error)=validate_png_layout(info.width,info.height,info.color_type,
+                    info.bit_depth,image_asset_contract(&path).1)
+                {
+                    diagnostics.push(image_asset_error(&path,error).with_actual(format!(
+                        "{} x {}, {:?}/{:?}",info.width,info.height,info.color_type,info.bit_depth,
+                    )));
+                }
+            }
+            Err(error)=>diagnostics.push(image_asset_error(&path,error)),
+        }
+    }
+    diagnostics
 }
 fn hud_type_atlas(path: &Path) -> io::Result<Raster> {
     use crate::formal_ui::{HUD_TYPE_BASE_HEIGHT, HUD_TYPE_HEIGHT, HUD_TYPE_WIDTH};
     let mut base = font(path)?;
-    let supplemental = decode_rgba(&include_bytes!("../../../data/character/hud-glyphs.png")[..])?;
-    if base.size != [HUD_TYPE_WIDTH, HUD_TYPE_BASE_HEIGHT]
-        || supplemental.size != [HUD_TYPE_WIDTH, crate::formal_ui::PACKED_TYPE_HEIGHT - HUD_TYPE_BASE_HEIGHT]
-    {
-        return Err(io::Error::other("invalid HUD glyph atlas dimensions"));
-    }
+    let expected=[HUD_TYPE_WIDTH,crate::formal_ui::PACKED_TYPE_HEIGHT-HUD_TYPE_BASE_HEIGHT];
+    let supplemental = decode_rgba_checked(&include_bytes!("../../../data/character/hud-glyphs.png")[..],Some(expected))
+        .map_err(|error|wwo_map_lab::diagnostics::Diagnostic::error(
+            "ui.hud_text.embedded_image","ui.hud_text","asset-load",
+            "程序内嵌补充字库无法加载，需要匹配的程序构建",error,
+        ).embedded("data/character/hud-glyphs.png")
+            .with_expected(format!("RGBA8 PNG, {} x {}",expected[0],expected[1])).into_io())?;
     base.pixels.extend(supplemental.pixels);
     base.pixels.resize((HUD_TYPE_WIDTH * HUD_TYPE_HEIGHT * 4) as usize, 0);
     crate::formal_ui::system_glyphs::reset_uploads();
@@ -138,7 +205,44 @@ fn hud_type_atlas(path: &Path) -> io::Result<Raster> {
 fn ms(t:Instant)->f64 {t.elapsed().as_secs_f64()*1000.}
 
 impl Host {
+    fn sync_diagnostics(&mut self) {
+        let report = diagnostics::current_report();
+        let mut changed = false;
+        for diagnostic in &report.diagnostics {
+            if diagnostic.severity == Severity::Info { continue; }
+            let text = diagnostic.to_string();
+            if !self.resource_warnings.contains(&text) {
+                self.resource_warnings.push(text);
+                changed = true;
+            }
+        }
+        if changed {
+            let saved = diagnostics::persist_report(&report).to_string();
+            self.resource_warnings.retain(|text| !text.starts_with("诊断报告：") && !text.starts_with("诊断报告未能保存。"));
+            self.resource_warnings.insert(0, saved);
+            self.dirty = true;
+        }
+    }
+
+    fn report_diagnostic(&mut self, diagnostic: Diagnostic) {
+        diagnostics::record(diagnostic);
+        self.sync_diagnostics();
+    }
+
+    fn set_fatal(&mut self, stage: &str, error: &(dyn std::error::Error + 'static)) {
+        diagnostics::set_stage(stage);
+        let report = DiagnosticReport::from_error(stage, error);
+        diagnostics::record_report(&report);
+        if let Some(previous) = &mut self.fatal_error {
+            previous.extend(report.diagnostics);
+        } else {
+            self.fatal_error = Some(report);
+        }
+    }
+
     fn new(config:Config,events:&EventLoop<HostEvent>,started:Instant)->io::Result<Self> {
+        diagnostics::set_data_root(&config.root);
+        diagnostics::set_stage("startup.host");
         #[cfg(windows)]
         let formal_map=config.native.is_some()||config.terrain_review;
         #[cfg(not(windows))]
@@ -214,7 +318,7 @@ impl Host {
         trial.last=config.observe.as_ref().filter(|_|!config.terrain_review).and_then(|path|timeline::read::<Observation>(path,128*1024).ok())
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
-        Ok(Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,freight_overlay:None,thematic:crate::thematic_map::State::default(),config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+        let mut host = Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,freight_overlay:None,thematic:crate::thematic_map::State::default(),config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,theme:false,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
@@ -227,7 +331,9 @@ impl Host {
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
-            military_pick:None,selected_army:None,battle_terrain:None,battle_view:None})
+            military_pick:None,selected_army:None,battle_terrain:None,battle_view:None};
+        host.sync_diagnostics();
+        Ok(host)
     }
     fn emit(&mut self,request:Request<'_>) {
         #[cfg(windows)]
@@ -254,6 +360,7 @@ impl Host {
                 Err(error)=>self.feedback=error.to_string(),
             }
             if let Err(error)=dispatched {self.feedback=error.to_string();}
+            self.sync_diagnostics();
             self.dirty=true;
             return;
         }
@@ -1181,23 +1288,22 @@ impl Host {
 fn record_error(target:Option<&Path>,text:&str) {
     eprintln!("{text}");
     if let Some(path)=target { let _=fs::write(path,text); }
-    #[cfg(windows)]
-    crate::desktop_start::write_runtime_log(text);
 }
 pub(super) fn run() -> Result<(),Box<dyn std::error::Error>> {
     let started=Instant::now();
+    diagnostics::set_stage("startup.config");
     let args=Config::parse()?;
     let error_log=args.observe.as_ref().filter(|_|args.background).map(|path|path.with_extension("error.txt"));
-    let panic_log=error_log.clone();
-    std::panic::set_hook(Box::new(move |e|record_error(panic_log.as_deref(),&e.to_string())));
+    diagnostics::set_stage("startup.event_loop");
     let events=EventLoop::<HostEvent>::with_user_event().build()?;
     let mut app=match Host::new(args,&events,started) {
         Ok(app)=>app,Err(e)=>{record_error(error_log.as_deref(),&e.to_string());return Err(e.into());}
     };
+    diagnostics::set_stage("runtime.event_loop");
     events.run_app(&mut app)?;
     if let Some(error)=app.fatal_error {
-        record_error(error_log.as_deref(),&error);
-        return Err(io::Error::other(error).into());
+        record_error(error_log.as_deref(),&error.to_string());
+        return Err(error.into_io().into());
     }
     Ok(())
 }

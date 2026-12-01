@@ -4,6 +4,7 @@ pub(crate) mod gameplay;
 pub(crate) mod system_glyphs;
 use serde::Deserialize;
 use wwo_map_lab::{display_names as names, formal_bootstrap::PersonalActivity};
+use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 use std::{collections::HashMap, fs::File, io, path::Path};
 
 #[derive(Deserialize)]
@@ -112,6 +113,30 @@ pub struct Slot {
     #[serde(default = "written_access_default")]
     pub can_read: bool,
     pub description: String,
+    #[serde(default)]
+    pub diagnostic: Option<SlotDiagnostic>,
+}
+
+#[derive(Clone, Deserialize, serde::Serialize)]
+pub struct SlotDiagnostic {
+    pub report: DiagnosticReport,
+    pub report_path: Option<String>,
+    #[serde(default)]
+    pub report_write_errors: Vec<String>,
+}
+
+impl SlotDiagnostic {
+    pub(crate) fn details(&self) -> String {
+        let mut details = format!("存档槽位诊断；游戏可以继续运行。\n\n{}", self.report);
+        match &self.report_path {
+            Some(path) => details.push_str(&format!("\n本地诊断报告：{path}\n")),
+            None => details.push_str("\n本地诊断报告未能保存。\n"),
+        }
+        for error in &self.report_write_errors {
+            details.push_str(&format!("报告保存位置不可用：{error}\n"));
+        }
+        details
+    }
 }
 #[derive(Deserialize)]
 pub struct Relations {
@@ -195,31 +220,95 @@ fn opening_names() -> &'static HashMap<String, String> {
     });
     &NAMES
 }
+
+fn read_skin_json<T: serde::de::DeserializeOwned>(
+    root: &Path, name: &str, module: &str, required: bool, report: &mut DiagnosticReport,
+) -> Option<T> {
+    let path = root.join(name);
+    let result = File::open(&path)
+        .and_then(|file| serde_json::from_reader(file).map_err(io::Error::from));
+    match result {
+        Ok(value) => Some(value),
+        Err(error) if !required && error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => {
+            report.push(Diagnostic::error(
+                "ui.catalogue.read", module, "asset-load", "界面资料无法加载", error,
+            ).with_path(&path).with_expected(format!("有效的 {name} JSON")));
+            None
+        }
+    }
+}
+
 impl Skin {
     pub fn open(root:&Path)->io::Result<Self>{
-        let messages:HashMap<String,String>=match File::open(root.join("messages-en-r68.json")){
-            Ok(file)=>serde_json::from_reader(file)?,
-            Err(error) if error.kind()==io::ErrorKind::NotFound=>HashMap::new(),
-            Err(error)=>return Err(error),
-        };
+        let mut report = DiagnosticReport::new("asset-load");
+        let messages:HashMap<String,String> = read_skin_json(
+            root, "messages-en-r68.json", "ui.localization", false, &mut report,
+        ).unwrap_or_default();
         let mut fragments:Vec<_>=messages.iter().filter(|(key,_)|key.trim().chars().count()>=2&&!key.contains('%'))
             .map(|(key,value)|(key.clone(),value.clone())).collect();
         fragments.sort_by(|a,b|b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
-        let mut glyphs: HashMap<String, [f32; 5]> = serde_json::from_reader(File::open(root.join("hud-type.json"))?)?;
-        let supplemental: HashMap<String, [f32; 5]> = serde_json::from_str(
-            include_str!("../../../data/character/hud-glyphs.json"))?;
-        for (key, glyph) in supplemental { glyphs.entry(key).or_insert(glyph); }
-        Ok(Self{art:serde_json::from_reader(File::open(root.join("hud-art.json"))?)?,
-            glyphs,
-            map_symbols:match File::open(root.join("map-symbols.json")){
-                Ok(file)=>serde_json::from_reader(file)?,
-                Err(error) if error.kind()==io::ErrorKind::NotFound=>HashMap::new(),
-                Err(error)=>return Err(error),
-            },geography:match File::open(root.join("hud-geography.json")){
-                Ok(file)=>serde_json::from_reader(file)?,
-                Err(error) if error.kind()==io::ErrorKind::NotFound=>GeographyNames::default(),
-                Err(error)=>return Err(error),
-            },english:false,messages,fragments})
+        let art: Option<HashMap<String, [f32; 4]>> = read_skin_json(
+            root, "hud-art.json", "ui.hud_art", true, &mut report,
+        );
+        let mut glyphs: Option<HashMap<String, [f32; 5]>> = read_skin_json(
+            root, "hud-type.json", "ui.hud_text", true, &mut report,
+        );
+        match serde_json::from_str::<HashMap<String, [f32; 5]>>(
+            include_str!("../../../data/character/hud-glyphs.json"),
+        ) {
+            Ok(supplemental) => {
+                if let Some(glyphs) = &mut glyphs {
+                    for (key, glyph) in supplemental { glyphs.entry(key).or_insert(glyph); }
+                }
+            }
+            Err(error) => report.push(Diagnostic::error(
+                "ui.hud_text.embedded_catalogue", "ui.hud_text", "asset-load",
+                "程序内嵌补充字库无法加载，需要匹配的程序构建", error,
+            ).embedded("data/character/hud-glyphs.json")),
+        }
+        let map_symbols: HashMap<String, MapSymbol> = read_skin_json(
+            root, "map-symbols.json", "ui.map_symbols", false, &mut report,
+        ).unwrap_or_default();
+        let geography = read_skin_json(
+            root, "hud-geography.json", "ui.geography", false, &mut report,
+        ).unwrap_or_default();
+        if let Some(art) = &art {
+            let mut required: std::collections::BTreeSet<String> = [
+                "clock", "portrait", "accounts", "belongings", "relations", "messages",
+                "crest", "country_crest", "market_crest",
+            ].into_iter().map(str::to_owned).collect();
+            // Stations use map_markers::glyph; every other catalogue marker can
+            // reach ui::place_symbols' map_{kind} sprite lookup.
+            required.extend(map_symbols.keys().filter(|key| key.as_str() != "station")
+                .map(|key| format!("map_{key}")));
+            for key in required {
+                if !art.contains_key(&key) {
+                    report.push(Diagnostic::error(
+                        "ui.hud_art.missing_sprite", "ui.hud_art", "asset-load",
+                        "界面或地图图标无法绘制", "缺少必需图标键",
+                    ).with_path(&root.join("hud-art.json")).with_record(key.clone())
+                        .with_dependency(format!("Skin::tinted_sprite -> {key}")));
+                }
+            }
+        }
+        if let Some(glyphs) = &glyphs {
+            // Other sizes intentionally contain only dates/settings text and
+            // use size 0 or the system font before falling back to these keys.
+            for font in 0..3 {
+                let key = format!("{font}:?");
+                if !glyphs.contains_key(&key) {
+                    report.push(Diagnostic::error(
+                        "ui.hud_text.missing_fallback", "ui.hud_text", "asset-load",
+                        "遇到未收录文字时无法绘制替代字形", "缺少必需替代字形",
+                    ).with_path(&root.join("hud-type.json")).with_record(key.clone())
+                        .with_dependency(format!("Skin::glyph -> {key}")));
+                }
+            }
+        }
+        if report.has_errors() { return Err(report.into_io()); }
+        Ok(Self{art:art.unwrap_or_default(),glyphs:glyphs.unwrap_or_default(),
+            map_symbols,geography,english:false,messages,fragments})
     }
     pub fn set_english(&mut self,value:bool){self.english=value;}
     pub fn english(&self)->bool {self.english}
@@ -254,6 +343,10 @@ impl Skin {
 
     pub(crate) fn wrapped_lines(&self, text: &str, font: usize, width: f32, scale: f32) -> Vec<String> {
         let text = self.localized(text);
+        self.wrapped_lines_raw(&text, font, width, scale)
+    }
+
+    fn wrapped_lines_raw(&self, text: &str, font: usize, width: f32, scale: f32) -> Vec<String> {
         let mut rest = text.trim();
         let mut lines = Vec::new();
         while !rest.is_empty() {
@@ -329,9 +422,13 @@ impl Skin {
             .unwrap_or_else(||self.glyphs[&format!("{}:?",font.min(2))])
     }
     pub(crate) fn width(&self,s:&str,font:usize)->f32 {self.localized(s).chars().map(|c|self.glyph(font,c)[4]).sum()}
-    pub(crate) fn text(&self,mesh:&mut Mesh,s:&str,font:usize,[mut x,y]:[f32;2],limit:f32,color:[u8;4]){
+    pub(crate) fn text(&self,mesh:&mut Mesh,s:&str,font:usize,position:[f32;2],limit:f32,color:[u8;4]){
+        let text = self.localized(s);
+        self.text_raw(mesh, &text, font, position, limit, color);
+    }
+    fn text_raw(&self,mesh:&mut Mesh,s:&str,font:usize,[mut x,y]:[f32;2],limit:f32,color:[u8;4]){
         let end=x+limit;
-        for ch in self.localized(s).chars() {
+        for ch in s.chars() {
             let [u,v,w,h,advance]=self.glyph(font,ch);
             if x+advance>end {break;}
             mesh.image([x-2.,y,w,h],[u / HUD_TYPE_WIDTH as f32, v / HUD_TYPE_HEIGHT as f32,
@@ -413,7 +510,7 @@ impl Hud {
 pub enum Command {
     Gameplay(gameplay::Control),
     Page(Page),Menu(Menu),PlaceFilters(Mode),PlaceFilterScroll(i32),Messages,MessageScroll(i32),Technology(Tech),Milestone(usize),
-    FinancePage(usize),Clock(u32),Player,LocatePlayer,PlayerCountry,Slot(u8),ConfirmSlot(u8),MessageLink(usize),
+    FinancePage(usize),Clock(u32),Player,LocatePlayer,PlayerCountry,Slot(u8),SlotDiagnostic(u8),ConfirmSlot(u8),MessageLink(usize),
     Labels,Fullscreen,MilitaryGrid,Quit,PlayerMarker,Volume(u8),Language(bool),
     Market(&'static str,usize),MarketScroll(i32),
     Transport(&'static str,usize),
@@ -760,9 +857,18 @@ impl Display<'_> {
     }
 
     pub(crate) fn diagnostics(&self,m:&mut Mesh,t:&mut Mesh,left:f32,right:f32){
-        let Some(d)=self.debug else{return;};
         if self.hud.page!=Page::Map || self.hud.menu!=Menu::None{return;}
         let [w,h]=self.size.map(|v|v as f32);
+        if self.debug.is_none() && !self.resource_warnings.is_empty() {
+            let count = self.resource_warnings.iter().filter(|text|
+                !text.starts_with("诊断报告：") && !text.starts_with("诊断报告未能保存。")).count();
+            let text = format!("运行诊断（{count}项） · F10 查看详情");
+            let width = self.skin.width(&text,0).min((w-32.).max(0.)) + 16.;
+            let x = (w-width-16.).max(8.);
+            m.rect(x,right,width,29.,[54,24,20,236]);
+            self.skin.text(t,&text,0,[x+8.,right+5.],width-16.,[255,212,176,255]);
+        }
+        let Some(d)=self.debug else{return;};
         let width=(w*0.24).min(300.);
         let pos=self.camera.coordinates();
         let level=match self.camera.level{crate::Level::World=>"WORLD",crate::Level::Region=>"REGION",crate::Level::Local=>"LOCAL"};
@@ -783,14 +889,14 @@ impl Display<'_> {
             right_rows.push("Dashed links show shipping service. Track unconfirmed.".into());
         }
         right_rows.extend(self.city_sources.iter().cloned());
-        let lines=right_rows.iter().flat_map(|row|self.skin.wrapped_lines(row,0,width-14.,1.)).collect::<Vec<_>>();
-        let build_lines=left_rows.iter().flat_map(|row|self.skin.wrapped_lines(row,0,width-14.,1.)).collect::<Vec<_>>();
+        let lines=right_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,width-14.,1.)).collect::<Vec<_>>();
+        let build_lines=left_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,width-14.,1.)).collect::<Vec<_>>();
         for (x,y,bottom,rows) in [(12.,left,h-173.,build_lines.as_slice()),(w-width-43.,right,h-90.,lines.as_slice())] {
             let count=(((bottom-y-12.)/17.).floor().max(0.) as usize).min(rows.len());
             if count<2 {continue;}
             m.rect(x,y,width,12.+count as f32*17.,[8,13,20,227]);
             for (i,row) in rows.iter().take(count).enumerate(){
-                self.skin.text(t,row,0,[x+7.,y+5.+i as f32*17.],width-14.,if i==0{IVORY}else{MUTED});
+                self.skin.text_raw(t,row,0,[x+7.,y+5.+i as f32*17.],width-14.,if i==0{IVORY}else{MUTED});
             }
         }
     }
@@ -1459,9 +1565,18 @@ impl Display<'_> {
                 if let Some(session)=self.session {
                     let mut top=y+40.;
                     for row in session.slots.iter().filter(|r|menu==Menu::Load||r.slot>0){
-                        let enabled=!self.hud.waiting_slot&&(menu==Menu::Save||row.can_read);
-                        self.row(m,t,hits,[x+14.,top,width-28.,28.],&row.name,enabled.then_some(Action::Hud(Command::Slot(row.slot))),false);
-                        if self.can_read_world() || row.empty {
+                        let show_diagnostic=menu==Menu::Load&&!row.can_read&&row.diagnostic.is_some();
+                        let enabled=!self.hud.waiting_slot&&(menu==Menu::Save||row.can_read||show_diagnostic);
+                        let command=if show_diagnostic {Command::SlotDiagnostic(row.slot)}else{Command::Slot(row.slot)};
+                        let label=if show_diagnostic {format!("{} · 查看诊断",row.name)}else{row.name.clone()};
+                        let side_diagnostic=menu==Menu::Save&&row.diagnostic.is_some();
+                        let row_width=width-28.-if side_diagnostic {80.}else{0.};
+                        self.row(m,t,hits,[x+14.,top,row_width,28.],&label,enabled.then_some(Action::Hud(command)),false);
+                        if side_diagnostic {
+                            self.row(m,t,hits,[x+width-87.,top,73.,28.],"诊断",
+                                (!self.hud.waiting_slot).then_some(Action::Hud(Command::SlotDiagnostic(row.slot))),false);
+                        }
+                        if self.can_read_world() || row.empty || row.diagnostic.is_some() {
                             self.skin.text(t,&row.description,0,[x+18.,top+27.],width-36.,MUTED);
                         } else { self.ink_block(m,[x+18.,top+31.,88.,11.]); }
                         top+=55.;

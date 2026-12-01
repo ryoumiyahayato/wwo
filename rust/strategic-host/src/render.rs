@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::{fs::File,io,ops::Range,path::{Path,PathBuf},sync::{atomic::{AtomicBool, Ordering}, Arc},time::{Duration,Instant}};
 use wgpu::util::DeviceExt;
 use winit::window::Window;
+use wwo_map_lab::diagnostics::{self, Diagnostic};
 use wwo_map_lab::military_grid::{MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M, MAX_GRID_LATITUDE_DEGREES};
 
 const OWNER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Uint;
@@ -1538,25 +1539,31 @@ impl Renderer {
         Ok(())
     }
 
-    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->Result<Self,String> {
+    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->io::Result<Self> {
         let size=window.inner_size().into();
         Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,None,detail,events,observe).await
     }
 
-    pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>)->Result<Self,String> {
+    pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>)->io::Result<Self> {
         Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,close,detail,events,false).await
     }
 
-    async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->Result<Self,String> {
+    async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->io::Result<Self> {
+        diagnostics::set_stage("render.initialize");
         let instance=wgpu::Instance::new(&wgpu::InstanceDescriptor {backends:wgpu::Backends::VULKAN,..Default::default()});
-        let surface=window.map(|window|instance.create_surface(window)).transpose().map_err(|e|e.to_string())?;
+        let surface=window.map(|window|instance.create_surface(window)).transpose().map_err(|error|
+            Diagnostic::error("GPU_SURFACE_INIT_FAILED", "render", "renderer.init", "无法创建游戏窗口的显示表面。", error).into_io())?;
         let adapter=instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference:wgpu::PowerPreference::HighPerformance,compatible_surface:surface.as_ref(),force_fallback_adapter:false
-        }).await.ok_or(if surface.is_some(){"A Vulkan adapter with window presentation is required"}else{"A Vulkan adapter is required"})?;
+        }).await.ok_or_else(|| Diagnostic::error("GPU_ADAPTER_MISSING", "render", "renderer.init", "没有可用的游戏渲染设备。",
+            if surface.is_some(){"A Vulkan adapter with window presentation is required"}else{"A Vulkan adapter is required"})
+            .with_dependency("Vulkan adapter").into_io())?;
         let info=adapter.get_info();
         let mut features=if natural.is_some() {wgpu::Features::TEXTURE_COMPRESSION_BC}else{wgpu::Features::empty()};
         if !adapter.features().contains(features) {
-            return Err(format!("Vulkan 显卡 {} 缺少 BC7 纹理支持。", info.name));
+            return Err(Diagnostic::error("GPU_TEXTURE_FEATURE_MISSING", "render", "renderer.init", "显卡无法读取地形 BC7 纹理。",
+                format!("Vulkan 显卡 {} 缺少 BC7 纹理支持。", info.name))
+                .with_record(info.name.clone()).with_expected("TEXTURE_COMPRESSION_BC").into_io());
         }
         if observe {
             features |= adapter.features() & (wgpu::Features::TIMESTAMP_QUERY|wgpu::Features::PIPELINE_STATISTICS_QUERY);
@@ -1570,11 +1577,13 @@ impl Renderer {
                 max_sampled_textures_per_shader_stage:16,
                 ..wgpu::Limits::downlevel_defaults()},
             memory_hints:wgpu::MemoryHints::MemoryUsage
-        },None).await.map_err(|e|format!("无法初始化 Vulkan 显卡 {} · {e}", info.name))?;
+        },None).await.map_err(|error| Diagnostic::error("GPU_DEVICE_INIT_FAILED", "render", "renderer.init", "无法初始化游戏渲染设备。", error)
+            .with_record(info.name.clone()).with_dependency("Vulkan device").into_io())?;
         let (target,format)=if let Some(surface)=surface {
             let caps=surface.get_capabilities(&adapter);
             let format=caps.formats.iter().copied().find(|f| matches!(f,wgpu::TextureFormat::Bgra8Unorm|wgpu::TextureFormat::Rgba8Unorm))
-                .ok_or("An 8-bit UNORM surface is required")?;
+                .ok_or_else(|| Diagnostic::error("GPU_SURFACE_FORMAT_MISSING", "render", "renderer.init", "窗口显示格式不受支持。",
+                    "An 8-bit UNORM surface is required").with_record(info.name.clone()).into_io())?;
             let config=wgpu::SurfaceConfiguration {
                 usage:wgpu::TextureUsages::RENDER_ATTACHMENT|(caps.usages&wgpu::TextureUsages::COPY_SRC),
                 format,width:size[0].max(1),height:size[1].max(1),present_mode:wgpu::PresentMode::Fifo,
@@ -1584,7 +1593,8 @@ impl Renderer {
             (RenderTarget::Window(surface,config),format)
         }else{
             if size.into_iter().any(|n|n==0||n>device.limits().max_texture_dimension_2d) {
-                return Err("Invalid offscreen viewport size".into());
+                return Err(Diagnostic::error("GPU_VIEWPORT_INVALID", "render", "renderer.init", "无法创建离屏渲染目标。", "Invalid offscreen viewport size")
+                    .with_actual(format!("{}x{}", size[0], size[1])).into_io());
             }
             let image=offscreen_texture(&device,size);
             let format=image.format();
@@ -1640,8 +1650,7 @@ impl Renderer {
         let ocean_material=material_texture(&device,&queue,ocean);
         let river_source=natural.as_ref().and_then(|(catalogue,_)|catalogue.river_lines()).map(Path::to_owned);
         let water_source=natural.as_ref().and_then(|(catalogue,_)|catalogue.water_geometry()).map(Path::to_owned);
-        let terrain=natural.map(|(catalogue,proxy)|Terrain::new(&device,&queue,catalogue,proxy))
-            .transpose().map_err(|error|error.to_string())?;
+        let terrain=natural.map(|(catalogue,proxy)|Terrain::new(&device,&queue,catalogue,proxy)).transpose()?;
         let [terrain_world,terrain_detail,terrain_index]=if let Some(terrain)=&terrain {
             terrain.views()
         }else{
@@ -1649,14 +1658,13 @@ impl Renderer {
                 .create_view(&wgpu::TextureViewDescriptor{dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()});
             [empty(),empty(),create_texture(&device,[1,1,1],wgpu::TextureFormat::R32Uint).create_view(&Default::default())]
         };
-        let materials=surface_materials(&device,&queue).map_err(|error|error.to_string())?;
+        let materials=surface_materials(&device,&queue)?;
         let mut surface=GroundSurface::new(&device,materials,water_source.is_some());
-        let water_pages=water_source.and_then(|source| {
-            match crate::hydrology::WaterPages::open(&source,&queue,&surface.water) {
-                Ok(pages)=>Some(pages),
-                Err(error)=>{eprintln!("Water geometry fallback · {} · {error}",source.display());None}
-            }
-        });
+        let water_pages=water_source.as_ref().map(|source| {
+            crate::hydrology::WaterPages::open(source,&queue,&surface.water).map_err(|error|
+                Diagnostic::error("QWG_LOAD_FAILED", "hydrology", "renderer.init", "全球水陆边界不可用，无法显示正式地图。", error)
+                    .with_path(source).with_dependency("QWG water geometry").into_io())
+        }).transpose()?;
         let close_extent=close.as_ref().map(|sample|sample.extent.map(f64::from));
         let (close_surface,close_bounds)=CloseSample::upload(close,&device,&queue);
         let close_group=bind(&device,&close_layout,&[tex_resource(0,&close_surface),buf_resource(1,&close_bounds)]);
@@ -1684,6 +1692,7 @@ impl Renderer {
             write_texture(&queue,&tex,[1,1,1],n,&[0;4][..n as usize]);
             tex.create_view(&Default::default())
         });
+        device.push_error_scope(wgpu::ErrorFilter::Validation);
         let globe_shader=map_shader(&device,include_str!("globe.wgsl"),include_str!("landscape.wgsl"));
         if water_pages.is_some() {surface.water_raster=Some(GroundSurface::create_water_raster(&device,&globe_shader,&view));}
         let hud_shader=device.create_shader_module(wgpu::include_wgsl!("hud.wgsl"));
@@ -1697,7 +1706,13 @@ impl Renderer {
         let rivers=river_source.map(|source| {
             let proxy=events.clone();
             std::thread::spawn(move || {
-                let result=Rivers::open(&source).map_err(|error|io::Error::other(format!("{} · {error}",source.display())));
+                let result=Rivers::open(&source).map_err(|error| {
+                    error.get_ref().and_then(|inner|inner.downcast_ref::<Diagnostic>()).cloned()
+                        .unwrap_or_else(|| Diagnostic::warning("RIVER_CENTRELINES_LOAD_FAILED", "hydrology", "runtime.load",
+                            "河流中心线不可用；保留 QWG 水陆边界。", error)
+                            .with_path(&source).with_record("global river centrelines")
+                            .with_dependency("QHL river centrelines").with_expected("WWORIV01; 20-byte segment records"))
+                });
                 let _=proxy.send_event(crate::HostEvent::Rivers(result));
             });
             RiverLayer {
@@ -1724,6 +1739,12 @@ impl Renderer {
         let clock_gears=pipeline(&[&screen_layout],&hud_shader,"screen_vertex","clock_gears",&mesh_layout);
         let history_light=pipeline(&[&screen_layout],&hud_shader,"screen_vertex","history_light",&mesh_layout);
         let instrument=pipeline(&[&screen_layout,&font_layout,&instrument_layout],&hud_shader,"screen_vertex","instrument",&mesh_layout);
+        if let Some(error)=device.pop_error_scope().await {
+            return Err(Diagnostic::error("GPU_SHADER_PIPELINE_INVALID", "render", "renderer.init",
+                "内嵌地图或界面着色器无法创建渲染管线。", error)
+                .embedded("rust/strategic-host/src/globe.wgsl + rust/strategic-host/src/landscape.wgsl + rust/strategic-host/src/hud.wgsl")
+                .with_record(info.name.clone()).into_io());
+        }
         let meshes=std::array::from_fn(|_|MeshBuffers::new(&device,65536,32768));
         let models=ModelLayer::new(&device,format,&surface,events);
         Ok(Self{target,device,queue,gpu:format!("{} {:?}",info.name,info.backend),
@@ -1849,10 +1870,17 @@ impl Renderer {
         [weight,0.,0.]
     }
 
-    pub fn close_terrain_ready(&mut self,index:usize,result:io::Result<Vec<u8>>) {
-        let Some(detail)=&mut self.detail else {return;};
-        if !detail.completed(index,result.is_ok()) {return;}
-        let Ok(blocks)=result else {return;};
+    pub fn close_terrain_ready(&mut self,index:usize,result:Result<Vec<u8>,Diagnostic>)->Result<(),Diagnostic> {
+        let Some(detail)=&mut self.detail else {return Ok(());};
+        if !detail.awaiting(index) {return Ok(());}
+        let blocks=match result {
+            Ok(blocks)=>blocks,
+            Err(error)=>{
+                detail.completed(index,false);
+                return Err(error);
+            }
+        };
+        if !detail.completed(index,true) {return Ok(());}
         let region=&detail.catalogue.regions[index];
         let [w,h]=region.size;
         let texture=create_texture_mips(&self.device,[w,h,1],wgpu::TextureFormat::Bc7RgbaUnorm,terrain_detail::MIPS);
@@ -1869,6 +1897,7 @@ impl Renderer {
         let bounds=buffer(&self.device,std::mem::size_of::<[f32;4]>());
         self.queue.write_buffer(&bounds,0,bytemuck::bytes_of(&region.extent.map(|d| d as f32)));
         self.close_group=bind(&self.device,&self.close_layout,&[tex_resource(0,&view),buf_resource(1,&bounds)]);
+        Ok(())
     }
 
     pub fn close_terrain_status(&self)->Option<serde_json::Value> {
@@ -1972,7 +2001,7 @@ impl Renderer {
         if let Some(terrain)=&mut self.terrain {
             terrain.update(&self.queue,camera,size,now);
             if let Some(water)=&mut self.water_pages {
-                water.update(&self.queue,&self.surface.water,camera,size,now);
+                water.update(&self.queue,&self.surface.water,camera,size,now)?;
             }
             if terrain.view_demand()>=6 && !self.surface.loaded {
                 let landscape=terrain.enable_landscape(&self.device);
@@ -2010,16 +2039,17 @@ impl Renderer {
         }
     }
 
-    pub fn rivers_ready(&mut self,result:io::Result<Rivers>) {
+    pub fn rivers_ready(&mut self,result:Result<Rivers,Diagnostic>)->Result<(),Diagnostic> {
         if let Some(layer)=&mut self.rivers {
             match result {
                 Ok(rivers)=>layer.rivers=Some(rivers),
                 Err(error)=>{
-                    eprintln!("无法打开河流中心线 · {error}");
                     self.rivers=None;
+                    return Err(error);
                 }
             }
         }
+        Ok(())
     }
 
     pub fn terrain_ready(&mut self,completion:terrain::Completion)->io::Result<()> {

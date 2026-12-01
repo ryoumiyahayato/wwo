@@ -6,6 +6,7 @@ use crate::formal_macro::MacroEconomy;
 use crate::formal_population::Population;
 use crate::formal_wages::WageClaims;
 use crate::legacy_variant;
+use crate::diagnostics::{Diagnostic, DiagnosticReport};
 use flate2::read::ZlibDecoder;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -52,6 +53,38 @@ impl NativeSlotSummary {
 
 #[derive(Clone, Copy)]
 enum NativeEncoding { Json, Zstd }
+
+impl NativeEncoding {
+    fn format(self) -> &'static str {
+        match self { Self::Json => NATIVE_FORMAT, Self::Zstd => NATIVE_ZSTD_FORMAT }
+    }
+}
+
+fn native_save_error(path: &Path, stage: &str, format: Option<&str>, opening: Option<&str>,
+    error: io::Error) -> io::Error
+{
+    let kind = error.kind();
+    let mut report = DiagnosticReport::from_error(stage, &error);
+    let mut context = Diagnostic::error(
+        "save.native.read", "save.native", stage, "该存档操作无法完成", &error,
+    ).with_path(path).with_expected(format!("{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}"));
+    if let Some(format) = format { context = context.with_actual(format); }
+    if let Some(opening) = opening {
+        context = context.with_record(opening).with_dependency(format!("world.opening -> {opening}"));
+    }
+    if report.diagnostics.len() == 1 && report.diagnostics[0].code == "RUNTIME_FAILURE" {
+        report.diagnostics.clear();
+    } else {
+        context.cause = "存档上下文；具体错误见同一报告中的各模块诊断".into();
+        for diagnostic in &mut report.diagnostics {
+            if diagnostic.source_path.is_none() {
+                *diagnostic = diagnostic.clone().with_path(path);
+            }
+        }
+    }
+    report.push(context);
+    io::Error::new(kind, report)
+}
 
 #[derive(Clone, Copy)]
 struct NativeLimits { encoded: u64, decoded: u64 }
@@ -100,29 +133,66 @@ impl<W: Write> Write for NativeLimit<W> {
 fn read_native_header(reader: &mut impl BufRead) -> io::Result<(NativeEncoding, NativeSlotSummary, u64)> {
     let mut line = String::new();
     reader.take(NATIVE_HEADER_BYTES).read_line(&mut line)?;
-    if !line.ends_with('\n') { return Err(invalid("invalid native save header")); }
-    let (format, summary): (String, NativeSlotSummary) = serde_json::from_str(&line)?;
+    if !line.ends_with('\n') {
+        return Err(invalid(format!("invalid native save header: 缺少换行终止符或超过 {NATIVE_HEADER_BYTES} 字节")));
+    }
+    let (format, summary): (String, NativeSlotSummary) = serde_json::from_str(&line).map_err(|error| {
+        // A malformed summary can still contain a readable format/opening. Keep
+        // those identities without treating a partially decoded header as valid.
+        let header = serde_json::from_str::<Value>(&line).ok();
+        let mut diagnostic = Diagnostic::error("save.native.header", "save.native", "save.header",
+            "该存档头部无法读取", error)
+            .with_expected(format!("{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}，含有效的开局与时间摘要"));
+        if let Some(format) = header.as_ref().and_then(|value| value.get(0)).and_then(Value::as_str) {
+            diagnostic = diagnostic.with_actual(format);
+        }
+        if let Some(opening) = header.as_ref().and_then(|value| value.get(1))
+            .and_then(|value| value.get("opening")).and_then(Value::as_str)
+        {
+            diagnostic = diagnostic.with_record(opening).with_dependency(format!("world.opening -> {opening}"));
+        }
+        diagnostic.into_io()
+    })?;
     let encoding = match format.as_str() {
         NATIVE_FORMAT => NativeEncoding::Json,
         NATIVE_ZSTD_FORMAT => NativeEncoding::Zstd,
-        _ => return Err(invalid("invalid native save header")),
+        _ => return Err(Diagnostic::error(
+            "save.native.format", "save.native", "save.header", "当前程序无法读取该存档格式",
+            "invalid native save header: unsupported format",
+        ).with_record(summary.opening.clone()).with_actual(format)
+            .with_expected(format!("{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}")).into_io()),
     };
     Ok((encoding, summary, line.len() as u64))
 }
 
 pub fn native_slot_summary(path: &Path) -> io::Result<NativeSlotSummary> {
+    native_slot_summary_with_format(path).map(|(summary, _)| summary)
+}
+
+pub fn native_slot_summary_with_format(path: &Path) -> io::Result<(NativeSlotSummary, &'static str)> {
     // Slot listing reads only the small header, for either body encoding.
-    let mut reader = BufReader::new(fs::File::open(path)?);
-    let (_, summary, _) = read_native_header(&mut reader)?;
-    summary.validate()?;
-    Ok(summary)
+    let file = fs::File::open(path).map_err(|error| {
+        if error.kind() == io::ErrorKind::NotFound { error }
+        else { native_save_error(path, "save.header", None, None, error) }
+    })?;
+    let mut reader = BufReader::new(file);
+    let (encoding, summary, _) = read_native_header(&mut reader)
+        .map_err(|error| native_save_error(path, "save.header", None, None, error))?;
+    summary.validate().map_err(|error| native_save_error(
+        path, "save.header", Some(encoding.format()), Some(&summary.opening), error,
+    ))?;
+    Ok((summary, encoding.format()))
 }
 
 pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<InitialWorld> {
-    let file = fs::File::open(path)?;
-    let length = file.metadata()?.len();
+    let file = fs::File::open(path)
+        .map_err(|error| native_save_error(path, "save.load", None, None, error))?;
+    let length = file.metadata()
+        .map_err(|error| native_save_error(path, "save.load", None, None, error))?.len();
     let mut reader = BufReader::new(file);
-    let (encoding, summary, header_bytes) = read_native_header(&mut reader)?;
+    let (encoding, summary, header_bytes) = read_native_header(&mut reader)
+        .map_err(|error| native_save_error(path, "save.header", None, None, error))?;
+    let load = || -> io::Result<InitialWorld> {
     let maximum = match encoding {
         NativeEncoding::Json => NATIVE_LIMITS.decoded + header_bytes,
         NativeEncoding::Zstd => NATIVE_LIMITS.encoded,
@@ -137,6 +207,10 @@ pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<I
         return Err(invalid("native slot header and world do not match"));
     }
     Ok(world)
+    };
+    load().map_err(|error| native_save_error(
+        path, "save.load", Some(encoding.format()), Some(&summary.opening), error,
+    ))
 }
 
 fn read_native_body<T: DeserializeOwned>(reader: impl Read, encoding: NativeEncoding,

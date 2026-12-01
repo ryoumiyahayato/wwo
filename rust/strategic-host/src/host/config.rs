@@ -120,9 +120,10 @@ impl Config {
                         result.root = path;
                     }
                 }
-                result.root = result.root.canonicalize()
-                    .map_err(|error| io::Error::other(format!("无法打开资源目录 {} · {error}", result.root.display())))?;
+                wwo_map_lab::diagnostics::set_data_root(&result.root);
+                wwo_map_lab::diagnostics::set_stage("startup.preflight");
                 result.validate_resources()?;
+                wwo_map_lab::diagnostics::set_stage("startup.world");
                 let native=native_start::NativeSession::start(&result.root,resume)?;
                 if result.preferences.is_none(){result.preferences=Some(native.preferences.clone());}
                 if let Some(parent) = result.preferences.as_deref().and_then(std::path::Path::parent) {
@@ -143,7 +144,7 @@ impl Config {
         #[cfg(windows)]
         if self.native.is_some() { return (hydrology, true); }
         if terrain::compact_files_present(&hydrology)
-            && ["water-geometry.qwg","hydrology-color.qhw","river-centrelines.qhl"]
+            && ["water-geometry.qwg","hydrology-color.qhw"]
                 .iter().all(|name|hydrology.join(name).is_file()) {return (hydrology,true);}
         let compact=self.root.join(terrain::COMPACT_VERSION);
         if terrain::compact_files_present(&compact) {return (compact,true);}
@@ -151,24 +152,64 @@ impl Config {
     }
 
     #[cfg(windows)]
-    fn validate_resources(&self) -> io::Result<()> {
-        let required = |path: PathBuf| {
-            if path.is_file() { Ok(()) }
-            else { Err(io::Error::new(io::ErrorKind::NotFound, format!("缺少必需资源 · {}", path.display()))) }
-        };
-        for name in ["type.json", "type.png", "hud-art.json", "hud-art.png", "hud-type.json",
-            "hud-type.png", "map-symbols.json"] {
-            required(self.root.join(name))?;
-        }
-        required(crate::map_release::root(&self.root).join("world.json"))?;
-        if self.terrain_candidate.is_none() {
-            let root = self.root.join(terrain::HYDROLOGY_DIRECTORY);
-            for name in ["index.json", "river-topology.u32", "water-geometry.qwg",
-                "hydrology-color.qhw", "river-centrelines.qhl", "landscape-cover-v2.qsc"] {
-                required(root.join(name))?;
+    fn validate_resources(&mut self) -> io::Result<()> {
+        use wwo_map_lab::diagnostics::{self, Diagnostic, DiagnosticReport};
+        let mut report = DiagnosticReport::new("startup.preflight");
+        let resolved = std::path::absolute(&self.root).and_then(|path| {
+            self.root = path;
+            self.root.canonicalize()
+        }).and_then(|path| {
+            if std::fs::metadata(&path)?.is_dir() { Ok(path) }
+            else { Err(io::Error::other("资源路径不是目录")) }
+        });
+        let root_ready = match resolved {
+            Ok(path) => { self.root = path; true }
+            Err(error) => {
+                report.push(Diagnostic::error("DATA_ROOT_UNAVAILABLE", "startup.resources", "preflight",
+                    "数据目录内的地图、界面与世界开局资源无法检查或加载", error)
+                    .with_path(&self.root).with_expected("readable game data directory"));
+                false
             }
-            for level in 0..=7 { required(root.join(format!("{level}.qpk")))?; }
+        };
+        diagnostics::set_data_root(&self.root);
+        if root_ready {
+            report.extend(super::validate_image_assets(&self.root));
+            if let Err(error) = crate::overlay::Atlas::open(&self.root.join("type.json")) {
+                report.extend(DiagnosticReport::from_error("preflight", &error).diagnostics);
+            }
+            if let Err(error) = crate::formal_ui::Skin::open(&self.root) {
+                report.extend(DiagnosticReport::from_error("preflight", &error).diagnostics);
+            }
+            // Skin supports the comparison viewer without this file; native play requires it.
+            let symbols = self.root.join("map-symbols.json");
+            if let Err(error) = std::fs::File::open(&symbols) {
+                if error.kind() == io::ErrorKind::NotFound {
+                    report.push(Diagnostic::error("MAP_SYMBOLS_MISSING", "ui.map_symbols", "preflight",
+                        "正式地图设施图标无法完整显示", error).with_path(&symbols));
+                }
+            }
+            if let Err(error) = crate::state::EmploymentReference::open(&self.root) {
+                report.push(Diagnostic::error("ECONOMIC_STRUCTURE_INVALID", "map.economic_structure", "preflight",
+                    "经济结构专题地图无法加载", error).with_path(&self.root.join("economic-structure-r68.json")));
+            }
+            report.extend(crate::map_release::preflight(&crate::map_release::root(&self.root)).diagnostics);
+            report.extend(wwo_map_lab::formal_population::preflight_opening_assets(&self.root));
         }
-        Ok(())
+        // An explicitly supplied terrain/detail package can be checked independently of data/.
+        let terrain_root = self.terrain_candidate.clone().unwrap_or_else(|| self.root.join(terrain::HYDROLOGY_DIRECTORY));
+        if root_ready || self.terrain_candidate.is_some() {
+            report.extend(terrain::preflight(&terrain_root, true, self.terrain_selection,
+                self.terrain_layer_candidate.as_deref(), self.terrain_candidate.is_none()).diagnostics);
+        }
+        if root_ready || self.terrain_candidate.is_some() || self.terrain_detail.is_some() {
+            let default = terrain_root.join(crate::terrain_detail::FILE_NAME);
+            let detail = self.terrain_detail.as_deref().unwrap_or(&default);
+            if let Err(error) = crate::terrain_detail::Catalogue::open(detail) {
+                report.push(Diagnostic::warning("TERRAIN_DETAIL_CATALOGUE_LOAD_FAILED", "terrain_detail", "preflight",
+                    "近景地形目录不可用；保留较低精度的地形。", error).with_path(detail));
+            }
+        }
+        diagnostics::record_report(&report);
+        if report.has_errors() { Err(report.into_io()) } else { Ok(()) }
     }
 }
