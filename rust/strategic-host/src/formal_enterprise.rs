@@ -1,4 +1,4 @@
-use crate::{formal_bootstrap::ConstructionBook, formal_ledger::Ledger, formal_save::invalid, formal_wages::WageClaims};
+use crate::{diagnostics::Diagnostic, formal_bootstrap::ConstructionBook, formal_ledger::Ledger, formal_save::invalid, formal_wages::WageClaims};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io, path::PathBuf};
 mod material;
@@ -197,22 +197,56 @@ impl Enterprises {
             ..Self::default() }
     }
 
+    pub(crate) fn diagnostics(&self, opening: &EnterpriseOpening, day: i64,
+        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> Vec<Diagnostic> {
+        let mut errors = self.industry_diagnostics(opening, day, credit);
+        errors.extend(self.delivery_diagnostics(opening));
+        if self.settled_day != day {
+            errors.push(enterprise_error("enterprises", "settled_day", "企业结算日与世界时钟不一致")
+                .with_expected(day.to_string()).with_actual(self.settled_day.to_string()));
+        }
+        for id in self.sites.keys().filter(|id| !opening.sites().any(|(_, site)| &site.id == *id)) {
+            errors.push(enterprise_error(id, "sites", "存档生产地点不在开局企业登记中").with_dependency(id));
+        }
+        for (firm, site) in opening.sites() {
+            let Some(stock) = self.sites.get(&site.id) else {
+                errors.push(enterprise_error(&firm.id, "sites", "存档缺少已登记生产地点的库存").with_dependency(&site.id));
+                continue;
+            };
+            let recipe = &site.activities[0];
+            let retail = opening.retail(&firm.id, &site.id).expect("validated retail site");
+            // Widen arithmetic here: a corrupt delivery or batch count must be
+            // reported, rather than overflowing while other records are checked.
+            let max_batches = recipe.materials.iter().filter(|(_, count)| **count > 0).map(|(good, count)| {
+                let deliveries = if good == "grain" {
+                    self.material_deliveries().fold(0i128, |total, (order, quantity, _)| total
+                        + if order.buyer == firm.id { i128::from(quantity) } else { 0 }
+                        - if order.seller == firm.id { i128::from(quantity) } else { 0 })
+                } else { 0 };
+                (i128::from(quantity(&site.stock, good)) + deliveries) / i128::from(*count)
+            }).min().unwrap_or(0).min(i128::from(day.saturating_mul(recipe.capacity_units)));
+            if !(0..=max_batches).contains(&i128::from(stock.batches)) {
+                errors.push(enterprise_error(&site.id, "sites.batches", "生产批次数超过材料或日期容量")
+                    .with_dependency(&firm.id).with_actual(stock.batches.to_string()));
+            }
+            let produced = i128::from(quantity(&site.stock, "bread"))
+                + i128::from(stock.batches) * i128::from(quantity(&recipe.outputs, "bread"));
+            if !(0..=produced).contains(&i128::from(stock.sold)) {
+                errors.push(enterprise_error(&site.id, "sites.sold", "销售数量超过已生产库存")
+                    .with_actual(stock.sold.to_string()));
+            }
+            if !(0..=if day == 0 { 0 } else { retail.daily_limit }).contains(&stock.retail_remaining) {
+                errors.push(enterprise_error(&site.id, "sites.retail_remaining", "零售余量超过当日限额")
+                    .with_actual(stock.retail_remaining.to_string()));
+            }
+        }
+        errors
+    }
+
+    #[cfg(test)]
     pub(crate) fn validate(&self, opening: &EnterpriseOpening, day: i64,
         credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> bool {
-        self.settled_day == day
-            && self.valid_industry_batches(opening, day, credit)
-            && self.valid_delivery_bounds(opening)
-            && self.sites.len() == opening.sites().count()
-            && opening.sites().all(|(firm, site)| {
-                let recipe = &site.activities[0];
-                let retail = opening.retail(&firm.id, &site.id).expect("validated retail site");
-                self.sites.get(&site.id).is_some_and(|stock| {
-                    let max_batches = self.material_capacity(firm, site);
-                    (0..=max_batches.min(day.saturating_mul(recipe.capacity_units))).contains(&stock.batches)
-                        && (0..=quantity(&site.stock, "bread") + stock.batches * quantity(&recipe.outputs, "bread")).contains(&stock.sold)
-                        && (0..=if day == 0 { 0 } else { retail.daily_limit }).contains(&stock.retail_remaining)
-                })
-            })
+        self.diagnostics(opening, day, credit).is_empty()
     }
 
     fn material_capacity(&self, firm: &Firm, site: &Site) -> i64 {
@@ -300,4 +334,9 @@ impl Enterprises {
 
 fn quantity(stock: &BTreeMap<String, i64>, good: &str) -> i64 {
     stock.get(good).copied().unwrap_or_default()
+}
+
+fn enterprise_error(id: &str, field: &str, cause: &str) -> Diagnostic {
+    Diagnostic::error("SAVE_ENTERPRISE_INVALID", "formal_enterprise", "save.restore.integrity",
+        "企业生产、库存或供料状态无法恢复", cause).with_record(id).with_field(field)
 }

@@ -215,6 +215,11 @@ impl OrganizationDirectory {
         self.opening_ids.iter().map(|id| &self.rows[id])
     }
 
+    pub(in crate::formal_bootstrap) fn declares_person(&self, id: &str) -> bool {
+        self.rows.values().any(|org| org.officer.iter().chain(org.opening_member.iter())
+            .any(|person| person.person == id))
+    }
+
     pub(super) fn at(&self, place: &str) -> impl Iterator<Item = &Organization> {
         self.candidates.get(place).into_iter().flatten().map(|id| &self.rows[id])
     }

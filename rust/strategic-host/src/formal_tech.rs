@@ -1,6 +1,7 @@
 //! Technology adoption in the formal world. A project occupies one owner's research
 //! slot for whole simulation days. Orders after midnight begin the following day.
 use super::{invalid, local_id, GameClock, InitialWorld, OrganizationDirectory, MINUTES_PER_DAY};
+use crate::diagnostics::Diagnostic;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 
@@ -147,6 +148,23 @@ fn next_full_day(clock: GameClock) -> i64 {
 }
 
 impl InitialWorld {
+    pub(super) fn opening_technology_diagnostics(&self) -> Vec<Diagnostic> {
+        // A present, explicitly empty seed is intentional. Only a missing owner
+        // row loses the sovereign government's opening research configuration.
+        self.sources.polities.values().filter_map(|polity| {
+            let runtime_id = polity.runtime_id();
+            let owner = self.organization_directory.governments.for_polity(&runtime_id)?;
+            (!self.technology.catalog.opening.contains_key(owner)).then(|| Diagnostic::error(
+                "TECHNOLOGY_OPENING_SEED_MISSING", "formal_tech", "world.assembly",
+                "主权政府的开局科技与研究计划未配置", "opening 中缺少整条政府配置；显式空配置仍合法",
+            ).with_record(owner).with_field("opening")
+                .with_dependency(format!("opening.{owner}"))
+                .with_expected("已登记的科技 seed（允许 unlocked 与 agenda 均为空）")
+                .with_actual("缺失")
+                .embedded("data/world_map/historical/tech_tree_1900.json"))
+        }).collect()
+    }
+
     pub fn technologies(&self) -> &BTreeMap<String, Technology> { &self.technology.catalog.technologies }
 
     // A state and its opening government refer to one owner. Other registered

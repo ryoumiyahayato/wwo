@@ -1,6 +1,6 @@
 pub mod demand;
 
-use crate::formal_save::invalid;
+use crate::{diagnostics::Diagnostic, formal_save::invalid};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -200,36 +200,63 @@ impl Households {
             .collect()
     }
 
-    pub(crate) fn validate(
+    pub(crate) fn diagnostics(
         &self,
         minute: i64,
         person_is_live: impl Fn(&str) -> bool,
         place_exists: impl Fn(&str) -> bool,
-    ) -> bool {
+    ) -> Vec<Diagnostic> {
+        let mut errors = Vec::new();
+        let error = |id: &str, field: &str, cause: &str| Diagnostic::error(
+            "SAVE_HOUSEHOLD_INVALID", "formal_household", "save.restore.integrity", "家庭居住与食物共享关系无法恢复", cause)
+            .with_record(id).with_field(field);
         let mut seen_members = BTreeSet::new();
-        self.next_id > 0
-            && self.households.iter().all(|(id, household)| {
-                id.strip_prefix(ID_PREFIX)
-                    .and_then(|id| id.parse::<u64>().ok())
-                    .is_some_and(|sequence| {
-                        (1..self.next_id).contains(&sequence)
-                            && format!("{ID_PREFIX}{sequence}") == *id
-                    })
-                    && (0..=minute).contains(&household.formed_minute)
-                    && place_exists(&household.home)
-                    && household.members.len() >= 2
-                    && household
-                        .members
-                        .iter()
-                        .all(|person| person_is_live(person) && seen_members.insert(person))
-            })
-            && self.invitations.iter().all(|(invitee, invitation)| {
-                (0..=minute).contains(&invitation.minute)
-                    && place_exists(&invitation.home)
-                    && person_is_live(invitee)
-                    && person_is_live(&invitation.inviter)
-                    && self.invitation_matches(invitee, invitation)
-            })
+        if self.next_id == 0 { errors.push(error("households", "next_id", "家庭编号序列必须大于零")); }
+        for (id, household) in &self.households {
+            if !id.strip_prefix(ID_PREFIX).and_then(|id| id.parse::<u64>().ok()).is_some_and(|sequence|
+                (1..self.next_id).contains(&sequence) && format!("{ID_PREFIX}{sequence}") == *id) {
+                errors.push(error(id, "id", "家庭编号不在已分配序列中"));
+            }
+            if !(0..=minute).contains(&household.formed_minute) {
+                errors.push(error(id, "formed_minute", "家庭成立时间超出存档时间").with_actual(household.formed_minute.to_string()));
+            }
+            if !place_exists(&household.home) {
+                errors.push(error(id, "home", "家庭住所不是可居住的正式地点").with_dependency(&household.home));
+            }
+            if household.members.len() < 2 { errors.push(error(id, "members", "家庭至少需要两名成员")); }
+            for person in &household.members {
+                if !person_is_live(person) {
+                    errors.push(error(id, "members", "成员不在存活人口登记中").with_dependency(person));
+                }
+                if !seen_members.insert(person) {
+                    errors.push(error(id, "members", "成员同时属于多个家庭").with_dependency(person));
+                }
+            }
+        }
+        for (invitee, invitation) in &self.invitations {
+            if !(0..=minute).contains(&invitation.minute) {
+                errors.push(error(invitee, "invitations.minute", "邀请时间超出存档时间").with_actual(invitation.minute.to_string()));
+            }
+            if !place_exists(&invitation.home) {
+                errors.push(error(invitee, "invitations.home", "邀请住所不是可居住的正式地点").with_dependency(&invitation.home));
+            }
+            for (field, person) in [("invitations.invitee", invitee), ("invitations.inviter", &invitation.inviter)] {
+                if !person_is_live(person) {
+                    errors.push(error(invitee, field, "邀请关联人物不在存活人口登记中").with_dependency(person));
+                }
+            }
+            if !self.invitation_matches(invitee, invitation) {
+                errors.push(error(invitee, "invitations.existing_household", "邀请家庭、住所或成员关系不一致")
+                    .with_dependency(invitation.existing_household.as_deref().unwrap_or(&invitation.inviter)));
+            }
+        }
+        errors
+    }
+
+    #[cfg(test)]
+    pub(crate) fn validate(&self, minute: i64, person_is_live: impl Fn(&str) -> bool,
+        place_exists: impl Fn(&str) -> bool) -> bool {
+        self.diagnostics(minute, person_is_live, place_exists).is_empty()
     }
 
     fn invitation_matches(&self, invitee: &str, invitation: &HouseholdInvitation) -> bool {

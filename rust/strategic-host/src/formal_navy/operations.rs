@@ -5,13 +5,20 @@ impl InitialWorld {
     fn fleet_origin_node(&self, f: &NavalFleet) -> io::Result<(String, u64)> {
         let c = catalogue()?;
         match &f.station {
-            NavalStation::Port(p) => Ok((c.ports[p].transport_node_id.clone(), 0)),
+            NavalStation::Port(p) => {
+                let port = c.ports.get(p).ok_or_else(|| naval_reference_error(
+                    &f.id, "station", p, "舰队驻港 ID 未登记；无法确定调动起点",
+                ).into_io())?;
+                Ok((port.transport_node_id.clone(), 0))
+            }
             NavalStation::Sea { route_id, .. } => {
                 let route = self
                     .transport
                     .network()
                     .segment(route_id)
-                    .ok_or_else(|| invalid("missing fleet route"))?;
+                    .ok_or_else(|| naval_reference_error(
+                        &f.id, "station.route_id", route_id, "舰队所在海路缺少正式交通段；无法确定调动起点",
+                    ).into_io())?;
                 Ok((
                     route.to.clone(),
                     u64::from(route.profile.travel_minutes) / 2,
@@ -25,7 +32,9 @@ impl InitialWorld {
         destination: NavalStation,
     ) -> io::Result<FleetVoyage> {
         let c = catalogue()?;
-        let f = &self.navy.fleets[id];
+        let f = self.navy.fleets.get(id).ok_or_else(|| naval_reference_error(
+            id, "id", id, "待调动舰队 ID 未登记",
+        ).into_io())?;
         let (from, approach) = self.fleet_origin_node(f)?;
         let (targets, extra) = match &destination {
             NavalStation::Port(p) => (
@@ -77,7 +86,9 @@ impl InitialWorld {
                 self.transport
                     .network()
                     .segment(&edge)
-                    .unwrap()
+                    .ok_or_else(|| naval_reference_error(
+                        id, "voyage.route_ids", &edge, "目标海路缺少正式交通段；无法计算调动航程",
+                    ).into_io())?
                     .profile
                     .travel_minutes,
             ) / 2;

@@ -1,4 +1,5 @@
 use crate::{
+    diagnostics::Diagnostic,
     formal_bootstrap::{Consumption, InitialWorld},
     formal_ledger::{Balance, MAX_AMOUNT},
     formal_population::needs::{recorded_food_energy, FoodEnergyEstimate, QuantityRange},
@@ -256,66 +257,107 @@ impl InitialWorld {
         })
     }
 
-    pub(crate) fn validate_livelihood(&self, current_day: u32, target: i64) -> bool {
-        self.livelihood.people.iter().all(|(person, needs)| {
+    pub(crate) fn livelihood_diagnostics(&self, current_day: u32, target: i64) -> Vec<Diagnostic> {
+        let mut errors = Vec::new();
+        let error = |person: &str, field: &str, cause: &str| Diagnostic::error(
+            "SAVE_LIVELIHOOD_INVALID", "formal_livelihood", "save.restore.integrity", "人物生活结算或食物消费凭据无法恢复", cause)
+            .with_record(person).with_field(field);
+        for (person, needs) in &self.livelihood.people {
             let died = self.population.death_minute(person);
-            let valid_portions = |portions: &[FoodPortion]| {
-                food_quantity(portions).is_some()
-                    && portions.iter().all(|portion| {
-                        counts_as_food(&portion.commodity)
-                            && !portion.allocations.is_empty()
-                            && portion.donor.as_ref().is_none_or(|donor| donor != person && self.person(donor).is_some())
-                            && portion.allocations.iter().all(|allocation| {
-                                allocation.quantity_milli > 0
-                                    && self
-                                        .ledger()
-                                        .has_purchase(portion.donor.as_deref().unwrap_or(person), &allocation.purchase_record_id)
-                                    && died.is_none_or(|end| self.ledger().payment_minute(
-                                        &format!("purchase:{}", allocation.purchase_record_id),
-                                    ).is_some_and(|minute| minute <= end))
-                            })
-                    })
-            };
-            self.person(person).is_some()
-                && needs.retail_accrual.iter().all(|(good, accrual)| !counts_as_food(good)
-                    && self.macro_economy().purchasable(good)
-                    && (1..=i64::from(current_day)).contains(&accrual.day) && accrual.remainder_bp < 10000)
-                && needs.retail_shortfalls.iter().all(|(good, amount)| !counts_as_food(good)
-                    && self.macro_economy().purchasable(good) && (1..=MAX_AMOUNT).contains(amount))
-                && valid_portions(&needs.today)
-                // A death between midnights preserves the final, partly settled day's receipts.
-                && (needs.today.is_empty() || died.is_some() || self.population.unit_for_person(person).is_some())
-                && needs.last_day.as_ref().is_none_or(|last_day| {
-                    (1..=current_day).contains(&last_day.day)
-                        && last_day.food_required_milli == target
-                        && (0..=target).contains(&last_day.food_received_milli)
-                        && (0..=MAX_AMOUNT).contains(&last_day.automatic_food_expense)
-                        && last_day.automatic_food_offers.as_ref().is_none_or(|offers| {
-                            offers.iter().all(FoodOfferAttempt::valid)
-                                && offers.iter().try_fold(0i64, |paid, offer| paid.checked_add(offer.paid_centimes))
-                                    == Some(last_day.automatic_food_expense)
-                        })
-                        && (last_day.food_received_milli < target)
-                            == last_day.food_shortfall.is_some()
-                        && (last_day.consecutive_shortfall_days > 0)
-                            == last_day.food_shortfall.is_some()
-                        && last_day.consecutive_shortfall_days <= last_day.day
-                        && needs
-                            .last_intake
-                            .as_ref()
-                            .filter(|intake| intake.day == last_day.day)
-                            .map_or(Some(0), |intake| food_quantity(&intake.portions).map(|actual| actual.min(target)))
-                            == Some(last_day.food_received_milli)
-                })
-                && needs.last_intake.as_ref().is_none_or(|intake| {
-                    needs
-                        .last_day
-                        .as_ref()
-                        .is_some_and(|last_day| (1..=last_day.day).contains(&intake.day))
-                        && !intake.portions.is_empty()
-                        && valid_portions(&intake.portions)
-                })
-        })
+            if self.person(person).is_none() {
+                errors.push(error(person, "people", "生活记录的人物未登记").with_dependency(person));
+            }
+            for (good, accrual) in &needs.retail_accrual {
+                if counts_as_food(good) || !self.macro_economy().purchasable(good) {
+                    errors.push(error(person, "retail_accrual.commodity", "商品不在非食物零售目录中").with_dependency(good));
+                }
+                if !(1..=i64::from(current_day)).contains(&accrual.day) || accrual.remainder_bp >= 10000 {
+                    errors.push(error(person, "retail_accrual", "零售累计日期或余数超出范围").with_dependency(good));
+                }
+            }
+            for (good, amount) in &needs.retail_shortfalls {
+                if counts_as_food(good) || !self.macro_economy().purchasable(good) {
+                    errors.push(error(person, "retail_shortfalls.commodity", "商品不在非食物零售目录中").with_dependency(good));
+                }
+                if !(1..=MAX_AMOUNT).contains(amount) {
+                    errors.push(error(person, "retail_shortfalls.amount", "零售缺口数量超出范围").with_dependency(good).with_actual(amount.to_string()));
+                }
+            }
+            for (field, portions) in std::iter::once(("today", needs.today.as_slice()))
+                .chain(needs.last_intake.as_ref().map(|intake| ("last_intake.portions", intake.portions.as_slice()))) {
+                if food_quantity(portions).is_none() {
+                    errors.push(error(person, field, "食物分配总量无法安全累计"));
+                }
+                for (index, portion) in portions.iter().enumerate() {
+                    let field = format!("{field}[{index}]");
+                    if !counts_as_food(&portion.commodity) {
+                        errors.push(error(person, &format!("{field}.commodity"), "消费品不在主食目录中").with_dependency(&portion.commodity));
+                    }
+                    if portion.allocations.is_empty() {
+                        errors.push(error(person, &format!("{field}.allocations"), "食物消费缺少采购分配凭据"));
+                    }
+                    if let Some(donor) = &portion.donor {
+                        if donor == person || self.person(donor).is_none() {
+                            errors.push(error(person, &format!("{field}.donor"), "食物提供者未登记或与消费者相同").with_dependency(donor));
+                        }
+                    }
+                    for (lot, allocation) in portion.allocations.iter().enumerate() {
+                        let field = format!("{field}.allocations[{lot}]");
+                        if allocation.quantity_milli <= 0 {
+                            errors.push(error(person, &format!("{field}.quantity_milli"), "消费分配数量必须为正")
+                                .with_actual(allocation.quantity_milli.to_string()));
+                        }
+                        if !self.ledger().has_purchase(portion.donor.as_deref().unwrap_or(person), &allocation.purchase_record_id) {
+                            errors.push(error(person, &format!("{field}.purchase_record_id"), "食物消费找不到所有者的采购凭据")
+                                .with_dependency(&allocation.purchase_record_id));
+                        }
+                        if died.is_some_and(|end| !self.ledger().payment_minute(&format!("purchase:{}", allocation.purchase_record_id))
+                            .is_some_and(|minute| minute <= end)) {
+                            errors.push(error(person, &format!("{field}.purchase_record_id"), "采购付款缺失或晚于人物死亡时间")
+                                .with_dependency(&allocation.purchase_record_id));
+                        }
+                    }
+                }
+            }
+            // A death between midnights preserves the final, partly settled day's receipts.
+            if !needs.today.is_empty() && died.is_none() && self.population.unit_for_person(person).is_none() {
+                errors.push(error(person, "today", "当日消费人物没有存活人口或死亡登记").with_dependency(person));
+            }
+            if let Some(last) = &needs.last_day {
+                for (field, valid, cause) in [
+                    ("last_day.day", (1..=current_day).contains(&last.day), "生活结算日期超出存档时间"),
+                    ("last_day.food_required_milli", last.food_required_milli == target, "食物需求与正式配置不一致"),
+                    ("last_day.food_received_milli", (0..=target).contains(&last.food_received_milli), "食物收到量超出需求范围"),
+                    ("last_day.automatic_food_expense", (0..=MAX_AMOUNT).contains(&last.automatic_food_expense), "自动购粮支出超出范围"),
+                    ("last_day.food_shortfall", (last.food_received_milli < target) == last.food_shortfall.is_some(), "食物缺口标记与收到量不一致"),
+                    ("last_day.consecutive_shortfall_days", (last.consecutive_shortfall_days > 0) == last.food_shortfall.is_some()
+                        && last.consecutive_shortfall_days <= last.day, "连续缺粮日数与日期或缺口标记不一致"),
+                    ("last_day.food_received_milli", needs.last_intake.as_ref().filter(|intake| intake.day == last.day)
+                        .map_or(Some(0), |intake| food_quantity(&intake.portions).map(|actual| actual.min(target)))
+                        == Some(last.food_received_milli), "食物收到量与消费凭据不一致"),
+                ] {
+                    if !valid { errors.push(error(person, field, cause)); }
+                }
+                if let Some(offers) = &last.automatic_food_offers {
+                    for (index, offer) in offers.iter().enumerate() {
+                        if !offer.valid() {
+                            errors.push(error(person, &format!("last_day.automatic_food_offers[{index}]"), "购粮报价的商品、数量、价格或支出无效")
+                                .with_dependency(&offer.seller_or_market));
+                        }
+                    }
+                    if offers.iter().try_fold(0i64, |paid, offer| paid.checked_add(offer.paid_centimes)) != Some(last.automatic_food_expense) {
+                        errors.push(error(person, "last_day.automatic_food_expense", "购粮报价累计支出与结算支出不一致"));
+                    }
+                }
+            }
+            if let Some(intake) = &needs.last_intake {
+                if !needs.last_day.as_ref().is_some_and(|last| (1..=last.day).contains(&intake.day)) {
+                    errors.push(error(person, "last_intake.day", "消费日期缺少相容的生活结算日").with_actual(intake.day.to_string()));
+                }
+                if intake.portions.is_empty() { errors.push(error(person, "last_intake.portions", "已登记消费缺少食物分配")); }
+            }
+        }
+        errors
     }
 
     pub(crate) fn settle_named_livelihood(
