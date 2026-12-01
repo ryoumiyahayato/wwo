@@ -274,10 +274,11 @@ impl InitialWorld {
         let mut founded = BTreeMap::new();
         for event in self.historical_events.defs.values() {
             for option in &event.options {
-                let seed = match &option.effect {
+                let (seed, field) = match &option.effect {
                     Effect::Territory { change: TerritorialChange::Initialize {
                         controller: InitialController::Founded(seed), ..
-                    } | TerritorialChange::Secede { founded: seed, .. }, .. } => seed,
+                    }, .. } => (seed, "controller.founded"),
+                    Effect::Territory { change: TerritorialChange::Secede { founded: seed, .. }, .. } => (seed, "founded"),
                     _ => continue,
                 };
                 let valid = seed.id.strip_prefix("organization:gov_").is_some_and(local_id)
@@ -287,7 +288,7 @@ impl InitialWorld {
                 if !valid || founded.get(seed.id.as_str()).is_some_and(|old| *old != seed) {
                     diagnostics.push(Diagnostic::error("EVENT_FOUNDED_ID_INVALID", "formal_events", "world.assembly",
                         "待创建政府无法登记，依赖它的后续事件不可达", "政府声明无效或与既有身份/另一声明冲突")
-                        .with_record(&event.id).with_field(format!("options.{}.effect.change.founded", option.id))
+                        .with_record(&event.id).with_field(format!("options.{}.effect.change.{field}", option.id))
                         .with_dependency(&seed.id)
                         .embedded("data/world_map/historical/events_1900.json"));
                 } else {
