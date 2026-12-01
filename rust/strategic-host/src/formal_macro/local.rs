@@ -322,6 +322,7 @@ impl MacroEconomy {
     pub(super) fn settle_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>) {
         let catalog = &self.inputs;
         let mut weighted = BTreeMap::<String, f64>::new();
+        let mut working_capital = BTreeMap::<String, Vec<(String, f64)>>::new();
         for market in self.markets.values_mut() {
             market.daily_totals = Some(DailyTotals::default());
             for row in market.commodities.values_mut() {
@@ -373,6 +374,18 @@ impl MacroEconomy {
                     row.price_centimes as f64 * population.people;
                 *node.goods.get_mut(&g.commodity_id).unwrap() = row;
             }
+            // Fund at most one day's basic orders for the next shift. Unlike
+            // sales, these needs remain observable when an empty till stops
+            // production and therefore earns no retail commission.
+            let basic_turnover = population.basket.iter()
+                .filter(|(good, _)| essential(good))
+                .map(|(good, quantity)| quantity * node.goods[*good].price_centimes as f64)
+                .sum::<f64>();
+            let shortfall = (basic_turnover - node.producer_cash).max(0.);
+            if shortfall > 0. {
+                working_capital.entry(node.unit.clone()).or_default()
+                    .push((id.clone(), shortfall));
+            }
         }
         for (unit, market) in &mut self.markets {
             let totals = market.daily_totals.as_mut().unwrap();
@@ -393,6 +406,25 @@ impl MacroEconomy {
                 } else {
                     g.base_price_centimes
                 };
+            }
+        }
+        for (unit, requests) in working_capital {
+            let market = self.markets.get_mut(&unit).unwrap();
+            let needed: f64 = requests.iter().map(|(_, shortfall)| shortfall).sum();
+            // Bound this advance to one seventh of the actual reserve per
+            // day, using the existing weekly wholesale horizon. Allocate by
+            // cash shortfall so node iteration order cannot drain the budget.
+            let budget = (market.gold_reserve_units.max(0.) / 7.).min(needed);
+            let share = budget / needed;
+            let mut remaining = budget;
+            for (id, shortfall) in requests {
+                let returned = (shortfall * share).min(remaining)
+                    .min(market.gold_reserve_units.max(0.));
+                // Internal financing is not a new sale that proprietors may
+                // withdraw as yesterday's profit.
+                market.gold_reserve_units -= returned;
+                self.local.get_mut(&id).unwrap().producer_cash += returned;
+                remaining -= returned;
             }
         }
     }

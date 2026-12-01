@@ -73,16 +73,35 @@ impl MacroEconomy {
                 .map(|(id, q)| price(id) * *q as f64 / 1000.)
                 .sum::<f64>()
         };
-        let cost = value(&plant.inputs);
         let revenue = value(&plant.outputs);
-        if revenue <= cost + wages {
-            return Ok(0);
-        }
-        let mut batches = capacity.min(local.map_or(capacity, |n| {
-            ((n.producer_cash - self.industrial_payroll.get(center).copied().unwrap_or(0.)).max(0.)
-                / revenue.max(1.))
-            .floor() as i64
-        }));
+        let available = local.map(|node| {
+            (node.producer_cash - self.industrial_payroll.get(center).copied().unwrap_or(0.))
+                .max(0.)
+        });
+        let settlement = |batches: i64| {
+            let purchase = plant.inputs.iter().map(|(id, qty)| {
+                let spot = (batches * qty - plant.remaining_material_milli(id, prior)).max(0);
+                spot as f64 / 1000. * price(id)
+            }).sum::<f64>().round() as i64;
+            let payroll = wages * batches as f64;
+            let invoice = (revenue * batches as f64).round() as i64;
+            let surplus = (invoice - purchase - payroll.round() as i64).max(0);
+            (payroll + surplus as f64, surplus)
+        };
+        let affordable = |mut batches: i64| {
+            // Spot inputs are netted inside the same producer pool. Only payroll
+            // and the firm's positive settlement leave it. Check real cash,
+            // including the rounded payout, rather than a full gross-sale advance.
+            // AI reviews profitability; a one-day price move is not a physical
+            // ban on every batch that this pool can still fund.
+            if let Some(cash) = available {
+                while batches > 0 && settlement(batches).0 > cash {
+                    batches -= 1;
+                }
+            }
+            batches
+        };
+        let mut batches = capacity.max(0);
         if let Some(node) = local.filter(|_| self.last_settlement_hour > 0) {
             let target = plant
                 .outputs
@@ -100,6 +119,7 @@ impl MacroEconomy {
                 .unwrap_or(0);
             batches = batches.min(target);
         }
+        batches = affordable(batches);
         let funded = batches;
         let orders = self.industrial_orders.entry(center.into()).or_default();
         for (good, per_batch) in &plant.inputs {
@@ -117,6 +137,10 @@ impl MacroEconomy {
             let reserve = plant.remaining_material_milli(good, prior);
             batches = batches.min(reserve.saturating_add(market_milli) / per_batch);
         }
+        // A smaller material-constrained batch can use more prepaid stock per
+        // unit, so recompute its net payout instead of assuming cash scales linearly.
+        batches = affordable(batches);
+        let (_, surplus) = settlement(batches);
         if batches == 0
             || plant
                 .outputs
@@ -125,25 +149,13 @@ impl MacroEconomy {
         {
             return Ok(0);
         }
-        if let Some(node) = self.local.get(center) {
-            let purchase = plant
-                .inputs
-                .iter()
-                .map(|(id, qty)| {
-                    let spot = (batches * qty - plant.remaining_material_milli(id, prior)).max(0);
-                    spot as f64 / 1000. * node.goods[id].price_centimes as f64
-                })
-                .sum::<f64>()
-                .round() as i64;
-            let payroll = (wages * batches as f64).round() as i64;
-            let invoice = (revenue * batches as f64).round() as i64;
+        if local.is_some() {
             let market_account = format!("account:market_receipts:{}", market.id);
             let firm = plant.account();
             let reference = plant.production_payment_reference(minute);
             // The producer pool acts as both supplier and payroll agent.
             // Net the firm's spot-material invoice and wage bill against the
             // wholesale sale. Its operating surplus belongs to the legal firm.
-            let surplus = invoice - purchase - payroll;
             if surplus > 0 {
                 ledger.pay_with_market_reserve(
                     &market.id,

@@ -272,12 +272,33 @@ impl MarketBook {
             }
             pool_markets.insert(pool.to_owned(), center);
         }
+        // A nearby city is only a geographic anchor, not evidence that a
+        // census pool lives there. If it has no resident-pool binding, use the
+        // domestic catchment that actually holds the unlocated population for
+        // both the district's resources and its published economic facts.
+        // Keep the old node: native saves may still own stock or shipments there.
+        let population_centers: BTreeSet<_> = pool_markets.values().cloned().collect();
+        for (center, scope) in districts.values_mut() {
+            if population_centers.contains(center) {
+                continue;
+            }
+            let domestic = &economy[&nodes[center].unit].id;
+            if population_centers.contains(domestic) {
+                *center = domestic.clone();
+                *scope = Arc::new(MarketScope {
+                    level: MarketLevel::Domestic,
+                    center_place: None,
+                    domestic_market_id: domestic.clone(),
+                });
+            }
+        }
         let census_centers: BTreeMap<_,_> = census_districts.iter()
             .map(|(pool, &id)| (id, &pool_markets[pool])).collect();
         // Source-only openings can still resolve the nearby freight city from its
         // registered coordinates. Distant rural districts retain the area station.
         let mut cities = BTreeMap::<_,Vec<_>>::new();
         for (id, node) in &nodes {
+            if !population_centers.contains(id) { continue; }
             if let Some(point) = id.strip_prefix("market:center:").and_then(|p| world.place_coordinates(p)) {
                 cities.entry(node.unit.as_str()).or_default().push((id, point));
             }

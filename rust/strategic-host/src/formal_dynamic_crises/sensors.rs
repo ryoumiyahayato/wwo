@@ -101,11 +101,16 @@ impl InitialWorld {
                 government: owner.clone(),
                 center: Some(center.clone()),
                 leader: None,
-                stressed: node.residents_served > 0. && stock_days < 2. && price_bp >= 13_500,
+                // The population settlement starts excess famine mortality below
+                // 0.8 nutrition. Failed purchasing power can reach that state
+                // without an expensive food quote, so price stress is not a veto.
+                stressed: node.residents_served > 0.
+                    && (indicators.nutrition_bp < 8000 || stock_days < 2. && price_bp >= 13_500),
                 // Flow-fed markets can support full rations without accumulating
                 // four days of idle stock. Require sustained actual nourishment
                 // and normalized prices before clearing such a crisis.
-                recovered: (stock_days >= 4. || indicators.nutrition_bp >= 9500)
+                recovered: indicators.nutrition_bp >= 8000
+                    && (stock_days >= 4. || indicators.nutrition_bp >= 9500)
                     && price_bp <= 12_000,
                 indicators: indicators.clone(),
             });

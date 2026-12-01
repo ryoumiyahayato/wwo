@@ -63,6 +63,10 @@ impl InitialWorld {
         for plant in self.enterprise_opening.industry.values().chain(self.enterprises.workshops.values().map(|w| &w.plant))
             .chain(self.enterprises.construction.registered_plants()) {
             let firm = plant.firm();
+            if self.enterprises.stopped.contains(&firm) || self.enterprises.construction.removed(&firm) {
+                self.enterprises.industry_restart_limits.remove(&firm);
+                continue;
+            }
             let original = plant;
             let prior = batches.get(&firm).copied().unwrap_or(0);
             let operator = if let Some(state) = self.finance.private_credit.sites.get(&plant.organization()) {
@@ -81,9 +85,7 @@ impl InitialWorld {
                 plant.set_settlement_account(account);
             }
             let plant = financed.as_ref().unwrap_or(plant);
-            if self.enterprises.stopped.contains(&firm) || self.enterprises.construction.removed(&firm)
-                || self
-                    .administrative_state
+            if self.administrative_state
                     .get(plant.district_id)
                     .is_some_and(|s| s.contested)
             {
@@ -129,6 +131,9 @@ impl InitialWorld {
                 .daily_capacity
                 .min((*adults + documented) / crew)
                 .min((*remaining / (8 * crew) as f64).floor() as i64);
+            if let Some(limit) = self.enterprises.industry_restart_limits.get(&firm) {
+                capacity = capacity.min(*limit);
+            }
             if let Some(state) = credit.as_ref() {
                 if state.status == super::finance::private_credit::EnterpriseStatus::Acquired {
                     let retained = self.finance.private_credit.cases[&state.organization].workers_retained;
@@ -185,6 +190,14 @@ impl InitialWorld {
                 }
             }
             if completed > 0 {
+                if let Some(limit) = self.enterprises.industry_restart_limits.get_mut(&firm) {
+                    // Grow only from an actually completed recovery shift. Normal
+                    // operating factories have no restart limit.
+                    *limit = (*limit).max(completed.saturating_add(1));
+                    if *limit >= plant.daily_capacity {
+                        self.enterprises.industry_restart_limits.remove(&firm);
+                    }
+                }
                 self.enterprises.industry_daily_batches.insert(firm.clone(), completed);
                 self.enterprises.industry_staffed_positions.insert(firm.clone(), completed * crew);
                 if let Some((good, units)) = primary {
