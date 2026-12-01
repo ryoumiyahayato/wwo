@@ -19,6 +19,10 @@ use crate::{
 pub mod finance;
 #[path = "formal_ai.rs"]
 pub mod ai;
+#[path = "baseline_metrics.rs"]
+pub mod baseline_metrics;
+#[path = "baseline_runner.rs"]
+pub mod baseline_runner;
 #[path = "formal_character_actions.rs"]
 pub mod character_actions;
 #[path = "formal_step.rs"]

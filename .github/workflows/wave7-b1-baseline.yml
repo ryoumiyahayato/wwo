@@ -1,0 +1,109 @@
+name: Wave 7 B1 native baseline
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/wave7-b1-baseline.yml'
+      - 'rust/strategic-host/src/baseline_*.rs'
+      - 'rust/strategic-host/src/bin/wwo-formal-state.rs'
+      - 'tools/world_data/plot_wave7_b1_baseline.py'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Native days to observe (3650 is the nominal ten-year baseline)
+        type: number
+        default: 3650
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wave7-b1-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    name: Release native baseline and health check
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: 'true'
+      RUST_BACKTRACE: '1'
+      WWO_DATA_DIR: ${{ github.workspace }}/data
+      WWO_BASELINE_BUILD_PROFILE: release
+      WWO_BASELINE_OVERFLOW_CHECKS: 'true'
+      WWO_BASELINE_BASE_MAIN: ${{ github.event.pull_request.base.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Reuse the official map catalogue
+        uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - name: Prepare the same global native geography used by Main validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install matplotlib==3.10.8 numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard
+          python tools/restore_map_test_resources.py --data rust/data
+          python tools/world_data/plot_wave9_b.py --prepare --directory local-artifacts/world-data-audit/wave7/b1-inputs
+          python - <<'PY'
+          from pathlib import Path
+          root = Path('local-artifacts/world-data-audit/wave7')
+          for suffix in ('metrics.json', 'health_check.png', 'report.md', 'run.log'):
+              (root / ('wave7_b1_baseline_' + suffix)).unlink(missing_ok=True)
+          PY
+      - name: Reuse the native observer build dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/strategic-host/target
+          key: ${{ runner.os }}-wave7-b1-release-v1-${{ hashFiles('rust/strategic-host/Cargo.lock') }}
+      - name: Build only the state tool in Release with checked overflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          export WWO_BUILD_SOURCE="$(git rev-parse HEAD)|clean"
+          export WWO_BUILD_ALLOCATION=validation
+          cargo build --release --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-formal-state --features baseline-profile,winit/x11
+      - name: Observe 3650 native days with a three-year fallback
+        timeout-minutes: 25
+        shell: bash
+        env:
+          REQUESTED_DAYS: ${{ inputs.days || 3650 }}
+          WWO_DATA_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave7/b1-inputs/inputs/data
+          WWO_BASELINE_PREPARATION: ${{ github.workspace }}/local-artifacts/world-data-audit/wave7/b1-inputs/inputs/preparation.json
+        run: |
+          set -euo pipefail
+          mkdir -p local-artifacts/world-data-audit/wave7
+          export WWO_BASELINE_SOURCE_COMMIT="$(git rev-parse HEAD)"
+          rust/strategic-host/target/release/wwo-formal-state baseline \
+            --days "$REQUESTED_DAYS" --sample-every 30 \
+            --time-budget-seconds 1200 --fallback-days 1095 \
+            --output local-artifacts/world-data-audit/wave7/wave7_b1_baseline_metrics.json \
+            2>&1 | tee local-artifacts/world-data-audit/wave7/wave7_b1_baseline_run.log
+      - name: Render the actual baseline, including any partial failure
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/world_data/plot_wave7_b1_baseline.py
+          cat local-artifacts/world-data-audit/wave7/wave7_b1_baseline_report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve checkpoints, the health figure and the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave7-b1-native-baseline
+          path: local-artifacts/world-data-audit/wave7/wave7_b1_*
+          if-no-files-found: error
+          retention-days: 30
