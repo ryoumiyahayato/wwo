@@ -1291,6 +1291,32 @@ fn buffer(device:&wgpu::Device,size:usize)->wgpu::Buffer {
 fn create_texture(device:&wgpu::Device,size:[u32;3],format:wgpu::TextureFormat)->wgpu::Texture {
     create_texture_mips(device,size,format,1)
 }
+fn upload_ui_texture(device:&wgpu::Device,queue:&wgpu::Queue,image:Raster)->io::Result<wgpu::Texture> {
+    let [width,height]=image.size;
+    let limit=device.limits().max_texture_dimension_2d;
+    if image.size.into_iter().any(|dimension|dimension==0||dimension>limit) {
+        return Err(io::Error::other(format!("UI texture dimensions {width}x{height} must be within 1..={limit} pixels")));
+    }
+    if image.pixels.len() as u64 != u64::from(width)*u64::from(height)*4 {
+        return Err(io::Error::other("Invalid UI texture RGBA byte count"));
+    }
+    let texture=create_texture(device,[width,height,1],wgpu::TextureFormat::Rgba8Unorm);
+    write_texture(queue,&texture,[width,height,1],4,&image.pixels);
+    Ok(texture)
+}
+
+fn checked_surface_size(device:&wgpu::Device,size:[u32;2])->io::Result<[u32;2]> {
+    let size=size.map(|dimension|dimension.max(1));
+    let limit=device.limits().max_texture_dimension_2d;
+    if size.into_iter().any(|dimension|dimension>limit) {
+        return Err(Diagnostic::error("GPU_VIEWPORT_INVALID", "render", "renderer.configure",
+            "窗口尺寸超过显卡支持的渲染上限。", "Surface dimensions exceed the device texture limit")
+            .with_actual(format!("{}x{}",size[0],size[1]))
+            .with_expected(format!("1..={limit} pixels per side")).into_io());
+    }
+    Ok(size)
+}
+
 fn material_texture(device:&wgpu::Device,queue:&wgpu::Queue,art:Raster)->wgpu::TextureView {
     let [width,height]=art.size;
     let levels=width.min(height).ilog2()+1;
@@ -1428,14 +1454,20 @@ impl CloseSample {
 }
 
 fn downsample_rgba(pixels:&[u8],width:u32,height:u32)->Vec<u8> {
-    let mut reduced=Vec::with_capacity(pixels.len()/4);
-    for y in (0..height).step_by(2) {
-        for x in (0..width).step_by(2) {
-            let row=(y*width+x) as usize*4;
-            let next=row+width as usize*4;
-            for c in 0..4 {
-                let sum=u16::from(pixels[row+c])+u16::from(pixels[row+c+4])
-                    +u16::from(pixels[next+c])+u16::from(pixels[next+c+4]);
+    // Mip extents round down, even when the source has an odd edge.
+    let [next_width,next_height]=[(width/2).max(1),(height/2).max(1)];
+    let mut reduced=Vec::with_capacity(next_width as usize*next_height as usize*4);
+    for y in 0..next_height {
+        let y0=(y*2).min(height-1);
+        let y1=(y0+1).min(height-1);
+        for x in 0..next_width {
+            let x0=(x*2).min(width-1);
+            let x1=(x0+1).min(width-1);
+            let at=|x:u32,y:u32| (y as usize*width as usize+x as usize)*4;
+            let [a,b,c,d]=[at(x0,y0),at(x1,y0),at(x0,y1),at(x1,y1)];
+            for channel in 0..4 {
+                let sum=u16::from(pixels[a+channel])+u16::from(pixels[b+channel])
+                    +u16::from(pixels[c+channel])+u16::from(pixels[d+channel]);
                 reduced.push(((sum+2)/4) as u8);
             }
         }
@@ -1573,20 +1605,22 @@ impl Renderer {
         }
         let (device,queue)=adapter.request_device(&wgpu::DeviceDescriptor {
             label:Some("WWO strategic map host"),required_features:features,
-            required_limits:wgpu::Limits {max_texture_dimension_2d:4096,
+            // Reserve the adapter's resolution limit for later window resizes too.
+            required_limits:wgpu::Limits {max_texture_dimension_2d:adapter.limits().max_texture_dimension_2d,
                 max_sampled_textures_per_shader_stage:16,
                 ..wgpu::Limits::downlevel_defaults()},
             memory_hints:wgpu::MemoryHints::MemoryUsage
         },None).await.map_err(|error| Diagnostic::error("GPU_DEVICE_INIT_FAILED", "render", "renderer.init", "无法初始化游戏渲染设备。", error)
             .with_record(info.name.clone()).with_dependency("Vulkan device").into_io())?;
         let (target,format)=if let Some(surface)=surface {
+            let [width,height]=checked_surface_size(&device,size)?;
             let caps=surface.get_capabilities(&adapter);
             let format=caps.formats.iter().copied().find(|f| matches!(f,wgpu::TextureFormat::Bgra8Unorm|wgpu::TextureFormat::Rgba8Unorm))
                 .ok_or_else(|| Diagnostic::error("GPU_SURFACE_FORMAT_MISSING", "render", "renderer.init", "窗口显示格式不受支持。",
                     "An 8-bit UNORM surface is required").with_record(info.name.clone()).into_io())?;
             let config=wgpu::SurfaceConfiguration {
                 usage:wgpu::TextureUsages::RENDER_ATTACHMENT|(caps.usages&wgpu::TextureUsages::COPY_SRC),
-                format,width:size[0].max(1),height:size[1].max(1),present_mode:wgpu::PresentMode::Fifo,
+                format,width,height,present_mode:wgpu::PresentMode::Fifo,
                 desired_maximum_frame_latency:2,alpha_mode:caps.alpha_modes[0],view_formats:Vec::new()
             };
             surface.configure(&device,&config);
@@ -1675,12 +1709,16 @@ impl Renderer {
         let font=create_texture(&device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
         write_texture(&queue,&font,[w,h,1],4,&atlas.pixels);
         let font=bind(&device,&font_layout,&[tex_resource(0,&font.create_view(&Default::default())),sampler_resource(1,&linear)]);
-        let [(hud_art,_),(hud_type,hud_type_texture),(menu_art,_),(prologue_paper,_),(opening_cloud,_)]=hud.map(|image|{
-            let [w,h]=image.size;
-            let texture=create_texture(&device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
-            write_texture(&queue,&texture,[w,h,1],4,&image.pixels);
-            (bind(&device,&font_layout,&[tex_resource(0,&texture.create_view(&Default::default())),sampler_resource(1,&linear)]), texture)
-        });
+        let upload_hud=|image|->io::Result<_>{
+            let texture=upload_ui_texture(&device,&queue,image)?;
+            Ok((bind(&device,&font_layout,&[tex_resource(0,&texture.create_view(&Default::default())),sampler_resource(1,&linear)]),texture))
+        };
+        let [hud_art,hud_type,menu_art,prologue_paper,opening_cloud]=hud;
+        let (hud_art,_)=upload_hud(hud_art)?;
+        let (hud_type,hud_type_texture)=upload_hud(hud_type)?;
+        let (menu_art,_)=upload_hud(menu_art)?;
+        let (prologue_paper,_)=upload_hud(prologue_paper)?;
+        let (opening_cloud,_)=upload_hud(opening_cloud)?;
         let [width, height] = crate::prologue_ui::SCENE_SIZE;
         let prologue_texture = create_texture(&device, [width, height, 1], wgpu::TextureFormat::Rgba8Unorm);
         let prologue_art = bind(&device, &font_layout, &[
@@ -1818,22 +1856,16 @@ impl Renderer {
         Ok(true)
     }
 
-    pub fn replace_menu_painting(&mut self,image:Raster) {
-        let [w,h]=image.size;
-        let texture=create_texture(&self.device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
-        write_texture(&self.queue,&texture,[w,h,1],4,&image.pixels);
+    pub fn replace_menu_painting(&mut self,image:Raster)->io::Result<()> {
+        let texture=upload_ui_texture(&self.device,&self.queue,image)?;
         self.menu_art=bind(&self.device,&self.menu_layout,&[
             tex_resource(0,&texture.create_view(&Default::default())),sampler_resource(1,&self.menu_sampler),
         ]);
+        Ok(())
     }
 
     pub fn reload_menu_painting(&mut self,image:Raster) -> io::Result<()> {
-        let limit=self.device.limits().max_texture_dimension_2d;
-        if image.size.into_iter().any(|dimension|dimension==0||dimension>limit) {
-            return Err(io::Error::other(format!("Theme texture dimensions exceed {limit} pixels")));
-        }
-        self.replace_menu_painting(image);
-        Ok(())
+        self.replace_menu_painting(image)
     }
 
     pub fn prepare_battle(&mut self, terrain: &wwo_map_lab::battlefield_terrain::BattlefieldTerrain, root: &Path) -> io::Result<()> {
@@ -1950,8 +1982,9 @@ impl Renderer {
         self.models.residents.get(&ModelKey::city_page(revision, page)).is_some_and(ResidentModel::mesh_ready)
     }
 
-    pub(crate) fn city_plan_ready(&self) -> bool {
-        self.city_plan_active && self.city_plan.as_ref().is_some_and(|plan| plan.buffers.count > 0)
+    pub(crate) fn city_plan_revision(&self) -> Option<u64> {
+        self.city_plan.as_ref().filter(|plan|self.city_plan_active && plan.buffers.count > 0)
+            .map(|plan|plan.revision)
     }
 
     pub(crate) fn city_upload_timing(&self) -> Option<CityUploadTiming> { self.city_upload_timing }
@@ -2110,11 +2143,13 @@ impl Renderer {
         self.landscape.as_ref().map_or(Ok(LandscapeCounts::default()),|layer|layer.counts(&self.device,&self.queue))
     }
 
-    pub fn resize(&mut self,[w,h]:[u32;2]) {
+    pub fn resize(&mut self,size:[u32;2])->io::Result<()> {
         if let RenderTarget::Window(surface,config)=&mut self.target {
-            config.width=w;config.height=h;
+            let [width,height]=checked_surface_size(&self.device,size)?;
+            config.width=width;config.height=height;
             surface.configure(&self.device,config);
         }
+        Ok(())
     }
     pub fn political_colors(&self, size:usize) -> Vec<u8> {
         self.pending_palette.as_ref().unwrap_or(&self.uploaded_palette)[..size].to_vec()

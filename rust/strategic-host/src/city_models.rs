@@ -1,5 +1,5 @@
 use crate::{camera::{self, Camera}, city_kit, landmarks::{FootprintModel, Landmarks, ModelBounds, ModelKey, ModelMesh, ModelPose, ModelVertex, VisibleModel}, HostEvent};
-use crate::{city_plan::{BuildingId, CivilianApproach, PageRow, Plan, PlanDraw, PlanPage, PlanSource, Plans, RoadReference}, overlay::Mesh};
+use crate::{city_plan::{BuildingId, CivilianApproach, FacilitySelection, PageRow, Plan, PlanDraw, PlanPage, PlanSource, Plans, RoadReference}, overlay::Mesh};
 use crate::terrain::{ElevationSampler, SharedElevation};
 use glam::{Vec3, Vec4};
 use serde::Deserialize;
@@ -238,6 +238,7 @@ impl BuildingFootprint {
 }
 
 pub(crate) enum CitySelection<'a> {
+    Facility(FacilitySelection<'a>),
     Building { city_id: &'a str, id: BuildingId, role: &'static str },
     Street { city_id: &'a str, id: &'a str, adjacent: usize },
     CivilianApproach(&'a CivilianApproach),
@@ -710,6 +711,8 @@ struct PageView {
     indices: Vec<usize>,
 }
 
+// Historical survey dates describe the source map, not the lifetime of the
+// city's geometry. Formal facilities are selected from the current world by Plans.
 pub(crate) struct Catalogue {
     root: PathBuf,
     elevation: Option<SharedElevation>,
@@ -918,10 +921,16 @@ impl Catalogue {
         self.plans.geometry_ready(mesh_revision, result)
     }
 
-    pub(crate) fn pick(&self, date: &str, mpp: f64, point: [f64; 2], roads: bool,
-        page_ready: impl Fn(u64, usize) -> bool) -> Option<CitySelection<'_>>
+    pub(crate) fn pick<'a>(&'a self, mpp: f64, point: [f64; 2], geographic: bool, roads: bool,
+        world: Option<&'a wwo_map_lab::formal_bootstrap::InitialWorld>, plan_revision: Option<u64>,
+        page_ready: impl Fn(u64, usize) -> bool) -> Option<CitySelection<'a>>
     {
-        if mpp > DETAIL_MPP || !("1891-01-01".."1915-01-01").contains(&date) { return None; }
+        if let Some((world, revision)) = world.zip(plan_revision) {
+            if let Some(facility) = self.plans.pick_facility(world, point, revision) {
+                return Some(CitySelection::Facility(facility));
+            }
+        }
+        if !geographic || mpp > DETAIL_MPP { return None; }
         for plan in self.plans.visible_plans() {
             for id in plan.buildings_at(point) {
                 let Some(PageRow { page, row }) = plan.building(id) else { continue; };
@@ -935,7 +944,7 @@ impl Catalogue {
                 }
             }
         }
-        if roads {
+        if roads && plan_revision.is_some() {
             for plan in self.plans.visible_plans() {
                 match plan.road_at(point) {
                     Some(RoadReference::Street(id)) => {
@@ -953,10 +962,10 @@ impl Catalogue {
         None
     }
 
-    pub(crate) fn plan_mesh(&mut self, date:&str, camera:&Camera, size:[u32;2], geographic:bool, roads:bool,
+    pub(crate) fn plan_mesh(&mut self, camera:&Camera, size:[u32;2], geographic:bool, roads:bool,
         world:Option<&wwo_map_lab::formal_bootstrap::InitialWorld>, events:&EventLoopProxy<HostEvent>) -> Option<PlanDraw<'_>>
     {
-        if camera.mpp >= MAX_MPP || !("1891-01-01".."1915-01-01").contains(&date) {
+        if camera.mpp >= MAX_MPP {
             self.idle_plans();
             return None;
         }
@@ -972,11 +981,11 @@ impl Catalogue {
         })
     }
 
-    pub(crate) fn visible(&mut self, date: &str, camera: &Camera, size: [u32;2],
+    pub(crate) fn visible(&mut self, camera: &Camera, size: [u32;2],
         landmarks: &Landmarks, events: &EventLoopProxy<HostEvent>,
         footprint_coverage: impl Fn([f64;2]) -> f32) -> Vec<VisibleModel>
     {
-        if camera.mpp > MAX_MPP || !("1891-01-01".."1915-01-01").contains(&date) {
+        if camera.mpp > MAX_MPP {
             self.idle_pages();
             return Vec::new();
         }

@@ -542,8 +542,9 @@ impl ApplicationHandler<HostEvent> for Host {
                 if layouts.len()!=524288{return Err(io::Error::other("invalid simulation layout").into());}
             }
             let blank = || Raster { size: [1, 1], pixels: vec![0; 4] };
-            let painting=self.config.managed.then(||self.menu_themes.start(&self.config.root)).flatten();
-            if painting.is_some(){self.save_preferences();}
+            let mut menu_themes=self.menu_themes.clone();
+            let painting=self.config.managed.then(||menu_themes.start(&self.config.root)).flatten();
+            let selected_theme=painting.is_some();
             let opening_asset = |data: &[u8]| {
                 if self.config.managed { decode_rgba(data) } else { Ok(blank()) }
             };
@@ -596,11 +597,12 @@ impl ApplicationHandler<HostEvent> for Host {
                 ));
             }
             let base=renderer.upload(&self.world.tiles[0],pixels,texture)?;
-            Ok((window,renderer,base))
+            Ok((window,renderer,base,selected_theme.then_some(menu_themes)))
         })();
         match result {
-            Ok((window,renderer,base))=>{
+            Ok((window,renderer,base,menu_themes))=>{
                 self.window=window;self.renderer=Some(renderer);self.base=Some(base);
+                if let Some(themes)=menu_themes {self.menu_themes=themes;self.save_preferences();}
                 diagnostics::set_stage("runtime.event_loop");
                 if self.config.terrain_review {self.dirty=false;}
             }
@@ -758,13 +760,18 @@ impl ApplicationHandler<HostEvent> for Host {
                 else{event_loop.exit();}
             }
             WindowEvent::Resized(s) if s.width>0&&s.height>0=>{
+                if let Some(renderer)=&mut self.renderer {
+                    if let Err(error)=renderer.resize(s.into()) {
+                        self.set_fatal("window.renderer.resize",&error);event_loop.exit();return;
+                    }
+                }
                 if self.in_lobby() && self.lobby_page == lobby::Page::Selection && self.camera.level == Level::World {
                     let previous = lobby::globe_mpp(self.size);
                     let resized = lobby::globe_mpp(s.into());
                     self.camera.set_scale(self.camera.mpp*resized/previous);
                 }
                 self.size=s.into();self.camera.constrain_region(self.size);
-                if let Some(r)=self.renderer.as_mut(){r.resize(self.size);}self.dirty=true;
+                self.dirty=true;
             }
             WindowEvent::RedrawRequested if self.renderer.is_some()=>{
                 let result=if self.meeting_active() {self.draw_meeting()} else {

@@ -291,8 +291,21 @@ impl Plans {
             || now.saturating_duration_since(*used) < crate::city_models::PAGE_RETENTION);
     }
 
-    pub(crate) fn visible_plans(&self) -> impl Iterator<Item = &Plan> {
+    pub(crate) fn visible_plans(&self) -> impl Iterator<Item = &Plan> + Clone {
         self.wanted.iter().filter_map(|index| self.cache.get(index)).map(|(plan, _)| plan.as_ref())
+    }
+
+    pub(crate) fn pick_facility<'a>(&'a self, world: &'a InitialWorld, point: Point,
+        drawn_revision: u64) -> Option<FacilitySelection<'a>>
+    {
+        if self.mesh.as_ref().map(|(revision, _)| *revision) != Some(drawn_revision)
+            || self.view.as_ref().and_then(|view| view.parcel_revision) != Some(world.city_parcel_revision())
+        {
+            return None;
+        }
+        active_facilities(world, self.visible_plans())
+            .find(|(_, facility)| contains(&[facility.footprint(Facility::BOUNDS)], point))
+            .map(|(selection, _)| selection)
     }
 
     pub(crate) fn metadata_bytes(&self) -> usize {
@@ -407,7 +420,9 @@ impl Plans {
             let plans: Vec<_> = self.wanted.iter().filter_map(|index| self.cache.get(index))
                 .map(|(plan, _)| Arc::clone(plan)).collect();
             let camera = camera.clone();
-            let facilities = world.map(|world| active_facilities(world, &plans)).unwrap_or_default();
+            let facilities: Vec<_> = world.map(|world| {
+                active_facilities(world, plans.iter().map(Arc::as_ref)).map(|(_, facility)| facility).collect()
+            }).unwrap_or_default();
             let proxy = events.clone();
             let job = PendingPlan::new(PLAN_MESH_BYTES, loads);
             let cancelled = Arc::clone(&job.cancelled);
@@ -589,7 +604,14 @@ struct ReserveSite {
 }
 
 #[derive(Clone, Copy)]
-enum FacilityUse { Industrial(ConstructionPhase), Military }
+pub(crate) enum FacilityUse { Industrial(ConstructionPhase), Military }
+
+pub(crate) struct FacilitySelection<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) parcel: &'a CityParcel,
+    pub(crate) kind: FacilityUse,
+    pub(crate) damaged: bool,
+}
 
 struct Facility {
     replaces_survey_ink: bool,
@@ -599,37 +621,41 @@ struct Facility {
     damaged: bool,
 }
 
-fn active_facilities(world: &InitialWorld, plans: &[Arc<Plan>]) -> Vec<Facility> {
-    let mut facilities = Vec::new();
-    let mut add = |parcel: &CityParcel, area: Option<u32>, use_| {
-        let Some(plan) = plans.iter().find(|plan| plan.city_id == parcel.city_id) else { return; };
-        let Some(site) = plan.reserves.iter().find(|site| site.parcel_id == parcel.parcel_id) else { return; };
-        facilities.push(Facility { site: *site, area_m2: area.unwrap_or(site.capacity_m2), use_,
-            damaged: world.city_parcel_is_damaged(parcel), replaces_survey_ink: plan.replaces_survey_ink });
-    };
-    for record in world.construction_records().filter(|record| record.phase().holds_parcel()) {
-        add(&record.project.parcel, Some(record.project.footprint_m2), FacilityUse::Industrial(record.phase()));
-    }
-    for (_, allocation) in world.military_reserve_uses().filter(|(_, row)| row.released.is_none()) {
-        add(&allocation.parcel, None, FacilityUse::Military);
-    }
-    facilities
+fn active_facilities<'a>(world: &'a InitialWorld, plans: impl Iterator<Item = &'a Plan> + Clone + 'a)
+    -> impl Iterator<Item = (FacilitySelection<'a>, Facility)> + 'a
+{
+    let industrial = world.construction_records().filter(|record| record.phase().holds_parcel())
+        .map(|record| (record.project.id.as_str(), &record.project.parcel, Some(record.project.footprint_m2),
+            FacilityUse::Industrial(record.phase())));
+    let military = world.military_reserve_uses().filter(|(_, row)| row.released.is_none())
+        .map(|(id, row)| (id, &row.parcel, None, FacilityUse::Military));
+    industrial.chain(military).filter_map(move |(id, parcel, area, kind)| {
+        let plan = plans.clone().find(|plan| plan.city_id == parcel.city_id)?;
+        let site = plan.reserves.iter().find(|site| site.parcel_id == parcel.parcel_id)?;
+        let damaged = world.city_parcel_is_damaged(parcel);
+        Some((FacilitySelection { id, parcel, kind, damaged },
+            Facility { site: *site, area_m2: area.unwrap_or(site.capacity_m2), use_: kind,
+                damaged, replaces_survey_ink: plan.replaces_survey_ink }))
+    })
 }
 
 impl Facility {
-    fn draw(&self, mesh: &mut Mesh, camera: &Camera, size: [u32; 2], opacity: f32, query_bytes: usize) -> io::Result<()> {
+    const BOUNDS: Bounds = [-0.5, -0.5, 0.5, 0.5];
+
+    fn footprint(&self, [w, s, e, n]: Bounds) -> Quad {
         let [lon, lat] = self.site.point;
         let (sin, cos) = self.site.heading_degrees.to_radians().sin_cos();
         let side = f64::from(self.area_m2).sqrt();
-        let project = |east: f64, north: f64| {
-            camera.project([
-                lon + side * (east * cos + north * sin) / (METRES_PER_DEGREE * lat.to_radians().cos().max(0.01)),
-                lat + side * (north * cos - east * sin) / METRES_PER_DEGREE,
-            ], size).map(|p| p.map(|v| v as f32))
-        };
+        [[w, s], [e, s], [e, n], [w, n]].map(|[east, north]| [
+            lon + side * (east * cos + north * sin) / (METRES_PER_DEGREE * lat.to_radians().cos().max(0.01)),
+            lat + side * (north * cos - east * sin) / METRES_PER_DEGREE,
+        ])
+    }
+
+    fn draw(&self, mesh: &mut Mesh, camera: &Camera, size: [u32; 2], opacity: f32, query_bytes: usize) -> io::Result<()> {
         let mut footprint = |bounds: [f64; 4], mut color: [u8; 4]| -> io::Result<()> {
-            let [w, s, e, n] = bounds;
-            if let [Some(a), Some(b), Some(c), Some(d)] = [project(w,s), project(e,s), project(e,n), project(w,n)] {
+            let projected = self.footprint(bounds).map(|point| camera.project(point, size).map(|p| p.map(|v| v as f32)));
+            if let [Some(a), Some(b), Some(c), Some(d)] = projected {
                 color[3] = (f32::from(color[3]) * opacity) as u8;
                 if !quad_fits(mesh, query_bytes) { return Err(plan_over_budget()); }
                 let start = mesh.vertices.len();
@@ -640,7 +666,7 @@ impl Facility {
             }
             Ok(())
         };
-        footprint([-0.5,-0.5,0.5,0.5], [95,84,73,195])?;
+        footprint(Self::BOUNDS, [95,84,73,195])?;
         if self.damaged {
             footprint([-0.38,-0.35,0.0,0.12], [67,62,57,255])?;
             return footprint([0.10,0.17,0.39,0.37], [119,104,89,255]);
