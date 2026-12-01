@@ -1,5 +1,6 @@
 use super::{character_location_label, minute_text, work_action};
 use serde_json::{json, Value};
+use wwo_map_lab::display_names as names;
 use std::io;
 use wwo_map_lab::formal_bootstrap::{
     organization_registration::{Organization, OrganizationKind, OrganizationRole},
@@ -20,7 +21,7 @@ pub(super) fn directory(world: &InitialWorld, drawer: &str) -> Vec<Value> {
         .filter(|org| accessible(world, org, drawer))
         .map(|org| {
             let role = world.player_organization_role(&org.id);
-            json!({"id":org.id, "label":org.name, "kind":org.kind.label(),
+            json!({"id":org.id, "label":names::entity_or("civic_organizations", &org.id, &org.name, false), "kind":org.kind.label(),
             "role":role.map_or("当地可接触", |role| role.label()),
             "place":character_location_label(world, &world.character_location_at(&org.place)), "basis":org.basis})
         })
@@ -36,12 +37,12 @@ fn person_name(world: &InitialWorld, person: &str) -> String {
         return "本人".into();
     }
     if let Some(org) = world.organization(person) {
-        return org.name.clone();
+        return names::entity_or("civic_organizations", &org.id, &org.name, false);
     }
-    world
-        .person_profile(person)
-        .map(|view| view.name)
-        .unwrap_or_else(|_| person.into())
+    if let Some(name) = names::entity_ref("people", person, false) { return name.into(); }
+    world.person_profile(person)
+        .map(|view| names::safe_label(&view.name, true, "未具名人物").to_owned())
+        .unwrap_or_else(|_| names::name(person, false))
 }
 
 pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
@@ -184,7 +185,8 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
             let (name, _, unit) = world
                 .macro_economy()
                 .commodity_info(good)
-                .unwrap_or((good, "", ""));
+                .unwrap_or(("", "", ""));
+            let name = names::entity_or("commodities", good, name, false);
             let mut terms = Vec::new();
             let mut actions = Vec::new();
             let mut previous = None;
@@ -244,13 +246,12 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
                 if let Some(offer) = world.organization_counter_offer(&org.id, good) {
                     let total = offer.goods_centimes + offer.service_centimes;
                     let (name, _, unit) = world.macro_economy().commodity_info(good).unwrap_or((
-                        good.as_str(),
-                        "",
-                        "",
+                        "", "", "",
                     ));
+                    let name = names::entity_or("commodities", good, name, false);
                     let quantity = offer.quantity_milli as f64 / 1000.;
                     rows.push(section(
-                        name,
+                        &name,
                         vec![format!(
                             "{quantity} {unit} · 货款 {} 生丁 · 代办费 {} 生丁",
                             offer.goods_centimes, offer.service_centimes
@@ -267,8 +268,9 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
     }
 
     for event in world.organization_events(&org.id).rev().take(12) {
+        let event = world.organization_event_display(event, false);
         rows.push(section(
-            event.action.label(),
+            &event.action,
             vec![
                 format!(
                     "{} 至 {}",
@@ -277,8 +279,8 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
                 ),
                 format!(
                     "{} → {}",
-                    person_name(world, &event.initiator),
-                    person_name(world, &event.target)
+                    event.initiator,
+                    event.target
                 ),
                 format!("原因 · {}", event.reason),
                 format!("资源 · {}", event.resources),
@@ -321,7 +323,7 @@ pub(super) fn act(world: &mut InitialWorld, id: &str, action: &str) -> io::Resul
                 .jobs()
                 .find(|(row, _)| row.id == job)
                 .map(|(row, _)| super::employer_label(world, &row.employer).to_owned())
-                .unwrap_or(job);
+                .unwrap_or_else(|| "当地招聘岗位".into());
             Ok(format!("已获工作介绍 · {employer}。可在招聘岗位申请。"))
         }
         _ => {

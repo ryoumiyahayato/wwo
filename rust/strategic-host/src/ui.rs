@@ -3,6 +3,7 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 use crate::{map_facilities::{self, Facility, PlaceFilter}, map_markers};
 use wwo_character_core::Language;
+use wwo_map_lab::display_names as names;
 #[derive(Clone,Copy)]
 pub enum Ink { HudArtGlass, ClockGears, Solid, Text, Flag, HudArt, HudText, Instrument, MenuArt, PrologueArt, ProloguePaper, OpeningCloud, Loading, HistoryLight }
 
@@ -122,8 +123,8 @@ pub fn readable_map_name<'a>(world: &'a World, skin: &'a crate::formal_ui::Skin,
     let opening = written.opening_language();
     variants().find(|&(language, _)| Some(language) == opening && written.can_read_language(language))
         .or_else(|| variants().find(|&(language, _)| written.can_read_language(language)))
-        .map(|(_, name)| name)
-        .or_else(|| can_read_object(world, Some(written), object).then_some(place.name.as_str()))
+        .map(|_| fallback)
+        .or_else(|| can_read_object(world, Some(written), object).then_some(fallback))
 }
 
 pub fn active(date:&str,from:&str,to:&str)->bool {(from.is_empty() || date>=from) && (to.is_empty() || date<to)}
@@ -360,11 +361,11 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         } else {None};
         let extra_row=if topic.is_some() {32.} else {0.};
         panel(&mut panels,x,y,width,if has_debug {200.+extra_row} else {148.+extra_row});
-        let (label,id,desc,extra)=match object {
+        let (label,desc,extra)=match object {
             Object::Polity(_)=>unreachable!(),
             Object::Place(i)=>{
                 let p=&world.places[i];
-                (skin.choose("地点","Place"),p.id.clone(),format!("{:.4} / {:.4}",p.coordinates[0],p.coordinates[1]),ui.admin.into())
+                (skin.choose("地点","Place"),format!("{:.4} / {:.4}",p.coordinates[0],p.coordinates[1]),ui.admin.into())
             },
             Object::Administration(i)=>{
                 let (context, source) = admin_context(world, skin, i);
@@ -374,7 +375,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                 } else {
                     skin.choose("历史行政区", "Historical administrative area")
                 };
-                (title,record.id.clone(),context,source.into())
+                (title,context,source.into())
             }
         };
         skin.text(&mut hud_type,label,0,[x+15.,y+9.],230.,GOLD);
@@ -393,7 +394,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         if let Some(status) = ui.selected_admin_status.filter(|_| matches!(object, Object::Administration(_))) {
             skin.text(&mut hud_type,status,0,[x+15.,y+86.],270.,SUBTLE);
         }
-        if has_debug { skin.text(&mut hud_type,&id,0,[x+15.,y+151.+extra_row],270.,SUBTLE); }
+        if has_debug { skin.text(&mut hud_type,skin.choose("地图记录已选中", "Map record selected"),0,[x+15.,y+151.+extra_row],270.,SUBTLE); }
         if let Some(mode)=topic {
             let label=match mode {
                 Mode::Economic=>skin.choose("在经济地图显示","Show in economic map"),
@@ -428,7 +429,6 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                     let mut details=vec![format!("{}  {:.6}",skin.choose("经度","Longitude"),p.coordinates[0]),
                         format!("{}  {:.6}",skin.choose("纬度","Latitude"),p.coordinates[1])];
                     if ui.formal.debug.is_some() {
-                        details.push(p.id.clone());
                         details.push(format!("{}  {}",skin.choose("地图标注等级","Map label rank"),p.rank));
                     }
                     details
@@ -443,22 +443,22 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                                 let legal = state.legal_polity_id.as_deref().map(|id| {
                                     world.polities.iter()
                                         .find(|p| p.id == id.strip_prefix("state:").unwrap_or(id))
-                                        .map_or(id, |p| skin.country_name(p))
+                                        .map_or_else(|| names::entity_ref("political_units", id, skin.english()).unwrap_or(unknown), |p| skin.country_name(p))
                                 });
                                 details.push(format!("{}  {}", skin.choose("法理归属", "Legal polity"), legal.unwrap_or(unknown)));
                                 details.push(format!("{}  {}", skin.choose("实控政府", "Controlling government"),
-                                    state.controlling_government_org_id.as_deref().unwrap_or(unknown)));
+                                    state.controlling_government_org_id.as_deref().map(|id| names::name(id, skin.english())).unwrap_or_else(|| unknown.into())));
                             } else if ui.mode == Mode::Economic {
                                 use crate::administrative::CommodityState;
-                                details.push(format!("{}  {}", skin.choose("市场", "Market"), state.market_id.as_deref().unwrap_or(unknown)));
+                                details.push(format!("{}  {}", skin.choose("市场", "Market"), state.market_id.as_deref().map(|id| names::name(id, skin.english())).unwrap_or_else(|| unknown.into())));
                                 match &state.commodity {
                                     CommodityState::Unselected => {}
                                     CommodityState::NoCoverage { commodity_id } | CommodityState::NoQuote { commodity_id } =>
-                                        details.push(format!("{}  {commodity_id}", skin.choose("商品", "Commodity"))),
-                                    CommodityState::Quoted { commodity_id, quote_ref } => {
-                                        details.push(format!("{}  {commodity_id}", skin.choose("商品", "Commodity")));
+                                        details.push(format!("{}  {}", skin.choose("商品", "Commodity"), names::entity("commodities", commodity_id, skin.english()))),
+                                    CommodityState::Quoted { commodity_id, .. } => {
+                                        details.push(format!("{}  {}", skin.choose("商品", "Commodity"), names::entity("commodities", commodity_id, skin.english())));
                                         if state.market_observation.is_none() {
-                                            details.push(format!("{}  {quote_ref}", skin.choose("报价记录", "Quote record")));
+                                            details.push(skin.choose("已有报价记录", "Quote recorded").into());
                                         }
                                     }
                                 }
@@ -468,8 +468,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                         }
                     }
                     if ui.formal.debug.is_some() {
-                        let region = &world.admin[i];
-                        details.push(region.admin_id.map_or_else(|| region.id.clone(), |id| format!("{} · {}", id.index(), region.id)));
+                        details.push(skin.choose("行政区记录已选中", "Administrative record selected").into());
                     }
                     details
                 }
@@ -579,7 +578,8 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
 
 pub fn object_name<'a>(world:&'a World,skin:&'a crate::formal_ui::Skin,object:Object)->&'a str {
     match object {
-        Object::Place(i)=>{let p=&world.places[i];if skin.english()||p.name_zh.is_empty(){&p.name}else{&p.name_zh}},
+        Object::Place(i)=>{let p=&world.places[i];skin.opening_name(world, &p.id,
+            if skin.english()||p.name_zh.is_empty(){&p.name}else{&p.name_zh})},
         Object::Polity(i)=>skin.country_name(&world.polities[i]),
         Object::Administration(i)=>skin.division_name(&world.admin[i]),
     }

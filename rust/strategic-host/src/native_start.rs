@@ -10,6 +10,7 @@ use crate::{
 use serde_json::{json, Value};
 use std::{fs::{self, File}, io, path::{Path, PathBuf}, time::Instant};
 use wwo_map_lab::{
+    display_names as names,
     battlefield_terrain::BattlefieldTerrain,
     diagnostics::{self, Diagnostic, DiagnosticReport, Severity},
     formal_bootstrap::{freight::FreightState, mode_name, InitialWorld, PersonalActivity, WorldBootstrap},
@@ -203,7 +204,8 @@ impl NativeSession {
                 Ok(if row.written_access == Some(false) {
                     "已保存".into()
                 } else {
-                    format!("{} · {}-{:02}-{:02} {:02}:{:02}", polity.name_zh,
+                    let country = names::entity_or("political_units", &row.opening, &polity.name_zh, false);
+                    format!("{country} · {}-{:02}-{:02} {:02}:{:02}",
                         date.year, date.month, date.day, date.hour, date.minute)
                 })
             });
@@ -685,7 +687,7 @@ impl NativeSession {
                     ready: true, selection_ready: true, busy: false, loading: false, native: true,
                     status: String::new(), slots: Vec::new(), map_bound: false,
                     choices: self.bootstrap.sources().polities().iter().map(|(id, polity)| crate::lobby::Opening {
-                        id: polity.runtime_id(), label: polity.name_zh.clone(),
+                        id: polity.runtime_id(), label: names::entity_or("political_units", id, &polity.name_zh, false),
                         language: self.bootstrap.opening_language(id),
                         sites: self.bootstrap.opening_sites(id).to_vec(), native: true,
                         sovereign: self.bootstrap.sovereign_opening(id),
@@ -703,7 +705,7 @@ impl NativeSession {
         let player = world.player();
         let place = world.player_current_place();
         let coordinates = place.and_then(|place| world.place_coordinates(place));
-        let country = &world.sources().polities()[&player.opening_source_id].name_zh;
+        let country = names::entity_or("political_units", &player.opening_source_id, &world.sources().polities()[&player.opening_source_id].name_zh, false);
         let cash = world.balance().ok_or_else(|| io::Error::other("正式人物账号缺失。"))?;
         let mut receipts = world.ledger().personal_receipts(&player.id).skip(self.finance_page * 6);
         let rows: Vec<_> = receipts.by_ref().take(6).map(|receipt| {
@@ -711,14 +713,16 @@ impl NativeSession {
                 "opening_cash" => "开局现金", "purchase" => "购买", "wage" => "工资",
                 "transport_fare" => "运输费用", "transport_refund" => "运输退款", "freight_sale" => "出售货批",
                 "equity_issue" => "企业出资", "service_fee" => "服务费",
-                kind => kind
+                "goods" => "货款", "freight" => "货运费", "dividend" => "分红",
+                "estate_equity_return" => "清算股权返还", "research" => "研发支出",
+                _ => "其他收支"
             };
             json!({"description":format!("{} · {kind}", minute_text(receipt.minute)),
                    "amount":format!("{}{}", if receipt.incoming { "+" } else { "−" },receipt.amount)})
         }).collect();
         let property: Vec<_> = world.goods_held().filter_map(|(good, quantity, consumable)| {
             let (label, _, unit) = world.macro_economy().commodity_info(good)?;
-            Some(json!({"id":good,"label":label,"quantity":quantity,"unit":unit,"scale":1000,
+            Some(json!({"id":good,"label":names::entity_or("commodities", good, label, false),"quantity":quantity,"unit":unit,"scale":1000,
                         "consume_quantity":if consumable {Some(quantity.min(1000))} else {None}}))
         }).collect();
         let mut character = serde_json::to_value(world.character_for_player())?;
@@ -731,7 +735,7 @@ impl NativeSession {
             character["oral_contacts"] = json!(world.player_referral_contacts());
             let office = world.organizations().find(|org| Some(org.place.as_str()) == place
                 && world.available_job_referral(&org.id).is_some());
-            character["oral_referral"] = json!(office.map(|org| json!({"id":org.id,"label":org.name})));
+            character["oral_referral"] = json!(office.map(|org| json!({"id":org.id,"label":names::entity_or("civic_organizations", &org.id, &org.name, false)})));
         }
         let oral_work = world.oral_work_employment().map(|(job, booked)| {
             (job, "native:work".to_owned(), json!({
@@ -955,7 +959,8 @@ fn character_location_label(
 ) -> String {
     let place = place_label(world, location.place);
     let polity = location.polity_id.and_then(|id| world.sources().polities().get(id));
-    polity.map_or_else(|| place.into(), |polity| format!("{place} · {}", polity.name_zh))
+    polity.map_or_else(|| place.into(), |polity| format!("{place} · {}",
+        names::entity_or("political_units", location.polity_id.unwrap_or_default(), &polity.name_zh, false)))
 }
 
 fn market_unit_for_view<'a>(world: &'a InitialWorld, id: &'a str) -> Option<&'a str> {
@@ -965,14 +970,16 @@ fn market_unit_for_view<'a>(world: &'a InitialWorld, id: &'a str) -> Option<&'a 
 }
 
 fn employer_label<'a>(world: &'a InitialWorld, id: &'a str) -> &'a str {
-    if let Some(org) = world.organizations().find(|org| org.firm.as_deref() == Some(id)) {
-        return &org.name;
+    if let Some(label) = names::name_ref(id, false) { return label; }
+    if let Some(org) = world.organizations().find(|org| org.firm.as_deref() == Some(id) || org.id == id) {
+        return names::name_ref(&org.id, false)
+            .unwrap_or_else(|| names::safe_label(&org.name, true, "未载明组织"));
     }
     match id {
         "firm:opening_paris_workshop" => "巴黎工坊",
         "firm:opening_paris_bakery" => "巴黎面包坊",
         "market:legacy_aggregate:empire_of_japan" => "日本地区市场（横滨港）",
-        _ => id,
+        _ => "未载明组织",
     }
 }
 
@@ -1111,7 +1118,8 @@ impl TransportPage {
             }
         }
         let lots: Vec<_> = world.freight_lots().rev().map(|lot| {
-            let name = world.macro_economy().commodity_info(&lot.good).map_or(lot.good.as_str(), |term| term.0);
+            let name = names::entity_or("commodities", &lot.good,
+                world.macro_economy().commodity_info(&lot.good).map_or("", |term| term.0), false);
             let status = match lot.state {
                 FreightState::InTransit {reservation_id, ..} if world.transport_return_arrival_minute(reservation_id).is_some() => "返航",
                 FreightState::Purchased => "待发运", FreightState::InTransit {..} => "在途",
@@ -1137,7 +1145,8 @@ impl TransportPage {
             let units = lot.quantity_milli as f64 / 1000.0;
             let unit = world.macro_economy().commodity_info(&lot.good).map_or("", |term| term.2);
             let tonnes = world.macro_economy().freight_tonnes(&lot.good, units).unwrap_or_default();
-            let name = world.macro_economy().commodity_info(&lot.good).map_or("", |term| term.0);
+            let name = names::entity_or("commodities", &lot.good,
+                world.macro_economy().commodity_info(&lot.good).map_or("", |term| term.0), false);
             let amount = crate::market_ui::format_quantity(lot.quantity_milli, 1000);
             let mut quantity = format!("{name} · {amount} {unit}");
             if unit != "吨" { quantity.push_str(&format!(" · {tonnes:.3} 吨")); }
@@ -1238,14 +1247,15 @@ impl MarketPage {
     fn view(&self, world: &InitialWorld) -> Value {
         let economy = world.macro_economy();
         let market = &economy.markets()[&self.unit];
-        let label = |unit: &str| world.sources().polities().get(unit).map(|polity| polity.name_zh.clone()).unwrap_or_else(|| unit.into());
+        let label = |unit: &str| names::entity_or("political_units", unit,
+            world.sources().polities().get(unit).map_or("", |polity| polity.name_zh.as_str()), false);
         let country = label(&self.unit);
         let minute = world.clock().snapshot().total_minutes;
         let mut book = Vec::new();
         let mut catalog = Vec::new();
         for (id, goods) in &market.commodities {
             let (name, category, unit) = economy.commodity_info(id).unwrap();
-            let item = json!({"id":id,"label":name,"price":goods.price_centimes.to_string(),
+            let item = json!({"id":id,"label":names::entity_or("commodities", id, name, false),"price":goods.price_centimes.to_string(),
                               "quantity":format!("{} {unit}",crate::market_ui::format_quantity((goods.inventory * 1000.).floor() as i64,1000))});
             if economy.purchasable(id) && goods.inventory > 0.0 { book.push(item.clone()); }
             let matches_group = match self.group.as_str() {
@@ -1287,7 +1297,7 @@ impl MarketPage {
         }).unwrap_or_else(|| json!([]));
         let quote = self.quote.as_ref().map(|row| json!({
             "token":row.token,"accepted":row.amount.is_ok(),"commodity":self.good,"site":market.id,
-            "name":info.map_or("", |(name, _, _)| name),"quantity":row.quantity,"scale":1000,"quoted_quantity":row.quantity,
+            "name":names::entity_or("commodities", &self.good, info.map_or("", |(name, _, _)| name), false),"quantity":row.quantity,"scale":1000,"quoted_quantity":row.quantity,
             "amount":row.amount.as_ref().ok(),
             "currency":"formal_simulation_minor_v1","currency_name":"生丁",
             "unit":info.map_or("", |(_,_,unit)|unit),
@@ -1318,7 +1328,8 @@ impl MarketPage {
                 details.push_str(&format!(" · 本次预约运费 {} 生丁", c.fare_centimes));
             }
             json!({"name":format!("{} → {} · {}",label(&shipment.origin),label(&shipment.destination),
-                economy.commodity_info(&shipment.commodity).map_or(shipment.commodity.as_str(), |(name,_,_)| name)),
+                names::entity_or("commodities", &shipment.commodity,
+                    economy.commodity_info(&shipment.commodity).map_or("", |(name,_,_)| name), false)),
                 "details":details})
         }).collect();
         let chart = market.commodities.get(&self.good).map(|row| json!([{"minute":minute,
@@ -1336,7 +1347,7 @@ impl MarketPage {
             "market_id":market.id,"region":"","good":self.good,"site":market.id,"window_days":self.window,
             "chart_kind":self.chart,"minute":minute,"book":book,"offers":offers,"places":[],"countries":countries,
             "quote":quote,"orders":orders,"logistics":logistics,"chart":chart,"result":self.result,"collections":[],"focus":null,
-            "catalog":catalog,"goods_group":self.group,"good_label":info.map_or("", |(name,_,_)| name),
+            "catalog":catalog,"goods_group":self.group,"good_label":names::entity_or("commodities", &self.good, info.map_or("", |(name,_,_)| name), false),
             "good_unit":info.map_or("", |(_,_,unit)| unit),"sites":sites,"enterprise_offer":bread,
             "selected_site":shown.map(|site|site.place)})
     }

@@ -62,7 +62,25 @@ class WorldDataValidatorTests(unittest.TestCase):
         counts = self.result["inventory"]["counts"]
         for key in ("country_count", "region_count", "city_count", "port_count", "road_link_count", "rail_link_count", "shipping_link_count", "historical_political_entity_count", "organization_count", "institution_count", "character_person_like_record_count", "modern_city_detail_record_count"):
             self.assertGreater(counts[key], 0, key)
-        self.assertEqual(self.result["inventory"]["file_count"], len(list((REPOSITORY_ROOT / "data/world_map").rglob("*.json"))))
+        data_root = REPOSITORY_ROOT / "data/world_map"
+        source_paths = {path.relative_to(data_root).as_posix() for path in data_root.rglob("*.json")}
+        admitted_paths = {row["path"] for row in self.result["inventory"]["files"]}
+        rejected_paths = {
+            finding["dataset"] for finding in self.result["findings"]
+            if finding["code"] == "JSON_ROOT_NOT_OBJECT"
+        }
+        # This legacy validator inventories object roots; array roots remain
+        # explicit findings and must still account for every scanned source.
+        self.assertEqual(rejected_paths, {
+            "historical/city_landscape_1900/legacy-ordinary.json",
+            "historical/qing_admin2_reference.json",
+            "shipping_geometry.json",
+        })
+        self.assertEqual(len(source_paths), 12430)
+        self.assertEqual(len(admitted_paths), 12427)
+        self.assertFalse(admitted_paths & rejected_paths)
+        self.assertEqual(admitted_paths | rejected_paths, source_paths)
+        self.assertEqual(self.result["inventory"]["file_count"], len(admitted_paths))
 
     def test_current_run_has_no_json_parse_errors_and_emits_coverage_and_staging(self) -> None:
         codes = {finding["code"] for finding in self.result["findings"]}
@@ -193,9 +211,15 @@ class WorldDataValidatorTests(unittest.TestCase):
         self.assertIn("CITY_DETAIL_INDEX_COUNT_MISMATCH", codes)
         self.assertIn("CITY_DETAIL_INDEX_BOUNDS_MISMATCH", codes)
 
-    def test_unified_validation_invokes_world_data_regressions(self) -> None:
-        script = (REPOSITORY_ROOT / "tools" / "run_validation.ps1").read_text(encoding="utf-8")
-        self.assertIn('unittest discover -s "$ProjectPath/tests/world_data"', script)
+    def test_main_validation_invokes_world_data_regressions(self) -> None:
+        workflow = (REPOSITORY_ROOT / ".github/workflows/main-validation.yml").read_text(encoding="utf-8")
+        for command in (
+            "python -m unittest discover -s tests/tools -v",
+            "python tools/test_wave1_b_events.py",
+            "python tools/world_data/test_audit_wave1_d_diplomacy.py",
+            "python tools/world_data/test_audit_wave1_e_tech.py",
+        ):
+            self.assertIn(command, workflow)
 
     def test_geometry_helpers_detect_self_intersection_and_rotation_equivalence(self) -> None:
         simple_ring = [[0.0, 0.0], [2.0, 0.0], [2.0, 2.0], [0.0, 0.0]]

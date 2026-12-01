@@ -1997,7 +1997,7 @@
     }
   ],
   "schema_id": "wwo_1900_canonical_crosswalk_v2",
-  "scope": "All 61 aggregate historical entities in data/world_map/historical_political_entities_1900.json",
+  "scope": "All aggregate historical entities in data/world_map/historical_political_entities_1900.json",
   "snapshot_date": "1900-03-12",
   "summary": {
     "automatic_authoritative_candidate_count": 0,

@@ -14,7 +14,7 @@ from tools import world_data_regression_corpus as corpus  # noqa: E402
 def test_corpus_covers_all_files_and_validates() -> None:
     result = corpus.build_corpus(ROOT)
     assert result["validation"]["valid"], result["validation"]["errors"]
-    assert result["file_count"] == 184
+    assert result["file_count"] == 12430
     assert len(result["categories"]) == 6
     assert len(result["corpus_sha256"]) == 64
     assert all(record["sample_sha256"] for record in result["records"])

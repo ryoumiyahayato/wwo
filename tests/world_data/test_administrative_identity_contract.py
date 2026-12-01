@@ -1,4 +1,4 @@
-"""Fail-closed source admission checks for the partial historical identity sample."""
+"""Fail-closed source admission checks for the historical French departments."""
 import copy
 import importlib.util
 from pathlib import Path
@@ -21,7 +21,24 @@ class AdministrativeIdentityContractTest(unittest.TestCase):
 
     def test_admitted_identity_only(self):
         self.validate(self.document)
-        self.assertEqual([row["historical_name"] for row in self.document["units"]], ["Seine", "Seine-et-Oise"])
+        expected_names = [
+            "Seine", "Seine-et-Oise", "Eure", "Eure-et-Loir", "Oise", "Seine-et-Marne",
+            "Ain", "Aisne", "Allier", "Alpes-Maritimes", "Ardèche", "Ardennes", "Ariège",
+            "Aube", "Aude", "Aveyron", "Basses-Alpes", "Basses-Pyrénées", "Bouches-du-Rhône",
+            "Calvados", "Cantal", "Charente", "Charente-Inférieure", "Cher", "Corrèze",
+            "Corse", "Côte-d'Or", "Côtes-du-Nord", "Creuse", "Deux-Sèvres", "Dordogne",
+            "Doubs", "Drôme", "Finistère", "Gard", "Gers", "Gironde", "Haute-Garonne",
+            "Haute-Loire", "Haute-Marne", "Haute-Saône", "Haute-Savoie", "Haute-Vienne",
+            "Hautes-Alpes", "Hautes-Pyrénées", "Hérault", "Ille-et-Vilaine", "Indre",
+            "Indre-et-Loire", "Isère", "Jura", "Landes", "Loir-et-Cher", "Loire",
+            "Loire-Inférieure", "Loiret", "Lot", "Lot-et-Garonne", "Lozère", "Maine-et-Loire",
+            "Manche", "Marne", "Mayenne", "Meurthe-et-Moselle", "Meuse", "Morbihan", "Nièvre",
+            "Nord", "Orne", "Pas-de-Calais", "Puy-de-Dôme", "Pyrénées-Orientales", "Rhône",
+            "Saône-et-Loire", "Sarthe", "Savoie", "Seine-Inférieure", "Somme", "Tarn",
+            "Tarn-et-Garonne", "Territoire-de-Belfort", "Var", "Vaucluse", "Vendée",
+            "Vienne", "Vosges", "Yonne",
+        ]
+        self.assertEqual([row["historical_name"] for row in self.document["units"]], expected_names)
 
     def test_invalid_scope_references_and_duplicates_fail(self):
         variants = []

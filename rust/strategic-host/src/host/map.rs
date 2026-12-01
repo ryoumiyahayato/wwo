@@ -1,6 +1,7 @@
 use super::{CountryClick, Focus, Host, Pose, COUNTRY_DOUBLE_CLICK};
 use crate::{camera::{self, Camera}, formal_ui::{self, Command as HudCommand, Menu as HudMenu, Page as HudPage}, lobby, state::Request, timeline::Date, ui::{self, Action, CountryAction, CountryPanel, CountryView, Mode, Object}};
 use std::time::Instant;
+use wwo_map_lab::display_names as names;
 
 fn market_minute(minute: i64) -> String {
     let mut clock = wwo_map_lab::formal_clock::GameClock::default();
@@ -354,7 +355,8 @@ impl Host {
             });
             details.push(center.map_or_else(|| level.to_owned(), |place| format!("{level} · {place}")));
             if state.market_id.as_deref().is_some_and(|market| market != scope.domestic_market_id) {
-                details.push(format!("{}  {}", self.skin.choose("上级国内市场", "Parent domestic market"), scope.domestic_market_id));
+                details.push(format!("{}  {}", self.skin.choose("上级国内市场", "Parent domestic market"),
+                    names::name(&scope.domestic_market_id, self.skin.english())));
             }
         }
         let currency = self.skin.choose("生丁", "centimes");
@@ -584,23 +586,23 @@ impl Host {
                 };
                 let condition = if facility.damaged { self.skin.choose("受损", "Damaged") }
                     else { self.skin.choose("完好", "Intact") };
-                let [i, j] = facility.parcel.parcel_id;
-                format!("{kind} · {} · {} / {i},{j} · {condition}", facility.id, facility.parcel.city_id)
+                format!("{kind} · {} · {condition}", self.click_place_name(&facility.parcel.city_id))
             }
-            Some(CitySelection::Building { city_id, id, role }) => {
-                let [i, j] = id.parcel;
+            Some(CitySelection::Building { city_id, role, .. }) => {
                 let label = self.skin.choose("城市建筑", "City building");
-                format!("{label} · {city_id} / {i},{j} / {} / {} · {role}", id.face.label(), id.lot)
+                format!("{label} · {} · {}", self.click_place_name(city_id),
+                    names::label("city_roles", role, self.skin.english()))
             }
-            Some(CitySelection::Street { city_id, id, adjacent }) => {
+            Some(CitySelection::Street { city_id, adjacent, .. }) => {
                 let label = self.skin.choose("城市街段", "City street");
                 let connected = self.skin.choose("相邻街段", "adjacent streets");
-                format!("{label} · {city_id} / {id} · {connected} {adjacent}")
+                format!("{label} · {} · {connected} {adjacent}", self.click_place_name(city_id))
             }
             Some(CitySelection::CivilianApproach(approach)) => {
                 use crate::city_plan::CityTransportMode;
                 let missing = self.skin.choose("缺资料", "unrecorded");
-                let anchor = approach.anchor_id.as_deref().unwrap_or(missing);
+                let anchor = approach.anchor_id.as_deref().map(|id| self.click_place_name(id))
+                    .unwrap_or_else(|| missing.into());
                 if let Some(mode) = approach.mode {
                     let label = match mode {
                         CityTransportMode::Rail => self.skin.choose("模拟车站接路", "Simulated station approach"),
@@ -608,21 +610,26 @@ impl Host {
                         CityTransportMode::MainRoad => self.skin.choose("模拟干道接路", "Simulated trunk road approach"),
                         CityTransportMode::Other => self.skin.choose("模拟民用接路", "Simulated civilian approach"),
                     };
-                    let mut details = vec![label, anchor];
-                    details.extend(approach.network_segment_id.as_deref());
+                    let mut details = vec![label.to_owned(), anchor];
+                    if let Some(segment) = approach.network_segment_id.as_deref() {
+                        if let Some(name) = names::name_ref(segment, self.skin.english()) { details.push(name.into()); }
+                    }
                     if approach.prototype_only {
-                        details.push(self.skin.choose("原型线路", "Prototype route"));
+                        details.push(self.skin.choose("原型线路", "Prototype route").into());
                     }
                     match approach.coordinate_role.as_deref() {
-                        Some("SETTLEMENT_DISPLAY_ONLY") => details.push(self.skin.choose("聚落级定位", "Settlement-level position")),
-                        Some("PROTOTYPE_PORT_DISPLAY_POINT") => details.push(self.skin.choose("原型港口点", "Prototype port position")),
+                        Some("SETTLEMENT_DISPLAY_ONLY") => details.push(self.skin.choose("聚落级定位", "Settlement-level position").into()),
+                        Some("PROTOTYPE_PORT_DISPLAY_POINT") => details.push(self.skin.choose("原型港口点", "Prototype port position").into()),
                         _ => {}
                     }
                     details.join(" · ")
                 } else {
                     let label = self.skin.choose("历史民用连接", "Historic civilian approach");
-                    let segment = approach.network_segment_id.as_deref().unwrap_or(missing);
-                    let peer = approach.network_peer_port.as_deref().unwrap_or(missing);
+                    let segment = approach.network_segment_id.as_deref()
+                        .and_then(|id| names::name_ref(id, self.skin.english()))
+                        .unwrap_or_else(|| self.skin.choose("连接线路", "Connecting route"));
+                    let peer = approach.network_peer_port.as_deref().map(|id| self.click_place_name(id))
+                        .unwrap_or_else(|| missing.into());
                     format!("{label} · {anchor} / {segment} / {peer}")
                 }
             }
@@ -632,6 +639,17 @@ impl Host {
         self.screenshot_status = Some((Instant::now(), status));
         self.dirty = true;
         true
+    }
+
+    fn click_place_name(&self, id: &str) -> String {
+        if let Some(name) = names::place_ref(id, self.skin.english()) { return name.into(); }
+        if let Some(place) = self.world.places.iter().find(|place|
+            place.id == id || place.id.strip_prefix("place:") == Some(id)) {
+            return names::entity_or("places", &place.id,
+                if self.skin.english() || place.name_zh.is_empty() { &place.name } else { &place.name_zh }, self.skin.english());
+        }
+        self.written_world().map(|world| world.place_display_name(id, self.skin.english()).to_owned())
+            .unwrap_or_else(|| names::place(id, self.skin.english()))
     }
 
     fn transport_panel_at(&self, p: [f64; 2]) -> bool {

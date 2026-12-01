@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import gc
 import importlib.util
 import json
 import sys
@@ -263,7 +264,16 @@ class RealRepositoryTests(unittest.TestCase):
         cls.dictionary = generator.build_dictionary(REPOSITORY_ROOT)
 
     def test_real_scope_and_loader_evidence_are_present(self) -> None:
-        datasets = {item["dataset"]: item for item in self.dictionary["datasets"]}
+        # Keep only the inspected datasets here so a failed assertion's
+        # traceback cannot retain the entire dictionary during the next test.
+        inspected = {
+            "world_map.countries", "world_map.city_detail.country_shards",
+            "world_map.historical.flags_1900", "vnext.politics.state_politics_1900",
+        }
+        datasets = {
+            item["dataset"]: item for item in self.dictionary["datasets"]
+            if item["dataset"] in inspected
+        }
         self.assertIn("world_map.countries", datasets)
         self.assertIn("world_map.city_detail.country_shards", datasets)
         self.assertIn("vnext.politics.state_politics_1900", datasets)
@@ -273,30 +283,62 @@ class RealRepositoryTests(unittest.TestCase):
         self.assertTrue(country_id["id_field"])
         self.assertTrue(countries["loader_evidence"])
         flags = datasets["world_map.historical.flags_1900"]
+        source_flags = json.loads(
+            (REPOSITORY_ROOT / flags["source_paths"][0]).read_text(encoding="utf-8")
+        )["records"]
         flag_record = next(item for item in flags["fields"] if item["field"] == "records.<key>")
-        self.assertEqual(flag_record["record_count"], 61)
+        self.assertEqual(flag_record["record_count"], len(source_flags))
         flag_hash = next(item for item in flags["fields"] if item["field"] == "records.<key>.asset_sha256")
-        self.assertEqual(flag_hash["missing_count"], 1)
+        self.assertEqual(
+            flag_hash["missing_count"],
+            sum("asset_sha256" not in record for record in source_flags.values()),
+        )
         politics = datasets["vnext.politics.state_politics_1900"]
         regime = next(item for item in politics["fields"] if item["field"] == "regime_type")
-        self.assertTrue(regime["declared"])
-        self.assertIn("parliamentary_republic", regime["declared_enum_values"])
+        # The Godot loader is archived. This generator scans .gd/.py sources;
+        # current JSON observations must not invent declarations from Rust.
+        self.assertTrue(regime["observed"])
+        self.assertFalse(regime["declared"])
+        self.assertEqual(regime["declared_enum_values"], [])
+        self.assertEqual(regime["enum_candidates"], ["federal_republic"])
         government = next(item for item in politics["fields"] if item["field"] == "government_id")
         self.assertEqual(government["declared_id_kinds"], [])
         self.assertEqual(government["declared_foreign_key_targets"], [])
-        runtime_government = next(item for item in politics["fields"] if item["field"] == "runtime_snapshot.government_id")
-        self.assertEqual(runtime_government["declared_id_kinds"], ["organization"])
+        self.assertFalse(any(
+            item["field"] == "runtime_snapshot.government_id" for item in politics["fields"]
+        ))
         self.assertEqual(government["foreign_key"]["evidence"], "HEURISTIC_FK_CANDIDATE")
         self.assertEqual(government["foreign_key"]["confidence"], "ambiguous")
         self.assertEqual(self.dictionary["summary"]["foreign_key_relationships"], 0)
 
     def test_rendering_is_deterministic(self) -> None:
-        first = generator.render_outputs(self.dictionary)
-        second = generator.render_outputs(generator.build_dictionary(REPOSITORY_ROOT))
-        self.assertEqual(first, second)
-        self.assertIn("dictionary.json", first)
-        parsed = json.loads(first["dictionary.json"])
-        self.assertEqual(parsed["generation_contract"]["production_data_modified"], False)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            first = generator.render_outputs(self.dictionary)
+            self.assertIn("dictionary.json", first)
+            expected_paths = set(first)
+            for relative, content in first.items():
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            # Release both the first render and its source before independently
+            # generating the second full repository dictionary.
+            del first, content
+            type(self).dictionary = None
+            gc.collect()
+            type(self).dictionary = generator.build_dictionary(REPOSITORY_ROOT)
+            second = generator.render_outputs(self.dictionary)
+            self.assertEqual(expected_paths, set(second))
+            for relative, content in second.items():
+                self.assertEqual((root / relative).read_text(encoding="utf-8"), content, relative)
+            # Also verify the serialized JSON contract without keeping an
+            # additional decoded dictionary alive alongside the source.
+            serialized = second.pop("dictionary.json")
+            del second, content
+            type(self).dictionary = None
+            gc.collect()
+            type(self).dictionary = json.loads(serialized)
+            self.assertEqual(self.dictionary["generation_contract"]["production_data_modified"], False)
 
     def test_scope_contains_no_production_data_outputs(self) -> None:
         for dataset in self.dictionary["datasets"]:

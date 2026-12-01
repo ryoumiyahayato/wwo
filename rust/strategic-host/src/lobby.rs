@@ -2,7 +2,7 @@ use crate::{formal_ui::{self,Display,Slot,IVORY,MUTED},overlay::Mesh,ui::{Action
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::LazyLock, time::Instant};
 use crate::{camera::Camera, politics::PoliticalVisuals};
-use wwo_map_lab::formal_bootstrap::OpeningSite;
+use wwo_map_lab::{display_names as names, formal_bootstrap::OpeningSite};
 
 #[derive(Deserialize)]
 pub struct Lobby {
@@ -329,20 +329,11 @@ fn opening_brief(polity: &Polity) -> &str {
 }
 
 fn polity_label<'a>(p: &'a Polity, opening: Option<&'a Opening>, english: bool) -> &'a str {
-    if english {
-        match p.id.as_str() {
-            "country_fra" => "French Third Republic",
-            "british_isles_1900" => "United Kingdom of Great Britain and Ireland",
-            "german_empire" => "German Empire",
-            "russian_empire" => "Russian Empire",
-            "qing_empire" => "Great Qing",
-            "empire_of_japan" => "Empire of Japan",
-            _ if p.name_zh.is_empty() => &p.name,
-            _ => opening.map_or(&p.name_zh, |row| &row.label),
-        }
-    } else {
-        opening.map_or(if p.name_zh.is_empty() { &p.name } else { &p.name_zh }, |row| &row.label)
-    }
+    names::entity_ref("political_units", &p.id, english).unwrap_or_else(|| {
+        let original = if english { p.name.as_str() }
+            else { opening.map_or(p.name_zh.as_str(), |row| row.label.as_str()) };
+        names::safe_label(original, english, if english { "Unnamed polity" } else { "未载明政体" })
+    })
 }
 
 #[derive(Default)]
@@ -504,7 +495,8 @@ impl Display<'_> {
                     let height=18.+lines.len() as f32*17.;
                     formal_ui::panel(&mut panels,[x,y+334.,width,height],[6,14,23,241]);
                     for (i,line) in lines.iter().enumerate(){
-                        self.skin.text(&mut text,line,0,[x+18.,y+341.+i as f32*17.],width-36.,IVORY);
+                        // wrapped_lines already localizes; diagnostic continuations must stay raw.
+                        self.skin.text_raw(&mut text,line,0,[x+18.,y+341.+i as f32*17.],width-36.,IVORY);
                     }
                 }
             }

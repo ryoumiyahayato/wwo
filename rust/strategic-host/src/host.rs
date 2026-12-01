@@ -687,14 +687,29 @@ impl Host {
             return None;
         }
         let selection = self.visible_military_selection()?;
-        let mut message = selection.cell.id();
+        let mut message = self.military_cell_label(selection.cell);
         if selection.cell.size_km > 1 {
             message.push_str(self.skin.choose("  J 征募 100 人 · K 选择军团 · M 行军", "  J Recruit 100 · K Select army · M March"));
-            if let Some((id, army)) = self.selected_army.as_ref().and_then(|id| Some((id, self.written_world()?.armies().get(id)?))) {
-                message.push_str(&format!("  {id} ({})", army.strength));
+            if let Some((world, army)) = self.selected_army.as_ref().and_then(|id| {
+                let world = self.written_world()?;
+                Some((world, world.armies().get(id)?))
+            }) {
+                let organization = world.organization_display_name(&army.organization, self.skin.english());
+                let label = self.skin.choose("军团", "army");
+                let people = self.skin.choose("人", "troops");
+                message.push_str(&format!("  {organization} · {label} ({} {people})", army.strength));
             }
         }
         Some(message)
+    }
+
+    fn military_cell_label(&self, cell: MilitaryCell) -> String {
+        let [lon, lat] = cell.center_lon_lat();
+        if self.skin.english() {
+            format!("{} km military area · longitude {lon:.2}°, latitude {lat:.2}°", cell.size_km)
+        } else {
+            format!("{} 公里军事地域 · 经度 {lon:.2}°、纬度 {lat:.2}°", cell.size_km)
+        }
     }
 
     #[cfg(windows)]
@@ -740,7 +755,7 @@ impl Host {
             (self.skin.choose("已结束", "Ended"), ended)
         };
         let label = self.skin.choose("陆战记录", "Land battle");
-        let mut text = format!("{label} #{} · {state} · {}", record.id, record.cell().id());
+        let mut text = format!("{label} · {state} · {}", self.military_cell_label(record.cell()));
         if let Some(clock) = clock {
             use std::fmt::Write;
             let date = clock.current_date();

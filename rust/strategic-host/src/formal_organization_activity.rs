@@ -44,6 +44,21 @@ pub struct OrganizationEvent {
     pub end_minute: i64,
 }
 
+/// Read-only UI projection. The serialized event above retains its machine references.
+#[derive(Clone, Debug)]
+pub struct OrganizationEventDisplay {
+    pub organization: String,
+    pub initiator: String,
+    pub target: String,
+    pub reason: String,
+    pub action: String,
+    pub resources: String,
+    pub result: String,
+    pub consequence: String,
+    pub start_minute: i64,
+    pub end_minute: i64,
+}
+
 impl OrganizationActivity {
     fn record(&mut self, event: OrganizationEvent) {
         // Keep the latest occurrence of each actual interaction. Receipts, employment and
@@ -56,6 +71,92 @@ impl OrganizationActivity {
 }
 
 impl InitialWorld {
+    pub fn organization_display_name(&self, id: &str, english: bool) -> String {
+        use crate::display_names;
+        if let Some(name) = display_names::name_ref(id, english) { return name.into(); }
+        if let Some(org) = self.organization(id) {
+            let (kind, key) = match org.kind {
+                OrganizationKind::Enterprise => ("enterprises", org.firm.as_deref().unwrap_or(id)),
+                OrganizationKind::Government => ("political_units", org.unit.as_str()),
+                _ => ("civic_organizations", id),
+            };
+            return display_names::entity_or(kind, key, &org.name, english);
+        }
+        if let Some(org) = self.political_organization(id) {
+            return if let Some(polity) = org.opening_polity_id.as_deref() {
+                display_names::entity_or("political_units", polity, &org.identity.name, english)
+            } else {
+                display_names::entity_or("civic_organizations", id, &org.identity.name, english)
+            };
+        }
+        display_names::entity("civic_organizations", id, english)
+    }
+
+    fn activity_party_display(&self, id: &str, english: bool) -> String {
+        if self.organization(id).is_some() || self.political_organization(id).is_some() {
+            return self.organization_display_name(id, english);
+        }
+        let original = self.person_profile(id).ok().map(|profile| profile.name).unwrap_or_default();
+        crate::display_names::entity_or("people", id, &original, english)
+    }
+
+    pub fn organization_event_display(&self, event: &OrganizationEvent, english: bool) -> OrganizationEventDisplay {
+        use crate::display_names;
+        let mut display = OrganizationEventDisplay {
+            organization: self.organization_display_name(&event.organization, english),
+            initiator: self.activity_party_display(&event.initiator, english),
+            target: self.activity_party_display(&event.target, english),
+            action: display_names::label("organization_actions", &format!("{:?}", event.action), english),
+            reason: event.reason.clone(), resources: event.resources.clone(),
+            result: event.result.clone(), consequence: event.consequence.clone(),
+            start_minute: event.start_minute, end_minute: event.end_minute,
+        };
+        match event.action {
+            OrganizationAction::JobReferral => {
+                display.resources = self.work_opening.job(&event.resources).map(|job| {
+                    let employer = self.work_opening.organization(&job.employer)
+                        .map(|id| self.organization_display_name(id, english))
+                        .unwrap_or_else(|| display_names::entity("enterprises", &job.employer, english));
+                    let title = job.label.as_deref().filter(|label| !label.contains('_') && !label.contains(':')
+                        && (english || label.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c))));
+                    let title = title.unwrap_or(if english { "Vacant position" } else { "招聘岗位" });
+                    if english { format!("{employer} · {title} · {} hours · {} centimes/hour", job.hours, job.wage_per_hour) }
+                    else { format!("{employer} · {title} · {} 小时 · 每小时 {} 生丁", job.hours, job.wage_per_hour) }
+                }).unwrap_or_else(|| if english { "Referred position unavailable" } else { "所介绍岗位暂无展示资料" }.into());
+            }
+            OrganizationAction::CharacterInitiative => {
+                let record = event.resources.strip_prefix("character-action:")
+                    .and_then(|id| id.parse::<u64>().ok()).and_then(|id| self.character_action(id));
+                if let Some(record) = record {
+                    display.reason = display_names::label("character_action_kinds", &format!("{:?}", record.order.kind()), english);
+                    display.resources = if english {
+                        format!("Fee {} · reserved capital {} · contacts {}", record.quote.fee, record.quote.capital, record.quote.contacts)
+                    } else {
+                        format!("费用 {}；资本预留 {}；人脉 {}", record.quote.fee, record.quote.capital, record.quote.contacts)
+                    };
+                    let outcome = display_names::label("character_action_outcomes", &format!("{:?}", record.outcome), english);
+                    display.consequence = if english { format!("Exposure +{} basis points · {outcome}", record.quote.exposure) }
+                        else { format!("暴露增加 {} 基点；{outcome}", record.quote.exposure) };
+                    display.result = match record.reason.as_str() {
+                        "actor left action site" if !english => "人物已离开行动地点".into(),
+                        reason if !english && !reason.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c)) => outcome,
+                        _ => record.reason.clone(),
+                    };
+                } else {
+                    display.reason = if english { "Character initiative" } else { "人物主动行动" }.into();
+                    display.resources = if english { "Action details unavailable" } else { "行动详情暂无展示资料" }.into();
+                    display.consequence = if english { "See the recorded result" } else { "参见已记录的行动结果" }.into();
+                }
+            }
+            OrganizationAction::MaterialRequest | OrganizationAction::MaterialDelivery => (),
+        }
+        display.reason = display_names::text(&display.reason, english);
+        display.resources = display_names::text(&display.resources, english);
+        display.result = display_names::text(&display.result, english);
+        display.consequence = display_names::text(&display.consequence, english);
+        display
+    }
+
     pub fn player_referral_contacts(&self) -> Vec<String> {
         let mut seen = BTreeSet::new();
         self.activity.events.iter().rev().filter(|e| e.action == OrganizationAction::JobReferral && e.target == self.player)
@@ -63,7 +164,8 @@ impl InitialWorld {
                 let office = self.organization(&e.organization)?;
                 if !seen.insert(&e.initiator) { return None; }
                 let person = self.runtime_people.get(&e.initiator)?;
-                Some(format!("{}的{}曾当面为我介绍工作。", office.name, person.name))
+                Some(format!("{}的{}曾当面为我介绍工作。", self.organization_display_name(&office.id, false),
+                    crate::display_names::entity_or("people", &e.initiator, &person.name, false)))
             }).collect()
     }
 
@@ -125,7 +227,8 @@ impl InitialWorld {
             if office.kind == OrganizationKind::MutualAid && self.activity.events.iter().any(|e| e.action == OrganizationAction::JobReferral
                 && e.organization == office.id && employer.jobs.contains(&e.resources)
                 && (manager || local || e.target == self.player)) {
-                relations.push(format!("{}与{}有实际岗位介绍记录。相同工资条件下优先介绍已联系的岗位。", office.name, employer.name));
+                relations.push(format!("{}与{}有实际岗位介绍记录。相同工资条件下优先介绍已联系的岗位。",
+                    self.organization_display_name(&office.id, false), self.organization_display_name(&employer.id, false)));
             }
             let (Some(firm), Some(counterparty)) = (org.firm.as_deref(), other.firm.as_deref()) else { continue };
             for (buyer, seller, direction) in [(firm, counterparty, "购入"), (counterparty, firm, "售出")] {
@@ -134,20 +237,21 @@ impl InitialWorld {
                     let terms = if self.enterprises.established_supplier(&self.enterprise_opening, buyer, seller, self.clock.current_day())
                         { "可在本班续订" } else { "再次订货须等候供方确认" };
                     if manager {
-                        relations.push(format!("与{}现场交割 {count} 次，{direction}粮食 {grain}。{terms}。", other.name));
+                        relations.push(format!("与{}现场交割 {count} 次，{direction}粮食 {grain}。{terms}。", self.organization_display_name(&other.id, false)));
                     } else {
-                        relations.push(format!("当班见过与{}的粮食交割。{terms}。", other.name));
+                        relations.push(format!("当班见过与{}的粮食交割。{terms}。", self.organization_display_name(&other.id, false)));
                     }
                 }
             }
             for (winner, rival, outcome) in [(firm, counterparty, "本方成交"), (counterparty, firm, "对方成交")] {
                 if let Some(sale) = self.enterprises.contested_sale(winner, rival) {
                     if manager {
-                        relations.push(format!("与{}竞争当地面包订单，{outcome}，实收 {}。", other.name, sale.amount));
+                        relations.push(format!("与{}竞争当地面包订单，{outcome}，实收 {}。", self.organization_display_name(&other.id, false), sale.amount));
                     } else if self.worked_at(firm, sale.minute) {
-                        relations.push(format!("当班时与{}同时供应面包，{outcome}。", other.name));
+                        relations.push(format!("当班时与{}同时供应面包，{outcome}。", self.organization_display_name(&other.id, false)));
                     } else if local {
-                        relations.push(format!("{}与{}在此地供应同一面包订单，最终由{outcome}。", org.name, other.name));
+                        relations.push(format!("{}与{}在此地供应同一面包订单，最终由{outcome}。",
+                            self.organization_display_name(&org.id, false), self.organization_display_name(&other.id, false)));
                     }
                 }
             }
