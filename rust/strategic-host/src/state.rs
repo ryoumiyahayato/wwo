@@ -320,3 +320,7 @@ impl Request<'_> {
 impl crate::ui::Mode {
     pub fn key(self)->&'static str {match self{Self::Geographic=>"geographic",Self::Political=>"political",Self::Economic=>"economic",Self::Military=>"military"}}
 }
+
+#[cfg(test)]
+#[path = "state/flag_date_tests.rs"]
+mod flag_date_tests;

@@ -2883,21 +2883,21 @@
 2882,modern_admin1_fallback:DEU-3488:german_empire,historical intersection,german_empire,german_empire,german_empire_1867,other
 2883,modern_admin1_fallback:DJI-1566,unassigned physical remainder,,,,unassigned
 2884,modern_admin1_fallback:DJI-1566:cshapes_gw_521,historical intersection,cshapes_gw_521,cshapes_gw_521,uk_union_1801,union
-2885,modern_admin1_fallback:DJI-1566:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,,unmapped
+2885,modern_admin1_fallback:DJI-1566:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
 2886,modern_admin1_fallback:DJI-1566:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 2887,modern_admin1_fallback:DJI-1567,unassigned physical remainder,,,,unassigned
-2888,modern_admin1_fallback:DJI-1567:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,,unmapped
+2888,modern_admin1_fallback:DJI-1567:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
 2889,modern_admin1_fallback:DJI-1568,unassigned physical remainder,,,,unassigned
-2890,modern_admin1_fallback:DJI-1568:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,,unmapped
+2890,modern_admin1_fallback:DJI-1568:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
 2891,modern_admin1_fallback:DJI-1569,unassigned physical remainder,,,,unassigned
-2892,modern_admin1_fallback:DJI-1569:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,,unmapped
+2892,modern_admin1_fallback:DJI-1569:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
 2893,modern_admin1_fallback:DJI-1569:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 2894,modern_admin1_fallback:DJI-1570,unassigned physical remainder,,,,unassigned
-2895,modern_admin1_fallback:DJI-1570:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,,unmapped
-2896,modern_admin1_fallback:DJI-1570:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+2895,modern_admin1_fallback:DJI-1570:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
+2896,modern_admin1_fallback:DJI-1570:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 2897,modern_admin1_fallback:DJI-1571,unassigned physical remainder,,,,unassigned
-2898,modern_admin1_fallback:DJI-1571:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,,unmapped
-2899,modern_admin1_fallback:DJI-1571:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+2898,modern_admin1_fallback:DJI-1571:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
+2899,modern_admin1_fallback:DJI-1571:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 2900,modern_admin1_fallback:DJI-1571:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 2901,modern_admin1_fallback:DMA-1432,unassigned physical remainder,,,,unassigned
 2902,modern_admin1_fallback:DMA-1433,unassigned physical remainder,,,,unassigned
@@ -3141,22 +3141,22 @@
 3140,modern_admin1_fallback:EGY-1558:political_map_region:hejaz,historical intersection,political_map_region:hejaz,political_map_region:hejaz,hejaz_representative,other
 3141,modern_admin1_fallback:EGY-5494:khedivate_of_egypt,historical intersection,khedivate_of_egypt,khedivate_of_egypt,egypt_1882,corrected
 3142,modern_admin1_fallback:ERI-1560,unassigned physical remainder,,,,unassigned
-3143,modern_admin1_fallback:ERI-1560:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+3143,modern_admin1_fallback:ERI-1560:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 3144,modern_admin1_fallback:ERI-1560:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 3145,modern_admin1_fallback:ERI-1560:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
-3146,modern_admin1_fallback:ERI-1561:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+3146,modern_admin1_fallback:ERI-1561:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 3147,modern_admin1_fallback:ERI-1562,unassigned physical remainder,,,,unassigned
-3148,modern_admin1_fallback:ERI-1562:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+3148,modern_admin1_fallback:ERI-1562:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 3149,modern_admin1_fallback:ERI-1562:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 3150,modern_admin1_fallback:ERI-1562:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
-3151,modern_admin1_fallback:ERI-1563:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+3151,modern_admin1_fallback:ERI-1563:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 3152,modern_admin1_fallback:ERI-1563:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 3153,modern_admin1_fallback:ERI-1564,unassigned physical remainder,,,,unassigned
-3154,modern_admin1_fallback:ERI-1564:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+3154,modern_admin1_fallback:ERI-1564:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 3155,modern_admin1_fallback:ERI-1564:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 3156,modern_admin1_fallback:ERI-1565,unassigned physical remainder,,,,unassigned
-3157,modern_admin1_fallback:ERI-1565:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,,unmapped
-3158,modern_admin1_fallback:ERI-1565:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+3157,modern_admin1_fallback:ERI-1565:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
+3158,modern_admin1_fallback:ERI-1565:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 3159,modern_admin1_fallback:ERI-1565:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 3160,modern_admin1_fallback:ESB-5132,unassigned physical remainder,,,,unassigned
 3161,modern_admin1_fallback:ESB-5132:ottoman_empire,historical intersection,ottoman_empire,ottoman_empire,ottoman_1844,other
@@ -3276,12 +3276,12 @@
 3275,modern_admin1_fallback:ETH-3109:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 3276,modern_admin1_fallback:ETH-3109:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 3277,modern_admin1_fallback:ETH-3110,unassigned physical remainder,,,,unassigned
-3278,modern_admin1_fallback:ETH-3110:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+3278,modern_admin1_fallback:ETH-3110:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 3279,modern_admin1_fallback:ETH-3110:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 3280,modern_admin1_fallback:ETH-3110:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 3281,modern_admin1_fallback:ETH-3111,unassigned physical remainder,,,,unassigned
-3282,modern_admin1_fallback:ETH-3111:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,,unmapped
-3283,modern_admin1_fallback:ETH-3111:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+3282,modern_admin1_fallback:ETH-3111:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
+3283,modern_admin1_fallback:ETH-3111:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 3284,modern_admin1_fallback:ETH-3111:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 3285,modern_admin1_fallback:ETH-3129,unassigned physical remainder,,,,unassigned
 3286,modern_admin1_fallback:ETH-3129:cshapes_gw_500,historical intersection,cshapes_gw_500,cshapes_gw_500,uk_union_1801,union
@@ -3302,7 +3302,7 @@
 3301,modern_admin1_fallback:ETH-3134:cshapes_gw_501,historical intersection,cshapes_gw_501,cshapes_gw_501,uk_union_1801,union
 3302,modern_admin1_fallback:ETH-3134:cshapes_gw_5200,historical intersection,cshapes_gw_5200,cshapes_gw_5200,italy_1861,other
 3303,modern_admin1_fallback:ETH-3134:cshapes_gw_521,historical intersection,cshapes_gw_521,cshapes_gw_521,uk_union_1801,union
-3304,modern_admin1_fallback:ETH-3134:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,,unmapped
+3304,modern_admin1_fallback:ETH-3134:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
 3305,modern_admin1_fallback:ETH-3134:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 3306,modern_admin1_fallback:ETH-3135:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 3307,modern_admin1_fallback:ETH-3136:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
@@ -7490,7 +7490,7 @@
 7489,modern_admin1_fallback:SDN-148:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 7490,modern_admin1_fallback:SDN-148:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 7491,modern_admin1_fallback:SDN-149,unassigned physical remainder,,,,unassigned
-7492,modern_admin1_fallback:SDN-149:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+7492,modern_admin1_fallback:SDN-149:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 7493,modern_admin1_fallback:SDN-149:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 7494,modern_admin1_fallback:SDN-5856:cshapes_gw_484,historical intersection,cshapes_gw_484,cshapes_gw_484,france_tricolour_1794,other
 7495,modern_admin1_fallback:SDN-5856:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
@@ -7517,7 +7517,7 @@
 7516,modern_admin1_fallback:SDN-881:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 7517,modern_admin1_fallback:SDN-882:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 7518,modern_admin1_fallback:SDN-883:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
-7519,modern_admin1_fallback:SDN-884:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,,unmapped
+7519,modern_admin1_fallback:SDN-884:cshapes_gw_531,historical intersection,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 7520,modern_admin1_fallback:SDN-884:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 7521,modern_admin1_fallback:SDS-147:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
 7522,modern_admin1_fallback:SDS-863:cshapes_gw_625,historical intersection,cshapes_gw_625,cshapes_gw_625,no_single_standard_flag,absence
@@ -7672,7 +7672,7 @@
 7671,modern_admin1_fallback:SMR-4891:kingdom_of_italy,historical intersection,kingdom_of_italy,kingdom_of_italy,italy_1861,other
 7672,modern_admin1_fallback:SOL+00?,unassigned physical remainder,,,,unassigned
 7673,modern_admin1_fallback:SOL+00?:cshapes_gw_521,historical intersection,cshapes_gw_521,cshapes_gw_521,uk_union_1801,union
-7674,modern_admin1_fallback:SOL+00?:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,,unmapped
+7674,modern_admin1_fallback:SOL+00?:cshapes_gw_522,historical intersection,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
 7675,modern_admin1_fallback:SOL+00?:ethiopian_empire,historical intersection,ethiopian_empire,ethiopian_empire,ethiopia_1897,other
 7676,modern_admin1_fallback:SOM-1,unassigned physical remainder,,,,unassigned
 7677,modern_admin1_fallback:SOM-1:cshapes_gw_5200,historical intersection,cshapes_gw_5200,cshapes_gw_5200,italy_1861,other
@@ -9414,9 +9414,9 @@
 9413,political_unit_fallback:cshapes_gw_52,political unit coverage,cshapes_gw_52,cshapes_gw_52,trinidad_tobago_1889,canton
 9414,political_unit_fallback:cshapes_gw_5200,political unit coverage,cshapes_gw_5200,cshapes_gw_5200,italy_1861,other
 9415,political_unit_fallback:cshapes_gw_521,political unit coverage,cshapes_gw_521,cshapes_gw_521,uk_union_1801,union
-9416,political_unit_fallback:cshapes_gw_522,political unit coverage,cshapes_gw_522,cshapes_gw_522,,unmapped
+9416,political_unit_fallback:cshapes_gw_522,political unit coverage,cshapes_gw_522,cshapes_gw_522,france_tricolour_1794,other
 9417,political_unit_fallback:cshapes_gw_53,political unit coverage,cshapes_gw_53,cshapes_gw_53,barbados_1870,canton
-9418,political_unit_fallback:cshapes_gw_531,political unit coverage,cshapes_gw_531,cshapes_gw_531,,unmapped
+9418,political_unit_fallback:cshapes_gw_531,political unit coverage,cshapes_gw_531,cshapes_gw_531,italy_1861,other
 9419,political_unit_fallback:cshapes_gw_540,political unit coverage,cshapes_gw_540,cshapes_gw_540,portugal_1830,other
 9420,political_unit_fallback:cshapes_gw_541,political unit coverage,cshapes_gw_541,cshapes_gw_541,portugal_1830,other
 9421,political_unit_fallback:cshapes_gw_553,political unit coverage,cshapes_gw_553,cshapes_gw_553,uk_union_1801,union

@@ -15,6 +15,13 @@ from typing import Any
 SNAPSHOT_PATH = Path("data/world_map/historical/cshapes_1900_snapshot.json")
 OUTPUT_PATH = Path("data/world_map/historical/political_units_1900.json")
 TARGET_DATE = "1900-03-12"
+OPENING_DATE = "1900-01-01"
+# These source records begin with a GIS observation, not the creation of the polity.
+OPENING_VALIDITY_OVERRIDES = {522, 531}
+OPENING_VALIDITY_NOTE = (
+    "政区在1900-01-01开局有效；geometry_valid_from/to保留CShapes几何记录观测区间，"
+    "其起点不作为政区成立日或模拟开局生效日。"
+)
 
 CORE_IDS: dict[int, str] = {
     2: "united_states_1900", 20: "dominion_of_canada", 21: "colony_of_newfoundland",
@@ -186,11 +193,19 @@ def main() -> int:
         elif not flag_id:
             flag_id = "research_required"
             flag_mode = "not_rendered"
+        validity = {"valid_from": feature["valid_from"], "valid_to": feature["valid_to"]}
+        if code in OPENING_VALIDITY_OVERRIDES:
+            validity.update(
+                valid_from=OPENING_DATE,
+                geometry_valid_from=feature["valid_from"],
+                geometry_valid_to=feature["valid_to"],
+                validity_note=OPENING_VALIDITY_NOTE,
+            )
         units.append({
             "id": entity_id_for(code), "gwcode": code, "source_name": feature["source_name"],
             "name_zh": DISPLAY_NAME_ZH.get(code, feature["source_name"]),
             "short_name_zh": DISPLAY_NAME_ZH.get(code, feature["source_name"]),
-            "valid_from": feature["valid_from"], "valid_to": feature["valid_to"],
+            **validity,
             "status": status, "relationship": relation, "controller_id": controller_id,
             "flag_id": flag_id, "flag_mode": flag_mode,
             "flag_absence_reason": NO_SINGLE_STANDARD.get(code, ""),

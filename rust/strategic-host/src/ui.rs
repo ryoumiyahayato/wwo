@@ -132,7 +132,7 @@ fn labels<'a>(world:&'a World,ui:&Ui<'a>)->Vec<Label<'a>> {
     let threshold=ui.camera.mpp;
     if ui.mode==Mode::Political && World::active_politics(ui.date) && threshold>570. {
         for (i,p) in world.polities.iter().enumerate() {
-            if p.rank>2 && threshold>6100. || !active(ui.date,&p.from_date,&p.to_date) {continue;}
+            if p.rank>2 && threshold>6100. || !p.active(ui.date) {continue;}
             if let Some(xy)=ui.camera.project(p.coordinates,ui.size) {
                 list.push(Label{object:Object::Polity(i),xy:xy.map(|v|v as f32),name:ui.formal.skin.country_name(p),rank:p.rank+1});
             }

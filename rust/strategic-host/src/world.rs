@@ -5,6 +5,7 @@ use winit::event_loop::EventLoopProxy;
 
 pub const POLITICAL_PIXEL_BYTES: usize = 4;
 pub const MIXED_POLITICAL_PIXEL_BYTES: usize = 8;
+pub(crate) const POLITICAL_OPENING_DATE: &str = "1900-01-01";
 const ADMIN_SUBDIVISION: u32 = 4;
 
 #[derive(Clone, Deserialize)]
@@ -178,13 +179,18 @@ pub struct Polity {
     pub authority_note:String,
     #[serde(default)]
     pub source_geometry_date:String,
+    // The released map keeps its historical observation dates. The authoritative
+    // opening registry can correct eligibility without rewriting that provenance.
+    #[serde(skip)]
+    pub(crate) opening_active: Option<bool>,
 }
 impl Polity {
     pub fn map_id(&self) -> String {
         if self.display_only {self.id.clone()} else {format!("state:{}",self.id)}
     }
     pub fn active(&self,date:&str) -> bool {
-        World::active_politics(date) && crate::ui::active(date,&self.from_date,&self.to_date)
+        World::active_politics(date) && self.opening_active.unwrap_or_else(||
+            crate::ui::active(POLITICAL_OPENING_DATE, &self.from_date, &self.to_date))
     }
 }
 #[derive(Deserialize)]
@@ -526,7 +532,7 @@ impl Pixels {
 impl World {
     pub fn open(path: &Path) -> io::Result<Self> {
         let mut world: Self = serde_json::from_reader(io::BufReader::new(File::open(path)?))?;
-        crate::politics::restore_controllers(&mut world)?;
+        crate::politics::restore_opening_politics(&mut world)?;
         if world.admin.iter().any(|admin| admin.registration.is_none()) {
             let directory: HistoricalAdminDirectory = serde_json::from_str(include_str!(
                 "../../../data/world_map/historical/france_administrative_identity_1900.json"
@@ -625,7 +631,9 @@ impl World {
         self.polities.iter().find(|polity| admin.belongs_to(polity))
     }
 
-    pub fn active_politics(date:&str)->bool { ("1900-01-01".."1901-01-01").contains(&date) }
+    // Historical records select the opening map. Their observation end dates do
+    // not retire simulation identities; territorial changes come from admin_state.
+    pub fn active_politics(date:&str)->bool { date >= POLITICAL_OPENING_DATE }
 
 }
 pub struct Index {

@@ -5098,7 +5098,7 @@
       "lower_bound": null,
       "methodology": "Dated CShapes entity crosswalk plus repository identity normalization; modern geometry fallback is forbidden.",
       "observation_period": {
-        "from": "1900-01-24",
+        "from": "1900-01-01",
         "to": "1977-06-26"
       },
       "review_status": "EVIDENCE_LINKED",
@@ -5119,7 +5119,7 @@
         "relationship": "protected_territory",
         "source_name": "Djibouti",
         "status": "protectorate",
-        "valid_from": "1900-01-24",
+        "valid_from": "1900-01-01",
         "valid_to": "1977-06-26"
       }
     },
@@ -5166,7 +5166,7 @@
       "lower_bound": null,
       "methodology": "Dated CShapes entity crosswalk plus repository identity normalization; modern geometry fallback is forbidden.",
       "observation_period": {
-        "from": "1900-01-24",
+        "from": "1900-01-01",
         "to": "1941-05-18"
       },
       "review_status": "EVIDENCE_LINKED",
@@ -5187,7 +5187,7 @@
         "relationship": "controlled_territory",
         "source_name": "Eritrea",
         "status": "dependency",
-        "valid_from": "1900-01-24",
+        "valid_from": "1900-01-01",
         "valid_to": "1941-05-18"
       }
     },

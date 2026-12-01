@@ -76,22 +76,59 @@ def mapping(map_root,units,flags):
         v=liveries['records'].get(local,{})
         eligible=(local in t.get('visual_ids',[]) and v.get('asset_path') and active(v,'valid_from','valid_to')
                   and art['sources'].get(local,{}).get('asset')==v.get('asset_path'))
-        final=local if eligible and (not u or u['flag_mode']=='controller_identification_flag') else u['flag_id'] if u else ''
-        present=active(p,'from_date','to_date')
+        kept_local=eligible and (not u or u['flag_mode']=='controller_identification_flag')
+        final=local if kept_local else u['flag_id'] if u else ''
+        # Match the runtime loader: exact catalogue identities override stale release
+        # dates; map-only supplements retain their separately registered validity.
+        opening_unit=by_id.get(name)
+        present=active(opening_unit,'valid_from','valid_to') if opening_unit else active(p,'from_date','to_date')
+        valid_flag=bool(kept_local and r.get('flag') and active(r,'valid_from','valid_to'))
         if not present: final=''
-        if final in flags:
+        if not kept_local and final in flags:
             fr=flags[final].copy()
             if fr['valid_from'].startswith('before-'):fr['valid_from']=DATE
-            assert active(fr,'valid_from','valid_to'),(name,final)
+            valid_flag=active(fr,'valid_from','valid_to') and (
+                fr.get('render_mode')=='neutral_hatch' if final==ABSENT
+                else fr.get('render_mode')=='source_asset' and bool(fr.get('asset_path')))
+        valid_flag=bool(present and final and valid_flag)
         if final in CANTONS|{UK}: assert gw in BRITISH,(name,final)
         old=previous.get(p.get('controller_id') or name,'') if present else ''
         if not old and p.get('controller_id')=='british_isles_1900':old=UK
-        kind=('absence' if final==ABSENT else 'union' if final==UK else 'canton' if final in CANTONS
+        kind=('unmapped' if not valid_flag else 'absence' if final==ABSENT else 'union' if final==UK else 'canton' if final in CANTONS
               else 'corrected' if old==UK and final else 'other' if final else 'unmapped')
         rows.append(dict(slot=i,polity_id=name,gwcode=gw,name_zh=p.get('name_zh') or p.get('name'),date_active=int(present),
                          registered_flag=u['flag_id'] if u else '',release_legacy_visual=local,prior_opening_controller_visual=old,
-                         final_visual=final,status=kind,formerly_plain_union=int(old==UK and final!=UK and bool(final))))
+                         final_visual=final,flag_valid=int(valid_flag),flag_mode=(u or p).get('flag_mode',''),
+                         flag_absence_reason=(u or p).get('flag_absence_reason',''),
+                         status=kind,formerly_plain_union=int(old==UK and final!=UK and bool(final))))
     return rows
+
+def validate_opening_coverage(owners,rows):
+    """Every actual land slot needs a visible opening flag or documented neutral flag.
+
+    Owners is the flattened, water-masked raster (zero denotes no land polity).
+    Check pixels before filtering dates: an erroneous future start must fail rather
+    than silently remove a covered polity from the audit. Slots without land remain
+    distinguishable catalogue entries, not invented territory coverage.
+    """
+    by_slot={row['slot']:row for row in rows}
+    errors=[]
+    for slot,pixels in sorted(Counter(owners).items()):
+        if not slot:continue
+        row=by_slot.get(int(slot))
+        if row is None:
+            errors.append(f'unknown political slot {slot}: {pixels} land pixels')
+            continue
+        label=f"{row['polity_id']} (slot {slot}, {pixels} land pixels)"
+        if not row['date_active']:
+            errors.append(f'{label}: not active at opening')
+        elif not row['flag_valid'] or not row['final_visual']:
+            errors.append(f'{label}: no valid opening flag')
+        elif row['final_visual']==ABSENT and (
+                row['flag_mode']!='documented_absence' or not row['flag_absence_reason'].strip()):
+            errors.append(f'{label}: neutral flag requires an explicit absence reason')
+    if errors:
+        raise ValueError('Opening flag coverage audit failed:\n'+'\n'.join(errors))
 
 def fixed_directory(opening):
     """Resolve the published stable district keys using the packer's region sources.
@@ -282,7 +319,9 @@ def main():
     parser.add_argument('--out',type=Path,default=ROOT/'local-artifacts/world-data-audit/wave8')
     args=parser.parse_args();args.out.mkdir(parents=True,exist_ok=True)
     units,flags=catalogue();rows=mapping(args.map_root,units,flags)
-    owners,water=raster(args.map_root); pieces=components(owners,rows)
+    owners,water=raster(args.map_root)
+    validate_opening_coverage(owners.flat,rows)
+    pieces=components(owners,rows)
     write_csv(args.out/'wave8_a_opening_flag_mapping.csv',rows)
     write_csv(args.out/'wave8_a_overview_flag_pieces.csv',pieces)
     write_csv(args.out/'wave8_a_fixed_district_registry.csv',fixed_directory(rows))
