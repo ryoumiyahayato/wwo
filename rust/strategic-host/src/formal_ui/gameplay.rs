@@ -15,8 +15,6 @@ use wwo_map_lab::{
 
 mod decisions;
 mod pages;
-pub(crate) mod operations;
-pub(crate) mod news;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Drawer {
@@ -28,17 +26,10 @@ pub enum Drawer {
     Diplomacy,
     Register,
     Events,
-    Actions,
-    Government,
-    Forces,
-    Finance,
-    Telegraph,
 }
 
 #[derive(Clone, Copy)]
 pub enum Control {
-    Operations(operations::Control),
-    News(news::Control),
     Open(Drawer),
     Category(usize),
     Scroll(usize),
@@ -68,11 +59,6 @@ pub enum Terms {
 
 #[derive(Default)]
 pub struct Desk {
-    pub operations: operations::State,
-    pub news: news::State,
-    pub revision: u64,
-    cache: std::cell::RefCell<Option<CachedList>>,
-    pub row_count: std::cell::Cell<usize>,
     pub drawer: Drawer,
     pub offset: usize,
     pub category: usize,
@@ -84,16 +70,7 @@ pub struct Desk {
 }
 
 impl Desk {
-    pub fn invalidate(&mut self) {
-        self.revision = self.revision.wrapping_add(1);
-        self.cache.get_mut().take();
-    }
-
     pub fn open(&mut self, drawer: Drawer) {
-        if self.drawer != drawer {
-            while self.operations.dismiss() {}
-        }
-        self.invalidate();
         self.drawer = drawer;
         self.proposal = None;
         self.offset = 0;
@@ -156,29 +133,18 @@ const GREEN: [u8; 4] = [99, 133, 107, 255];
 fn act(c: Control) -> Action {
     Action::Hud(Command::Gameplay(c))
 }
-pub fn drawer_rect(size: [u32; 2]) -> [f32; 4] {
-    crate::ui_layout::Layout::new(size).main
-}
-
-struct CachedList {
-    key: (Drawer, i64, u64, u32),
-    title: &'static str,
-    entries: Vec<Entry>,
+pub fn drawer_rect([w, h]: [u32; 2]) -> [f32; 4] {
+    let width = 416_f32.min(w as f32 - 16.);
+    [w as f32 - width - 43., 124., width, (h as f32 - 222.).max(125.)]
 }
 
 enum Entry {
     Text(String, [u8; 4]),
     Button(String, Action),
     Progress(String, f32),
-    Disabled(String, String),
-    Tabs(Vec<(String,Control,bool)>),
 }
 struct List(Vec<Entry>);
 impl List {
-    fn tabs(&mut self, choices:Vec<(String,Control,bool)>) { self.0.push(Entry::Tabs(choices)); }
-    fn disabled(&mut self, label: impl Into<String>, reason: impl Into<String>) {
-        self.0.push(Entry::Disabled(label.into(), reason.into()));
-    }
     fn text(&mut self, v: impl Into<String>) {
         self.0.push(Entry::Text(v.into(), IVORY));
     }
@@ -224,26 +190,16 @@ impl Display<'_> {
         hits: &mut Vec<Hit>,
     ) {
         let desk = &self.hud.desk;
-        if news::modal_id(&desk.news,world).is_some() {
-            if desk.drawer==Drawer::Telegraph {news::reader(self,map,world,m,t,hits);}
-            news::modal(self,map,world,m,t,hits);
-            return;
-        }
         if let Some(event) = desk.pending(world) {
             self.event_dialog(world,event,m,t,hits);
             return;
         }
-        if desk.drawer == Drawer::Telegraph {
-            news::reader(self, map, world, m, t, hits);
-            return;
-        }
+        self.desk_button(m, t, hits, [105., 47., 66., 26.], self.skin.choose("政务簿", "Affairs"),
+            act(Control::Open(Drawer::Register)), desk.drawer == Drawer::Register);
         if desk.drawer == Drawer::Closed { return; }
-        let key = (desk.drawer, world.clock().snapshot().total_minutes, desk.revision, self.size[0]);
-        let rebuild = desk.cache.borrow().as_ref().is_none_or(|c| c.key != key);
-        if rebuild {
         let mut list = List(Vec::new());
         let title = match desk.drawer {
-            Drawer::Closed | Drawer::Telegraph => return,
+            Drawer::Closed => return,
             Drawer::Region(i) => {
                 self.district(&mut list, map, world, i);
                 "政区与经济"
@@ -274,79 +230,94 @@ impl Display<'_> {
                 list.button("财政与市场", Control::Open(Drawer::Economy));
                 "政务簿"
             }
-            Drawer::Actions => { operations::draw(self, &mut list, map, world, operations::Panel::Actions); "个人行动与秘密斗争" }
-            Drawer::Government => { operations::draw(self, &mut list, map, world, operations::Panel::Government); "政务、政体与意志继承" }
-            Drawer::Forces => { operations::draw(self, &mut list, map, world, operations::Panel::Forces); "军团与海军指挥" }
-            Drawer::Finance => { operations::draw(self, &mut list, map, world, operations::Panel::Finance); "银行信贷与企业经营" }
             Drawer::Events => {
-                news::draw(self, &mut list, map, world, true);
-                "事件与动态危机"
+                self.events(&mut list, world);
+                "事件日志"
             }
         };
-        let width = crate::ui_layout::ListLayout::new(drawer_rect(self.size), false).body[2];
+        self.desk_list(title, list, m, t, hits);
+    }
+
+    fn desk_list(&self, title: &str, list: List, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
+        let [x, y, w, h] = drawer_rect(self.size);
+        panel(m, [x, y, w, h], FACE);
+        self.skin
+            .text(t, title, 1, [x + 16., y + 9.], w - 70., IVORY);
+        self.desk_button(
+            m,
+            t,
+            hits,
+            [x + w - 50., y + 8., 39., 25.],
+            "关闭",
+            act(Control::Open(Drawer::Closed)),
+            false,
+        );
+        let width = w - 32.;
+        let msg = &self.hud.desk.message;
+        let bottom = y + h - if msg.is_empty() { 40. } else { 80. };
         let mut entries = Vec::new();
         for row in list.0 {
             match row {
                 Entry::Text(s, color) => {
-                    entries.extend(self.skin.wrapped_lines(&s, 0, width, 1.)
-                        .into_iter().map(|line| Entry::Text(line, color)));
+                    for line in self.skin.wrapped_lines(&s, 0, width, 1.) {
+                        entries.push(Entry::Text(line, color));
+                    }
                 }
                 other => entries.push(other),
             }
         }
-        *desk.cache.borrow_mut() = Some(CachedList {key, title, entries});
-        }
-        let cache = desk.cache.borrow();
-        if let Some(cache) = cache.as_ref() {
-            self.desk_list(cache.title, &cache.entries, m, t, hits);
-        }
-    }
-
-    fn desk_list(&self, title: &str, entries: &[Entry], m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
-        let desk = &self.hud.desk;
-        let layout = crate::ui_layout::ListLayout::new(drawer_rect(self.size), !desk.message.is_empty());
-        panel(m, layout.panel, crate::ui::PANEL);
-        self.skin.text(t,title,1,[layout.title[0],layout.title[1]],layout.title[2],IVORY);
-        self.desk_button(m,t,hits,layout.close,"关闭",act(Control::Open(Drawer::Closed)),false);
-        desk.row_count.set(entries.len());
-        let offset = desk.offset.min(entries.len().saturating_sub(1));
-        let heights: Vec<f32> = entries.iter().map(|e| match e {
-            Entry::Text(_,_) => crate::ui_layout::TEXT_ROW_HEIGHT, Entry::Disabled(_,_) => crate::ui_layout::DISABLED_ROW_HEIGHT, _ => crate::ui_layout::CONTROL_ROW_HEIGHT
-        }).collect();
-        let rows = layout.rows(&heights, offset);
-        let end = rows.last().map_or(offset, |(i,_)| i+1);
-        for (index,[x,y,width,height]) in rows {
-            match &entries[index] {
-                Entry::Tabs(choices) => {
-                    for (i,(label,control,active)) in choices.iter().enumerate() {
-                        self.desk_button(m,t,hits,crate::ui_layout::columns([x,y,width,height-5.],choices.len(),6.,i),label,act(*control),*active);
-                    }
+        let offset = self.hud.desk.offset.min(entries.len().saturating_sub(1));
+        let mut yy = y + 47.;
+        let mut end = offset;
+        for entry in &entries[offset..] {
+            let height = match entry {
+                Entry::Text(_, _) => 24.,
+                _ => 34.,
+            };
+            if yy + height > bottom {
+                break;
+            }
+            match entry {
+                Entry::Text(s, c) => self.skin.text(t, s, 0, [x + 16., yy], width + 1., *c),
+                Entry::Button(s, a) => {
+                    self.desk_button(m, t, hits, [x + 16., yy, width, 29.], s, *a, false)
                 }
-                Entry::Text(label,color) => self.skin.text(t,label,0,[x,y+2.],width,*color),
-                Entry::Button(label,action) => self.desk_button(m,t,hits,[x,y,width,height-5.],label,*action,false),
-                Entry::Progress(label,progress) => {
-                    self.skin.text(t,label,0,[x,y+2.],width,IVORY);
-                    m.rect(x,y+27.,width,4.,BLUE);
-                    m.rect(x,y+27.,width*progress.clamp(0.,1.),4.,GREEN);
-                }
-                Entry::Disabled(label,reason) => {
-                    self.row(m,t,hits,[x,y,width,29.],label,None,false);
-                    self.skin.paragraph(t,reason,0,[x+8.,y+32.,width-16.,20.],MUTED,0.85);
+                Entry::Progress(s, frac) => {
+                    self.skin.text(t, s, 0, [x + 16., yy], width, IVORY);
+                    m.rect(x + 16., yy + 23., width, 4., BLUE);
+                    m.rect(x + 16., yy + 23., width * frac.clamp(0., 1.), 4., GREEN);
                 }
             }
+            yy += height;
+            end += 1;
         }
-        if !desk.message.is_empty() {
-            self.skin.paragraph(t,&desk.message,0,layout.message,BRASS,0.88);
+        if !msg.is_empty() {
+            self.skin
+                .paragraph(t, msg, 0, [x + 16., bottom + 2., width, 40.], BRASS, 0.84);
         }
-        if offset>0 {
-            self.desk_button(m,t,hits,layout.previous,"上一页",act(Control::Scroll(offset.saturating_sub((end-offset).max(1)))),false);
+        if offset > 0 {
+            self.desk_button(
+                m,
+                t,
+                hits,
+                [x + 16., y + h - 33., 92., 26.],
+                "上一页",
+                act(Control::Scroll(
+                    offset.saturating_sub((end - offset).max(1)),
+                )),
+                false,
+            );
         }
-        if end<entries.len() {
-            self.desk_button(m,t,hits,layout.next,"下一页",act(Control::Scroll(end)),false);
-        }
-        if let Some((track,thumb)) = super::drawer_scrollbar(layout.body, end-offset, entries.len(), offset) {
-            m.rect(track[0]+10.,track[1],3.,track[3],BLUE);
-            m.rect(thumb[0]+10.,thumb[1],3.,thumb[3],BRASS);
+        if end < entries.len() {
+            self.desk_button(
+                m,
+                t,
+                hits,
+                [x + w - 108., y + h - 33., 92., 26.],
+                "下一页",
+                act(Control::Scroll(end)),
+                false,
+            );
         }
     }
 }

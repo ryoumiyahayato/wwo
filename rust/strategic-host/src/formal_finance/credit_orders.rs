@@ -17,32 +17,6 @@ pub enum PrivateFinanceOrder {
     WindDown { bank: String },
 }
 impl InitialWorld {
-    /// Native player entry: recheck the current management mandate at submission.
-    /// The administrative entry below remains available to AI and save tooling.
-    pub fn apply_player_private_finance_order(&mut self, order: PrivateFinanceOrder) -> io::Result<()> {
-        let organization = match &order {
-            PrivateFinanceOrder::Loan { order } => order.borrower.as_str(),
-            PrivateFinanceOrder::Invest { loan, .. } => self.private_credit().loans()
-                .find(|row| row.order.id == *loan).map(|row| row.order.borrower.as_str())
-                .ok_or_else(|| super::invalid("贷款已失效"))?,
-            PrivateFinanceOrder::Acquire { acquirer, .. } => acquirer.as_str(),
-            PrivateFinanceOrder::WindDown { bank } => bank.as_str(),
-            _ => return Err(super::invalid("此项业务须由相应账户持有人办理")),
-        };
-        if !self.player_alive() || !self.organization_can_manage(organization, &self.character().id) {
-            return Err(super::invalid("仅企业当前所有人或经理可以办理此项业务"));
-        }
-        self.apply_private_finance_order(order)
-    }
-
-    /// The same posted operating receipts used by insolvency review; no UI settlement.
-    pub fn enterprise_operating_cash_flow(&self, organization: &str, since_day: i64) -> Option<i128> {
-        let org = self.organization(organization)?;
-        let account = self.private_credit().sites().find(|site| site.organization == organization)
-            .map(|site| site.settlement_account.as_str()).or(org.account.as_deref())?;
-        Some(self.ledger.operating_result(account, since_day))
-    }
-
     /// Administrative/headless order entry. Player UI callers must independently
     /// establish management/treasury authority, as with the existing fiscal API.
     pub fn apply_private_finance_order(&mut self, order: PrivateFinanceOrder) -> io::Result<()> {

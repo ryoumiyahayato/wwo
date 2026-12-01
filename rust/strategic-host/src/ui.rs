@@ -7,11 +7,11 @@ use wwo_map_lab::display_names as names;
 #[derive(Clone,Copy)]
 pub enum Ink { HudArtGlass, ClockGears, Solid, Text, Flag, HudArt, HudText, Instrument, MenuArt, PrologueArt, ProloguePaper, OpeningCloud, Loading, HistoryLight }
 
-pub(crate) const LIGHT:[u8;4]=[241,230,206,255];
-pub(crate) const SUBTLE:[u8;4]=[199,191,168,255];
-pub(crate) const GOLD:[u8;4]=[183,151,95,255];
-pub(crate) const PANEL:[u8;4]=[15,25,34,245];
-pub(crate) const LINE:[u8;4]=[92,94,84,230];
+const LIGHT:[u8;4]=[241,230,206,255];
+const SUBTLE:[u8;4]=[199,191,168,255];
+const GOLD:[u8;4]=[183,151,95,255];
+const PANEL:[u8;4]=[15,25,34,245];
+const LINE:[u8;4]=[92,94,84,230];
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Mode { Geographic, Political, Economic, Military }
@@ -25,10 +25,11 @@ pub enum CountryView {Summary,Record,Directory(usize),Region {page:usize,index:u
 #[derive(Clone,Copy)]
 pub struct CountryPanel {pub polity:usize,pub view:CountryView}
 impl CountryPanel {
-    pub fn rect(self,size:[u32;2])->[f32;4] {
-        let mut area=crate::ui_layout::Layout::new(size).main;
-        if matches!(self.view,CountryView::Summary) { area[3]=area[3].min(250.); }
-        area
+    pub fn rect(self,[width,height]:[u32;2])->[f32;4] {
+        if matches!(self.view,CountryView::Summary) {return [12.,83.,300.,222.];}
+        let w=(width as f32-44.).min(550.);
+        let h:f32=match self.view {CountryView::Directory(_)=>392.,_=>311.};
+        [(width as f32-w)*0.5,103.,w,h.min(height as f32-115.)]
     }
     pub fn rows(self,size:[u32;2])->usize {
         ((self.rect(size)[3]-116.)/29.).floor().max(1.) as usize
@@ -279,11 +280,6 @@ pub type Layers = [(Mesh,Ink);13];
 
 pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(Layers,Vec<Hit>) {
     let [w,h]=ui.size.map(|x|x as f32);
-    let layout=crate::ui_layout::Layout::new(ui.size);
-    let show_selection=ui.formal.hud.page==crate::formal_ui::Page::Map
-        && ui.formal.hud.desk.drawer==crate::formal_ui::gameplay::Drawer::Closed
-        && ui.country.is_none() && ui.search.is_none() && !ui.details && ui.transport_detail.is_none()
-        && !ui.formal.hud.market_map && ui.resources.is_none_or(|r|!r.open);
     let mut map=Mesh::default();let labels_mesh=Mesh::default();
     let mut panels=Mesh::default();let text=Mesh::default();let mut flags=Mesh::default();
     let mut hud_art=Mesh::default();let mut hud_type=Mesh::default();let mut instrument=Mesh::default();let mut clock=Mesh::default();
@@ -295,10 +291,9 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         return ([(map,Ink::Solid),(labels_mesh,Ink::Text),(instrument,Ink::Instrument),(Mesh::default(),Ink::HistoryLight),
             (marker_art,Ink::HudArt),(marker_type,Ink::HudText),(panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits);
     }
-    let mut occupied=vec![layout.top,layout.navigation,layout.bottom,layout.ticker];
-    if ui.formal.hud.desk.drawer!=crate::formal_ui::gameplay::Drawer::Closed {occupied.push(layout.main);}
+    let mut occupied=vec![[0.,0.,w,55.],[0.,h-51.,w,51.]];
     if ui.formal.population_debug {occupied.push(crate::pop_debug_ui::bounds(ui.size));}
-    if show_selection && matches!(ui.selected,Some(Object::Place(_)|Object::Administration(_))){occupied.push(selection_rect(ui.size));}
+    if matches!(ui.selected,Some(Object::Place(_)|Object::Administration(_))){occupied.push([17.,73.,300.,213.]);}
     if let Some(rect)=ui.formal.page_rect(){occupied.push(rect);}
     if let Some(thematic)=ui.thematic {
         occupied.push(thematic.interaction_bounds(ui.size,ui.mode));
@@ -314,8 +309,9 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             .map_or(&[][..], |host| host.regimental_opening_stations(&world.places[index].id)),
         _ => &[],
     };
-    let detail_height = layout.main[3];
-    if ui.details {occupied.push(layout.main);}
+    let detail_height = 294. + 56. * opening_stations.len().saturating_sub(1) as f32
+        + 28. * ui.selected_admin_market.len() as f32;
+    if ui.details {occupied.push([w/2.-252.,105.,504.,detail_height]);}
     if let Some(country)=ui.country {occupied.push(country.rect(ui.size));}
     if let Some(detail)=ui.transport_detail {occupied.push(detail.rect(ui.size,ui.formal.hud.transport_detail_expanded));}
     for label in labels(world,&ui).into_iter().filter(|_|ui.labels) {
@@ -344,8 +340,8 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     }
     place_symbols(world,&ui,&mut occupied,markers,&mut marker_art,&mut marker_type,&mut map,&mut hits);
     let skin=ui.formal.skin;
-    if let Some(object)=ui.selected.filter(|o|show_selection&&!matches!(o,Object::Polity(_))) {
-        let [x,y,width,_]=selection_rect(ui.size);
+    if let Some(object)=ui.selected.filter(|o|ui.formal.hud.page==crate::formal_ui::Page::Map&&!matches!(o,Object::Polity(_))) {
+        let x=17.;let y=73.;let width=300.;
         let transport = match object {
             Object::Place(i) => ui.formal.written_world.and_then(|host|
                 (host.player_alive() && host.can_book_transport_to(&world.places[i].id)).then_some(i)),
@@ -419,7 +415,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     }
     if ui.details {
         if let Some(object)=ui.selected {
-            let [x,y,width,_]=layout.main;
+            let width=504.;let x=(w-width)*0.5;let y=105.;
             panel(&mut panels,x,y,width,detail_height);
             if let Some(name)=readable_map_name(world,skin,ui.formal.written_world,object) {
                 skin.text(&mut hud_type,name,1,[x+22.,y+16.],420.,LIGHT);
@@ -484,29 +480,23 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                     lines.push(station.source.clone());
                 }
             }
-            let lines:Vec<_>=lines.iter().flat_map(|line|skin.wrapped_lines(line,0,width-44.,1.)).collect();
-            let capacity=((detail_height-106.)/28.).max(1.) as usize;
-            let offset=ui.formal.hud.details_offset.min(lines.len().saturating_sub(1));
-            for (i,line) in lines.iter().skip(offset).take(capacity).enumerate(){
-                skin.text(&mut hud_type,line,0,[x+22.,y+75.+i as f32*28.],width-44.,LIGHT);
+            for (i,line) in lines.iter().enumerate(){
+                skin.text(&mut hud_type,line,0,[x+22.,y+75.+i as f32*28.],460.,LIGHT);
             }
-            skin.text(&mut hud_type,"滚轮阅读 · 返回键关闭本层",0,[x+22.,y+detail_height-25.],width-44.,SUBTLE);
         }
     }
     if let Some(query)=ui.search {
-        let [x,y,width,height]=layout.modal([560.,(78.+ui.search_results.len() as f32*30.).min(layout.content[3])]);
-        panel(&mut panels,x,y,width,height);
-        skin.text(&mut hud_type,"搜索地点、国家或经纬度",0,[x+15.,y+9.],width-30.,LIGHT);
-        skin.text(&mut hud_type,&format!("{query}_"),1,[x+15.,y+33.],width-30.,LIGHT);
-        for (i,&object) in ui.search_results.iter().take(((height-78.)/30.).max(0.) as usize).enumerate() {
-            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+15.,y+71.+i as f32*30.,width-30.,27.],
+        let x=w/2.-226.;
+        panel(&mut panels,x,61.,452.,78.+ui.search_results.len() as f32*30.);
+        skin.text(&mut hud_type,skin.choose("搜索地点、国家或经纬度","Search for a place, country, or coordinates"),0,[x+15.,70.],420.,LIGHT);
+        skin.text(&mut hud_type,&format!("{query}_"),1,[x+15.,94.],420.,LIGHT);
+        for (i,&object) in ui.search_results.iter().enumerate() {
+            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+15.,132.+i as f32*30.,420.,27.],
                 readable_map_name(world,skin,ui.formal.written_world,object).unwrap_or_default(),Some(Action::Select(object)),i==0);
         }
     }
     let mut debug_right=145.;
-    if ui.formal.hud.desk.drawer==crate::formal_ui::gameplay::Drawer::Closed
-        && (ui.mode==Mode::Economic || ui.resources.is_some_and(|r|r.open))
-        && crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
+    if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
         && ui.thematic.is_none_or(|thematic|thematic.layer(ui.mode).is_none()) {
         let geographic=ui.mode==Mode::Geographic;
         let title=if geographic {skin.choose("自然资源","Natural resources")} else {ui.econ_label};
@@ -517,22 +507,21 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         let x=w-width-17.;
         let lines=legend.len();
         let extra=if ui.resources.is_some(){28.}else{0.};
-        let top=layout.content[1];
-        panel(&mut panels,x,top,width,51.+lines as f32*20.+extra);
-        skin.text(&mut hud_type,title,0,[x+12.,top+9.],width-24.,LIGHT);
+        panel(&mut panels,x,121.,width,51.+lines as f32*20.+extra);
+        skin.text(&mut hud_type,title,0,[x+12.,130.],width-24.,LIGHT);
         for (i,(value,color)) in legend.iter().enumerate() {
-            let y=top+37.+i as f32*20.;
+            let y=158.+i as f32*20.;
             panels.rect(x+12.,y+6.,13.,10.,*color);
             skin.text(&mut hud_type,value,0,[x+34.,y],width-46.,SUBTLE);
         }
         if let Some(resources)=ui.resources {
-            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+12.,top+45.+lines as f32*20.,width-24.,25.],
+            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+12.,166.+lines as f32*20.,width-24.,25.],
                 skin.choose("资源分布","Resources"),Some(Action::Resources(crate::resource_map::Command::Toggle)),resources.open);
             if resources.open {
                 crate::resource_map::draw_panel(resources,world,&ui.formal,ui.size,ui.year,&mut panels,&mut hud_type,&mut hits);
             }
         }
-        debug_right=top+61.+lines as f32*20.+extra;
+        debug_right=182.+lines as f32*20.+extra;
     }
     if let Some(thematic)=ui.thematic {
         thematic.draw_panel(&ui.formal,ui.thematic_hover,&mut panels,&mut hud_type,&mut hits);
@@ -542,12 +531,11 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         if let Some(market)=ui.formal.session.and_then(|s|s.market.as_ref()) {
             use crate::formal_ui::Command::Market;
             let left=(w-506.)/2.;
-            let top=layout.content[1];
-            panel(&mut panels,left,top,506.,44.);
-            skin.text(&mut hud_type,&format!("{} · 点击交易地点",market.good_label),1,[left+12.,top+10.],273.,LIGHT);
-            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[left+290.,top+8.,91.,27.],"搜索地点",
+            panel(&mut panels,left,64.,506.,44.);
+            skin.text(&mut hud_type,&format!("{} · 点击交易地点",market.good_label),1,[left+12.,74.],273.,LIGHT);
+            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[left+290.,72.,91.,27.],"搜索地点",
                 Some(Action::Hud(Market("search_locations",0))),false);
-            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[left+389.,top+8.,105.,27.],"返回商品",
+            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[left+389.,72.,105.,27.],"返回商品",
                 Some(Action::Hud(Market("market_back",0))),false);
             let mut placed=Vec::new();
             for (index,site) in market.sites.iter().enumerate() {
@@ -570,7 +558,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                 hits.push(Hit{area,action:Action::Hud(Market("location",index))});
             }
             if market.sites.is_empty() {
-                skin.text(&mut hud_type,"暂无已知交易地点",0,[left+12.,top+49.],260.,LIGHT);
+                skin.text(&mut hud_type,"暂无已知交易地点",0,[left+12.,113.],260.,LIGHT);
             }
         }
     }
@@ -583,7 +571,6 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     }
     let history_light=ui.formal.history_light();
     ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits);
-    bottom_bar(&ui,&mut panels,&mut hud_type,&mut hits);
     ([(map,Ink::Solid),(labels_mesh,Ink::Text),(instrument,Ink::Instrument),(history_light,Ink::HistoryLight),
       (marker_art,Ink::HudArt),(marker_type,Ink::HudText),
       (panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits)
@@ -595,43 +582,5 @@ pub fn object_name<'a>(world:&'a World,skin:&'a crate::formal_ui::Skin,object:Ob
             if skin.english()||p.name_zh.is_empty(){&p.name}else{&p.name_zh})},
         Object::Polity(i)=>skin.country_name(&world.polities[i]),
         Object::Administration(i)=>skin.division_name(&world.admin[i]),
-    }
-}
-
-
-pub(crate) fn selection_rect(size:[u32;2])->[f32;4] {
-    let [x,y,w,h]=crate::ui_layout::Layout::new(size).main;
-    [x,y,w.min(344.),h.min(232.)]
-}
-
-pub(crate) fn feedback_rect(size:[u32;2],selection:bool)->[f32;4] {
-    let [x,y,w,h]=crate::ui_layout::Layout::new(size).main;
-    let offset=if selection {selection_rect(size)[3]+8.} else {0.};
-    [x,y+offset,w,56_f32.min((h-offset).max(0.))]
-}
-
-fn bottom_bar(ui:&Ui<'_>,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>) {
-    use crate::formal_ui::{Command,Layer};
-    use wwo_map_lab::thematic_overlays::ThematicLayer;
-    let layout=crate::ui_layout::Layout::new(ui.size);
-    let chrome=crate::ui_layout::ChromeLayout::new(ui.size);
-    crate::formal_ui::panel(m,layout.bottom,PANEL);
-    let actions=[Action::Mode(Mode::Geographic),Action::Mode(Mode::Political),Action::Mode(Mode::Economic),Action::Mode(Mode::Military),
-        Action::Hud(Command::Layer(Layer::Resources)),Action::Hud(Command::Layer(Layer::Freight)),
-        Action::Hud(Command::Layer(Layer::Unrest)),Action::Hud(Command::Layer(Layer::MarketCapacity)),
-        Action::Hud(Command::MilitaryGrid),Action::Search];
-    let grid=ui.formal.military_grid_km.map(|km|format!("{km}公里网格"));
-    for (i,(label,action)) in crate::ui_layout::MAP_LABELS.into_iter().zip(actions).enumerate() {
-        let selected=match action {
-            Action::Mode(mode)=>ui.mode==mode,
-            Action::Hud(Command::Layer(Layer::Resources))=>ui.resources.is_some_and(|r|r.open),
-            Action::Hud(Command::Layer(Layer::Freight))=>ui.formal.hud.freight_overlay,
-            Action::Hud(Command::Layer(Layer::Unrest))=>ui.thematic.is_some_and(|s|s.layer(ui.mode)==Some(ThematicLayer::Unrest)),
-            Action::Hud(Command::Layer(Layer::MarketCapacity))=>ui.thematic.is_some_and(|s|s.layer(ui.mode)==Some(ThematicLayer::MarketCapacity)),
-            Action::Hud(Command::MilitaryGrid)=>ui.formal.hud.military_grid,
-            Action::Search=>ui.formal.search_open,_=>false,
-        };
-        let label=if i==8 {grid.as_deref().unwrap_or(label)} else {label};
-        ui.formal.row(m,t,hits,chrome.modes[i],label,Some(action),selected);
     }
 }

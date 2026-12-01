@@ -56,36 +56,6 @@ impl Host {
     pub(super) fn hud_action(&mut self,command:HudCommand) {
         match command {
             HudCommand::Gameplay(control) => self.gameplay_action(control),
-            HudCommand::Layer(layer) => {
-                use formal_ui::Layer;
-                use wwo_map_lab::thematic_overlays::ThematicLayer;
-                let resources=self.resources.open;
-                let unrest=self.thematic.layer(Mode::Political)==Some(ThematicLayer::Unrest);
-                let capacity=self.thematic.layer(Mode::Economic)==Some(ThematicLayer::MarketCapacity);
-                self.clear_main_panels();
-                match layer {
-                    Layer::Resources=>{
-                        self.action(Action::Mode(Mode::Geographic));
-                        self.resources.open=!resources;
-                    }
-                    Layer::Freight=>{
-                        self.hud.freight_overlay=!self.hud.freight_overlay;
-                        self.action(Action::Mode(Mode::Economic));
-                    }
-                    Layer::Unrest=>{
-                        self.action(Action::Mode(Mode::Political));
-                        self.thematic.command(self.mode,if unrest {crate::thematic_map::Command::Overview}
-                            else {crate::thematic_map::Command::Select(ThematicLayer::Unrest)});
-                    }
-                    Layer::MarketCapacity=>{
-                        self.action(Action::Mode(Mode::Economic));
-                        self.thematic.command(self.mode,if capacity {crate::thematic_map::Command::Overview}
-                            else {crate::thematic_map::Command::Select(ThematicLayer::MarketCapacity)});
-                    }
-                }
-                self.last_palette=None;
-            }
-
             HudCommand::PlaceFilters(mode) => {
                 if self.hud.place_filters_open == Some(mode) {
                     self.hud.place_filters_open = None;
@@ -129,8 +99,6 @@ impl Host {
                 self.hud.transport_lots_open=false;
                 self.hud.market_offset=0;
                 self.details=false;self.country=None;self.search=None;
-                self.hud.messages=false;self.resources.open=false;self.transport_detail=None;
-                self.drag=None;self.velocity=[0.;2];
             }
             HudCommand::PortraitAction(_,page)=>self.hud_action(HudCommand::Page(page)),
             HudCommand::RelationDrawer(id)=>{
@@ -197,7 +165,9 @@ impl Host {
                     self.emit(Request::CloseSlots);
                 }
             }
-            HudCommand::Messages=>self.gameplay_action(formal_ui::gameplay::Control::Open(formal_ui::gameplay::Drawer::Telegraph)),
+            HudCommand::Messages=>{
+                self.hud.messages=!self.hud.messages;self.hud.menu=HudMenu::None;
+            }
             HudCommand::MessageScroll(delta)=>{
                 let max=self.state.session.as_ref().map_or(0,|s|s.messages.len().saturating_sub(1));
                 self.hud.message_offset=self.hud.message_offset.saturating_add_signed(delta as isize).min(max);
@@ -257,9 +227,6 @@ impl Host {
             HudCommand::Labels=>self.labels=!self.labels,
             HudCommand::MilitaryGrid=>{
                 self.hud.military_grid=!self.hud.military_grid;
-                if self.hud.military_grid && self.mode!=Mode::Military {
-                    self.action(Action::Mode(Mode::Military));
-                }
                 self.feedback.clear();
             }
             HudCommand::Fullscreen=>{
@@ -293,10 +260,7 @@ impl Host {
             HudCommand::Training(verb)=>{
                 if self.state.session.is_some(){self.emit(Request::Training{verb});}
             }
-            HudCommand::Market(verb,index)=>{
-                if verb=="open" {self.clear_main_panels();self.action(Action::Mode(Mode::Economic));}
-                self.market_command(verb,index);
-            },
+            HudCommand::Market(verb,index)=>self.market_command(verb,index),
             HudCommand::Transport(verb,index)=>self.transport_command(verb,index),
             HudCommand::TransportDetail(index)=>self.transport_detail_action(index),
             HudCommand::ToggleTransportDetail=>self.hud.transport_detail_expanded^=true,

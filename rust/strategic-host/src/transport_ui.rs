@@ -49,6 +49,7 @@ pub struct Detail {
     pub links: Vec<(String, Link)>,
 }
 
+const TOP: f32 = 88.;
 const ROW: f32 = 29.;
 
 impl Detail {
@@ -85,8 +86,8 @@ impl Detail {
         let base = 52. + self.summary.len() as f32 * 23.
             + (self.links.len() + usize::from(!self.details.is_empty())) as f32 * ROW;
         let details = if expanded { self.details.len() as f32 * 36. } else { 0. };
-        let [x,y,w,h]=crate::ui_layout::Layout::new(size).main;
-        [x,y,w.min(460.),(base+details).min(h)]
+        [17., TOP, 402_f32.min(size[0] as f32 - 34.),
+            (base + details).min((size[1] as f32 - TOP - 145.).max(base))]
     }
 }
 
@@ -281,17 +282,15 @@ impl Display<'_> {
             Action::Hud(Command::CloseTransportDetail));
         let mut top = y + 48.;
         for value in &d.summary {
-            if top+23.>y+h-8. {break;}
             self.skin.text(text, value, 0, [left, top], width, MUTED);
             top += 23.;
         }
         for (index, (value, _)) in d.links.iter().enumerate() {
-            if top+ROW>y+h-8. {break;}
             self.row(panel, text, hits, [left, top, width, 25.], value,
                 Some(Action::Hud(Command::TransportDetail(index))), false);
             top += ROW;
         }
-        if !d.details.is_empty() && top+ROW<=y+h-8. {
+        if !d.details.is_empty() {
             self.row(panel, text, hits, [left, top, 102., 25.], if expanded { "收起" } else { "详细资料" },
                 Some(Action::Hud(Command::ToggleTransportDetail)), false);
             top += ROW;

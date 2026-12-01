@@ -176,9 +176,9 @@ pub fn available(mode: Mode, page: Page, menu: Menu, market_map: bool, transport
         && menu == Menu::None && !market_map && !transport
 }
 
-pub fn bounds(size:[u32;2]) -> [f32;4] {
-    let [x,y,w,h]=crate::ui_layout::Layout::new(size).main;
-    [x,y,w.min(340.),h]
+pub fn bounds([width, height]: [u32; 2]) -> [f32; 4] {
+    let width = (width as f32 - 30.).clamp(200., 306.);
+    [15., 110., width, (height as f32 - 202.).clamp(260., 420.)]
 }
 
 fn category_drawer(size: [u32; 2]) -> ([f32; 4], usize) {

@@ -58,7 +58,6 @@ impl Host {
     pub(super) fn open_country(&mut self,polity:usize) {
         if !self.available(Object::Polity(polity)){return;}
         if self.country.is_some_and(|panel|panel.polity==polity){return;}
-        self.clear_main_panels();
         self.select(Some(Object::Polity(polity)));
         let view=if self.player_polity()==Some(polity){CountryView::Record}else{CountryView::Summary};
         self.country=Some(CountryPanel{polity,view});
@@ -157,7 +156,6 @@ impl Host {
     }
     pub(super) fn resources_available(&self) -> bool {
         !self.in_lobby() && self.population_debug.is_none() && self.search.is_none() && self.country.is_none() && !self.details
-            && self.hud.desk.drawer==formal_ui::gameplay::Drawer::Closed
             && crate::resource_map::available(self.mode,self.hud.page,self.hud.menu,self.hud.market_map,self.transport_detail.is_some())
     }
     pub(super) fn action(&mut self,action:Action) {
@@ -201,17 +199,12 @@ impl Host {
                     self.hud_action(HudCommand::Page(HudPage::Map));
                 }
                 self.hud.menu=HudMenu::None;
-                self.hud.desk.open(formal_ui::gameplay::Drawer::Closed);
-                self.resources.open=false;self.transport_detail=None;
                 self.details=false;self.country=None;
                 self.search=if self.search.is_some(){None}else{Some(String::new())};
                 if self.search.is_some() { self.population_debug=None; }
             }
             Action::Close=>self.select(None),
-            Action::Details=>{
-                let open=!self.details;
-                self.clear_main_panels();self.details=open;self.hud.details_offset=0;
-            },
+            Action::Details=>self.details=!self.details,
             Action::Country(go)=>self.country_action(go),
             Action::Locate=>if let Some(o)=self.selected{self.locate_object(o);},
             Action::Select(o)=>if self.search.is_some(){self.locate_object(o);}else{
@@ -466,9 +459,8 @@ impl Host {
         }
         let [x,y]=p.map(|v|v as f32);
         let contains=|[a,b,w,h]:[f32;4]| x>=a&&x<=a+w&&y>=b&&y<=b+h;
-        if self.feedback_area().is_some_and(contains) {return;}
         if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(formal_ui::gameplay::drawer_rect(self.size))) {
-            if let Some(hit)=self.hits.iter().rev().find(|hit| contains(hit.area) && matches!(hit.action, Action::Hud(command) if !matches!(command,HudCommand::PlayerMarker))) {
+            if let Some(hit)=self.hits.iter().rev().find(|hit| contains(hit.area) && matches!(hit.action, Action::Hud(HudCommand::Gameplay(_)|HudCommand::Page(_)|HudCommand::Market(_, _)|HudCommand::MilitaryGrid))) {
                 self.action(hit.action);
             }
             return;
@@ -485,21 +477,13 @@ impl Host {
             return;
         }
         let in_country=!self.hud.menu.modal()&&self.country.is_some_and(|panel|contains(panel.rect(self.size)));
-        let blocks_markers=in_menu || in_country || self.transport_panel_at(p)
-            || formal_ui::page_rect(&self.hud,self.size).is_some_and(contains)
-            || self.details && contains(crate::ui_layout::Layout::new(self.size).main)
-            || resource_map && contains(crate::resource_map::bounds(self.size))
-            || crate::ui_layout::Layout::new(self.size).blocks_map(p);
         if let Some(hit)=self.hits.iter().rev().find(|h|{
             let gear=matches!(h.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&h.area[1]==0.;
             let portrait=match h.action{Action::Hud(HudCommand::PortraitAction(i,_))=>formal_ui::portrait_action_hit(i,self.size[1] as f32,p),_=>true};
             contains(h.area)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
                 &&portrait
-                &&(!blocks_markers||!matches!(h.action,Action::Hud(HudCommand::PlayerMarker)))
                 &&(!in_thematic||matches!(h.action,Action::Thematic(_)))
                 &&(!in_menu||!matches!(h.action,Action::Country(_)|Action::Select(_)))
-                &&(!formal_ui::page_rect(&self.hud,self.size).is_some_and(contains)||!matches!(h.action,Action::Select(_)))
-                &&(!crate::ui_layout::Layout::new(self.size).blocks_map(p)||!matches!(h.action,Action::Select(_)))
                 &&(!self.transport_panel_at(p)||!matches!(h.action,Action::Select(_)))
                 &&(!resource_map||!matches!(h.action,Action::Select(_)))
                 &&(!matches!(h.action,Action::Resources(crate::resource_map::Command::Site(_)))
@@ -673,15 +657,6 @@ impl Host {
         let [x,y,w,h]=detail.rect(self.size,self.hud.transport_detail_expanded).map(f64::from);
         p[0]>=x && p[0]<=x+w && p[1]>=y && p[1]<=y+h
     }
-    pub(super) fn feedback_area(&self)->Option<[f32;4]> {
-        if self.hud.page!=HudPage::Map || self.hud.menu!=HudMenu::None
-            || self.hud.desk.drawer!=formal_ui::gameplay::Drawer::Closed
-            || self.country.is_some() || self.search.is_some() || self.details
-            || self.transport_detail.is_some() || self.resources.open || self.population_debug.is_some()
-            || self.hud.market_map || self.hud.messages
-            || self.feedback.is_empty() && self.visible_military_selection().is_none() {return None;}
-        Some(ui::feedback_rect(self.size,matches!(self.selected,Some(Object::Place(_)|Object::Administration(_)))))
-    }
     pub(super) fn is_panel(&self,p:[f64;2])->bool {
         if self.loading(){return true;}
         let [x,y]=p;
@@ -700,10 +675,8 @@ impl Host {
             };
         }
         if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(formal_ui::gameplay::drawer_rect(self.size))) { return true; }
-        if crate::ui_layout::Layout::new(self.size).blocks_map(p) {return true;}
-        if self.feedback_area().is_some_and(contains) {return true;}
         let modal=self.hud.menu.modal();
-        modal||self.search.is_some()||(self.details&&contains(crate::ui_layout::Layout::new(self.size).main))||self.transport_panel_at(p)||
+        modal||self.search.is_some()||self.details||self.transport_panel_at(p)||
             (self.resources_available()&&self.resources.open&&contains(crate::resource_map::bounds(self.size)))||
             (self.thematic_available()&&contains(self.thematic.interaction_bounds(self.size,self.mode)))||
             self.country.is_some_and(|country|contains(country.rect(self.size)))||
@@ -716,7 +689,7 @@ impl Host {
             })||
             (self.hud.page==HudPage::Map && match self.selected {
                 Some(Object::Polity(_))=>false,
-                Some(_)=>contains(ui::selection_rect(self.size)),
+                Some(_)=>contains([17.,73.,300.,213.]),
                 None=>false,
             })
     }
