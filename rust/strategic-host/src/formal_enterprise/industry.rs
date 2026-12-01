@@ -215,7 +215,8 @@ impl Enterprises {
             errors.push(enterprise_error("enterprises", "industry_batches", "工业累计生产记录缺失"));
         }
         for (field, records) in [("industry_batches", rows), ("industry_daily_batches", &self.industry_daily_batches),
-            ("industry_staffed_positions", &self.industry_staffed_positions)] {
+            ("industry_staffed_positions", &self.industry_staffed_positions),
+            ("industry_restart_limits", &self.industry_restart_limits)] {
             for (firm, &amount) in records {
                 let plant = opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|workshop| &workshop.plant))
                     .or_else(|| self.construction.plant(firm));
@@ -237,10 +238,16 @@ impl Enterprises {
                         }
                         i128::from(capacity) * i128::from(plant.workers_per_batch)
                     }
+                    "industry_restart_limits" => {
+                        if self.stopped.contains(firm) {
+                            errors.push(enterprise_error(firm, field, "停业企业不应保留复工批次限额").with_dependency(firm));
+                        }
+                        i128::from(capacity)
+                    }
                     _ => i128::from(day.saturating_mul(capacity)),
                 };
                 if !(1..=limit).contains(&i128::from(amount)) {
-                    errors.push(enterprise_error(firm, field, "生产或在岗数量超过已登记企业容量")
+                    errors.push(enterprise_error(firm, field, "生产、在岗或复工限额超过已登记企业容量")
                         .with_expected(format!("1..={limit}")).with_actual(amount.to_string()));
                 }
             }

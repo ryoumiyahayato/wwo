@@ -83,6 +83,9 @@ pub(crate) struct Enterprises {
     pub(crate) industry_staffed_positions: BTreeMap<String, i64>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub(crate) stopped: std::collections::BTreeSet<String>,
+    /// Temporary batch limits for AI restarts, separate from observed production.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) industry_restart_limits: BTreeMap<String, i64>,
     sites: BTreeMap<String, SiteStock>,
     #[serde(default)]
     deliveries: Vec<material::Delivery>,
@@ -189,7 +192,10 @@ impl EnterpriseOpening {
 
 impl Enterprises {
     pub(crate) fn set_operating(&mut self, firm: &str, open: bool) {
-        if open { self.stopped.remove(firm); } else { self.stopped.insert(firm.to_owned()); }
+        self.industry_restart_limits.remove(firm);
+        if open { self.stopped.remove(firm); } else {
+            self.stopped.insert(firm.to_owned());
+        }
     }
 
     pub(crate) fn initialize(opening: &EnterpriseOpening, day: i64) -> Self {

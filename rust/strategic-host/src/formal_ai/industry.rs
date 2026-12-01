@@ -160,12 +160,19 @@ impl InitialWorld {
             let result = self.ledger.operating_result(&plant.account(), day - REVIEW_DAYS + 1);
             let repeated_loss = result < 0 && day >= 2 * REVIEW_DAYS
                 && self.ledger.operating_result(&plant.account(), day - 2 * REVIEW_DAYS + 1) < result;
-            if signal.glut || result < 0 && signal.margin < 0. || repeated_loss {
+            let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
+            // The firm receives only a positive net wholesale payout. Its ledger
+            // can therefore show zero while its producer pool bears a current
+            // operating loss; review that margin directly at this AI boundary.
+            if signal.glut || signal.margin <= 0. || repeated_loss && !recovery {
                 self.enterprises.set_operating(&firm, false);
                 continue;
             }
-            if self.enterprises.stopped.contains(&firm) && signal.margin > 0. && signal.gap > 0. && signal.can_restart {
+            // Old losses restrict expansion below, but must not veto a currently
+            // profitable, demanded and physically possible recovery batch.
+            if self.enterprises.stopped.contains(&firm) && recovery {
                 self.enterprises.set_operating(&firm, true);
+                self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
             }
             if !signal.feasible
                 || signal.gap <= 0.
@@ -174,6 +181,7 @@ impl InitialWorld {
                 || day < 2 * REVIEW_DAYS
                 || busy.contains(id)
                 || self.enterprises.stopped.contains(&firm)
+                || self.enterprises.industry_restart_limits.contains_key(&firm)
             {
                 continue;
             }

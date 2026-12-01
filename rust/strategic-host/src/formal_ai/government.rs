@@ -150,7 +150,22 @@ impl InitialWorld {
                 }
             }
         }
-        if let Some(id) = district.filter(|_| unrest >= 3000) {
+        // A hungry catchment need not yet have unrest, and the district with
+        // the highest unrest need not be the one whose residents lack food.
+        // Keep one policy review, prioritizing an existing famine or the worst
+        // observed nutrition among districts this government actually controls.
+        let food_emergency = self.administrative_market_book().and_then(|book| {
+            districts.iter().filter_map(|&id| {
+                let center = &book.districts.get(&id)?.0;
+                let local = self.macro_economy.local.get(center)?;
+                let famine = self.crisis_famine_at(center);
+                let nutrition = (local.nutrition.clamp(0., 1.) * 10_000.).round() as u16;
+                (local.residents_served > 0. && (local.nutrition < 0.8 || famine))
+                    .then_some((famine, 10_000 - nutrition, id))
+            }).max().map(|(_, _, id)| id)
+        });
+        if let Some(id) = food_emergency.or_else(|| district.filter(|_| unrest >= 3000)) {
+            let unsettled = self.administration().get(id).is_some_and(|row| row.unrest_bp >= 3000);
             let shares = self.district_ideology_bps(id).ok();
             let dominant = shares.and_then(|v| (0..5).max_by_key(|&i| (v[i], std::cmp::Reverse(i))));
             let flexible = strain || tired || matches!(dominant, Some(1 | 3));
@@ -160,7 +175,7 @@ impl InitialWorld {
                 id.index(),
                 day
             );
-            if !flexible || food > 0.25 {
+            if food_emergency == Some(id) || !flexible || food > 0.25 {
                 let relief = self.ai_relief(owner, id);
                 if let Some((good, quantity_milli)) = relief {
                     self.apply_district_order(DistrictOrder {
@@ -169,7 +184,7 @@ impl InitialWorld {
                         district: id,
                         action: DistrictAction::GrainRelief { good, quantity_milli },
                     })?;
-                } else if !flexible && matches!(dominant, Some(0 | 4)) {
+                } else if unsettled && !flexible && matches!(dominant, Some(0 | 4)) {
                     let army = self
                         .armies()
                         .iter()
@@ -189,7 +204,7 @@ impl InitialWorld {
                     }
                 }
             }
-            if flexible {
+            if flexible && unsettled {
                 self.ai_reform(owner, dominant == Some(3))?;
             }
         }
@@ -204,7 +219,7 @@ impl InitialWorld {
         let center = &book.districts.get(&district)?.0;
         let cash = self.discretionary_cash(owner) / 4;
         let market = self.macro_economy.local.get(center)?;
-        if market.nutrition >= 0.8 { return None; }
+        if market.nutrition >= 0.8 && !self.crisis_famine_at(center) { return None; }
         market.goods
             .iter()
             .filter_map(|(good, row)| {
