@@ -95,7 +95,6 @@ impl InitialWorld {
         }
         let minute = boundary.snapshot().total_minutes;
         let day = u32::try_from(boundary.current_day()).map_err(|_| invalid("unsupported formal character date"))?;
-        #[cfg(test)]
         let mut measure = day_measurement::start();
         let work = self.work.booked_workers().map(|person| {
             let job = self.work.contract(&self.work_opening, person).expect("booking has a live contract");
@@ -115,19 +114,16 @@ impl InitialWorld {
             self.wages.record_shift(worker, job, i64::from(day), &self.ledger)?;
         }
         self.wages.settle_due(&mut self.ledger, boundary, |_| false)?;
-        #[cfg(test)]
         day_measurement::mark(&mut measure, 0);
         self.enterprises.settle(&self.enterprise_opening, &self.wages, i64::from(day));
         self.settle_counter_orders(boundary)?;
         self.settle_organization_activity(boundary)?;
-        #[cfg(test)]
         day_measurement::mark(&mut measure, 1);
         // Succession can materialize a deputy; include that person in all of
         // the day's livelihood and recovery facts before advancing characters.
         self.prepare_will_circle()?;
         let (mut nutrition_by_person, settled_meal_purchases) =
             self.settle_named_livelihood(day, minute, self.activities.meal_milli_for_recovery);
-        #[cfg(test)]
         day_measurement::mark(&mut measure, 2);
         if self.player_day.food_milli > 0 {
             nutrition_by_person.insert(self.player.clone(), 1000);
@@ -178,7 +174,6 @@ impl InitialWorld {
         for death in &character.deaths {
             self.settle_person_death(&death.person_id, minute)?;
         }
-        #[cfg(test)]
         day_measurement::mark(&mut measure, 3);
         // Midnight migrations affect the new day's demand. The market closes
         // its previous import window before posting midnight cargo deliveries.
@@ -192,7 +187,6 @@ impl InitialWorld {
         if boundary.current_day() % 30 == 0 {
             self.settle_population_month(boundary, managed_population, &local)?;
         }
-        #[cfg(test)]
         day_measurement::mark(&mut measure, 4);
         self.work.complete();
         self.character = character;
@@ -245,7 +239,6 @@ impl InitialWorld {
     }
 }
 
-#[cfg(test)]
 pub(super) mod day_measurement {
     use std::{cell::Cell, time::Instant};
 

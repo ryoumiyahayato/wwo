@@ -12,6 +12,10 @@ on:
         description: Save the Windows game EXE to an unpublished release draft
         type: boolean
         default: false
+      wave7_baseline:
+        description: Run the native Wave 7-B1 Release baseline (3650 days, 20-minute budget)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -315,23 +319,112 @@ jobs:
   rust-windows:
     name: Build Rust Windows game
     runs-on: windows-latest
-    # Cold release + test builds now include several native 180-day scenarios.
-    timeout-minutes: 40
+    # Reuse this Release build for the requested, separately timed baseline.
+    timeout-minutes: 90
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
+      - name: Select the requested Wave 7 baseline
+        id: wave7-baseline-gate
+        shell: pwsh
+        env:
+          WWO_WAVE7_BASELINE_REQUESTED: ${{ inputs.wave7_baseline }}
+          WWO_PR_ACTION: ${{ github.event.action }}
+          WWO_PR_BEFORE: ${{ github.event.before }}
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $run = $env:WWO_WAVE7_BASELINE_REQUESTED -eq 'true'
+          } else {
+            $base = 'HEAD^1'
+            if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:WWO_PR_ACTION -eq 'synchronize') {
+              $base = $env:WWO_PR_BEFORE
+              if ($base -notmatch '^[0-9a-fA-F]{40}$') { throw 'Missing or invalid previous PR head.' }
+              git cat-file -e "$base^{commit}" 2>$null
+              if ($LASTEXITCODE) {
+                git fetch --no-tags --depth=1 origin $base
+                if ($LASTEXITCODE) { throw 'Could not fetch the previous PR head for baseline selection.' }
+              }
+            }
+            # Compare the previous PR head to the current merge result so a
+            # report-only update skips, while new native changes on main count.
+            # Initial PRs and main pushes compare to their first parent.
+            $changed = git diff --name-only $base HEAD
+            if ($LASTEXITCODE) { throw 'Could not determine the baseline source changes.' }
+            $source = '^rust/strategic-host/(src/(bin/wwo-formal-state\.rs|formal_[^/]+(?:\.rs|/.*)|administrative(?:\.rs|/.*)|transport(?:\.rs|/.*)|calendar\.rs|lib\.rs)|Cargo\.(toml|lock))$|^rust/character-core/|^data/(?:alpha/|formal/|character/|city-models/|world_map/|historical_population_1900/)|^tools/world_data/(?:(?:run|plot)_wave7_b1|plot_wave9_b)\.py$|^tools/restore_map_test_resources\.py$|^rust/strategic-host/tools/historical_admin_raster\.py$|^tests/tools/test_wave7_b1[^/]*\.py$|^\.github/workflows/main-validation\.yml$'
+            $run = [bool]($changed -match $source)
+          }
+          "run=$($run.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          if ($run) {
+            # This disposable checkout may contain a previously committed run.
+            # Never upload that success record when the current attempt fails.
+            $outputs = @('wave7_b1_baseline_metrics.json', 'wave7_b1_baseline_metrics_1095.json',
+              'wave7_b1_baseline_health_check.png', 'wave7_b1_baseline_report.md',
+              'wave7_b1_run_status.json', 'wave7_b1_native.log',
+              'wave7_b1_preparation.json', 'wave7_b1_preparation.log')
+            foreach ($name in $outputs) {
+              $path = Join-Path 'local-artifacts/world-data-audit/wave7' $name
+              if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
+            }
+          }
       - name: Build the formal game and state tool
         working-directory: rust/strategic-host
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.ref == 'refs/heads/main' && github.token || '' }}
+          WWO_BASELINE_BUILD: ${{ steps.wave7-baseline-gate.outputs.run }}
         run: |
           . ./tools/wwo-build-context.ps1
           Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation:($env:GITHUB_REF -ne 'refs/heads/main')
+          if ($env:WWO_BASELINE_BUILD -eq 'true') { $env:CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS = 'true' }
           cargo +stable build --release --locked --bin wwo-map-lab --bin wwo-formal-state
+      - uses: actions/setup-python@v5
+        if: steps.wave7-baseline-gate.outputs.run == 'true'
+        with:
+          python-version: '3.11'
+      - name: Prepare the real administrative catalogue for the baseline
+        if: steps.wave7-baseline-gate.outputs.run == 'true'
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force local-artifacts/world-data-audit/wave7 | Out-Null
+          python -m pip install matplotlib numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard
+          if ($LASTEXITCODE) { throw 'Could not install the existing administrative packer dependencies.' }
+          @'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, 'tools')
+          import restore_map_test_resources as official
+          # Restore the original 985436-byte catalogue using the existing bounded
+          # range/TAR validation, without downloading map pixels or the full TAR.
+          official.MEMBERS = [row for row in official.MEMBERS if row[0] == 'world.json']
+          official.restore(Path('rust/data'))
+          '@ | python 2>&1 | Tee-Object -FilePath local-artifacts/world-data-audit/wave7/wave7_b1_preparation.log
+          if ($LASTEXITCODE) { throw 'Could not restore the official base catalogue.' }
+          python tools/world_data/plot_wave9_b.py --prepare --directory local-artifacts/world-data-audit/wave7 2>&1 | Tee-Object -FilePath local-artifacts/world-data-audit/wave7/wave7_b1_preparation.log -Append
+          if ($LASTEXITCODE) { throw 'Native administrative catalogue preparation failed.' }
+          Copy-Item local-artifacts/world-data-audit/wave7/inputs/preparation.json local-artifacts/world-data-audit/wave7/wave7_b1_preparation.json
+      - name: Run the native Wave 7-B1 baseline and health plot
+        id: wave7-baseline
+        if: steps.wave7-baseline-gate.outputs.run == 'true'
+        timeout-minutes: 45
+        shell: pwsh
+        env:
+          CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: 'true'
+        run: |
+          python tools/world_data/run_wave7_b1.py --binary rust/strategic-host/target/release/wwo-formal-state.exe --days 3650 --time-budget-seconds 1200 --data-dir local-artifacts/world-data-audit/wave7/inputs/data
+          if ($LASTEXITCODE) { throw 'Native Wave 7-B1 baseline failed; inspect the retained observations and logs.' }
+      - name: Retain the native Wave 7-B1 baseline observations
+        if: always() && steps.wave7-baseline-gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave7-b1-baseline
+          path: local-artifacts/world-data-audit/wave7/wave7_b1_*
+          if-no-files-found: warn
+          retention-days: 30
       - name: Test formal bootstrap and organization registration
         working-directory: rust/strategic-host
         shell: pwsh
