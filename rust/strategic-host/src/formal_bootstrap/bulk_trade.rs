@@ -122,7 +122,7 @@ impl InitialWorld {
                 .min(offer.need - ordered.get(&target).unwrap_or(&0.0))
                 .min(self.macro_economy.local[&offer.source_stock].goods[&offer.good].inventory);
             if amount < 1.0 { continue; }
-            let budget = self.macro_economy.markets()[&offer.buyer].trade_budget(&self.ledger);
+            let budget = self.macro_economy.trade_budget(&offer.buyer, &self.ledger);
             let (mass, _, _) = self.macro_economy.bulk_terms(&offer.good).expect("bulk offer");
             let Some(path) = self.transport.bulk_route(&offer.from, &offer.to, offer.modes) else { continue };
             let affordable = self.macro_economy.local[&offer.target_stock].producer_cash / offer.ask as f64;

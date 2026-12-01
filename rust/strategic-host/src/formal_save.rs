@@ -238,6 +238,7 @@ fn read_native_body<T: DeserializeOwned>(reader: impl Read, encoding: NativeEnco
 }
 
 pub fn write_native_slot(path: &Path, world: &InitialWorld) -> io::Result<()> {
+    world.ensure_native_save_ready()?;
     let summary = NativeSlotSummary {
         opening: world.opening_source().to_owned(),
         clock: world.clock().snapshot(),

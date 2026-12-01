@@ -18,7 +18,8 @@ impl InitialWorld {
         if bank_owners.len() != credit.banks.len() || credit.banks.values().any(|b| !bank_owners.contains(b.owner().as_str())) {
             return Err(invalid("commercial bank accounts differ from their registered institutions"));
         }
-        if credit.settled_day != day && !(credit.settled_day == 0 && credit.banks.is_empty() && credit.loans.is_empty() && credit.flows.is_empty()) {
+        if !(0..=day).contains(&credit.insolvency_review_day)
+            || credit.settled_day != day && !(credit.settled_day == 0 && credit.banks.is_empty() && credit.loans.is_empty() && credit.flows.is_empty()) {
             return Err(invalid("private credit day does not match the native clock"));
         }
         let receipts: BTreeSet<_> = self.ledger.private_credit_receipts().map(|(id, ..)| id).collect();
@@ -27,7 +28,22 @@ impl InitialWorld {
                 || self.ledger.payment_minute(id) != Some(flow.minute)
                 || !self.ledger.has_payment(id, &flow.from, &flow.to, flow.amount, &flow.kind, &flow.reference)
         }) { return Err(invalid("missing, orphaned or inconsistent private finance receipt")); }
+        let external_receipts: BTreeSet<_> = credit.external_orders.values().collect();
+        if external_receipts.len() != credit.external_orders.len()
+            || external_receipts.len() != credit.flows.values().filter(|flow| flow.external_order).count()
+            || credit.external_orders.iter().any(|(order, id)| {
+                let base = format!("private_credit:external:{order}");
+                let valid_id = id == &base || id.strip_prefix(base.as_str()).and_then(|suffix| suffix.strip_prefix(':'))
+                    .is_some_and(|suffix| suffix.parse::<u64>().is_ok_and(|sequence| sequence > 0));
+                !valid_id || credit.flows.get(id).is_none_or(|flow| !flow.external_order)
+            }) {
+            return Err(invalid("external private finance orders differ from their receipts"));
+        }
         for flow in credit.flows.values() {
+            if flow.external_order && (!flow.id.starts_with("private_credit:external:")
+                || !matches!(flow.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) {
+                return Err(invalid("invalid external private finance order receipt"));
+            }
             let linked = match flow.kind.as_str() {
                 "loan_issue" | "loan_repayment" | "private_loan_interest" => credit.loans.contains_key(&flow.reference),
                 "bank_capital" | "bank_deposit" | "bank_withdrawal" | "bank_liquidation" | "bank_rescue" | "bank_equity_return" => credit.banks.contains_key(&flow.reference),
@@ -238,9 +254,11 @@ impl InitialWorld {
             }
             if let Some(acquirer) = &case.acquirer {
                 let flow = credit.flows.get(&format!("private_credit:acquire:{id}")).ok_or_else(|| invalid("acquisition lacks payment"))?;
+                let paid_day = flow.minute / MINUTES_PER_DAY;
                 if self.organization(acquirer).and_then(|org| org.account.as_deref()) != Some(flow.from.as_str())
                     || self.organization(id).and_then(|org| org.account.as_deref()) != Some(flow.to.as_str())
-                    || case.resolved_day != Some(flow.minute / MINUTES_PER_DAY) {
+                    || paid_day < case.opened_day
+                    || case.resolved_day.is_none_or(|resolved| paid_day > resolved) {
                     return Err(invalid("acquisition ownership differs from its paid transfer"));
                 }
             }

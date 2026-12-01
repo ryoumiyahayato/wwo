@@ -276,6 +276,12 @@ impl MacroEconomy {
         &self.markets
     }
 
+    /// Posted seller receipts remain payable to the producing catchments.
+    /// Only the market's unencumbered cash and wholesale reserve fund new orders.
+    pub(crate) fn trade_budget(&self, unit: &str, ledger: &Ledger) -> i64 {
+        self.markets[unit].available_trade_budget(ledger, producer_receipts_due(&self.local, unit))
+    }
+
     #[cfg(test)]
     pub(crate) fn set_test_local_inventory(&mut self, center: &str, good: &str, inventory: f64) {
         let local = self.local.get_mut(center).unwrap();
@@ -292,6 +298,7 @@ impl MacroEconomy {
 
     pub(crate) fn remit_tax(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64, customs: bool) -> io::Result<()> {
         if amount == 0 { return Ok(()); }
+        let receipts_due = producer_receipts_due(&self.local, unit);
         let market = self.markets.get_mut(unit).ok_or_else(|| invalid("unknown fiscal market"))?;
         let (prefix, kind) = if customs { ("customs", "import_duty") } else { ("levy", "market_levy") };
         let id = format!("{prefix}:{unit}:{treasury}:{day}");
@@ -300,7 +307,7 @@ impl MacroEconomy {
         if ledger.has_payment(&id, &payer, treasury, amount, kind, unit) { return Ok(()); }
         let total = if customs { market.tariff_revenue_centimes.checked_add(amount).ok_or_else(|| invalid("tariff total overflow"))? }
             else { market.tariff_revenue_centimes };
-        market.pay_order(ledger, amount, &id, minute, |ledger, _| {
+        market.pay_order(ledger, amount, receipts_due, &id, minute, |ledger, _| {
             ledger.transfer(&id, &payer, treasury, amount, minute, kind, unit)
         })?;
         market.tariff_revenue_centimes = total;
@@ -513,7 +520,9 @@ impl MacroEconomy {
         let state = market.commodities[good];
         let restocking = self.inputs.commodities.iter().find(|c| c.commodity_id == good)
             .is_some_and(|c| state.unmet > 0.0 || state.inventory < state.demanded * c.target_stock_days);
-        if restocking { market.trade_budget(ledger) } else { ledger.market_cash(&market.id) }
+        let receipts_due = producer_receipts_due(&self.local, unit);
+        if restocking { market.available_trade_budget(ledger, receipts_due) }
+        else { market.available_cash(ledger, receipts_due) }
     }
 
     pub(crate) fn receive_player_freight(
@@ -525,6 +534,7 @@ impl MacroEconomy {
         if expected_price != current.unit_centimes || amount != current.amount_centimes {
             return Err(invalid("目的地收购报价已变动。"));
         }
+        let receipts_due = producer_receipts_due(&self.local, unit);
         let stock = self.local.get_mut(&stock_center).filter(|node| node.unit==unit).and_then(|n| n.goods.get_mut(&good))
             .ok_or_else(|| invalid("unknown freight receiver"))?;
         let market = self.markets.get_mut(unit).expect("quoted market");
@@ -533,7 +543,7 @@ impl MacroEconomy {
         if !inventory.is_finite() || inventory <= state.inventory {
             return Err(invalid("目的地无法登记这批库存。"));
         }
-        market.pay_order(ledger, amount, reference, now, |ledger, market| {
+        market.pay_order(ledger, amount, receipts_due, reference, now, |ledger, market| {
             ledger.pay_market_bid(market, seller, reference, amount, now)
         })?;
         stock.inventory += quantity_milli as f64 / 1000.;
@@ -799,14 +809,15 @@ impl MacroEconomy {
             let Ok(plan) = transport.quote_held_trade(c.reservation, &from, &to, modes, slots, now) else { continue };
             let buyer = &self.markets[&row.destination].id;
             let fare = plan.fare_centimes();
-            if self.markets[&row.destination].trade_budget(ledger) < fare { continue; }
+            let receipts_due = producer_receipts_due(&self.local, &row.destination);
+            if self.markets[&row.destination].available_trade_budget(ledger, receipts_due) < fare { continue; }
             let arrival = plan.arrival_minute();
             let route_id = carriage_corridor(&plan).to_owned();
             let id = transport.reserve_trade(plan)?;
             let payer = format!("account:market_receipts:{buyer}");
             let reference = format!("carriage:{id}");
             if let Err(error) = self.markets.get_mut(&row.destination).unwrap().pay_order(
-                ledger, fare, &reference, now, |ledger, _| {
+                ledger, fare, receipts_due, &reference, now, |ledger, _| {
                     ledger.transfer(&reference, &payer, TRANSPORT_ACCOUNT, fare, now, "freight", &row.id)
                 },
             ) {
@@ -858,7 +869,8 @@ impl MacroEconomy {
                     let unmet = local.unmet + (2.0 * (local.demanded + material_orders - local.produced) - local.inventory).max(0.0) - due;
                     (unmet > QUANTITY_EPSILON).then_some((id, unmet, FreightMass(commodity.unit_mass_kg)))
                 }).collect();
-            if shortages.is_empty() || self.markets[receiver].trade_budget(ledger) == 0 { continue; }
+            let receipts_due = producer_receipts_due(&self.local, receiver);
+            if shortages.is_empty() || self.markets[receiver].available_trade_budget(ledger, receipts_due) == 0 { continue; }
             let Some(&station) = stations.get(receiver) else { continue };
 
             // Route ceilings and base fares are shared by all goods on a market pair.
@@ -881,13 +893,13 @@ impl MacroEconomy {
                 suppliers.sort_unstable();
                 let mut filled_suppliers = 0;
                 for (_, origin) in suppliers {
-                    if remaining <= QUANTITY_EPSILON || self.markets[receiver].trade_budget(ledger) <= 0 { break; }
+                    if remaining <= QUANTITY_EPSILON || self.markets[receiver].available_trade_budget(ledger, receipts_due) <= 0 { break; }
                     let Some(from) = transport.network().area_node(origin).map(str::to_owned) else { continue };
                     let Some(modes) = policy.modes(origin, receiver, None) else { continue };
                     let Some(path) = transport.bulk_route(&from, &to, modes) else { continue };
                     let ceiling = path.ceiling;
                     let base_fare = path.route.cost_units as i64;
-                    let budget = self.markets[receiver].trade_budget(ledger);
+                    let budget = self.markets[receiver].available_trade_budget(ledger, receipts_due);
                     let good = self.local[&self.markets[origin].id].goods[commodity];
                     let affordable = self.local[&self.markets[receiver].id].producer_cash / good.price_centimes as f64;
                     let units = remaining.min(good.surplus()).min(affordable.floor())
@@ -947,15 +959,23 @@ impl MacroEconomy {
             PaymentLeg { id: &goods_id, from: &payer, to: &seller, amount: value, kind: "goods", reference: &id },
             PaymentLeg { id: &fare_id, from: &payer, to: TRANSPORT_ACCOUNT, amount: fare, kind: "freight", reference: &id },
         ];
-        // The local wholesaler buys the consignment. External goods payments go
-        // through the existing domestic clearing account and the seller's receipt ledger.
-        if !internal { self.markets.get_mut(receiver).unwrap().gold_reserve_units += value as f64; }
-        if let Err(error) = self.markets.get_mut(receiver).unwrap().pay_order(
-            ledger, if internal { fare } else { value + fare }, &id, now, |ledger, _| {
-                ledger.batch_payment(&id, if internal { &legs[1..] } else { &legs }, now, &BTreeMap::new())
-            },
-        ) {
-            if !internal { self.markets.get_mut(receiver).unwrap().gold_reserve_units -= value as f64; }
+        let receipts_due = producer_receipts_due(&self.local, receiver);
+        let market = self.markets.get_mut(receiver).unwrap();
+        let pay = |ledger: &mut Ledger, _: &str| {
+            ledger.batch_payment(&id, if internal { &legs[1..] } else { &legs }, now, &BTreeMap::new())
+        };
+        // Convert the importer's own working capital in full. Seller receipts
+        // are protected even when they share the domestic clearing account;
+        // only unencumbered market cash or reserves can pay the remaining fare.
+        let result = if internal {
+            market.pay_order(ledger, fare, receipts_due, &id, now, pay)
+        } else {
+            let market_id = market.id.clone();
+            ledger.pay_with_market_reserve(&market_id, value, &goods_id, now, |ledger, _| {
+                market.pay_order(ledger, value + fare, receipts_due, &id, now, pay)
+            })
+        };
+        if let Err(error) = result {
             transport.finish(reservation);
             return Err(error);
         }
@@ -1002,16 +1022,32 @@ impl CommodityState {
     }
 }
 
+fn producer_receipts_due(local: &BTreeMap<String, LocalMarket>, unit: &str) -> i64 {
+    local.values().filter(|node| node.unit == unit)
+        .fold(0i64, |total, node| total.saturating_add(node.receipts_due))
+}
+
 impl Market {
+    // Gross liquidity retained for existing fixture assertions only.
+    #[cfg(test)]
     pub(crate) fn trade_budget(&self, ledger: &Ledger) -> i64 {
-        ledger.market_cash(&self.id).saturating_add(self.gold_reserve_units.floor() as i64).min(MAX_AMOUNT)
+        self.available_trade_budget(ledger, 0)
+    }
+
+    fn available_cash(&self, ledger: &Ledger, receipts_due: i64) -> i64 {
+        ledger.market_cash(&self.id).saturating_sub(receipts_due).max(0)
+    }
+
+    fn available_trade_budget(&self, ledger: &Ledger, receipts_due: i64) -> i64 {
+        self.available_cash(ledger, receipts_due)
+            .saturating_add(self.gold_reserve_units.floor() as i64).min(MAX_AMOUNT)
     }
 
     fn pay_order(
-        &mut self, ledger: &mut Ledger, amount: i64, reference: &str, now: i64,
+        &mut self, ledger: &mut Ledger, amount: i64, receipts_due: i64, reference: &str, now: i64,
         pay: impl FnOnce(&mut Ledger, &str) -> io::Result<()>,
     ) -> io::Result<()> {
-        let shortfall = (amount - ledger.market_cash(&self.id)).max(0);
+        let shortfall = (amount - self.available_cash(ledger, receipts_due)).max(0);
         if shortfall > self.gold_reserve_units.floor() as i64 { return Err(invalid("market cannot fund the purchase")); }
         ledger.pay_with_market_reserve(&self.id, shortfall, reference, now, pay)?;
         self.gold_reserve_units -= shortfall as f64;

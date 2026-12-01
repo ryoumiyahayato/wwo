@@ -287,6 +287,7 @@ impl InitialWorld {
     pub fn advance_active_land_battle(
         &mut self, steps: u64, terrain: Option<(MilitaryCell, &BattlefieldTerrain)>, mut controls: LandBattleControls,
     ) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
         let Some(active) = self.land_battle.as_ref().filter(|state| state.battle.outcome.is_none()) else { return Ok(()); };
         let region = active.region;
         let active_id = active.id;

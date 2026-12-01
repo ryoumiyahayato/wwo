@@ -15,7 +15,16 @@ const TRANSPORT_ROLE: &str = "transport_receipts";
 
 fn payment_batch_limit(id: &str) -> usize {
     // Each beneficiary owns at least one of the estate's 10,000 basis points.
-    if id.starts_with("estate_equity:") { 10_000 } else { 512 }
+    if id.starts_with("estate_equity:") { 10_000 }
+    // A day's funded coupons must commit together, regardless of loan count.
+    else if id.starts_with("private_credit:service:") { usize::MAX }
+    else { 512 }
+}
+
+fn valid_batch_kind(id: &str, kind: &str) -> bool {
+    if id.starts_with("estate_equity:") { kind == "estate_equity_return" }
+    else if id.starts_with("private_credit:service:") { matches!(kind, "loan_repayment" | "private_loan_interest") }
+    else { true }
 }
 
 struct Account {
@@ -437,6 +446,10 @@ impl Ledger {
         self.payment(id).map(|payment| payment.minute)
     }
 
+    pub(crate) fn has_payment_batch(&self, id: &str) -> bool {
+        self.regional.as_ref().is_some_and(|regional| regional.payment_batches.contains_key(id))
+    }
+
     pub(crate) fn payment(&self, id: &str) -> Option<LedgerPayment<'_>> {
         let row = &self.transactions[*self.transaction_indexes.get(id)?];
         let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
@@ -555,7 +568,7 @@ impl Ledger {
     ) -> io::Result<()> {
         let regional = self.regional.as_ref().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
         if id.is_empty() || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
-            || id.starts_with("estate_equity:") && legs.iter().any(|leg| leg.kind != "estate_equity_return")
+            || legs.iter().any(|leg| !valid_batch_kind(id, leg.kind))
             || (legs.is_empty() && !releases.is_empty()) || !(self.last_minute..=MAX_AMOUNT).contains(&minute)
         {
             return Err(invalid("invalid or repeated regional payment batch"));
@@ -729,9 +742,10 @@ impl Ledger {
         let transactions = tagged(field(header, "transactions")?, "array")?;
         let receipts = transactions.iter().enumerate().map(|(index, row)| {
             let receipt = Receipt::read(row, native)?;
-            if batch_by_receipt.get(receipt.id).is_some_and(|id| id.starts_with("estate_equity:"))
-                && string(map(row)?, "kind")? != "estate_equity_return" {
-                return Err(invalid("estate equity batch contains a different payment kind"));
+            if let Some(id) = batch_by_receipt.get(receipt.id) {
+                if !valid_batch_kind(id, string(map(row)?, "kind")?) {
+                    return Err(invalid("restricted payment batch contains a different payment kind"));
+                }
             }
             if ledger.transaction_indexes.insert(receipt.id.to_owned(), index).is_some() || previous_minute > receipt.minute {
                 return Err(invalid("duplicate or out-of-order ledger receipt"));
