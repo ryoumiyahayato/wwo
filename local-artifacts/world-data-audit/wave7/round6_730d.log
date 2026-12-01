@@ -1,0 +1,27 @@
+HEADLESS start=1900-01-01 days=730 seed=0 startup_ms=870.0 markets=61 admin=9058 plants=72 banks=0
+HEADLESS year=1900 days=365 ms/day=479.489 p95=737.664 entities=3756 rss_mib=573.2 population=1469601859 ledger_error=0.0
+HEADLESS year=1901 days=365 ms/day=544.155 p95=644.480 entities=3723 rss_mib=940.8 population=1447615930 ledger_error=0.0
+HEADLESS COMPLETE days=730 end="1902-01-01" simulation_ms=373629.942 mean_ms/day=511.822 csv=local-artifacts/world-data-audit/wave7/current.csv
+	Command being timed: "rust/strategic-host/target/release/wwo-headless-sim --days 730 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/current.csv"
+	User time (seconds): 376.33
+	System time (seconds): 1.43
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 6:17.84
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 993320
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 259076
+	Voluntary context switches: 35
+	Involuntary context switches: 2469
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 7768
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

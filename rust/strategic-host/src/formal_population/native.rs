@@ -74,6 +74,28 @@ impl RecordedPopulationDay {
 impl Population {
     pub fn journal_revision(&self) -> usize { self.history.journal.len() }
 
+    /// Endpoint measurement only; retains every event and never serializes the
+    /// journal. Counts vector capacity and owned string buffers, not allocator
+    /// metadata or the derived population indexes.
+    pub(crate) fn headless_history_storage(&self) -> (usize, usize, usize) {
+        let cohort_bytes = |id: &CohortId| id.source.capacity() + id.record.capacity();
+        let strings = self.history.journal.iter().map(|event| match &event.change {
+            Change::AllocateCohort { unit, id, .. } => unit.capacity() + cohort_bytes(id),
+            Change::Transfer { source, destination, cohort, .. } =>
+                source.capacity() + destination.capacity() + cohort.as_ref().map_or(0, cohort_bytes),
+            Change::Materialize { person, unit, cohort } =>
+                person.capacity() + unit.capacity() + cohort.as_ref().map_or(0, cohort_bytes),
+            Change::Arrival { person, unit } | Change::NamedBirth { person, unit } =>
+                person.capacity() + unit.capacity(),
+            Change::Move { person, destination } => person.capacity() + destination.capacity(),
+            Change::AnonymousBirths { unit, .. } => unit.capacity(),
+            Change::NamedDeath { person } => person.capacity(),
+            Change::AnonymousDeaths { unit, cohort, .. } =>
+                unit.capacity() + cohort.as_ref().map_or(0, cohort_bytes),
+        }).sum();
+        (self.history.journal.capacity(), std::mem::size_of::<PopulationEvent>(), strings)
+    }
+
     /// Reconstruct recent ledger totals from the active population and recorded changes.
     /// The counters cover only recorded events. Claims and internal moves preserve the scope total.
     pub fn recorded_population_days(

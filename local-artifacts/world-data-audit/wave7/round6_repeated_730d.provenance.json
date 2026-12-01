@@ -1,0 +1,162 @@
+{
+  "schema": "wwo_wave7_b_run_provenance_v1",
+  "commit": "706f652dee8d871eaf0516f6ccc2534bfe538ca5",
+  "parent": "64d61cd51f277e7d00c8a8ae0286095237533211",
+  "role": "730-day repeat after test-only fixes; production simulation code is unchanged from 64d61cd.",
+  "headless": {
+    "run_id": 46417806688,
+    "job_id": 141844867584,
+    "conclusion": "success",
+    "days": 730,
+    "start_date": "1900-01-01",
+    "end_date": "1902-01-01",
+    "seed": 0,
+    "profile": "release, no default features, overflow checks enabled",
+    "terminal_validation": "passed: native market readers, transport, private credit, character actions",
+    "simulation_ms": 359262.16,
+    "mean_ms_per_day": 492.139945,
+    "measurement_blobs": [
+      {
+        "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.log",
+        "git_blob": "e780e9d667d5079ddc436e0118f92ed7d2b07638"
+      },
+      {
+        "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.summary.json",
+        "git_blob": "bae6622dbfaca3dd63f051d7175faa9a6947af79"
+      },
+      {
+        "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.performance.csv",
+        "git_blob": "531d1ecb5897dfa92a2b8e80eb6b650d915d2625"
+      },
+      {
+        "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.environment.json",
+        "git_blob": "9b86e0b7b81804b0b0f3cceef94d1361c98ad70f"
+      },
+      {
+        "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.commit.txt",
+        "git_blob": "a5e2633d314a2daf9cb2117e7f57564bd79420da"
+      },
+      {
+        "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.csv",
+        "git_blob": "878983be794f9069f347dbbc895aa8b9223c19c0"
+      },
+      {
+        "native_measurement_path": "data/wave7_b_runtime_sources.json",
+        "git_blob": "6108c26f4dd7c715ccea1a26836126cc3d9d0ee8"
+      }
+    ],
+    "actions_log": {
+      "raw_blob": "b706516bb383fdd65175450c68dd8b3ada3ccbc6",
+      "normalized_blob": "a7defcb77a65c00f9f54f24b7a5c32f44a733748"
+    }
+  },
+  "reproducibility": {
+    "comparison_blob": "d73527bb51a3a0ebd8c4f6d1517a6d9b89bbd488",
+    "csv_non_rss_cells_compared": 87720,
+    "csv_differences": 0,
+    "summary_non_measurement_scalars_compared": 83535,
+    "summary_differences": 0,
+    "scope": "Exported economic/physical metrics and terminal diagnostics only; timing/RSS differ by runner. Not a full native-world snapshot comparison."
+  },
+  "main_validation": {
+    "run_id": 46417806718,
+    "conclusion": "failure",
+    "source_checks": "success",
+    "python_and_opening_data": "success",
+    "windows": {
+      "job_id": 141844868364,
+      "build": "success",
+      "formal_bootstrap_tests": {
+        "passed": 294,
+        "failed": 10,
+        "ignored": 4,
+        "filtered_out": 127,
+        "seconds": 1490.17
+      },
+      "failure_names": [
+        "formal_bootstrap::army::tests::wave5::wave5_campaign_180_days_exports_formal_market_war_and_demobilization",
+        "formal_bootstrap::bulk_trade::tests::broken_bridge_reprices_rail_import_and_preserves_paid_custody",
+        "formal_bootstrap::bulk_trade::tests::daily_orders_pay_and_book_intercontinental_shipping_and_rail",
+        "formal_bootstrap::bulk_trade::tests::directional_blockade_and_embargo_reprice_and_stop_imports",
+        "formal_bootstrap::bulk_trade::tests::autonomous_cycle_two_months_and_native_slot",
+        "formal_bootstrap::character_actions::tests::character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries",
+        "formal_bootstrap::character_actions::tests::character_actions_180_day_lifecycle_exports_real_metrics",
+        "formal_bootstrap::counter::tests::counter_household_waits_for_catalogue_demand_and_restores_an_unfunded_shortfall",
+        "formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign",
+        "formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once"
+      ],
+      "raw_log_blob": "63f503b5aaba8dcc8d33e34d95199a51926e057c",
+      "normalized_log_blob": "fcb8a4a84ae4ba11b9676c0969c9204f98bc2314"
+    },
+    "library": {
+      "job_id": 141844867951,
+      "full_host_library": {
+        "passed": 421,
+        "failed": 10,
+        "ignored": 4,
+        "filtered_out": 0,
+        "seconds": 1391.77
+      },
+      "failure_names": [
+        "formal_bootstrap::army::tests::wave5::wave5_campaign_180_days_exports_formal_market_war_and_demobilization",
+        "formal_bootstrap::bulk_trade::tests::broken_bridge_reprices_rail_import_and_preserves_paid_custody",
+        "formal_bootstrap::bulk_trade::tests::daily_orders_pay_and_book_intercontinental_shipping_and_rail",
+        "formal_bootstrap::bulk_trade::tests::directional_blockade_and_embargo_reprice_and_stop_imports",
+        "formal_bootstrap::bulk_trade::tests::autonomous_cycle_two_months_and_native_slot",
+        "formal_bootstrap::character_actions::tests::character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries",
+        "formal_bootstrap::character_actions::tests::character_actions_180_day_lifecycle_exports_real_metrics",
+        "formal_bootstrap::counter::tests::counter_household_waits_for_catalogue_demand_and_restores_an_unfunded_shortfall",
+        "formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign",
+        "formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once"
+      ],
+      "wave9_export_tests": "passed: 6 + 12 + 1 native export",
+      "thematic_180_day_export": "passed",
+      "annual_365_day_audit": {
+        "conclusion": "failure",
+        "seconds": 165.2,
+        "missing": [
+          "cross-district construction"
+        ],
+        "native_artifact_id": 15379680849,
+        "native_json_blob": "ec221b05de96ca4282d953a8cd1302555a58d809",
+        "artifact_upload": "success despite audit failure"
+      },
+      "character_core": "passed: 4 + 20 tests",
+      "dedicated_telegraph_120_day_step": "skipped after annual audit failure; not represented as passed",
+      "checked_in_decision_journal_comparison": "skipped after annual audit failure; no byte comparison claimed",
+      "raw_log_blob": "9ac342ccbbd4dcf967650830d584a6d4c923c247",
+      "normalized_log_blob": "c5c6801ebf5be3489b07c909ab80a4f8073d312b",
+      "navy_artifact": {
+        "id": 15380053645,
+        "json_blob": "ff6e8d32d585bbc42a48a83e04c09780ca23b01d",
+        "byte_count": 1392608
+      }
+    }
+  },
+  "diagnostics": {
+    "army_first_native_difference": {
+      "day": 95,
+      "path": "$/admin_state/0/state/unrest_bp",
+      "saved": 7563,
+      "restored": 6563
+    },
+    "press": "Actual native issues report missing or invalid spot quantity, with zero paper and zero payment.",
+    "counter": "Fractional-demand carry and unfunded native restoration passed; the later funded London coal quote was absent.",
+    "navy": {
+      "original_city_endpoint_lots": {
+        "pre_days_11_20": 2,
+        "blockade_days_31_60": 11
+      },
+      "actual_receiving_stock_lots": {
+        "pre_days_11_20": 16,
+        "blockade_days_31_60": 33
+      },
+      "note": "Unequal time windows and routing/endpoints need analysis; neither count demonstrates the required halving."
+    }
+  },
+  "limitations": [
+    "This is 730 days, not the final required 3,652-day acceptance run.",
+    "Main validation is not green. The production economy still has severe population/enterprise problems.",
+    "Normalized logs change only CRLF/CR to LF, remove trailing horizontal whitespace, and enforce one final LF; raw Git blobs are preserved."
+  ]
+}

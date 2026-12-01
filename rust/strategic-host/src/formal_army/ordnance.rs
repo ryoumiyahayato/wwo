@@ -123,7 +123,7 @@ impl InitialWorld {
                 let to = format!("account:market_receipts:{market}");
                 let ledger = &mut self.ledger;
                 let minute = self.clock.snapshot().total_minutes;
-                let (paid, ()) = self.macro_economy.sell_existing_stock(&source, &market, quote, price, |amount|
+                let (paid, ()) = self.macro_economy.sell_existing_stock(&source, &market, quote, price, minute, |amount|
                     ledger.transfer(&reference, &payer, &to, amount, minute, "purchase", id))?;
                 spending += paid;
                 *bought.entry(good.clone()).or_default() += n;

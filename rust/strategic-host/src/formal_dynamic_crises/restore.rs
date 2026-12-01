@@ -10,6 +10,7 @@ impl InitialWorld {
             self.dynamic_crises = CrisisBook::default();
             self.initialize_crisis_technology();
             self.dynamic_crises.last_day = Some(self.clock.current_day());
+            self.administrative_markets = None;
             return Ok(());
         };
         let day = self.clock.current_day();
@@ -330,6 +331,12 @@ impl InitialWorld {
         self.dynamic_crises = book;
         self.refresh_crisis_response_governments();
         self.refresh_crisis_reform_choices();
+        // Native restoration already published local-market rows before the
+        // crisis book was available. Quotes and the clock have not changed, so
+        // MarketBook::refresh alone will reuse those rows and lose the restored
+        // crisis unrest/policy contribution. Rebuild this derived view once;
+        // never change saved nutrition, crisis history or administrative facts.
+        self.administrative_markets = None;
         Ok(())
     }
 }

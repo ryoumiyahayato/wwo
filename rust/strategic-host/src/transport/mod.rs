@@ -7,6 +7,7 @@ use std::io;
 pub mod map_data;
 mod historical;
 mod profile_history;
+mod freight_policy;
 pub(crate) use historical::opening_place_jurisdictions;
 pub use historical::{DomesticStatistics, MapIdentity, MapIdentityKind, NetworkLayer, NodeCoverage, SegmentEvidence};
 pub mod models;
@@ -73,7 +74,9 @@ impl ModeSet {
     }
 }
 
-/// Minutes and cost per traversal, shared carrying capacity, and additive risk points.
+/// Minutes and abstract cost per traversal, released capacity points, and risk.
+/// Operations converts these unchanged points to physical freight capacity using
+/// each contract's frozen terms; passenger seats retain their published allowance.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct SegmentProfile {
     pub travel_minutes: u32,
@@ -192,6 +195,9 @@ pub struct TransportNetwork {
     node_ids: HashMap<String, usize>,
     segments: Vec<TransportSegment>,
     segment_ids: HashMap<String, usize>,
+    // Derived from the admitted stop catalogue; native plans retain their exact leg IDs.
+    service_parents: Vec<usize>,
+    service_members: Vec<Vec<usize>>,
     outgoing: Vec<Vec<Arc>>,
     availability: Vec<SegmentAvailability>,
     cache: VecDeque<routing::CacheEntry>,
@@ -285,6 +291,8 @@ impl TransportNetwork {
                 cause: None,
             });
         }
+        let service_parents = (0..segments.len()).collect();
+        let service_members = (0..segments.len()).map(|i| vec![i]).collect();
         Ok(Self {
             catalogue: historical::Catalogue::default(),
             sea_owners: BTreeMap::new(),
@@ -294,6 +302,8 @@ impl TransportNetwork {
             node_ids,
             segments,
             segment_ids,
+            service_parents,
+            service_members,
             outgoing,
             availability,
             cache_limit,
@@ -323,6 +333,84 @@ impl TransportNetwork {
         self.segment_ids.get(id).map(|&index| &self.segments[index])
     }
 
+    /// Parts keep their own endpoints, travel times and fares but never create
+    /// a second train/cargo allowance beside the released through service.
+    pub(super) fn bind_shared_service(&mut self, parent: &str, parts: &[String]) -> Result<(), String> {
+        let &parent_index = self.segment_ids.get(parent).ok_or("unknown parent rail service")?;
+        let full = &self.segments[parent_index];
+        if full.mode != TransportMode::Rail || !full.bidirectional || parts.is_empty()
+            || self.service_parents[parent_index] != parent_index || self.service_members[parent_index].len() != 1 {
+            return Err("invalid parent rail service".into());
+        }
+        let indices: Vec<_> = parts.iter().map(|id| self.segment_ids.get(id).copied()
+            .ok_or_else(|| format!("unknown service part {id}"))).collect::<Result<_, _>>()?;
+        if indices.contains(&parent_index) || indices.iter().collect::<BTreeSet<_>>().len() != indices.len() {
+            return Err("duplicated parent or partial rail service".into());
+        }
+        let mut from = full.from.as_str();
+        let mut totals = (0_u64, 0_u64, 0_u64);
+        for &index in &indices {
+            let part = &self.segments[index];
+            if part.mode != full.mode || !part.bidirectional || part.from != from
+                || part.profile.capacity_units != full.profile.capacity_units
+                || part.prototype_only != full.prototype_only
+                || part.profile.travel_minutes == 0 || part.profile.cost_units == 0
+                || self.service_parents[index] != index || self.service_members[index].len() != 1 {
+                return Err("inconsistent partial rail service".into());
+            }
+            from = &part.to;
+            totals.0 += u64::from(part.profile.travel_minutes);
+            totals.1 += u64::from(part.profile.cost_units);
+            totals.2 += u64::from(part.profile.risk_points);
+        }
+        if from != full.to || totals != (u64::from(full.profile.travel_minutes),
+            u64::from(full.profile.cost_units), u64::from(full.profile.risk_points)) {
+            return Err("partial rail services change the released through profile".into());
+        }
+        self.service_members[parent_index].extend(indices.iter().copied());
+        for index in indices { self.service_parents[index] = parent_index; }
+        Ok(())
+    }
+
+    /// Newly admitted intermediate stops are known extensions of an existing
+    /// railway, not evidence that an older save had a separate market account.
+    pub(crate) fn admitted_rail_stops(&self) -> impl Iterator<Item = &str> {
+        self.segments.iter().enumerate().filter_map(|(index, part)| {
+            let parent = self.service_parents[index];
+            (parent != index && part.to != self.segments[parent].to).then_some(part.to.as_str())
+        })
+    }
+
+    pub(super) fn service_group(&self, segment: &str) -> Option<&[usize]> {
+        let &index = self.segment_ids.get(segment)?;
+        Some(&self.service_members[self.service_parents[index]])
+    }
+
+    pub(super) fn service_id(&self, segment: &str) -> Option<&str> {
+        let &index = self.segment_ids.get(segment)?;
+        Some(&self.segments[self.service_parents[index]].id)
+    }
+
+    /// All parts are oriented in the parent's from -> to direction. Technology
+    /// and directional seat/cargo shares belong to that service, not a new stop.
+    pub(super) fn service_origin(&self, segment: &str, from: &str) -> Option<&str> {
+        let &index = self.segment_ids.get(segment)?;
+        let part = &self.segments[index];
+        let parent = &self.segments[self.service_parents[index]];
+        if part.from == from { Some(&parent.from) }
+        else if part.bidirectional && part.to == from { Some(&parent.to) }
+        else { None }
+    }
+
+    pub(super) fn service_origin_index(&self, segment: usize, from: usize) -> usize {
+        let parent = self.service_parents[segment];
+        if parent == segment { return from; }
+        let origin = if self.segments[segment].from == self.nodes[from].id {
+            &self.segments[parent].from
+        } else { &self.segments[parent].to };
+        self.node_ids[origin]
+    }
+
     pub fn availability(&self, id: &str) -> Option<SegmentAvailability> {
         self.segment_ids
             .get(id)
@@ -330,13 +418,16 @@ impl TransportNetwork {
     }
 
     pub fn restrictions(&self) -> impl Iterator<Item = (&str, SegmentAvailability)> {
-        self.segments.iter().zip(&self.availability).filter_map(|(segment, &available)| {
-            (!available.open || available.capacity_units != segment.profile.capacity_units)
+        self.segments.iter().zip(&self.availability).enumerate().filter_map(|(index, (segment, &available))| {
+            // One interruption belongs to the shared physical service. Parts
+            // expose the same availability without publishing duplicate events.
+            (self.service_parents[index] == index
+                && (!available.open || available.capacity_units != segment.profile.capacity_units))
                 .then_some((segment.id.as_str(), available))
         })
     }
 
-    /// The availability belongs to one physical segment, including both travel directions.
+    /// Availability belongs to one physical service, including both directions and admitted parts.
     pub fn set_availability(
         &mut self,
         id: &str,
@@ -351,6 +442,7 @@ impl TransportNetwork {
             .segment_ids
             .get(id)
             .ok_or_else(|| format!("unknown transport segment {id}"))?;
+        let index = self.service_parents[index];
         let nominal = self.segments[index].profile.capacity_units;
         if current.capacity_units > nominal {
             return Err(format!("availability exceeds nominal capacity on {id}"));
@@ -358,12 +450,13 @@ impl TransportNetwork {
         if current.cause.is_some() && current.open && current.capacity_units == nominal {
             return Err(format!("interruption on unrestricted transport segment {id}"));
         }
-        let previous = self.availability[index];
-        if previous != current {
+        if self.service_members[index].iter().any(|&member| self.availability[member] != current) {
             self.availability_revision = self.availability_revision.wrapping_add(1);
-            self.availability[index] = current;
-            self.cache
-                .retain(|entry| !entry.affected(index, previous, current));
+            for &member in &self.service_members[index] {
+                let previous = self.availability[member];
+                self.availability[member] = current;
+                self.cache.retain(|entry| !entry.affected(member, previous, current));
+            }
         }
         Ok(())
     }

@@ -169,40 +169,115 @@ mod tests {
         assert_eq!(world.person_holding_milli(londoner, "kerosene"), 0);
         assert!(!world.counters.orders.values().any(|order| order.customer == londoner));
 
-        let person = world.active_coordinator("organization:opening_st_petersburg_association").unwrap().to_owned();
+        // The registered London shop sells coal, whose actual survival heating
+        // demand accrues below one transferable milli-unit per person per day.
+        // Flour belongs to a substitutable staple basket and need never reach
+        // one milli-unit within an arbitrary sixty-day calendar window.
+        let person = world.active_coordinator("organization:opening_london_association").unwrap().to_owned();
         assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);
-        let shop = world.organization("organization:opening_st_petersburg_merchant").unwrap();
-        let good = "flour";
+        let good = "coal";
+        assert!(!counts_as_food(good));
+        let shop = world.organization(SHOP).unwrap();
         assert!(shop.goods.iter().any(|item| item == good));
         let unit = shop.unit.clone();
         let rate = world.macro_economy.resident_daily_milli(&unit, good);
         assert!(rate > 0.0 && rate < 1.0);
-        // Daily demand now follows actual population/industry settlement. Check
-        // each day's catalogue increment instead of freezing the opening rate.
-        // The tiered basket can substitute cheaper staples: fourteen calendar
-        // days need not accrue one milli-unit of flour. Wait for the first due
-        // lot, with a bounded horizon, without changing or funding the demand.
         let mut expected = 0;
         let mut cumulative_bp = 0u64;
         let mut daily_rates = Vec::new();
-        for day in 1..=60 {
+        for day in 1..=30 {
             world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
             let current_rate = world.macro_economy.resident_daily_milli(&unit, good);
+            assert!((0.0..1.0).contains(&current_rate), "daily coal rate {current_rate}");
             daily_rates.push(current_rate);
             cumulative_bp += (current_rate * 10000.).floor() as u64;
             expected = (cumulative_bp / 10000) as i64;
             assert_eq!(world.livelihood.retail_shortfall(&person, good), expected);
             assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);
-            if day == 1 { assert_eq!(expected, 0); }
+            if day == 1 {
+                assert_eq!(expected, 0);
+                assert!(cumulative_bp > 0);
+                let before = serde_json::to_value(&world.livelihood).unwrap();
+                assert_eq!(before["people"][person.as_str()]["retail_accrual"][good]["remainder_bp"],
+                    serde_json::json!(cumulative_bp));
+                world = resume(&bootstrap, &world);
+                assert_eq!(serde_json::to_value(&world.livelihood).unwrap(), before);
+            }
             if expected > 0 { break; }
         }
-        assert!(expected > 0, "daily catalogue rates: {daily_rates:?}");
-        let world = resume(&bootstrap, &world);
+        assert!(expected > 0, "daily coal catalogue rates: {daily_rates:?}");
+        world = resume(&bootstrap, &world);
         assert_eq!(world.livelihood.retail_shortfall(&person, good), expected);
         assert_eq!(world.person_holding_milli(&person, good), 0);
-        let account = world.ledger.default_account(&person).unwrap();
-        assert_eq!((account.cash, account.reserved), (0, 0));
+        assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);
+        assert_eq!(world.ledger.default_account(&person).unwrap().reserved, 0);
         assert!(!world.counters.orders.values().any(|order| order.customer == person));
+
+        // Demand accrual and a manual advance purchase are separate contracts.
+        // Keep the unfunded world's actual accumulated shortfall unchanged.
+        // Its fourth-day coal can genuinely be sold out, so exercise payment
+        // from the same formal opening's existing stock and resident cash.
+        // No inventory or money is granted and the commodity remains coal.
+        let unfunded_world = world;
+        let mut world = bootstrap.create("country_fra").unwrap();
+        assert_eq!(world.livelihood.retail_shortfall(londoner, good), 0);
+        assert_eq!(world.person_holding_milli(londoner, good), 0);
+        assert!(world.ledger.default_account(londoner).unwrap().available > 0);
+        if !world.counters.orders.values().any(|order| order.customer == londoner) {
+            let offer = world.counter_quote(SHOP, londoner, good).unwrap_or_else(|| {
+                let center = world.stock_center(&unit, "place:london");
+                let cash = world.ledger.default_account(londoner).unwrap();
+                let quote = world.retail_quote_at(&unit, &center, good, 1)
+                    .map(|q| (q.unit_centimes, q.amount_centimes)).map_err(|e| e.to_string());
+                panic!("real stocked London coal quote: {}",
+                    serde_json::json!({"day":world.clock.current_day(), "daily_rates":daily_rates,
+                        "person_place":world.current_place(londoner), "shop_open":world.counter_open(SHOP),
+                        "center":center, "good":world.macro_economy.local[&center].goods[good],
+                        "retail_quote":quote, "cash":cash.cash, "reserved":cash.reserved,
+                        "shortfall":world.livelihood.retail_shortfall(londoner,good),
+                        "orders":world.counters.orders, "recent":world.counters.recent.get(SHOP)}));
+            });
+            world.place_counter_order(SHOP, londoner, good,
+                offer.goods_centimes + offer.service_centimes).unwrap();
+        }
+        let (&id, order) = world.counters.orders.iter().find(|(_, order)| order.customer == londoner).unwrap();
+        assert_eq!(order.good, good);
+        assert_eq!(order.quantity_milli, 1);
+        let fee = order.service_fee;
+        let worker = "person:opening_london_association_jobseeker";
+        if world.work.booking(worker).is_none() {
+            book_counter_worker(&mut world, "london", SHOP);
+        }
+        world = resume(&bootstrap, &world);
+        let purchase = format!("purchase:personal_life:{id}");
+        for _ in 0..48 {
+            if world.ledger.payment_minute(&purchase).is_some() { break; }
+            world.advance_migrated_domains(60, &BTreeMap::new()).unwrap();
+        }
+        let goods_paid = world.ledger.personal_receipts(londoner)
+            .find(|r| r.id == purchase && !r.incoming && r.kind == "purchase")
+            .map(|r| r.amount).expect("funded coal order must hand over actual stock");
+        assert!(goods_paid > 0);
+        assert!(world.ledger.personal_receipts(londoner)
+            .any(|r| r.id == format!("service:counter:{id}") && !r.incoming && r.amount == fee));
+        assert!(world.ledger.personal_receipts(FIRM)
+            .any(|r| r.id == format!("service:counter:{id}") && r.incoming && r.amount == fee));
+        let market = &world.macro_economy.markets()[&unit].id;
+        assert!(world.ledger.personal_receipts(market)
+            .any(|r| r.id == purchase && r.incoming && r.amount == goods_paid));
+        let holding = serde_json::to_value(&world.holdings[londoner][good]).unwrap();
+        assert_eq!(holding["available_milli"].as_i64().unwrap()
+            + holding["consumed_milli"].as_i64().unwrap(), 1);
+        assert_eq!(world.ledger.cash_conservation().0, world.ledger.cash_conservation().1);
+        let restored = resume(&bootstrap, &world);
+        assert_eq!(serde_json::to_value(&restored.holdings[londoner][good]).unwrap(), holding);
+        let restored_unfunded = resume(&bootstrap, &unfunded_world);
+        assert_eq!(restored_unfunded.livelihood.retail_shortfall(&person, good), expected);
+        assert_eq!(serde_json::to_value(&restored_unfunded.livelihood).unwrap(),
+            serde_json::to_value(&unfunded_world.livelihood).unwrap());
+        assert_eq!(restored_unfunded.ledger.default_account(&person).unwrap().cash, 0);
+        assert_eq!(restored_unfunded.ledger.default_account(&person).unwrap().reserved, 0);
+        assert!(!restored_unfunded.counters.orders.values().any(|order| order.customer == person));
     }
 
     #[test]
@@ -475,7 +550,7 @@ impl InitialWorld {
         }
         let record = format!("personal_life:{id}");
         let hold = format!("counter:{id}");
-        let (goods_cost, ()) = self.macro_economy.sell_existing_stock(&unit, &market_id, quote, price,
+        let (goods_cost, ()) = self.macro_economy.sell_existing_stock(&unit, &market_id, quote, price, minute,
             |amount| self.ledger.settle_counter_purchase(&order.customer, &market_id, &firm, &hold, &record, amount, order.service_fee, minute))?;
         self.holdings.entry(order.customer.clone()).or_default().entry(order.good.clone()).or_default()
             .record_purchase(record, order.quantity_milli);

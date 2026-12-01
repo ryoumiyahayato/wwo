@@ -1,0 +1,351 @@
+{
+  "schema": "wwo.wave7_b.gold_reserve_readonly_audit.v1",
+  "reviewed_head": "5ce4824f3807b5bf1fcf4b7a582ed88c4201027e",
+  "observed_run": {
+    "head": "64d61cd51f277e7d00c8a8ae0286095237533211",
+    "days": 730,
+    "summary_blob": "4b8fbeaef5dbb9f87cb54554f321cd6509c1ecba",
+    "csv_blob": "b8146740c94e910ec0e8555cc2bb400c5cd26f76",
+    "same_economic_rules_as": "706f652dee8d871eaf0516f6ccc2534bfe538ca5"
+  },
+  "decision": "Do not change national gold, levy rates, commission rates or rebate rules on this evidence. The 730-day trajectory contradicts an unbounded transport-style cash sink.",
+  "evidence": {
+    "gold": [
+      {
+        "day": 0,
+        "amount": 1282712.2176581244
+      },
+      {
+        "day": 1,
+        "amount": 5477521.099017312
+      },
+      {
+        "day": 7,
+        "amount": 31261764.059095606
+      },
+      {
+        "day": 28,
+        "amount": 88240850.50666662
+      },
+      {
+        "day": 90,
+        "amount": 204020328.6419328
+      },
+      {
+        "day": 180,
+        "amount": 349264306.9340994
+      },
+      {
+        "day": 365,
+        "amount": 466663797.2479249
+      },
+      {
+        "day": 500,
+        "amount": 476555180.55324143
+      },
+      {
+        "day": 730,
+        "amount": 471720995.0341037
+      }
+    ],
+    "gold_second_year_net": 5057197.786178768,
+    "top_two_share": 0.8315225773483654,
+    "countries": [
+      {
+        "unit": "qing_empire",
+        "pop": 406791524,
+        "gold": 255301794.78009343,
+        "producer": 332215304.8410873,
+        "household": 517744.7424564373,
+        "income": 36805380.57170499,
+        "sales": 36692435,
+        "live": 1,
+        "gold_over_7_total_sales": 0.9939837726382775,
+        "gold_over_7_largest_sales": 0.9939837726382775,
+        "nutrition": 98.59453061025955
+      },
+      {
+        "unit": "cshapes_gw_750",
+        "pop": 298792474,
+        "gold": 136944862.79999998,
+        "producer": 19977917,
+        "household": 50774537.94887344,
+        "income": 19957410,
+        "sales": 20109917,
+        "live": 3,
+        "gold_over_7_total_sales": 0.9728310578592356,
+        "gold_over_7_largest_sales": 0.9831443877181038,
+        "nutrition": 91.84882256275061
+      },
+      {
+        "unit": "german_empire",
+        "pop": 55681536,
+        "gold": 43496019.59361345,
+        "producer": 12442427.26,
+        "household": 144957193.9619944,
+        "income": 10606255.439199284,
+        "sales": 12757131.26,
+        "live": 3,
+        "gold_over_7_total_sales": 0.4870779298387436,
+        "gold_over_7_largest_sales": 0.5330857622726947,
+        "nutrition": 87.7567248005875
+      },
+      {
+        "unit": "united_states_1900",
+        "pop": 76494261,
+        "gold": 12673304.53314891,
+        "producer": 20699904.35153821,
+        "household": 401638701.9140624,
+        "income": 18279361.961358666,
+        "sales": 20834415.52,
+        "live": 12,
+        "gold_over_7_total_sales": 0.08689814573517397,
+        "gold_over_7_largest_sales": 0.32886773818983045,
+        "nutrition": 96.4419249186018
+      },
+      {
+        "unit": "congo_free_state",
+        "pop": 15041839,
+        "gold": 4122582.4387047477,
+        "producer": 16969763.7018763,
+        "household": 278299.85941892973,
+        "income": 574974.4644642858,
+        "sales": 570714,
+        "live": 1,
+        "gold_over_7_total_sales": 1.0319360457013365,
+        "gold_over_7_largest_sales": 1.0319360457013365,
+        "nutrition": 87.09639436551
+      },
+      {
+        "unit": "ethiopian_empire",
+        "pop": 11036095,
+        "gold": 3046713.001004995,
+        "producer": 12326432.895057032,
+        "household": 314469.5039379764,
+        "income": 434582.47864285717,
+        "sales": 433210,
+        "live": 1,
+        "gold_over_7_total_sales": 1.0046968316273517,
+        "gold_over_7_largest_sales": 1.0046968316273517,
+        "nutrition": 87.9128048935426
+      },
+      {
+        "unit": "kingdom_of_siam",
+        "pop": 10003238,
+        "gold": 2540227.682812825,
+        "producer": 11754656.093914058,
+        "household": 43693.17781856724,
+        "income": 352074.1220904195,
+        "sales": 357147,
+        "live": 1,
+        "gold_over_7_total_sales": 1.0160792866054054,
+        "gold_over_7_largest_sales": 1.0160792866054054,
+        "nutrition": 83.82947864369268
+      },
+      {
+        "unit": "persia_qajar",
+        "pop": 10011859,
+        "gold": 2450949.3232445354,
+        "producer": 11239024.734527647,
+        "household": 624619.1240459948,
+        "income": 348103.1889553571,
+        "sales": 348047,
+        "live": 1,
+        "gold_over_7_total_sales": 1.0060009642558683,
+        "gold_over_7_largest_sales": 1.0060009642558683,
+        "nutrition": 83.39186305045385
+      },
+      {
+        "unit": "sweden_norway_union",
+        "pop": 7288435,
+        "gold": 2336131.3852671464,
+        "producer": 8486941.384036867,
+        "household": 20453.623697932126,
+        "income": 330567.5080528169,
+        "sales": 329773,
+        "live": 1,
+        "gold_over_7_total_sales": 1.0120084271246093,
+        "gold_over_7_largest_sales": 1.0120084271246093,
+        "nutrition": 88.89127435376115
+      },
+      {
+        "unit": "moroccan_sultanate",
+        "pop": 5001867,
+        "gold": 1203147.6734976782,
+        "producer": 5639742.94731124,
+        "household": 308365.52691835485,
+        "income": 170839.36280571428,
+        "sales": 170684,
+        "live": 1,
+        "gold_over_7_total_sales": 1.0069967839463387,
+        "gold_over_7_largest_sales": 1.0069967839463387,
+        "nutrition": 82.3720874454187
+      },
+      {
+        "unit": "kingdom_of_denmark",
+        "pop": 2423295,
+        "gold": 867567.1215417812,
+        "producer": 2734576.503550832,
+        "household": 14463.81362852214,
+        "income": 120956.80001984126,
+        "sales": 120956,
+        "live": 1,
+        "gold_over_7_total_sales": 1.024654917658111,
+        "gold_over_7_largest_sales": 1.024654917658111,
+        "nutrition": 92.89861394764799
+      },
+      {
+        "unit": "principality_of_bulgaria",
+        "pop": 3685324,
+        "gold": 826155.0001111457,
+        "producer": 4328097.181496502,
+        "household": 195164.06078060527,
+        "income": 119206.98330639098,
+        "sales": 119084,
+        "live": 1,
+        "gold_over_7_total_sales": 0.9910831251303349,
+        "gold_over_7_largest_sales": 0.9910831251303349,
+        "nutrition": 82.84623744010634
+      },
+      {
+        "unit": "kingdom_of_greece",
+        "pop": 2510533,
+        "gold": 673802.8570538427,
+        "producer": 2945413.2161839185,
+        "household": 10530.767671328198,
+        "income": 95221.73276190476,
+        "sales": 96236,
+        "live": 1,
+        "gold_over_7_total_sales": 1.0002239391463883,
+        "gold_over_7_largest_sales": 1.0002239391463883,
+        "nutrition": 92.51645194673465
+      }
+    ],
+    "cash_buckets": [
+      {
+        "field": "macro_producer_cash",
+        "initial": 1753773679.8330655,
+        "final": 522449437.6973691,
+        "delta": -1231324242.1356964
+      },
+      {
+        "field": "macro_household_cash",
+        "initial": 292295613.3055109,
+        "final": 950609914.6247627,
+        "delta": 658314301.3192518
+      },
+      {
+        "field": "macro_gold_reserve_units",
+        "initial": 1282712.2176581244,
+        "final": 471720995.0341037,
+        "delta": 470438282.8164456
+      },
+      {
+        "field": "ledger_cash_transport",
+        "initial": 0,
+        "final": 49252675,
+        "delta": 49252675
+      },
+      {
+        "field": "ledger_cash_treasury",
+        "initial": 0,
+        "final": 37719990,
+        "delta": 37719990
+      },
+      {
+        "field": "ledger_cash_firm",
+        "initial": 1800,
+        "final": 15497895,
+        "delta": 15496095
+      },
+      {
+        "field": "ledger_cash_bank",
+        "initial": 0,
+        "final": 105996,
+        "delta": 105996
+      },
+      {
+        "field": "ledger_cash_named",
+        "initial": 15000,
+        "final": 11494,
+        "delta": -3506
+      },
+      {
+        "field": "ledger_cash_market_receipts",
+        "initial": 0,
+        "final": 408,
+        "delta": 408
+      }
+    ]
+  },
+  "formulas": {
+    "daily_local_income_tax": "tax(center)=sum(owner domestic_bp * ownership_weight /10000 /28); withholding=(paid wages+owner draw+earned transport household income)*tax",
+    "period_levy": "Every 28 days, assessed domestic levy = current daily output value * domestic_bp/10000, apportioned to current governments and limited by existing national float. No multiplication by28.",
+    "rebate": "After local settlement: target=7*current node.sales; rebate=min(current retail commission,max(0,gold-target)); gold += commission+withholding-rebate; producer_cash and sales += rebate.",
+    "transport_cash": "Imported goods value V comes from importer producer_cash and is cleared immediately into exporter producer_cash; freight comes from the destination national float (available market receipts first, then gold). Domestic goods V transfers locally; national float pays only fare.",
+    "refunds": "Unearned fare refund returns to the destination's available market_receipts ledger account; it need not convert back to gold to be usable by the same market.",
+    "earned_carriage": "Completed, paid carrier legs -> local transport_income_pending -> household income on settlement; only earnings from an attributable real local center are distributed.",
+    "market_payroll": "Only matured named-person wages backed by existing same-market gold are converted; no grant, no borrowing from other markets or reserved funds.",
+    "seller_claims": "Existing producer receipts are redeemed from same-market available receipts/gold. New exports redeem their own just-paid invoice immediately.",
+    "incoming_player_freight": "A restocking bid can pay from existing national float and adds physical stock. This is not an importer producer_cash debit; no U carry is added for cash the local pool did not spend.",
+    "liquidation": "New main liquidation buyer actually pays from producer_cash, not national gold; round7 adaptation adds exactly that successful payment to noncash U."
+  },
+  "qualifications": [
+    "Daily withholding taxes paid household income while the 28-day levy assesses a snapshot of gross output. Their tax bases differ; they are not an exact pass-through escrow or evidence of a missing 28-day conversion.",
+    "Default domestic levy is10bp per assessment, but AI changes rates; flat-rate estimates are hypothetical and are not recorded actual tax totals.",
+    "Rebate is bounded by current commission, so it can stop further commission retention when the target is exceeded but cannot by itself return an arbitrary historical excess. This is a limitation of the current float policy, not proof that all reserves are unavailable or incorrectly retained.",
+    "Target is checked against each local node in deterministic iteration, not aggregate national sales; final sales also include exports/rebates, whereas the within-settlement target follows retail sales at that moment. Endpoint target ratios diagnose magnitude; they do not reconstruct an exact historical per-node reserve obligation.",
+    "83.15% of final gold belongs to Qing and cshapes_gw_750; it cannot legally finance another country's cash-poor household or producer. National aggregate liquidity is not evidence of local disposable cash.",
+    "SOURCE/opening-source ledger balance is a conversion counter excluded from consolidated cash; never count it as another fund. U is noncash and is excluded too.",
+    "No additional code mutations or simulations were performed for this audit. Full new 5ce730-day comparison is pending."
+  ],
+  "sources": [
+    {
+      "path": "rust/strategic-host/src/formal_bootstrap/economic_population.rs",
+      "lines": "7-25"
+    },
+    {
+      "path": "rust/strategic-host/src/formal_ai.rs",
+      "symbols": [
+        "REVIEW_DAYS",
+        "Calendar::open",
+        "review_ai_day"
+      ]
+    },
+    {
+      "path": "rust/strategic-host/src/formal_finance.rs",
+      "symbols": [
+        "TaxRates::default",
+        "collect_domestic_tax",
+        "settle_customs"
+      ]
+    },
+    {
+      "path": "rust/strategic-host/src/formal_macro/local.rs",
+      "symbols": [
+        "settle_local_markets",
+        "LocalMarket::settle"
+      ]
+    },
+    {
+      "path": "rust/strategic-host/src/formal_macro.rs",
+      "symbols": [
+        "Market::trade_budget",
+        "Market::pay_order",
+        "book_trade",
+        "settle_transport",
+        "retry_held",
+        "receive_player_freight",
+        "remit_tax"
+      ]
+    },
+    {
+      "path": "rust/strategic-host/src/formal_macro/clearing.rs",
+      "symbols": [
+        "fund_market_payroll",
+        "redeem_producer_receipts",
+        "credit_earned_transport_income"
+      ]
+    }
+  ]
+}

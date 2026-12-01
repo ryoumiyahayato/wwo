@@ -1,0 +1,907 @@
+﻿2026-11-30T10:59:46.5986306Z Current runner version: '2.338.2'
+2026-11-30T10:59:46.6007401Z ##[group]Runner Image Provisioner
+2026-11-30T10:59:46.6008024Z Hosted Compute Agent
+2026-11-30T10:59:46.6008441Z Version: 20261111.635
+2026-11-30T10:59:46.6008932Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-30T10:59:46.6009506Z Build Date: 2026-11-11T01:49:01Z
+2026-11-30T10:59:46.6010024Z Worker ID: {87025c8a-054d-4495-ae35-76d41e3e2385}
+2026-11-30T10:59:46.6010545Z Region: westus2
+2026-11-30T10:59:46.6010931Z Cloud: Azure
+2026-11-30T10:59:46.6011351Z ##[endgroup]
+2026-11-30T10:59:46.6012306Z ##[group]Operating System
+2026-11-30T10:59:46.6012770Z Microsoft Windows Server 2025
+2026-11-30T10:59:46.6013231Z 10.0.26100
+2026-11-30T10:59:46.6013613Z Datacenter
+2026-11-30T10:59:46.6013998Z ##[endgroup]
+2026-11-30T10:59:46.6014425Z ##[group]Runner Image
+2026-11-30T10:59:46.6014853Z Image: windows-2025-vs2026
+2026-11-30T10:59:46.6015465Z Version: 20261123.321.1
+2026-11-30T10:59:46.6016832Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261123.321/images/windows/Windows2025-VS2026-Readme.md
+2026-11-30T10:59:46.6018100Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261123.321
+2026-11-30T10:59:46.6018849Z ##[endgroup]
+2026-11-30T10:59:46.6019683Z ##[group]GITHUB_TOKEN Permissions
+2026-11-30T10:59:46.6021165Z Contents: read
+2026-11-30T10:59:46.6021611Z Metadata: read
+2026-11-30T10:59:46.6022018Z ##[endgroup]
+2026-11-30T10:59:46.6023670Z Secret source: Actions
+2026-11-30T10:59:46.6024372Z Cache mode: write
+2026-11-30T10:59:46.6024913Z Prepare workflow directory
+2026-11-30T10:59:46.6328631Z Prepare all required actions
+2026-11-30T10:59:46.6372225Z Getting action download info
+2026-11-30T10:59:46.9648203Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-11-30T10:59:47.0612804Z Download action repository 'actions/cache@v4' (SHA:0057852bfaa89a56745cba8c7296529d2fc39830)
+2026-11-30T10:59:47.2074847Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-11-30T10:59:47.4952555Z Complete job name: Rust library tests (bootstrap and historical industry)
+2026-11-30T10:59:47.6268033Z ##[group]Run actions/checkout@v4
+2026-11-30T10:59:47.6268903Z with:
+2026-11-30T10:59:47.6269210Z   fetch-depth: 2
+2026-11-30T10:59:47.6269540Z   persist-credentials: false
+2026-11-30T10:59:47.6269920Z   repository: ryoumiyahayato/wwo
+2026-11-30T10:59:47.6273355Z   token: ***
+2026-11-30T10:59:47.6273663Z   ssh-strict: true
+2026-11-30T10:59:47.6273984Z   ssh-user: git
+2026-11-30T10:59:47.6274272Z   clean: true
+2026-11-30T10:59:47.6274587Z   sparse-checkout-cone-mode: true
+2026-11-30T10:59:47.6274957Z   fetch-tags: false
+2026-11-30T10:59:47.6275268Z   show-progress: true
+2026-11-30T10:59:47.6275582Z   lfs: false
+2026-11-30T10:59:47.6275875Z   submodules: false
+2026-11-30T10:59:47.6276195Z   set-safe-directory: true
+2026-11-30T10:59:47.6276557Z   allow-unsafe-pr-checkout: false
+2026-11-30T10:59:47.6277157Z env:
+2026-11-30T10:59:47.6277436Z   RUST_BACKTRACE: full
+2026-11-30T10:59:47.6277778Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T10:59:47.6278125Z ##[endgroup]
+2026-11-30T10:59:47.7474877Z Syncing repository: ryoumiyahayato/wwo
+2026-11-30T10:59:47.7476266Z ##[group]Getting Git version info
+2026-11-30T10:59:47.7476701Z Working directory is 'D:\a\wwo\wwo'
+2026-11-30T10:59:47.8078712Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-30T10:59:48.1280784Z git version 2.56.1.windows.1
+2026-11-30T10:59:48.1322617Z ##[endgroup]
+2026-11-30T10:59:48.1338393Z Temporarily overriding HOME='D:\a\_temp\31ce0073-fcee-4491-a7ae-5e750abea551' before making global git config changes
+2026-11-30T10:59:48.1339391Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T10:59:48.1346533Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\wwo\wwo
+2026-11-30T10:59:48.1904964Z Deleting the contents of 'D:\a\wwo\wwo'
+2026-11-30T10:59:48.1911470Z ##[group]Initializing the repository
+2026-11-30T10:59:48.1918226Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\wwo\wwo
+2026-11-30T10:59:48.2617418Z Initialized empty Git repository in D:/a/wwo/wwo/.git/
+2026-11-30T10:59:48.2656118Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/ryoumiyahayato/wwo
+2026-11-30T10:59:48.3247471Z ##[endgroup]
+2026-11-30T10:59:48.3248718Z ##[group]Disabling automatic garbage collection
+2026-11-30T10:59:48.3255043Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-11-30T10:59:48.3546512Z ##[endgroup]
+2026-11-30T10:59:48.3547314Z ##[group]Setting up auth
+2026-11-30T10:59:48.3555924Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T10:59:48.3846148Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T10:59:50.4361658Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T10:59:50.4652193Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T10:59:50.9094924Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T10:59:50.9411192Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T10:59:51.4088693Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-11-30T10:59:51.4399520Z ##[endgroup]
+2026-11-30T10:59:51.4400746Z ##[group]Fetching the repository
+2026-11-30T10:59:51.4415576Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=2 origin +8d6aa983a8cfd03a3c78c0e83eb042f73caccf38:refs/remotes/pull/388/merge
+2026-11-30T11:00:02.3395127Z From https://github.com/ryoumiyahayato/wwo
+2026-11-30T11:00:02.3396073Z  * [new ref]           8d6aa983a8cfd03a3c78c0e83eb042f73caccf38 -> pull/388/merge
+2026-11-30T11:00:02.3434403Z ##[endgroup]
+2026-11-30T11:00:02.3434895Z ##[group]Determining the checkout info
+2026-11-30T11:00:02.3437067Z ##[endgroup]
+2026-11-30T11:00:02.3446641Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-11-30T11:00:02.3921205Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-11-30T11:00:02.4242474Z ##[group]Checking out the ref
+2026-11-30T11:00:02.4250469Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force refs/remotes/pull/388/merge
+2026-11-30T11:00:03.8699997Z Updating files:   5% (1075/21437)
+2026-11-30T11:00:03.9071849Z Updating files:   6% (1287/21437)
+2026-11-30T11:00:03.9480478Z Updating files:   7% (1501/21437)
+2026-11-30T11:00:03.9844423Z Updating files:   8% (1715/21437)
+2026-11-30T11:00:04.0197462Z Updating files:   9% (1930/21437)
+2026-11-30T11:00:04.0544873Z Updating files:  10% (2144/21437)
+2026-11-30T11:00:04.0894222Z Updating files:  11% (2359/21437)
+2026-11-30T11:00:04.1275552Z Updating files:  12% (2573/21437)
+2026-11-30T11:00:04.1627875Z Updating files:  13% (2787/21437)
+2026-11-30T11:00:04.1979290Z Updating files:  14% (3002/21437)
+2026-11-30T11:00:04.2330802Z Updating files:  15% (3216/21437)
+2026-11-30T11:00:04.2692359Z Updating files:  16% (3430/21437)
+2026-11-30T11:00:04.3049041Z Updating files:  17% (3645/21437)
+2026-11-30T11:00:04.3395818Z Updating files:  18% (3859/21437)
+2026-11-30T11:00:04.3744358Z Updating files:  19% (4074/21437)
+2026-11-30T11:00:04.4082274Z Updating files:  20% (4288/21437)
+2026-11-30T11:00:04.4432898Z Updating files:  21% (4502/21437)
+2026-11-30T11:00:04.4781037Z Updating files:  22% (4717/21437)
+2026-11-30T11:00:04.4784367Z Updating files:  23% (4931/21437)
+2026-11-30T11:00:04.5458083Z Updating files:  23% (4933/21437)
+2026-11-30T11:00:04.7019741Z Updating files:  24% (5145/21437)
+2026-11-30T11:00:04.7752145Z Updating files:  25% (5360/21437)
+2026-11-30T11:00:05.0360168Z Updating files:  26% (5574/21437)
+2026-11-30T11:00:05.0798530Z Updating files:  27% (5788/21437)
+2026-11-30T11:00:05.1606827Z Updating files:  28% (6003/21437)
+2026-11-30T11:00:05.2447316Z Updating files:  29% (6217/21437)
+2026-11-30T11:00:05.3749736Z Updating files:  30% (6432/21437)
+2026-11-30T11:00:05.4294311Z Updating files:  31% (6646/21437)
+2026-11-30T11:00:05.4820912Z Updating files:  32% (6860/21437)
+2026-11-30T11:00:05.5453078Z Updating files:  32% (6982/21437)
+2026-11-30T11:00:05.6231283Z Updating files:  33% (7075/21437)
+2026-11-30T11:00:05.7362032Z Updating files:  34% (7289/21437)
+2026-11-30T11:00:05.7838116Z Updating files:  35% (7503/21437)
+2026-11-30T11:00:05.9158292Z Updating files:  36% (7718/21437)
+2026-11-30T11:00:06.0440665Z Updating files:  37% (7932/21437)
+2026-11-30T11:00:06.1396314Z Updating files:  38% (8147/21437)
+2026-11-30T11:00:06.1767484Z Updating files:  39% (8361/21437)
+2026-11-30T11:00:06.2143994Z Updating files:  40% (8575/21437)
+2026-11-30T11:00:06.2528627Z Updating files:  41% (8790/21437)
+2026-11-30T11:00:06.2912772Z Updating files:  42% (9004/21437)
+2026-11-30T11:00:06.4894486Z Updating files:  43% (9218/21437)
+2026-11-30T11:00:06.4925866Z Updating files:  43% (9416/21437)
+2026-11-30T11:00:06.5301735Z Updating files:  44% (9433/21437)
+2026-11-30T11:00:06.5672371Z Updating files:  45% (9647/21437)
+2026-11-30T11:00:06.6066248Z Updating files:  46% (9862/21437)
+2026-11-30T11:00:06.6447604Z Updating files:  47% (10076/21437)
+2026-11-30T11:00:06.6828378Z Updating files:  48% (10290/21437)
+2026-11-30T11:00:06.7205652Z Updating files:  49% (10505/21437)
+2026-11-30T11:00:06.7606911Z Updating files:  50% (10719/21437)
+2026-11-30T11:00:06.7984032Z Updating files:  51% (10933/21437)
+2026-11-30T11:00:06.8462369Z Updating files:  52% (11148/21437)
+2026-11-30T11:00:06.8846830Z Updating files:  53% (11362/21437)
+2026-11-30T11:00:06.9211458Z Updating files:  54% (11576/21437)
+2026-11-30T11:00:06.9571147Z Updating files:  55% (11791/21437)
+2026-11-30T11:00:06.9919807Z Updating files:  56% (12005/21437)
+2026-11-30T11:00:07.0245349Z Updating files:  57% (12220/21437)
+2026-11-30T11:00:07.0575551Z Updating files:  58% (12434/21437)
+2026-11-30T11:00:07.0901518Z Updating files:  59% (12648/21437)
+2026-11-30T11:00:07.1227417Z Updating files:  60% (12863/21437)
+2026-11-30T11:00:07.1557916Z Updating files:  61% (13077/21437)
+2026-11-30T11:00:07.1884201Z Updating files:  62% (13291/21437)
+2026-11-30T11:00:07.2209835Z Updating files:  63% (13506/21437)
+2026-11-30T11:00:07.2539288Z Updating files:  64% (13720/21437)
+2026-11-30T11:00:07.2861778Z Updating files:  65% (13935/21437)
+2026-11-30T11:00:07.3192073Z Updating files:  66% (14149/21437)
+2026-11-30T11:00:07.3521442Z Updating files:  67% (14363/21437)
+2026-11-30T11:00:07.3850597Z Updating files:  68% (14578/21437)
+2026-11-30T11:00:07.4177933Z Updating files:  69% (14792/21437)
+2026-11-30T11:00:07.4510394Z Updating files:  70% (15006/21437)
+2026-11-30T11:00:07.4839776Z Updating files:  71% (15221/21437)
+2026-11-30T11:00:07.5021015Z Updating files:  72% (15435/21437)
+2026-11-30T11:00:07.5175668Z Updating files:  72% (15551/21437)
+2026-11-30T11:00:07.5503061Z Updating files:  73% (15650/21437)
+2026-11-30T11:00:07.5855046Z Updating files:  74% (15864/21437)
+2026-11-30T11:00:07.6183896Z Updating files:  75% (16078/21437)
+2026-11-30T11:00:07.6517646Z Updating files:  76% (16293/21437)
+2026-11-30T11:00:07.6878871Z Updating files:  77% (16507/21437)
+2026-11-30T11:00:07.8183661Z Updating files:  78% (16721/21437)
+2026-11-30T11:00:07.8512035Z Updating files:  79% (16936/21437)
+2026-11-30T11:00:07.9483209Z Updating files:  80% (17150/21437)
+2026-11-30T11:00:07.9837265Z Updating files:  81% (17364/21437)
+2026-11-30T11:00:08.0568885Z Updating files:  82% (17579/21437)
+2026-11-30T11:00:08.0902615Z Updating files:  83% (17793/21437)
+2026-11-30T11:00:08.1493131Z Updating files:  84% (18008/21437)
+2026-11-30T11:00:08.2409521Z Updating files:  85% (18222/21437)
+2026-11-30T11:00:08.2844494Z Updating files:  86% (18436/21437)
+2026-11-30T11:00:08.3237604Z Updating files:  87% (18651/21437)
+2026-11-30T11:00:08.3641082Z Updating files:  88% (18865/21437)
+2026-11-30T11:00:08.4049440Z Updating files:  89% (19079/21437)
+2026-11-30T11:00:08.4466501Z Updating files:  90% (19294/21437)
+2026-11-30T11:00:08.4926972Z Updating files:  91% (19508/21437)
+2026-11-30T11:00:08.5134254Z Updating files:  92% (19723/21437)
+2026-11-30T11:00:08.5435668Z Updating files:  92% (19808/21437)
+2026-11-30T11:00:08.5969911Z Updating files:  93% (19937/21437)
+2026-11-30T11:00:08.7302935Z Updating files:  94% (20151/21437)
+2026-11-30T11:00:08.9473789Z Updating files:  95% (20366/21437)
+2026-11-30T11:00:09.5275107Z Updating files:  96% (20580/21437)
+2026-11-30T11:00:09.7376589Z Updating files:  96% (20706/21437)
+2026-11-30T11:00:10.0540391Z Updating files:  97% (20794/21437)
+2026-11-30T11:00:10.1236230Z Updating files:  98% (21009/21437)
+2026-11-30T11:00:10.1777741Z Updating files:  99% (21223/21437)
+2026-11-30T11:00:10.1778073Z Updating files: 100% (21437/21437)
+2026-11-30T11:00:10.1778279Z Updating files: 100% (21437/21437), done.
+2026-11-30T11:00:10.2031004Z Note: switching to 'refs/remotes/pull/388/merge'.
+2026-11-30T11:00:10.2031334Z
+2026-11-30T11:00:10.2031624Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-30T11:00:10.2032243Z changes and commit them, and you can discard any commits you make in this
+2026-11-30T11:00:10.2032843Z state without impacting any branches by switching back to a branch.
+2026-11-30T11:00:10.2033182Z
+2026-11-30T11:00:10.2033656Z If you want to create a new branch to retain commits you create, you may
+2026-11-30T11:00:10.2034262Z do so (now or later) by using -c with the switch command. Example:
+2026-11-30T11:00:10.2034573Z
+2026-11-30T11:00:10.2034959Z   git switch -c <new-branch-name>
+2026-11-30T11:00:10.2035209Z
+2026-11-30T11:00:10.2035322Z Or undo this operation with:
+2026-11-30T11:00:10.2035507Z
+2026-11-30T11:00:10.2035609Z   git switch -
+2026-11-30T11:00:10.2035741Z
+2026-11-30T11:00:10.2035992Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-30T11:00:10.2036340Z
+2026-11-30T11:00:10.2036791Z HEAD is now at 8d6aa983 Merge ee9525544af68fa4968b19ec1ca546f54cee95bd into 195fc63f98a49cbe4c8cc71e25ff3946e6c495aa
+2026-11-30T11:00:10.2440916Z ##[endgroup]
+2026-11-30T11:00:10.2769530Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-11-30T11:00:10.3039964Z 8d6aa983a8cfd03a3c78c0e83eb042f73caccf38
+2026-11-30T11:00:10.3076884Z ##[group]Removing auth
+2026-11-30T11:00:10.3083862Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T11:00:10.3374262Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T11:00:10.7856046Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T11:00:10.8118194Z http.https://github.com/.extraheader
+2026-11-30T11:00:10.8154462Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-11-30T11:00:10.8456401Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T11:00:11.2948399Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T11:00:11.3241778Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T11:00:11.7533110Z ##[endgroup]
+2026-11-30T11:00:11.7904417Z ##[group]Run actions/cache@v4
+2026-11-30T11:00:11.7904653Z with:
+2026-11-30T11:00:11.7904826Z   path: rust/data/maps/regional-2026-11-14
+2026-11-30T11:00:11.7905053Z   key: wwo-map-test-750599396-v1
+2026-11-30T11:00:11.7905272Z   enableCrossOsArchive: false
+2026-11-30T11:00:11.7905455Z   fail-on-cache-miss: false
+2026-11-30T11:00:11.7905629Z   lookup-only: false
+2026-11-30T11:00:11.7905780Z   save-always: false
+2026-11-30T11:00:11.7905924Z env:
+2026-11-30T11:00:11.7906063Z   RUST_BACKTRACE: full
+2026-11-30T11:00:11.7906224Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:00:11.7906393Z ##[endgroup]
+2026-11-30T11:00:11.8987949Z (node:2224) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T11:00:11.8988529Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T11:00:12.3574801Z Cache hit for: wwo-map-test-750599396-v1
+2026-11-30T11:00:12.3665810Z (node:2224) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-11-30T11:00:13.5150843Z Received 7077152 of 7077152 (100.0%), 7.8 MBs/sec
+2026-11-30T11:00:13.5152325Z Cache Size: ~7 MB (7077152 B)
+2026-11-30T11:00:13.5175762Z [command]"C:\Program Files\Git\usr\bin\tar.exe" -xf D:/a/_temp/53111215-c309-4cd5-8a14-4681b543c002/cache.tzst -P -C D:/a/wwo/wwo --force-local --use-compress-program "zstd -d"
+2026-11-30T11:00:13.6513146Z Cache restored successfully
+2026-11-30T11:00:13.6603966Z Cache restored from key: wwo-map-test-750599396-v1
+2026-11-30T11:00:13.6854356Z ##[group]Run python tools/restore_map_test_resources.py --data rust/data
+2026-11-30T11:00:13.6854867Z [36;1mpython tools/restore_map_test_resources.py --data rust/data[0m
+2026-11-30T11:00:13.7509639Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T11:00:13.7509942Z env:
+2026-11-30T11:00:13.7510119Z   RUST_BACKTRACE: full
+2026-11-30T11:00:13.7510298Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:00:13.7510475Z ##[endgroup]
+2026-11-30T11:00:16.2461472Z Ready: 12 official map test files (7969959 bytes)
+2026-11-30T11:00:16.3747418Z ##[group]Run python -m pip install matplotlib numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard
+2026-11-30T11:00:16.3748159Z [36;1mpython -m pip install matplotlib numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard[0m
+2026-11-30T11:00:16.3748732Z [36;1mif ($LASTEXITCODE) { throw 'Could not install the existing administrative packer dependencies.' }[0m
+2026-11-30T11:00:16.3749159Z [36;1mpython tools/world_data/plot_wave9_b.py --prepare[0m
+2026-11-30T11:00:16.3749529Z [36;1mif ($LASTEXITCODE) { throw 'Global source catalogue preparation failed.' }[0m
+2026-11-30T11:00:16.3807335Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T11:00:16.3807606Z env:
+2026-11-30T11:00:16.3807758Z   RUST_BACKTRACE: full
+2026-11-30T11:00:16.3807930Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:00:16.3808114Z ##[endgroup]
+2026-11-30T11:00:21.9253297Z Collecting matplotlib
+2026-11-30T11:00:22.1203022Z   Downloading matplotlib-3.11.2-cp312-cp312-win_amd64.whl.metadata (80 kB)
+2026-11-30T11:00:22.6405540Z Collecting numpy
+2026-11-30T11:00:22.6501723Z   Downloading numpy-2.5.5-cp312-cp312-win_amd64.whl.metadata (6.6 kB)
+2026-11-30T11:00:22.7670115Z Collecting shapely
+2026-11-30T11:00:22.7747211Z   Downloading shapely-2.2.0-cp312-cp312-win_amd64.whl.metadata (6.8 kB)
+2026-11-30T11:00:22.8887031Z Collecting pyproj
+2026-11-30T11:00:22.8973817Z   Downloading pyproj-3.8.0-cp312-cp312-win_amd64.whl.metadata (40 kB)
+2026-11-30T11:00:23.0065274Z Collecting rasterio
+2026-11-30T11:00:23.0146850Z   Downloading rasterio-1.5.2-cp312-cp312-win_amd64.whl.metadata (8.9 kB)
+2026-11-30T11:00:23.1516005Z Collecting scipy
+2026-11-30T11:00:23.1591488Z   Downloading scipy-1.18.1-cp312-cp312-win_amd64.whl.metadata (61 kB)
+2026-11-30T11:00:23.3708579Z Collecting ispc_texcomp
+2026-11-30T11:00:23.3805174Z   Downloading ispc_texcomp-1.0.1-cp311-abi3-win_amd64.whl.metadata (4.7 kB)
+2026-11-30T11:00:23.4283433Z Collecting pyshp
+2026-11-30T11:00:23.4362090Z   Downloading pyshp-3.1.10-py3-none-any.whl.metadata (80 kB)
+2026-11-30T11:00:23.7240497Z Collecting Pillow
+2026-11-30T11:00:23.7319298Z   Downloading pillow-13.0.0-cp312-cp312-win_amd64.whl.metadata (9.3 kB)
+2026-11-30T11:00:23.8203614Z Collecting zstandard
+2026-11-30T11:00:23.8301761Z   Downloading zstandard-0.25.0-cp312-cp312-win_amd64.whl.metadata (3.3 kB)
+2026-11-30T11:00:23.9283735Z Collecting contourpy>=1.0.1 (from matplotlib)
+2026-11-30T11:00:23.9361920Z   Downloading contourpy-1.4.0-cp312-cp312-win_amd64.whl.metadata (3.8 kB)
+2026-11-30T11:00:23.9883723Z Collecting cycler>=0.10 (from matplotlib)
+2026-11-30T11:00:23.9965152Z   Downloading cycler-0.12.1-py3-none-any.whl.metadata (3.8 kB)
+2026-11-30T11:00:24.1423192Z Collecting fonttools>=4.28.2 (from matplotlib)
+2026-11-30T11:00:24.1498975Z   Downloading fonttools-4.69.1-cp312-cp312-win_amd64.whl.metadata (150 kB)
+2026-11-30T11:00:24.3232441Z Collecting kiwisolver>=1.3.1 (from matplotlib)
+2026-11-30T11:00:24.3327087Z   Downloading kiwisolver-1.5.1-cp312-cp312-win_amd64.whl.metadata (5.2 kB)
+2026-11-30T11:00:24.3524320Z Requirement already satisfied: packaging>=20.0 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (26.4)
+2026-11-30T11:00:24.3839914Z Collecting pyparsing>=3 (from matplotlib)
+2026-11-30T11:00:24.3920620Z   Downloading pyparsing-3.3.3-py3-none-any.whl.metadata (5.9 kB)
+2026-11-30T11:00:24.4468972Z Collecting python-dateutil>=2.7 (from matplotlib)
+2026-11-30T11:00:24.4546426Z   Downloading python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+2026-11-30T11:00:24.5212573Z Collecting certifi (from pyproj)
+2026-11-30T11:00:24.5288706Z   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+2026-11-30T11:00:24.5745369Z Collecting affine (from rasterio)
+2026-11-30T11:00:24.6194006Z   Downloading affine-3.0.1-py3-none-any.whl.metadata (4.5 kB)
+2026-11-30T11:00:24.6606891Z Collecting attrs (from rasterio)
+2026-11-30T11:00:24.6681579Z   Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+2026-11-30T11:00:24.6860178Z Requirement already satisfied: click!=8.2.*,>=4.0 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from rasterio) (8.5.1)
+2026-11-30T11:00:24.7497442Z Collecting tzdata (from python-dateutil>=2.7->matplotlib)
+2026-11-30T11:00:24.7573207Z   Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+2026-11-30T11:00:24.7846552Z Downloading matplotlib-3.11.2-cp312-cp312-win_amd64.whl (9.3 MB)
+2026-11-30T11:00:24.9011889Z    ---------------------------------------- 9.3/9.3 MB 83.4 MB/s  0:00:00
+2026-11-30T11:00:24.9102351Z Downloading numpy-2.5.5-cp312-cp312-win_amd64.whl (12.6 MB)
+2026-11-30T11:00:25.0952510Z    ---------------------------------------- 12.6/12.6 MB 65.5 MB/s  0:00:00
+2026-11-30T11:00:25.1029309Z Downloading shapely-2.2.0-cp312-cp312-win_amd64.whl (1.8 MB)
+2026-11-30T11:00:25.1285717Z    ---------------------------------------- 1.8/1.8 MB 95.6 MB/s  0:00:00
+2026-11-30T11:00:25.1374749Z Downloading pyproj-3.8.0-cp312-cp312-win_amd64.whl (6.7 MB)
+2026-11-30T11:00:25.2695066Z    ---------------------------------------- 6.7/6.7 MB 51.6 MB/s  0:00:00
+2026-11-30T11:00:25.2781082Z Downloading rasterio-1.5.2-cp312-cp312-win_amd64.whl (30.7 MB)
+2026-11-30T11:00:25.8036659Z    ---------------------------------------- 30.7/30.7 MB 59.0 MB/s  0:00:00
+2026-11-30T11:00:25.8145869Z Downloading scipy-1.18.1-cp312-cp312-win_amd64.whl (36.7 MB)
+2026-11-30T11:00:26.7982934Z    ---------------------------------------- 36.7/36.7 MB 37.0 MB/s  0:00:00
+2026-11-30T11:00:26.8069493Z Downloading ispc_texcomp-1.0.1-cp311-abi3-win_amd64.whl (739 kB)
+2026-11-30T11:00:26.8302581Z    ---------------------------------------- 739.3/739.3 kB 29.8 MB/s  0:00:00
+2026-11-30T11:00:26.8371031Z Downloading pyshp-3.1.10-py3-none-any.whl (76 kB)
+2026-11-30T11:00:26.8585945Z Downloading pillow-13.0.0-cp312-cp312-win_amd64.whl (7.3 MB)
+2026-11-30T11:00:26.9104570Z    ---------------------------------------- 7.3/7.3 MB 149.1 MB/s  0:00:00
+2026-11-30T11:00:26.9225510Z Downloading zstandard-0.25.0-cp312-cp312-win_amd64.whl (506 kB)
+2026-11-30T11:00:26.9543005Z Downloading contourpy-1.4.0-cp312-cp312-win_amd64.whl (234 kB)
+2026-11-30T11:00:26.9786807Z Downloading cycler-0.12.1-py3-none-any.whl (8.3 kB)
+2026-11-30T11:00:27.0041883Z Downloading fonttools-4.69.1-cp312-cp312-win_amd64.whl (3.0 MB)
+2026-11-30T11:00:27.0629281Z    ---------------------------------------- 3.0/3.0 MB 43.7 MB/s  0:00:00
+2026-11-30T11:00:27.0702789Z Downloading kiwisolver-1.5.1-cp312-cp312-win_amd64.whl (70 kB)
+2026-11-30T11:00:27.0948970Z Downloading pyparsing-3.3.3-py3-none-any.whl (126 kB)
+2026-11-30T11:00:27.1188403Z Downloading python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+2026-11-30T11:00:27.3814354Z Downloading affine-3.0.1-py3-none-any.whl (10 kB)
+2026-11-30T11:00:27.4057406Z Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+2026-11-30T11:00:27.4478817Z Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+2026-11-30T11:00:27.4750982Z Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+2026-11-30T11:00:28.1998093Z Installing collected packages: zstandard, tzdata, pyshp, pyparsing, Pillow, numpy, kiwisolver, ispc_texcomp, fonttools, cycler, certifi, attrs, shapely, scipy, python-dateutil, pyproj, contourpy, affine, rasterio, matplotlib
+2026-11-30T11:00:50.5528529Z
+2026-11-30T11:00:50.5552403Z Successfully installed Pillow-13.0.0 affine-3.0.1 attrs-26.1.0 certifi-2026.11.20 contourpy-1.4.0 cycler-0.12.1 fonttools-4.69.1 ispc_texcomp-1.0.1 kiwisolver-1.5.1 matplotlib-3.11.2 numpy-2.5.5 pyparsing-3.3.3 pyproj-3.8.0 pyshp-3.1.10 python-dateutil-4.0.0 rasterio-1.5.2 scipy-1.18.1 shapely-2.2.0 tzdata-2026.6 zstandard-0.25.0
+2026-11-30T11:01:39.5735869Z {
+2026-11-30T11:01:39.5736174Z   "resource_districts": 8722,
+2026-11-30T11:01:39.5736525Z   "active_administrative_rows": 9058,
+2026-11-30T11:01:39.5736852Z   "formal_place_bindings": 189,
+2026-11-30T11:01:39.5737103Z   "runtime_assets": {
+2026-11-30T11:01:39.5737343Z     "linked_files": 17,
+2026-11-30T11:01:39.5738561Z     "copied_files": 0,
+2026-11-30T11:01:39.5738813Z     "copied_bytes": 0,
+2026-11-30T11:01:39.5739077Z     "population_asset_bytes": 11759877,
+2026-11-30T11:01:39.5739396Z     "city_model_asset_bytes": 0,
+2026-11-30T11:01:39.5739686Z     "catalogue_bytes": 44395553,
+2026-11-30T11:01:39.5739996Z     "source_data_directory": "D:\\a\\wwo\\wwo\\data"
+2026-11-30T11:01:39.5740312Z   },
+2026-11-30T11:01:39.5740504Z   "opening_seat_adjustments": [
+2026-11-30T11:01:39.5740777Z     {
+2026-11-30T11:01:39.5740964Z       "seat": "place:london",
+2026-11-30T11:01:39.5741221Z       "polygon_admin_id": 503,
+2026-11-30T11:01:39.5741464Z       "opening_admin_id": 531,
+2026-11-30T11:01:39.5741824Z       "polygon_region": "administrative_region:gb_historic_middlesex",
+2026-11-30T11:01:39.5742305Z       "opening_region": "administrative_region:gb_historic_surrey",
+2026-11-30T11:01:39.5742807Z       "source": "data/world_map/historical/government_offices_1900.json",
+2026-11-30T11:01:39.5743754Z       "basis_zh": "沿用已有原生官署驻地登记；地图显示坐标与登记政区存在邻区差异，几何与法理状态未改写"
+2026-11-30T11:01:39.5744082Z     }
+2026-11-30T11:01:39.5744254Z   ],
+2026-11-30T11:01:39.5744626Z   "opening_seat_note_zh": "伦敦模拟驻地沿用萨里郡登记，地图显示坐标落在邻近米德尔塞克斯。",
+2026-11-30T11:01:39.5744970Z   "core_place_bindings": {
+2026-11-30T11:01:39.5745212Z     "place:london": 531,
+2026-11-30T11:01:39.5745455Z     "place:paris": 297,
+2026-11-30T11:01:39.5745689Z     "place:berlin": 573,
+2026-11-30T11:01:39.5745915Z     "place:new_york": 9671,
+2026-11-30T11:01:39.5746360Z     "place:shanghai": 9710,
+2026-11-30T11:01:39.5746612Z     "place:tokyo": 9544
+2026-11-30T11:01:39.5746841Z   },
+2026-11-30T11:01:39.5747385Z   "geometry_basis_zh": "正式打包器的已登记政区源矢量；官署驻地沿用既有原生登记，邻区差异另列；不生成或替换正式水陆像素"
+2026-11-30T11:01:39.5747801Z }
+2026-11-30T11:01:39.9263270Z ##[group]Run cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab resource_ -- --nocapture
+2026-11-30T11:01:39.9264069Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab resource_ -- --nocapture[0m
+2026-11-30T11:01:39.9264590Z [36;1mif ($LASTEXITCODE) { throw 'Resource overlay tests failed.' }[0m
+2026-11-30T11:01:39.9265127Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab freight_overlay::tests -- --nocapture[0m
+2026-11-30T11:01:39.9265687Z [36;1mif ($LASTEXITCODE) { throw 'Freight overlay tests failed.' }[0m
+2026-11-30T11:01:39.9266242Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab wave9_overlay_headless_export -- --nocapture[0m
+2026-11-30T11:01:39.9266783Z [36;1mif ($LASTEXITCODE) { throw 'Native Wave 9 overlay export failed.' }[0m
+2026-11-30T11:01:39.9267235Z [36;1mpython tools/render_wave9_overlays.py local-artifacts/world-data-audit/wave9[0m
+2026-11-30T11:01:39.9267652Z [36;1mif ($LASTEXITCODE) { throw 'Wave 9 overlay preview rendering failed.' }[0m
+2026-11-30T11:01:39.9320832Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T11:01:39.9321125Z env:
+2026-11-30T11:01:39.9321274Z   RUST_BACKTRACE: full
+2026-11-30T11:01:39.9321453Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:01:39.9321744Z   WWO_WAVE9_EXPORT_DIR: D:\a\wwo\wwo/local-artifacts/world-data-audit/wave9
+2026-11-30T11:01:39.9322102Z   WWO_WAVE9_BASEMAP_DIR: D:\a\wwo\wwo/rust/data/maps/regional-2026-11-14
+2026-11-30T11:01:39.9322370Z ##[endgroup]
+2026-11-30T11:01:45.0452674Z     Updating crates.io index
+2026-11-30T11:01:46.2369723Z  Downloading crates ...
+2026-11-30T11:01:46.3068481Z   Downloaded arrayvec v0.7.8
+2026-11-30T11:01:46.3236300Z   Downloaded cfg-if v1.0.5
+2026-11-30T11:01:46.3344130Z   Downloaded bit-set v0.8.0
+2026-11-30T11:01:46.3630336Z   Downloaded base64 v0.22.1
+2026-11-30T11:01:46.3890259Z   Downloaded adler2 v2.0.1
+2026-11-30T11:01:46.3969248Z   Downloaded codespan-reporting v0.11.1
+2026-11-30T11:01:46.4566388Z   Downloaded bit-vec v0.8.0
+2026-11-30T11:01:46.4654076Z   Downloaded windows-implement v0.58.0
+2026-11-30T11:01:46.4715557Z   Downloaded crc32fast v1.5.5
+2026-11-30T11:01:46.4856563Z   Downloaded cursor-icon v1.2.0
+2026-11-30T11:01:46.4934029Z   Downloaded dpi v0.1.2
+2026-11-30T11:01:46.4998477Z   Downloaded windows-interface v0.58.0
+2026-11-30T11:01:46.5048158Z   Downloaded windows-link v0.2.1
+2026-11-30T11:01:46.5102919Z   Downloaded windows-strings v0.1.0
+2026-11-30T11:01:46.5222891Z   Downloaded document-features v0.2.12
+2026-11-30T11:01:46.5307845Z   Downloaded equivalent v1.0.3
+2026-11-30T11:01:46.5375111Z   Downloaded heck v0.5.0
+2026-11-30T11:01:46.5489053Z   Downloaded hexf-parse v0.2.1
+2026-11-30T11:01:46.5534295Z   Downloaded bytemuck_derive v1.12.1
+2026-11-30T11:01:46.5661116Z   Downloaded bitflags v1.3.2
+2026-11-30T11:01:46.5942497Z   Downloaded fdeflate v0.3.7
+2026-11-30T11:01:46.6315655Z   Downloaded autocfg v1.5.1
+2026-11-30T11:01:46.6454712Z   Downloaded find-msvc-tools v0.1.15
+2026-11-30T11:01:46.6567225Z   Downloaded windows-result v0.2.0
+2026-11-30T11:01:46.6667330Z   Downloaded windows-targets v0.52.6
+2026-11-30T11:01:46.6992518Z   Downloaded bytemuck v1.25.2
+2026-11-30T11:01:46.7214838Z   Downloaded foldhash v0.1.5
+2026-11-30T11:01:46.7285919Z   Downloaded getrandom v0.4.3
+2026-11-30T11:01:46.7537666Z   Downloaded wgpu-types v24.0.0
+2026-11-30T11:01:46.7643603Z   Downloaded cfg_aliases v0.2.2
+2026-11-30T11:01:46.7706973Z   Downloaded profiling v1.0.18
+2026-11-30T11:01:46.7795818Z   Downloaded byteorder v1.5.0
+2026-11-30T11:01:46.7880032Z   Downloaded bitflags v2.13.2
+2026-11-30T11:01:46.8311128Z   Downloaded renderdoc-sys v1.1.0
+2026-11-30T11:01:46.8371100Z   Downloaded gl_generator v0.14.0
+2026-11-30T11:01:46.8495823Z   Downloaded gpu-descriptor v0.3.2
+2026-11-30T11:01:46.8554720Z   Downloaded simd-adler32 v0.3.10
+2026-11-30T11:01:46.8689249Z   Downloaded thiserror-impl v2.0.21
+2026-11-30T11:01:46.8789514Z   Downloaded glutin_wgl_sys v0.6.1
+2026-11-30T11:01:46.8840608Z   Downloaded libloading v0.8.9
+2026-11-30T11:01:46.9008290Z   Downloaded spirv v0.3.0+sdk-1.3.268.0
+2026-11-30T11:01:46.9061685Z   Downloaded flate2 v1.1.11
+2026-11-30T11:01:47.0052886Z   Downloaded parking_lot v0.12.5
+2026-11-30T11:01:47.0290523Z   Downloaded static_assertions v1.1.0
+2026-11-30T11:01:47.0391554Z   Downloaded gpu-alloc-types v0.3.1
+2026-11-30T11:01:47.0448310Z   Downloaded jobserver v0.1.35
+2026-11-30T11:01:47.0770322Z   Downloaded lazy_static v1.5.1
+2026-11-30T11:01:47.0902177Z   Downloaded rustversion v1.0.23
+2026-11-30T11:01:47.1116802Z   Downloaded winapi-util v0.1.11
+2026-11-30T11:01:47.1204576Z   Downloaded itoa v1.0.19
+2026-11-30T11:01:47.1351327Z   Downloaded shlex v2.0.1
+2026-11-30T11:01:47.1438177Z   Downloaded zmij v1.0.23
+2026-11-30T11:01:47.1549200Z   Downloaded litrs v1.0.1
+2026-11-30T11:01:47.1729887Z   Downloaded proc-macro2 v1.0.107
+2026-11-30T11:01:47.1926345Z   Downloaded gpu-descriptor-types v0.2.0
+2026-11-30T11:01:47.1973294Z   Downloaded pollster v0.4.0
+2026-11-30T11:01:47.2050093Z   Downloaded tracing-core v0.1.36
+2026-11-30T11:01:47.2213823Z   Downloaded lock_api v0.4.14
+2026-11-30T11:01:47.2292564Z   Downloaded rustc-hash v1.1.0
+2026-11-30T11:01:47.2364885Z   Downloaded strum v0.26.3
+2026-11-30T11:01:47.2415300Z   Downloaded strum_macros v0.26.4
+2026-11-30T11:01:47.2614217Z   Downloaded unicode-xid v0.2.6
+2026-11-30T11:01:47.2691963Z   Downloaded gpu-alloc v0.6.2
+2026-11-30T11:01:47.2790571Z   Downloaded inflections v1.1.1
+2026-11-30T11:01:47.2894653Z   Downloaded khronos-egl v6.0.0
+2026-11-30T11:01:47.6695825Z   Downloaded miniz_oxide v0.8.9
+2026-11-30T11:01:47.6844209Z   Downloaded ordered-float v4.6.0
+2026-11-30T11:01:47.6922438Z   Downloaded pin-project-lite v0.2.17
+2026-11-30T11:01:47.7454118Z   Downloaded pkg-config v0.3.34
+2026-11-30T11:01:47.7552208Z   Downloaded quote v1.0.47
+2026-11-30T11:01:47.7737313Z   Downloaded raw-window-handle v0.6.2
+2026-11-30T11:01:47.7864907Z   Downloaded scopeguard v1.2.0
+2026-11-30T11:01:47.7937077Z   Downloaded smallvec v1.16.5
+2026-11-30T11:01:47.8005355Z   Downloaded smol_str v0.2.2
+2026-11-30T11:01:47.8084231Z   Downloaded termcolor v1.4.1
+2026-11-30T11:01:47.8168661Z   Downloaded thiserror v2.0.21
+2026-11-30T11:01:47.8728003Z   Downloaded zstd v0.13.5
+2026-11-30T11:01:47.9082871Z   Downloaded gltf-derive v1.4.1
+2026-11-30T11:01:47.9130299Z   Downloaded gltf-json v1.4.1
+2026-11-30T11:01:47.9349954Z   Downloaded windows-core v0.58.0
+2026-11-30T11:01:47.9548093Z   Downloaded zstd-safe v7.4.1
+2026-11-30T11:01:47.9638902Z   Downloaded xml-rs v0.8.29
+2026-11-30T11:01:47.9840724Z   Downloaded parking_lot_core v0.9.12
+2026-11-30T11:01:47.9989338Z   Downloaded unicode-ident v1.0.27
+2026-11-30T11:01:48.0202219Z   Downloaded once_cell v1.21.4
+2026-11-30T11:01:48.0369997Z   Downloaded gltf v1.4.1
+2026-11-30T11:01:48.0636206Z   Downloaded log v0.4.35
+2026-11-30T11:01:48.0915762Z   Downloaded memchr v2.8.3
+2026-11-30T11:01:48.1220291Z   Downloaded serde_core v1.0.229
+2026-11-30T11:01:48.1407563Z   Downloaded serde_derive v1.0.229
+2026-11-30T11:01:48.1607077Z   Downloaded cc v1.11.1
+2026-11-30T11:01:48.1825769Z   Downloaded miniz_oxide v0.9.1
+2026-11-30T11:01:48.1944189Z   Downloaded num-traits v0.2.19
+2026-11-30T11:01:48.2123786Z   Downloaded serde v1.0.229
+2026-11-30T11:01:48.2317938Z   Downloaded indexmap v2.14.2
+2026-11-30T11:01:48.2598708Z   Downloaded zlib-rs v0.6.8
+2026-11-30T11:01:48.2973734Z   Downloaded unicode-segmentation v1.13.3
+2026-11-30T11:01:48.3096361Z   Downloaded glow v0.16.0
+2026-11-30T11:01:48.3223170Z   Downloaded png v0.17.16
+2026-11-30T11:01:48.3444461Z   Downloaded hashbrown v0.17.1
+2026-11-30T11:01:48.3732337Z   Downloaded serde_json v1.0.154
+2026-11-30T11:01:48.4236514Z   Downloaded wgpu v24.0.5
+2026-11-30T11:01:48.5173454Z   Downloaded hashbrown v0.15.5
+2026-11-30T11:01:48.5407049Z   Downloaded wgpu-core v24.0.5
+2026-11-30T11:01:48.5825398Z   Downloaded unicode-width v0.1.14
+2026-11-30T11:01:48.5945726Z   Downloaded ash v0.38.0+1.3.281
+2026-11-30T11:01:48.7460749Z   Downloaded syn v2.0.119
+2026-11-30T11:01:49.3115721Z   Downloaded wgpu-hal v24.0.4
+2026-11-30T11:01:49.3658634Z   Downloaded syn v3.0.10
+2026-11-30T11:01:49.4369381Z   Downloaded tracing v0.1.44
+2026-11-30T11:01:49.4945844Z   Downloaded winit v0.30.12
+2026-11-30T11:01:49.6220750Z   Downloaded khronos_api v3.1.0
+2026-11-30T11:01:49.7145524Z   Downloaded naga v24.0.0
+2026-11-30T11:01:49.7990838Z   Downloaded glam v0.30.10
+2026-11-30T11:01:49.9701361Z   Downloaded libc v0.2.191
+2026-11-30T11:01:50.7679984Z   Downloaded windows_x86_64_msvc v0.52.6
+2026-11-30T11:01:50.7834792Z   Downloaded zstd-sys v2.1.3+zstd.1.5.7
+2026-11-30T11:01:50.8670776Z   Downloaded windows-sys v0.61.2
+2026-11-30T11:01:51.0964030Z   Downloaded windows-sys v0.52.0
+2026-11-30T11:01:52.0658688Z   Downloaded windows v0.58.0
+2026-11-30T11:01:54.2988265Z    Compiling proc-macro2 v1.0.107
+2026-11-30T11:01:54.2988677Z    Compiling unicode-ident v1.0.27
+2026-11-30T11:01:54.2988993Z    Compiling quote v1.0.47
+2026-11-30T11:01:54.2989295Z    Compiling serde_core v1.0.229
+2026-11-30T11:02:07.5891564Z    Compiling cfg-if v1.0.5
+2026-11-30T11:02:07.7386883Z    Compiling cfg_aliases v0.2.2
+2026-11-30T11:02:07.7849960Z    Compiling windows-link v0.2.1
+2026-11-30T11:02:07.8213903Z    Compiling windows_x86_64_msvc v0.52.6
+2026-11-30T11:02:10.3462620Z    Compiling getrandom v0.4.3
+2026-11-30T11:02:10.3651147Z    Compiling windows-targets v0.52.6
+2026-11-30T11:02:10.4060213Z    Compiling log v0.4.35
+2026-11-30T11:02:11.4129400Z    Compiling khronos_api v3.1.0
+2026-11-30T11:02:11.8248929Z    Compiling rustversion v1.0.23
+2026-11-30T11:02:12.1520250Z    Compiling jobserver v0.1.35
+2026-11-30T11:02:12.5390226Z    Compiling syn v2.0.119
+2026-11-30T11:02:12.5525916Z    Compiling syn v3.0.10
+2026-11-30T11:02:12.7804077Z    Compiling windows-sys v0.61.2
+2026-11-30T11:02:13.8768939Z    Compiling bitflags v2.13.2
+2026-11-30T11:02:14.1105100Z    Compiling find-msvc-tools v0.1.15
+2026-11-30T11:02:14.3492960Z    Compiling xml-rs v0.8.29
+2026-11-30T11:02:15.1741719Z    Compiling shlex v2.0.1
+2026-11-30T11:02:15.3512387Z    Compiling autocfg v1.5.1
+2026-11-30T11:02:15.4184993Z    Compiling cc v1.11.1
+2026-11-30T11:02:15.4265473Z    Compiling gl_generator v0.14.0
+2026-11-30T11:02:15.7529107Z    Compiling num-traits v0.2.19
+2026-11-30T11:02:15.9586214Z    Compiling winapi-util v0.1.11
+2026-11-30T11:02:16.2210702Z    Compiling windows-result v0.2.0
+2026-11-30T11:02:16.4448251Z    Compiling parking_lot_core v0.9.12
+2026-11-30T11:02:16.6402907Z    Compiling zmij v1.0.23
+2026-11-30T11:02:16.7463926Z    Compiling pkg-config v0.3.34
+2026-11-30T11:02:16.8742847Z    Compiling thiserror v2.0.21
+2026-11-30T11:02:17.1810223Z    Compiling libc v0.2.191
+2026-11-30T11:02:17.3029956Z    Compiling heck v0.5.0
+2026-11-30T11:02:17.6475968Z    Compiling windows-strings v0.1.0
+2026-11-30T11:02:17.6534524Z    Compiling termcolor v1.4.1
+2026-11-30T11:02:17.9423870Z    Compiling glutin_wgl_sys v0.6.1
+2026-11-30T11:02:17.9832716Z    Compiling zstd-sys v2.1.3+zstd.1.5.7
+2026-11-30T11:02:18.0007122Z    Compiling windows-interface v0.58.0
+2026-11-30T11:02:18.0976859Z    Compiling strum_macros v0.26.4
+2026-11-30T11:02:18.3531172Z    Compiling windows-implement v0.58.0
+2026-11-30T11:02:18.7755652Z    Compiling thiserror-impl v2.0.21
+2026-11-30T11:02:18.9478444Z    Compiling libloading v0.8.9
+2026-11-30T11:02:19.1867175Z    Compiling naga v24.0.0
+2026-11-30T11:02:19.1956439Z    Compiling hashbrown v0.17.1
+2026-11-30T11:02:19.4487013Z    Compiling foldhash v0.1.5
+2026-11-30T11:02:19.5931590Z    Compiling simd-adler32 v0.3.10
+2026-11-30T11:02:19.8921796Z    Compiling bit-vec v0.8.0
+2026-11-30T11:02:19.9583500Z    Compiling unicode-width v0.1.14
+2026-11-30T11:02:20.0961468Z    Compiling ash v0.38.0+1.3.281
+2026-11-30T11:02:20.1635416Z    Compiling equivalent v1.0.3
+2026-11-30T11:02:20.2655826Z    Compiling serde_json v1.0.154
+2026-11-30T11:02:20.2657000Z    Compiling smallvec v1.16.5
+2026-11-30T11:02:20.2931698Z    Compiling serde v1.0.229
+2026-11-30T11:02:20.3090181Z    Compiling scopeguard v1.2.0
+2026-11-30T11:02:20.3718753Z    Compiling khronos-egl v6.0.0
+2026-11-30T11:02:20.4511773Z    Compiling lock_api v0.4.14
+2026-11-30T11:02:20.5540927Z    Compiling strum v0.26.3
+2026-11-30T11:02:20.6060534Z    Compiling codespan-reporting v0.11.1
+2026-11-30T11:02:20.6329611Z    Compiling indexmap v2.14.2
+2026-11-30T11:02:20.7111672Z    Compiling bit-set v0.8.0
+2026-11-30T11:02:20.8384603Z    Compiling hashbrown v0.15.5
+2026-11-30T11:02:20.9127699Z    Compiling windows-core v0.58.0
+2026-11-30T11:02:21.7313267Z    Compiling serde_derive v1.0.229
+2026-11-30T11:02:22.1801513Z    Compiling bytemuck_derive v1.12.1
+2026-11-30T11:02:22.3670764Z    Compiling spirv v0.3.0+sdk-1.3.268.0
+2026-11-30T11:02:23.3975901Z    Compiling gpu-descriptor-types v0.2.0
+2026-11-30T11:02:23.5709435Z    Compiling gpu-alloc-types v0.3.1
+2026-11-30T11:02:23.7994474Z    Compiling wgpu-hal v24.0.4
+2026-11-30T11:02:24.0863891Z    Compiling memchr v2.8.3
+2026-11-30T11:02:24.3747298Z    Compiling adler2 v2.0.1
+2026-11-30T11:02:24.4780377Z    Compiling raw-window-handle v0.6.2
+2026-11-30T11:02:24.6774845Z    Compiling unicode-xid v0.2.6
+2026-11-30T11:02:24.7607884Z    Compiling itoa v1.0.19
+2026-11-30T11:02:24.8625650Z    Compiling arrayvec v0.7.8
+2026-11-30T11:02:24.8960536Z    Compiling hexf-parse v0.2.1
+2026-11-30T11:02:24.9002626Z    Compiling crc32fast v1.5.5
+2026-11-30T11:02:25.0034730Z    Compiling rustc-hash v1.1.0
+2026-11-30T11:02:25.7750095Z    Compiling gpu-alloc v0.6.2
+2026-11-30T11:02:26.2477875Z    Compiling gpu-descriptor v0.3.2
+2026-11-30T11:02:26.4553510Z    Compiling bytemuck v1.25.2
+2026-11-30T11:02:26.6745031Z    Compiling ordered-float v4.6.0
+2026-11-30T11:02:27.2306203Z    Compiling windows v0.58.0
+2026-11-30T11:02:27.4947729Z    Compiling parking_lot v0.12.5
+2026-11-30T11:02:28.8623315Z    Compiling wgpu-types v24.0.0
+2026-11-30T11:02:30.8084266Z    Compiling wgpu-core v24.0.5
+2026-11-30T11:02:31.1857268Z    Compiling once_cell v1.21.4
+2026-11-30T11:02:31.3981640Z    Compiling litrs v1.0.1
+2026-11-30T11:02:31.5016280Z    Compiling inflections v1.1.1
+2026-11-30T11:02:31.7322606Z    Compiling renderdoc-sys v1.1.0
+2026-11-30T11:02:31.8594460Z    Compiling glow v0.16.0
+2026-11-30T11:02:31.9592679Z    Compiling zstd-safe v7.4.1
+2026-11-30T11:02:32.1404580Z    Compiling profiling v1.0.18
+2026-11-30T11:02:32.1988961Z    Compiling document-features v0.2.12
+2026-11-30T11:02:32.8088404Z    Compiling gltf-derive v1.4.1
+2026-11-30T11:02:33.6716528Z    Compiling miniz_oxide v0.9.1
+2026-11-30T11:02:34.1349373Z    Compiling winit v0.30.12
+2026-11-30T11:02:34.5066462Z    Compiling wgpu v24.0.5
+2026-11-30T11:02:34.5311731Z    Compiling tracing-core v0.1.36
+2026-11-30T11:02:34.8547262Z    Compiling pin-project-lite v0.2.17
+2026-11-30T11:02:34.9265032Z    Compiling tracing v0.1.44
+2026-11-30T11:02:35.1387258Z    Compiling flate2 v1.1.11
+2026-11-30T11:02:35.3872949Z    Compiling gltf-json v1.4.1
+2026-11-30T11:02:35.6316563Z    Compiling miniz_oxide v0.8.9
+2026-11-30T11:02:36.4439550Z    Compiling fdeflate v0.3.7
+2026-11-30T11:02:36.9395183Z    Compiling windows-sys v0.52.0
+2026-11-30T11:02:41.5872215Z    Compiling bitflags v1.3.2
+2026-11-30T11:02:41.5905331Z    Compiling smol_str v0.2.2
+2026-11-30T11:02:41.6412786Z    Compiling byteorder v1.5.0
+2026-11-30T11:02:41.7911790Z    Compiling dpi v0.1.2
+2026-11-30T11:02:41.8543644Z    Compiling static_assertions v1.1.0
+2026-11-30T11:02:41.9005368Z    Compiling cursor-icon v1.2.0
+2026-11-30T11:02:41.9452236Z    Compiling lazy_static v1.5.1
+2026-11-30T11:02:41.9762391Z    Compiling unicode-segmentation v1.13.3
+2026-11-30T11:02:41.9869966Z    Compiling wwo-map-lab v0.1.0 (D:\a\wwo\wwo\rust\strategic-host)
+2026-11-30T11:02:42.0110194Z    Compiling gltf v1.4.1
+2026-11-30T11:02:43.4871285Z    Compiling png v0.17.16
+2026-11-30T11:02:44.6957820Z    Compiling zstd v0.13.5
+2026-11-30T11:02:45.0000055Z    Compiling wwo-character-core v0.1.0 (D:\a\wwo\wwo\rust\character-core)
+2026-11-30T11:02:45.6561747Z    Compiling base64 v0.22.1
+2026-11-30T11:02:46.0372970Z    Compiling glam v0.30.10
+2026-11-30T11:02:47.4445048Z    Compiling pollster v0.4.0
+2026-11-30T11:02:52.7729108Z error: recursion limit reached while expanding `$crate::json_internal!`
+2026-11-30T11:02:52.7729723Z    --> src\formal_bootstrap\headless.rs:838:19
+2026-11-30T11:02:52.7730078Z     |
+2026-11-30T11:02:52.7730616Z 838 |       let summary = json!({"days_completed": days, "seed": seed, "start_date": "1900-01-01", "end_date": row["date"],
+2026-11-30T11:02:52.7731266Z     |  ___________________^
+2026-11-30T11:02:52.7731867Z 839 | |         "startup_ms": startup_ms, "simulation_ms": total_sim_ms, "mean_ms_per_day": total_sim_ms / f64::from(days),
+2026-11-30T11:02:52.7732732Z 840 | |         "wall_ms": wall.elapsed().as_secs_f64() * 1000., "terminal_validation_ms": validation_ms,
+2026-11-30T11:02:52.7733658Z 841 | |         "terminal_validation": {"status": if validation_ok { "passed" } else { "failed" }, "errors": validation_errors},
+2026-11-30T11:02:52.7734296Z ...   |
+2026-11-30T11:02:52.7734892Z 869 | |         "transport_income_pending": "Cash from earned transport service receipts converted through SOURCE, awaiting local househo...
+2026-11-30T11:02:52.7735866Z 870 | |         "history": "Ledger and credit journals reported separately, never counted as live entities"}});
+2026-11-30T11:02:52.7736631Z     | |______________________________________________________________________________________________________^
+2026-11-30T11:02:52.7737134Z     |
+2026-11-30T11:02:52.7737745Z     = help: consider increasing the recursion limit by adding a `#![recursion_limit = "256"]` attribute to your crate (`wwo_map_lab`)
+2026-11-30T11:02:52.7739064Z     = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `json` (in Nightly builds, run with -Z macro-backtrace for more info)
+2026-11-30T11:02:52.7739888Z
+2026-11-30T11:02:53.0200902Z error: could not compile `wwo-map-lab` (lib) due to 1 previous error
+2026-11-30T11:02:53.2617407Z [31;1mException: [0mD:\a\_temp\2a57559d-9d53-4f12-ab47-0ee046c6c5af.ps1:3[0m
+2026-11-30T11:02:53.2618014Z [31;1m[0m[36;1mLine |[0m
+2026-11-30T11:02:53.2618461Z [31;1m[0m[36;1m[36;1m   3 | [0m if ($LASTEXITCODE) { [36;1mthrow 'Resource overlay tests failed.'[0m }[0m
+2026-11-30T11:02:53.2619195Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m     | [31;1m                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+2026-11-30T11:02:53.2619661Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m[31;1m[31;1m[36;1m     | [31;1mResource overlay tests failed.[0m
+2026-11-30T11:02:53.2810290Z ##[error]Process completed with exit code 1.
+2026-11-30T11:02:53.2980368Z ##[group]Run actions/upload-artifact@v4
+2026-11-30T11:02:53.2980714Z with:
+2026-11-30T11:02:53.2980951Z   name: wave9-a-resource-freight-overlays
+2026-11-30T11:02:53.2981709Z   path: local-artifacts/world-data-audit/wave9/wave9_overlay_projection.json
+local-artifacts/world-data-audit/wave9/wave9_a_*.png
+local-artifacts/world-data-audit/wave9/*_reference_relief.png
+
+2026-11-30T11:02:53.2982389Z   if-no-files-found: error
+2026-11-30T11:02:53.2982570Z   retention-days: 14
+2026-11-30T11:02:53.2982735Z   compression-level: 6
+2026-11-30T11:02:53.2982911Z   overwrite: false
+2026-11-30T11:02:53.2983091Z   include-hidden-files: false
+2026-11-30T11:02:53.2983322Z env:
+2026-11-30T11:02:53.2983512Z   RUST_BACKTRACE: full
+2026-11-30T11:02:53.2983754Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:02:53.2983953Z ##[endgroup]
+2026-11-30T11:02:53.4500720Z (node:7508) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T11:02:53.4501736Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T11:02:53.4550507Z With the provided path, there will be 2 files uploaded
+2026-11-30T11:02:53.4555082Z Artifact name is valid!
+2026-11-30T11:02:53.4556232Z Root directory input is valid!
+2026-11-30T11:02:53.8670308Z Beginning upload of artifact content to blob storage
+2026-11-30T11:02:54.0232696Z (node:7508) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-11-30T11:02:55.1533443Z Uploaded bytes 3583105
+2026-11-30T11:02:55.2328685Z Finished uploading artifact content to blob storage!
+2026-11-30T11:02:55.2330271Z SHA256 digest of uploaded artifact zip is 4d5a88ebfa8450ba805062bafb6cac8a7296e2a040c964c0221158b6625aa235
+2026-11-30T11:02:55.2332544Z Finalizing artifact upload
+2026-11-30T11:02:55.6640169Z Artifact wave9-a-resource-freight-overlays.zip successfully finalized. Artifact ID 15371348968
+2026-11-30T11:02:55.6641415Z Artifact wave9-a-resource-freight-overlays has been successfully uploaded! Final size is 3583105 bytes. Artifact ID is 15371348968
+2026-11-30T11:02:55.6647238Z Artifact download URL: https://github.com/ryoumiyahayato/wwo/actions/runs/46405111824/artifacts/15371348968
+2026-11-30T11:02:55.6997756Z ##[group]Run cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
+2026-11-30T11:02:55.6998329Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml[0m
+2026-11-30T11:02:55.6998756Z [36;1mif ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }[0m
+2026-11-30T11:02:55.6999300Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab transport_scene::tests[0m
+2026-11-30T11:02:55.6999811Z [36;1mif ($LASTEXITCODE) { throw 'Transport scene tests failed.' }[0m
+2026-11-30T11:02:55.7078681Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T11:02:55.7078975Z env:
+2026-11-30T11:02:55.7079137Z   RUST_BACKTRACE: full
+2026-11-30T11:02:55.7079332Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:02:55.7079559Z   WWO_CREDIT_AUDIT_DIR: D:\a\_temp/wwo-credit-audit
+2026-11-30T11:02:55.7079930Z   WWO_NAVY_AUDIT_DIR: D:\a\wwo\wwo/local-artifacts/world-data-audit/wave5
+2026-11-30T11:02:55.7080240Z   WWO_CRISIS_AUDIT_DIR: D:\a\_temp/wwo-crisis-audit
+2026-11-30T11:02:55.7080472Z ##[endgroup]
+2026-11-30T11:02:56.2172057Z    Compiling wwo-map-lab v0.1.0 (D:\a\wwo\wwo\rust\strategic-host)
+2026-11-30T11:02:56.7570842Z error: recursion limit reached while expanding `$crate::json_internal!`
+2026-11-30T11:02:56.7635421Z    --> src\formal_bootstrap\headless.rs:838:19
+2026-11-30T11:02:56.7635750Z     |
+2026-11-30T11:02:56.7636200Z 838 |       let summary = json!({"days_completed": days, "seed": seed, "start_date": "1900-01-01", "end_date": row["date"],
+2026-11-30T11:02:56.7636805Z     |  ___________________^
+2026-11-30T11:02:56.7637354Z 839 | |         "startup_ms": startup_ms, "simulation_ms": total_sim_ms, "mean_ms_per_day": total_sim_ms / f64::from(days),
+2026-11-30T11:02:56.7638037Z 840 | |         "wall_ms": wall.elapsed().as_secs_f64() * 1000., "terminal_validation_ms": validation_ms,
+2026-11-30T11:02:56.7638761Z 841 | |         "terminal_validation": {"status": if validation_ok { "passed" } else { "failed" }, "errors": validation_errors},
+2026-11-30T11:02:56.7639293Z ...   |
+2026-11-30T11:02:56.7639899Z 869 | |         "transport_income_pending": "Cash from earned transport service receipts converted through SOURCE, awaiting local househo...
+2026-11-30T11:02:56.7641316Z 870 | |         "history": "Ledger and credit journals reported separately, never counted as live entities"}});
+2026-11-30T11:02:56.7642160Z     | |______________________________________________________________________________________________________^
+2026-11-30T11:02:56.7642948Z     |
+2026-11-30T11:02:56.7644754Z     = help: consider increasing the recursion limit by adding a `#![recursion_limit = "256"]` attribute to your crate (`wwo_map_lab`)
+2026-11-30T11:02:56.7646459Z     = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `json` (in Nightly builds, run with -Z macro-backtrace for more info)
+2026-11-30T11:02:56.7647306Z
+2026-11-30T11:02:57.0564003Z error: could not compile `wwo-map-lab` (lib) due to 1 previous error
+2026-11-30T11:02:57.0564595Z warning: build failed, waiting for other jobs to finish...
+2026-11-30T11:02:57.3037634Z error: could not compile `wwo-map-lab` (lib test) due to 1 previous error
+2026-11-30T11:02:57.4746867Z [31;1mException: [0mD:\a\_temp\1d01622b-4454-4498-b483-f76bc596a596.ps1:3[0m
+2026-11-30T11:02:57.4747467Z [31;1m[0m[36;1mLine |[0m
+2026-11-30T11:02:57.4748104Z [31;1m[0m[36;1m[36;1m   3 | [0m if ($LASTEXITCODE) { [36;1mthrow 'Strategic host library tests failed.'[0m }[0m
+2026-11-30T11:02:57.4748970Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m     | [31;1m                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+2026-11-30T11:02:57.4749781Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m[31;1m[31;1m[36;1m     | [31;1mStrategic host library tests failed.[0m
+2026-11-30T11:02:57.5207097Z ##[error]Process completed with exit code 1.
+2026-11-30T11:02:57.5362111Z ##[group]Run cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml
+2026-11-30T11:02:57.5362694Z [36;1mcargo +stable test --locked --manifest-path rust/character-core/Cargo.toml[0m
+2026-11-30T11:02:57.5363107Z [36;1mif ($LASTEXITCODE) { throw 'Character core library tests failed.' }[0m
+2026-11-30T11:02:57.5418767Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T11:02:57.5419050Z env:
+2026-11-30T11:02:57.5419197Z   RUST_BACKTRACE: full
+2026-11-30T11:02:57.5419396Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:02:57.5419581Z ##[endgroup]
+2026-11-30T11:02:58.0030952Z    Compiling proc-macro2 v1.0.107
+2026-11-30T11:02:58.0031432Z    Compiling unicode-ident v1.0.27
+2026-11-30T11:02:58.0032361Z    Compiling quote v1.0.47
+2026-11-30T11:02:58.0032907Z    Compiling serde_core v1.0.229
+2026-11-30T11:02:58.1173813Z    Compiling zmij v1.0.23
+2026-11-30T11:02:58.3443000Z    Compiling serde v1.0.229
+2026-11-30T11:02:59.2441004Z    Compiling serde_json v1.0.154
+2026-11-30T11:02:59.4835140Z    Compiling memchr v2.8.3
+2026-11-30T11:02:59.9741912Z    Compiling itoa v1.0.19
+2026-11-30T11:03:00.1388015Z    Compiling syn v3.0.10
+2026-11-30T11:03:01.9758069Z    Compiling serde_derive v1.0.229
+2026-11-30T11:03:04.2668415Z    Compiling wwo-character-core v0.1.0 (D:\a\wwo\wwo\rust\character-core)
+2026-11-30T11:03:07.9374203Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 10.15s
+2026-11-30T11:03:07.9526412Z      Running unittests src\lib.rs (rust\character-core\target\debug\build\wwo-character-core/2d0126b476eaa571\out\wwo_character_core-2d0126b476eaa571.exe)
+2026-11-30T11:03:07.9612037Z
+2026-11-30T11:03:07.9612247Z running 4 tests
+2026-11-30T11:03:07.9623270Z test player::tests::apprentice_grows_faster_only_at_matching_work ... ok
+2026-11-30T11:03:07.9623799Z test player::tests::applies_percentage_points_and_contextual_costs ... ok
+2026-11-30T11:03:07.9624199Z test player::tests::rejects_a_repeated_lesson_before_growing ... ok
+2026-11-30T11:03:07.9624522Z test player::tests::verifies_service_term_and_scope ... ok
+2026-11-30T11:03:07.9624715Z
+2026-11-30T11:03:07.9624913Z test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2026-11-30T11:03:07.9625213Z
+2026-11-30T11:03:07.9637486Z      Running tests\character_rules.rs (rust\character-core\target\debug\build\wwo-character-core/ab033e3f7ebe8b01\out\character_rules-ab033e3f7ebe8b01.exe)
+2026-11-30T11:03:07.9715741Z
+2026-11-30T11:03:07.9716158Z running 20 tests
+2026-11-30T11:03:07.9730325Z test explicit_accident_death_and_fatal_injury_return_notifications ... ok
+2026-11-30T11:03:07.9730994Z test failed_time_advance_is_atomic_and_same_day_does_no_work ... ok
+2026-11-30T11:03:07.9734491Z test high_ability_cannot_replace_money_or_permission ... ok
+2026-11-30T11:03:07.9735326Z test illness_expiration_recovery_and_environment_affect_health ... ok
+2026-11-30T11:03:07.9736676Z test common_literacy_never_grants_unknown_npcs_other_languages ... ok
+2026-11-30T11:03:07.9738368Z test knowledge_and_practice_have_contextual_advantages ... ok
+2026-11-30T11:03:07.9741662Z test injury_limits_recovery_and_performance_without_erasing_knowledge ... ok
+2026-11-30T11:03:07.9745620Z test mixed_experience_changes_knowledge_and_efficiency_and_expires_without_replay ... ok
+2026-11-30T11:03:07.9751371Z test learning_is_bounded_and_sequence_rejects_duplicate_or_skipped_events ... ok
+2026-11-30T11:03:07.9752529Z test natural_death_does_not_require_zero_health_and_is_not_repeated ... ok
+2026-11-30T11:03:07.9756124Z test observed_conditions_do_not_exempt_npcs_from_terminal_age ... ok
+2026-11-30T11:03:07.9758911Z test child_does_not_age_like_an_older_adult ... ok
+2026-11-30T11:03:07.9762279Z test public_view_hides_backend_scores_and_preserves_unknown_facts ... ok
+2026-11-30T11:03:07.9769388Z test player_reading_has_one_common_runtime_authority ... ok
+2026-11-30T11:03:07.9771796Z test restore_rejects_invalid_health_identity_time_rules_and_schema ... ok
+2026-11-30T11:03:07.9774651Z test legacy_reading_migrates_only_at_snapshot_restoration ... ok
+2026-11-30T11:03:07.9775264Z test unknown_conditions_block_and_family_text_does_not_grant_resources ... ok
+2026-11-30T11:03:07.9777224Z test unknown_people_and_invalid_events_do_not_mutate_state ... ok
+2026-11-30T11:03:07.9795238Z test observed_and_complete_facts_use_the_same_npc_mortality_stream ... ok
+2026-11-30T11:03:07.9802595Z test saved_replay_batching_and_registration_order_are_identical ... ok
+2026-11-30T11:03:07.9802910Z
+2026-11-30T11:03:07.9803115Z test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+2026-11-30T11:03:07.9803385Z
+2026-11-30T11:03:07.9815503Z    Doc-tests wwo_character_core
+2026-11-30T11:03:09.1365655Z
+2026-11-30T11:03:09.1366082Z running 0 tests
+2026-11-30T11:03:09.1366244Z
+2026-11-30T11:03:09.1368424Z test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2026-11-30T11:03:09.1368813Z
+2026-11-30T11:03:09.2552194Z ##[group]Run actions/upload-artifact@v4
+2026-11-30T11:03:09.2552475Z with:
+2026-11-30T11:03:09.2552645Z   name: wave3-b-credit-series
+2026-11-30T11:03:09.2552911Z   path: D:\a\_temp/wwo-credit-audit/wave3_b_credit_stress.json
+2026-11-30T11:03:09.2553168Z   if-no-files-found: error
+2026-11-30T11:03:09.2553346Z   retention-days: 7
+2026-11-30T11:03:09.2553515Z   compression-level: 6
+2026-11-30T11:03:09.2553683Z   overwrite: false
+2026-11-30T11:03:09.2553849Z   include-hidden-files: false
+2026-11-30T11:03:09.2554039Z env:
+2026-11-30T11:03:09.2554172Z   RUST_BACKTRACE: full
+2026-11-30T11:03:09.2554333Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:03:09.2554502Z ##[endgroup]
+2026-11-30T11:03:09.4135806Z (node:3880) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T11:03:09.4136357Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T11:03:09.4179558Z ##[error]No files were found with the provided path: D:\a\_temp/wwo-credit-audit/wave3_b_credit_stress.json. No artifacts will be uploaded.
+2026-11-30T11:03:09.4420507Z ##[group]Run actions/upload-artifact@v4
+2026-11-30T11:03:09.4421027Z with:
+2026-11-30T11:03:09.4421197Z   name: wave5-b-naval-series
+2026-11-30T11:03:09.4421424Z   path: local-artifacts/world-data-audit/wave5/
+2026-11-30T11:03:09.4421674Z   if-no-files-found: error
+2026-11-30T11:03:09.4421849Z   retention-days: 7
+2026-11-30T11:03:09.4422004Z   compression-level: 6
+2026-11-30T11:03:09.4422356Z   overwrite: false
+2026-11-30T11:03:09.4422515Z   include-hidden-files: false
+2026-11-30T11:03:09.4422687Z env:
+2026-11-30T11:03:09.4422829Z   RUST_BACKTRACE: full
+2026-11-30T11:03:09.4422994Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:03:09.4423177Z ##[endgroup]
+2026-11-30T11:03:09.6000698Z (node:9004) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T11:03:09.6001253Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T11:03:09.6036614Z ##[error]No files were found with the provided path: local-artifacts/world-data-audit/wave5/. No artifacts will be uploaded.
+2026-11-30T11:03:09.6267573Z ##[group]Run python -m pip install matplotlib numpy
+2026-11-30T11:03:09.6267979Z [36;1mpython -m pip install matplotlib numpy[0m
+2026-11-30T11:03:09.6268356Z [36;1mif ($LASTEXITCODE) { throw 'Could not install the requested plotting dependencies.' }[0m
+2026-11-30T11:03:09.6268938Z [36;1mpython tools/world_data/audit_wave6_a_dynamic_crises.py --input 'D:\a\_temp/wwo-crisis-audit/wave6_a_dynamic_crises.json'[0m
+2026-11-30T11:03:09.6269625Z [36;1mif ($LASTEXITCODE) { throw 'Native crisis acceptance plotting failed.' }[0m
+2026-11-30T11:03:09.6324073Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T11:03:09.6324354Z env:
+2026-11-30T11:03:09.6324497Z   RUST_BACKTRACE: full
+2026-11-30T11:03:09.6324674Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:03:09.6324863Z ##[endgroup]
+2026-11-30T11:03:10.6505630Z Requirement already satisfied: matplotlib in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (3.11.2)
+2026-11-30T11:03:10.6510106Z Requirement already satisfied: numpy in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (2.5.5)
+2026-11-30T11:03:10.6556246Z Requirement already satisfied: contourpy>=1.0.1 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (1.4.0)
+2026-11-30T11:03:10.6560285Z Requirement already satisfied: cycler>=0.10 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (0.12.1)
+2026-11-30T11:03:10.6563992Z Requirement already satisfied: fonttools>=4.28.2 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (4.69.1)
+2026-11-30T11:03:10.6567362Z Requirement already satisfied: kiwisolver>=1.3.1 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (1.5.1)
+2026-11-30T11:03:10.6572258Z Requirement already satisfied: packaging>=20.0 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (26.4)
+2026-11-30T11:03:10.6575556Z Requirement already satisfied: pillow>=9 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (13.0.0)
+2026-11-30T11:03:10.6578690Z Requirement already satisfied: pyparsing>=3 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (3.3.3)
+2026-11-30T11:03:10.6581927Z Requirement already satisfied: python-dateutil>=2.7 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (4.0.0)
+2026-11-30T11:03:10.6693179Z Requirement already satisfied: tzdata in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from python-dateutil>=2.7->matplotlib) (2026.6)
+2026-11-30T11:03:16.0213330Z Matplotlib is building the font cache; this may take a moment.
+2026-11-30T11:03:17.8998898Z Traceback (most recent call last):
+2026-11-30T11:03:17.8999321Z   File "D:\a\wwo\wwo\tools\world_data\audit_wave6_a_dynamic_crises.py", line 176, in <module>
+2026-11-30T11:03:17.9000748Z     render(a.input, a.output)
+2026-11-30T11:03:17.9001236Z   File "D:\a\wwo\wwo\tools\world_data\audit_wave6_a_dynamic_crises.py", line 18, in render
+2026-11-30T11:03:17.9002660Z     data = json.loads(source.read_text())
+2026-11-30T11:03:17.9002976Z                       ^^^^^^^^^^^^^^^^^^
+2026-11-30T11:03:17.9003427Z   File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1027, in read_text
+2026-11-30T11:03:17.9207874Z     with self.open(mode='r', encoding=encoding, errors=errors) as f:
+2026-11-30T11:03:17.9208469Z          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T11:03:17.9209290Z   File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1013, in open
+2026-11-30T11:03:17.9211885Z     return io.open(self, mode, buffering, encoding, errors, newline)
+2026-11-30T11:03:17.9212793Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T11:03:17.9213443Z FileNotFoundError: [Errno 2] No such file or directory: 'D:\\a\\_temp\\wwo-crisis-audit\\wave6_a_dynamic_crises.json'
+2026-11-30T11:03:18.1267010Z [31;1mException: [0mD:\a\_temp\392b55a4-cad8-41ff-af61-3d5bf0753fae.ps1:5[0m
+2026-11-30T11:03:18.1267712Z [31;1m[0m[36;1mLine |[0m
+2026-11-30T11:03:18.1268446Z [31;1m[0m[36;1m[36;1m   5 | [0m … ($LASTEXITCODE) { [36;1mthrow 'Native crisis acceptance plotting failed.'[0m }[0m
+2026-11-30T11:03:18.1269331Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m     | [31;1m                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+2026-11-30T11:03:18.1269922Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m[31;1m[31;1m[36;1m     | [31;1mNative crisis acceptance plotting failed.[0m
+2026-11-30T11:03:18.1685274Z ##[error]Process completed with exit code 1.
+2026-11-30T11:03:18.1911659Z ##[group]Run actions/upload-artifact@v4
+2026-11-30T11:03:18.1911957Z with:
+2026-11-30T11:03:18.1912124Z   name: wave6-a-crisis-series
+2026-11-30T11:03:18.1912513Z   path: D:\a\_temp/wwo-crisis-audit/wave6_a_dynamic_crises.json
+local-artifacts/world-data-audit/wave6/*.png
+
+2026-11-30T11:03:18.1912910Z   if-no-files-found: error
+2026-11-30T11:03:18.1913086Z   retention-days: 7
+2026-11-30T11:03:18.1913259Z   compression-level: 6
+2026-11-30T11:03:18.1913425Z   overwrite: false
+2026-11-30T11:03:18.1913589Z   include-hidden-files: false
+2026-11-30T11:03:18.1913763Z env:
+2026-11-30T11:03:18.1913914Z   RUST_BACKTRACE: full
+2026-11-30T11:03:18.1914069Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T11:03:18.1914247Z ##[endgroup]
+2026-11-30T11:03:18.3801977Z (node:7396) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T11:03:18.3802538Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T11:03:18.3862476Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-11-30T11:03:18.3864541Z The least common ancestor is D:\a. This will be the root directory of the artifact
+2026-11-30T11:03:18.3865074Z With the provided path, there will be 2 files uploaded
+2026-11-30T11:03:18.3868855Z Artifact name is valid!
+2026-11-30T11:03:18.3870727Z Root directory input is valid!
+2026-11-30T11:03:18.7692345Z Beginning upload of artifact content to blob storage
+2026-11-30T11:03:18.8032857Z (node:7396) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-11-30T11:03:19.5028489Z Uploaded bytes 471381
+2026-11-30T11:03:19.5834943Z Finished uploading artifact content to blob storage!
+2026-11-30T11:03:19.5835617Z SHA256 digest of uploaded artifact zip is 131396e9cc15e46a88589e63ef5eaf70f48a266d516bc49b186ebe986da94724
+2026-11-30T11:03:19.5837312Z Finalizing artifact upload
+2026-11-30T11:03:19.9590511Z Artifact wave6-a-crisis-series.zip successfully finalized. Artifact ID 15371713900
+2026-11-30T11:03:19.9591407Z Artifact wave6-a-crisis-series has been successfully uploaded! Final size is 471381 bytes. Artifact ID is 15371713900
+2026-11-30T11:03:19.9600655Z Artifact download URL: https://github.com/ryoumiyahayato/wwo/actions/runs/46405111824/artifacts/15371713900
+2026-11-30T11:03:19.9942492Z Post job cleanup.
+2026-11-30T11:03:20.1315677Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-30T11:03:20.1595230Z git version 2.56.1.windows.1
+2026-11-30T11:03:20.1647084Z Temporarily overriding HOME='D:\a\_temp\7931d6fd-a026-4c91-a18c-046fdc9ff251' before making global git config changes
+2026-11-30T11:03:20.1648020Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T11:03:20.1655967Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\wwo\wwo
+2026-11-30T11:03:20.1962083Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T11:03:20.2297148Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T11:03:20.7161088Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T11:03:20.7459728Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T11:03:21.2229326Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T11:03:21.2546933Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T11:03:21.7133448Z Cleaning up orphan processes
+2026-11-30T11:03:21.7547348Z Terminate orphan process: pid (2724) (vctip)
+2026-11-30T11:03:21.8007821Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4, actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

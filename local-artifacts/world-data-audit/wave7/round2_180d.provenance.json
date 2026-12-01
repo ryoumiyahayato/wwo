@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "kind": "intermediate_diagnostic_not_final_acceptance",
+  "repository": "https://github.com/ryoumiyahayato/wwo",
+  "commit": "d46e82f9a1d77b86aa6316d340edf2a93d626297",
+  "seed": 0,
+  "start_date": "1900-01-01",
+  "end_date": "1900-06-30",
+  "days_completed": 180,
+  "headless_run": "https://github.com/ryoumiyahayato/wwo/actions/runs/46381314205",
+  "headless_job": 141720834018,
+  "main_validation_run": "https://github.com/ryoumiyahayato/wwo/actions/runs/46381314152",
+  "status": {
+    "headless": "success",
+    "main_validation": "failed: six host tests, with the same failures in Windows bootstrap validation"
+  },
+  "findings": [
+    "Population grew by 0.3096%, but nutrition fell to 94.4343% and famine deaths reached 398114; this short run is not a decade acceptance.",
+    "Only one of 72 registered enterprises produced at the terminal day; no loan contracts or deposits were generated. Zero NPL is an empty loan book, not evidence of functioning credit.",
+    "Fifty-five of the 57 markets below 80% nutrition had enough same-staple closing stock to cover their unmet household demand; affordability and scarcity-price feedback require correction.",
+    "The native crisis scenario observed nutrition below 23% in three interrupted centers without a Famine occurrence because its detector required low physical stock and high prices."
+  ],
+  "files": {
+    "csv": "round2_180d.csv",
+    "summary": "round2_180d.summary.json",
+    "performance": "round2_180d.performance.csv",
+    "log": "round2_180d.log"
+  },
+  "numeric_semantics": "Currency uses the existing formal ledger's minor units; timing is observed release host time, not a hardware-normalized benchmark."
+}

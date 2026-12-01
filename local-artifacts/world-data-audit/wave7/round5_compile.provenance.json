@@ -1,0 +1,26 @@
+{
+  "head_sha": "ee9525544af68fa4968b19ec1ca546f54cee95bd",
+  "stage": "round5_compile_attempt",
+  "days_completed": 0,
+  "status": "compile_failure",
+  "headless_run": 46405111819,
+  "main_run": 46405111824,
+  "error": "headless.rs summary json! exceeded default macro recursion depth; no world was executed",
+  "fix": "Construct unchanged metric_notes as a separate Value before the summary object; leave crate recursion limit unchanged",
+  "logs": {
+    "headless": {
+      "raw": "0f055b84570501cd792be89f0fdf1c5f2f6ebb9f",
+      "normalized": "f4628fe2a42f7bae0a41b9116d830a0ee2436464"
+    },
+    "rust_library": {
+      "raw": "8fcdfb8b25a09144ed997ae89efad493af99e104",
+      "normalized": "c885b3fc82723430ec0daf2254da5c179e2e7874"
+    },
+    "windows": {
+      "raw": "36171d2b09aac7ba70b5c6cf595c62ca7071e2a4",
+      "normalized": "fd3368a8788ef5e03f598c336b792b419138e473"
+    }
+  },
+  "normalization": "CRLF to LF, trailing whitespace removed, content unchanged",
+  "environment_blob": "05dcc3b434eb4f0dd51212f65f123b811f6bdd31"
+}

@@ -1,0 +1,168 @@
+name: Wave 7-B headless decade
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Daily formal settlements (3652 = 1900-1910)
+        type: number
+        default: 3652
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/wave7-b-headless.yml'
+      - 'rust/strategic-host/**'
+      - 'rust/character-core/**'
+      - 'tools/world_data/restore_wave7_b_runtime.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wave7-b-headless-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  decade:
+    # Ordinary CI retains the 90-day test. A decade run is explicitly requested
+    # or belongs to this tuning PR; unrelated PRs do not acquire this long job.
+    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'work/wave7-b-headless-balance' && github.event.pull_request.head.repo.full_name == github.repository)
+    # Existing formal assets are unpublished release drafts. GitHub requires
+    # push-level Contents access to read drafts; the restoration script only GETs.
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUST_BACKTRACE: full
+      CARGO_BUILD_JOBS: 1
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 256
+      WWO_DATA_DIR: ${{ github.workspace }}/data
+      AUDIT_DIR: local-artifacts/world-data-audit/wave7
+      # Short diagnostic while tuning; restore 3652 for the final acceptance commit.
+      SIMULATION_DAYS: ${{ inputs.days || 730 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check diagnostic Python entry points
+        run: python -m py_compile tools/world_data/restore_wave7_b_runtime.py tools/plot_wave7_b.py
+      - name: Restore the formal administrative and city metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/world_data/restore_wave7_b_runtime.py --data data
+      - name: Record the measured execution environment
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, platform, subprocess
+          directory = pathlib.Path(os.environ["AUDIT_DIR"])
+          directory.mkdir(parents=True, exist_ok=True)
+          models = sorted({
+              line.split(":", 1)[1].strip()
+              for line in pathlib.Path("/proc/cpuinfo").read_text().splitlines()
+              if line.startswith("model name")
+          })
+          memory = next((line.split(":", 1)[1].strip()
+                         for line in pathlib.Path("/proc/meminfo").read_text().splitlines()
+                         if line.startswith("MemTotal:")), None)
+          quota = pathlib.Path("/sys/fs/cgroup/cpu.max")
+          metadata = {
+              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "platform": platform.platform(),
+              "architecture": platform.machine(),
+              "logical_cpus": os.cpu_count(),
+              "cpu_models": models,
+              "host_memory_total": memory,
+              "cgroup_cpu_quota": quota.read_text().strip() if quota.is_file() else None,
+              "rustc": subprocess.check_output(["rustc", "-vV"], text=True).strip(),
+              "cargo": subprocess.check_output(["cargo", "-vV"], text=True).strip(),
+              "profile": "release",
+              "default_features": False,
+              "overflow_checks": True,
+              "codegen_units": os.environ["CARGO_PROFILE_RELEASE_CODEGEN_UNITS"],
+              "days": int(os.environ["SIMULATION_DAYS"]),
+              "seed": 0,
+              "timing_scope": "Native daily advance including battles; excludes bootstrap, observation, CSV and terminal validation",
+              "comparison_limit": "Hosted runner instances are not identical hardware; before/current measured durations are not a controlled microbenchmark."
+          }
+          (directory / "current.environment.json").write_text(
+              json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Build the pure backend release binary
+        run: cargo build --locked --release --no-default-features --manifest-path rust/strategic-host/Cargo.toml --bin wwo-headless-sim
+      - name: Run the complete formal world
+        shell: bash
+        run: |
+          mkdir -p "$AUDIT_DIR"
+          git rev-parse HEAD > "$AUDIT_DIR/current.commit.txt"
+          /usr/bin/time -v rust/strategic-host/target/release/wwo-headless-sim --days "$SIMULATION_DAYS" --seed 0 --export-csv "$AUDIT_DIR/current.csv" 2>&1 | tee "$AUDIT_DIR/current.log"
+      - name: Print the native terminal diagnostic
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, pathlib
+          path = pathlib.Path(os.environ["AUDIT_DIR"]) / "current.summary.json"
+          if path.is_file():
+              summary = json.loads(path.read_text())
+              # Country goods and catchments remain in the full retained JSON.
+              summary.pop("population_unit_endpoints", None)
+              print(json.dumps(summary, indent=2))
+          PY
+      - name: Render the two requested decade acceptance figures
+        if: success() && env.SIMULATION_DAYS == '3652'
+        shell: bash
+        run: |
+          python -m pip install matplotlib
+          python tools/plot_wave7_b.py --before "$AUDIT_DIR/before.csv" --after "$AUDIT_DIR/current.csv" --output-dir "$AUDIT_DIR"
+      - name: Preserve native measurements for the audit commit
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import base64, json, os, pathlib, urllib.request
+          directory = pathlib.Path(os.environ["AUDIT_DIR"])
+          files = list(directory.glob("current.*"))
+          if os.environ["SIMULATION_DAYS"] == "3652":
+              files.extend(directory.glob("wave7_b_*.png"))
+          sources = pathlib.Path("data/wave7_b_runtime_sources.json")
+          if sources.is_file():
+              files.append(sources)
+          for path in files:
+              if path.stat().st_size > 32 * 1024 * 1024:
+                  raise SystemExit(f"Diagnostic file exceeds 32 MiB: {path.name}")
+              binary = path.suffix == ".png"
+              content = base64.b64encode(path.read_bytes()).decode("ascii") if binary else path.read_text(encoding="utf-8")
+              body = json.dumps({"content": content, "encoding": "base64" if binary else "utf-8"}).encode()
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/git/blobs",
+                  data=body, method="POST",
+                  headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                           "Accept": "application/vnd.github+json",
+                           "Content-Type": "application/json",
+                           "X-GitHub-Api-Version": "2022-11-28"})
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  result = json.load(response)
+              print(json.dumps({"native_measurement_path": str(path), "git_blob": result["sha"]}))
+          PY
+      - name: Preserve measurements even if the simulation fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave7-b-headless-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            local-artifacts/world-data-audit/wave7/current.*
+            local-artifacts/world-data-audit/wave7/wave7_b_*.png
+            data/wave7_b_runtime_sources.json
+            data/maps/regional-2026-11-14/world.json
+            data/maps/regional-2026-11-14/world.wcm
+            data/city-models/
+          if-no-files-found: warn
+          retention-days: 30

@@ -64,6 +64,12 @@ impl MacroEconomy {
         }
         if requisition {
             // Transfer private stock into a public ration store. No fictitious sale or income.
+            // The private inventory cost is an actual asset loss, separately
+            // disclosed; its removal must not reappear as another good's COGS.
+            let node = self.local.get_mut(center).unwrap();
+            let mut costs = node.cost_book();
+            costs.write_off(good, node.goods[good].inventory, milli as f64 / 1000.)?;
+            node.apply_cost_book(costs)?;
             self.local
                 .get_mut(center)
                 .unwrap()

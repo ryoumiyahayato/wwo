@@ -491,7 +491,8 @@ mod tests {
             }
         }
         let mut control = b.create("german_empire").unwrap();
-        for w in [&mut advanced, &mut expensive, &mut control] {
+        let mut reference = b.create("german_empire").unwrap();
+        for w in [&mut advanced, &mut expensive, &mut control, &mut reference] {
             // Compare staffed bakeries with retail orders and sufficient inputs in all three catchments.
             for ((id,farm), crop) in ids.iter().zip(&farms).zip(crops) {
                 w.macro_economy.local.get_mut(farm).unwrap().goods.get_mut(crop).unwrap().inventory = 0.;
@@ -502,8 +503,36 @@ mod tests {
                     node.goods.get_mut(good).unwrap().inventory += order;
                 }
             }
-            w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
-                .unwrap();
+        }
+        // Full opening staffing now meets these orders even without technology.
+        // Measure that work, then offer every comparison the same half-length
+        // shift. People, demand, land, inputs and money remain identical; only
+        // the existing technology modifiers and the posted price differ.
+        let settle = |w: &mut InitialWorld, limits: &BTreeMap<String, f64>| {
+            let managed = BTreeMap::new();
+            let mut inputs = w.local_economic_inputs(&managed);
+            for (id, &hours) in limits {
+                let input = inputs.get_mut(id).unwrap();
+                input.hours = input.hours.min(hours);
+            }
+            let mut boundary = w.clock;
+            boundary.advance_minutes(MINUTES_PER_DAY).unwrap();
+            w.settle_industrial_plants(boundary, &mut inputs).unwrap();
+            w.macro_economy.settle(boundary, w.population.totals(), &managed,
+                &inputs, &mut w.transport, &mut w.ledger).unwrap();
+        };
+        settle(&mut reference, &BTreeMap::new());
+        let limits: BTreeMap<_, _> = farms.iter().chain(&ids).map(|id| {
+            let work = reference.macro_economy.local[id].worked_hours;
+            assert!(work > 0., "{id} must have actual reference production");
+            (id.clone(), work * 0.5)
+        }).collect();
+        for w in [&mut advanced, &mut expensive, &mut control] {
+            settle(w, &limits);
+            for (id, &hours) in &limits {
+                assert!(w.macro_economy.local[id].worked_hours <= hours + hours.max(1.) * 1e-9,
+                    "{id} exceeded the shared shift budget");
+            }
         }
         for ((id,city), crop) in farms.into_iter().zip(ids).zip(crops) {
             let a = &advanced.macro_economy.local[&id];
@@ -558,8 +587,19 @@ mod tests {
         let good = "railway_equipment";
         let mass = world.macro_economy.freight_mass(good).unwrap();
         let quantity = (mass.units_fitting(booked - 1) * 1000.).floor() as i64 + 1;
+        // This capacity-bound regression needs a real, purchasable test cargo.
+        // The larger physical freight calibration is not bounded by the small
+        // opening railway-equipment shelf. Fixture stock is still bought and
+        // charged through the native path; production openings are unchanged.
+        let center = world.stock_center(country, from);
+        world.macro_economy.set_test_local_inventory(&center, good, (quantity as f64 + 1.) / 1000.);
+        let inventory = world.macro_economy.local[&center].goods[good].inventory;
         let price = world.quote_stock(good, quantity).unwrap().unit_centimes;
+        let cash = world.ledger.cash_conservation();
         let lot = world.buy_freight(good, quantity, price).unwrap();
+        assert_eq!(world.ledger.cash_conservation(), cash);
+        assert!((world.macro_economy.local[&center].goods[good].inventory
+            - (inventory-quantity as f64/1000.)).abs() < 1e-8);
         let id = world.dispatch_freight(lot, to, modes).unwrap();
         assert_eq!(world.transport.plan(id).unwrap().load_units(), booked);
         assert!(world.transport.moving(id));

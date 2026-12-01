@@ -1,0 +1,2185 @@
+﻿2026-11-30T12:02:55.8625829Z Current runner version: '2.338.2'
+2026-11-30T12:02:55.8658514Z ##[group]Runner Image Provisioner
+2026-11-30T12:02:55.8659373Z Hosted Compute Agent
+2026-11-30T12:02:55.8659972Z Version: 20261111.635
+2026-11-30T12:02:55.8660560Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-30T12:02:55.8661277Z Build Date: 2026-11-11T01:49:01Z
+2026-11-30T12:02:55.8661933Z Worker ID: {587f7ead-af27-43fe-a0b0-6503ff73b934}
+2026-11-30T12:02:55.8662653Z Region: eastus
+2026-11-30T12:02:55.8663164Z Cloud: Azure
+2026-11-30T12:02:55.8663638Z ##[endgroup]
+2026-11-30T12:02:55.8665132Z ##[group]Operating System
+2026-11-30T12:02:55.8665783Z Microsoft Windows Server 2025
+2026-11-30T12:02:55.8666375Z 10.0.26100
+2026-11-30T12:02:55.8666865Z Datacenter
+2026-11-30T12:02:55.8667349Z ##[endgroup]
+2026-11-30T12:02:55.8667872Z ##[group]Runner Image
+2026-11-30T12:02:55.8668502Z Image: windows-2025-vs2026
+2026-11-30T12:02:55.8669096Z Version: 20261123.321.1
+2026-11-30T12:02:55.8671079Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261123.321/images/windows/Windows2025-VS2026-Readme.md
+2026-11-30T12:02:55.8672839Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261123.321
+2026-11-30T12:02:55.8673858Z ##[endgroup]
+2026-11-30T12:02:55.8674938Z ##[group]GITHUB_TOKEN Permissions
+2026-11-30T12:02:55.8677135Z Contents: read
+2026-11-30T12:02:55.8677891Z Metadata: read
+2026-11-30T12:02:55.8678515Z ##[endgroup]
+2026-11-30T12:02:55.8680746Z Secret source: Actions
+2026-11-30T12:02:55.8681765Z Cache mode: write
+2026-11-30T12:02:55.8682571Z Prepare workflow directory
+2026-11-30T12:02:55.9157923Z Prepare all required actions
+2026-11-30T12:02:55.9209144Z Getting action download info
+2026-11-30T12:02:56.0934771Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-11-30T12:02:56.2274408Z Download action repository 'actions/cache@v4' (SHA:0057852bfaa89a56745cba8c7296529d2fc39830)
+2026-11-30T12:02:56.3870131Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-11-30T12:02:56.7861743Z Complete job name: Rust library tests (bootstrap and historical industry)
+2026-11-30T12:02:56.9665954Z ##[group]Run actions/checkout@v4
+2026-11-30T12:02:56.9667097Z with:
+2026-11-30T12:02:56.9667544Z   fetch-depth: 2
+2026-11-30T12:02:56.9668051Z   persist-credentials: false
+2026-11-30T12:02:56.9668679Z   repository: ryoumiyahayato/wwo
+2026-11-30T12:02:56.9675136Z   token: ***
+2026-11-30T12:02:56.9675597Z   ssh-strict: true
+2026-11-30T12:02:56.9676074Z   ssh-user: git
+2026-11-30T12:02:56.9676522Z   clean: true
+2026-11-30T12:02:56.9677008Z   sparse-checkout-cone-mode: true
+2026-11-30T12:02:56.9677629Z   fetch-tags: false
+2026-11-30T12:02:56.9678121Z   show-progress: true
+2026-11-30T12:02:56.9678614Z   lfs: false
+2026-11-30T12:02:56.9679051Z   submodules: false
+2026-11-30T12:02:56.9679565Z   set-safe-directory: true
+2026-11-30T12:02:56.9680151Z   allow-unsafe-pr-checkout: false
+2026-11-30T12:02:56.9681007Z env:
+2026-11-30T12:02:56.9681432Z   RUST_BACKTRACE: full
+2026-11-30T12:02:56.9681962Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:02:56.9682514Z ##[endgroup]
+2026-11-30T12:02:57.1177031Z Syncing repository: ryoumiyahayato/wwo
+2026-11-30T12:02:57.1179276Z ##[group]Getting Git version info
+2026-11-30T12:02:57.1180049Z Working directory is 'D:\a\wwo\wwo'
+2026-11-30T12:02:57.2090978Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-30T12:02:57.4823923Z git version 2.56.1.windows.1
+2026-11-30T12:02:57.4872516Z ##[endgroup]
+2026-11-30T12:02:57.4896212Z Temporarily overriding HOME='D:\a\_temp\6f99fdde-ed7e-4c83-8ec8-b3b422e40e10' before making global git config changes
+2026-11-30T12:02:57.4898400Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T12:02:57.4908796Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\wwo\wwo
+2026-11-30T12:02:57.5600255Z Deleting the contents of 'D:\a\wwo\wwo'
+2026-11-30T12:02:57.5607301Z ##[group]Initializing the repository
+2026-11-30T12:02:57.5616246Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\wwo\wwo
+2026-11-30T12:02:57.6396998Z Initialized empty Git repository in D:/a/wwo/wwo/.git/
+2026-11-30T12:02:57.6449374Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/ryoumiyahayato/wwo
+2026-11-30T12:02:57.7184251Z ##[endgroup]
+2026-11-30T12:02:57.7185963Z ##[group]Disabling automatic garbage collection
+2026-11-30T12:02:57.7194619Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-11-30T12:02:57.7600241Z ##[endgroup]
+2026-11-30T12:02:57.7602372Z ##[group]Setting up auth
+2026-11-30T12:02:57.7613020Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T12:02:57.8019083Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T12:02:59.2406955Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T12:02:59.2816735Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T12:02:59.8906430Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T12:02:59.9311299Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T12:03:00.5130433Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-11-30T12:03:00.5557777Z ##[endgroup]
+2026-11-30T12:03:00.5558541Z ##[group]Fetching the repository
+2026-11-30T12:03:00.5574444Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=2 origin +2a4ea1b20e282865c3ac857799c8a57cf69c974c:refs/remotes/pull/388/merge
+2026-11-30T12:03:11.1190232Z From https://github.com/ryoumiyahayato/wwo
+2026-11-30T12:03:11.1191158Z  * [new ref]           2a4ea1b20e282865c3ac857799c8a57cf69c974c -> pull/388/merge
+2026-11-30T12:03:11.1236174Z ##[endgroup]
+2026-11-30T12:03:11.1237063Z ##[group]Determining the checkout info
+2026-11-30T12:03:11.1239325Z ##[endgroup]
+2026-11-30T12:03:11.1249155Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-11-30T12:03:11.1858377Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-11-30T12:03:11.2289170Z ##[group]Checking out the ref
+2026-11-30T12:03:11.2303681Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force refs/remotes/pull/388/merge
+2026-11-30T12:03:12.5013538Z Updating files:   4% (1056/21460)
+2026-11-30T12:03:12.9196745Z Updating files:   5% (1073/21460)
+2026-11-30T12:03:12.9697858Z Updating files:   6% (1288/21460)
+2026-11-30T12:03:13.0235790Z Updating files:   7% (1503/21460)
+2026-11-30T12:03:13.0731100Z Updating files:   8% (1717/21460)
+2026-11-30T12:03:13.1235606Z Updating files:   9% (1932/21460)
+2026-11-30T12:03:13.1737611Z Updating files:  10% (2146/21460)
+2026-11-30T12:03:13.2199029Z Updating files:  11% (2361/21460)
+2026-11-30T12:03:13.2651473Z Updating files:  12% (2576/21460)
+2026-11-30T12:03:13.3062838Z Updating files:  13% (2790/21460)
+2026-11-30T12:03:13.3125482Z Updating files:  13% (2977/21460)
+2026-11-30T12:03:13.3641895Z Updating files:  14% (3005/21460)
+2026-11-30T12:03:13.4158689Z Updating files:  15% (3219/21460)
+2026-11-30T12:03:13.4634224Z Updating files:  16% (3434/21460)
+2026-11-30T12:03:13.5097794Z Updating files:  17% (3649/21460)
+2026-11-30T12:03:13.5568534Z Updating files:  18% (3863/21460)
+2026-11-30T12:03:13.6028112Z Updating files:  19% (4078/21460)
+2026-11-30T12:03:13.6496070Z Updating files:  20% (4292/21460)
+2026-11-30T12:03:13.7012063Z Updating files:  21% (4507/21460)
+2026-11-30T12:03:13.7515578Z Updating files:  22% (4722/21460)
+2026-11-30T12:03:13.8471325Z Updating files:  23% (4936/21460)
+2026-11-30T12:03:14.0362316Z Updating files:  24% (5151/21460)
+2026-11-30T12:03:14.1255840Z Updating files:  25% (5365/21460)
+2026-11-30T12:03:14.3068132Z Updating files:  26% (5580/21460)
+2026-11-30T12:03:14.3341875Z Updating files:  26% (5722/21460)
+2026-11-30T12:03:14.3908621Z Updating files:  27% (5795/21460)
+2026-11-30T12:03:14.4926418Z Updating files:  28% (6009/21460)
+2026-11-30T12:03:14.5951463Z Updating files:  29% (6224/21460)
+2026-11-30T12:03:14.7522859Z Updating files:  30% (6438/21460)
+2026-11-30T12:03:14.8224666Z Updating files:  31% (6653/21460)
+2026-11-30T12:03:14.9697978Z Updating files:  32% (6868/21460)
+2026-11-30T12:03:15.0658132Z Updating files:  33% (7082/21460)
+2026-11-30T12:03:15.2059650Z Updating files:  34% (7297/21460)
+2026-11-30T12:03:15.2617719Z Updating files:  35% (7511/21460)
+2026-11-30T12:03:15.3121028Z Updating files:  36% (7726/21460)
+2026-11-30T12:03:15.4274397Z Updating files:  36% (7795/21460)
+2026-11-30T12:03:15.6284852Z Updating files:  37% (7941/21460)
+2026-11-30T12:03:15.7439586Z Updating files:  38% (8155/21460)
+2026-11-30T12:03:15.7969100Z Updating files:  39% (8370/21460)
+2026-11-30T12:03:15.8470136Z Updating files:  40% (8584/21460)
+2026-11-30T12:03:15.8989661Z Updating files:  41% (8799/21460)
+2026-11-30T12:03:15.9485851Z Updating files:  42% (9014/21460)
+2026-11-30T12:03:15.9990502Z Updating files:  43% (9228/21460)
+2026-11-30T12:03:16.0485070Z Updating files:  44% (9443/21460)
+2026-11-30T12:03:16.1017157Z Updating files:  45% (9657/21460)
+2026-11-30T12:03:16.1556986Z Updating files:  46% (9872/21460)
+2026-11-30T12:03:16.2067497Z Updating files:  47% (10087/21460)
+2026-11-30T12:03:16.2585695Z Updating files:  48% (10301/21460)
+2026-11-30T12:03:16.3097982Z Updating files:  49% (10516/21460)
+2026-11-30T12:03:16.3118286Z Updating files:  50% (10730/21460)
+2026-11-30T12:03:16.3624151Z Updating files:  50% (10738/21460)
+2026-11-30T12:03:16.4117857Z Updating files:  51% (10945/21460)
+2026-11-30T12:03:16.4757803Z Updating files:  52% (11160/21460)
+2026-11-30T12:03:16.5264429Z Updating files:  53% (11374/21460)
+2026-11-30T12:03:16.5752447Z Updating files:  54% (11589/21460)
+2026-11-30T12:03:16.6230029Z Updating files:  55% (11803/21460)
+2026-11-30T12:03:16.6741546Z Updating files:  56% (12018/21460)
+2026-11-30T12:03:16.7168651Z Updating files:  57% (12233/21460)
+2026-11-30T12:03:16.7629028Z Updating files:  58% (12447/21460)
+2026-11-30T12:03:16.8070799Z Updating files:  59% (12662/21460)
+2026-11-30T12:03:16.8512584Z Updating files:  60% (12876/21460)
+2026-11-30T12:03:16.8952285Z Updating files:  61% (13091/21460)
+2026-11-30T12:03:16.9393258Z Updating files:  62% (13306/21460)
+2026-11-30T12:03:16.9819088Z Updating files:  63% (13520/21460)
+2026-11-30T12:03:17.0324001Z Updating files:  64% (13735/21460)
+2026-11-30T12:03:17.0767026Z Updating files:  65% (13949/21460)
+2026-11-30T12:03:17.1203285Z Updating files:  66% (14164/21460)
+2026-11-30T12:03:17.1649852Z Updating files:  67% (14379/21460)
+2026-11-30T12:03:17.2207635Z Updating files:  68% (14593/21460)
+2026-11-30T12:03:17.2658399Z Updating files:  69% (14808/21460)
+2026-11-30T12:03:17.3103232Z Updating files:  70% (15022/21460)
+2026-11-30T12:03:17.3222248Z Updating files:  71% (15237/21460)
+2026-11-30T12:03:17.3544355Z Updating files:  71% (15293/21460)
+2026-11-30T12:03:17.4006052Z Updating files:  72% (15452/21460)
+2026-11-30T12:03:17.4450011Z Updating files:  73% (15666/21460)
+2026-11-30T12:03:17.4888031Z Updating files:  74% (15881/21460)
+2026-11-30T12:03:17.5324400Z Updating files:  75% (16095/21460)
+2026-11-30T12:03:17.5774024Z Updating files:  76% (16310/21460)
+2026-11-30T12:03:17.6215805Z Updating files:  77% (16525/21460)
+2026-11-30T12:03:17.6646539Z Updating files:  78% (16739/21460)
+2026-11-30T12:03:17.7087493Z Updating files:  79% (16954/21460)
+2026-11-30T12:03:17.7552351Z Updating files:  80% (17168/21460)
+2026-11-30T12:03:17.8003733Z Updating files:  81% (17383/21460)
+2026-11-30T12:03:17.8443131Z Updating files:  82% (17598/21460)
+2026-11-30T12:03:17.8883855Z Updating files:  83% (17812/21460)
+2026-11-30T12:03:17.9653986Z Updating files:  84% (18027/21460)
+2026-11-30T12:03:18.0829997Z Updating files:  85% (18241/21460)
+2026-11-30T12:03:18.1485108Z Updating files:  86% (18456/21460)
+2026-11-30T12:03:18.2014676Z Updating files:  87% (18671/21460)
+2026-11-30T12:03:18.2548464Z Updating files:  88% (18885/21460)
+2026-11-30T12:03:18.3105033Z Updating files:  89% (19100/21460)
+2026-11-30T12:03:18.3235503Z Updating files:  90% (19314/21460)
+2026-11-30T12:03:18.3696013Z Updating files:  90% (19360/21460)
+2026-11-30T12:03:18.4304602Z Updating files:  91% (19529/21460)
+2026-11-30T12:03:18.4948576Z Updating files:  92% (19744/21460)
+2026-11-30T12:03:18.5642514Z Updating files:  93% (19958/21460)
+2026-11-30T12:03:18.7511388Z Updating files:  94% (20173/21460)
+2026-11-30T12:03:18.9977159Z Updating files:  95% (20387/21460)
+2026-11-30T12:03:19.3347185Z Updating files:  96% (20602/21460)
+2026-11-30T12:03:19.8729255Z Updating files:  96% (20688/21460)
+2026-11-30T12:03:20.1645580Z Updating files:  97% (20817/21460)
+2026-11-30T12:03:20.2553736Z Updating files:  98% (21031/21460)
+2026-11-30T12:03:20.3284202Z Updating files:  99% (21246/21460)
+2026-11-30T12:03:20.3284565Z Updating files: 100% (21460/21460)
+2026-11-30T12:03:20.3284832Z Updating files: 100% (21460/21460), done.
+2026-11-30T12:03:20.3615711Z Note: switching to 'refs/remotes/pull/388/merge'.
+2026-11-30T12:03:20.3616163Z
+2026-11-30T12:03:20.3616493Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-30T12:03:20.3617660Z changes and commit them, and you can discard any commits you make in this
+2026-11-30T12:03:20.3618482Z state without impacting any branches by switching back to a branch.
+2026-11-30T12:03:20.3619022Z
+2026-11-30T12:03:20.3619336Z If you want to create a new branch to retain commits you create, you may
+2026-11-30T12:03:20.3620445Z do so (now or later) by using -c with the switch command. Example:
+2026-11-30T12:03:20.3620914Z
+2026-11-30T12:03:20.3621125Z   git switch -c <new-branch-name>
+2026-11-30T12:03:20.3621419Z
+2026-11-30T12:03:20.3621560Z Or undo this operation with:
+2026-11-30T12:03:20.3621825Z
+2026-11-30T12:03:20.3621942Z   git switch -
+2026-11-30T12:03:20.3622136Z
+2026-11-30T12:03:20.3622487Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-30T12:03:20.3623007Z
+2026-11-30T12:03:20.3623628Z HEAD is now at 2a4ea1b2 Merge 64d61cd51f277e7d00c8a8ae0286095237533211 into 195fc63f98a49cbe4c8cc71e25ff3946e6c495aa
+2026-11-30T12:03:20.4134245Z ##[endgroup]
+2026-11-30T12:03:20.4577551Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-11-30T12:03:20.4997891Z 2a4ea1b20e282865c3ac857799c8a57cf69c974c
+2026-11-30T12:03:20.5047235Z ##[group]Removing auth
+2026-11-30T12:03:20.5056722Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T12:03:20.5459195Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T12:03:21.1803990Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T12:03:21.2165353Z http.https://github.com/.extraheader
+2026-11-30T12:03:21.2214153Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-11-30T12:03:21.2643011Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T12:03:21.9102143Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T12:03:21.9512481Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T12:03:22.5603903Z ##[endgroup]
+2026-11-30T12:03:22.6025950Z ##[group]Run actions/cache@v4
+2026-11-30T12:03:22.6026261Z with:
+2026-11-30T12:03:22.6026473Z   path: rust/data/maps/regional-2026-11-14
+2026-11-30T12:03:22.6026744Z   key: wwo-map-test-750599396-v1
+2026-11-30T12:03:22.6027012Z   enableCrossOsArchive: false
+2026-11-30T12:03:22.6027242Z   fail-on-cache-miss: false
+2026-11-30T12:03:22.6027451Z   lookup-only: false
+2026-11-30T12:03:22.6027635Z   save-always: false
+2026-11-30T12:03:22.6027805Z env:
+2026-11-30T12:03:22.6027964Z   RUST_BACKTRACE: full
+2026-11-30T12:03:22.6028165Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:03:22.6028408Z ##[endgroup]
+2026-11-30T12:03:22.7486149Z (node:6584) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T12:03:22.7486881Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T12:03:22.9606270Z Cache hit for: wwo-map-test-750599396-v1
+2026-11-30T12:03:22.9741027Z (node:6584) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-11-30T12:03:23.2246071Z Received 7077152 of 7077152 (100.0%), 32.1 MBs/sec
+2026-11-30T12:03:23.2248103Z Cache Size: ~7 MB (7077152 B)
+2026-11-30T12:03:23.2273979Z [command]"C:\Program Files\Git\usr\bin\tar.exe" -xf D:/a/_temp/6a128c84-ce88-4421-b445-9bf09035b1b4/cache.tzst -P -C D:/a/wwo/wwo --force-local --use-compress-program "zstd -d"
+2026-11-30T12:03:23.3845976Z Cache restored successfully
+2026-11-30T12:03:23.3972820Z Cache restored from key: wwo-map-test-750599396-v1
+2026-11-30T12:03:23.4301590Z ##[group]Run python tools/restore_map_test_resources.py --data rust/data
+2026-11-30T12:03:23.4302236Z [36;1mpython tools/restore_map_test_resources.py --data rust/data[0m
+2026-11-30T12:03:23.4615165Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T12:03:23.4615765Z env:
+2026-11-30T12:03:23.4616029Z   RUST_BACKTRACE: full
+2026-11-30T12:03:23.4616327Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:03:23.4616639Z ##[endgroup]
+2026-11-30T12:03:25.1959804Z Ready: 12 official map test files (7969959 bytes)
+2026-11-30T12:03:25.4547198Z ##[group]Run python -m pip install matplotlib numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard
+2026-11-30T12:03:25.4548261Z [36;1mpython -m pip install matplotlib numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard[0m
+2026-11-30T12:03:25.4549126Z [36;1mif ($LASTEXITCODE) { throw 'Could not install the existing administrative packer dependencies.' }[0m
+2026-11-30T12:03:25.4549781Z [36;1mpython tools/world_data/plot_wave9_b.py --prepare[0m
+2026-11-30T12:03:25.4550309Z [36;1mif ($LASTEXITCODE) { throw 'Global source catalogue preparation failed.' }[0m
+2026-11-30T12:03:25.4624657Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T12:03:25.4625009Z env:
+2026-11-30T12:03:25.4625187Z   RUST_BACKTRACE: full
+2026-11-30T12:03:25.4625412Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:03:25.4625632Z ##[endgroup]
+2026-11-30T12:03:29.2955279Z Collecting matplotlib
+2026-11-30T12:03:29.5287848Z   Downloading matplotlib-3.11.2-cp312-cp312-win_amd64.whl.metadata (80 kB)
+2026-11-30T12:03:29.9011718Z Collecting numpy
+2026-11-30T12:03:29.9075990Z   Downloading numpy-2.5.5-cp312-cp312-win_amd64.whl.metadata (6.6 kB)
+2026-11-30T12:03:30.0252000Z Collecting shapely
+2026-11-30T12:03:30.0315291Z   Downloading shapely-2.2.0-cp312-cp312-win_amd64.whl.metadata (6.8 kB)
+2026-11-30T12:03:30.1324814Z Collecting pyproj
+2026-11-30T12:03:30.1392838Z   Downloading pyproj-3.8.0-cp312-cp312-win_amd64.whl.metadata (40 kB)
+2026-11-30T12:03:30.3072276Z Collecting rasterio
+2026-11-30T12:03:30.3136178Z   Downloading rasterio-1.5.2-cp312-cp312-win_amd64.whl.metadata (8.9 kB)
+2026-11-30T12:03:30.4921189Z Collecting scipy
+2026-11-30T12:03:30.4979001Z   Downloading scipy-1.18.1-cp312-cp312-win_amd64.whl.metadata (61 kB)
+2026-11-30T12:03:30.5679558Z Collecting ispc_texcomp
+2026-11-30T12:03:30.6163868Z   Downloading ispc_texcomp-1.0.1-cp311-abi3-win_amd64.whl.metadata (4.7 kB)
+2026-11-30T12:03:30.6574369Z Collecting pyshp
+2026-11-30T12:03:30.6631044Z   Downloading pyshp-3.1.10-py3-none-any.whl.metadata (80 kB)
+2026-11-30T12:03:30.9201593Z Collecting Pillow
+2026-11-30T12:03:30.9294439Z   Downloading pillow-13.0.0-cp312-cp312-win_amd64.whl.metadata (9.3 kB)
+2026-11-30T12:03:31.0371083Z Collecting zstandard
+2026-11-30T12:03:31.0449035Z   Downloading zstandard-0.25.0-cp312-cp312-win_amd64.whl.metadata (3.3 kB)
+2026-11-30T12:03:31.1582627Z Collecting contourpy>=1.0.1 (from matplotlib)
+2026-11-30T12:03:31.1698197Z   Downloading contourpy-1.4.0-cp312-cp312-win_amd64.whl.metadata (3.8 kB)
+2026-11-30T12:03:31.2350090Z Collecting cycler>=0.10 (from matplotlib)
+2026-11-30T12:03:31.2403555Z   Downloading cycler-0.12.1-py3-none-any.whl.metadata (3.8 kB)
+2026-11-30T12:03:31.4404334Z Collecting fonttools>=4.28.2 (from matplotlib)
+2026-11-30T12:03:31.4487050Z   Downloading fonttools-4.69.1-cp312-cp312-win_amd64.whl.metadata (150 kB)
+2026-11-30T12:03:31.5686626Z Collecting kiwisolver>=1.3.1 (from matplotlib)
+2026-11-30T12:03:31.5766551Z   Downloading kiwisolver-1.5.1-cp312-cp312-win_amd64.whl.metadata (5.2 kB)
+2026-11-30T12:03:31.6033083Z Requirement already satisfied: packaging>=20.0 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (26.4)
+2026-11-30T12:03:31.6368369Z Collecting pyparsing>=3 (from matplotlib)
+2026-11-30T12:03:31.6434602Z   Downloading pyparsing-3.3.3-py3-none-any.whl.metadata (5.9 kB)
+2026-11-30T12:03:31.6861039Z Collecting python-dateutil>=2.7 (from matplotlib)
+2026-11-30T12:03:31.6910602Z   Downloading python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+2026-11-30T12:03:31.7460613Z Collecting certifi (from pyproj)
+2026-11-30T12:03:31.7590014Z   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+2026-11-30T12:03:31.7977809Z Collecting affine (from rasterio)
+2026-11-30T12:03:31.8027479Z   Downloading affine-3.0.1-py3-none-any.whl.metadata (4.5 kB)
+2026-11-30T12:03:31.8429013Z Collecting attrs (from rasterio)
+2026-11-30T12:03:31.8497730Z   Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+2026-11-30T12:03:31.8678520Z Requirement already satisfied: click!=8.2.*,>=4.0 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from rasterio) (8.5.1)
+2026-11-30T12:03:31.9205525Z Collecting tzdata (from python-dateutil>=2.7->matplotlib)
+2026-11-30T12:03:31.9258491Z   Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+2026-11-30T12:03:31.9529878Z Downloading matplotlib-3.11.2-cp312-cp312-win_amd64.whl (9.3 MB)
+2026-11-30T12:03:32.0715638Z    ---------------------------------------- 9.3/9.3 MB 83.4 MB/s  0:00:00
+2026-11-30T12:03:32.0832404Z Downloading numpy-2.5.5-cp312-cp312-win_amd64.whl (12.6 MB)
+2026-11-30T12:03:32.1897919Z    ---------------------------------------- 12.6/12.6 MB 113.0 MB/s  0:00:00
+2026-11-30T12:03:32.1980116Z Downloading shapely-2.2.0-cp312-cp312-win_amd64.whl (1.8 MB)
+2026-11-30T12:03:32.2293812Z    ---------------------------------------- 1.8/1.8 MB 47.8 MB/s  0:00:00
+2026-11-30T12:03:32.2360595Z Downloading pyproj-3.8.0-cp312-cp312-win_amd64.whl (6.7 MB)
+2026-11-30T12:03:32.2913121Z    ---------------------------------------- 6.7/6.7 MB 137.3 MB/s  0:00:00
+2026-11-30T12:03:32.2979994Z Downloading rasterio-1.5.2-cp312-cp312-win_amd64.whl (30.7 MB)
+2026-11-30T12:03:33.1469082Z    ---------------------------------------- 30.7/30.7 MB 36.1 MB/s  0:00:00
+2026-11-30T12:03:33.1562097Z Downloading scipy-1.18.1-cp312-cp312-win_amd64.whl (36.7 MB)
+2026-11-30T12:03:33.6333167Z    ---------------------------------------- 36.7/36.7 MB 77.6 MB/s  0:00:00
+2026-11-30T12:03:33.6485260Z Downloading ispc_texcomp-1.0.1-cp311-abi3-win_amd64.whl (739 kB)
+2026-11-30T12:03:33.6691352Z    ---------------------------------------- 739.3/739.3 kB 29.8 MB/s  0:00:00
+2026-11-30T12:03:33.6754424Z Downloading pyshp-3.1.10-py3-none-any.whl (76 kB)
+2026-11-30T12:03:33.7000169Z Downloading pillow-13.0.0-cp312-cp312-win_amd64.whl (7.3 MB)
+2026-11-30T12:03:33.7889856Z    ---------------------------------------- 7.3/7.3 MB 74.6 MB/s  0:00:00
+2026-11-30T12:03:33.7962131Z Downloading zstandard-0.25.0-cp312-cp312-win_amd64.whl (506 kB)
+2026-11-30T12:03:33.8196860Z Downloading contourpy-1.4.0-cp312-cp312-win_amd64.whl (234 kB)
+2026-11-30T12:03:33.8402155Z Downloading cycler-0.12.1-py3-none-any.whl (8.3 kB)
+2026-11-30T12:03:33.8655251Z Downloading fonttools-4.69.1-cp312-cp312-win_amd64.whl (3.0 MB)
+2026-11-30T12:03:33.9066586Z    ---------------------------------------- 3.0/3.0 MB 87.3 MB/s  0:00:00
+2026-11-30T12:03:33.9129180Z Downloading kiwisolver-1.5.1-cp312-cp312-win_amd64.whl (70 kB)
+2026-11-30T12:03:34.0987228Z Downloading pyparsing-3.3.3-py3-none-any.whl (126 kB)
+2026-11-30T12:03:34.1436371Z Downloading python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+2026-11-30T12:03:34.1631407Z Downloading affine-3.0.1-py3-none-any.whl (10 kB)
+2026-11-30T12:03:34.1815071Z Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+2026-11-30T12:03:34.2007943Z Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+2026-11-30T12:03:34.2208381Z Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+2026-11-30T12:03:34.8030807Z Installing collected packages: zstandard, tzdata, pyshp, pyparsing, Pillow, numpy, kiwisolver, ispc_texcomp, fonttools, cycler, certifi, attrs, shapely, scipy, python-dateutil, pyproj, contourpy, affine, rasterio, matplotlib
+2026-11-30T12:03:56.3479416Z
+2026-11-30T12:03:56.3514540Z Successfully installed Pillow-13.0.0 affine-3.0.1 attrs-26.1.0 certifi-2026.11.20 contourpy-1.4.0 cycler-0.12.1 fonttools-4.69.1 ispc_texcomp-1.0.1 kiwisolver-1.5.1 matplotlib-3.11.2 numpy-2.5.5 pyparsing-3.3.3 pyproj-3.8.0 pyshp-3.1.10 python-dateutil-4.0.0 rasterio-1.5.2 scipy-1.18.1 shapely-2.2.0 tzdata-2026.6 zstandard-0.25.0
+2026-11-30T12:04:54.9546658Z {
+2026-11-30T12:04:54.9547055Z   "resource_districts": 8722,
+2026-11-30T12:04:54.9547631Z   "active_administrative_rows": 9058,
+2026-11-30T12:04:54.9548080Z   "formal_place_bindings": 189,
+2026-11-30T12:04:54.9548462Z   "runtime_assets": {
+2026-11-30T12:04:54.9548777Z     "linked_files": 17,
+2026-11-30T12:04:54.9550329Z     "copied_files": 0,
+2026-11-30T12:04:54.9550694Z     "copied_bytes": 0,
+2026-11-30T12:04:54.9551016Z     "population_asset_bytes": 11759877,
+2026-11-30T12:04:54.9551416Z     "city_model_asset_bytes": 0,
+2026-11-30T12:04:54.9551764Z     "catalogue_bytes": 44395553,
+2026-11-30T12:04:54.9552169Z     "source_data_directory": "D:\\a\\wwo\\wwo\\data"
+2026-11-30T12:04:54.9552587Z   },
+2026-11-30T12:04:54.9552805Z   "opening_seat_adjustments": [
+2026-11-30T12:04:54.9553097Z     {
+2026-11-30T12:04:54.9553320Z       "seat": "place:london",
+2026-11-30T12:04:54.9553652Z       "polygon_admin_id": 503,
+2026-11-30T12:04:54.9553989Z       "opening_admin_id": 531,
+2026-11-30T12:04:54.9554484Z       "polygon_region": "administrative_region:gb_historic_middlesex",
+2026-11-30T12:04:54.9555148Z       "opening_region": "administrative_region:gb_historic_surrey",
+2026-11-30T12:04:54.9555803Z       "source": "data/world_map/historical/government_offices_1900.json",
+2026-11-30T12:04:54.9556836Z       "basis_zh": "沿用已有原生官署驻地登记；地图显示坐标与登记政区存在邻区差异，几何与法理状态未改写"
+2026-11-30T12:04:54.9557278Z     }
+2026-11-30T12:04:54.9557504Z   ],
+2026-11-30T12:04:54.9557955Z   "opening_seat_note_zh": "伦敦模拟驻地沿用萨里郡登记，地图显示坐标落在邻近米德尔塞克斯。",
+2026-11-30T12:04:54.9558450Z   "core_place_bindings": {
+2026-11-30T12:04:54.9558796Z     "place:london": 531,
+2026-11-30T12:04:54.9559435Z     "place:paris": 297,
+2026-11-30T12:04:54.9559770Z     "place:berlin": 573,
+2026-11-30T12:04:54.9560101Z     "place:new_york": 9671,
+2026-11-30T12:04:54.9560454Z     "place:shanghai": 9710,
+2026-11-30T12:04:54.9561206Z     "place:tokyo": 9544
+2026-11-30T12:04:54.9561531Z   },
+2026-11-30T12:04:54.9562235Z   "geometry_basis_zh": "正式打包器的已登记政区源矢量；官署驻地沿用既有原生登记，邻区差异另列；不生成或替换正式水陆像素"
+2026-11-30T12:04:54.9562821Z }
+2026-11-30T12:04:55.3860001Z ##[group]Run cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab resource_ -- --nocapture
+2026-11-30T12:04:55.3861128Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab resource_ -- --nocapture[0m
+2026-11-30T12:04:55.3861894Z [36;1mif ($LASTEXITCODE) { throw 'Resource overlay tests failed.' }[0m
+2026-11-30T12:04:55.3862667Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab freight_overlay::tests -- --nocapture[0m
+2026-11-30T12:04:55.3863428Z [36;1mif ($LASTEXITCODE) { throw 'Freight overlay tests failed.' }[0m
+2026-11-30T12:04:55.3864182Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab wave9_overlay_headless_export -- --nocapture[0m
+2026-11-30T12:04:55.3865063Z [36;1mif ($LASTEXITCODE) { throw 'Native Wave 9 overlay export failed.' }[0m
+2026-11-30T12:04:55.3865809Z [36;1mpython tools/render_wave9_overlays.py local-artifacts/world-data-audit/wave9[0m
+2026-11-30T12:04:55.3866379Z [36;1mif ($LASTEXITCODE) { throw 'Wave 9 overlay preview rendering failed.' }[0m
+2026-11-30T12:04:55.3955194Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T12:04:55.3955770Z env:
+2026-11-30T12:04:55.3956006Z   RUST_BACKTRACE: full
+2026-11-30T12:04:55.3956227Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:04:55.3956604Z   WWO_WAVE9_EXPORT_DIR: D:\a\wwo\wwo/local-artifacts/world-data-audit/wave9
+2026-11-30T12:04:55.3957110Z   WWO_WAVE9_BASEMAP_DIR: D:\a\wwo\wwo/rust/data/maps/regional-2026-11-14
+2026-11-30T12:04:55.3957510Z ##[endgroup]
+2026-11-30T12:05:00.6958102Z     Updating crates.io index
+2026-11-30T12:05:01.8117943Z  Downloading crates ...
+2026-11-30T12:05:01.8870535Z   Downloaded adler2 v2.0.1
+2026-11-30T12:05:01.9007737Z   Downloaded autocfg v1.5.1
+2026-11-30T12:05:01.9290361Z   Downloaded arrayvec v0.7.8
+2026-11-30T12:05:01.9541465Z   Downloaded gltf-derive v1.4.1
+2026-11-30T12:05:01.9612518Z   Downloaded codespan-reporting v0.11.1
+2026-11-30T12:05:02.0445833Z   Downloaded winapi-util v0.1.11
+2026-11-30T12:05:02.0586019Z   Downloaded wgpu-types v24.0.0
+2026-11-30T12:05:02.0710152Z   Downloaded windows-strings v0.1.0
+2026-11-30T12:05:02.0858085Z   Downloaded document-features v0.2.12
+2026-11-30T12:05:02.0966085Z   Downloaded xml-rs v0.8.29
+2026-11-30T12:05:02.1259287Z   Downloaded cfg-if v1.0.5
+2026-11-30T12:05:02.1373440Z   Downloaded windows-interface v0.58.0
+2026-11-30T12:05:02.1442088Z   Downloaded windows-link v0.2.1
+2026-11-30T12:05:02.1519958Z   Downloaded windows-core v0.58.0
+2026-11-30T12:05:02.1801397Z   Downloaded zstd v0.13.5
+2026-11-30T12:05:02.2101199Z   Downloaded windows-implement v0.58.0
+2026-11-30T12:05:02.2171399Z   Downloaded windows-result v0.2.0
+2026-11-30T12:05:02.2305427Z   Downloaded windows-targets v0.52.6
+2026-11-30T12:05:02.2389768Z   Downloaded cfg_aliases v0.2.2
+2026-11-30T12:05:02.2478011Z   Downloaded glutin_wgl_sys v0.6.1
+2026-11-30T12:05:02.2545228Z   Downloaded gpu-alloc-types v0.3.1
+2026-11-30T12:05:02.2617273Z   Downloaded getrandom v0.4.3
+2026-11-30T12:05:02.2983429Z   Downloaded bytemuck_derive v1.12.1
+2026-11-30T12:05:02.3089332Z   Downloaded gpu-descriptor-types v0.2.0
+2026-11-30T12:05:02.3152678Z   Downloaded bit-set v0.8.0
+2026-11-30T12:05:02.3255200Z   Downloaded byteorder v1.5.0
+2026-11-30T12:05:02.3373752Z   Downloaded bitflags v1.3.2
+2026-11-30T12:05:02.3709585Z   Downloaded foldhash v0.1.5
+2026-11-30T12:05:02.3816403Z   Downloaded profiling v1.0.18
+2026-11-30T12:05:02.3928650Z   Downloaded gpu-descriptor v0.3.2
+2026-11-30T12:05:02.3998448Z   Downloaded scopeguard v1.2.0
+2026-11-30T12:05:02.4102388Z   Downloaded cursor-icon v1.2.0
+2026-11-30T12:05:02.4214122Z   Downloaded khronos-egl v6.0.0
+2026-11-30T12:05:02.4387671Z   Downloaded raw-window-handle v0.6.2
+2026-11-30T12:05:02.4558543Z   Downloaded zmij v1.0.23
+2026-11-30T12:05:02.4742555Z   Downloaded zstd-safe v7.4.1
+2026-11-30T12:05:02.4874972Z   Downloaded itoa v1.0.19
+2026-11-30T12:05:02.4994049Z   Downloaded jobserver v0.1.35
+2026-11-30T12:05:02.5191552Z   Downloaded lazy_static v1.5.1
+2026-11-30T12:05:02.5382007Z   Downloaded renderdoc-sys v1.1.0
+2026-11-30T12:05:02.5464805Z   Downloaded strum v0.26.3
+2026-11-30T12:05:02.5533743Z   Downloaded bit-vec v0.8.0
+2026-11-30T12:05:02.5684992Z   Downloaded dpi v0.1.2
+2026-11-30T12:05:02.8299670Z   Downloaded inflections v1.1.1
+2026-11-30T12:05:02.8432646Z   Downloaded unicode-xid v0.2.6
+2026-11-30T12:05:02.8560040Z   Downloaded bytemuck v1.25.2
+2026-11-30T12:05:02.8868342Z   Downloaded thiserror-impl v2.0.21
+2026-11-30T12:05:02.9042876Z   Downloaded zlib-rs v0.6.8
+2026-11-30T12:05:02.9470051Z   Downloaded find-msvc-tools v0.1.15
+2026-11-30T12:05:02.9616907Z   Downloaded gltf-json v1.4.1
+2026-11-30T12:05:02.9917963Z   Downloaded gpu-alloc v0.6.2
+2026-11-30T12:05:03.0071984Z   Downloaded hexf-parse v0.2.1
+2026-11-30T12:05:03.0124472Z   Downloaded pollster v0.4.0
+2026-11-30T12:05:03.0230006Z   Downloaded equivalent v1.0.3
+2026-11-30T12:05:03.0339861Z   Downloaded heck v0.5.0
+2026-11-30T12:05:03.0481129Z   Downloaded smol_str v0.2.2
+2026-11-30T12:05:03.0596766Z   Downloaded base64 v0.22.1
+2026-11-30T12:05:03.0889689Z   Downloaded bitflags v2.13.2
+2026-11-30T12:05:03.1391198Z   Downloaded pkg-config v0.3.34
+2026-11-30T12:05:03.1531381Z   Downloaded quote v1.0.47
+2026-11-30T12:05:03.1802479Z   Downloaded rustc-hash v1.1.0
+2026-11-30T12:05:03.1873968Z   Downloaded rustversion v1.0.23
+2026-11-30T12:05:03.2200847Z   Downloaded fdeflate v0.3.7
+2026-11-30T12:05:03.2365554Z   Downloaded once_cell v1.21.4
+2026-11-30T12:05:03.2609596Z   Downloaded ordered-float v4.6.0
+2026-11-30T12:05:03.2716157Z   Downloaded shlex v2.0.1
+2026-11-30T12:05:03.2824089Z   Downloaded strum_macros v0.26.4
+2026-11-30T12:05:03.3066733Z   Downloaded libloading v0.8.9
+2026-11-30T12:05:03.3282793Z   Downloaded serde_derive v1.0.229
+2026-11-30T12:05:03.3572528Z   Downloaded spirv v0.3.0+sdk-1.3.268.0
+2026-11-30T12:05:03.3668021Z   Downloaded static_assertions v1.1.0
+2026-11-30T12:05:03.3820050Z   Downloaded termcolor v1.4.1
+2026-11-30T12:05:03.3920377Z   Downloaded gl_generator v0.14.0
+2026-11-30T12:05:03.4068425Z   Downloaded zstd-sys v2.1.3+zstd.1.5.7
+2026-11-30T12:05:03.5133609Z   Downloaded gltf v1.4.1
+2026-11-30T12:05:03.5520080Z   Downloaded parking_lot v0.12.5
+2026-11-30T12:05:03.5728933Z   Downloaded simd-adler32 v0.3.10
+2026-11-30T12:05:03.5922805Z   Downloaded winit v0.30.12
+2026-11-30T12:05:03.7736409Z   Downloaded litrs v1.0.1
+2026-11-30T12:05:03.7982129Z   Downloaded lock_api v0.4.14
+2026-11-30T12:05:03.8072679Z   Downloaded parking_lot_core v0.9.12
+2026-11-30T12:05:03.8277668Z   Downloaded smallvec v1.16.5
+2026-11-30T12:05:03.8368135Z   Downloaded thiserror v2.0.21
+2026-11-30T12:05:03.9091095Z   Downloaded serde_core v1.0.229
+2026-11-30T12:05:04.3533424Z   Downloaded num-traits v0.2.19
+2026-11-30T12:05:04.3755515Z   Downloaded pin-project-lite v0.2.17
+2026-11-30T12:05:04.4392355Z   Downloaded log v0.4.35
+2026-11-30T12:05:04.4594276Z   Downloaded proc-macro2 v1.0.107
+2026-11-30T12:05:04.4928584Z   Downloaded unicode-ident v1.0.27
+2026-11-30T12:05:04.5148838Z   Downloaded tracing-core v0.1.36
+2026-11-30T12:05:04.5378573Z   Downloaded windows_x86_64_msvc v0.52.6
+2026-11-30T12:05:04.5574586Z   Downloaded miniz_oxide v0.8.9
+2026-11-30T12:05:04.5763552Z   Downloaded miniz_oxide v0.9.1
+2026-11-30T12:05:04.5928926Z   Downloaded crc32fast v1.5.5
+2026-11-30T12:05:04.6114969Z   Downloaded serde v1.0.229
+2026-11-30T12:05:04.6406197Z   Downloaded unicode-segmentation v1.13.3
+2026-11-30T12:05:04.6570674Z   Downloaded cc v1.11.1
+2026-11-30T12:05:04.6858302Z   Downloaded memchr v2.8.3
+2026-11-30T12:05:04.7285063Z   Downloaded png v0.17.16
+2026-11-30T12:05:04.7563278Z   Downloaded ash v0.38.0+1.3.281
+2026-11-30T12:05:04.8861203Z   Downloaded flate2 v1.1.11
+2026-11-30T12:05:04.9344716Z   Downloaded hashbrown v0.15.5
+2026-11-30T12:05:04.9663433Z   Downloaded hashbrown v0.17.1
+2026-11-30T12:05:05.0073781Z   Downloaded indexmap v2.14.2
+2026-11-30T12:05:05.0386667Z   Downloaded glow v0.16.0
+2026-11-30T12:05:05.0557680Z   Downloaded serde_json v1.0.154
+2026-11-30T12:05:05.1288000Z   Downloaded wgpu v24.0.5
+2026-11-30T12:05:05.2560628Z   Downloaded wgpu-core v24.0.5
+2026-11-30T12:05:05.8034647Z   Downloaded unicode-width v0.1.14
+2026-11-30T12:05:05.8197054Z   Downloaded syn v2.0.119
+2026-11-30T12:05:05.9027062Z   Downloaded syn v3.0.10
+2026-11-30T12:05:05.9800186Z   Downloaded wgpu-hal v24.0.4
+2026-11-30T12:05:06.0502122Z   Downloaded tracing v0.1.44
+2026-11-30T12:05:06.1393506Z   Downloaded khronos_api v3.1.0
+2026-11-30T12:05:06.2315177Z   Downloaded naga v24.0.0
+2026-11-30T12:05:06.3511197Z   Downloaded glam v0.30.10
+2026-11-30T12:05:06.5393408Z   Downloaded libc v0.2.191
+2026-11-30T12:05:07.3159663Z   Downloaded windows-sys v0.61.2
+2026-11-30T12:05:07.6227553Z   Downloaded windows-sys v0.52.0
+2026-11-30T12:05:08.4256753Z   Downloaded windows v0.58.0
+2026-11-30T12:05:10.8254038Z    Compiling proc-macro2 v1.0.107
+2026-11-30T12:05:10.8254963Z    Compiling quote v1.0.47
+2026-11-30T12:05:10.8255391Z    Compiling unicode-ident v1.0.27
+2026-11-30T12:05:10.8255813Z    Compiling serde_core v1.0.229
+2026-11-30T12:05:18.0144187Z    Compiling cfg-if v1.0.5
+2026-11-30T12:05:18.1426784Z    Compiling cfg_aliases v0.2.2
+2026-11-30T12:05:18.1910284Z    Compiling windows-link v0.2.1
+2026-11-30T12:05:18.2583022Z    Compiling windows_x86_64_msvc v0.52.6
+2026-11-30T12:05:20.0237566Z    Compiling getrandom v0.4.3
+2026-11-30T12:05:20.0426005Z    Compiling windows-targets v0.52.6
+2026-11-30T12:05:20.1310803Z    Compiling khronos_api v3.1.0
+2026-11-30T12:05:20.7092082Z    Compiling log v0.4.35
+2026-11-30T12:05:21.6462772Z    Compiling rustversion v1.0.23
+2026-11-30T12:05:21.9723678Z    Compiling jobserver v0.1.35
+2026-11-30T12:05:22.1640519Z    Compiling windows-sys v0.61.2
+2026-11-30T12:05:22.6391702Z    Compiling autocfg v1.5.1
+2026-11-30T12:05:22.9498662Z    Compiling syn v2.0.119
+2026-11-30T12:05:23.4367513Z    Compiling syn v3.0.10
+2026-11-30T12:05:24.2535494Z    Compiling bitflags v2.13.2
+2026-11-30T12:05:24.3695022Z    Compiling xml-rs v0.8.29
+2026-11-30T12:05:24.5724760Z    Compiling find-msvc-tools v0.1.15
+2026-11-30T12:05:25.9013295Z    Compiling shlex v2.0.1
+2026-11-30T12:05:25.9249479Z    Compiling gl_generator v0.14.0
+2026-11-30T12:05:26.1398755Z    Compiling cc v1.11.1
+2026-11-30T12:05:26.7843021Z    Compiling winapi-util v0.1.11
+2026-11-30T12:05:27.0743961Z    Compiling num-traits v0.2.19
+2026-11-30T12:05:27.5548255Z    Compiling windows-result v0.2.0
+2026-11-30T12:05:27.8656461Z    Compiling zmij v1.0.23
+2026-11-30T12:05:28.1491971Z    Compiling thiserror v2.0.21
+2026-11-30T12:05:28.3058276Z    Compiling libc v0.2.191
+2026-11-30T12:05:28.5625416Z    Compiling parking_lot_core v0.9.12
+2026-11-30T12:05:28.8845213Z    Compiling pkg-config v0.3.34
+2026-11-30T12:05:28.9508392Z    Compiling heck v0.5.0
+2026-11-30T12:05:29.4767940Z    Compiling windows-strings v0.1.0
+2026-11-30T12:05:29.6815240Z    Compiling thiserror-impl v2.0.21
+2026-11-30T12:05:29.7325113Z    Compiling zstd-sys v2.1.3+zstd.1.5.7
+2026-11-30T12:05:30.1648569Z    Compiling termcolor v1.4.1
+2026-11-30T12:05:30.2147198Z    Compiling glutin_wgl_sys v0.6.1
+2026-11-30T12:05:30.7497521Z    Compiling libloading v0.8.9
+2026-11-30T12:05:30.7564785Z    Compiling windows-implement v0.58.0
+2026-11-30T12:05:31.0337186Z    Compiling windows-interface v0.58.0
+2026-11-30T12:05:31.3331191Z    Compiling strum_macros v0.26.4
+2026-11-30T12:05:31.7094986Z    Compiling naga v24.0.0
+2026-11-30T12:05:31.7979659Z    Compiling unicode-width v0.1.14
+2026-11-30T12:05:32.0538505Z    Compiling hashbrown v0.17.1
+2026-11-30T12:05:32.1695597Z    Compiling serde_json v1.0.154
+2026-11-30T12:05:32.1821120Z    Compiling equivalent v1.0.3
+2026-11-30T12:05:32.2595509Z    Compiling serde v1.0.229
+2026-11-30T12:05:32.4049934Z    Compiling ash v0.38.0+1.3.281
+2026-11-30T12:05:32.6344985Z    Compiling foldhash v0.1.5
+2026-11-30T12:05:32.6432399Z    Compiling smallvec v1.16.5
+2026-11-30T12:05:32.8570874Z    Compiling bit-vec v0.8.0
+2026-11-30T12:05:32.9231712Z    Compiling scopeguard v1.2.0
+2026-11-30T12:05:33.0092242Z    Compiling khronos-egl v6.0.0
+2026-11-30T12:05:33.0413192Z    Compiling simd-adler32 v0.3.10
+2026-11-30T12:05:33.2084885Z    Compiling bit-set v0.8.0
+2026-11-30T12:05:33.2367984Z    Compiling lock_api v0.4.14
+2026-11-30T12:05:33.3780503Z    Compiling indexmap v2.14.2
+2026-11-30T12:05:33.5337429Z    Compiling hashbrown v0.15.5
+2026-11-30T12:05:34.0318950Z    Compiling windows-core v0.58.0
+2026-11-30T12:05:34.3477627Z    Compiling strum v0.26.3
+2026-11-30T12:05:34.3859365Z    Compiling codespan-reporting v0.11.1
+2026-11-30T12:05:35.3643543Z    Compiling bytemuck_derive v1.12.1
+2026-11-30T12:05:35.4735622Z    Compiling serde_derive v1.0.229
+2026-11-30T12:05:35.6761622Z    Compiling gpu-descriptor-types v0.2.0
+2026-11-30T12:05:35.8763224Z    Compiling gpu-alloc-types v0.3.1
+2026-11-30T12:05:36.2180079Z    Compiling spirv v0.3.0+sdk-1.3.268.0
+2026-11-30T12:05:37.0443173Z    Compiling wgpu-hal v24.0.4
+2026-11-30T12:05:37.4699366Z    Compiling unicode-xid v0.2.6
+2026-11-30T12:05:37.5826756Z    Compiling hexf-parse v0.2.1
+2026-11-30T12:05:37.7550270Z    Compiling itoa v1.0.19
+2026-11-30T12:05:37.9756969Z    Compiling adler2 v2.0.1
+2026-11-30T12:05:38.1021080Z    Compiling crc32fast v1.5.5
+2026-11-30T12:05:38.4241943Z    Compiling raw-window-handle v0.6.2
+2026-11-30T12:05:38.7081926Z    Compiling memchr v2.8.3
+2026-11-30T12:05:39.2621687Z    Compiling rustc-hash v1.1.0
+2026-11-30T12:05:39.4005814Z    Compiling arrayvec v0.7.8
+2026-11-30T12:05:42.2904618Z    Compiling bytemuck v1.25.2
+2026-11-30T12:05:42.3114988Z    Compiling gpu-alloc v0.6.2
+2026-11-30T12:05:42.6478668Z    Compiling gpu-descriptor v0.3.2
+2026-11-30T12:05:43.1198884Z    Compiling ordered-float v4.6.0
+2026-11-30T12:05:43.8177297Z    Compiling windows v0.58.0
+2026-11-30T12:05:44.0725822Z    Compiling parking_lot v0.12.5
+2026-11-30T12:05:45.1345345Z    Compiling wgpu-types v24.0.0
+2026-11-30T12:05:47.7238286Z    Compiling wgpu-core v24.0.5
+2026-11-30T12:05:48.1048892Z    Compiling inflections v1.1.1
+2026-11-30T12:05:48.4553938Z    Compiling renderdoc-sys v1.1.0
+2026-11-30T12:05:48.6118479Z    Compiling glow v0.16.0
+2026-11-30T12:05:49.6255961Z    Compiling profiling v1.0.18
+2026-11-30T12:05:49.6828653Z    Compiling zstd-safe v7.4.1
+2026-11-30T12:05:49.9541167Z    Compiling litrs v1.0.1
+2026-11-30T12:05:50.7587375Z    Compiling once_cell v1.21.4
+2026-11-30T12:05:51.0416236Z    Compiling document-features v0.2.12
+2026-11-30T12:05:51.7967987Z    Compiling gltf-derive v1.4.1
+2026-11-30T12:05:52.2756611Z    Compiling miniz_oxide v0.9.1
+2026-11-30T12:05:52.3994492Z    Compiling wgpu v24.0.5
+2026-11-30T12:05:52.9361100Z    Compiling winit v0.30.12
+2026-11-30T12:05:53.4182191Z    Compiling pin-project-lite v0.2.17
+2026-11-30T12:05:53.4447883Z    Compiling tracing-core v0.1.36
+2026-11-30T12:05:53.5405730Z    Compiling flate2 v1.1.11
+2026-11-30T12:05:54.2073214Z    Compiling tracing v0.1.44
+2026-11-30T12:05:54.4814469Z    Compiling gltf-json v1.4.1
+2026-11-30T12:05:54.5312552Z    Compiling miniz_oxide v0.8.9
+2026-11-30T12:05:55.6784044Z    Compiling fdeflate v0.3.7
+2026-11-30T12:05:56.3566737Z    Compiling windows-sys v0.52.0
+2026-11-30T12:06:01.4900346Z    Compiling byteorder v1.5.0
+2026-11-30T12:06:01.7943718Z    Compiling smol_str v0.2.2
+2026-11-30T12:06:02.0816612Z    Compiling lazy_static v1.5.1
+2026-11-30T12:06:02.1634362Z    Compiling static_assertions v1.1.0
+2026-11-30T12:06:02.2131775Z    Compiling dpi v0.1.2
+2026-11-30T12:06:02.2303258Z    Compiling unicode-segmentation v1.13.3
+2026-11-30T12:06:02.4304134Z    Compiling cursor-icon v1.2.0
+2026-11-30T12:06:02.5619373Z    Compiling wwo-map-lab v0.1.0 (D:\a\wwo\wwo\rust\strategic-host)
+2026-11-30T12:06:02.8649214Z    Compiling bitflags v1.3.2
+2026-11-30T12:06:02.9243612Z    Compiling png v0.17.16
+2026-11-30T12:06:04.2102386Z    Compiling gltf v1.4.1
+2026-11-30T12:06:04.6443093Z    Compiling zstd v0.13.5
+2026-11-30T12:06:05.0442603Z    Compiling wwo-character-core v0.1.0 (D:\a\wwo\wwo\rust\character-core)
+2026-11-30T12:06:07.4104073Z    Compiling pollster v0.4.0
+2026-11-30T12:06:07.5710462Z    Compiling glam v0.30.10
+2026-11-30T12:06:08.4809762Z    Compiling base64 v0.22.1
+2026-11-30T12:06:33.4465514Z warning: methods `enlist_named_service`, `discharge_named_service`, and `register_birth` are never used
+2026-11-30T12:06:33.4466539Z     --> src\formal_bootstrap.rs:621:19
+2026-11-30T12:06:33.4466982Z      |
+2026-11-30T12:06:33.4467395Z  401 | impl InitialWorld {
+2026-11-30T12:06:33.4467997Z      | ----------------- methods in this implementation
+2026-11-30T12:06:33.4468678Z ...
+2026-11-30T12:06:33.4469107Z  621 |     pub(crate) fn enlist_named_service(
+2026-11-30T12:06:33.4469703Z      |                   ^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:06:33.4470224Z ...
+2026-11-30T12:06:33.4477303Z  635 |     pub(crate) fn discharge_named_service(&mut self, person: &str) -> io::Result<()> {
+2026-11-30T12:06:33.4478346Z      |                   ^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:06:33.4478744Z ...
+2026-11-30T12:06:33.4479334Z 1041 |     pub(crate) fn register_birth(&mut self, id: &str, name: String, place: &str) -> io::Result<()> {
+2026-11-30T12:06:33.4480059Z      |                   ^^^^^^^^^^^^^^
+2026-11-30T12:06:33.4480403Z      |
+2026-11-30T12:06:33.4480797Z      = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:06:33.4481237Z
+2026-11-30T12:06:33.4481375Z warning: method `settle` is never used
+2026-11-30T12:06:33.4481946Z    --> src\formal_macro.rs:672:19
+2026-11-30T12:06:33.4482368Z     |
+2026-11-30T12:06:33.4482706Z 255 | impl MacroEconomy {
+2026-11-30T12:06:33.4483196Z     | ----------------- method in this implementation
+2026-11-30T12:06:33.4483693Z ...
+2026-11-30T12:06:33.4484014Z 672 |     pub(crate) fn settle(
+2026-11-30T12:06:33.4484382Z     |                   ^^^^^^
+2026-11-30T12:06:33.4484662Z
+2026-11-30T12:06:33.4484940Z warning: method `process_industrial_materials` is never used
+2026-11-30T12:06:33.4485618Z   --> src\formal_enterprise\market_production.rs:77:19
+2026-11-30T12:06:33.4486114Z    |
+2026-11-30T12:06:33.4486436Z 14 | impl MacroEconomy {
+2026-11-30T12:06:33.4486892Z    | ----------------- method in this implementation
+2026-11-30T12:06:33.4487395Z ...
+2026-11-30T12:06:33.4487822Z 77 |     pub(crate) fn process_industrial_materials(
+2026-11-30T12:06:33.4488349Z    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:06:33.4488667Z
+2026-11-30T12:06:33.4488992Z warning: methods `alloc_cohort` and `arrive_person` are never used
+2026-11-30T12:06:33.4489660Z    --> src\formal_population\native.rs:285:19
+2026-11-30T12:06:33.4490194Z     |
+2026-11-30T12:06:33.4490538Z  74 | impl Population {
+2026-11-30T12:06:33.4490979Z     | --------------- methods in this implementation
+2026-11-30T12:06:33.4491457Z ...
+2026-11-30T12:06:33.4491802Z 285 |     pub(crate) fn alloc_cohort(
+2026-11-30T12:06:33.4492284Z     |                   ^^^^^^^^^^^^
+2026-11-30T12:06:33.4492696Z ...
+2026-11-30T12:06:33.4493342Z 327 |     pub(crate) fn arrive_person(&mut self, person: &str, unit: &str, minute: i64) -> io::Result<()> {
+2026-11-30T12:06:33.4494103Z     |                   ^^^^^^^^^^^^^
+2026-11-30T12:06:33.4494397Z
+2026-11-30T12:06:33.4494615Z warning: method `enlist_named` is never used
+2026-11-30T12:06:33.4495141Z   --> src\formal_service.rs:93:19
+2026-11-30T12:06:33.4495568Z    |
+2026-11-30T12:06:33.4495819Z 59 | impl ServiceRoster {
+2026-11-30T12:06:33.4496643Z    | ------------------ method in this implementation
+2026-11-30T12:06:33.4497146Z ...
+2026-11-30T12:06:33.4498192Z 93 |     pub(crate) fn enlist_named(&mut self, population: &Population, person: &str, target: ServiceTarget,
+2026-11-30T12:06:33.4498989Z    |                   ^^^^^^^^^^^^
+2026-11-30T12:06:33.4499293Z
+2026-11-30T12:06:33.4499528Z warning: fields `to` and `segment` are never read
+2026-11-30T12:06:33.4501162Z    --> src\transport\operations.rs:298:9
+2026-11-30T12:06:33.4501700Z     |
+2026-11-30T12:06:33.4502114Z 295 | pub(crate) struct CompletedTradeLeg<'a> {
+2026-11-30T12:06:33.4502759Z     |                   ----------------- fields in this struct
+2026-11-30T12:06:33.4503247Z ...
+2026-11-30T12:06:33.4503495Z 298 |     pub to: &'a str,
+2026-11-30T12:06:33.4503851Z     |         ^^
+2026-11-30T12:06:33.4504220Z 299 |     pub segment: &'a str,
+2026-11-30T12:06:33.4504605Z     |         ^^^^^^^
+2026-11-30T12:06:33.4504789Z
+2026-11-30T12:09:22.5748468Z warning: `wwo-map-lab` (lib) generated 6 warnings
+2026-11-30T12:09:24.9112872Z warning: a method with this name may be added to the standard library in the future
+2026-11-30T12:09:24.9113792Z    --> src\city_models.rs:500:25
+2026-11-30T12:09:24.9114308Z     |
+2026-11-30T12:09:24.9114740Z 500 |                 if last.is_empty() {
+2026-11-30T12:09:24.9115289Z     |                         ^^^^^^^^
+2026-11-30T12:09:24.9115751Z     |
+2026-11-30T12:09:24.9116732Z     = help: call with fully qualified syntax `std::ops::Range::<Idx>::is_empty(...)` to keep using the current method
+2026-11-30T12:09:24.9118266Z     = warning: once this associated item is added to the standard library, the ambiguity may cause an error or change in behavior!
+2026-11-30T12:09:24.9120126Z     = note: for more information, see issue #48919 <https://github.com/rust-lang/rust/issues/48919>
+2026-11-30T12:09:24.9121352Z     = note: `#[warn(unstable_name_collisions)]` (part of `#[warn(future_incompatible)]`) on by default
+2026-11-30T12:09:24.9122038Z
+2026-11-30T12:09:31.8360731Z warning: function `draw` is never used
+2026-11-30T12:09:31.8361447Z   --> src\bargaining_balance_ui.rs:94:8
+2026-11-30T12:09:31.8361931Z    |
+2026-11-30T12:09:31.8362597Z 94 | pub fn draw(balance: &Balance, rect: [f32; 4], skin: &Skin, solid: &mut Mesh, text: &mut Mesh) {
+2026-11-30T12:09:31.8363979Z    |        ^^^^
+2026-11-30T12:09:31.8364422Z    |
+2026-11-30T12:09:31.8365338Z    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:09:31.8365744Z
+2026-11-30T12:09:31.8370828Z warning: field `0` is never read
+2026-11-30T12:09:31.8371719Z  --> src\overlay.rs:6:18
+2026-11-30T12:09:31.8372171Z   |
+2026-11-30T12:09:31.8373053Z 6 | pub struct Atlas(HashMap<String, [f32; 3]>);
+2026-11-30T12:09:31.8373704Z   |            ----- ^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:09:31.8374195Z   |            |
+2026-11-30T12:09:31.8374580Z   |            field in this struct
+2026-11-30T12:09:31.8374893Z   |
+2026-11-30T12:09:31.8375150Z   = help: consider removing this field
+2026-11-30T12:09:31.8375406Z
+2026-11-30T12:09:31.8375543Z warning: method `glyph` is never used
+2026-11-30T12:09:31.8375867Z   --> src\overlay.rs:13:12
+2026-11-30T12:09:31.8376143Z    |
+2026-11-30T12:09:31.8376365Z  8 | impl Atlas {
+2026-11-30T12:09:31.8376674Z    | ---------- method in this implementation
+2026-11-30T12:09:31.8377002Z ...
+2026-11-30T12:09:31.8377330Z 13 |     pub fn glyph(&self, variant: usize, ch: char) -> [f32; 3] {
+2026-11-30T12:09:31.8377859Z    |            ^^^^^
+2026-11-30T12:09:31.8378154Z
+2026-11-30T12:09:31.8378371Z warning: method `text` is never used
+2026-11-30T12:09:31.8378881Z   --> src\overlay.rs:88:12
+2026-11-30T12:09:31.8379242Z    |
+2026-11-30T12:09:31.8379463Z 24 | impl Mesh {
+2026-11-30T12:09:31.8379761Z    | --------- method in this implementation
+2026-11-30T12:09:31.8380076Z ...
+2026-11-30T12:09:31.8380528Z 88 |     pub fn text(&mut self, atlas: &Atlas, variant: usize, text: &str, [mut x, y]: [f32; 2], color: [u8; 4]) {
+2026-11-30T12:09:31.8381335Z    |            ^^^^
+2026-11-30T12:09:31.8381503Z
+2026-11-30T12:09:31.8381669Z warning: method `prepare_battle` is never used
+2026-11-30T12:09:31.8382237Z     --> src\render.rs:1818:12
+2026-11-30T12:09:31.8382654Z      |
+2026-11-30T12:09:31.8383006Z 1509 | impl Renderer {
+2026-11-30T12:09:31.8383458Z      | ------------- method in this implementation
+2026-11-30T12:09:31.8384059Z ...
+2026-11-30T12:09:31.8385738Z 1818 |     pub fn prepare_battle(&mut self, terrain: &wwo_map_lab::battlefield_terrain::BattlefieldTerrain, root: &Path) -> io::Result<()> {
+2026-11-30T12:09:31.8386926Z      |            ^^^^^^^^^^^^^^
+2026-11-30T12:09:31.8387288Z
+2026-11-30T12:09:31.8387559Z warning: method `hit_test` is never used
+2026-11-30T12:09:31.8388156Z    --> src\freight_overlay.rs:246:12
+2026-11-30T12:09:31.8388625Z     |
+2026-11-30T12:09:31.8388956Z 213 | impl State {
+2026-11-30T12:09:31.8389483Z     | ---------- method in this implementation
+2026-11-30T12:09:31.8390669Z ...
+2026-11-30T12:09:31.8391223Z 246 |     pub fn hit_test(&self, cursor: [f64; 2]) -> Option<&Marker> {
+2026-11-30T12:09:31.8391864Z     |            ^^^^^^^^
+2026-11-30T12:09:31.8392188Z
+2026-11-30T12:09:31.8392428Z warning: constant `GROUND_GRID` is never used
+2026-11-30T12:09:31.8393566Z   --> src\battle_render.rs:14:7
+2026-11-30T12:09:31.8394014Z    |
+2026-11-30T12:09:31.8395121Z 14 | const GROUND_GRID: usize = 20;
+2026-11-30T12:09:31.8395709Z    |       ^^^^^^^^^^^
+2026-11-30T12:09:31.8395970Z
+2026-11-30T12:09:31.8396196Z warning: associated function `new` is never used
+2026-11-30T12:09:31.8396724Z   --> src\battle_render.rs:25:8
+2026-11-30T12:09:31.8397225Z    |
+2026-11-30T12:09:31.8397598Z 24 | impl Vertex {
+2026-11-30T12:09:31.8398003Z    | ----------- associated function in this implementation
+2026-11-30T12:09:31.8398455Z 25 |     fn new(position: Vec3, normal: Vec3, color: [f32; 3]) -> Self {
+2026-11-30T12:09:31.8399574Z    |        ^^^
+2026-11-30T12:09:31.8399863Z
+2026-11-30T12:09:31.8400132Z warning: function `upload` is never used
+2026-11-30T12:09:31.8401908Z   --> src\battle_render.rs:53:4
+2026-11-30T12:09:31.8402635Z    |
+2026-11-30T12:09:31.8403714Z 53 | fn upload<T: Pod>(device: &wgpu::Device, label: &str, data: &[T], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+2026-11-30T12:09:31.8404774Z    |    ^^^^^^
+2026-11-30T12:09:31.8406041Z
+2026-11-30T12:09:31.8406352Z warning: associated function `new` is never used
+2026-11-30T12:09:31.8407482Z   --> src\battle_render.rs:67:8
+2026-11-30T12:09:31.8408814Z    |
+2026-11-30T12:09:31.8409174Z 66 | impl Indices {
+2026-11-30T12:09:31.8410877Z    | ------------ associated function in this implementation
+2026-11-30T12:09:31.8412349Z 67 |     fn new(device: &wgpu::Device, indices: &[u32]) -> Self {
+2026-11-30T12:09:31.8413382Z    |        ^^^
+2026-11-30T12:09:31.8413602Z
+2026-11-30T12:09:31.8413854Z warning: struct `Geometry` is never constructed
+2026-11-30T12:09:31.8414401Z   --> src\battle_render.rs:80:8
+2026-11-30T12:09:31.8414909Z    |
+2026-11-30T12:09:31.8415354Z 80 | struct Geometry {
+2026-11-30T12:09:31.8416118Z    |        ^^^^^^^^
+2026-11-30T12:09:31.8417490Z
+2026-11-30T12:09:31.8417773Z warning: associated function `new` is never used
+2026-11-30T12:09:31.8420348Z   --> src\battle_render.rs:91:8
+2026-11-30T12:09:31.8420801Z    |
+2026-11-30T12:09:31.8421111Z 90 | impl Mesh {
+2026-11-30T12:09:31.8421606Z    | --------- associated function in this implementation
+2026-11-30T12:09:31.8422520Z 91 |     fn new(device: &wgpu::Device, geometry: Geometry) -> Self {
+2026-11-30T12:09:31.8423095Z    |        ^^^
+2026-11-30T12:09:31.8423318Z
+2026-11-30T12:09:31.8423511Z warning: method `vertices` is never used
+2026-11-30T12:09:31.8423988Z    --> src\battle_render.rs:123:8
+2026-11-30T12:09:31.8424404Z     |
+2026-11-30T12:09:31.8424714Z 111 | impl Tile {
+2026-11-30T12:09:31.8425161Z     | --------- method in this implementation
+2026-11-30T12:09:31.8425718Z ...
+2026-11-30T12:09:31.8426400Z 123 |     fn vertices(self, device: &wgpu::Device, cells: usize, height: impl Fn(Vec2) -> f32) -> wgpu::Buffer {
+2026-11-30T12:09:31.8427547Z     |        ^^^^^^^^
+2026-11-30T12:09:31.8427791Z
+2026-11-30T12:09:31.8427999Z warning: function `edge` is never used
+2026-11-30T12:09:31.8428475Z    --> src\battle_render.rs:158:4
+2026-11-30T12:09:31.8428899Z     |
+2026-11-30T12:09:31.8429330Z 158 | fn edge(cells: usize, side: usize, along: usize) -> usize {
+2026-11-30T12:09:31.8430130Z     |    ^^^^
+2026-11-30T12:09:31.8430332Z
+2026-11-30T12:09:31.8430537Z warning: function `tile_indices` is never used
+2026-11-30T12:09:31.8431015Z    --> src\battle_render.rs:168:4
+2026-11-30T12:09:31.8431414Z     |
+2026-11-30T12:09:31.8431945Z 168 | fn tile_indices(device: &wgpu::Device, cells: usize) -> Indices {
+2026-11-30T12:09:31.8432545Z     |    ^^^^^^^^^^^^
+2026-11-30T12:09:31.8432755Z
+2026-11-30T12:09:31.8432992Z warning: associated function `new` is never used
+2026-11-30T12:09:31.8433500Z    --> src\battle_render.rs:205:8
+2026-11-30T12:09:31.8433988Z     |
+2026-11-30T12:09:31.8434303Z 204 | impl Ground {
+2026-11-30T12:09:31.8434754Z     | ----------- associated function in this implementation
+2026-11-30T12:09:31.8435464Z 205 |     fn new(device: &wgpu::Device, terrain: &BattlefieldTerrain) -> Self {
+2026-11-30T12:09:31.8436108Z     |        ^^^
+2026-11-30T12:09:31.8436295Z
+2026-11-30T12:09:31.8436582Z warning: associated function `new` is never used
+2026-11-30T12:09:31.8437115Z    --> src\battle_render.rs:243:12
+2026-11-30T12:09:31.8437569Z     |
+2026-11-30T12:09:31.8437878Z 242 | impl Scene {
+2026-11-30T12:09:31.8438321Z     | ---------- associated function in this implementation
+2026-11-30T12:09:31.8438847Z 243 |     pub fn new(
+2026-11-30T12:09:31.8439207Z     |            ^^^
+2026-11-30T12:09:31.8439445Z
+2026-11-30T12:09:31.8439679Z warning: function `game_ground_color` is never used
+2026-11-30T12:09:31.8440213Z    --> src\battle_render.rs:411:4
+2026-11-30T12:09:31.8440631Z     |
+2026-11-30T12:09:31.8441229Z 411 | fn game_ground_color(parcel: wwo_map_lab::battlefield_terrain::GameParcel) -> [u8; 4] {
+2026-11-30T12:09:31.8442354Z     |    ^^^^^^^^^^^^^^^^^
+2026-11-30T12:09:31.8442607Z
+2026-11-30T12:09:31.8442874Z warning: function `upload_ground_color` is never used
+2026-11-30T12:09:31.8443431Z    --> src\battle_render.rs:422:4
+2026-11-30T12:09:31.8443871Z     |
+2026-11-30T12:09:31.8444227Z 422 | fn upload_ground_color(
+2026-11-30T12:09:31.8444630Z     |    ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:09:31.8444895Z
+2026-11-30T12:09:31.8445103Z warning: function `reduce_ground_color` is never used
+2026-11-30T12:09:31.8445643Z    --> src\battle_render.rs:446:4
+2026-11-30T12:09:31.8446091Z     |
+2026-11-30T12:09:31.8446777Z 446 | fn reduce_ground_color(pixels: &[u8], [width, height]: [u32; 2], [out_width, out_height]: [u32; 2]) -> Vec<u8> {
+2026-11-30T12:09:31.8447597Z     |    ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:09:31.8447856Z
+2026-11-30T12:09:31.8448019Z warning: function `cuboid` is never used
+2026-11-30T12:09:31.8448546Z    --> src\battle_render.rs:484:4
+2026-11-30T12:09:31.8448983Z     |
+2026-11-30T12:09:31.8449496Z 484 | fn cuboid(mesh: &mut Geometry, min: Vec3, max: Vec3, color: [f32; 3]) {
+2026-11-30T12:09:31.8450144Z     |    ^^^^^^
+2026-11-30T12:09:31.8450363Z
+2026-11-30T12:09:31.8450595Z warning: function `fallback_vehicle` is never used
+2026-11-30T12:09:31.8451135Z    --> src\battle_render.rs:504:4
+2026-11-30T12:09:31.8451544Z     |
+2026-11-30T12:09:31.8451981Z 504 | fn fallback_vehicle() -> (Geometry, Geometry, Vec3, bool) {
+2026-11-30T12:09:31.8452585Z     |    ^^^^^^^^^^^^^^^^
+2026-11-30T12:09:31.8452798Z
+2026-11-30T12:09:31.8453020Z warning: function `load_vehicle` is never used
+2026-11-30T12:09:31.8453562Z    --> src\battle_render.rs:516:4
+2026-11-30T12:09:31.8453986Z     |
+2026-11-30T12:09:31.8454545Z 516 | fn load_vehicle(path: &Path) -> io::Result<(Geometry, Geometry, Vec3)> {
+2026-11-30T12:09:31.8455202Z     |    ^^^^^^^^^^^^
+2026-11-30T12:09:31.8455416Z
+2026-11-30T12:09:31.8455623Z warning: function `read_node` is never used
+2026-11-30T12:09:31.8456419Z    --> src\battle_render.rs:534:4
+2026-11-30T12:09:31.8456893Z     |
+2026-11-30T12:09:31.8457203Z 534 | fn read_node(
+2026-11-30T12:09:31.8457562Z     |    ^^^^^^^^^
+2026-11-30T12:09:31.8457796Z
+2026-11-30T12:09:31.8457997Z warning: struct `Palette` is never constructed
+2026-11-30T12:09:31.8458573Z    --> src\battle_render.rs:584:8
+2026-11-30T12:09:31.8459200Z     |
+2026-11-30T12:09:31.8459574Z 584 | struct Palette {
+2026-11-30T12:09:31.8459971Z     |        ^^^^^^^
+2026-11-30T12:09:31.8460219Z
+2026-11-30T12:09:31.8460528Z warning: associated items `read`, `from_png`, and `at` are never used
+2026-11-30T12:09:31.8461227Z    --> src\battle_render.rs:591:8
+2026-11-30T12:09:31.8461684Z     |
+2026-11-30T12:09:31.8462065Z 590 | impl Palette {
+2026-11-30T12:09:31.8462813Z     | ------------ associated items in this implementation
+2026-11-30T12:09:31.8463555Z 591 |     fn read(image: gltf::Image<'_>, blob: &[u8]) -> io::Result<Self> {
+2026-11-30T12:09:31.8464198Z     |        ^^^^
+2026-11-30T12:09:31.8464564Z ...
+2026-11-30T12:09:31.8464971Z 600 |     fn from_png(bytes: &[u8]) -> io::Result<Self> {
+2026-11-30T12:09:31.8465539Z     |        ^^^^^^^^
+2026-11-30T12:09:31.8465903Z ...
+2026-11-30T12:09:31.8466272Z 615 |     fn at(&self, uv: [f32; 2]) -> [f32; 3] {
+2026-11-30T12:09:31.8466763Z     |        ^^
+2026-11-30T12:09:31.8466995Z
+2026-11-30T12:09:31.8467231Z warning: associated function `new` is never used
+2026-11-30T12:09:31.8467769Z   --> src\battle_view.rs:25:8
+2026-11-30T12:09:31.8468177Z    |
+2026-11-30T12:09:31.8468498Z 24 | impl Camera {
+2026-11-30T12:09:31.8468962Z    | ----------- associated function in this implementation
+2026-11-30T12:09:31.8469785Z 25 |     fn new(cell: MilitaryCell, center: [f32; 2], terrain: &BattlefieldTerrain) -> Self {
+2026-11-30T12:09:31.8470505Z    |        ^^^
+2026-11-30T12:09:31.8470718Z
+2026-11-30T12:09:31.8471061Z warning: associated items `new`, `controls`, and `after_step` are never used
+2026-11-30T12:09:31.8471783Z    --> src\battle_view.rs:136:12
+2026-11-30T12:09:31.8472211Z     |
+2026-11-30T12:09:31.8472537Z 135 | impl View {
+2026-11-30T12:09:31.8472976Z     | --------- associated items in this implementation
+2026-11-30T12:09:31.8473816Z 136 |     pub fn new(terrain: &BattlefieldTerrain, cell: MilitaryCell, center: [f32; 2]) -> Self {
+2026-11-30T12:09:31.8474622Z     |            ^^^
+2026-11-30T12:09:31.8474970Z ...
+2026-11-30T12:09:31.8475377Z 147 |     pub fn controls(&self) -> LandBattleControls {
+2026-11-30T12:09:31.8475894Z     |            ^^^^^^^^
+2026-11-30T12:09:31.8476271Z ...
+2026-11-30T12:09:31.8476976Z 160 |     pub fn after_step(&mut self, battle: &LandBattle, terrain: &BattlefieldTerrain, before: Option<(UnitId, u8)>) {
+2026-11-30T12:09:31.8477808Z     |            ^^^^^^^^^^
+2026-11-30T12:09:31.8478072Z
+2026-11-30T12:10:09.2906595Z warning: `wwo-map-lab` (bin "wwo-map-lab" test) generated 29 warnings
+2026-11-30T12:10:09.2910010Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 5m 12s
+2026-11-30T12:10:09.3739688Z      Running unittests src\main.rs (rust\strategic-host\target\debug\build\wwo-map-lab/db3f9bcc62f6a7bc\out\wwo_map_lab-db3f9bcc62f6a7bc.exe)
+2026-11-30T12:10:09.3860377Z
+2026-11-30T12:10:09.3860785Z running 6 tests
+2026-11-30T12:10:09.3866065Z test resource_map::layout_tests::resource_category_rows_leave_the_overview_footer_clear ... ok
+2026-11-30T12:10:09.3867385Z test resource_overlay::tests::resource_camera_culls_backside_bounds_and_nonfinite_inputs ... ok
+2026-11-30T12:10:09.3868657Z test resource_overlay::tests::resource_mixed_clusters_disclose_members_without_summing_quantities ... ok
+2026-11-30T12:10:09.4126682Z test resource_overlay::tests::resource_lod_clusters_dense_sources_and_caps_vertices_and_labels ... ok
+2026-11-30T12:10:09.4378666Z test resource_overlay::tests::resource_near_city_view_keeps_models_clear_and_filter_exclusive ... ok
+2026-11-30T12:10:09.4721293Z test resource_overlay::tests::resource_opening_uses_all_kinds_and_does_not_invent_reserves_or_fishing_output ... ok
+2026-11-30T12:10:09.4722250Z
+2026-11-30T12:10:09.4722561Z test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 39 filtered out; finished in 0.09s
+2026-11-30T12:10:09.4722927Z
+2026-11-30T12:10:09.8282735Z warning: methods `enlist_named_service`, `discharge_named_service`, and `register_birth` are never used
+2026-11-30T12:10:09.8285664Z     --> src\formal_bootstrap.rs:621:19
+2026-11-30T12:10:09.8286283Z      |
+2026-11-30T12:10:09.8286705Z  401 | impl InitialWorld {
+2026-11-30T12:10:09.8287598Z      | ----------------- methods in this implementation
+2026-11-30T12:10:09.8288247Z ...
+2026-11-30T12:10:09.8288730Z  621 |     pub(crate) fn enlist_named_service(
+2026-11-30T12:10:09.8289416Z      |                   ^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:09.8289942Z ...
+2026-11-30T12:10:09.8290662Z  635 |     pub(crate) fn discharge_named_service(&mut self, person: &str) -> io::Result<()> {
+2026-11-30T12:10:09.8291620Z      |                   ^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:09.8292510Z ...
+2026-11-30T12:10:09.8293365Z 1041 |     pub(crate) fn register_birth(&mut self, id: &str, name: String, place: &str) -> io::Result<()> {
+2026-11-30T12:10:09.8294272Z      |                   ^^^^^^^^^^^^^^
+2026-11-30T12:10:09.8294707Z      |
+2026-11-30T12:10:09.8295199Z      = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:10:09.8295799Z
+2026-11-30T12:10:09.8296096Z warning: method `settle` is never used
+2026-11-30T12:10:09.8296662Z    --> src\formal_macro.rs:672:19
+2026-11-30T12:10:09.8297218Z     |
+2026-11-30T12:10:09.8297683Z 255 | impl MacroEconomy {
+2026-11-30T12:10:09.8298321Z     | ----------------- method in this implementation
+2026-11-30T12:10:09.8298938Z ...
+2026-11-30T12:10:09.8299353Z 672 |     pub(crate) fn settle(
+2026-11-30T12:10:09.8299888Z     |                   ^^^^^^
+2026-11-30T12:10:09.8300218Z
+2026-11-30T12:10:09.8300650Z warning: method `process_industrial_materials` is never used
+2026-11-30T12:10:09.8301455Z   --> src\formal_enterprise\market_production.rs:77:19
+2026-11-30T12:10:09.8302113Z    |
+2026-11-30T12:10:09.8302526Z 14 | impl MacroEconomy {
+2026-11-30T12:10:09.8416684Z    | ----------------- method in this implementation
+2026-11-30T12:10:09.8417185Z ...
+2026-11-30T12:10:09.8417582Z 77 |     pub(crate) fn process_industrial_materials(
+2026-11-30T12:10:09.8418160Z    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:09.8418504Z
+2026-11-30T12:10:09.8418830Z warning: methods `alloc_cohort` and `arrive_person` are never used
+2026-11-30T12:10:09.8419904Z    --> src\formal_population\native.rs:285:19
+2026-11-30T12:10:09.8420539Z     |
+2026-11-30T12:10:09.8420943Z  74 | impl Population {
+2026-11-30T12:10:09.8421897Z     | --------------- methods in this implementation
+2026-11-30T12:10:09.8422408Z ...
+2026-11-30T12:10:09.8422771Z 285 |     pub(crate) fn alloc_cohort(
+2026-11-30T12:10:09.8423261Z     |                   ^^^^^^^^^^^^
+2026-11-30T12:10:09.8423695Z ...
+2026-11-30T12:10:09.8424397Z 327 |     pub(crate) fn arrive_person(&mut self, person: &str, unit: &str, minute: i64) -> io::Result<()> {
+2026-11-30T12:10:09.8425196Z     |                   ^^^^^^^^^^^^^
+2026-11-30T12:10:09.8425503Z
+2026-11-30T12:10:09.8425712Z warning: method `enlist_named` is never used
+2026-11-30T12:10:09.8426228Z   --> src\formal_service.rs:93:19
+2026-11-30T12:10:09.8426660Z    |
+2026-11-30T12:10:09.8426995Z 59 | impl ServiceRoster {
+2026-11-30T12:10:09.8427490Z    | ------------------ method in this implementation
+2026-11-30T12:10:09.8428001Z ...
+2026-11-30T12:10:09.8428693Z 93 |     pub(crate) fn enlist_named(&mut self, population: &Population, person: &str, target: ServiceTarget,
+2026-11-30T12:10:09.8429521Z    |                   ^^^^^^^^^^^^
+2026-11-30T12:10:09.8429818Z
+2026-11-30T12:10:09.8430047Z warning: fields `to` and `segment` are never read
+2026-11-30T12:10:09.8430983Z    --> src\transport\operations.rs:298:9
+2026-11-30T12:10:09.8432485Z     |
+2026-11-30T12:10:09.8433007Z 295 | pub(crate) struct CompletedTradeLeg<'a> {
+2026-11-30T12:10:09.8433518Z     |                   ----------------- fields in this struct
+2026-11-30T12:10:09.8433917Z ...
+2026-11-30T12:10:09.8434172Z 298 |     pub to: &'a str,
+2026-11-30T12:10:09.8434473Z     |         ^^
+2026-11-30T12:10:09.8434770Z 299 |     pub segment: &'a str,
+2026-11-30T12:10:09.8435263Z     |         ^^^^^^^
+2026-11-30T12:10:09.8435434Z
+2026-11-30T12:10:09.8435702Z warning: `wwo-map-lab` (lib) generated 6 warnings
+2026-11-30T12:10:09.8436308Z warning: a method with this name may be added to the standard library in the future
+2026-11-30T12:10:09.8436876Z    --> src\city_models.rs:500:25
+2026-11-30T12:10:09.8437212Z     |
+2026-11-30T12:10:09.8437518Z 500 |                 if last.is_empty() {
+2026-11-30T12:10:09.8437884Z     |                         ^^^^^^^^
+2026-11-30T12:10:09.8438218Z     |
+2026-11-30T12:10:09.8438795Z     = help: call with fully qualified syntax `std::ops::Range::<Idx>::is_empty(...)` to keep using the current method
+2026-11-30T12:10:09.8439907Z     = warning: once this associated item is added to the standard library, the ambiguity may cause an error or change in behavior!
+2026-11-30T12:10:09.8440923Z     = note: for more information, see issue #48919 <https://github.com/rust-lang/rust/issues/48919>
+2026-11-30T12:10:09.8441799Z     = note: `#[warn(unstable_name_collisions)]` (part of `#[warn(future_incompatible)]`) on by default
+2026-11-30T12:10:09.8442307Z
+2026-11-30T12:10:09.8442437Z warning: function `draw` is never used
+2026-11-30T12:10:09.8442849Z   --> src\bargaining_balance_ui.rs:94:8
+2026-11-30T12:10:09.8443204Z    |
+2026-11-30T12:10:09.8443693Z 94 | pub fn draw(balance: &Balance, rect: [f32; 4], skin: &Skin, solid: &mut Mesh, text: &mut Mesh) {
+2026-11-30T12:10:09.8444286Z    |        ^^^^
+2026-11-30T12:10:09.8444572Z    |
+2026-11-30T12:10:09.8444918Z    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:10:09.8445214Z
+2026-11-30T12:10:09.8445311Z warning: field `0` is never read
+2026-11-30T12:10:09.8445587Z  --> src\overlay.rs:6:18
+2026-11-30T12:10:09.8445849Z   |
+2026-11-30T12:10:09.8446085Z 6 | pub struct Atlas(HashMap<String, [f32; 3]>);
+2026-11-30T12:10:09.8446412Z   |            ----- ^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:09.8446689Z   |            |
+2026-11-30T12:10:09.8446928Z   |            field in this struct
+2026-11-30T12:10:09.8447196Z   |
+2026-11-30T12:10:09.8447445Z   = help: consider removing this field
+2026-11-30T12:10:09.8447629Z
+2026-11-30T12:10:09.8447752Z warning: method `glyph` is never used
+2026-11-30T12:10:09.8448050Z   --> src\overlay.rs:13:12
+2026-11-30T12:10:09.8448280Z    |
+2026-11-30T12:10:09.8448507Z  8 | impl Atlas {
+2026-11-30T12:10:09.8448762Z    | ---------- method in this implementation
+2026-11-30T12:10:09.8449064Z ...
+2026-11-30T12:10:09.8449351Z 13 |     pub fn glyph(&self, variant: usize, ch: char) -> [f32; 3] {
+2026-11-30T12:10:09.8449703Z    |            ^^^^^
+2026-11-30T12:10:09.8449852Z
+2026-11-30T12:10:09.8449974Z warning: method `text` is never used
+2026-11-30T12:10:09.8450510Z   --> src\overlay.rs:88:12
+2026-11-30T12:10:09.8450772Z    |
+2026-11-30T12:10:09.8450978Z 24 | impl Mesh {
+2026-11-30T12:10:09.8451257Z    | --------- method in this implementation
+2026-11-30T12:10:09.8451543Z ...
+2026-11-30T12:10:09.8451949Z 88 |     pub fn text(&mut self, atlas: &Atlas, variant: usize, text: &str, [mut x, y]: [f32; 2], color: [u8; 4]) {
+2026-11-30T12:10:09.8452428Z    |            ^^^^
+2026-11-30T12:10:09.8452575Z
+2026-11-30T12:10:09.8452714Z warning: method `prepare_battle` is never used
+2026-11-30T12:10:09.8453248Z     --> src\render.rs:1818:12
+2026-11-30T12:10:09.8453506Z      |
+2026-11-30T12:10:09.8453710Z 1509 | impl Renderer {
+2026-11-30T12:10:09.8453999Z      | ------------- method in this implementation
+2026-11-30T12:10:09.8454301Z ...
+2026-11-30T12:10:09.8454828Z 1818 |     pub fn prepare_battle(&mut self, terrain: &wwo_map_lab::battlefield_terrain::BattlefieldTerrain, root: &Path) -> io::Result<()> {
+2026-11-30T12:10:09.8455587Z      |            ^^^^^^^^^^^^^^
+2026-11-30T12:10:09.8455764Z
+2026-11-30T12:10:09.8455887Z warning: method `hit_test` is never used
+2026-11-30T12:10:09.8456189Z    --> src\freight_overlay.rs:246:12
+2026-11-30T12:10:09.8456455Z     |
+2026-11-30T12:10:09.8456654Z 213 | impl State {
+2026-11-30T12:10:09.8457058Z     | ---------- method in this implementation
+2026-11-30T12:10:09.8457361Z ...
+2026-11-30T12:10:09.8457644Z 246 |     pub fn hit_test(&self, cursor: [f64; 2]) -> Option<&Marker> {
+2026-11-30T12:10:09.8458011Z     |            ^^^^^^^^
+2026-11-30T12:10:09.8458173Z
+2026-11-30T12:10:09.8458314Z warning: constant `GROUND_GRID` is never used
+2026-11-30T12:10:09.8458630Z   --> src\battle_render.rs:14:7
+2026-11-30T12:10:09.8458884Z    |
+2026-11-30T12:10:09.8459099Z 14 | const GROUND_GRID: usize = 20;
+2026-11-30T12:10:09.8459374Z    |       ^^^^^^^^^^^
+2026-11-30T12:10:09.8459538Z
+2026-11-30T12:10:09.8459679Z warning: associated function `new` is never used
+2026-11-30T12:10:09.8459998Z   --> src\battle_render.rs:25:8
+2026-11-30T12:10:09.8460252Z    |
+2026-11-30T12:10:09.8460449Z 24 | impl Vertex {
+2026-11-30T12:10:09.8460776Z    | ----------- associated function in this implementation
+2026-11-30T12:10:09.8461200Z 25 |     fn new(position: Vec3, normal: Vec3, color: [f32; 3]) -> Self {
+2026-11-30T12:10:09.8461587Z    |        ^^^
+2026-11-30T12:10:09.8461708Z
+2026-11-30T12:10:09.8461838Z warning: function `upload` is never used
+2026-11-30T12:10:09.8462141Z   --> src\battle_render.rs:53:4
+2026-11-30T12:10:09.8462384Z    |
+2026-11-30T12:10:09.8462832Z 53 | fn upload<T: Pod>(device: &wgpu::Device, label: &str, data: &[T], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+2026-11-30T12:10:09.8463325Z    |    ^^^^^^
+2026-11-30T12:10:09.8463467Z
+2026-11-30T12:10:09.8463592Z warning: associated function `new` is never used
+2026-11-30T12:10:09.8463913Z   --> src\battle_render.rs:67:8
+2026-11-30T12:10:09.8464188Z    |
+2026-11-30T12:10:09.8464387Z 66 | impl Indices {
+2026-11-30T12:10:09.8464671Z    | ------------ associated function in this implementation
+2026-11-30T12:10:09.8465067Z 67 |     fn new(device: &wgpu::Device, indices: &[u32]) -> Self {
+2026-11-30T12:10:09.8465416Z    |        ^^^
+2026-11-30T12:10:09.8465530Z
+2026-11-30T12:10:09.8465667Z warning: struct `Geometry` is never constructed
+2026-11-30T12:10:09.8465992Z   --> src\battle_render.rs:80:8
+2026-11-30T12:10:09.8466236Z    |
+2026-11-30T12:10:09.8466460Z 80 | struct Geometry {
+2026-11-30T12:10:09.8466685Z    |        ^^^^^^^^
+2026-11-30T12:10:09.8466809Z
+2026-11-30T12:10:09.8466950Z warning: associated function `new` is never used
+2026-11-30T12:10:09.8467267Z   --> src\battle_render.rs:91:8
+2026-11-30T12:10:09.8467514Z    |
+2026-11-30T12:10:09.8467729Z 90 | impl Mesh {
+2026-11-30T12:10:09.8468053Z    | --------- associated function in this implementation
+2026-11-30T12:10:09.8468454Z 91 |     fn new(device: &wgpu::Device, geometry: Geometry) -> Self {
+2026-11-30T12:10:09.8468805Z    |        ^^^
+2026-11-30T12:10:09.8468938Z
+2026-11-30T12:10:09.8469065Z warning: method `vertices` is never used
+2026-11-30T12:10:09.8469359Z    --> src\battle_render.rs:123:8
+2026-11-30T12:10:09.8469584Z     |
+2026-11-30T12:10:09.8469772Z 111 | impl Tile {
+2026-11-30T12:10:09.8470003Z     | --------- method in this implementation
+2026-11-30T12:10:09.8470286Z ...
+2026-11-30T12:10:09.8470884Z 123 |     fn vertices(self, device: &wgpu::Device, cells: usize, height: impl Fn(Vec2) -> f32) -> wgpu::Buffer {
+2026-11-30T12:10:09.8471325Z     |        ^^^^^^^^
+2026-11-30T12:10:09.8471453Z
+2026-11-30T12:10:09.8471538Z warning: function `edge` is never used
+2026-11-30T12:10:09.8471778Z    --> src\battle_render.rs:158:4
+2026-11-30T12:10:09.8471988Z     |
+2026-11-30T12:10:09.8472234Z 158 | fn edge(cells: usize, side: usize, along: usize) -> usize {
+2026-11-30T12:10:09.8472559Z     |    ^^^^
+2026-11-30T12:10:09.8472672Z
+2026-11-30T12:10:09.8472902Z warning: function `tile_indices` is never used
+2026-11-30T12:10:09.8473457Z    --> src\battle_render.rs:168:4
+2026-11-30T12:10:09.8473718Z     |
+2026-11-30T12:10:09.8474021Z 168 | fn tile_indices(device: &wgpu::Device, cells: usize) -> Indices {
+2026-11-30T12:10:09.8474395Z     |    ^^^^^^^^^^^^
+2026-11-30T12:10:09.8474540Z
+2026-11-30T12:10:09.8474822Z warning: associated function `new` is never used
+2026-11-30T12:10:09.8475134Z    --> src\battle_render.rs:205:8
+2026-11-30T12:10:09.8475386Z     |
+2026-11-30T12:10:09.8475585Z 204 | impl Ground {
+2026-11-30T12:10:09.8475892Z     | ----------- associated function in this implementation
+2026-11-30T12:10:09.8476334Z 205 |     fn new(device: &wgpu::Device, terrain: &BattlefieldTerrain) -> Self {
+2026-11-30T12:10:09.8476712Z     |        ^^^
+2026-11-30T12:10:09.8476846Z
+2026-11-30T12:10:09.8476966Z warning: associated function `new` is never used
+2026-11-30T12:10:09.8477308Z    --> src\battle_render.rs:243:12
+2026-11-30T12:10:09.8477576Z     |
+2026-11-30T12:10:09.8477780Z 242 | impl Scene {
+2026-11-30T12:10:09.8478033Z     | ---------- associated function in this implementation
+2026-11-30T12:10:09.8478382Z 243 |     pub fn new(
+2026-11-30T12:10:09.8478605Z     |            ^^^
+2026-11-30T12:10:09.8478729Z
+2026-11-30T12:10:09.8478877Z warning: function `game_ground_color` is never used
+2026-11-30T12:10:09.8479205Z    --> src\battle_render.rs:411:4
+2026-11-30T12:10:09.8479467Z     |
+2026-11-30T12:10:09.8479883Z 411 | fn game_ground_color(parcel: wwo_map_lab::battlefield_terrain::GameParcel) -> [u8; 4] {
+2026-11-30T12:10:09.8480336Z     |    ^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:09.8480500Z
+2026-11-30T12:10:09.8480638Z warning: function `upload_ground_color` is never used
+2026-11-30T12:10:09.8481008Z    --> src\battle_render.rs:422:4
+2026-11-30T12:10:09.8481264Z     |
+2026-11-30T12:10:09.8481474Z 422 | fn upload_ground_color(
+2026-11-30T12:10:09.8481732Z     |    ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:09.8481903Z
+2026-11-30T12:10:09.8482036Z warning: function `reduce_ground_color` is never used
+2026-11-30T12:10:09.8482391Z    --> src\battle_render.rs:446:4
+2026-11-30T12:10:09.8482647Z     |
+2026-11-30T12:10:09.8483073Z 446 | fn reduce_ground_color(pixels: &[u8], [width, height]: [u32; 2], [out_width, out_height]: [u32; 2]) -> Vec<u8> {
+2026-11-30T12:10:09.8483569Z     |    ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:09.8483733Z
+2026-11-30T12:10:09.8483861Z warning: function `cuboid` is never used
+2026-11-30T12:10:09.8484153Z    --> src\battle_render.rs:484:4
+2026-11-30T12:10:09.8484408Z     |
+2026-11-30T12:10:09.8484712Z 484 | fn cuboid(mesh: &mut Geometry, min: Vec3, max: Vec3, color: [f32; 3]) {
+2026-11-30T12:10:09.8485112Z     |    ^^^^^^
+2026-11-30T12:10:09.8485228Z
+2026-11-30T12:10:09.8485378Z warning: function `fallback_vehicle` is never used
+2026-11-30T12:10:09.8485706Z    --> src\battle_render.rs:504:4
+2026-11-30T12:10:09.8485957Z     |
+2026-11-30T12:10:09.8486250Z 504 | fn fallback_vehicle() -> (Geometry, Geometry, Vec3, bool) {
+2026-11-30T12:10:09.8486603Z     |    ^^^^^^^^^^^^^^^^
+2026-11-30T12:10:09.8486755Z
+2026-11-30T12:10:09.8486875Z warning: function `load_vehicle` is never used
+2026-11-30T12:10:09.8487182Z    --> src\battle_render.rs:516:4
+2026-11-30T12:10:09.8487410Z     |
+2026-11-30T12:10:09.8487671Z 516 | fn load_vehicle(path: &Path) -> io::Result<(Geometry, Geometry, Vec3)> {
+2026-11-30T12:10:09.8488014Z     |    ^^^^^^^^^^^^
+2026-11-30T12:10:09.8488128Z
+2026-11-30T12:10:09.8488218Z warning: function `read_node` is never used
+2026-11-30T12:10:09.8488480Z    --> src\battle_render.rs:534:4
+2026-11-30T12:10:09.8488679Z     |
+2026-11-30T12:10:09.8488826Z 534 | fn read_node(
+2026-11-30T12:10:09.8488991Z     |    ^^^^^^^^^
+2026-11-30T12:10:09.8489097Z
+2026-11-30T12:10:09.8489202Z warning: struct `Palette` is never constructed
+2026-11-30T12:10:09.8489461Z    --> src\battle_render.rs:584:8
+2026-11-30T12:10:09.8489666Z     |
+2026-11-30T12:10:09.8489820Z 584 | struct Palette {
+2026-11-30T12:10:09.8490117Z     |        ^^^^^^^
+2026-11-30T12:10:09.8490228Z
+2026-11-30T12:10:09.8490400Z warning: associated items `read`, `from_png`, and `at` are never used
+2026-11-30T12:10:09.8490940Z    --> src\battle_render.rs:591:8
+2026-11-30T12:10:09.8491144Z     |
+2026-11-30T12:10:09.8491297Z 590 | impl Palette {
+2026-11-30T12:10:09.8491537Z     | ------------ associated items in this implementation
+2026-11-30T12:10:09.8492034Z 591 |     fn read(image: gltf::Image<'_>, blob: &[u8]) -> io::Result<Self> {
+2026-11-30T12:10:09.8492362Z     |        ^^^^
+2026-11-30T12:10:09.8492523Z ...
+2026-11-30T12:10:09.8492733Z 600 |     fn from_png(bytes: &[u8]) -> io::Result<Self> {
+2026-11-30T12:10:09.8492998Z     |        ^^^^^^^^
+2026-11-30T12:10:09.8493255Z ...
+2026-11-30T12:10:09.8493556Z 615 |     fn at(&self, uv: [f32; 2]) -> [f32; 3] {
+2026-11-30T12:10:09.8493814Z     |        ^^
+2026-11-30T12:10:09.8493912Z
+2026-11-30T12:10:09.8494025Z warning: associated function `new` is never used
+2026-11-30T12:10:09.8494311Z   --> src\battle_view.rs:25:8
+2026-11-30T12:10:09.8494510Z    |
+2026-11-30T12:10:09.8494664Z 24 | impl Camera {
+2026-11-30T12:10:09.8494888Z    | ----------- associated function in this implementation
+2026-11-30T12:10:09.8495315Z 25 |     fn new(cell: MilitaryCell, center: [f32; 2], terrain: &BattlefieldTerrain) -> Self {
+2026-11-30T12:10:09.8495697Z    |        ^^^
+2026-11-30T12:10:09.8495798Z
+2026-11-30T12:10:09.8495994Z warning: associated items `new`, `controls`, and `after_step` are never used
+2026-11-30T12:10:09.8496355Z    --> src\battle_view.rs:136:12
+2026-11-30T12:10:09.8496562Z     |
+2026-11-30T12:10:09.8496709Z 135 | impl View {
+2026-11-30T12:10:09.8496924Z     | --------- associated items in this implementation
+2026-11-30T12:10:09.8497375Z 136 |     pub fn new(terrain: &BattlefieldTerrain, cell: MilitaryCell, center: [f32; 2]) -> Self {
+2026-11-30T12:10:09.8497780Z     |            ^^^
+2026-11-30T12:10:09.8497946Z ...
+2026-11-30T12:10:09.8498154Z 147 |     pub fn controls(&self) -> LandBattleControls {
+2026-11-30T12:10:09.8498435Z     |            ^^^^^^^^
+2026-11-30T12:10:09.8498616Z ...
+2026-11-30T12:10:09.8499016Z 160 |     pub fn after_step(&mut self, battle: &LandBattle, terrain: &BattlefieldTerrain, before: Option<(UnitId, u8)>) {
+2026-11-30T12:10:09.8499492Z     |            ^^^^^^^^^^
+2026-11-30T12:10:09.8499621Z
+2026-11-30T12:10:09.8499794Z warning: `wwo-map-lab` (bin "wwo-map-lab" test) generated 29 warnings
+2026-11-30T12:10:09.8500224Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
+2026-11-30T12:10:09.8544098Z      Running unittests src\main.rs (rust\strategic-host\target\debug\build\wwo-map-lab/db3f9bcc62f6a7bc\out\wwo_map_lab-db3f9bcc62f6a7bc.exe)
+2026-11-30T12:10:09.8609073Z
+2026-11-30T12:10:09.8609444Z running 12 tests
+2026-11-30T12:10:09.8616719Z test freight_overlay::tests::corridor_is_sliced_and_oriented_to_the_current_leg ... ok
+2026-11-30T12:10:09.8618052Z test freight_overlay::tests::endpoints_dateline_reverse_and_polyline_distance_are_exact ... ok
+2026-11-30T12:10:09.8619206Z test freight_overlay::tests::blockade_without_moving_cargo_still_draws_red_dashed_segment ... ok
+2026-11-30T12:10:09.8623191Z test freight_overlay::tests::historical_corridor_expiry_uses_registered_geometry_and_restores_backwards ... ok
+2026-11-30T12:10:09.8624446Z test freight_overlay::tests::invalid_degenerate_and_extreme_times_do_not_make_nan ... ok
+2026-11-30T12:10:09.8627842Z test freight_overlay::tests::horizon_and_bounds_culling_do_not_consume_marker_budget ... ok
+2026-11-30T12:10:09.8631346Z test freight_overlay::tests::invisible_warning_prefix_does_not_hide_a_later_visible_blockade ... ok
+2026-11-30T12:10:09.8632744Z test freight_overlay::tests::dense_warning_routes_cannot_exhaust_the_marker_vertex_allowance ... ok
+2026-11-30T12:10:09.8633851Z test freight_overlay::tests::opposite_directions_do_not_collapse_into_one_arrow ... ok
+2026-11-30T12:10:09.8690327Z test freight_overlay::tests::dispersed_cargo_hits_the_lod_cap_with_all_omissions_accounted_for ... ok
+2026-11-30T12:10:09.8992434Z test freight_overlay::tests::lod_aggregation_accounts_for_every_lot_and_bounds_vertices ... ok
+2026-11-30T12:10:18.7782465Z test freight_overlay::tests::real_naval_access_marks_the_booked_cape_detour_without_mutating_world ... ok
+2026-11-30T12:10:18.7782956Z
+2026-11-30T12:10:18.7783595Z test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 33 filtered out; finished in 8.92s
+2026-11-30T12:10:18.7783970Z
+2026-11-30T12:10:19.0442410Z warning: methods `enlist_named_service`, `discharge_named_service`, and `register_birth` are never used
+2026-11-30T12:10:19.0443709Z     --> src\formal_bootstrap.rs:621:19
+2026-11-30T12:10:19.0444420Z      |
+2026-11-30T12:10:19.0444984Z  401 | impl InitialWorld {
+2026-11-30T12:10:19.0445629Z      | ----------------- methods in this implementation
+2026-11-30T12:10:19.0446330Z ...
+2026-11-30T12:10:19.0446859Z  621 |     pub(crate) fn enlist_named_service(
+2026-11-30T12:10:19.0448717Z      |                   ^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:19.0449337Z ...
+2026-11-30T12:10:19.0450120Z  635 |     pub(crate) fn discharge_named_service(&mut self, person: &str) -> io::Result<()> {
+2026-11-30T12:10:19.0451036Z      |                   ^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:19.0451604Z ...
+2026-11-30T12:10:19.0452402Z 1041 |     pub(crate) fn register_birth(&mut self, id: &str, name: String, place: &str) -> io::Result<()> {
+2026-11-30T12:10:19.0453191Z      |                   ^^^^^^^^^^^^^^
+2026-11-30T12:10:19.0453732Z      |
+2026-11-30T12:10:19.0454319Z      = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:10:19.0454942Z
+2026-11-30T12:10:19.0455243Z warning: method `settle` is never used
+2026-11-30T12:10:19.0455838Z    --> src\formal_macro.rs:672:19
+2026-11-30T12:10:19.0456380Z     |
+2026-11-30T12:10:19.0456824Z 255 | impl MacroEconomy {
+2026-11-30T12:10:19.0457407Z     | ----------------- method in this implementation
+2026-11-30T12:10:19.0457843Z ...
+2026-11-30T12:10:19.0458091Z 672 |     pub(crate) fn settle(
+2026-11-30T12:10:19.0458419Z     |                   ^^^^^^
+2026-11-30T12:10:19.0458635Z
+2026-11-30T12:10:19.0458889Z warning: method `process_industrial_materials` is never used
+2026-11-30T12:10:19.0459532Z   --> src\formal_enterprise\market_production.rs:77:19
+2026-11-30T12:10:19.0460003Z    |
+2026-11-30T12:10:19.0460294Z 14 | impl MacroEconomy {
+2026-11-30T12:10:19.0460713Z    | ----------------- method in this implementation
+2026-11-30T12:10:19.0461222Z ...
+2026-11-30T12:10:19.0461570Z 77 |     pub(crate) fn process_industrial_materials(
+2026-11-30T12:10:19.0462054Z    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:19.0462372Z
+2026-11-30T12:10:19.0462654Z warning: methods `alloc_cohort` and `arrive_person` are never used
+2026-11-30T12:10:19.0463276Z    --> src\formal_population\native.rs:285:19
+2026-11-30T12:10:19.0463722Z     |
+2026-11-30T12:10:19.0464019Z  74 | impl Population {
+2026-11-30T12:10:19.0464456Z     | --------------- methods in this implementation
+2026-11-30T12:10:19.0464904Z ...
+2026-11-30T12:10:19.0465139Z 285 |     pub(crate) fn alloc_cohort(
+2026-11-30T12:10:19.0465555Z     |                   ^^^^^^^^^^^^
+2026-11-30T12:10:19.0465847Z ...
+2026-11-30T12:10:19.0466380Z 327 |     pub(crate) fn arrive_person(&mut self, person: &str, unit: &str, minute: i64) -> io::Result<()> {
+2026-11-30T12:10:19.0467044Z     |                   ^^^^^^^^^^^^^
+2026-11-30T12:10:19.0467265Z
+2026-11-30T12:10:19.0467732Z warning: method `enlist_named` is never used
+2026-11-30T12:10:19.0468163Z   --> src\formal_service.rs:93:19
+2026-11-30T12:10:19.0468491Z    |
+2026-11-30T12:10:19.0468961Z 59 | impl ServiceRoster {
+2026-11-30T12:10:19.0469365Z    | ------------------ method in this implementation
+2026-11-30T12:10:19.0469746Z ...
+2026-11-30T12:10:19.0470959Z 93 |     pub(crate) fn enlist_named(&mut self, population: &Population, person: &str, target: ServiceTarget,
+2026-11-30T12:10:19.0472221Z    |                   ^^^^^^^^^^^^
+2026-11-30T12:10:19.0472492Z
+2026-11-30T12:10:19.0472679Z warning: fields `to` and `segment` are never read
+2026-11-30T12:10:19.0473195Z    --> src\transport\operations.rs:298:9
+2026-11-30T12:10:19.0473596Z     |
+2026-11-30T12:10:19.0473927Z 295 | pub(crate) struct CompletedTradeLeg<'a> {
+2026-11-30T12:10:19.0474448Z     |                   ----------------- fields in this struct
+2026-11-30T12:10:19.0475109Z ...
+2026-11-30T12:10:19.0475384Z 298 |     pub to: &'a str,
+2026-11-30T12:10:19.0475715Z     |         ^^
+2026-11-30T12:10:19.0476015Z 299 |     pub segment: &'a str,
+2026-11-30T12:10:19.0476365Z     |         ^^^^^^^
+2026-11-30T12:10:19.0476560Z
+2026-11-30T12:10:19.0476750Z warning: `wwo-map-lab` (lib) generated 6 warnings
+2026-11-30T12:10:19.0477440Z warning: a method with this name may be added to the standard library in the future
+2026-11-30T12:10:19.0478109Z    --> src\city_models.rs:500:25
+2026-11-30T12:10:19.0478466Z     |
+2026-11-30T12:10:19.0478768Z 500 |                 if last.is_empty() {
+2026-11-30T12:10:19.0479178Z     |                         ^^^^^^^^
+2026-11-30T12:10:19.0479539Z     |
+2026-11-30T12:10:19.0480218Z     = help: call with fully qualified syntax `std::ops::Range::<Idx>::is_empty(...)` to keep using the current method
+2026-11-30T12:10:19.0481534Z     = warning: once this associated item is added to the standard library, the ambiguity may cause an error or change in behavior!
+2026-11-30T12:10:19.0482759Z     = note: for more information, see issue #48919 <https://github.com/rust-lang/rust/issues/48919>
+2026-11-30T12:10:19.0483836Z     = note: `#[warn(unstable_name_collisions)]` (part of `#[warn(future_incompatible)]`) on by default
+2026-11-30T12:10:19.0484505Z
+2026-11-30T12:10:19.0484667Z warning: function `draw` is never used
+2026-11-30T12:10:19.0485111Z   --> src\bargaining_balance_ui.rs:94:8
+2026-11-30T12:10:19.0485515Z    |
+2026-11-30T12:10:19.0486066Z 94 | pub fn draw(balance: &Balance, rect: [f32; 4], skin: &Skin, solid: &mut Mesh, text: &mut Mesh) {
+2026-11-30T12:10:19.0486763Z    |        ^^^^
+2026-11-30T12:10:19.0487042Z    |
+2026-11-30T12:10:19.0488043Z    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:10:19.0488711Z
+2026-11-30T12:10:19.0489005Z warning: field `0` is never read
+2026-11-30T12:10:19.0489542Z  --> src\overlay.rs:6:18
+2026-11-30T12:10:19.0490011Z   |
+2026-11-30T12:10:19.0490484Z 6 | pub struct Atlas(HashMap<String, [f32; 3]>);
+2026-11-30T12:10:19.0491107Z   |            ----- ^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:19.0491638Z   |            |
+2026-11-30T12:10:19.0492074Z   |            field in this struct
+2026-11-30T12:10:19.0492580Z   |
+2026-11-30T12:10:19.0493009Z   = help: consider removing this field
+2026-11-30T12:10:19.0493430Z
+2026-11-30T12:10:19.0493720Z warning: method `glyph` is never used
+2026-11-30T12:10:19.0494273Z   --> src\overlay.rs:13:12
+2026-11-30T12:10:19.0494744Z    |
+2026-11-30T12:10:19.0495131Z  8 | impl Atlas {
+2026-11-30T12:10:19.0495629Z    | ---------- method in this implementation
+2026-11-30T12:10:19.0496051Z ...
+2026-11-30T12:10:19.0496579Z 13 |     pub fn glyph(&self, variant: usize, ch: char) -> [f32; 3] {
+2026-11-30T12:10:19.0497241Z    |            ^^^^^
+2026-11-30T12:10:19.0497572Z
+2026-11-30T12:10:19.0498075Z warning: method `text` is never used
+2026-11-30T12:10:19.0498645Z   --> src\overlay.rs:88:12
+2026-11-30T12:10:19.0499201Z    |
+2026-11-30T12:10:19.0499752Z 24 | impl Mesh {
+2026-11-30T12:10:19.0500277Z    | --------- method in this implementation
+2026-11-30T12:10:19.0500861Z ...
+2026-11-30T12:10:19.0501608Z 88 |     pub fn text(&mut self, atlas: &Atlas, variant: usize, text: &str, [mut x, y]: [f32; 2], color: [u8; 4]) {
+2026-11-30T12:10:19.0506359Z    |            ^^^^
+2026-11-30T12:10:19.0506778Z
+2026-11-30T12:10:19.0507128Z warning: method `prepare_battle` is never used
+2026-11-30T12:10:19.0507801Z     --> src\render.rs:1818:12
+2026-11-30T12:10:19.0508303Z      |
+2026-11-30T12:10:19.0509088Z 1509 | impl Renderer {
+2026-11-30T12:10:19.0509575Z      | ------------- method in this implementation
+2026-11-30T12:10:19.0510099Z ...
+2026-11-30T12:10:19.0511020Z 1818 |     pub fn prepare_battle(&mut self, terrain: &wwo_map_lab::battlefield_terrain::BattlefieldTerrain, root: &Path) -> io::Result<()> {
+2026-11-30T12:10:19.0512096Z      |            ^^^^^^^^^^^^^^
+2026-11-30T12:10:19.0512460Z
+2026-11-30T12:10:19.0512948Z warning: method `hit_test` is never used
+2026-11-30T12:10:19.0513543Z    --> src\freight_overlay.rs:246:12
+2026-11-30T12:10:19.0514032Z     |
+2026-11-30T12:10:19.0514398Z 213 | impl State {
+2026-11-30T12:10:19.0514852Z     | ---------- method in this implementation
+2026-11-30T12:10:19.0515363Z ...
+2026-11-30T12:10:19.0515860Z 246 |     pub fn hit_test(&self, cursor: [f64; 2]) -> Option<&Marker> {
+2026-11-30T12:10:19.0516476Z     |            ^^^^^^^^
+2026-11-30T12:10:19.0516787Z
+2026-11-30T12:10:19.0517084Z warning: constant `GROUND_GRID` is never used
+2026-11-30T12:10:19.0517657Z   --> src\battle_render.rs:14:7
+2026-11-30T12:10:19.0518114Z    |
+2026-11-30T12:10:19.0518513Z 14 | const GROUND_GRID: usize = 20;
+2026-11-30T12:10:19.0518997Z    |       ^^^^^^^^^^^
+2026-11-30T12:10:19.0519299Z
+2026-11-30T12:10:19.0519587Z warning: associated function `new` is never used
+2026-11-30T12:10:19.0520136Z   --> src\battle_render.rs:25:8
+2026-11-30T12:10:19.0520613Z    |
+2026-11-30T12:10:19.0520997Z 24 | impl Vertex {
+2026-11-30T12:10:19.0521491Z    | ----------- associated function in this implementation
+2026-11-30T12:10:19.0522277Z 25 |     fn new(position: Vec3, normal: Vec3, color: [f32; 3]) -> Self {
+2026-11-30T12:10:19.0522963Z    |        ^^^
+2026-11-30T12:10:19.0523558Z
+2026-11-30T12:10:19.0523894Z warning: function `upload` is never used
+2026-11-30T12:10:19.0524439Z   --> src\battle_render.rs:53:4
+2026-11-30T12:10:19.0524918Z    |
+2026-11-30T12:10:19.0525665Z 53 | fn upload<T: Pod>(device: &wgpu::Device, label: &str, data: &[T], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+2026-11-30T12:10:19.0526546Z    |    ^^^^^^
+2026-11-30T12:10:19.0526840Z
+2026-11-30T12:10:19.0527145Z warning: associated function `new` is never used
+2026-11-30T12:10:19.0527727Z   --> src\battle_render.rs:67:8
+2026-11-30T12:10:19.0528213Z    |
+2026-11-30T12:10:19.0528578Z 66 | impl Indices {
+2026-11-30T12:10:19.0529091Z    | ------------ associated function in this implementation
+2026-11-30T12:10:19.0529950Z 67 |     fn new(device: &wgpu::Device, indices: &[u32]) -> Self {
+2026-11-30T12:10:19.0530546Z    |        ^^^
+2026-11-30T12:10:19.0530841Z
+2026-11-30T12:10:19.0531134Z warning: struct `Geometry` is never constructed
+2026-11-30T12:10:19.0531727Z   --> src\battle_render.rs:80:8
+2026-11-30T12:10:19.0532198Z    |
+2026-11-30T12:10:19.0532569Z 80 | struct Geometry {
+2026-11-30T12:10:19.0533001Z    |        ^^^^^^^^
+2026-11-30T12:10:19.0533318Z
+2026-11-30T12:10:19.0533613Z warning: associated function `new` is never used
+2026-11-30T12:10:19.0534188Z   --> src\battle_render.rs:91:8
+2026-11-30T12:10:19.0534670Z    |
+2026-11-30T12:10:19.0535037Z 90 | impl Mesh {
+2026-11-30T12:10:19.0535524Z    | --------- associated function in this implementation
+2026-11-30T12:10:19.0536274Z 91 |     fn new(device: &wgpu::Device, geometry: Geometry) -> Self {
+2026-11-30T12:10:19.0536888Z    |        ^^^
+2026-11-30T12:10:19.0537182Z
+2026-11-30T12:10:19.0537455Z warning: method `vertices` is never used
+2026-11-30T12:10:19.0538014Z    --> src\battle_render.rs:123:8
+2026-11-30T12:10:19.0538511Z     |
+2026-11-30T12:10:19.0538913Z 111 | impl Tile {
+2026-11-30T12:10:19.0539370Z     | --------- method in this implementation
+2026-11-30T12:10:19.0539891Z ...
+2026-11-30T12:10:19.0540633Z 123 |     fn vertices(self, device: &wgpu::Device, cells: usize, height: impl Fn(Vec2) -> f32) -> wgpu::Buffer {
+2026-11-30T12:10:19.0541521Z     |        ^^^^^^^^
+2026-11-30T12:10:19.0541834Z
+2026-11-30T12:10:19.0542102Z warning: function `edge` is never used
+2026-11-30T12:10:19.0542736Z    --> src\battle_render.rs:158:4
+2026-11-30T12:10:19.0543856Z     |
+2026-11-30T12:10:19.0544392Z 158 | fn edge(cells: usize, side: usize, along: usize) -> usize {
+2026-11-30T12:10:19.0545046Z     |    ^^^^
+2026-11-30T12:10:19.0545348Z
+2026-11-30T12:10:19.0545644Z warning: function `tile_indices` is never used
+2026-11-30T12:10:19.0546234Z    --> src\battle_render.rs:168:4
+2026-11-30T12:10:19.0546727Z     |
+2026-11-30T12:10:19.0548491Z 168 | fn tile_indices(device: &wgpu::Device, cells: usize) -> Indices {
+2026-11-30T12:10:19.0549318Z     |    ^^^^^^^^^^^^
+2026-11-30T12:10:19.0549647Z
+2026-11-30T12:10:19.0549974Z warning: associated function `new` is never used
+2026-11-30T12:10:19.0550578Z    --> src\battle_render.rs:205:8
+2026-11-30T12:10:19.0551070Z     |
+2026-11-30T12:10:19.0551447Z 204 | impl Ground {
+2026-11-30T12:10:19.0551960Z     | ----------- associated function in this implementation
+2026-11-30T12:10:19.0552763Z 205 |     fn new(device: &wgpu::Device, terrain: &BattlefieldTerrain) -> Self {
+2026-11-30T12:10:19.0553489Z     |        ^^^
+2026-11-30T12:10:19.0553783Z
+2026-11-30T12:10:19.0554093Z warning: associated function `new` is never used
+2026-11-30T12:10:19.0554753Z    --> src\battle_render.rs:243:12
+2026-11-30T12:10:19.0555243Z     |
+2026-11-30T12:10:19.0555599Z 242 | impl Scene {
+2026-11-30T12:10:19.0556067Z     | ---------- associated function in this implementation
+2026-11-30T12:10:19.0556686Z 243 |     pub fn new(
+2026-11-30T12:10:19.0557113Z     |            ^^^
+2026-11-30T12:10:19.0557435Z
+2026-11-30T12:10:19.0557750Z warning: function `game_ground_color` is never used
+2026-11-30T12:10:19.0558371Z    --> src\battle_render.rs:411:4
+2026-11-30T12:10:19.0558864Z     |
+2026-11-30T12:10:19.0559524Z 411 | fn game_ground_color(parcel: wwo_map_lab::battlefield_terrain::GameParcel) -> [u8; 4] {
+2026-11-30T12:10:19.0560293Z     |    ^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:19.0560600Z
+2026-11-30T12:10:19.0560916Z warning: function `upload_ground_color` is never used
+2026-11-30T12:10:19.0561519Z    --> src\battle_render.rs:422:4
+2026-11-30T12:10:19.0561976Z     |
+2026-11-30T12:10:19.0563290Z 422 | fn upload_ground_color(
+2026-11-30T12:10:19.0564060Z     |    ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:19.0564404Z
+2026-11-30T12:10:19.0564721Z warning: function `reduce_ground_color` is never used
+2026-11-30T12:10:19.0565430Z    --> src\battle_render.rs:446:4
+2026-11-30T12:10:19.0565892Z     |
+2026-11-30T12:10:19.0566622Z 446 | fn reduce_ground_color(pixels: &[u8], [width, height]: [u32; 2], [out_width, out_height]: [u32; 2]) -> Vec<u8> {
+2026-11-30T12:10:19.0567482Z     |    ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:10:19.0567709Z
+2026-11-30T12:10:19.0567992Z warning: function `cuboid` is never used
+2026-11-30T12:10:19.0568536Z    --> src\battle_render.rs:484:4
+2026-11-30T12:10:19.0569016Z     |
+2026-11-30T12:10:19.0569569Z 484 | fn cuboid(mesh: &mut Geometry, min: Vec3, max: Vec3, color: [f32; 3]) {
+2026-11-30T12:10:19.0570248Z     |    ^^^^^^
+2026-11-30T12:10:19.0570532Z
+2026-11-30T12:10:19.0570839Z warning: function `fallback_vehicle` is never used
+2026-11-30T12:10:19.0571417Z    --> src\battle_render.rs:504:4
+2026-11-30T12:10:19.0571867Z     |
+2026-11-30T12:10:19.0572370Z 504 | fn fallback_vehicle() -> (Geometry, Geometry, Vec3, bool) {
+2026-11-30T12:10:19.0573049Z     |    ^^^^^^^^^^^^^^^^
+2026-11-30T12:10:19.0573372Z
+2026-11-30T12:10:19.0573666Z warning: function `load_vehicle` is never used
+2026-11-30T12:10:19.0574222Z    --> src\battle_render.rs:516:4
+2026-11-30T12:10:19.0574681Z     |
+2026-11-30T12:10:19.0575243Z 516 | fn load_vehicle(path: &Path) -> io::Result<(Geometry, Geometry, Vec3)> {
+2026-11-30T12:10:19.0575922Z     |    ^^^^^^^^^^^^
+2026-11-30T12:10:19.0576217Z
+2026-11-30T12:10:19.0576493Z warning: function `read_node` is never used
+2026-11-30T12:10:19.0577026Z    --> src\battle_render.rs:534:4
+2026-11-30T12:10:19.0577472Z     |
+2026-11-30T12:10:19.0577826Z 534 | fn read_node(
+2026-11-30T12:10:19.0578211Z     |    ^^^^^^^^^
+2026-11-30T12:10:19.0578793Z
+2026-11-30T12:10:19.0579084Z warning: struct `Palette` is never constructed
+2026-11-30T12:10:19.0579652Z    --> src\battle_render.rs:584:8
+2026-11-30T12:10:19.0580103Z     |
+2026-11-30T12:10:19.0580470Z 584 | struct Palette {
+2026-11-30T12:10:19.0580878Z     |        ^^^^^^^
+2026-11-30T12:10:19.0581181Z
+2026-11-30T12:10:19.0581586Z warning: associated items `read`, `from_png`, and `at` are never used
+2026-11-30T12:10:19.0582427Z    --> src\battle_render.rs:591:8
+2026-11-30T12:10:19.0582975Z     |
+2026-11-30T12:10:19.0583517Z 590 | impl Palette {
+2026-11-30T12:10:19.0584332Z     | ------------ associated items in this implementation
+2026-11-30T12:10:19.0585079Z 591 |     fn read(image: gltf::Image<'_>, blob: &[u8]) -> io::Result<Self> {
+2026-11-30T12:10:19.0585735Z     |        ^^^^
+2026-11-30T12:10:19.0586142Z ...
+2026-11-30T12:10:19.0586597Z 600 |     fn from_png(bytes: &[u8]) -> io::Result<Self> {
+2026-11-30T12:10:19.0587180Z     |        ^^^^^^^^
+2026-11-30T12:10:19.0587598Z ...
+2026-11-30T12:10:19.0588042Z 615 |     fn at(&self, uv: [f32; 2]) -> [f32; 3] {
+2026-11-30T12:10:19.0588559Z     |        ^^
+2026-11-30T12:10:19.0588846Z
+2026-11-30T12:10:19.0589138Z warning: associated function `new` is never used
+2026-11-30T12:10:19.0589700Z   --> src\battle_view.rs:25:8
+2026-11-30T12:10:19.0590134Z    |
+2026-11-30T12:10:19.0590490Z 24 | impl Camera {
+2026-11-30T12:10:19.0591004Z    | ----------- associated function in this implementation
+2026-11-30T12:10:19.0591843Z 25 |     fn new(cell: MilitaryCell, center: [f32; 2], terrain: &BattlefieldTerrain) -> Self {
+2026-11-30T12:10:19.0592580Z    |        ^^^
+2026-11-30T12:10:19.0592869Z
+2026-11-30T12:10:19.0593307Z warning: associated items `new`, `controls`, and `after_step` are never used
+2026-11-30T12:10:19.0594074Z    --> src\battle_view.rs:136:12
+2026-11-30T12:10:19.0594564Z     |
+2026-11-30T12:10:19.0594951Z 135 | impl View {
+2026-11-30T12:10:19.0595466Z     | --------- associated items in this implementation
+2026-11-30T12:10:19.0596342Z 136 |     pub fn new(terrain: &BattlefieldTerrain, cell: MilitaryCell, center: [f32; 2]) -> Self {
+2026-11-30T12:10:19.0597142Z     |            ^^^
+2026-11-30T12:10:19.0597575Z ...
+2026-11-30T12:10:19.0598012Z 147 |     pub fn controls(&self) -> LandBattleControls {
+2026-11-30T12:10:19.0598573Z     |            ^^^^^^^^
+2026-11-30T12:10:19.0598967Z ...
+2026-11-30T12:10:19.0599756Z 160 |     pub fn after_step(&mut self, battle: &LandBattle, terrain: &BattlefieldTerrain, before: Option<(UnitId, u8)>) {
+2026-11-30T12:10:19.0600661Z     |            ^^^^^^^^^^
+2026-11-30T12:10:19.0600994Z
+2026-11-30T12:10:19.0601374Z warning: `wwo-map-lab` (bin "wwo-map-lab" test) generated 29 warnings
+2026-11-30T12:10:19.0602205Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+2026-11-30T12:10:19.0640867Z      Running unittests src\main.rs (rust\strategic-host\target\debug\build\wwo-map-lab/db3f9bcc62f6a7bc\out\wwo_map_lab-db3f9bcc62f6a7bc.exe)
+2026-11-30T12:10:19.0731854Z
+2026-11-30T12:10:19.0732567Z running 1 test
+2026-11-30T12:10:45.2302791Z wave9 day 30: {"active_freight_legs":{"Domestic":239,"InlandWaterway":44,"PortTransfer":27,"Rail":19,"Road":11,"Shipping":1014},"british_sea_blockade":false,"day":30,"macro_lots":1375,"minute":43200}
+2026-11-30T12:11:12.9641040Z wave9 day 60: {"active_freight_legs":{"Domestic":322,"InlandWaterway":48,"PortTransfer":30,"Rail":20,"Road":4,"Shipping":1053},"british_sea_blockade":false,"day":60,"macro_lots":1600,"minute":86400}
+2026-11-30T12:11:19.0860161Z test wave9_overlay_export::wave9_overlay_headless_export has been running for over 60 seconds
+2026-11-30T12:11:41.1744845Z wave9 day 90: {"active_freight_legs":{"Domestic":276,"InlandWaterway":44,"PortTransfer":24,"Rail":11,"Road":4,"Shipping":951},"british_sea_blockade":false,"day":90,"macro_lots":1426,"minute":129600}
+2026-11-30T12:11:52.7720850Z wave9 day 120: {"active_freight_legs":{"Domestic":299,"InlandWaterway":44,"PortTransfer":26,"Rail":12,"Road":1,"Shipping":838},"british_sea_blockade":false,"day":120,"macro_lots":1264,"minute":172800}
+2026-11-30T12:12:00.6104060Z wave9 day 150: {"active_freight_legs":{"Domestic":283,"InlandWaterway":45,"PortTransfer":27,"Rail":15,"Road":4,"Shipping":916},"british_sea_blockade":false,"day":150,"macro_lots":1353,"minute":216000}
+2026-11-30T12:12:05.2484081Z wave9 day 168: {"active_freight_legs":{"Domestic":276,"InlandWaterway":44,"PortTransfer":14,"Rail":4,"Road":2,"Shipping":929},"british_sea_blockade":false,"day":168,"macro_lots":1324,"minute":241920}
+2026-11-30T12:12:05.4845136Z wave9 day 169: {"active_freight_legs":{"Domestic":318,"InlandWaterway":40,"PortTransfer":36,"Rail":8,"Road":2,"Shipping":890},"british_sea_blockade":false,"day":169,"macro_lots":1331,"minute":243360}
+2026-11-30T12:12:05.7290347Z wave9 day 170: {"active_freight_legs":{"Domestic":353,"InlandWaterway":44,"PortTransfer":18,"Rail":6,"Road":1,"Shipping":887},"british_sea_blockade":false,"day":170,"macro_lots":1338,"minute":244800}
+2026-11-30T12:12:05.9555182Z wave9 day 171: {"active_freight_legs":{"Domestic":347,"InlandWaterway":39,"PortTransfer":13,"Rail":9,"Road":2,"Shipping":899},"british_sea_blockade":false,"day":171,"macro_lots":1342,"minute":246240}
+2026-11-30T12:12:06.1914906Z wave9 day 172: {"active_freight_legs":{"Domestic":335,"InlandWaterway":34,"PortTransfer":19,"Rail":6,"Road":2,"Shipping":915},"british_sea_blockade":false,"day":172,"macro_lots":1335,"minute":247680}
+2026-11-30T12:12:06.4215641Z wave9 day 173: {"active_freight_legs":{"Domestic":319,"InlandWaterway":32,"PortTransfer":13,"Rail":9,"Road":4,"Shipping":936},"british_sea_blockade":false,"day":173,"macro_lots":1337,"minute":249120}
+2026-11-30T12:12:06.6615482Z wave9 day 174: {"active_freight_legs":{"Domestic":307,"InlandWaterway":30,"PortTransfer":23,"Rail":15,"Road":4,"Shipping":944},"british_sea_blockade":false,"day":174,"macro_lots":1345,"minute":250560}
+2026-11-30T12:12:06.9593209Z wave9 day 175: {"active_freight_legs":{"Domestic":315,"InlandWaterway":30,"PortTransfer":20,"Rail":6,"Road":2,"Shipping":935},"british_sea_blockade":false,"day":175,"macro_lots":1334,"minute":252000}
+2026-11-30T12:12:07.1994595Z wave9 day 176: {"active_freight_legs":{"Domestic":297,"InlandWaterway":45,"PortTransfer":14,"Rail":7,"Road":1,"Shipping":935},"british_sea_blockade":false,"day":176,"macro_lots":1333,"minute":253440}
+2026-11-30T12:12:07.4194854Z wave9 day 177: {"active_freight_legs":{"Domestic":313,"InlandWaterway":35,"PortTransfer":20,"Rail":5,"Shipping":938},"british_sea_blockade":false,"day":177,"macro_lots":1335,"minute":254880}
+2026-11-30T12:12:07.6582386Z wave9 day 178: {"active_freight_legs":{"Domestic":313,"InlandWaterway":36,"PortTransfer":20,"Rail":8,"Shipping":936},"british_sea_blockade":false,"day":178,"macro_lots":1343,"minute":256320}
+2026-11-30T12:12:07.9670091Z wave9 day 179: {"active_freight_legs":{"Domestic":308,"InlandWaterway":42,"PortTransfer":27,"Rail":8,"Road":5,"Shipping":946},"british_sea_blockade":true,"day":179,"macro_lots":1366,"minute":257760}
+2026-11-30T12:12:08.3947365Z wave9 day 180: {"active_freight_legs":{"Domestic":310,"InlandWaterway":38,"PortTransfer":24,"Rail":3,"Road":6,"Shipping":958},"british_sea_blockade":true,"day":180,"macro_lots":1368,"minute":259200}
+2026-11-30T12:12:09.3434763Z wave9 real projection exported to D:\a\wwo\wwo/local-artifacts/world-data-audit/wave9
+2026-11-30T12:12:09.6379536Z test wave9_overlay_export::wave9_overlay_headless_export ... ok
+2026-11-30T12:12:09.6380139Z
+2026-11-30T12:12:09.6380644Z test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 44 filtered out; finished in 110.57s
+2026-11-30T12:12:09.6381846Z
+2026-11-30T12:12:14.2867345Z findfont: Failed to find font weight bold for Source Han Serif CN, now using 400.
+2026-11-30T12:12:15.5439209Z findfont: Failed to find font weight bold for Source Han Serif CN, now using 400.
+2026-11-30T12:12:16.0489121Z {"file": "local-artifacts\\world-data-audit\\wave9\\wave9_a_geo_resources_overlay_preview.png", "size": [4320, 2520], "views": [{"view": "resources_world", "markers": 144, "vertices": 3041, "lod": "far"}, {"view": "resources_europe", "markers": 240, "vertices": 5270, "lod": "middle"}]}
+2026-11-30T12:12:16.0498946Z {"file": "local-artifacts\\world-data-audit\\wave9\\wave9_a_econ_in_transit_freight_preview.png", "size": [5040, 2304], "views": [{"view": "freight_atlantic", "markers": 96, "warnings": 9, "vertices": 3965, "stats": {"aggregated_cargo": 452, "blocked_segments": 8, "budget_omitted_cargo": 182, "cell_pixels": 56.0, "culled_cargo": 275, "indices": 6081, "marker_limit": 96, "markers": 96, "moving_cargo": 1339, "projected_cargo": 730, "represented_cargo": 548, "unsupported_or_unmapped": 334, "vertex_limit": 24576, "vertices": 3965, "visible_warning_segments": 9}}, {"view": "freight_eurasia", "markers": 96, "warnings": 9, "vertices": 5209, "stats": {"aggregated_cargo": 569, "blocked_segments": 8, "budget_omitted_cargo": 111, "cell_pixels": 56.0, "culled_cargo": 229, "indices": 7947, "marker_limit": 96, "markers": 96, "moving_cargo": 1339, "projected_cargo": 776, "represented_cargo": 665, "unsupported_or_unmapped": 334, "vertex_limit": 24576, "vertices": 5209, "visible_warning_segments": 9}}, {"view": "freight_europe", "markers": 191, "warnings": 9, "vertices": 7480, "stats": {"aggregated_cargo": 191, "blocked_segments": 8, "budget_omitted_cargo": 0, "cell_pixels": 36.0, "culled_cargo": 623, "indices": 11490, "marker_limit": 192, "markers": 191, "moving_cargo": 1339, "projected_cargo": 382, "represented_cargo": 382, "unsupported_or_unmapped": 334, "vertex_limit": 24576, "vertices": 7480, "visible_warning_segments": 9}}]}
+2026-11-30T12:12:16.2589315Z ##[group]Run actions/upload-artifact@v4
+2026-11-30T12:12:16.2589670Z with:
+2026-11-30T12:12:16.2589883Z   name: wave9-a-resource-freight-overlays
+2026-11-30T12:12:16.2591265Z   path: local-artifacts/world-data-audit/wave9/wave9_overlay_projection.json
+local-artifacts/world-data-audit/wave9/wave9_a_*.png
+local-artifacts/world-data-audit/wave9/*_reference_relief.png
+
+2026-11-30T12:12:16.2592092Z   if-no-files-found: error
+2026-11-30T12:12:16.2592339Z   retention-days: 14
+2026-11-30T12:12:16.2592543Z   compression-level: 6
+2026-11-30T12:12:16.2592743Z   overwrite: false
+2026-11-30T12:12:16.2592944Z   include-hidden-files: false
+2026-11-30T12:12:16.2593168Z env:
+2026-11-30T12:12:16.2593334Z   RUST_BACKTRACE: full
+2026-11-30T12:12:16.2593539Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:12:16.2593751Z ##[endgroup]
+2026-11-30T12:12:16.4645502Z (node:5088) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T12:12:16.4646856Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T12:12:16.4769929Z With the provided path, there will be 8 files uploaded
+2026-11-30T12:12:16.4777787Z Artifact name is valid!
+2026-11-30T12:12:16.4780493Z Root directory input is valid!
+2026-11-30T12:12:16.6945242Z Beginning upload of artifact content to blob storage
+2026-11-30T12:12:17.0035013Z (node:5088) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-11-30T12:12:17.1510329Z Uploaded bytes 5787331
+2026-11-30T12:12:17.1678686Z Finished uploading artifact content to blob storage!
+2026-11-30T12:12:17.1680982Z SHA256 digest of uploaded artifact zip is 75f731d0a1c76dd32bef8628494186bf06eab08a91382036a3afbcb681a5d65d
+2026-11-30T12:12:17.1685382Z Finalizing artifact upload
+2026-11-30T12:12:17.5155572Z Artifact wave9-a-resource-freight-overlays.zip successfully finalized. Artifact ID 15377585655
+2026-11-30T12:12:17.5156803Z Artifact wave9-a-resource-freight-overlays has been successfully uploaded! Final size is 5787331 bytes. Artifact ID is 15377585655
+2026-11-30T12:12:17.5167920Z Artifact download URL: https://github.com/ryoumiyahayato/wwo/actions/runs/46414838698/artifacts/15377585655
+2026-11-30T12:12:17.5539240Z ##[group]Run cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib wave9_b_native_180_day_preview -- --ignored --nocapture
+2026-11-30T12:12:17.5540793Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib wave9_b_native_180_day_preview -- --ignored --nocapture[0m
+2026-11-30T12:12:17.5541704Z [36;1mif ($LASTEXITCODE) { throw 'Native thematic preview or full-map performance assertion failed.' }[0m
+2026-11-30T12:12:17.5542230Z [36;1mpython tools/world_data/plot_wave9_b.py[0m
+2026-11-30T12:12:17.5542638Z [36;1mif ($LASTEXITCODE) { throw 'Thematic acceptance plotting failed.' }[0m
+2026-11-30T12:12:17.5620387Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T12:12:17.5620744Z env:
+2026-11-30T12:12:17.5620921Z   RUST_BACKTRACE: full
+2026-11-30T12:12:17.5621155Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:12:17.5621569Z   WWO_WAVE9_EXPORT_DIR: D:\a\wwo\wwo/local-artifacts/world-data-audit/wave9
+2026-11-30T12:12:17.5622121Z   WWO_WAVE9_CATALOGUE: D:\a\wwo\wwo/local-artifacts/world-data-audit/wave9/inputs/world.json
+2026-11-30T12:12:17.5622557Z ##[endgroup]
+2026-11-30T12:12:18.1058491Z    Compiling wwo-map-lab v0.1.0 (D:\a\wwo\wwo\rust\strategic-host)
+2026-11-30T12:12:25.2220892Z error[E0277]: the trait bound `Shipment: Clone` is not satisfied
+2026-11-30T12:12:25.2221816Z    --> src\formal_bootstrap\bulk_trade\tests.rs:318:73
+2026-11-30T12:12:25.2222202Z     |
+2026-11-30T12:12:25.2222589Z 318 |     let asia = sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), TOKYO).cloned()
+2026-11-30T12:12:25.2223195Z     |                                                                         ^^^^^^ unsatisfied trait bound
+2026-11-30T12:12:25.2223625Z     |
+2026-11-30T12:12:25.2223929Z help: the trait `Clone` is not implemented for `Shipment`
+2026-11-30T12:12:25.2224341Z    --> src\formal_macro.rs:224:1
+2026-11-30T12:12:25.2224633Z     |
+2026-11-30T12:12:25.2224896Z 224 | pub struct Shipment {
+2026-11-30T12:12:25.2225178Z     | ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:12:25.2225585Z note: required by a bound in `std::option::Option::<&T>::cloned`
+2026-11-30T12:12:25.2226249Z    --> /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core\src\option.rs:2162:4
+2026-11-30T12:12:25.2226713Z
+2026-11-30T12:12:41.2081349Z For more information about this error, try `rustc --explain E0277`.
+2026-11-30T12:12:41.2655837Z error: could not compile `wwo-map-lab` (lib test) due to 1 previous error
+2026-11-30T12:12:41.5047270Z [31;1mException: [0mD:\a\_temp\07ec0320-f596-48a8-a383-d4b422bb40d5.ps1:3[0m
+2026-11-30T12:12:41.5048243Z [31;1m[0m[36;1mLine |[0m
+2026-11-30T12:12:41.5050031Z [31;1m[0m[36;1m[36;1m   3 | [0m … EXITCODE) { [36;1mthrow 'Native thematic preview or full-map performance as[0m …[0m
+2026-11-30T12:12:41.5051810Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m     | [31;1m               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+2026-11-30T12:12:41.5053616Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m[31;1m[31;1m[36;1m     | [31;1mNative thematic preview or full-map performance assertion failed.[0m
+2026-11-30T12:12:41.5292194Z ##[error]Process completed with exit code 1.
+2026-11-30T12:12:41.5513862Z ##[group]Run actions/upload-artifact@v4
+2026-11-30T12:12:41.5514196Z with:
+2026-11-30T12:12:41.5514385Z   name: wave7-a-ai-decisions
+2026-11-30T12:12:41.5514628Z   path: D:\a\_temp/wave7/
+2026-11-30T12:12:41.5514852Z   if-no-files-found: error
+2026-11-30T12:12:41.5515067Z   retention-days: 7
+2026-11-30T12:12:41.5515267Z   compression-level: 6
+2026-11-30T12:12:41.5515469Z   overwrite: false
+2026-11-30T12:12:41.5515669Z   include-hidden-files: false
+2026-11-30T12:12:41.5515881Z env:
+2026-11-30T12:12:41.5516046Z   RUST_BACKTRACE: full
+2026-11-30T12:12:41.5516258Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:12:41.5516472Z ##[endgroup]
+2026-11-30T12:12:41.7482233Z (node:1096) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T12:12:41.7483088Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T12:12:41.7537244Z ##[error]No files were found with the provided path: D:\a\_temp/wave7/. No artifacts will be uploaded.
+2026-11-30T12:12:41.7813718Z ##[group]Run cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
+2026-11-30T12:12:41.7814443Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml[0m
+2026-11-30T12:12:41.7814978Z [36;1mif ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }[0m
+2026-11-30T12:12:41.7815652Z [36;1mcargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab transport_scene::tests[0m
+2026-11-30T12:12:41.7816288Z [36;1mif ($LASTEXITCODE) { throw 'Transport scene tests failed.' }[0m
+2026-11-30T12:12:41.7887826Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T12:12:41.7888174Z env:
+2026-11-30T12:12:41.7888358Z   RUST_BACKTRACE: full
+2026-11-30T12:12:41.7888574Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:12:41.7888873Z   WWO_CREDIT_AUDIT_DIR: D:\a\_temp/wwo-credit-audit
+2026-11-30T12:12:41.7889323Z   WWO_NAVY_AUDIT_DIR: D:\a\wwo\wwo/local-artifacts/world-data-audit/wave5
+2026-11-30T12:12:41.7889719Z   WWO_CRISIS_AUDIT_DIR: D:\a\_temp/wwo-crisis-audit
+2026-11-30T12:12:41.7889997Z ##[endgroup]
+2026-11-30T12:12:42.3369388Z warning: methods `enlist_named_service`, `discharge_named_service`, and `register_birth` are never used
+2026-11-30T12:12:42.3378788Z     --> src\formal_bootstrap.rs:621:19
+2026-11-30T12:12:42.3379307Z      |
+2026-11-30T12:12:42.3379600Z  401 | impl InitialWorld {
+2026-11-30T12:12:42.3380061Z      | ----------------- methods in this implementation
+2026-11-30T12:12:42.3380519Z ...
+2026-11-30T12:12:42.3380847Z  621 |     pub(crate) fn enlist_named_service(
+2026-11-30T12:12:42.3381332Z      |                   ^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:12:42.3381745Z ...
+2026-11-30T12:12:42.3382865Z  635 |     pub(crate) fn discharge_named_service(&mut self, person: &str) -> io::Result<()> {
+2026-11-30T12:12:42.3383683Z      |                   ^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:12:42.3384108Z ...
+2026-11-30T12:12:42.3384796Z 1041 |     pub(crate) fn register_birth(&mut self, id: &str, name: String, place: &str) -> io::Result<()> {
+2026-11-30T12:12:42.3385709Z      |                   ^^^^^^^^^^^^^^
+2026-11-30T12:12:42.3386885Z      |
+2026-11-30T12:12:42.3387366Z      = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:12:42.3387820Z
+2026-11-30T12:12:42.3387956Z warning: method `settle` is never used
+2026-11-30T12:12:42.3388409Z    --> src\formal_macro.rs:672:19
+2026-11-30T12:12:42.3388760Z     |
+2026-11-30T12:12:42.3389198Z 255 | impl MacroEconomy {
+2026-11-30T12:12:42.3389661Z     | ----------------- method in this implementation
+2026-11-30T12:12:42.3390137Z ...
+2026-11-30T12:12:42.3390429Z 672 |     pub(crate) fn settle(
+2026-11-30T12:12:42.3390815Z     |                   ^^^^^^
+2026-11-30T12:12:42.3391062Z
+2026-11-30T12:12:42.3391346Z warning: method `process_industrial_materials` is never used
+2026-11-30T12:12:42.3391997Z   --> src\formal_enterprise\market_production.rs:77:19
+2026-11-30T12:12:42.3392496Z    |
+2026-11-30T12:12:42.3392781Z 14 | impl MacroEconomy {
+2026-11-30T12:12:42.3393197Z    | ----------------- method in this implementation
+2026-11-30T12:12:42.3393780Z ...
+2026-11-30T12:12:42.3394084Z 77 |     pub(crate) fn process_industrial_materials(
+2026-11-30T12:12:42.3394939Z    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:12:42.3395368Z
+2026-11-30T12:12:42.3395663Z warning: methods `alloc_cohort` and `arrive_person` are never used
+2026-11-30T12:12:42.3396316Z    --> src\formal_population\native.rs:285:19
+2026-11-30T12:12:42.3396773Z     |
+2026-11-30T12:12:42.3397053Z  74 | impl Population {
+2026-11-30T12:12:42.3397461Z     | --------------- methods in this implementation
+2026-11-30T12:12:42.3398256Z ...
+2026-11-30T12:12:42.3398594Z 285 |     pub(crate) fn alloc_cohort(
+2026-11-30T12:12:42.3399366Z     |                   ^^^^^^^^^^^^
+2026-11-30T12:12:42.3399741Z ...
+2026-11-30T12:12:42.3403259Z 327 |     pub(crate) fn arrive_person(&mut self, person: &str, unit: &str, minute: i64) -> io::Result<()> {
+2026-11-30T12:12:42.3404171Z     |                   ^^^^^^^^^^^^^
+2026-11-30T12:12:42.3404478Z
+2026-11-30T12:12:42.3404663Z warning: method `enlist_named` is never used
+2026-11-30T12:12:42.3405160Z   --> src\formal_service.rs:93:19
+2026-11-30T12:12:42.3405550Z    |
+2026-11-30T12:12:42.3405848Z 59 | impl ServiceRoster {
+2026-11-30T12:12:42.3406301Z    | ------------------ method in this implementation
+2026-11-30T12:12:42.3407203Z ...
+2026-11-30T12:12:42.3407901Z 93 |     pub(crate) fn enlist_named(&mut self, population: &Population, person: &str, target: ServiceTarget,
+2026-11-30T12:12:42.3408721Z    |                   ^^^^^^^^^^^^
+2026-11-30T12:12:42.3409478Z
+2026-11-30T12:12:42.3409684Z warning: fields `to` and `segment` are never read
+2026-11-30T12:12:42.3410227Z    --> src\transport\operations.rs:298:9
+2026-11-30T12:12:42.3410691Z     |
+2026-11-30T12:12:42.3411055Z 295 | pub(crate) struct CompletedTradeLeg<'a> {
+2026-11-30T12:12:42.3412321Z     |                   ----------------- fields in this struct
+2026-11-30T12:12:42.3412822Z ...
+2026-11-30T12:12:42.3413102Z 298 |     pub to: &'a str,
+2026-11-30T12:12:42.3413456Z     |         ^^
+2026-11-30T12:12:42.3413775Z 299 |     pub segment: &'a str,
+2026-11-30T12:12:42.3414159Z     |         ^^^^^^^
+2026-11-30T12:12:42.3414360Z
+2026-11-30T12:12:42.3414749Z    Compiling wwo-map-lab v0.1.0 (D:\a\wwo\wwo\rust\strategic-host)
+2026-11-30T12:12:42.3415408Z warning: `wwo-map-lab` (lib) generated 6 warnings
+2026-11-30T12:12:42.3416140Z warning: a method with this name may be added to the standard library in the future
+2026-11-30T12:12:42.3416823Z    --> src\city_models.rs:500:25
+2026-11-30T12:12:42.3417222Z     |
+2026-11-30T12:12:42.3417526Z 500 |                 if last.is_empty() {
+2026-11-30T12:12:42.3417976Z     |                         ^^^^^^^^
+2026-11-30T12:12:42.3418395Z     |
+2026-11-30T12:12:42.3419111Z     = help: call with fully qualified syntax `std::ops::Range::<Idx>::is_empty(...)` to keep using the current method
+2026-11-30T12:12:42.3420423Z     = warning: once this associated item is added to the standard library, the ambiguity may cause an error or change in behavior!
+2026-11-30T12:12:42.3421624Z     = note: for more information, see issue #48919 <https://github.com/rust-lang/rust/issues/48919>
+2026-11-30T12:12:42.3422698Z     = note: `#[warn(unstable_name_collisions)]` (part of `#[warn(future_incompatible)]`) on by default
+2026-11-30T12:12:42.3423346Z
+2026-11-30T12:12:42.3423500Z warning: function `draw` is never used
+2026-11-30T12:12:42.3423937Z   --> src\bargaining_balance_ui.rs:94:8
+2026-11-30T12:12:42.3424351Z    |
+2026-11-30T12:12:42.3425040Z 94 | pub fn draw(balance: &Balance, rect: [f32; 4], skin: &Skin, solid: &mut Mesh, text: &mut Mesh) {
+2026-11-30T12:12:42.3425820Z    |        ^^^^
+2026-11-30T12:12:42.3426133Z    |
+2026-11-30T12:12:42.3426561Z    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+2026-11-30T12:12:42.3427054Z
+2026-11-30T12:12:42.3427204Z warning: field `0` is never read
+2026-11-30T12:12:42.3427625Z  --> src\overlay.rs:6:18
+2026-11-30T12:12:42.3427970Z   |
+2026-11-30T12:12:42.3428328Z 6 | pub struct Atlas(HashMap<String, [f32; 3]>);
+2026-11-30T12:12:42.3429154Z   |            ----- ^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:12:42.3429566Z   |            |
+2026-11-30T12:12:42.3429856Z   |            field in this struct
+2026-11-30T12:12:42.3430205Z   |
+2026-11-30T12:12:42.3430488Z   = help: consider removing this field
+2026-11-30T12:12:42.3430757Z
+2026-11-30T12:12:42.3430898Z warning: method `glyph` is never used
+2026-11-30T12:12:42.3431293Z   --> src\overlay.rs:13:12
+2026-11-30T12:12:42.3431630Z    |
+2026-11-30T12:12:42.3431888Z  8 | impl Atlas {
+2026-11-30T12:12:42.3432229Z    | ---------- method in this implementation
+2026-11-30T12:12:42.3433022Z ...
+2026-11-30T12:12:42.3433438Z 13 |     pub fn glyph(&self, variant: usize, ch: char) -> [f32; 3] {
+2026-11-30T12:12:42.3434008Z    |            ^^^^^
+2026-11-30T12:12:42.3435501Z
+2026-11-30T12:12:42.3435748Z warning: method `text` is never used
+2026-11-30T12:12:42.3436329Z   --> src\overlay.rs:88:12
+2026-11-30T12:12:42.3436710Z    |
+2026-11-30T12:12:42.3436991Z 24 | impl Mesh {
+2026-11-30T12:12:42.3437364Z    | --------- method in this implementation
+2026-11-30T12:12:42.3437877Z ...
+2026-11-30T12:12:42.3438533Z 88 |     pub fn text(&mut self, atlas: &Atlas, variant: usize, text: &str, [mut x, y]: [f32; 2], color: [u8; 4]) {
+2026-11-30T12:12:42.3439323Z    |            ^^^^
+2026-11-30T12:12:42.3439530Z
+2026-11-30T12:12:42.3439723Z warning: method `prepare_battle` is never used
+2026-11-30T12:12:42.3440216Z     --> src\render.rs:1818:12
+2026-11-30T12:12:42.3440580Z      |
+2026-11-30T12:12:42.3440860Z 1509 | impl Renderer {
+2026-11-30T12:12:42.3441258Z      | ------------- method in this implementation
+2026-11-30T12:12:42.3441747Z ...
+2026-11-30T12:12:42.3442651Z 1818 |     pub fn prepare_battle(&mut self, terrain: &wwo_map_lab::battlefield_terrain::BattlefieldTerrain, root: &Path) -> io::Result<()> {
+2026-11-30T12:12:42.3443661Z      |            ^^^^^^^^^^^^^^
+2026-11-30T12:12:42.3443908Z
+2026-11-30T12:12:42.3444071Z warning: method `hit_test` is never used
+2026-11-30T12:12:42.3444520Z    --> src\freight_overlay.rs:246:12
+2026-11-30T12:12:42.3444903Z     |
+2026-11-30T12:12:42.3445176Z 213 | impl State {
+2026-11-30T12:12:42.3445543Z     | ---------- method in this implementation
+2026-11-30T12:12:42.3445987Z ...
+2026-11-30T12:12:42.3446356Z 246 |     pub fn hit_test(&self, cursor: [f64; 2]) -> Option<&Marker> {
+2026-11-30T12:12:42.3447329Z     |            ^^^^^^^^
+2026-11-30T12:12:42.3447567Z
+2026-11-30T12:12:42.3447768Z warning: constant `GROUND_GRID` is never used
+2026-11-30T12:12:42.3448259Z   --> src\battle_render.rs:14:7
+2026-11-30T12:12:42.3448647Z    |
+2026-11-30T12:12:42.3448945Z 14 | const GROUND_GRID: usize = 20;
+2026-11-30T12:12:42.3449327Z    |       ^^^^^^^^^^^
+2026-11-30T12:12:42.3449542Z
+2026-11-30T12:12:42.3449756Z warning: associated function `new` is never used
+2026-11-30T12:12:42.3450275Z   --> src\battle_render.rs:25:8
+2026-11-30T12:12:42.3450654Z    |
+2026-11-30T12:12:42.3450926Z 24 | impl Vertex {
+2026-11-30T12:12:42.3451352Z    | ----------- associated function in this implementation
+2026-11-30T12:12:42.3452055Z 25 |     fn new(position: Vec3, normal: Vec3, color: [f32; 3]) -> Self {
+2026-11-30T12:12:42.3452619Z    |        ^^^
+2026-11-30T12:12:42.3452817Z
+2026-11-30T12:12:42.3452984Z warning: function `upload` is never used
+2026-11-30T12:12:42.3453454Z   --> src\battle_render.rs:53:4
+2026-11-30T12:12:42.3453830Z    |
+2026-11-30T12:12:42.3454531Z 53 | fn upload<T: Pod>(device: &wgpu::Device, label: &str, data: &[T], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+2026-11-30T12:12:42.3455401Z    |    ^^^^^^
+2026-11-30T12:12:42.3455614Z
+2026-11-30T12:12:42.3455831Z warning: associated function `new` is never used
+2026-11-30T12:12:42.3456343Z   --> src\battle_render.rs:67:8
+2026-11-30T12:12:42.3456704Z    |
+2026-11-30T12:12:42.3457020Z 66 | impl Indices {
+2026-11-30T12:12:42.3457532Z    | ------------ associated function in this implementation
+2026-11-30T12:12:42.3458206Z 67 |     fn new(device: &wgpu::Device, indices: &[u32]) -> Self {
+2026-11-30T12:12:42.3458723Z    |        ^^^
+2026-11-30T12:12:42.3458901Z
+2026-11-30T12:12:42.3459101Z warning: struct `Geometry` is never constructed
+2026-11-30T12:12:42.3459601Z   --> src\battle_render.rs:80:8
+2026-11-30T12:12:42.3459954Z    |
+2026-11-30T12:12:42.3460224Z 80 | struct Geometry {
+2026-11-30T12:12:42.3460950Z    |        ^^^^^^^^
+2026-11-30T12:12:42.3461159Z
+2026-11-30T12:12:42.3461359Z warning: associated function `new` is never used
+2026-11-30T12:12:42.3461859Z   --> src\battle_render.rs:91:8
+2026-11-30T12:12:42.3462241Z    |
+2026-11-30T12:12:42.3462508Z 90 | impl Mesh {
+2026-11-30T12:12:42.3463542Z    | --------- associated function in this implementation
+2026-11-30T12:12:42.3464389Z 91 |     fn new(device: &wgpu::Device, geometry: Geometry) -> Self {
+2026-11-30T12:12:42.3464962Z    |        ^^^
+2026-11-30T12:12:42.3465157Z
+2026-11-30T12:12:42.3465324Z warning: method `vertices` is never used
+2026-11-30T12:12:42.3465786Z    --> src\battle_render.rs:123:8
+2026-11-30T12:12:42.3466170Z     |
+2026-11-30T12:12:42.3466450Z 111 | impl Tile {
+2026-11-30T12:12:42.3466815Z     | --------- method in this implementation
+2026-11-30T12:12:42.3469696Z ...
+2026-11-30T12:12:42.3471500Z 123 |     fn vertices(self, device: &wgpu::Device, cells: usize, height: impl Fn(Vec2) -> f32) -> wgpu::Buffer {
+2026-11-30T12:12:42.3473967Z     |        ^^^^^^^^
+2026-11-30T12:12:42.3474171Z
+2026-11-30T12:12:42.3474314Z warning: function `edge` is never used
+2026-11-30T12:12:42.3474836Z    --> src\battle_render.rs:158:4
+2026-11-30T12:12:42.3476337Z     |
+2026-11-30T12:12:42.3476797Z 158 | fn edge(cells: usize, side: usize, along: usize) -> usize {
+2026-11-30T12:12:42.3477352Z     |    ^^^^
+2026-11-30T12:12:42.3477529Z
+2026-11-30T12:12:42.3477725Z warning: function `tile_indices` is never used
+2026-11-30T12:12:42.3478204Z    --> src\battle_render.rs:168:4
+2026-11-30T12:12:42.3478573Z     |
+2026-11-30T12:12:42.3479034Z 168 | fn tile_indices(device: &wgpu::Device, cells: usize) -> Indices {
+2026-11-30T12:12:42.3479592Z     |    ^^^^^^^^^^^^
+2026-11-30T12:12:42.3479792Z
+2026-11-30T12:12:42.3479987Z warning: associated function `new` is never used
+2026-11-30T12:12:42.3480470Z    --> src\battle_render.rs:205:8
+2026-11-30T12:12:42.3480832Z     |
+2026-11-30T12:12:42.3481104Z 204 | impl Ground {
+2026-11-30T12:12:42.3481510Z     | ----------- associated function in this implementation
+2026-11-30T12:12:42.3482218Z 205 |     fn new(device: &wgpu::Device, terrain: &BattlefieldTerrain) -> Self {
+2026-11-30T12:12:42.3482817Z     |        ^^^
+2026-11-30T12:12:42.3483003Z
+2026-11-30T12:12:42.3483190Z warning: associated function `new` is never used
+2026-11-30T12:12:42.3483685Z    --> src\battle_render.rs:243:12
+2026-11-30T12:12:42.3484061Z     |
+2026-11-30T12:12:42.3484325Z 242 | impl Scene {
+2026-11-30T12:12:42.3484722Z     | ---------- associated function in this implementation
+2026-11-30T12:12:42.3485287Z 243 |     pub fn new(
+2026-11-30T12:12:42.3485599Z     |            ^^^
+2026-11-30T12:12:42.3485784Z
+2026-11-30T12:12:42.3485979Z warning: function `game_ground_color` is never used
+2026-11-30T12:12:42.3486470Z    --> src\battle_render.rs:411:4
+2026-11-30T12:12:42.3486841Z     |
+2026-11-30T12:12:42.3487388Z 411 | fn game_ground_color(parcel: wwo_map_lab::battlefield_terrain::GameParcel) -> [u8; 4] {
+2026-11-30T12:12:42.3488379Z     |    ^^^^^^^^^^^^^^^^^
+2026-11-30T12:12:42.3488610Z
+2026-11-30T12:12:42.3488827Z warning: function `upload_ground_color` is never used
+2026-11-30T12:12:42.3489323Z    --> src\battle_render.rs:422:4
+2026-11-30T12:12:42.3489710Z     |
+2026-11-30T12:12:42.3489993Z 422 | fn upload_ground_color(
+2026-11-30T12:12:42.3490364Z     |    ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:12:42.3490583Z
+2026-11-30T12:12:42.3490802Z warning: function `reduce_ground_color` is never used
+2026-11-30T12:12:42.3491259Z    --> src\battle_render.rs:446:4
+2026-11-30T12:12:42.3491585Z     |
+2026-11-30T12:12:42.3492200Z 446 | fn reduce_ground_color(pixels: &[u8], [width, height]: [u32; 2], [out_width, out_height]: [u32; 2]) -> Vec<u8> {
+2026-11-30T12:12:42.3492953Z     |    ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:12:42.3493174Z
+2026-11-30T12:12:42.3493317Z warning: function `cuboid` is never used
+2026-11-30T12:12:42.3493729Z    --> src\battle_render.rs:484:4
+2026-11-30T12:12:42.3494087Z     |
+2026-11-30T12:12:42.3494551Z 484 | fn cuboid(mesh: &mut Geometry, min: Vec3, max: Vec3, color: [f32; 3]) {
+2026-11-30T12:12:42.3495148Z     |    ^^^^^^
+2026-11-30T12:12:42.3495336Z
+2026-11-30T12:12:42.3495543Z warning: function `fallback_vehicle` is never used
+2026-11-30T12:12:42.3497433Z    --> src\battle_render.rs:504:4
+2026-11-30T12:12:42.3497837Z     |
+2026-11-30T12:12:42.3498475Z 504 | fn fallback_vehicle() -> (Geometry, Geometry, Vec3, bool) {
+2026-11-30T12:12:42.3499074Z     |    ^^^^^^^^^^^^^^^^
+2026-11-30T12:12:42.3499337Z
+2026-11-30T12:12:42.3499533Z warning: function `load_vehicle` is never used
+2026-11-30T12:12:42.3500031Z    --> src\battle_render.rs:516:4
+2026-11-30T12:12:42.3500406Z     |
+2026-11-30T12:12:42.3500908Z 516 | fn load_vehicle(path: &Path) -> io::Result<(Geometry, Geometry, Vec3)> {
+2026-11-30T12:12:42.3501535Z     |    ^^^^^^^^^^^^
+2026-11-30T12:12:42.3501751Z
+2026-11-30T12:12:42.3501942Z warning: function `read_node` is never used
+2026-11-30T12:12:42.3502437Z    --> src\battle_render.rs:534:4
+2026-11-30T12:12:42.3502826Z     |
+2026-11-30T12:12:42.3503101Z 534 | fn read_node(
+2026-11-30T12:12:42.3503398Z     |    ^^^^^^^^^
+2026-11-30T12:12:42.3503586Z
+2026-11-30T12:12:42.3503779Z warning: struct `Palette` is never constructed
+2026-11-30T12:12:42.3504306Z    --> src\battle_render.rs:584:8
+2026-11-30T12:12:42.3504695Z     |
+2026-11-30T12:12:42.3504988Z 584 | struct Palette {
+2026-11-30T12:12:42.3505336Z     |        ^^^^^^^
+2026-11-30T12:12:42.3505549Z
+2026-11-30T12:12:42.3505856Z warning: associated items `read`, `from_png`, and `at` are never used
+2026-11-30T12:12:42.3506505Z    --> src\battle_render.rs:591:8
+2026-11-30T12:12:42.3506907Z     |
+2026-11-30T12:12:42.3507202Z 590 | impl Palette {
+2026-11-30T12:12:42.3507624Z     | ------------ associated items in this implementation
+2026-11-30T12:12:42.3508757Z 591 |     fn read(image: gltf::Image<'_>, blob: &[u8]) -> io::Result<Self> {
+2026-11-30T12:12:42.3509346Z     |        ^^^^
+2026-11-30T12:12:42.3509632Z ...
+2026-11-30T12:12:42.3509985Z 600 |     fn from_png(bytes: &[u8]) -> io::Result<Self> {
+2026-11-30T12:12:42.3510482Z     |        ^^^^^^^^
+2026-11-30T12:12:42.3510799Z ...
+2026-11-30T12:12:42.3511119Z 615 |     fn at(&self, uv: [f32; 2]) -> [f32; 3] {
+2026-11-30T12:12:42.3511575Z     |        ^^
+2026-11-30T12:12:42.3511764Z
+2026-11-30T12:12:42.3511952Z warning: associated function `new` is never used
+2026-11-30T12:12:42.3512460Z   --> src\battle_view.rs:25:8
+2026-11-30T12:12:42.3512831Z    |
+2026-11-30T12:12:42.3513110Z 24 | impl Camera {
+2026-11-30T12:12:42.3513525Z    | ----------- associated function in this implementation
+2026-11-30T12:12:42.3514311Z 25 |     fn new(cell: MilitaryCell, center: [f32; 2], terrain: &BattlefieldTerrain) -> Self {
+2026-11-30T12:12:42.3515025Z    |        ^^^
+2026-11-30T12:12:42.3515211Z
+2026-11-30T12:12:42.3515612Z warning: associated items `new`, `controls`, and `after_step` are never used
+2026-11-30T12:12:42.3516274Z    --> src\battle_view.rs:136:12
+2026-11-30T12:12:42.3516654Z     |
+2026-11-30T12:12:42.3516916Z 135 | impl View {
+2026-11-30T12:12:42.3517321Z     | --------- associated items in this implementation
+2026-11-30T12:12:42.3518138Z 136 |     pub fn new(terrain: &BattlefieldTerrain, cell: MilitaryCell, center: [f32; 2]) -> Self {
+2026-11-30T12:12:42.3518886Z     |            ^^^
+2026-11-30T12:12:42.3519187Z ...
+2026-11-30T12:12:42.3519538Z 147 |     pub fn controls(&self) -> LandBattleControls {
+2026-11-30T12:12:42.3520015Z     |            ^^^^^^^^
+2026-11-30T12:12:42.3520337Z ...
+2026-11-30T12:12:42.3521026Z 160 |     pub fn after_step(&mut self, battle: &LandBattle, terrain: &BattlefieldTerrain, before: Option<(UnitId, u8)>) {
+2026-11-30T12:12:42.3521882Z     |            ^^^^^^^^^^
+2026-11-30T12:12:42.3522108Z
+2026-11-30T12:12:42.3522401Z warning: `wwo-map-lab` (bin "wwo-map-lab" test) generated 29 warnings
+2026-11-30T12:12:49.9553085Z error[E0277]: the trait bound `Shipment: Clone` is not satisfied
+2026-11-30T12:12:49.9553866Z    --> src\formal_bootstrap\bulk_trade\tests.rs:318:73
+2026-11-30T12:12:49.9554416Z     |
+2026-11-30T12:12:49.9554849Z 318 |     let asia = sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), TOKYO).cloned()
+2026-11-30T12:12:49.9555336Z     |                                                                         ^^^^^^ unsatisfied trait bound
+2026-11-30T12:12:49.9555976Z     |
+2026-11-30T12:12:49.9556929Z help: the trait `Clone` is not implemented for `Shipment`
+2026-11-30T12:12:49.9557301Z    --> src\formal_macro.rs:224:1
+2026-11-30T12:12:49.9557526Z     |
+2026-11-30T12:12:49.9557697Z 224 | pub struct Shipment {
+2026-11-30T12:12:49.9557913Z     | ^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:12:49.9558228Z note: required by a bound in `std::option::Option::<&T>::cloned`
+2026-11-30T12:12:49.9558720Z    --> /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core\src\option.rs:2162:4
+2026-11-30T12:12:49.9559061Z
+2026-11-30T12:13:05.5775973Z For more information about this error, try `rustc --explain E0277`.
+2026-11-30T12:13:05.6173845Z error: could not compile `wwo-map-lab` (lib test) due to 1 previous error
+2026-11-30T12:13:05.8364205Z [31;1mException: [0mD:\a\_temp\10f4e277-6333-4c98-8f68-b031ff729655.ps1:3[0m
+2026-11-30T12:13:05.8365122Z [31;1m[0m[36;1mLine |[0m
+2026-11-30T12:13:05.8366692Z [31;1m[0m[36;1m[36;1m   3 | [0m if ($LASTEXITCODE) { [36;1mthrow 'Strategic host library tests failed.'[0m }[0m
+2026-11-30T12:13:05.8367934Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m     | [31;1m                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+2026-11-30T12:13:05.8368612Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m[31;1m[31;1m[36;1m     | [31;1mStrategic host library tests failed.[0m
+2026-11-30T12:13:05.8611134Z ##[error]Process completed with exit code 1.
+2026-11-30T12:13:05.8781297Z ##[group]Run cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml
+2026-11-30T12:13:05.8782027Z [36;1mcargo +stable test --locked --manifest-path rust/character-core/Cargo.toml[0m
+2026-11-30T12:13:05.8782559Z [36;1mif ($LASTEXITCODE) { throw 'Character core library tests failed.' }[0m
+2026-11-30T12:13:05.8856013Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T12:13:05.8856364Z env:
+2026-11-30T12:13:05.8856566Z   RUST_BACKTRACE: full
+2026-11-30T12:13:05.8856793Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:13:05.8857019Z ##[endgroup]
+2026-11-30T12:13:06.3540368Z    Compiling proc-macro2 v1.0.107
+2026-11-30T12:13:06.3541698Z    Compiling unicode-ident v1.0.27
+2026-11-30T12:13:06.3542477Z    Compiling quote v1.0.47
+2026-11-30T12:13:06.3543493Z    Compiling serde_core v1.0.229
+2026-11-30T12:13:06.4766678Z    Compiling zmij v1.0.23
+2026-11-30T12:13:06.7360300Z    Compiling serde_json v1.0.154
+2026-11-30T12:13:06.9120162Z    Compiling serde v1.0.229
+2026-11-30T12:13:07.3499185Z    Compiling itoa v1.0.19
+2026-11-30T12:13:07.4544064Z    Compiling memchr v2.8.3
+2026-11-30T12:13:08.0066264Z    Compiling syn v3.0.10
+2026-11-30T12:13:10.3193778Z    Compiling serde_derive v1.0.229
+2026-11-30T12:13:13.2078789Z    Compiling wwo-character-core v0.1.0 (D:\a\wwo\wwo\rust\character-core)
+2026-11-30T12:13:16.5720117Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 10.34s
+2026-11-30T12:13:16.5832236Z      Running unittests src\lib.rs (rust\character-core\target\debug\build\wwo-character-core/2d0126b476eaa571\out\wwo_character_core-2d0126b476eaa571.exe)
+2026-11-30T12:13:16.5946025Z
+2026-11-30T12:13:16.5946439Z running 4 tests
+2026-11-30T12:13:16.5961846Z test player::tests::apprentice_grows_faster_only_at_matching_work ... ok
+2026-11-30T12:13:16.5962474Z test player::tests::rejects_a_repeated_lesson_before_growing ... ok
+2026-11-30T12:13:16.5962892Z test player::tests::verifies_service_term_and_scope ... ok
+2026-11-30T12:13:16.5963347Z test player::tests::applies_percentage_points_and_contextual_costs ... ok
+2026-11-30T12:13:16.5963631Z
+2026-11-30T12:13:16.5963876Z test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2026-11-30T12:13:16.5964212Z
+2026-11-30T12:13:16.5980353Z      Running tests\character_rules.rs (rust\character-core\target\debug\build\wwo-character-core/ab033e3f7ebe8b01\out\character_rules-ab033e3f7ebe8b01.exe)
+2026-11-30T12:13:16.6088730Z
+2026-11-30T12:13:16.6089090Z running 20 tests
+2026-11-30T12:13:16.6110746Z test failed_time_advance_is_atomic_and_same_day_does_no_work ... ok
+2026-11-30T12:13:16.6111602Z test explicit_accident_death_and_fatal_injury_return_notifications ... ok
+2026-11-30T12:13:16.6116056Z test high_ability_cannot_replace_money_or_permission ... ok
+2026-11-30T12:13:16.6117563Z test common_literacy_never_grants_unknown_npcs_other_languages ... ok
+2026-11-30T12:13:16.6118510Z test illness_expiration_recovery_and_environment_affect_health ... ok
+2026-11-30T12:13:16.6123154Z test knowledge_and_practice_have_contextual_advantages ... ok
+2026-11-30T12:13:16.6124834Z test injury_limits_recovery_and_performance_without_erasing_knowledge ... ok
+2026-11-30T12:13:16.6129776Z test mixed_experience_changes_knowledge_and_efficiency_and_expires_without_replay ... ok
+2026-11-30T12:13:16.6135609Z test learning_is_bounded_and_sequence_rejects_duplicate_or_skipped_events ... ok
+2026-11-30T12:13:16.6139704Z test natural_death_does_not_require_zero_health_and_is_not_repeated ... ok
+2026-11-30T12:13:16.6144794Z test observed_conditions_do_not_exempt_npcs_from_terminal_age ... ok
+2026-11-30T12:13:16.6149307Z test child_does_not_age_like_an_older_adult ... ok
+2026-11-30T12:13:16.6153837Z test public_view_hides_backend_scores_and_preserves_unknown_facts ... ok
+2026-11-30T12:13:16.6162760Z test player_reading_has_one_common_runtime_authority ... ok
+2026-11-30T12:13:16.6169655Z test restore_rejects_invalid_health_identity_time_rules_and_schema ... ok
+2026-11-30T12:13:16.6170728Z test unknown_conditions_block_and_family_text_does_not_grant_resources ... ok
+2026-11-30T12:13:16.6174864Z test unknown_people_and_invalid_events_do_not_mutate_state ... ok
+2026-11-30T12:13:16.6182488Z test legacy_reading_migrates_only_at_snapshot_restoration ... ok
+2026-11-30T12:13:16.6200183Z test observed_and_complete_facts_use_the_same_npc_mortality_stream ... ok
+2026-11-30T12:13:16.6210057Z test saved_replay_batching_and_registration_order_are_identical ... ok
+2026-11-30T12:13:16.6210516Z
+2026-11-30T12:13:16.6210776Z test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+2026-11-30T12:13:16.6211131Z
+2026-11-30T12:13:16.6230699Z    Doc-tests wwo_character_core
+2026-11-30T12:13:17.4368509Z
+2026-11-30T12:13:17.4368989Z running 0 tests
+2026-11-30T12:13:17.4369219Z
+2026-11-30T12:13:17.4371680Z test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2026-11-30T12:13:17.4372218Z
+2026-11-30T12:13:17.6050024Z ##[group]Run actions/upload-artifact@v4
+2026-11-30T12:13:17.6050360Z with:
+2026-11-30T12:13:17.6050553Z   name: wave3-b-credit-series
+2026-11-30T12:13:17.6050878Z   path: D:\a\_temp/wwo-credit-audit/wave3_b_credit_stress.json
+2026-11-30T12:13:17.6051212Z   if-no-files-found: error
+2026-11-30T12:13:17.6051425Z   retention-days: 7
+2026-11-30T12:13:17.6051641Z   compression-level: 6
+2026-11-30T12:13:17.6060519Z   overwrite: false
+2026-11-30T12:13:17.6060779Z   include-hidden-files: false
+2026-11-30T12:13:17.6061016Z env:
+2026-11-30T12:13:17.6061182Z   RUST_BACKTRACE: full
+2026-11-30T12:13:17.6061829Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:13:17.6062059Z ##[endgroup]
+2026-11-30T12:13:17.8186445Z (node:1744) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T12:13:17.8187500Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T12:13:17.8246721Z ##[error]No files were found with the provided path: D:\a\_temp/wwo-credit-audit/wave3_b_credit_stress.json. No artifacts will be uploaded.
+2026-11-30T12:13:17.8587092Z ##[group]Run actions/upload-artifact@v4
+2026-11-30T12:13:17.8587442Z with:
+2026-11-30T12:13:17.8587639Z   name: wave5-b-naval-series
+2026-11-30T12:13:17.8587912Z   path: local-artifacts/world-data-audit/wave5/
+2026-11-30T12:13:17.8588209Z   if-no-files-found: error
+2026-11-30T12:13:17.8588432Z   retention-days: 7
+2026-11-30T12:13:17.8588864Z   compression-level: 6
+2026-11-30T12:13:17.8589070Z   overwrite: false
+2026-11-30T12:13:17.8589265Z   include-hidden-files: false
+2026-11-30T12:13:17.8589480Z env:
+2026-11-30T12:13:17.8589647Z   RUST_BACKTRACE: full
+2026-11-30T12:13:17.8589850Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:13:17.8590063Z ##[endgroup]
+2026-11-30T12:13:18.0676099Z (node:5240) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T12:13:18.0676859Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T12:13:18.0724088Z ##[error]No files were found with the provided path: local-artifacts/world-data-audit/wave5/. No artifacts will be uploaded.
+2026-11-30T12:13:18.1018126Z ##[group]Run python -m pip install matplotlib numpy
+2026-11-30T12:13:18.1018623Z [36;1mpython -m pip install matplotlib numpy[0m
+2026-11-30T12:13:18.1019100Z [36;1mif ($LASTEXITCODE) { throw 'Could not install the requested plotting dependencies.' }[0m
+2026-11-30T12:13:18.1019858Z [36;1mpython tools/world_data/audit_wave6_a_dynamic_crises.py --input 'D:\a\_temp/wwo-crisis-audit/wave6_a_dynamic_crises.json'[0m
+2026-11-30T12:13:18.1020525Z [36;1mif ($LASTEXITCODE) { throw 'Native crisis acceptance plotting failed.' }[0m
+2026-11-30T12:13:18.1091561Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-11-30T12:13:18.1091909Z env:
+2026-11-30T12:13:18.1092086Z   RUST_BACKTRACE: full
+2026-11-30T12:13:18.1092303Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:13:18.1092529Z ##[endgroup]
+2026-11-30T12:13:19.1658793Z Requirement already satisfied: matplotlib in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (3.11.2)
+2026-11-30T12:13:19.1664277Z Requirement already satisfied: numpy in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (2.5.5)
+2026-11-30T12:13:19.1721905Z Requirement already satisfied: contourpy>=1.0.1 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (1.4.0)
+2026-11-30T12:13:19.1727866Z Requirement already satisfied: cycler>=0.10 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (0.12.1)
+2026-11-30T12:13:19.1733180Z Requirement already satisfied: fonttools>=4.28.2 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (4.69.1)
+2026-11-30T12:13:19.1738303Z Requirement already satisfied: kiwisolver>=1.3.1 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (1.5.1)
+2026-11-30T12:13:19.1745625Z Requirement already satisfied: packaging>=20.0 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (26.4)
+2026-11-30T12:13:19.1752558Z Requirement already satisfied: pillow>=9 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (13.0.0)
+2026-11-30T12:13:19.1757598Z Requirement already satisfied: pyparsing>=3 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (3.3.3)
+2026-11-30T12:13:19.1762594Z Requirement already satisfied: python-dateutil>=2.7 in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from matplotlib) (4.0.0)
+2026-11-30T12:13:19.1912430Z Requirement already satisfied: tzdata in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (from python-dateutil>=2.7->matplotlib) (2026.6)
+2026-11-30T12:13:19.8684421Z Traceback (most recent call last):
+2026-11-30T12:13:19.8685516Z   File "D:\a\wwo\wwo\tools\world_data\audit_wave6_a_dynamic_crises.py", line 176, in <module>
+2026-11-30T12:13:19.8686257Z     render(a.input, a.output)
+2026-11-30T12:13:19.8688055Z   File "D:\a\wwo\wwo\tools\world_data\audit_wave6_a_dynamic_crises.py", line 18, in render
+2026-11-30T12:13:19.8689732Z     data = json.loads(source.read_text())
+2026-11-30T12:13:19.8690253Z                       ^^^^^^^^^^^^^^^^^^
+2026-11-30T12:13:19.8690918Z   File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1027, in read_text
+2026-11-30T12:13:19.8751139Z     with self.open(mode='r', encoding=encoding, errors=errors) as f:
+2026-11-30T12:13:19.8751733Z          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:13:19.8752304Z   File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1013, in open
+2026-11-30T12:13:19.8755316Z     return io.open(self, mode, buffering, encoding, errors, newline)
+2026-11-30T12:13:19.8756008Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-11-30T12:13:19.8756760Z FileNotFoundError: [Errno 2] No such file or directory: 'D:\\a\\_temp\\wwo-crisis-audit\\wave6_a_dynamic_crises.json'
+2026-11-30T12:13:20.1274452Z [31;1mException: [0mD:\a\_temp\559d9344-124a-49cb-aaf7-75b8430e1f98.ps1:5[0m
+2026-11-30T12:13:20.1278368Z [31;1m[0m[36;1mLine |[0m
+2026-11-30T12:13:20.1279581Z [31;1m[0m[36;1m[36;1m   5 | [0m … ($LASTEXITCODE) { [36;1mthrow 'Native crisis acceptance plotting failed.'[0m }[0m
+2026-11-30T12:13:20.1281315Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m     | [31;1m                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+2026-11-30T12:13:20.1282427Z [31;1m[0m[36;1m[36;1m[0m[36;1m[0m[36;1m[31;1m[31;1m[36;1m     | [31;1mNative crisis acceptance plotting failed.[0m
+2026-11-30T12:13:20.1782398Z ##[error]Process completed with exit code 1.
+2026-11-30T12:13:20.1961617Z ##[group]Run actions/upload-artifact@v4
+2026-11-30T12:13:20.1961969Z with:
+2026-11-30T12:13:20.1962169Z   name: wave6-a-crisis-series
+2026-11-30T12:13:20.1962662Z   path: D:\a\_temp/wwo-crisis-audit/wave6_a_dynamic_crises.json
+local-artifacts/world-data-audit/wave6/*.png
+
+2026-11-30T12:13:20.1963162Z   if-no-files-found: error
+2026-11-30T12:13:20.1963379Z   retention-days: 7
+2026-11-30T12:13:20.1963622Z   compression-level: 6
+2026-11-30T12:13:20.1963829Z   overwrite: false
+2026-11-30T12:13:20.1964028Z   include-hidden-files: false
+2026-11-30T12:13:20.1964249Z env:
+2026-11-30T12:13:20.1964419Z   RUST_BACKTRACE: full
+2026-11-30T12:13:20.1964641Z   CARGO_PROFILE_TEST_DEBUG: 1
+2026-11-30T12:13:20.1964864Z ##[endgroup]
+2026-11-30T12:13:20.3975984Z (node:7300) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-11-30T12:13:20.3976719Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-11-30T12:13:20.4054579Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-11-30T12:13:20.4058251Z The least common ancestor is D:\a. This will be the root directory of the artifact
+2026-11-30T12:13:20.4059035Z With the provided path, there will be 2 files uploaded
+2026-11-30T12:13:20.4064386Z Artifact name is valid!
+2026-11-30T12:13:20.4066523Z Root directory input is valid!
+2026-11-30T12:13:20.6362447Z Beginning upload of artifact content to blob storage
+2026-11-30T12:13:20.6802302Z (node:7300) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-11-30T12:13:20.7243597Z Uploaded bytes 471381
+2026-11-30T12:13:20.7409539Z Finished uploading artifact content to blob storage!
+2026-11-30T12:13:20.7411176Z SHA256 digest of uploaded artifact zip is 0b3b68965bb0b0be7a82af165bfc6a3c383a0d5436a8763312decc939aefcea1
+2026-11-30T12:13:20.7414010Z Finalizing artifact upload
+2026-11-30T12:13:21.0666407Z Artifact wave6-a-crisis-series.zip successfully finalized. Artifact ID 15377540623
+2026-11-30T12:13:21.0667689Z Artifact wave6-a-crisis-series has been successfully uploaded! Final size is 471381 bytes. Artifact ID is 15377540623
+2026-11-30T12:13:21.0680482Z Artifact download URL: https://github.com/ryoumiyahayato/wwo/actions/runs/46414838698/artifacts/15377540623
+2026-11-30T12:13:21.1067313Z Post job cleanup.
+2026-11-30T12:13:21.2977552Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-11-30T12:13:21.3404129Z git version 2.56.1.windows.1
+2026-11-30T12:13:21.3475466Z Temporarily overriding HOME='D:\a\_temp\0c081a25-5658-431f-9d6d-54c8bc90b745' before making global git config changes
+2026-11-30T12:13:21.3476904Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-30T12:13:21.3487586Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\wwo\wwo
+2026-11-30T12:13:21.3906318Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-11-30T12:13:21.4310541Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-11-30T12:13:22.0347296Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-30T12:13:22.0733428Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-11-30T12:13:22.6378184Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-30T12:13:22.6764011Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-11-30T12:13:23.2694065Z Cleaning up orphan processes
+2026-11-30T12:13:23.2914523Z Terminate orphan process: pid (6360) (vctip)
+2026-11-30T12:13:23.3085952Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4, actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -1,0 +1,38 @@
+HEADLESS start=1900-01-01 days=180 seed=0 startup_ms=948.4 markets=61 admin=9058 plants=72 banks=0
+HEADLESS progress day=14/180 date="1900-01-15" wall_s=9.730 rss_mib=188.5
+HEADLESS progress day=28/180 date="1900-01-29" wall_s=20.548 rss_mib=193.8
+HEADLESS progress day=42/180 date="1900-02-12" wall_s=31.538 rss_mib=207.6
+HEADLESS progress day=56/180 date="1900-02-26" wall_s=43.502 rss_mib=210.2
+HEADLESS progress day=70/180 date="1900-03-12" wall_s=55.185 rss_mib=225.0
+HEADLESS progress day=84/180 date="1900-03-26" wall_s=67.567 rss_mib=227.3
+HEADLESS progress day=98/180 date="1900-04-09" wall_s=76.959 rss_mib=237.0
+HEADLESS progress day=112/180 date="1900-04-23" wall_s=80.614 rss_mib=238.7
+HEADLESS progress day=126/180 date="1900-05-07" wall_s=83.430 rss_mib=252.0
+HEADLESS progress day=140/180 date="1900-05-21" wall_s=86.292 rss_mib=254.8
+HEADLESS progress day=154/180 date="1900-06-04" wall_s=89.159 rss_mib=267.8
+HEADLESS progress day=168/180 date="1900-06-18" wall_s=92.132 rss_mib=270.5
+HEADLESS year=1900 days=180 ms/day=524.414 p95=1008.240 entities=3309 rss_mib=282.8 population=1486639072 ledger_error=0.0
+HEADLESS COMPLETE days=180 end="1900-06-30" simulation_ms=94394.443 mean_ms/day=524.414 csv=local-artifacts/world-data-audit/wave7/current.csv
+	Command being timed: "rust/strategic-host/target/release/wwo-headless-sim --days 180 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/current.csv"
+	User time (seconds): 95.55
+	System time (seconds): 0.49
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:36.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 305620
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 87158
+	Voluntary context switches: 1
+	Involuntary context switches: 510
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 5576
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -2,12 +2,35 @@ use super::{GameClock, InitialWorld};
 use std::{collections::BTreeMap, io};
 
 impl InitialWorld {
+    /// The production settlement and its next-shift forecast use the same
+    /// controlling-government weights, technology and active industry policies.
+    pub(crate) fn catchment_productivity(&self, unit: &str, center: &str) -> crate::formal_macro::Productivity {
+        use super::tech::Modifier::*;
+        let shares = self.customs_shares(unit, center.strip_prefix("market:center:"));
+        let count = shares.values().sum::<i64>().max(1) as f64;
+        let mut tech = crate::formal_macro::Productivity::default();
+        for (owner, n) in shares {
+            let Some(owner) = owner else { continue };
+            let weight = n as f64 / count / 10_000.;
+            let bonus = |kind| {
+                self.technology_modifier_basis_points(&owner, kind).unwrap_or(0) as f64 * weight
+            };
+            tech.efficiency += bonus(ProductionEfficiency);
+            tech.industry += bonus(IndustrialCapacity) + self.crisis_industry_bonus(&owner) * n as f64 / count;
+            tech.crops += bonus(CropYield);
+            tech.health += bonus(PopulationHealth);
+            tech.tax += self.tax_rates(&owner).map_or(0., |r| {
+                f64::from(r.domestic_bp) * weight / super::ai::REVIEW_DAYS as f64
+            });
+        }
+        tech
+    }
+
     pub(super) fn local_economic_inputs(
         &mut self,
         managed: &BTreeMap<String, u64>,
     ) -> BTreeMap<String, crate::formal_macro::LocalInputs> {
-        use super::tech::Modifier::*;
-        use crate::formal_macro::{LocalInputs, Productivity};
+        use crate::formal_macro::LocalInputs;
         let mut book = self
             .administrative_market_book
             .take()
@@ -22,25 +45,7 @@ impl InitialWorld {
             .nodes
             .iter()
             .map(|(id, node)| {
-                let shares = self.customs_shares(&node.unit, id.strip_prefix("market:center:"));
-                let count = shares.values().sum::<i64>().max(1) as f64;
-                let mut tech = Productivity::default();
-                for (owner, n) in shares {
-                    let Some(owner) = owner else { continue };
-                    let weight = n as f64 / count / 10_000.;
-                    let bonus = |kind| {
-                        self.technology_modifier_basis_points(&owner, kind)
-                            .unwrap_or(0) as f64
-                            * weight
-                    };
-                    tech.efficiency += bonus(ProductionEfficiency);
-                    tech.industry += bonus(IndustrialCapacity) + self.crisis_industry_bonus(&owner) * n as f64 / count;
-                    tech.crops += bonus(CropYield);
-                    tech.health += bonus(PopulationHealth);
-                    tech.tax += self.tax_rates(&owner).map_or(0., |r| {
-                        f64::from(r.domestic_bp) * weight / super::ai::REVIEW_DAYS as f64
-                    });
-                }
+                let tech = self.catchment_productivity(&node.unit, id);
                 let total = self.population.totals()[&node.unit];
                 let background = self.population.background(&node.unit).unwrap_or(total);
                 let free = total.saturating_sub(managed.get(&node.unit).copied().unwrap_or(0))

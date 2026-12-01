@@ -259,7 +259,7 @@ impl InitialWorld {
             let ledger = &mut self.ledger;
             let minute = self.clock.snapshot().total_minutes;
             self.macro_economy
-                .sell_existing_stock(&unit, &market, quote, price, |amount| {
+                .sell_existing_stock(&unit, &market, quote, price, minute, |amount| {
                     ledger.transfer(
                         &format!("navy:{reference}:{good}"),
                         &payer,
@@ -528,3 +528,4 @@ impl InitialWorld {
 #[cfg(test)]
 #[path = "operations_tests.rs"]
 mod tests;
+

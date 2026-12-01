@@ -477,3 +477,49 @@ python tools/render_wave9_overlays.py local-artifacts/world-data-audit/wave9
 无头测试推进 180 个原生结算日。第 168 天通过已有外交与海军命令让法国地中海舰队在苏伊士对英国实施封锁，用于检验图层对真实状态的读取；不注入货批、现金、燃料或修改模拟参数。日常 `cargo test` 未设置导出目录时只验证相同构建器及有限坐标/索引，不重复运行长情景。
 
 `wave9_overlay_projection.json` 保存真实投影、颜色、三角形索引、只读命中数据与逐日统计；Python 仅合成已经投影的图元，生成 `wave9_a_geo_resources_overlay_preview.png` 和 `wave9_a_econ_in_transit_freight_preview.png`。底图为现有 ETOPO 包的参考地形；验收图验证图层与投影，不冒充 QWG 地形、精细城市模型或完整 Windows 游戏窗口截图。
+
+## 第 7 波 7-B：纯后端十年推演
+
+`wwo-headless-sim` 直接创建 `WorldBootstrap` 正式世界，沿正式逐日结算顺序运行人口、市场、财政、人物、信贷、军事、危机和 AI。发生陆战时使用正式固定步推进并写回战斗结果；不创建窗口或 GPU。`graphics` 是默认功能，原 Windows 游戏构建保持默认。无头构建使用 `--no-default-features`，依赖图中不启用 `winit`、`wgpu` 或 `pollster`。
+
+以下命令在仓库根目录运行。`WWO_DATA_DIR` 指向本次正式运行数据根，至少包含当前人口清单；完整系统复核还需正式行政目录和城市建设计划。不要用无行政数据的空回退或法国局部地图冒充全球资源。
+
+```bash
+WWO_DATA_DIR="$PWD/data" cargo run --manifest-path rust/strategic-host/Cargo.toml \
+  --release --no-default-features --bin wwo-headless-sim -- \
+  --years 10 --seed 0 \
+  --export-csv local-artifacts/world-data-audit/wave7/after.csv
+```
+
+默认 `--years 10` 从 **1900-01-01 到 1910-01-01，恰好 3,652 次日结**，按公历处理 1904、1908 闰年。快速运行可改为 `--days 90`；`--days` 与 `--years` 互斥。运行器支持 1–100 年，或 1–36,524 天，过大的输入在开局前报错。Release 配置启用整数溢出检查，错误不会依赖 Release 的静默回绕。
+
+`--seed` 为 `u64`，默认 **0**，保持原 main 的随机流。它同时传入已有的人物死亡抽样和人物行动抽样，并通过正式存档保留；旧档缺少种子时仍解释为 0。随机流不依赖墙钟、线程调度或用户提供的行动请求 ID。比较调平前后时使用相同种子、数据目录、构建配置和运行机器。耗时与进程驻留内存属于测量值，不能用作确定性状态比较。
+
+每次运行产生三个同名前缀文件：
+
+- `.csv`：初始日 0 和每个已完成日的宏观快照，流式写入，每 14 天刷新。运行失败保留此前已完成的行。
+- `.performance.csv`：逐年完成天数、平均及第 95 百分位单日耗时、期末运行实体数、账本交易条数和 Linux 进程 RSS。耗时只包含正式推进，排除开局、读指标、写 CSV 和终点完整历史验证。
+- `.summary.json`：起终点、时间分项、指标口径、覆盖范围和五项红线的审查状态。运行完成不自动等于经济健康；覆盖不齐或不足十年标记 `not_evaluated`。
+
+指标采用以下固定口径：
+
+| 指标 | 口径 |
+| --- | --- |
+| `price_index_{grain,coal,iron,cloth}` | 小麦、煤、铁矿石、棉布的国家市场报价；按开局人口固定权重，开局为 100。另列本地市场最小/最大报价。 |
+| `treasury_cash_*` / `government_debt_*` | 正式账本最小货币单位。债务含未偿国债本金和赔款本金。 |
+| `debt_ratio_*` | `100 × 债务 / (国库现金 + 债务)`，不是债务/GDP。 |
+| `sovereign_*` | 分母为当前有效的独立国家与交战国政府；附属政府另计在 `government_*`。 |
+| `trade_batches_cross_continent_daily` | 本次日结实际发出的跨洲货批数，同日已到货也纳入；不是潜在航线数。 |
+| `enterprise_utilization` | 当天实际工业批次 / 当前经营企业日容量，百分比；企业存活与当天实际开工另列。 |
+| `npl_ratio` | 当前未清贷款中逾期本金占比，百分比。银行保留现金另列，含准备金与提款申请预留；全部银行现金由 `private_bank_cash` 记录。 |
+| `private_bank_capital_total` / `private_bank_deposits_total` / `private_banks_negative_capital` | 银行有符号权益合计、存款负债合计，以及负权益银行数。坏账核销后需结合权益观察，不能只看 NPL 比例。 |
+| `macro_producer_receipts_due` / `macro_worked_hours` | 本地生产者应收款合计与末日已使用劳动小时。应收款是债权，不纳入现金守恒总额。 |
+| `population_*` | 不重叠的正式人口统计根。洲别优先沿已有研究地域，美洲按地理分南北；跨洲帝国保留原统计归属。未归类人口单列，不填零冒充覆盖。 |
+| `population_market_coverage` | 纳入正式市场人口结算的居民池人数 / 全球人口，百分比；用以识别未结算的独立统计区。 |
+| `consolidated_cash_*` | 正式现金减场景清算账户，再加本地生产者现金、家庭现金和国家宏观准备金。迁移保留款仍属于原家庭，应收款已在账本，均不重复加总。 |
+
+摘要的 `population_unit_endpoints` 保留各统计国人口、营养、现金、应收款、末日销售和收入、全国商品供需库存，以及每个本地市场的居民、民用年劳动容量和资源槽数量/权重。劳动容量除以 365 的日值尚未扣除争夺区或已管理劳动，不冒充已执行工时。`memory_and_transport` 另记交易存储自有缓冲字节、人口历史条数，以及货批的移动、候班、受阻状态和预订到达/排队天数分位数；缓冲字节不等于全部 RSS，历史交易不会被删除。短程（不超过 365 天）每 14 日打印进度，便于区分开局、推进和终点验证耗时。
+
+每日检查正式账本现金等于其**当前**登记预算、保留款不超过账户现金、贷款本金守恒、银行资产负债恒等式及核心浮点有限性。宏观现金转入正式账本会合法改变账本预算，所以不能锁定开局预算；扩展现金总额的相对漂移单独导出。终点再执行既有完整私贷及人物行动历史校验。常规 `cargo test --no-default-features` 包含 90 天正式世界守恒冒烟、两份独立世界各 30 天的同种子逐日原生快照比对、公历天数和种子存档兼容验证。两份世界的复核覆盖首轮 28 天 AI 评审及第 30 天人口结算，比较范围包含正式账本与领域状态；测量耗时、RSS 和外层存档文件时间戳不属于原生世界状态。完整十年在 Release 运行。
+
+全系统结果需同时核对 `admin_count`、`construction_city_plans`、`industrial_reserve_slots`、`market_count`、`population_market_coverage` 等覆盖列。无行政资源或经济城市计划会在启动时明确提示，并保留到摘要。使用相同完整资源生成调平前后 CSV 后，按仓库根目录 `tools/plot_wave7_b.py --help` 的参数生成两张验收图。

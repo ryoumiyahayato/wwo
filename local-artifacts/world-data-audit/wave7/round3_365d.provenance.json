@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "kind": "intermediate_diagnostic_not_final_acceptance",
+  "repository": "https://github.com/ryoumiyahayato/wwo",
+  "commit": "0aea4beb24413254235462a4b08c6aa91c851485",
+  "seed": 0,
+  "start_date": "1900-01-01",
+  "end_date": "1901-01-01",
+  "days_completed": 365,
+  "headless_run": "https://github.com/ryoumiyahayato/wwo/actions/runs/46387880031",
+  "main_validation_run": "https://github.com/ryoumiyahayato/wwo/actions/runs/46387879829",
+  "terminal_validation": {
+    "errors": [],
+    "status": "passed"
+  },
+  "simulation_ms": 168778.93219200018,
+  "mean_ms_per_day": 462.4080334027402,
+  "findings": [
+    "The run completed 365 days, but the second half lost 1,142,313 people and mean nutrition fell from 95.848% in days 1-180 to 87.331% in days 181-365.",
+    "At the endpoint, 70 of 72 markets below 80% nutrition had enough stock of each of nine staples to cover that staple's unmet household purchases. Salaried/proprietor accounts held 99.2845% of household cash.",
+    "Actual producing enterprises ended at 1/72; loan contracts and deposits were zero. This is not a passed credit-health result.",
+    "Boston's affordable Philadelphia coal source had stock and the buyer had cash, but the two domestic legs allowed only 7-8 tonnes per batch; a seven-tonne booking failed the queue bound while one tonne could depart immediately.",
+    "Brazil's coal quotations had no nominally profitable supplier: observed Berlin one-tonne fare 230 plus source ask 63 exceeded destination bid 177. Capacity scaling alone cannot resolve this separate abstract-fare conversion issue.",
+    "Liverpool raw-cotton inbound supply already exceeded the target stock deficit; its zero requested order is not a rejected shipment."
+  ],
+  "files": {
+    "csv": "round3_365d.csv",
+    "summary": "round3_365d.summary.json",
+    "performance": "round3_365d.performance.csv",
+    "log": "round3_365d.log"
+  }
+}

@@ -33,6 +33,48 @@ fn assert_restore(bootstrap: &WorldBootstrap, world: &InitialWorld) -> InitialWo
     restored
 }
 
+
+// Failure evidence only. The 180-day case records its terminal shelf, not a
+// reconstructed shelf at an earlier failed issue. No cash, orders or goods change.
+fn paper_supply_diagnostic(world: &InitialWorld, editor: &str, quantity: i64) -> serde_json::Value {
+    let place = world.current_place(editor);
+    let unit = place.and_then(|id| world.market_unit_at(id));
+    let center = unit.zip(place).map(|(unit, place)| world.stock_center(unit, place));
+    let local = center.as_ref().and_then(|center| world.macro_economy.local.get(center));
+    let quote = match unit.zip(center.as_deref()) {
+        Some((unit, center)) => match world.retail_quote_at(unit, center, "paper", quantity) {
+            Ok(q) => json!({"available": true, "unit_centimes": q.unit_centimes,
+                "amount_centimes": q.amount_centimes}),
+            Err(error) => json!({"available": false, "error": error.to_string()}),
+        },
+        None => json!({"available": false, "error": "editor has no mapped local market"}),
+    };
+    let chain = ["paper", "paper_pulp", "industrial_chemicals", "coal", "timber",
+        "sulfur", "nitrates", "phosphate_guano"].into_iter().filter_map(|good| {
+        let local = local?;
+        Some((good, json!({"stock": local.goods.get(good),
+            "input_orders": local.input_orders.get(good).copied().unwrap_or(0.),
+            "export_bids": local.export_bids.get(good).copied().unwrap_or(0.),
+            "paid_orders": center.as_ref().map_or(0., |center|
+                world.macro_economy.paid_investment_order_at(center, good))})))
+    }).collect::<BTreeMap<_, _>>();
+    // This optional native field keeps the diagnostic valid for both a legacy
+    // slot and a fresh opening that records actual unrecovered producer costs.
+    let unrecovered_cost = local.map(|node| serde_json::to_value(node).unwrap())
+        .and_then(|value| value.get("unrecovered_production_cost").and_then(serde_json::Value::as_f64))
+        .unwrap_or(0.);
+    json!({"minute": world.clock.snapshot().total_minutes, "editor": editor,
+        "place": place, "unit": unit, "stock_center": center, "requested_milli": quantity,
+        "editor_available": world.ledger.default_account(editor).map(|account| account.available),
+        "quote": quote, "producer_cash": local.map(|node| node.producer_cash),
+        "unrecovered_production_cost": unrecovered_cost,
+        "receipts_due": local.map(|node| node.receipts_due),
+        "household_cash": local.map(|node| node.household_cash),
+        "worked_hours": local.map(|node| node.worked_hours),
+        "income": local.map(|node| node.income), "sales": local.map(|node| node.sales),
+        "paper_chain": chain})
+}
+
 #[test]
 fn character_actions_pending_native_slot_cancel_fees_and_reject_forgery() {
     let bootstrap = WorldBootstrap::load().unwrap();
@@ -203,7 +245,11 @@ fn character_actions_180_day_lifecycle_exports_real_metrics() {
     }
     assert_eq!(world.civic_leader(org), Some(actor.as_str()));
     assert!(world.world_telegraph().query(Default::default()).any(|r|r.actors.contains(&actor) && r.title.contains("当选")));
-    assert!(world.publications().any(|p| p.editor == actor && p.issues.iter().any(|i| i.paper_milli > 0)));
+    assert!(world.publications().any(|p| p.editor == actor && p.issues.iter().any(|i| i.paper_milli > 0)),
+        "native publication history: {}; terminal paper supply: {}",
+        serde_json::to_string(&world.publications()
+            .filter(|p| p.editor == actor).collect::<Vec<_>>()).unwrap(),
+        paper_supply_diagnostic(&world, &actor, 10));
     assert!(world.district_ideology_bps(district).unwrap()[3] > initial[3]);
     assert!(world.character_action_records().any(|r| r.actor == npc && r.outcome == ActionOutcome::Succeeded));
     assert!(world.character_action_records().any(|r| r.outcome == ActionOutcome::Failed));
@@ -299,7 +345,9 @@ fn character_actions_clandestine_press_stops_without_money_and_replays_minute_bo
         world.clock.snapshot().total_minutes, "service_fee", "test-refund").unwrap();
     advance(&mut world, ISSUE_INTERVAL);
     let issue = &world.character_actions.publications[&id].issues[1];
-    assert_eq!((issue.paper_milli, issue.shift_bps), (100, 60));
+    assert_eq!((issue.paper_milli, issue.shift_bps), (100, 60),
+        "native issue outcome: {}; current paper supply: {}",
+        serde_json::to_string(issue).unwrap(), paper_supply_diagnostic(&world, &actor, 100));
     assert_eq!(world.world_telegraph().query(Default::default()).filter(|r|r.source_id==format!("underground-press:{id}")).count(),1);
     assert!(issue.paid > 0);
     assert_eq!(issue.after.iter().map(|&n| u32::from(n)).sum::<u32>(), 10000);

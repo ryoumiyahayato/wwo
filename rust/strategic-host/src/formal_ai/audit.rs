@@ -1,4 +1,4 @@
-//! Observations are recorded after accepted domain orders; ordinary play has no telemetry.
+//! Accepted domain orders and read-only quote diagnoses; ordinary play has no telemetry.
 use super::super::{
     organization_diplomacy::{DiplomaticAction, DiplomaticOrder},
     regime::{DistrictAction, GovernmentAction},
@@ -19,8 +19,9 @@ pub(super) fn record(event: Option<Value>) {
     }
 }
 pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
-    if !LOG.with_borrow(|r| r.is_some()) || w.clock.current_day() > 2 * REVIEW_DAYS
+    if !LOG.with_borrow(|r| r.is_some())
         || !matches!(org.place.as_str(), "place:washington" | "place:new_york") { return; }
+    let parcels = ReservedParcels::current(w);
     let candidates: Vec<_> = w.ai_calendar.industrial_places.get(&org.unit).into_iter().flatten().map(|place| {
         let center = w.stock_center(&org.unit, place);
         let node = &w.macro_economy.local[&center];
@@ -31,49 +32,102 @@ pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
                 "stock":row.inventory,"demand":row.demanded,"unmet":row.unmet,"output":row.produced}))
         }).collect();
         let city = &w.ai_calendar.sites.places[place];
-        json!({"place":place,"center":center,"installed_parcels":w.ai_calendar.sites.slots.get(city).map_or(0, |p| p.len()),"goods":goods})
+        let slots: Vec<_> = w.ai_calendar.sites.slots.get(city).into_iter().flatten().map(|(id, area)| {
+            json!({"parcel":id,"area_m2":area,
+                "occupied":parcels.occupied.get(city).is_some_and(|used| used.contains(id))})
+        }).collect();
+        let opening = w.sources.place_polity(place)
+            .and_then(|p| w.organization_directory.governments.for_polity(&p.runtime_id()));
+        let government = w.government_at(Some(place), opening);
+        json!({"place":place,"center":center,"installed_parcels":slots.len(),
+            "parcels":slots,"government":government,
+            "discretionary_cash":government.map(|g| w.discretionary_cash(g)),"goods":goods})
     }).collect();
+    let signal = w.market_signal(org);
+    let intent = w.enterprise_intent(org, w.market_signal(org), &parcels);
+    let intent = match intent {
+        Some(EnterpriseOrder::Operate(open)) => json!({"operate": open}),
+        Some(EnterpriseOrder::Build { project, cost, public, recipe, .. }) =>
+            json!({"project": project.id, "city": project.parcel.city_id,
+                "construction_kind": project.kind, "cost": cost, "public": public, "recipe": recipe}),
+        None => Value::Null,
+    };
     record(Some(json!({"kind":"site_review","day":w.clock.current_day(),"unit":org.unit,"org":org.id,
         "authorized":org.principal().is_some_and(|actor| w.organization_can_manage(&org.id, actor)),
         "cash":org.firm.as_deref().and_then(|f| w.ledger.default_account(f)).map(|a| a.available),
-        "candidates":candidates})));
+        "operating_profit": org.account.as_deref().map(|account|
+            w.ledger.operating_result(account, (w.clock.current_day() - REVIEW_DAYS + 1).max(0))),
+        "stopped": org.firm.as_ref().is_some_and(|firm| w.enterprises.stopped.contains(firm)),
+        "active_project": parcels.active.contains(&org.id),
+        "home_signal": {"offered": signal.offered, "shortage": signal.shortage,
+            "firm_price_supported": signal.firm_price_supported},
+        "intent": intent, "candidates":candidates})));
+}
+
+pub(super) fn record_recipe_candidate(w: &InitialWorld, org: &Organization,
+    project: &ConstructionStart, plant: &crate::formal_enterprise::IndustrialPlant, score: Option<f64>)
+{
+    if !LOG.with_borrow(|r| r.is_some())
+        || !matches!(org.place.as_str(), "place:washington" | "place:new_york") { return; }
+    let Some(signal) = w.industrial_opportunity(plant) else { return };
+    let node = &w.macro_economy.local[&signal.center];
+    let inputs: Vec<_> = plant.inputs.iter().map(|(good, quantity)| json!({
+        "good":good,"required_milli":quantity,"stock":node.goods[good].inventory,
+        "spot_quote_available":w.macro_economy.credit_spot_quote(&plant.polity, &signal.center, good, *quantity).is_ok()
+    })).collect();
+    let revenue: f64 = plant.outputs.iter().map(|(good, quantity)|
+        node.goods[good].price_centimes as f64 * *quantity as f64 / 1000.).sum();
+    record(Some(json!({"kind":"construction_candidate","day":w.clock.current_day(),
+        "org":org.id,"project":project.id,"city":project.parcel.city_id,
+        "footprint_m2":project.footprint_m2,"recipe":plant.recipe,"outputs":plant.outputs,
+        "center":signal.center,"producer_cash":node.producer_cash,
+        "batch_revenue":revenue,"batch_invoice":revenue.round(),
+        "margin":signal.margin,"can_restart":signal.can_restart,
+        "needs_replenishment":signal.needs_replenishment,"gap":signal.gap,
+        "inputs":inputs,"accepted_quote_score":score,
+        "scope":"Read-only recipe quotation; repeated assessment is not a payment, project or completed production"})));
 }
 
 pub(super) fn construction_observation(
     w: &InitialWorld,
     org: &Organization,
     project: &ConstructionStart,
+    plant: &crate::formal_enterprise::IndustrialPlant,
     public: bool,
 ) -> Option<Value> {
     if !LOG.with_borrow(|r| r.is_some()) {
         return None;
     }
-    let place = w
-        .ai_calendar
-        .sites
-        .places
-        .iter()
-        .find(|(_, city)| **city == project.parcel.city_id)?
-        .0;
-    let center = w.stock_center(&org.unit, place);
-    let unit = &w.macro_economy.markets()[&org.unit];
-    let measures: Vec<_> = org
-        .goods
-        .iter()
-        .filter_map(|good| {
-            let r = w.macro_economy.local_good(&center, good)?;
-            let benchmark = unit.commodities.get(good)?.price_centimes;
-            Some(
-                json!({"good":good,"ask":r.price_centimes,"domestic":benchmark,"unmet":r.unmet,
-            "demand":r.demanded,"production":r.produced,"inventory":r.inventory,
-            "hit":r.price_centimes>=benchmark && (r.unmet>0. || r.produced<r.demanded && r.inventory<7.*r.demanded)}),
-            )
-        })
-        .collect();
-    Some(
-        json!({"day":w.clock.current_day(),"kind":"parcel","org":org.id,"unit":org.unit,"place":place,
-        "project":project.id,"construction_kind":project.kind,"home":org.place,"public":public,"hit":measures.iter().any(|v|v["hit"]==true),"quotes":measures}),
-    )
+    let place = w.ai_calendar.sites.places.iter()
+        .find(|(_, city)| **city == project.parcel.city_id)?.0;
+    let center = w.credit_center(plant).ok()?;
+    let node = w.macro_economy.local.get(&center)?;
+    let unit = &w.macro_economy.markets()[&plant.polity];
+    // Observe the exact scaled processor that the accepted order will fund.
+    // A different merchandise line must not stand in for its output demand.
+    let measures: Vec<_> = plant.outputs.keys().filter_map(|good| {
+        let row = node.goods.get(good)?;
+        let benchmark = unit.commodities.get(good)?.price_centimes;
+        let orders = row.demanded + row.exports
+            + node.input_orders.get(good).copied().unwrap_or(0.)
+            + node.export_bids.get(good).copied().unwrap_or(0.)
+            + w.macro_economy.observed_paid_replenishment_order_at(&center, good);
+        let gap = (row.unmet.max(orders - row.produced - row.inventory / 7.)
+            / orders.max(1.)).clamp(0., 1.);
+        Some(json!({"good":good,"ask":row.price_centimes,"domestic":benchmark,
+            "unmet":row.unmet,"demand":row.demanded,"total_orders":orders,
+            "production":row.produced,"inventory":row.inventory,"gap":gap,
+            "hit":row.price_centimes>=benchmark && gap>0.}))
+    }).collect();
+    let inputs: Vec<_> = plant.inputs.iter().map(|(good, milli)| json!({
+        "good":good,"per_batch_milli":milli,
+        "available_stock":node.goods.get(good).map(|row| row.inventory),
+    })).collect();
+    Some(json!({"day":w.clock.current_day(),"kind":"parcel","org":org.id,"unit":org.unit,"place":place,
+        "project":project.id,"construction_kind":project.kind,"home":org.place,"public":public,
+        "recipe":plant.recipe,"footprint_m2":project.footprint_m2,"center":center,
+        "producer_cash":node.producer_cash,"inputs":inputs,
+        "hit":measures.iter().any(|v|v["hit"]==true),"quotes":measures}))
 }
 
 struct AuditPlans(PathBuf);
@@ -352,23 +406,34 @@ fn wave7_native_year() {
     }
     events.extend(LOG.with_borrow_mut(|r| r.take().unwrap()));
     events.sort_by_key(|v| v["day"].as_i64());
-    assert_eq!(days.len(), 365 * cases.len());
-    assert!(events.iter().any(|e| e["kind"] == "tax"));
-    assert!(events.iter().any(|e| e["construction_kind"] == "new_factory"
-        && e["home"] != e["place"] && e["hit"] == true), "missing cross-district construction");
-    for financed in [false, true] {
-        assert!(events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed),
-            "missing capacity investment, bank financed: {financed}");
-    }
-    for action in ["relief", "police", "reform", "peace"] {
-        assert!(events.iter().any(|e| e["kind"] == action), "missing settled {action}");
-    }
-    w.validate_private_credit().unwrap();
-    assert_eq!(w.ledger.cash_conservation().0, w.ledger.cash_conservation().1);
+    // Keep the actual completed trajectory available when an acceptance assertion fails.
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Every run uses an isolated deterministic city-plan scenario with the two Washington parcels open for competing firms."});
+        let log = json!({"days":&days,"events":&events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Every run uses an isolated deterministic city-plan scenario with the two Washington parcels open for competing firms."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
+    assert_eq!(days.len(), 365 * cases.len());
+    // Report every unmet acceptance condition from this completed year. Retain
+    // the original requirements, while avoiding a new annual rerun per symptom.
+    let mut missing = Vec::new();
+    if !events.iter().any(|e| e["kind"] == "tax") { missing.push("tax".to_owned()); }
+    if !events.iter().any(|e| e["construction_kind"] == "new_factory"
+        && e["home"] != e["place"] && e["hit"] == true) {
+        missing.push("cross-district construction".to_owned());
+    }
+    for financed in [false, true] {
+        if !events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed) {
+            missing.push(format!("capacity investment, bank financed: {financed}"));
+        }
+    }
+    for action in ["relief", "police", "reform", "peace"] {
+        if !events.iter().any(|e| e["kind"] == action) { missing.push(format!("settled {action}")); }
+    }
+    w.validate_private_credit().unwrap();
+    assert_eq!(w.ledger.cash_conservation().0, w.ledger.cash_conservation().1);
+    let construction: Vec<_> = events.iter().filter(|e|
+        matches!(e["kind"].as_str(), Some("site_review" | "parcel" | "capacity"))).collect();
+    assert!(missing.is_empty(), "missing annual acceptance: {missing:?}; actual investment observations: {}",
+        serde_json::to_string(&construction).unwrap());
 }

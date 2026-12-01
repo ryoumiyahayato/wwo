@@ -101,7 +101,7 @@ impl InitialWorld {
             .ok_or_else(|| invalid("character action exceeds supported clock"))?;
         let record = CharacterActionRecord { id, actor: actor.into(), order, place: self.current_place(actor).unwrap().into(),
             start_minute: start, end_minute: end, completed_minute: None, quote,
-            resources_before: self.character_resources(actor).unwrap(), roll_bps: draw(actor, id, start),
+            resources_before: self.character_resources(actor).unwrap(), roll_bps: draw(actor, id, start, self.character_actions.world_seed),
             outcome: ActionOutcome::Pending, reason: "行动进行中".into() };
         if self.ledger.default_account(SERVICE).is_none() { self.ledger.open_firm(SERVICE, SERVICE_ACCOUNT, 0)?; }
         let from = self.ledger.default_account(actor).unwrap().account_id.to_owned();
@@ -300,7 +300,7 @@ impl InitialWorld {
         let price = quote.unit_centimes;
         let reference = format!("character-press:{}:{}", p.action_id, issue.minute);
         let ledger = &mut self.ledger;
-        let (paid, ()) = self.macro_economy.sell_existing_stock(&unit, &market, quote, price,
+        let (paid, ()) = self.macro_economy.sell_existing_stock(&unit, &market, quote, price, issue.minute,
             |amount| ledger.buy_from_market(&p.editor, &market, &reference, amount, issue.minute))?;
         // No fallible mutations after the atomic purchase.
         let after = shift_ideology(issue.before, p.ideology, publication_shift(p.paper_milli)).expect("validated distribution");

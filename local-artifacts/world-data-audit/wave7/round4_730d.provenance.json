@@ -1,0 +1,87 @@
+{
+  "stage": "round4_730d_diagnostic_not_healthy",
+  "branch": "work/wave7-b-headless-balance",
+  "head_sha": "48d6645439c5dceef2c7e66c7b30aa5c4577c9eb",
+  "baseline_sha": "2192edcb9ec7e85859556ccdb2287318bec64f07",
+  "seed": 0,
+  "days_completed": 730,
+  "start_date": "1900-01-01",
+  "end_date": "1902-01-01",
+  "headless_run": "https://github.com/ryoumiyahayato/wwo/actions/runs/46397674062",
+  "headless_job": "https://github.com/ryoumiyahayato/wwo/actions/runs/46397674062/job/141775729575",
+  "command": "/usr/bin/time -v rust/strategic-host/target/release/wwo-headless-sim --days 730 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/current.csv",
+  "results": {
+    "population": 1388972429,
+    "population_growth_percent": -6.280385725876647,
+    "nutrition_percent": 75.61228576459885,
+    "famine_deaths": 100123339,
+    "enterprises_active": 5,
+    "enterprises_registered": 72,
+    "private_loan_contracts_cumulative": 1,
+    "loan_outstanding_endpoint": 0,
+    "transport_cash": 758753434,
+    "consolidated_cash": 2047368805.3562343,
+    "consolidated_cash_delta": 0,
+    "simulation_ms": 417666.64379199984,
+    "mean_ms_per_day": 572.1460873863011,
+    "wall_ms": 418920.018944,
+    "terminal_validation": "passed"
+  },
+  "interpretation": [
+    "Completed the requested diagnostic horizon without a panic; did not meet the population and economic-activity health goals.",
+    "Carrier balance includes both earned receipts and unearned refundable fares. Do not classify its whole closing balance as earned income.",
+    "Main validation completed with Source/Python green but two Rust jobs failed; see exact result counts and normalized logs below. No green Main claim is made for this diagnostic head.",
+    "This is a 730-day diagnostic, not a final 3652-day acceptance run. Population outside the 53 sovereign market bindings remains explicitly identified by the scope audit."
+  ],
+  "artifact_files": {
+    "round4_730d.csv": "9dc3ce3fcc4c85990582f9fe18f96e0c8051389a",
+    "round4_730d.summary.json": "d7300f3afa7f8a2a10795ab3591193ecd8d52cbc",
+    "round4_730d.performance.csv": "31ddf470f5d57f4f171fec11c7cf18bd774d21b0",
+    "round4_730d.log": "aa52297eb522caf79b1915019636c11856ff557b",
+    "round4_730d.environment.json": "6ed7ce61934e6c15894377de608f0d195eaf7ad4"
+  },
+  "windows_log": {
+    "job_id": 141775775391,
+    "raw_blob": "8f363e1b46b1550c31a9e350ab90f556416d3ba0",
+    "normalized_blob": "164e3e2291d2eefddcad87b796d7ab3f68f23b2f",
+    "normalization": "CRLF to LF, remove trailing whitespace, retain content and one final newline"
+  },
+  "build_command": "cargo build --locked --release --no-default-features --manifest-path rust/strategic-host/Cargo.toml --bin wwo-headless-sim",
+  "main_validation": {
+    "run_id": 46397674015,
+    "status": "failure",
+    "source_checks": "success",
+    "python_tests": "success",
+    "windows_bootstrap": {
+      "job_id": 141775775391,
+      "passed": 277,
+      "failed": 10,
+      "ignored": 4,
+      "seconds": 1422.92
+    },
+    "rust_library": {
+      "job_id": 141775775575,
+      "passed": 387,
+      "failed": 14,
+      "ignored": 4,
+      "seconds": 1165.94
+    },
+    "annual_ai": {
+      "passed": 1,
+      "seconds": 148.18
+    },
+    "telegraph": {
+      "passed": 2,
+      "seconds": 113.87
+    },
+    "thematic_180_day": {
+      "passed": 1,
+      "seconds": 213.36
+    },
+    "character_core": "4 + 20 passed",
+    "library_log": {
+      "raw_blob": "6108ea478647dd826ad9274f885f5e377afa22bb",
+      "normalized_blob": "8fec7e0c1382c991472a8d882b8424fe97d68b36"
+    }
+  }
+}

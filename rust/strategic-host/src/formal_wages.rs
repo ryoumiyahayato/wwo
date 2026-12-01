@@ -64,6 +64,19 @@ impl WageClaims {
 
     pub(crate) fn claims(&self) -> &BTreeMap<String, Claim> { &self.claims }
 
+    /// Only completed, matured work can request employer funding. Large arrears
+    /// remain claims; the aggregate is capped at the formal account bound.
+    pub(crate) fn due_by_employer(&self, clock: GameClock) -> BTreeMap<String, i64> {
+        let mut totals = BTreeMap::<String, i64>::new();
+        for claim in self.claims.values().filter(|claim|
+            claim.due_day <= clock.current_day() && claim.paid < claim.amount)
+        {
+            let total = totals.entry(claim.employer.clone()).or_default();
+            *total = total.saturating_add(claim.amount - claim.paid).min(MAX_AMOUNT);
+        }
+        totals
+    }
+
     pub(crate) fn oldest_unpaid_day(&self, person: &str, employer: &str) -> Option<i64> {
         self.claims.values().filter(|claim| claim.worker == person && claim.employer == employer && claim.paid < claim.amount)
             .map(|claim| claim.due_day).min()

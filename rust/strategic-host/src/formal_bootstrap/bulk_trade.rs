@@ -2,7 +2,7 @@
 use super::{administration::MarketBook, organization_diplomacy::TradeRestrictions, InitialWorld};
 use crate::{
     formal_clock::MINUTES_PER_DAY,
-    formal_macro::MAX_DAILY_SHIPMENTS,
+    formal_macro::{find_trade_lot, trade_goods_value, TradeLotQuote, MAX_DAILY_SHIPMENTS},
     transport::ModeSet,
 };
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, io};
@@ -89,9 +89,43 @@ impl InitialWorld {
                 self.transport.stop(c.reservation)?;
             }
         }
+        self.settle_earned_transport_services(self.clock.snapshot().total_minutes)?;
         let first = self.macro_economy.last_arrivals().len();
         self.macro_economy.settle_transport(&mut self.transport, &mut self.ledger, self.clock.snapshot().total_minutes)?;
         self.assess_arrivals(first)
+    }
+
+    /// A quotation never books capacity or spends money. The accepted tuple
+    /// retains the exact plan and invoice that passed the live financial checks.
+    fn quote_funded_center_lot(
+        &self, offer: &Offer, path: &crate::transport::operations::BulkRoute, maximum: u64,
+    ) -> Option<(u64, crate::transport::operations::Plan, i64)> {
+        let now = self.clock.snapshot().total_minutes;
+        let budget = self.macro_economy.markets()[&offer.buyer].trade_budget(&self.ledger);
+        let goods_cash = self.macro_economy.local[&offer.target_stock].producer_cash;
+        // Even the smallest shipment pays one whole tonne's base fare. Avoid
+        // repeated calendar searches when no positive funded lot can exist.
+        if maximum == 0 || offer.ask <= 0 || goods_cash < offer.ask as f64
+            || budget < path.base_fare_per_tonne() { return None; }
+        let (mass, _, _) = self.macro_economy.bulk_terms(&offer.good)?;
+        let (quantity, (plan, value)) = find_trade_lot(maximum, |q| mass.lower_tonne_boundary(q, 1000), |quantity| {
+            let Some(milli) = quantity.checked_mul(1000) else { return TradeLotQuote::TooLarge };
+            let Some(value) = trade_goods_value(milli, offer.ask) else { return TradeLotQuote::TooLarge };
+            let Ok(slots) = mass.slots_milli(milli as i64) else { return TradeLotQuote::TooLarge };
+            let Ok(plan) = self.transport.quote_bulk(path, slots, now, now + MINUTES_PER_DAY - 1)
+                else { return TradeLotQuote::TooLarge };
+            let duties = self.import_duties(&offer.seller, &offer.buyer, Some((&offer.from, &offer.to)), value)
+                .into_iter().try_fold(0_i64, |sum, (_, amount)| sum.checked_add(amount));
+            let Some(charges) = duties.and_then(|d| plan.fare_centimes().checked_add(d))
+                else { return TradeLotQuote::TooLarge };
+            if value as f64 > goods_cash || charges > budget { return TradeLotQuote::TooLarge; }
+            let landed = i128::from(value) + i128::from(charges);
+            if landed * 1000 >= i128::from(offer.bid) * i128::from(milli) {
+                return TradeLotQuote::Unprofitable;
+            }
+            TradeLotQuote::Ready((plan, value))
+        })?;
+        Some((quantity, plan, value))
     }
 
     pub(super) fn settle_market_orders(&mut self) -> io::Result<()> {
@@ -122,30 +156,14 @@ impl InitialWorld {
                 .min(offer.need - ordered.get(&target).unwrap_or(&0.0))
                 .min(self.macro_economy.local[&offer.source_stock].goods[&offer.good].inventory);
             if amount < 1.0 { continue; }
-            let budget = self.macro_economy.markets()[&offer.buyer].trade_budget(&self.ledger);
             let (mass, _, _) = self.macro_economy.bulk_terms(&offer.good).expect("bulk offer");
             let Some(path) = self.transport.bulk_route(&offer.from, &offer.to, offer.modes) else { continue };
             let affordable = self.macro_economy.local[&offer.target_stock].producer_cash / offer.ask as f64;
             let desired = amount.min(affordable).min(mass.units_fitting(path.ceiling)).floor();
             if desired < 1. { continue; }
-            let slots = mass.slots(desired)?;
-            // The published congestion supplement is at most one quarter of base fare.
-            // Only marginal budgets need a separate one-slot indicative quote.
-            let base = path.route.cost_units as i128;
-            let worst_fare = i128::from(slots) * ((base * 5 + 3) / 4);
-            let units = if i128::from(budget) >= (offer.ask as f64 * desired).ceil() as i128 + worst_fare {
-                desired
-            } else {
-                let Ok(sample) = self.transport.quote_bulk(&path, 1, now, i64::MAX) else { continue };
-                desired.min(mass.affordable_units(path.ceiling, offer.ask, sample.fare_centimes(), budget)).floor()
-            };
-            if units < 1. { continue; }
-            let Ok(plan) = self.transport.quote_bulk(&path, mass.slots(units)?, now, now + MINUTES_PER_DAY - 1) else { continue };
-            let value = (offer.ask as f64 * units).ceil() as i64;
-            let duties: i64 = self.import_duties(&offer.seller, &offer.buyer, Some((&offer.from, &offer.to)), value)
-                .into_iter().map(|(_, amount)| amount).sum();
-            let landed = value.saturating_add(plan.fare_centimes()).saturating_add(duties);
-            if value as f64 > self.macro_economy.local[&offer.target_stock].producer_cash || landed > budget || landed as f64 >= offer.bid as f64 * units { continue; }
+            let Some((quantity, plan, value)) = self.quote_funded_center_lot(&offer, &path, desired as u64)
+                else { continue };
+            let units = quantity as f64;
             self.macro_economy.book_trade(&offer.seller, &offer.buyer, &offer.good, units, value,
                 plan, Some([offer.from, offer.to]), Some([offer.source_stock,offer.target_stock]), &mut self.transport, &mut self.ledger, self.clock.current_hour())?;
             *used.entry(source).or_default() += units;
@@ -174,6 +192,106 @@ impl InitialWorld {
         }
         orders
     }
+}
+
+/// Read-only terminal probes for a real stock center and good. Native matching
+/// supplies the accepted candidate order. If fewer than the requested number
+/// match, cheaper stocked centers are also shown explicitly as supply-only
+/// probes, so an empty result cannot hide a tariff or routing rejection.
+pub(super) fn headless_trade_probes(world: &mut InitialWorld, center: &str, good: &str, limit: usize) -> serde_json::Value {
+    use serde_json::json;
+    let policy = world.trade_policy();
+    let (target, mut candidates, matched) = {
+        let Some(book) = world.administrative_market_book() else { return json!({"error": "missing market book"}); };
+        let Some(node) = book.nodes.get(center) else { return json!({"center": center, "good": good, "error": "unknown stock center"}); };
+        let Some(commodity) = world.macro_economy.district_commodities().find(|row| row.id == good) else {
+            return json!({"center": center, "good": good, "error": "unknown commodity"});
+        };
+        let Some(q) = MarketBook::base_quote(world, center, node, &commodity) else {
+            return json!({"center": center, "good": good, "error": "missing live quote"});
+        };
+        let Some((_, days, liquidity)) = world.macro_economy.bulk_terms(good) else {
+            return json!({"center": center, "good": good, "error": "not a bulk commodity"});
+        };
+        let Some(to) = center.strip_prefix("market:center:").or_else(|| world.transport.network().area_node(&node.unit)) else {
+            return json!({"center": center, "good": good, "error": "no destination station"});
+        };
+        let spot = days.min(2.);
+        let need = (spot*q.demand_units_per_day + (days-spot)*(q.demand_units_per_day-q.production_units_per_day).max(0.)
+            - q.allocated_stock_units).min(liquidity);
+        let target = json!({"center": center, "good": good, "station": to, "unit": node.unit,
+            "unit_price_minor": q.unit_centimes, "inventory_units": q.allocated_stock_units,
+            "demand_units_per_day": q.demand_units_per_day, "production_units_per_day": q.production_units_per_day,
+            "unmet_units_per_day": q.unmet_units_per_day, "requested_stock_units": need,
+            "producer_cash": world.macro_economy.local[center].producer_cash,
+            "national_trade_cash": world.macro_economy.markets()[&node.unit].trade_budget(&world.ledger)});
+        let mut offers = Vec::new();
+        match_quotes(world, book, &policy, Some(good), Some(center), Some(&mut offers), None, None);
+        offers.sort_by(|a,b| b.margin.cmp(&a.margin)
+            .then_with(|| (&a.to, &a.good, &a.from).cmp(&(&b.to, &b.good, &b.from))));
+        let matched = offers.len();
+        let mut candidates: Vec<_> = offers.into_iter().take(limit).map(|offer| (offer, true)).collect();
+        if candidates.len() < limit {
+            let mut other = Vec::new();
+            for (key, source) in &book.nodes {
+                if key == center || candidates.iter().any(|(o,_)| &o.source_stock == key) { continue; }
+                let Some(from) = key.strip_prefix("market:center:").or_else(|| world.transport.network().area_node(&source.unit)) else { continue };
+                if from == to || world.transport.network().unit_at(from) != Some(source.unit.as_str()) { continue; }
+                let Some(qs) = MarketBook::base_quote(world, key, source, &commodity) else { continue };
+                let supply = (qs.allocated_stock_units - 2.*qs.demand_units_per_day).min(liquidity);
+                if supply < 1. { continue; }
+                let Some(modes) = policy.modes(&source.unit, &node.unit, Some(&[from.into(), to.into()])) else { continue; };
+                other.push(Offer { source_stock: key.clone(), target_stock: center.into(),
+                    from: from.into(), to: to.into(), seller: source.unit.clone(), buyer: node.unit.clone(),
+                    good: good.into(), modes, ask: qs.unit_centimes, bid: q.unit_centimes,
+                    margin: 0, supply, need });
+            }
+            other.sort_by(|a,b| a.ask.cmp(&b.ask).then_with(|| a.source_stock.cmp(&b.source_stock)));
+            candidates.extend(other.into_iter().take(limit-candidates.len()).map(|offer| (offer,false)));
+        }
+        (target, candidates, matched)
+    };
+    let now = world.clock.snapshot().total_minutes;
+    let inbound = world.bulk_inbound().get(&(center.into(),good.into())).copied().unwrap_or(0.);
+    let (mass, _, _) = world.macro_economy.bulk_terms(good).expect("validated bulk commodity");
+    let mut probes = Vec::new();
+    for (offer, accepted) in candidates.drain(..) {
+        let cash = world.macro_economy.local[center].producer_cash;
+        let amount = offer.supply.min((offer.need-inbound).max(0.))
+            .min(world.macro_economy.local[&offer.source_stock].goods[good].inventory)
+            .min(cash / offer.ask.max(1) as f64).floor();
+        let load = mass.slots(amount).unwrap_or(0);
+        let mut probe = world.transport.headless_trade_probe(&offer.from, &offer.to, offer.modes, load, now);
+        let quoted = probe["quoted_load_tonnes"].as_u64().unwrap_or(0) as u32;
+        let units = amount.min(mass.units_fitting(quoted));
+        let value = (offer.ask as f64*units).ceil() as i64;
+        let duties: i64 = world.import_duties(&offer.seller, &offer.buyer, Some((&offer.from,&offer.to)), value)
+            .into_iter().map(|(_, amount)| amount).sum();
+        let budget = world.macro_economy.markets()[&offer.buyer].trade_budget(&world.ledger);
+        let public_charges = probe["full_lot"]["fare_minor"].as_i64().map(|fare| fare.saturating_add(duties));
+        let invoice = public_charges.map(|charges| value.saturating_add(charges));
+        probe["source_center"] = json!(offer.source_stock);
+        probe["source_unit"] = json!(offer.seller);
+        probe["native_nominal_match"] = json!(accepted);
+        probe["source_price_minor"] = json!(offer.ask);
+        probe["source_surplus_units"] = json!(offer.supply);
+        probe["nominal_margin_minor_per_unit"] = if accepted { json!(offer.margin) } else { json!(null) };
+        probe["requested_units_after_inbound_and_producer_cash"] = json!(amount);
+        probe["quoted_units"] = json!(units);
+        probe["customs_minor"] = json!(duties);
+        probe["landed_invoice_minor"] = json!(invoice);
+        probe["landed_minor_per_unit"] = json!(invoice.filter(|_| units > 0.).map(|n| n as f64/units));
+        probe["goods_invoice_minor"] = json!(value);
+        probe["national_charges_minor"] = json!(public_charges);
+        probe["fits_producer_cash"] = json!(value as f64 <= cash);
+        probe["fits_national_cash"] = json!(public_charges.map(|n| n <= budget));
+        probe["below_destination_bid"] = json!(invoice.map(|n| (n as f64) < offer.bid as f64*units));
+        probes.push(probe);
+    }
+    json!({"target": target, "fulfillable_inbound_units": inbound,
+        "native_nominal_offer_count": matched, "global_daily_dispatch_limit": MAX_DAILY_SHIPMENTS,
+        "notes": "Unbooked terminal quotes use live calendars. A supply-only probe is not a native accepted order. Earlier daily dispatches can have consumed today's capacity.",
+        "probes": probes})
 }
 
 pub(super) struct Offer {
@@ -302,3 +420,4 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         }
     }
 }
+

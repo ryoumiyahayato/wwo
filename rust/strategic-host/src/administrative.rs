@@ -564,6 +564,10 @@ impl AdminStateTable {
 
     pub fn is_empty(&self) -> bool { self.rows.is_empty() }
 
+    pub(crate) fn states(&self) -> impl Iterator<Item = &AdminState> {
+        self.rows.iter().filter_map(|row| row.as_deref())
+    }
+
     pub(crate) fn update_markets(
         &mut self,
         commodity: Option<&str>,

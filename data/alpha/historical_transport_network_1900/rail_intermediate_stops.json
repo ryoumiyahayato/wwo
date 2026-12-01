@@ -1,0 +1,24 @@
+{
+  "schema_id": "historical_rail_intermediate_stops_v1",
+  "basis": "Existing historical corridor stop identities only. A stop shares its parent railway service's capacity and closures; it does not add a parallel railway or an aggregate-country transfer.",
+  "bindings": [
+    {
+      "parent_segment": "rail_paris_lille",
+      "from": "place:paris",
+      "stop": "place:saint_denis",
+      "to": "place:lille",
+      "before_segment": "rail_paris_lille:paris_saint_denis",
+      "after_segment": "rail_paris_lille:saint_denis_lille",
+      "split_basis_points": 431,
+      "parent_profile": {
+        "travel_minutes": 306,
+        "cost_units": 84,
+        "capacity_units": 120,
+        "risk_points": 2
+      },
+      "source_fact": "data/local/paris_northern_france_1900.json#local_spatial:rail:rfn_272000:r1:p0",
+      "source": "Baedeker, Northern France (1899), routes 1, 9 and 11; existing repository fact lists Paris, Saint-Denis, Chantilly, Creil, Longueau, Arras, Douai and Lille on the Nord corridor.",
+      "profile_basis": "Frozen scenario subdivision of the existing 306-minute, 84-cost-unit service: the registered settlement locators give about 4.31% of the Paris-Saint-Denis-Lille chord distance before Saint-Denis, yielding 14+292 minutes and 4+80 cost units. This is not a historical timetable, tariff, station alignment or new capacity estimate. The modern SNCF geometry in the cited source remains a bounded display reference, not engineering evidence. The 431/10,000 split is a schematic share from the repository place coordinates (Paris--Saint-Denis versus Paris--Saint-Denis--Lille straight-line distances), rounded once; it does not claim historical engineering precision."
+    }
+  ]
+}

@@ -1,5 +1,10 @@
 use super::super::finance::private_credit::BankStatus;
 use super::*;
+// Wave 7-B: retail stock can remain unsold while residents cannot afford food.
+// Match the 80% nutrition threshold used by demographic excess mortality;
+// five entry days and seven recovery days are still enforced by CrisisKind.
+const FAMINE_ENTRY_NUTRITION_BP: u16 = 8_000;
+const FAMINE_RECOVERY_NUTRITION_BP: u16 = 9_500;
 fn bp(n: f64, d: f64) -> u32 {
     if d > 0. {
         (n / d * 10_000.).clamp(0., u32::MAX as f64) as u32
@@ -101,11 +106,13 @@ impl InitialWorld {
                 government: owner.clone(),
                 center: Some(center.clone()),
                 leader: None,
-                stressed: node.residents_served > 0. && stock_days < 2. && price_bp >= 13_500,
-                // Flow-fed markets can support full rations without accumulating
-                // four days of idle stock. Require sustained actual nourishment
-                // and normalized prices before clearing such a crisis.
-                recovered: (stock_days >= 4. || indicators.nutrition_bp >= 9500)
+                stressed: node.residents_served > 0.
+                    && (indicators.nutrition_bp < FAMINE_ENTRY_NUTRITION_BP
+                        || (stock_days < 2. && price_bp >= 13_500)),
+                // Available but unaffordable food cannot end a famine. Conversely,
+                // flow-fed markets need not accumulate four idle days of food:
+                // sustained actual nourishment and normalized prices suffice.
+                recovered: indicators.nutrition_bp >= FAMINE_RECOVERY_NUTRITION_BP
                     && price_bp <= 12_000,
                 indicators: indicators.clone(),
             });

@@ -41,7 +41,7 @@ impl InitialWorld {
             if id == 0 || id != r.id || id > b.sequence || !ids.insert(id) || !self.identities.contains_key(&r.actor)
                 || !(0..=now).contains(&r.start_minute) || r.end_minute <= r.start_minute
                 || r.end_minute > MAX_AMOUNT || r.end_minute - r.start_minute != r.quote.duration_minutes
-                || r.roll_bps != draw(&r.actor, id, r.start_minute) || r.reason.is_empty() || r.reason.len() > 1024
+                || r.roll_bps != draw(&r.actor, id, r.start_minute, self.character_actions.world_seed) || r.reason.is_empty() || r.reason.len() > 1024
                 || self.market_unit_at(&r.place).is_none()
                 || r.order.organization().is_some_and(|o| self.civic_organization(o).is_none()) {
                 return Err(invalid("invalid character action identity, order or clock"));

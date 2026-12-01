@@ -1,0 +1,52 @@
+HEADLESS start=1900-01-01 days=365 seed=0 startup_ms=1115.2 markets=61 admin=9058 plants=72 banks=0
+HEADLESS progress day=14/365 date="1900-01-15" wall_s=9.765 rss_mib=190.2
+HEADLESS progress day=28/365 date="1900-01-29" wall_s=20.025 rss_mib=195.5
+HEADLESS progress day=42/365 date="1900-02-12" wall_s=30.617 rss_mib=209.2
+HEADLESS progress day=56/365 date="1900-02-26" wall_s=42.087 rss_mib=212.1
+HEADLESS progress day=70/365 date="1900-03-12" wall_s=53.731 rss_mib=227.4
+HEADLESS progress day=84/365 date="1900-03-26" wall_s=66.175 rss_mib=229.8
+HEADLESS progress day=98/365 date="1900-04-09" wall_s=76.033 rss_mib=239.9
+HEADLESS progress day=112/365 date="1900-04-23" wall_s=80.766 rss_mib=242.2
+HEADLESS progress day=126/365 date="1900-05-07" wall_s=84.867 rss_mib=255.3
+HEADLESS progress day=140/365 date="1900-05-21" wall_s=89.033 rss_mib=257.9
+HEADLESS progress day=154/365 date="1900-06-04" wall_s=93.011 rss_mib=271.5
+HEADLESS progress day=168/365 date="1900-06-18" wall_s=97.233 rss_mib=274.2
+HEADLESS progress day=182/365 date="1900-07-02" wall_s=101.460 rss_mib=286.2
+HEADLESS progress day=196/365 date="1900-07-16" wall_s=105.958 rss_mib=289.3
+HEADLESS progress day=210/365 date="1900-07-30" wall_s=110.761 rss_mib=302.2
+HEADLESS progress day=224/365 date="1900-08-13" wall_s=115.748 rss_mib=306.3
+HEADLESS progress day=238/365 date="1900-08-27" wall_s=120.892 rss_mib=307.6
+HEADLESS progress day=252/365 date="1900-09-10" wall_s=126.081 rss_mib=320.6
+HEADLESS progress day=266/365 date="1900-09-24" wall_s=131.219 rss_mib=323.2
+HEADLESS progress day=280/365 date="1900-10-08" wall_s=136.704 rss_mib=336.6
+HEADLESS progress day=294/365 date="1900-10-22" wall_s=142.069 rss_mib=339.4
+HEADLESS progress day=308/365 date="1900-11-05" wall_s=147.612 rss_mib=353.6
+HEADLESS progress day=322/365 date="1900-11-19" wall_s=153.139 rss_mib=354.7
+HEADLESS progress day=336/365 date="1900-12-03" wall_s=158.432 rss_mib=375.1
+HEADLESS progress day=350/365 date="1900-12-17" wall_s=163.631 rss_mib=375.4
+HEADLESS progress day=364/365 date="1900-12-31" wall_s=168.980 rss_mib=384.3
+HEADLESS year=1900 days=365 ms/day=462.408 p95=910.477 entities=3394 rss_mib=384.4 population=1484325013 ledger_error=0.0
+HEADLESS COMPLETE days=365 end="1901-01-01" simulation_ms=168778.932 mean_ms/day=462.408 csv=local-artifacts/world-data-audit/wave7/current.csv
+	Command being timed: "rust/strategic-host/target/release/wwo-headless-sim --days 365 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/current.csv"
+	User time (seconds): 170.33
+	System time (seconds): 1.31
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:51.67
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 410720
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 113412
+	Voluntary context switches: 15
+	Involuntary context switches: 1052
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 6136
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

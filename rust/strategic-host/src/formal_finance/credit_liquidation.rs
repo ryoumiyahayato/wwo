@@ -155,6 +155,7 @@ mod tests {
         local.producer_cash = 1_000.;
         local.goods.get_mut("machinery").unwrap().price_centimes = 1_000;
         let local_stock = local.goods["machinery"].inventory;
+        let cost_before = local.unrecovered_production_cost;
         let pending = local.receipts_due;
         let national_stock = world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory;
         let national_cash = world.ledger.market_cash(&market);
@@ -171,6 +172,7 @@ mod tests {
         assert_eq!(sold, (1_000, 700));
         let local = &world.macro_economy.local[&center];
         assert_eq!(local.producer_cash, 300.);
+        assert_eq!(local.unrecovered_production_cost, cost_before + 700.);
         assert_eq!(local.goods["machinery"].inventory, local_stock + 1.);
         assert_eq!(world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory, national_stock + 1.);
         assert_eq!(world.ledger.default_account(FOREST_FIRM).unwrap().cash, estate_cash + 700);
@@ -189,11 +191,13 @@ mod tests {
         let local = world.macro_economy.local.get_mut(&center).unwrap();
         local.producer_cash = 1_000.;
         local.goods.get_mut("machinery").unwrap().price_centimes = 1_000;
+        let cost_before = local.unrecovered_production_cost;
         let before = serde_json::to_value(&world.macro_economy.local).unwrap();
         let stock = world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory;
         let ledger = world.ledger.snapshot();
         assert_eq!(world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", 1_000,
             |amount| { assert_eq!(amount, 700); Ok(false) }).unwrap(), (0, 0));
+        assert_eq!(world.macro_economy.local[&center].unrecovered_production_cost, cost_before);
         assert_eq!(serde_json::to_value(&world.macro_economy.local).unwrap(), before);
         assert_eq!(world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory, stock);
         assert_eq!(world.ledger.snapshot(), ledger);

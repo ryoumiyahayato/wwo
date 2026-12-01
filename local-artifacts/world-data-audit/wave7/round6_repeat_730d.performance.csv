@@ -1,0 +1,3 @@
+year,days,mean_ms_per_day,p95_ms_per_day,entity_count,ledger_transactions,rss_kib
+1900,365,468.551096,777.352584,3756,355760,586872
+1901,365,515.728794,606.918319,3723,706901,963296

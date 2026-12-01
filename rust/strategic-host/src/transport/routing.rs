@@ -36,7 +36,15 @@ impl CacheEntry {
         new: SegmentAvailability,
     ) -> bool {
         let demand = self.request.capacity_units;
-        let became_usable = !old.supports(demand) && new.supports(demand);
+        // Service requests carry people or tonnes, while availability retains
+        // released abstract points. A blocked service edge can become usable
+        // without either raw point count reaching a tonne request. Conservatively
+        // reconsider dependent service routes after an opening/capacity change.
+        let became_usable = if self.traffic.is_some() {
+            new.open && (!old.open || old.capacity_units != new.capacity_units)
+        } else {
+            !old.supports(demand) && new.supports(demand)
+        };
         match &self.dependencies {
             Dependencies::Found { legs, blocked } => {
                 legs.contains(&index) || (became_usable && blocked.contains(&index))
@@ -175,10 +183,21 @@ impl TransportNetwork {
                     continue;
                 }
                 let next = minutes + u64::from(segment.profile.travel_minutes);
-                if blocked_sea.contains(&segment.id) || !self.availability[arc.segment].supports(request.capacity_units)
-                    || traffic.is_some_and(|class| operations::ServiceCapacity::with_freight_technology(
-                        segment.profile.capacity_units, freight_technology.get(node).copied().unwrap_or(0),
-                    ).class_limit(class) < request.capacity_units) {
+                let access = self.availability[arc.segment];
+                let supports = if let Some(class) = traffic {
+                    operations::ServiceCapacity::with_freight_capacity(
+                        segment.profile.capacity_units, freight_technology.get(self.service_origin_index(arc.segment, node)).copied().unwrap_or(0),
+                    ).zip(freight_policy::capacity_quanta(access.capacity_units))
+                        .is_some_and(|(mut limits, line)| {
+                            limits.line_limit = line;
+                            access.open && limits.admits_current(request.capacity_units, class)
+                        })
+                } else {
+                    // Generic and military-connectivity requests retain the
+                    // published source point convention; no fleet is enlarged.
+                    access.supports(request.capacity_units)
+                };
+                if blocked_sea.contains(&segment.id) || !supports {
                     blocked
                         .entry(arc.segment)
                         .and_modify(|best| *best = (*best).min(next))

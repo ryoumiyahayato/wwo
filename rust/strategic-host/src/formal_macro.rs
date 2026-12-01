@@ -1,13 +1,17 @@
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
 mod catalog;
+mod clearing;
+mod production_cost;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
 mod local;
+mod paid_sales;
 mod crises;
 pub(crate) mod resources;
 pub(crate) use catalog::CatalogMigration;
 pub(crate) use local::{LocalMarket, LocalInputs, Productivity};
+use paid_sales::PaidReplenishment;
 use crate::{
     formal_bootstrap::{columns, local_id},
     formal_clock::{GameClock, MINUTES_PER_DAY, MINUTES_PER_HOUR},
@@ -75,13 +79,111 @@ impl FreightMass {
 
     pub(crate) fn units_fitting(self, slots: u32) -> f64 { f64::from(slots) * 1000.0 / f64::from(self.0) }
 
-    pub(crate) fn affordable_units(self, ceiling: u32, price: i64, slot_fare: i64, budget: i64) -> f64 {
-        let smooth_price = price as f64 + self.tonnes(1.0) * slot_fare as f64;
-        let full = self.tonnes(budget as f64 / smooth_price).floor().clamp(0.0, f64::from(ceiling)) as u32;
-        let next = full.saturating_add(1).min(ceiling);
-        let after_fare = budget.saturating_sub(slot_fare.saturating_mul(i64::from(next)));
-        self.units_fitting(full).max(self.units_fitting(next).min(after_fare as f64 / price as f64))
+    /// Largest quantity at/below the preceding whole-tonne boundary when
+    /// the current lot pays for a partly empty last tonne. Quantity ticks are
+    /// whole catalogue units (1,000 milli) or individual milli-units; never use
+    /// floating multiplication to round a physical boundary up.
+    pub(crate) fn lower_tonne_boundary(self, quantity: u64, milli_per_quantity: u64) -> Option<u64> {
+        if self.0 == 0 || milli_per_quantity == 0 { return None; }
+        let milli = quantity.checked_mul(milli_per_quantity)?;
+        if milli == 0 || milli > MAX_AMOUNT as u64 { return None; }
+        let grams = u128::from(milli) * u128::from(self.0);
+        if grams % 1_000_000 == 0 { return None; }
+        let full_tonne_grams = (grams / 1_000_000) * 1_000_000;
+        let denominator = u128::from(self.0) * u128::from(milli_per_quantity);
+        u64::try_from(full_tonne_grams / denominator).ok()
+            .filter(|q| *q > 0 && *q < quantity)
     }
+
+    /// Goods are funded by the local wholesaler; only carriage is funded by
+    /// the national clearing pool. Freight buys whole one-tonne slots even when
+    /// the commodity's catalogue unit is lighter than one tonne.
+    pub(crate) fn affordable_units(self, ceiling: u32, price: i64, slot_fare: i64,
+        goods_budget: f64, freight_budget: i64) -> f64 {
+        if self.0 == 0 || price <= 0 || slot_fare < 0 || !goods_budget.is_finite()
+            || goods_budget < 1. || freight_budget < 0 { return 0.; }
+        let slots = if slot_fare == 0 { ceiling } else {
+            u32::try_from(freight_budget / slot_fare).unwrap_or(u32::MAX).min(ceiling)
+        };
+        (goods_budget.floor() / price as f64).min(self.units_fitting(slots))
+    }
+}
+
+/// An unsuccessful margin check is not a capacity/cash upper bound: a small
+/// lot can lose money on a rounded tonne even when a larger lot earns a margin.
+pub(crate) enum TradeLotQuote<T> {
+    TooLarge,
+    Unprofitable,
+    Ready(T),
+}
+
+/// Try the full requested integer quantity first. The bounded fallback quotes
+/// at most 131 candidates (full, 64 bracket steps, at most one distinct rounded
+/// tonne boundary each, and the minimum). Typical successful lots need one.
+/// Candidate quotation is read only; exactly one accepted plan is booked later.
+/// This is a bounded opportunity search, not a global quantity optimum.
+pub(crate) fn find_trade_lot<T>(
+    maximum: u64,
+    lower_tonne_boundary: impl Fn(u64) -> Option<u64>,
+    mut quote: impl FnMut(u64) -> TradeLotQuote<T>,
+) -> Option<(u64, T)> {
+    fn boundary<T>(
+        quantity: u64, lower: &impl Fn(u64) -> Option<u64>,
+        quote: &mut impl FnMut(u64) -> TradeLotQuote<T>,
+        seen: &mut std::collections::BTreeSet<u64>, accepted: &mut Option<(u64, T)>,
+    ) {
+        let Some(candidate) = lower(quantity).filter(|q| *q > 0 && *q < quantity)
+            else { return };
+        if !seen.insert(candidate) { return; }
+        if let TradeLotQuote::Ready(result) = quote(candidate) {
+            if accepted.as_ref().is_none_or(|(best, _)| candidate > *best) {
+                *accepted = Some((candidate, result));
+            }
+        }
+    }
+    if maximum == 0 { return None; }
+    let mut seen = std::collections::BTreeSet::from([maximum]);
+    let mut accepted = None;
+    match quote(maximum) {
+        TradeLotQuote::Ready(result) => return Some((maximum, result)),
+        TradeLotQuote::Unprofitable =>
+            boundary(maximum, &lower_tonne_boundary, &mut quote, &mut seen, &mut accepted),
+        TradeLotQuote::TooLarge => {}
+    }
+    let (mut low, mut high) = (1, maximum - 1);
+    while low <= high {
+        let quantity = low + (high - low) / 2;
+        seen.insert(quantity);
+        match quote(quantity) {
+            TradeLotQuote::TooLarge => high = quantity - 1,
+            TradeLotQuote::Unprofitable => {
+                // Cash and calendar constraints passed. Seek their upper
+                // feasible bracket, but separately probe the lower full-tonne
+                // quantity: rounded slot costs make margin non-monotone.
+                boundary(quantity, &lower_tonne_boundary, &mut quote, &mut seen, &mut accepted);
+                low = quantity + 1;
+            }
+            TradeLotQuote::Ready(result) => {
+                if accepted.as_ref().is_none_or(|(best, _)| quantity > *best) {
+                    accepted = Some((quantity, result));
+                }
+                low = quantity + 1;
+            }
+        }
+    }
+    // A minimum lot can depart immediately when larger lots wait and pay the
+    // 25% congestion supplement. A middle-lot loss must not hide that trade.
+    if accepted.is_none() && seen.insert(1) {
+        if let TradeLotQuote::Ready(result) = quote(1) { return Some((1, result)); }
+    }
+    accepted
+}
+
+/// A physical milli-unit invoice, rounded up once to ledger minor units.
+pub(crate) fn trade_goods_value(milli: u64, price: i64) -> Option<i64> {
+    if milli == 0 || milli > MAX_AMOUNT as u64 || price <= 0 { return None; }
+    let value = (i128::from(milli) * i128::from(price) + 999) / 1000;
+    i64::try_from(value).ok().filter(|v| (1..=MAX_AMOUNT).contains(v))
 }
 
 struct TradeRoute {
@@ -110,6 +212,8 @@ pub struct MacroEconomy {
     pub(crate) local: BTreeMap<String, LocalMarket>,
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
     industrial_orders: BTreeMap<String,BTreeMap<String,[f64;2]>>,
+    // One daily forecast rebuilt from actual paid Investment records; no save state.
+    paid_investment_orders: BTreeMap<String, BTreeMap<String, f64>>,
     industrial_payroll: BTreeMap<String,f64>,
     industrial_hours: BTreeMap<String,f64>,
 }
@@ -269,7 +373,7 @@ impl MacroEconomy {
 
             });
         }
-        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), industrial_orders:BTreeMap::new(),paid_investment_orders:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
@@ -279,9 +383,15 @@ impl MacroEconomy {
     #[cfg(test)]
     pub(crate) fn set_test_local_inventory(&mut self, center: &str, good: &str, inventory: f64) {
         let local = self.local.get_mut(center).unwrap();
-        let stock = &mut local.goods.get_mut(good).unwrap().inventory;
-        let delta = inventory - *stock;
-        *stock = inventory;
+        let previous = local.goods[good].inventory;
+        // A test that explicitly removes physical fixture stock also removes
+        // its proportional basis; newly inserted fixture stock has no paid basis.
+        if inventory < previous {
+            local.costs_mut().write_off(good, previous, previous - inventory).unwrap();
+            local.refresh_cost_balance();
+        }
+        let delta = inventory - previous;
+        local.goods.get_mut(good).unwrap().inventory = inventory;
         self.markets.get_mut(&local.unit).unwrap().commodities.get_mut(good).unwrap().inventory += delta;
         self.stock_revision += 1;
     }
@@ -471,6 +581,7 @@ impl MacroEconomy {
         market_id: &str,
         quote: RetailQuote,
         expected_price: i64,
+        minute: i64,
         pay: impl FnOnce(i64) -> io::Result<T>,
     ) -> io::Result<(i64, T)> {
         let RetailQuote { stock_center, commodity_id, quantity_milli, unit_centimes, amount_centimes } = quote;
@@ -482,11 +593,23 @@ impl MacroEconomy {
             .ok_or_else(|| invalid("person cannot access this statistical market"))?;
         let state = market.commodities.get_mut(&commodity_id)
             .ok_or_else(|| invalid("commodity is absent from the market"))?;
-        let stock = self.local.get_mut(&stock_center).unwrap().goods.get_mut(&commodity_id).unwrap();
+        let local = self.local.get_mut(&stock_center).unwrap();
+        let settled_minute = self.last_settlement_hour.checked_mul(MINUTES_PER_HOUR)
+            .ok_or_else(|| invalid("paid sale settlement date exceeds world clock"))?;
+        let quantity_after = local.paid_replenishment.quantity_after_sale(
+            &commodity_id, quantity_milli, minute, settled_minute)?;
         let quantity = quantity_milli as f64 / 1000.;
+        let receipts = local.receipts_due.checked_add(amount_centimes)
+            .filter(|amount| *amount <= MAX_AMOUNT)
+            .ok_or_else(|| invalid("producer sales claim exceeds bounds"))?;
+        let mut costs = local.cost_book();
+        costs.credit_sale(&commodity_id, local.goods[&commodity_id].inventory, quantity)?;
+        costs.assets()?;
         let paid = pay(amount_centimes)?;
-        stock.inventory -= quantity;
-        self.local.get_mut(&stock_center).unwrap().receipts_due += amount_centimes;
+        local.goods.get_mut(&commodity_id).unwrap().inventory -= quantity;
+        local.receipts_due = receipts;
+        local.apply_cost_book(costs)?;
+        local.paid_replenishment.record_paid_sale(commodity_id, quantity_after, minute);
         state.inventory = (state.inventory-quantity).max(0.);
         self.stock_revision += 1;
         Ok((amount_centimes, paid))
@@ -525,8 +648,14 @@ impl MacroEconomy {
         if expected_price != current.unit_centimes || amount != current.amount_centimes {
             return Err(invalid("目的地收购报价已变动。"));
         }
-        let stock = self.local.get_mut(&stock_center).filter(|node| node.unit==unit).and_then(|n| n.goods.get_mut(&good))
+        let local = self.local.get_mut(&stock_center).filter(|node| node.unit==unit && node.goods.contains_key(&good))
             .ok_or_else(|| invalid("unknown freight receiver"))?;
+        let mut costs = local.cost_book();
+        // The same country's market/gold pays this consignment. It is a real
+        // cash-to-inventory capital transfer, not another debit to local P and
+        // not a zero-cost gift to be distributed as gross sales later.
+        costs.add_stock(&good, amount as f64)?;
+        costs.assets()?;
         let market = self.markets.get_mut(unit).expect("quoted market");
         let state = market.commodities.get(&good).expect("quoted commodity");
         let inventory = state.inventory + quantity_milli as f64 / 1000.0;
@@ -536,7 +665,8 @@ impl MacroEconomy {
         market.pay_order(ledger, amount, reference, now, |ledger, market| {
             ledger.pay_market_bid(market, seller, reference, amount, now)
         })?;
-        stock.inventory += quantity_milli as f64 / 1000.;
+        local.apply_cost_book(costs)?;
+        local.goods.get_mut(&good).unwrap().inventory += quantity_milli as f64 / 1000.;
         market.commodities.get_mut(&good).unwrap().inventory = inventory;
         self.stock_revision += 1;
         Ok(amount)
@@ -609,6 +739,26 @@ impl MacroEconomy {
         Ok(economy)
     }
 
+    /// Exercise the existing native market readers without materializing the
+    /// population or ledger journals. The current catchment directory supplies
+    /// the expected local identities; all saved numeric rows still pass through
+    /// the normal strict restore and local/consolidated-stock reconciliation.
+    pub(crate) fn validate_native_market_state(
+        &self, population: &BTreeMap<String, u64>, clock: GameClock,
+    ) -> io::Result<()> {
+        let saved = typed_map(self.persistent_fields(clock));
+        let migration = CatalogMigration::for_snapshot(&saved)?;
+        let mut restored = Self::restore(Arc::clone(&self.inputs), population, &saved, clock)?;
+        let local: BTreeMap<String, LocalMarket> =
+            serde_json::from_value(serde_json::to_value(&self.local)?)?;
+        restored.local = self.local.clone();
+        restored.restore_local(local, migration, clock.snapshot().total_minutes)?;
+        let arrivals: Vec<Shipment> =
+            serde_json::from_value(serde_json::to_value(&self.last_arrivals)?)?;
+        restored.restore_arrivals(arrivals, clock.snapshot().total_minutes)?;
+        Ok(())
+    }
+
     /// Values owned by the daily market simulation, in the original save schema.
     /// The composition root supplies the evidence references and seller accounts.
     pub fn persistent_fields(&self, clock: GameClock) -> [(&'static str, Value); 7] {
@@ -639,14 +789,30 @@ impl MacroEconomy {
         Ok(())
     }
 
-    // The simulation owner calls this with the formal clock and current
-    // population responsibility at each day boundary.
+    // Economic-only callers use the same opening/closing phases. The formal
+    // world inserts its named industrial plants after receipts and arrivals.
     pub(crate) fn settle(
         &mut self,
         clock: GameClock,
         population: &BTreeMap<String, u64>,
         managed_population: &BTreeMap<String, u64>,
         inputs: &BTreeMap<String, LocalInputs>,
+        transport: &mut Operations,
+        ledger: &mut Ledger,
+    ) -> io::Result<usize> {
+        let first_arrival = self.prepare_daily_settlement(
+            clock, population, managed_population, transport, ledger)?;
+        self.finish_daily_settlement(clock, inputs);
+        Ok(first_arrival)
+    }
+
+    /// Open the next daily import window before either industrial or household
+    /// production uses its shelves. Non-midnight deliveries remain immediate.
+    pub(crate) fn prepare_daily_settlement(
+        &mut self,
+        clock: GameClock,
+        population: &BTreeMap<String, u64>,
+        managed_population: &BTreeMap<String, u64>,
         transport: &mut Operations,
         ledger: &mut Ledger,
     ) -> io::Result<usize> {
@@ -671,16 +837,20 @@ impl MacroEconomy {
         self.deliver_legacy_shipments(hour);
         self.settle_transport(transport, ledger, minute)?;
 
-        for (id,node) in &mut self.local {
-            let paid = ledger.redeem_producer_receipts(&self.markets[&node.unit].id,id,node.receipts_due,minute)?;
-            node.receipts_due -= paid;
-            node.producer_cash += paid as f64;
-            node.sales += paid as f64;
-        }
-        self.settle_local_markets(inputs);
-        self.last_settlement_hour = hour;
-        self.stock_revision += 1;
+        self.redeem_producer_receipts(ledger, minute)?;
         Ok(first_arrival)
+    }
+
+    /// Complete exactly the day opened above, after the formal world's plants
+    /// have posted their real input purchases, output, hours and wages.
+    pub(crate) fn finish_daily_settlement(
+        &mut self,
+        clock: GameClock,
+        inputs: &BTreeMap<String, LocalInputs>,
+    ) {
+        self.settle_local_markets(inputs);
+        self.last_settlement_hour = clock.current_hour();
+        self.stock_revision += 1;
     }
 
     fn deliver_legacy_shipments(&mut self, hour: i64) {
@@ -699,7 +869,12 @@ impl MacroEconomy {
         let key = self.receiving_market(&shipment);
         let market = self.markets.get_mut(&shipment.destination).expect("known destination");
         let good = market.commodities.get_mut(&shipment.commodity).expect("known good");
-        let stock = self.local.get_mut(&key).expect("receiving catchment").goods.get_mut(&shipment.commodity).unwrap();
+        let local = self.local.get_mut(&key).expect("receiving catchment");
+        let mut costs = local.cost_book();
+        costs.arrive(&shipment.commodity, shipment.value_centimes as f64)
+            .expect("a delivery transfers the existing paid consignment cost");
+        local.apply_cost_book(costs).expect("finite delivered stock cost");
+        let stock = local.goods.get_mut(&shipment.commodity).unwrap();
         stock.inventory += shipment.units;
         stock.imports += shipment.units;
         good.inventory += shipment.units;
@@ -886,19 +1061,36 @@ impl MacroEconomy {
                     let Some(modes) = policy.modes(origin, receiver, None) else { continue };
                     let Some(path) = transport.bulk_route(&from, &to, modes) else { continue };
                     let ceiling = path.ceiling;
-                    let base_fare = path.route.cost_units as i64;
+                    let base_fare = path.base_fare_per_tonne();
                     let budget = self.markets[receiver].trade_budget(ledger);
                     let good = self.local[&self.markets[origin].id].goods[commodity];
                     let affordable = self.local[&self.markets[receiver].id].producer_cash / good.price_centimes as f64;
                     let units = remaining.min(good.surplus()).min(affordable.floor())
-                        .min(mass.affordable_units(ceiling, good.price_centimes, base_fare, budget));
+                        .min(mass.affordable_units(ceiling, good.price_centimes, base_fare,
+                            self.local[&self.markets[receiver].id].producer_cash, budget));
                     if units <= QUANTITY_EPSILON { continue; }
-                    let slots = mass.slots(units)?;
-                    let Ok(plan) = transport.quote_bulk(&path, slots, now, now + MINUTES_PER_DAY - 1) else { continue };
-                    let fare = plan.fare_centimes();
-                    let value = ((units * good.price_centimes as f64).ceil() as i64).max(1);
-                    let destination_value = (units * self.local[&self.markets[receiver].id].goods[commodity].price_centimes as f64).ceil() as i64;
-                    if value as f64 > self.local[&self.markets[receiver].id].producer_cash || value > budget - fare || value > MAX_AMOUNT || value + fare > destination_value { continue; }
+                    // A full lot may miss the departure window or its real
+                    // congestion fare may exceed the indicative budget. Keep
+                    // the original aggregate contract (goods + carriage here;
+                    // formal customs are assessed by the host on arrival),
+                    // and search smaller transferable quantities before giving up.
+                    let maximum = local::available_milli(units);
+                    let goods_cash = self.local[&self.markets[receiver].id].producer_cash;
+                    let bid_price = self.local[&self.markets[receiver].id].goods[commodity].price_centimes;
+                    let Some((milli, (plan, value))) = find_trade_lot(maximum, |q| mass.lower_tonne_boundary(q, 1), |milli| {
+                        let Some(value) = trade_goods_value(milli, good.price_centimes) else { return TradeLotQuote::TooLarge };
+                        let Ok(slots) = mass.slots_milli(milli as i64) else { return TradeLotQuote::TooLarge };
+                        let Ok(plan) = transport.quote_bulk(&path, slots, now, now + MINUTES_PER_DAY - 1)
+                            else { return TradeLotQuote::TooLarge };
+                        let fare = plan.fare_centimes();
+                        if value as f64 > goods_cash || fare > budget { return TradeLotQuote::TooLarge; }
+                        let Some(destination_value) = trade_goods_value(milli, bid_price) else { return TradeLotQuote::TooLarge };
+                        if value.checked_add(fare).is_none_or(|paid| paid > destination_value) {
+                            return TradeLotQuote::Unprofitable;
+                        }
+                        TradeLotQuote::Ready((plan, value))
+                    }) else { continue };
+                    let units = milli as f64 / 1000.;
                     self.book_trade(origin, receiver, commodity, units, value, plan, None, None, transport, ledger, hour)?;
                     remaining -= units;
                     dispatched += 1;
@@ -929,6 +1121,16 @@ impl MacroEconomy {
         }
         let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
         if self.local[&destination].producer_cash < value as f64 { return Err(invalid("importer working capital exhausted")); }
+        if source == destination { return Err(invalid("trade requires distinct physical stock owners")); }
+        // The actual goods invoice belongs to this active consignment until
+        // arrival. The seller recognizes only the basis of the dispatched units.
+        // Prevalidate both bounded cost books before reservation or payment.
+        let mut importer_costs = self.local[&destination].cost_book();
+        importer_costs.dispatch_purchase(value as f64)?;
+        importer_costs.assets()?;
+        let mut seller_costs = self.local[&source].cost_book();
+        seller_costs.cash_sale(commodity, self.local[&source].goods[commodity].inventory, units)?;
+        seller_costs.assets()?;
         let internal = origin == receiver;
         let buyer = &self.markets[receiver].id;
         let now = hour * MINUTES_PER_HOUR;
@@ -959,14 +1161,23 @@ impl MacroEconomy {
             transport.finish(reservation);
             return Err(error);
         }
-        self.local.get_mut(&destination).unwrap().producer_cash -= value as f64;
+        let importer = self.local.get_mut(&destination).unwrap();
+        importer.producer_cash -= value as f64;
+        importer.apply_cost_book(importer_costs)?;
+        // The goods invoice has already arrived in the seller's account. Do
+        // not leave it available to finance another country's/center's carriage
+        // until tomorrow: that stranded 128.3M of real producer claims in the
+        // 730-day audit. Redeem only this sale, under its stable shipment ID.
+        // This is outside pay_order's atomic callback: it must never make an
+        // already successful goods/fare batch look like a rolled-back failure.
+        let settled = internal || ledger.redeem_trade_sale(
+            &self.markets[origin].id, &source, &id, value, now)?;
         let producer = self.local.get_mut(&source).unwrap();
-        if internal {
+        if settled {
             producer.producer_cash += value as f64;
             producer.sales += value as f64;
-        } else {
-            producer.receipts_due += value;
         }
+        producer.apply_cost_book(seller_costs)?;
         let good = self.markets.get_mut(origin).unwrap().commodities.get_mut(commodity).unwrap();
         let stock = self.local.get_mut(&source).unwrap().goods.get_mut(commodity).unwrap();
         stock.inventory -= units;
@@ -1295,4 +1506,96 @@ fn load_routes(countries: &BTreeMap<String, CountryInputs>) -> io::Result<Vec<Tr
         }
     }
     Ok(routes)
+}
+
+#[cfg(test)]
+mod freight_budget_tests {
+    use super::FreightMass;
+
+    #[test]
+    fn goods_and_carriage_use_their_actual_separate_cash_pools() {
+        let tonne = FreightMass(1_000);
+        assert_eq!(tonne.affordable_units(100, 1_000, 10, 1_000., 15), 1.,
+            "a solvent wholesaler need not fund its goods a second time from national cash");
+        assert!(tonne.affordable_units(100, 1_000, 10, 999., 1_000_000) < 1.,
+            "national money cannot cover missing local goods cash");
+        assert_eq!(tonne.affordable_units(100, 1_000, 10, 1_000_000., 9), 0.,
+            "local goods cash cannot pay an unfunded national freight slot");
+        assert_eq!(tonne.affordable_units(100, 1_000, 10, 1_000.9, 15), 1.,
+            "the invoice rounds to whole minor units");
+    }
+
+    #[test]
+    fn split_cash_still_pays_whole_tonne_slots_and_respects_physical_capacity() {
+        let light = FreightMass(50);
+        assert_eq!(light.affordable_units(1_000, 100, 10, 500., 9), 0.);
+        assert_eq!(light.affordable_units(1_000, 100, 10, 500., 10), 5.);
+        assert_eq!(light.slots(5.).unwrap(), 1);
+        let heavy = FreightMass(3_500);
+        let units = heavy.affordable_units(3, 100, 10, 1_000_000., 1_000_000);
+        assert!(units < 1.);
+        assert_eq!(heavy.slots(units).unwrap(), 3);
+        assert_eq!(light.affordable_units(1, 100, 0, 500., 0), 5.);
+    }
+}
+
+#[cfg(test)]
+mod partial_lot_tests {
+    use super::{find_trade_lot, trade_goods_value, FreightMass, TradeLotQuote};
+
+    #[test]
+    fn queued_middle_lots_do_not_hide_a_profitable_immediate_minimum() {
+        let mut checked = Vec::new();
+        let (units, paid) = find_trade_lot(8, |q| FreightMass(1000).lower_tonne_boundary(q, 1000), |units| {
+            checked.push(units);
+            if units >= 8 { return TradeLotQuote::TooLarge; }
+            let base = 10 * units as i64;
+            // The free minimum leaves now; larger fundable lots must wait for
+            // the same leg and pay its published maximum 25% supplement.
+            let fare = base + if units == 1 { 0 } else { base / 4 };
+            let paid = trade_goods_value(units * 1000, 100).unwrap() + fare;
+            if paid >= 111 * units as i64 { return TradeLotQuote::Unprofitable; }
+            TradeLotQuote::Ready(paid)
+        }).unwrap();
+        assert_eq!((units, paid), (1, 110));
+        assert_eq!(checked[0], 8);
+        assert!(checked.iter().any(|q| (2..8).contains(q)));
+        assert!(checked.len() <= 8);
+    }
+
+    #[test]
+    fn partly_empty_second_tonne_does_not_hide_a_profitable_full_first_tonne() {
+        let mass = FreightMass(100);
+        let (units, paid) = find_trade_lot(18,
+            |q| mass.lower_tonne_boundary(q, 1000), |units| {
+                let slots = mass.slots_milli((units * 1000) as i64).unwrap();
+                let paid = trade_goods_value(units * 1000, 100).unwrap() + 100 * i64::from(slots);
+                if paid >= 111 * units as i64 { return TradeLotQuote::Unprofitable; }
+                TradeLotQuote::Ready(paid)
+            }).unwrap();
+        assert_eq!((units, paid), (10, 1100));
+        assert_eq!(mass.lower_tonne_boundary(18, 1000), Some(10));
+        assert_eq!(mass.lower_tonne_boundary(18_001, 1), Some(10_000));
+        assert_eq!(mass.lower_tonne_boundary(10, 1000), None);
+    }
+
+    #[test]
+    fn rounded_tonne_cost_does_not_reject_all_larger_profitable_lots() {
+        let light = FreightMass(50);
+        let mut checked = Vec::new();
+        let (units, bill) = find_trade_lot(21, |q| light.lower_tonne_boundary(q, 1000), |units| {
+            checked.push(units);
+            let tonnes = light.slots_milli((units * 1000) as i64).unwrap();
+            // One tonne is physically free, with ten minor units of carriage.
+            // Units 1..=10 cannot earn a positive margin; units 11..=20 can.
+            if tonnes > 1 { return TradeLotQuote::TooLarge; }
+            let invoice = trade_goods_value(units * 1000, 9).unwrap() + 10;
+            if invoice >= units as i64 * 10 { return TradeLotQuote::Unprofitable; }
+            TradeLotQuote::Ready(invoice)
+        }).unwrap();
+        assert_eq!((units, bill), (20, 190));
+        assert_eq!(checked[0], 21);
+        assert!(checked.contains(&10), "a rounded-lot loss must not discard the feasible upper bracket");
+        assert!(checked.len() <= 7);
+    }
 }

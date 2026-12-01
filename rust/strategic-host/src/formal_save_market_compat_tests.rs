@@ -76,6 +76,36 @@ fn accounts(value: &Value) -> BTreeMap<&str, &Value> {
     accounts
 }
 
+
+// This fixed slot records paid, still-active consignments with explicit frozen
+// destination stock accounts. Derive the expected basis from those original
+// invoices only, never from the restored cost book or today's routing helpers.
+fn legacy_paid_transit_costs(before: &Value) -> BTreeMap<&str, i64> {
+    let macro_fields = entries(&before["markets"]);
+    let shipments = tagged(macro_fields["shipments"], "array").unwrap();
+    let local = before["local_markets"].as_object().unwrap();
+    let mut costs = BTreeMap::<&str, i64>::new();
+    assert_eq!(shipments.len(), 96);
+    for saved in shipments {
+        let shipment = entries(saved);
+        assert_eq!(shipment["status"].as_str(), Some("in_transit"));
+        assert_eq!(integer(shipment["dispatch_hour"]).unwrap(), 24);
+        let carriage = entries(shipment["carriage"]);
+        let stock_accounts = entries(carriage["stock_markets"]);
+        let receiving = stock_accounts["destination"].as_str().unwrap();
+        let destination = shipment["destination_entity_id"].as_str().unwrap();
+        let node = local.get(receiving).expect("saved consignment's destination account");
+        assert_eq!(node["unit"].as_str(), Some(destination));
+        let value = integer(shipment["value_centimes"]).unwrap();
+        assert!(value > 0, "the fixed consignment must have a paid goods invoice");
+        let total = costs.entry(receiving).or_default();
+        *total = total.checked_add(value).expect("saved destination invoices overflow");
+    }
+    assert_eq!(costs.len(), 20, "fixed historical receiving-account count");
+    assert_eq!(costs.values().sum::<i64>(), 396_579, "fixed paid goods value in transit");
+    costs
+}
+
 fn assert_legacy_state_is_preserved(before: &Value, after: &Value, world: &InitialWorld) {
     let old_macro = entries(&before["markets"]);
     let new_macro = entries(&after["markets"]);
@@ -165,8 +195,26 @@ fn assert_legacy_state_is_preserved(before: &Value, after: &Value, world: &Initi
     let old_local = before["local_markets"].as_object().unwrap();
     let new_local = after["local_markets"].as_object().unwrap();
     assert_eq!(old_local.len(), 112);
+    let transit = legacy_paid_transit_costs(before);
     for (id, row) in old_local {
-        assert!(new_local.get(id) == Some(row), "saved local market changed: {id}");
+        // a85d predates both cost disclosures. Its cash, stock, population and
+        // every other saved field must remain byte-value equivalent; the only
+        // additions are the empty cost book and evidenced paid goods in transit.
+        assert!(row.get("production_costs").is_none());
+        assert!(row.get("unrecovered_production_cost").is_none());
+        let mut expected = row.clone();
+        let paid = transit.get(id.as_str()).copied().unwrap_or(0);
+        expected["production_costs"] = if paid == 0 {
+            serde_json::json!({})
+        } else {
+            serde_json::json!({"in_transit": paid as f64})
+        };
+        if paid > 0 {
+            expected["unrecovered_production_cost"] = serde_json::json!(paid as f64);
+        }
+        // Whole-row equality also rejects any invented stock/receivable cost,
+        // extra cost-book field, new cash, or an unrelated migration change.
+        assert!(new_local.get(id) == Some(&expected), "saved local market changed: {id}");
     }
     let added_local_units: BTreeSet<_> = new_local.iter()
         .filter(|(id, _)| !old_local.contains_key(*id))
@@ -214,22 +262,67 @@ fn a85d2404_native_markets_preserve_history_and_resume() {
     assert_eq!(before["population"]["opening_version"], 44);
     let slot = TestSlot::new();
     std::fs::write(&slot.0, &bytes).expect("write fixed historical slot");
-    let world = read_native_slot(&slot.0, &bootstrap)
+    let mut world = read_native_slot(&slot.0, &bootstrap)
         .expect("restore the actual a85d2404 50-market native slot");
     assert_eq!(world.clock().snapshot().total_minutes, 1440);
     assert_eq!(world.macro_economy().markets().len(), 61);
     let migrated = world.snapshot();
     assert_legacy_state_is_preserved(&before, &migrated, &world);
+    // Saint-Denis is now a real stop on the existing Paris-Lille service, but
+    // this source-version-44 slot accounted for its residents in the domestic
+    // pool. Routing admission must not mint another till, stock or population.
+    let check_scope = |world: &InitialWorld| {
+        const CENTER: &str = "market:center:place:saint_denis";
+        const POOL: &str = "administrative_region:france_arrondissement_752";
+        let network = world.transport.network();
+        assert!(network.admitted_rail_stops().any(|stop| stop == "place:saint_denis"));
+        assert_eq!(network.node("place:saint_denis").unwrap().kind, crate::transport::NodeKind::City);
+        assert!(!world.macro_economy.local.contains_key(CENTER));
+        let book = world.administrative_market_book().unwrap();
+        assert_eq!(book.pool_markets[POOL], world.macro_economy.markets()["country_fra"].id);
+        assert_eq!(book.nodes.values().filter(|node| node.unit == "country_fra")
+            .map(|node| node.population.residents).sum::<u64>(),
+            world.population.totals()["country_fra"]);
+    };
+    check_scope(&world);
+    world.administrative_market_book = None;
+    world.refresh_administrative_markets();
+    check_scope(&world);
+    assert!(world.snapshot() == migrated, "rebuilding market access changed saved accounts");
     write_native_slot(&slot.0, &world).expect("write migrated native slot");
     let mut restored = read_native_slot(&slot.0, &bootstrap).expect("read migrated native slot");
     assert!(restored.snapshot() == migrated, "migrated save changed on second native restore");
+    check_scope(&restored);
     restored.advance_migrated_domains(1440, &BTreeMap::new()).expect("advance migrated world one day");
+    check_scope(&restored);
     assert_eq!(restored.clock().snapshot().total_minutes, 2880);
     assert_eq!(restored.macro_economy().markets().len(), 61);
     let advanced = restored.snapshot();
     write_native_slot(&slot.0, &restored).expect("write advanced migrated slot");
     let reloaded = read_native_slot(&slot.0, &bootstrap).expect("read advanced migrated slot");
     assert!(reloaded.snapshot() == advanced, "continued world changed on native restore");
+    check_scope(&reloaded);
+}
+
+#[test]
+fn a85d2404_market_catchments_reject_other_missing_or_unknown_accounts() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let bootstrap = WorldBootstrap::load_from(&root).unwrap();
+    let (_, before) = fixture();
+    for unknown in [false, true] {
+        let mut malformed = before.clone();
+        let nodes = malformed["local_markets"].as_object_mut().unwrap();
+        let paris = nodes.remove("market:center:place:paris").unwrap();
+        if unknown {
+            nodes.insert("market:center:place:unknown_legacy_stop".into(), paris);
+        }
+        let error = match bootstrap.restore_native(serde_json::from_value(malformed).unwrap()) {
+            Ok(_) => panic!("accepted an unknown or missing ordinary market catchment"),
+            Err(error) => error,
+        };
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("saved market catchments differ"));
+    }
 }
 
 #[test]

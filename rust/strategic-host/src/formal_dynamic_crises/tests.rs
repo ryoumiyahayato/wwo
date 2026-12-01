@@ -229,8 +229,20 @@ fn crisis_commands_require_current_authority_and_cannot_apply_twice() {
         .choose_dynamic_crisis(1, DE, Decision::DutyHoliday)
         .is_err());
     assert_eq!(before, w.ledger.snapshot());
+    // A live famine contributes unrest even when no market quote changed.
+    // Prime the administrative cache before saving, as the ordinary day loop
+    // does. Native restoration must rebuild it after loading the crisis book.
+    w.refresh_administrative_markets();
+    assert_eq!(w.crisis_unrest_bp(district), 1000);
+    assert_eq!(w.administration().get(district).unwrap().unrest_bp,
+        w.effective_district_unrest(district, w.macro_economy.local[&center].unrest_bp()));
+    let saved = w.snapshot();
     let restored = reload(&b, &w);
     assert_eq!(restored.dynamic_crisis_log(), w.dynamic_crisis_log());
+    assert_eq!(restored.snapshot()["admin_state"], saved["admin_state"],
+        "restored crisis effects must be published without advancing a day");
+    assert_eq!(reload(&b, &restored).snapshot()["admin_state"], saved["admin_state"],
+        "repeated restoration must not accumulate or discard unrest");
 }
 /// 180 observed days after 30 genuine warm-up days. A dated supply interruption
 /// is an external scenario input; all crisis detection and recovery use native state.

@@ -378,10 +378,17 @@ impl WorldBootstrap {
         }
         if migrate_regime { world.settle_will_succession()?; }
         world.validate_will_succession(&deaths)?;
-        world.administrative_market_book = None;
+        // Build the expected accounting roster with the slot's admitted
+        // intermediate-stop scope before strict local-account restoration.
+        // This retains old tills and inventories; it does not seed a new city.
+        world.administrative_market_book = saved.local_markets.as_ref().map(|local| {
+            let roster = local.keys().map(String::as_str).collect();
+            crate::formal_bootstrap::administration::MarketBook::open_for_saved_roster(
+                &world, Some(&roster))
+        });
         world.refresh_administrative_markets();
         if let Some(local) = saved.local_markets {
-            world.macro_economy.restore_local(local, catalog_migration)?;
+            world.macro_economy.restore_local(local, catalog_migration, clock.snapshot().total_minutes)?;
             world.refresh_administrative_markets();
         }
         world.restore_migration_funds()?;

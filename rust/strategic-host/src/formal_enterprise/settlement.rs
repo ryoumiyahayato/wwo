@@ -3,7 +3,7 @@ use crate::{formal_clock::GameClock, formal_enterprise::IndustrialPlant};
 use std::collections::BTreeMap;
 
 impl InitialWorld {
-    fn industrial_labor_supply(&self, pool: &str, boundary: GameClock) -> (i64, i64) {
+    pub(in crate::formal_bootstrap) fn industrial_labor_supply(&self, pool: &str, boundary: GameClock) -> (i64, i64) {
         let reserved_unclassified: u64 = self.population.resident_pools()
             .filter(|(resident_pool, _)| self.population.pool_in_scope(resident_pool, pool))
             .map(|(resident_pool, _)| self.migration_reserved_at(resident_pool))
@@ -65,6 +65,10 @@ impl InitialWorld {
             let firm = plant.firm();
             let original = plant;
             let prior = batches.get(&firm).copied().unwrap_or(0);
+            // The resolution record fixes actual workers retained at acquisition.
+            // staffed_positions changes with daily utilization and is not that baseline.
+            let retained_workers = self.finance.private_credit.cases.get(&plant.organization())
+                .filter(|case| case.acquirer.is_some()).map(|case| case.workers_retained);
             let operator = if let Some(state) = self.finance.private_credit.sites.get(&plant.organization()) {
                 let Some(operator) = self.finance.private_credit.active_operator(&state.operator) else { continue; };
                 operator.to_owned()
@@ -111,27 +115,18 @@ impl InitialWorld {
             let prior = batches.get(&firm).copied().unwrap_or(0);
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
             let inputs = local.get_mut(&center).expect("industrial market");
-            let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
-            let technology = &inputs.technology;
             let organization_bonus = self.dynamic_crises.industry_bonus(&operator);
-            let productivity = (1. + technology.efficiency)
-                * if crop {
-                    1. + technology.crops
-                } else if extraction {
-                    1.
-                } else {
-                    1. + technology.industry + organization_bonus
-                };
-            let crew = (plant.workers_per_batch as f64 / productivity)
-                .ceil()
-                .max(1.) as i64;
+            let crew = self.macro_economy.industrial_crew_per_batch(plant, inputs.technology, organization_bonus);
             let mut capacity = plant
                 .daily_capacity
                 .min((*adults + documented) / crew)
                 .min((*remaining / (8 * crew) as f64).floor() as i64);
             if let Some(state) = credit.as_ref() {
                 if state.status == super::finance::private_credit::EnterpriseStatus::Acquired {
-                    let retained = self.finance.private_credit.cases[&state.organization].workers_retained;
+                    // Equipment and retained people are independent limits. A
+                    // workforce smaller than one real crew cannot staff a batch.
+                    let retained = retained_workers.ok_or_else(|| crate::formal_save::invalid(
+                        "acquired site has no retained workforce record"))?;
                     capacity = capacity.min(retained / crew);
                 }
             }
@@ -332,6 +327,91 @@ mod tests {
     #[test]
     fn runtime_workshop_initializes_its_own_pool_and_excludes_migrating_workers() {
         shared_market_migration_excludes_factory_crew(Some(true), true);
+    }
+
+    #[test]
+    fn acquired_site_applies_equipment_and_retained_labor_as_independent_limits() {
+        use crate::formal_bootstrap::{
+            finance::private_credit::{BankruptcyCase, EnterpriseStatus, FinancedSite},
+            WorldBootstrap,
+        };
+        use crate::formal_clock::MINUTES_PER_DAY;
+
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("united_states_1900").unwrap();
+        let mut plant = world.enterprise_opening.industry["firm:carnegie_steel"].clone();
+        let center = world.credit_center(&plant).unwrap();
+        // Isolate capacity in a funded settlement fixture. The real recipe and
+        // material-consumption path remain active, with one worker per batch.
+        plant.daily_capacity = 10;
+        plant.workers_per_batch = 1;
+        plant.crew_from_unclassified = 10;
+        let firm = plant.firm();
+        let organization = plant.organization();
+        let account = plant.account();
+        let mut opening = EnterpriseOpening::default();
+        opening.industry.insert(firm.clone(), plant.clone());
+        world.enterprise_opening = Arc::new(opening);
+        world.enterprises.industry_batches = None;
+        world.enterprises.stopped.remove(&firm);
+        world.finance.private_credit.sites.insert(organization.clone(), FinancedSite {
+            organization: organization.clone(), firm: firm.clone(), site: plant.site(),
+            operator: "organization:bethlehem_steel".into(), settlement_account: account,
+            daily_capacity: 7, peak_capacity: 10, equipment_value: 100_000,
+            equipment_disposals: BTreeMap::new(), liquidation_estate: None,
+            purchased_materials_milli: BTreeMap::new(), prepaid_materials_milli: BTreeMap::new(),
+            disposed_materials_milli: BTreeMap::new(), retained_workers_bp: 6_000,
+            employed: 0, staffed_positions: 6, original_equity_extinguished: true,
+            status: EnterpriseStatus::Acquired, illiquid_days: 0, enrolled_day: 0, baseline_batches: 0,
+        });
+        world.finance.private_credit.cases.insert(organization.clone(), BankruptcyCase {
+            organization: organization.clone(), opened_day: 0, resolved_day: Some(0),
+            acquirer: Some("organization:bethlehem_steel".into()), proceeds: 0,
+            principal_recovered: 0, principal_written_off: 0,
+            workers_at_filing: 10, workers_retained: 6, workers_released: 4,
+            ..BankruptcyCase::default()
+        });
+        world.macro_economy.local.get_mut(&center).unwrap().producer_cash = 1_000_000_000.;
+        for (good, inventory, price) in plant.inputs.keys().map(|g| (g, 1_000_000., 1))
+            .chain(plant.outputs.keys().map(|g| (g, 0., 10_000))) {
+            world.macro_economy.set_test_local_inventory(&center, good, inventory);
+            world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().price_centimes = price;
+        }
+        let settle = |world: &mut InitialWorld, hours: f64| {
+            world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+            let mut inputs = world.local_economic_inputs(&BTreeMap::new());
+            inputs.get_mut(&center).unwrap().hours = hours;
+            world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
+            let (cash, budget) = world.ledger.cash_conservation();
+            assert_eq!(cash, budget);
+            world.enterprises.industry_daily_batches.get(&firm).copied().unwrap_or(0)
+        };
+        assert_eq!(settle(&mut world, 80.), 6,
+            "70% of equipment and 60% of the original workforce permit six, not four, batches");
+        assert_eq!(settle(&mut world, 8.), 1, "temporary market labor hours still constrain production");
+        assert_eq!(settle(&mut world, 80.), 6,
+            "one low-utilization day must not repeatedly apply the acquisition retention loss");
+        {
+            let site = world.finance.private_credit.sites.get_mut(&organization).unwrap();
+            site.peak_capacity = 20;
+            site.daily_capacity = 14;
+        }
+        assert_eq!(settle(&mut world, 160.), 6,
+            "an earlier expansion or equipment history cannot create more retained workers");
+        // The current API rejects a second takeover. If a later resolution is
+        // supported, production must use its new actual workforce record.
+        {
+            let case = world.finance.private_credit.cases.get_mut(&organization).unwrap();
+            case.workers_at_filing = 6;
+            case.workers_retained = 3;
+            case.workers_released = 3;
+            world.finance.private_credit.sites.get_mut(&organization).unwrap().daily_capacity = 9;
+        }
+        assert_eq!(settle(&mut world, 160.), 3,
+            "a later resolution retains people from the actual prior workforce, not the historical peak");
+        world.finance.private_credit.sites.get_mut(&organization).unwrap().daily_capacity = 2;
+        assert_eq!(settle(&mut world, 80.), 2, "equipment can still bind before retained labor");
+        assert_eq!(settle(&mut world, 0.), 0, "ownership cannot create missing labor hours");
     }
 
     #[test]

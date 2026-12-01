@@ -34,7 +34,7 @@ pub struct Ledger {
     transaction_indexes: BTreeMap<String, usize>,
     last_minute: i64,
     budget: i64,
-    transactions: Vec<Value>,
+    transactions: Vec<StoredReceipt>,
     regional: Option<RegionalLedger>,
 }
 
@@ -96,6 +96,70 @@ struct Receipt<'a> {
     currency: &'a str,
     amount: i64,
     minute: i64,
+}
+
+const RECEIPT_FIELDS: [&str; 9] = [
+    "transaction_id", "from_account_id", "to_account_id", "denomination",
+    "amount", "effective_minute", "kind", "reference_id", "basis",
+];
+const RECEIPT_FIELD_ORDER: [u8; 9] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+
+/// Preserve every receipt, but do not keep its JSON transfer envelope in RAM.
+/// Six owned strings and two integers replace dozens of per-field allocations.
+/// The native snapshot remains byte-for-byte equivalent, including valid legacy
+/// field order; complete history and all receipt indexes remain available.
+struct StoredReceipt {
+    id: Box<str>,
+    from: Box<str>,
+    to: Box<str>,
+    currency: Box<str>,
+    amount: i64,
+    minute: i64,
+    kind: Box<str>,
+    reference: Box<str>,
+    field_order: [u8; 9],
+}
+
+impl StoredReceipt {
+    fn new(receipt: &Receipt<'_>, kind: &str, reference: &str) -> Self {
+        Self {
+            id: receipt.id.into(), from: receipt.from.into(), to: receipt.to.into(),
+            currency: receipt.currency.into(), amount: receipt.amount, minute: receipt.minute,
+            kind: kind.into(), reference: reference.into(), field_order: RECEIPT_FIELD_ORDER,
+        }
+    }
+
+    fn receipt(&self) -> Receipt<'_> {
+        Receipt { id: &self.id, from: &self.from, to: &self.to, currency: &self.currency,
+            amount: self.amount, minute: self.minute }
+    }
+
+    fn restore(value: &Value, native: bool) -> io::Result<Self> {
+        let receipt = Receipt::read(value, native)?;
+        let fields = map(value)?;
+        let mut result = Self::new(&receipt, string(fields, "kind")?, string(fields, "reference_id")?);
+        for (i, pair) in fields.iter().enumerate() {
+            let name = pair[0].as_str().ok_or_else(|| invalid("invalid receipt field name"))?;
+            result.field_order[i] = RECEIPT_FIELDS.iter().position(|field| *field == name)
+                .ok_or_else(|| invalid("unknown receipt field"))? as u8;
+        }
+        Ok(result)
+    }
+
+    fn snapshot(&self) -> Value {
+        let mut value = self.receipt().snapshot(&self.kind, &self.reference);
+        if self.field_order != RECEIPT_FIELD_ORDER {
+            let fields = value[1].as_array_mut().expect("typed receipt map");
+            let mut canonical = std::mem::take(fields);
+            *fields = self.field_order.iter().map(|&i| canonical[usize::from(i)].take()).collect();
+        }
+        value
+    }
+
+    fn owned_string_bytes(&self) -> usize {
+        self.id.len() + self.from.len() + self.to.len() + self.currency.len()
+            + self.kind.len() + self.reference.len()
+    }
 }
 
 impl Ledger {
@@ -160,14 +224,13 @@ impl Ledger {
     pub fn personal_receipts(&self, owner: &str) -> impl Iterator<Item = PersonalReceipt<'_>> {
         let account = self.default_account(owner).map(|balance| balance.account_id);
         let indices = account.map_or(&[][..], |id| self.accounts[id].receipts.as_slice());
-        indices.iter().rev().filter_map(move |&index| {
+        indices.iter().rev().map(move |&index| {
             let row = &self.transactions[index];
-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
-            let incoming = Some(receipt.to) == account;
-            Some(PersonalReceipt {
-                id: receipt.id, reference: string(map(row).ok()?, "reference_id").ok()?,
-                incoming, kind: string(map(row).ok()?, "kind").ok()?, minute: receipt.minute, amount: receipt.amount,
-            })
+            PersonalReceipt {
+                id: &row.id, reference: &row.reference,
+                incoming: Some(row.to.as_ref()) == account,
+                kind: &row.kind, minute: row.minute, amount: row.amount,
+            }
         })
     }
 
@@ -179,20 +242,40 @@ impl Ledger {
             .map(|a| i128::from(a.balance)).sum(), i128::from(self.budget))
     }
 
+    /// O(accounts), independent of the accumulated transaction journal.
+    pub(crate) fn headless_audit(&self) -> io::Result<(i128, i128, usize, usize)> {
+        let (cash, budget) = self.cash_conservation();
+        if cash != budget || self.accounts.values().any(|a| {
+            !(0..=MAX_AMOUNT).contains(&a.balance) || !(0..=a.balance).contains(&a.reserved)
+        }) { return Err(invalid("headless ledger cash/reservation conservation failure")); }
+        Ok((cash, budget, self.accounts.len(), self.transactions.len()))
+    }
+
+    pub(crate) fn headless_cash_by_role(&self) -> BTreeMap<&str, i128> {
+        let mut totals = BTreeMap::new();
+        for account in self.accounts.values() {
+            *totals.entry(account.role.as_str()).or_default() += i128::from(account.balance);
+        }
+        totals
+    }
+
+    /// Owned journal records and string buffers only: excludes allocator
+    /// metadata, account/index trees and every other subsystem.
+    pub(crate) fn headless_journal_payload_bytes(&self) -> usize {
+        self.transactions.capacity() * std::mem::size_of::<StoredReceipt>()
+            + self.transactions.iter().map(StoredReceipt::owned_string_bytes).sum::<usize>()
+    }
+
     pub(crate) fn private_credit_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, i64, i64)> {
-        self.transactions.iter().filter_map(|row| {
-            let fields = map(row).ok()?;
-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
-            receipt.id.starts_with("private_credit:").then(|| (
-                receipt.id, receipt.from, receipt.to, string(fields, "kind").unwrap(), receipt.minute, receipt.amount))
-        })
+        self.transactions.iter().filter(|row| row.id.starts_with("private_credit:")).map(|row| (
+            row.id.as_ref(), row.from.as_ref(), row.to.as_ref(), row.kind.as_ref(), row.minute, row.amount))
+
     }
 
     pub(crate) fn has_purchase(&self, owner: &str, record: &str) -> bool {
         let account = self.default_account(owner).map(|balance| balance.account_id);
         self.transaction_indexes.get(&format!("purchase:{record}"))
-            .and_then(|index| Receipt::read(&self.transactions[*index], self.regional.is_some()).ok())
-            .is_some_and(|receipt| Some(receipt.from) == account)
+            .is_some_and(|index| Some(self.transactions[*index].from.as_ref()) == account)
     }
 
     pub(crate) fn initialize_people<'a>(endowments: impl IntoIterator<Item = (&'a str, i64)>) -> io::Result<Self> {
@@ -346,6 +429,33 @@ impl Ledger {
         Ok(paid)
     }
 
+    /// A completed goods payment belongs to its dispatching producer. Redeem
+    /// this exact sale before another market order can spend the receipt as
+    /// national freight float. Existing debts and reserved money are untouched.
+    /// The buyer-to-seller goods receipt remains the authoritative sale proof.
+    pub(crate) fn redeem_trade_sale(&mut self, market: &str, center: &str,
+        shipment: &str, amount: i64, minute: i64) -> io::Result<bool> {
+        let seller = format!("account:market_receipts:{market}");
+        let goods = format!("goods:{shipment}");
+        let paid = self.transaction_indexes.get(&goods).and_then(|&i| self.transactions.get(i))
+            .is_some_and(|row| row.to.as_ref() == seller && row.amount == amount
+                && row.kind.as_ref() == "goods" && row.reference.as_ref() == shipment
+                && row.currency.as_ref() == CURRENCY
+                && self.accounts.get(row.from.as_ref()).is_some_and(|account|
+                    account.role == MARKET_ROLE && account.denomination == CURRENCY));
+        if !paid || !(1..=MAX_AMOUNT).contains(&amount) || center.is_empty() {
+            return Err(invalid("producer settlement lacks its exact paid trade sale"));
+        }
+        let id = format!("producer-sale:{shipment}");
+        if self.transaction_indexes.contains_key(&id) {
+            return if self.has_payment(&id, &seller, SOURCE, amount, "producer_receipts", center) {
+                Ok(false)
+            } else { Err(invalid("producer trade settlement ID conflict")) };
+        }
+        self.transfer(&id, &seller, SOURCE, amount, minute, "producer_receipts", center)?;
+        Ok(true)
+    }
+
     pub(crate) fn ensure_market_seller(&mut self, market: &str) -> io::Result<()> {
         let id = format!("account:market_receipts:{market}");
         let account = self.accounts.entry(id).or_insert_with(|| Account::new(market, MARKET_ROLE, 0));
@@ -374,13 +484,11 @@ impl Ledger {
     }
 
     pub(crate) fn debt_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, &str, i64, i64)> {
-        self.transactions.iter().filter_map(|row| {
-            let fields = map(row).ok()?;
-            let kind = string(fields, "kind").ok()?;
-            if !matches!(kind, "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations") { return None; }
-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
-            Some((string(fields, "reference_id").ok()?, kind, receipt.id, receipt.from, receipt.to, receipt.minute, receipt.amount))
-        })
+        self.transactions.iter().filter(|row| matches!(row.kind.as_ref(),
+            "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations")).map(|row| (
+                row.reference.as_ref(), row.kind.as_ref(), row.id.as_ref(), row.from.as_ref(),
+                row.to.as_ref(), row.minute, row.amount))
+
     }
 
     pub(crate) fn treasuries(&self) -> impl Iterator<Item = &str> {
@@ -423,9 +531,54 @@ impl Ledger {
         let Some(row) = self.transaction_indexes.get(id).and_then(|&i| self.transactions.get(i)) else {
             return false;
         };
-        Receipt::read(row, self.regional.is_some()).is_ok_and(|r| r.from == from && r.to == to && r.amount == amount && r.currency == CURRENCY)
-            && map(row).is_ok_and(|fields| string(fields, "kind").ok() == Some(kind)
-                && string(fields, "reference_id").ok() == Some(reference))
+        row.from.as_ref() == from && row.to.as_ref() == to && row.amount == amount
+            && row.currency.as_ref() == CURRENCY && row.kind.as_ref() == kind
+            && row.reference.as_ref() == reference
+    }
+
+    /// The aggregate carrier may distribute only a paid macro consignment's
+    /// frozen fare. This indexed lookup never scans the transaction history.
+    pub(crate) fn paid_trade_fare(&self, reservation: u64, fare: i64) -> bool {
+        let id = format!("carriage:{reservation}");
+        self.transaction_indexes.get(&id).and_then(|&i| self.transactions.get(i)).is_some_and(|row| {
+            row.to.as_ref() == TRANSPORT_ACCOUNT && row.kind.as_ref() == "freight"
+                && row.currency.as_ref() == CURRENCY && row.amount == fare
+                && row.reference.starts_with("formal_shipment:")
+                && self.accounts.get(row.from.as_ref()).is_some_and(|account|
+                    account.role == MARKET_ROLE && account.denomination == CURRENCY)
+        })
+    }
+
+    /// Return the already paid destination of this exact earned-service receipt.
+    /// A conflicting receipt ID is an error, not permission to pay a second time.
+    pub(crate) fn earned_transport_service(&self, reference: &str, amount: i64) -> io::Result<Option<&str>> {
+        let Some(row) = self.transaction_indexes.get(reference).and_then(|&i| self.transactions.get(i)) else {
+            return Ok(None);
+        };
+        if row.from.as_ref() != TRANSPORT_ACCOUNT || row.to.as_ref() != SOURCE
+            || row.kind.as_ref() != "transport_service_income" || row.currency.as_ref() != CURRENCY
+            || row.amount != amount {
+            return Err(invalid("earned transport service receipt conflicts with its completed leg"));
+        }
+        Ok(Some(row.reference.as_ref()))
+    }
+
+    pub(crate) fn has_earned_transport_service(&self, center: &str, amount: i64, reference: &str) -> bool {
+        self.has_payment(reference, TRANSPORT_ACCOUNT, SOURCE, amount, "transport_service_income", center)
+    }
+
+    /// Convert only existing, available carrier cash into the receiving local
+    /// service cashbook. The caller must add the same amount there exactly once.
+    /// No reserve conversion, new cash or unused-fare liability is introduced.
+    pub(crate) fn pay_earned_transport_service(&mut self, center: &str, amount: i64,
+        reference: &str, minute: i64) -> io::Result<bool> {
+        if self.transaction_indexes.contains_key(reference) {
+            return if self.has_earned_transport_service(center, amount, reference) {
+                Ok(false)
+            } else { Err(invalid("earned transport service receipt ID conflict")) };
+        }
+        self.transfer(reference, TRANSPORT_ACCOUNT, SOURCE, amount, minute, "transport_service_income", center)?;
+        Ok(true)
     }
 
     pub(crate) fn material_receipt_count(&self) -> usize {
@@ -439,12 +592,11 @@ impl Ledger {
 
     pub(crate) fn payment(&self, id: &str) -> Option<LedgerPayment<'_>> {
         let row = &self.transactions[*self.transaction_indexes.get(id)?];
-        let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
         Some(LedgerPayment {
-            id: receipt.id,
-            denomination: receipt.currency,
-            minute: receipt.minute,
-            amount: receipt.amount,
+            id: &row.id,
+            denomination: &row.currency,
+            minute: row.minute,
+            amount: row.amount,
         })
     }
 
@@ -474,10 +626,7 @@ impl Ledger {
     fn post(&mut self, receipt: Receipt<'_>, kind: &str, reference: &str) -> io::Result<()> {
         if let Some(&index) = self.transaction_indexes.get(receipt.id) {
             let old = &self.transactions[index];
-            let fields = map(old)?;
-            if Receipt::read(old, self.regional.is_some())? == receipt
-                && string(fields, "kind")? == kind
-                && string(fields, "reference_id")? == reference
+            if old.receipt() == receipt && old.kind.as_ref() == kind && old.reference.as_ref() == reference
             {
                 return Ok(());
             }
@@ -503,7 +652,7 @@ impl Ledger {
         self.index_receipt(&receipt, self.transactions.len(), kind);
         self.transaction_indexes.insert(receipt.id.to_owned(), self.transactions.len());
         self.last_minute = receipt.minute;
-        self.transactions.push(receipt.snapshot(kind, reference));
+        self.transactions.push(StoredReceipt::new(&receipt, kind, reference));
     }
 
     pub fn transfer(
@@ -610,7 +759,8 @@ impl Ledger {
             ("denomination", json!(CURRENCY)),
             ("scenario_budget", typed_int(self.budget)),
             ("accounts", json!(["array", accounts])),
-            ("transactions", json!(["array", self.transactions])),
+            ("transactions", Value::Array(vec![Value::String("array".into()),
+                Value::Array(self.transactions.iter().map(StoredReceipt::snapshot).collect())])),
         ];
         if let Some(regional) = &self.regional {
             let reservations = regional.reservations.iter().map(|(id, reservation)| {
@@ -767,7 +917,8 @@ impl Ledger {
         }
         ledger.last_minute = previous_minute;
         for (i, (row, receipt)) in transactions.iter().zip(&receipts).enumerate() { ledger.index_receipt(receipt, i, string(map(row)?, "kind")?); }
-        ledger.transactions = transactions.to_vec();
+        ledger.transactions = transactions.iter().map(|row| StoredReceipt::restore(row, native))
+            .collect::<io::Result<_>>()?;
         Ok(ledger)
     }
 
@@ -787,15 +938,14 @@ impl Ledger {
         let mut claims: BTreeMap<_, _> = claims.map(|(id, from, to, maturity, paid)| {
             (id, (from, to, maturity, paid))
         }).collect();
-        for value in &self.transactions {
-            let row = map(value)?;
-            let id = string(row, "reference_id")?;
-            if string(row, "kind")? != "wage" || !id.starts_with("work:") {
+        for row in &self.transactions {
+            let id = row.reference.as_ref();
+            if row.kind.as_ref() != "wage" || !id.starts_with("work:") {
                 continue;
             }
             let (from, to, maturity, unpaid) = claims.get_mut(id)
                 .ok_or_else(|| invalid("wage payment has no completed work"))?;
-            let receipt = Receipt::read(value, self.regional.is_some())?;
+            let receipt = row.receipt();
             if receipt.from != *from || receipt.to != *to || receipt.minute < *maturity
                 || receipt.minute > through || receipt.amount > *unpaid
             {
@@ -875,7 +1025,7 @@ impl<'a> Receipt<'a> {
 }
 
 fn valid_kind(kind: &str, regional: bool) -> bool {
-    matches!(kind, "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
+    matches!(kind, "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale" | "transport_service_income")
         || regional && matches!(kind, "producer_receipts" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
@@ -899,6 +1049,88 @@ fn optional_map(value: Option<&Value>) -> io::Result<&[Value]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paid_exports_settle_once_per_shipment_without_spending_other_reserved_cash() {
+        let mut ledger = Ledger::initialize_people(std::iter::empty()).unwrap();
+        ledger.open_firm("firm:export_fixture", "account:export_fixture", 1_000).unwrap();
+        let buyer = "market:importer";
+        let seller = "market:exporter";
+        ledger.ensure_market_seller(buyer).unwrap();
+        ledger.ensure_market_seller(seller).unwrap();
+        let buyer_account = format!("account:market_receipts:{buyer}");
+        let seller_account = format!("account:market_receipts:{seller}");
+        ledger.transfer("export-fixture:buyer", "account:export_fixture", &buyer_account,
+            500, 0, "opening_cash", buyer).unwrap();
+        ledger.transfer("export-fixture:reserved", "account:export_fixture", &seller_account,
+            20, 0, "opening_cash", seller).unwrap();
+        ledger.reserve("export-fixture:other-order", &seller_account, 20).unwrap();
+        let conserved = ledger.cash_conservation();
+        let mut statistical_producer_cash = 0_i64;
+        for shipment in ["formal_shipment:1", "formal_shipment:2"] {
+            ledger.transfer(&format!("goods:{shipment}"), &buyer_account, &seller_account,
+                125, 1, "goods", shipment).unwrap();
+            assert!(ledger.redeem_trade_sale(seller, "center:exporter", shipment, 125, 1).unwrap());
+            statistical_producer_cash += 125;
+            let balance = ledger.default_account(seller).unwrap();
+            assert_eq!((balance.cash, balance.reserved, balance.available), (20, 20, 0));
+            assert_eq!(ledger.cash_conservation(), conserved);
+            assert_eq!(ledger.accounts[SOURCE].balance, statistical_producer_cash);
+            let paid = ledger.snapshot();
+            assert!(!ledger.redeem_trade_sale(seller, "center:exporter", shipment, 125, 1).unwrap());
+            assert!(ledger.redeem_trade_sale(seller, "center:other", shipment, 125, 1).is_err());
+            assert!(ledger.redeem_trade_sale(seller, "center:exporter", shipment, 126, 1).is_err());
+            assert_eq!(ledger.snapshot(), paid);
+        }
+        let paid = ledger.snapshot();
+        assert!(ledger.redeem_trade_sale(seller, "center:exporter", "formal_shipment:3", 125, 1).is_err());
+        assert_eq!(ledger.snapshot(), paid);
+        let mut restored = Ledger::restore(&paid, true).unwrap();
+        assert!(!restored.redeem_trade_sale(seller, "center:exporter", "formal_shipment:2", 125, 1).unwrap());
+        assert_eq!(restored.snapshot(), paid);
+    }
+
+
+    #[test]
+    fn compact_receipts_preserve_legacy_order_history_and_idempotency() {
+        let mut ledger = Ledger::initialize_people([("person:worker", 0)]).unwrap();
+        ledger.open_firm("firm:test", "account:test", 100).unwrap();
+        let worker = "account:personal:worker";
+        ledger.transfer("private_credit:one", "account:test", worker, 20, 1440,
+            "loan_issue", "private_loan:1").unwrap();
+        ledger.transfer("bond:coupon", worker, "account:test", 3, 2880,
+            "bond_interest", "bond:1").unwrap();
+        ledger.transfer("wage:verified", "account:test", worker, 5, 2880,
+            "wage", "work:verified").unwrap();
+        let mut saved = ledger.snapshot();
+        // Valid older snapshots may use any map field order. Keep it verbatim.
+        let transactions = saved[1].as_array_mut().unwrap().iter_mut()
+            .find(|pair| pair[0] == "transactions").unwrap()[1][1].as_array_mut().unwrap();
+        for row in transactions { row[1].as_array_mut().unwrap().rotate_left(3); }
+        let mut restored = Ledger::restore(&saved, true).unwrap();
+        assert_eq!(restored.snapshot(), saved);
+        assert_eq!(restored.transactions.len(), 4);
+        assert_eq!(restored.cash_conservation(), (100, 100));
+        assert_eq!(restored.default_account("person:worker").unwrap().cash, 22);
+        assert_eq!(restored.private_credit_receipts().collect::<Vec<_>>(),
+            vec![("private_credit:one", "account:test", worker, "loan_issue", 1440, 20)]);
+        assert_eq!(restored.debt_receipts().collect::<Vec<_>>(),
+            vec![("bond:1", "bond_interest", "bond:coupon", worker, "account:test", 2880, 3)]);
+        restored.validate_wage_history(std::iter::once(
+            ("work:verified", "account:test", worker, 2880, 5)), 2880).unwrap();
+        assert!(restored.has_payment("private_credit:one", "account:test", worker, 20,
+            "loan_issue", "private_loan:1"));
+        // Retrying an earlier completed receipt is harmless; altered content fails.
+        restored.transfer("private_credit:one", "account:test", worker, 20, 1440,
+            "loan_issue", "private_loan:1").unwrap();
+        assert!(restored.transfer("private_credit:one", "account:test", worker, 21, 1440,
+            "loan_issue", "private_loan:1").is_err());
+        assert_eq!(restored.snapshot(), saved);
+        let personal: Vec<_> = restored.personal_receipts("person:worker").collect();
+        assert_eq!(personal.len(), 3);
+        assert_eq!((personal[0].id, personal[0].incoming, personal[0].amount),
+            ("wage:verified", true, 5));
+    }
 
     #[test]
     fn crisis_payments_debit_real_balances_round_trip_and_reject_unknown_kinds() {
@@ -952,6 +1184,54 @@ mod tests {
             assert_eq!(book.operating_result("account:test", 1), -15);
             assert_eq!(book.operating_result("account:test", 29), -3);
         }
+    }
+
+    #[test]
+    fn earned_transport_service_spends_existing_cash_once_and_preserves_unearned_refunds() {
+        let mut ledger = Ledger::initialize_people(std::iter::empty::<(&str, i64)>()).unwrap();
+        ledger.open_firm("firm:customer", "account:customer", 1_000).unwrap();
+        ledger.ensure_transport_account().unwrap();
+        let market = "market:destination";
+        let market_account = format!("account:market_receipts:{market}");
+        ledger.buy_from_market("firm:customer", market, "carriage-funding", 300, 0).unwrap();
+        ledger.transfer("carriage:7", &market_account, TRANSPORT_ACCOUNT, 300, 0,
+            "freight", "formal_shipment:7").unwrap();
+        assert!(ledger.paid_trade_fare(7, 300));
+        assert!(!ledger.paid_trade_fare(7, 301));
+        assert!(!ledger.paid_trade_fare(8, 300));
+        let original = ledger.cash_conservation();
+        let center = "market:center:place:le_havre";
+        let reference = "earned-carriage:7:0:place:le_havre";
+        // An explicit native hold isolates the same available-cash condition
+        // used by real refunds; the earnings helper cannot spend this reserve.
+        ledger.reserve("future-freight", TRANSPORT_ACCOUNT, 200).unwrap();
+        let before = ledger.snapshot();
+        assert!(ledger.pay_earned_transport_service(center, 101, reference, 10).is_err());
+        assert_eq!(ledger.snapshot(), before);
+        assert!(ledger.pay_earned_transport_service(center, 100, reference, 10).unwrap());
+        assert_eq!(ledger.cash_conservation(), original);
+        assert_eq!(ledger.default_account(TRANSPORT_OWNER).unwrap().cash, 200);
+        assert_eq!(ledger.default_account(TRANSPORT_OWNER).unwrap().reserved, 200);
+        assert_eq!(ledger.earned_transport_service(reference, 100).unwrap(), Some(center));
+        assert!(ledger.has_earned_transport_service(center, 100, reference));
+        let paid = ledger.snapshot();
+        assert!(!ledger.pay_earned_transport_service(center, 100, reference, 10).unwrap());
+        assert!(ledger.pay_earned_transport_service(center, 101, reference, 10).is_err());
+        assert!(ledger.pay_earned_transport_service("market:other", 100, reference, 10).is_err());
+        assert_eq!(ledger.snapshot(), paid);
+
+        let mut restored = Ledger::restore(&paid, true).unwrap();
+        assert_eq!(restored.snapshot(), paid);
+        assert!(!restored.pay_earned_transport_service(center, 100, reference, 10).unwrap());
+        restored.release("future-freight", 200).unwrap();
+        restored.transfer("held-refund:7", TRANSPORT_ACCOUNT, &market_account, 200, 10,
+            "cargo_refund", "formal_shipment:7").unwrap();
+        assert_eq!(restored.default_account(TRANSPORT_OWNER).unwrap().cash, 0);
+        assert_eq!(restored.cash_conservation(), original);
+        let refunded = restored.snapshot();
+        assert!(restored.pay_earned_transport_service(center, 1,
+            "earned-carriage:7:1:water:le_havre", 10).is_err());
+        assert_eq!(restored.snapshot(), refunded);
     }
 
     #[test]

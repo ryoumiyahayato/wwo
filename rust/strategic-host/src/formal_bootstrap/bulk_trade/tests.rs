@@ -71,14 +71,22 @@ fn legacy_opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
 // Isolate two exporters of sugar on a common opening date. All other goods,
 // routes, capacities and buyers still compete for freight.
 fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
+    opening_with_suppliers(rail_supply, true)
+}
+
+fn opening_with_suppliers(rail_supply: bool, sea_supply: bool) -> (WorldBootstrap, InitialWorld) {
     let b = three_continent_bootstrap();
     let w = b.create("german_empire").unwrap();
     let swiss = "swiss_confederation";
     let swiss_stock = &w.macro_economy.markets()[swiss].id;
     let us_stock = w.stock_center(w.market_unit_at(NEW_YORK).unwrap(),NEW_YORK);
     let buyers = [ROME, BERLIN, TOKYO].map(|p| w.stock_center(w.market_unit_at(p).unwrap(),p));
+    for (place, center) in [ROME, BERLIN, TOKYO].into_iter().zip(&buyers) {
+        assert!(w.macro_economy.local[center].residents_served > 0.,
+            "the funded import fixture must serve real residents at {place}: {center}");
+    }
     let stocks: Vec<_> = w.macro_economy.local.iter().map(|(center,node)| {
-        let surplus = center == &us_stock || (rail_supply && center == swiss_stock);
+        let surplus = (sea_supply && center == &us_stock) || (rail_supply && center == swiss_stock);
         (node.unit.clone(),center.clone(),if surplus {100_000_000.} else {0.})
     }).collect();
     let mut save = w.snapshot();
@@ -134,8 +142,14 @@ fn price(w: &InitialWorld, place: &str) -> i64 {
 }
 
 fn sugar_to<'a>(w: &'a InitialWorld, origin: &str, place: &str) -> Option<&'a crate::formal_macro::Shipment> {
+    let unit = w.market_unit_at(place).expect("fixture buyer's market");
+    let target = w.stock_center(unit, place);
+    // A city without a finer census/resource binding uses its domestic
+    // catchment and area freight endpoint. Follow the actual owned stock,
+    // rather than require the display place to be the recorded destination.
     w.macro_economy.shipments().iter().find(|s| s.commodity == SUGAR && s.origin == origin
-        && s.carriage.as_ref().and_then(|c| c.centers.as_ref()).is_some_and(|[_,to]| to == place))
+        && s.destination == unit && s.carriage.is_some()
+        && w.macro_economy.receiving_market(s) == target)
 }
 
 fn restrict(w: &mut InitialWorld, from: &str, to: &str, treaty: TreatyKind, end: bool) {
@@ -298,13 +312,20 @@ fn daily_orders_pay_and_book_intercontinental_shipping_and_rail() {
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     // Lack of literacy hides the player's commodity overlay, not real bookings.
     assert!(w.commodity_carriages(SUGAR).is_empty());
-    let us = w.market_unit_at(NEW_YORK).unwrap();
-    for (exporting_unit, place, mode) in [(us, BERLIN, TransportMode::Shipping), (us, TOKYO, TransportMode::Shipping), ("swiss_confederation", ROME, TransportMode::Rail)] {
-        let row = w.macro_economy.shipments().iter().find(|s| {
+    let us = w.market_unit_at(NEW_YORK).unwrap().to_owned();
+    for (exporting_unit, place, mode) in [(us.as_str(), BERLIN, TransportMode::Shipping), (us.as_str(), TOKYO, TransportMode::Shipping), ("swiss_confederation", ROME, TransportMode::Rail)] {
+        let buyer = w.market_unit_at(place).unwrap();
+        let target = w.stock_center(buyer, place);
+        let index = w.macro_economy.shipments().iter().position(|s| {
             let Some(c) = &s.carriage else { return false };
-            s.commodity == SUGAR && s.origin == exporting_unit && c.centers.as_ref().is_some_and(|[_,to]| to == place)
+            s.commodity == SUGAR && s.origin == exporting_unit && s.destination == buyer
+                && w.macro_economy.receiving_market(s) == target
                 && w.transport.plan(c.reservation).unwrap().route().legs.iter().any(|leg| leg.mode == mode)
-        }).unwrap_or_else(|| panic!("missing {mode:?} order from {exporting_unit} to {place}"));
+        }).unwrap_or_else(|| {
+            let probe = headless_trade_probes(&mut w, &target, SUGAR, 8);
+            panic!("missing {mode:?} order from {exporting_unit} to {place} stock {target}; actual quotes: {probe}");
+        });
+        let row = &w.macro_economy.shipments()[index];
         let c = row.carriage.as_ref().unwrap();
         let plan = w.transport.plan(c.reservation).unwrap();
         assert!(plan.route().legs.iter().any(|leg| leg.mode == mode), "{place}: {:?}",plan.route().legs);
@@ -363,9 +384,13 @@ fn directional_embargo_reprices_and_stops_imports_without_a_treaty_blockade_shor
     assert_eq!(price(&restored, BERLIN), blocked);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), BERLIN).is_none());
-    let asia = sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), TOKYO).unwrap();
-    let shipment = asia.id.clone();
-    let reservation = asia.carriage.as_ref().unwrap().reservation;
+    let (shipment, reservation) = sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), TOKYO)
+        .map(|s| (s.id.clone(), s.carriage.as_ref().unwrap().reservation))
+        .unwrap_or_else(|| {
+            let target = w.stock_center(w.market_unit_at(TOKYO).unwrap(), TOKYO);
+            let probe = headless_trade_probes(&mut w, &target, SUGAR, 8);
+            panic!("missing unrestricted Asian order; actual quotes: {probe}");
+        });
     restrict(&mut w, NEW_YORK, TOKYO, TreatyKind::Embargo, false);
     if w.transport.held(reservation).is_none() {
         let next = w.transport.plan(reservation).unwrap().route().legs[0].profile.travel_minutes;
@@ -381,7 +406,9 @@ fn directional_embargo_reprices_and_stops_imports_without_a_treaty_blockade_shor
 
 #[test]
 fn broken_bridge_reprices_rail_import_and_preserves_paid_custody() {
-    let (b, mut w) = opening(true);
+    // This bridge case has one exporting sugar warehouse. Other opening()
+    // users retain both suppliers, and all other goods still compete for freight.
+    let (b, mut w) = opening_with_suppliers(true, false);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     let row = sugar_to(&w, "swiss_confederation", ROME).unwrap();
     let id = row.id.clone();
@@ -391,9 +418,62 @@ fn broken_bridge_reprices_rail_import_and_preserves_paid_custody() {
     let leg = plan.route().legs.iter().find(|leg| leg.mode == TransportMode::Rail
         && !(w.transport.moving(reservation) && leg.segment_id == plan.route().legs[0].segment_id)).unwrap();
     let bridge = leg.segment_id.clone();
+    let from = w.transport.freight_station(&plan.route().from).unwrap();
+    let to = w.transport.freight_station(&plan.route().to).unwrap();
+    let target = w.stock_center(w.market_unit_at(ROME).unwrap(), ROME);
+    {
+        // An explicit small demand quotation isolates lost access cost. The
+        // former country-wide 21,371-unit buffer exceeded both routes' capacity:
+        // a slower, more expensive 11,000-tonne sea alternative could beat the
+        // original 9,000-tonne rail supply in the premium's volume weighting.
+        // Do not manufacture cash, inventory, production or a physical order.
+        let node = w.macro_economy.local.get_mut(&target).unwrap();
+        assert_eq!(node.input_orders.get(SUGAR).copied().unwrap_or(0.), 0.);
+        let quote = node.goods.get_mut(SUGAR).unwrap();
+        assert_eq!((quote.inventory, quote.produced, quote.consumed), (0., 0., 0.));
+        quote.demanded = 1.;
+        quote.unmet = 1.;
+    }
+    // This is a quotation fixture change, outside a normal settlement. Drop
+    // only the derived market book so price() cannot reuse its previous stamp.
+    w.administrative_market_book = None;
+    w.refresh_administrative_markets();
+    let offers_at_rome = |world: &InitialWorld| {
+        let mut offers = Vec::new();
+        let policy = world.trade_policy();
+        match_quotes(world, world.administrative_market_book().unwrap(), &policy,
+            Some(SUGAR), Some(&target), Some(&mut offers), None, None);
+        offers
+    };
+    let offers = offers_at_rome(&w);
+    assert!(!offers.is_empty() && offers.iter().all(|o| o.seller == "swiss_confederation"),
+        "this access-cost fixture requires only the actual Swiss exporter");
+    let need = offers.iter().map(|o| o.need).fold(0., f64::max);
+    let (mass, _, _) = w.macro_economy.bulk_terms(SUGAR).unwrap();
+    let normal = w.transport.freight_rates_from(from, to, ModeSet::ALL, true)[from]
+        .map(|r| (r.fare, r.slots)).unwrap();
+    let live_before = w.transport.freight_rates_from(from, to, ModeSet::ALL, false)[from]
+        .map(|r| (r.fare, r.slots)).unwrap();
+    assert_eq!(normal.0, live_before.0, "the quoted rail supply must initially be unrestricted");
+    assert!(need > 0. && need <= mass.units_fitting(normal.1)
+        && need <= mass.units_fitting(live_before.1),
+        "need {need}, nominal {normal:?}, live {live_before:?}");
     let before = price(&w, ROME);
     w.apply_segment_availability(&bridge, SegmentAvailability { open:false, capacity_units:0, cause:Some(InterruptionCause::BrokenBridge) }).unwrap();
-    assert!(price(&w, ROME) > before, "bridge {bridge}, before {before}, after {}", price(&w, ROME));
+    let live_after = w.transport.freight_rates_from(from, to, ModeSet::ALL, false)[from]
+        .map(|r| (r.fare, r.slots));
+    let after_offers = offers_at_rome(&w);
+    assert!(after_offers.iter().all(|o| o.seller == "swiss_confederation"),
+        "another real sugar exporter invalidates the isolated bridge-cost premise");
+    assert!(live_after.is_none_or(|(fare, slots)| fare > normal.0
+        && need <= mass.units_fitting(slots)),
+        "closing {bridge} must worsen actual replenishment cost without a capacity-weight reversal: need {need}, nominal {normal:?}, before {live_before:?}, after {live_after:?}");
+    let after = price(&w, ROME);
+    if after <= before {
+        let target = w.stock_center(w.market_unit_at(ROME).unwrap(), ROME);
+        let probe = headless_trade_probes(&mut w, &target, SUGAR, 8);
+        panic!("bridge {bridge}, before {before}, after {after}; need {need}, nominal {normal:?}, live before {live_before:?}, live after {live_after:?}; actual alternatives: {probe}");
+    }
     let crossing = w.transport.reserved_legs(&bridge).find(|leg| leg.id == reservation).unwrap().starts;
     w.advance_migrated_domains(crossing - w.clock.snapshot().total_minutes, &BTreeMap::new()).unwrap();
     assert!(w.transport.held(reservation).is_some());
@@ -413,10 +493,17 @@ fn autonomous_cycle_two_months_and_native_slot() {
     let b = three_continent_bootstrap();
     let mut w = b.create("german_empire").unwrap();
     let ids = [BERLIN, TOKYO, NEW_YORK].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
-    let staples = ["bread", "rice", "bread"];
-    let mut previous: [_; 3] = std::array::from_fn(|i| w.macro_economy.local[&ids[i]].goods[staples[i]]);
+    // Households may replace a named staple with another available food. An
+    // undemanded bread remainder can stay unchanged while its city eats, works
+    // and trades normally; observe the actual demanded staple basket instead.
+    let staples = ["wheat", "rice", "potatoes", "pulses", "bread", "flour",
+        "maize", "rye", "vegetable_oil"];
+    let mut previous: [[_; 9]; 3] = std::array::from_fn(|i|
+        std::array::from_fn(|g| w.macro_economy.local[&ids[i]].goods[staples[g]]));
     let mut stock_moved = [false; 3];
     let mut price_moved = [false; 3];
+    let mut food_consumed = [0.; 3];
+    let mut output_produced = [0.; 3];
     let start = w.population.global_total();
     let mut shipped = false;
     let mut arrived = false;
@@ -431,11 +518,22 @@ fn autonomous_cycle_two_months_and_native_slot() {
         });
         arrived |= !w.macro_economy.last_arrivals().is_empty();
         for (i, id) in ids.iter().enumerate() {
-            let current = w.macro_economy.local[id].goods[staples[i]];
-            stock_moved[i] |= current.inventory != previous[i].inventory;
-            price_moved[i] |= current.price_centimes != previous[i].price_centimes;
-            previous[i] = current;
+            let node = &w.macro_economy.local[id];
+            for (g, staple) in staples.iter().enumerate() {
+                let current = node.goods[*staple];
+                if current.demanded > 0. || previous[i][g].demanded > 0. {
+                    stock_moved[i] |= current.inventory != previous[i][g].inventory;
+                    price_moved[i] |= current.price_centimes != previous[i][g].price_centimes;
+                }
+                food_consumed[i] += current.consumed;
+                previous[i][g] = current;
+            }
+            // An importing city need not grow its own food, but it must retain
+            // real local output and paid activity rather than just change a quote.
+            output_produced[i] += node.goods.values().map(|g| g.produced).sum::<f64>();
         }
+        let (cash, budget) = w.ledger.cash_conservation();
+        assert_eq!(cash, budget, "day {day} cash ledger");
         if day % 30 == 0 {
             let markets = &w.macro_economy.local;
             let residents: f64 = markets.values().map(|n| n.residents_served).sum();
@@ -462,7 +560,9 @@ fn autonomous_cycle_two_months_and_native_slot() {
                     "{id} day {day}"
                 );
                 assert!(
-                    stock_moved[i] && price_moved[i], "{id} {day} {} {:?}",staples[i],previous[i]
+                    stock_moved[i] && price_moved[i] && food_consumed[i] > 0. && output_produced[i] > 0.,
+                    "{id} day {day}: food consumed {}, all local output {}, demanded staple rows {:?}",
+                    food_consumed[i], output_produced[i], previous[i]
                 );
                 assert!(
                     n.nutrition > 0.80,
@@ -471,6 +571,8 @@ fn autonomous_cycle_two_months_and_native_slot() {
             }
             stock_moved.fill(false);
             price_moved.fill(false);
+            food_consumed.fill(0.);
+            output_produced.fill(0.);
         }
     }
     assert!(shipped && arrived);
@@ -670,3 +772,142 @@ fn autonomous_cycle_physical_delivery_and_legacy_stock() {
 
 #[path = "tests/district_resources.rs"]
 mod district_resources;
+
+fn isolated_sugar_offer(w: &InitialWorld, place: &str) -> Offer {
+    let seller = w.market_unit_at(NEW_YORK).unwrap().to_owned();
+    let buyer = w.market_unit_at(place).unwrap().to_owned();
+    let source_stock = w.stock_center(&seller, NEW_YORK);
+    let target_stock = w.stock_center(&buyer, place);
+    let from = source_stock.strip_prefix("market:center:").unwrap().to_owned();
+    let to = target_stock.strip_prefix("market:center:")
+        .or_else(|| w.transport.network().area_node(&buyer)).unwrap().to_owned();
+    let source = w.macro_economy.local[&source_stock].goods[SUGAR];
+    let target = w.macro_economy.local[&target_stock].goods[SUGAR];
+    Offer { source_stock, target_stock, from, to, seller, buyer, good: SUGAR.into(),
+        modes: ModeSet::ALL, ask: source.price_centimes, bid: target.price_centimes,
+        margin: target.price_centimes - source.price_centimes,
+        supply: source.inventory, need: 1000. }
+}
+
+fn closed_trade_cash(w: &InitialWorld) -> f64 {
+    let (cash, budget) = w.ledger.cash_conservation();
+    assert_eq!(cash, budget);
+    let source = w.ledger.default_account("scenario:livelihood_r1").unwrap().cash;
+    (cash - i128::from(source)) as f64 + w.macro_economy.local.values()
+        .map(|n| n.producer_cash + n.household_cash + n.transport_income_pending as f64).sum::<f64>()
+        + w.macro_economy.markets().values().map(|m| m.gold_reserve_units).sum::<f64>()
+}
+
+fn pay_quoted_lot(
+    b: &WorldBootstrap, w: &mut InitialWorld, offer: &Offer,
+    quantity: u64, plan: crate::transport::operations::Plan, value: i64,
+) {
+    let cash = closed_trade_cash(w);
+    let source_stock = w.macro_economy.local[&offer.source_stock].goods[&offer.good].inventory;
+    let target_cash = w.macro_economy.local[&offer.target_stock].producer_cash;
+    let shipment_count = w.macro_economy.shipments().len();
+    w.macro_economy.book_trade(&offer.seller, &offer.buyer, &offer.good, quantity as f64, value,
+        plan, Some([offer.from.clone(), offer.to.clone()]),
+        Some([offer.source_stock.clone(), offer.target_stock.clone()]),
+        &mut w.transport, &mut w.ledger, w.clock.current_hour()).unwrap();
+    assert_eq!(w.macro_economy.shipments().len(), shipment_count + 1);
+    assert_eq!(w.macro_economy.local[&offer.source_stock].goods[&offer.good].inventory,
+        source_stock - quantity as f64);
+    assert_eq!(w.macro_economy.local[&offer.target_stock].producer_cash, target_cash - value as f64);
+    let shipment = w.macro_economy.shipments().last().unwrap();
+    let observed = w.trade_shipments().find(|r| r.shipment.id == shipment.id).unwrap();
+    assert!(observed.goods_payment.is_some() && observed.freight_payment.is_some());
+    assert!((closed_trade_cash(w) - cash).abs() < 1e-5);
+    let saved = w.snapshot();
+    let loaded = b.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+    assert_eq!(loaded.macro_economy.shipments(), w.macro_economy.shipments());
+    assert_eq!(loaded.ledger.snapshot(), saved["ledger"]);
+    assert_eq!(serde_json::to_value(loaded.transport.state()).unwrap(), saved["transport"]);
+}
+
+#[test]
+fn berlin_partial_lot_funds_the_actual_customs_and_freight_from_existing_cash() {
+    let (b, mut w) = opening(false);
+    let offer = isolated_sugar_offer(&w, BERLIN);
+    let path = w.transport.bulk_route(&offer.from, &offer.to, offer.modes).unwrap();
+    let (mass, _, _) = w.macro_economy.bulk_terms(SUGAR).unwrap();
+    let full = 100_u64;
+    assert!(offer.supply >= full as f64);
+    let full_value = trade_goods_value(full * 1000, offer.ask).unwrap();
+    let plan = w.transport.quote_bulk(&path, mass.slots_milli((full * 1000) as i64).unwrap(),
+        0, MINUTES_PER_DAY - 1).unwrap();
+    let duties: i64 = w.import_duties(&offer.seller, &offer.buyer,
+        Some((&offer.from, &offer.to)), full_value).into_iter().map(|(_, v)| v).sum();
+    assert!(duties > 1);
+    // A genuine existing-purse levy leaves enough for all of the bare freight,
+    // but not all freight plus customs. It does not grant or edit any balance.
+    let budget = plan.fare_centimes() + duties / 2;
+    let available = w.macro_economy.markets()[&offer.buyer].trade_budget(&w.ledger);
+    assert!(available > budget);
+    let owner = w.administration().get(w.administrative_opening.places[BERLIN]).unwrap()
+        .controlling_government_org_id.clone().unwrap();
+    let treasury = w.ledger.treasury_account(&owner).unwrap();
+    let all_cash = closed_trade_cash(&w);
+    w.macro_economy.remit_levy(&offer.buyer, &mut w.ledger, &treasury, 0, available - budget).unwrap();
+    assert!((closed_trade_cash(&w) - all_cash).abs() < 1e-5);
+    assert_eq!(w.macro_economy.markets()[&offer.buyer].trade_budget(&w.ledger), budget);
+    assert!(plan.fare_centimes() <= budget && plan.fare_centimes() + duties > budget);
+    let ledger = w.ledger.snapshot();
+    let bookings = serde_json::to_value(w.transport.state()).unwrap();
+    let (quantity, plan, value) = w.quote_funded_center_lot(&offer, &path, full).unwrap();
+    assert!((1..full).contains(&quantity));
+    let duties: i64 = w.import_duties(&offer.seller, &offer.buyer,
+        Some((&offer.from, &offer.to)), value).into_iter().map(|(_, v)| v).sum();
+    assert!(plan.fare_centimes() + duties <= budget);
+    assert!(i128::from(value + plan.fare_centimes() + duties) < i128::from(offer.bid) * i128::from(quantity));
+    assert_eq!(w.ledger.snapshot(), ledger, "rejected quotations must not spend money");
+    assert_eq!(serde_json::to_value(w.transport.state()).unwrap(), bookings,
+        "rejected quotations must not reserve capacity");
+    pay_quoted_lot(&b, &mut w, &offer, quantity, plan, value);
+}
+
+#[test]
+fn tokyo_partial_lot_uses_the_remaining_real_calendar_slot() {
+    let (b, mut w) = opening(false);
+    let offer = isolated_sugar_offer(&w, TOKYO);
+    let original = w.transport.bulk_route(&offer.from, &offer.to, offer.modes).unwrap();
+    let first = &original.route.legs[0];
+    let domestic = w.transport.network().area_node(&offer.seller).unwrap().to_owned();
+    assert_eq!(first.to, domestic, "the native Pacific route begins with New York's domestic trunk");
+    let segment = first.segment_id.clone();
+    let minutes = i64::from(first.profile.travel_minutes);
+    // One original capacity point remains 1,000 physical tonnes. Two actually
+    // paid domestic consignments occupy 999 tonnes in successive trunk windows;
+    // they leave one tonne available during the new export's departure day.
+    w.set_segment_access(&segment, true, 1).unwrap();
+    let destination = w.macro_economy.markets()[&offer.seller].id.clone();
+    let (mass, _, _) = w.macro_economy.bulk_terms(SUGAR).unwrap();
+    let blocking_units = mass.units_fitting(999).floor();
+    let blocking_value = trade_goods_value((blocking_units * 1000.) as u64, offer.ask).unwrap();
+    let repeats = (MINUTES_PER_DAY + minutes - 1) / minutes;
+    assert!(repeats <= 2, "the published New York trunk takes at least half a day");
+    for _ in 0..repeats {
+        let plan = w.transport.quote_service(&offer.from, &domestic, ModeSet::ALL, 999, 0, Traffic::Trade).unwrap();
+        assert_eq!(plan.route().legs.len(), 1);
+        assert_eq!(plan.route().legs[0].segment_id, segment);
+        let before = closed_trade_cash(&w);
+        w.macro_economy.book_trade(&offer.seller, &offer.seller, SUGAR, blocking_units,
+            blocking_value, plan, Some([offer.from.clone(), domestic.clone()]),
+            Some([offer.source_stock.clone(), destination.clone()]),
+            &mut w.transport, &mut w.ledger, 0).unwrap();
+        assert!((closed_trade_cash(&w) - before).abs() < 1e-5);
+    }
+    let path = w.transport.bulk_route(&offer.from, &offer.to, offer.modes).unwrap();
+    assert!(w.transport.quote_bulk(&path, 1000, 0, MINUTES_PER_DAY - 1).is_err());
+    assert!(w.transport.quote_bulk(&path, 1, 0, MINUTES_PER_DAY - 1).is_ok());
+    let full = mass.units_fitting(1000).floor() as u64;
+    let ledger = w.ledger.snapshot();
+    let bookings = serde_json::to_value(w.transport.state()).unwrap();
+    let (quantity, plan, value) = w.quote_funded_center_lot(&offer, &path, full).unwrap();
+    assert_eq!(plan.load_units(), 1);
+    assert!(quantity > 0 && quantity < full);
+    assert_eq!(w.ledger.snapshot(), ledger);
+    assert_eq!(serde_json::to_value(w.transport.state()).unwrap(), bookings);
+    pay_quoted_lot(&b, &mut w, &offer, quantity, plan, value);
+}
+

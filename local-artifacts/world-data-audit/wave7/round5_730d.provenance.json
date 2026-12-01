@@ -1,0 +1,703 @@
+{
+  "schema": "wwo_wave7_b_native_run_provenance_v1",
+  "repository": "ryoumiyahayato/wwo",
+  "economic_revision": "11e908ecc4b40fd4dc5c3d42564ad58f1674859c",
+  "code_tree": "d77e2cea45b4eef735a4c1997e138027186e9b5e",
+  "phase": "round5_730_day_intermediate_diagnostic",
+  "requested_days": 730,
+  "completed_days": 730,
+  "seed": 0,
+  "start_date": "1900-01-01",
+  "end_date": "1902-01-01",
+  "ten_year_acceptance": false,
+  "result": "The native 730-day run completed. Numerical health and Main validation are not accepted; this is not the required final 3652-day result.",
+  "predecessor_zero_day_build_failure": {
+    "commit": "ee9525544af68fa4968b19ec1ca546f54cee95bd",
+    "headless_run": 46405111819,
+    "completed_days": 0,
+    "cause": "serde_json::json! recursion limit in headless terminal summary",
+    "hotfix": "Split metric_notes into a separate Value. No economic formulas or simulation rules changed by 11e908."
+  },
+  "native_headless": {
+    "run_id": 46406204555,
+    "run_url": "https://github.com/ryoumiyahayato/wwo/actions/runs/46406204555",
+    "job_id": 141805070538,
+    "conclusion": "success",
+    "command": "rust/strategic-host/target/release/wwo-headless-sim --days 730 --seed 0 --export-csv local-artifacts/world-data-audit/wave7/current.csv",
+    "profile": "release",
+    "default_features": false,
+    "overflow_checks": true,
+    "csv_rows_including_day_zero": 731,
+    "simulation_ms": 401095.649126,
+    "mean_ms_per_day": 549.4460946931507,
+    "startup_ms": 885.7205710000001,
+    "internal_wall_ms": 402433.68489,
+    "external_time_elapsed_seconds": 404.64,
+    "maximum_rss_kib": 954552,
+    "terminal_validation": {
+      "errors": [],
+      "status": "passed"
+    },
+    "validation_scope": "This revision runs daily ledger/bank/finite checks and terminal private-credit and character-action validation. It predates the added strict native-market reader and market/transport terminal validation.",
+    "performance_scope": "Formal daily advance includes battles; excludes startup, observations, CSV export and terminal validation. Hosted runner comparisons are not controlled same-hardware microbenchmarks.",
+    "yearly_performance": [
+      {
+        "days": 365,
+        "entity_count": 3793,
+        "ledger_transactions": 336113,
+        "mean_ms_per_day": 539.8256426301367,
+        "p95_ms_per_day": 1007.9610329999999,
+        "rss_kib": 573696,
+        "year": 1900
+      },
+      {
+        "days": 365,
+        "entity_count": 3572,
+        "ledger_transactions": 663707,
+        "mean_ms_per_day": 559.0665467561646,
+        "p95_ms_per_day": 668.280145,
+        "rss_kib": 936908,
+        "year": 1901
+      }
+    ],
+    "figure_step": "skipped: intermediate 730-day diagnostics must not be presented as final ten-year figures",
+    "jobs": [
+      {
+        "id": 141805070538,
+        "name": "decade",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 46406204555,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Check diagnostic Python entry points",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Restore the formal administrative and city metadata",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Record the measured execution environment",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6
+          },
+          {
+            "name": "Build the pure backend release binary",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7
+          },
+          {
+            "name": "Run the complete formal world",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8
+          },
+          {
+            "name": "Print the native terminal diagnostic",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9
+          },
+          {
+            "name": "Render the two requested decade acceptance figures",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 10
+          },
+          {
+            "name": "Preserve native measurements for the audit commit",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          },
+          {
+            "name": "Preserve measurements even if the simulation fails",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 12
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 23
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 24
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 25
+          }
+        ]
+      }
+    ]
+  },
+  "main_validation": {
+    "run_id": 46406204793,
+    "run_url": "https://github.com/ryoumiyahayato/wwo/actions/runs/46406204793",
+    "conclusion": "failure",
+    "source_checks": "passed",
+    "python_opening_data": "passed",
+    "windows_bootstrap_tests": {
+      "job_id": 141805071848,
+      "passed": 293,
+      "failed": 10,
+      "ignored": 4,
+      "seconds": 1123.19
+    },
+    "full_rust_library": {
+      "job_id": 141805072288,
+      "passed": 415,
+      "failed": 10,
+      "ignored": 4,
+      "seconds": 1162.86,
+      "failures": [
+        "formal_bootstrap::bulk_trade::tests::broken_bridge_reprices_rail_import_and_preserves_paid_custody",
+        "formal_bootstrap::bulk_trade::tests::daily_orders_pay_and_book_intercontinental_shipping_and_rail",
+        "formal_bootstrap::bulk_trade::tests::directional_blockade_and_embargo_reprice_and_stop_imports",
+        "formal_bootstrap::army::tests::wave5::wave5_campaign_180_days_exports_formal_market_war_and_demobilization",
+        "formal_bootstrap::character_actions::tests::character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries",
+        "formal_bootstrap::counter::tests::counter_household_waits_for_catalogue_demand_and_restores_an_unfunded_shortfall",
+        "formal_bootstrap::character_actions::tests::character_actions_180_day_lifecycle_exports_real_metrics",
+        "formal_bootstrap::step::midnight_delivery_tests::paid_midnight_coke_arrival_supplies_the_same_industrial_shift_once",
+        "formal_bootstrap::navy::tests::wave5_b_120_day_blockade_and_amphibious_campaign",
+        "formal_bootstrap::transport_earnings::tests::paid_completed_leg_preserves_future_refund_and_native_rebooking"
+      ]
+    },
+    "annual_ai_audit": {
+      "completed_simulated_days": 365,
+      "passed": 0,
+      "failed": 1,
+      "seconds": 131.36,
+      "failure": "missing cross-district construction at src/formal_ai/audit.rs:364",
+      "journal_written_before_assert": true,
+      "artifact_upload": "skipped by prior failure; upload if: always() is a pending correction"
+    },
+    "independently_passed": [
+      "Wave 9 resource/freight tests and native export",
+      "180-day thematic overlay native export",
+      "character-core tests (4 unit + 20 integration)",
+      "same-seed paired 30-day native snapshots",
+      "90-day headless smoke"
+    ],
+    "not_run_or_skipped": [
+      "annual checked-in journal comparison",
+      "dedicated 120-day telegraph audit step",
+      "AI review-cost comparison"
+    ],
+    "interpretation": "A successful job step cannot stand in for tests skipped by prior failures. Full Rust library and the dedicated annual AI audit are explicitly failing.",
+    "jobs": [
+      {
+        "id": 141805071848,
+        "name": "Build Rust Windows game",
+        "status": "completed",
+        "conclusion": "failure",
+        "run_id": 46406204793,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Build the formal game and state tool",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Test formal bootstrap and organization registration",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 4
+          },
+          {
+            "name": "Stage the offline Windows build",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 5
+          },
+          {
+            "name": "Retain the Windows build in private repositories",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 6
+          },
+          {
+            "name": "Archive the requested main Windows game in a release draft",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 7
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 14
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 15
+          }
+        ]
+      },
+      {
+        "id": 141805072160,
+        "name": "Source checks",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 46406204793,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Check changed source and whitespace",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Validate formal civic opening data",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Check Actions syntax",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 12
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 13
+          }
+        ]
+      },
+      {
+        "id": 141805072181,
+        "name": "Python tests and opening data",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 46406204793,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Install event schema test dependency",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Test world-data tools and merged Wave 1 data",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Audit opening data and historical provenance",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 12
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 13
+          }
+        ]
+      },
+      {
+        "id": 141805072288,
+        "name": "Rust library tests (bootstrap and historical industry)",
+        "status": "completed",
+        "conclusion": "failure",
+        "run_id": 46406204793,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Reuse official map test resources",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Restore the official pages needed by binary map tests",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Prepare the real global administrative catalogue for thematic previews",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Export the native Wave 9 resource and freight overlays",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6
+          },
+          {
+            "name": "Retain the actual Wave 9 overlay projection and previews",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7
+          },
+          {
+            "name": "Export the opening and 180 native days of thematic overlays",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8
+          },
+          {
+            "name": "Retain the native thematic color tables and acceptance previews",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9
+          },
+          {
+            "name": "Run the Wave 7 annual decision audit",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 10
+          },
+          {
+            "name": "Plot the annual AI decisions",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 11
+          },
+          {
+            "name": "Retain the annual AI decisions and plots",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 12
+          },
+          {
+            "name": "Compare the checked-in decision journal with the native run",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 13
+          },
+          {
+            "name": "Test the telegraph archive and export 120 native days",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 14
+          },
+          {
+            "name": "Test bootstrap, historical industry and library regressions",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 15
+          },
+          {
+            "name": "Test character core independently",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 16
+          },
+          {
+            "name": "Compare native review costs for AI changes",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 17
+          },
+          {
+            "name": "Retain the native private-credit stress series",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 18
+          },
+          {
+            "name": "Render the native naval acceptance figures",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 19
+          },
+          {
+            "name": "Render the native telegraph acceptance pages",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 20
+          },
+          {
+            "name": "Retain the 120-day dispatches and acceptance pages",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 21
+          },
+          {
+            "name": "Retain the native naval blockade and landing series",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 22
+          },
+          {
+            "name": "Plot the native dynamic-crisis acceptance series",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 23
+          },
+          {
+            "name": "Retain the native dynamic-crisis series",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 24
+          },
+          {
+            "name": "Post Reuse official map test resources",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 47
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 48
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 49
+          }
+        ]
+      }
+    ]
+  },
+  "original_measurement_blobs": [
+    {
+      "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.environment.json",
+      "git_blob": "174e6f0dff8a863ec8b7f067175389a17a8acbd6"
+    },
+    {
+      "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.summary.json",
+      "git_blob": "398a4f2d24e5d205e8d704533263d97fe5bd53ff"
+    },
+    {
+      "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.log",
+      "git_blob": "8a43bf87225aa0defd4e94944e827aeb013806e1"
+    },
+    {
+      "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.performance.csv",
+      "git_blob": "efa8db4d6c7ba7cbc09b57c4902b9947ffd01688"
+    },
+    {
+      "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.commit.txt",
+      "git_blob": "4c5ba5076287165c21378b8aecc30caf89c3348c"
+    },
+    {
+      "native_measurement_path": "local-artifacts/world-data-audit/wave7/current.csv",
+      "git_blob": "40ff59e0d19422fe2066719796d3a7c94304e4e4"
+    },
+    {
+      "native_measurement_path": "data/wave7_b_runtime_sources.json",
+      "git_blob": "6108c26f4dd7c715ccea1a26836126cc3d9d0ee8"
+    }
+  ],
+  "committed_evidence": [
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round5_730d.csv",
+      "git_blob": "40ff59e0d19422fe2066719796d3a7c94304e4e4"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round5_730d.summary.json",
+      "git_blob": "398a4f2d24e5d205e8d704533263d97fe5bd53ff"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round5_730d.performance.csv",
+      "git_blob": "efa8db4d6c7ba7cbc09b57c4902b9947ffd01688"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round5_730d.log",
+      "git_blob": "8a43bf87225aa0defd4e94944e827aeb013806e1"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round5_730d.environment.json",
+      "git_blob": "174e6f0dff8a863ec8b7f067175389a17a8acbd6"
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round5_730d.headless_actions.log",
+      "git_blob": "45cdaf49967d4cecc6b15e66070325cf6668ed4d",
+      "raw_git_blob": "8d53fb707d14b9790263b70f5bc8a6ab09622c77",
+      "job_id": 141805070538,
+      "normalization": "CRLF to LF; remove trailing spaces/tabs on each line; exactly one final newline. No log-body information changed."
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round5_730d.windows_main.log",
+      "git_blob": "bffa3114025a7dee2fef431445764c7a2e42c6e2",
+      "raw_git_blob": "e1dac0c82f73d547974b90f41db31822bb537391",
+      "job_id": 141805071848,
+      "normalization": "CRLF to LF; remove trailing spaces/tabs on each line; exactly one final newline. No log-body information changed."
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round5_730d.library_main.log",
+      "git_blob": "54b845e1d05d31b6d63fe5095d0daceca2a781c5",
+      "raw_git_blob": "a005bb46a068cbcfe7475e8380a44fb04127ac74",
+      "job_id": 141805072288,
+      "normalization": "CRLF to LF; remove trailing spaces/tabs on each line; exactly one final newline. No log-body information changed."
+    },
+    {
+      "path": "local-artifacts/world-data-audit/wave7/round5_730d.navy_campaign.json",
+      "git_blob": "b139e8862bb62a6e5a0ae0bf26a3472c5d099176",
+      "source_workflow_artifact_id": 15375251466,
+      "bytes": 72138,
+      "source_run_id": 46406204793
+    }
+  ],
+  "observations": {
+    "population_initial": 1482050945,
+    "population_final": 1458039195,
+    "terminal_redline_diagnostics": {
+      "activity_credit": {
+        "reason": "Inspect enterprise utilization, actual cross-continent shipments, bank portfolios and NPL",
+        "status": "not_evaluated"
+      },
+      "conservation_performance": {
+        "daily_ledger_and_credit_identities": "passed",
+        "reason": "Consolidated cash drift, memory growth and yearly timing still require review; successful execution alone is not a numeric health certificate",
+        "status": "not_evaluated"
+      },
+      "fiscal": {
+        "reason": "Inspect seven major powers and sovereign cash/default shares throughout the decade",
+        "status": "not_evaluated"
+      },
+      "population": {
+        "reason": "Inspect global and six-region trajectories, famine mortality and economically covered population",
+        "status": "not_evaluated"
+      },
+      "prices": {
+        "reason": "Inspect full time series, local min/max and persistent plateaus; no unverified historical band is imposed",
+        "status": "not_evaluated"
+      }
+    },
+    "cash": "Daily formal-ledger difference is zero. Consolidated cash includes transport pending income once; receivables are claims, not additional cash.",
+    "transport": "51,334,205 retained cash reconciles to 18,009,549 uncompleted/unrefunded trade fares plus 33,324,656 earned trade income still unallocated. Non-trade cash flows are zero; hypothetical plan fare bounds are not treated as paid liabilities.",
+    "limitations": [
+      "730 days do not establish ten-year health or long-run performance.",
+      "Native endpoint validation passed only the checks actually implemented in this revision.",
+      "Population coverage outside mapped market roots remains explicitly partial.",
+      "History is retained; the yearly resident-memory increase is not described as a verified absence of long-term memory growth."
+    ]
+  }
+}

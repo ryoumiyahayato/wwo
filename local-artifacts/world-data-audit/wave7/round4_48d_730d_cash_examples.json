@@ -1,0 +1,566 @@
+{
+  "schema": "wwo-wave7-b-terminal-cash-examples-v1",
+  "provenance": {
+    "repository": "ryoumiyahayato/wwo",
+    "commit": "48d6645439c5dceef2c7e66c7b30aa5c4577c9eb",
+    "github_actions_run_id": 46397674062,
+    "github_actions_run_url": "https://github.com/ryoumiyahayato/wwo/actions/runs/46397674062",
+    "start_date": "1900-01-01",
+    "end_date": "1902-01-01",
+    "completed_days": 730,
+    "seed": 0,
+    "profile": "release",
+    "default_features": false,
+    "overflow_checks": true,
+    "source_csv_git_blob": "9dc3ce3fcc4c85990582f9fe18f96e0c8051389a",
+    "source_summary_git_blob": "d7300f3afa7f8a2a10795ab3591193ecd8d52cbc",
+    "status": "intermediate_measured_run_not_final_3652_day_acceptance",
+    "method": "Read-only calendar-period and terminal-snapshot analysis of the preserved measured CSV/JSON; no simulated or filled observations.",
+    "cash_denomination": "formal_simulation_minor_v1",
+    "transport_balance_limit": "Total carrier balance includes unfinished/refundable service liabilities. The 48d export does not separate all such liabilities from earned undistributed income.",
+    "local_time_coverage": "terminal_snapshot_only",
+    "prior_365_day_comparison": {
+      "commit": "0aea4beb24413254235462a4b08c6aa91c851485",
+      "csv_git_blob": "439c6d81d7b90fe21c0768f651565fd9a4260fff",
+      "summary_git_blob": "01061688a347fd535e374d470dda64ddad0aa479",
+      "matched_day": 365
+    },
+    "untuned_baseline": {
+      "csv_git_blob": "c9e5d536642b778cc750eeb52193e61cb25071c4",
+      "summary_git_blob": "16d2afb45fd1512a62349e6d4aab8e7faef7a01f",
+      "completed_days": 3652,
+      "note": "Untuned economics baseline after the Istanbul non-economic opening binding correction; not byte-for-byte unchanged main."
+    }
+  },
+  "examples": [
+    {
+      "center": "market:legacy_aggregate:austria_hungary",
+      "residents": 25482686.0,
+      "nutrition_percent": 12.30471310597621,
+      "producer_cash": 15.0,
+      "household_cash": 1.3244087371833773,
+      "receipts_due": 15855,
+      "income": 13.999755291005291,
+      "sales": 15.0,
+      "worked_hours": 123.0827722765853,
+      "resource_slot_count": 378,
+      "unit": "austria_hungary",
+      "basic_cost_total": 3412798,
+      "income_basic_ratio": 4.102134169970004e-06,
+      "class_accounts": [
+        {
+          "basic_cost_centimes": 1296860,
+          "cash": 0.34746824099100504,
+          "income": 4.673759174859059,
+          "spending": 5.0
+        },
+        {
+          "basic_cost_centimes": 1723460,
+          "cash": 0.09196425275109821,
+          "income": 6.634125149069779,
+          "spending": 7.0
+        },
+        {
+          "basic_cost_centimes": 341281,
+          "cash": 0.6970684004174323,
+          "income": 2.2506979598038863,
+          "spending": 2.0
+        },
+        {
+          "basic_cost_centimes": 51197,
+          "cash": 0.18790784302384167,
+          "income": 0.4411730072725686,
+          "spending": 1.0
+        }
+      ],
+      "food_stock_days": 5.026073652607208,
+      "current_food_fulfilment_pct": 0.0009147558711111109,
+      "grains": {
+        "wheat": {
+          "inventory": 457.8035541820897,
+          "unmet": 457.801,
+          "demanded": 457.815,
+          "consumed": 0.014,
+          "price_centimes": 145
+        },
+        "rice": {
+          "inventory": 29393.14229746984,
+          "unmet": 7150.161,
+          "demanded": 7150.194,
+          "consumed": 0.033,
+          "price_centimes": 157
+        },
+        "potatoes": {
+          "inventory": 80253.65311953754,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 33
+        },
+        "pulses": {
+          "inventory": 2773.475756295135,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 131
+        }
+      },
+      "food_input_orders": {},
+      "food_export_bids": {}
+    },
+    {
+      "center": "market:center:place:kazan",
+      "residents": 9827636.0,
+      "nutrition_percent": 0.28536641385502326,
+      "producer_cash": 11.0,
+      "household_cash": 1.4336778141403366,
+      "receipts_due": 0,
+      "income": 11.0,
+      "sales": 11.0,
+      "worked_hours": 244.5343520290394,
+      "resource_slot_count": 84,
+      "unit": "russian_empire",
+      "basic_cost_total": 1127739,
+      "income_basic_ratio": 9.754029966153516e-06,
+      "class_accounts": [
+        {
+          "basic_cost_centimes": 428539,
+          "cash": 0.27583718925115797,
+          "income": 4.131445603431364,
+          "spending": 4.0
+        },
+        {
+          "basic_cost_centimes": 569506,
+          "cash": 0.3451537651698473,
+          "income": 4.666913066674782,
+          "spending": 5.0
+        },
+        {
+          "basic_cost_centimes": 112775,
+          "cash": 0.4003827640120772,
+          "income": 1.9570033787755534,
+          "spending": 2.0
+        },
+        {
+          "basic_cost_centimes": 16919,
+          "cash": 0.4123040957072542,
+          "income": 0.24463795111830083,
+          "spending": 0.0
+        }
+      ],
+      "food_stock_days": 6.352445338702053,
+      "current_food_fulfilment_pct": 0.0022050548152611625,
+      "grains": {
+        "wheat": {
+          "inventory": 4841.491347971599,
+          "unmet": 4580.284000000001,
+          "demanded": 4580.385,
+          "consumed": 0.101,
+          "price_centimes": 126
+        },
+        "rice": {
+          "inventory": 0.0013134726040107125,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 62
+        },
+        "potatoes": {
+          "inventory": 34216.30703509611,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 29
+        },
+        "pulses": {
+          "inventory": 6294.801893234498,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 122
+        }
+      },
+      "food_input_orders": {
+        "wheat": 0.033320805454649806
+      },
+      "food_export_bids": {}
+    },
+    {
+      "center": "market:center:place:moscow",
+      "residents": 15183545.0,
+      "nutrition_percent": 2.4180215902741367,
+      "producer_cash": 29.0,
+      "household_cash": 2.4979131117228235,
+      "receipts_due": 138,
+      "income": 8220.0,
+      "sales": 8219.0,
+      "worked_hours": 249525.86378871402,
+      "resource_slot_count": 170,
+      "unit": "russian_empire",
+      "basic_cost_total": 1419780,
+      "income_basic_ratio": 0.005789629379199595,
+      "class_accounts": [
+        {
+          "basic_cost_centimes": 539516,
+          "cash": 0.7901238626127451,
+          "income": 3087.3162037264924,
+          "spending": 3087.0
+        },
+        {
+          "basic_cost_centimes": 716987,
+          "cash": 0.10753943022564272,
+          "income": 3487.4562989543924,
+          "spending": 3488.0
+        },
+        {
+          "basic_cost_centimes": 141979,
+          "cash": 0.6012962506733857,
+          "income": 1462.418413402831,
+          "spending": 1462.0
+        },
+        {
+          "basic_cost_centimes": 21298,
+          "cash": 0.99895356821105,
+          "income": 182.8090839162856,
+          "spending": 182.0
+        }
+      ],
+      "food_stock_days": 8.089666847847747,
+      "current_food_fulfilment_pct": 1.3351411638353712,
+      "grains": {
+        "wheat": {
+          "inventory": 8621.509363404499,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 98
+        },
+        "rice": {
+          "inventory": 14684.122255845059,
+          "unmet": 1107.039,
+          "demanded": 1122.037,
+          "consumed": 14.998,
+          "price_centimes": 121
+        },
+        "potatoes": {
+          "inventory": 49038.42334276572,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 29
+        },
+        "pulses": {
+          "inventory": 3293.14774657535,
+          "unmet": 3293.145,
+          "demanded": 3337.72,
+          "consumed": 44.575,
+          "price_centimes": 118
+        }
+      },
+      "food_input_orders": {},
+      "food_export_bids": {}
+    },
+    {
+      "center": "market:center:place:odessa",
+      "residents": 25781866.0,
+      "nutrition_percent": 31.38056938765772,
+      "producer_cash": 5.0,
+      "household_cash": 1.7669059138005423,
+      "receipts_due": 0,
+      "income": 2515.0,
+      "sales": 2516.0,
+      "worked_hours": 43981.10308051522,
+      "resource_slot_count": 98,
+      "unit": "russian_empire",
+      "basic_cost_total": 3115911,
+      "income_basic_ratio": 0.0008071475725718738,
+      "class_accounts": [
+        {
+          "basic_cost_centimes": 1184042,
+          "cash": 0.6042325021889781,
+          "income": 198.21377459677623,
+          "spending": 198.0
+        },
+        {
+          "basic_cost_centimes": 1573533,
+          "cash": 0.057365471589264416,
+          "income": 1954.1306557826717,
+          "spending": 1955.0
+        },
+        {
+          "basic_cost_centimes": 311593,
+          "cash": 0.5143321174982702,
+          "income": 140.90469950889997,
+          "spending": 141.0
+        },
+        {
+          "basic_cost_centimes": 46743,
+          "cash": 0.5909758225240296,
+          "income": 221.75087011165203,
+          "spending": 222.0
+        }
+      ],
+      "food_stock_days": 4.952393832044128,
+      "current_food_fulfilment_pct": 0.1655132542781902,
+      "grains": {
+        "wheat": {
+          "inventory": 1731.0798947813328,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 119
+        },
+        "rice": {
+          "inventory": 3024.0579141312583,
+          "unmet": 3024.056,
+          "demanded": 3029.083,
+          "consumed": 5.027,
+          "price_centimes": 152
+        },
+        "potatoes": {
+          "inventory": 81266.94523316712,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 30
+        },
+        "pulses": {
+          "inventory": 1881.1117832303382,
+          "unmet": 1881.11,
+          "demanded": 1884.205,
+          "consumed": 3.095,
+          "price_centimes": 147
+        }
+      },
+      "food_input_orders": {},
+      "food_export_bids": {}
+    },
+    {
+      "center": "market:center:place:liverpool",
+      "residents": 18605475.0,
+      "nutrition_percent": 36.545626835971014,
+      "producer_cash": 348071.5,
+      "household_cash": 1.2346905453359796,
+      "receipts_due": 2362607,
+      "income": 355174.3,
+      "sales": 348071.5,
+      "worked_hours": 3554245.3160097594,
+      "resource_slot_count": 110,
+      "unit": "british_isles_1900",
+      "basic_cost_total": 2089741,
+      "income_basic_ratio": 0.1699609186018746,
+      "class_accounts": [
+        {
+          "basic_cost_centimes": 794096,
+          "cash": 0.27781909225450363,
+          "income": 126299.17403895724,
+          "spending": 126299.0
+        },
+        {
+          "basic_cost_centimes": 1055317,
+          "cash": 0.4296263078285847,
+          "income": 159125.0103836972,
+          "spending": 159125.0
+        },
+        {
+          "basic_cost_centimes": 208976,
+          "cash": 0.013481230875186156,
+          "income": 60273.494422422256,
+          "spending": 60274.0
+        },
+        {
+          "basic_cost_centimes": 31352,
+          "cash": 0.5137639143777051,
+          "income": 9476.621154923296,
+          "spending": 9477.0
+        }
+      ],
+      "food_stock_days": 3.8864716592991817,
+      "current_food_fulfilment_pct": 27.06031456454093,
+      "grains": {
+        "wheat": {
+          "inventory": 7513.364844330741,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 137
+        },
+        "rice": {
+          "inventory": 0.0015419357407076006,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 62
+        },
+        "potatoes": {
+          "inventory": 44814.43955267364,
+          "unmet": 7635.201,
+          "demanded": 10467.902,
+          "consumed": 2832.701,
+          "price_centimes": 45
+        },
+        "pulses": {
+          "inventory": 2656.5203053693103,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 145
+        }
+      },
+      "food_input_orders": {},
+      "food_export_bids": {}
+    },
+    {
+      "center": "market:center:place:paris",
+      "residents": 5562983.0,
+      "nutrition_percent": 8.152090975586052,
+      "producer_cash": 15353.54,
+      "household_cash": 2.835703160484968,
+      "receipts_due": 177,
+      "income": 12923.769214285714,
+      "sales": 15705.54,
+      "worked_hours": 145349.84032329184,
+      "resource_slot_count": 58,
+      "unit": "country_fra",
+      "basic_cost_total": 1079290,
+      "income_basic_ratio": 0.011974324986135064,
+      "class_accounts": [
+        {
+          "basic_cost_centimes": 527376,
+          "cash": 0.5777693928994267,
+          "income": 5879.320273242052,
+          "spending": 5879.0
+        },
+        {
+          "basic_cost_centimes": 371605,
+          "cash": 0.663673286165249,
+          "income": 3521.304756437488,
+          "spending": 3521.0
+        },
+        {
+          "basic_cost_centimes": 151900,
+          "cash": 0.9141282834775666,
+          "income": 3048.1252969852076,
+          "spending": 3048.0
+        },
+        {
+          "basic_cost_centimes": 28409,
+          "cash": 0.6801321979427257,
+          "income": 475.018887620965,
+          "spending": 475.0
+        }
+      ],
+      "food_stock_days": 2.9291343982203046,
+      "current_food_fulfilment_pct": 3.037498200644541,
+      "grains": {
+        "wheat": {
+          "inventory": 173.4232902604315,
+          "unmet": 173.421,
+          "demanded": 178.863,
+          "consumed": 5.442,
+          "price_centimes": 167
+        },
+        "rice": {
+          "inventory": 0.0017183516594115721,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 62
+        },
+        "potatoes": {
+          "inventory": 14094.997949301529,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 40
+        },
+        "pulses": {
+          "inventory": 991.7196234838706,
+          "unmet": 991.717,
+          "demanded": 1022.802,
+          "consumed": 31.085,
+          "price_centimes": 158
+        }
+      },
+      "food_input_orders": {},
+      "food_export_bids": {}
+    },
+    {
+      "center": "market:legacy_aggregate:qing_empire",
+      "residents": 406185290.0,
+      "nutrition_percent": 98.02390979876586,
+      "producer_cash": 338435392.85882473,
+      "household_cash": 199751.34461498214,
+      "receipts_due": 0,
+      "income": 34140858.4407659,
+      "sales": 34136158.0,
+      "worked_hours": 386765314.63090295,
+      "resource_slot_count": 146,
+      "unit": "qing_empire",
+      "basic_cost_total": 38177384,
+      "income_basic_ratio": 0.8942691945777611,
+      "class_accounts": [
+        {
+          "basic_cost_centimes": 14385728,
+          "cash": 0.11954607628285885,
+          "income": 10269442.131973883,
+          "spending": 10269443.0
+        },
+        {
+          "basic_cost_centimes": 19117880,
+          "cash": 0.5388907678425312,
+          "income": 17519607.963894933,
+          "spending": 17519608.0
+        },
+        {
+          "basic_cost_centimes": 4064144,
+          "cash": 161598.25590368453,
+          "income": 5025311.7650193265,
+          "spending": 5020807.0
+        },
+        {
+          "basic_cost_centimes": 609632,
+          "cash": 38152.43027445348,
+          "income": 1326496.5798777586,
+          "spending": 1326300.0
+        }
+      ],
+      "food_stock_days": 11.223019117323599,
+      "current_food_fulfilment_pct": 100.0,
+      "grains": {
+        "wheat": {
+          "inventory": 2609.2954709988353,
+          "unmet": 0.0,
+          "demanded": 0.0,
+          "consumed": 0.0,
+          "price_centimes": 116
+        },
+        "rice": {
+          "inventory": 1311160.4858414032,
+          "unmet": 0.0,
+          "demanded": 169997.948,
+          "consumed": 169997.948,
+          "price_centimes": 146
+        },
+        "potatoes": {
+          "inventory": 371938.97252414504,
+          "unmet": 0.0,
+          "demanded": 5424.606,
+          "consumed": 5424.606,
+          "price_centimes": 35
+        },
+        "pulses": {
+          "inventory": 36648.86792447484,
+          "unmet": 0.0,
+          "demanded": 2015.901,
+          "consumed": 2015.901,
+          "price_centimes": 159
+        }
+      },
+      "food_input_orders": {
+        "vegetable_oil": 331.06704603450885
+      },
+      "food_export_bids": {}
+    }
+  ]
+}
