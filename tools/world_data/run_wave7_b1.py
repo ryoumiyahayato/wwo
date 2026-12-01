@@ -146,6 +146,12 @@ def run(binary: Path, days: int, budget: float, output: Path,
         if error_message:
             execution["error"] = error_message
         data["execution"] = dict(execution)
+        data["runtime_inputs"] = {}
+        for key, name in (("administration", "wave7_b1_preparation.json"),
+                          ("city_parcels", "wave7_b1_city_resources.json")):
+            source = output / name
+            if source.is_file():
+                data["runtime_inputs"][key] = json.loads(source.read_text(encoding="utf-8"))
         write_json(metrics_path, data)
         # Partial native checkpoints remain useful evidence. Their incomplete
         # status is printed prominently and never converted into a successful run.

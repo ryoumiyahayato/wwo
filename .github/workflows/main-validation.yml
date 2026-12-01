@@ -354,7 +354,7 @@ jobs:
             # Initial PRs and main pushes compare to their first parent.
             $changed = git diff --name-only $base HEAD
             if ($LASTEXITCODE) { throw 'Could not determine the baseline source changes.' }
-            $source = '^rust/strategic-host/(src/(bin/wwo-formal-state\.rs|formal_[^/]+(?:\.rs|/.*)|administrative(?:\.rs|/.*)|transport(?:\.rs|/.*)|calendar\.rs|lib\.rs)|Cargo\.(toml|lock))$|^rust/character-core/|^data/(?:alpha/|formal/|character/|city-models/|world_map/|historical_population_1900/)|^tools/world_data/(?:(?:run|plot)_wave7_b1|plot_wave9_b)\.py$|^tools/restore_map_test_resources\.py$|^rust/strategic-host/tools/historical_admin_raster\.py$|^tests/tools/test_wave7_b1[^/]*\.py$|^\.github/workflows/main-validation\.yml$'
+            $source = '^rust/strategic-host/(src/(bin/wwo-formal-state\.rs|formal_[^/]+(?:\.rs|/.*)|administrative(?:\.rs|/.*)|transport(?:\.rs|/.*)|calendar\.rs|lib\.rs)|Cargo\.(toml|lock))$|^rust/character-core/|^data/(?:alpha/|formal/|character/|city-models/|world_map/|historical_population_1900/)|^tools/world_data/(?:(?:run|plot)_wave7_b1|prepare_wave7_b1_cities|plot_wave9_b)\.py$|^tools/restore_map_test_resources\.py$|^rust/strategic-host/tools/historical_admin_raster\.py$|^tests/tools/test_wave7_b1[^/]*\.py$|^\.github/workflows/main-validation\.yml$'
             $run = [bool]($changed -match $source)
           }
           "run=$($run.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
@@ -364,7 +364,7 @@ jobs:
             $outputs = @('wave7_b1_baseline_metrics.json', 'wave7_b1_baseline_metrics_1095.json',
               'wave7_b1_baseline_health_check.png', 'wave7_b1_baseline_report.md',
               'wave7_b1_run_status.json', 'wave7_b1_native.log',
-              'wave7_b1_preparation.json', 'wave7_b1_preparation.log')
+              'wave7_b1_preparation.json', 'wave7_b1_preparation.log', 'wave7_b1_city_resources.json')
             foreach ($name in $outputs) {
               $path = Join-Path 'local-artifacts/world-data-audit/wave7' $name
               if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
@@ -385,10 +385,12 @@ jobs:
         if: steps.wave7-baseline-gate.outputs.run == 'true'
         with:
           python-version: '3.11'
-      - name: Prepare the real administrative catalogue for the baseline
+      - name: Prepare the real administrative catalogue and city parcels for the baseline
         if: steps.wave7-baseline-gate.outputs.run == 'true'
         timeout-minutes: 10
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force local-artifacts/world-data-audit/wave7 | Out-Null
           python -m pip install matplotlib numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard
@@ -404,6 +406,8 @@ jobs:
           official.restore(Path('rust/data'))
           '@ | python 2>&1 | Tee-Object -FilePath local-artifacts/world-data-audit/wave7/wave7_b1_preparation.log
           if ($LASTEXITCODE) { throw 'Could not restore the official base catalogue.' }
+          python tools/world_data/prepare_wave7_b1_cities.py 2>&1 | Tee-Object -FilePath local-artifacts/world-data-audit/wave7/wave7_b1_preparation.log -Append
+          if ($LASTEXITCODE) { throw 'Could not restore the original 300-city parcel metadata.' }
           python tools/world_data/plot_wave9_b.py --prepare --directory local-artifacts/world-data-audit/wave7 2>&1 | Tee-Object -FilePath local-artifacts/world-data-audit/wave7/wave7_b1_preparation.log -Append
           if ($LASTEXITCODE) { throw 'Native administrative catalogue preparation failed.' }
           Copy-Item local-artifacts/world-data-audit/wave7/inputs/preparation.json local-artifacts/world-data-audit/wave7/wave7_b1_preparation.json

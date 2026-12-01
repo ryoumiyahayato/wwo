@@ -313,6 +313,20 @@ def write_report(data: dict, destination: Path) -> None:
         lines += ["", "**本次运行未完成。以下仅为已保存的原生观测，不代表全程通过。**",
                   f"失败信息：`{escape(meta.get('failure') or execution.get('error'))}`。"]
 
+    inputs = data.get("runtime_inputs", {})
+    cities, administration = inputs.get("city_parcels"), inputs.get("administration")
+    if cities or administration:
+        lines += ["", "## 正式运行输入", ""]
+    if cities:
+        slots = cities["usable_reserves"]
+        lines += [f"- 城市地块来自官方 `{cities['asset_name']}`（asset `{cities['asset_id']}`），"
+                  f"原样恢复 {cities['city_count']} 城、{cities['reserve_count']} 个预留地块；"
+                  f"其中现有可用工业地块 {slots['reserved_industrial']}，军事地块 {slots['reserved_military']}。"
+                  "沿用原始容量与可用状态，未创造新建设槽位。",
+                  f"- 城市资源传输 {cities['downloaded_bytes']:,} 字节；完整来源记录保存在 JSON 的 `runtime_inputs.city_parcels`。"]
+    if administration:
+        lines.append(f"- 行政目录含 {number(administration.get('active_administrative_rows'))} 个实际行政记录；"
+                     f"{administration.get('geometry_basis_zh', '')}。")
     lines += ["", "## 指标口径与可比性", "",
               "- 总产出按实际生产流量乘固定开局价格计量，是总产值；包括中间产品，不是 GDP。另存当期价格总产值。",
               "- 主食、煤、铁钢、纺织价格指数以开局为 100，使用固定开局需求权重。缺失指标保持 null。",

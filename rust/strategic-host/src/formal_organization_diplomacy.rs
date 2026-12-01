@@ -504,7 +504,7 @@ impl InitialWorld {
 
     /// Read-only existing-war iterator for the explicit baseline observer.
     pub(in crate::formal_bootstrap) fn baseline_active_wars(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.diplomacy.pairs.iter().flat_map(|(left, others)| {
+        self.diplomacy.pairs.iter().flat_map(move |(left, others)| {
             others.iter().filter_map(move |(right, relation)| {
                 (relation.conflict == Conflict::War && self.diplomatic_actor(left)
                     && self.diplomatic_actor(right)).then_some((left.as_str(), right.as_str()))
