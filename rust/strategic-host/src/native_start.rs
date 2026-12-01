@@ -148,7 +148,10 @@ impl NativeSession {
         Ok(session)
     }
 
-    fn install(&mut self, mut world: InitialWorld) {
+    fn install(&mut self, candidate: io::Result<InitialWorld>) -> io::Result<()> {
+        // The bootstrap/reader owns validation. Resolve its complete result
+        // before touching the installed world or any session state.
+        let mut world = candidate?;
         world.refresh_administrative_markets();
         self.world = Some(world);
         self.revision += 1;
@@ -167,6 +170,7 @@ impl NativeSession {
         self.work_feedback.clear();
         self.oral_work_feedback = None;
         self.work_revision += 1;
+        Ok(())
     }
 
     fn slot_path(&self, slot: u8) -> PathBuf {
@@ -253,8 +257,7 @@ impl NativeSession {
                 return Err(error);
             }
         };
-        self.install(world);
-        Ok(())
+        self.install(Ok(world))
     }
 
     fn save(&mut self, slot: u8) -> io::Result<()> {
@@ -276,10 +279,8 @@ impl NativeSession {
                 self.lobby_status.clear();
                 let result = match verb {
                     "load" if slot <= 4 => self.load(slot),
-                    "officeholder" => self.bootstrap.create_sovereign(polity.strip_prefix("state:").unwrap_or(polity))
-                        .map(|world| self.install(world)),
-                    "new" => self.bootstrap.create(polity.strip_prefix("state:").unwrap_or(polity))
-                        .map(|world| self.install(world)),
+                    "officeholder" => self.install(self.bootstrap.create_sovereign(polity.strip_prefix("state:").unwrap_or(polity))),
+                    "new" => self.install(self.bootstrap.create(polity.strip_prefix("state:").unwrap_or(polity))),
                     "slots" => { self.refresh_slots(); Ok(()) },
                     _ => Ok(()),
                 };
@@ -287,9 +288,9 @@ impl NativeSession {
             }
             Request::NewPlayer { polity, place, prologue, health } if self.world.is_none() => {
                 self.lobby_status.clear();
-                match self.bootstrap.create_at_with_prologue(polity.strip_prefix("state:").unwrap_or(polity), place, prologue, health) {
-                    Ok(world) => self.install(world),
-                    Err(error) => self.lobby_status = format!("无法进入世界：{error}"),
+                if let Err(error) = self.install(self.bootstrap.create_at_with_prologue(
+                    polity.strip_prefix("state:").unwrap_or(polity), place, prologue, health)) {
+                    self.lobby_status = format!("无法进入世界：{error}");
                 }
             }
             Request::PersonalActivity { activity } => {

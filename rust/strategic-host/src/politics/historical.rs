@@ -1,4 +1,5 @@
 use super::{PoliticalVisuals, Raster};
+use crate::diagnostics::{Diagnostic, DiagnosticReport};
 use crate::world::{World, POLITICAL_OPENING_DATE as OPENING};
 use serde::Deserialize;
 use std::{
@@ -80,6 +81,7 @@ impl PoliticalVisuals {
         let liveries: Liveries = serde_json::from_str(VISUALS)?;
         let units: Units = serde_json::from_str(UNITS)?;
         let units: BTreeMap<_, _> = units.units.iter().map(|u| (u.id.as_str(), u)).collect();
+        let mut report = DiagnosticReport::new("world.political_visuals");
         let mut slots = BTreeMap::new();
         // Keep the released cells of explicitly registered local liveries. Every other row
         // is rebound below, so its old cell is available even if the release used slot 255.
@@ -91,9 +93,13 @@ impl PoliticalVisuals {
             .collect();
         let mut free = (1..=u8::MAX).filter(|slot| !reserved.contains(slot));
         for (id, record) in &registry.records {
-            let slot = free
-                .next()
-                .ok_or_else(|| io::Error::other("historical flag atlas full"))?;
+            let Some(slot) = free.next() else {
+                report.push(Diagnostic::error("FLAG_ATLAS_FULL", "politics.historical", "world.political_visuals",
+                    "国旗无法分配可用图集槽位", "历史国旗数量超过图集容量")
+                    .with_record(id).with_field("flag").with_expected("空闲的 1..=255 图集槽位")
+                    .embedded("data/world_map/historical/flags_1900.json"));
+                continue;
+            };
             let art = if record.render_mode == "neutral_hatch" && id == "no_single_standard_flag" {
                 None
             } else {
@@ -103,9 +109,13 @@ impl PoliticalVisuals {
                     || record.asset_path != path
                     || asset.is_none()
                 {
-                    return Err(io::Error::other(format!(
-                        "invalid historical flag source: {id}"
-                    )));
+                    report.push(Diagnostic::error("FLAG_SOURCE_MISSING", "politics.historical", "world.political_visuals",
+                        "国旗纹理无法加载", "国旗渲染模式、资源路径或内嵌纹理缺失/不一致")
+                        .with_record(id).with_field("asset_path").with_dependency(&path)
+                        .with_expected("source_asset 与对应内嵌 PNG")
+                        .with_actual(format!("{} / {} / embedded={}", record.render_mode, record.asset_path, asset.is_some()))
+                        .embedded("data/world_map/historical/flags_1900.json"));
+                    continue;
                 }
                 asset.map(|(_, bytes)| *bytes)
             };
@@ -124,7 +134,7 @@ impl PoliticalVisuals {
                 .territories
                 .get(&row.id)
                 .or_else(|| liveries.territories.get(&polity.authority_id));
-            let allowed_livery = territory.is_some_and(|t| t.visual_ids.contains(&row.visual))
+            let allowed_livery = row.flag != 0 && territory.is_some_and(|t| t.visual_ids.contains(&row.visual))
                 && liveries.records.get(&row.visual).is_some_and(|l| {
                     crate::ui::active(OPENING, &l.valid_from, &l.valid_to)
                         && l.asset_path.as_deref().is_some_and(|asset| {
@@ -138,14 +148,32 @@ impl PoliticalVisuals {
                 continue;
             }
             let Some(unit) = unit else {
-                row.flag = 0;
+                report.push(Diagnostic::error("POLITICAL_UNIT_MISSING", "politics.historical", "world.political_visuals",
+                    "活动地图政体缺少政治身份与国旗归属", "政体及其 authority_id 均无内嵌政治单位，也无合法地方纹章覆盖")
+                    .with_record(&row.id).with_field("political_unit")
+                    .with_dependency(if polity.authority_id.is_empty() { &row.id } else { &polity.authority_id })
+                    .with_expected("已登记的政治单位，或明确登记且有资源的地方纹章")
+                    .with_actual("缺失")
+                    .embedded("data/world_map/historical/political_units_1900.json"));
                 continue;
             };
-            let flag = registry
-                .records
-                .get(&unit.flag_id)
-                .ok_or_else(|| io::Error::other(format!("dangling flag for {}", row.id)))?;
-            row.flag = slots[unit.flag_id.as_str()];
+            let Some(flag) = registry.records.get(&unit.flag_id) else {
+                report.push(Diagnostic::error("POLITICAL_FLAG_MISSING", "politics.historical", "world.political_visuals",
+                    "活动地图政体的国旗无法显示", "政治单位 flag_id 未在内嵌国旗表登记")
+                    .with_record(&row.id).with_field("flag_id").with_dependency(&unit.flag_id)
+                    .with_expected("已登记的国旗，或明确登记的 no_single_standard_flag")
+                    .with_actual("缺失")
+                    .embedded("data/world_map/historical/political_units_1900.json"));
+                continue;
+            };
+            let Some(&slot) = slots.get(unit.flag_id.as_str()) else {
+                report.push(Diagnostic::error("POLITICAL_FLAG_UNAVAILABLE", "politics.historical", "world.political_visuals",
+                    "活动地图政体的国旗无法显示", "国旗来源或图集槽位无效，详见对应国旗诊断")
+                    .with_record(&row.id).with_field("flag_id").with_dependency(&unit.flag_id)
+                    .embedded("data/world_map/historical/political_units_1900.json"));
+                continue;
+            };
+            row.flag = slot;
             row.visual.clone_from(&unit.flag_id);
             // The source records attest these three flags at opening but do not give an exact start day.
             row.valid_from = if flag.valid_from.starts_with("before-") {
@@ -158,6 +186,7 @@ impl PoliticalVisuals {
                 row.scale = [1., 1.];
             }
         }
+        if report.has_errors() { return Err(report.into_io()); }
         Ok(())
     }
 

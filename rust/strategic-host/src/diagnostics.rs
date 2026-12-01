@@ -20,6 +20,8 @@ pub struct Diagnostic {
     pub stage: String,
     pub source_path: Option<String>,
     pub record_id: Option<String>,
+    #[serde(default)]
+    pub field: Option<String>,
     pub dependency_id: Option<String>,
     pub expected: Option<String>,
     pub actual: Option<String>,
@@ -31,7 +33,7 @@ impl Diagnostic {
     pub fn error(code: &str, module: &str, stage: &str, impact: &str, cause: impl ToString) -> Self {
         Self {
             code: code.into(), severity: Severity::Error, module: module.into(), stage: stage.into(),
-            source_path: None, record_id: None, dependency_id: None, expected: None, actual: None,
+            source_path: None, record_id: None, field: None, dependency_id: None, expected: None, actual: None,
             impact: impact.into(), cause: cause.to_string(),
         }
     }
@@ -44,6 +46,7 @@ impl Diagnostic {
         self.source_path = Some(absolute_path(path.as_ref()).display().to_string()); self
     }
     pub fn with_record(mut self, id: impl Into<String>) -> Self { self.record_id = Some(id.into()); self }
+    pub fn with_field(mut self, field: impl Into<String>) -> Self { self.field = Some(field.into()); self }
     pub fn with_dependency(mut self, id: impl Into<String>) -> Self { self.dependency_id = Some(id.into()); self }
     pub fn with_expected(mut self, value: impl Into<String>) -> Self { self.expected = Some(value.into()); self }
     pub fn with_actual(mut self, value: impl Into<String>) -> Self { self.actual = Some(value.into()); self }
@@ -61,6 +64,7 @@ impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "[{:?}/{}] {}", self.severity, self.code, self.module)?;
         if let Some(record) = &self.record_id { write!(f, "/{record}")?; }
+        if let Some(field) = &self.field { write!(f, " · {field}")?; }
         if let Some(path) = &self.source_path { write!(f, " → {path}")?; }
         if let Some(dependency) = &self.dependency_id { write!(f, " → {dependency}")?; }
         write!(f, " → {} → {}", self.impact, self.cause)?;
