@@ -585,9 +585,14 @@ impl Host {
                 self.filter_countries();
             }
             Command::ChangePainting=>{
-                if let Some(image)=self.menu_themes.change(&self.config.root) {
-                    if let Some(renderer)=&mut self.renderer {renderer.replace_menu_painting(image);}
-                    self.save_preferences();
+                if let Some(renderer)=&mut self.renderer {
+                    let mut themes=self.menu_themes.clone();
+                    if let Some(image)=themes.change(&self.config.root) {
+                        match renderer.replace_menu_painting(image) {
+                            Ok(())=>{self.menu_themes=themes;self.save_preferences();}
+                            Err(error)=>self.screenshot_status=Some((Instant::now(),format!("主题切换失败 · {error}"))),
+                        }
+                    }
                 }
             }
             Command::FixPainting(fixed)=>{
