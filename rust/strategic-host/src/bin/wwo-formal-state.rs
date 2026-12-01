@@ -8,6 +8,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args_os().skip(1);
     let command = args.next();
     match command.as_deref().and_then(|arg| arg.to_str()) {
+        Some("baseline") => {
+            wwo_map_lab::formal_bootstrap::baseline_runner::run_cli(args)?;
+        }
         Some("inspect-credit") => {
             let input = args.next().ok_or_else(usage)?;
             if args.next().is_some() { return Err(usage().into()); }

@@ -32,7 +32,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "alexandria",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:antwerp",
@@ -66,7 +66,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "antwerp",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:beijing",
@@ -99,7 +99,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "beijing",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:berlin",
@@ -132,7 +132,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "berlin",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:bordeaux",
@@ -165,7 +165,7 @@
         "parent_region_id": "aquitaine"
       },
       "source_record_id": "bordeaux",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:brest",
@@ -198,7 +198,7 @@
         "parent_region_id": "brittany"
       },
       "source_record_id": "brest",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:brussels",
@@ -232,7 +232,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "brussels",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:buenos_aires",
@@ -265,7 +265,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "buenos_aires",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:calais",
@@ -298,7 +298,7 @@
         "parent_region_id": "northern_industrial_belt"
       },
       "source_record_id": "calais",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:cologne",
@@ -332,7 +332,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "cologne",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:dover",
@@ -366,7 +366,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "dover",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:ghent",
@@ -400,7 +400,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "ghent",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:istanbul",
@@ -433,7 +433,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "istanbul",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:kolkata",
@@ -466,7 +466,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "kolkata",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:kortrijk",
@@ -500,7 +500,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "kortrijk",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:le_havre",
@@ -533,7 +533,7 @@
         "parent_region_id": "normandy"
       },
       "source_record_id": "le_havre",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:lille",
@@ -571,7 +571,7 @@
         "player_city": true
       },
       "source_record_id": "lille",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:london",
@@ -604,7 +604,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "london",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:lyon",
@@ -637,7 +637,7 @@
         "parent_region_id": "rhone_valley"
       },
       "source_record_id": "lyon",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:marseille",
@@ -670,7 +670,7 @@
         "parent_region_id": "mediterranean_coast"
       },
       "source_record_id": "marseille",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:moscow",
@@ -703,7 +703,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "moscow",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:nantes",
@@ -736,7 +736,7 @@
         "parent_region_id": "loire_valley"
       },
       "source_record_id": "nantes",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:new_york",
@@ -769,7 +769,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "new_york",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:paris",
@@ -802,7 +802,7 @@
         "parent_region_id": "paris_basin"
       },
       "source_record_id": "paris",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:rouen",
@@ -835,7 +835,7 @@
         "parent_region_id": "normandy"
       },
       "source_record_id": "rouen",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:st_petersburg",
@@ -868,7 +868,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "st_petersburg",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:strasbourg",
@@ -902,7 +902,7 @@
         "theme_label_placeholder": true
       },
       "source_record_id": "strasbourg",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:tokyo",
@@ -935,7 +935,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "tokyo",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:toulouse",
@@ -968,7 +968,7 @@
         "parent_region_id": "aquitaine"
       },
       "source_record_id": "toulouse",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:tournai",
@@ -1002,7 +1002,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "tournai",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:vienna",
@@ -1035,7 +1035,7 @@
         "parent_region_id": ""
       },
       "source_record_id": "vienna",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
     },
     {
       "candidate_id": "cities:washington",
@@ -1068,7 +1068,41 @@
         "parent_region_id": ""
       },
       "source_record_id": "washington",
-      "source_sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919"
+      "source_sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69"
+    },
+    {
+      "candidate_id": "ports:port_adelaide",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 47,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:australia_colonies_1900:adelaide",
+        "dockyard": false,
+        "id": "port_adelaide",
+        "lon_lat": [
+          138.598059,
+          -34.933042
+        ],
+        "market_unit": "australia_colonies_1900",
+        "name": "Adelaide",
+        "name_zh": "阿德莱德港",
+        "naval_government": "organization:gov_british_isles_1900",
+        "parent_country_id": "australia_colonies_1900",
+        "transport_node_id": "water:australia_colonies_1900:adelaide"
+      },
+      "source_record_id": "port_adelaide",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
     },
     {
       "candidate_id": "ports:port_alexandria",
@@ -1087,21 +1121,94 @@
       "source_path": "data/world_map/ports.json",
       "source_record": {
         "city_id": "alexandria",
+        "dockyard": true,
         "id": "port_alexandria",
         "label_priority": 64,
         "lon_lat": [
           29.92,
           31.2
         ],
+        "market_unit": "khedivate_of_egypt",
         "max_zoom": 6.2,
         "min_zoom": 1.7,
         "name": "亚历山大港",
+        "name_zh": "亚历山大港",
+        "naval_government": "organization:gov_british_isles_1900",
         "object_level": "port",
         "parent_country_id": "ottoman_empire",
-        "parent_region_id": ""
+        "parent_region_id": "",
+        "transport_node_id": "place:port_alexandria"
       },
       "source_record_id": "port_alexandria",
-      "source_sha256": "05a11d928080289968ace21d86fa137bffe5463582b972ff2f10453e7a312eed"
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_antwerp",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 11,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "place:antwerp",
+        "dockyard": false,
+        "id": "port_antwerp",
+        "lon_lat": [
+          4.40026,
+          51.22047
+        ],
+        "market_unit": "kingdom_of_belgium",
+        "name": "Antwerp",
+        "name_zh": "安特卫普港",
+        "naval_government": "organization:gov_kingdom_of_belgium",
+        "parent_country_id": "kingdom_of_belgium",
+        "transport_node_id": "water:antwerp"
+      },
+      "source_record_id": "port_antwerp",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_bombay",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 15,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:cshapes_gw_750:bombay",
+        "dockyard": true,
+        "id": "port_bombay",
+        "lon_lat": [
+          72.88261,
+          19.07283
+        ],
+        "market_unit": "cshapes_gw_750",
+        "name": "Bombay",
+        "name_zh": "孟买港",
+        "naval_government": "organization:gov_british_isles_1900",
+        "parent_country_id": "cshapes_gw_750",
+        "transport_node_id": "water:cshapes_gw_750:bombay"
+      },
+      "source_record_id": "port_bombay",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
     },
     {
       "candidate_id": "ports:port_bordeaux",
@@ -1126,15 +1233,84 @@
           -0.58,
           44.84
         ],
-        "max_zoom": 96.0,
+        "max_zoom": 96,
         "min_zoom": 6.4,
         "name": "波尔多港",
+        "name_zh": "波尔多港",
         "object_level": "port",
         "parent_country_id": "country_fra",
         "parent_region_id": "aquitaine"
       },
       "source_record_id": "port_bordeaux",
-      "source_sha256": "05a11d928080289968ace21d86fa137bffe5463582b972ff2f10453e7a312eed"
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_boston",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 39,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:united_states_1900:boston",
+        "dockyard": false,
+        "id": "port_boston",
+        "lon_lat": [
+          -71.05977,
+          42.35843
+        ],
+        "market_unit": "united_states_1900",
+        "name": "Boston",
+        "name_zh": "波士顿港",
+        "naval_government": "organization:gov_united_states_1900",
+        "parent_country_id": "united_states_1900",
+        "transport_node_id": "water:united_states_1900:boston"
+      },
+      "source_record_id": "port_boston",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_bremen",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 40,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:german_empire:bremen",
+        "dockyard": false,
+        "id": "port_bremen",
+        "lon_lat": [
+          8.80717,
+          53.07582
+        ],
+        "market_unit": "german_empire",
+        "name": "Bremen",
+        "name_zh": "不来梅港",
+        "naval_government": "organization:gov_german_empire",
+        "parent_country_id": "german_empire",
+        "transport_node_id": "water:german_empire:bremen"
+      },
+      "source_record_id": "port_bremen",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
     },
     {
       "candidate_id": "ports:port_brest",
@@ -1159,15 +1335,118 @@
           -4.49,
           48.39
         ],
-        "max_zoom": 96.0,
+        "max_zoom": 96,
         "min_zoom": 6.4,
         "name": "布雷斯特港",
+        "name_zh": "布雷斯特港",
         "object_level": "port",
         "parent_country_id": "country_fra",
         "parent_region_id": "brittany"
       },
       "source_record_id": "port_brest",
-      "source_sha256": "05a11d928080289968ace21d86fa137bffe5463582b972ff2f10453e7a312eed"
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_buenos_aires",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 28,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "place:buenos_aires",
+        "dockyard": false,
+        "id": "port_buenos_aires",
+        "lon_lat": [
+          -58.3816,
+          -34.6037
+        ],
+        "market_unit": "argentina_1900",
+        "name": "Buenos Aires",
+        "name_zh": "布宜诺斯艾利斯港",
+        "naval_government": "organization:gov_argentina_1900",
+        "parent_country_id": "argentina_1900",
+        "transport_node_id": "water:buenos_aires"
+      },
+      "source_record_id": "port_buenos_aires",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_busan",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 24,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:korean_empire:busan",
+        "dockyard": false,
+        "id": "port_busan",
+        "lon_lat": [
+          129.03004,
+          35.10168
+        ],
+        "market_unit": "korean_empire",
+        "name": "Busan",
+        "name_zh": "釜山港",
+        "naval_government": "organization:gov_korean_empire",
+        "parent_country_id": "korean_empire",
+        "transport_node_id": "water:korean_empire:busan"
+      },
+      "source_record_id": "port_busan",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_cadiz",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 49,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:kingdom_of_spain:cadiz",
+        "dockyard": true,
+        "id": "port_cadiz",
+        "lon_lat": [
+          -6.2891,
+          36.52672
+        ],
+        "market_unit": "kingdom_of_spain",
+        "name": "Cadiz",
+        "name_zh": "加的斯港",
+        "naval_government": "organization:gov_kingdom_of_spain",
+        "parent_country_id": "kingdom_of_spain",
+        "transport_node_id": "water:kingdom_of_spain:cadiz"
+      },
+      "source_record_id": "port_cadiz",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
     },
     {
       "candidate_id": "ports:port_calais",
@@ -1192,15 +1471,396 @@
           1.85,
           50.96
         ],
-        "max_zoom": 96.0,
+        "max_zoom": 96,
         "min_zoom": 6.4,
         "name": "加来港",
+        "name_zh": "加来港",
         "object_level": "port",
         "parent_country_id": "country_fra",
         "parent_region_id": "northern_industrial_belt"
       },
       "source_record_id": "port_calais",
-      "source_sha256": "05a11d928080289968ace21d86fa137bffe5463582b972ff2f10453e7a312eed"
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_callao",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 34,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:peru_1900:callao",
+        "coordinate_note": "Modern harbour locator rounded for a schematic service endpoint; not a reconstruction of the 1900 quay.",
+        "coordinate_source": "https://www.dicapi.mil.pe/storage/shunting/bBaz20Lx1701121000.pdf",
+        "dockyard": false,
+        "id": "port_callao",
+        "lon_lat": [
+          -77.14,
+          -12.05
+        ],
+        "market_unit": "peru_1900",
+        "name": "Callao",
+        "name_zh": "卡亚俄港",
+        "naval_government": "organization:gov_peru_1900",
+        "parent_country_id": "peru_1900",
+        "transport_node_id": "water:peru_1900:callao"
+      },
+      "source_record_id": "port_callao",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_cartagena",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 35,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:republic_of_colombia_1900:cartagena",
+        "coordinate_note": "Modern harbour locator rounded for a schematic service endpoint; not a reconstruction of the 1900 quay.",
+        "coordinate_source": "https://www.supertransporte.gov.co/documentos/2020/Agosto/Puertos_19/2020-06-08_FICHA_TECNICA_ACTUALIZADA_COMPAS_CGENA.pdf",
+        "dockyard": false,
+        "id": "port_cartagena",
+        "lon_lat": [
+          -75.52,
+          10.37
+        ],
+        "market_unit": "republic_of_colombia_1900",
+        "name": "Cartagena",
+        "name_zh": "卡塔赫纳港",
+        "naval_government": "organization:gov_republic_of_colombia_1900",
+        "parent_country_id": "republic_of_colombia_1900",
+        "transport_node_id": "water:republic_of_colombia_1900:cartagena"
+      },
+      "source_record_id": "port_cartagena",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_genoa",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 13,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:kingdom_of_italy:genoa",
+        "dockyard": true,
+        "id": "port_genoa",
+        "lon_lat": [
+          8.94439,
+          44.40478
+        ],
+        "market_unit": "kingdom_of_italy",
+        "name": "Genoa",
+        "name_zh": "热那亚港",
+        "naval_government": "organization:gov_kingdom_of_italy",
+        "parent_country_id": "kingdom_of_italy",
+        "transport_node_id": "water:kingdom_of_italy:genoa"
+      },
+      "source_record_id": "port_genoa",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_guangzhou",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 37,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:qing_empire:guangzhou",
+        "dockyard": false,
+        "id": "port_guangzhou",
+        "lon_lat": [
+          113.25,
+          23.11667
+        ],
+        "market_unit": "qing_empire",
+        "name": "Guangzhou",
+        "name_zh": "广州港",
+        "naval_government": "organization:gov_qing_empire",
+        "parent_country_id": "qing_empire",
+        "transport_node_id": "water:qing_empire:guangzhou"
+      },
+      "source_record_id": "port_guangzhou",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_halifax",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 41,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:dominion_of_canada:halifax",
+        "dockyard": false,
+        "id": "port_halifax",
+        "lon_lat": [
+          -63.57688,
+          44.64269
+        ],
+        "market_unit": "dominion_of_canada",
+        "name": "Halifax",
+        "name_zh": "哈利法克斯港",
+        "naval_government": "organization:gov_dominion_of_canada",
+        "parent_country_id": "dominion_of_canada",
+        "transport_node_id": "water:dominion_of_canada:halifax"
+      },
+      "source_record_id": "port_halifax",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_hamburg",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 9,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:german_empire:hamburg",
+        "dockyard": true,
+        "id": "port_hamburg",
+        "lon_lat": [
+          9.99302,
+          53.55073
+        ],
+        "market_unit": "german_empire",
+        "name": "Hamburg",
+        "name_zh": "汉堡港",
+        "naval_government": "organization:gov_german_empire",
+        "parent_country_id": "german_empire",
+        "transport_node_id": "water:german_empire:hamburg"
+      },
+      "source_record_id": "port_hamburg",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_havana",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 29,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:cuba_occupation_1900:havana",
+        "dockyard": false,
+        "id": "port_havana",
+        "lon_lat": [
+          -82.38304,
+          23.13302
+        ],
+        "market_unit": "cuba_occupation_1900",
+        "name": "Havana",
+        "name_zh": "哈瓦那港",
+        "naval_government": "organization:gov_united_states_1900",
+        "parent_country_id": "cuba_occupation_1900",
+        "transport_node_id": "water:cuba_occupation_1900:havana"
+      },
+      "source_record_id": "port_havana",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_istanbul",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 19,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "place:istanbul",
+        "dockyard": true,
+        "id": "port_istanbul",
+        "lon_lat": [
+          28.94966,
+          41.01384
+        ],
+        "market_unit": "ottoman_empire",
+        "name": "Constantinople",
+        "name_zh": "君士坦丁堡港",
+        "naval_government": "organization:gov_ottoman_empire",
+        "parent_country_id": "ottoman_empire",
+        "transport_node_id": "water:istanbul"
+      },
+      "source_record_id": "port_istanbul",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_kobe",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 23,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:empire_of_japan:kobe",
+        "dockyard": false,
+        "id": "port_kobe",
+        "lon_lat": [
+          135.183,
+          34.6913
+        ],
+        "market_unit": "empire_of_japan",
+        "name": "Kobe",
+        "name_zh": "神户港",
+        "naval_government": "organization:gov_empire_of_japan",
+        "parent_country_id": "empire_of_japan",
+        "transport_node_id": "water:empire_of_japan:kobe"
+      },
+      "source_record_id": "port_kobe",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_kolkata",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 14,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "place:kolkata",
+        "dockyard": false,
+        "id": "port_kolkata",
+        "lon_lat": [
+          88.36304,
+          22.56263
+        ],
+        "market_unit": "cshapes_gw_750",
+        "name": "Calcutta",
+        "name_zh": "加尔各答港",
+        "naval_government": "organization:gov_british_isles_1900",
+        "parent_country_id": "cshapes_gw_750",
+        "transport_node_id": "water:kolkata"
+      },
+      "source_record_id": "port_kolkata",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_la_guaira",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 36,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:venezuela_1900:la_guaira",
+        "coordinate_note": "Modern harbour locator rounded for a schematic service endpoint; not a reconstruction of the 1900 quay.",
+        "coordinate_source": "https://www.navieramar.com/en/ports/la-guaira",
+        "dockyard": false,
+        "id": "port_la_guaira",
+        "lon_lat": [
+          -66.93,
+          10.6
+        ],
+        "market_unit": "venezuela_1900",
+        "name": "La Guaira",
+        "name_zh": "拉瓜伊拉港",
+        "naval_government": "organization:gov_venezuela_1900",
+        "parent_country_id": "venezuela_1900",
+        "transport_node_id": "water:venezuela_1900:la_guaira"
+      },
+      "source_record_id": "port_la_guaira",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
     },
     {
       "candidate_id": "ports:port_le_havre",
@@ -1219,21 +1879,94 @@
       "source_path": "data/world_map/ports.json",
       "source_record": {
         "city_id": "le_havre",
+        "dockyard": true,
         "id": "port_le_havre",
         "label_priority": 86,
         "lon_lat": [
           0.1,
           49.49
         ],
-        "max_zoom": 96.0,
+        "market_unit": "country_fra",
+        "max_zoom": 96,
         "min_zoom": 1.65,
         "name": "勒阿弗尔港",
+        "name_zh": "勒阿弗尔港",
+        "naval_government": "organization:gov_country_fra",
         "object_level": "port",
         "parent_country_id": "country_fra",
-        "parent_region_id": "normandy"
+        "parent_region_id": "normandy",
+        "transport_node_id": "place:port_le_havre"
       },
       "source_record_id": "port_le_havre",
-      "source_sha256": "05a11d928080289968ace21d86fa137bffe5463582b972ff2f10453e7a312eed"
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_lisbon",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 26,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:kingdom_of_portugal:lisbon",
+        "dockyard": false,
+        "id": "port_lisbon",
+        "lon_lat": [
+          -9.1498,
+          38.72509
+        ],
+        "market_unit": "kingdom_of_portugal",
+        "name": "Lisbon",
+        "name_zh": "里斯本港",
+        "naval_government": "organization:gov_kingdom_of_portugal",
+        "parent_country_id": "kingdom_of_portugal",
+        "transport_node_id": "water:kingdom_of_portugal:lisbon"
+      },
+      "source_record_id": "port_lisbon",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_liverpool",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 8,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:british_isles_1900:liverpool",
+        "dockyard": true,
+        "id": "port_liverpool",
+        "lon_lat": [
+          -2.97794,
+          53.41058
+        ],
+        "market_unit": "british_isles_1900",
+        "name": "Liverpool",
+        "name_zh": "利物浦港",
+        "naval_government": "organization:gov_british_isles_1900",
+        "parent_country_id": "british_isles_1900",
+        "transport_node_id": "water:british_isles_1900:liverpool"
+      },
+      "source_record_id": "port_liverpool",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
     },
     {
       "candidate_id": "ports:port_london",
@@ -1252,21 +1985,26 @@
       "source_path": "data/world_map/ports.json",
       "source_record": {
         "city_id": "london",
+        "dockyard": true,
         "id": "port_london",
         "label_priority": 64,
         "lon_lat": [
-          0.0,
+          0,
           51.5
         ],
+        "market_unit": "british_isles_1900",
         "max_zoom": 6.2,
         "min_zoom": 1.7,
         "name": "伦敦港",
+        "name_zh": "伦敦港",
+        "naval_government": "organization:gov_british_isles_1900",
         "object_level": "port",
         "parent_country_id": "british_empire",
-        "parent_region_id": ""
+        "parent_region_id": "",
+        "transport_node_id": "place:port_london"
       },
       "source_record_id": "port_london",
-      "source_sha256": "05a11d928080289968ace21d86fa137bffe5463582b972ff2f10453e7a312eed"
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
     },
     {
       "candidate_id": "ports:port_marseille",
@@ -1285,21 +2023,196 @@
       "source_path": "data/world_map/ports.json",
       "source_record": {
         "city_id": "marseille",
+        "dockyard": true,
         "id": "port_marseille",
         "label_priority": 88,
         "lon_lat": [
           5.37,
           43.29
         ],
-        "max_zoom": 96.0,
+        "market_unit": "country_fra",
+        "max_zoom": 96,
         "min_zoom": 1.6,
         "name": "马赛港",
+        "name_zh": "马赛港",
+        "naval_government": "organization:gov_country_fra",
         "object_level": "port",
         "parent_country_id": "country_fra",
-        "parent_region_id": "mediterranean_coast"
+        "parent_region_id": "mediterranean_coast",
+        "transport_node_id": "place:port_marseille"
       },
       "source_record_id": "port_marseille",
-      "source_sha256": "05a11d928080289968ace21d86fa137bffe5463582b972ff2f10453e7a312eed"
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_melbourne",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 46,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:australia_colonies_1900:melbourne",
+        "dockyard": false,
+        "id": "port_melbourne",
+        "lon_lat": [
+          144.97307,
+          -37.818086
+        ],
+        "market_unit": "australia_colonies_1900",
+        "name": "Melbourne",
+        "name_zh": "墨尔本港",
+        "naval_government": "organization:gov_british_isles_1900",
+        "parent_country_id": "australia_colonies_1900",
+        "transport_node_id": "water:australia_colonies_1900:melbourne"
+      },
+      "source_record_id": "port_melbourne",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_montevideo",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 33,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:uruguay_1900:montevideo",
+        "dockyard": false,
+        "id": "port_montevideo",
+        "lon_lat": [
+          -56.186823,
+          -34.905376
+        ],
+        "market_unit": "uruguay_1900",
+        "name": "Montevideo",
+        "name_zh": "蒙得维的亚港",
+        "naval_government": "organization:gov_uruguay_1900",
+        "parent_country_id": "uruguay_1900",
+        "transport_node_id": "water:uruguay_1900:montevideo"
+      },
+      "source_record_id": "port_montevideo",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_montreal",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 17,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:dominion_of_canada:montreal",
+        "dockyard": false,
+        "id": "port_montreal",
+        "lon_lat": [
+          -73.58781,
+          45.50884
+        ],
+        "market_unit": "dominion_of_canada",
+        "name": "Montreal",
+        "name_zh": "蒙特利尔港",
+        "naval_government": "organization:gov_dominion_of_canada",
+        "parent_country_id": "dominion_of_canada",
+        "transport_node_id": "water:dominion_of_canada:montreal"
+      },
+      "source_record_id": "port_montreal",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_nagasaki",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 44,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:empire_of_japan:nagasaki",
+        "dockyard": false,
+        "id": "port_nagasaki",
+        "lon_lat": [
+          129.88333,
+          32.75
+        ],
+        "market_unit": "empire_of_japan",
+        "name": "Nagasaki",
+        "name_zh": "长崎港",
+        "naval_government": "organization:gov_empire_of_japan",
+        "parent_country_id": "empire_of_japan",
+        "transport_node_id": "water:empire_of_japan:nagasaki"
+      },
+      "source_record_id": "port_nagasaki",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_naples",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 43,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:kingdom_of_italy:naples",
+        "dockyard": false,
+        "id": "port_naples",
+        "lon_lat": [
+          14.26811,
+          40.85216
+        ],
+        "market_unit": "kingdom_of_italy",
+        "name": "Naples",
+        "name_zh": "那不勒斯港",
+        "naval_government": "organization:gov_kingdom_of_italy",
+        "parent_country_id": "kingdom_of_italy",
+        "transport_node_id": "water:kingdom_of_italy:naples"
+      },
+      "source_record_id": "port_naples",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
     },
     {
       "candidate_id": "ports:port_new_york",
@@ -1318,21 +2231,606 @@
       "source_path": "data/world_map/ports.json",
       "source_record": {
         "city_id": "new_york",
+        "dockyard": true,
         "id": "port_new_york",
         "label_priority": 64,
         "lon_lat": [
-          -74.0,
+          -74,
           40.7
         ],
+        "market_unit": "united_states_1900",
         "max_zoom": 6.2,
         "min_zoom": 1.7,
         "name": "纽约港",
+        "name_zh": "纽约港",
+        "naval_government": "organization:gov_united_states_1900",
         "object_level": "port",
         "parent_country_id": "united_states",
-        "parent_region_id": ""
+        "parent_region_id": "",
+        "transport_node_id": "place:port_new_york"
       },
       "source_record_id": "port_new_york",
-      "source_sha256": "05a11d928080289968ace21d86fa137bffe5463582b972ff2f10453e7a312eed"
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_odessa",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 18,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:russian_empire:odessa",
+        "dockyard": true,
+        "id": "port_odessa",
+        "lon_lat": [
+          30.708055,
+          46.491962
+        ],
+        "market_unit": "russian_empire",
+        "name": "Odessa",
+        "name_zh": "敖德萨港",
+        "naval_government": "organization:gov_russian_empire",
+        "parent_country_id": "russian_empire",
+        "transport_node_id": "water:russian_empire:odessa"
+      },
+      "source_record_id": "port_odessa",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_port_said",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 42,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:khedivate_of_egypt:port_said",
+        "dockyard": false,
+        "id": "port_port_said",
+        "lon_lat": [
+          32.290008,
+          31.25999
+        ],
+        "market_unit": "khedivate_of_egypt",
+        "name": "Port Said",
+        "name_zh": "塞得港",
+        "naval_government": "organization:gov_british_isles_1900",
+        "parent_country_id": "khedivate_of_egypt",
+        "transport_node_id": "water:khedivate_of_egypt:port_said"
+      },
+      "source_record_id": "port_port_said",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_rio_de_janeiro",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 27,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:brazil_1900:rio_de_janeiro",
+        "dockyard": false,
+        "id": "port_rio_de_janeiro",
+        "lon_lat": [
+          -43.212117,
+          -22.907308
+        ],
+        "market_unit": "brazil_1900",
+        "name": "Rio de Janeiro",
+        "name_zh": "里约热内卢港",
+        "naval_government": "organization:gov_brazil_1900",
+        "parent_country_id": "brazil_1900",
+        "transport_node_id": "water:brazil_1900:rio_de_janeiro"
+      },
+      "source_record_id": "port_rio_de_janeiro",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_rotterdam",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 10,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:kingdom_of_netherlands:rotterdam",
+        "dockyard": false,
+        "id": "port_rotterdam",
+        "lon_lat": [
+          4.47917,
+          51.9225
+        ],
+        "market_unit": "kingdom_of_netherlands",
+        "name": "Rotterdam",
+        "name_zh": "鹿特丹港",
+        "naval_government": "organization:gov_kingdom_of_netherlands",
+        "parent_country_id": "kingdom_of_netherlands",
+        "transport_node_id": "water:kingdom_of_netherlands:rotterdam"
+      },
+      "source_record_id": "port_rotterdam",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_san_francisco",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 31,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:united_states_1900:san_francisco",
+        "dockyard": true,
+        "id": "port_san_francisco",
+        "lon_lat": [
+          -122.41942,
+          37.77493
+        ],
+        "market_unit": "united_states_1900",
+        "name": "San Francisco",
+        "name_zh": "旧金山港",
+        "naval_government": "organization:gov_united_states_1900",
+        "parent_country_id": "united_states_1900",
+        "transport_node_id": "water:united_states_1900:san_francisco"
+      },
+      "source_record_id": "port_san_francisco",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_santos",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 48,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:brazil_1900:santos",
+        "dockyard": false,
+        "id": "port_santos",
+        "lon_lat": [
+          -46.328496,
+          -23.961836
+        ],
+        "market_unit": "brazil_1900",
+        "name": "Santos",
+        "name_zh": "桑托斯港",
+        "naval_government": "organization:gov_brazil_1900",
+        "parent_country_id": "brazil_1900",
+        "transport_node_id": "water:brazil_1900:santos"
+      },
+      "source_record_id": "port_santos",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_shanghai",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 22,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:qing_empire:shanghai",
+        "dockyard": false,
+        "id": "port_shanghai",
+        "lon_lat": [
+          121.45806,
+          31.22222
+        ],
+        "market_unit": "qing_empire",
+        "name": "Shanghai",
+        "name_zh": "上海港",
+        "naval_government": "organization:gov_qing_empire",
+        "parent_country_id": "qing_empire",
+        "transport_node_id": "water:qing_empire:shanghai"
+      },
+      "source_record_id": "port_shanghai",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_southampton",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 38,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:british_isles_1900:southampton",
+        "dockyard": false,
+        "id": "port_southampton",
+        "lon_lat": [
+          -1.40428,
+          50.90395
+        ],
+        "market_unit": "british_isles_1900",
+        "name": "Southampton",
+        "name_zh": "南安普敦港",
+        "naval_government": "organization:gov_british_isles_1900",
+        "parent_country_id": "british_isles_1900",
+        "transport_node_id": "water:british_isles_1900:southampton"
+      },
+      "source_record_id": "port_southampton",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_st_petersburg",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 50,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "place:st_petersburg",
+        "dockyard": true,
+        "id": "port_st_petersburg",
+        "lon_lat": [
+          30.31413,
+          59.93863
+        ],
+        "market_unit": "russian_empire",
+        "name": "Saint Petersburg",
+        "name_zh": "圣彼得堡港",
+        "naval_government": "organization:gov_russian_empire",
+        "parent_country_id": "russian_empire",
+        "transport_node_id": "water:st_petersburg"
+      },
+      "source_record_id": "port_st_petersburg",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_sydney",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 16,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:australia_colonies_1900:sydney",
+        "dockyard": true,
+        "id": "port_sydney",
+        "lon_lat": [
+          151.212548,
+          -33.871373
+        ],
+        "market_unit": "australia_colonies_1900",
+        "name": "Sydney",
+        "name_zh": "悉尼港",
+        "naval_government": "organization:gov_british_isles_1900",
+        "parent_country_id": "australia_colonies_1900",
+        "transport_node_id": "water:australia_colonies_1900:sydney"
+      },
+      "source_record_id": "port_sydney",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_trieste",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 12,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:austria_hungary:trieste",
+        "dockyard": true,
+        "id": "port_trieste",
+        "lon_lat": [
+          13.77678,
+          45.64953
+        ],
+        "market_unit": "austria_hungary",
+        "name": "Trieste",
+        "name_zh": "的里雅斯特港",
+        "naval_government": "organization:gov_austria_hungary",
+        "parent_country_id": "austria_hungary",
+        "transport_node_id": "water:austria_hungary:trieste"
+      },
+      "source_record_id": "port_trieste",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_valparaiso",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 32,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:chile_1900:valparaiso",
+        "dockyard": false,
+        "id": "port_valparaiso",
+        "lon_lat": [
+          -71.617026,
+          -33.047739
+        ],
+        "market_unit": "chile_1900",
+        "name": "Valparaiso",
+        "name_zh": "瓦尔帕莱索港",
+        "naval_government": "organization:gov_chile_1900",
+        "parent_country_id": "chile_1900",
+        "transport_node_id": "water:chile_1900:valparaiso"
+      },
+      "source_record_id": "port_valparaiso",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_vancouver",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 45,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:dominion_of_canada:vancouver",
+        "dockyard": false,
+        "id": "port_vancouver",
+        "lon_lat": [
+          -123.11934,
+          49.24966
+        ],
+        "market_unit": "dominion_of_canada",
+        "name": "Vancouver",
+        "name_zh": "温哥华港",
+        "naval_government": "organization:gov_dominion_of_canada",
+        "parent_country_id": "dominion_of_canada",
+        "transport_node_id": "water:dominion_of_canada:vancouver"
+      },
+      "source_record_id": "port_vancouver",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_veracruz",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 30,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:mexican_republic:veracruz",
+        "dockyard": false,
+        "id": "port_veracruz",
+        "lon_lat": [
+          -96.1429,
+          19.18095
+        ],
+        "market_unit": "mexican_republic",
+        "name": "Veracruz",
+        "name_zh": "韦拉克鲁斯港",
+        "naval_government": "organization:gov_mexican_republic",
+        "parent_country_id": "mexican_republic",
+        "transport_node_id": "water:mexican_republic:veracruz"
+      },
+      "source_record_id": "port_veracruz",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_vladivostok",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 20,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:russian_empire:vladivostok",
+        "dockyard": true,
+        "id": "port_vladivostok",
+        "lon_lat": [
+          131.87353,
+          43.10562
+        ],
+        "market_unit": "russian_empire",
+        "name": "Vladivostok",
+        "name_zh": "符拉迪沃斯托克港",
+        "naval_government": "organization:gov_russian_empire",
+        "parent_country_id": "russian_empire",
+        "transport_node_id": "water:russian_empire:vladivostok"
+      },
+      "source_record_id": "port_vladivostok",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_yokohama",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 21,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:empire_of_japan:yokohama",
+        "dockyard": true,
+        "id": "port_yokohama",
+        "lon_lat": [
+          139.65,
+          35.43333
+        ],
+        "market_unit": "empire_of_japan",
+        "name": "Yokohama",
+        "name_zh": "横滨港",
+        "naval_government": "organization:gov_empire_of_japan",
+        "parent_country_id": "empire_of_japan",
+        "transport_node_id": "water:empire_of_japan:yokohama"
+      },
+      "source_record_id": "port_yokohama",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+    },
+    {
+      "candidate_id": "ports:port_zanzibar",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "ports",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_port_identity_and_date",
+        "source_locator",
+        "historical_owner_crosswalk",
+        "historical_city_crosswalk"
+      ],
+      "runtime_authority": false,
+      "source_index": 25,
+      "source_path": "data/world_map/ports.json",
+      "source_record": {
+        "catalogue_only": true,
+        "city_id": "hub:sultanate_of_zanzibar:zanzibar",
+        "coordinate_note": "Modern harbour locator rounded for a schematic service endpoint; not a reconstruction of the 1900 quay.",
+        "coordinate_source": "https://zpc.go.tz/malindi_port.php",
+        "dockyard": false,
+        "id": "port_zanzibar",
+        "lon_lat": [
+          39.19,
+          -6.16
+        ],
+        "market_unit": "sultanate_of_zanzibar",
+        "name": "Zanzibar",
+        "name_zh": "桑给巴尔港",
+        "naval_government": "organization:gov_sultanate_of_zanzibar",
+        "parent_country_id": "sultanate_of_zanzibar",
+        "transport_node_id": "water:sultanate_of_zanzibar:zanzibar"
+      },
+      "source_record_id": "port_zanzibar",
+      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
     },
     {
       "candidate_id": "rail_segments:rail_bordeaux_toulouse",
@@ -1359,7 +2857,7 @@
         "type": "rail"
       },
       "source_record_id": "rail_bordeaux_toulouse",
-      "source_sha256": "83303792e438cdfcec5f6c255038c14ff22cdc902ae3a8426d93e06e07779cf9"
+      "source_sha256": "d5b1321a73e21cf1e1e2da6898734764467e0e85d62f3dda1c2d2d566d4bbeda"
     },
     {
       "candidate_id": "rail_segments:rail_lille_calais",
@@ -1386,7 +2884,7 @@
         "type": "rail"
       },
       "source_record_id": "rail_lille_calais",
-      "source_sha256": "83303792e438cdfcec5f6c255038c14ff22cdc902ae3a8426d93e06e07779cf9"
+      "source_sha256": "d5b1321a73e21cf1e1e2da6898734764467e0e85d62f3dda1c2d2d566d4bbeda"
     },
     {
       "candidate_id": "rail_segments:rail_lyon_marseille",
@@ -1415,7 +2913,7 @@
         "type": "rail"
       },
       "source_record_id": "rail_lyon_marseille",
-      "source_sha256": "83303792e438cdfcec5f6c255038c14ff22cdc902ae3a8426d93e06e07779cf9"
+      "source_sha256": "d5b1321a73e21cf1e1e2da6898734764467e0e85d62f3dda1c2d2d566d4bbeda"
     },
     {
       "candidate_id": "rail_segments:rail_nantes_bordeaux",
@@ -1442,7 +2940,7 @@
         "type": "rail"
       },
       "source_record_id": "rail_nantes_bordeaux",
-      "source_sha256": "83303792e438cdfcec5f6c255038c14ff22cdc902ae3a8426d93e06e07779cf9"
+      "source_sha256": "d5b1321a73e21cf1e1e2da6898734764467e0e85d62f3dda1c2d2d566d4bbeda"
     },
     {
       "candidate_id": "rail_segments:rail_paris_lille",
@@ -1471,7 +2969,7 @@
         "type": "rail"
       },
       "source_record_id": "rail_paris_lille",
-      "source_sha256": "83303792e438cdfcec5f6c255038c14ff22cdc902ae3a8426d93e06e07779cf9"
+      "source_sha256": "d5b1321a73e21cf1e1e2da6898734764467e0e85d62f3dda1c2d2d566d4bbeda"
     },
     {
       "candidate_id": "rail_segments:rail_paris_lyon",
@@ -1500,7 +2998,7 @@
         "type": "rail"
       },
       "source_record_id": "rail_paris_lyon",
-      "source_sha256": "83303792e438cdfcec5f6c255038c14ff22cdc902ae3a8426d93e06e07779cf9"
+      "source_sha256": "d5b1321a73e21cf1e1e2da6898734764467e0e85d62f3dda1c2d2d566d4bbeda"
     },
     {
       "candidate_id": "rail_segments:rail_paris_nantes",
@@ -1529,7 +3027,7 @@
         "type": "rail"
       },
       "source_record_id": "rail_paris_nantes",
-      "source_sha256": "83303792e438cdfcec5f6c255038c14ff22cdc902ae3a8426d93e06e07779cf9"
+      "source_sha256": "d5b1321a73e21cf1e1e2da6898734764467e0e85d62f3dda1c2d2d566d4bbeda"
     },
     {
       "candidate_id": "rail_segments:rail_paris_rouen",
@@ -1558,7 +3056,7 @@
         "type": "rail"
       },
       "source_record_id": "rail_paris_rouen",
-      "source_sha256": "83303792e438cdfcec5f6c255038c14ff22cdc902ae3a8426d93e06e07779cf9"
+      "source_sha256": "d5b1321a73e21cf1e1e2da6898734764467e0e85d62f3dda1c2d2d566d4bbeda"
     },
     {
       "candidate_id": "rail_segments:rail_rouen_le_havre",
@@ -1585,7 +3083,1950 @@
         "type": "rail"
       },
       "source_record_id": "rail_rouen_le_havre",
-      "source_sha256": "83303792e438cdfcec5f6c255038c14ff22cdc902ae3a8426d93e06e07779cf9"
+      "source_sha256": "d5b1321a73e21cf1e1e2da6898734764467e0e85d62f3dda1c2d2d566d4bbeda"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:001",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 3,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 300,
+        "catalogue_only": true,
+        "duration_days": 7,
+        "estimated_distance_km": 3360,
+        "from_port_id": "port_liverpool",
+        "id": "sea:001",
+        "name": "Liverpool – New York",
+        "name_zh": "利物浦港—纽约港航线",
+        "sea_zones": [
+          "north_atlantic"
+        ],
+        "to_port_id": "port_new_york",
+        "transport_segment_id": "sea:001",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:001",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:003",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 4,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 246,
+        "catalogue_only": true,
+        "duration_days": 9,
+        "estimated_distance_km": 4320,
+        "from_port_id": "port_hamburg",
+        "id": "sea:003",
+        "name": "Hamburg – New York",
+        "name_zh": "汉堡港—纽约港航线",
+        "sea_zones": [
+          "north_sea",
+          "channel",
+          "north_atlantic"
+        ],
+        "to_port_id": "port_new_york",
+        "transport_segment_id": "sea:003",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:003",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:004",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 5,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 240,
+        "catalogue_only": true,
+        "duration_days": 2,
+        "estimated_distance_km": 960,
+        "from_port_id": "port_rotterdam",
+        "id": "sea:004",
+        "name": "Rotterdam – London",
+        "name_zh": "鹿特丹港—伦敦港航线",
+        "sea_zones": [
+          "north_sea"
+        ],
+        "to_port_id": "port_london",
+        "transport_segment_id": "sea:004",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:004",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:005",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 6,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 228,
+        "catalogue_only": true,
+        "duration_days": 2,
+        "estimated_distance_km": 960,
+        "from_port_id": "port_antwerp",
+        "id": "sea:005",
+        "name": "Antwerp – London",
+        "name_zh": "安特卫普港—伦敦港航线",
+        "sea_zones": [
+          "north_sea"
+        ],
+        "to_port_id": "port_london",
+        "transport_segment_id": "sea:005",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:005",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:007",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 7,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 165,
+        "catalogue_only": true,
+        "duration_days": 6,
+        "estimated_distance_km": 2880,
+        "from_port_id": "port_trieste",
+        "id": "sea:007",
+        "name": "Trieste – Alexandria",
+        "name_zh": "的里雅斯特港—亚历山大港航线",
+        "sea_zones": [
+          "mediterranean"
+        ],
+        "to_port_id": "port_alexandria",
+        "transport_segment_id": "sea:007",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:007",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:008",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 8,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 192,
+        "catalogue_only": true,
+        "duration_days": 5,
+        "estimated_distance_km": 2400,
+        "from_port_id": "port_genoa",
+        "id": "sea:008",
+        "name": "Genoa – Alexandria",
+        "name_zh": "热那亚港—亚历山大港航线",
+        "sea_zones": [
+          "mediterranean"
+        ],
+        "to_port_id": "port_alexandria",
+        "transport_segment_id": "sea:008",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:008",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:009",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 9,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 285,
+        "catalogue_only": true,
+        "duration_days": 24,
+        "estimated_distance_km": 11520,
+        "from_port_id": "port_london",
+        "id": "sea:009",
+        "name": "London – Calcutta",
+        "name_zh": "伦敦港—加尔各答港航线",
+        "sea_zones": [
+          "channel",
+          "gibraltar",
+          "mediterranean",
+          "suez",
+          "indian_ocean"
+        ],
+        "to_port_id": "port_kolkata",
+        "transport_segment_id": "sea:009",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:009",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:010",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 10,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 294,
+        "catalogue_only": true,
+        "duration_days": 20,
+        "estimated_distance_km": 9600,
+        "from_port_id": "port_london",
+        "id": "sea:010",
+        "name": "London – Bombay",
+        "name_zh": "伦敦港—孟买港航线",
+        "sea_zones": [
+          "channel",
+          "gibraltar",
+          "mediterranean",
+          "suez",
+          "indian_ocean"
+        ],
+        "to_port_id": "port_bombay",
+        "transport_segment_id": "sea:010",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:010",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:011",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 11,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 228,
+        "catalogue_only": true,
+        "duration_days": 35,
+        "estimated_distance_km": 16800,
+        "from_port_id": "port_london",
+        "id": "sea:011",
+        "name": "London – Sydney",
+        "name_zh": "伦敦港—悉尼港航线",
+        "sea_zones": [
+          "channel",
+          "gibraltar",
+          "mediterranean",
+          "suez",
+          "indian_ocean",
+          "malacca"
+        ],
+        "to_port_id": "port_sydney",
+        "transport_segment_id": "sea:011",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:011",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:012",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 12,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 246,
+        "catalogue_only": true,
+        "duration_days": 9,
+        "estimated_distance_km": 4320,
+        "from_port_id": "port_london",
+        "id": "sea:012",
+        "name": "London – Montreal",
+        "name_zh": "伦敦港—蒙特利尔港航线",
+        "sea_zones": [
+          "channel",
+          "north_atlantic"
+        ],
+        "to_port_id": "port_montreal",
+        "transport_segment_id": "sea:012",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:012",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:013",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 13,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 192,
+        "catalogue_only": true,
+        "duration_days": 3,
+        "estimated_distance_km": 1440,
+        "from_port_id": "port_odessa",
+        "id": "sea:013",
+        "name": "Odessa – Constantinople",
+        "name_zh": "敖德萨港—君士坦丁堡港航线",
+        "sea_zones": [
+          "bosporus"
+        ],
+        "to_port_id": "port_istanbul",
+        "transport_segment_id": "sea:013",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:013",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:014",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 14,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 144,
+        "catalogue_only": true,
+        "duration_days": 3,
+        "estimated_distance_km": 1440,
+        "from_port_id": "port_vladivostok",
+        "id": "sea:014",
+        "name": "Vladivostok – Yokohama",
+        "name_zh": "符拉迪沃斯托克港—横滨港航线",
+        "sea_zones": [
+          "tsushima"
+        ],
+        "to_port_id": "port_yokohama",
+        "transport_segment_id": "sea:014",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:014",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:015",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 15,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 210,
+        "catalogue_only": true,
+        "duration_days": 3,
+        "estimated_distance_km": 1440,
+        "from_port_id": "port_yokohama",
+        "id": "sea:015",
+        "name": "Yokohama – Shanghai",
+        "name_zh": "横滨港—上海港航线",
+        "sea_zones": [
+          "east_asia"
+        ],
+        "to_port_id": "port_shanghai",
+        "transport_segment_id": "sea:015",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:015",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:016",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 16,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 165,
+        "catalogue_only": true,
+        "duration_days": 2,
+        "estimated_distance_km": 960,
+        "from_port_id": "port_kobe",
+        "id": "sea:016",
+        "name": "Kobe – Busan",
+        "name_zh": "神户港—釜山港航线",
+        "sea_zones": [
+          "tsushima"
+        ],
+        "to_port_id": "port_busan",
+        "transport_segment_id": "sea:016",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:016",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:017",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 17,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 138,
+        "catalogue_only": true,
+        "duration_days": 8,
+        "estimated_distance_km": 3840,
+        "from_port_id": "port_bombay",
+        "id": "sea:017",
+        "name": "Bombay – Zanzibar",
+        "name_zh": "孟买港—桑给巴尔港航线",
+        "sea_zones": [
+          "indian_ocean"
+        ],
+        "to_port_id": "port_zanzibar",
+        "transport_segment_id": "sea:017",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:017",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:018",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 18,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 216,
+        "catalogue_only": true,
+        "duration_days": 12,
+        "estimated_distance_km": 5760,
+        "from_port_id": "port_alexandria",
+        "id": "sea:018",
+        "name": "Alexandria – Bombay",
+        "name_zh": "亚历山大港—孟买港航线",
+        "sea_zones": [
+          "suez",
+          "indian_ocean"
+        ],
+        "to_port_id": "port_bombay",
+        "transport_segment_id": "sea:018",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:018",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:019",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 19,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 162,
+        "catalogue_only": true,
+        "duration_days": 14,
+        "estimated_distance_km": 6720,
+        "from_port_id": "port_lisbon",
+        "id": "sea:019",
+        "name": "Lisbon – Rio de Janeiro",
+        "name_zh": "里斯本港—里约热内卢港航线",
+        "sea_zones": [
+          "south_atlantic"
+        ],
+        "to_port_id": "port_rio_de_janeiro",
+        "transport_segment_id": "sea:019",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:019",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:020",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 20,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 240,
+        "catalogue_only": true,
+        "duration_days": 17,
+        "estimated_distance_km": 8160,
+        "from_port_id": "port_liverpool",
+        "id": "sea:020",
+        "name": "Liverpool – Buenos Aires",
+        "name_zh": "利物浦港—布宜诺斯艾利斯港航线",
+        "sea_zones": [
+          "south_atlantic"
+        ],
+        "to_port_id": "port_buenos_aires",
+        "transport_segment_id": "sea:020",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:020",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:021",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 21,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 216,
+        "catalogue_only": true,
+        "duration_days": 4,
+        "estimated_distance_km": 1920,
+        "from_port_id": "port_new_york",
+        "id": "sea:021",
+        "name": "New York – Havana",
+        "name_zh": "纽约港—哈瓦那港航线",
+        "sea_zones": [
+          "caribbean"
+        ],
+        "to_port_id": "port_havana",
+        "transport_segment_id": "sea:021",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:021",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:022",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 22,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 186,
+        "catalogue_only": true,
+        "duration_days": 5,
+        "estimated_distance_km": 2400,
+        "from_port_id": "port_new_york",
+        "id": "sea:022",
+        "name": "New York – Veracruz",
+        "name_zh": "纽约港—韦拉克鲁斯港航线",
+        "sea_zones": [
+          "caribbean"
+        ],
+        "to_port_id": "port_veracruz",
+        "transport_segment_id": "sea:022",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:022",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:023",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 23,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 204,
+        "catalogue_only": true,
+        "duration_days": 16,
+        "estimated_distance_km": 7680,
+        "from_port_id": "port_san_francisco",
+        "id": "sea:023",
+        "name": "San Francisco – Yokohama",
+        "name_zh": "旧金山港—横滨港航线",
+        "sea_zones": [
+          "pacific"
+        ],
+        "to_port_id": "port_yokohama",
+        "transport_segment_id": "sea:023",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:023",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:024",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 24,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 126,
+        "catalogue_only": true,
+        "duration_days": 15,
+        "estimated_distance_km": 7200,
+        "from_port_id": "port_valparaiso",
+        "id": "sea:024",
+        "name": "Valparaiso – San Francisco",
+        "name_zh": "瓦尔帕莱索港—旧金山港航线",
+        "sea_zones": [
+          "pacific"
+        ],
+        "to_port_id": "port_san_francisco",
+        "transport_segment_id": "sea:024",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:024",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:025",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 25,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 228,
+        "catalogue_only": true,
+        "duration_days": 1,
+        "estimated_distance_km": 480,
+        "from_port_id": "port_buenos_aires",
+        "id": "sea:025",
+        "name": "Buenos Aires – Montevideo",
+        "name_zh": "布宜诺斯艾利斯港—蒙得维的亚港航线",
+        "sea_zones": [
+          "south_atlantic"
+        ],
+        "to_port_id": "port_montevideo",
+        "transport_segment_id": "sea:025",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:025",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:026",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 26,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 174,
+        "catalogue_only": true,
+        "duration_days": 5,
+        "estimated_distance_km": 2400,
+        "from_port_id": "port_rio_de_janeiro",
+        "id": "sea:026",
+        "name": "Rio de Janeiro – Buenos Aires",
+        "name_zh": "里约热内卢港—布宜诺斯艾利斯港航线",
+        "sea_zones": [
+          "south_atlantic"
+        ],
+        "to_port_id": "port_buenos_aires",
+        "transport_segment_id": "sea:026",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:026",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:027",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 27,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 144,
+        "catalogue_only": true,
+        "duration_days": 4,
+        "estimated_distance_km": 1920,
+        "from_port_id": "port_callao",
+        "id": "sea:027",
+        "name": "Callao – Valparaiso",
+        "name_zh": "卡亚俄港—瓦尔帕莱索港航线",
+        "sea_zones": [
+          "pacific"
+        ],
+        "to_port_id": "port_valparaiso",
+        "transport_segment_id": "sea:027",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:027",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:028",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 28,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 120,
+        "catalogue_only": true,
+        "duration_days": 5,
+        "estimated_distance_km": 2400,
+        "from_port_id": "port_cartagena",
+        "id": "sea:028",
+        "name": "Cartagena – New York",
+        "name_zh": "卡塔赫纳港—纽约港航线",
+        "sea_zones": [
+          "caribbean"
+        ],
+        "to_port_id": "port_new_york",
+        "transport_segment_id": "sea:028",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:028",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:029",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 29,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 114,
+        "catalogue_only": true,
+        "duration_days": 5,
+        "estimated_distance_km": 2400,
+        "from_port_id": "port_la_guaira",
+        "id": "sea:029",
+        "name": "La Guaira – New York",
+        "name_zh": "拉瓜伊拉港—纽约港航线",
+        "sea_zones": [
+          "caribbean"
+        ],
+        "to_port_id": "port_new_york",
+        "transport_segment_id": "sea:029",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:029",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:030",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 30,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 252,
+        "catalogue_only": true,
+        "duration_days": 2,
+        "estimated_distance_km": 960,
+        "from_port_id": "port_shanghai",
+        "id": "sea:030",
+        "name": "Shanghai – Guangzhou",
+        "name_zh": "上海港—广州港航线",
+        "sea_zones": [
+          "east_asia"
+        ],
+        "to_port_id": "port_guangzhou",
+        "transport_segment_id": "sea:030",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:030",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:031",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 31,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 210,
+        "catalogue_only": true,
+        "duration_days": 10,
+        "estimated_distance_km": 4800,
+        "from_port_id": "port_london",
+        "id": "sea:031",
+        "name": "London – New York",
+        "name_zh": "伦敦港—纽约港航线",
+        "sea_zones": [
+          "north_atlantic",
+          "channel"
+        ],
+        "to_port_id": "port_new_york",
+        "transport_segment_id": "sea:031",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:031",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:032",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 32,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 240,
+        "catalogue_only": true,
+        "duration_days": 7,
+        "estimated_distance_km": 3360,
+        "from_port_id": "port_southampton",
+        "id": "sea:032",
+        "name": "Southampton – New York",
+        "name_zh": "南安普敦港—纽约港航线",
+        "sea_zones": [
+          "north_atlantic",
+          "channel"
+        ],
+        "to_port_id": "port_new_york",
+        "transport_segment_id": "sea:032",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:032",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:033",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 33,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 195,
+        "catalogue_only": true,
+        "duration_days": 8,
+        "estimated_distance_km": 3840,
+        "from_port_id": "port_liverpool",
+        "id": "sea:033",
+        "name": "Liverpool – Boston",
+        "name_zh": "利物浦港—波士顿港航线",
+        "sea_zones": [
+          "north_atlantic"
+        ],
+        "to_port_id": "port_boston",
+        "transport_segment_id": "sea:033",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:033",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:034",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 34,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 210,
+        "catalogue_only": true,
+        "duration_days": 9,
+        "estimated_distance_km": 4320,
+        "from_port_id": "port_bremen",
+        "id": "sea:034",
+        "name": "Bremen – New York",
+        "name_zh": "不来梅港—纽约港航线",
+        "sea_zones": [
+          "north_sea",
+          "channel",
+          "north_atlantic"
+        ],
+        "to_port_id": "port_new_york",
+        "transport_segment_id": "sea:034",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:034",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:035",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 35,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 180,
+        "catalogue_only": true,
+        "duration_days": 9,
+        "estimated_distance_km": 4320,
+        "from_port_id": "port_rotterdam",
+        "id": "sea:035",
+        "name": "Rotterdam – New York",
+        "name_zh": "鹿特丹港—纽约港航线",
+        "sea_zones": [
+          "north_sea",
+          "channel",
+          "north_atlantic"
+        ],
+        "to_port_id": "port_new_york",
+        "transport_segment_id": "sea:035",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:035",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:036",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 36,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 186,
+        "catalogue_only": true,
+        "duration_days": 9,
+        "estimated_distance_km": 4320,
+        "from_port_id": "port_antwerp",
+        "id": "sea:036",
+        "name": "Antwerp – New York",
+        "name_zh": "安特卫普港—纽约港航线",
+        "sea_zones": [
+          "north_sea",
+          "channel",
+          "north_atlantic"
+        ],
+        "to_port_id": "port_new_york",
+        "transport_segment_id": "sea:036",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:036",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:037",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 37,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 165,
+        "catalogue_only": true,
+        "duration_days": 8,
+        "estimated_distance_km": 3840,
+        "from_port_id": "port_liverpool",
+        "id": "sea:037",
+        "name": "Liverpool – Halifax",
+        "name_zh": "利物浦港—哈利法克斯港航线",
+        "sea_zones": [
+          "north_atlantic"
+        ],
+        "to_port_id": "port_halifax",
+        "transport_segment_id": "sea:037",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:037",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:038",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 38,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 210,
+        "catalogue_only": true,
+        "duration_days": 5,
+        "estimated_distance_km": 2400,
+        "from_port_id": "port_marseille",
+        "id": "sea:038",
+        "name": "Marseille – Port Said",
+        "name_zh": "马赛港—塞得港航线",
+        "sea_zones": [
+          "mediterranean"
+        ],
+        "to_port_id": "port_port_said",
+        "transport_segment_id": "sea:038",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:038",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:039",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 39,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 165,
+        "catalogue_only": true,
+        "duration_days": 4,
+        "estimated_distance_km": 1920,
+        "from_port_id": "port_naples",
+        "id": "sea:039",
+        "name": "Naples – Port Said",
+        "name_zh": "那不勒斯港—塞得港航线",
+        "sea_zones": [
+          "mediterranean"
+        ],
+        "to_port_id": "port_port_said",
+        "transport_segment_id": "sea:039",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:039",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:040",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 40,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 135,
+        "catalogue_only": true,
+        "duration_days": 5,
+        "estimated_distance_km": 2400,
+        "from_port_id": "port_istanbul",
+        "id": "sea:040",
+        "name": "Constantinople – Alexandria",
+        "name_zh": "君士坦丁堡港—亚历山大港航线",
+        "sea_zones": [
+          "dardanelles",
+          "mediterranean"
+        ],
+        "to_port_id": "port_alexandria",
+        "transport_segment_id": "sea:040",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:040",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:041",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 41,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 210,
+        "catalogue_only": true,
+        "duration_days": 11,
+        "estimated_distance_km": 5280,
+        "from_port_id": "port_port_said",
+        "id": "sea:041",
+        "name": "Port Said – Bombay",
+        "name_zh": "塞得港—孟买港航线",
+        "sea_zones": [
+          "suez",
+          "indian_ocean"
+        ],
+        "to_port_id": "port_bombay",
+        "transport_segment_id": "sea:041",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:041",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:042",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 42,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 165,
+        "catalogue_only": true,
+        "duration_days": 15,
+        "estimated_distance_km": 7200,
+        "from_port_id": "port_port_said",
+        "id": "sea:042",
+        "name": "Port Said – Calcutta",
+        "name_zh": "塞得港—加尔各答港航线",
+        "sea_zones": [
+          "suez",
+          "indian_ocean"
+        ],
+        "to_port_id": "port_kolkata",
+        "transport_segment_id": "sea:042",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:042",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:043",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 43,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 180,
+        "catalogue_only": true,
+        "duration_days": 18,
+        "estimated_distance_km": 8640,
+        "from_port_id": "port_bombay",
+        "id": "sea:043",
+        "name": "Bombay – Kobe",
+        "name_zh": "孟买港—神户港航线",
+        "sea_zones": [
+          "indian_ocean",
+          "malacca",
+          "east_asia"
+        ],
+        "to_port_id": "port_kobe",
+        "transport_segment_id": "sea:043",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:043",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:044",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 44,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 180,
+        "catalogue_only": true,
+        "duration_days": 3,
+        "estimated_distance_km": 1440,
+        "from_port_id": "port_shanghai",
+        "id": "sea:044",
+        "name": "Shanghai – Kobe",
+        "name_zh": "上海港—神户港航线",
+        "sea_zones": [
+          "east_asia"
+        ],
+        "to_port_id": "port_kobe",
+        "transport_segment_id": "sea:044",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:044",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:045",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 45,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 180,
+        "catalogue_only": true,
+        "duration_days": 2,
+        "estimated_distance_km": 960,
+        "from_port_id": "port_kobe",
+        "id": "sea:045",
+        "name": "Kobe – Yokohama",
+        "name_zh": "神户港—横滨港航线",
+        "sea_zones": [
+          "east_asia"
+        ],
+        "to_port_id": "port_yokohama",
+        "transport_segment_id": "sea:045",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:045",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:046",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 46,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 165,
+        "catalogue_only": true,
+        "duration_days": 2,
+        "estimated_distance_km": 960,
+        "from_port_id": "port_shanghai",
+        "id": "sea:046",
+        "name": "Shanghai – Nagasaki",
+        "name_zh": "上海港—长崎港航线",
+        "sea_zones": [
+          "east_asia"
+        ],
+        "to_port_id": "port_nagasaki",
+        "transport_segment_id": "sea:046",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:046",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:047",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 47,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 195,
+        "catalogue_only": true,
+        "duration_days": 12,
+        "estimated_distance_km": 5760,
+        "from_port_id": "port_vancouver",
+        "id": "sea:047",
+        "name": "Vancouver – Yokohama",
+        "name_zh": "温哥华港—横滨港航线",
+        "sea_zones": [
+          "pacific"
+        ],
+        "to_port_id": "port_yokohama",
+        "transport_segment_id": "sea:047",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:047",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:048",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 48,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 165,
+        "catalogue_only": true,
+        "duration_days": 25,
+        "estimated_distance_km": 12000,
+        "from_port_id": "port_san_francisco",
+        "id": "sea:048",
+        "name": "San Francisco – Sydney",
+        "name_zh": "旧金山港—悉尼港航线",
+        "sea_zones": [
+          "pacific"
+        ],
+        "to_port_id": "port_sydney",
+        "transport_segment_id": "sea:048",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:048",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:049",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 49,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 150,
+        "catalogue_only": true,
+        "duration_days": 24,
+        "estimated_distance_km": 11520,
+        "from_port_id": "port_kobe",
+        "id": "sea:049",
+        "name": "Kobe – Sydney",
+        "name_zh": "神户港—悉尼港航线",
+        "sea_zones": [
+          "pacific"
+        ],
+        "to_port_id": "port_sydney",
+        "transport_segment_id": "sea:049",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:049",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:050",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 50,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 180,
+        "catalogue_only": true,
+        "duration_days": 3,
+        "estimated_distance_km": 1440,
+        "from_port_id": "port_sydney",
+        "id": "sea:050",
+        "name": "Sydney – Melbourne",
+        "name_zh": "悉尼港—墨尔本港航线",
+        "sea_zones": [
+          "pacific"
+        ],
+        "to_port_id": "port_melbourne",
+        "transport_segment_id": "sea:050",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:050",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:051",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 51,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 150,
+        "catalogue_only": true,
+        "duration_days": 3,
+        "estimated_distance_km": 1440,
+        "from_port_id": "port_melbourne",
+        "id": "sea:051",
+        "name": "Melbourne – Adelaide",
+        "name_zh": "墨尔本港—阿德莱德港航线",
+        "sea_zones": [
+          "pacific"
+        ],
+        "to_port_id": "port_adelaide",
+        "transport_segment_id": "sea:051",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:051",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:052",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 52,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 180,
+        "catalogue_only": true,
+        "duration_days": 4,
+        "estimated_distance_km": 1920,
+        "from_port_id": "port_southampton",
+        "id": "sea:052",
+        "name": "Southampton – Lisbon",
+        "name_zh": "南安普敦港—里斯本港航线",
+        "sea_zones": [
+          "south_atlantic"
+        ],
+        "to_port_id": "port_lisbon",
+        "transport_segment_id": "sea:052",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:052",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:053",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 53,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 180,
+        "catalogue_only": true,
+        "duration_days": 17,
+        "estimated_distance_km": 8160,
+        "from_port_id": "port_southampton",
+        "id": "sea:053",
+        "name": "Southampton – Rio de Janeiro",
+        "name_zh": "南安普敦港—里约热内卢港航线",
+        "sea_zones": [
+          "south_atlantic"
+        ],
+        "to_port_id": "port_rio_de_janeiro",
+        "transport_segment_id": "sea:053",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:053",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:054",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 54,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 165,
+        "catalogue_only": true,
+        "duration_days": 2,
+        "estimated_distance_km": 960,
+        "from_port_id": "port_rio_de_janeiro",
+        "id": "sea:054",
+        "name": "Rio de Janeiro – Santos",
+        "name_zh": "里约热内卢港—桑托斯港航线",
+        "sea_zones": [
+          "south_atlantic"
+        ],
+        "to_port_id": "port_santos",
+        "transport_segment_id": "sea:054",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:054",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:055",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 55,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 150,
+        "catalogue_only": true,
+        "duration_days": 5,
+        "estimated_distance_km": 2400,
+        "from_port_id": "port_santos",
+        "id": "sea:055",
+        "name": "Santos – Montevideo",
+        "name_zh": "桑托斯港—蒙得维的亚港航线",
+        "sea_zones": [
+          "south_atlantic"
+        ],
+        "to_port_id": "port_montevideo",
+        "transport_segment_id": "sea:055",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:055",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:056",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 56,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 165,
+        "catalogue_only": true,
+        "duration_days": 42,
+        "estimated_distance_km": 20160,
+        "from_port_id": "port_london",
+        "id": "sea:056",
+        "name": "London – Melbourne",
+        "name_zh": "伦敦港—墨尔本港航线",
+        "sea_zones": [
+          "channel",
+          "gibraltar",
+          "mediterranean",
+          "suez",
+          "indian_ocean"
+        ],
+        "to_port_id": "port_melbourne",
+        "transport_segment_id": "sea:056",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:056",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:057",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 57,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 135,
+        "catalogue_only": true,
+        "duration_days": 30,
+        "estimated_distance_km": 14400,
+        "from_port_id": "port_liverpool",
+        "id": "sea:057",
+        "name": "Liverpool – Valparaiso",
+        "name_zh": "利物浦港—瓦尔帕莱索港航线",
+        "sea_zones": [
+          "north_atlantic",
+          "south_atlantic",
+          "cape_horn",
+          "pacific"
+        ],
+        "to_port_id": "port_valparaiso",
+        "transport_segment_id": "sea:057",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:057",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:sea:058",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 58,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 195,
+        "catalogue_only": true,
+        "duration_days": 33,
+        "estimated_distance_km": 15840,
+        "from_port_id": "port_marseille",
+        "id": "sea:058",
+        "name": "Marseille – Melbourne",
+        "name_zh": "马赛港—墨尔本港航线",
+        "sea_zones": [
+          "mediterranean",
+          "suez",
+          "indian_ocean"
+        ],
+        "to_port_id": "port_melbourne",
+        "transport_segment_id": "sea:058",
+        "type": "shipping"
+      },
+      "source_record_id": "sea:058",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
     },
     {
       "candidate_id": "shipping_routes:shipping_atlantic",
@@ -1603,38 +5044,167 @@
       "source_index": 1,
       "source_path": "data/world_map/shipping_routes.json",
       "source_record": {
+        "estimated_distance_km": 5791.739391703,
         "from_port_id": "port_le_havre",
         "id": "shipping_atlantic",
         "max_zoom": 3.6,
         "min_zoom": 0.95,
         "name": "北大西洋航线",
+        "name_zh": "北大西洋航线",
+        "sea_zones": [
+          "north_atlantic",
+          "channel"
+        ],
         "to_port_id": "port_new_york",
-        "type": "shipping",
-        "waypoints_lon_lat": [
-          [
-            0.1,
-            49.49
-          ],
-          [
-            -18.0,
-            50.0
-          ],
-          [
-            -43.0,
-            46.0
-          ],
-          [
-            -62.0,
-            42.0
-          ],
-          [
-            -74.0,
-            40.7
-          ]
-        ]
+        "type": "shipping"
       },
       "source_record_id": "shipping_atlantic",
-      "source_sha256": "3812b7e48128bec0c19cab27fbb40303397087b0531591c761df541d532a5861"
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:shipping_baltic_hamburg",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 62,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 90,
+        "catalogue_only": true,
+        "duration_days": 6,
+        "estimated_distance_km": 2880,
+        "from_port_id": "port_st_petersburg",
+        "id": "shipping_baltic_hamburg",
+        "name": "Saint Petersburg – Hamburg",
+        "name_zh": "圣彼得堡港—汉堡港航线",
+        "naval_extension": true,
+        "sea_zones": [
+          "baltic",
+          "north_sea"
+        ],
+        "source": "Geographical service connection; duration and capacity are gameplay estimates. Cape route existed before the Suez Canal.",
+        "to_port_id": "port_hamburg",
+        "type": "shipping"
+      },
+      "source_record_id": "shipping_baltic_hamburg",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:shipping_cadiz_lisbon",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 60,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 90,
+        "catalogue_only": true,
+        "duration_days": 2,
+        "estimated_distance_km": 960,
+        "from_port_id": "port_cadiz",
+        "id": "shipping_cadiz_lisbon",
+        "name": "Cadiz – Lisbon",
+        "name_zh": "加的斯港—里斯本港航线",
+        "naval_extension": true,
+        "sea_zones": [
+          "north_atlantic"
+        ],
+        "source": "Geographical service connection; duration and capacity are gameplay estimates. Cape route existed before the Suez Canal.",
+        "to_port_id": "port_lisbon",
+        "type": "shipping"
+      },
+      "source_record_id": "shipping_cadiz_lisbon",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:shipping_cadiz_marseille",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 61,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 90,
+        "catalogue_only": true,
+        "duration_days": 4,
+        "estimated_distance_km": 1920,
+        "from_port_id": "port_cadiz",
+        "id": "shipping_cadiz_marseille",
+        "name": "Cadiz – Marseille",
+        "name_zh": "加的斯港—马赛港航线",
+        "naval_extension": true,
+        "sea_zones": [
+          "gibraltar",
+          "mediterranean"
+        ],
+        "source": "Geographical service connection; duration and capacity are gameplay estimates. Cape route existed before the Suez Canal.",
+        "to_port_id": "port_marseille",
+        "type": "shipping"
+      },
+      "source_record_id": "shipping_cadiz_marseille",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:shipping_cape_bombay",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 59,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 120,
+        "catalogue_only": true,
+        "duration_days": 34,
+        "estimated_distance_km": 16320,
+        "from_port_id": "port_london",
+        "id": "shipping_cape_bombay",
+        "name": "London – Bombay",
+        "name_zh": "伦敦港—孟买港航线",
+        "naval_extension": true,
+        "sea_zones": [
+          "channel",
+          "north_atlantic",
+          "cape_good_hope",
+          "indian_ocean"
+        ],
+        "source": "Geographical service connection; duration and capacity are gameplay estimates. Cape route existed before the Suez Canal.",
+        "to_port_id": "port_bombay",
+        "type": "shipping"
+      },
+      "source_record_id": "shipping_cape_bombay",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
     },
     {
       "candidate_id": "shipping_routes:shipping_channel",
@@ -1652,34 +5222,60 @@
       "source_index": 0,
       "source_path": "data/world_map/shipping_routes.json",
       "source_record": {
+        "estimated_distance_km": 370,
+        "former_estimated_distance_km": 252.131048511,
         "from_port_id": "port_le_havre",
         "id": "shipping_channel",
-        "max_zoom": 96.0,
+        "max_zoom": 96,
         "min_zoom": 1.55,
         "name": "英吉利海峡航线",
+        "name_zh": "英吉利海峡航线",
+        "sea_zones": [
+          "channel"
+        ],
         "to_port_id": "port_london",
         "type": "shipping",
-        "waypoints_lon_lat": [
-          [
-            0.1,
-            49.49
-          ],
-          [
-            -0.7,
-            50.1
-          ],
-          [
-            -0.2,
-            51.1
-          ],
-          [
-            0.0,
-            51.5
-          ]
-        ]
+        "uncertain_delay_minutes": 360
       },
       "source_record_id": "shipping_channel",
-      "source_sha256": "3812b7e48128bec0c19cab27fbb40303397087b0531591c761df541d532a5861"
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
+    },
+    {
+      "candidate_id": "shipping_routes:shipping_london_marseille",
+      "candidate_status": "UNVERIFIED_FOR_1900",
+      "category": "shipping_routes",
+      "historical_fact": false,
+      "notes": "Copied from a current repository prototype; this candidate is not a 1900 historical fact and is not eligible for runtime promotion without the required evidence.",
+      "required_evidence": [
+        "historical_route_existence_and_date",
+        "source_locator",
+        "historical_port_crosswalk",
+        "route_semantics_evidence"
+      ],
+      "runtime_authority": false,
+      "source_index": 63,
+      "source_path": "data/world_map/shipping_routes.json",
+      "source_record": {
+        "capacity_units": 120,
+        "catalogue_only": true,
+        "duration_days": 7,
+        "estimated_distance_km": 3360,
+        "from_port_id": "port_london",
+        "id": "shipping_london_marseille",
+        "name": "London – Marseille",
+        "name_zh": "伦敦港—马赛港航线",
+        "naval_extension": true,
+        "sea_zones": [
+          "channel",
+          "gibraltar",
+          "mediterranean"
+        ],
+        "source": "Modeled steam-era connection via Gibraltar; duration/capacity are development estimates.",
+        "to_port_id": "port_marseille",
+        "type": "shipping"
+      },
+      "source_record_id": "shipping_london_marseille",
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
     },
     {
       "candidate_id": "shipping_routes:shipping_mediterranean",
@@ -1697,38 +5293,21 @@
       "source_index": 2,
       "source_path": "data/world_map/shipping_routes.json",
       "source_record": {
+        "estimated_distance_km": 2681.611107165,
         "from_port_id": "port_marseille",
         "id": "shipping_mediterranean",
         "max_zoom": 6.2,
         "min_zoom": 1.3,
         "name": "地中海东部航线",
+        "name_zh": "地中海东部航线",
+        "sea_zones": [
+          "mediterranean"
+        ],
         "to_port_id": "port_alexandria",
-        "type": "shipping",
-        "waypoints_lon_lat": [
-          [
-            5.37,
-            43.29
-          ],
-          [
-            10.0,
-            38.0
-          ],
-          [
-            18.0,
-            35.0
-          ],
-          [
-            25.0,
-            33.0
-          ],
-          [
-            29.92,
-            31.2
-          ]
-        ]
+        "type": "shipping"
       },
       "source_record_id": "shipping_mediterranean",
-      "source_sha256": "3812b7e48128bec0c19cab27fbb40303397087b0531591c761df541d532a5861"
+      "source_sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747"
     }
   ],
   "policy": {
@@ -1740,18 +5319,18 @@
   "schema_id": "wwo_1900_batch3_source_gap_candidates_v1",
   "snapshot_date": "1900-03-12",
   "summary": {
-    "candidate_count": 52,
+    "candidate_count": 156,
     "category_counts": {
       "cities": 32,
-      "ports": 8,
+      "ports": 51,
       "rail_segments": 9,
-      "shipping_routes": 3
+      "shipping_routes": 64
     },
     "source_file_counts": {
       "data/world_map/cities.json": 32,
-      "data/world_map/ports.json": 8,
+      "data/world_map/ports.json": 51,
       "data/world_map/rail_segments.json": 9,
-      "data/world_map/shipping_routes.json": 3
+      "data/world_map/shipping_routes.json": 64
     }
   }
 }

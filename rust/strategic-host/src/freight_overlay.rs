@@ -284,7 +284,8 @@ impl PlaceNames {
                 || network.node(&edge.to).is_none_or(|node| node.kind != NodeKind::Port) { continue; }
             if let Some(name) = names.get(&edge.from).cloned() {
                 names.entry(edge.to.clone()).or_insert_with(|| {
-                    chinese_name(world.place_name(&edge.to), &name)
+                    let port_name = world.place_name(&edge.to);
+                    if port_name == "未知地点" { name } else { chinese_name(port_name, &name) }
                 });
             }
         }
@@ -300,11 +301,11 @@ impl PlaceNames {
             return name.clone();
         }
         let original = world.place_name(place);
-        if original != place && !original.is_empty() {
+        if original != place && !original.is_empty() && original != "未知地点" {
             return Self::source_label(original);
         }
         if let Some((id, name)) = routed.map(|id| (id, world.place_name(id))) {
-            if name != id && !name.is_empty() { return Self::source_label(name); }
+            if name != id && !name.is_empty() && name != "未知地点" { return Self::source_label(name); }
         }
         fallback.into()
     }

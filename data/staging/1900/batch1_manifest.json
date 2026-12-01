@@ -2,18 +2,18 @@
   "batch": 1,
   "generator_version": "batch1_20260812_v2",
   "input_files": {
-    "data/world_map/countries.json": "29159c67775632ebc10a6062e731edf8005baafe79231d0e23ad33a2e631ac06",
-    "data/world_map/historical_political_entities_1900.json": "4285b640c50cc678b012bcbc491d71f8aedb43258d32d9b2de9c260aafd99b95"
+    "data/world_map/countries.json": "02b3d0882c224547d362a4ed9fdf6871c64f536e01b01c765d450e8288aacc3d",
+    "data/world_map/historical_political_entities_1900.json": "8aed226372b106e1a492466edf8acab61ea8a8b159473e4d574b81cb004cf0ba"
   },
   "outputs": {
     "batch1_deterministic_corpus.json": {
       "path": "data/staging/1900/batch1_deterministic_corpus.json",
-      "sha256": "8d681101f3da012ab02a297b01b9b9470b9f35448ba07890ac8b1c4a2d50ad78"
+      "sha256": "8e3327ee0008f220df3fed616bad9950d0e6cb4479b4b9e1a6cafb9910664553"
     },
     "canonical_crosswalk.json": {
       "path": "data/staging/1900/canonical_crosswalk.json",
       "records": 61,
-      "sha256": "b2b26466daa35e47b08aef068997d841873cde5a7317c346e62a55947a53d304"
+      "sha256": "af51c5814523f000f564baba7ea70eb1b47d80d1aa6c940f9d61ea092a3f3995"
     },
     "canonical_crosswalk.schema.json": {
       "path": "data/staging/1900/canonical_crosswalk.schema.json",

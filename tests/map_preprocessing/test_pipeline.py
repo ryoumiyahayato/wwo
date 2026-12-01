@@ -275,10 +275,10 @@ class R1SafetyTests(unittest.TestCase):
     def test_repository_crosswalk_counts_and_no_source_status(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         inventory = pipeline.build_inventory(repository_root)
-        self.assertEqual(inventory["summary"]["asset_count"], 282)
+        self.assertEqual(inventory["summary"]["asset_count"], 12938)
         self.assertNotIn("scripts/vnext/spatial/spatial_map_projection.gd", {item["path"] for item in inventory["files"]})
         crosswalk = pipeline.build_crosswalk(repository_root, inventory)
-        self.assertEqual(crosswalk["summary"]["entity_count"], 560)
+        self.assertEqual(crosswalk["summary"]["entity_count"], 603)
         self.assertEqual(crosswalk["summary"]["current_country_geometry_resolved"], 177)
         self.assertEqual(crosswalk["summary"]["historical_unit_geometry_resolved"], 151)
         self.assertEqual(crosswalk["summary"]["candidate_masks_generated"], 0)

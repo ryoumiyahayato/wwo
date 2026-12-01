@@ -32,6 +32,7 @@ RUNTIME_LOADER_PATHS = (
     "rail_segments.json",
     "road_segments.json",
     "shipping_routes.json",
+    "shipping_geometry.json",
     "characters.json",
     "name_pool_fr.json",
     "relationships.json",
@@ -92,6 +93,7 @@ def _category(relative: str) -> str:
         return "runtime_supporting"
     if relative.startswith("historical/") or relative in {
         "historical_political_entities_1900.json",
+        "territory_source_registry.json",
         "world_admin1.json",
     }:
         return "historical"

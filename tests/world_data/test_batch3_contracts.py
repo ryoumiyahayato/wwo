@@ -53,6 +53,12 @@ class Batch3ContractTests(unittest.TestCase):
             candidate_paths,
             {
                 "data/world_map/characters.json",
+                "data/world_map/historical/city_landscape_1900/b4-records/return-probes.json",
+                "data/world_map/historical/city_landscape_1900/b4-records/run-1.json",
+                "data/world_map/historical/city_landscape_1900/b4-records/run-2.json",
+                "data/world_map/historical/city_landscape_1900/b4-records/run-3.json",
+                "data/world_map/historical/events_1900.json",
+                "data/world_map/historical/france_department_boundaries_1900.json",
                 "data/world_map/map_geometry_cache.json",
                 "data/world_map/world_coastlines.json",
             },

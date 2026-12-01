@@ -914,7 +914,7 @@
       "confidence": "high",
       "conflict_group": null,
       "controller_historical_unit_id": "country_fra",
-      "date_from": "1900-01-24",
+      "date_from": "1900-01-01",
       "date_to": "1977-06-26",
       "fact_type": "sovereignty_relationship",
       "record_id": "1900-relationship-cshapes_gw_522-country_fra",
@@ -964,7 +964,7 @@
       "confidence": "high",
       "conflict_group": null,
       "controller_historical_unit_id": "kingdom_of_italy",
-      "date_from": "1900-01-24",
+      "date_from": "1900-01-01",
       "date_to": "1941-05-18",
       "fact_type": "sovereignty_relationship",
       "record_id": "1900-relationship-cshapes_gw_531-kingdom_of_italy",
@@ -1256,31 +1256,6 @@
       "source_type": "historical_gis",
       "status": "protectorate",
       "subject_historical_unit_id": "cshapes_gw_571"
-    },
-    {
-      "ambiguity_notes": "The relationship and controller are copied from the dated snapshot; legal and effective-control interpretation is not expanded here.",
-      "canonical_controller_entity_id": null,
-      "canonical_subject_entity_id": null,
-      "confidence": "high",
-      "conflict_group": null,
-      "controller_historical_unit_id": "british_isles_1900",
-      "date_from": "1895-02-21",
-      "date_to": "1902-08-06",
-      "fact_type": "sovereignty_relationship",
-      "record_id": "1900-relationship-cshapes_gw_572-british_isles_1900",
-      "relationship": "controlled_territory",
-      "review_status": "STAGED_NOT_RUNTIME",
-      "runtime_authority": false,
-      "snapshot_active": true,
-      "source_author_or_institution": "ETH Zurich International Conflict Research; Schvitz et al.",
-      "source_date": "2022",
-      "source_id": "src-cshapes-2.0",
-      "source_locator": "https://beta.icr.ethz.ch/data/cshapes/",
-      "source_reference": "data/world_map/historical/political_units_1900.json#units.cshapes_gw_572.controller_id",
-      "source_title": "CShapes 2.0 1900-03-12 repository snapshot",
-      "source_type": "historical_gis",
-      "status": "dependency",
-      "subject_historical_unit_id": "cshapes_gw_572"
     },
     {
       "ambiguity_notes": "The relationship and controller are copied from the dated snapshot; legal and effective-control interpretation is not expanded here.",
@@ -2413,25 +2388,26 @@
   "source_snapshot": {
     "path": "data/world_map/historical/political_units_1900.json",
     "record_count": 151,
-    "sha256": "d62a8d9c566c1dfea9d57fc197a6fa3606c6be259782a582050aeaffa002c5f9"
+    "sha256": "745c50998b0fb0ada3f88783007377de89657427b4a1091e28ef772014bcb819"
   },
   "summary": {
     "canonical_match_counts": {
       "EXACT_ID": 5,
       "NO_MATCH": 146
     },
-    "controller_link_count": 96,
+    "controller_link_count": 95,
     "relationship_counts": {
       "administered_territory": 2,
       "belligerent_state": 2,
-      "controlled_territory": 78,
+      "controlled_territory": 77,
       "crown_colony": 1,
       "dual_control": 1,
       "independent_state": 53,
       "military_occupation": 1,
       "protected_state": 2,
       "protected_territory": 10,
-      "self_governing_dominion": 1
+      "self_governing_dominion": 1,
+      "wartime_local_administration": 1
     },
     "snapshot_active_count": 151,
     "status_counts": {
@@ -2456,7 +2432,8 @@
       "capital": {
         "lat": 38.895,
         "lon": -77.0367,
-        "name": "Washington"
+        "name": "Washington",
+        "name_zh": "华盛顿"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2496,7 +2473,8 @@
       "capital": {
         "lat": 58.3043,
         "lon": -134.412,
-        "name": "Juneau"
+        "name": "Juneau",
+        "name_zh": "朱诺"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2536,7 +2514,8 @@
       "capital": {
         "lat": 21.3075,
         "lon": -157.856,
-        "name": "Honolulu"
+        "name": "Honolulu",
+        "name_zh": "檀香山"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2576,7 +2555,8 @@
       "capital": {
         "lat": 18.4655,
         "lon": -66.1057,
-        "name": "San Juan"
+        "name": "San Juan",
+        "name_zh": "圣胡安"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2616,7 +2596,8 @@
       "capital": {
         "lat": 45.4208,
         "lon": -75.69,
-        "name": "Ottawa"
+        "name": "Ottawa",
+        "name_zh": "渥太华"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2656,7 +2637,8 @@
       "capital": {
         "lat": 47.585,
         "lon": -52.681,
-        "name": "St. John's"
+        "name": "St. John's",
+        "name_zh": "圣约翰斯"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2665,9 +2647,9 @@
       "date_from": "1886-01-01",
       "date_to": "1948-07-21",
       "entity_type": "historical_political_unit",
-      "flag_absence_reason": "纽芬兰殖民地1904年红船旗晚于快照日期；1900界面使用宗主国识别旗。",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_absence_reason": "",
+      "flag_id": "newfoundland_1870",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_21",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 21,
@@ -2696,7 +2678,8 @@
       "capital": {
         "lat": 25.0774,
         "lon": -77.343,
-        "name": "Nassau"
+        "name": "Nassau",
+        "name_zh": "拿骚"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2706,8 +2689,8 @@
       "date_to": "1973-07-09",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "bahamas_1869",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_31",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 31,
@@ -2736,7 +2719,8 @@
       "capital": {
         "lat": 23.1319,
         "lon": -82.3642,
-        "name": "Havana"
+        "name": "Havana",
+        "name_zh": "哈瓦那"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2776,7 +2760,8 @@
       "capital": {
         "lat": 18.5392,
         "lon": -72.335,
-        "name": "Port-au-Prince"
+        "name": "Port-au-Prince",
+        "name_zh": "太子港"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2816,7 +2801,8 @@
       "capital": {
         "lat": 18.4667,
         "lon": -69.9,
-        "name": "Santo Domingo"
+        "name": "Santo Domingo",
+        "name_zh": "圣多明各"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2856,7 +2842,8 @@
       "capital": {
         "lat": 18.0,
         "lon": -76.8,
-        "name": "Kingston"
+        "name": "Kingston",
+        "name_zh": "金斯敦"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2866,8 +2853,8 @@
       "date_to": "1962-08-05",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "jamaica_1875",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_51",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 51,
@@ -2896,7 +2883,8 @@
       "capital": {
         "lat": 10.65,
         "lon": -61.5167,
-        "name": "Port-of-Spain"
+        "name": "Port-of-Spain",
+        "name_zh": "西班牙港"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2906,8 +2894,8 @@
       "date_to": "1962-08-30",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "trinidad_tobago_1889",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_52",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 52,
@@ -2936,7 +2924,8 @@
       "capital": {
         "lat": 13.1,
         "lon": -59.6167,
-        "name": "Bridgetown"
+        "name": "Bridgetown",
+        "name_zh": "布里奇敦"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -2946,8 +2935,8 @@
       "date_to": "1966-11-29",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "barbados_1870",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_53",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 53,
@@ -2976,7 +2965,8 @@
       "capital": {
         "lat": 15.9966,
         "lon": -61.72,
-        "name": "Basse-Terre"
+        "name": "Basse-Terre",
+        "name_zh": "巴斯特尔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3016,7 +3006,8 @@
       "capital": {
         "lat": 14.6161,
         "lon": -61.0588,
-        "name": "Fort-de-France"
+        "name": "Fort-de-France",
+        "name_zh": "法兰西堡"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3056,7 +3047,8 @@
       "capital": {
         "lat": 19.4342,
         "lon": -99.1386,
-        "name": "Mexico City"
+        "name": "Mexico City",
+        "name_zh": "墨西哥城"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3096,7 +3088,8 @@
       "capital": {
         "lat": 17.4987,
         "lon": -88.1884,
-        "name": "Belize City"
+        "name": "Belize City",
+        "name_zh": "伯利兹城"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3106,8 +3099,8 @@
       "date_to": "1970-08-02",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "british_honduras_1870",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_80",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 80,
@@ -3136,7 +3129,8 @@
       "capital": {
         "lat": 14.6211,
         "lon": -90.5269,
-        "name": "Guatemala City"
+        "name": "Guatemala City",
+        "name_zh": "危地马拉城"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3176,7 +3170,8 @@
       "capital": {
         "lat": 14.1,
         "lon": -87.2167,
-        "name": "Tegucigalpa"
+        "name": "Tegucigalpa",
+        "name_zh": "特古西加尔巴"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3216,7 +3211,8 @@
       "capital": {
         "lat": 13.7086,
         "lon": -89.2031,
-        "name": "San Salvador"
+        "name": "San Salvador",
+        "name_zh": "圣萨尔瓦多"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3256,7 +3252,8 @@
       "capital": {
         "lat": 12.1508,
         "lon": -86.2683,
-        "name": "Managua"
+        "name": "Managua",
+        "name_zh": "马那瓜"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3296,7 +3293,8 @@
       "capital": {
         "lat": 9.93333,
         "lon": -84.0833,
-        "name": "San Jose"
+        "name": "San Jose",
+        "name_zh": "圣何塞"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3336,7 +3334,8 @@
       "capital": {
         "lat": 4.6,
         "lon": -74.0833,
-        "name": "Bogota"
+        "name": "Bogota",
+        "name_zh": "波哥大"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3376,7 +3375,8 @@
       "capital": {
         "lat": 10.5,
         "lon": -66.9167,
-        "name": "Caracas"
+        "name": "Caracas",
+        "name_zh": "加拉加斯"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3416,7 +3416,8 @@
       "capital": {
         "lat": 6.8,
         "lon": -58.1667,
-        "name": "Georgetown"
+        "name": "Georgetown",
+        "name_zh": "乔治敦"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3426,8 +3427,8 @@
       "date_to": "1966-05-25",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "british_guiana_1875",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_110",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 110,
@@ -3456,7 +3457,8 @@
       "capital": {
         "lat": 5.83333,
         "lon": -55.1667,
-        "name": "Paramaribo"
+        "name": "Paramaribo",
+        "name_zh": "帕拉马里博"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3496,7 +3498,8 @@
       "capital": {
         "lat": 4.93299,
         "lon": -52.33,
-        "name": "Cayenne"
+        "name": "Cayenne",
+        "name_zh": "卡宴"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3536,7 +3539,8 @@
       "capital": {
         "lat": -0.21667,
         "lon": -78.5,
-        "name": "Quito"
+        "name": "Quito",
+        "name_zh": "基多"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3576,7 +3580,8 @@
       "capital": {
         "lat": -12.05,
         "lon": -77.05,
-        "name": "Lima"
+        "name": "Lima",
+        "name_zh": "利马"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3616,7 +3621,8 @@
       "capital": {
         "lat": -22.9083,
         "lon": -43.1964,
-        "name": "Rio de Janeiro"
+        "name": "Rio de Janeiro",
+        "name_zh": "里约热内卢"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3656,7 +3662,8 @@
       "capital": {
         "lat": -16.5,
         "lon": -68.15,
-        "name": "La Paz"
+        "name": "La Paz",
+        "name_zh": "拉巴斯"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3696,7 +3703,8 @@
       "capital": {
         "lat": -25.2667,
         "lon": -57.6667,
-        "name": "Asuncion"
+        "name": "Asuncion",
+        "name_zh": "亚松森"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3736,7 +3744,8 @@
       "capital": {
         "lat": -33.45,
         "lon": -70.6667,
-        "name": "Santiago"
+        "name": "Santiago",
+        "name_zh": "圣地亚哥"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3776,7 +3785,8 @@
       "capital": {
         "lat": -34.5875,
         "lon": -58.6725,
-        "name": "Buenos Aires"
+        "name": "Buenos Aires",
+        "name_zh": "布宜诺斯艾利斯"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3816,7 +3826,8 @@
       "capital": {
         "lat": -34.8581,
         "lon": -56.1708,
-        "name": "Montevideo"
+        "name": "Montevideo",
+        "name_zh": "蒙得维的亚"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3856,7 +3867,8 @@
       "capital": {
         "lat": 51.5,
         "lon": -0.11667,
-        "name": "London"
+        "name": "London",
+        "name_zh": "伦敦"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3896,7 +3908,8 @@
       "capital": {
         "lat": 52.35,
         "lon": 4.91667,
-        "name": "Amsterdam"
+        "name": "Amsterdam",
+        "name_zh": "阿姆斯特丹"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3936,7 +3949,8 @@
       "capital": {
         "lat": 50.8333,
         "lon": 4.33333,
-        "name": "Brussels"
+        "name": "Brussels",
+        "name_zh": "布鲁塞尔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -3976,7 +3990,8 @@
       "capital": {
         "lat": 49.6117,
         "lon": 6.13,
-        "name": "Luxembourg"
+        "name": "Luxembourg",
+        "name_zh": "卢森堡"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4016,7 +4031,8 @@
       "capital": {
         "lat": 48.8667,
         "lon": 2.33333,
-        "name": "Paris"
+        "name": "Paris",
+        "name_zh": "巴黎"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4056,7 +4072,8 @@
       "capital": {
         "lat": 46.9167,
         "lon": 7.46667,
-        "name": "Bern"
+        "name": "Bern",
+        "name_zh": "伯尔尼"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4096,7 +4113,8 @@
       "capital": {
         "lat": 40.4,
         "lon": -3.68333,
-        "name": "Madrid"
+        "name": "Madrid",
+        "name_zh": "马德里"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4136,7 +4154,8 @@
       "capital": {
         "lat": 38.7167,
         "lon": -9.13333,
-        "name": "Lisbon"
+        "name": "Lisbon",
+        "name_zh": "里斯本"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4176,7 +4195,8 @@
       "capital": {
         "lat": 52.5167,
         "lon": 13.4,
-        "name": "Berlin"
+        "name": "Berlin",
+        "name_zh": "柏林"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4216,7 +4236,8 @@
       "capital": {
         "lat": 48.2,
         "lon": 16.3667,
-        "name": "Vienna"
+        "name": "Vienna",
+        "name_zh": "维也纳"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4225,9 +4246,9 @@
       "date_from": "1886-01-01",
       "date_to": "1908-10-06",
       "entity_type": "historical_political_unit",
-      "flag_absence_reason": "",
-      "flag_id": "austria_hungary_civil_1869",
-      "flag_mode": "local_historical_flag",
+      "flag_absence_reason": "联合政体无单一共同全国标准旗。联合商船旗及组成王国的民船旗各有特定用途。",
+      "flag_id": "no_single_standard_flag",
+      "flag_mode": "documented_absence",
       "geometry_feature_id": "gw_300",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 300,
@@ -4256,7 +4277,8 @@
       "capital": {
         "lat": 41.9,
         "lon": 12.4833,
-        "name": "Rome"
+        "name": "Rome",
+        "name_zh": "罗马"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4296,7 +4318,8 @@
       "capital": {
         "lat": 35.8997,
         "lon": 14.5147,
-        "name": "Valletta"
+        "name": "Valletta",
+        "name_zh": "瓦莱塔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4306,8 +4329,8 @@
       "date_to": "1964-09-20",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "malta_1898",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_338",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 338,
@@ -4336,7 +4359,8 @@
       "capital": {
         "lat": 44.8186,
         "lon": 20.4681,
-        "name": "Belgrade"
+        "name": "Belgrade",
+        "name_zh": "贝尔格莱德"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4376,7 +4400,8 @@
       "capital": {
         "lat": 42.3931,
         "lon": 18.9116,
-        "name": "Cetinje"
+        "name": "Cetinje",
+        "name_zh": "采蒂涅"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4386,7 +4411,7 @@
       "date_to": "1913-08-09",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "montenegro_1876",
+      "flag_id": "montenegro_civil_1881",
       "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_341",
       "geometry_provider": "cshapes_2_0",
@@ -4416,7 +4441,8 @@
       "capital": {
         "lat": 37.9833,
         "lon": 23.7333,
-        "name": "Athens"
+        "name": "Athens",
+        "name_zh": "雅典"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4456,7 +4482,8 @@
       "capital": {
         "lat": 42.6833,
         "lon": 23.3167,
-        "name": "Sofia"
+        "name": "Sofia",
+        "name_zh": "索非亚"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4466,7 +4493,7 @@
       "date_to": "1913-08-09",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "bulgaria_1878",
+      "flag_id": "bulgaria_tricolour_1879",
       "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_355",
       "geometry_provider": "cshapes_2_0",
@@ -4496,7 +4523,8 @@
       "capital": {
         "lat": 44.4333,
         "lon": 26.1,
-        "name": "Bucharest"
+        "name": "Bucharest",
+        "name_zh": "布加勒斯特"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4536,7 +4564,8 @@
       "capital": {
         "lat": 59.939,
         "lon": 30.316,
-        "name": "Saint Petersburg (Petrograd)"
+        "name": "Saint Petersburg (Petrograd)",
+        "name_zh": "圣彼得堡"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4576,7 +4605,8 @@
       "capital": {
         "lat": 59.3399,
         "lon": 18.0745,
-        "name": "Stockholm"
+        "name": "Stockholm",
+        "name_zh": "斯德哥尔摩"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4585,9 +4615,9 @@
       "date_from": "1886-01-01",
       "date_to": "1905-08-25",
       "entity_type": "historical_political_unit",
-      "flag_absence_reason": "",
-      "flag_id": "sweden_norway_union_1844",
-      "flag_mode": "local_historical_flag",
+      "flag_absence_reason": "联合政体无单一共同全国标准旗。联合商船旗及组成王国的民船旗各有特定用途。",
+      "flag_id": "no_single_standard_flag",
+      "flag_mode": "documented_absence",
       "geometry_feature_id": "gw_380",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 380,
@@ -4616,7 +4646,8 @@
       "capital": {
         "lat": 55.677,
         "lon": 12.567,
-        "name": "Copenhagen"
+        "name": "Copenhagen",
+        "name_zh": "哥本哈根"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4656,7 +4687,8 @@
       "capital": {
         "lat": 64.15,
         "lon": -21.95,
-        "name": "Reykjavik"
+        "name": "Reykjavik",
+        "name_zh": "雷克雅未克"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4696,7 +4728,8 @@
       "capital": {
         "lat": 14.9167,
         "lon": -23.5167,
-        "name": "Praia"
+        "name": "Praia",
+        "name_zh": "普拉亚"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4736,7 +4769,8 @@
       "capital": {
         "lat": 11.5829,
         "lon": -15.4828,
-        "name": "Bolama"
+        "name": "Bolama",
+        "name_zh": "博拉马"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4776,7 +4810,8 @@
       "capital": {
         "lat": 3.75041,
         "lon": 8.7371,
-        "name": "Malabo"
+        "name": "Malabo",
+        "name_zh": "马拉博"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4816,7 +4851,8 @@
       "capital": {
         "lat": 13.4539,
         "lon": -16.5917,
-        "name": "Banjul"
+        "name": "Banjul",
+        "name_zh": "班珠尔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4826,8 +4862,8 @@
       "date_to": "1965-02-17",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "gambia_1889",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_420",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 420,
@@ -4856,7 +4892,8 @@
       "capital": {
         "lat": 16.02,
         "lon": -16.51,
-        "name": "Saint-Louis"
+        "name": "Saint-Louis",
+        "name_zh": "圣路易"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4896,7 +4933,8 @@
       "capital": {
         "lat": 14.7089,
         "lon": -17.4553,
-        "name": "Dakar"
+        "name": "Dakar",
+        "name_zh": "达喀尔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4936,7 +4974,8 @@
       "capital": {
         "lat": 6.48333,
         "lon": 2.61667,
-        "name": "Porto-Novo"
+        "name": "Porto-Novo",
+        "name_zh": "波多诺伏"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -4976,7 +5015,8 @@
       "capital": {
         "lat": 5.20039,
         "lon": -3.74999,
-        "name": "Grand Bassam"
+        "name": "Grand Bassam",
+        "name_zh": "大巴萨姆"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5016,7 +5056,8 @@
       "capital": {
         "lat": 9.55133,
         "lon": -13.6619,
-        "name": "Conakry"
+        "name": "Conakry",
+        "name_zh": "科纳克里"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5056,7 +5097,8 @@
       "capital": {
         "lat": 6.31056,
         "lon": -10.8047,
-        "name": "Monrovia"
+        "name": "Monrovia",
+        "name_zh": "蒙罗维亚"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5096,7 +5138,8 @@
       "capital": {
         "lat": 8.49,
         "lon": -13.2342,
-        "name": "Freetown"
+        "name": "Freetown",
+        "name_zh": "弗里敦"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5106,8 +5149,8 @@
       "date_to": "1961-04-26",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "sierra_leone_1889",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_451",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 451,
@@ -5136,7 +5179,8 @@
       "capital": {
         "lat": 5.55,
         "lon": -0.21667,
-        "name": "Accra"
+        "name": "Accra",
+        "name_zh": "阿克拉"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5146,8 +5190,8 @@
       "date_to": "1956-03-05",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "gold_coast_1877",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_452",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 452,
@@ -5176,7 +5220,8 @@
       "capital": {
         "lat": 6.1725,
         "lon": 1.23136,
-        "name": "Lome"
+        "name": "Lome",
+        "name_zh": "洛美"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5216,7 +5261,8 @@
       "capital": {
         "lat": 4.06041,
         "lon": 9.70999,
-        "name": "Duala"
+        "name": "Duala",
+        "name_zh": "杜阿拉"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5256,7 +5302,8 @@
       "capital": {
         "lat": 0.38333,
         "lon": 9.45,
-        "name": "Libreville"
+        "name": "Libreville",
+        "name_zh": "利伯维尔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5296,7 +5343,8 @@
       "capital": {
         "lat": -4.25917,
         "lon": 15.2847,
-        "name": "Brazzaville"
+        "name": "Brazzaville",
+        "name_zh": "布拉柴维尔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5336,7 +5384,8 @@
       "capital": {
         "lat": -5.82999,
         "lon": 13.05,
-        "name": "Boma"
+        "name": "Boma",
+        "name_zh": "博马"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5376,7 +5425,8 @@
       "capital": {
         "lat": 0.31556,
         "lon": 32.5656,
-        "name": "Kampala"
+        "name": "Kampala",
+        "name_zh": "坎帕拉"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5416,7 +5466,8 @@
       "capital": {
         "lat": -4.03688,
         "lon": 39.6996,
-        "name": "Mombasa"
+        "name": "Mombasa",
+        "name_zh": "蒙巴萨"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5456,7 +5507,8 @@
       "capital": {
         "lat": -6.173,
         "lon": 35.7419,
-        "name": "Dodoma"
+        "name": "Dodoma",
+        "name_zh": "多多马"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5496,7 +5548,8 @@
       "capital": {
         "lat": -6.16698,
         "lon": 39.1956,
-        "name": "Zanzibar City"
+        "name": "Zanzibar City",
+        "name_zh": "桑给巴尔城"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5536,7 +5589,8 @@
       "capital": {
         "lat": 10.4355,
         "lon": 45.0164,
-        "name": "Berbera"
+        "name": "Berbera",
+        "name_zh": "柏培拉"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5576,13 +5630,14 @@
       "capital": {
         "lat": 11.5704,
         "lon": 43.1506,
-        "name": "Djibouti"
+        "name": "Djibouti",
+        "name_zh": "吉布提市"
       },
       "confidence": "high",
       "conflict_group": null,
       "controller_id": "country_fra",
       "data_quality": "dated_historical_gis",
-      "date_from": "1900-01-24",
+      "date_from": "1900-01-01",
       "date_to": "1977-06-26",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
@@ -5616,7 +5671,8 @@
       "capital": {
         "lat": 9.01393,
         "lon": 38.7751,
-        "name": "Addis Ababa"
+        "name": "Addis Ababa",
+        "name_zh": "亚的斯亚贝巴"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5656,13 +5712,14 @@
       "capital": {
         "lat": 15.3333,
         "lon": 38.9333,
-        "name": "Asmara"
+        "name": "Asmara",
+        "name_zh": "阿斯马拉"
       },
       "confidence": "high",
       "conflict_group": null,
       "controller_id": "kingdom_of_italy",
       "data_quality": "dated_historical_gis",
-      "date_from": "1900-01-24",
+      "date_from": "1900-01-01",
       "date_to": "1941-05-18",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
@@ -5696,7 +5753,8 @@
       "capital": {
         "lat": -8.83833,
         "lon": 13.2344,
-        "name": "Luanda"
+        "name": "Luanda",
+        "name_zh": "罗安达"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5736,7 +5794,8 @@
       "capital": {
         "lat": -25.9653,
         "lon": 32.5892,
-        "name": "Maputo"
+        "name": "Maputo",
+        "name_zh": "马普托"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5776,7 +5835,8 @@
       "capital": {
         "lat": -17.8178,
         "lon": 31.0447,
-        "name": "Harare"
+        "name": "Harare",
+        "name_zh": "哈拉雷"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5816,7 +5876,8 @@
       "capital": {
         "lat": -13.9833,
         "lon": 33.7833,
-        "name": "Lilongwe"
+        "name": "Lilongwe",
+        "name_zh": "利隆圭"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5856,7 +5917,8 @@
       "capital": {
         "lat": -33.92,
         "lon": 18.435,
-        "name": "Cape Town"
+        "name": "Cape Town",
+        "name_zh": "开普敦"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5896,7 +5958,8 @@
       "capital": {
         "lat": -29.61,
         "lon": 30.39,
-        "name": "Pietermatritzburg"
+        "name": "Pietermatritzburg",
+        "name_zh": "彼得马里茨堡"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5905,7 +5968,7 @@
       "date_from": "1895-04-23",
       "date_to": "1910-05-29",
       "entity_type": "historical_political_unit",
-      "flag_absence_reason": "",
+      "flag_absence_reason": "1870年版纳塔尔殖民旗有复杂殖民地印章；当前独立资产为1905年简化版。开局暂用控制国识别旗。",
       "flag_id": "uk_union_1801",
       "flag_mode": "controller_identification_flag",
       "geometry_feature_id": "gw_562",
@@ -5936,7 +5999,8 @@
       "capital": {
         "lat": -25.7069,
         "lon": 28.2294,
-        "name": "Pretoria"
+        "name": "Pretoria",
+        "name_zh": "比勒陀利亚"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -5976,7 +6040,8 @@
       "capital": {
         "lat": -29.12,
         "lon": 26.2299,
-        "name": "Bloemfontein"
+        "name": "Bloemfontein",
+        "name_zh": "布隆方丹"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6016,7 +6081,8 @@
       "capital": {
         "lat": -22.57,
         "lon": 17.0836,
-        "name": "Windhoek"
+        "name": "Windhoek",
+        "name_zh": "温得和克"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6056,7 +6122,8 @@
       "capital": {
         "lat": -29.3167,
         "lon": 27.4833,
-        "name": "Maseru"
+        "name": "Maseru",
+        "name_zh": "马塞卢"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6096,7 +6163,8 @@
       "capital": {
         "lat": -24.6464,
         "lon": 25.9119,
-        "name": "Gaborone"
+        "name": "Gaborone",
+        "name_zh": "哈博罗内"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6136,16 +6204,17 @@
       "capital": {
         "lat": -26.3167,
         "lon": 31.1333,
-        "name": "Mbabane"
+        "name": "Mbabane",
+        "name_zh": "姆巴巴内"
       },
       "confidence": "high",
       "conflict_group": null,
-      "controller_id": "british_isles_1900",
+      "controller_id": null,
       "data_quality": "dated_historical_gis",
       "date_from": "1895-02-21",
       "date_to": "1902-08-06",
       "entity_type": "historical_political_unit",
-      "flag_absence_reason": "地方君主旗与外部控制关系并存，尚无足够证据指定单一标准国旗。",
+      "flag_absence_reason": "1899年南非共和国行政人员撤出后由本地当局管理；英国占领始于1902年。",
       "flag_id": "no_single_standard_flag",
       "flag_mode": "documented_absence",
       "geometry_feature_id": "gw_572",
@@ -6155,7 +6224,7 @@
       "historical_unit_id": "cshapes_gw_572",
       "normalized_name": "swaziland (eswatini)",
       "record_id": "1900-unit-cshapes_gw_572",
-      "relationship": "controlled_territory",
+      "relationship": "wartime_local_administration",
       "review_status": "STAGED_NOT_RUNTIME",
       "runtime_authority": false,
       "snapshot_active": true,
@@ -6176,7 +6245,8 @@
       "capital": {
         "lat": -18.9167,
         "lon": 47.5167,
-        "name": "Antananarivo"
+        "name": "Antananarivo",
+        "name_zh": "塔那那利佛"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6216,7 +6286,8 @@
       "capital": {
         "lat": -20.8907,
         "lon": 55.4551,
-        "name": "Saint-Denis"
+        "name": "Saint-Denis",
+        "name_zh": "圣但尼"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6256,7 +6327,8 @@
       "capital": {
         "lat": -20.1619,
         "lon": 57.4989,
-        "name": "Port Louis"
+        "name": "Port Louis",
+        "name_zh": "路易港"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6266,8 +6338,8 @@
       "date_to": "1968-03-11",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "mauritius_1869",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_590",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 590,
@@ -6296,7 +6368,8 @@
       "capital": {
         "lat": 34.02,
         "lon": -6.83,
-        "name": "Rabat"
+        "name": "Rabat",
+        "name_zh": "拉巴特"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6336,7 +6409,8 @@
       "capital": {
         "lat": 23.7141,
         "lon": -15.9368,
-        "name": "Villa Cisneros"
+        "name": "Villa Cisneros",
+        "name_zh": "西斯内罗斯镇"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6376,7 +6450,8 @@
       "capital": {
         "lat": 36.7631,
         "lon": 3.05056,
-        "name": "Algiers"
+        "name": "Algiers",
+        "name_zh": "阿尔及尔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6416,7 +6491,8 @@
       "capital": {
         "lat": 36.8028,
         "lon": 10.1797,
-        "name": "Tunis"
+        "name": "Tunis",
+        "name_zh": "突尼斯市"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6456,7 +6532,8 @@
       "capital": {
         "lat": 15.5881,
         "lon": 32.5342,
-        "name": "Khartoum"
+        "name": "Khartoum",
+        "name_zh": "喀土穆"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6496,7 +6573,8 @@
       "capital": {
         "lat": 35.6719,
         "lon": 51.4244,
-        "name": "Tehran"
+        "name": "Tehran",
+        "name_zh": "德黑兰"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6536,7 +6614,8 @@
       "capital": {
         "lat": 41.0151,
         "lon": 28.9795,
-        "name": "Istanbul"
+        "name": "Istanbul",
+        "name_zh": "君士坦丁堡"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6576,7 +6655,8 @@
       "capital": {
         "lat": 30.05,
         "lon": 31.25,
-        "name": "Cairo"
+        "name": "Cairo",
+        "name_zh": "开罗"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6616,7 +6696,8 @@
       "capital": {
         "lat": 24.4667,
         "lon": 54.3667,
-        "name": "Abu Dhabi"
+        "name": "Abu Dhabi",
+        "name_zh": "阿布扎比"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6656,7 +6737,8 @@
       "capital": {
         "lat": 23.6133,
         "lon": 58.5933,
-        "name": "Masqat"
+        "name": "Masqat",
+        "name_zh": "马斯喀特"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6696,7 +6778,8 @@
       "capital": {
         "lat": 34.5167,
         "lon": 69.1833,
-        "name": "Kabul"
+        "name": "Kabul",
+        "name_zh": "喀布尔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6736,7 +6819,8 @@
       "capital": {
         "lat": 39.9289,
         "lon": 116.388,
-        "name": "Beijing"
+        "name": "Beijing",
+        "name_zh": "北京"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6776,7 +6860,8 @@
       "capital": {
         "lat": 25.0392,
         "lon": 121.525,
-        "name": "Taipei"
+        "name": "Taipei",
+        "name_zh": "台北"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6816,7 +6901,8 @@
       "capital": {
         "lat": 37.5664,
         "lon": 127.0,
-        "name": "Seoul"
+        "name": "Seoul",
+        "name_zh": "汉城"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6856,7 +6942,8 @@
       "capital": {
         "lat": 35.685,
         "lon": 139.751,
-        "name": "Tokyo"
+        "name": "Tokyo",
+        "name_zh": "东京"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6896,7 +6983,8 @@
       "capital": {
         "lat": 22.495,
         "lon": 88.3247,
-        "name": "Calcutta"
+        "name": "Calcutta",
+        "name_zh": "加尔各答"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6936,7 +7024,8 @@
       "capital": {
         "lat": 27.4833,
         "lon": 89.6,
-        "name": "Thimphu"
+        "name": "Thimphu",
+        "name_zh": "廷布"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6976,7 +7065,8 @@
       "capital": {
         "lat": 6.93194,
         "lon": 79.8478,
-        "name": "Colombo"
+        "name": "Colombo",
+        "name_zh": "科伦坡"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -6986,8 +7076,8 @@
       "date_to": "1948-02-03",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "ceylon_1875",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_780",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 780,
@@ -7016,7 +7106,8 @@
       "capital": {
         "lat": 4.16667,
         "lon": 73.5,
-        "name": "Male"
+        "name": "Male",
+        "name_zh": "马累"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7056,7 +7147,8 @@
       "capital": {
         "lat": 27.7167,
         "lon": 85.3167,
-        "name": "Kathmandu"
+        "name": "Kathmandu",
+        "name_zh": "加德满都"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7096,7 +7188,8 @@
       "capital": {
         "lat": 13.75,
         "lon": 100.517,
-        "name": "Bangkok"
+        "name": "Bangkok",
+        "name_zh": "曼谷"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7136,7 +7229,8 @@
       "capital": {
         "lat": 11.55,
         "lon": 104.917,
-        "name": "Phnom Penh"
+        "name": "Phnom Penh",
+        "name_zh": "金边"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7176,7 +7270,8 @@
       "capital": {
         "lat": 17.9667,
         "lon": 102.6,
-        "name": "Vientiane"
+        "name": "Vientiane",
+        "name_zh": "万象"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7216,7 +7311,8 @@
       "capital": {
         "lat": 16.47,
         "lon": 107.58,
-        "name": "Hue"
+        "name": "Hue",
+        "name_zh": "顺化"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7256,7 +7352,8 @@
       "capital": {
         "lat": 3.16667,
         "lon": 101.7,
-        "name": "Kuala Lumpur"
+        "name": "Kuala Lumpur",
+        "name_zh": "吉隆坡"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7266,8 +7363,8 @@
       "date_to": "1909-03-09",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "federated_malay_states_1896",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_821",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 821,
@@ -7296,7 +7393,8 @@
       "capital": {
         "lat": 1.4927,
         "lon": 103.741,
-        "name": "Johor Bahru"
+        "name": "Johor Bahru",
+        "name_zh": "新山"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7306,8 +7404,8 @@
       "date_to": "1909-03-09",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "johor_1871",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_822",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 822,
@@ -7336,7 +7434,8 @@
       "capital": {
         "lat": 5.84296,
         "lon": 118.108,
-        "name": "Sandakan (Elopura)"
+        "name": "Sandakan (Elopura)",
+        "name_zh": "山打根"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7346,8 +7445,8 @@
       "date_to": "1946-07-14",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "north_borneo_1882",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_823",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 823,
@@ -7376,7 +7475,8 @@
       "capital": {
         "lat": 1.52997,
         "lon": 110.33,
-        "name": "Kuching"
+        "name": "Kuching",
+        "name_zh": "古晋"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7386,8 +7486,8 @@
       "date_to": "1946-06-30",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "sarawak_1870",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_824",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 824,
@@ -7416,7 +7516,8 @@
       "capital": {
         "lat": 1.29027,
         "lon": 103.852,
-        "name": "Singapore City"
+        "name": "Singapore City",
+        "name_zh": "新加坡"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7426,8 +7527,8 @@
       "date_to": "1946-03-31",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "straits_settlements_1874",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_827",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 827,
@@ -7456,7 +7557,8 @@
       "capital": {
         "lat": 4.88333,
         "lon": 114.933,
-        "name": "Bandar Seri Begawan"
+        "name": "Bandar Seri Begawan",
+        "name_zh": "斯里巴加湾市"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7496,7 +7598,8 @@
       "capital": {
         "lat": 14.6042,
         "lon": 120.982,
-        "name": "Manila"
+        "name": "Manila",
+        "name_zh": "马尼拉"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7536,7 +7639,8 @@
       "capital": {
         "lat": -6.17444,
         "lon": 106.829,
-        "name": "Jakarta"
+        "name": "Jakarta",
+        "name_zh": "巴达维亚"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7576,7 +7680,8 @@
       "capital": {
         "lat": -8.55861,
         "lon": 125.574,
-        "name": "Dili"
+        "name": "Dili",
+        "name_zh": "帝力"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7616,7 +7721,8 @@
       "capital": {
         "lat": -33.92,
         "lon": 151.185,
-        "name": "Sydney"
+        "name": "Sydney",
+        "name_zh": "悉尼"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7626,8 +7732,8 @@
       "date_to": "1900-12-31",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "new_south_wales_1876",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_901",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 901,
@@ -7656,7 +7762,8 @@
       "capital": {
         "lat": -31.955,
         "lon": 115.84,
-        "name": "Perth"
+        "name": "Perth",
+        "name_zh": "珀斯"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7666,8 +7773,8 @@
       "date_to": "1900-12-31",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "western_australia_1870",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_902",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 902,
@@ -7696,7 +7803,8 @@
       "capital": {
         "lat": -34.935,
         "lon": 138.6,
-        "name": "Adelaide"
+        "name": "Adelaide",
+        "name_zh": "阿德莱德"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7706,8 +7814,8 @@
       "date_to": "1900-12-31",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "south_australia_1876",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_903",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 903,
@@ -7736,7 +7844,8 @@
       "capital": {
         "lat": -37.82,
         "lon": 144.975,
-        "name": "Melbourne"
+        "name": "Melbourne",
+        "name_zh": "墨尔本"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7746,8 +7855,8 @@
       "date_to": "1900-12-31",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "victoria_1877",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_904",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 904,
@@ -7776,7 +7885,8 @@
       "capital": {
         "lat": -27.455,
         "lon": 153.035,
-        "name": "Brisbane"
+        "name": "Brisbane",
+        "name_zh": "布里斯班"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7786,8 +7896,8 @@
       "date_to": "1900-12-31",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "queensland_1876",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_905",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 905,
@@ -7816,7 +7926,8 @@
       "capital": {
         "lat": -42.85,
         "lon": 147.295,
-        "name": "Hobart"
+        "name": "Hobart",
+        "name_zh": "霍巴特"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7826,8 +7937,8 @@
       "date_to": "1900-12-31",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "tasmania_1875",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_906",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 906,
@@ -7856,7 +7967,8 @@
       "capital": {
         "lat": -9.46471,
         "lon": 147.193,
-        "name": "Port Moresby"
+        "name": "Port Moresby",
+        "name_zh": "莫尔兹比港"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7866,8 +7978,8 @@
       "date_to": "1905-11-15",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "british_new_guinea_1888",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_911",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 911,
@@ -7896,7 +8008,8 @@
       "capital": {
         "lat": -4.35,
         "lon": 152.274,
-        "name": "Kokopo"
+        "name": "Kokopo",
+        "name_zh": "科科波"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7936,7 +8049,8 @@
       "capital": {
         "lat": -41.3,
         "lon": 174.783,
-        "name": "Wellington"
+        "name": "Wellington",
+        "name_zh": "惠灵顿"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -7946,8 +8060,8 @@
       "date_to": "1907-08-31",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "new_zealand_1869",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_920",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 920,
@@ -7976,7 +8090,8 @@
       "capital": {
         "lat": -22.2758,
         "lon": 166.458,
-        "name": "Nouméa"
+        "name": "Nouméa",
+        "name_zh": "努美阿"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8016,7 +8131,8 @@
       "capital": {
         "lat": -9.08558,
         "lon": 160.148,
-        "name": "Tulaghi"
+        "name": "Tulaghi",
+        "name_zh": "图拉吉"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8025,7 +8141,7 @@
       "date_from": "1899-11-14",
       "date_to": "1951-12-31",
       "entity_type": "historical_political_unit",
-      "flag_absence_reason": "",
+      "flag_absence_reason": "1893至1906年使用英国联合旗。",
       "flag_id": "uk_union_1801",
       "flag_mode": "controller_identification_flag",
       "geometry_feature_id": "gw_940",
@@ -8056,7 +8172,8 @@
       "capital": {
         "lat": -18.1341,
         "lon": 178.43,
-        "name": "Suva"
+        "name": "Suva",
+        "name_zh": "苏瓦"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8066,8 +8183,8 @@
       "date_to": "1970-10-09",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "fiji_1883",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_950",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 950,
@@ -8096,7 +8213,8 @@
       "capital": {
         "lat": 43.85,
         "lon": 18.383,
-        "name": "Sarajevo"
+        "name": "Sarajevo",
+        "name_zh": "萨拉热窝"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8106,8 +8224,8 @@
       "date_to": "1908-10-06",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "austria_hungary_civil_1869",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "bosnia_1878",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_3461",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 3461,
@@ -8136,7 +8254,8 @@
       "capital": {
         "lat": 43.3333,
         "lon": 17.8,
-        "name": "Mostar"
+        "name": "Mostar",
+        "name_zh": "莫斯塔尔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8146,8 +8265,8 @@
       "date_to": "1908-10-06",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "austria_hungary_civil_1869",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "bosnia_1878",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_3462",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 3462,
@@ -8176,7 +8295,8 @@
       "capital": {
         "lat": 6.50722,
         "lon": 3.38587,
-        "name": "Lagos"
+        "name": "Lagos",
+        "name_zh": "拉各斯"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8186,8 +8306,8 @@
       "date_to": "1906-02-15",
       "entity_type": "historical_political_unit",
       "flag_absence_reason": "",
-      "flag_id": "uk_union_1801",
-      "flag_mode": "controller_identification_flag",
+      "flag_id": "lagos_1888",
+      "flag_mode": "local_historical_flag",
       "geometry_feature_id": "gw_4781",
       "geometry_provider": "cshapes_2_0",
       "gwcode": 4781,
@@ -8216,7 +8336,8 @@
       "capital": {
         "lat": 4.95,
         "lon": 8.31667,
-        "name": "Old Calabar (Calabar)"
+        "name": "Old Calabar (Calabar)",
+        "name_zh": "老卡拉巴尔"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8225,7 +8346,7 @@
       "date_from": "1899-01-01",
       "date_to": "1906-02-15",
       "entity_type": "historical_political_unit",
-      "flag_absence_reason": "",
+      "flag_absence_reason": "南、北尼日利亚专用徽章于1901年3月增补入海军旗谱。",
       "flag_id": "uk_union_1801",
       "flag_mode": "controller_identification_flag",
       "geometry_feature_id": "gw_4783",
@@ -8256,7 +8377,8 @@
       "capital": {
         "lat": 7.80039,
         "lon": 6.73994,
-        "name": "Lokoja"
+        "name": "Lokoja",
+        "name_zh": "洛科贾"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8265,7 +8387,7 @@
       "date_from": "1899-01-01",
       "date_to": "1902-12-31",
       "entity_type": "historical_political_unit",
-      "flag_absence_reason": "",
+      "flag_absence_reason": "南、北尼日利亚专用徽章于1901年3月增补入海军旗谱。",
       "flag_id": "uk_union_1801",
       "flag_mode": "controller_identification_flag",
       "geometry_feature_id": "gw_4784",
@@ -8296,7 +8418,8 @@
       "capital": {
         "lat": 2.04693,
         "lon": 45.3182,
-        "name": "Mogadishu"
+        "name": "Mogadishu",
+        "name_zh": "摩加迪沙"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8336,7 +8459,8 @@
       "capital": {
         "lat": -13.65,
         "lon": 32.6333,
-        "name": "Chipata (Fort Jameson)"
+        "name": "Chipata (Fort Jameson)",
+        "name_zh": "詹姆森堡"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8376,7 +8500,8 @@
       "capital": {
         "lat": -17.86,
         "lon": 25.86,
-        "name": "Livingstone"
+        "name": "Livingstone",
+        "name_zh": "利文斯通"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8416,7 +8541,8 @@
       "capital": {
         "lat": 39.78,
         "lon": 64.43,
-        "name": "Bukhara"
+        "name": "Bukhara",
+        "name_zh": "布哈拉"
       },
       "confidence": "high",
       "conflict_group": null,
@@ -8456,7 +8582,8 @@
       "capital": {
         "lat": 41.3911,
         "lon": 60.3557,
-        "name": "Khiva"
+        "name": "Khiva",
+        "name_zh": "希瓦"
       },
       "confidence": "high",
       "conflict_group": null,

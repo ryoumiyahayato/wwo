@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "audit": "wave8_b_zh_cleanliness",
+  "scope": "static_display_data_only",
+  "core": {
+    "blocking": true,
+    "groups": {
+      "political_units": {
+        "total": 151,
+        "translated": 151
+      },
+      "capitals": {
+        "total": 151,
+        "translated": 151
+      },
+      "admin1": {
+        "total": 167,
+        "translated": 167
+      },
+      "historical_admin1": {
+        "total": 327,
+        "translated": 327
+      },
+      "ports": {
+        "total": 51,
+        "translated": 51
+      },
+      "shipping_routes": {
+        "total": 64,
+        "translated": 64
+      },
+      "people": {
+        "total": 159,
+        "translated": 159
+      },
+      "enterprises": {
+        "total": 72,
+        "translated": 72
+      },
+      "civic_organizations": {
+        "total": 206,
+        "translated": 206
+      },
+      "commodities": {
+        "total": 67,
+        "translated": 67
+      },
+      "recipes": {
+        "total": 48,
+        "translated": 48
+      },
+      "technologies": {
+        "total": 109,
+        "translated": 109
+      },
+      "events": {
+        "total": 300,
+        "translated": 300
+      },
+      "transport_gateways": {
+        "total": 138,
+        "translated": 138
+      },
+      "maritime_corridors": {
+        "total": 58,
+        "translated": 58
+      },
+      "river_corridors": {
+        "total": 13,
+        "translated": 13
+      },
+      "river_hubs": {
+        "total": 46,
+        "translated": 46
+      },
+      "enum:ideologies": {
+        "total": 5,
+        "translated": 5
+      },
+      "enum:treaties": {
+        "total": 5,
+        "translated": 5
+      },
+      "enum:diplomatic_actions": {
+        "total": 7,
+        "translated": 7
+      },
+      "enum:conflicts": {
+        "total": 3,
+        "translated": 3
+      },
+      "enum:opening_ties": {
+        "total": 5,
+        "translated": 5
+      },
+      "enum:crisis_kinds": {
+        "total": 6,
+        "translated": 6
+      },
+      "enum:crisis_decisions": {
+        "total": 12,
+        "translated": 12
+      },
+      "enum:organization_kinds": {
+        "total": 10,
+        "translated": 10
+      },
+      "enum:organization_roles": {
+        "total": 6,
+        "translated": 6
+      },
+      "enum:civic_legality": {
+        "total": 3,
+        "translated": 3
+      },
+      "enum:civic_career_tracks": {
+        "total": 3,
+        "translated": 3
+      },
+      "enum:unit_types": {
+        "total": 4,
+        "translated": 4
+      },
+      "enum:ship_types": {
+        "total": 4,
+        "translated": 4
+      },
+      "enum:building_types": {
+        "total": 5,
+        "translated": 5
+      },
+      "enum:building_states": {
+        "total": 4,
+        "translated": 4
+      },
+      "enum:construction_kinds": {
+        "total": 2,
+        "translated": 2
+      },
+      "enum:construction_phases": {
+        "total": 5,
+        "translated": 5
+      },
+      "enum:technology_categories": {
+        "total": 4,
+        "translated": 4
+      },
+      "enum:technology_modifiers": {
+        "total": 10,
+        "translated": 10
+      },
+      "enum:army_supply": {
+        "total": 4,
+        "translated": 4
+      },
+      "enum:naval_stations": {
+        "total": 2,
+        "translated": 2
+      },
+      "enum:sea_control": {
+        "total": 4,
+        "translated": 4
+      },
+      "enum:landing_targets": {
+        "total": 2,
+        "translated": 2
+      },
+      "enum:landing_statuses": {
+        "total": 8,
+        "translated": 8
+      },
+      "enum:political_organization_kinds": {
+        "total": 2,
+        "translated": 2
+      },
+      "enum:crisis_scopes": {
+        "total": 5,
+        "translated": 5
+      },
+      "enum:ideology_match_levels": {
+        "total": 2,
+        "translated": 2
+      },
+      "enum:authority_kinds": {
+        "total": 4,
+        "translated": 4
+      },
+      "enum:civic_ideologies": {
+        "total": 10,
+        "translated": 10
+      },
+      "enum:civic_entity_forms": {
+        "total": 4,
+        "translated": 4
+      },
+      "enum:polity_statuses": {
+        "total": 8,
+        "translated": 8
+      },
+      "enum:polity_relationships": {
+        "total": 11,
+        "translated": 11
+      }
+    },
+    "total": 2296,
+    "translated": 2296,
+    "untranslated": 0,
+    "display_fields": {
+      "total": 2884,
+      "translated": 2884
+    },
+    "error_count": 0
+  },
+  "long_tail": {
+    "blocking": false,
+    "groups": {
+      "france_lower": {
+        "total": 3374,
+        "translated": 0,
+        "original_names": 3374,
+        "missing_names": 0
+      },
+      "russian_empire": {
+        "total": 930,
+        "translated": 14,
+        "original_names": 916,
+        "missing_names": 0
+      },
+      "britain_counties": {
+        "total": 414,
+        "translated": 5,
+        "original_names": 409,
+        "missing_names": 0
+      },
+      "german_administration": {
+        "total": 230,
+        "translated": 25,
+        "original_names": 205,
+        "missing_names": 0
+      },
+      "france_communes": {
+        "total": 36187,
+        "translated": 0,
+        "original_names": 36187,
+        "missing_names": 0
+      }
+    },
+    "total": 41135,
+    "translated": 44,
+    "original_names": 41091,
+    "missing_names": 0,
+    "administrative_type_labels": {
+      "total": 81771,
+      "translated": 40495,
+      "untranslated": 41276
+    }
+  },
+  "source_metadata_fields_excluded": 175462,
+  "errors": [],
+  "warnings": []
+}
