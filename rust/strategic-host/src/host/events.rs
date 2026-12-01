@@ -13,6 +13,7 @@ use winit::{
     event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow}, keyboard::{Key, NamedKey}, window::{Window, WindowId},
 };
+use wwo_map_lab::diagnostics::{self, Diagnostic};
 
 impl Host {
     pub(super) fn key(&mut self,key:Key) {
@@ -569,15 +570,13 @@ impl ApplicationHandler<HostEvent> for Host {
                 && matches!(self.config.terrain_selection,terrain::LayerSelection::Auto) {
                 let (default_dir,_)=self.config.terrain_root();
                 let default=default_dir.join(terrain_detail::FILE_NAME);
-                if let Some(path)=&self.config.terrain_detail {
-                    Some(terrain_detail::Catalogue::open(path)?)
-                } else {
-                    match terrain_detail::Catalogue::open(&default) {
-                        Ok(catalogue)=>Some(catalogue),
-                        Err(error)=>{
-                            self.resource_warnings.push(format!("Terrain detail {} · {error}",default.display()));
-                            None
-                        }
+                let path=self.config.terrain_detail.as_deref().unwrap_or(&default);
+                match terrain_detail::Catalogue::open(path) {
+                    Ok(catalogue)=>Some(catalogue),
+                    Err(error)=>{
+                        self.report_diagnostic(Diagnostic::warning("TERRAIN_DETAIL_CATALOGUE_LOAD_FAILED", "terrain_detail", "renderer.init",
+                            "近景地形目录不可用；保留较低精度的地形。", error).with_path(path));
+                        None
                     }
                 }
             }else{None};
@@ -602,9 +601,10 @@ impl ApplicationHandler<HostEvent> for Host {
         match result {
             Ok((window,renderer,base))=>{
                 self.window=window;self.renderer=Some(renderer);self.base=Some(base);
+                diagnostics::set_stage("runtime.event_loop");
                 if self.config.terrain_review {self.dirty=false;}
             }
-            Err(e)=>{self.fatal_error=Some(e.to_string());event_loop.exit();}
+            Err(e)=>{self.set_fatal("window.renderer.init",e.as_ref());event_loop.exit();}
         }
     }
     fn user_event(&mut self,event_loop:&ActiveEventLoop,event:HostEvent) {
@@ -690,7 +690,7 @@ impl ApplicationHandler<HostEvent> for Host {
                         }
                     }
                     if let Err(error)=renderer.terrain_ready(event) {
-                        self.fatal_error=Some(error.to_string());event_loop.exit();return;
+                        self.set_fatal("terrain.stream.upload",&error);event_loop.exit();return;
                     }
                     self.dirty=true;
                 }
@@ -698,14 +698,18 @@ impl ApplicationHandler<HostEvent> for Host {
             }
             HostEvent::TerrainDetail(index,result)=>{
                 if let Some(renderer)=&mut self.renderer {
-                    renderer.close_terrain_ready(index,result);
+                    if let Err(diagnostic)=renderer.close_terrain_ready(index,result) {
+                        self.report_diagnostic(diagnostic);
+                    }
                     self.dirty=true;
                 }
                 return;
             }
             HostEvent::Rivers(result)=>{
                 if let Some(renderer)=&mut self.renderer {
-                    renderer.rivers_ready(result);
+                    if let Err(diagnostic)=renderer.rivers_ready(result) {
+                        self.report_diagnostic(diagnostic);
+                    }
                     self.dirty=true;
                 }
                 return;
@@ -729,7 +733,10 @@ impl ApplicationHandler<HostEvent> for Host {
             }
             Ok(None)=>{}
             Err(e) if self.map_signature.is_some() && !self.world.tiles[event.id].city_ink_only=>{
-                self.fatal_error=Some(format!("正式地图无法读取 {} · {e}",self.world.tiles[event.id].path));
+                let error=Diagnostic::error("MAP_TILE_LOAD_FAILED", "map", "runtime.load", "正式地图分片不可用，无法继续显示地图。", e)
+                    .with_path(&self.map_root.join(&self.world.tiles[event.id].path))
+                    .with_record(format!("tiles[{}]",event.id)).into_io();
+                self.set_fatal("map.stream.load",&error);
                 event_loop.exit();
             }
             Err(e)=>{
@@ -764,7 +771,7 @@ impl ApplicationHandler<HostEvent> for Host {
                     if let Some(m)=self.meeting_mut(){m.cancel(); m.backdrop=None;}
                     self.draw()
                 };
-                if let Err(e)=result {self.fatal_error=Some(e.to_string());event_loop.exit();}
+                if let Err(e)=result {self.set_fatal("render.frame",&e);event_loop.exit();}
             }
             WindowEvent::CursorLeft{..} if self.meeting_active()=>{
                 self.meeting_mut().unwrap().cancel(); self.dirty=true;
@@ -998,7 +1005,7 @@ impl ApplicationHandler<HostEvent> for Host {
             let pending=self.dirty||fading||(self.trial.timing&&!self.trial.passive_timing);
             let due=now.saturating_duration_since(self.last_present)>=Duration::from_millis(33);
             if (pending&&due)||!self.trial.captures.is_empty() {
-                if let Err(error)=self.draw(){self.fatal_error=Some(error.to_string());event_loop.exit();}
+                if let Err(error)=self.draw(){self.set_fatal("render.offscreen",&error);event_loop.exit();}
             }
         }
         let opening_animation = self.in_lobby() && !self.hud.reduce_opening_motion

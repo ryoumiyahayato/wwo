@@ -3,6 +3,7 @@ use flate2::read::ZlibDecoder;
 use serde::Deserialize;
 use std::{collections::{HashMap,HashSet,VecDeque},fs,io::{self,Read,Seek,SeekFrom},path::{Path,PathBuf},sync::{mpsc,Arc,Mutex,MutexGuard},time::{Duration,Instant}};
 use winit::event_loop::EventLoopProxy;
+use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
 pub const VERSION: &str = "worldcrs84quad-z4-v3";
 pub const PACK_VERSION: &str = "worldcrs84quad-15s-v1";
@@ -127,11 +128,174 @@ struct Manifest {
     river_topology:RiverTopology,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Level {z:u32,width:u32,height:u32,tiles:u32,bytes:u64}
 
 #[derive(Deserialize)]
 struct RiverTopology {file:String,reaches:u64,unresolved_downstream_ids:u64}
+
+impl Manifest {
+    fn checked_version(&self, packed: bool, selection: LayerSelection, replacement: bool) -> io::Result<&'static str> {
+        let version = match (packed, self.version.as_str()) {
+            (false, VERSION) => VERSION,
+            (true, PACK_VERSION) => PACK_VERSION,
+            (true, COMPACT_VERSION) => COMPACT_VERSION,
+            _ => return Err(io::Error::other("自然地貌底图库版本不匹配")),
+        };
+        let levels = self.levels.len();
+        let valid_levels = match version {
+            COMPACT_VERSION => levels == MAX_LEVEL as usize + 1,
+            PACK_VERSION => (6..=MAX_LEVEL as usize + 1).contains(&levels),
+            _ => levels == 5,
+        };
+        if self.tile_matrix_set != "WorldCRS84Quad" || self.axes != "longitude,latitude"
+            || self.origin != [-180, 90] || self.tile_size != TILE_SIZE || self.gutter != GUTTER || !valid_levels {
+            return Err(io::Error::other("自然地貌底图库版本或坐标不匹配"));
+        }
+        if !matches!(selection, LayerSelection::Auto) && selection.limit() >= levels as u32 {
+            return Err(io::Error::other("指定地貌层级超出资源范围"));
+        }
+        if replacement && (!selection.exact() || !packed) {
+            return Err(io::Error::other("单层候选 QPK 需要指定层级及 QPK 底图库"));
+        }
+        Ok(version)
+    }
+}
+
+fn header_length(path: &Path, expected: &[u8; 8]) -> io::Result<u64> {
+    let mut file = fs::File::open(path)?;
+    let mut header = [0; 8];
+    file.read_exact(&mut header)?;
+    if &header != expected {
+        return Err(io::Error::other(format!("expected {}, actual {}",
+            String::from_utf8_lossy(expected), String::from_utf8_lossy(&header))));
+    }
+    Ok(file.metadata()?.len())
+}
+
+/// Read manifests and bounded headers/indexes; leave pixel and geometry payloads streamed.
+pub(crate) fn preflight(root: &Path, packed: bool, selection: LayerSelection,
+    layer_candidate: Option<&Path>, required_hydrology: bool) -> DiagnosticReport {
+    let mut report = DiagnosticReport::new("preflight");
+    let path = root.join("index.json");
+    let manifest = fs::File::open(&path).and_then(|file|
+        serde_json::from_reader::<_, Manifest>(file).map_err(io::Error::from));
+    let mut checked = HashSet::new();
+    let mut lengths = None;
+    match manifest {
+        Ok(data) => {
+            let version = match data.checked_version(packed, selection, layer_candidate.is_some()) {
+                Ok(version) => Some(version),
+                Err(error) => {
+                    report.push(Diagnostic::error("TERRAIN_MANIFEST_INVALID", "terrain.catalogue", "preflight",
+                        "地貌层级与坐标系无法绑定", error).with_path(&path)
+                        .with_actual(&data.version).with_expected("compatible WorldCRS84Quad terrain catalogue"));
+                    None
+                }
+            };
+            let mut declared_lengths = [0; MAX_LEVEL as usize + 1];
+            for (z, level) in data.levels.iter().enumerate() {
+                if z > MAX_LEVEL as usize || (level.z, level.width, level.height, level.tiles)
+                    != (z as u32, 2 << z, 1 << z, (2 << z) * (1 << z)) {
+                    report.push(Diagnostic::error("TERRAIN_LEVEL_INVALID", "terrain.catalogue", "preflight",
+                        "对应缩放层级无法加载", "地貌分片清单坐标或数量不匹配")
+                        .with_path(&path).with_record(format!("Z{z}")));
+                    continue;
+                }
+                declared_lengths[z] = level.bytes;
+                if !packed || (selection.exact() && z as u32 != selection.limit()) { continue; }
+                let replacement = layer_candidate.filter(|_| z as u32 == selection.limit());
+                let page = replacement.map(Path::to_owned).unwrap_or_else(|| root.join(format!("{z}.qpk")));
+                checked.insert(page.clone());
+                let mut level = level.clone();
+                if let Some(version) = version {
+                    let result = (|| {
+                        if replacement.is_some() { level.bytes = fs::metadata(&page)?.len(); }
+                        LevelPack::open(&page, level, version).map(drop)
+                    })();
+                    if let Err(error) = result {
+                        if error.get_ref().is_some_and(|source| source.is::<DiagnosticReport>()) {
+                            report.extend(DiagnosticReport::from_error("preflight", &error).diagnostics);
+                        } else {
+                            report.push(Diagnostic::error("TERRAIN_QPK_UNREADABLE", "terrain.qpk", "preflight",
+                                "对应地貌层级无法加载", error).with_path(&page).with_record(format!("Z{z}")));
+                        }
+                    }
+                } else if let Err(error) = fs::File::open(&page) {
+                    report.push(Diagnostic::error("TERRAIN_QPK_UNREADABLE", "terrain.qpk", "preflight",
+                        "对应地貌层级无法加载", error).with_path(&page).with_record(format!("Z{z}")));
+                }
+            }
+            if version == Some(COMPACT_VERSION) { lengths = Some(declared_lengths); }
+            if data.river_topology.file != "river-topology.u32" || data.river_topology.reaches != RIVER_REACHES
+                || data.river_topology.unresolved_downstream_ids != 0 {
+                report.push(Diagnostic::error("TERRAIN_RIVER_TOPOLOGY_INVALID", "terrain.hydrology", "preflight",
+                    "全球河网拓扑无法绑定", "河网清单文件、河段数或未解析依赖不匹配")
+                    .with_path(&path).with_record("river_topology")
+                    .with_expected(format!("river-topology.u32; {RIVER_REACHES} reaches; no unresolved downstream IDs")));
+            }
+        }
+        Err(error) => report.push(Diagnostic::error("TERRAIN_MANIFEST_UNREADABLE", "terrain.catalogue", "preflight",
+            "自然地貌目录无法读取", error).with_path(&path)),
+    }
+    if required_hydrology {
+        for z in 0..=MAX_LEVEL {
+            let path = root.join(format!("{z}.qpk"));
+            if checked.insert(path.clone()) {
+                if let Err(error) = fs::File::open(&path) {
+                    report.push(Diagnostic::error("TERRAIN_QPK_UNREADABLE", "terrain.qpk", "preflight",
+                        "对应地貌层级无法加载", error).with_path(&path).with_record(format!("Z{z}")));
+                }
+            }
+        }
+    }
+    let topology = root.join("river-topology.u32");
+    if let Err(error) = fs::File::open(&topology).and_then(|file| {
+        let actual = file.metadata()?.len();
+        if actual == RIVER_REACHES * 8 { Ok(()) }
+        else { Err(io::Error::other(format!("expected {} bytes, actual {actual}", RIVER_REACHES * 8))) }
+    }) {
+        report.push(Diagnostic::error("TERRAIN_RIVER_TOPOLOGY_UNREADABLE", "terrain.hydrology", "preflight",
+            "全球河网拓扑不可用", error).with_path(&topology));
+    }
+    for (name, magic, impact) in [
+        ("water-geometry.qwg", b"WWOWAT01", "权威水陆几何不可用"),
+        ("river-centrelines.qhl", b"WWORIV01", "河流中心线图层不可用"),
+        ("hydrology-color.qhw", b"WWOHYD01", "水文颜色与地貌无法绑定"),
+    ] {
+        let path = root.join(name);
+        if !required_hydrology && !path.exists() { continue; }
+        let result = if name == "hydrology-color.qhw" && lengths.is_some() {
+            WaterColors::open(&path, lengths.unwrap()).map(|_| ())
+        } else {
+            header_length(&path, magic).and_then(|length| {
+                if name == "river-centrelines.qhl" && length.checked_sub(8).is_none_or(|bytes| bytes % 20 != 0) {
+                    Err(io::Error::other("河流中心线记录长度不匹配"))
+                } else { Ok(()) }
+            })
+        };
+        if let Err(error) = result {
+            let diagnostic = if name != "river-centrelines.qhl" {
+                Diagnostic::error("TERRAIN_HYDROLOGY_INVALID", "terrain.hydrology", "preflight", impact, error)
+            } else {
+                Diagnostic::warning("TERRAIN_HYDROLOGY_INVALID", "terrain.hydrology", "preflight", impact, error)
+            };
+            report.push(diagnostic.with_path(&path).with_expected(String::from_utf8_lossy(magic).into_owned()));
+        }
+    }
+    let cover = root.join(CoverPack::FILE_NAMES[0]);
+    if required_hydrology || cover.exists() {
+        if let Err(error) = CoverPack::open(&cover, PAGE_SIZE) {
+            let diagnostic = if required_hydrology {
+                Diagnostic::error("TERRAIN_COVER_INVALID", "terrain.land_cover", "preflight", "地表覆盖分类不可用", error)
+            } else {
+                Diagnostic::warning("TERRAIN_COVER_INVALID", "terrain.land_cover", "preflight", "地表覆盖分类不可用", error)
+            };
+            report.push(diagnostic.with_path(&cover));
+        }
+    }
+    report
+}
 
 fn open_global_elevation(root: &Path, replacement: Option<&Path>) -> io::Result<LevelPack> {
     let manifest: Manifest = serde_json::from_reader(fs::File::open(root.join("index.json"))?)?;
@@ -194,29 +358,8 @@ impl Catalogue {
         let path=root.join("index.json");
         let open=|| {
             let data:Manifest=serde_json::from_reader(fs::File::open(&path)?)?;
-            let version=match (packed,data.version.as_str()) {
-                (false,VERSION)=>VERSION,
-                (true,PACK_VERSION)=>PACK_VERSION,
-                (true,COMPACT_VERSION)=>COMPACT_VERSION,
-                _=>return Err(io::Error::other("自然地貌底图库版本不匹配")),
-            };
+            let version=data.checked_version(packed,selection,layer_candidate.is_some())?;
             let levels=data.levels.len();
-            let valid_levels=match version {
-                COMPACT_VERSION=>levels==MAX_LEVEL as usize+1,
-                PACK_VERSION=>(6..=MAX_LEVEL as usize+1).contains(&levels),
-                _=>levels==5,
-            };
-            if data.tile_matrix_set!="WorldCRS84Quad" || data.axes!="longitude,latitude"
-                || data.origin!=[-180,90]
-                || data.tile_size!=TILE_SIZE || data.gutter!=GUTTER || !valid_levels {
-                return Err(io::Error::other("自然地貌底图库版本或坐标不匹配"));
-            }
-            if !matches!(selection,LayerSelection::Auto) && selection.limit()>=levels as u32 {
-                return Err(io::Error::other("指定地貌层级超出资源范围"));
-            }
-            if layer_candidate.is_some() && (!selection.exact() || !packed) {
-                return Err(io::Error::other("单层候选 QPK 需要指定层级及 QPK 底图库"));
-            }
             let mut pages=Vec::new();
             let mut packs=Vec::new();
             let mut lengths=[0;MAX_LEVEL as usize+1];
@@ -256,16 +399,22 @@ impl Catalogue {
             let water_path=root.join("hydrology-color.qhw");
             let river_path=root.join("river-centrelines.qhl");
             let geometry_path=root.join("water-geometry.qwg");
+            let formal_hydrology=root.file_name().is_some_and(|name|name==HYDROLOGY_DIRECTORY);
             let use_water=layer_candidate.is_none();
-            let water=if use_water && water_path.is_file() {
-                if version!=COMPACT_VERSION || !river_path.is_file() {
-                    return Err(io::Error::other("水文修订需要匹配的 QPK 和河流中心线"));
+            let water=if use_water && (formal_hydrology || water_path.is_file()) {
+                if version!=COMPACT_VERSION {
+                    return Err(Diagnostic::error("TERRAIN_WATER_COLOR_MISMATCH", "terrain.hydrology", "asset_load",
+                        "水文颜色与地貌无法绑定", "水文颜色需要匹配的 QPK 版本")
+                        .with_path(&water_path).with_expected(COMPACT_VERSION).with_actual(version).into_io());
                 }
-                Some(WaterColors::open(&water_path,lengths)?)
+                Some(WaterColors::open(&water_path,lengths).map_err(|error|
+                    Diagnostic::error("TERRAIN_WATER_COLOR_INVALID", "terrain.hydrology", "asset_load",
+                        "水文颜色与地貌无法绑定", error).with_path(&water_path).into_io())?)
             } else {None};
-            let river_lines=(use_water&&!selection.exact()&&selection.limit()>=4&&river_path.is_file()).then_some(river_path);
+            let river_lines=(use_water&&!selection.exact()&&selection.limit()>=4
+                &&(formal_hydrology||river_path.is_file())).then_some(river_path);
             let water_geometry=(use_water&&!selection.exact()&&selection.limit()>=4
-                && version==COMPACT_VERSION&&geometry_path.is_file()).then_some(geometry_path);
+                &&version==COMPACT_VERSION&&(formal_hydrology||geometry_path.is_file())).then_some(geometry_path);
             let elevation = if version == COMPACT_VERSION && selection.limit() == MAX_LEVEL && !selection.exact() {
                 packs[MAX_LEVEL as usize].take().map(SharedElevation::new)
             } else { None };
@@ -273,7 +422,11 @@ impl Catalogue {
             let cover_root=(version==COMPACT_VERSION && selection.limit()>=6).then(||root.to_owned());
             Ok(Self{pages,source,max_level:levels as u32-1,version,selection,layer_candidate,cover_root,river_lines,water_geometry})
         };
-        open().map_err(|error|io::Error::other(format!("无法读取自然地貌底图库。{} · {error}",path.display())))
+        open().map_err(|error: io::Error| {
+            if error.get_ref().is_some_and(|source| source.is::<DiagnosticReport>()) { error }
+            else { Diagnostic::error("TERRAIN_CATALOGUE_INVALID", "terrain.catalogue", "asset_load",
+                "自然地貌底图库无法加载", error).with_path(&path).into_io() }
+        })
     }
 
     pub fn river_lines(&self)->Option<&Path> {self.river_lines.as_deref()}
@@ -420,10 +573,11 @@ enum ColorDecoder {
     Zstandard(zstd::bulk::Decompressor<'static>),
 }
 
-struct LevelPack {file:fs::File,width:u32,offsets:Vec<u64>,decoder:ColorDecoder}
+struct LevelPack {file:fs::File,path:PathBuf,width:u32,offsets:Vec<u64>,decoder:ColorDecoder}
 
 impl LevelPack {
     fn open(path:&Path,level:Level,version:&str)->io::Result<Self> {
+        let open = || -> io::Result<Self> {
         let mut file=fs::File::open(path)?;
         let mut header=[0;HEADER_LEN];
         file.read_exact(&mut header)?;
@@ -431,7 +585,11 @@ impl LevelPack {
         if &header[..8]!=magic || header[8..12]!=level.z.to_le_bytes()
             || header[12..16]!=level.width.to_le_bytes() || header[16..20]!=level.height.to_le_bytes()
             || file.metadata()?.len()!=level.bytes {
-            return Err(io::Error::other(format!("Z{} 地貌包版本、尺寸或层级无效",level.z)));
+            return Err(io::Error::other(format!(
+                "QPK header mismatch: magic={}, Z{}, {}x{}, {} bytes; expected magic={}, Z{}, {}x{}, {} bytes",
+                String::from_utf8_lossy(&header[..8]), u32::from_le_bytes(header[8..12].try_into().unwrap()),
+                u32::from_le_bytes(header[12..16].try_into().unwrap()), u32::from_le_bytes(header[16..20].try_into().unwrap()),
+                file.metadata()?.len(), String::from_utf8_lossy(magic), level.z, level.width, level.height, level.bytes)));
         }
         let mut raw=vec![0;(level.tiles as usize+1)*8];
         file.read_exact(&mut raw)?;
@@ -443,7 +601,11 @@ impl LevelPack {
         let decoder=if version==COMPACT_VERSION {
             ColorDecoder::Zstandard(zstd::bulk::Decompressor::new()?)
         } else {ColorDecoder::Deflate};
-        Ok(Self{file,width:level.width,offsets,decoder})
+        Ok(Self{file,path:path.to_owned(),width:level.width,offsets,decoder})
+        };
+        open().map_err(|error| Diagnostic::error("TERRAIN_QPK_INVALID", "terrain.qpk", "asset_load",
+            "对应地貌层级无法加载", error).with_path(path).with_record(format!("Z{}", level.z))
+            .with_expected(format!("{version}; {}x{}; {} bytes", level.width, level.height, level.bytes)).into_io())
     }
 
     fn record(&mut self, key: Key) -> io::Result<(u32, usize)> {
@@ -466,6 +628,7 @@ impl LevelPack {
     }
 
     fn heights(&mut self, key: Key) -> io::Result<Vec<i16>> {
+        let result = (|| -> io::Result<Vec<i16>> {
         let (color_len, height_len) = self.record(key)?;
         let ColorDecoder::Zstandard(decoder) = &mut self.decoder else {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "军事格需要 compact QPK 高程"));
@@ -478,10 +641,15 @@ impl LevelPack {
         let mut heights = Vec::with_capacity(size);
         unpack_heights(&residual, |_, height| heights.push(height as i16))?;
         Ok(heights)
+        })();
+        result.map_err(|error| Diagnostic::error("TERRAIN_HEIGHT_PAGE_INVALID", "terrain.qpk", "asset_stream",
+            "该区域军事格与城市高程无法读取", error).with_path(&self.path)
+            .with_record(format!("Z{}/{}/{}", key.0, key.1, key.2)).into_io())
     }
 
     fn read(&mut self,key:Key,cover:Option<&mut CoverPack>,landscape:bool,override_frame:Option<Vec<u8>>)->io::Result<DecodedTile> {
         let Key(z,x,y)=key;
+        let result = (|| -> io::Result<DecodedTile> {
         let (count,height_len)=self.record(key)?;
         let size=(PAGE_SIZE*PAGE_SIZE) as usize;
         let mut frame=if let Some(frame)=override_frame {
@@ -522,6 +690,9 @@ impl LevelPack {
             _=>(None,false),
         };
         Ok(DecodedTile{pixels,landscape,classified,decode_time:started.elapsed()})
+        })();
+        result.map_err(|error| Diagnostic::error("TERRAIN_QPK_PAGE_INVALID", "terrain.qpk", "asset_stream",
+            "对应区域地貌无法读取", error).with_path(&self.path).with_record(format!("Z{z}/{x}/{y}")).into_io())
     }
 }
 
@@ -731,7 +902,10 @@ impl Terrain {
                             .and_then(|cover|cover.read(key,PAGE_SIZE as usize));
                         crate::HostEvent::TerrainRegional(key,result)
                     }
-                    DecodeRequest::Detail(index,catalogue)=>crate::HostEvent::TerrainDetail(index,catalogue.read(index)),
+                    DecodeRequest::Detail(index,catalogue)=>{
+                        let result=catalogue.read(index).map_err(|error|catalogue.load_diagnostic(index,error));
+                        crate::HostEvent::TerrainDetail(index,result)
+                    }
                 };
                 if proxy.send_event(event).is_err(){break;}
             }

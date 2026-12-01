@@ -11,6 +11,7 @@ use std::{
     sync::mpsc,
     time::{Duration, Instant},
 };
+use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
 const WATER_COLUMNS: usize = 256;
 const WATER_ROWS: usize = 128;
@@ -258,6 +259,7 @@ impl WaterPages {
         queue.write_buffer(buffer, 0, bytemuck::cast_slice(&classes));
         let (request, work) = mpsc::channel::<Vec<(usize, std::ops::Range<u64>)>>();
         let (done, ready) = mpsc::channel();
+        let source = path.to_owned();
         std::thread::Builder::new()
             .name("WWO water pages".into())
             .spawn(move || {
@@ -278,6 +280,13 @@ impl WaterPages {
                                 }
                                 Ok(words)
                             })();
+                            let result = result.map_err(|error| {
+                                Diagnostic::error("QWG_PAGE_LOAD_FAILED", "hydrology", "runtime.load",
+                                    "全球水陆边界分片不可用，无法继续显示地图。", error)
+                                    .with_path(&source)
+                                    .with_record(format!("pages[{index}]"))
+                                    .with_dependency("QWG water geometry").into_io()
+                            });
                             (index, result)
                         })
                         .collect();
@@ -316,7 +325,7 @@ impl WaterPages {
         camera: &Camera,
         size: [u32; 2],
         now: Instant,
-    ) {
+    ) -> io::Result<()> {
         self.upload = WaterUpload::default();
         if camera.mpp < WATER_PREFETCH_MPP {
             self.select(camera, size, now);
@@ -357,6 +366,7 @@ impl WaterPages {
             self.inflight = false;
             let stamp = self.tick(now);
             let mut touches_view = false;
+            let mut failures = DiagnosticReport::new("hydrology.stream");
             let arrivals: Vec<_> = results
                 .into_iter()
                 .filter_map(|(key, result)| match result {
@@ -373,11 +383,12 @@ impl WaterPages {
                     }
                     Err(error) => {
                         self.unavailable.insert(key);
-                        eprintln!("Water geometry page {key} fallback: {error}");
+                        failures.extend(DiagnosticReport::from_error("hydrology.stream", &error).diagnostics);
                         None
                     }
                 })
                 .collect();
+            if !failures.is_empty() { return Err(failures.into_io()); }
             if !arrivals.is_empty() {
                 self.publish(queue, buffer, arrivals);
                 if touches_view {
@@ -403,6 +414,7 @@ impl WaterPages {
                 .collect();
             self.inflight = !pending.is_empty() && self.request.send(pending).is_ok();
         }
+        Ok(())
     }
 
     fn select(&mut self, camera: &Camera, size: [u32; 2], now: Instant) {
