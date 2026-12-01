@@ -208,21 +208,18 @@ impl State {
     }
 
     pub fn bounds(&self, size: [u32; 2], mode: Mode) -> [f32; 4] {
-        let [x,y,w,h]=crate::ui_layout::Layout::new(size).content;
-        let width=w.min(326.);
-        [x+w-width,y,width,h.min(if self.layer(mode).is_some(){268.}else{39.})]
+        let width = (size[0] as f32 - 34.).clamp(180., 326.);
+        [size[0] as f32 - width - 17., 82., width, if self.layer(mode).is_some() { 268. } else { 39. }]
     }
 
     pub fn interaction_bounds(&self, size: [u32; 2], mode: Mode) -> [f32; 4] {
-        if self.layer(mode).is_none() {return [0.;4];}
         let mut bounds = self.bounds(size, mode);
-        if self.layer(mode).is_some() { bounds[3] = crate::ui_layout::Layout::new(size).content[3]; }
+        if self.layer(mode).is_some() { bounds[3] = (size[1] as f32 - bounds[1] - 65.).max(bounds[3]); }
         bounds
     }
 
     pub fn draw_panel(&self, formal: &Display<'_>, hover: Option<AdminId>, panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
         let mode = formal.mode;
-        if self.layer(mode).is_none() {return;}
         let [x, y, width, height] = self.bounds(formal.size, mode);
         let layer = self.layer(mode);
         let desired = if mode == Mode::Political { ThematicLayer::Unrest } else { ThematicLayer::MarketCapacity };

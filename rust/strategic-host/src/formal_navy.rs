@@ -303,54 +303,6 @@ fn diagnose_naval_station(c: &NavalCatalogue, record: &str, field: &str, station
 }
 
 impl InitialWorld {
-    /// Read-only catalogue choices for the player order form; validation stays in navy orders.
-    pub fn naval_port_choices(&self) -> io::Result<impl Iterator<Item = (&str, &str, [f64; 2])>> {
-        Ok(catalogue()?.ports.values().filter_map(|port|
-            port.lon_lat.map(|point| (port.id.as_str(), port.name.as_str(), point))))
-    }
-    pub fn naval_patrol_choices(&self) -> io::Result<impl Iterator<Item = (&str, &str)>> {
-        Ok(catalogue()?.routes.values().flat_map(|route| route.sea_zones.iter()
-            .map(move |zone| (route.id.as_str(), zone.as_str()))))
-    }
-    pub fn naval_zone_position(&self, zone: &str) -> Option<[f64; 2]> {
-        catalogue().ok()?.zones.get(zone).map(|row| row.lon_lat)
-    }
-    pub fn naval_port_government(&self, port: &str) -> Option<String> { self.port_owner(port) }
-    pub fn naval_zone_open(&self, zone: &str) -> bool {
-        catalogue().ok().and_then(|c| c.zones.get(zone)).is_some_and(|zone| zone.open_on.as_str() <= "1900-01-01")
-    }
-    pub fn player_commands_government(&self, owner: &str) -> bool {
-        self.player_alive() && self.player_directs(owner)
-    }
-    pub fn player_naval_blockade_targets<'a>(&'a self, fleet: &str) -> impl Iterator<Item = &'a str> {
-        let owner = self.naval_fleets().get(fleet).filter(|f| self.player_commands_government(&f.government))
-            .map(|f| f.government.as_str());
-        self.government_roster().filter(move |government| owner.is_some_and(|owner|
-            self.naval_war(owner, &government.identity.id))).map(|government| government.identity.id.as_str())
-    }
-    pub fn set_player_naval_blockade(&mut self, fleet: &str, target: Option<&str>) -> io::Result<()> {
-        let owner = self.player_fleet_owner(fleet)?;
-        self.set_naval_blockade(&owner, fleet, target)
-    }
-    pub fn deploy_player_naval_fleet(&mut self, fleet: &str, route: &str, zone: &str) -> io::Result<()> {
-        let owner = self.player_fleet_owner(fleet)?;
-        self.deploy_naval_fleet(&owner, fleet, route, zone)
-    }
-    pub fn return_player_naval_fleet(&mut self, fleet: &str) -> io::Result<()> {
-        let owner = self.player_fleet_owner(fleet)?;
-        self.return_naval_fleet(&owner, fleet)
-    }
-    pub fn order_player_amphibious_landing(&mut self, id: &str, army: &str, fleet: &str,
-        origin: &str, target: LandingTarget) -> io::Result<()> {
-        let owner = self.player_fleet_owner(fleet)?;
-        self.order_amphibious_landing(&owner, id, army, fleet, origin, target, false)
-    }
-    fn player_fleet_owner(&self, fleet: &str) -> io::Result<String> {
-        let owner = &self.naval_fleets().get(fleet).ok_or_else(|| invalid("舰队已不存在"))?.government;
-        if !self.player_commands_government(owner) { return Err(invalid("没有该舰队的指挥权限")); }
-        Ok(owner.clone())
-    }
-
     pub fn naval_fleets(&self) -> &BTreeMap<String, NavalFleet> {
         &self.navy.fleets
     }

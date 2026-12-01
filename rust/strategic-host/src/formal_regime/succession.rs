@@ -102,11 +102,6 @@ impl InitialWorld {
     pub fn political_legacy(&self) -> &PoliticalLegacy { &self.regime.succession.legacy }
     pub fn will_deputy(&self) -> Option<&str> { self.regime.succession.deputy.as_deref() }
     pub fn designated_heir(&self) -> Option<&str> { self.regime.succession.designated.as_deref() }
-    pub fn will_heir_candidates(&self) -> Vec<String> {
-        let mut people = self.will_organization_links().contacts;
-        people.extend(self.will_faction_members().iter().cloned());
-        people.into_iter().filter(|id| self.available_heir(id)).collect()
-    }
     pub fn will_faction_members(&self) -> &BTreeSet<String> { &self.regime.succession.circle }
     pub fn regime_casualty_event(&self, person: &str) -> Option<&str> {
         self.regime.succession.casualties.get(person).map(|row| row.event.as_str())

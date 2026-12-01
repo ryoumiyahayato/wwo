@@ -212,92 +212,14 @@ impl Host {
     pub(super) fn gameplay_visible(&self) -> bool {
         self.written_world().is_some() && self.hud.page == Page::Map && self.hud.menu == Menu::None
             && !self.hud.messages && self.country.is_none() && self.search.is_none() && !self.details
-            && !self.hud.market_map && self.transport_detail.is_none() && self.population_debug.is_none()
+            && !self.hud.market_map && self.population_debug.is_none()
     }
     pub(super) fn gameplay_modal(&self) -> bool {
-        self.written_world().is_some_and(|w| self.hud.desk.pending(w).is_some()
-            || gameplay::news::modal_id(&self.hud.desk.news,w).is_some())
+        self.written_world().is_some_and(|w| self.hud.desk.pending(w).is_some())
     }
-    pub(super) fn map_keyboard_available(&self) -> bool {
-        self.hud.menu==Menu::None && self.hud.page==Page::Map && self.hud.desk.drawer==Drawer::Closed
-            && self.country.is_none() && self.search.is_none() && !self.details && !self.hud.messages
-            && self.transport_detail.is_none() && !self.resources.open && !self.gameplay_modal()
+    pub(super) fn hud_clock_hit(&self) -> bool {
+        !(self.gameplay_visible() && self.gameplay_modal()) && formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle)
     }
-
-    pub(super) fn clear_main_panels(&mut self) {
-        if self.hud.page==Page::Market {self.market_command("close",0);}
-        if self.hud.page==Page::Relations {self.emit(crate::state::Request::Relations{verb:"close",id:""});}
-        self.hud.page=Page::Map;
-        self.hud.desk.open(Drawer::Closed);
-        self.hud.menu=Menu::None;self.hud.messages=false;
-        self.hud.market_map=false;self.hud.market_search=None;
-        self.hud.transport_directory=None;self.hud.quantity=None;self.hud.market_chooser=None;
-        self.country=None;self.country_click=None;self.details=false;self.search=None;
-        self.transport_detail=None;self.resources.open=false;self.population_debug=None;
-        self.drag=None;self.velocity=[0.;2];
-    }
-
-    /// Input-time focus order mirrors painting. Escape removes one visible layer.
-    pub(super) fn dismiss_ui_focus(&mut self) -> bool {
-        if self.in_lobby() || self.battle_view.is_some() { return false; }
-        if self.hud.menu!=Menu::None {
-            let parent=match self.hud.menu {Menu::Overwrite(_)=>Menu::Save,Menu::Settings|Menu::Save|Menu::Load=>Menu::System,_=>Menu::None};
-            if matches!(self.hud.menu,Menu::Save|Menu::Load) {self.emit(crate::state::Request::CloseSlots);}
-            if self.hud.menu==Menu::Departure {self.hud_action(formal_ui::Command::Departure("departure:cancel"));}
-            self.hud.menu=parent;
-        } else if self.search.take().is_some() {
-            if let Some(window)=&self.window {window.set_ime_allowed(false);}
-        } else if self.gameplay_visible() && self.gameplay_modal() {
-            #[cfg(windows)]
-            if let Some(w)=self.config.native.as_ref().and_then(crate::native_start::NativeSession::active_world) {
-                if !gameplay::news::dismiss(&mut self.hud.desk.news,w) {
-                    if let Some(i)=self.hud.desk.pending(w) {self.hud.desk.deferred.insert(i);}
-                }
-            }
-            self.hud.desk.invalidate();
-        } else if self.hud.desk.operations.dismiss() {
-            self.hud.desk.invalidate();
-        } else if self.hud.desk.proposal.take().is_some() {
-            self.hud.desk.invalidate();
-        } else if self.details { self.details=false;
-        } else if self.transport_detail.take().is_some() {
-            self.select_transport(None);
-            self.hud.transport_detail_expanded=false;
-        } else if self.hud.market_chooser.take().is_some() || self.hud.quantity.take().is_some() {
-        } else if self.hud.transport_directory.take().is_some() || self.hud.market_search.take().is_some() {
-            if let Some(window)=&self.window {window.set_ime_allowed(false);}
-        } else if self.hud.messages {self.hud.messages=false;
-        } else if self.country.take().is_some() {
-        } else if self.hud.desk.drawer!=Drawer::Closed {
-            self.hud.desk.open(Drawer::Closed);
-        } else if self.hud.page!=Page::Map {
-            self.hud_action(formal_ui::Command::Page(Page::Map));
-        } else if self.resources.open {self.resources.open=false;
-        } else if self.feedback_area().is_some() {
-            self.feedback.clear();self.military_pick=None;
-        } else if self.selected.is_some() {self.action(crate::ui::Action::Close);
-        } else {return false;}
-        self.drag=None;self.velocity=[0.;2];self.dirty=true;true
-    }
-
-    pub(super) fn scroll_ui_focus(&mut self, point:[f64;2], steps:f64) -> bool {
-        if self.in_lobby() || self.battle_view.is_some() { return false; }
-        if self.hud.menu.modal() || self.gameplay_visible() && self.gameplay_modal() {return true;}
-        let delta=-(steps.signum() as isize)*crate::ui_layout::SCROLL_ROWS;
-        if self.gameplay_visible() && self.hud.desk.drawer!=Drawer::Closed
-            && crate::ui_layout::contains(gameplay::drawer_rect(self.size),point) {
-            if self.hud.desk.drawer==Drawer::Telegraph && gameplay::news::scroll(&mut self.hud.desk,self.size,point,delta) {self.dirty=true;return true;}
-            let max=self.hud.desk.row_count.get().saturating_sub(1);
-            self.hud.desk.offset=self.hud.desk.offset.saturating_add_signed(delta).min(max);
-            self.dirty=true;return true;
-        }
-        if self.details && crate::ui_layout::contains(crate::ui_layout::Layout::new(self.size).main,point) {
-            self.hud.details_offset=self.hud.details_offset.saturating_add_signed(delta);
-            self.dirty=true;return true;
-        }
-        crate::ui_layout::Layout::new(self.size).blocks_map(point)
-    }
-
     pub(super) fn gameplay_action(&mut self, control: Control) {
         if matches!(control, Control::Open(_)) {
             if self.hud.page != Page::Map {
@@ -307,8 +229,6 @@ impl Host {
                 self.hud_action(formal_ui::Command::Menu(Menu::None));
             }
         }
-        self.drag=None; self.velocity=[0.;2];
-        self.hud.desk.invalidate();
         #[cfg(windows)]
         if let Err(e) = self.apply_gameplay(control) {
             self.hud.desk.message = e.to_string();
@@ -333,20 +253,13 @@ impl Host {
             && w.player_organization_role(&gov) != Some(wwo_map_lab::formal_bootstrap::organization_registration::OrganizationRole::Officeholder) {
             return Err(invalid("此举须以本国政府任职人物办理"));
         }
-        let mut locate=None;
         match control {
-            Control::Operations(c) => gameplay::operations::apply(c,desk,w,&self.world)?,
-            Control::News(c) => locate=gameplay::news::apply(c,desk,w,&self.world)?,
             Control::Open(d) => {
                 self.country = None;
                 self.country_click = None;
                 self.details = false;
                 self.hud.messages = false;
                 self.transport_detail = None;
-                self.resources.open=false;
-                self.search=None;
-                self.population_debug=None;
-                self.hud.market_map=false;
                 desk.open(if desk.drawer == d { Drawer::Closed } else { d });
             }
             Control::Category(i) => {
@@ -464,15 +377,12 @@ impl Host {
                 | Control::Embargo
                 | Control::Research(_)
                 | Control::CancelResearch
-                | Control::Operations(_)
-                | Control::News(_)
         ) {
             w.refresh_administrative_markets();
             native.update_view(&mut self.state)?;
             self.thematic.invalidate();
             self.last_palette=None;
         }
-        if let Some(point)=locate {self.locate(point,self.camera.mpp.min(1500.));}
         Ok(())
     }
 }

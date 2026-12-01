@@ -269,7 +269,6 @@ impl PrivateCredit {
     pub fn loans(&self) -> impl Iterator<Item = &EnterpriseLoan> { self.loans.values() }
     pub fn sites(&self) -> impl Iterator<Item = &FinancedSite> { self.sites.values() }
     pub fn bankruptcies(&self) -> impl Iterator<Item = &BankruptcyCase> { self.cases.values() }
-    pub fn investment_count(&self) -> usize { self.investments.len() }
     pub(crate) fn pay(&mut self, ledger: &mut Ledger, suffix: &str, from: &str, to: &str, amount: i64,
         minute: i64, kind: &str, reference: &str) -> io::Result<bool> {
         let id = format!("private_credit:{suffix}");

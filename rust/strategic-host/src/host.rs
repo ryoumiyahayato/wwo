@@ -90,8 +90,6 @@ struct Host {
     selected:Option<Object>,details:bool,country:Option<CountryPanel>,country_click:Option<CountryClick>,
     search:Option<String>,history:Vec<Pose>,focus:Option<Focus>,site:usize,
     hits:Vec<Hit>,shown_markers:HashSet<usize>,cursor:[f64;2],drag:Option<Drag>,velocity:[f64;2],moved_at:Instant,
-    cancelled_map_drag: Option<winit::event::MouseButton>,
-    ui_pointer_down: bool,
     animate:bool,next_date:Instant,feedback:String,dirty:bool,
     last_input_check:Instant,version:Option<SystemTime>,last_palette:Option<(Date,u64)>,
     atlas:overlay::Atlas,started:Instant,trial:Trial,
@@ -108,7 +106,7 @@ struct Host {
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
     selected_army:Option<String>,
-    battle_terrain:Option<(MilitaryCell,Arc<BattlefieldTerrain>)>,
+    battle_terrain:Option<(MilitaryCell,BattlefieldTerrain)>,
     battle_view:Option<battle_view::View>,
 }
 pub(super) fn font(path:&Path)->io::Result<Raster> {
@@ -333,12 +331,11 @@ impl Host {
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
-            military_pick:None,selected_army:None,battle_terrain:None,battle_view:None,cancelled_map_drag:None,ui_pointer_down:false};
+            military_pick:None,selected_army:None,battle_terrain:None,battle_view:None};
         host.sync_diagnostics();
         Ok(host)
     }
     fn emit(&mut self,request:Request<'_>) {
-        self.hud.desk.invalidate();
         #[cfg(windows)]
         let changes_thematic=crate::thematic_map::changes_metrics(&request);
         #[cfg(windows)]
@@ -510,7 +507,6 @@ impl Host {
     fn select_transport(&mut self, selection: Option<transport_ui::ObjectId>) {
         if self.transport_selection==selection {return;}
         if selection.is_some() {
-            self.clear_main_panels();
             self.selected=None;
             self.details=false;
             self.country=None;
@@ -704,11 +700,6 @@ impl Host {
                 message.push_str(&format!("  {organization} · {label} ({} {people})", army.strength));
             }
         }
-        if self.written_world().and_then(|world| world.land_battle_record())
-            .is_some_and(|battle| battle.battle.outcome.is_none() && battle.occupies_cell(selection.cell))
-        {
-            message.push_str("  回车进入战场");
-        }
         Some(message)
     }
 
@@ -790,87 +781,14 @@ impl Host {
         false
     }
 
-    fn enter_selected_battle(&mut self) {
-        #[cfg(windows)]
-        {
-            let Some(selection) = self.visible_military_selection() else { return; };
-            if !self.written_world().and_then(|world| world.land_battle_record())
-                .is_some_and(|record| record.battle.outcome.is_none() && record.occupies_cell(selection.cell))
-            {
-                self.feedback = "所选网格没有正在进行的战斗".into();
-                self.dirty = true;
-                return;
-            }
-            let loaded = (|| -> io::Result<_> {
-                let native = self.config.native.as_mut()
-                    .ok_or_else(|| io::Error::other("尚未连接正式世界"))?;
-                let world = native.active_world_mut()
-                    .ok_or_else(|| io::Error::other("尚未载入正式世界"))?;
-                let record = world.land_battle_record()
-                    .filter(|record| record.battle.outcome.is_none() && record.occupies_cell(selection.cell))
-                    .ok_or_else(|| io::Error::other("所选网格没有正在进行的战斗"))?;
-                let id = record.id;
-                let region = record.region;
-                let center = record.battle.selected_unit().or_else(|| record.battle.units.iter().find(|u| u.health > 0))
-                    .map_or([2500.; 2], |unit| unit.position);
-                let can_command = world.player_commands_land_battle();
-                let terrain = world.active_land_battle_terrain()?
-                    .ok_or_else(|| io::Error::other("战斗已经结束"))?;
-                let renderer = self.renderer.as_mut()
-                    .ok_or_else(|| io::Error::other("战场渲染器尚未就绪"))?;
-                renderer.clear_battle();
-                let assets = self.config.battlefield_data.as_deref().unwrap_or(&self.config.root);
-                renderer.prepare_battle(&terrain, assets)?;
-                Ok((id, region, center, can_command, terrain))
-            })();
-            match loaded {
-                Ok((id, region, center, can_command, terrain)) => {
-                    self.battle_view = Some(battle_view::View::new(&terrain, selection.cell, center, id, can_command));
-                    self.battle_terrain = Some((region, terrain));
-                    self.drag = None;
-                    self.focus = None;
-                    self.velocity = [0.; 2];
-                    self.country_click = None;
-                    self.hits.clear();
-                    self.feedback.clear();
-                    if let Some(native) = &mut self.config.native { native.reset_world_tick(); }
-                }
-                Err(error) => {
-                    self.feedback = "战场资源加载失败，已保留战略地图，请检查运行数据".into();
-                    self.report_diagnostic(Diagnostic::error("battle.view.load", "battle_view", "battle-entry",
-                        "战场资源无法加载", error));
-                    if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
-                }
-            }
-        }
-        #[cfg(not(windows))]
-        { self.feedback = "当前宿主尚未连接可操作的正式战场".into(); }
-        self.dirty = true;
-    }
-
-    fn leave_battle_view(&mut self) {
-        // Simulation-owned battle state survives returning to the strategic map.
-        if let Some(view) = &mut self.battle_view { view.clear_controls(); }
-        self.battle_view = None;
-        self.battle_terrain = None;
-        // The back button acts on press; its pending release belongs to this scene.
-        self.cancelled_map_drag = Some(winit::event::MouseButton::Left);
-        self.ui_pointer_down = false;
-        if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
-        self.drag = None;
-        self.velocity = [0.; 2];
-        self.country_click = None;
-        self.hits.clear();
-        self.thematic.invalidate();
-        self.last_palette = None;
-        self.dirty = true;
-    }
-
     fn battle_command(&mut self, command: battle_view::Command) {
         use battle_view::Command;
         match command {
             Command::Back => {
-                self.leave_battle_view();
+                self.battle_view = None;
+                self.thematic.invalidate();
+                self.last_palette=None;
+                self.hits.clear();
             }
             Command::Pause | Command::SpeedUp | Command::SpeedDown => {
                 if let Some(clock)=self.state.session.as_ref() {
@@ -886,7 +804,7 @@ impl Host {
             Command::End => {
                 #[cfg(windows)]
                 if let Some(native)=&mut self.config.native {
-                    if let Some(world)=native.active_world_mut().filter(|world|world.player_commands_land_battle()) {
+                    if let Some(world)=native.active_world_mut().filter(|world|world.land_battle_in_progress()) {
                         world.finish_land_battle();
                         native.reset_world_tick();
                         self.thematic.invalidate();
@@ -896,14 +814,12 @@ impl Host {
             }
             _ => {
                 #[cfg(windows)]
-                if let (Some(view), Some(terrain), Some(world)) = (
-                    self.battle_view.as_mut(), self.battle_terrain.as_ref().map(|(_,terrain)|terrain.as_ref()),
-                    self.config.native.as_mut().and_then(native_start::NativeSession::active_world_mut),
+                if let (Some(view), Some(terrain), Some(battle)) = (
+                    self.battle_view.as_mut(), self.battle_terrain.as_ref().map(|(_,terrain)|terrain),
+                    self.config.native.as_mut().and_then(native_start::NativeSession::active_world_mut)
+                        .and_then(|world| world.land_battle_mut()),
                 ) {
-                    view.set_commandable(world.player_commands_land_battle());
-                    if world.land_battle_record().is_some_and(|record| record.id == view.battle_id) {
-                        if let Some(battle) = world.land_battle_mut() { view.command(command, battle, terrain); }
-                    }
+                    view.command(command, battle, terrain);
                 }
             }
         }
@@ -1069,7 +985,7 @@ impl Host {
             self.transport_scene.as_mut().unwrap().update_map(&self.camera,self.size,&date,self.mode,self.hud.place_filter(self.mode),world,
                 self.transport_selection.as_ref(), transport_route, planning_transport)?;
         }
-        let freight_visible = self.hud.freight_overlay && self.mode == Mode::Economic && self.hud.page == HudPage::Map
+        let freight_visible = self.mode == Mode::Economic && self.hud.page == HudPage::Map
             && !self.hud.market_map && transport_world.is_some();
         if let Some(world) = transport_world.filter(|_| freight_visible) {
             if self.freight_overlay.is_none() {
@@ -1094,7 +1010,6 @@ impl Host {
         let saved_battle_feedback = self.saved_battle_feedback();
         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,session:self.state.session.as_ref(),date:self.state.date,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
-            feedback_area:self.feedback_area(),
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
             written_world, modern_terrain:view.map_style[1]>0.,
             surveyed_terrain:view.close_sample[0]>0. && view.close_sample[2]>0.5,
@@ -1237,7 +1152,7 @@ impl Host {
                 && !self.hud.market_map && self.country.is_none() && self.search.is_none() {
                 scene.caption(&self.skin,self.cursor,self.size,world,&mut meshes);
             }
-            vehicle_markers=scene.draw_vehicles(&self.camera,self.size,world,self.hud.freight_overlay,!freight_visible,
+            vehicle_markers=scene.draw_vehicles(&self.camera,self.size,world,!freight_visible,
                 &mut models,|model|renderer.has_model(model));
             Some(render::TransportOverlay{network:scene.map_overlay(),economy:scene.economic_overlay(),vehicles:&vehicle_markers})
         } else {None};
@@ -1320,18 +1235,14 @@ impl Host {
         #[cfg(not(windows))]
         let fixture: Option<&wwo_map_lab::formal_bootstrap::WorldLandBattle> = None;
         let (Some(view), Some(terrain), Some(fixture)) = (
-            self.battle_view.as_ref(), self.battle_terrain.as_ref().map(|(_,terrain)|terrain.as_ref()), fixture,
+            self.battle_view.as_ref(), self.battle_terrain.as_ref().map(|(_,terrain)|terrain), fixture,
         ) else {
-            self.leave_battle_view();
+            self.battle_view = None;
             return Ok(());
         };
-        if fixture.id != view.battle_id {
-            self.leave_battle_view();
-            return Ok(());
-        }
         let renderer = self.renderer.as_mut().unwrap();
         let meshes = battle_view::hud(self.size, &self.skin, view, fixture, terrain, renderer.battle_uses_original_model(),
-            self.debug.then_some(self.perf.rate), self.state.session.as_ref(), self.cursor);
+            self.debug.then_some(self.perf.rate), self.state.session.as_ref());
         let map_view = View::new(&self.camera, self.size);
         let battle_frame = render::BattleFrame { view: &view.camera, state: &fixture.battle, terrain };
         let capture=self.screenshot.as_ref().or_else(||self.trial.captures.front().map(|request|&request.png))
