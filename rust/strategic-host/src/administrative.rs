@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, fs, io, num::NonZeroU16, path::{Path, PathBuf}, sync::Arc};
-use crate::{formal_clock::ClockSnapshot, military_grid::MilitaryCell};
+use crate::{diagnostics::{Diagnostic, DiagnosticReport}, formal_clock::ClockSnapshot, military_grid::MilitaryCell};
 
 #[allow(dead_code)]
 #[path = "compact.rs"]
@@ -20,6 +20,18 @@ impl AdminId {
     pub fn index(self) -> usize {
         usize::from(self.0.get())
     }
+}
+
+/// Append-only identities include districts absent from the currently active map.
+pub(crate) fn registered_district_ids() -> io::Result<&'static BTreeSet<AdminId>> {
+    static IDS: std::sync::OnceLock<Result<BTreeSet<AdminId>, Diagnostic>> = std::sync::OnceLock::new();
+    IDS.get_or_init(|| serde_json::from_slice::<BTreeMap<String, AdminId>>(include_bytes!(
+        "../../../data/world_map/historical/admin_id_registry.json"))
+        .map(|rows| rows.into_values().collect())
+        .map_err(|error| Diagnostic::error("DISTRICT_REGISTRY_INVALID", "administrative", "world.registry",
+            "历史政区引用无法核验", error).with_field("admin_id_registry")
+            .embedded("data/world_map/historical/admin_id_registry.json")))
+        .as_ref().map_err(|error| error.clone().into_io())
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -443,19 +455,71 @@ impl AdministrativeOpening {
         })).collect()
     }
 
+    /// A registered dependent or belligerent polity need not provide an opening
+    /// controller. An absent polity is a different error from that legal case.
+    pub(crate) fn opening_polity_diagnostics<'a>(
+        &self,
+        polity_status: impl Fn(&str) -> Option<bool>,
+        government: impl Fn(&str) -> Option<&'a str>,
+    ) -> Vec<Diagnostic> {
+        let mut diagnostics = Vec::new();
+        for (&id, region_id) in &self.regions {
+            let state = self.initial.get(id);
+            let region = self.market_regions.get(&id);
+            let references = [
+                ("legal_polity_id", state.and_then(|s| s.legal_polity_id.as_deref())),
+                ("registration.polity_id", region.and_then(MarketRegion::polity)),
+                ("registration.market_polity_id", region.and_then(|r| r.registration.market_polity_id.as_deref())),
+            ];
+            for (field, polity) in references {
+                let Some(polity) = polity else { continue; };
+                match polity_status(polity) {
+                    None => diagnostics.push(Diagnostic::error(
+                        "ADMIN_POLITY_MISSING", "administrative", "bootstrap.administration",
+                        "政区法定归属、政府绑定或市场归属无法解析", "显式政体 ID 未在开局世界登记",
+                    ).with_record(region_id.clone()).with_field(field).with_dependency(polity)),
+                    Some(true) if field == "legal_polity_id" && government(polity).is_none() => {
+                        diagnostics.push(Diagnostic::error(
+                            "ADMIN_GOVERNMENT_MISSING", "administrative", "bootstrap.administration",
+                            "政区无法绑定法定主权政府；行政与财政权限缺失", "已登记的独立政体缺少开局政府映射",
+                        ).with_record(region_id.clone()).with_field("legal_polity_id.government")
+                            .with_dependency(polity));
+                    }
+                    _ => (),
+                }
+            }
+        }
+        diagnostics
+    }
+
     pub(crate) fn bind_opening_governments<'a>(
         &mut self,
         government: impl Fn(&str) -> Option<&'a str>,
         is_registered: impl Fn(&str) -> bool,
     ) -> io::Result<()> {
-        let table = Arc::make_mut(&mut self.initial);
-        for (index, row) in table.rows.iter_mut().enumerate() {
-            let Some(row) = row else { continue };
-            if let Some(controller) = row.controlling_government_org_id.as_deref() {
-                if !is_registered(controller) {
-                    return Err(invalid_state(AdminId::from_pixel(index as u16).unwrap()));
+        let mut report = DiagnosticReport::new("bootstrap.administration");
+        for (index, row) in self.initial.rows.iter().enumerate() {
+            let Some(row) = row else { continue; };
+            for (field, controller) in [
+                ("controlling_government_org_id", row.controlling_government_org_id.as_deref()),
+                ("legal_polity_id.government", row.legal_polity_id.as_deref().and_then(&government)),
+            ] {
+                if let Some(controller) = controller.filter(|id| !is_registered(id)) {
+                    let record = AdminId::from_pixel(index as u16).and_then(|id| self.region_id(id))
+                        .map(str::to_owned).unwrap_or_else(|| format!("admin:{index}"));
+                    report.push(Diagnostic::error(
+                        "ADMIN_GOVERNMENT_UNREGISTERED", "administrative", "bootstrap.administration",
+                        "政区控制权无法绑定；政府命令与税收归属失效", "显式或法定政体映射的政府 ID 未登记",
+                    ).with_record(record).with_field(field).with_dependency(controller));
                 }
-            } else if let Some(controller) = row.legal_polity_id.as_deref().and_then(&government) {
+            }
+        }
+        if report.has_errors() { return Err(report.into_io()); }
+        let table = Arc::make_mut(&mut self.initial);
+        for row in &mut table.rows {
+            let Some(row) = row else { continue };
+            if row.controlling_government_org_id.is_some() { continue; }
+            if let Some(controller) = row.legal_polity_id.as_deref().and_then(&government) {
                 let row = Arc::make_mut(row);
                 row.controlling_government_org_id = Some(controller.to_owned());
                 if row.occupation == Occupation::Unknown {

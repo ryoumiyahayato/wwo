@@ -76,12 +76,23 @@ impl EnterpriseOpening {
 }
 
 impl Enterprises {
-    pub(super) fn valid_delivery_bounds(&self, opening: &EnterpriseOpening) -> bool {
+    pub(super) fn delivery_diagnostics(&self, opening: &EnterpriseOpening) -> Vec<Diagnostic> {
+        let mut errors = Vec::new();
         let limit: i64 = opening.opening_organizations.iter().filter(|org| org.material_trade.operation == "PROCURE")
             .map(|org| org.material_trade.quantity_limit).sum();
-        self.deliveries.len() <= limit as usize && self.deliveries.iter().all(|delivery| {
-            (1..=limit).contains(&delivery.quantity) && (1..=limit).contains(&delivery.order.quantity)
-        })
+        if self.deliveries.len() > limit as usize {
+            errors.push(enterprise_error("enterprises", "deliveries", "交付记录数量超过供料上限")
+                .with_expected(limit.to_string()).with_actual(self.deliveries.len().to_string()));
+        }
+        for (index, delivery) in self.deliveries.iter().enumerate() {
+            for (field, amount) in [("quantity", delivery.quantity), ("order.quantity", delivery.order.quantity)] {
+                if !(1..=limit).contains(&amount) {
+                    errors.push(enterprise_error(&delivery.order.buyer, &format!("deliveries[{index}].{field}"), "供料数量超出订单上限")
+                        .with_dependency(&delivery.order.seller).with_expected(format!("1..={limit}")).with_actual(amount.to_string()));
+                }
+            }
+        }
+        errors
     }
 
     pub(crate) fn established_supplier(&self, opening: &EnterpriseOpening, buyer: &str, seller: &str, day: i64) -> bool {

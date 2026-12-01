@@ -8,6 +8,7 @@ use super::{
 };
 use crate::{
     administrative::{AdministrativeOpening, REGIONAL_MAP_RELEASE},
+    diagnostics::{Diagnostic, DiagnosticReport},
     formal_character, formal_clock::GameClock, formal_enterprise::{EnterpriseOpening, Enterprises},
     formal_household::Households, formal_ledger::{Ledger, CURRENCY, MAX_AMOUNT}, formal_livelihood::Livelihood,
     formal_macro::{CountryInputs, MacroEconomy, MarketInputs},
@@ -137,19 +138,47 @@ impl WorldBootstrap {
         })?;
         let organization_directory = OrganizationDirectory::load(&world, &cities, &populations, &markets, &network, &districts, &administrative_opening, &enterprise_opening)?;
         let technology_catalog = super::tech::TechnologyCatalog::load(&organization_directory)?;
-        administrative_opening.bind_opening_governments(
+        let mut report = DiagnosticReport::new("world.assembly");
+        report.extend(administrative_opening.opening_polity_diagnostics(
+            |id| world.polities.get(id.strip_prefix("state:").unwrap_or(id))
+                .map(|polity| polity.relationship == "independent_state"),
+            |polity| organization_directory.governments.for_polity(polity),
+        ));
+        if let Err(error) = administrative_opening.bind_opening_governments(
             |polity| organization_directory.governments.for_polity(polity),
             |id| organization_directory.governments.contains(id),
-        )?;
-        work.register_regional(organization_directory.opening())?;
-        let mut activities = load_opening_activities()?;
-        activities.written_job_notices.retain(|source, job| opening_people.contains_key(source) && work.entry_job(job).is_some());
-        for (source, job) in &activities.written_job_notices {
-            let actor = format!("person:formal_generated_{source}_0001");
-            if !world.people.get(&actor).is_some_and(|person| {
-                work.jobs(&actor, Some(&person.place_id), 0).any(|row| row.id == *job)
-            }) { return Err(invalid("written employment notice has no accessible opening job")); }
+        ) {
+            report.extend(DiagnosticReport::from_error("world.assembly", &error).diagnostics);
         }
+        work.register_regional(organization_directory.opening())?;
+        let activities = load_opening_activities()?;
+        for (source, job) in &activities.written_job_notices {
+            let person = opening_people.get(source);
+            // Opening people also register actors materialized only when that opening is selected.
+            // Validate every declaration; filtering this map would hide missing dependencies.
+            let notice_error = |code, field, dependency: &str, cause| Diagnostic::error(
+                code, "opening_activities", "world.assembly", "开局书面招聘公告无法指向可用人物与岗位", cause,
+            ).embedded("data/character/opening_activities.json")
+                .with_record(source.clone()).with_field(field).with_dependency(dependency);
+            if person.is_none() {
+                report.push(notice_error("OPENING_NOTICE_PERSON_MISSING", "written_job_notices.person_id",
+                    &format!("person:formal_generated_{source}_0001"), "公告声明的开局人物没有登记"));
+            }
+            if work.job(job).is_none() {
+                report.push(notice_error("OPENING_NOTICE_JOB_MISSING", "written_job_notices.job_id",
+                    job, "公告声明的岗位没有登记"));
+            } else if work.entry_job(job).is_none() {
+                report.push(notice_error("OPENING_NOTICE_JOB_INELIGIBLE", "written_job_notices.job_id",
+                    job, "公告声明的岗位不是可用于开局公告的入门岗位"));
+            } else if let Some(person) = person {
+                if !work.jobs(&person.id, Some(&person.place_id), 0).any(|row| row.id == *job) {
+                    report.push(notice_error("OPENING_NOTICE_JOB_INACCESSIBLE", "written_job_notices.job_id",
+                        job, "人物的开局地点、技能或已获知岗位与公告不一致")
+                        .with_expected(format!("{} 在 {} 可接取的岗位", person.id, person.place_id)));
+                }
+            }
+        }
+        if report.has_errors() { return Err(report.into_io()); }
         let archived_population_worlds = population_assets.versions()
             .filter(|&version| version != historical_population.version())
             .map(|version| (version, std::sync::OnceLock::new()))
@@ -236,6 +265,14 @@ impl WorldBootstrap {
         world.initialize_governance()?;
         world.initialize_official_support()?;
         world.settle_will_succession()?;
+        let mut report = DiagnosticReport::new("world.assembly");
+        report.extend(world.opening_market_reference_diagnostics());
+        report.extend(world.historical_event_reference_diagnostics());
+        report.extend(world.opening_technology_diagnostics());
+        if let Err(error) = world.validate_navy() {
+            report.extend(DiagnosticReport::from_error("world.assembly", &error).diagnostics);
+        }
+        if report.has_errors() { return Err(report.into_io()); }
         world.plan_household_orders()?;
         world.settle_organization_employment()?;
         world.open_historical_events();

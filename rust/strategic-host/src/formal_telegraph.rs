@@ -1,8 +1,8 @@
 //! Completed formal-world decisions feed this bounded, read-only newspaper.
 use super::{invalid, GameClock, InitialWorld, MINUTES_PER_DAY};
-use crate::administrative::AdminId;
+use crate::{administrative::AdminId, diagnostics::{Diagnostic, DiagnosticReport}};
 use serde::{Deserialize, Serialize};
-use std::{collections::{BTreeSet, VecDeque}, io};
+use std::collections::{BTreeSet, VecDeque};
 
 #[path = "formal_telegraph/sources.rs"]
 mod sources;
@@ -96,25 +96,73 @@ impl WorldTelegraph {
         self.rows.push_back(row);
     }
 
-    pub(super) fn check(&self, day: i64) -> io::Result<()> {
+    pub(super) fn diagnostics(&self, world: &InitialWorld) -> Vec<Diagnostic> {
+        #[derive(Deserialize)]
+        struct Units { units: Vec<Unit> }
+        #[derive(Deserialize)]
+        struct Unit { id: String }
+
+        let mut errors = Vec::new();
+        let error = |id: &str, field: &str, cause: &str| Diagnostic::error(
+            "SAVE_TELEGRAPH_INVALID", "formal_telegraph", "save.restore.integrity", "电讯报筛选归属或报文顺序失效", cause)
+            .with_record(id).with_field(field);
+        // Historical registry identities are deliberately broader than the current
+        // active map/controllers: old dispatches retain their historical owners.
+        let district_ids = match crate::administrative::registered_district_ids() {
+            Ok(ids) => Some(ids),
+            Err(cause) => {
+                errors.extend(DiagnosticReport::from_error("save.restore.integrity", &cause).diagnostics);
+                None
+            }
+        };
+        let polity_ids = match serde_json::from_slice::<Units>(include_bytes!(
+            "../../../data/world_map/historical/political_units_1900.json")) {
+            Ok(rows) => Some(rows.units.into_iter().map(|row| row.id).collect::<BTreeSet<_>>()),
+            Err(cause) => {
+                errors.push(error("world_telegraph", "polities.registry", &cause.to_string())
+                    .embedded("data/world_map/historical/political_units_1900.json"));
+                None
+            }
+        };
+        let day = world.clock.current_day();
         let mut last = (0, 0);
         if self.rows.len() > Self::CAPACITY {
-            return Err(invalid("oversized telegraph archive"));
+            errors.push(error("world_telegraph", "rows", "电讯报档案超过容量")
+                .with_expected(Self::CAPACITY.to_string()).with_actual(self.rows.len().to_string()));
         }
         for r in &self.rows {
-            if r.dispatch_id <= last.0
-                || r.dispatch_id >= u64::MAX - 1
-                || !(last.1..=day).contains(&r.day)
-                || format_date(r.day) != r.date
-                || [&r.place, &r.dateline, &r.title, &r.summary]
-                    .iter()
-                    .any(|s| !is_copy(s))
-            {
-                return Err(invalid("invalid telegraph dispatch"));
+            let id = r.dispatch_id.to_string();
+            if r.dispatch_id <= last.0 || r.dispatch_id >= u64::MAX - 1 {
+                errors.push(error(&id, "dispatch_id", "报文编号未递增或已溢出有效范围"));
+            }
+            if !(last.1..=day).contains(&r.day) || r.day < 0 {
+                errors.push(error(&id, "day", "报文日期未按顺序排列或超出世界日期").with_actual(r.day.to_string()));
+            }
+            if (0..=day).contains(&r.day) && format_date(r.day) != r.date {
+                errors.push(error(&id, "date", "报文日期文本与天数不一致").with_actual(&r.date));
+            }
+            for (field, value) in [("place", &r.place), ("dateline", &r.dateline), ("title", &r.title), ("summary", &r.summary)] {
+                if !is_copy(value) { errors.push(error(&id, field, "报文显示文本无效")); }
+            }
+            for (index, district) in r.districts.iter().enumerate() {
+                if district_ids.as_ref().is_some_and(|ids| !ids.contains(district))
+                    && world.administrative_opening.region_id(*district).is_none() {
+                    errors.push(error(&id, &format!("districts[{index}]"), "政区 ID 从未登记，政区筛选归属失效")
+                        .with_dependency(format!("admin_id:{}", district.index())));
+                }
+            }
+            for (field, polity) in r.polities.iter().enumerate().map(|(index, polity)| (format!("polities[{index}]"), polity))
+                .chain(r.polity.as_ref().map(|polity| ("polity".into(), polity))) {
+                let source = polity.strip_prefix("state:").unwrap_or(polity);
+                if polity_ids.as_ref().is_some_and(|ids| !ids.contains(source))
+                    && !world.sources.polities().contains_key(source)
+                    && !world.sources.polity_population_bindings().values().any(|unit| unit == source) {
+                    errors.push(error(&id, &field, "政体 ID 从未登记，政体筛选归属失效").with_dependency(polity));
+                }
             }
             last = (r.dispatch_id, r.day);
         }
-        Ok(())
+        errors
     }
 }
 

@@ -7,6 +7,7 @@ use super::{
 use crate::{
     administrative::{AdminId, Occupation},
     calendar::{month_length, year_start_day},
+    diagnostics::{Diagnostic, DiagnosticReport},
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
     formal_save::{field, integer, map, tagged},
@@ -161,26 +162,37 @@ fn catalogue() -> io::Result<&'static Catalogue> {
                             _ => false,
                         }
                 })
-                || event.default_option.as_ref().is_some_and(|id| event.option(id).is_none())
                 || result.contains_key(&event.id)
             {
                 return Err(invalid(format!("invalid historical event {}", event.id)));
             }
             result.insert(event.id.clone(), event);
         }
+        let mut report = DiagnosticReport::new("world.event_catalogue");
         for event in result.values() {
-            for condition in &event.conditions {
+            if let Some(option) = event.default_option.as_ref().filter(|id| event.option(id).is_none()) {
+                report.push(Diagnostic::error("EVENT_OPTION_MISSING", "formal_events", "world.event_catalogue",
+                    "事件到期时的默认选项无法执行", "default_option 未在当前事件登记")
+                    .with_record(&event.id).with_field("default_option").with_dependency(option)
+                    .embedded("data/world_map/historical/events_1900.json"));
+            }
+            for (index, condition) in event.conditions.iter().enumerate() {
                 if let Condition::Chosen { event: prior, option } = condition {
                     if result.get(prior).and_then(|row| row.option(option)).is_none() {
-                        return Err(invalid(format!("unknown prerequisite of {}", event.id)));
+                        report.push(Diagnostic::error("EVENT_PREREQUISITE_MISSING", "formal_events", "world.event_catalogue",
+                            "历史事件的前置选项无法匹配", "chosen 条件引用的事件或选项未登记")
+                            .with_record(&event.id).with_field(format!("conditions[{index}]"))
+                            .with_dependency(format!("{prior}/{option}"))
+                            .embedded("data/world_map/historical/events_1900.json"));
                     }
                 }
             }
         }
+        if report.has_errors() { return Err(report.into_io()); }
         Ok(result)
     })
     .as_ref()
-    .map_err(|err| invalid(err.to_string()))
+    .map_err(|err| DiagnosticReport::from_error("world.event_catalogue", err).into_io())
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -238,6 +250,129 @@ impl EventBook {
 }
 
 impl InitialWorld {
+    /// Validate declarations, not whether an event is currently executable.
+    /// Inactive directory rows, deceased people and governments explicitly
+    /// founded by another option remain valid identities.
+    pub(super) fn historical_event_reference_diagnostics(&self) -> Vec<Diagnostic> {
+        let mut diagnostics = Vec::new();
+        let registered_districts = match crate::administrative::registered_district_ids() {
+            Ok(rows) => Some(rows),
+            Err(error) => {
+                diagnostics.extend(DiagnosticReport::from_error("world.assembly", &error).diagnostics);
+                None
+            }
+        };
+        let district = |id: AdminId| self.administrative_opening.region_id(id).is_some()
+            || registered_districts.as_ref().is_none_or(|ids| ids.contains(&id));
+        let missing = |event: &str, field: &str, dependency: &str, expected: &str| {
+            Diagnostic::error("EVENT_REFERENCE_MISSING", "formal_events", "world.assembly",
+                "事件条件无法匹配或选项效果无法执行", "事件静态引用的依赖从未登记")
+                .with_record(event).with_field(field).with_dependency(dependency)
+                .with_expected(expected).with_actual("缺失")
+                .embedded("data/world_map/historical/events_1900.json")
+        };
+        let mut founded = BTreeMap::new();
+        for event in self.historical_events.defs.values() {
+            for option in &event.options {
+                let seed = match &option.effect {
+                    Effect::Territory { change: TerritorialChange::Initialize {
+                        controller: InitialController::Founded(seed), ..
+                    } | TerritorialChange::Secede { founded: seed, .. }, .. } => seed,
+                    _ => continue,
+                };
+                let valid = seed.id.strip_prefix("organization:gov_").is_some_and(local_id)
+                    && seed.id.len() <= 240 && !seed.name.trim().is_empty() && seed.name.len() <= 240
+                    && !self.organization_directory.governments.contains(&seed.id)
+                    && !self.organization_directory.rows.contains_key(&seed.id);
+                if !valid || founded.get(seed.id.as_str()).is_some_and(|old| *old != seed) {
+                    diagnostics.push(Diagnostic::error("EVENT_FOUNDED_ID_INVALID", "formal_events", "world.assembly",
+                        "待创建政府无法登记，依赖它的后续事件不可达", "政府声明无效或与既有身份/另一声明冲突")
+                        .with_record(&event.id).with_field(format!("options.{}.effect.change.founded", option.id))
+                        .with_dependency(&seed.id)
+                        .embedded("data/world_map/historical/events_1900.json"));
+                } else {
+                    founded.insert(seed.id.as_str(), seed);
+                }
+            }
+        }
+        let political = |id: &str| self.political_organization(id).is_some() || founded.contains_key(id);
+        let organization = |id: &str| political(id) || self.organization_directory.rows.contains_key(id)
+            || self.organization(id).is_some();
+        for event in self.historical_events.defs.values() {
+            let mut require = |valid: bool, field: &str, dependency: &str, expected: &str| {
+                if !valid { diagnostics.push(missing(&event.id, field, dependency, expected)); }
+            };
+            for (index, condition) in event.conditions.iter().enumerate() {
+                let field = format!("conditions[{index}]");
+                match condition {
+                    Condition::Controller { admin, government } => {
+                        require(district(*admin),
+                            &format!("{field}.admin"), &admin.index().to_string(), "已登记的政区 ID（允许暂不活跃）");
+                        if let Some(id) = government {
+                            require(political(id), &format!("{field}.government"), id, "已登记或明确待创建的政府 ID");
+                        }
+                    }
+                    Condition::OrganizationActive { id } => require(organization(id), &format!("{field}.id"),
+                        id, "已登记的组织或明确待创建的政府 ID（允许暂不活跃）"),
+                    Condition::PersonAlive { id, .. } => require(self.person(id).is_some()
+                        || self.identities.contains_key(id) || self.organization_directory.declares_person(id),
+                        &format!("{field}.id"), id, "已登记的人物或具名人物 seed（不要求当前存活）"),
+                    Condition::Chosen { event: prior, option } => {
+                        require(self.historical_events.defs.contains_key(prior), &format!("{field}.event"),
+                            prior, "已登记的历史事件 ID");
+                        if let Some(previous) = self.historical_events.defs.get(prior) {
+                            require(previous.option(option).is_some(), &format!("{field}.option"),
+                                &format!("{prior}/{option}"), "前置事件中声明的选项 ID");
+                        }
+                    }
+                }
+            }
+            for option in &event.options {
+                let field = format!("options.{}.effect", option.id);
+                match &option.effect {
+                    Effect::Record => (),
+                    Effect::Procurement { organization: id, good, .. } => {
+                        require(organization(id), &format!("{field}.organization"), id, "已登记的采购组织 ID");
+                        require(self.macro_economy.commodity_info(good).is_some(), &format!("{field}.good"),
+                            good, "已登记的商品 ID");
+                    }
+                    Effect::MarketReserve { unit, .. } => require(self.macro_economy.markets().contains_key(unit),
+                        &format!("{field}.unit"), unit, "已登记的正式市场单位 ID"),
+                    Effect::Territory { change, .. } => {
+                        let regions = match change {
+                            TerritorialChange::Initialize { regions, controller } => {
+                                if let InitialController::Existing(id) = controller {
+                                    require(political(id), &format!("{field}.change.controller.existing"),
+                                        id, "已登记或明确待创建的政府 ID");
+                                }
+                                Some(regions)
+                            }
+                            TerritorialChange::Transfer { regions, from, to } => {
+                                require(political(from), &format!("{field}.change.from"), from, "已登记或明确待创建的政府 ID");
+                                require(political(to), &format!("{field}.change.to"), to, "已登记或明确待创建的政府 ID");
+                                Some(regions)
+                            }
+                            TerritorialChange::Secede { regions, from, .. } => {
+                                require(political(from), &format!("{field}.change.from"), from, "已登记或明确待创建的政府 ID");
+                                Some(regions)
+                            }
+                            TerritorialChange::Merge { from, into } => {
+                                require(political(from), &format!("{field}.change.from"), from, "已登记或明确待创建的政府 ID");
+                                require(political(into), &format!("{field}.change.into"), into, "已登记或明确待创建的政府 ID");
+                                None
+                            }
+                        };
+                        for admin in regions.into_iter().flatten() {
+                            require(district(*admin),
+                                &format!("{field}.change.regions"), &admin.index().to_string(), "已登记的政区 ID（允许暂不活跃）");
+                        }
+                    }
+                }
+            }
+        }
+        diagnostics
+    }
+
     pub fn historical_event_log(&self) -> &[Occurrence] {
         &self.historical_events.log
     }

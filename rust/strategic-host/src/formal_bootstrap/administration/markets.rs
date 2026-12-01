@@ -1,4 +1,5 @@
 use crate::administrative::{AdminId, DistrictMarketQuote, MarketLevel, MarketScope};
+use crate::diagnostics::Diagnostic;
 use crate::formal_clock::MINUTES_PER_DAY;
 use crate::formal_population::households::NeedPeriod;
 use crate::transport::NodeKind;
@@ -64,6 +65,52 @@ struct Center<'a> {
     place: &'a str,
     point: [f64; 2],
     city: bool,
+}
+
+impl InitialWorld {
+    /// Validate only declared bindings. Unmapped districts and places without
+    /// coordinates may legitimately use a domestic market instead of a center.
+    pub(in crate::formal_bootstrap) fn opening_market_reference_diagnostics(&self) -> Vec<Diagnostic> {
+        let mut diagnostics = Vec::new();
+        let opening = &self.administrative_opening;
+        let network = self.transport.network();
+        for (place, &id) in &opening.places {
+            let record = opening.region_id(id).map(str::to_owned)
+                .unwrap_or_else(|| format!("admin:{}", id.index()));
+            let field = format!("administrative_places[{place}]");
+            let registered = self.sources.places().contains_key(place)
+                || network.node(place).is_some() || network.routing_node(place).is_some()
+                || self.organization_directory.office_seats.contains_key(place.as_str());
+            if !registered {
+                diagnostics.push(Diagnostic::error(
+                    "ADMIN_PLACE_MISSING", "administrative.markets", "bootstrap.markets",
+                    "政区显式地点无法归入正式市场；市场中心与人口归属受影响", "显式地点 ID 未在正式地点或交通节点登记",
+                ).with_record(record).with_field(field).with_dependency(place));
+                continue;
+            }
+            if self.market_unit_at(place).is_none() {
+                let unit = self.sources.population_unit_at(place).or_else(|| network.unit_at(place))
+                    .or_else(|| self.population.parent_unit(self.population.partition_at(place)?));
+                diagnostics.push(Diagnostic::error(
+                    "ADMIN_PLACE_MARKET_MISSING", "administrative.markets", "bootstrap.markets",
+                    "政区显式地点缺少正式市场；不能建立市场中心与交易归属", "已登记地点引用的市场不存在或市场归属未登记",
+                ).with_record(record).with_field(format!("{field}.market"))
+                    .with_dependency(unit.unwrap_or(place)));
+            }
+        }
+        let market_ids: BTreeSet<_> = self.macro_economy.markets().values().map(|market| market.id.as_str())
+            .chain(self.macro_economy.local.keys().map(String::as_str)).collect();
+        for &id in opening.market_regions.keys() {
+            let Some(market) = opening.initial.get(id).and_then(|state| state.market_id.as_deref()) else { continue; };
+            if !market_ids.contains(market) {
+                diagnostics.push(Diagnostic::error(
+                    "ADMIN_MARKET_MISSING", "administrative.markets", "bootstrap.markets",
+                    "政区显式市场引用失效；交易与价格归属不可用", "market_id 未在已装配的正式市场登记",
+                ).with_record(opening.region_id(id).unwrap_or(market)).with_field("market_id").with_dependency(market));
+            }
+        }
+        diagnostics
+    }
 }
 
 impl MarketBook {
