@@ -86,6 +86,18 @@ impl WorldLandBattle {
 
     pub fn cell(&self) -> MilitaryCell { self.deployment_cell.unwrap_or(self.region) }
 
+    /// A selected map cell can be either a parent or a child of the deployment.
+    /// Merely sharing the same 50 km region is not enough to enter another battle.
+    pub fn occupies_cell(&self, cell: MilitaryCell) -> bool {
+        let deployment = self.cell();
+        let (small, large) = if cell.size_km < deployment.size_km {
+            (cell, deployment)
+        } else {
+            (deployment, cell)
+        };
+        std::iter::successors(Some(small), |cell| cell.parent()).any(|cell| cell == large)
+    }
+
     pub fn control_change(&self) -> Option<&BattleControlChange> { self.control_change.as_ref() }
 
     pub fn parcel_events(&self) -> &[CityParcelBattleEvent] { &self.parcel_events }
@@ -207,6 +219,28 @@ impl InitialWorld {
     pub fn land_battle_history(&self) -> &[WorldLandBattle] { &self.land_battle_history }
 
     pub fn land_battle_in_progress(&self) -> bool { self.land_battle().is_some_and(|state| state.outcome.is_none()) }
+
+    /// The host and simulation share the same cached parcels and world-site lookup.
+    /// Opening the viewer never deploys units or substitutes a training terrain.
+    pub fn active_land_battle_terrain(&mut self) -> io::Result<Option<std::sync::Arc<BattlefieldTerrain>>> {
+        let Some(active) = self.land_battle.as_ref().filter(|state| state.battle.outcome.is_none()) else {
+            return Ok(None);
+        };
+        let region = active.region;
+        let objective = active.engagement.as_ref().map(|e| (e.objective, e.admin_id));
+        self.army_board(region, objective).map(Some)
+    }
+
+    /// The existing tactical roster exposes its friendly side to manual input.
+    /// All other engagements remain observable, with their autonomous orders intact.
+    pub fn player_commands_land_battle(&self) -> bool {
+        if !self.land_battle_in_progress() { return false; }
+        self.battle_army(LandTeam::Friendly).is_some_and(|army| self.player_directs(&army.organization))
+            || self.land_battle_record().and_then(WorldLandBattle::active_parties)
+                .is_some_and(|(attacker, defender, attacking_team, _, _)| {
+                    self.player_directs(if attacking_team == LandTeam::Friendly { attacker } else { defender })
+                })
+    }
 
     pub fn needs_land_deployment(&self, cell: MilitaryCell) -> bool {
         self.land_battle_record().is_none_or(|state| state.battle.outcome.is_some() && state.cell() != cell)

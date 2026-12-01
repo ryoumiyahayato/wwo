@@ -1107,11 +1107,13 @@ impl TransportScene {
         camera: &Camera,
         size: [u32; 2],
         world: &InitialWorld,
+        enabled: bool,
         draw_freight_markers: bool,
         models: &mut Vec<VisibleModel>,
         ready: impl Fn(&VisibleModel) -> bool,
     ) -> Mesh {
         self.vehicle_hits.clear();
+        if !enabled { return Mesh::default(); }
         let mut hits = Vec::new();
         let network = world.transport();
         let mut markers = Mesh::default();

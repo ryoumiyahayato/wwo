@@ -29,6 +29,15 @@ pub(super) struct WarBook {
     last_day: Option<i64>,
 }
 impl InitialWorld {
+    pub fn demobilize_player_army(&mut self, id: &str, proportion_bp: u16) -> io::Result<u64> {
+        let owner = self.armies().get(id).map(|army| army.organization.clone())
+            .ok_or_else(|| invalid("军团已不存在"))?;
+        if !self.player_alive() || !self.player_directs(&owner) {
+            return Err(invalid("没有该军团的指挥权限"));
+        }
+        self.demobilize_army(&owner, id, proportion_bp)
+    }
+
     pub fn war_exhaustion(&self, owner: &str) -> Option<&WarExhaustion> { self.armies.war.countries.get(owner) }
     pub fn district_war_effects(&self, district: AdminId) -> Option<&DistrictWarEffects> { self.armies.war.districts.get(&district) }
     pub fn military_depot(&self, owner: &str) -> Option<&BTreeMap<String,i64>> { self.armies.depots.get(owner) }

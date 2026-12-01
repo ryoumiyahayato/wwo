@@ -10,6 +10,9 @@ use std::{
 
 #[path = "formal_dynamic_crises/decisions.rs"]
 mod decisions;
+#[path = "formal_dynamic_crises/ui_options.rs"]
+mod ui_options;
+pub use ui_options::PlayerCrisisOption;
 #[path = "formal_dynamic_crises/restore.rs"]
 mod restore;
 #[path = "formal_dynamic_crises/sensors.rs"]
