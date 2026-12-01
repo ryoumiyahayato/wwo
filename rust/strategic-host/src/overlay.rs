@@ -1,13 +1,36 @@
 use crate::compact::Vertex;
 use serde::Deserialize;
 use std::{collections::HashMap, fs::File, io, path::Path};
+use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
 #[derive(Deserialize)]
 pub struct Atlas(HashMap<String, [f32; 3]>);
 
 impl Atlas {
     pub fn open(path: &Path) -> io::Result<Self> {
-        Ok(serde_json::from_reader(File::open(path)?)?)
+        let read = || -> io::Result<Self> {
+            Ok(serde_json::from_reader(File::open(path)?)?)
+        };
+        let atlas = read().map_err(|error| Diagnostic::error(
+            "ui.type_atlas.read", "ui.map_text", "asset-load", "地图文字图集无法加载", error,
+        ).with_path(path).with_expected("type.json 字形坐标表".to_owned()).into_io())?;
+        let mut report = DiagnosticReport::new("asset-load");
+        // Mesh::text has exactly three variants; glyph() indexes every printable
+        // ASCII character and maps all other characters to that variant's '?'.
+        for variant in 0..3 {
+            for character in b' '..=b'~' {
+                let key = format!("{variant}:{}", char::from(character));
+                if !atlas.0.contains_key(&key) {
+                    report.push(Diagnostic::error(
+                        "ui.type_atlas.missing_glyph", "ui.map_text", "asset-load",
+                        "该字号的地图文字会缺失或在绘制时越界", "缺少必需字形",
+                    ).with_path(path).with_record(key.clone())
+                        .with_dependency(format!("overlay::Atlas::glyph -> {key}")));
+                }
+            }
+        }
+        if report.has_errors() { return Err(report.into_io()); }
+        Ok(atlas)
     }
 
     pub fn glyph(&self, variant: usize, ch: char) -> [f32; 3] {

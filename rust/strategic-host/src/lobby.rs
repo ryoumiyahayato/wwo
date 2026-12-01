@@ -566,8 +566,12 @@ impl Display<'_> {
                 if let Some(s)=state {
                     for (i,slot) in s.slots.iter().enumerate(){
                         let top=y+52.+i as f32*55.;
-                        self.row(&mut panels,&mut text,&mut hits,[x+20.,top,width-40.,28.],&slot.name,
-                            (slot.can_read&&!busy).then_some(action(Command::Load(slot.slot))),false);
+                        let diagnostic=!slot.can_read&&slot.diagnostic.is_some();
+                        let label=if diagnostic {format!("{} · 查看诊断",slot.name)}else{slot.name.clone()};
+                        let command=if diagnostic {Action::Hud(formal_ui::Command::SlotDiagnostic(slot.slot))}
+                            else {action(Command::Load(slot.slot))};
+                        self.row(&mut panels,&mut text,&mut hits,[x+20.,top,width-40.,28.],&label,
+                            ((slot.can_read||diagnostic)&&!busy).then_some(command),false);
                         self.skin.text(&mut text,&slot.description,0,[x+23.,top+29.],width-46.,MUTED);
                     }
                 }

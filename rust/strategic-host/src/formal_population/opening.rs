@@ -1,4 +1,5 @@
 use super::{demography::OpeningDemography, historical::PopulationCatalogue, social::OpeningSocial, MAX_POPULATION};
+use crate::diagnostics::Diagnostic;
 use crate::formal_save::invalid;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -97,6 +98,96 @@ impl OpeningAssets {
         exact_places.extend(manifest.exact_inherited_places);
         Ok(groups)
     }
+}
+
+/// Inspect declared external files without assembling or changing population state.
+/// Current and calibration ancestry are mandatory; unused archive versions remain optional.
+pub fn preflight_opening_assets(data_root: &Path) -> Vec<Diagnostic> {
+    let assets = match OpeningAssets::open(data_root) {
+        Ok(assets) => assets,
+        Err(error) => return vec![Diagnostic::error("POPULATION_MANIFEST_INVALID", "population.opening", "preflight",
+            "开局人口与市场标定无法装配", error)
+            .with_path(&data_root.join("historical_population_1900/runtime-manifest.json"))
+            .with_expected("format_version=1; declared current and market calibration versions")],
+    };
+    let mut dependencies: BTreeMap<PathBuf, Vec<(u32, &str)>> = BTreeMap::new();
+    for (&version, entry) in &assets.catalogue.versions {
+        dependencies.entry(entry.opening.clone()).or_default().push((version, "opening"));
+        if let Some(file) = &entry.demography {
+            dependencies.entry(file.clone()).or_default().push((version, "demography"));
+        }
+        if let Some(file) = &entry.social {
+            dependencies.entry(file.clone()).or_default().push((version, "social"));
+        }
+    }
+    let mut inheritance = BTreeMap::new();
+    let mut failures = Vec::new();
+    for (file, users) in dependencies {
+        let (version, kind) = users[0];
+        let bytes = match assets.read(version, kind, &file) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                failures.push((file, users, error.to_string()));
+                continue;
+            }
+        };
+        let mut errors = Vec::new();
+        if users.iter().any(|(_, kind)| *kind == "opening") {
+            match serde_json::from_slice::<Manifest>(&bytes) {
+                Ok(manifest) => {
+                    for &(version, kind) in &users {
+                        if kind != "opening" { continue; }
+                        inheritance.insert(version, manifest.inherits);
+                        if manifest.version != version || manifest.groups.is_empty() {
+                            errors.push(format!("opening version {version} requires nonempty groups and version={version}; actual version={}", manifest.version));
+                        }
+                        if let Some(base) = manifest.inherits {
+                            if base >= version || !assets.catalogue.versions.contains_key(&base) {
+                                errors.push(format!("opening version {version} -> invalid or undeclared inherited version {base}"));
+                            }
+                        }
+                    }
+                }
+                Err(error) => errors.push(format!("opening JSON: {error}")),
+            }
+        }
+        if users.iter().any(|(_, kind)| *kind != "opening") {
+            match serde_json::from_slice::<serde_json::Value>(&bytes) {
+                Ok(manifest) => {
+                    for &(_, kind) in &users {
+                        let field = match kind { "demography" => "groups", "social" => "regions", _ => continue };
+                        if manifest["version"].as_u64() != Some(1) || !manifest[field].is_array() {
+                            errors.push(format!("{kind} requires version=1 and {field} array"));
+                        }
+                    }
+                }
+                Err(error) => errors.push(format!("population JSON: {error}")),
+            }
+        }
+        if !errors.is_empty() { failures.push((file, users, errors.join("; "))); }
+    }
+    let direct = BTreeSet::from([assets.current_version(), assets.market_calibration_version()]);
+    let mut required = BTreeSet::new();
+    let mut pending: Vec<_> = direct.iter().copied().collect();
+    while let Some(version) = pending.pop() {
+        if !required.insert(version) { continue; }
+        if let Some(Some(base)) = inheritance.get(&version) { pending.push(*base); }
+    }
+    failures.into_iter().map(|(file, users, cause)| {
+        // Only opening groups inherit. Demography/social belong to the requested
+        // version, so an unused ancestor's optional files must not block startup.
+        let mandatory = users.iter().any(|(version, kind)|
+            direct.contains(version) || (*kind == "opening" && required.contains(version)));
+        let impact = if mandatory { "开局人口或市场标定无法加载" } else { "引用该人口版本的旧存档无法恢复" };
+        let diagnostic = if mandatory {
+            Diagnostic::error("POPULATION_ASSET_INVALID", "population.opening", "preflight", impact, cause)
+        } else {
+            Diagnostic::warning("POPULATION_ARCHIVE_UNAVAILABLE", "population.opening", "preflight", impact, cause)
+        };
+        diagnostic.with_path(&assets.root.join(&file))
+            .with_dependency(users.iter().map(|(version, kind)| format!("version {version}/{kind}")).collect::<Vec<_>>().join(", "))
+            .with_expected("runtime-manifest.json declared population JSON")
+    }).collect()
 }
 
 #[derive(Debug, Deserialize, Serialize)]

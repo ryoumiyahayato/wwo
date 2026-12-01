@@ -1,5 +1,6 @@
 use crate::camera::{geographic, smooth, Camera};
 use serde::{Deserialize, Serialize};
+use wwo_map_lab::diagnostics::Diagnostic;
 use std::{
     collections::HashSet,
     fs::File,
@@ -113,6 +114,15 @@ impl Catalogue {
         }
         Ok(blocks)
     }
+
+    pub(crate) fn load_diagnostic(&self, index: usize, cause: impl ToString) -> Diagnostic {
+        let region = self.regions.get(index).map_or("<unknown>", |region| region.id.as_str());
+        Diagnostic::warning("TERRAIN_DETAIL_REGION_LOAD_FAILED", "terrain_detail", "runtime.load",
+            "近景地形区域不可用；保留较低精度的地形。", cause)
+            .with_path(&self.path)
+            .with_record(format!("regions[{index}]:{region}"))
+            .with_dependency("QDT terrain detail region")
+    }
 }
 
 fn margin([west, south, east, north]: [f64; 4], corners: [[f64; 2]; 4]) -> f64 {
@@ -204,6 +214,8 @@ impl Stream {
     }
 
     pub fn requested(&mut self, id: usize) { self.inflight = Some(id); }
+
+    pub(crate) fn awaiting(&self, id: usize) -> bool { self.inflight == Some(id) }
 
     pub fn completed(&mut self, id: usize, success: bool) -> bool {
         if self.inflight != Some(id) { return false; }

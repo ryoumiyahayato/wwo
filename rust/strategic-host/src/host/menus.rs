@@ -6,6 +6,23 @@ use crate::{
 use std::time::{Duration, Instant};
 
 impl Host {
+    fn show_slot_diagnostic(&mut self, slot: u8) {
+        let row = self.state.session.as_ref().and_then(|session|
+            session.slots.iter().find(|row| row.slot == slot))
+            .or_else(|| self.state.lobby.as_ref().and_then(|lobby|
+                lobby.slots.iter().find(|row| row.slot == slot)));
+        let Some((name, diagnostic)) = row.and_then(|row|
+            row.diagnostic.as_ref().map(|diagnostic| (&row.name, diagnostic))) else { return; };
+        let details = format!("{name}\n{}", diagnostic.details());
+        #[cfg(windows)]
+        crate::desktop_start::show_error(&details);
+        #[cfg(not(windows))]
+        {
+            eprintln!("{details}");
+            self.feedback = details;
+        }
+    }
+
     fn save_interface(&mut self) {
         self.emit(Request::Interface{volume:f64::from(self.hud.volume)/100.,locale:if self.hud.english{"en"}else{"zh_CN"}});
         self.save_preferences();
@@ -191,6 +208,7 @@ impl Host {
             HudCommand::PlayerCountry=>{
                 if let Some(i)=self.player_polity(){self.open_country(i);}
             }
+            HudCommand::SlotDiagnostic(slot)=>self.show_slot_diagnostic(slot),
             HudCommand::Slot(slot)=>{
                 let overwrite=self.state.session.as_ref().and_then(|s|s.slots.iter().find(|r|r.slot==slot)).is_some_and(|row|!row.empty);
                 if self.hud.menu==HudMenu::Save && overwrite {self.hud.menu=HudMenu::Overwrite(slot);}

@@ -2,7 +2,7 @@ mod organizations;
 
 use crate::{
     desktop_start::{lock_profile, TICK_INTERVAL},
-    formal_ui::{OralWorkFeedback, Session, Slot},
+    formal_ui::{OralWorkFeedback, Session, Slot, SlotDiagnostic},
     lobby::Lobby,
     state::{Request, State},
     timeline::Date,
@@ -11,9 +11,10 @@ use serde_json::{json, Value};
 use std::{fs::{self, File}, io, path::{Path, PathBuf}, time::Instant};
 use wwo_map_lab::{
     battlefield_terrain::BattlefieldTerrain,
+    diagnostics::{self, Diagnostic, DiagnosticReport, Severity},
     formal_bootstrap::{freight::FreightState, mode_name, InitialWorld, PersonalActivity, WorldBootstrap},
     formal_clock::{GameClock, TimeControl, MINUTES_PER_DAY},
-    formal_save::{native_slot_summary, read_native_slot, write_native_slot},
+    formal_save::{native_slot_summary_with_format, read_native_slot, write_native_slot},
     land_battle::{self, LandBattleControls},
     military_grid::MilitaryCell,
     transport::{ModeSet, NodeCoverage, Route, operations::Plan},
@@ -83,6 +84,22 @@ struct Quote {
     amount: Result<i64, String>,
 }
 
+fn slot_diagnostic(path: &Path, stage: &str, error: &io::Error) -> SlotDiagnostic {
+    let mut report = DiagnosticReport::from_error(stage, error);
+    for diagnostic in &mut report.diagnostics {
+        diagnostic.severity = Severity::Warning;
+        if diagnostic.code == "RUNTIME_FAILURE" {
+            diagnostic.code = "save.slot.unreadable".into();
+            diagnostic.module = "save.native".into();
+            diagnostic.impact = "该槽位无法读取，其他槽位和当前游戏仍可使用".into();
+        }
+        if diagnostic.source_path.is_none() {
+            *diagnostic = diagnostic.clone().with_path(path);
+        }
+    }
+    SlotDiagnostic { report, report_path: None, report_write_errors: Vec::new() }
+}
+
 impl NativeSession {
     pub fn active_world(&self) -> Option<&InitialWorld> {
         self.world.as_ref()
@@ -110,7 +127,7 @@ impl NativeSession {
             .map_err(|error| io::Error::other(format!("无法创建存档目录 {} · {error}", save_dir.display())))?;
         crate::desktop_start::require_writable_directory(&save_dir)?;
         let bootstrap = WorldBootstrap::load_from(data)
-            .map_err(|error| io::Error::other(format!("无法读取正式世界资料 {} · {error}", data.display())))?;
+            .map_err(|error| DiagnosticReport::from_error("startup.world", &error).into_io())?;
         let mut session = Self {
             bootstrap, world: None, revision: 0, save_dir, preferences, _lock: lock,
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
@@ -159,28 +176,83 @@ impl NativeSession {
     }
 
     fn refresh_slots(&mut self) {
-        self.slots = (0..=4).map(|slot| {
+        let mut slots: Vec<Slot> = (0..=4).map(|slot| {
             let name = if slot == 0 { "自动存档".into() } else { format!("手动存档 {slot}") };
-            let (empty, can_read, description) = match native_slot_summary(&self.slot_path(slot)) {
-                Ok(row) if self.bootstrap.sovereign_opening(&row.opening) || self.bootstrap.opening_cash(&row.opening, wwo_character_core::Family::Ordinary).is_some() => {
-                    let date = GameClock::restore(row.clock).expect("slot header was validated").current_date();
-                    let country = &self.bootstrap.sources().polities()[&row.opening].name_zh;
-                    let preview = if row.written_access == Some(false) {
-                        "已保存".into()
-                    } else {
-                        format!("{country} · {}-{:02}-{:02} {:02}:{:02}", date.year, date.month, date.day, date.hour, date.minute)
-                    };
-                    (false, true, preview)
+            let path = self.slot_path(slot);
+            let preview = native_slot_summary_with_format(&path).and_then(|(row, format)| {
+                let opening_error = |dependency: &str, cause: &str| Diagnostic::error(
+                    "save.slot.opening", "save.native", "save.slot", "该槽位的开局在当前构建中不可读取", cause,
+                ).with_path(&path).with_record(row.opening.clone())
+                    .with_dependency(format!("{dependency} -> {}", row.opening))
+                    .with_expected("当前构建已注册且可进入的开局 ID")
+                    .with_actual(format!("format={format}; opening={}", row.opening)).into_io();
+                let polity = self.bootstrap.sources().polities().get(&row.opening)
+                    .ok_or_else(|| opening_error("world.sources.polities", "存档开局 ID 不在当前政体注册表中"))?;
+                if !self.bootstrap.sovereign_opening(&row.opening)
+                    && self.bootstrap.opening_cash(&row.opening, wwo_character_core::Family::Ordinary).is_none()
+                {
+                    return Err(opening_error("world.opening", "当前构建未将该政体注册为可用开局"));
                 }
-                Err(error) if error.kind() == io::ErrorKind::NotFound => (true, false, "空".into()),
-                _ => (false, false, "存档文件不可读取".into()),
+                let date = GameClock::restore(row.clock).map_err(|error| Diagnostic::error(
+                    "save.slot.clock", "save.native", "save.slot", "无法读取该槽位的时间", error,
+                ).with_path(&path).with_record(row.opening.clone()).with_actual(format).into_io())?.current_date();
+                Ok(if row.written_access == Some(false) {
+                    "已保存".into()
+                } else {
+                    format!("{} · {}-{:02}-{:02} {:02}:{:02}", polity.name_zh,
+                        date.year, date.month, date.day, date.hour, date.minute)
+                })
+            });
+            let (empty, can_read, description, diagnostic) = match preview {
+                Ok(description) => (false, true, description, None),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => (true, false, "空".into(), None),
+                Err(error) => (false, false, "存档文件不可读取 · 点击查看诊断".into(),
+                    Some(slot_diagnostic(&path, "save.slot", &error))),
             };
-            Slot { slot, name, empty, can_read, description }
+            Slot { slot, name, empty, can_read, description, diagnostic }
         }).collect();
+        if slots.iter().any(|slot| slot.diagnostic.is_some()) {
+            for slot in &slots {
+                if let Some(diagnostic) = &slot.diagnostic {
+                    for item in &diagnostic.report.diagnostics { diagnostics::record(item.clone()); }
+                }
+            }
+            let saved = diagnostics::persist_current_report();
+            for slot in &mut slots {
+                if let Some(diagnostic) = &mut slot.diagnostic {
+                    diagnostic.report_path = saved.path.as_ref().map(|path| path.display().to_string());
+                    diagnostic.report_write_errors = saved.errors.clone();
+                }
+            }
+        }
+        self.slots = slots;
     }
 
     fn load(&mut self, slot: u8) -> io::Result<()> {
-        let world = read_native_slot(&self.slot_path(slot), &self.bootstrap)?;
+        let path = self.slot_path(slot);
+        let world = match read_native_slot(&path, &self.bootstrap) {
+            Ok(world) => world,
+            Err(error) => {
+                let mut diagnostic = slot_diagnostic(&path, "save.load", &error);
+                for item in &diagnostic.report.diagnostics { diagnostics::record(item.clone()); }
+                let saved = diagnostics::persist_current_report();
+                diagnostic.report_path = saved.path.map(|path| path.display().to_string());
+                diagnostic.report_write_errors = saved.errors;
+                let details = diagnostic.details();
+                if let Some(row) = self.slots.iter_mut().find(|row| row.slot == slot) {
+                    row.can_read = false;
+                    row.description = "存档文件不可读取 · 点击查看诊断".into();
+                    row.diagnostic = Some(diagnostic);
+                }
+                #[cfg(windows)]
+                if !std::env::args_os().any(|arg| arg == "--terrain-review" || arg == "--background") {
+                    crate::desktop_start::show_error(&details);
+                }
+                #[cfg(not(windows))]
+                eprintln!("{details}");
+                return Err(error);
+            }
+        };
         self.install(world);
         Ok(())
     }

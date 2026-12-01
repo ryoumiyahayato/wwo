@@ -48,13 +48,45 @@ pub(crate) fn write_runtime_log(text: &str) {
     let _ = fs::write(dir.join("startup.log"), &text[..end]);
 }
 
+pub(crate) fn report_fatal(report: &wwo_map_lab::diagnostics::DiagnosticReport) {
+    use wwo_map_lab::diagnostics::{self, Severity};
+    let saved = wwo_map_lab::diagnostics::persist_report(report);
+    let errors = report.diagnostics.iter().filter(|d| matches!(d.severity, Severity::Error | Severity::Fatal)).count();
+    let mut message = format!("WWO 无法继续运行。阶段：{}\n构建：{}\n诊断共 {} 项，其中错误 {} 项。\n\n{}\n",
+        report.stage, diagnostics::build_version(), report.diagnostics.len(), errors, saved);
+    let important = report.diagnostics.iter().filter(|d| matches!(d.severity, Severity::Error | Severity::Fatal));
+    let others = report.diagnostics.iter().filter(|d| !matches!(d.severity, Severity::Error | Severity::Fatal));
+    for diagnostic in important.chain(others).take(3) {
+        let text = diagnostic.to_string();
+        let summary: String = text.chars().take(240).map(|c| if c.is_control() { ' ' } else { c }).collect();
+        message.push_str(&summary);
+        if text.chars().nth(240).is_some() { message.push('…'); }
+        message.push_str("\n\n");
+    }
+    if saved.path.is_some() {
+        message.push_str("完整诊断列表和原始原因已写入上述报告。可选中此窗口后按 Ctrl+C 复制摘要。");
+    } else {
+        message.push_str("所有报告保存位置均不可用。请选中此窗口后按 Ctrl+C 复制摘要及保存失败原因。");
+    }
+    notify_program_update(&format!("error: {message}"));
+    if saved.path.is_some() && env::args_os().any(|arg| arg == "--terrain-review" || arg == "--background") {
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "{report}\n{saved}");
+    } else {
+        // This also works before a window/device exists. If saving fails completely,
+        // even a background GUI process must leave a visible diagnostic.
+        show_error(&message);
+    }
+}
+
 pub(crate) fn notify_program_update(message: &str) {
-    static NOTIFIED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    NOTIFIED.get_or_init(|| {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static NOTIFIED: AtomicBool = AtomicBool::new(false);
+    if !NOTIFIED.swap(true, Ordering::Relaxed) {
         if let Some(path) = env::var_os("WWO_UPDATE_READY_FILE") {
             let _ = fs::write(path, message);
         }
-    });
+    }
 }
 
 pub(crate) fn attach_parent_console() {
@@ -208,9 +240,22 @@ pub fn show_error(message: &str) {
     unsafe extern "system" {
         fn MessageBoxW(window: *mut core::ffi::c_void, text: *const u16, caption: *const u16, flags: u32) -> i32;
     }
-    let text: Vec<_> = message.encode_utf16().chain([0]).collect();
-    let title: Vec<_> = "WWO 启动失败".encode_utf16().chain([0]).collect();
+    let text: Vec<_> = message.encode_utf16().map(|c| if c == 0 { 0xfffd } else { c }).chain([0]).collect();
+    let title: Vec<_> = "WWO 运行诊断".encode_utf16().chain([0]).collect();
     unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), 0x10); }
+}
+
+pub(crate) fn show_emergency_error() {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn MessageBoxA(window: *mut core::ffi::c_void, text: *const u8, caption: *const u8, flags: u32) -> i32;
+    }
+    // Static ASCII is deliberate: no formatting, allocation, Rust I/O or locks after re-entry.
+    unsafe {
+        MessageBoxA(std::ptr::null_mut(),
+            b"WWO failed while reporting a fatal error. The report may not have been saved. The program will exit.\0".as_ptr(),
+            b"WWO runtime diagnostic\0".as_ptr(), 0x10);
+    }
 }
 
 /// After moving our window off screen, release focus without reactivating it.

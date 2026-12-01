@@ -21,7 +21,7 @@ pub(crate) use historical::default_data_directory;
 pub use inspection::{PopulationChange, PopulationChild, PopulationInspection};
 pub(crate) use native::PopulationSnapshot;
 pub(crate) use opening::{HistoricalOpening, OpeningAssets};
-pub use opening::OpeningPopulationEstimate;
+pub use opening::{preflight_opening_assets, OpeningPopulationEstimate};
 pub use social::{OpeningSocialDistribution, SocialDimension, SocialDistribution};
 
 use crate::formal_clock::GameClock;

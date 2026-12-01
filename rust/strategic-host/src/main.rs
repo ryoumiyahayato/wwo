@@ -53,8 +53,63 @@ mod host;
 
 use camera::Level;
 use host::{decode_rgba, font, Diagnostics, HostEvent};
+use wwo_map_lab::diagnostics::{self, Diagnostic, DiagnosticReport, Severity};
+
+fn report_fatal(make_report: impl FnOnce() -> DiagnosticReport) -> ! {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static REPORTING: AtomicBool = AtomicBool::new(false);
+    if REPORTING.swap(true, Ordering::SeqCst) {
+        // Guard report construction too: the panic hook can run while preparing a report.
+        // No diagnostic locks, heap allocation, filesystem or renderer on this path.
+        #[cfg(windows)]
+        desktop_start::show_emergency_error();
+        #[cfg(not(windows))]
+        {
+            use std::io::Write;
+            let _ = std::io::stderr().write_all(b"WWO failed while reporting a fatal error; the report may not have been saved.\n");
+        }
+        std::process::exit(1);
+    }
+    let report = make_report();
+    // Do not record through the mutable context here: the panicking thread may own it.
+    let mut complete = diagnostics::current_report();
+    complete.stage.clone_from(&report.stage);
+    complete.extend(report.diagnostics.iter().cloned());
+    #[cfg(windows)]
+    desktop_start::report_fatal(&complete);
+    #[cfg(not(windows))]
+    {
+        use std::io::Write;
+        let saved = diagnostics::persist_report(&complete);
+        let _ = writeln!(std::io::stderr(), "{complete}\n{saved}");
+    }
+    // This also terminates the process when a detached loader thread panics.
+    std::process::exit(1);
+}
+
+fn install_panic_hook() {
+    std::panic::set_hook(Box::new(|panic| {
+        report_fatal(|| {
+            let stage = diagnostics::current_stage();
+            let mut diagnostic = Diagnostic::error("UNRECOVERABLE_PANIC", "runtime", &stage,
+                "游戏无法继续运行", format!("{panic}\n{}", std::backtrace::Backtrace::force_capture()));
+            diagnostic.severity = Severity::Fatal;
+            let thread = std::thread::current();
+            diagnostic.record_id = Some(format!("{} ({:?})", thread.name().unwrap_or("unnamed"), thread.id()));
+            if let Some(location) = panic.location() {
+                diagnostic = diagnostic.embedded(location.file())
+                    .with_actual(format!("line {}, column {}", location.line(), location.column()));
+            }
+            let mut report = DiagnosticReport::new(&stage);
+            report.push(diagnostic);
+            report
+        });
+    }));
+}
 
 fn main() {
+    install_panic_hook();
+    diagnostics::set_stage("startup.entry");
     let second = std::env::args_os().nth(1);
     #[cfg(windows)]
     if second.is_some() {
@@ -67,21 +122,12 @@ fn main() {
     let result = || -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(windows)]
         if !std::env::args_os().any(|arg|arg=="--terrain-review"||arg=="--background") {
+            diagnostics::set_stage("startup.build_identity");
             build_identity::check()?;
         }
         host::run()
     };
     if let Err(e)=result(){
-        #[cfg(windows)]
-        {
-            desktop_start::write_runtime_log(&e.to_string());
-            desktop_start::notify_program_update(&format!("error: {e}"));
-        }
-        #[cfg(windows)]
-        if std::env::args_os().any(|arg|arg=="--terrain-review"||arg=="--background") {eprintln!("{e}");}
-        else {desktop_start::show_error(&e.to_string());}
-        #[cfg(not(windows))]
-        eprintln!("{e}");
-        std::process::exit(1);
+        report_fatal(|| DiagnosticReport::from_error(&diagnostics::current_stage(), e.as_ref()));
     }
 }
