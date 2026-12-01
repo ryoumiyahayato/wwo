@@ -1706,9 +1706,13 @@ impl Renderer {
         let rivers=river_source.map(|source| {
             let proxy=events.clone();
             std::thread::spawn(move || {
-                let result=Rivers::open(&source).map_err(|error|
-                    Diagnostic::warning("RIVER_CENTRELINES_LOAD_FAILED", "hydrology", "runtime.load", "河流中心线不可用；保留 QWG 水陆边界。", error)
-                        .with_path(&source).with_dependency("QHL river centrelines"));
+                let result=Rivers::open(&source).map_err(|error| {
+                    error.get_ref().and_then(|inner|inner.downcast_ref::<Diagnostic>()).cloned()
+                        .unwrap_or_else(|| Diagnostic::warning("RIVER_CENTRELINES_LOAD_FAILED", "hydrology", "runtime.load",
+                            "河流中心线不可用；保留 QWG 水陆边界。", error)
+                            .with_path(&source).with_record("global river centrelines")
+                            .with_dependency("QHL river centrelines").with_expected("WWORIV01; 20-byte segment records"))
+                });
                 let _=proxy.send_event(crate::HostEvent::Rivers(result));
             });
             RiverLayer {

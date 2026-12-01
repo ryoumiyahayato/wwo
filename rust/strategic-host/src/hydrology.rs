@@ -743,7 +743,7 @@ impl Rivers {
             .filter(|bytes| bytes.len() % 20 == 0)
             .ok_or_else(|| io::Error::other("河流中心线格式不匹配"))?;
         let mut cells = vec![Vec::new(); COLUMNS * ROWS];
-        for bytes in geometry.chunks_exact(20) {
+        for (index, bytes) in geometry.chunks_exact(20).enumerate() {
             let coordinate = |offset| {
                 f64::from(f32::from_le_bytes(
                     bytes[offset..offset + 4].try_into().unwrap(),
@@ -756,7 +756,13 @@ impl Rivers {
                 || to[1].abs() > 90.
                 || (from[0] - to[0]).abs().max((from[1] - to[1]).abs()) > 2.
             {
-                return Err(io::Error::other("无效的 WGS84 河段"));
+                return Err(io::Error::other(Diagnostic::warning(
+                    "RIVER_CENTRELINES_LOAD_FAILED", "hydrology", "runtime.load",
+                    "河流中心线不可用；保留 QWG 水陆边界。", "无效的 WGS84 河段",
+                ).with_path(path).with_record(format!("segments[{index}]"))
+                    .with_dependency("QHL river centrelines")
+                    .with_expected("有限坐标、纬度在 -90..90 范围内、相邻端点差不超过 2 度")
+                    .with_actual(format!("from={from:?}; to={to:?}"))));
             }
             let lon = (from[0] + to[0]) * 0.5;
             let lat = (from[1] + to[1]) * 0.5;
