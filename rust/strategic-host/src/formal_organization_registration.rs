@@ -380,7 +380,7 @@ impl InitialWorld {
                 .and_then(|org| org.opening_polity_id.as_deref()).and_then(|id| id.strip_prefix("state:"))
                 .and_then(|polity| self.sources.polity_population_bindings().get(polity)).cloned()
                 .filter(|unit| self.macro_economy.markets().contains_key(unit)) else { continue };
-            let amount = budget.min(self.macro_economy.markets()[&unit].trade_budget(&self.ledger));
+            let amount = budget.min(self.macro_economy.trade_budget(&unit, &self.ledger));
             if amount > 0 {
                 let treasury = self.ledger.treasury_account(&government)?;
                 self.macro_economy.remit_levy(&unit, &mut self.ledger, &treasury, 0, amount)?;

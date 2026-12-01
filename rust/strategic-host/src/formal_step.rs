@@ -13,6 +13,7 @@ impl InitialWorld {
         minutes: i64,
         managed_population: &BTreeMap<String, u64>,
     ) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
         let mut target = self.clock;
         target.advance_minutes(minutes)?;
         if self.land_battle_in_progress() && minutes > 0 {
@@ -24,6 +25,29 @@ impl InitialWorld {
     }
 
     pub(super) fn advance_migrated_domains_to(
+        &mut self,
+        target: GameClock,
+        managed_population: &BTreeMap<String, u64>,
+    ) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        let result = self.advance_domain_boundaries(target, managed_population);
+        if let Err(error) = result {
+            if let Some(start) = self.pending_day_start {
+                // Other domains may already have posted receipts. Keep this
+                // state quarantined; restoring the clock alone is not rollback.
+                self.clock = start;
+                let mut report = crate::diagnostics::DiagnosticReport::from_error("world.day_settlement", &error);
+                report.push(crate::diagnostics::Diagnostic::error("world.day.incomplete", "world", "world.day_settlement",
+                    "当日日结未完成，当前状态不可继续推进或保存；请重新载入上一次有效存档。",
+                    "部分领域可能已结算，已保留此前时钟并阻止半结算状态覆盖存档。"));
+                return Err(io::Error::new(error.kind(), report));
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    fn advance_domain_boundaries(
         &mut self,
         target: GameClock,
         managed_population: &BTreeMap<String, u64>,
@@ -53,6 +77,7 @@ impl InitialWorld {
                 self.settle_transport_arrivals(minute)?;
                 self.advance_commute(minute);
             } else {
+                self.pending_day_start = Some(self.clock);
                 self.settle_day(boundary, managed_population)?;
             }
             #[cfg(feature = "baseline-profile")]
@@ -85,6 +110,7 @@ impl InitialWorld {
                 day_measurement::mark_extra(&mut daily_measure, 3);
                 self.advance_army_day()?;
                 self.inspect_dynamic_crises()?;
+                self.pending_day_start = None;
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 4);
                 if !already_fighting && self.land_battle_in_progress() {

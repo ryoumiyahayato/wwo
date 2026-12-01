@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, io};
 
 impl PrivateCredit {
     pub(crate) fn open_insolvencies(&mut self, ledger: &Ledger, day: i64) -> Vec<String> {
+        if day <= self.insolvency_review_day { return Vec::new(); }
         let mut opened = Vec::new();
         for (id, site) in &mut self.sites {
             if site.status != EnterpriseStatus::Operating || self.cases.contains_key(id) { continue; }
@@ -26,6 +27,7 @@ impl PrivateCredit {
                     ..BankruptcyCase::default() });
             }
         }
+        self.insolvency_review_day = day;
         opened
     }
     /// Senior loan claims share the estate pro rata; book losses remove claims, never cash.
@@ -34,22 +36,32 @@ impl PrivateCredit {
         let from = ledger.default_account(&site.firm).unwrap().account_id.to_owned();
         let cash = ledger.default_account(&site.firm).unwrap().available;
         let minute = ledger.last_minute().max(day * MINUTES_PER_DAY);
+        // Reserve an identity even when a later leg fails. A retry then pays
+        // only the remaining claims under a fresh batch, including on this day.
+        let case = self.cases.get_mut(borrower).unwrap();
+        let batch = case.recovery_batch.checked_add(1)
+            .ok_or_else(|| invalid("estate recovery batch sequence exhausted"))?;
+        case.recovery_batch = batch;
         let claims: BTreeMap<_, _> = self.loans.iter().filter(|(_, l)| l.order.borrower == borrower)
             .map(|(id, l)| (id.clone(), l.remaining_principal + l.written_off)).filter(|(_, q)| *q > 0).collect();
         for (id, amount) in apportion(&claims, cash) {
+            if amount == 0 { continue; }
             let loan = &self.loans[&id];
             let lender = loan.order.lender.clone();
             let to = self.banks[&lender].account.clone();
-            if amount > 0 && self.pay(ledger, &format!("recovery:{id}:{day}"), &from, &to, amount,
+            if !self.pay(ledger, &format!("recovery:{id}:{day}:{batch}"), &from, &to, amount,
                 minute, "loan_repayment", &id)? {
-                let loan = self.loans.get_mut(&id).unwrap();
-                let written = amount.min(loan.written_off);
-                loan.written_off -= written;
-                self.banks.get_mut(&lender).unwrap().principal_written_off -= written;
-                loan.remaining_principal -= amount - written;
-                loan.paid_principal += amount;
-                self.cases.get_mut(borrower).unwrap().principal_recovered += amount;
+                return Err(invalid("estate recovery batch contains an already posted payment"));
             }
+            let loan = self.loans.get_mut(&id).unwrap();
+            let written = amount.min(loan.written_off);
+            loan.written_off -= written;
+            self.banks.get_mut(&lender).unwrap().principal_written_off -= written;
+            loan.remaining_principal -= amount - written;
+            loan.paid_principal += amount;
+            let case = self.cases.get_mut(borrower).unwrap();
+            case.principal_recovered += amount;
+            case.principal_written_off -= written;
         }
         // Principal is pari passu; accrued contractual interest follows before
         // any residual working cash can pass to the asset acquirer.
@@ -60,12 +72,14 @@ impl PrivateCredit {
             if amount == 0 { continue; }
             let lender = self.loans[&id].order.lender.clone();
             let to = self.banks[&lender].account.clone();
-            if self.pay(ledger, &format!("estate_interest:{id}:{day}"), &from, &to, amount,
+            if !self.pay(ledger, &format!("estate_interest:{id}:{day}:{batch}"), &from, &to, amount,
                 minute, "private_loan_interest", &id)? {
-                self.loans.get_mut(&id).unwrap().paid_interest += amount;
-                self.banks.get_mut(&lender).unwrap().interest_received += amount;
+                return Err(invalid("estate interest batch contains an already posted payment"));
             }
+            self.loans.get_mut(&id).unwrap().paid_interest += amount;
+            self.banks.get_mut(&lender).unwrap().interest_received += amount;
         }
+        // Every planned payment above must have posted before closing claims.
         if finalize {
             for loan in self.loans.values_mut().filter(|l| l.order.borrower == borrower && !l.closed) {
                 let loss = loan.remaining_principal;
@@ -112,9 +126,17 @@ impl PrivateCredit {
             let site = &self.sites[&borrower];
             let balance = ledger.default_account(&site.firm).unwrap();
             if self.cases[&borrower].acquirer.is_some() && balance.available > 0 && balance.account_id != site.settlement_account {
+                if self.loans.values().any(|loan| loan.order.borrower == borrower
+                    && (loan.remaining_principal > 0 || loan.written_off > 0 || loan.accrued_interest > loan.paid_interest)) {
+                    return Err(invalid("estate has unpaid creditor claims before acquisition refund"));
+                }
                 let (from, to, amount) = (balance.account_id.to_owned(), site.settlement_account.clone(), balance.available);
-                self.pay(ledger, &format!("acquired_cash:{borrower}:{day}"), &from, &to, amount,
-                    day * MINUTES_PER_DAY, "asset_trade", &borrower)?;
+                let batch = self.cases[&borrower].recovery_batch;
+                let minute = ledger.last_minute().max(day * MINUTES_PER_DAY);
+                if !self.pay(ledger, &format!("acquired_cash:{borrower}:{day}:{batch}"), &from, &to, amount,
+                    minute, "asset_trade", &borrower)? {
+                    return Err(invalid("acquisition residual batch was already posted"));
+                }
             }
             if self.cases[&borrower].acquirer.is_none() {
                 self.return_estate_equity(ledger, &borrower, day)?;
@@ -123,6 +145,11 @@ impl PrivateCredit {
         Ok(())
     }
     pub(crate) fn settle_withdrawals(&mut self, ledger: &mut Ledger, bank: &str, day: i64) -> io::Result<()> {
+        let minute = ledger.last_minute().max(day * MINUTES_PER_DAY);
+        let row = self.banks.get_mut(bank).ok_or_else(|| invalid("unknown bank"))?;
+        let batch = row.withdrawal_batch.checked_add(1)
+            .ok_or_else(|| invalid("bank withdrawal batch sequence exhausted"))?;
+        row.withdrawal_batch = batch;
         let row = &self.banks[bank];
         if row.status == BankStatus::Closed {
             // Late estate recoveries belong first to depositors who suffered a haircut.
@@ -132,14 +159,15 @@ impl PrivateCredit {
             for (owner, amount) in apportion(&claims, cash) {
                 if amount == 0 { continue; }
                 let to = ledger.default_account(&owner).unwrap().account_id.to_owned();
-                if self.pay(ledger, &format!("late_withdraw:{bank}:{owner}:{day}"), &from, &to, amount,
-                    day * MINUTES_PER_DAY, "bank_liquidation", bank)? {
-                    let row = self.banks.get_mut(bank).unwrap();
-                    *row.deposit_haircut_claims.get_mut(&owner).unwrap() -= amount;
-                    row.deposit_haircuts -= amount;
+                if !self.pay(ledger, &format!("late_withdraw:{bank}:{owner}:{day}:{batch}"), &from, &to, amount,
+                    minute, "bank_liquidation", bank)? {
+                    return Err(invalid("late withdrawal batch contains an already posted payment"));
                 }
+                let row = self.banks.get_mut(bank).unwrap();
+                *row.deposit_haircut_claims.get_mut(&owner).unwrap() -= amount;
+                row.deposit_haircuts -= amount;
             }
-            return self.return_closed_bank_equity(ledger, bank, day);
+            return self.return_closed_bank_equity(ledger, bank, day, batch);
         }
         if row.status == BankStatus::Insolvent { return self.update_reserve(ledger, bank); }
         let balance = ledger.default_account(&row.owner()).unwrap();
@@ -161,12 +189,13 @@ impl PrivateCredit {
         for (owner, amount) in apportion(&claims, lo) {
             if amount == 0 { continue; }
             let to = ledger.default_account(&owner).unwrap().account_id.to_owned();
-            if self.pay(ledger, &format!("withdraw:{bank}:{owner}:{day}"), &from, &to, amount, day * MINUTES_PER_DAY,
+            if !self.pay(ledger, &format!("withdraw:{bank}:{owner}:{day}:{batch}"), &from, &to, amount, minute,
                 if winding { "bank_liquidation" } else { "bank_withdrawal" }, bank)? {
-                let row = self.banks.get_mut(bank).unwrap();
-                *row.deposits.get_mut(&owner).unwrap() -= amount;
-                if let Some(request) = row.withdrawal_requests.get_mut(&owner) { *request -= amount; }
+                return Err(invalid("withdrawal batch contains an already posted payment"));
             }
+            let row = self.banks.get_mut(bank).unwrap();
+            *row.deposits.get_mut(&owner).unwrap() -= amount;
+            if let Some(request) = row.withdrawal_requests.get_mut(&owner) { *request -= amount; }
         }
         let row = self.banks.get_mut(bank).unwrap();
         row.withdrawal_requests.retain(|_, amount| *amount > 0);
@@ -178,9 +207,10 @@ impl PrivateCredit {
             row.status = BankStatus::Closed;
         }
         self.update_reserve(ledger, bank)?;
-        self.return_closed_bank_equity(ledger, bank, day)
+        self.return_closed_bank_equity(ledger, bank, day, batch)
     }
-    fn return_closed_bank_equity(&mut self, ledger: &mut Ledger, bank: &str, day: i64) -> io::Result<()> {
+    fn return_closed_bank_equity(&mut self, ledger: &mut Ledger, bank: &str, day: i64, batch: u64) -> io::Result<()> {
+        let minute = ledger.last_minute().max(day * MINUTES_PER_DAY);
         let row = &self.banks[bank];
         if row.status != BankStatus::Closed || row.deposit_haircuts != 0 { return Ok(()); }
         let cash = ledger.default_account(&row.owner()).unwrap().available;
@@ -191,10 +221,12 @@ impl PrivateCredit {
             *shares.entry(flow.from.clone()).or_default() += flow.amount;
         }
         for (to, amount) in weighted_split(&shares, cash) {
-            if amount > 0 && self.pay(ledger, &format!("bank_equity:{bank}:{to}:{day}"), &from, &to,
-                amount, day * MINUTES_PER_DAY, "bank_equity_return", bank)? {
-                self.banks.get_mut(bank).unwrap().equity_returned += amount;
+            if amount == 0 { continue; }
+            if !self.pay(ledger, &format!("bank_equity:{bank}:{to}:{day}:{batch}"), &from, &to,
+                amount, minute, "bank_equity_return", bank)? {
+                return Err(invalid("bank equity batch contains an already posted payment"));
             }
+            self.banks.get_mut(bank).unwrap().equity_returned += amount;
         }
         Ok(())
     }

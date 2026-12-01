@@ -1,7 +1,7 @@
 //! Funded private credit. All amounts are minor units; quantities use thousandths.
 //! Policy constants are bounded simulation assumptions, not historical bank ratios.
 use super::{fraction, invalid, BP, MINUTES_PER_DAY};
-use crate::formal_ledger::{Ledger, MAX_AMOUNT};
+use crate::formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
@@ -41,6 +41,8 @@ pub struct CommercialBank {
     pub principal_written_off: i64,
     pub deposits: BTreeMap<String, i64>,
     pub withdrawal_requests: BTreeMap<String, i64>,
+    #[serde(default)]
+    pub(crate) withdrawal_batch: u64,
     pub deposit_haircuts: i64,
     pub deposit_haircut_claims: BTreeMap<String, i64>,
     pub equity_returned: i64,
@@ -182,6 +184,8 @@ pub struct BankruptcyCase {
     pub proceeds: i64,
     pub principal_recovered: i64,
     pub principal_written_off: i64,
+    #[serde(default)]
+    pub recovery_batch: u64,
     pub workers_at_filing: i64,
     pub workers_retained: i64,
     pub workers_released: i64,
@@ -205,6 +209,9 @@ pub struct BankruptcyCase {
 pub(crate) struct Cashflow {
     pub id: String, pub from: String, pub to: String, pub amount: i64,
     pub kind: String, pub reference: String, pub minute: i64,
+    /// Distinguishes new namespaced orders from legacy caller-supplied IDs.
+    #[serde(default)]
+    pub external_order: bool,
 }
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -222,15 +229,21 @@ pub struct PrivateCredit {
     pub(crate) sites: BTreeMap<String, FinancedSite>,
     pub(crate) cases: BTreeMap<String, BankruptcyCase>,
     pub(crate) flows: BTreeMap<String, Cashflow>,
+    /// Original external order IDs remain stable when a legacy receipt occupies the new namespace.
+    #[serde(default)]
+    pub(crate) external_orders: BTreeMap<String, String>,
     pub(crate) investments: BTreeMap<String, Investment>,
     pub(crate) production: Vec<Production>,
     pub(crate) settled_day: i64,
+    #[serde(default)]
+    pub(crate) insolvency_review_day: i64,
 }
 impl Default for PrivateCredit {
     fn default() -> Self {
         Self { liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
             banks: BTreeMap::new(), loans: BTreeMap::new(), sites: BTreeMap::new(), cases: BTreeMap::new(),
-            flows: BTreeMap::new(), investments: BTreeMap::new(), production: Vec::new(), settled_day: 0 }
+            flows: BTreeMap::new(), external_orders: BTreeMap::new(), investments: BTreeMap::new(), production: Vec::new(), settled_day: 0,
+            insolvency_review_day: 0 }
     }
 }
 impl PrivateCredit {
@@ -259,15 +272,63 @@ impl PrivateCredit {
     pub(crate) fn pay(&mut self, ledger: &mut Ledger, suffix: &str, from: &str, to: &str, amount: i64,
         minute: i64, kind: &str, reference: &str) -> io::Result<bool> {
         let id = format!("private_credit:{suffix}");
-        let flow = Cashflow { id: id.clone(), from: from.into(), to: to.into(), amount,
-            minute, kind: kind.into(), reference: reference.into() };
-        if let Some(old) = self.flows.get(&id) {
+        self.post_payment(ledger, Cashflow { id, from: from.into(), to: to.into(), amount,
+            minute, kind: kind.into(), reference: reference.into(), external_order: false })
+    }
+    fn pay_external(&mut self, ledger: &mut Ledger, order: &str, from: &str, to: &str, amount: i64,
+        minute: i64, kind: &str, reference: &str) -> io::Result<bool> {
+        let mut flow = Cashflow { id: format!("private_credit:{order}"), from: from.into(), to: to.into(), amount,
+            minute, kind: kind.into(), reference: reference.into(), external_order: false };
+        if let Some(id) = self.external_orders.get(order) {
+            flow.id = id.clone();
+            flow.external_order = true;
+            return if self.flows.get(id) == Some(&flow) { Ok(false) }
+                else { Err(invalid("private credit payment ID conflict")) };
+        }
+        // Saved orders used the unqualified namespace. Preserve their replay
+        // semantics without mistaking a new external-prefixed order for one.
+        if let Some(old) = self.flows.get(&flow.id).filter(|old| !old.external_order
+            && matches!(old.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) {
+            return if old == &flow { Ok(false) } else { Err(invalid("private credit payment ID conflict")) };
+        }
+        let base = format!("private_credit:external:{order}");
+        flow.id = base.clone();
+        flow.external_order = true;
+        let mut sequence = 0u64;
+        while self.flows.contains_key(&flow.id) || ledger.payment_minute(&flow.id).is_some() {
+            sequence = sequence.checked_add(1).ok_or_else(|| invalid("external receipt sequence exhausted"))?;
+            flow.id = format!("{base}:{sequence}");
+        }
+        let id = flow.id.clone();
+        let posted = self.post_payment(ledger, flow)?;
+        self.external_orders.insert(order.into(), id);
+        Ok(posted)
+    }
+    fn service_receipt_id(&self, suffix: &str) -> io::Result<String> {
+        let base = format!("private_credit:system:{suffix}");
+        let mut id = base.clone();
+        let mut sequence = 0u64;
+        while let Some(old) = self.flows.get(&id) {
+            // Old callers could supply any ID. Leave their receipts untouched,
+            // but never hide an actual repayment whose daily batch is missing.
+            if old.external_order || !matches!(old.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue") {
+                return Err(invalid("private credit service receipt already exists without its batch"));
+            }
+            sequence = sequence.checked_add(1).ok_or_else(|| invalid("service receipt sequence exhausted"))?;
+            // A nonnumeric final component cannot overlap another loan's
+            // ordinary receipt, whose final component is the settlement day.
+            id = format!("{base}:legacy-{sequence}");
+        }
+        Ok(id)
+    }
+    fn post_payment(&mut self, ledger: &mut Ledger, flow: Cashflow) -> io::Result<bool> {
+        if let Some(old) = self.flows.get(&flow.id) {
             return if old == &flow { Ok(false) } else { Err(invalid("private credit payment ID conflict")) };
         }
         let before = ledger.cash_conservation();
-        ledger.transfer(&id, from, to, amount, minute, kind, reference)?;
+        ledger.transfer(&flow.id, &flow.from, &flow.to, flow.amount, flow.minute, &flow.kind, &flow.reference)?;
         debug_assert_eq!(before, ledger.cash_conservation(), "private credit must not capitalize reserves");
-        self.flows.insert(id, flow);
+        self.flows.insert(flow.id.clone(), flow);
         Ok(true)
     }
     pub(crate) fn register_bank(&mut self, ledger: &mut Ledger, org: &str, policy: BankPolicy) -> io::Result<()> {
@@ -276,6 +337,7 @@ impl PrivateCredit {
         ledger.open_private_bank(org)?;
         self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: 0,
             interest_received: 0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
+            withdrawal_batch: 0,
             deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0,
             status: BankStatus::Operating, ever_in_crisis: false });
         Ok(())
@@ -319,7 +381,7 @@ impl PrivateCredit {
         let current = if deposit { row.deposit_total() } else { row.capital_paid };
         if current > MAX_AMOUNT - amount { return Err(invalid("bank funding exceeds bounds")); }
         let kind = if deposit { "bank_deposit" } else if rescue { "bank_rescue" } else { "bank_capital" };
-        if self.pay(ledger, id, &from, &account, amount, minute, kind, bank)? {
+        if self.pay_external(ledger, id, &from, &account, amount, minute, kind, bank)? {
             let row = self.banks.get_mut(bank).unwrap();
             if deposit { *row.deposits.entry(payer.into()).or_default() += amount; }
             else { row.capital_paid += amount; }
@@ -363,13 +425,27 @@ impl PrivateCredit {
         self.update_reserve(ledger, &order.lender)
     }
     pub(crate) fn service(&mut self, ledger: &mut Ledger, day: i64) -> io::Result<()> {
-        if day <= self.settled_day { return Ok(()); }
-        for loan in self.loans.values_mut() { loan.accrue(day.min(loan.maturity_day + 3 * i64::from(loan.order.period_days))); }
-        let borrowers: BTreeSet<_> = self.loans.values().filter(|l| !l.closed).map(|l| l.order.borrower.clone()).collect();
+        if day <= self.settled_day || self.banks.is_empty() { return Ok(()); }
+        let batch = format!("private_credit:service:{day}");
+        if ledger.has_payment_batch(&batch) {
+            // Later insolvency work may have failed after this phase committed.
+            // Its paid receipt, including an empty batch, makes retry harmless.
+            let banks: Vec<_> = self.banks.keys().cloned().collect();
+            for bank in banks { self.update_reserve(ledger, &bank)?; }
+            return Ok(());
+        }
+        let minute = ledger.last_minute().max(day * MINUTES_PER_DAY);
+        // Stage contract counters, never the historical ledger. A
+        // rejected payment must leave accrual dates and principal untouched.
+        let mut loans = self.loans.clone();
+        for loan in loans.values_mut() { loan.accrue(day.min(loan.maturity_day + 3 * i64::from(loan.order.period_days))); }
+        let borrowers: BTreeSet<_> = loans.values().filter(|l| !l.closed).map(|l| l.order.borrower.clone()).collect();
+        let mut flows = Vec::new();
+        let mut bank_interest = BTreeMap::<String, i64>::new();
         for borrower in borrowers {
             if self.sites[&borrower].status != EnterpriseStatus::Operating { continue; }
             let available = ledger.default_account(&self.sites[&borrower].firm).unwrap().available;
-            let dues: BTreeMap<_, _> = self.loans.iter().filter(|(_, l)| l.order.borrower == borrower && !l.closed)
+            let dues: BTreeMap<_, _> = loans.iter().filter(|(_, l)| l.order.borrower == borrower && !l.closed)
                 .filter_map(|(id, l)| {
                     let due = l.scheduled_principal(day) - l.paid_principal;
                     let at_coupon = (day - l.issued_day) % i64::from(l.order.period_days) == 0 || l.first_overdue_day.is_some();
@@ -378,25 +454,34 @@ impl PrivateCredit {
                 }).collect();
             for (id, amount) in apportion(&dues, available) {
                 if amount == 0 { continue; }
-                let loan = &self.loans[&id];
+                let loan = &loans[&id];
                 let interest = amount.min(loan.accrued_interest - loan.paid_interest);
                 let principal = amount - interest;
                 let from = loan.borrower_account.clone();
                 let lender = loan.order.lender.clone();
                 let to = self.banks[&lender].account.clone();
-                if interest > 0 && self.pay(ledger, &format!("interest:{id}:{day}"), &from, &to, interest, day * MINUTES_PER_DAY, "private_loan_interest", &id)? {
-                    self.loans.get_mut(&id).unwrap().paid_interest += interest;
-                    self.banks.get_mut(&lender).unwrap().interest_received += interest;
+                if interest > 0 {
+                    flows.push(Cashflow { id: self.service_receipt_id(&format!("interest:{id}:{day}"))?,
+                        from: from.clone(), to: to.clone(), amount: interest, minute,
+                        kind: "private_loan_interest".into(), reference: id.clone(), external_order: false });
+                    loans.get_mut(&id).unwrap().paid_interest += interest;
+                    let received = bank_interest.entry(lender.clone()).or_default();
+                    *received = received.checked_add(interest)
+                        .filter(|n| *n <= MAX_AMOUNT - self.banks[&lender].interest_received)
+                        .ok_or_else(|| invalid("bank interest exceeds fixed-point bounds"))?;
                 }
-                if principal > 0 && self.pay(ledger, &format!("principal:{id}:{day}"), &from, &to, principal, day * MINUTES_PER_DAY, "loan_repayment", &id)? {
-                    let row = self.loans.get_mut(&id).unwrap();
+                if principal > 0 {
+                    flows.push(Cashflow { id: self.service_receipt_id(&format!("principal:{id}:{day}"))?,
+                        from, to, amount: principal, minute,
+                        kind: "loan_repayment".into(), reference: id.clone(), external_order: false });
+                    let row = loans.get_mut(&id).unwrap();
                     row.paid_principal += principal;
                     row.remaining_principal -= principal;
                 }
-                let row = self.loans.get_mut(&id).unwrap();
+                let row = loans.get_mut(&id).unwrap();
                 row.closed = row.remaining_principal == 0 && row.accrued_interest == row.paid_interest;
             }
-            for loan in self.loans.values_mut().filter(|l| l.order.borrower == borrower && !l.closed) {
+            for loan in loans.values_mut().filter(|l| l.order.borrower == borrower && !l.closed) {
                 // Between coupons, newly accrued interest is not past due.
                 if loan.scheduled_principal(day) > loan.paid_principal
                     || (day - loan.issued_day) % i64::from(loan.order.period_days) == 0 && loan.accrued_interest > loan.paid_interest {
@@ -406,9 +491,19 @@ impl PrivateCredit {
                 }
             }
         }
+        if flows.iter().any(|flow| self.flows.contains_key(&flow.id)) {
+            return Err(invalid("private credit service receipt already exists without its batch"));
+        }
+        let legs: Vec<_> = flows.iter().map(|flow| PaymentLeg { id: &flow.id, from: &flow.from, to: &flow.to,
+            amount: flow.amount, kind: &flow.kind, reference: &flow.reference }).collect();
+        ledger.batch_payment(&batch, &legs, minute, &BTreeMap::new())?;
+        self.loans = loans;
+        for (bank, interest) in bank_interest { self.banks.get_mut(&bank).unwrap().interest_received += interest; }
+        for flow in flows { self.flows.insert(flow.id.clone(), flow); }
         let banks: Vec<_> = self.banks.keys().cloned().collect();
         for bank in banks { self.update_reserve(ledger, &bank)?; }
-        self.settled_day = day;
+        // The enclosing dispatcher commits settled_day after insolvency and
+        // recovery have also completed successfully.
         Ok(())
     }
 }

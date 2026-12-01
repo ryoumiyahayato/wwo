@@ -215,6 +215,11 @@ impl InitialWorld {
         }
         let from = org.account.clone().ok_or_else(|| invalid("acquirer has no operating settlement account"))?;
         let operator_firm = org.firm.clone().unwrap();
+        let acquisition_id = format!("private_credit:acquire:{borrower}");
+        let paid_acquisition = self.finance.private_credit.flows.get(&acquisition_id).cloned();
+        if paid_acquisition.as_ref().is_some_and(|payment| payment.from != from) {
+            return Err(invalid("estate already holds another acquirer's purchase payment"));
+        }
         let center = self.credit_center(&plant)?;
         let batches = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&plant.firm())).copied().unwrap_or(0);
         let inventory: i128 = plant.inputs.keys().map(|good| {
@@ -222,14 +227,50 @@ impl InitialWorld {
                 + site.prepaid_materials_milli.get(good).copied().unwrap_or(0);
             i128::from(quantity) * i128::from(self.macro_economy.local[&center].goods[good].price_centimes) * 7 / 10_000
         }).sum();
-        let price = i64::try_from(i128::from(site.equipment_value) * 4 / 10 + inventory)
-            .ok().filter(|p| (1..=crate::formal_ledger::MAX_AMOUNT / 2).contains(p)).ok_or_else(|| invalid("acquisition value exceeds bounds"))?;
+        let price = paid_acquisition.as_ref().map(|payment| payment.amount)
+            .or_else(|| i64::try_from(i128::from(site.equipment_value) * 4 / 10 + inventory).ok())
+            .filter(|p| (1..=crate::formal_ledger::MAX_AMOUNT / 2).contains(p))
+            .ok_or_else(|| invalid("acquisition value exceeds bounds"))?;
         let cash = self.ledger.default_account(&operator_firm).ok_or_else(|| invalid("acquirer is not funded"))?.available;
-        if cash < price + price / 4 { return Err(invalid("acquirer must retain a 25% operating buffer")); }
         let to = plant.account();
+        let minute = self.clock.snapshot().total_minutes;
+        if let Some(payment) = &paid_acquisition {
+            // A failed waterfall keeps the paid price in this estate. Only its
+            // payer may resume; neither charge it again nor count proceeds twice.
+            if payment.to != to || payment.amount != price || payment.kind != "asset_trade"
+                || payment.reference != borrower || !self.ledger.has_payment(&acquisition_id,
+                    &from, &to, price, "asset_trade", borrower) {
+                return Err(invalid("pending acquisition differs from its funded purchase"));
+            }
+        } else {
+            if cash < price + price / 4 { return Err(invalid("acquirer must retain a 25% operating buffer")); }
+            if case.proceeds > crate::formal_ledger::MAX_AMOUNT - price {
+                return Err(invalid("acquisition proceeds exceed bounds"));
+            }
+        }
         let day = self.clock.current_day();
         let credit = &mut self.finance.private_credit;
-        credit.pay(&mut self.ledger, &format!("acquire:{borrower}"), &from, &to, price, self.clock.snapshot().total_minutes, "asset_trade", borrower)?;
+        if paid_acquisition.is_none() {
+            if !credit.pay(&mut self.ledger, &format!("acquire:{borrower}"), &from, &to, price,
+                minute, "asset_trade", borrower)? {
+                return Err(invalid("acquisition payment was already posted"));
+            }
+            credit.cases.get_mut(borrower).unwrap().proceeds += price;
+        }
+        credit.distribute_estate(&mut self.ledger, borrower, day, true)?;
+        let residual = self.ledger.default_account(&plant.firm()).unwrap().available;
+        if residual > 0 {
+            if credit.loans.values().any(|loan| loan.order.borrower == borrower
+                && (loan.remaining_principal > 0 || loan.written_off > 0 || loan.accrued_interest > loan.paid_interest)) {
+                return Err(invalid("estate has unpaid creditor claims before acquisition refund"));
+            }
+            if !credit.pay(&mut self.ledger, &format!("acquired_cash:{borrower}"), &to, &from,
+                residual, minute, "asset_trade", borrower)? {
+                return Err(invalid("acquisition residual payment was already posted"));
+            }
+        }
+        // The transfer, full creditor waterfall and residual payment succeeded.
+        // Commit ownership and staffing together, then release the old stop flag.
         let site = credit.sites.get_mut(borrower).unwrap();
         site.operator = acquirer.into();
         site.settlement_account = from;
@@ -242,17 +283,10 @@ impl InitialWorld {
         let case = credit.cases.get_mut(borrower).unwrap();
         case.acquirer = Some(acquirer.into());
         case.resolved_day = Some(day);
-        case.proceeds += price;
         case.workers_retained = (case.workers_at_filing - case.controlled_workers_released) * 6 / 10;
         case.workers_released = case.workers_at_filing - case.workers_retained;
         credit.sites.get_mut(borrower).unwrap().staffed_positions = case.workers_retained;
-        credit.distribute_estate(&mut self.ledger, borrower, day, true)?;
-        let residual = self.ledger.default_account(&plant.firm()).unwrap().available;
-        if residual > 0 {
-            let to = credit.sites[borrower].settlement_account.clone();
-            credit.pay(&mut self.ledger, &format!("acquired_cash:{borrower}"), &plant.account(), &to,
-                residual, self.clock.snapshot().total_minutes, "asset_trade", borrower)?;
-        }
+        self.enterprises.stopped.remove(&plant.firm());
         credit.rebuild_operator_assets();
         self.publish_liquidity_notices();
         self.report_firm(format!("acquire:{borrower}"), borrower, Some(acquirer), "易主",
@@ -315,14 +349,28 @@ impl InitialWorld {
             }
             if self.finance.private_credit.sites[&borrower].status == EnterpriseStatus::Administration {
                 let plant = self.credit_plant(&borrower)?.clone();
+                let pending_payer = self.finance.private_credit.flows.get(&format!("private_credit:acquire:{borrower}"))
+                    .map(|payment| payment.from.clone());
                 let candidates: Vec<_> = self.enterprise_opening.industry.values().filter(|p| p.recipe == plant.recipe)
                     .map(|p| p.organization()).chain(self.finance.private_credit.loans.values()
-                        .filter(|l| l.order.borrower == borrower).map(|l| l.order.lender.clone())).collect();
+                        .filter(|l| l.order.borrower == borrower).map(|l| l.order.lender.clone()))
+                    .filter(|candidate| pending_payer.as_ref().is_none_or(|payer|
+                        self.organization(candidate).and_then(|org| org.account.as_ref()) == Some(payer)))
+                    .collect();
                 let mut acquired = false;
                 for candidate in candidates {
-                    if self.acquire_insolvent_enterprise(&borrower, &candidate).is_ok() { acquired = true; break; }
+                    match self.acquire_insolvent_enterprise(&borrower, &candidate) {
+                        Ok(()) => { acquired = true; break; }
+                        Err(error) if self.finance.private_credit.flows.contains_key(&format!("private_credit:acquire:{borrower}")) => {
+                            // A funded purchase must resume with its payer. Do not
+                            // swallow a settlement failure and sell to a new peer.
+                            return Err(error);
+                        }
+                        Err(_) => {}
+                    }
                 }
                 if acquired { continue; }
+                if pending_payer.is_some() { return Err(invalid("pending acquisition has no eligible acquirer")); }
                 if day - self.finance.private_credit.cases[&borrower].opened_day < 3 {
                     self.finance.private_credit.distribute_estate(&mut self.ledger, &borrower, day, false)?;
                     continue;
@@ -343,6 +391,7 @@ impl InitialWorld {
                 credit.cases.get_mut(&borrower).unwrap().resolved_day = Some(day);
             }
         }
+        self.finance.private_credit.settled_day = day;
         self.publish_liquidity_notices();
         Ok(())
     }

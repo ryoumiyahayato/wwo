@@ -300,6 +300,7 @@ impl PrivateCredit {
         let flows: Vec<_> = payments.into_iter().map(|(to, amount)| Cashflow {
             id: format!("private_credit:estate_equity:{borrower}:{sequence}:{to}"),
             from: from.clone(), to, amount, minute, kind: "estate_equity_return".into(), reference: borrower.into(),
+            external_order: false,
         }).collect();
         let legs: Vec<_> = flows.iter().map(|f| PaymentLeg { id: &f.id, from: &f.from, to: &f.to,
             amount: f.amount, kind: &f.kind, reference: &f.reference }).collect();

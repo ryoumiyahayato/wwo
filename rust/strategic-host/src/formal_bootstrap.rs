@@ -350,6 +350,8 @@ pub struct InitialWorld {
     identities: BTreeMap<String, formal_character::Identity>,
     runtime_people: BTreeMap<String, RuntimePerson>,
     clock: GameClock,
+    // Runtime-only: a failed day cannot be advanced again or written as a save.
+    pending_day_start: Option<GameClock>,
     pub(crate) population: Population,
     macro_economy: MacroEconomy,
     character: CharacterOutput,
@@ -812,6 +814,24 @@ impl InitialWorld {
 
     pub fn clock(&self) -> GameClock {
         self.clock
+    }
+
+    pub(crate) fn ensure_no_incomplete_day(&self) -> io::Result<()> {
+        if self.pending_day_start.is_some() {
+            return Err(invalid("当日日结未完成，当前状态不可继续推进或保存；请重新载入上一次有效存档。"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn ensure_native_save_ready(&self) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        let credit = &self.finance.private_credit;
+        // Legacy worlds without private banking have no credit settlement day.
+        if credit.settled_day != self.clock.current_day()
+            && !(credit.settled_day == 0 && credit.banks.is_empty() && credit.loans.is_empty() && credit.flows.is_empty()) {
+            return Err(invalid("当日信贷尚未结算完成，不能覆盖存档；请重新载入上一次有效存档。"));
+        }
+        Ok(())
     }
 
     pub fn macro_economy(&self) -> &MacroEconomy {

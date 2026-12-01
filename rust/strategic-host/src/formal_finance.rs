@@ -544,7 +544,7 @@ impl InitialWorld {
         }
         let total: f64 = weights.values().sum();
         let activity = (output.floor() as i64).min(MAX_AMOUNT);
-        let budget = market.trade_budget(&self.ledger);
+        let budget = self.macro_economy.trade_budget(&area.unit, &self.ledger);
         let mut assessments = BTreeMap::new();
         for (owner, weight) in weights {
             let Some(owner) = owner else { continue };
@@ -685,7 +685,7 @@ impl InitialWorld {
                 {
                     continue;
                 }
-                let paid = (*due).min(self.macro_economy.markets()[unit].trade_budget(&self.ledger));
+                let paid = (*due).min(self.macro_economy.trade_budget(unit, &self.ledger));
                 if paid > 0 {
                     let treasury = self.ledger.treasury_account(government)?;
                     self.macro_economy

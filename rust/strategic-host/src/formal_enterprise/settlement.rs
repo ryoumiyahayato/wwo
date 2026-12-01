@@ -63,18 +63,26 @@ impl InitialWorld {
         for plant in self.enterprise_opening.industry.values().chain(self.enterprises.workshops.values().map(|w| &w.plant))
             .chain(self.enterprises.construction.registered_plants()) {
             let firm = plant.firm();
-            if self.enterprises.stopped.contains(&firm) || self.enterprises.construction.removed(&firm) {
-                self.enterprises.industry_restart_limits.remove(&firm);
-                continue;
-            }
             let original = plant;
             let prior = batches.get(&firm).copied().unwrap_or(0);
             let operator = if let Some(state) = self.finance.private_credit.sites.get(&plant.organization()) {
-                let Some(operator) = self.finance.private_credit.active_operator(&state.operator) else { continue; };
+                let Some(operator) = self.finance.private_credit.active_operator(&state.operator) else {
+                    self.enterprises.industry_restart_limits.remove(&firm);
+                    continue;
+                };
                 operator.to_owned()
             } else { plant.organization() };
             let settlement_account = self.organization_directory.rows.get(&operator)
                 .and_then(|o| o.account.clone());
+            // After a takeover, operating decisions belong to the current
+            // operator, including decisions to restart its acquired plants.
+            let operating_firm = self.organization_directory.rows.get(&operator)
+                .and_then(|o| o.firm.as_deref()).unwrap_or(&firm);
+            let stopped = self.enterprises.stopped.contains(operating_firm);
+            if stopped || self.enterprises.construction.removed(&firm) {
+                self.enterprises.industry_restart_limits.remove(&firm);
+                continue;
+            }
             let credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
                 if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
@@ -136,8 +144,13 @@ impl InitialWorld {
             }
             if let Some(state) = credit.as_ref() {
                 if state.status == super::finance::private_credit::EnterpriseStatus::Acquired {
-                    let retained = self.finance.private_credit.cases[&state.organization].workers_retained;
-                    capacity = capacity.min(retained / crew);
+                    let case = &self.finance.private_credit.cases[&state.organization];
+                    // Retention records the handover day's initial workforce.
+                    // Later shifts recruit from the actual available local labor
+                    // and hours above, even when nobody remained at handover.
+                    if case.resolved_day == Some(boundary.current_day()) {
+                        capacity = capacity.min(case.workers_retained / crew);
+                    }
                 }
             }
             let primary = extraction.then(|| {
