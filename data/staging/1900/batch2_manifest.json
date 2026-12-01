@@ -4,13 +4,13 @@
   "input": {
     "canonical_country_count": 177,
     "path": "data/world_map/historical/political_units_1900.json",
-    "sha256": "d62a8d9c566c1dfea9d57fc197a6fa3606c6be259782a582050aeaffa002c5f9",
+    "sha256": "745c50998b0fb0ada3f88783007377de89657427b4a1091e28ef772014bcb819",
     "unit_count": 151
   },
   "outputs": {
     "batch2_deterministic_corpus.json": {
       "path": "data/staging/1900/batch2_deterministic_corpus.json",
-      "sha256": "fbff8d95182b5e3b137704202c71e1d9314a470aef2f30e7365c2710b0c7d614"
+      "sha256": "d0e7deba827bc4bd9382d8bf3703f6b2a570da3f1dec790e33d8b867563f3f6d"
     },
     "batch2_political_unit_records.schema.json": {
       "path": "data/staging/1900/batch2_political_unit_records.schema.json",
@@ -18,8 +18,8 @@
     },
     "political_unit_records_1900.json": {
       "path": "data/staging/1900/political_unit_records_1900.json",
-      "relationships": 96,
-      "sha256": "77f15d349ff11a0d4753aa80851d7cb9bd8cc69a23ab84f41280836df2338771",
+      "relationships": 95,
+      "sha256": "3595c66a1b63f75e5f33f6513e212359a981e443e865d0d0b47fefabc711cedc",
       "units": 151
     }
   },
@@ -37,18 +37,19 @@
       "EXACT_ID": 5,
       "NO_MATCH": 146
     },
-    "controller_link_count": 96,
+    "controller_link_count": 95,
     "relationship_counts": {
       "administered_territory": 2,
       "belligerent_state": 2,
-      "controlled_territory": 78,
+      "controlled_territory": 77,
       "crown_colony": 1,
       "dual_control": 1,
       "independent_state": 53,
       "military_occupation": 1,
       "protected_state": 2,
       "protected_territory": 10,
-      "self_governing_dominion": 1
+      "self_governing_dominion": 1,
+      "wartime_local_administration": 1
     },
     "snapshot_active_count": 151,
     "status_counts": {

@@ -8,7 +8,7 @@
       "purpose": "Existing commodity fixture; outside this source-gap candidate batch.",
       "schema_id": "alpha_commodity_market_1900_v1",
       "schema_version": null,
-      "sha256": "df094a57ec0f4eb80e01b44884349d33910959ff61f14df84cabd02ec663b571",
+      "sha256": "e8a8437cabaca888e84d9ef0f1b476f35d27f9e384091e4161327dd51e612da5",
       "source_class": "historical_fixture",
       "top_level_keys": [
         "calibration_notice_zh",
@@ -26,7 +26,7 @@
       "top_level_list_counts": {
         "commodities": 67,
         "production_sites": 49,
-        "recipes": 38,
+        "recipes": 48,
         "source_groups": 4
       }
     },
@@ -37,7 +37,7 @@
       "purpose": "Existing economy integration fixture; outside this source-gap candidate batch.",
       "schema_id": "alpha_economy_integration_1900_v1",
       "schema_version": null,
-      "sha256": "9d5474333c36d48c7057a65aa1cb53e14b2129f0d4c0edc578668f6e3c714aab",
+      "sha256": "d372522933db074190fc96d88e0659011a02ed043bd111699fc9e180cbbc988f",
       "source_class": "historical_fixture",
       "top_level_keys": [
         "calibration_year",
@@ -70,7 +70,7 @@
       "purpose": "Existing historical economy coverage policy and gaps.",
       "schema_id": "historical_economy_coverage_1900_v1",
       "schema_version": null,
-      "sha256": "76d8e5c1f68c44ebe4a7b643bbef356b4e48c7469b654d1eefb3c3092bd9756f",
+      "sha256": "840207be360b52e8f314b7c6ef8be220c40b5f291013affb974064af3680c482",
       "source_class": "historical_input",
       "top_level_keys": [
         "calibration_year",
@@ -91,23 +91,31 @@
       "purpose": "Existing compact estimated transport rows; no new route facts added.",
       "schema_id": "historical_transport_network_1900_compact_tables_v1",
       "schema_version": null,
-      "sha256": "b7ab2d258726dfde23884821257a959a132b8ebf8a5f70fe8f6f2116ebac0d82",
+      "sha256": "b22253a18949ce8cc5d7c03efe5f51cbecbaeeb809ab6d2a3fc6ed93fc235b19",
       "source_class": "estimated_historical_fixture",
       "top_level_keys": [
         "domestic_field_order",
+        "domestic_gateway_names_zh",
         "domestic_rows",
         "maritime_field_order",
+        "maritime_names_zh",
         "maritime_rows",
         "river_field_order",
+        "river_hub_names_zh",
+        "river_names_zh",
         "river_rows",
         "schema_id"
       ],
       "top_level_list_counts": {
         "domestic_field_order": 10,
+        "domestic_gateway_names_zh": 50,
         "domestic_rows": 50,
         "maritime_field_order": 9,
-        "maritime_rows": 30,
+        "maritime_names_zh": 58,
+        "maritime_rows": 58,
         "river_field_order": 5,
+        "river_hub_names_zh": 13,
+        "river_names_zh": 13,
         "river_rows": 13
       }
     },
@@ -118,7 +126,7 @@
       "purpose": "Existing bounded estimates; no new numeric facts added.",
       "schema_id": "historical_world_economy_1900_estimates_v1",
       "schema_version": null,
-      "sha256": "28fdcc791ca55aa165202e9728d4d98b78cd58577fa33af16d661143ee991b87",
+      "sha256": "86bb1c3569fe83d444250d48f0aed96510424fbf4a99d7558758f39df3ee613f",
       "source_class": "estimated_historical_fixture",
       "top_level_keys": [
         "calibration_date",
@@ -144,7 +152,7 @@
       "purpose": "Existing compact estimated economy rows; no new numeric facts added.",
       "schema_id": "historical_world_economy_1900_compact_country_table_v1",
       "schema_version": null,
-      "sha256": "dfc178a7576ae9fa8a041d4d880534decd7270a5dc9368c01fa8c0ea43fb33f9",
+      "sha256": "37d17b31ac91a9d6304b4c4db991b2828f788fd35f45a60f5865377338d79b9f",
       "source_class": "estimated_historical_fixture",
       "top_level_keys": [
         "common_methods",
@@ -154,7 +162,7 @@
       ],
       "top_level_list_counts": {
         "field_order": 36,
-        "rows": 50
+        "rows": 61
       }
     },
     {
@@ -164,7 +172,7 @@
       "purpose": "Current city records; not historical facts.",
       "schema_id": null,
       "schema_version": 3,
-      "sha256": "62466f51461eaacced57a350a30e98e7824cbbd2401d367ccced6b35a60de919",
+      "sha256": "860d1399a651a249d39e1ee224439f99f175ef1476d51d60572d815ea8bbda69",
       "source_class": "current_prototype",
       "top_level_keys": [
         "cities",
@@ -182,7 +190,7 @@
       "purpose": "Current canonical IDs used only for reference and crosswalk gaps.",
       "schema_id": null,
       "schema_version": 4,
-      "sha256": "29159c67775632ebc10a6062e731edf8005baafe79231d0e23ad33a2e631ac06",
+      "sha256": "02b3d0882c224547d362a4ed9fdf6871c64f536e01b01c765d450e8288aacc3d",
       "source_class": "canonical_reference",
       "top_level_keys": [
         "countries",
@@ -203,7 +211,7 @@
       "purpose": "Existing dated admin1 coverage; promotion remains separate.",
       "schema_id": null,
       "schema_version": 1,
-      "sha256": "b70eb630cc4b836214e74eb32b144f6d6502d85d35d3b079a0c28a0c3d791c4f",
+      "sha256": "690396058a7a6096211f819a12b7c9f52d51c67f905b50c86a1700831b23a6a3",
       "source_class": "historical_input",
       "top_level_keys": [
         "countries",
@@ -222,15 +230,16 @@
       "purpose": "Current port records; not historical facts.",
       "schema_id": null,
       "schema_version": 2,
-      "sha256": "05a11d928080289968ace21d86fa137bffe5463582b972ff2f10453e7a312eed",
+      "sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470",
       "source_class": "current_prototype",
       "top_level_keys": [
+        "catalogue_note",
         "ports",
         "prototype_only",
         "schema_version"
       ],
       "top_level_list_counts": {
-        "ports": 8
+        "ports": 51
       }
     },
     {
@@ -240,7 +249,7 @@
       "purpose": "Current rail prototype; not historical facts.",
       "schema_id": null,
       "schema_version": 2,
-      "sha256": "83303792e438cdfcec5f6c255038c14ff22cdc902ae3a8426d93e06e07779cf9",
+      "sha256": "d5b1321a73e21cf1e1e2da6898734764467e0e85d62f3dda1c2d2d566d4bbeda",
       "source_class": "current_prototype",
       "top_level_keys": [
         "prototype_only",
@@ -284,16 +293,17 @@
       "purpose": "Current shipping prototype; not historical facts.",
       "schema_id": null,
       "schema_version": 2,
-      "sha256": "3812b7e48128bec0c19cab27fbb40303397087b0531591c761df541d532a5861",
+      "sha256": "dc413a572199e1353bf1e64de0f989e321fb4a5f83c5ea71f6f5cf962d84d747",
       "source_class": "current_prototype",
       "top_level_keys": [
+        "catalogue_note",
         "prototype_only",
         "routes",
         "schema_version",
         "type"
       ],
       "top_level_list_counts": {
-        "routes": 3
+        "routes": 64
       }
     }
   ],
@@ -306,7 +316,7 @@
   "schema_id": "wwo_1900_batch3_repository_inventory_v1",
   "snapshot_date": "1900-03-12",
   "summary": {
-    "candidate_count": 52,
+    "candidate_count": 156,
     "candidate_source_file_count": 4,
     "inventory_file_count": 13
   }

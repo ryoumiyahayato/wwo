@@ -77,7 +77,7 @@ fn bounded_archive_filters_and_native_roundtrip() {
         .next()
         .is_none());
     assert_eq!(chinese("上海_org:test", "本埠"), "本埠");
-    assert_eq!(w.org_label("organization:civic_us_morgan"), "摩根金融集团");
+    assert_eq!(w.org_label("organization:civic_us_morgan"), "约翰·皮尔庞特·摩根金融集团");
     assert_eq!(format_date(365), "1901-01-01");
 }
 
