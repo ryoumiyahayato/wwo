@@ -1,4 +1,4 @@
-name: Wave 7 B1 native baseline
+name: Wave 7 native before and after baseline
 
 on:
   pull_request:
@@ -14,6 +14,14 @@ on:
         description: Native days to observe (3650 is the nominal ten-year baseline)
         type: number
         default: 3650
+      before_ref:
+        description: Pre-stabilization commit (PR runs use the main parent)
+        type: string
+        default: ''
+      time_budget_seconds:
+        description: Observer time budget (0 runs the complete requested horizon)
+        type: number
+        default: 0
 
 permissions:
   contents: read
@@ -24,9 +32,13 @@ concurrency:
 
 jobs:
   baseline:
-    name: Release native baseline and health check
+    name: Release native baseline (${{ matrix.phase }})
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [before, after]
     env:
       CARGO_BUILD_JOBS: '2'
       CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: 'true'
@@ -38,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ matrix.phase == 'before' && (inputs.before_ref || github.event.pull_request.base.sha || github.sha) || (github.event.pull_request.head.sha || github.sha) }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -76,11 +88,12 @@ jobs:
           export WWO_BUILD_SOURCE="$(git rev-parse HEAD)|clean"
           export WWO_BUILD_ALLOCATION=validation
           cargo build --release --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-formal-state --features baseline-profile,winit/x11
-      - name: Observe 3650 native days with a three-year fallback
-        timeout-minutes: 25
+      - name: Observe the requested native horizon
+        timeout-minutes: 90
         shell: bash
         env:
           REQUESTED_DAYS: ${{ inputs.days || 3650 }}
+          TIME_BUDGET_SECONDS: ${{ inputs.time_budget_seconds || 0 }}
           WWO_DATA_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave7/b1-inputs/inputs/data
           WWO_BASELINE_PREPARATION: ${{ github.workspace }}/local-artifacts/world-data-audit/wave7/b1-inputs/inputs/preparation.json
         run: |
@@ -89,7 +102,7 @@ jobs:
           export WWO_BASELINE_SOURCE_COMMIT="$(git rev-parse HEAD)"
           rust/strategic-host/target/release/wwo-formal-state baseline \
             --days "$REQUESTED_DAYS" --sample-every 30 \
-            --time-budget-seconds 1200 --fallback-days 1095 \
+            --time-budget-seconds "$TIME_BUDGET_SECONDS" --fallback-days 1095 \
             --output local-artifacts/world-data-audit/wave7/wave7_b1_baseline_metrics.json \
             2>&1 | tee local-artifacts/world-data-audit/wave7/wave7_b1_baseline_run.log
       - name: Render the actual baseline, including any partial failure
@@ -103,7 +116,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: wave7-b1-native-baseline
+          name: wave7-b-${{ matrix.phase }}-native-baseline
           path: local-artifacts/world-data-audit/wave7/wave7_b1_*
           if-no-files-found: error
           retention-days: 30

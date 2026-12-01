@@ -342,7 +342,7 @@ mod tests {
     }
 
     #[test]
-    fn acquired_factory_retains_six_batches_and_six_hundred_workers_after_restore() {
+    fn acquired_factory_ramps_to_six_batches_and_six_hundred_workers_after_restore() {
         use crate::formal_bootstrap::{WorldBootstrap, MINUTES_PER_DAY};
         use crate::formal_bootstrap::finance::private_credit::{BankPolicy, EnterpriseStatus, LoanOrder, LoanPurpose};
         const FIRM: &str = "firm:fried_krupp";
@@ -423,16 +423,29 @@ mod tests {
         let saved = world.snapshot();
         let mut restored = bootstrap.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
         for candidate in [&mut world, &mut restored] {
-            fund_orders(candidate);
-            candidate.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-            assert_eq!(candidate.enterprises.industry_daily_batches[FIRM], 6);
-            assert_eq!(candidate.enterprises.industry_staffed_positions[FIRM], 600);
-            assert_eq!(candidate.private_credit().sites[BORROWER].employed, 600);
-            assert_eq!(candidate.private_credit().sites[BORROWER].staffed_positions, 600);
-            let production = candidate.private_credit().production.iter().find(|row| row.organization == BORROWER && row.day == 5).unwrap();
-            assert_eq!((production.batches, production.workers), (6, 600));
-            candidate.validate_private_credit().unwrap();
-            bootstrap.restore_native(serde_json::from_value(candidate.snapshot()).unwrap()).unwrap();
+            // A stopped plant resumes at one batch and ramps within the acquired
+            // workforce limit; the seven installed lines do not create new crew.
+            for batches in 1..=6 {
+                let day = 4 + batches;
+                let workers = 100 * batches;
+                fund_orders(candidate);
+                candidate.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+                assert_eq!(candidate.clock.current_day(), day);
+                assert_eq!(candidate.enterprises.industry_daily_batches[FIRM], batches);
+                assert_eq!(candidate.enterprises.industry_staffed_positions[FIRM], workers);
+                assert_eq!(candidate.private_credit().sites[BORROWER].employed, workers);
+                assert_eq!(candidate.private_credit().sites[BORROWER].staffed_positions, workers);
+                assert_eq!(candidate.private_credit().sites[BORROWER].daily_capacity, 7);
+                assert_eq!(candidate.private_credit().cases[BORROWER].workers_retained, 600);
+                assert_eq!(candidate.private_credit().cases[BORROWER].workers_released, 400);
+                let production = candidate.private_credit().production.iter()
+                    .find(|row| row.organization == BORROWER && row.day == day).unwrap();
+                assert_eq!((production.batches, production.workers), (batches, workers));
+                let (cash, budget) = candidate.ledger.cash_conservation();
+                assert_eq!(cash, budget);
+                candidate.validate_private_credit().unwrap();
+                bootstrap.restore_native(serde_json::from_value(candidate.snapshot()).unwrap()).unwrap();
+            }
         }
     }
 }
