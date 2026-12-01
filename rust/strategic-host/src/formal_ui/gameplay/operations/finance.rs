@@ -1,0 +1,159 @@
+use super::*;
+use wwo_map_lab::formal_bootstrap::{finance::private_credit::{BankStatus, EnterpriseStatus, LoanPurpose}, organization_registration::OrganizationRole};
+
+pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
+    tabs(list, state, Panel::Finance, &["企业经营", "贷款与银行", "破产与兼并"]);
+    match state.tabs[Panel::Finance.index()] {
+        1 => loans(list, state, w),
+        2 => estates(list, state, w),
+        _ => enterprises(list, state, w),
+    }
+}
+
+fn visible_enterprise(w: &InitialWorld, id: &str) -> bool {
+    matches!(w.player_organization_role(id), Some(OrganizationRole::Owner | OrganizationRole::Manager))
+        || w.enterprise_equity(id).is_some_and(|e| e.shares.contains_key(actor(w)))
+}
+
+fn enterprises(list: &mut List, state: &State, w: &InitialWorld) {
+    let selected = state.selected[Panel::Finance.index()].as_deref();
+    let Some((plant, batches)) = selected.and_then(|id| w.industrial_plants().find(|(p, _)| p.organization() == id && visible_enterprise(w, id))) else {
+        list.heading("本人经营或持股的企业");
+        let mut count = 0;
+        for (plant, _) in w.industrial_plants().filter(|(p, _)| visible_enterprise(w, &p.organization())) {
+            let id = plant.organization();
+            offer(list, state, org_name(w, &id), "", Request::Select(Panel::Finance, id), false);
+            count += 1;
+        }
+        if count == 0 { list.note("当前没有可经营或持股的工业企业"); }
+        list.button("前往个人经商办厂", super::super::Control::Open(super::super::Drawer::Actions));
+        list.link("查看市场与购销", super::super::super::Command::Market("open", 0));
+        return;
+    };
+    let id = plant.organization();
+    if matches!(state.picker, Picker::Loan | Picker::Banks) {
+        list.heading(org_name(w, &id));
+        button(list, "返回企业详情", Control::Picker(Picker::None));
+        if w.organization_can_manage(&id, actor(w)) { draw_loan_application(list, state, w, &id); }
+        else { list.disabled("申请扩产贷款", "须由当前企业所有人或经理办理"); }
+        return;
+    }
+    list.heading(org_name(w, &id));
+    button(list, "返回企业列表", Control::Tab(Panel::Finance, 0));
+    let site = w.private_credit().sites().find(|s| s.organization == id);
+    let capacity = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
+    list.text(format!("日产能 {capacity} 批 · 累计完成 {batches} 批"));
+    if let Some(account) = w.ledger().default_account(&plant.firm()) {
+        list.text(format!("企业现金 {} 生丁 · 可用 {} 生丁", account.cash, account.available));
+    } else { list.note("企业结算账户尚不可用"); }
+    if let Some(flow) = w.enterprise_operating_cash_flow(&id, (w.clock().current_day() - 27).max(0)) {
+        list.text(format!("近二十八天经营净现金流 {flow:+} 生丁"));
+    }
+    if let Some(site) = site {
+        list.text(format!("经营状态：{} · 设备账面值 {} 生丁", status(site.status), site.equipment_value));
+        list.text(format!("就业 {} 人 · 流动性不足 {} 天", site.employed, site.illiquid_days));
+    }
+    let management = w.organization_can_manage(&id, actor(w));
+    if management {
+        button(list, "申请扩产贷款", Control::Picker(Picker::Loan));
+    } else { list.disabled("申请扩产贷款", "须由当前企业所有人或经理办理"); }
+}
+
+fn draw_loan_application(list: &mut List, state: &State, w: &InitialWorld, borrower: &str) {
+    if state.picker == Picker::Banks {
+        list.heading("选择贷款银行");
+        button(list, "返回贷款申请", Control::Picker(Picker::Loan));
+        let mut count = 0;
+        for bank in w.private_credit().banks().filter(|b| b.organization != borrower) {
+            let name = org_name(w, &bank.organization);
+            if bank.status == BankStatus::Operating {
+                offer(list, state, format!("{name} · 可办理信贷"), "", Request::Bank(bank.organization.clone()), false);
+            } else { list.disabled(name, bank_status(bank.status)); }
+            count += 1;
+        }
+        if count == 0 { list.note("当前世界尚未登记可提供贷款的民间银行"); }
+        return;
+    }
+    list.heading("扩产贷款申请");
+    let bank = state.bank.as_deref().and_then(|id| w.private_credit().banks().find(|b| b.organization == id && b.organization != borrower));
+    button(list, bank.map(|b| format!("贷款银行：{} · 更换", org_name(w, &b.organization))).unwrap_or_else(|| "选择贷款银行".into()), Control::Picker(Picker::Banks));
+    list.text(format!("拟申请 {} 生丁 · 年息 {:.1}% · {} 期", state.amount, state.annual_rate_bp as f32 / 100., state.periods));
+    if let Some(bank) = bank.filter(|b| b.status == BankStatus::Operating) {
+        let detail = format!("向{}申请扩产贷款：本金 {} 生丁，年息 {:.1}%，共 {} 期，每期三十天。贷款只增加可用资金；购买并安装机器后才增加产能。", org_name(w, &bank.organization), state.amount, state.annual_rate_bp as f32 / 100., state.periods);
+        offer(list, state, "提交扩产贷款申请", detail, Request::Loan(LoanOrder { id: String::new(), lender: bank.organization.clone(), borrower: borrower.into(), principal: state.amount, annual_rate_bp: state.annual_rate_bp, period_days: 30, periods: state.periods, purpose: LoanPurpose::Expansion }), true);
+    } else { list.disabled("提交扩产贷款申请", "请先选择可营业的银行"); }
+    list.tabs(vec![
+        ("本金 −100".into(), super::super::Control::Operations(Control::Amount(-100)), false),
+        ("本金 +100".into(), super::super::Control::Operations(Control::Amount(100)), false),
+        ("本金 +1000".into(), super::super::Control::Operations(Control::Amount(1000)), false),
+    ]);
+    list.tabs(vec![
+        ("年息 −1%".into(), super::super::Control::Operations(Control::Interest(-100)), false),
+        ("年息 +1%".into(), super::super::Control::Operations(Control::Interest(100)), false),
+        ("期数 −1".into(), super::super::Control::Operations(Control::Term(-1)), false),
+        ("期数 +1".into(), super::super::Control::Operations(Control::Term(1)), false),
+    ]);
+    list.note(format!("每期三十天，到期日 {}。银行核验真实资金与抵押额度。", super::super::pages::instant((w.clock().current_day() + i64::from(state.periods) * 30) * 1440)));
+}
+
+fn loans(list: &mut List, state: &State, w: &InitialWorld) {
+    let day = w.clock().current_day();
+    list.heading("企业贷款");
+    let mut count = 0;
+    for loan in w.private_credit().loans().filter(|l| visible_enterprise(w, &l.order.borrower)) {
+        list.heading(format!("{} ← {}", org_name(w, &loan.order.borrower), org_name(w, &loan.order.lender)));
+        list.text(format!("未偿本金 {} · 应计利息 {} 生丁", loan.remaining_principal, loan.accrued_interest));
+        list.text(format!("年息 {:.1}% · 到期 {}", loan.order.annual_rate_bp as f32 / 100., super::super::pages::instant(loan.maturity_day * 1440)));
+        list.note(if loan.closed { "贷款已结清或清算关闭" } else if loan.overdue(day) { "违约警示：已逾期，须补充企业偿债现金" }
+            else if loan.maturity_day - day <= 7 { "到期警示：七天内到期" } else { "按约分期，日结从企业真实现金自动偿还" });
+        if !loan.closed && loan.order.purpose == LoanPurpose::Expansion {
+            if w.organization_can_manage(&loan.order.borrower, actor(w)) {
+                offer(list, state, "购买并安装一单位机器", "按本地市场当前报价购买一单位机器。必须有可用库存与企业现金；交割后日产能增加一批。", Request::Invest(loan.order.id.clone()), true);
+            } else { list.disabled("安装机器", "企业当前不可由本人经营"); }
+        }
+        count += 1;
+    }
+    if count == 0 { list.note("本人企业没有已登记贷款"); }
+    list.heading("民间银行营业状态");
+    let mut banks = 0;
+    for bank in w.private_credit().banks() {
+        list.text(format!("{} · {}", org_name(w, &bank.organization), bank_status(bank.status)));
+        banks += 1;
+    }
+    if banks == 0 { list.note("当前世界尚未登记民间银行"); }
+}
+
+fn estates(list: &mut List, state: &State, w: &InitialWorld) {
+    list.heading("破产清算与收购兼并");
+    let mut count = 0;
+    for case in w.private_credit().bankruptcies() {
+        let site = w.private_credit().sites().find(|s| s.organization == case.organization);
+        list.heading(org_name(w, &case.organization));
+        list.text(format!("状态：{} · 已收回本金 {} 生丁", site.map_or("待核定", |s| status(s.status)), case.principal_recovered));
+        list.text(format!("保留员工 {} · 释放员工 {}", case.workers_retained, case.workers_released));
+        if let Some(acquirer) = &case.acquirer { list.text(format!("收购方：{}", org_name(w, acquirer))); }
+        else if case.resolved_day.is_some() { list.note("清算已结束，按实际变现款清偿"); }
+        else if site.is_some_and(|s| s.status == EnterpriseStatus::Administration) {
+            let recipe = w.industrial_plants().find(|(p, _)| p.organization() == case.organization).map(|(p, _)| &p.recipe);
+            let mut candidates = 0;
+            for org in w.organizations().filter(|o| o.id != case.organization && w.organization_can_manage(&o.id, actor(w))) {
+                let peer = recipe.is_some_and(|recipe| w.industrial_plants().any(|(p, _)| p.organization() == org.id && &p.recipe == recipe));
+                let creditor = w.private_credit().loans().any(|l| l.order.borrower == case.organization && l.order.lender == org.id);
+                if !(peer || creditor) { continue; }
+                offer(list, state, format!("由{}收购", org_name(w, &org.id)), "按既有破产估值规则从收购方运营现金支付，接管资产与可保留岗位。不得使用存款或虚构资金。", Request::Acquire(case.organization.clone(), org.id.clone()), true);
+                candidates += 1;
+            }
+            if candidates == 0 { list.disabled("收购此企业", "本人没有合资格的同行或债权企业"); }
+        }
+        count += 1;
+    }
+    if count == 0 { list.note("当前没有进入破产程序的企业"); }
+    list.note("破产程序由真实现金、债务及经营状态触发，清算按既有日结推进。");
+}
+
+fn status(value: EnterpriseStatus) -> &'static str {
+    match value { EnterpriseStatus::Operating => "正常经营", EnterpriseStatus::Administration => "破产管理", EnterpriseStatus::Acquired => "已被收购", EnterpriseStatus::Liquidating => "清算中", EnterpriseStatus::Closed => "已关闭" }
+}
+fn bank_status(value: BankStatus) -> &'static str {
+    match value { BankStatus::Operating => "正常营业", BankStatus::CreditRestricted => "限制放贷", BankStatus::LiquidityCrisis => "流动性危机", BankStatus::Insolvent => "资不抵债", BankStatus::WindingDown => "有序清退", BankStatus::Closed => "已经关闭" }
+}

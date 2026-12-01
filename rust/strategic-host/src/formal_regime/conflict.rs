@@ -103,6 +103,10 @@ pub struct ConflictBook(BTreeMap<String, ChallengeRecord>);
 pub enum GovernmentRivalry { Standoff, CivilWar, Armistice, Settled }
 
 impl InitialWorld {
+    pub fn regime_challenges(&self) -> impl Iterator<Item = &ChallengeRecord> {
+        self.regime.conflict.0.values()
+    }
+
     pub fn regime_challenge(&self, id: &str) -> Option<&ChallengeRecord> {
         self.regime.conflict.0.get(id)
     }

@@ -24,7 +24,7 @@ pub struct Camera {
 impl Camera {
     fn new(cell: MilitaryCell, center: [f32; 2], terrain: &BattlefieldTerrain) -> Self {
         let mut camera = Self { center: Vec2::from_array(center), span: 120., view: Scale::Vehicle, height: 0. };
-        camera.fit_grid(if cell.size_km==25 {Scale::Sector} else {Scale::Region}, terrain);
+        camera.fit_grid(match cell.size_km { 1 | 5 => Scale::Vehicle, 25 => Scale::Sector, _ => Scale::Region }, terrain);
         camera
     }
 
@@ -68,7 +68,8 @@ impl Camera {
             return Mat4::perspective_rh(fov, aspect, 0.65, self.span * 8.)
                 * Mat4::look_at_rh(target + offset, target, Vec3::Y);
         }
-        let safe_height = (height as f32 - 176.).max(1.);
+        let [top, bottom] = chrome([width, height]);
+        let safe_height = (height as f32 - top - bottom).max(1.);
         let half = self.span * 0.51 * height as f32 / safe_height;
         let (x, y) = (half * aspect.max(1.), half / aspect.min(1.));
         let offset = Vec3::new(0., 1.2, 0.10) * self.span;
@@ -126,6 +127,8 @@ struct Held {
 
 pub struct View {
     pub camera: Camera,
+    pub battle_id: u64,
+    can_command: bool,
     held: Held,
     aim: Option<[f32; 2]>,
     pointer_fire: bool,
@@ -133,8 +136,14 @@ pub struct View {
 }
 
 impl View {
-    pub fn new(terrain: &BattlefieldTerrain, cell: MilitaryCell, center: [f32; 2]) -> Self {
-        Self { camera: Camera::new(cell, center, terrain), held: Held::default(), aim: None, pointer_fire: false, queued_fire: false }
+    pub fn new(terrain: &BattlefieldTerrain, cell: MilitaryCell, center: [f32; 2], battle_id: u64, can_command: bool) -> Self {
+        Self { camera: Camera::new(cell, center, terrain), battle_id, can_command,
+            held: Held::default(), aim: None, pointer_fire: false, queued_fire: false }
+    }
+
+    pub fn set_commandable(&mut self, can_command: bool) {
+        if self.can_command && !can_command { self.clear_controls(); }
+        self.can_command = can_command;
     }
 
     pub fn clear_controls(&mut self) {
@@ -145,6 +154,7 @@ impl View {
     }
 
     pub fn controls(&self) -> LandBattleControls {
+        if !self.can_command { return LandBattleControls::default(); }
         let axis = |positive, negative| f32::from(u8::from(positive)) - f32::from(u8::from(negative));
         LandBattleControls {
             manual: true,
@@ -172,8 +182,8 @@ impl View {
         }
     }
 
-    pub fn zoom(&mut self, steps: f64) {
-        if self.camera.view == Scale::Vehicle {
+    pub fn zoom(&mut self, steps: f64, pixel: [f64; 2], size: [u32; 2]) {
+        if !over_chrome(pixel, size) && self.camera.view == Scale::Vehicle {
             self.camera.span = (self.camera.span * 0.82_f32.powf(steps as f32)).clamp(45., 1800.);
         }
     }
@@ -181,13 +191,13 @@ impl View {
     pub fn key(&mut self, key: Key, state: ElementState, repeat: bool, terrain: &BattlefieldTerrain) -> Option<Command> {
         let down = state == ElementState::Pressed;
         match key.as_ref() {
-            Key::Character("w" | "W") => self.held.forward = down,
-            Key::Character("s" | "S") => self.held.reverse = down,
-            Key::Character("a" | "A") => self.held.left = down,
-            Key::Character("d" | "D") => self.held.right = down,
-            Key::Character("q" | "Q") => { self.aim = None; self.held.gun_left = down; }
-            Key::Character("e" | "E") => { self.aim = None; self.held.gun_right = down; }
-            Key::Named(NamedKey::Space) => { self.held.fire = down; self.queued_fire |= down && !repeat; }
+            Key::Character("w" | "W") if self.can_command => self.held.forward = down,
+            Key::Character("s" | "S") if self.can_command => self.held.reverse = down,
+            Key::Character("a" | "A") if self.can_command => self.held.left = down,
+            Key::Character("d" | "D") if self.can_command => self.held.right = down,
+            Key::Character("q" | "Q") if self.can_command => { self.aim = None; self.held.gun_left = down; }
+            Key::Character("e" | "E") if self.can_command => { self.aim = None; self.held.gun_right = down; }
+            Key::Named(NamedKey::Space) if self.can_command => { self.held.fire = down; self.queued_fire |= down && !repeat; }
             Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::ArrowUp | NamedKey::ArrowDown) if down => {
                 let direction = match key {
                     Key::Named(NamedKey::ArrowLeft) => Vec2::NEG_X,
@@ -201,7 +211,7 @@ impl View {
             }
             _ if !down || repeat => (),
             Key::Named(NamedKey::Escape) => return Some(Command::Back),
-            Key::Named(NamedKey::Tab) => return Some(Command::Next),
+            Key::Named(NamedKey::Tab) if self.can_command => return Some(Command::Next),
             Key::Character("p" | "P") => return Some(Command::Pause),
             Key::Character("+" | "=") => return Some(Command::SpeedUp),
             Key::Character("-") => return Some(Command::SpeedDown),
@@ -216,7 +226,7 @@ impl View {
     pub fn command(&mut self, command: Command, battle: &mut LandBattle, terrain: &BattlefieldTerrain) {
         match command {
             Command::View(scale) => self.camera.set_scale(scale, battle, terrain),
-            Command::Next if battle.outcome.is_none() => {
+            Command::Next if self.can_command && battle.outcome.is_none() => {
                 battle.select_next();
                 self.aim = None;
                 self.queued_fire = false;
@@ -234,10 +244,10 @@ impl View {
         let [x, y] = pixel.map(|value| value as f32);
         for ([left, top, width, height], _, command) in buttons(size) {
             if (left..=left + width).contains(&x) && (top..=top + height).contains(&y) {
-                return Some(command);
+                return self.command_enabled(command).then_some(command);
             }
         }
-        if y > 86. && y < size[1] as f32 - 74. && self.camera.view == Scale::Vehicle {
+        if self.can_command && !over_chrome(pixel, size) && self.camera.view == Scale::Vehicle {
             self.aim = self.camera.point_at(pixel, size, terrain);
             self.pointer_fire = self.aim.is_some();
             self.queued_fire |= self.pointer_fire;
@@ -246,35 +256,63 @@ impl View {
     }
 
     pub fn aim(&mut self, pixel: [f64; 2], size: [u32; 2], terrain: &BattlefieldTerrain) {
+        if over_chrome(pixel, size) {
+            self.pointer_fire = false;
+            self.queued_fire = false;
+            return;
+        }
         if self.pointer_fire {
             self.aim = self.camera.point_at(pixel, size, terrain);
         }
     }
 
     pub fn order(&self, pixel: [f64; 2], size: [u32; 2], battle: &mut LandBattle, terrain: &BattlefieldTerrain) {
-        if (86.0..size[1] as f64 - 74.).contains(&pixel[1]) {
+        if self.can_command && !over_chrome(pixel, size) {
             if let Some(point) = self.camera.point_at(pixel, size, terrain) {
                 battle.order_selected_formation(point);
             }
         }
     }
+
+    fn command_enabled(&self, command: Command) -> bool {
+        !matches!(command, Command::End | Command::Next) || self.can_command
+    }
 }
 
-fn buttons([width, _]: [u32; 2]) -> [([f32; 4], &'static str, Command); 7] {
-    [
-        ([16., 47., 102., 30.], "1  50 km", Command::View(Scale::Region)),
-        ([124., 47., 102., 30.], "2  25 km", Command::View(Scale::Sector)),
-        ([232., 47., 110., 30.], "3  Vehicle", Command::View(Scale::Vehicle)),
-        ([348., 47., 114., 30.], "Tab  Next", Command::Next),
-        ([468., 47., 87., 30.], "P  Time", Command::Pause),
-        ([width as f32 - 239., 47., 98., 30.], "End battle", Command::End),
-        ([width as f32 - 135., 47., 119., 30.], "Esc  World", Command::Back),
-    ]
+fn chrome(size: [u32; 2]) -> [f32; 2] {
+    let height = size[1] as f32;
+    [(height * 0.10).clamp(86., 108.), (height * 0.10).clamp(82., 108.)]
+}
+
+fn over_chrome(pixel: [f64; 2], size: [u32; 2]) -> bool {
+    let [top, bottom] = chrome(size);
+    pixel[1] <= f64::from(top) || pixel[1] >= f64::from(size[1]) - f64::from(bottom)
+}
+
+fn buttons(size: [u32; 2]) -> [([f32; 4], &'static str, Command); 7] {
+    let width = size[0] as f32;
+    let margin = (width * 0.012).clamp(10., 24.);
+    let gap = (width * 0.005).clamp(4., 10.);
+    let button_width = (width - margin * 2. - gap * 6.) / 7.;
+    let y = chrome(size)[0] - 40.;
+    let items = [
+        ("50公里战区", Command::View(Scale::Region)),
+        ("25公里战区", Command::View(Scale::Sector)),
+        ("战术视角", Command::View(Scale::Vehicle)),
+        ("切换单位", Command::Next),
+        ("暂停／继续", Command::Pause),
+        ("结束战斗", Command::End),
+        ("返回地图", Command::Back),
+    ];
+    std::array::from_fn(|index| {
+        let (label, command) = items[index];
+        ([margin + index as f32 * (button_width + gap), y, button_width, 30.], label, command)
+    })
 }
 
 pub fn hud(
     size: [u32; 2], skin: &Skin, view: &View, fixture: &wwo_map_lab::formal_bootstrap::WorldLandBattle,
-    terrain: &BattlefieldTerrain, original_model: bool, fps: Option<f64>, clock: Option<&crate::formal_ui::Session>,
+    terrain: &BattlefieldTerrain, original_model: bool, fps: Option<f64>, clock: Option<&crate::formal_ui::Session>, cursor: [f64; 2],
 ) -> Layers {
     let battle = &fixture.battle;
     let [width, height] = size.map(|value| value as f32);
@@ -283,49 +321,61 @@ pub fn hud(
     let (solid, text) = layers.split_at_mut(12);
     let solid = &mut solid[6].0;
     let text = &mut text[0].0;
-    let panel = [13, 21, 23, 239];
-    solid.rect(0., 0., width, 87., panel);
-    solid.rect(0., height - 74., width, 74., panel);
+    let panel = [24, 20, 25, 241];
+    let [top, bottom] = chrome(size);
+    let footer = height - bottom;
+    solid.rect(0., 0., width, top, panel);
+    solid.rect(0., footer, width, bottom, panel);
+    solid.rect(0., top - 1., width, 1., BRASS);
+    solid.rect(0., footer, width, 1., BRASS);
     let blue = battle.report(LandTeam::Friendly);
     let red = battle.report(LandTeam::Opposing);
     let tactical = battle.elapsed_seconds() as u64;
     let time = clock.map_or_else(String::new, |clock| {
-        let speed = if clock.paused { skin.choose("暂停", "Paused").to_owned() } else { format!("{}×", clock.speed) };
-        format!("   {:02}:{:02} {speed}", clock.hour, clock.minute)
+        let speed = if clock.paused { "暂停".to_owned() } else { format!("{}倍速", clock.speed) };
+        format!("   世界时钟 {:02}:{:02} {speed}", clock.hour, clock.minute)
     });
-    let headline = format!("{} #{}    {:02}:{:02}{time}    Blue {}   Red {}", skin.choose("测试编组", "Training fixture"),
-        fixture.id, tactical / 60, tactical % 60, blue.operational, red.operational);
-    let heading = if let Some(fps) = fps { format!("{headline}   {fps:.1} FPS") } else { headline };
+    let headline = format!("战场    {:02}:{:02}    进攻方 {} · 防守方 {}{time}",
+        tactical / 60, tactical % 60, blue.operational, red.operational);
+    let heading = if let Some(fps) = fps { format!("{headline}   {fps:.1} 帧") } else { headline };
     skin.text(text, &heading, 0, [16., 13.], width - 32., IVORY);
     for ([x, y, w, h], label, command) in buttons(size) {
-        let color = if matches!(command, Command::View(scale) if scale == view.camera.view) { BRASS } else { [60, 74, 70, 255] };
+        let enabled = view.command_enabled(command);
+        let hovered = (f64::from(x)..=f64::from(x+w)).contains(&cursor[0])
+            && (f64::from(y)..=f64::from(y+h)).contains(&cursor[1]);
+        let color = if !enabled { [39, 37, 40, 255] }
+            else if hovered { [143, 83, 72, 255] }
+            else if matches!(command, Command::View(scale) if scale == view.camera.view) { [120, 59, 53, 255] }
+            else { [60, 49, 51, 255] };
         solid.rect(x, y, w, h, color);
-        skin.text(text, label, 0, [x + 8., y + 5.], w - 12., IVORY);
+        skin.text(text, label, 0, [x + 8., y + 5.], w - 12., if enabled {IVORY} else {MUTED});
     }
     let status = if let Some(outcome) = battle.outcome {
         match outcome {
-            LandBattleOutcome::FriendlyVictory => "Blue victory",
-            LandBattleOutcome::OpposingVictory => "Red victory",
-            LandBattleOutcome::Disengaged => "Battle ended",
-            LandBattleOutcome::Draw => "Draw",
+            LandBattleOutcome::FriendlyVictory => "战斗结束 · 进攻方获胜",
+            LandBattleOutcome::OpposingVictory => "战斗结束 · 防守方获胜",
+            LandBattleOutcome::Disengaged => "战斗结束 · 双方脱离接触",
+            LandBattleOutcome::Draw => "战斗结束 · 双方未分胜负",
         }.to_owned()
     } else if let Some(unit) = battle.selected_unit() {
-        format!("Unit {}   Group {}   {:.0} km/h   Health {}   Ammo {}",
-            unit.id.0, unit.formation, unit.speed * 3.6, unit.health, unit.ammo)
+        format!("当前单位 {} · 第{}编组   速度 {:.0} 公里／时   完好度 {}   弹药 {}",
+            unit.id.0, u16::from(unit.formation) + 1, unit.speed * 3.6, unit.health, unit.ammo)
     } else {
-        "No controllable vehicles".into()
+        "当前没有可操作单位".into()
     };
-    skin.text(text, &status, 0, [16., height - 66.], width - 32., IVORY);
+    skin.text(text, &status, 0, [16., footer + 8.], width - 32., IVORY);
     let detail = if battle.outcome.is_some() {
-        format!("Blue lost {} / ammo {} / hits {}   Red lost {} / ammo {} / hits {}",
+        format!("进攻方损失 {} · 余弹 {} · 命中 {}    防守方损失 {} · 余弹 {} · 命中 {}",
             blue.destroyed, blue.ammunition, blue.hits, red.destroyed, red.ammunition, red.hits)
+    } else if !view.can_command {
+        "观战模式：当前没有可操作部队的指挥权，作战指令已禁用。".into()
     } else {
-        "WASD drive   Q/E turret   Space/left fire   Right order   +/- clock speed   Wheel zoom   Arrows pan".into()
+        "移动 WASD · 转向 Q/E · 空格／左键开火 · 右键编组行军 · 滚轮缩放 · 方向键切换分区".into()
     };
-    skin.text(text, &detail, 0, [16., height - 44.], width - 32., MUTED);
-    if !original_model {
-        skin.text(text, "Vehicle asset unavailable", 0, [16., height - 22.], width - 32., MUTED);
-    }
+    skin.text(text, &detail, 0, [16., footer + 31.], width - 32., MUTED);
+    let help = if original_model { "数字键切换视角 · 加减键调整倍速 · 退出键返回战略地图" }
+        else { "数字键切换视角 · 退出键返回地图 · 本战场使用简化单位模型" };
+    skin.text(text, help, 0, [16., footer + 54.], width - 32., MUTED);
     let matrix = view.camera.view_projection(size);
     let current = battle.selected_unit().map(|unit| unit.id);
     for unit in &battle.units {
@@ -334,7 +384,7 @@ pub fn hud(
         let ndc = matrix.project_point3(Vec3::new(unit.position[0], y + 4., unit.position[1]));
         let x = (ndc.x + 1.) * width * 0.5;
         let y = (1. - ndc.y) * height * 0.5;
-        if !(0.0..=1.).contains(&ndc.z) || !(-1.0..=1.).contains(&ndc.x) || !(89.0..height - 76.).contains(&y) { continue; }
+        if !(0.0..=1.).contains(&ndc.z) || !(-1.0..=1.).contains(&ndc.x) || !(top + 2.0..footer - 2.).contains(&y) { continue; }
         let color = if unit.team == LandTeam::Friendly { [102, 181, 230, 255] } else { [221, 108, 84, 255] };
         if current == Some(unit.id) { solid.rect(x - 5., y - 6., 10., 8., IVORY); }
         solid.rect(x - 3., y - 4., 6., 4., color);

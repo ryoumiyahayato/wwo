@@ -1,0 +1,264 @@
+//! Player-facing order sheets. IDs are retained in the rendered choices, never reconstructed
+//! from a changing world-list index; every submission returns to the authoritative domain.
+use super::{Desk, Display, Entry, InitialWorld, List, World};
+use std::{cell::RefCell, io};
+use wwo_map_lab::{
+    administrative::AdminId,
+    display_names as names,
+    formal_bootstrap::{
+        character_actions::{CharacterAction, CharacterTrait},
+        finance::{private_credit::LoanOrder, PrivateFinanceOrder},
+        ideology::Ideology,
+        regime::{Amendment, PoliticalChallenge},
+    },
+    military_grid::MilitaryCell,
+};
+
+mod actions;
+mod government;
+mod forces;
+mod finance;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Panel { Actions, Government, Forces, Finance }
+impl Panel { fn index(self) -> usize { self as usize } }
+
+#[derive(Clone, Copy)]
+pub(crate) enum Control {
+    Tab(Panel, usize), Choose(usize), Confirm, Cancel,
+    Amount(i64), Interest(i16), Term(i32), Ideology(usize), Picker(Picker),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Picker {
+    None, Organizations, Recipes, ArmyDestination, Patrol, Blockade, LandingArmy, LandingPort, Loan, Banks,
+}
+
+pub(crate) struct State {
+    tabs: [usize; 4],
+    selected: [Option<String>; 4],
+    picker: Picker,
+    pub(crate) amount: i64,
+    annual_rate_bp: u16,
+    periods: u32,
+    ideology: usize,
+    bank: Option<String>,
+    landing_army: Option<String>,
+    offers: RefCell<Vec<Offer>>,
+    pending: Option<Offer>,
+}
+impl Default for State {
+    fn default() -> Self {
+        Self { tabs: [0; 4], selected: Default::default(), picker: Picker::None, amount: 100,
+            annual_rate_bp: 600, periods: 6, ideology: 1, bank: None, landing_army: None,
+            offers: RefCell::new(Vec::new()), pending: None }
+    }
+}
+impl State {
+    pub(crate) fn dismiss(&mut self) -> bool {
+        if self.pending.take().is_some() { return true; }
+        if self.picker != Picker::None {
+            self.picker = match self.picker {
+                Picker::Banks => Picker::Loan,
+                Picker::LandingPort => Picker::LandingArmy,
+                _ => Picker::None,
+            };
+            return true;
+        }
+        false
+    }
+}
+
+#[derive(Clone)]
+struct Offer { title: String, detail: String, request: Request, confirm: bool }
+#[derive(Clone)]
+enum Request {
+    Select(Panel, String), Bank(String), LandingArmy(String),
+    Character(CharacterAction), CancelCharacter(u64),
+    Amend(String, Amendment), Vote(String, bool), Enact(String), Withdraw(String), Heir(Option<String>),
+    Challenge(PoliticalChallenge), Endorse(String), ResolveChallenge(String),
+    March(String, MilitaryCell), Demobilize(String),
+    Blockade(String, Option<String>), Patrol(String, String, String), ReturnFleet(String),
+    Landing { army: String, fleet: String, origin: String, destination: String },
+    Loan(LoanOrder), Invest(String), Acquire(String, String),
+}
+
+fn button(list: &mut List, label: impl Into<String>, c: Control) {
+    list.button(label, super::Control::Operations(c));
+}
+fn offer(list: &mut List, state: &State, title: impl Into<String>, detail: impl Into<String>, request: Request, confirm: bool) {
+    let title = title.into();
+    let control = offer_control(state, title.clone(), detail, request, confirm);
+    list.button(title, control);
+}
+fn offer_control(state: &State, title: impl Into<String>, detail: impl Into<String>, request: Request, confirm: bool) -> super::Control {
+    let mut offers = state.offers.borrow_mut();
+    let index = offers.len();
+    offers.push(Offer { title: title.into(), detail: detail.into(), request, confirm });
+    super::Control::Operations(Control::Choose(index))
+}
+fn tabs(list: &mut List, state: &State, panel: Panel, labels: &[&str]) {
+    list.tabs(labels.iter().enumerate().map(|(i, label)| (label.to_string(),
+        super::Control::Operations(Control::Tab(panel, i)), state.tabs[panel.index()] == i)).collect());
+}
+fn progress(list: &mut List, label: impl Into<String>, value: u16) {
+    list.0.push(Entry::Progress(label.into(), f32::from(value.min(10_000)) / 10_000.));
+}
+fn actor(w: &InitialWorld) -> &str { &w.character().id }
+fn org_name(w: &InitialWorld, id: &str) -> String { w.organization_display_name(id, false) }
+fn person_name(w: &InitialWorld, id: &str) -> String {
+    let original = w.person_profile(id).ok().map(|p| p.name).unwrap_or_default();
+    names::entity_or("people", id, &original, false)
+}
+fn place_name(w: &InitialWorld, id: &str) -> String {
+    names::entity_or("places", id, w.sources().places().get(id).map_or("", |p| p.name.as_str()), false)
+}
+fn district_name(map: &World, id: AdminId) -> String {
+    map.fixed_admin_index(id).map(|i| {
+        let r = &map.admin[i];
+        names::entity_or("admin1", &r.id, &r.name, false)
+    }).unwrap_or_else(|| "已登记政区".into())
+}
+fn local_district(w: &InitialWorld) -> Option<AdminId> { w.character_location(actor(w))?.admin_id }
+fn ideology(index: usize) -> Ideology {
+    wwo_map_lab::formal_bootstrap::ideology::IDEOLOGIES[index.min(4)]
+}
+const IDEOLOGY_LABELS: [&str; 5] = ["保守", "自由", "民族", "社会主义", "军国主义"];
+
+pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, w: &InitialWorld, kind: Panel) {
+    let state = &display.hud.desk.operations;
+    state.offers.borrow_mut().clear();
+    if let Some(pending) = &state.pending {
+        list.heading(&pending.title);
+        list.text(&pending.detail);
+        list.note("提交时将重新校验当前身份、资源和目标状态。");
+        button(list, "确认提交", Control::Confirm);
+        button(list, "返回", Control::Cancel);
+        return;
+    }
+    match kind {
+        Panel::Actions => actions::draw(list, state, map, w),
+        Panel::Government => government::draw(list, state, map, w),
+        Panel::Forces => forces::draw(list, state, map, w),
+        Panel::Finance => finance::draw(list, state, w),
+    }
+}
+
+pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, _map: &World) -> io::Result<()> {
+    let state = &mut desk.operations;
+    let request = match control {
+        Control::Tab(panel, tab) => {
+            state.tabs[panel.index()] = tab.min(3);
+            state.selected[panel.index()] = None;
+            state.picker = Picker::None;
+            state.pending = None;
+            None
+        }
+        Control::Picker(picker) => { state.picker = picker; None }
+        Control::Cancel => { state.dismiss(); None }
+        Control::Amount(change) => { state.amount = state.amount.saturating_add(change).clamp(100, 1_000_000_000); None }
+        Control::Interest(change) => { state.annual_rate_bp = state.annual_rate_bp.saturating_add_signed(change).clamp(100, 3000); None }
+        Control::Term(change) => { state.periods = state.periods.saturating_add_signed(change).clamp(1, 120); None }
+        Control::Ideology(index) => { state.ideology = index.min(4); None }
+        Control::Choose(index) => {
+            let chosen = state.offers.borrow().get(index).cloned().ok_or_else(|| io::Error::other("选项已失效，请重新打开面板"))?;
+            if chosen.confirm { state.pending = Some(chosen); None } else { Some(chosen.request) }
+        }
+        Control::Confirm => Some(state.pending.take().ok_or_else(|| io::Error::other("当前没有待提交的决定"))?.request),
+    };
+    desk.offset = 0;
+    desk.message.clear();
+    let Some(request) = request else { return Ok(()); };
+    match request {
+        Request::Select(panel, id) => { state.selected[panel.index()] = Some(id); state.picker = Picker::None; return Ok(()); }
+        Request::Bank(id) => { state.bank = Some(id); state.picker = Picker::Loan; return Ok(()); }
+        Request::LandingArmy(id) => { state.landing_army = Some(id); state.picker = Picker::LandingPort; return Ok(()); }
+        request => {
+            let result = execute(request, w);
+            match result {
+                Ok(message) => { state.picker = Picker::None; desk.message = message; }
+                Err(error) => return Err(io::Error::other(reason(&error))),
+            }
+        }
+    }
+    Ok(())
+}
+
+fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
+    let player = actor(w).to_owned();
+    match request {
+        Request::Character(order) => { w.start_character_action(&player, order)?; Ok("行动已开始，费用与占用时间已登记".into()) }
+        Request::CancelCharacter(id) => { w.cancel_character_action(&player, id)?; Ok("行动已取消；按既有规则释放预留资本".into()) }
+        Request::Amend(gov, amendment) => { w.propose_government_change(&gov, &player, wwo_map_lab::formal_bootstrap::regime::GovernmentProposal::Amend(amendment))?; Ok("修正案已提交，等待法定表决".into()) }
+        Request::Vote(gov, approve) => { w.vote_government_change(&gov, &player, approve)?; Ok("表决意见已登记".into()) }
+        Request::Enact(gov) => { w.enact_government_change(&gov, &player)?; Ok("提案已依法生效".into()) }
+        Request::Withdraw(gov) => { w.withdraw_government_change(&gov, &player)?; Ok("提案已撤回".into()) }
+        Request::Heir(id) => { w.designate_will_heir(id.as_deref())?; Ok("意志继承安排已更新".into()) }
+        Request::Challenge(order) => {
+            if order.leader != player { return Err(io::Error::other("只能以当前人物发起行动")); }
+            w.trigger_regime_challenge(order)?; Ok("罢工倡议已登记，仍需其他合资格人物支持".into())
+        }
+        Request::Endorse(id) => { w.endorse_regime_challenge(&id, &player)?; Ok("本人支持已登记".into()) }
+        Request::ResolveChallenge(id) => {
+            if w.regime_challenge(&id).is_none_or(|r| r.order.leader != player) { return Err(io::Error::other("仅发起人可以提交此项行动")); }
+            let result = w.resolve_regime_challenge(&id)?;
+            Ok(match result {
+                wwo_map_lab::formal_bootstrap::regime::ChallengeOutcome::Defeated => "参与条件未满足，行动未能成功",
+                wwo_map_lab::formal_bootstrap::regime::ChallengeOutcome::Strike => "罢工已生效，结果写回当前地区",
+                wwo_map_lab::formal_bootstrap::regime::ChallengeOutcome::RivalGovernment => "政治行动已结算",
+            }.into())
+        }
+        Request::March(id, destination) => { w.march_player_army(&id, destination)?; Ok("行军命令已下达，按世界时钟推进".into()) }
+        Request::Demobilize(id) => { let n = w.demobilize_player_army(&id, 10_000)?; Ok(format!("已复员 {n} 名存活官兵，装备已归库")) }
+        Request::Blockade(id, target) => { w.set_player_naval_blockade(&id, target.as_deref())?; Ok("舰队封锁命令已更新".into()) }
+        Request::Patrol(id, route, zone) => { w.deploy_player_naval_fleet(&id, &route, &zone)?; Ok("舰队已接到出航命令".into()) }
+        Request::ReturnFleet(id) => { w.return_player_naval_fleet(&id)?; Ok("舰队已接到返港命令".into()) }
+        Request::Landing { army, fleet, origin, destination } => {
+            let id = format!("player_landing_{}_{}", w.clock().snapshot().total_minutes, w.amphibious_landings().len());
+            w.order_player_amphibious_landing(&id, &army, &fleet, &origin, wwo_map_lab::formal_bootstrap::navy::LandingTarget::Port(destination))?;
+            Ok("跨海登陆已下达；运输、补给与敌海岸条件由海军系统核验".into())
+        }
+        Request::Loan(mut order) => {
+            order.id = format!("player_credit_{}_{}", w.clock().snapshot().total_minutes, w.private_credit().loans().count());
+            w.apply_player_private_finance_order(PrivateFinanceOrder::Loan { order })?;
+            Ok("贷款已获批并入账；购买机器后才会增加产能".into())
+        }
+        Request::Invest(loan) => {
+            let id = format!("player_machinery_{}_{}", w.clock().snapshot().total_minutes, w.private_credit().investment_count());
+            w.apply_player_private_finance_order(PrivateFinanceOrder::Invest { id, loan, commodity: "machinery".into(), quantity_milli: 1000 })?;
+            Ok("一单位机器已购入并安装，真实库存与产能已更新".into())
+        }
+        Request::Acquire(borrower, acquirer) => { w.apply_player_private_finance_order(PrivateFinanceOrder::Acquire { borrower, acquirer })?; Ok("收购已结算，资产与人员转移已登记".into()) }
+        Request::Select(..) | Request::Bank(..) | Request::LandingArmy(..) => unreachable!("navigation handled before domain dispatch"),
+    }
+}
+
+/// Brief Chinese feedback for domain diagnostics; internal IDs never become button text.
+fn reason(error: &io::Error) -> String {
+    let raw = error.to_string();
+    if raw.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c))
+        && !["organization:", "person:", "firm:", "account:", "site:", "place:", "market:", " ID", "station.", "voyage."].iter().any(|id| raw.contains(id)) {
+        return raw;
+    }
+    let label = if raw.contains("timed commitment") { "已有进行中的行动、工作或行程" }
+    else if raw.contains("insufficient funds") { "资金、人脉或隐蔽度不足" }
+    else if raw.contains("already belongs") { "已经是该组织成员" }
+    else if raw.contains("outside") || raw.contains("local") || raw.contains("location") { "人物须先到达对应地区" }
+    else if raw.contains("standing") || raw.contains("influence") || raw.contains("support base") { "组织身份或影响力尚不足" }
+    else if raw.contains("civilian") || raw.contains("adult") { "须为在世成年平民，且未服役或在途" }
+    else if raw.contains("cash reserve") || raw.contains("collateral") { "银行可用现金、授信额度或抵押价值不足" }
+    else if raw.contains("credit requires") || raw.contains("registered industrial") { "此企业尚无可办理信贷的登记工业场地" }
+    else if raw.contains("loan terms") || raw.contains("banking panic") { "银行、贷款条款或借款企业当前不符合条件" }
+    else if raw.contains("majority") || raw.contains("approval") { "尚未获得法定多数同意" }
+    else if raw.contains("officer") || raw.contains("electorate") || raw.contains("voter") { "当前人物没有该项政务权限" }
+    else if raw.contains("engaged") || raw.contains("embarked") || raw.contains("unavailable") { "部队正在交战、航行或承担其他任务" }
+    else if raw.contains("declared") || raw.contains("war") { "须先具备有效宣战及敌方目标" }
+    else if raw.contains("coal") || raw.contains("fuel") { "舰队燃煤不足，无法完成该航程" }
+    else if raw.contains("march to embarkation") { "军团须先行军到舰队所在港口" }
+    else if raw.contains("capacity") { "可用运力、产能或数量上限不满足要求" }
+    else if raw.contains("route") || raw.contains("harbour") { "当前没有可通行的航路或港口权限" }
+    else if raw.contains("ineligible initiator") { "发起人须为当地有劳动合同且尚未排班的工人" }
+    else if raw.contains("command") || raw.contains("mandate") { "当前人物没有所需的指挥或经营权限" }
+    else { "当前条件不满足：请核对身份、所在地、资金及进行中的任务" };
+    label.into()
+}

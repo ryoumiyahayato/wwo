@@ -50,7 +50,7 @@ fn catalogue() -> &'static ProductionCatalogue {
     })
 }
 
-pub(crate) fn production_recipes() -> &'static [WorkforceRecipe] {
+pub fn production_recipes() -> &'static [WorkforceRecipe] {
     &catalogue().recipes
 }
 

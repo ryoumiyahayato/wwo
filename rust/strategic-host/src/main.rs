@@ -41,6 +41,7 @@ mod landscape_cover;
 mod landscape_models;
 mod timeline;
 mod ui;
+mod ui_layout;
 mod resource_map;
 mod resource_overlay;
 mod freight_overlay;
