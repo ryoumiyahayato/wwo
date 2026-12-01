@@ -1,6 +1,7 @@
-use super::{EnterpriseOpening, Enterprises};
+use super::{enterprise_error, EnterpriseOpening, Enterprises};
 use crate::{
     administrative::{AdminId, AdministrativeOpening},
+    diagnostics::Diagnostic,
     formal_bootstrap::{local_id, START_DATE},
     formal_ledger::Ledger,
     formal_population::workforce::{production_recipe, RecipeOutput},
@@ -205,29 +206,45 @@ impl EnterpriseOpening {
 }
 
 impl Enterprises {
-    pub(super) fn valid_industry_batches(&self, opening: &EnterpriseOpening, day: i64,
-        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> bool {
-        self.industry_batches.as_ref().is_some_and(|rows| {
-            self.industry_daily_batches.iter().all(|(firm, &batches)| {
-                rows.get(firm).is_some_and(|total| batches > 0 && batches <= *total)
-                    && opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant))
-                        .or_else(|| self.construction.plant(firm)).is_some_and(|plant| {
-                        let capacity = credit.sites().find(|s| s.firm == *firm).map_or(plant.daily_capacity, |s| s.peak_capacity);
-                        batches <= capacity
-                    })
-            }) && self.industry_staffed_positions.iter().all(|(firm, &workers)| {
-                rows.contains_key(firm) && opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant))
-                    .or_else(|| self.construction.plant(firm)).is_some_and(|plant| {
-                    let capacity = credit.sites().find(|s| s.firm == *firm).map_or(plant.daily_capacity, |s| s.peak_capacity);
-                    (1..=capacity * plant.workers_per_batch).contains(&workers)
-                })
-            }) && rows.iter().all(|(firm, &batches)| {
-                opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant))
-                    .or_else(|| self.construction.plant(firm)).is_some_and(|plant| {
-                    let capacity = credit.sites().find(|s| s.firm == *firm).map_or(plant.daily_capacity, |s| s.peak_capacity);
-                    (1..=day.saturating_mul(capacity)).contains(&batches)
-                })
-            })
-        })
+    pub(super) fn industry_diagnostics(&self, opening: &EnterpriseOpening, day: i64,
+        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> Vec<Diagnostic> {
+        let mut errors = Vec::new();
+        let empty = BTreeMap::new();
+        let rows = self.industry_batches.as_ref().unwrap_or(&empty);
+        if self.industry_batches.is_none() {
+            errors.push(enterprise_error("enterprises", "industry_batches", "工业累计生产记录缺失"));
+        }
+        for (field, records) in [("industry_batches", rows), ("industry_daily_batches", &self.industry_daily_batches),
+            ("industry_staffed_positions", &self.industry_staffed_positions)] {
+            for (firm, &amount) in records {
+                let plant = opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|workshop| &workshop.plant))
+                    .or_else(|| self.construction.plant(firm));
+                let Some(plant) = plant else {
+                    errors.push(enterprise_error(firm, field, "生产记录引用的企业未登记").with_dependency(firm));
+                    continue;
+                };
+                let capacity = credit.sites().find(|site| site.firm == *firm).map_or(plant.daily_capacity, |site| site.peak_capacity);
+                let limit = match field {
+                    "industry_daily_batches" => {
+                        if !rows.get(firm).is_some_and(|total| amount <= *total) {
+                            errors.push(enterprise_error(firm, field, "当日产量缺少累计生产记录或超过累计产量").with_dependency(firm));
+                        }
+                        i128::from(capacity)
+                    }
+                    "industry_staffed_positions" => {
+                        if !rows.contains_key(firm) {
+                            errors.push(enterprise_error(firm, field, "在岗人数缺少对应累计生产记录").with_dependency(firm));
+                        }
+                        i128::from(capacity) * i128::from(plant.workers_per_batch)
+                    }
+                    _ => i128::from(day.saturating_mul(capacity)),
+                };
+                if !(1..=limit).contains(&i128::from(amount)) {
+                    errors.push(enterprise_error(firm, field, "生产或在岗数量超过已登记企业容量")
+                        .with_expected(format!("1..={limit}")).with_actual(amount.to_string()));
+                }
+            }
+        }
+        errors
     }
 }

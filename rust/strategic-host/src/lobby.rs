@@ -495,7 +495,8 @@ impl Display<'_> {
                     let height=18.+lines.len() as f32*17.;
                     formal_ui::panel(&mut panels,[x,y+334.,width,height],[6,14,23,241]);
                     for (i,line) in lines.iter().enumerate(){
-                        self.skin.text(&mut text,line,0,[x+18.,y+341.+i as f32*17.],width-36.,IVORY);
+                        // wrapped_lines already localizes; diagnostic continuations must stay raw.
+                        self.skin.text_raw(&mut text,line,0,[x+18.,y+341.+i as f32*17.],width-36.,IVORY);
                     }
                 }
             }

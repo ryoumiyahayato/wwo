@@ -1,6 +1,7 @@
 //! Native slot payload and restoration of cross-domain references.
 use super::*;
 use crate::{
+    diagnostics::{Diagnostic, DiagnosticReport},
     formal_clock::ClockSnapshot,
     formal_macro::Shipment,
     formal_population::PopulationSnapshot,
@@ -309,26 +310,49 @@ impl WorldBootstrap {
         world.service = ServiceRoster::restore(saved.service, &world.population, |target|
             world.armies.contains_target(target) || known_service_target(target))?;
         world.validate_travel()?;
-        if !world.enterprises.validate(&self.enterprise_opening, i64::from(day), &saved.finance.private_credit)
-            || !world.validate_livelihood(day, world.activities.meal_milli_for_recovery)
-            || !world.households.validate(clock.snapshot().total_minutes,
-                |person| world.population.unit_for_person(person).is_some(),
-                |place| world.can_reside_at(place))
-            || !world.work.validate(&world.work_opening, clock, |person| {
-                if world.service.named_target(person).is_some() { return None; }
-                world.current_place(person)
-            }, |person| world.population.unit_for_person(person).is_some())
-            || world.homes.iter().any(|(person, home)| {
-                !world.can_reside_at(home) || world.population.unit_for_person(person)
-                    .is_none_or(|unit| world.residence_unit_at(home) != Some(unit))
-            })
-            || world.named_people().any(|person| {
-                world.person_home(person).and_then(|home| world.residence_unit_at(home))
-                    != world.population.unit_for_person(person)
-            })
-        {
-            return Err(invalid("invalid residence, travel, livelihood or enterprise state"));
+        // All six independent domains are inspected on the private candidate.
+        // No candidate is returned to the session until this report and the
+        // subsequent dependent restore steps have succeeded.
+        let mut report = DiagnosticReport::new("save.restore.integrity");
+        report.extend(world.enterprises.diagnostics(&self.enterprise_opening, i64::from(day), &saved.finance.private_credit));
+        report.extend(world.livelihood_diagnostics(day, world.activities.meal_milli_for_recovery));
+        report.extend(world.households.diagnostics(minute,
+            |person| world.population.unit_for_person(person).is_some(), |place| world.can_reside_at(place)));
+        report.extend(world.work.diagnostics(&world.work_opening, clock, |person| {
+            if world.service.named_target(person).is_some() { return None; }
+            world.current_place(person)
+        }, |person| world.population.unit_for_person(person).is_some()));
+        for (person, home) in &world.homes {
+            let error = |field, cause| Diagnostic::error("SAVE_HOME_INVALID", "formal_residence", "save.restore.integrity",
+                "人物住所与人口归属无法恢复", cause).with_record(person).with_field(field);
+            if !world.can_reside_at(home) {
+                report.push(error("homes.place", "住所不是可居住的正式地点").with_dependency(home));
+            }
+            match world.population.unit_for_person(person) {
+                None => report.push(error("homes.person", "住所人物不在存活人口登记中").with_dependency(person)),
+                Some(unit) if world.residence_unit_at(home) != Some(unit) => {
+                    report.push(error("homes.population_unit", "住所与人物人口归属不一致").with_dependency(home)
+                        .with_expected(unit).with_actual(world.residence_unit_at(home).unwrap_or("未登记")));
+                }
+                Some(_) => (),
+            }
         }
+        for person in world.named_people() {
+            let home = world.person_home(person);
+            let actual = home.and_then(|home| world.residence_unit_at(home));
+            let expected = world.population.unit_for_person(person);
+            if actual != expected {
+                report.push(Diagnostic::error("SAVE_RESIDENCE_INVALID", "formal_population", "save.restore.integrity",
+                    "具名人口住所无法归入已登记的人口单位", "人物正式住所与人口登记不一致")
+                    .with_record(person).with_field("person_home.population_unit").with_dependency(home.unwrap_or(person))
+                    .with_expected(expected.unwrap_or("未登记")).with_actual(actual.unwrap_or("未登记")));
+            }
+        }
+        report.extend(saved.world_telegraph.diagnostics(&world));
+        report.extend(world.historical_event_reference_diagnostics());
+        report.extend(world.opening_technology_diagnostics());
+        report.extend(world.opening_market_reference_diagnostics());
+        if report.has_errors() { return Err(report.into_io()); }
         world.restore_land_battles(saved.land_battle, saved.land_battle_history)?;
         let invalid_booking = world.player_day.booking.is_some_and(|booking| {
             !world.player_alive() || world.work.booking(&world.player).is_some()
@@ -354,6 +378,7 @@ impl WorldBootstrap {
         if migrate_organizations { world.initialize_organization_members()?; }
         if migrate_regime { world.initialize_governance()?; }
         world.validate_governance()?;
+        world.reconcile_government_vacancies();
         world.validate_regime_conflicts()?;
         world.validate_organization_members()?;
         world.restore_diplomacy(saved.diplomacy)?;
@@ -399,7 +424,6 @@ impl WorldBootstrap {
         }
         world.validate_character_actions()?;
         world.restore_dynamic_crises(saved.dynamic_crises)?;
-        saved.world_telegraph.check(clock.current_day())?;
         world.telegraph = saved.world_telegraph;
         world.restore_armistice_expiration_dispatches()?;
         world.refresh_administrative_markets();

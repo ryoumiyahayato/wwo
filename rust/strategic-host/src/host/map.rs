@@ -544,7 +544,7 @@ impl Host {
             return;
         }
         self.select_transport(None);
-        if !resource_map && self.mode == Mode::Geographic && self.hud.page == HudPage::Map
+        if !resource_map && self.hud.page == HudPage::Map
             && self.hud.menu == HudMenu::None && coordinates.is_some_and(|point| self.pick_city(point))
         {
             return;
@@ -567,11 +567,27 @@ impl Host {
         let Some((catalogue, renderer)) = self.city_models.as_ref().zip(self.renderer.as_ref()) else {
             return false;
         };
-        let date = self.state.date.to_string();
-        let selection = catalogue.pick(&date, self.camera.mpp, point,
-            self.trial.road_layer < 2 && renderer.city_plan_ready(),
+        let selection = catalogue.pick(self.camera.mpp, point, self.mode == Mode::Geographic,
+            self.trial.road_layer < 2, self.written_world(), renderer.city_plan_revision(),
             |revision, page| renderer.city_page_ready(revision, page));
         let status = match selection {
+            Some(CitySelection::Facility(facility)) => {
+                use crate::city_plan::FacilityUse;
+                use wwo_map_lab::formal_bootstrap::ConstructionPhase;
+                let kind = match facility.kind {
+                    FacilityUse::Military => self.skin.choose("军事设施", "Military facility"),
+                    FacilityUse::Industrial(phase) => match phase {
+                        ConstructionPhase::Building => self.skin.choose("工业设施·在建", "Industrial facility · building"),
+                        ConstructionPhase::Suspended => self.skin.choose("工业设施·暂停建设", "Industrial facility · suspended"),
+                        ConstructionPhase::Completed => self.skin.choose("工业设施·已完成", "Industrial facility · completed"),
+                        ConstructionPhase::Cancelled => self.skin.choose("工业设施·已取消", "Industrial facility · cancelled"),
+                        ConstructionPhase::Removed => self.skin.choose("工业设施·已拆除", "Industrial facility · removed"),
+                    },
+                };
+                let condition = if facility.damaged { self.skin.choose("受损", "Damaged") }
+                    else { self.skin.choose("完好", "Intact") };
+                format!("{kind} · {} · {condition}", self.click_place_name(&facility.parcel.city_id))
+            }
             Some(CitySelection::Building { city_id, role, .. }) => {
                 let label = self.skin.choose("城市建筑", "City building");
                 format!("{label} · {} · {}", self.click_place_name(city_id),

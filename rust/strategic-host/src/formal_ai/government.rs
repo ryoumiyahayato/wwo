@@ -7,11 +7,13 @@ use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY, transport::TransportMode};
 
 impl InitialWorld {
-    pub(super) fn discretionary_cash(&self, owner: &str) -> i64 {
+    pub(in crate::formal_bootstrap) fn discretionary_cash(&self, owner: &str) -> i64 {
         let cash = self.ledger.default_account(owner).map_or(0, |a| a.available);
         let spending = self.war_exhaustion(owner).map_or(0, |s| s.daily_spending);
         let due = self.upcoming_debt(owner, 7);
-        (cash - due.min(cash)).saturating_sub(spending.saturating_mul(7)).max(0)
+        let subsistence = self.official_support_reserve(owner, REVIEW_DAYS);
+        (cash - due.min(cash)).saturating_sub(spending.saturating_mul(7))
+            .saturating_sub(subsistence).max(0)
     }
 
     pub(super) fn review_government(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<()> {

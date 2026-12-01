@@ -337,10 +337,18 @@ pub fn label(group: &str, id: &str, english: bool) -> String {
         .unwrap_or(if english { "Unspecified" } else { "未注明" }).to_owned()
 }
 
-/// Last-mile guard for mixed feedback text. Citations, URLs, paths and numeric
-/// clock values stay intact. Semantic callers should prefer category lookups.
+/// Formatted diagnostics carry technical identifiers, not entity labels.
+/// Keep both complete reports and individual diagnostics intact in UI feedback.
+pub fn is_diagnostic_text(value: &str) -> bool {
+    value.contains("WWO 诊断 · ")
+        || ["[Info/", "[Warning/", "[Error/", "[Fatal/"]
+            .iter().any(|prefix| value.contains(prefix))
+}
+
+/// Last-mile guard for mixed feedback text. Diagnostics, citations, URLs, paths
+/// and numeric clock values stay intact. Semantic callers should prefer category lookups.
 pub fn text(value: &str, english: bool) -> String {
-    if english { return value.into(); }
+    if english || is_diagnostic_text(value) { return value.into(); }
     if let Some(label) = name_ref(value, false) { return label.into(); }
     let mut output = String::with_capacity(value.len());
     let mut start = None;

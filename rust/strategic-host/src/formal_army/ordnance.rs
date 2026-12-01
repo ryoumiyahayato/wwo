@@ -39,11 +39,12 @@ impl ArmyOrdnance {
             && [&self.last_demand_milli, &self.last_bought_milli].into_iter().all(|m|
                 m.iter().all(|(g,n)| MILITARY_GOODS.contains(&g.as_str()) && (0..=MAX_AMOUNT).contains(n)))
     }
-    pub(super) fn march_steps(&mut self, rate: u64) -> u64 {
-        self.march_credit += rate;
-        let steps = self.march_credit / 10_000;
-        self.march_credit %= 10_000;
-        steps
+    pub(super) fn march_metres(&mut self, metres: u64, mobility_bp: u64) -> u64 {
+        // Preserve old bounded credit as a sub-metre remainder, not a free
+        // fraction of a 5/25/50 km display cell.
+        let amount = u128::from(metres) * u128::from(mobility_bp) + u128::from(self.march_credit);
+        self.march_credit = (amount % 10_000) as u64;
+        (amount / 10_000).min(u128::from(u64::MAX)) as u64
     }
 }
 fn quantity(n: u128) -> i64 { n.min(MAX_AMOUNT as u128) as i64 }

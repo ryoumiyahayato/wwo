@@ -1,4 +1,5 @@
 use crate::{
+    diagnostics::Diagnostic,
     formal_clock::{GameClock, MINUTES_PER_DAY, MINUTES_PER_HOUR},
     formal_ledger::{Ledger, MAX_AMOUNT},
     formal_save::invalid,
@@ -324,20 +325,78 @@ impl WorkState {
 
     pub(crate) fn complete(&mut self) { self.bookings.clear(); }
 
-    pub(crate) fn validate<'a>(&self, opening: &WorkOpening, clock: GameClock, present_place: impl Fn(&str) -> Option<&'a str>, alive: impl Fn(&str) -> bool) -> bool {
-        self.referrals.iter().all(|(person, jobs)| alive(person) && !jobs.is_empty() && jobs.iter().all(|(job, learned)| {
-            (0..=clock.current_day()).contains(learned) && opening.entry_job(job).is_some()
-        })) && self.local_notices.iter().all(|(actor, seen)| alive(actor) && !seen.is_empty() && seen.iter().all(|id| {
-            opening.jobs.iter().any(|job| &job.id == id && job.skill <= 1)
-        })) && self.contracts.iter().all(|(actor, job)| alive(actor) && opening.jobs.iter().any(|row| {
-            row.id == *job && self.knows_job(opening, actor, row, clock.current_day())
-                && self.contracts.values().filter(|id| *id == job).count() <= row.positions
-        })) && self.bookings.iter().all(|(actor, &minute)| self.contract(opening, actor).is_some_and(|job| {
-            (present_place(actor) == Some(job.place.as_str())
-                || clock.snapshot().total_minutes >= minute + job.hours * MINUTES_PER_HOUR)
-                && (clock.current_day() * MINUTES_PER_DAY..=clock.snapshot().total_minutes).contains(&minute)
-                && shift_fits(job, minute)
-        }))
+    pub(crate) fn diagnostics<'a>(&self, opening: &WorkOpening, clock: GameClock,
+        present_place: impl Fn(&str) -> Option<&'a str>, alive: impl Fn(&str) -> bool) -> Vec<Diagnostic> {
+        let mut errors = Vec::new();
+        let error = |person: &str, field: &str, cause: &str| Diagnostic::error(
+            "SAVE_WORK_INVALID", "formal_work", "save.restore.integrity", "雇佣、岗位消息或工作预约无法恢复", cause)
+            .with_record(person).with_field(field);
+        for (person, jobs) in &self.referrals {
+            if !alive(person) {
+                errors.push(error(person, "referrals.person", "人物不在存活人口登记中").with_dependency(person));
+            }
+            if jobs.is_empty() { errors.push(error(person, "referrals", "岗位转介记录为空")); }
+            for (job, learned) in jobs {
+                if opening.entry_job(job).is_none() {
+                    errors.push(error(person, "referrals.job", "转介岗位未登记").with_dependency(job));
+                }
+                if !(0..=clock.current_day()).contains(learned) {
+                    errors.push(error(person, "referrals.learned", "转介日期超出存档时间").with_dependency(job)
+                        .with_actual(learned.to_string()));
+                }
+            }
+        }
+        for (actor, seen) in &self.local_notices {
+            if !alive(actor) {
+                errors.push(error(actor, "local_notices.actor", "人物不在存活人口登记中").with_dependency(actor));
+            }
+            if seen.is_empty() { errors.push(error(actor, "local_notices", "岗位公告记录为空")); }
+            for id in seen {
+                if !opening.jobs.iter().any(|job| &job.id == id && job.skill <= 1) {
+                    errors.push(error(actor, "local_notices.job", "岗位未登记或不符合普通公告技能限制").with_dependency(id));
+                }
+            }
+        }
+        for (actor, id) in &self.contracts {
+            if !alive(actor) {
+                errors.push(error(actor, "contracts.actor", "受雇人物不在存活人口登记中").with_dependency(actor));
+            }
+            match opening.jobs.iter().find(|job| job.id == *id) {
+                None => errors.push(error(actor, "contracts.job", "合同岗位未登记").with_dependency(id)),
+                Some(job) => {
+                    if !self.knows_job(opening, actor, job, clock.current_day()) {
+                        errors.push(error(actor, "contracts.job", "合同缺少有效岗位知情记录").with_dependency(id));
+                    }
+                    if self.contracts.values().filter(|other| *other == id).count() > job.positions {
+                        errors.push(error(actor, "contracts.job", "该岗位合同数超过核定名额").with_dependency(id));
+                    }
+                }
+            }
+        }
+        for (actor, &minute) in &self.bookings {
+            let Some(job) = self.contract(opening, actor) else {
+                errors.push(error(actor, "bookings.contract", "预约缺少已登记的合同岗位")
+                    .with_dependency(self.contracts.get(actor).map_or(actor.as_str(), String::as_str)));
+                continue;
+            };
+            let completed = minute.checked_add(job.hours * MINUTES_PER_HOUR)
+                .is_some_and(|end| clock.snapshot().total_minutes >= end);
+            if present_place(actor) != Some(job.place.as_str()) && !completed {
+                errors.push(error(actor, "bookings.place", "未完成班次的人物不在工作地点").with_dependency(&job.place));
+            }
+            if !(clock.current_day() * MINUTES_PER_DAY..=clock.snapshot().total_minutes).contains(&minute)
+                || !shift_fits(job, minute) {
+                errors.push(error(actor, "bookings.minute", "预约时间不在当前日内或班次跨越结算边界")
+                    .with_dependency(&job.id).with_actual(minute.to_string()));
+            }
+        }
+        errors
+    }
+
+    #[cfg(test)]
+    pub(crate) fn validate<'a>(&self, opening: &WorkOpening, clock: GameClock,
+        present_place: impl Fn(&str) -> Option<&'a str>, alive: impl Fn(&str) -> bool) -> bool {
+        self.diagnostics(opening, clock, present_place, alive).is_empty()
     }
 }
 

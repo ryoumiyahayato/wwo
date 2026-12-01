@@ -1121,7 +1121,7 @@ impl Host {
         let mut models=if loading||self.in_lobby() {Vec::new()} else if let Some(landmarks)=&self.landmarks {
             let mut models=Vec::new();
             if let Some(catalogue)=self.city_models.as_mut().filter(|_|geographic_detail) {
-                models=catalogue.visible(&date,&self.camera,self.size,landmarks,&self.events,|[lon,lat]| {
+                models=catalogue.visible(&self.camera,self.size,landmarks,&self.events,|[lon,lat]| {
                     pages.iter().filter(|(_,tile,_,_)| {
                         let [west,south,east,north]=tile.core;
                         tile.city_ink_only && !tile.city_area && !tile.city_streets
@@ -1182,7 +1182,7 @@ impl Host {
         let mut redraw=false;
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
-            catalogue.plan_mesh(&date,&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
+            catalogue.plan_mesh(&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
         if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
             #[cfg(windows)]

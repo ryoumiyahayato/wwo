@@ -124,7 +124,8 @@ impl Config {
                 wwo_map_lab::diagnostics::set_stage("startup.preflight");
                 result.validate_resources()?;
                 wwo_map_lab::diagnostics::set_stage("startup.world");
-                let native=native_start::NativeSession::start(&result.root,resume)?;
+                let water_root = result.terrain_candidate.clone().unwrap_or_else(|| result.root.join(terrain::HYDROLOGY_DIRECTORY));
+                let native=native_start::NativeSession::start(&result.root,&water_root.join("water-geometry.qwg"),resume)?;
                 if result.preferences.is_none(){result.preferences=Some(native.preferences.clone());}
                 if let Some(parent) = result.preferences.as_deref().and_then(std::path::Path::parent) {
                     desktop_start::require_writable_directory(if parent.as_os_str().is_empty() { std::path::Path::new(".") } else { parent })?;

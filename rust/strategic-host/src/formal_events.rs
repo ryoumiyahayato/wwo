@@ -1,12 +1,13 @@
 //! Dated world decisions. The journal owns decisions; territory, goods and cash have their usual owners.
 use super::{
     invalid, local_id,
-    organization_registration::{TerritorialChange, TerritorialOrder},
+    organization_registration::{InitialController, TerritorialChange, TerritorialOrder},
     InitialWorld,
 };
 use crate::{
     administrative::{AdminId, Occupation},
     calendar::{month_length, year_start_day},
+    diagnostics::{Diagnostic, DiagnosticReport},
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
     formal_save::{field, integer, map, tagged},
@@ -161,26 +162,37 @@ fn catalogue() -> io::Result<&'static Catalogue> {
                             _ => false,
                         }
                 })
-                || event.default_option.as_ref().is_some_and(|id| event.option(id).is_none())
                 || result.contains_key(&event.id)
             {
                 return Err(invalid(format!("invalid historical event {}", event.id)));
             }
             result.insert(event.id.clone(), event);
         }
+        let mut report = DiagnosticReport::new("world.event_catalogue");
         for event in result.values() {
-            for condition in &event.conditions {
+            if let Some(option) = event.default_option.as_ref().filter(|id| event.option(id).is_none()) {
+                report.push(Diagnostic::error("EVENT_OPTION_MISSING", "formal_events", "world.event_catalogue",
+                    "事件到期时的默认选项无法执行", "default_option 未在当前事件登记")
+                    .with_record(&event.id).with_field("default_option").with_dependency(option)
+                    .embedded("data/world_map/historical/events_1900.json"));
+            }
+            for (index, condition) in event.conditions.iter().enumerate() {
                 if let Condition::Chosen { event: prior, option } = condition {
                     if result.get(prior).and_then(|row| row.option(option)).is_none() {
-                        return Err(invalid(format!("unknown prerequisite of {}", event.id)));
+                        report.push(Diagnostic::error("EVENT_PREREQUISITE_MISSING", "formal_events", "world.event_catalogue",
+                            "历史事件的前置选项无法匹配", "chosen 条件引用的事件或选项未登记")
+                            .with_record(&event.id).with_field(format!("conditions[{index}]"))
+                            .with_dependency(format!("{prior}/{option}"))
+                            .embedded("data/world_map/historical/events_1900.json"));
                     }
                 }
             }
         }
+        if report.has_errors() { return Err(report.into_io()); }
         Ok(result)
     })
     .as_ref()
-    .map_err(|err| invalid(err.to_string()))
+    .map_err(|err| DiagnosticReport::from_error("world.event_catalogue", err).into_io())
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -238,6 +250,129 @@ impl EventBook {
 }
 
 impl InitialWorld {
+    /// Validate declarations, not whether an event is currently executable.
+    /// Inactive directory rows, deceased people and governments explicitly
+    /// founded by another option remain valid identities.
+    pub(super) fn historical_event_reference_diagnostics(&self) -> Vec<Diagnostic> {
+        let mut diagnostics = Vec::new();
+        let registered_districts = match crate::administrative::registered_district_ids() {
+            Ok(rows) => Some(rows),
+            Err(error) => {
+                diagnostics.extend(DiagnosticReport::from_error("world.assembly", &error).diagnostics);
+                None
+            }
+        };
+        let district = |id: AdminId| self.administrative_opening.region_id(id).is_some()
+            || registered_districts.as_ref().is_none_or(|ids| ids.contains(&id));
+        let missing = |event: &str, field: &str, dependency: &str, expected: &str| {
+            Diagnostic::error("EVENT_REFERENCE_MISSING", "formal_events", "world.assembly",
+                "事件条件无法匹配或选项效果无法执行", "事件静态引用的依赖从未登记")
+                .with_record(event).with_field(field).with_dependency(dependency)
+                .with_expected(expected).with_actual("缺失")
+                .embedded("data/world_map/historical/events_1900.json")
+        };
+        let mut founded = BTreeMap::new();
+        for event in self.historical_events.defs.values() {
+            for option in &event.options {
+                let seed = match &option.effect {
+                    Effect::Territory { change: TerritorialChange::Initialize {
+                        controller: InitialController::Founded(seed), ..
+                    } | TerritorialChange::Secede { founded: seed, .. }, .. } => seed,
+                    _ => continue,
+                };
+                let valid = seed.id.strip_prefix("organization:gov_").is_some_and(local_id)
+                    && seed.id.len() <= 240 && !seed.name.trim().is_empty() && seed.name.len() <= 240
+                    && !self.organization_directory.governments.contains(&seed.id)
+                    && !self.organization_directory.rows.contains_key(&seed.id);
+                if !valid || founded.get(seed.id.as_str()).is_some_and(|old| *old != seed) {
+                    diagnostics.push(Diagnostic::error("EVENT_FOUNDED_ID_INVALID", "formal_events", "world.assembly",
+                        "待创建政府无法登记，依赖它的后续事件不可达", "政府声明无效或与既有身份/另一声明冲突")
+                        .with_record(&event.id).with_field(format!("options.{}.effect.change.founded", option.id))
+                        .with_dependency(&seed.id)
+                        .embedded("data/world_map/historical/events_1900.json"));
+                } else {
+                    founded.insert(seed.id.as_str(), seed);
+                }
+            }
+        }
+        let political = |id: &str| self.political_organization(id).is_some() || founded.contains_key(id);
+        let organization = |id: &str| political(id) || self.organization_directory.rows.contains_key(id)
+            || self.organization(id).is_some();
+        for event in self.historical_events.defs.values() {
+            let mut require = |valid: bool, field: &str, dependency: &str, expected: &str| {
+                if !valid { diagnostics.push(missing(&event.id, field, dependency, expected)); }
+            };
+            for (index, condition) in event.conditions.iter().enumerate() {
+                let field = format!("conditions[{index}]");
+                match condition {
+                    Condition::Controller { admin, government } => {
+                        require(district(*admin),
+                            &format!("{field}.admin"), &admin.index().to_string(), "已登记的政区 ID（允许暂不活跃）");
+                        if let Some(id) = government {
+                            require(political(id), &format!("{field}.government"), id, "已登记或明确待创建的政府 ID");
+                        }
+                    }
+                    Condition::OrganizationActive { id } => require(organization(id), &format!("{field}.id"),
+                        id, "已登记的组织或明确待创建的政府 ID（允许暂不活跃）"),
+                    Condition::PersonAlive { id, .. } => require(self.person(id).is_some()
+                        || self.identities.contains_key(id) || self.organization_directory.declares_person(id),
+                        &format!("{field}.id"), id, "已登记的人物或具名人物 seed（不要求当前存活）"),
+                    Condition::Chosen { event: prior, option } => {
+                        require(self.historical_events.defs.contains_key(prior), &format!("{field}.event"),
+                            prior, "已登记的历史事件 ID");
+                        if let Some(previous) = self.historical_events.defs.get(prior) {
+                            require(previous.option(option).is_some(), &format!("{field}.option"),
+                                &format!("{prior}/{option}"), "前置事件中声明的选项 ID");
+                        }
+                    }
+                }
+            }
+            for option in &event.options {
+                let field = format!("options.{}.effect", option.id);
+                match &option.effect {
+                    Effect::Record => (),
+                    Effect::Procurement { organization: id, good, .. } => {
+                        require(organization(id), &format!("{field}.organization"), id, "已登记的采购组织 ID");
+                        require(self.macro_economy.commodity_info(good).is_some(), &format!("{field}.good"),
+                            good, "已登记的商品 ID");
+                    }
+                    Effect::MarketReserve { unit, .. } => require(self.macro_economy.markets().contains_key(unit),
+                        &format!("{field}.unit"), unit, "已登记的正式市场单位 ID"),
+                    Effect::Territory { change, .. } => {
+                        let regions = match change {
+                            TerritorialChange::Initialize { regions, controller } => {
+                                if let InitialController::Existing(id) = controller {
+                                    require(political(id), &format!("{field}.change.controller.existing"),
+                                        id, "已登记或明确待创建的政府 ID");
+                                }
+                                Some(regions)
+                            }
+                            TerritorialChange::Transfer { regions, from, to } => {
+                                require(political(from), &format!("{field}.change.from"), from, "已登记或明确待创建的政府 ID");
+                                require(political(to), &format!("{field}.change.to"), to, "已登记或明确待创建的政府 ID");
+                                Some(regions)
+                            }
+                            TerritorialChange::Secede { regions, from, .. } => {
+                                require(political(from), &format!("{field}.change.from"), from, "已登记或明确待创建的政府 ID");
+                                Some(regions)
+                            }
+                            TerritorialChange::Merge { from, into } => {
+                                require(political(from), &format!("{field}.change.from"), from, "已登记或明确待创建的政府 ID");
+                                require(political(into), &format!("{field}.change.into"), into, "已登记或明确待创建的政府 ID");
+                                None
+                            }
+                        };
+                        for admin in regions.into_iter().flatten() {
+                            require(district(*admin),
+                                &format!("{field}.change.regions"), &admin.index().to_string(), "已登记的政区 ID（允许暂不活跃）");
+                        }
+                    }
+                }
+            }
+        }
+        diagnostics
+    }
+
     pub fn historical_event_log(&self) -> &[Occurrence] {
         &self.historical_events.log
     }
@@ -253,7 +388,7 @@ impl InitialWorld {
         self.historical_events.defs.get(id)
     }
 
-    /// World history is shared. Only parties to an event may answer it from the personal HUD.
+    /// Visibility in the personal HUD. Local interest does not confer decision or spending authority.
     pub fn player_event(&self, event: &str) -> bool {
         let Some(polity) = self.sources.polities.get(self.opening_source()) else { return false };
         let polity_id = polity.runtime_id();
@@ -296,6 +431,95 @@ impl InitialWorld {
             }) { return true; }
         }
         false
+    }
+
+    fn represents_event_party(&self, organization: &str, actor: &str) -> bool {
+        self.serves_government(organization, actor)
+            || self.organization_can_manage(organization, actor)
+            || self.civic_leader(organization) == Some(actor)
+            || self.active_coordinator(organization) == Some(actor)
+    }
+
+    fn event_effect_authorized(&self, effect: &Effect, actor: &str) -> bool {
+        match effect {
+            Effect::Record => false,
+            Effect::Procurement { organization, .. } => {
+                // The command spends the firm's account, not the observer's personal cash.
+                self.organization_can_manage(organization, actor)
+                    && self.organization(organization).is_some_and(|org| {
+                        org.firm.as_deref().and_then(|firm| self.ledger.default_account(firm))
+                            .is_some_and(|account| Some(account.account_id) == org.account.as_deref())
+                    })
+            }
+            Effect::MarketReserve { unit, .. } => {
+                // A shared market account cannot be frozen on the authority of just one
+                // of its current jurisdictions. Unknown ownership grants no mandate.
+                let owners = self.customs_shares(unit, None);
+                !owners.is_empty() && owners.keys().all(|owner| {
+                    owner.as_deref().is_some_and(|government| self.serves_government(government, actor))
+                }) && self.macro_economy.markets().get(unit).is_some_and(|market| {
+                    self.ledger.default_account(&market.id).is_some_and(|account| {
+                        account.account_id == format!("account:market_receipts:{}", market.id)
+                    })
+                })
+            }
+            Effect::Territory { change, .. } => match change {
+                TerritorialChange::Initialize { controller: InitialController::Existing(id), .. } => {
+                    self.serves_government(id, actor)
+                }
+                // Founding an unrepresented government is a world adjudication, not a citizen command.
+                TerritorialChange::Initialize { controller: InitialController::Founded(_), .. } => false,
+                TerritorialChange::Transfer { from, to, .. }
+                | TerritorialChange::Merge { from, into: to } => {
+                    self.serves_government(from, actor) && self.serves_government(to, actor)
+                }
+                TerritorialChange::Secede { from, .. } => self.serves_government(from, actor),
+            },
+        }
+    }
+
+    fn event_decision_authorized(&self, event: &str, actor: &str) -> bool {
+        let Some(def) = self.historical_event_definition(event) else { return false };
+        for condition in &def.conditions {
+            match condition {
+                Condition::OrganizationActive { id } if self.represents_event_party(id, actor) => return true,
+                Condition::PersonAlive { id, alive: true } => {
+                    if id == actor || self.regime_office_for(id)
+                        .is_some_and(|government| self.serves_government(government, actor)) {
+                        return true;
+                    }
+                }
+                Condition::Controller { admin, government } => {
+                    if government.as_deref().is_some_and(|id| self.serves_government(id, actor))
+                        || self.administration().get(*admin)
+                            .and_then(|row| row.controlling_government_org_id.as_deref())
+                            .is_some_and(|id| self.serves_government(id, actor)) {
+                        return true;
+                    }
+                }
+                // Causal prerequisites cross borders. They confer visibility, never a
+                // mandate over a later country's decisions. Unassigned decisions stay
+                // with the world's existing default adjudication.
+                _ => {}
+            }
+        }
+        def.options.iter().any(|option| self.event_effect_authorized(&option.effect, actor))
+    }
+
+    /// Personal decisions are authorized against the selected effect's actual owners.
+    /// A different option's parties, birthplace or mere membership supply no spending mandate.
+    pub fn choose_player_historical_event(&mut self, event: &str, opened: i64, choice: &str) -> io::Result<()> {
+        if !self.player_alive() { return Err(invalid("人物已故，不能办理事件决定")); }
+        let def = self.historical_event_definition(event).ok_or_else(|| invalid("unknown historical event"))?;
+        let option = def.option(choice).ok_or_else(|| invalid("unknown historical option"))?;
+        let authorized = match &option.effect {
+            Effect::Record => self.event_decision_authorized(event, &self.player),
+            effect => self.event_effect_authorized(effect, &self.player),
+        };
+        if !authorized {
+            return Err(invalid("当前人物无权代表该选项涉及的政府、组织或付款账户"));
+        }
+        self.choose_historical_event(event, opened, choice)
     }
 
     pub fn pending_historical_events(&self) -> impl Iterator<Item = (&Occurrence, &'static Definition)> {
@@ -365,8 +589,9 @@ impl InitialWorld {
         Ok(())
     }
 
-    /// Commit an adjudicated world decision. The occurrence minute protects a later repeat from a stale command.
-    pub fn choose_historical_event(&mut self, event: &str, opened: i64, option: &str) -> io::Result<()> {
+    /// Internal world adjudication; personal commands must use the authorized entry point above.
+    /// The occurrence minute protects a later repeat from a stale command.
+    pub(super) fn choose_historical_event(&mut self, event: &str, opened: i64, option: &str) -> io::Result<()> {
         let def = self.historical_event_definition(event).ok_or_else(|| invalid("unknown historical event"))?;
         let &index = self.historical_events.latest.get(event).ok_or_else(|| invalid("event has not opened"))?;
         let row = &self.historical_event_log()[index];

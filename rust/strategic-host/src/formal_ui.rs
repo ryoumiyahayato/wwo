@@ -397,6 +397,7 @@ impl Skin {
     }
     fn localized<'a>(&'a self,value:&'a str)->std::borrow::Cow<'a,str> {
         use std::borrow::Cow;
+        if names::is_diagnostic_text(value) {return Cow::Borrowed(value);}
         if !self.english {return Cow::Owned(names::text(value, false));}
         if let Some(translated)=self.messages.get(value) {return Cow::Borrowed(translated);}
         if !value.chars().any(|c|('\u{3400}'..='\u{9fff}').contains(&c)){return Cow::Borrowed(value);}
@@ -426,7 +427,7 @@ impl Skin {
         let text = self.localized(s);
         self.text_raw(mesh, &text, font, position, limit, color);
     }
-    fn text_raw(&self,mesh:&mut Mesh,s:&str,font:usize,[mut x,y]:[f32;2],limit:f32,color:[u8;4]){
+    pub(crate) fn text_raw(&self,mesh:&mut Mesh,s:&str,font:usize,[mut x,y]:[f32;2],limit:f32,color:[u8;4]){
         let end=x+limit;
         for ch in s.chars() {
             let [u,v,w,h,advance]=self.glyph(font,ch);

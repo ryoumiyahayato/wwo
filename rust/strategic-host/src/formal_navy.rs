@@ -5,7 +5,7 @@ use super::{
     organization_diplomacy::{Conflict, TreatyKind},
     InitialWorld,
 };
-use crate::transport::{ModeSet, TransportMode, TransportRequest};
+use crate::{diagnostics::{Diagnostic, DiagnosticReport}, transport::{ModeSet, TransportMode, TransportRequest}};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -272,6 +272,36 @@ pub(crate) fn catalogue() -> io::Result<&'static NavalCatalogue> {
     .as_ref()
     .map_err(|e| invalid(e.clone()))
 }
+
+fn naval_reference_error(record: &str, field: &str, dependency: &str, cause: &str) -> Diagnostic {
+    Diagnostic::error("NAVAL_DEPENDENCY_MISSING", "formal_navy", "integrity.navy",
+        "舰队调动、港口补给或船坞作业受影响", cause)
+        .with_record(record).with_field(field).with_dependency(dependency)
+}
+
+fn diagnose_naval_station(c: &NavalCatalogue, record: &str, field: &str, station: &NavalStation, report: &mut DiagnosticReport) {
+    match station {
+        NavalStation::Port(port) => {
+            if !c.ports.contains_key(port) {
+                report.push(naval_reference_error(record, field, port, "舰队引用的港口 ID 未登记"));
+            }
+        }
+        NavalStation::Sea { route_id, zone } => {
+            match c.routes.get(route_id) {
+                None => report.push(naval_reference_error(record, &format!("{field}.route_id"), route_id, "舰队引用的海路 ID 未登记")),
+                Some(route) if !route.sea_zones.contains(zone) => {
+                    report.push(naval_reference_error(record, &format!("{field}.zone"), zone, "舰队海区不属于引用的海路")
+                        .with_expected(format!("海路 {route_id} 登记的海区")));
+                }
+                _ => (),
+            }
+            if !c.zones.contains_key(zone) {
+                report.push(naval_reference_error(record, &format!("{field}.zone"), zone, "舰队引用的海区 ID 未登记"));
+            }
+        }
+    }
+}
+
 impl InitialWorld {
     pub fn naval_fleets(&self) -> &BTreeMap<String, NavalFleet> {
         &self.navy.fleets
@@ -438,51 +468,80 @@ impl InitialWorld {
     pub(super) fn validate_navy(&self) -> io::Result<()> {
         let c = catalogue()?;
         let day = self.clock.current_day();
-        let station_valid = |s: &NavalStation| match s {
-            NavalStation::Port(p) => c.ports.contains_key(p),
-            NavalStation::Sea { route_id, zone } => c
-                .routes
-                .get(route_id)
-                .is_some_and(|r| r.sea_zones.contains(zone)),
+        let mut report = DiagnosticReport::new("integrity.navy");
+        let state_error = |record: &str, field: &str, cause: &str| {
+            Diagnostic::error("NAVAL_STATE_INVALID", "formal_navy", "integrity.navy",
+                "舰队调动、补给或船坞结算无法可靠执行", cause).with_record(record).with_field(field)
         };
         for (id, f) in &self.navy.fleets {
-            if id != &f.id
-                || !id.starts_with("fleet:")
-                || self.political_organization(&f.government).is_none()
-                || !c.ports.contains_key(&f.home_port_id)
-                || !station_valid(&f.station)
-                || !f.ships.valid()
-                || f.integrity_bp > 10000
-                || f.readiness_bp > 10000
-                || f.fuel_milli > 1_000_000_000_000
-                || f.blockade_target
-                    .as_ref()
-                    .is_some_and(|o| o == &f.government || self.political_organization(o).is_none())
-                || f.voyage.as_ref().is_some_and(|v| {
-                    !station_valid(&v.destination)
-                        || v.departure_day > day
-                        || v.arrival_day <= day
-                        || v.departure_day < 0
-                        || v.route_ids.is_empty()
-                        || v.route_ids.iter().any(|id| !c.routes.contains_key(id))
-                })
-            {
-                return Err(invalid("invalid saved naval fleet"));
+            if id != &f.id || !id.starts_with("fleet:") {
+                report.push(state_error(id, "id", "舰队键与记录 ID 不一致或 ID 格式无效").with_actual(&f.id));
+            }
+            if self.political_organization(&f.government).is_none() {
+                report.push(naval_reference_error(id, "government", &f.government, "舰队所属政府 ID 未登记"));
+            }
+            if !c.ports.contains_key(&f.home_port_id) {
+                report.push(naval_reference_error(id, "home_port_id", &f.home_port_id, "舰队母港 ID 未登记"));
+            }
+            diagnose_naval_station(c, id, "station", &f.station, &mut report);
+            if !f.ships.valid() {
+                report.push(state_error(id, "ships", "舰艇数量必须为 1 至 100000").with_actual(f.ships.count().to_string()));
+            }
+            for (field, value, limit) in [("integrity_bp", u64::from(f.integrity_bp), 10000),
+                ("readiness_bp", u64::from(f.readiness_bp), 10000), ("fuel_milli", f.fuel_milli, 1_000_000_000_000)] {
+                if value > limit {
+                    report.push(state_error(id, field, "舰队状态数值超限").with_expected(format!("0..={limit}")).with_actual(value.to_string()));
+                }
+            }
+            if let Some(target) = &f.blockade_target {
+                if self.political_organization(target).is_none() {
+                    report.push(naval_reference_error(id, "blockade_target", target, "封锁目标政府 ID 未登记"));
+                }
+                if target == &f.government {
+                    report.push(state_error(id, "blockade_target", "舰队不能封锁所属政府").with_dependency(target));
+                }
+            }
+            if let Some(voyage) = &f.voyage {
+                diagnose_naval_station(c, id, "voyage.destination", &voyage.destination, &mut report);
+                if voyage.departure_day < 0 || voyage.departure_day > day {
+                    report.push(state_error(id, "voyage.departure_day", "出航日期不在已发生的世界时间内").with_actual(voyage.departure_day.to_string()));
+                }
+                if voyage.arrival_day <= day {
+                    report.push(state_error(id, "voyage.arrival_day", "未完成航程的到达日期必须晚于当前日").with_actual(voyage.arrival_day.to_string()));
+                }
+                if voyage.route_ids.is_empty() {
+                    report.push(state_error(id, "voyage.route_ids", "航程缺少海路记录"));
+                }
+                for route in &voyage.route_ids {
+                    if !c.routes.contains_key(route) {
+                        report.push(naval_reference_error(id, "voyage.route_ids", route, "航程引用的海路 ID 未登记"));
+                    }
+                }
             }
         }
         if self.navy.last_day.is_some_and(|d| d < 0 || d > day) {
-            return Err(invalid("invalid naval settlement day"));
+            report.push(state_error("navy", "last_day", "海军结算日期不在已发生的世界时间内"));
         }
         for (id, o) in &self.navy.shipyards {
-            if id != &o.id
-                || !self.navy.fleets.contains_key(&o.fleet)
-                || !c.ports.get(&o.port_id).is_some_and(|p| p.dockyard)
-                || !o.ships.valid()
-                || o.completes_day < 0
-            {
-                return Err(invalid("invalid shipyard order"));
+            if id != &o.id {
+                report.push(state_error(id, "id", "船坞订单键与记录 ID 不一致").with_actual(&o.id));
+            }
+            if !self.navy.fleets.contains_key(&o.fleet) {
+                report.push(naval_reference_error(id, "fleet", &o.fleet, "船坞订单引用的舰队 ID 未登记"));
+            }
+            if !c.ports.get(&o.port_id).is_some_and(|p| p.dockyard) {
+                report.push(naval_reference_error(id, "port_id", &o.port_id, "船坞订单引用的港口不存在或未登记船坞"));
+            }
+            if !o.ships.valid() {
+                report.push(state_error(id, "ships", "船坞订单舰艇数量必须为 1 至 100000"));
+            }
+            if o.completes_day < 0 {
+                report.push(state_error(id, "completes_day", "船坞订单完成日期早于开局"));
             }
         }
-        self.validate_landings()
+        if let Err(error) = self.validate_landings() {
+            report.push(state_error("navy", "landings", &error.to_string()));
+        }
+        if report.has_errors() { Err(report.into_io()) } else { Ok(()) }
     }
 }

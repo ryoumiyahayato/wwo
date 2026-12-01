@@ -10,6 +10,7 @@ use crate::{compact::Raster, font};
 
 const ORIGINAL: &str = "paris-rain";
 
+#[derive(Clone)]
 pub struct Themes {
     works: Vec<Work>,
     current: Option<usize>,
@@ -18,7 +19,7 @@ pub struct Themes {
     pub aspect: f32,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Work {
     id: String,
     title_zh: String,

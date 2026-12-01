@@ -1,6 +1,7 @@
 //! Technology adoption in the formal world. A project occupies one owner's research
 //! slot for whole simulation days. Orders after midnight begin the following day.
 use super::{invalid, local_id, GameClock, InitialWorld, OrganizationDirectory, MINUTES_PER_DAY};
+use crate::diagnostics::Diagnostic;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 
@@ -147,6 +148,23 @@ fn next_full_day(clock: GameClock) -> i64 {
 }
 
 impl InitialWorld {
+    pub(super) fn opening_technology_diagnostics(&self) -> Vec<Diagnostic> {
+        // A present, explicitly empty seed is intentional. Only a missing owner
+        // row loses the sovereign government's opening research configuration.
+        self.sources.polities.values().filter_map(|polity| {
+            let runtime_id = polity.runtime_id();
+            let owner = self.organization_directory.governments.for_polity(&runtime_id)?;
+            (!self.technology.catalog.opening.contains_key(owner)).then(|| Diagnostic::error(
+                "TECHNOLOGY_OPENING_SEED_MISSING", "formal_tech", "world.assembly",
+                "主权政府的开局科技与研究计划未配置", "opening 中缺少整条政府配置；显式空配置仍合法",
+            ).with_record(owner).with_field("opening")
+                .with_dependency(format!("opening.{owner}"))
+                .with_expected("已登记的科技 seed（允许 unlocked 与 agenda 均为空）")
+                .with_actual("缺失")
+                .embedded("data/world_map/historical/tech_tree_1900.json"))
+        }).collect()
+    }
+
     pub fn technologies(&self) -> &BTreeMap<String, Technology> { &self.technology.catalog.technologies }
 
     // A state and its opening government refer to one owner. Other registered
@@ -264,13 +282,9 @@ impl InitialWorld {
         })
     }
 
-    /// Domain command for simulation callers, using a registered organization or state ID.
-    pub fn start_research(&mut self, owner: &str, id: &str) -> io::Result<()> {
-        self.order_research(owner, id, None)
-    }
-
-    pub(super) fn order_research(&mut self, owner: &str, id: &str, pay_market: Option<&str>) -> io::Result<()> {
-        self.assign_research(owner, id, pay_market, false)
+    /// Funded command for autonomous simulation callers. Player orders use switch_research.
+    pub(super) fn start_research(&mut self, owner: &str, id: &str) -> io::Result<()> {
+        self.assign_research(owner, id, false)
     }
 
     pub fn research_available(&self, owner: &str, id: &str) -> bool {
@@ -283,19 +297,54 @@ impl InitialWorld {
 
     /// Invalid replacements leave the active project intact. Unfinished days do not transfer.
     pub fn switch_research(&mut self, owner: &str, id: &str) -> io::Result<()> {
-        if self.research_progress(owner).is_some_and(|p| p.technology == id) { return Ok(()) }
-        self.assign_research(owner, id, None, true)
+        let owner = self.player_research_owner(owner)?.to_owned();
+        if self.research_progress(&owner).is_some_and(|p| p.technology == id) { return Ok(()) }
+        self.assign_research(&owner, id, true)
     }
 
     pub fn cancel_research(&mut self, owner: &str) -> io::Result<()> {
-        let owner = self.research_owner(owner).ok_or_else(|| invalid("unknown research owner"))?.to_owned();
-        if self.political_successor(&owner).is_some() { return Err(invalid("research organization has merged")); }
+        let owner = self.player_research_owner(owner)?.to_owned();
         self.technology.research.get_mut(&owner).and_then(|state| state.active.take())
             .ok_or_else(|| invalid("no active research project"))?;
         Ok(())
     }
 
-    fn assign_research(&mut self, owner: &str, id: &str, pay_market: Option<&str>, replace: bool) -> io::Result<()> {
+    fn player_research_owner(&self, owner: &str) -> io::Result<&str> {
+        let owner = self.research_owner(owner).ok_or_else(|| invalid("unknown research owner"))?;
+        if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
+        if !self.player_alive() || !(self.serves_government(owner, &self.player)
+            || self.organization_can_manage(owner, &self.player)) {
+            return Err(invalid("research orders require a serving officer or the organization's manager"));
+        }
+        Ok(owner)
+    }
+
+    fn research_funding(&self, owner: &str) -> io::Result<(String, String, i64)> {
+        let (account, unit, budget) = if self.political_organization(owner).is_some() {
+            let account = self.ledger.default_account(owner)
+                .ok_or_else(|| invalid("research treasury has no funded account"))?;
+            // Current districts also cover governments founded during play. A government
+            // without a district binding uses its registered opening economic jurisdiction.
+            let area = self.ai_calendar.jurisdictions.values().find(|area| {
+                area.districts.iter().any(|&id| self.administration().get(id)
+                    .is_some_and(|row| row.controlling_government_org_id.as_deref() == Some(owner)))
+            }).or_else(|| self.ai_calendar.jurisdictions.values()
+                .find(|area| area.opening.iter().any(|id| id == owner)))
+                .ok_or_else(|| invalid("research government has no economic jurisdiction"))?;
+            (account.account_id.to_owned(), area.unit.as_str(), self.discretionary_cash(owner))
+        } else {
+            let org = self.organization(owner).ok_or_else(|| invalid("unknown research organization"))?;
+            let account = org.firm.as_deref().and_then(|firm| self.ledger.default_account(firm))
+                .filter(|account| org.account.as_deref() == Some(account.account_id))
+                .ok_or_else(|| invalid("research organization has no operating account"))?;
+            (account.account_id.to_owned(), org.unit.as_str(), account.available)
+        };
+        let market = self.macro_economy.markets().get(unit)
+            .ok_or_else(|| invalid("research funding market is unavailable"))?;
+        Ok((account, market.id.clone(), budget))
+    }
+
+    fn assign_research(&mut self, owner: &str, id: &str, replace: bool) -> io::Result<()> {
         let owner = self.research_owner(owner).ok_or_else(|| invalid("unknown research owner"))?;
         if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
         let empty = OwnerResearch::default();
@@ -306,12 +355,24 @@ impl InitialWorld {
             return Err(invalid("research slot occupied or technology unavailable"));
         }
         let owner = owner.to_owned();
-        if let Some(market) = pay_market {
-            let fee = i64::from(self.technologies()[id].research_days);
-            self.ledger.ensure_market_seller(market)?;
-            self.ledger.transfer(&format!("research:{owner}:{id}"), &format!("account:treasury:{owner}"),
-                &format!("account:market_receipts:{market}"), fee, self.clock.snapshot().total_minutes, "research", id)?;
+        let (account, market, budget) = self.research_funding(&owner)?;
+        // Simulation appropriation: one centime per project-day. Existing reservations,
+        // near-term debt and military spending are not available research funding.
+        let fee = i64::from(self.technologies()[id].research_days);
+        if fee > budget { return Err(invalid("insufficient available research budget")); }
+        let minute = self.clock.snapshot().total_minutes;
+        let prefix = format!("research:{owner}:{id}:{minute}");
+        let mut attempt = 0_u64;
+        let mut payment = format!("{prefix}:{attempt}");
+        // Cancel/restart and A -> B -> A in one minute are new paid attempts, never
+        // an idempotent replay of a previous project's receipt. Ledger history survives saves.
+        while self.ledger.payment_minute(&payment).is_some() {
+            attempt = attempt.checked_add(1).ok_or_else(|| invalid("research payment sequence exhausted"))?;
+            payment = format!("{prefix}:{attempt}");
         }
+        self.ledger.ensure_market_seller(&market)?;
+        self.ledger.transfer(&payment, &account, &format!("account:market_receipts:{market}"),
+            fee, minute, "research", id)?;
         let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock) };
         self.technology.research.entry(owner).or_default().active = Some(project);
         Ok(())
