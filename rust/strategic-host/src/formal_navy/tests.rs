@@ -195,11 +195,15 @@ fn shipyards_and_repairs_spend_existing_cash_coal_and_steel() {
 }
 
 pub(in crate::formal_bootstrap) fn campaign_opening() -> WorldBootstrap {
+    campaign_opening_with_cotton(false)
+}
+
+fn campaign_opening_with_cotton(import_cotton: bool) -> WorldBootstrap {
     use crate::administrative::AdministrativeOpening;
     let mut b = WorldBootstrap::load().unwrap();
     // Real source-register IDs and real port/handling-station bindings, also in
     // source-only CI checkouts where the released political raster is absent.
-    let rows = [
+    let mut rows = vec![
         (
             503,
             "administrative_region:gb_historic_middlesex",
@@ -230,9 +234,14 @@ pub(in crate::formal_bootstrap) fn campaign_opening() -> WorldBootstrap {
         ),
     ];
     let reference = b.create("british_isles_1900").unwrap();
+    if import_cotton {
+        let (mill, _) = reference.industrial_plants().find(|(plant, _)| plant.firm() == "firm:horrockses").unwrap();
+        rows.push((mill.district_id.index() as u16, "administrative_region:gb_historic_lancashire",
+            "british_isles_1900", "place:liverpool", "port_liverpool"));
+    }
     let net = reference.transport.network();
     let mut places = BTreeMap::new();
-    for (id, _, _, place, port) in rows {
+    for &(id, _, _, place, port) in &rows {
         places.insert(place.to_owned(), id);
         let node = &catalogue().unwrap().ports[port].transport_node_id;
         places.insert(node.clone(), id);
@@ -244,10 +253,19 @@ pub(in crate::formal_bootstrap) fn campaign_opening() -> WorldBootstrap {
         }
     }
     b.set_test_administration(AdministrativeOpening::decode(&serde_json::to_vec(&json!({
-        "admin":rows.map(|(id,key,polity,_,_)|json!({"id":key,"admin_id":id,"level":2,"registration":{"polity_id":format!("state:{polity}")}})),
-        "admin_state":rows.map(|(id,key,polity,_,_)|json!({"region_id":key,"admin_id":id,"state":{"legal_polity_id":format!("state:{polity}"),"controlling_government_org_id":format!("organization:gov_{polity}"),"occupation":"unoccupied"}})),
+        "admin":rows.iter().map(|(id,key,polity,_,_)|json!({"id":key,"admin_id":id,"level":2,"registration":{"polity_id":format!("state:{polity}")}})).collect::<Vec<_>>(),
+        "admin_state":rows.iter().map(|(id,key,polity,_,_)|json!({"region_id":key,"admin_id":id,"state":{"legal_polity_id":format!("state:{polity}"),"controlling_government_org_id":format!("organization:gov_{polity}"),"occupation":"unoccupied"}})).collect::<Vec<_>>(),
         "administrative_places":places,
     })).unwrap()).unwrap());
+    if import_cotton {
+        // This scenario opens with the Lancashire mill's prepaid cotton
+        // exhausted. The same registered plant now places spot input orders.
+        drop(reference);
+        let industry = &mut std::sync::Arc::get_mut(&mut b.enterprise_opening).unwrap().industry;
+        let mut mill = serde_json::to_value(&industry["firm:horrockses"]).unwrap();
+        mill["opening_stock_milli"].as_object_mut().unwrap().remove("raw_cotton");
+        industry.insert("firm:horrockses".into(), serde_json::from_value(mill).unwrap());
+    }
     b
 }
 pub(in crate::formal_bootstrap) fn expedition(w: &mut InitialWorld, id: &str, members: u64) {
@@ -333,7 +351,7 @@ fn forced_landing_loses_transports_and_survivors_must_return_by_sea() {
 
 #[test]
 fn wave5_b_120_day_blockade_and_amphibious_campaign() {
-    let b = campaign_opening();
+    let b = campaign_opening_with_cotton(true);
     let mut w = b.create("british_isles_1900").unwrap();
     fund(&mut w, UK, 10_000_000_000);
     fund(&mut w, FR, 10_000_000_000);
@@ -368,8 +386,10 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             },
         );
     }
-    let uk_unit = w.market_unit_at("place:london").unwrap().to_owned();
-    let uk_center = w.stock_center(&uk_unit, "place:london");
+    let cotton_market = "place:liverpool";
+    let uk_unit = w.market_unit_at(cotton_market).unwrap().to_owned();
+    let uk_center = w.stock_center(&uk_unit, cotton_market);
+    assert_eq!(w.credit_center(&w.enterprise_opening.industry["firm:horrockses"]).unwrap(), uk_center);
     // Solvent civilian demand and real inventories; no forced prices or losses.
     for good in [
         "salt",
@@ -388,8 +408,9 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     }
     expedition(&mut w, "army:overseas", 1000);
     expedition(&mut w, "army:second_wave", 1000);
-    // Use the commodity catalogue's normal factory buffer at opening.
-    // There are no inventory injections during the 120-day campaign.
+    // Opening quotes contain household demand. The first native settlement
+    // publishes factory input orders, which drive freight during the campaign.
+    tick(&mut w, 1);
     let input = w
         .local_market_quote(&uk_unit, &uk_center, "raw_cotton")
         .unwrap();
@@ -401,13 +422,8 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         input.production_units_per_day, 0.,
         "Britain must rely on cotton imports"
     );
-    w.macro_economy.set_test_local_inventory(
-        &uk_center,
-        "raw_cotton",
-        input.demand_units_per_day * w.macro_economy.bulk_terms("raw_cotton").unwrap().1,
-    );
     eprintln!(
-        "opening cotton demand {}, catalogue reserve {}",
+        "first settled cotton demand {}, catalogue reserve target {}",
         input.demand_units_per_day,
         input.demand_units_per_day * w.macro_economy.bulk_terms("raw_cotton").unwrap().1
     );
@@ -562,7 +578,7 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
                     && s.carriage.as_ref().is_some_and(|c| {
                         c.centers
                             .as_ref()
-                            .is_some_and(|[_, to]| to == "place:london")
+                                .is_some_and(|[_, to]| to == cotton_market)
                     })
             })
             .collect();

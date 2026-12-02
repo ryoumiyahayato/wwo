@@ -29,16 +29,25 @@ const CASES: [(&str, &str, u16, u8); 3] = [
         5,
     ),
 ];
+const LAND_MARCH_CASES: [(&str, &str, u16, u8); 3] = [
+    CASES[0],
+    ("place:kyoto", "organization:gov_empire_of_japan", 516, 25),
+    ("place:washington", "organization:gov_united_states_1900", 810, 5),
+];
 const WARLORD: &str = "organization:gov_army_test";
 
 fn opening() -> WorldBootstrap {
+    opening_for(CASES)
+}
+
+fn opening_for(cases: [(&str, &str, u16, u8); 3]) -> WorldBootstrap {
     let mut b = WorldBootstrap::load().unwrap();
     let mut regions = Vec::new();
     let mut rows = Vec::new();
     let mut places = BTreeMap::new();
     // Source-only checkouts have no released world.json. Bind the real opening
     // settlements and their real census pools through the formal region decoder.
-    for (place, owner, id, _) in CASES {
+    for (place, owner, id, _) in cases {
         for number in [id, id + 1] {
             let name = format!("district_{number}");
             regions.push(json!({"id": name, "admin_id": number, "level": 2}));
@@ -215,8 +224,8 @@ fn march_crosses_clipped_bands_and_date_line_one_cell_per_day() {
 
 #[test]
 fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
-    let b = opening();
-    for (i, (place, owner, id, scale)) in CASES.into_iter().enumerate() {
+    let b = opening_for(LAND_MARCH_CASES);
+    for (i, (place, owner, id, scale)) in LAND_MARCH_CASES.into_iter().enumerate() {
         let mut w = b.create("empire_of_japan").unwrap();
         let enemy = CASES[(i + 1) % CASES.len()].1;
         let district = AdminId::from_pixel(id).unwrap();
@@ -226,18 +235,22 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
         assert!(w.recruit_army(army, owner, place, u64::MAX, scale).is_err());
         w.recruit_army(army, owner, place, 13, scale)
             .unwrap_or_else(|e| panic!("{place}: {e}"));
-        let mut start = w.armies()[army].point;
-        if !w.administrative_opening.land_segment(start, start).unwrap() {
-            w.stage_army_on_land(army, home);
-            start = w.armies()[army].point;
-        }
         let return_point = w.land_march_point(home).unwrap().unwrap();
-        let away = home.same_band_neighbors().into_iter().flatten().find(|&cell| {
+        let start = w.armies()[army].point;
+        let neighbor = |start| home.same_band_neighbors().into_iter().flatten().find(|&cell| {
             w.land_march_point(cell).unwrap().is_some_and(|target| {
                 w.land_march_connected(start, target).unwrap()
                     && w.land_march_connected(target, return_point).unwrap()
             })
-        }).unwrap_or_else(|| panic!("{place}: no adjacent dry route in both directions"));
+        });
+        let away = if let Some(away) = neighbor(start) {
+            away
+        } else {
+            let away = neighbor(return_point)
+                .unwrap_or_else(|| panic!("{place}: no adjacent dry route in both directions"));
+            w.stage_army_on_land(army, home);
+            away
+        };
         let pool = w.armies()[army].pool.clone();
         let population = w.population().resident_pool(&pool);
         let serving = |w: &InitialWorld| {
@@ -434,7 +447,7 @@ fn old_location_flags_are_resolved_from_the_restored_world_without_settling_anot
 
 #[test]
 fn researched_field_medicine_and_communications_change_service_losses_recovery_and_march() {
-    let mut b = opening();
+    let mut b = opening_for(LAND_MARCH_CASES);
     // Use the formal projects and their catalog bonuses, shortening the two
     // research periods for the three governments in this test scenario.
     let mut catalog: serde_json::Value = serde_json::from_slice(include_bytes!(
@@ -464,7 +477,7 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
             assert_eq!(trained.technology_unlocked(owner, tech), Some(true));
         }
     }
-    for (place, owner, case, size) in CASES {
+    for (place, owner, case, size) in LAND_MARCH_CASES {
         let name = format!("army:medicine_{case}");
         let army_id = name.as_str();
         for w in [&mut basic, &mut trained] {
@@ -509,19 +522,28 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
 
         // Compare actual distance on the same dry route. Grid crossings
         // depend on where the cell boundary falls along that route.
-        let initial = trained.armies()[army_id].point;
-        if !trained.administrative_opening.land_segment(initial, initial).unwrap() {
-            let cell = trained.armies()[army_id].cell;
-            trained.stage_army_on_land(army_id, cell);
-            basic.stage_army_on_land(army_id, cell);
-        }
-        let point = trained.armies()[army_id].point;
-        let goal = [[0., 0.45], [-0.65, 0.45], [-0.65, 0.], [0., -0.45], [0.65, 0.], [0.65, 0.45]]
-            .into_iter().filter_map(|[x, y]| MilitaryCell::at([point[0] + x, point[1] + y], 5))
-            .find(|&cell| trained.land_march_point(cell).unwrap()
-                .is_some_and(|end| ground_distance_metres(point, end) > 35_000.
-                    && trained.land_march_connected(point, end).unwrap()))
-            .unwrap_or_else(|| panic!("{place}: no comparable dry march route"));
+        let army = &trained.armies()[army_id];
+        let home = army.cell;
+        let staged = trained.land_march_point(home).unwrap().unwrap();
+        let goal_from = |point: [f64; 2]| {
+            (0..32).map(|step| {
+                let bearing = f64::from(step) * std::f64::consts::TAU / 32.;
+                [point[0] + 0.45 * bearing.sin() / point[1].to_radians().cos(),
+                 point[1] + 0.45 * bearing.cos()]
+            }).filter_map(|point| MilitaryCell::at(point, 5))
+                .find(|&cell| trained.land_march_point(cell).unwrap()
+                    .is_some_and(|end| ground_distance_metres(point, end) > 35_000.
+                        && trained.land_march_connected(point, end).unwrap()))
+        };
+        let (point, goal) = if let Some(goal) = goal_from(army.point) {
+            (army.point, goal)
+        } else {
+            let goal = goal_from(staged)
+                .unwrap_or_else(|| panic!("{place}: no comparable dry march route"));
+            trained.stage_army_on_land(army_id, home);
+            basic.stage_army_on_land(army_id, home);
+            (staged, goal)
+        };
         for w in [&mut basic, &mut trained] {
             w.armies
                 .units

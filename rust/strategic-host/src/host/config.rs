@@ -27,6 +27,10 @@ pub(super) struct Config {
 }
 
 impl Config {
+    pub(super) fn offscreen(&self) -> bool {
+        self.terrain_review || self.observe_warp
+    }
+
     pub(super) fn parse()->io::Result<Self> {
         let home=std::env::current_exe()?.parent().unwrap().to_owned();
         let mut result=Self{root:home.join("data"),world:None,requests:None,scenario:None,observe:None,observe_warp:false,managed:false,preferences:None,terrain_candidate:None,background:false,
@@ -86,6 +90,7 @@ impl Config {
         if result.observe_warp && (!start_game || result.observe.is_none() || r68_comparison || resume) {
             return Err(io::Error::other("--observe-warp requires --play --observe"));
         }
+        if result.observe_warp { result.background = true; }
         let has_data_override = data_override.is_some();
         if let Some(path) = data_override { result.root = path; }
         if result.terrain_review {

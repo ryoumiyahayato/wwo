@@ -180,11 +180,12 @@ impl InitialWorld {
                         let Scope::Bank(bank) = &row.signal.scope else {
                             return Err(bad());
                         };
-                        let id = format!("private_credit:{reference}");
-                        let b = &self.finance.private_credit.banks[bank];
-                        expected_payments.insert(id.clone());
-                        if !self.ledger.has_payment(
-                            &id,
+                        let credit = &self.finance.private_credit;
+                        let legacy_id = format!("private_credit:{reference}");
+                        let id = credit.external_orders.get(&reference).unwrap_or(&legacy_id);
+                        let b = &credit.banks[bank];
+                        if !expected_payments.insert(id.clone()) || !self.ledger.has_payment(
+                            id,
                             self.ledger
                                 .default_account(government)
                                 .ok_or_else(bad)?
@@ -195,7 +196,7 @@ impl InitialWorld {
                             bank,
                         ) || self
                             .ledger
-                            .payment_minute(&id)
+                            .payment_minute(id)
                             .is_none_or(|m| m / 1440 != choice.day)
                         {
                             return Err(bad());
@@ -321,7 +322,8 @@ impl InitialWorld {
                 .as_str()
                 .unwrap_or_default();
             if (id.starts_with("dynamic_crisis:")
-                || id.starts_with("private_credit:dynamic_crisis:"))
+                || id.starts_with("private_credit:dynamic_crisis:")
+                || id.starts_with("private_credit:external:dynamic_crisis:"))
                 && !expected_payments.contains(id)
             {
                 return Err(bad());

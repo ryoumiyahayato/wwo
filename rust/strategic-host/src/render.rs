@@ -1571,13 +1571,13 @@ impl Renderer {
         Ok(())
     }
 
-    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool,observe_warp:bool)->io::Result<Self> {
+    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->io::Result<Self> {
         let size=window.inner_size().into();
-        Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,None,detail,events,observe,observe_warp).await
+        Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,None,detail,events,observe,false).await
     }
 
-    pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>)->io::Result<Self> {
-        Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,close,detail,events,false,false).await
+    pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>,observe_warp:bool)->io::Result<Self> {
+        Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,close,detail,events,false,observe_warp).await
     }
 
     async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool,observe_warp:bool)->io::Result<Self> {
@@ -1587,7 +1587,7 @@ impl Renderer {
             let _ = env_logger::Builder::from_env(
                 env_logger::Env::default().default_filter_or("warn,wgpu_core=info,wgpu_hal=info"),
             ).try_init();
-            eprintln!("Initializing Direct3D 12 WARP window renderer");
+            eprintln!("Initializing Direct3D 12 WARP offscreen renderer");
         }
         let (backends, dependency) = if observe_warp {
             (wgpu::Backends::DX12, "Direct3D 12 WARP")
@@ -1642,9 +1642,6 @@ impl Renderer {
                 format,width,height,present_mode:wgpu::PresentMode::Fifo,
                 desired_maximum_frame_latency:2,alpha_mode:caps.alpha_modes[0],view_formats:Vec::new()
             };
-            if observe_warp {
-                eprintln!("Window surface capabilities: {caps:?}");
-            }
             surface.configure(&device,&config);
             (RenderTarget::Window(surface,config),format)
         }else{
@@ -2615,7 +2612,7 @@ impl Renderer {
                 extent([w,h,1]));
             data
         });
-        self.queue.submit([encoder.finish()]);
+        let submission = self.queue.submit([encoder.finish()]);
         let draw_payload = if self.models.city_loads.is_some() { city_uploads.draw_payload } else { 0 };
         self.models.retire_city_gpu(&self.queue,Vec::new(),city_uploads.written,draw_payload);
         if let Some((frame, slot)) = gpu_slot {
@@ -2633,7 +2630,7 @@ impl Renderer {
             let slice=data.slice(..);
             let (send,receive)=std::sync::mpsc::channel();
             slice.map_async(wgpu::MapMode::Read,move |result|{let _=send.send(result);});
-            let _=self.device.poll(wgpu::Maintain::Wait);
+            self.device.poll(wgpu::Maintain::WaitForSubmissionIndex(submission));
             receive.recv().map_err(io::Error::other)?.map_err(io::Error::other)?;
             let raw=slice.get_mapped_range();
             let mut rgba=Vec::with_capacity((w*h*4) as usize);
