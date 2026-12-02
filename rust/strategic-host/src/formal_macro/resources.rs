@@ -2,7 +2,7 @@
 use super::{invalid, MarketInputs};
 use crate::administrative::AdminId;
 use serde::Deserialize;
-use std::{collections::BTreeMap, io, sync::Arc};
+use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, OnceLock}};
 
 #[derive(Deserialize)]
 struct Opening {
@@ -41,41 +41,45 @@ pub(crate) struct ResourceOpening {
 
 impl ResourceOpening {
     pub fn load(catalog: &MarketInputs, registry: &BTreeMap<String, AdminId>) -> io::Result<Self> {
-        let data: Opening = serde_json::from_slice(include_bytes!(
+        static DATA: OnceLock<io::Result<Opening>> = OnceLock::new();
+        let data = DATA.get_or_init(|| Ok(serde_json::from_slice(include_bytes!(
             "../../../../data/world_map/historical/district_resources_1900.json"
-        ))?;
+        ))?)).as_ref().map_err(|error| io::Error::new(error.kind(), error))?;
         if data.date != crate::formal_bootstrap::START_DATE {
             return Err(invalid("resource opening date differs"));
         }
-        let ids: std::collections::BTreeSet<_> = registry.values().copied().collect();
+        let ids: BTreeSet<_> = registry.values().copied().collect();
         let mut sites = BTreeMap::<_, BTreeMap<_, f64>>::new();
-        for (district, good, source) in data.sites {
-            if !ids.contains(&district) || source.is_empty() {
+        for (district, good, source) in &data.sites {
+            if !ids.contains(district) || source.is_empty() {
                 return Err(invalid("invalid mineral district or source"));
             }
             let cap = *data
                 .site_daily_limits
-                .get(&good)
+                .get(good)
                 .ok_or_else(|| invalid("unknown extraction ceiling"))?;
             if !cap.is_finite() || cap <= 0. {
                 return Err(invalid("invalid extraction ceiling"));
             }
             // Multiple sources for a deposit describe one slot per district and commodity.
-            sites.entry(district).or_default().insert(good, cap);
+            sites.entry(*district).or_default().insert(good.as_str(), cap);
         }
         let calibration = crate::resource_geography::endowments::calibration();
+        let district_bindings: BTreeSet<_> = data.districts.iter().map(|r| (r.0, r.1.as_str())).collect();
+        let mut minerals_by_district = BTreeMap::<_, Vec<_>>::new();
         for row in &calibration.minerals {
             let id = AdminId::from_pixel(row.admin_id).ok_or_else(|| invalid("invalid calibrated district"))?;
             if !ids.contains(&id) || !catalog.indexes.contains_key(&row.commodity_id)
                 || row.capacity_ceiling_milli == 0 || row.available_1900_bp > 10000
                 || row.opening_output_milli != 0 || row.source.is_empty()
-                || !data.districts.iter().any(|r| r.0 == id && r.1 == row.market_polity)
+                || !district_bindings.contains(&(id, row.market_polity.as_str()))
             { return Err(invalid("invalid calibrated resource binding")); }
             let cap = row.capacity_ceiling_milli * u64::from(row.available_1900_bp) / 10000;
             // Explicit historical calibration can also close a legacy occurrence
             // that was incorrectly treated as a working mine. Eligibility is
             // retained separately below; this never allocates opening output.
-            sites.entry(id).or_default().insert(row.commodity_id.clone(), cap as f64 / 1000.);
+            sites.entry(id).or_default().insert(row.commodity_id.as_str(), cap as f64 / 1000.);
+            minerals_by_district.entry(id).or_default().push(row);
         }
         let mut parents = BTreeMap::new();
         for (region, children) in &data.census_regions {
@@ -87,7 +91,7 @@ impl ResourceOpening {
             }
         }
         let mut slots = BTreeMap::new();
-        for (id, polity, lon, lat, crops, forest, pasture, coast) in data.districts {
+        for &(id, ref polity, lon, lat, crops, forest, pasture, coast) in &data.districts {
             if !ids.contains(&id)
                 || !(-180. ..=180.).contains(&lon)
                 || !(-90. ..=90.).contains(&lat)
@@ -99,9 +103,9 @@ impl ResourceOpening {
             }
             let mut quantities = sites.remove(&id).unwrap_or_default();
             let mut eligible_limits_milli: BTreeMap<_, _> = quantities.iter()
-                .filter_map(|(good, cap)| catalog.indexes.get(good).map(|&i| (i, (cap * 1000.).round() as u64)))
+                .filter_map(|(good, cap)| catalog.indexes.get(*good).map(|&i| (i, (cap * 1000.).round() as u64)))
                 .collect();
-            for row in calibration.minerals.iter().filter(|r| usize::from(r.admin_id) == id.index()) {
+            for row in minerals_by_district.get(&id).into_iter().flatten() {
                 let good = catalog.indexes[&row.commodity_id];
                 let limit = eligible_limits_milli.entry(good).or_default();
                 *limit = (*limit).max(row.capacity_ceiling_milli);
@@ -114,7 +118,7 @@ impl ResourceOpening {
             for (good, (potential, available)) in renewable {
                 let index = *catalog.indexes.get(good).ok_or_else(|| invalid("unregistered renewable"))?;
                 *eligible_limits_milli.entry(index).or_default() += potential;
-                *quantities.entry(good.into()).or_default() += available as f64 / 1000.;
+                *quantities.entry(good).or_default() += available as f64 / 1000.;
             }
             let limits = quantities
                 .into_iter()
@@ -122,7 +126,7 @@ impl ResourceOpening {
                 .map(|(good, cap)| {
                     catalog
                         .indexes
-                        .get(&good)
+                        .get(good)
                         .copied()
                         .map(|index| (index, cap))
                         .ok_or_else(|| invalid(format!("unknown resource {good}")))
@@ -133,7 +137,7 @@ impl ResourceOpening {
                     id,
                     Arc::new(DistrictSlots {
                         id,
-                        polity: calibration.market_aliases.get(&polity).cloned().unwrap_or(polity),
+                        polity: calibration.market_aliases.get(polity).unwrap_or(polity).clone(),
                         parent: parents.remove(&id),
                         point: [lon, lat],
                         land: (crops + forest + pasture + coast).max(if limits.is_empty() {
@@ -158,14 +162,14 @@ impl ResourceOpening {
             .filter(|(_, id)| slots.contains_key(id))
             .map(|(region, id)| (region.clone(), *id))
             .collect();
-        for (pool, id) in data.census_districts {
-            if !slots.contains_key(&id) || by_region.insert(pool, id).is_some() {
+        for (pool, &id) in &data.census_districts {
+            if !slots.contains_key(&id) || by_region.insert(pool.clone(), id).is_some() {
                 return Err(invalid("invalid census district resource binding"));
             }
         }
         Ok(Self {
             districts: slots,
-            census_regions: data.census_regions.into_keys().collect(),
+            census_regions: data.census_regions.keys().cloned().collect(),
             by_region,
         })
     }

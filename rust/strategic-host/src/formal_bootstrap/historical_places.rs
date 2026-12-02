@@ -1,7 +1,7 @@
 use super::{local_id, read_list, AuthorityKind, Place, Polity, RegimentalOpeningStation, Route, RouteMode, WorldSources, START_DATE};
 use crate::formal_save::invalid;
 use serde::Deserialize;
-use std::{collections::{BTreeMap, BTreeSet}, io};
+use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, OnceLock}};
 
 impl WorldSources {
     pub fn polities(&self) -> &BTreeMap<String, Polity> {
@@ -172,7 +172,18 @@ pub(super) fn load_population_bindings(
     Ok((result, name_aliases))
 }
 
-pub(super) fn load_map() -> io::Result<(BTreeMap<String, Place>, BTreeMap<String, Route>, BTreeSet<String>)> {
+pub(super) struct OpeningMap {
+    pub places: Arc<BTreeMap<String, Place>>,
+    pub routes: Arc<BTreeMap<String, Route>>,
+    pub cities: BTreeSet<String>,
+}
+
+pub(super) fn load_map() -> io::Result<&'static OpeningMap> {
+    static MAP: OnceLock<io::Result<OpeningMap>> = OnceLock::new();
+    MAP.get_or_init(decode_map).as_ref().map_err(|error| io::Error::new(error.kind(), error))
+}
+
+fn decode_map() -> io::Result<OpeningMap> {
     #[derive(Deserialize)]
     struct Country { id: String }
     #[derive(Deserialize)]
@@ -216,7 +227,7 @@ pub(super) fn load_map() -> io::Result<(BTreeMap<String, Place>, BTreeMap<String
             return Err(invalid(format!("duplicate formal place {id}")));
         }
     }
-    Ok((places, routes, city_keys))
+    Ok(OpeningMap { places: Arc::new(places), routes: Arc::new(routes), cities: city_keys })
 }
 
 pub(super) fn load_regimental_opening_stations(

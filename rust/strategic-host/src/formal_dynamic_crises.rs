@@ -159,6 +159,29 @@ impl Occurrence {
         };
         (day >= start && day < start + 60).then_some(&choice.decision)
     }
+
+    fn unrest_delta(&self, day: i64) -> i32 {
+        let active = if self.active() {
+            match self.signal.kind {
+                CrisisKind::Famine => 1000,
+                CrisisKind::IndustrialMonopoly => 800,
+                CrisisKind::RevolutionaryUpheaval => 1200,
+                _ => 0,
+            }
+        } else { 0 };
+        active + match self.policy(day) {
+            Some(Decision::Requisition { .. }) => 2000,
+            Some(Decision::MediateWages | Decision::ParliamentaryReform) => -3000,
+            Some(Decision::LimitedConcession) => -1500,
+            Some(Decision::Suppress | Decision::MartialLaw) => -4000,
+            Some(Decision::Charter { .. }) => 1000,
+            _ => 0,
+        }
+    }
+
+    fn shifts_ideology(&self, day: i64) -> bool {
+        matches!(self.policy(day), Some(Decision::Suppress | Decision::MartialLaw | Decision::Requisition { .. }))
+    }
 }
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -414,15 +437,38 @@ impl InitialWorld {
         self.dynamic_crises.log.iter().filter(|r| r.signal.scope==Scope::District(district)
             || matches!(&r.signal.scope,Scope::Government(g) if Some(g.as_str())==owner)
             || matches!(&r.signal.scope,Scope::Commodity{..} if Some(r.signal.government.as_str())==owner))
-            .map(|r| {
-                let active=if r.active() {match r.signal.kind {CrisisKind::Famine=>1000,CrisisKind::IndustrialMonopoly=>800,
-                    CrisisKind::RevolutionaryUpheaval=>1200,_=>0}} else {0};
-                active+match r.policy(self.clock.current_day()) {
-                    Some(Decision::Requisition{..})=>2000,Some(Decision::MediateWages)=>-3000,
-                    Some(Decision::LimitedConcession)=>-1500,Some(Decision::Suppress|Decision::MartialLaw)=>-4000,
-                    Some(Decision::ParliamentaryReform)=>-3000,Some(Decision::Charter{..})=>1000,_=>0,
-                }
-            }).sum::<i32>().clamp(-5000,5000)
+            .map(|r| r.unrest_delta(self.clock.current_day())).sum::<i32>().clamp(-5000,5000)
+    }
+
+    pub(super) fn district_crisis_effects(&self) -> impl Fn(AdminId) -> (i32, u16) + '_ {
+        let day = self.clock.current_day();
+        let mut districts = BTreeMap::<AdminId, (i32, bool)>::new();
+        let mut governments = BTreeMap::<&str, (i32, bool)>::new();
+        // Each row changes unrest by at most 4000. Keep the original ordered
+        // sum for histories large enough that any i32 partial sum could overflow.
+        let bounded = self.dynamic_crises.log.len() <= i32::MAX as usize / 4000;
+        if bounded {
+            for row in &self.dynamic_crises.log {
+                let (scope, shift) = match &row.signal.scope {
+                    Scope::District(id) => (districts.entry(*id).or_default(), row.shifts_ideology(day)),
+                    Scope::Government(id) => (governments.entry(id).or_default(), row.shifts_ideology(day)),
+                    Scope::Commodity { .. } => (governments.entry(&row.signal.government).or_default(), false),
+                    _ => continue,
+                };
+                scope.0 += row.unrest_delta(day);
+                scope.1 |= shift;
+            }
+        }
+        move |district| {
+            if !bounded {
+                return (self.crisis_unrest_bp(district), self.crisis_ideology_shift(district));
+            }
+            let local = districts.get(&district).copied().unwrap_or_default();
+            let national = self.administration().get(district)
+                .and_then(|row| row.controlling_government_org_id.as_deref())
+                .and_then(|owner| governments.get(owner)).copied().unwrap_or_default();
+            ((local.0 + national.0).clamp(-5000, 5000), if local.1 || national.1 { 800 } else { 0 })
+        }
     }
     pub fn scientific_prestige(&self, owner: &str) -> u32 {
         self.dynamic_crises

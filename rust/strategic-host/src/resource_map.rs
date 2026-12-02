@@ -439,9 +439,10 @@ pub fn draw_labels(state: &State, camera: &Camera, size: [u32; 2], year: i32,
     formal: &Display<'_>, text: &mut Mesh) {
     let Some(snapshot) = state.strategic_snapshot(camera, size, year) else { return; };
     for label in &snapshot.labels {
-        let value: String = formal.skin.choose(&label.text_zh, &label.text_en).chars()
-            .take(resource_overlay::MAX_LABEL_GLYPHS).collect();
-        formal.skin.text(text, &value, 0, label.position, label.width, INK);
+        let value = formal.skin.choose(&label.text_zh, &label.text_en);
+        let end = value.char_indices().nth(resource_overlay::MAX_LABEL_GLYPHS)
+            .map_or(value.len(), |(offset, _)| offset);
+        formal.skin.text(text, &value[..end], 0, label.position, label.width, INK);
     }
 }
 

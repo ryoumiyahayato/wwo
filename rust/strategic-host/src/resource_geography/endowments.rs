@@ -43,6 +43,20 @@ pub fn calibration() -> &'static Calibration {
             .expect("embedded district resource calibration").strategic_calibration
     })
 }
+
+pub fn renewable_profile(id: u16, good: &str) -> Option<&'static Renewable> {
+    static PROFILES: OnceLock<BTreeMap<u16, BTreeMap<&'static str, &'static Renewable>>> = OnceLock::new();
+    let profiles = PROFILES.get_or_init(|| {
+        let mut profiles = BTreeMap::<_, BTreeMap<_, _>>::new();
+        for row in &calibration().renewables {
+            for &district in &row.districts {
+                profiles.entry(district).or_default().entry(row.commodity_id.as_str()).or_insert(row);
+            }
+        }
+        profiles
+    });
+    profiles.get(&id)?.get(good).copied()
+}
 /// Areas and coastline use hundredths of km² / km. Result is catalogue milli-units/day.
 /// Existing yield assumptions are retained; regional multipliers refine special crops.
 pub fn renewable_limits(id: u16, lon_milli: i32, lat_milli: i32, areas_centi: [u64; 4]) -> BTreeMap<&'static str, (u64, u64)> {
@@ -76,7 +90,7 @@ pub fn renewable_limits(id: u16, lon_milli: i32, lat_milli: i32, areas_centi: [u
     for (good, (potential, available)) in &mut result {
         // Latitude alone no longer turns every equatorial forest into a rubber estate.
         let default = if *good == "natural_rubber" { 0 } else if *good == "raw_cotton" { 1000 } else { 10000 };
-        let profile = calibration().renewables.iter().find(|r| r.commodity_id == *good && r.districts.contains(&id));
+        let profile = renewable_profile(id, good);
         let factor = profile.map_or(default, |r| u64::from(r.capacity_bp));
         *potential = (u128::from(*potential) * u128::from(factor) / 10000).min(u128::from(u64::MAX)) as u64;
         *available = (u128::from(*potential) * profile.map_or(10000, |r| u128::from(r.available_1900_bp)) / 10000) as u64;

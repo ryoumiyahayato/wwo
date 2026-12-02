@@ -61,6 +61,7 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     stamp: Option<(i64, usize, u64, u64, u64, u64, usize, usize)>,
 }
 
+#[derive(Clone, Copy)]
 struct Center<'a> {
     place: &'a str,
     point: [f64; 2],
@@ -120,6 +121,7 @@ impl MarketBook {
         let network = world.transport.network();
         let mut district_units = BTreeMap::<_, BTreeSet<_>>::new();
         let mut anchors = BTreeMap::<_, Vec<_>>::new();
+        let mut local_anchors = BTreeMap::<_, Center<'_>>::new();
         let mut pool_districts = BTreeMap::<_, BTreeSet<_>>::new();
         for (place, &id) in &opening.places {
             let Some(unit) = world.market_unit_at(place) else {
@@ -142,6 +144,10 @@ impl MarketBook {
                 .is_some_and(|node| node.kind == NodeKind::City);
             let center = Center { place, point, city };
             anchors.entry(unit).or_default().push(center);
+            let local = local_anchors.entry((id, unit)).or_insert(center);
+            if (!center.city, center.place) < (!local.city, local.place) {
+                *local = center;
+            }
         }
 
         let mut nodes: BTreeMap<_, _> = economy
@@ -179,18 +185,13 @@ impl MarketBook {
             let Some(domestic) = economy.get(unit) else {
                 continue;
             };
-            let candidates = anchors.get(unit).into_iter().flatten();
-            let local = candidates
-                .clone()
-                .filter(|center| opening.places.get(center.place) == Some(&id))
-                .min_by_key(|center| (!center.city, center.place));
+            let local = local_anchors.get(&(id, unit));
             let nearby = || {
                 let point = bounds_center(region.bounds?)?;
-                candidates.filter(|center| center.city).min_by(|a, b| {
-                    distance_order(point, a.point)
-                        .total_cmp(&distance_order(point, b.point))
-                        .then(a.place.cmp(b.place))
-                })
+                anchors.get(unit)?.iter().filter(|center| center.city)
+                    .map(|center| (center, distance_order(point, center.point)))
+                    .min_by(|(a, da), (b, db)| da.total_cmp(db).then(a.place.cmp(b.place)))
+                    .map(|(center, _)| center)
             };
             let (center, level) = match local {
                 Some(center) => (
