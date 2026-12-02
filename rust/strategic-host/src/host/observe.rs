@@ -365,7 +365,7 @@ impl Host {
                 "selected_tactical":military_selection.and_then(SelectedMilitaryCell::tactical_cell),
                 "terrain_ready":false,"enter_pending":false},
             "land_battle":land_battle,
-            "window":{"background":self.config.background,"offscreen":self.config.terrain_review,"focused":self.window.as_ref().is_some_and(|w|w.has_focus()),"visible":self.window.as_ref().and_then(|w|w.is_visible())}
+            "window":{"background":self.config.background,"offscreen":self.config.offscreen(),"focused":self.window.as_ref().is_some_and(|w|w.has_focus()),"visible":self.window.as_ref().and_then(|w|w.is_visible())}
         })
     }
     pub(super) fn observe(&mut self,event_loop:&ActiveEventLoop) {

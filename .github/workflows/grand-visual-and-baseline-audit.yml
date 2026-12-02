@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   screenshots:
-    name: Real Windows game window screenshots
+    name: Native Windows WARP screenshots
     runs-on: windows-latest
     timeout-minutes: 70
     env:
@@ -71,7 +71,7 @@ jobs:
             gh release download global-water-geometry-20261120 --repo $repo --dir $hydrology --pattern hydrology-color.qhw
             gh release download global-shoreline-audit-20261120 --repo $repo --dir $hydrology `
               --pattern water-geometry.qwg.zst --pattern river-centrelines.qhl.zst
-            python -m pip install zstandard
+            python -m pip install zstandard Pillow
             @'
           import sys
           from pathlib import Path
@@ -97,7 +97,7 @@ jobs:
           python rust/strategic-host/tools/capture_wave10_windows.py `
             --exe rust/strategic-host/target/release/wwo-map-lab.exe `
             --data (Join-Path $env:RUNNER_TEMP 'wwo-visual-runtime/data') --output $screenshots
-          if ($LASTEXITCODE) { throw 'Window capture failed. See the screenshot artifact for renderer logs and diagnostics.' }
+          if ($LASTEXITCODE) { throw 'Native frame capture failed. See the screenshot artifact for renderer logs and diagnostics.' }
       - name: Upload the PNGs and rendering diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

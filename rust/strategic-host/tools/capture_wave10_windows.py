@@ -1,4 +1,4 @@
-"""Capture the native game swap chain through the existing observation protocol."""
+"""Capture native game frames rendered into the Windows WARP texture."""
 from argparse import ArgumentParser
 import os
 from pathlib import Path
@@ -6,7 +6,25 @@ import shutil
 from tempfile import TemporaryDirectory
 import time
 
-from capture_z7_pages import Observer, png_size, write
+from PIL import Image, ImageChops
+
+from capture_z7_pages import Observer, write
+
+
+def validate_png(path, viewport):
+    with Image.open(path) as png:
+        if png.format != "PNG" or png.size != viewport:
+            raise RuntimeError(f"{path.name}: expected a PNG at {viewport}")
+        red, green, blue, alpha = png.convert("RGBA").split()
+        if all(lo == hi for lo, hi in (channel.getextrema() for channel in (red, green, blue))):
+            raise RuntimeError(f"{path.name}: monochrome capture")
+        brightness = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+        lit = brightness.point(lambda value: 255 if value > 8 else 0)
+        visible = alpha.point(lambda value: 255 if value else 0)
+        fraction = ImageChops.multiply(lit, visible).histogram()[255] / (png.width * png.height)
+        if fraction < 0.01:
+            raise RuntimeError(f"{path.name}: only {fraction:.2%} non-black visible pixels")
+        return fraction
 
 
 def capture_game(host, output):
@@ -22,7 +40,7 @@ def capture_game(host, output):
             try:
                 state = status(remaining)
             except TimeoutError as error:
-                raise TimeoutError(f"{label}: native window did not reply to status") from error
+                raise TimeoutError(f"{label}: native renderer did not reply to status") from error
             if ready(state):
                 return state
             time.sleep(min(0.25, max(0, deadline - time.monotonic())))
@@ -38,15 +56,15 @@ def capture_game(host, output):
         reply = host.ask("capture", label=label, timeout=120)
         state = reply["state"]
         png = output / f"{label}.png"
-        if not state["gameplay_ready"] or png_size(png) != tuple(state["viewport"]):
-            raise RuntimeError(f"{label}: expected a complete frame of the active game window")
+        if not state["gameplay_ready"]:
+            raise RuntimeError(f"{label}: native gameplay is not ready")
         write(output / f"{label}.json", reply)
-        print(f"Captured {png.name} on {state['gpu']}", flush=True)
+        fraction = validate_png(png, tuple(state["viewport"]))
+        print(f"Captured {png.name} on {state['gpu']}, {fraction:.2%} non-black pixels", flush=True)
 
     # Use the same French country selection and prologue as the normal window observer.
     state = wait_for("main menu", lambda s: s["lobby"] and s["lobby"]["ready"], timeout=420)
-    print(f"Native game window initialized on {state['gpu']}", flush=True)
-    host.ask("window", value="visible", timeout=90)
+    print(f"Native offscreen renderer initialized on {state['gpu']}", flush=True)
     key("Enter")
     state = wait_for("country selection", lambda s: s["lobby"]["selection_ready"])
     width, height = state["viewport"]
@@ -99,7 +117,7 @@ def main():
         local.mkdir()
         os.environ["LOCALAPPDATA"] = str(local)
         try:
-            with Observer(args, output, play=True, extra_args=("--observe-warp",),
+            with Observer(args, output, play=True, offscreen=True, extra_args=("--observe-warp",),
                           log_path=output / "render.log") as host:
                 capture_game(host, output)
         finally:
