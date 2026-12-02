@@ -9,6 +9,7 @@ pub(super) struct Config {
     pub(super) requests: Option<PathBuf>,
     pub(super) scenario: Option<PathBuf>,
     pub(super) observe: Option<PathBuf>,
+    pub(super) observe_warp: bool,
     pub(super) managed: bool,
     pub(super) preferences: Option<PathBuf>,
     pub(super) terrain_candidate: Option<PathBuf>,
@@ -28,7 +29,7 @@ pub(super) struct Config {
 impl Config {
     pub(super) fn parse()->io::Result<Self> {
         let home=std::env::current_exe()?.parent().unwrap().to_owned();
-        let mut result=Self{root:home.join("data"),world:None,requests:None,scenario:None,observe:None,managed:false,preferences:None,terrain_candidate:None,background:false,
+        let mut result=Self{root:home.join("data"),world:None,requests:None,scenario:None,observe:None,observe_warp:false,managed:false,preferences:None,terrain_candidate:None,background:false,
             terrain_review:false,terrain_selection:terrain::LayerSelection::Auto,terrain_layer_candidate:None,
             terrain_close_sample:None,terrain_detail:None,battlefield_data:None,
             #[cfg(windows)] desktop:None,
@@ -50,6 +51,8 @@ impl Config {
                 Some("--world-state")=>result.world=Some(path(&mut args)?),
                 Some("--requests")=>result.requests=Some(path(&mut args)?),
                 Some("--observe")=>result.observe=Some(path(&mut args)?),
+                #[cfg(all(windows, feature = "visual-audit"))]
+                Some("--observe-warp")=>result.observe_warp=true,
                 Some("--background")=>result.background=true,
                 Some("--preferences")=>result.preferences=Some(path(&mut args)?),
                 Some("--terrain-candidate")=>result.terrain_candidate=Some(path(&mut args)?),
@@ -78,6 +81,10 @@ impl Config {
                 Some("--r68")=>{start_game=true;r68_comparison=true;},
                 _=>return Err(io::Error::other(format!("unknown argument {arg:?}"))),
             }
+        }
+        #[cfg(all(windows, feature = "visual-audit"))]
+        if result.observe_warp && (!start_game || result.observe.is_none() || r68_comparison || resume) {
+            return Err(io::Error::other("--observe-warp requires --play --observe"));
         }
         let has_data_override = data_override.is_some();
         if let Some(path) = data_override { result.root = path; }

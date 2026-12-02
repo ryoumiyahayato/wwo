@@ -360,6 +360,7 @@ impl Host {
             "terrain_detail":self.renderer.as_ref().and_then(Renderer::close_terrain_status),
             "workspace":format!("{:?}",self.hud.page),"menu":format!("{:?}",self.hud.menu),"messages":self.hud.messages,
             "session":session,"lobby":lobby,
+            "gameplay_ready":self.config.observe_warp && self.gameplay_visible() && !self.opening_transition_active(),
             "military_grid":{"active":self.military_grid_active(),"step_m":u32::from(self.military_grid_size())*1000,"selected":military_selection.map(|selection|selection.cell),
                 "selected_tactical":military_selection.and_then(SelectedMilitaryCell::tactical_cell),
                 "terrain_ready":false,"enter_pending":false},
@@ -419,6 +420,32 @@ impl Host {
             "key"=>self.key(match input.value.as_str() {"Escape"=>Key::Named(NamedKey::Escape),"Space"|"space"=>Key::Named(NamedKey::Space),"Enter"=>Key::Named(NamedKey::Enter),"Home"=>Key::Named(NamedKey::Home),"Delete"=>Key::Named(NamedKey::Delete),"Backspace"=>Key::Named(NamedKey::Backspace),"ArrowUp"=>Key::Named(NamedKey::ArrowUp),"ArrowDown"=>Key::Named(NamedKey::ArrowDown),"ArrowLeft"=>Key::Named(NamedKey::ArrowLeft),"ArrowRight"=>Key::Named(NamedKey::ArrowRight),"PageUp"=>Key::Named(NamedKey::PageUp),"PageDown"=>Key::Named(NamedKey::PageDown),"F1"=>Key::Named(NamedKey::F1),"F2"=>Key::Named(NamedKey::F2),"F3"=>Key::Named(NamedKey::F3),"F4"=>Key::Named(NamedKey::F4),"F5"=>Key::Named(NamedKey::F5),"F6"=>Key::Named(NamedKey::F6),"F7"=>Key::Named(NamedKey::F7),"F8"=>Key::Named(NamedKey::F8),"F9"=>Key::Named(NamedKey::F9),"F10"=>Key::Named(NamedKey::F10),"F11"=>Key::Named(NamedKey::F11),"Tab"=>Key::Named(NamedKey::Tab),_=>Key::Character(input.value.into())}),
             "home"=>self.action(Action::Home),
             "north"=>{self.camera.north_up();self.dirty=true;}
+            "audit-page" if self.config.observe_warp => {
+                use crate::formal_ui::gameplay::{Control, Drawer};
+
+                let drawer = match input.value.as_str() {
+                    "register" => Drawer::Register,
+                    "actions" => Drawer::Actions,
+                    "government" => Drawer::Government,
+                    "forces" => Drawer::Forces,
+                    "finance" => Drawer::Finance,
+                    "telegraph" => Drawer::Telegraph,
+                    "crises" => Drawer::Crises,
+                    _ => Drawer::Closed,
+                };
+                if drawer == Drawer::Closed || !self.gameplay_visible() || self.opening_transition_active() {
+                    extra = serde_json::json!({"error":"Audit page requires the active gameplay map and a valid page"});
+                } else {
+                    if self.hud.desk.drawer != drawer {
+                        self.gameplay_action(Control::Open(drawer));
+                    }
+                    extra = if self.hud.desk.drawer == drawer {
+                        serde_json::json!({"drawer": input.value})
+                    } else {
+                        serde_json::json!({"error":"Audit page did not open"})
+                    };
+                }
+            }
             "capture"=>{
                 if input.label.is_empty() || !input.label.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-') {
                     extra=serde_json::json!({"error":"Invalid capture label"});
