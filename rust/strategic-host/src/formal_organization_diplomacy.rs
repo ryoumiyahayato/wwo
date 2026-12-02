@@ -852,6 +852,7 @@ mod tests {
         assert!(world.organizations().any(|org| org.id == gov));
         assert!(world.player_alive() && world.character_for_player().social.positions.unwrap().iter().any(|s|s.contains("总统")));
         assert!(world.player_directs(gov) && !world.player_directs(USA));
+        world.fund_research_fixture(gov, 1000);
         let eligible: Vec<_> = world.technologies().keys()
             .filter(|id| world.research_available(gov, id)).take(2).cloned().collect();
         world.switch_research(gov, &eligible[0]).unwrap();

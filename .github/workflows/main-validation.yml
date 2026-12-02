@@ -138,6 +138,8 @@ jobs:
         run: |
           python -m pip install matplotlib numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard
           if ($LASTEXITCODE) { throw 'Could not install the existing administrative packer dependencies.' }
+          python tools/restore_map_test_resources.py --water-only --data data
+          if ($LASTEXITCODE) { throw 'Published water geometry restore failed.' }
           python tools/world_data/plot_wave9_b.py --prepare
           if ($LASTEXITCODE) { throw 'Global source catalogue preparation failed.' }
       - name: Export the native Wave 9 resource and freight overlays
@@ -316,7 +318,7 @@ jobs:
     name: Build Rust Windows game
     runs-on: windows-latest
     # Cold release + test builds now include several native 180-day scenarios.
-    timeout-minutes: 40
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -332,6 +334,12 @@ jobs:
           . ./tools/wwo-build-context.ps1
           Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation:($env:GITHUB_REF -ne 'refs/heads/main')
           cargo +stable build --release --locked --bin wwo-map-lab --bin wwo-formal-state
+      - name: Restore the published shoreline for bootstrap tests
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install zstandard
+          python tools/restore_map_test_resources.py --water-only --data data
       - name: Test formal bootstrap and organization registration
         working-directory: rust/strategic-host
         shell: pwsh

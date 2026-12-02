@@ -725,7 +725,9 @@ mod tests {
     #[test]
     fn transport_stop_refund_and_commute_use_work_and_native_save() {
         let bootstrap = WorldBootstrap::load().unwrap();
-        let mut world = bootstrap.create("country_fra").unwrap();
+        // Before official subsistence, this payroll account had no ledger
+        // legs. A legacy slot can omit an unused account, not a transfer target.
+        let mut world = bootstrap.base_opening("country_fra", None, true).unwrap();
         world.apply_for_work("job:opening_paris_workshop").unwrap();
         let initial_cash = world.balance().unwrap().cash;
         let plan = world.quote_player_travel("place:le_havre", RAIL).unwrap();

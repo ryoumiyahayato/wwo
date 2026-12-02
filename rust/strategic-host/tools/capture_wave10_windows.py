@@ -11,7 +11,9 @@ from capture_z7_pages import Observer, png_size, write
 
 def capture_game(host, output):
     def status():
-        return host.ask("status", timeout=90)["state"]
+        # The live host ignores any request present when it reads its startup
+        # state. Keep polling with fresh IDs until the event loop answers.
+        return host.ask("status", timeout=90, refresh=True)["state"]
 
     def wait_for(label, ready, timeout=90):
         deadline = time.monotonic() + timeout

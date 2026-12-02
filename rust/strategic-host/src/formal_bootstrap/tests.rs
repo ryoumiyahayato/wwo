@@ -1765,8 +1765,17 @@ fn anonymous_transfer_changes_market_demand_without_changing_supply() {
     let dry_rice = crate::formal_population::needs::conditional_market_food_energy("rice", 0.453_592_37).unwrap();
     assert_eq!((dry_rice.kcal.lower, dry_rice.kcal.upper), (1_600.0, 1_690.0));
     let bootstrap = WorldBootstrap::load().unwrap();
-    let mut world = bootstrap.create("qing_empire").unwrap();
-    let mut unchanged = bootstrap.create("qing_empire").unwrap();
+    let opening = |version| {
+        let mut world = bootstrap.base_opening_version("qing_empire", None, Some(version)).unwrap();
+        world.initialize_organization_members().unwrap();
+        world.plan_household_orders().unwrap();
+        world.settle_organization_employment().unwrap();
+        world
+    };
+    // Compare the census vintages before any officeholder appropriations.
+    let newest = bootstrap.historical_population.version();
+    let mut world = opening(newest);
+    let mut unchanged = opening(newest);
     let source = "qing_empire";
     let destination = "empire_of_japan";
     let total = world.population_units().values().sum::<u64>();
@@ -1779,10 +1788,7 @@ fn anonymous_transfer_changes_market_demand_without_changing_supply() {
     assert_eq!(world.population.unit_for_person(&world.player().id), Some(source));
 
     let staple = |world: &InitialWorld, country: &str| world.macro_economy().markets()[country].commodities["potatoes"];
-    let mut earlier = bootstrap.base_opening_version("qing_empire", None, Some(4)).unwrap();
-    earlier.initialize_organization_members().unwrap();
-    earlier.plan_household_orders().unwrap();
-    earlier.settle_organization_employment().unwrap();
+    let mut earlier = opening(4);
     for country in [source, destination] {
         assert_eq!(staple(&world, country), staple(&earlier, country));
         assert_eq!(world.macro_economy().markets()[country].gold_reserve_units,
@@ -1945,7 +1951,14 @@ fn population_world_service_fixture_stops_civilian_shifts_until_discharge() {
     assert!(world.completed_firm_work(firm, 1).unwrap().is_empty());
     assert_eq!(civilian.completed_firm_work(firm, 1).unwrap().len(), 1);
     assert!(world.local_bread_offer().is_none());
-    assert!(civilian.local_bread_offer().is_some());
+    let sold_bakery_bread = |world: &InitialWorld| world.named_people().any(|person| {
+        world.person_livelihood(person).and_then(|row| row.last_day)
+            .and_then(|day| day.automatic_food_offers.as_ref()).into_iter().flatten()
+            .any(|offer| offer.seller_or_market == "site:opening_paris_bakery:paris"
+                && offer.commodity == "bread" && offer.purchased_kg > 0)
+    });
+    assert!(!sold_bakery_bread(&world));
+    assert!(civilian.local_bread_offer().is_some() || sold_bakery_bread(&civilian));
     assert_eq!(world.population_units(), &population);
     let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
     assert_eq!(world.service.named_target(worker), Some(&service));

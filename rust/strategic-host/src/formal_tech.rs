@@ -344,6 +344,20 @@ impl InitialWorld {
         Ok((account, market.id.clone(), budget))
     }
 
+    #[cfg(test)]
+    pub(super) fn fund_research_fixture(&mut self, owner: &str, amount: i64) {
+        let owner = self.research_owner(owner).unwrap().to_owned();
+        let (account, market, _) = self.research_funding(&owner).unwrap();
+        if self.political_organization(&owner).is_some() {
+            let unit = self.macro_economy.markets().iter()
+                .find(|(_, row)| row.id == market).unwrap().0.clone();
+            self.macro_economy.remit_levy(&unit, &mut self.ledger, &account, 0, amount).unwrap();
+        } else {
+            self.ledger.transfer(&format!("research-fixture:{owner}"), "account:opening_paris_workshop",
+                &account, amount, 0, "service_fee", &owner).unwrap();
+        }
+    }
+
     fn assign_research(&mut self, owner: &str, id: &str, replace: bool) -> io::Result<()> {
         let owner = self.research_owner(owner).ok_or_else(|| invalid("unknown research owner"))?;
         if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
@@ -721,6 +735,7 @@ mod tests {
         catalog.technologies.get_mut("field_trials").unwrap().research_days = 1;
         catalog.technologies.get_mut("mendelian_breeding").unwrap().research_days = 2;
         let owner = world.organizations().find(|org| org.kind == OrganizationKind::Enterprise).unwrap().id.clone();
+        world.fund_research_fixture(&owner, 10);
         let managed = BTreeMap::new();
         assert!(world.start_research(&owner, "mendelian_breeding").is_err());
         assert!(world.start_research(&owner, "moving_assembly").is_err());
@@ -751,6 +766,7 @@ mod tests {
         catalog.technologies.get_mut("mendelian_breeding").unwrap().research_days = 2;
         let owner = "state:qing_empire";
         let mut world = bootstrap.create("qing_empire").unwrap();
+        world.fund_research_fixture(owner, 1000);
         world.start_research(owner, "field_trials").unwrap();
         let managed = BTreeMap::new();
         world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
@@ -775,6 +791,7 @@ mod tests {
         assert!(bootstrap.restore_native(serde_json::from_value(invalid).unwrap()).is_err());
         // A pre-research slot also predates research payments and treasury accounts.
         let mut legacy = bootstrap.create("qing_empire").unwrap();
+        legacy.fund_research_fixture(owner, 1000);
         legacy.advance_migrated_domains(7, &managed).unwrap();
         let mut old = legacy.snapshot();
         old.as_object_mut().unwrap().remove("technology");

@@ -131,7 +131,7 @@ fn scenario() -> WorldBootstrap {
         16,
         &cells,
     );
-    b.administrative_opening = adm.into();
+    b.set_test_administration(adm);
     b
 }
 

@@ -93,7 +93,17 @@ fn empty_treasury_or_stock_cannot_buy_full_combat_readiness() {
         let mut w = b.create("empire_of_japan").unwrap();
         w.recruit_army("army:short",owner,place,1000,scale).unwrap();
         w.refresh_administrative_markets();
-        if funded { fund(&mut w,owner,100_000,"short"); }
+        if funded {
+            fund(&mut w,owner,100_000,"short");
+        } else {
+            let treasury = w.ledger.treasury_account(owner).unwrap();
+            let opening_cash = w.ledger.default_account(owner).unwrap().available;
+            if opening_cash > 0 {
+                w.ledger.transfer("wave5:escrow-opening-appropriation", &treasury, "account:opening_paris_workshop",
+                    opening_cash, 0, "service_fee", owner).unwrap();
+            }
+            assert_eq!(w.ledger.default_account(owner).unwrap().available, 0);
+        }
         let unit = w.market_unit_at(place).unwrap().to_owned();
         let center = w.stock_center(&unit,place);
         w.macro_economy.set_test_local_inventory(&center,"ammunition",if funded {0.} else {100.});
@@ -210,7 +220,11 @@ fn wave5_campaign_180_days_exports_formal_market_war_and_demobilization() {
         if day==45 || day==95 {
             let snapshot=w.snapshot();
             let restored=b.restore_native(serde_json::from_value(snapshot.clone()).unwrap()).unwrap();
-            assert!(snapshot == restored.snapshot(),"campaign native roundtrip changed world");w=restored;
+            let replay = restored.snapshot();
+            let changed: Vec<_> = snapshot.as_object().unwrap().iter()
+                .filter(|(key, value)| replay.get(*key) != Some(*value)).map(|(key, _)| key).collect();
+            assert!(snapshot == replay, "campaign native roundtrip changed world on day {day}: {changed:?}");
+            w=restored;
         }
         if day%15==0 { eprintln!("wave5 campaign: day {day}, exhaustion {}, deaths {}",rows.last().unwrap()["war_exhaustion"],rows.last().unwrap()["deaths"]); }
     }

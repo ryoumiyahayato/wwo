@@ -68,8 +68,8 @@ struct Center<'a> {
 }
 
 impl InitialWorld {
-    /// Validate only declared bindings. Unmapped districts and places without
-    /// coordinates may legitimately use a domestic market instead of a center.
+    /// Administrative place membership records geography. Only a declared
+    /// economic binding requires a market.
     pub(in crate::formal_bootstrap) fn opening_market_reference_diagnostics(&self) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::new();
         let opening = &self.administrative_opening;
@@ -88,14 +88,12 @@ impl InitialWorld {
                 ).with_record(record).with_field(field).with_dependency(place));
                 continue;
             }
-            if self.market_unit_at(place).is_none() {
-                let unit = self.sources.population_unit_at(place).or_else(|| network.unit_at(place))
-                    .or_else(|| self.population.parent_unit(self.population.partition_at(place)?));
+            if let Some(unit) = self.declared_market_unit_at(place)
+                .filter(|unit| !self.macro_economy.markets().contains_key(*unit)) {
                 diagnostics.push(Diagnostic::error(
                     "ADMIN_PLACE_MARKET_MISSING", "administrative.markets", "bootstrap.markets",
                     "政区显式地点缺少正式市场；不能建立市场中心与交易归属", "已登记地点引用的市场不存在或市场归属未登记",
-                ).with_record(record).with_field(format!("{field}.market"))
-                    .with_dependency(unit.unwrap_or(place)));
+                ).with_record(record).with_field(format!("{field}.market")).with_dependency(unit));
             }
         }
         let market_ids: BTreeSet<_> = self.macro_economy.markets().values().map(|market| market.id.as_str())

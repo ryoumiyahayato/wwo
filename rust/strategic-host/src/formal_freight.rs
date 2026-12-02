@@ -672,22 +672,21 @@ mod tests {
             .advance_migrated_domains(plan.arrival_minute(), &BTreeMap::new())
             .unwrap();
         assert_eq!(world.player_current_place(), Some("place:paris"));
-        // The local purchase can cost less than the destination's local bid.
-        // Top up actual market receipts with a second purchase from existing cash.
+        // The earlier purchase belongs to the producer. Top up the destination's
+        // own purchasing cash independently of those outstanding receipts.
         let market = world.macro_economy.markets()[FRANCE].id.clone();
         let destination = world.stock_center(FRANCE, "place:rouen");
         let bid = world.freight_bid_at(FRANCE, &destination, GOOD, 1000).unwrap();
         let missing = (bid.amount_centimes - world.macro_economy.bid_budget(FRANCE, GOOD, &world.ledger)).max(0);
-        let (funding_quantity, funding_paid) = if missing > 0 {
+        if missing > 0 {
             assert!(world.freight_sale_quote(id).is_err());
-            let price = world.quote_stock(GOOD, 1).unwrap().unit_centimes;
-            let quantity = (missing * 1000 + price - 1) / price;
-            let cash = world.balance().unwrap().cash;
-            let paid = world.buy_local_stock(&market, GOOD, quantity, price, "freight-buyer-stock").unwrap();
-            assert_eq!(world.balance().unwrap().cash, cash - paid);
-            assert!(paid >= missing);
-            (quantity, paid)
-        } else { (0, 0) };
+            let payer = world.balance().unwrap().account_id.to_owned();
+            let minute = world.clock().snapshot().total_minutes;
+            world.ledger.ensure_market_seller(&market).unwrap();
+            world.ledger.transfer("freight-fixture:fund-bid", &payer, &format!("account:market_receipts:{market}"),
+                missing, minute, "service_fee", &market).unwrap();
+            assert_eq!(world.balance().unwrap().cash, cash - purchase - fare - missing);
+        }
         let (sale_price, revenue) = world.freight_sale_quote(id).unwrap();
         assert_eq!((sale_price, revenue), (bid.unit_centimes, bid.amount_centimes));
         assert!(world.sell_freight(id, sale_price + 1).is_err());
@@ -697,10 +696,10 @@ mod tests {
         );
         let mut world = restore(&bootstrap, &world);
         assert!(world.sell_freight(id, sale_price).is_err());
-        assert_eq!(world.balance().unwrap().cash, cash + revenue - purchase - fare - funding_paid);
+        assert_eq!(world.balance().unwrap().cash, cash + revenue - purchase - fare - missing);
         assert_eq!(
             world.macro_economy.markets()[FRANCE].commodities[GOOD].inventory,
-            before.inventory - funding_quantity as f64 / 1000.
+            before.inventory
         );
         assert_eq!(
             world

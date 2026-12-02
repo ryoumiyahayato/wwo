@@ -470,11 +470,14 @@ impl InitialWorld {
     }
 
     pub fn population_unit_at(&self, place: &str) -> Option<&str> {
-        let network = self.transport.network();
-        let market = self.sources.population_unit_at(place)
-            .or_else(|| network.unit_at(place))
-            .or_else(|| self.population.parent_unit(self.population.partition_at(place)?))?;
+        let market = self.declared_market_unit_at(place)?;
         self.macro_economy.markets().get_key_value(market).map(|(id, _)| id.as_str())
+    }
+
+    fn declared_market_unit_at(&self, place: &str) -> Option<&str> {
+        self.sources.population_unit_at(place)
+            .or_else(|| self.transport.network().unit_at(place))
+            .or_else(|| self.population.parent_unit(self.population.partition_at(place)?))
     }
 
     /// An administrative parent can record a residence when its opening has an exclusive pool.

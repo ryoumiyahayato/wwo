@@ -282,6 +282,14 @@ impl WorldBootstrap {
     }
 
     #[cfg(test)]
+    pub(super) fn set_test_administration(&mut self, mut opening: AdministrativeOpening) {
+        if let Some(path) = self.administrative_opening.water_geometry_path() {
+            opening.bind_water_geometry(path).unwrap();
+        }
+        self.administrative_opening = Arc::new(opening);
+    }
+
+    #[cfg(test)]
     pub(super) fn base_opening(&self, source_id: &str, prologue: Option<Prologue>, historical: bool) -> io::Result<InitialWorld> {
         let version = historical.then(|| self.historical_population.version());
         self.base_opening_version(source_id, prologue, version)

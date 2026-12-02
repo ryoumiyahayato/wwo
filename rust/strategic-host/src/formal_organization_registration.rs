@@ -386,7 +386,7 @@ impl InitialWorld {
             let amount = budget.min(self.macro_economy.trade_budget(&unit, &self.ledger));
             if amount > 0 {
                 let treasury = self.ledger.treasury_account(&government)?;
-                self.macro_economy.remit_levy(&unit, &mut self.ledger, &treasury, 0, amount)?;
+                self.macro_economy.remit_opening_official_support(&unit, &mut self.ledger, &treasury, amount)?;
             }
         }
         self.settle_official_support(0)

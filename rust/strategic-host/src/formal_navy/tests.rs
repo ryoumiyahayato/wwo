@@ -243,11 +243,11 @@ pub(in crate::formal_bootstrap) fn campaign_opening() -> WorldBootstrap {
             places.insert(e.from.clone(), id);
         }
     }
-    b.administrative_opening=AdministrativeOpening::decode(&serde_json::to_vec(&json!({
+    b.set_test_administration(AdministrativeOpening::decode(&serde_json::to_vec(&json!({
         "admin":rows.map(|(id,key,polity,_,_)|json!({"id":key,"admin_id":id,"level":2,"registration":{"polity_id":format!("state:{polity}")}})),
         "admin_state":rows.map(|(id,key,polity,_,_)|json!({"region_id":key,"admin_id":id,"state":{"legal_polity_id":format!("state:{polity}"),"controlling_government_org_id":format!("organization:gov_{polity}"),"occupation":"unoccupied"}})),
         "administrative_places":places,
-    })).unwrap()).unwrap().into();
+    })).unwrap()).unwrap());
     b
 }
 pub(in crate::formal_bootstrap) fn expedition(w: &mut InitialWorld, id: &str, members: u64) {
