@@ -308,10 +308,18 @@ mod tests {
                 quantity_milli: 1000,
             },
         };
+        let treasury = w.ledger.treasury_account(OWNER).unwrap();
+        let available = w.ledger.default_account(OWNER).unwrap().available;
+        if available > 0 {
+            w.ledger.reserve("relief_fixture_hold", &treasury, available).unwrap();
+        }
         let unfunded = w.ledger.cash_conservation();
         assert!(w.apply_district_order(order.clone()).is_err());
         assert_eq!(w.ledger.cash_conservation(), unfunded);
         assert_eq!(w.macro_economy.local[&c].goods["wheat"].inventory, 10.);
+        if available > 0 {
+            w.ledger.release("relief_fixture_hold", available).unwrap();
+        }
         fund(&mut w);
         let before = w.ledger.cash_conservation();
         let cash = w.ledger.default_account(OWNER).unwrap().available;

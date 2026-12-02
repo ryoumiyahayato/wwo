@@ -10,20 +10,23 @@ from capture_z7_pages import Observer, png_size, write
 
 
 def capture_game(host, output):
-    def status():
+    def status(timeout=90):
         # The live host ignores any request present when it reads its startup
         # state. Keep polling with fresh IDs until the event loop answers.
-        return host.ask("status", timeout=90, refresh=True)["state"]
+        return host.ask("status", timeout=timeout, refresh=True)["state"]
 
     def wait_for(label, ready, timeout=90):
         deadline = time.monotonic() + timeout
-        while True:
-            state = status()
+        state = None
+        while (remaining := deadline - time.monotonic()) > 0:
+            try:
+                state = status(remaining)
+            except TimeoutError as error:
+                raise TimeoutError(f"{label}: native window did not reply to status") from error
             if ready(state):
                 return state
-            if time.monotonic() >= deadline:
-                raise TimeoutError(f"{label}: {state['lobby']}, {state['feedback']}")
-            time.sleep(0.25)
+            time.sleep(min(0.25, max(0, deadline - time.monotonic())))
+        raise TimeoutError(f"{label}: {state['lobby']}, {state['feedback']}")
 
     def key(value):
         host.ask("key", value=value, timeout=90)
@@ -41,7 +44,7 @@ def capture_game(host, output):
         print(f"Captured {png.name} on {state['gpu']}", flush=True)
 
     # Use the same French country selection and prologue as the normal window observer.
-    state = wait_for("main menu", lambda s: s["lobby"] and s["lobby"]["ready"], timeout=180)
+    state = wait_for("main menu", lambda s: s["lobby"] and s["lobby"]["ready"], timeout=420)
     print(f"Native game window initialized on {state['gpu']}", flush=True)
     host.ask("window", value="visible", timeout=90)
     key("Enter")

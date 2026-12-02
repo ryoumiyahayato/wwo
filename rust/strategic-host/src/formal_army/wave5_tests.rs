@@ -223,7 +223,32 @@ fn wave5_campaign_180_days_exports_formal_market_war_and_demobilization() {
             let replay = restored.snapshot();
             let changed: Vec<_> = snapshot.as_object().unwrap().iter()
                 .filter(|(key, value)| replay.get(*key) != Some(*value)).map(|(key, _)| key).collect();
-            assert!(snapshot == replay, "campaign native roundtrip changed world on day {day}: {changed:?}");
+            let mut admin_changes = Vec::new();
+            if snapshot["admin_state"] != replay["admin_state"] {
+                let admin_rows = |slot: &serde_json::Value| {
+                    slot["admin_state"].as_array().unwrap().iter().map(|row| {
+                        (row["admin_id"].as_u64().unwrap(), row["state"].clone())
+                    }).collect::<BTreeMap<_, _>>()
+                };
+                let before = admin_rows(&snapshot);
+                let after = admin_rows(&replay);
+                let ids: BTreeSet<_> = before.keys().chain(after.keys()).collect();
+                for id in ids {
+                    if let (Some(a), Some(b)) = (before.get(id), after.get(id)) {
+                        let fields: BTreeSet<_> = a.as_object().unwrap().keys()
+                            .chain(b.as_object().unwrap().keys()).collect();
+                        for field in fields {
+                            if a.get(field) != b.get(field) {
+                                admin_changes.push(format!("admin_state[{id}].{field}: {} -> {}", a[field], b[field]));
+                            }
+                        }
+                    } else {
+                        admin_changes.push(format!("admin_state[{id}]: {:?} -> {:?}", before.get(id), after.get(id)));
+                    }
+                }
+            }
+            assert!(snapshot == replay, "campaign native roundtrip changed world on day {day}: {changed:?}\n{}",
+                admin_changes.join("\n"));
             w=restored;
         }
         if day%15==0 { eprintln!("wave5 campaign: day {day}, exhaustion {}, deaths {}",rows.last().unwrap()["war_exhaustion"],rows.last().unwrap()["deaths"]); }

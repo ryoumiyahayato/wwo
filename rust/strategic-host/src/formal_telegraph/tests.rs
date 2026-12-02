@@ -233,6 +233,7 @@ fn world_telegraph_120_native_days() {
     let b = three_continent_bootstrap();
     let mut w = b.create("united_states_1900").unwrap();
     let de = "organization:gov_german_empire";
+    w.fund_research_fixture(de, 1_000);
     w.start_research(de, "mendelian_breeding").unwrap();
     let d = w.administrative_opening.places["place:berlin"];
     // The only globally unknown 1900 project takes 180 days. Observe its last 120.

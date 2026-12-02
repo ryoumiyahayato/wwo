@@ -347,15 +347,17 @@ impl InitialWorld {
     #[cfg(test)]
     pub(super) fn fund_research_fixture(&mut self, owner: &str, amount: i64) {
         let owner = self.research_owner(owner).unwrap().to_owned();
-        let (account, market, _) = self.research_funding(&owner).unwrap();
-        if self.political_organization(&owner).is_some() {
-            let unit = self.macro_economy.markets().iter()
-                .find(|(_, row)| row.id == market).unwrap().0.clone();
-            self.macro_economy.remit_levy(&unit, &mut self.ledger, &account, 0, amount).unwrap();
+        let (account, _, _) = self.research_funding(&owner).unwrap();
+        let sponsor = if self.political_organization(&owner).is_some() {
+            let id = format!("research_sponsor_{}", owner.trim_start_matches("organization:"));
+            let account = format!("account:{id}");
+            self.ledger.open_firm(&format!("firm:{id}"), &account, amount).unwrap();
+            account
         } else {
-            self.ledger.transfer(&format!("research-fixture:{owner}"), "account:opening_paris_workshop",
-                &account, amount, 0, "service_fee", &owner).unwrap();
-        }
+            "account:opening_paris_workshop".into()
+        };
+        self.ledger.transfer(&format!("research-fixture:{owner}"), &sponsor,
+            &account, amount, self.clock.snapshot().total_minutes, "service_fee", &owner).unwrap();
     }
 
     fn assign_research(&mut self, owner: &str, id: &str, replace: bool) -> io::Result<()> {

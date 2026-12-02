@@ -410,9 +410,10 @@ impl InitialWorld {
             return Err(invalid("unavailable strategic order"));
         }
         let start = self.armies.units[id].point;
-        let end = destination.interior_point().expect("validated strategic destination");
+        let crosses_water = || invalid("land march crosses water; use an explicit naval transport order");
+        let end = self.land_march_point(destination)?.ok_or_else(crosses_water)?;
         if !self.land_march_connected(start, end)? {
-            return Err(invalid("land march crosses water; use an explicit naval transport order"));
+            return Err(crosses_water());
         }
         let army = self
             .armies
@@ -421,6 +422,37 @@ impl InitialWorld {
             .expect("march eligibility checked the commanded army");
         army.destination = Some(destination);
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn stage_army_on_land(&mut self, id: &str, cell: MilitaryCell) {
+        let point = self.land_march_point(cell).unwrap().expect("fixture cell has no dry ground");
+        let army = self.armies.units.get_mut(id).unwrap();
+        army.point = point;
+        army.cell = cell;
+    }
+
+    pub(in crate::formal_bootstrap) fn land_march_point(&self, cell: MilitaryCell) -> io::Result<Option<[f64; 2]>> {
+        let Some(center) = cell.interior_point() else { return Ok(None); };
+        let land = |point| self.administrative_opening.land_segment(point, point);
+        if land(center)? { return Ok(Some(center)); }
+        // A shoreline can cut through the center of a coarse grid cell. Pick
+        // a stable land point in that same cell for both orders and restored
+        // daily movement. Every leg to that point still needs a dry path.
+        let origin = if cell.size_km == 50 { 2_500. } else { 0. };
+        let step = cell.step_m() / 10.;
+        for radius in 1_i32..=4 {
+            for y in -radius..=radius {
+                for x in -radius..=radius {
+                    if x.abs().max(y.abs()) != radius { continue; }
+                    let point = cell.local_to_lon_lat([origin + f64::from(x) * step, origin + f64::from(y) * step]);
+                    if MilitaryCell::at(point, cell.size_km) == Some(cell) && land(point)? {
+                        return Ok(Some(point));
+                    }
+                }
+            }
+        }
+        Ok(None)
     }
 
     fn land_march_connected(&self, mut start: [f64; 2], end: [f64; 2]) -> io::Result<bool> {
@@ -527,6 +559,18 @@ impl InitialWorld {
             {
                 continue;
             }
+            let goal = army.destination.unwrap();
+            let end = match self.land_march_point(goal) {
+                Ok(Some(end)) => end,
+                Ok(None) => {
+                    self.cancel_invalid_army_march(id, "land march destination has no dry position");
+                    continue;
+                }
+                Err(error) => {
+                    self.cancel_invalid_army_march(id, error);
+                    continue;
+                }
+            };
             let communications = self
                 .technology_modifier_basis_points(
                     &army.organization,
@@ -548,9 +592,8 @@ impl InitialWorld {
                 {
                     break;
                 }
-                let goal = army.destination.unwrap();
                 let allowance = budget_metres.min(MARCH_LEG_METRES);
-                let (next, arrived) = march_leg(army.point, goal.interior_point().unwrap(), allowance as f64);
+                let (next, arrived) = march_leg(army.point, end, allowance as f64);
                 let Some(cell) = MilitaryCell::at(next, goal.size_km) else {
                     self.cancel_invalid_army_march(id, "march leaves the supported military map");
                     break;
@@ -572,7 +615,7 @@ impl InitialWorld {
                 let army = self.armies.units.get_mut(id).unwrap();
                 army.point = next;
                 army.cell = cell;
-                if arrived { army.destination = None; }
+                if arrived { army.destination = None; break; }
                 budget_metres -= allowance;
             }
         }

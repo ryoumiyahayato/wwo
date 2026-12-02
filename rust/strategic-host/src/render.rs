@@ -1594,7 +1594,11 @@ impl Renderer {
         } else {
             (wgpu::Backends::VULKAN, "Vulkan")
         };
-        let instance=wgpu::Instance::new(&wgpu::InstanceDescriptor {backends,..Default::default()});
+        let mut instance_options = wgpu::InstanceDescriptor { backends, ..Default::default() };
+        if observe_warp {
+            instance_options.backend_options.dx12 = wgpu::Dx12BackendOptions::from_env_or_default();
+        }
+        let instance = wgpu::Instance::new(&instance_options);
         let surface=window.map(|window|instance.create_surface(window)).transpose().map_err(|error|
             Diagnostic::error("GPU_SURFACE_INIT_FAILED", "render", "renderer.init", "无法创建游戏窗口的显示表面。", error).into_io())?;
         let adapter=instance.request_adapter(&wgpu::RequestAdapterOptions {

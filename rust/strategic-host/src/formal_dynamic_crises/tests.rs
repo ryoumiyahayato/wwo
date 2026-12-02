@@ -238,6 +238,8 @@ fn crisis_commands_require_current_authority_and_cannot_apply_twice() {
 fn dynamic_crises_180_day_native_multiscenario() {
     let b = three_continent_bootstrap();
     let mut w = b.create("german_empire").unwrap();
+    w.fund_research_fixture(DE, 1_000);
+    w.fund_research_fixture(US, 1_000);
     w.start_research(DE, "mendelian_breeding").unwrap();
     // Same-day independent discovery must yield one bulletin with two recipients.
     w.start_research(US, "mendelian_breeding").unwrap();

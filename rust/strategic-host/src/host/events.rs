@@ -628,6 +628,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.window=window;self.renderer=Some(renderer);self.base=Some(base);
                 if let Some(themes)=menu_themes {self.menu_themes=themes;self.save_preferences();}
                 diagnostics::set_stage("runtime.event_loop");
+                if self.config.observe_warp { eprintln!("WARP renderer ready; entering the native window event loop"); }
                 if self.config.terrain_review {self.dirty=false;}
             }
             Err(e)=>{self.set_fatal("window.renderer.init",e.as_ref());event_loop.exit();}
