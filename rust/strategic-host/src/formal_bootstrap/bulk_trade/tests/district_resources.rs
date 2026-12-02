@@ -167,26 +167,18 @@ fn physical_ore_oil_and_processing_across_three_continents() {
             world.macro_economy.local[&center].goods[raw].inventory,
             units as f64
         );
-        world
-            .macro_economy
-            .local
-            .get_mut(&center)
-            .unwrap()
-            .goods
-            .get_mut(raw)
-            .unwrap()
-            .price_centimes = 5_000;
+        // A commissioned batch can absorb a spot price spike, but its payroll
+        // still requires cash. Keep the delivered material unchanged on failure.
+        let node = world.macro_economy.local.get_mut(&center).unwrap();
+        let producer_cash = std::mem::replace(&mut node.producer_cash, 0.);
+        node.goods.get_mut(raw).unwrap().price_centimes = 5_000;
         assert_eq!(process(&mut world, arrival), 0);
-        world
-            .macro_economy
-            .local
-            .get_mut(&center)
-            .unwrap()
-            .goods
-            .get_mut(raw)
-            .unwrap()
-            .price_centimes = 85;
+        let node = world.macro_economy.local.get_mut(&center).unwrap();
+        assert_eq!(node.goods[raw].inventory, units as f64);
+        node.producer_cash = producer_cash;
+        let firm_cash = world.ledger.default_account(&plant.firm()).unwrap().cash;
         assert_eq!(process(&mut world, arrival), 1);
+        assert_eq!(world.ledger.default_account(&plant.firm()).unwrap().cash, firm_cash);
         assert_eq!(world.macro_economy.local[&center].goods[raw].inventory, 0.);
     }
 }

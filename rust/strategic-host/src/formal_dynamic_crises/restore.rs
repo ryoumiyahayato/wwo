@@ -330,6 +330,9 @@ impl InitialWorld {
         self.dynamic_crises = book;
         self.refresh_crisis_response_governments();
         self.refresh_crisis_reform_choices();
+        // Restore builds the market view before loading crises. Its stock stamp
+        // has not changed, but the crisis contribution to unrest has.
+        self.administrative_markets = None;
         Ok(())
     }
 }

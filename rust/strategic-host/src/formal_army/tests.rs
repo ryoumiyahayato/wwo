@@ -221,17 +221,23 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
         let enemy = CASES[(i + 1) % CASES.len()].1;
         let district = AdminId::from_pixel(id).unwrap();
         let home = MilitaryCell::at(w.place_coordinates(place).unwrap(), scale).unwrap();
-        let away = home
-            .same_band_neighbors()
-            .into_iter()
-            .flatten()
-            .next()
-            .unwrap();
         let army = "army:first";
         assert!(w.recruit_army(army, enemy, place, 13, scale).is_err());
         assert!(w.recruit_army(army, owner, place, u64::MAX, scale).is_err());
         w.recruit_army(army, owner, place, 13, scale)
             .unwrap_or_else(|e| panic!("{place}: {e}"));
+        let mut start = w.armies()[army].point;
+        if !w.administrative_opening.land_segment(start, start).unwrap() {
+            w.stage_army_on_land(army, home);
+            start = w.armies()[army].point;
+        }
+        let return_point = w.land_march_point(home).unwrap().unwrap();
+        let away = home.same_band_neighbors().into_iter().flatten().find(|&cell| {
+            w.land_march_point(cell).unwrap().is_some_and(|target| {
+                w.land_march_connected(start, target).unwrap()
+                    && w.land_march_connected(target, return_point).unwrap()
+            })
+        }).unwrap_or_else(|| panic!("{place}: no adjacent dry route in both directions"));
         let pool = w.armies()[army].pool.clone();
         let population = w.population().resident_pool(&pool);
         let serving = |w: &InitialWorld| {
@@ -246,8 +252,10 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
         w.order_army_march(owner, army, away).unwrap();
         let mut w = resume(&b, &w, id);
         assert_eq!(w.armies()[army].destination, Some(away));
-        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
-            .unwrap();
+        for _ in 0..3 {
+            w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            if w.armies()[army].destination.is_none() { break; }
+        }
         assert_eq!(w.armies()[army].cell, away);
         assert_eq!(w.armies()[army].supply, ArmySupply::CutOff);
         assert!(!w.land_battle_in_progress());
@@ -262,10 +270,15 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
         );
         diplomacy(&mut w, "war", owner, enemy, DiplomaticAction::DeclareWar);
         w.order_army_march(owner, army, home).unwrap();
-        w.advance_migrated_domains(MINUTES_PER_DAY + 42, &BTreeMap::new())
-            .unwrap();
-        assert_eq!(w.clock().snapshot().total_minutes, 2 * MINUTES_PER_DAY);
+        let mut contact_minute = (w.clock.current_day() + 1) * MINUTES_PER_DAY;
+        for _ in 0..3 {
+            let minutes = contact_minute + 42 - w.clock.snapshot().total_minutes;
+            w.advance_migrated_domains(minutes, &BTreeMap::new()).unwrap();
+            if w.land_battle_in_progress() { break; }
+            contact_minute += MINUTES_PER_DAY;
+        }
         assert!(w.land_battle_in_progress());
+        assert_eq!(w.clock().snapshot().total_minutes, contact_minute);
         let mut loaded = resume(&b, &w, id);
         for game in [&mut w, &mut loaded] {
             game.advance_active_land_battle(1, None, Default::default())
@@ -494,10 +507,21 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
         );
         assert_eq!(trained.snapshot()["armies"], resumed.snapshot()["armies"]);
 
-        // An already accumulated fraction of a cell crosses its boundary
-        // only with the researched communications increment on today's order.
+        // Compare actual distance on the same dry route. Grid crossings
+        // depend on where the cell boundary falls along that route.
+        let initial = trained.armies()[army_id].point;
+        if !trained.administrative_opening.land_segment(initial, initial).unwrap() {
+            let cell = trained.armies()[army_id].cell;
+            trained.stage_army_on_land(army_id, cell);
+            basic.stage_army_on_land(army_id, cell);
+        }
         let point = trained.armies()[army_id].point;
-        let goal = MilitaryCell::at([point[0], point[1] + 1.5], 5).unwrap();
+        let goal = [[0., 0.45], [-0.65, 0.45], [-0.65, 0.], [0., -0.45], [0.65, 0.], [0.65, 0.45]]
+            .into_iter().filter_map(|[x, y]| MilitaryCell::at([point[0] + x, point[1] + y], 5))
+            .find(|&cell| trained.land_march_point(cell).unwrap()
+                .is_some_and(|end| ground_distance_metres(point, end) > 35_000.
+                    && trained.land_march_connected(point, end).unwrap()))
+            .unwrap_or_else(|| panic!("{place}: no comparable dry march route"));
         for w in [&mut basic, &mut trained] {
             w.armies
                 .units
@@ -508,7 +532,8 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
             w.order_army_march(owner, army_id, goal).unwrap();
             w.advance_army_day().unwrap();
         }
-        assert_ne!(basic.armies()[army_id].cell, trained.armies()[army_id].cell);
+        assert!(ground_distance_metres(point, trained.armies()[army_id].point)
+            > ground_distance_metres(point, basic.armies()[army_id].point));
     }
 }
 

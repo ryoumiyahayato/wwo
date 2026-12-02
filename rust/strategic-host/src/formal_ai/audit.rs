@@ -240,7 +240,9 @@ fn wave7_native_year() {
     for (_, gov, _, center) in &cases {
         if gov == de || gov == jp {
             let r = &mut save["local_markets"][center];
-            r["nutrition"] = json!(0.20);
+            // Japan tests famine relief. Berlin's non-food shock must leave
+            // room for a separate public-order decision under the same AI.
+            r["nutrition"] = json!(if gov == jp { 0.20 } else { 0.90 });
             r["satisfaction"] = json!(0.30);
             if gov == jp {
                 save["armies"]["war"]["countries"][gov] = json!({"war_exhaustion":7100,"days_at_war":140});
@@ -268,8 +270,8 @@ fn wave7_native_year() {
             // The normal market settlement computes unrest and the government chooses its own response.
             let center = &cases[0].3;
             let node = w.macro_economy.local.get_mut(center).unwrap();
-            node.nutrition = 0.85;
-            node.satisfaction = 0.05;
+            node.nutrition = 0.90;
+            node.satisfaction = 0.;
             events.push(json!({"day":day,"unit":cases[0].0,"kind":"scenario","shock":"basic_consumption"}));
         }
         if day == 81 {
@@ -368,7 +370,7 @@ fn wave7_native_year() {
     if let Some(d) = std::env::var_os("WWO_WAVE7_EXPORT") {
         let p = std::path::Path::new(&d);
         fs::create_dir_all(p).unwrap();
-        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Germany and Japan begin with damaged nutrition and consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Every run uses an isolated deterministic city-plan scenario with the two Washington parcels open for competing firms."});
+        let log = json!({"days":days,"events":events,"scenario":"One world, four economies. Germany and Japan begin at war. Japan inherits 7100 bp exhaustion. Japan begins with acute malnutrition and both markets begin with damaged consumption. Switzerland opens with depleted coal and iron. Five paid merchant contracts in London, New York, Berlin, Tokyo and Washington. New York has no vacant industrial lot. The neighboring Washington market offers two vacant lots, and its merchant receives a paid federal delivery contract before its second review. Day 21 Berlin non-food consumption shock. Day 81 US forestry firm subscribes cash above 450 centimes in bank equity. One-time paid treasury levies. Every run uses an isolated deterministic city-plan scenario with the two Washington parcels open for competing firms."});
         fs::write(p.join("wave7_a_ai_decisions.json"), serde_json::to_vec(&log).unwrap()).unwrap();
     }
 }

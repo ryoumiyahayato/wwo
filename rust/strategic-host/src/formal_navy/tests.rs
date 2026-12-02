@@ -251,26 +251,19 @@ pub(in crate::formal_bootstrap) fn campaign_opening() -> WorldBootstrap {
     b
 }
 pub(in crate::formal_bootstrap) fn expedition(w: &mut InitialWorld, id: &str, members: u64) {
-    w.recruit_army(id, UK, "place:london", members, 50).unwrap();
+    expedition_at_scale(w, id, members, 50);
+}
+
+pub(in crate::formal_bootstrap) fn expedition_at_scale(w: &mut InitialWorld, id: &str, members: u64, scale: u8) {
+    w.recruit_army(id, UK, "place:london", members, scale).unwrap();
     let destination = crate::military_grid::MilitaryCell::at(
         catalogue().unwrap().ports["port_london"].lon_lat.unwrap(),
-        50,
+        scale,
     )
     .unwrap();
-    if w.armies()[id].cell != destination {
-        w.order_army_march(UK, id, destination).unwrap();
-        for _ in 0..8 {
-            if w.armies()[id].cell == destination {
-                break;
-            }
-            tick(w, 1);
-        }
-        assert_eq!(
-            w.armies()[id].cell,
-            destination,
-            "embarkation march did not arrive"
-        );
-    }
+    // Naval scenarios start with the expedition assembled on the land side
+    // of the registered embarkation cell. The voyage remains a native order.
+    w.stage_army_on_land(id, destination);
 }
 fn conclude_landing(w: &mut InitialWorld, id: &str) {
     assert_eq!(w.amphibious_landings()[id].status, LandingStatus::Assault);
@@ -785,7 +778,7 @@ fn guarded_landing_at_marseille() -> (WorldBootstrap, InitialWorld) {
         50,
     )
     .unwrap();
-    w.order_army_march(FR, "army:coast_guard", coast).unwrap();
+    w.stage_army_on_land("army:coast_guard", coast);
     tick(&mut w, 1);
     war(&mut w, UK, FR);
     w.order_amphibious_landing(

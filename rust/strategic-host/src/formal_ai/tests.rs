@@ -9,7 +9,7 @@ use crate::{
 fn embarked_transport_guard_does_not_abort_the_remaining_daily_settlements() {
     use super::super::{
         finance::{BondOrder, BondPurpose},
-        navy::{catalogue, tests::{campaign_opening, fund, stock}, LandingTarget},
+        navy::{catalogue, tests::{campaign_opening, expedition_at_scale, fund, stock}, LandingTarget},
         organization_diplomacy::{DiplomaticAction, DiplomaticOrder},
     };
     let b = campaign_opening();
@@ -18,16 +18,9 @@ fn embarked_transport_guard_does_not_abort_the_remaining_daily_settlements() {
     let army = "army:ai_embarked_guard";
     fund(&mut w, owner, 100_000_000);
     stock(&mut w, "port_london", 1_000_000.);
-    w.recruit_army(army, owner, "place:london", 1000, 5).unwrap();
+    expedition_at_scale(&mut w, army, 1000, 5);
     let port = catalogue().unwrap().ports["port_london"].lon_lat.unwrap();
     let port_cell = MilitaryCell::at(port, 5).unwrap();
-    if w.armies()[army].cell != port_cell {
-        w.order_army_march(owner, army, port_cell).unwrap();
-        for _ in 0..8 {
-            w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-            if w.armies()[army].cell == port_cell { break; }
-        }
-    }
     assert_eq!(w.armies()[army].cell, port_cell);
     w.apply_diplomatic_order(DiplomaticOrder {
         id: "ai_embarked_war".into(), issuer: owner.into(),

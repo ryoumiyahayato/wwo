@@ -19,7 +19,8 @@ jobs:
     timeout-minutes: 70
     env:
       RUST_BACKTRACE: 'full'
-      RUST_LOG: warn,wgpu_core=info,wgpu_hal=debug
+      RUST_LOG: warn,wgpu_hal::dx12::instance=debug
+      WGPU_DX12_COMPILER: dxc
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,6 +36,13 @@ jobs:
           Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation
           cargo +stable build --release --locked --bin wwo-map-lab --features visual-audit
           if ($LASTEXITCODE) { throw 'Windows game build failed.' }
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'
+          $dxc = Get-ChildItem -LiteralPath $sdk -Directory | Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName 'x64' } | Where-Object {
+              (Test-Path (Join-Path $_ 'dxcompiler.dll')) -and (Test-Path (Join-Path $_ 'dxil.dll'))
+            } | Select-Object -First 1
+          if (-not $dxc) { throw 'The Windows SDK is missing the x64 DXC compiler and validator.' }
+          Copy-Item (Join-Path $dxc 'dxcompiler.dll'), (Join-Path $dxc 'dxil.dll') -Destination target/release
       - name: Restore the published Windows map, HUD and hydrology resources
         shell: pwsh
         env:

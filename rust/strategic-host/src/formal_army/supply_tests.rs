@@ -151,9 +151,7 @@ fn day(w: &mut InitialWorld) {
 }
 
 fn position(w: &mut InitialWorld, id: &str, cell: MilitaryCell) {
-    let army = w.armies.units.get_mut(id).unwrap();
-    army.point = cell.interior_point().unwrap();
-    army.cell = cell;
+    w.stage_army_on_land(id, cell);
 }
 
 #[test]
@@ -213,14 +211,18 @@ fn three_continents_allied_rail_and_sea_cut_daily_supply_then_resume() {
             let sites = w.army_sites().unwrap();
             assert!(sites.army_supplied(&w, &w.armies()[ARMY]));
         }
-        let next = foreign_cell
-            .same_band_neighbors()
-            .into_iter()
-            .flatten()
-            .next()
-            .unwrap();
-        position(&mut w, ARMY, next);
-        w.order_army_march(&owner, ARMY, foreign_cell).unwrap();
+        if rail {
+            let target = w.land_march_point(foreign_cell).unwrap().unwrap();
+            let next = foreign_cell.same_band_neighbors().into_iter().flatten().find(|&cell| {
+                w.land_march_point(cell).unwrap().is_some_and(|start| w.land_march_connected(start, target).unwrap())
+            }).expect("rail scenario needs a dry approach to Chiasso");
+            position(&mut w, ARMY, next);
+            w.order_army_march(&owner, ARMY, foreign_cell).unwrap();
+        } else {
+            // The coastal expedition is already ashore. This branch tests
+            // the maritime supply route and its allied port controls.
+            position(&mut w, ARMY, foreign_cell);
+        }
         day(&mut w);
         assert_eq!(w.armies()[ARMY].cell, foreign_cell);
         assert_eq!(
