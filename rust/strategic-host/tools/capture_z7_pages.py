@@ -258,7 +258,7 @@ def read(path):
 
 
 class Observer:
-    def __init__(self, args, work, *, play=False, foreground=False, log_path=None):
+    def __init__(self, args, work, *, play=False, foreground=False, log_path=None, extra_args=()):
         if foreground and not play:
             raise ValueError('Foreground observation requires the normal game window')
         self.request = work / 'map.json'
@@ -269,7 +269,7 @@ class Observer:
         mode = ['--play'] if play else ['--terrain-review', '--terrain-level', '7']
         if play and not foreground:
             mode.append('--background')
-        command = [str(args.exe), *mode, '--observe', str(self.request)]
+        command = [str(args.exe), *mode, '--observe', str(self.request), *extra_args]
         if args.data is not None:
             command.extend(['--data', str(args.data)])
         if args.terrain_candidate is not None:

@@ -1,0 +1,176 @@
+name: Windows visual and baseline audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_days:
+        description: Number of native game days to observe
+        type: number
+        default: 365
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Real Windows game window screenshots
+    runs-on: windows-latest
+    timeout-minutes: 70
+    env:
+      RUST_BACKTRACE: 'full'
+      RUST_LOG: warn,wgpu_core=info,wgpu_hal=debug
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build the formal Windows game with opt-in WARP capture
+        working-directory: rust/strategic-host
+        shell: pwsh
+        run: |
+          . ./tools/wwo-build-context.ps1
+          Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation
+          cargo +stable build --release --locked --bin wwo-map-lab --features visual-audit
+          if ($LASTEXITCODE) { throw 'Windows game build failed.' }
+      - name: Restore the published Windows map, HUD and hydrology resources
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $release = 'rust-native-windows-20261115'
+          $runtime = 'wwo-rust-windows-runtime-20261115.tar'
+          $terrain = 'wwo-terrain-z0-z6-15s-v2.tar'
+          $repo = $env:GITHUB_REPOSITORY
+          $stage = Join-Path $env:RUNNER_TEMP 'wwo-visual-runtime'
+          $screenshots = Join-Path $env:RUNNER_TEMP 'wave10-windows-screenshots'
+          $data = Join-Path $stage 'data'
+          $hydrology = Join-Path $data 'worldcrs84quad-15s-v2-hydrology'
+          New-Item -ItemType Directory -Force -Path $stage, $screenshots | Out-Null
+          Start-Transcript -Path (Join-Path $screenshots 'resources.log')
+          try {
+            gh release download $release --repo $repo --dir $stage --pattern $runtime --pattern $terrain
+            tar -xf (Join-Path $stage $runtime) -C $stage data
+            tar -xf (Join-Path $stage $terrain) -C $stage
+            Move-Item -LiteralPath (Join-Path $data 'worldcrs84quad-15s-v2') -Destination $hydrology
+            gh release download z6-z7-surface-20261119 --repo $repo --dir $hydrology --clobber `
+              --pattern index.json --pattern z6-land-material-6.qpk --pattern landscape-cover-v2.qsc
+            Move-Item -LiteralPath (Join-Path $hydrology 'z6-land-material-6.qpk') -Destination (Join-Path $hydrology '6.qpk') -Force
+            gh release download terrain-surface-20261115 --repo $repo --pattern z7-land-material-7.qpk --output (Join-Path $hydrology '7.qpk')
+            gh release download global-water-geometry-20261120 --repo $repo --dir $hydrology --pattern hydrology-color.qhw
+            gh release download global-shoreline-audit-20261120 --repo $repo --dir $hydrology `
+              --pattern water-geometry.qwg.zst --pattern river-centrelines.qhl.zst
+            python -m pip install zstandard
+            @'
+          import sys
+          from pathlib import Path
+          from zstandard import ZstdDecompressor
+
+          for filename in ("water-geometry.qwg", "river-centrelines.qhl"):
+              path = Path(sys.argv[1]) / filename
+              with path.with_suffix(path.suffix + ".zst").open("rb") as source, path.open("wb") as target:
+                  ZstdDecompressor().copy_stream(source, target)
+          '@ | python - "$hydrology"
+            ./rust/strategic-host/tools/package_population.ps1 -DataDirectory $data
+            Copy-Item data/menu-themes, data/city-overlays -Destination $data -Recurse -Force
+          } finally {
+            Stop-Transcript
+          }
+      - name: Open the native game and capture the main view and seven Affairs views
+        shell: pwsh
+        run: |
+          $screenshots = Join-Path $env:RUNNER_TEMP 'wave10-windows-screenshots'
+          Get-CimInstance Win32_VideoController -ErrorAction Continue |
+            Format-List Name, DriverVersion, VideoProcessor |
+            Out-File (Join-Path $screenshots 'display-adapters.log')
+          python rust/strategic-host/tools/capture_wave10_windows.py `
+            --exe rust/strategic-host/target/release/wwo-map-lab.exe `
+            --data (Join-Path $env:RUNNER_TEMP 'wwo-visual-runtime/data') --output $screenshots
+          if ($LASTEXITCODE) { throw 'Window capture failed. See the screenshot artifact for renderer logs and diagnostics.' }
+      - name: Upload the PNGs and rendering diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave10-windows-screenshots
+          path: ${{ runner.temp }}/wave10-windows-screenshots
+          if-no-files-found: error
+          retention-days: 14
+
+  baseline:
+    name: Native opening baseline and health check
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: 'true'
+      RUST_BACKTRACE: '1'
+      PYTHONUTF8: '1'
+      MPLBACKEND: Agg
+      WWO_BASELINE_BUILD_PROFILE: release
+      WWO_BASELINE_OVERFLOW_CHECKS: 'true'
+      WWO_BASELINE_SOURCE_COMMIT: ${{ github.sha }}
+      WWO_BASELINE_BASE_MAIN: ${{ github.sha }}
+      WWO_BASELINE_OUTPUT: local-artifacts/world-data-audit/wave10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Reuse the official map catalogue
+        uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - name: Prepare the same native inputs as the existing Wave 7 baseline
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install matplotlib==3.10.8 numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard
+          python tools/restore_map_test_resources.py --data rust/data
+          python tools/world_data/plot_wave9_b.py --prepare --directory $env:WWO_BASELINE_OUTPUT
+      - name: Build the release state tool
+        working-directory: rust/strategic-host
+        shell: pwsh
+        run: |
+          . ./tools/wwo-build-context.ps1
+          Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation
+          cargo +stable build --release --locked --bin wwo-formal-state --features baseline-profile
+          if ($LASTEXITCODE) { throw 'Native state tool build failed.' }
+      - name: Observe the requested native days
+        timeout-minutes: 85
+        shell: pwsh
+        env:
+          BASELINE_DAYS: ${{ inputs.baseline_days }}
+          WWO_DATA_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave10/inputs/data
+          WWO_BASELINE_PREPARATION: ${{ github.workspace }}/local-artifacts/world-data-audit/wave10/inputs/preparation.json
+        run: |
+          $rustArgs = @('baseline', '--days', $env:BASELINE_DAYS, '--sample-every', '15',
+            '--time-budget-seconds', '0', '--output', "$env:WWO_BASELINE_OUTPUT/wave7_b1_baseline_metrics.json")
+          & rust/strategic-host/target/release/wwo-formal-state.exe @rustArgs 2>&1 |
+            Tee-Object -FilePath "$env:WWO_BASELINE_OUTPUT/wave7_b1_baseline_run.log"
+          if ($LASTEXITCODE) { throw "Native baseline failed with exit code $LASTEXITCODE." }
+      - name: Write the daily health summary and plot the native measurements
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory -Force -Path $env:WWO_BASELINE_OUTPUT | Out-Null
+          $metrics = "$env:WWO_BASELINE_OUTPUT/wave7_b1_baseline_metrics.json"
+          python tools/world_data/summarize_wave10_baseline.py $metrics
+          if (Test-Path -LiteralPath $metrics) {
+            python tools/world_data/plot_wave7_b1_baseline.py --input $metrics --output $env:WWO_BASELINE_OUTPUT
+          }
+      - name: Upload metrics, reports, health plot and run log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave7-baseline-recheck
+          path: |
+            ${{ env.WWO_BASELINE_OUTPUT }}/wave7_b1_baseline_*
+            ${{ env.WWO_BASELINE_OUTPUT }}/wave10_baseline_summary.md
+          if-no-files-found: error
+          retention-days: 14

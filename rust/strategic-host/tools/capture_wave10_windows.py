@@ -1,0 +1,107 @@
+"""Capture the native game swap chain through the existing observation protocol."""
+from argparse import ArgumentParser
+import os
+from pathlib import Path
+import shutil
+from tempfile import TemporaryDirectory
+import time
+
+from capture_z7_pages import Observer, png_size, write
+
+
+def capture_game(host, output):
+    def status():
+        return host.ask("status", timeout=90)["state"]
+
+    def wait_for(label, ready, timeout=90):
+        deadline = time.monotonic() + timeout
+        while True:
+            state = status()
+            if ready(state):
+                return state
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"{label}: {state['lobby']}, {state['feedback']}")
+            time.sleep(0.25)
+
+    def key(value):
+        host.ask("key", value=value, timeout=90)
+
+    def click(x, y):
+        host.ask("click", x=x, y=y, timeout=90)
+
+    def capture(label):
+        reply = host.ask("capture", label=label, timeout=120)
+        state = reply["state"]
+        png = output / f"{label}.png"
+        if not state["gameplay_ready"] or png_size(png) != tuple(state["viewport"]):
+            raise RuntimeError(f"{label}: expected a complete frame of the active game window")
+        write(output / f"{label}.json", reply)
+        print(f"Captured {png.name} on {state['gpu']}", flush=True)
+
+    # Use the same French country selection and prologue as the normal window observer.
+    state = wait_for("main menu", lambda s: s["lobby"] and s["lobby"]["ready"], timeout=180)
+    print(f"Native game window initialized on {state['gpu']}", flush=True)
+    host.ask("window", value="visible", timeout=90)
+    key("Enter")
+    state = wait_for("country selection", lambda s: s["lobby"]["selection_ready"])
+    width, height = state["viewport"]
+    click(width / 2, height / 2)
+    state = wait_for("country directory", lambda s: s["lobby"]["globe_center"] <= 0.391)
+    host.ask("focus", lon=2.3522, lat=48.8566, mpp=1500, value="north", timeout=90)
+    click(width * state["lobby"]["globe_center"], height / 2)
+    state = wait_for("opening profile", lambda s: s["lobby"]["opening_stage"] == "Profile")
+    time.sleep(1)
+    host.ask("focus", lon=2.3522, lat=48.8566, mpp=1100, value="north", timeout=90)
+    click(width * state["lobby"]["globe_center"], height / 2)
+    state = status()
+    if not state["lobby"]["birthplace"] and state["lobby"]["birthplace_drawer"]:
+        click(width * 930 / 1280, height * 352 / 720)
+    wait_for("registered birthplace", lambda s: s["lobby"]["birthplace"])
+    key("Enter")
+    deadline = time.monotonic() + 180
+    while not (state := status())["gameplay_ready"]:
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"normal game world: {state['lobby']}, {state['feedback']}")
+        lobby = state["lobby"]
+        if lobby and lobby["page"] == "Prologue" and not lobby["busy"]:
+            key("Enter")
+        time.sleep(1)
+
+    if not state["session"]["paused"]:
+        key("Space")
+        wait_for("paused observation", lambda s: s["session"]["paused"])
+    capture("01-main")
+    for index, page in enumerate(("register", "actions", "government", "forces",
+                                  "finance", "telegraph", "crises"), 2):
+        reply = host.ask("audit-page", value=page, timeout=90)
+        if (reply["extra"] or {}).get("drawer") != page:
+            raise RuntimeError(f"Native game did not open {page}")
+        capture(f"{index:02}-{page}")
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--exe", type=Path, required=True)
+    parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    args.exe, args.data, output = args.exe.resolve(), args.data.resolve(), args.output.resolve()
+    args.profile = "Wave10VisualAudit"
+    args.terrain_candidate = None
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="wwo-wave10-") as temp:
+        local = Path(temp) / "localappdata"
+        local.mkdir()
+        os.environ["LOCALAPPDATA"] = str(local)
+        try:
+            with Observer(args, output, play=True, extra_args=("--observe-warp",),
+                          log_path=output / "render.log") as host:
+                capture_game(host, output)
+        finally:
+            reports = local / "WWO-Rust-Candidate" / "reports"
+            if reports.is_dir():
+                shutil.copytree(reports, output / "diagnostics")
+
+
+if __name__ == "__main__":
+    main()

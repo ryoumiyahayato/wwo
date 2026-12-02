@@ -1571,30 +1571,45 @@ impl Renderer {
         Ok(())
     }
 
-    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->io::Result<Self> {
+    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool,observe_warp:bool)->io::Result<Self> {
         let size=window.inner_size().into();
-        Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,None,detail,events,observe).await
+        Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,None,detail,events,observe,observe_warp).await
     }
 
     pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>)->io::Result<Self> {
-        Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,close,detail,events,false).await
+        Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,close,detail,events,false,false).await
     }
 
-    async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->io::Result<Self> {
+    async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool,observe_warp:bool)->io::Result<Self> {
         diagnostics::set_stage("render.initialize");
-        let instance=wgpu::Instance::new(&wgpu::InstanceDescriptor {backends:wgpu::Backends::VULKAN,..Default::default()});
+        #[cfg(feature = "visual-audit")]
+        if observe_warp {
+            let _ = env_logger::Builder::from_env(
+                env_logger::Env::default().default_filter_or("warn,wgpu_core=info,wgpu_hal=info"),
+            ).try_init();
+            eprintln!("Initializing Direct3D 12 WARP window renderer");
+        }
+        let (backends, dependency) = if observe_warp {
+            (wgpu::Backends::DX12, "Direct3D 12 WARP")
+        } else {
+            (wgpu::Backends::VULKAN, "Vulkan")
+        };
+        let instance=wgpu::Instance::new(&wgpu::InstanceDescriptor {backends,..Default::default()});
         let surface=window.map(|window|instance.create_surface(window)).transpose().map_err(|error|
             Diagnostic::error("GPU_SURFACE_INIT_FAILED", "render", "renderer.init", "无法创建游戏窗口的显示表面。", error).into_io())?;
         let adapter=instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference:wgpu::PowerPreference::HighPerformance,compatible_surface:surface.as_ref(),force_fallback_adapter:false
+            power_preference:wgpu::PowerPreference::HighPerformance,compatible_surface:surface.as_ref(),force_fallback_adapter:observe_warp
         }).await.ok_or_else(|| Diagnostic::error("GPU_ADAPTER_MISSING", "render", "renderer.init", "没有可用的游戏渲染设备。",
-            if surface.is_some(){"A Vulkan adapter with window presentation is required"}else{"A Vulkan adapter is required"})
-            .with_dependency("Vulkan adapter").into_io())?;
+            format!("A {dependency} adapter{} is required", if surface.is_some() {" with window presentation"} else {""}))
+            .with_dependency(dependency).into_io())?;
         let info=adapter.get_info();
+        if observe_warp {
+            eprintln!("Rendering adapter: {info:?}");
+        }
         let mut features=if natural.is_some() {wgpu::Features::TEXTURE_COMPRESSION_BC}else{wgpu::Features::empty()};
         if !adapter.features().contains(features) {
             return Err(Diagnostic::error("GPU_TEXTURE_FEATURE_MISSING", "render", "renderer.init", "显卡无法读取地形 BC7 纹理。",
-                format!("Vulkan 显卡 {} 缺少 BC7 纹理支持。", info.name))
+                format!("{dependency} 显卡 {} 缺少 BC7 纹理支持。", info.name))
                 .with_record(info.name.clone()).with_expected("TEXTURE_COMPRESSION_BC").into_io());
         }
         if observe {
@@ -1611,7 +1626,7 @@ impl Renderer {
                 ..wgpu::Limits::downlevel_defaults()},
             memory_hints:wgpu::MemoryHints::MemoryUsage
         },None).await.map_err(|error| Diagnostic::error("GPU_DEVICE_INIT_FAILED", "render", "renderer.init", "无法初始化游戏渲染设备。", error)
-            .with_record(info.name.clone()).with_dependency("Vulkan device").into_io())?;
+            .with_record(info.name.clone()).with_dependency(dependency).into_io())?;
         let (target,format)=if let Some(surface)=surface {
             let [width,height]=checked_surface_size(&device,size)?;
             let caps=surface.get_capabilities(&adapter);
@@ -1623,6 +1638,9 @@ impl Renderer {
                 format,width,height,present_mode:wgpu::PresentMode::Fifo,
                 desired_maximum_frame_latency:2,alpha_mode:caps.alpha_modes[0],view_formats:Vec::new()
             };
+            if observe_warp {
+                eprintln!("Window surface capabilities: {caps:?}");
+            }
             surface.configure(&device,&config);
             (RenderTarget::Window(surface,config),format)
         }else{
@@ -2607,7 +2625,7 @@ impl Renderer {
         if let Some(frame)=frame {frame.present();}
         let saved=(|| -> io::Result<()> {
             let Some(path)=capture else{return Ok(());};
-            let data=readback.ok_or_else(||io::Error::other("Vulkan surface does not support screenshot readback"))?;
+            let data=readback.ok_or_else(||io::Error::other("Window surface does not support screenshot readback"))?;
             let slice=data.slice(..);
             let (send,receive)=std::sync::mpsc::channel();
             slice.map_async(wgpu::MapMode::Read,move |result|{let _=send.send(result);});
