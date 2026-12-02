@@ -144,7 +144,7 @@ impl WorldBootstrap {
             |id| world.polities.get(id.strip_prefix("state:").unwrap_or(id))
                 .map(|polity| polity.relationship == "independent_state"),
             |polity| organization_directory.governments.for_polity(polity),
-        ));
+        )?);
         if let Err(error) = administrative_opening.bind_opening_governments(
             |polity| organization_directory.governments.for_polity(polity),
             |id| organization_directory.governments.contains(id),

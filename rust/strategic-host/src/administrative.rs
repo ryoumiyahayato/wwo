@@ -461,8 +461,26 @@ impl AdministrativeOpening {
         &self,
         polity_status: impl Fn(&str) -> Option<bool>,
         government: impl Fn(&str) -> Option<&'a str>,
-    ) -> Vec<Diagnostic> {
+    ) -> io::Result<Vec<Diagnostic>> {
         let mut diagnostics = Vec::new();
+        if self.market_regions.is_empty() { return Ok(diagnostics); }
+        #[derive(Deserialize)]
+        struct MapRegions { political_map_regions: Vec<MapRegion> }
+        #[derive(Deserialize)]
+        struct MapRegion { id: String, is_world_map_display_only: bool }
+        #[derive(Deserialize)]
+        struct Visuals { territories: BTreeMap<String, Territory> }
+        #[derive(Deserialize)]
+        struct Territory { candidate_only_before: Option<String> }
+        let regions: MapRegions = serde_json::from_slice(include_bytes!(
+            "../../../data/presentation/arabia_political_map_regions_1900.json"))?;
+        let visuals: Visuals = serde_json::from_slice(include_bytes!(
+            "../../../data/world_map/historical/political_visuals_1900.json"))?;
+        let display_regions: BTreeSet<_> = regions.political_map_regions.iter()
+            .filter(|row| row.is_world_map_display_only)
+            .map(|row| row.id.as_str())
+            .chain(visuals.territories.keys().filter(|id| id.starts_with("map_authority:")).map(String::as_str))
+            .collect();
         for (&id, region_id) in &self.regions {
             let state = self.initial.get(id);
             let region = self.market_regions.get(&id);
@@ -473,6 +491,16 @@ impl AdministrativeOpening {
             ];
             for (field, polity) in references {
                 let Some(polity) = polity else { continue; };
+                // Map-only registrations and dated source crosswalks do not
+                // establish opening sovereignty or create a domestic market.
+                let geographic_reference = match field {
+                    "registration.polity_id" => display_regions.contains(polity),
+                    "registration.market_polity_id" => visuals.territories.get(polity)
+                        .and_then(|row| row.candidate_only_before.as_deref())
+                        .is_some_and(|date| crate::formal_bootstrap::START_DATE < date),
+                    _ => false,
+                };
+                if geographic_reference { continue; }
                 match polity_status(polity) {
                     None => diagnostics.push(Diagnostic::error(
                         "ADMIN_POLITY_MISSING", "administrative", "bootstrap.administration",
@@ -489,7 +517,7 @@ impl AdministrativeOpening {
                 }
             }
         }
-        diagnostics
+        Ok(diagnostics)
     }
 
     pub(crate) fn bind_opening_governments<'a>(

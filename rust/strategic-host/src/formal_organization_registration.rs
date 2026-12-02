@@ -367,13 +367,16 @@ impl InitialWorld {
     /// tax review. Existing market receipts/reserves fund it; no cash is endowed.
     /// This is called only for a new world, never while restoring a save.
     pub(super) fn initialize_official_support(&mut self) -> io::Result<()> {
+        // Materializing opening officials changes the population revision.
+        // Refresh the shared population inputs once for all their ration quotes.
+        self.refresh_administrative_markets();
         let mut appropriations = BTreeMap::<String, i64>::new();
         for person in self.named_people() {
-            if let (Some(government), Some(cost)) = (self.regime_office_for(person), self.official_food_allowance(person)) {
-                let amount = appropriations.entry(government.to_owned()).or_default();
-                *amount = amount.saturating_add(cost.saturating_mul(super::ai::REVIEW_DAYS + 1))
-                    .min(crate::formal_ledger::MAX_AMOUNT);
-            }
+            let Some(government) = self.regime_office_for(person) else { continue; };
+            let Some(cost) = self.official_food_allowance(person) else { continue; };
+            let amount = appropriations.entry(government.to_owned()).or_default();
+            *amount = amount.saturating_add(cost.saturating_mul(super::ai::REVIEW_DAYS + 1))
+                .min(crate::formal_ledger::MAX_AMOUNT);
         }
         for (government, budget) in appropriations {
             let Some(unit) = self.political_organization(&government)

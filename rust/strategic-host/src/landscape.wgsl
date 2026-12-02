@@ -261,7 +261,13 @@ struct LandscapeLayer {
     weight: f32,
 };
 
-fn landscape_layers(ll: vec2f) -> array<LandscapeLayer,2> {
+struct LandscapeLayers {
+    fine: LandscapeLayer,
+    regional: LandscapeLayer,
+};
+
+// FXC requires a struct return here. Naga's HLSL array return loses its extent.
+fn landscape_layers(ll: vec2f) -> LandscapeLayers {
     var fine = LandscapeLayer(LandscapePage(vec2f(0.),-1,-1,0.,false),0.);
     var regional = fine;
     let fine_zoom = natural_lod_weight(7u);
@@ -274,18 +280,18 @@ fn landscape_layers(ll: vec2f) -> array<LandscapeLayer,2> {
         regional.page = landscape_page(ll,6u,true);
         regional.weight = regional.page.fade*regional_zoom*(1.-fine.weight);
     }
-    return array<LandscapeLayer,2>(fine,regional);
+    return LandscapeLayers(fine,regional);
 }
 
-fn blended_landcover(layers: array<LandscapeLayer,2>, weight: f32, mpp: f32) -> LandCover {
+fn blended_landcover(layers: LandscapeLayers, weight: f32, mpp: f32) -> LandCover {
     let regional = regional_scale(mpp);
     let forest_detail = 1.-smoothstep(95.,230.,mpp);
     // Supplemental near cover takes over between the 10 km and 5 km ruler marks.
     let near_weight = 1.-smoothstep(80.,125.,mpp);
-    if layers[0].weight <= .001 { return landscape_material(layers[1].page,regional,forest_detail,near_weight,true); }
-    let a = landscape_material(layers[0].page,regional,forest_detail,near_weight,true);
-    if layers[1].weight <= .001 { return a; }
-    return mix_cover(a,landscape_material(layers[1].page,regional,forest_detail,near_weight,true),layers[1].weight/weight);
+    if layers.fine.weight <= .001 { return landscape_material(layers.regional.page,regional,forest_detail,near_weight,true); }
+    let a = landscape_material(layers.fine.page,regional,forest_detail,near_weight,true);
+    if layers.regional.weight <= .001 { return a; }
+    return mix_cover(a,landscape_material(layers.regional.page,regional,forest_detail,near_weight,true),layers.regional.weight/weight);
 }
 
 fn rural_cover(land: LandCover, grade: f32, height: f32, detail: f32) -> LandCover {
@@ -375,7 +381,7 @@ fn rural_contact(page: LandscapePage, latitude: f32, enclosure: f32, mpp: f32) -
 fn geographic_ground_tint(ll: vec2f, fallback: vec3f) -> vec3f {
     if textureNumLayers(landscape_data) <= 1u { return fallback; }
     let layers = landscape_layers(ll);
-    let weight = layers[0].weight+layers[1].weight;
+    let weight = layers.fine.weight+layers.regional.weight;
     if weight <= .001 { return fallback; }
     let land = blended_landcover(layers,weight,view.viewport.z*EARTH);
     let tint = (FOREST_GROUND-fallback)*land.forest+(SHRUB_GROUND-fallback)*land.shrub
@@ -1032,7 +1038,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     let strength = ground_material_weight(water,mpp);
     if strength <= .001 { return base; }
     let layers = landscape_layers(ll);
-    let weight = layers[0].weight+layers[1].weight;
+    let weight = layers.fine.weight+layers.regional.weight;
     let modern = 1.-landscape_survey_mask(ll,mpp);
     let overview = smoothstep(110.,320.,mpp)*natural_lod_weight(5u);
     var fallback = base;
@@ -1044,7 +1050,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var slope = vec2f(0.);
     var height = 0.;
     for (var i=0u; i<2u; i+=1u) {
-        let layer = layers[i];
+        var layer = layers.fine;
+        if i == 1u { layer = layers.regional; }
         if layer.weight <= .001 { continue; }
         let radius = max(.60,mix(.74,1.68,smoothstep(55.,290.,mpp))/f32(1u<<i));
         slope += landscape_slope(layer.page,ll.y,radius,7u-i)*layer.weight;
@@ -1052,7 +1059,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     }
     let regional_detail = 1.-smoothstep(74.,124.,mpp);
     let cover = rural_cover(land,length(slope)/weight,height/weight,regional_detail);
-    let ground = ground_motif(base,ll,world,cover,slope/weight,height/weight,layers[0],water,mpp,unrecorded);
+    let ground = ground_motif(base,ll,world,cover,slope/weight,height/weight,layers.fine,water,mpp,unrecorded);
     return mix(fallback,ground,strength*modern*weight);
 }
 
