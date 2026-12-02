@@ -297,15 +297,24 @@ impl MacroEconomy {
     }
 
     pub(crate) fn remit_tax(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64, customs: bool) -> io::Result<()> {
+        let payment = if customs { ("customs", "import_duty") } else { ("levy", "market_levy") };
+        self.remit_market_payment(unit, ledger, treasury, day, amount, payment)
+    }
+
+    pub(crate) fn remit_opening_official_support(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, amount: i64) -> io::Result<()> {
+        self.remit_market_payment(unit, ledger, treasury, 0, amount, ("official-support-opening", "market_levy"))
+    }
+
+    fn remit_market_payment(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64,
+        (prefix, kind): (&str, &str)) -> io::Result<()> {
         if amount == 0 { return Ok(()); }
         let receipts_due = producer_receipts_due(&self.local, unit);
         let market = self.markets.get_mut(unit).ok_or_else(|| invalid("unknown fiscal market"))?;
-        let (prefix, kind) = if customs { ("customs", "import_duty") } else { ("levy", "market_levy") };
         let id = format!("{prefix}:{unit}:{treasury}:{day}");
         let minute = day * MINUTES_PER_DAY;
         let payer = format!("account:market_receipts:{}", market.id);
         if ledger.has_payment(&id, &payer, treasury, amount, kind, unit) { return Ok(()); }
-        let total = if customs { market.tariff_revenue_centimes.checked_add(amount).ok_or_else(|| invalid("tariff total overflow"))? }
+        let total = if kind == "import_duty" { market.tariff_revenue_centimes.checked_add(amount).ok_or_else(|| invalid("tariff total overflow"))? }
             else { market.tariff_revenue_centimes };
         market.pay_order(ledger, amount, receipts_due, &id, minute, |ledger, _| {
             ledger.transfer(&id, &payer, treasury, amount, minute, kind, unit)

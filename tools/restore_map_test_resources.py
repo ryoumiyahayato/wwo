@@ -8,6 +8,7 @@ Existing resources are reused. This subset is not a complete game installation.
 import argparse
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 import tarfile
 from urllib.request import Request, urlopen
 
@@ -15,6 +16,8 @@ URL = ("https://github.com/ryoumiyahayato/wwo/releases/download/"
        "rust-native-windows-20261115/wwo-rust-windows-runtime-20261115.tar")
 TOTAL = 873_837_056
 VERSION = "regional-2026-11-14"
+WATER_URL = ("https://github.com/ryoumiyahayato/wwo/releases/download/"
+             "global-shoreline-audit-20261120/water-geometry.qwg.zst")
 # Original TAR header offsets and payload lengths, from its existing member index.
 MEMBERS = [
     ("galactic-chart.png.wwo", 20713472, 278311),
@@ -69,7 +72,29 @@ def restore(directory):
     print(f"Ready: {len(MEMBERS)} official map test files ({sum(m[2] for m in MEMBERS)} bytes)")
 
 
+def restore_water(directory):
+    from zstandard import ZstdDecompressor
+
+    target = directory / "worldcrs84quad-15s-v2-hydrology" / "water-geometry.qwg"
+    if target.is_file():
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=target.parent, delete=False) as output:
+        partial = Path(output.name)
+        try:
+            with urlopen(WATER_URL, timeout=120) as source:
+                ZstdDecompressor().copy_stream(source, output)
+            output.close()
+            partial.replace(target)
+        finally:
+            output.close()
+            partial.unlink(missing_ok=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("rust/data"))
-    restore(parser.parse_args().data)
+    parser.add_argument("--water-only", action="store_true",
+                        help="Restore the published QWG required by army and naval integration tests.")
+    args = parser.parse_args()
+    (restore_water if args.water_only else restore)(args.data)

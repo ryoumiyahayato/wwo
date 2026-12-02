@@ -48,14 +48,13 @@ fn opening() -> WorldBootstrap {
         }
         places.insert(place, id);
     }
-    b.administrative_opening = AdministrativeOpening::decode(
+    b.set_test_administration(AdministrativeOpening::decode(
         &serde_json::to_vec(&json!({
             "admin": regions, "admin_state": rows, "administrative_places": places,
         }))
         .unwrap(),
     )
-    .unwrap()
-    .into();
+    .unwrap());
     b
 }
 
@@ -439,9 +438,10 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
     b.technology_catalog = std::sync::Arc::new(serde_json::from_value(catalog).unwrap());
     let mut basic = b.create("empire_of_japan").unwrap();
     let mut trained = b.create("empire_of_japan").unwrap();
+    for (_, owner, _, _) in CASES { trained.fund_research_fixture(owner, 1000); }
     for tech in ["field_telegraph", "field_hospital"] {
         for (_, owner, _, _) in CASES {
-            trained.switch_research(owner, tech).unwrap();
+            trained.start_research(owner, tech).unwrap();
         }
         for w in [&mut basic, &mut trained] {
             w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())

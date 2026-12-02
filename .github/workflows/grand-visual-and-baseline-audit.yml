@@ -131,6 +131,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install matplotlib==3.10.8 numpy shapely pyproj rasterio scipy ispc_texcomp pyshp Pillow zstandard
           python tools/restore_map_test_resources.py --data rust/data
+          python tools/restore_map_test_resources.py --water-only --data data
           python tools/world_data/plot_wave9_b.py --prepare --directory $env:WWO_BASELINE_OUTPUT
       - name: Build the release state tool
         working-directory: rust/strategic-host

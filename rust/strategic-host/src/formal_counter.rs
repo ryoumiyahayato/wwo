@@ -297,21 +297,19 @@ mod tests {
         assert_eq!(world.ledger.default_account(FIRM).unwrap().available, remaining + contribution - fare);
         let mut world = resume(&bootstrap, &world);
         world.advance_migrated_domains(arrival, &BTreeMap::new()).unwrap();
-        // The destination only has cash actually received from a local customer's purchase.
-        // Pay after arrival: earlier receipts fund intervening production, and
-        // an unneeded shipment cannot assume access to the replenishment reserve.
+        // Producer receipts are already owed to the producing catchment.
+        // If necessary, fund the destination's own cash with a separate transfer.
         let market = world.macro_economy.markets()["country_fra"].id.clone();
         let center = world.stock_center("country_fra", "place:paris");
         let value = world.freight_bid_at("country_fra", &center, "kerosene", 1000).unwrap().amount_centimes;
-        let missing = (value - world.ledger.market_cash(&market)).max(0);
+        let missing = (value - world.macro_economy.bid_budget("country_fra", "kerosene", &world.ledger)).max(0);
         if missing > 0 {
             let customer = "person:formal_generated_country_fra_0001";
-            let price = world.quote_person_stock(customer, "potatoes", 1).unwrap().unit_centimes;
-            let quantity = (missing * 1000 + price - 1) / price;
-            let cash = world.ledger.default_account(customer).unwrap().cash;
-            let paid = world.buy_statistical_stock(customer, &market, "potatoes", quantity, price, "paris-household").unwrap();
-            assert_eq!(world.ledger.default_account(customer).unwrap().cash, cash - paid);
-            assert!(paid >= missing);
+            let payer = world.ledger.default_account(customer).unwrap().account_id.to_owned();
+            let minute = world.clock().snapshot().total_minutes;
+            world.ledger.ensure_market_seller(&market).unwrap();
+            world.ledger.transfer("counter-fixture:fund-bid", &payer, &format!("account:market_receipts:{market}"),
+                missing, minute, "service_fee", &market).unwrap();
         }
         let (bid, revenue) = world.freight_sale_quote(lot).unwrap();
         assert!(world.ledger.market_cash(&market) >= revenue);

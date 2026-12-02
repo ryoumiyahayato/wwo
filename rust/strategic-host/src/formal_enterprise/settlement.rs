@@ -145,10 +145,9 @@ impl InitialWorld {
             if let Some(state) = credit.as_ref() {
                 if state.status == super::finance::private_credit::EnterpriseStatus::Acquired {
                     let case = &self.finance.private_credit.cases[&state.organization];
-                    // Retention records the handover day's initial workforce.
-                    // Later shifts recruit from the actual available local labor
-                    // and hours above, even when nobody remained at handover.
-                    if case.resolved_day == Some(boundary.current_day()) {
+                    // An acquisition happens after the day's production closes.
+                    // Use retained workers for its first shift, then allow hiring.
+                    if case.resolved_day.and_then(|day| day.checked_add(1)) == Some(boundary.current_day()) {
                         capacity = capacity.min(case.workers_retained / crew);
                     }
                 }

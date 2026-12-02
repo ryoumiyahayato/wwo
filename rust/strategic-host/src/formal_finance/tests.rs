@@ -144,8 +144,10 @@ fn three_continents_collect_activity_tax_for_actual_controllers() {
 #[test]
 fn funded_bonds_pay_interest_mature_and_recover_from_arrears() {
     let b = WorldBootstrap::load().unwrap();
-    let mut w = b.create("empire_of_japan").unwrap();
+    // Isolate the contractual arrears schedule from officials' daily spending.
+    let mut w = b.base_opening("empire_of_japan", None, true).unwrap();
     w.set_tax_rates(JAPAN, rates(0, 0)).unwrap();
+    assert_eq!(cash(&w, JAPAN), 0);
     let order = bond("works", BondPurpose::Construction);
     let start = cash(&w, INVESTOR);
     let mut unfunded = order.clone();

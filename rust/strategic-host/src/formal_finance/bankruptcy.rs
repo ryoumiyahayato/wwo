@@ -122,6 +122,10 @@ impl PrivateCredit {
     pub(crate) fn sweep_resolved_estates(&mut self, ledger: &mut Ledger, day: i64) -> io::Result<()> {
         let estates: Vec<_> = self.cases.iter().filter(|(_, c)| c.resolved_day.is_some()).map(|(id, _)| id.clone()).collect();
         for borrower in estates {
+            let site = &self.sites[&borrower];
+            if ledger.default_account(&site.firm).is_some_and(|account| account.available == 0) {
+                continue;
+            }
             self.distribute_estate(ledger, &borrower, day, true)?;
             let site = &self.sites[&borrower];
             let balance = ledger.default_account(&site.firm).unwrap();

@@ -127,6 +127,12 @@ def stage_runtime_data(destination, catalogue):
     if mode == "copied":
         stages["copied_bytes"] += catalogue.stat().st_size
     stages["catalogue_bytes"] = catalogue.stat().st_size
+    water = Path("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg")
+    if (source / water).is_file():
+        mode = link_or_copy(source / water, data / water)
+        stages[mode + "_files"] += 1
+        if mode == "copied":
+            stages["copied_bytes"] += (source / water).stat().st_size
     stages["source_data_directory"] = str(source)
     return stages
 

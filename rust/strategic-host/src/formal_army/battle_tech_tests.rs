@@ -48,11 +48,10 @@ fn bootstrap() -> WorldBootstrap {
             }}));
         }
     }
-    bootstrap.administrative_opening = AdministrativeOpening::decode(
+    bootstrap.set_test_administration(AdministrativeOpening::decode(
         &serde_json::to_vec(&json!({ "admin": regions, "admin_state": rows })).unwrap(),
     )
-    .unwrap()
-    .into();
+    .unwrap());
     // Run five daily research settlements instead of simulating up to 1915.
     // The catalog's requirements and modifier magnitudes remain in effect.
     let mut catalog: serde_json::Value = serde_json::from_slice(include_bytes!(
@@ -149,10 +148,11 @@ fn equal_duel(
 fn three_continents_completed_military_research_changes_equal_battle_and_resumes() {
     let bootstrap = bootstrap();
     let mut trained = bootstrap.create("empire_of_japan").unwrap();
+    for (owner, _, _) in CASES { trained.fund_research_fixture(owner, 1000); }
     for project in PROJECTS {
         for (owner, _, _) in CASES {
             assert_eq!(trained.technology_unlocked(owner, project), Some(false));
-            trained.switch_research(owner, project).unwrap();
+            trained.start_research(owner, project).unwrap();
         }
         trained
             .advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
