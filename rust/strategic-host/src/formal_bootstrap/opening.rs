@@ -47,14 +47,15 @@ impl WorldBootstrap {
         let population_income = countries.iter().map(|(unit, inputs)| (unit.clone(), inputs.income)).collect();
         let markets = MarketInputs::load(countries)?;
         let opening_cash = load_opening_cash()?;
-        let (places, routes, cities) = load_map()?;
-        let regimental_opening_stations = load_regimental_opening_stations(&places, &polities)?;
-        let place_population_units = places.iter().filter_map(|(id, place)| {
+        let map = load_map()?;
+        let regimental_opening_stations = load_regimental_opening_stations(&map.places, &polities)?;
+        let place_population_units = map.places.iter().filter_map(|(id, place)| {
             let source = historical_place_polity(place);
             polity_units.get(source).map(|unit| (id.clone(), unit.clone()))
         }).collect();
         let mut world = WorldSources {
-            polities, places, routes, place_population_units, polity_population_bindings: polity_units,
+            polities, places: Arc::clone(&map.places), routes: Arc::clone(&map.routes),
+            place_population_units, polity_population_bindings: polity_units,
             population_name_aliases, dated_place_jurisdictions: crate::transport::opening_place_jurisdictions()?,
             population_income, historical_population: None, people: BTreeMap::new(), regimental_opening_stations,
         };
@@ -137,7 +138,7 @@ impl WorldBootstrap {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;
-        let organization_directory = OrganizationDirectory::load(&world, &cities, &populations, &markets, &network, &districts, &administrative_opening, &enterprise_opening)?;
+        let organization_directory = OrganizationDirectory::load(&world, &map.cities, &populations, &markets, &network, &districts, &administrative_opening, &enterprise_opening)?;
         let technology_catalog = super::tech::TechnologyCatalog::load(&organization_directory)?;
         let mut report = DiagnosticReport::new("world.assembly");
         report.extend(administrative_opening.opening_polity_diagnostics(

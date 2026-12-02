@@ -90,6 +90,7 @@ impl InitialWorld {
     fn publish_market_rows(&mut self, selected: Option<&str>, book: &MarketBook) {
         let mut observations = BTreeMap::new();
         let previous = self.administrative_markets.as_ref();
+        let crisis_effects = self.district_crisis_effects();
         let markets = book
             .districts
             .iter()
@@ -130,7 +131,7 @@ impl InitialWorld {
                 (
                     id,
                     Arc::new(MarketStatus {
-                        unrest_bp: self.effective_district_unrest(id, self.macro_economy.local[market_id].unrest_bp()),
+                        unrest_bp: self.district_unrest_with_crises(id, self.macro_economy.local[market_id].unrest_bp(), crisis_effects(id).0),
                         quote_expired: quote.as_ref().is_some_and(|q| !q.valid_at(self.clock().snapshot().total_minutes)),
                         market_id: market_id.clone(),
                         commodity,
@@ -144,6 +145,7 @@ impl InitialWorld {
                 )
             })
             .collect();
+        drop(crisis_effects);
         if previous != Some(&markets) || self.administrative_state.commodity_id() != selected {
             Arc::make_mut(&mut self.administrative_state)
                 .update_markets(selected, previous, &markets);

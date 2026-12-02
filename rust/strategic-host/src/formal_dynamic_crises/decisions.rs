@@ -275,10 +275,7 @@ impl InitialWorld {
         if self.dynamic_crises.log.iter().any(|r| {
             (r.signal.scope == Scope::District(district)
                 || matches!(&r.signal.scope,Scope::Government(g) if Some(g.as_str())==owner))
-                && matches!(
-                    r.policy(self.clock.current_day()),
-                    Some(Decision::Suppress | Decision::MartialLaw | Decision::Requisition { .. })
-                )
+                && r.shifts_ideology(self.clock.current_day())
         }) {
             800
         } else {

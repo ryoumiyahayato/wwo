@@ -296,8 +296,8 @@ pub struct WorldBootstrap {
 pub struct WorldSources {
     pub(crate) historical_population: Option<Arc<HistoricalOpening>>,
     polities: BTreeMap<String, Polity>,
-    places: BTreeMap<String, Place>,
-    routes: BTreeMap<String, Route>,
+    places: Arc<BTreeMap<String, Place>>,
+    routes: Arc<BTreeMap<String, Route>>,
     place_population_units: BTreeMap<String, String>,
     dated_place_jurisdictions: BTreeMap<String, String>,
     polity_population_bindings: BTreeMap<String, String>,

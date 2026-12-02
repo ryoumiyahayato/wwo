@@ -220,7 +220,7 @@ fn records() -> &'static [Record] {
         let data: DistrictTable = serde_json::from_str(include_str!(
             "../../../data/world_map/historical/district_resources_1900.json"
         )).expect("embedded district resource overlay");
-        let mut rows = Vec::new();
+        let mut rows = Vec::with_capacity(data.districts.len());
         let calibrated = endowments::calibration();
         let site_districts: BTreeMap<_, _> = data.sites.iter()
             .map(|(district, good, site)| (site.as_str(), (*district, good.as_str()))).collect();
@@ -268,8 +268,7 @@ fn records() -> &'static [Record] {
             for (kind, good, area) in [(ResourceKind::Rubber, "natural_rubber", *forest),
                 (ResourceKind::Cotton, "raw_cotton", *crops), (ResourceKind::Forest, "timber", *forest)] {
                 let Some(&(potential, available)) = limits.get(good) else { continue; };
-                let profile = calibrated.renewables.iter()
-                    .find(|r| r.commodity_id == good && r.districts.contains(id));
+                let profile = endowments::renewable_profile(*id, good);
                 rows.push(Record {
                     id: format!("district:{id}:{good}"), name: format!("{}产区", kind.name()[0]),
                     kind, point: [*lon, *lat], admin: Some(*id), capacity: Some(potential),

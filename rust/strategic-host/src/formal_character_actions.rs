@@ -305,6 +305,10 @@ impl InitialWorld {
         Ok((civic.polity.clone(), civic.district.clone()))
     }
     pub fn district_ideology_bps(&self, district: AdminId) -> io::Result<[u16; 5]> {
+        self.district_ideology_with_crises(district, || self.crisis_ideology_shift(district))
+    }
+
+    pub(super) fn district_ideology_with_crises(&self, district: AdminId, crisis_shift: impl FnOnce() -> u16) -> io::Result<[u16; 5]> {
         let mut values = self.district_civic_ideology_bps(district)?;
         if let Some(effects) = self.district_war_effects(district) {
             // Antiwar sentiment weakens militarism; radicalization amplifies the
@@ -314,7 +318,7 @@ impl InitialWorld {
             let target = if values[3] >= values[2] { Ideology::Socialist } else { Ideology::Nationalist };
             values = shift_ideology(values, target, effects.radicalization_bp)?;
         }
-        let shift = self.crisis_ideology_shift(district).saturating_add(self.district_backlash(district));
+        let shift = crisis_shift().saturating_add(self.district_backlash(district));
         if shift > 0 { values = shift_ideology(values, Ideology::Socialist, shift)?; }
         Ok(values)
     }
