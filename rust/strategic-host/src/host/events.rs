@@ -877,10 +877,11 @@ impl ApplicationHandler<HostEvent> for Host {
                     use wwo_map_lab::negotiation_balance::meeting::{logical,Action};
                     use formal_ui::gameplay::Control;
                     if button==MouseButton::Left {
-                        let at=logical(self.size,self.cursor);
+                        let size = self.size;
+                        let at=logical(size,self.cursor);
                         let m=self.meeting_mut().unwrap();
-                        if state==ElementState::Pressed {m.press(at);} else {
-                            match m.release(at) {
+                        if state==ElementState::Pressed {m.press(size, at);} else {
+                            match m.release(size, at) {
                                 Ok(Some(Action::Back))=>self.gameplay_action(Control::Dismiss),
                                 Ok(Some(Action::Submit))=>self.gameplay_action(Control::Submit),
                                 Ok(None)=>self.hud.desk.message.clear(),

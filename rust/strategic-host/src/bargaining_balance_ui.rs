@@ -73,6 +73,16 @@ impl Canvas for HudCanvas<'_> {
             }
         }
     }
+    fn person_name(&mut self, value: &str, area: [f32; 4], size: f32, color: Color) {
+        let (font, em) = font_size(size);
+        self.skin.person_name(self.text, value, font, area, color, size / em);
+    }
+    fn text_center(&mut self, value: &str, [x, y]: [f32; 2], size: f32, width: f32, color: Color) {
+        let (font, em) = font_size(size);
+        let scale = size / em;
+        let width = width.min(self.skin.width(value, font) * scale + 1.);
+        self.skin.text_scaled(self.text, value, font, [x - width * 0.5, y, width], color, scale, false);
+    }
     fn text_right(&mut self, value: &str, end: [f32; 2], size: f32, width: f32, color: Color) {
         let (font, em) = font_size(size);
         self.skin.text_scaled(self.text, value, font, [end[0], end[1], width], color, size / em, true);
@@ -100,7 +110,6 @@ pub fn meeting_layers(
     size: [u32; 2],
     skin: &Skin,
     meeting: &wwo_map_lab::negotiation_balance::meeting::Meeting,
-    flags: [Option<u8>; 2],
     accepted: bool,
     message: &str,
     english: bool,
@@ -109,24 +118,8 @@ pub fn meeting_layers(
     let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
     layers[12].1 = Ink::HudText;
     let (solid, text) = layers.split_at_mut(12);
-    // Leave the live map visible under a single full-viewport curtain.
+    // Leave the live map visible under the curtain and its darker sidebars.
     solid[5].0.rect(0., 0., size[0] as f32, size[1] as f32, [32, 33, 35, 153]);
-    let viewport = wwo_map_lab::negotiation_balance::meeting::viewport(size);
-    let [x, y, w, _] = viewport;
-    let scale = w / wwo_map_lab::negotiation_balance::tuning::DESIGN_SIZE[0];
-    solid[8].1 = Ink::Flag;
-    for (rect, flag) in wwo_map_lab::negotiation_balance::meeting::FLAGS
-        .into_iter()
-        .zip(flags)
-    {
-        if let Some(slot) = flag {
-            let [fx, fy, fw, fh] = rect;
-            solid[8].0.flag(
-                [x + fx * scale, y + fy * scale, fw * scale, fh * scale],
-                slot,
-            );
-        }
-    }
     let mut canvas = HudCanvas {
         solid: &mut solid[6].0,
         text: &mut text[0].0,
@@ -135,7 +128,7 @@ pub fn meeting_layers(
     drawing::draw_meeting(
         meeting,
         &mut canvas,
-        viewport,
+        size,
         accepted,
         message,
         english,

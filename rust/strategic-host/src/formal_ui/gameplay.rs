@@ -41,6 +41,7 @@ pub enum Control {
     Operations(operations::Control),
     Briefings(briefings::Control),
     Open(Drawer),
+    FocusCrisis,
     Category(usize),
     Scroll(usize),
     Research(usize),
@@ -151,6 +152,10 @@ pub fn drawer_rect([w, h]: [u32; 2]) -> [f32; 4] {
     [22., 84., (w as f32 * 0.44).clamp(250., 416.), (h as f32 - 264.).max(120.)]
 }
 
+pub(super) fn crisis_badge_bounds(width: f32) -> [f32; 4] {
+    [width - super::clock_radius(width) - 70., 3., 56., 56.]
+}
+
 fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]) {
     let points: Vec<_> = (0..48).map(|i| {
         let (s, c) = (TAU * i as f32 / 48.).sin_cos();
@@ -161,6 +166,7 @@ fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]
 
 enum Entry {
     Text(String, [u8; 4]),
+    Person(String, [u8; 4]),
     Button(String, Action),
     Progress(String, f32),
 }
@@ -168,6 +174,9 @@ struct List(Vec<Entry>);
 impl List {
     fn text(&mut self, v: impl Into<String>) {
         self.0.push(Entry::Text(v.into(), IVORY));
+    }
+    fn person(&mut self, name: impl Into<String>, color: [u8; 4]) {
+        self.0.push(Entry::Person(name.into(), color));
     }
     fn note(&mut self, v: impl Into<String>) {
         self.0.push(Entry::Text(v.into(), MUTED));
@@ -252,7 +261,7 @@ impl Display<'_> {
             }
             Drawer::Register => {
                 list.heading(&world.sources().polities()[world.opening_source()].name_zh);
-                list.text(&world.character().name);
+                list.person(&world.character().name, IVORY);
                 list.button("科技研发", Control::Open(Drawer::Research));
                 list.button("外交与条约", Control::Open(Drawer::Diplomacy));
                 list.link("人物档案", Command::Page(super::Page::Character));
@@ -290,9 +299,10 @@ impl Display<'_> {
     }
 
     fn crisis_badge(&self, active: usize, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
-        let width = self.size[0] as f32;
-        let radius = 28.;
-        let center = [width - super::clock_radius(width) - radius - 14., 78.];
+        if active == 0 { return; }
+        let bounds = crisis_badge_bounds(self.size[0] as f32);
+        let radius = bounds[2] * 0.5;
+        let center = [bounds[0] + radius, bounds[1] + radius];
         let [x, y] = center;
         let hovering = (self.cursor[0] as f32 - x).hypot(self.cursor[1] as f32 - y) <= radius;
         let selected = self.hud.desk.drawer == Drawer::Crises;
@@ -328,11 +338,11 @@ impl Display<'_> {
         let count = if active > 999 { "999+".into() } else { active.to_string() };
         let [bx, by] = [x + 18., y - 17.];
         medallion_disc(m, [bx, by], 10., BRASS);
-        medallion_disc(m, [bx, by], 8.7, if active > 0 { [108, 41, 41, 255] } else { [25, 33, 37, 255] });
+        medallion_disc(m, [bx, by], 8.7, [108, 41, 41, 255]);
         let scale = (16. / self.skin.width(&count, 0).max(1.)).min(0.62);
         let text_width = self.skin.width(&count, 0) * scale;
         self.skin.paragraph(t, &count, 0, [bx - text_width * 0.5, by - 6., text_width + 1., 15.], IVORY, scale);
-        hits.push(Hit { area: [x - radius, y - radius, radius * 2. + 1., radius * 2.], action: act(Control::Open(Drawer::Crises)) });
+        hits.push(Hit { area: bounds, action: act(Control::FocusCrisis) });
     }
 
     fn desk_list(&self, title: &str, list: List, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
@@ -370,6 +380,7 @@ impl Display<'_> {
         for entry in &entries[offset..] {
             let height = match entry {
                 Entry::Text(_, _) => 24.,
+                Entry::Person(name, _) => if self.skin.width(name, 0) <= width - 1. { 24. } else { 44. },
                 _ => 34.,
             };
             if yy + height > bottom {
@@ -377,6 +388,9 @@ impl Display<'_> {
             }
             match entry {
                 Entry::Text(s, c) => self.skin.text(t, s, 0, [x + 16., yy], width + 1., *c),
+                Entry::Person(name, color) => {
+                    self.skin.person_name(t, name, 0, [x + 16., yy, width, height - 2.], *color, 1.);
+                }
                 Entry::Button(s, a) => {
                     self.desk_button(m, t, hits, [x + 16., yy, width, 29.], s, *a, false)
                 }

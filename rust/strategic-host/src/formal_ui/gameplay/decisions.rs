@@ -235,8 +235,6 @@ impl Desk {
                 w.negotiating_officer(party)
             };
             let government = w.political_organization(party);
-            let polity_index = government.and_then(|g| g.opening_polity_id.as_deref())
-                .and_then(|id| map.polities.iter().position(|p| p.id == id.strip_prefix("state:").unwrap_or(id)));
             let role = member.as_ref().map_or("代表", |m| m.title);
             let name = if player {
                 w.character_for_player().name
@@ -251,7 +249,6 @@ impl Desk {
                 office: role.into(),
                 polity: names::entity_or("civic_organizations", party,
                     government.map_or("", |g| g.identity.name.as_str()), skin.english()),
-                polity_index,
             }
         };
         let subject = match &order.decision {

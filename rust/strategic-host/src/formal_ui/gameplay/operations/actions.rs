@@ -14,7 +14,7 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
 }
 
 fn overview(list: &mut List, state: &State, w: &InitialWorld) {
-    list.heading(person_name(w, actor(w)));
+    list.person(person_name(w, actor(w)), super::super::BRASS);
     let Some(resources) = w.character_resources(actor(w)) else { list.note("人物资源尚未登记"); return; };
     let traits = resources.traits.iter().map(|t| trait_label(*t)).collect::<Vec<_>>().join(" · ");
     list.text(if traits.is_empty() { "破局特质：尚未习得".into() } else { format!("破局特质：{traits}") });
