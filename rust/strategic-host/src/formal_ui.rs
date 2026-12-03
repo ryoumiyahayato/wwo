@@ -708,7 +708,14 @@ impl Display<'_> {
         let s=self.session;
         let visual=self.skin;
         if let Some(slot)=self.flags {flags.flag([22.,19.,72.,50.],slot);}
-        if s.is_some() {Self::hit(hits,[12.,12.,92.,64.],Command::PlayerCountry);}
+        if s.is_some() {
+            let command = if self.written_world.is_some() {
+                Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Register))
+            } else {
+                Command::PlayerCountry
+            };
+            Self::hit(hits,[12.,12.,92.,64.],command);
+        }
         self.draw_clock(art,clock,text,hits);
         if self.hud.menu.modal(){self.menu(panels,text,hits);return;}
         if self.hud.menu==Menu::None && clock_hit(self.cursor,self.size[0],self.session,self.hud.mechanical.angle) && self.hud.clock_drag.is_none() {
@@ -895,14 +902,20 @@ impl Display<'_> {
             right_rows.push("Dashed links show shipping service. Track unconfirmed.".into());
         }
         right_rows.extend(self.city_sources.iter().cloned());
+        let right_x = w - width - 43.;
+        let (left_x, left_width) = if self.written_world.is_some() && self.hud.desk.drawer != gameplay::Drawer::Closed {
+            let [x, _, drawer_width, _] = gameplay::drawer_rect(self.size);
+            let start = x + drawer_width + 16.;
+            (start, (right_x - start - 12.).clamp(24., width))
+        } else { (12., width) };
         let lines=right_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,width-14.,1.)).collect::<Vec<_>>();
-        let build_lines=left_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,width-14.,1.)).collect::<Vec<_>>();
-        for (x,y,bottom,rows) in [(12.,left,h-173.,build_lines.as_slice()),(w-width-43.,right,h-90.,lines.as_slice())] {
+        let build_lines=left_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,left_width-14.,1.)).collect::<Vec<_>>();
+        for (x,y,span,bottom,rows) in [(left_x,left,left_width,h-173.,build_lines.as_slice()),(right_x,right,width,h-90.,lines.as_slice())] {
             let count=(((bottom-y-12.)/17.).floor().max(0.) as usize).min(rows.len());
             if count<2 {continue;}
-            m.rect(x,y,width,12.+count as f32*17.,[8,13,20,227]);
+            m.rect(x,y,span,12.+count as f32*17.,[8,13,20,227]);
             for (i,row) in rows.iter().take(count).enumerate(){
-                self.skin.text_raw(t,row,0,[x+7.,y+5.+i as f32*17.],width-14.,if i==0{IVORY}else{MUTED});
+                self.skin.text_raw(t,row,0,[x+7.,y+5.+i as f32*17.],span-14.,if i==0{IVORY}else{MUTED});
             }
         }
     }

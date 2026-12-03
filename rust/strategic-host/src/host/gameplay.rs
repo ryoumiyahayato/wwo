@@ -5,33 +5,6 @@ use crate::formal_ui::{
     Menu, Page,
 };
 
-/// One private directory avoids sharing or overwriting other capture requests.
-struct MapReadback(std::path::PathBuf);
-impl MapReadback {
-    fn new() -> std::io::Result<Self> {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        loop {
-            let path = std::env::temp_dir().join(format!(
-                "wwo-meeting-{}-{}",
-                std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            ));
-            match std::fs::create_dir(&path) {
-                Ok(()) => return Ok(Self(path)),
-                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(err) => return Err(err),
-            }
-        }
-    }
-}
-impl Drop for MapReadback {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(self.0.join("map.png"));
-        let _ = std::fs::remove_dir(&self.0);
-    }
-}
-
 impl Host {
     pub(super) fn meeting_active(&self) -> bool {
         self.hud
@@ -52,7 +25,42 @@ impl Host {
         self.hud.desk.proposal.as_mut()?.1.meeting.as_deref_mut()
     }
 
-    /// A separate scene on the game's own swap chain, like the native battle view.
+    #[cfg(feature = "visual-audit")]
+    pub(super) fn prepare_audit_bargaining(&mut self) -> std::io::Result<()> {
+        use wwo_map_lab::negotiation_balance::{meeting, ChipKind, Pan};
+        if !self.gameplay_visible() || self.gameplay_modal() || self.opening_transition_active() {
+            return Err(std::io::Error::other("Bargaining capture requires the active gameplay map"));
+        }
+        let partner = self.world.polities.iter().position(|row| row.id == "british_isles_1900")
+            .ok_or_else(|| std::io::Error::other("The registered British counterpart is missing"))?;
+        if self.hud.desk.drawer != Drawer::Diplomacy {
+            self.gameplay_action(Control::Open(Drawer::Diplomacy));
+        }
+        self.gameplay_action(Control::Partner(partner));
+        self.gameplay_action(Control::Propose(gameplay::Terms::Trade));
+        if !self.meeting_active() {
+            return Err(std::io::Error::other(format!("Native trade meeting did not open: {}", self.hud.desk.message)));
+        }
+        let m = self.meeting_mut().unwrap();
+        m.advance(2.);
+        let mut kinds = ChipKind::ALL;
+        kinds.sort_by(|a, b| m.chips[b.index()].weight.total_cmp(&m.chips[a.index()].weight));
+        for (kind, pan) in kinds.into_iter().zip([Pan::Left, Pan::Right]) {
+            let [x, y, w, h] = m.card_rect(kind);
+            let destination = meeting::pan_floor(pan, m.frame().angle);
+            m.press([x + w * 0.5, y + h * 0.5]);
+            m.release(destination).map_err(std::io::Error::other)?;
+            if m.choices()[kind.index()] != Some(pan) {
+                return Err(std::io::Error::other("The meeting did not place a draft term on its pan"));
+            }
+        }
+        m.cancel();
+        m.advance(4.);
+        self.dirty = true;
+        Ok(())
+    }
+
+    /// Render the live map and modal negotiation layers into the same frame.
     pub(super) fn draw_meeting(&mut self) -> std::io::Result<()> {
         use std::time::Instant;
         let now = Instant::now();
@@ -66,6 +74,8 @@ impl Host {
             u8::from(self.theme) as f32,
         ];
         view.administration[0] = u32::from(self.fixed_administrative_view());
+        view.administration[3] = ((crate::state::LEGACY_PALETTE_BYTES
+            + self.world.fixed_admin_slots() * crate::state::ADMIN_PALETTE_ROW_BYTES) / 16) as u32;
         view.map_style[0] = player.map_or(0., |i| (i + 1) as f32);
         let renderer = self.renderer.as_mut().unwrap();
         view.map_style[1] = renderer.terrain_max_level() as f32;
@@ -84,60 +94,6 @@ impl Host {
             .collect();
         let (order, assessment) = self.hud.desk.proposal.as_mut().unwrap();
         let meeting = assessment.meeting.as_deref_mut().unwrap();
-        if !meeting
-            .backdrop
-            .as_ref()
-            .is_some_and(|map| map.viewport == self.size)
-        {
-            // The public map renderer exposes readback as a PNG. Acquire it once on
-            // entry/resize, and discard the private scratch file before painting.
-            let captured = (|| -> std::io::Result<_> {
-                let scratch = MapReadback::new()?;
-                let path = scratch.0.join("map.png");
-                let empty = std::array::from_fn(|_| {
-                    (crate::overlay::Mesh::default(), crate::ui::Ink::Solid)
-                });
-                let value = renderer.render(
-                    &view,
-                    self.base.as_ref().unwrap(),
-                    &pages,
-                    &empty,
-                    &[],
-                    None,
-                    self.started.elapsed().as_secs_f32(),
-                    true,
-                    Some(&path),
-                    &[],
-                    None,
-                    None,
-                    (&self.camera, false, now),
-                    None,
-                    None,
-                )?;
-                if let Some(result) = value {
-                    result?;
-                    let raster = super::decode_rgba(std::fs::File::open(path)?)?;
-                    Ok(Some(crate::bargaining_balance_ui::frost(raster)))
-                } else {
-                    Ok(None)
-                }
-            })();
-            match captured {
-                Ok(Some(map)) => meeting.backdrop = Some(map),
-                Ok(None) => {
-                    self.dirty = true;
-                    return Ok(());
-                }
-                Err(error) => {
-                    eprintln!("Negotiation map readback: {error}");
-                    meeting.backdrop = Some(wwo_map_lab::negotiation_balance::meeting::Frost {
-                        viewport: self.size,
-                        grid: [0; 2],
-                        colors: Vec::new(),
-                    });
-                }
-            }
-        }
         meeting.advance(
             now.saturating_duration_since(self.last_present)
                 .as_secs_f64(),
@@ -229,11 +185,20 @@ impl Host {
         self.velocity=[0.;2];
     }
     pub(super) fn dismiss_gameplay(&mut self) {
-        if self.hud.desk.operations.dismiss() || self.hud.desk.briefings.dismiss() {
-            self.hud.desk.offset=0;
-            self.hud.desk.message.clear();
-            self.dirty=true;
-        } else { self.gameplay_action(Control::Open(Drawer::Closed)); }
+        let desk = &mut self.hud.desk;
+        if desk.operations.dismiss() || desk.briefings.dismiss()
+            || desk.operations.dismiss_detail(desk.drawer) || std::mem::take(&mut desk.select_cession) {
+            desk.offset = 0;
+            desk.message.clear();
+            self.dirty = true;
+        } else if desk.proposal.is_some() {
+            self.gameplay_action(Control::Dismiss);
+        } else if desk.drawer == Drawer::Diplomacy && desk.partner.is_some() {
+            self.gameplay_action(Control::Partners);
+        } else {
+            let parent = if desk.drawer == Drawer::Register { Drawer::Closed } else { Drawer::Register };
+            self.gameplay_action(Control::Open(parent));
+        }
     }
     pub(super) fn scroll_gameplay(&mut self, point:[f64;2], steps:f64)->bool {
         if !self.gameplay_visible() {return false;}

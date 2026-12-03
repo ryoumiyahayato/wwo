@@ -806,7 +806,7 @@ impl ApplicationHandler<HostEvent> for Host {
             }
             WindowEvent::RedrawRequested if self.renderer.is_some()=>{
                 let result=if self.meeting_active() {self.draw_meeting()} else {
-                    if let Some(m)=self.meeting_mut(){m.cancel(); m.backdrop=None;}
+                    if let Some(m)=self.meeting_mut(){m.cancel();}
                     self.draw()
                 };
                 if let Err(e)=result {self.set_fatal("render.frame",&e);event_loop.exit();}
@@ -1040,7 +1040,14 @@ impl ApplicationHandler<HostEvent> for Host {
         if self.meeting_active() {
             let animating=self.meeting_mut().is_some_and(|m|m.animated());
             if self.dirty || self.screenshot.is_some() || !self.trial.captures.is_empty() || animating {
-                if let Some(window)=&self.window {window.request_redraw();}
+                if let Some(window)=&self.window {
+                    window.request_redraw();
+                } else if self.config.offscreen() && self.renderer.is_some() && !self.trial.captures.is_empty() {
+                    if let Err(error) = self.draw_meeting() {
+                        self.set_fatal("render.offscreen.meeting", &error);
+                        event_loop.exit();
+                    }
+                }
             }
             event_loop.set_control_flow(ControlFlow::WaitUntil(now+Duration::from_millis(if animating {16}else{100})));
             return;

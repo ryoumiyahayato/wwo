@@ -56,6 +56,17 @@ impl Default for State {
     }
 }
 impl State {
+    pub(crate) fn dismiss_detail(&mut self, drawer: super::Drawer) -> bool {
+        let panel = match drawer {
+            super::Drawer::Actions => Panel::Actions,
+            super::Drawer::Government => Panel::Government,
+            super::Drawer::Forces => Panel::Forces,
+            super::Drawer::Finance => Panel::Finance,
+            _ => return false,
+        };
+        self.selected[panel.index()].take().is_some()
+    }
+
     pub(crate) fn dismiss(&mut self) -> bool {
         if self.pending.take().is_some() { return true; }
         if self.picker != Picker::None {

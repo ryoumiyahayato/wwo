@@ -24,11 +24,19 @@ pub fn contains([x, y, w, h]: Rect, [px, py]: Point) -> bool {
     px >= x && px <= x + w && py >= y && py <= y + h
 }
 
-pub fn pan_floor(pan: Pan, angle: f32) -> Point {
+pub(super) fn instrument_pan_floor(pan: Pan, angle: f32) -> Point {
     [
         PIVOT[0] + pan.sign() * ARM * angle.cos(),
         PIVOT[1] + pan.sign() * ARM * angle.sin() + CHAIN_LENGTH,
     ]
+}
+
+pub(super) const INSTRUMENT_SCALE: f32 = 1.12;
+pub(super) const INSTRUMENT_OFFSET: Point = [PIVOT[0] * (1. - INSTRUMENT_SCALE), 41.];
+
+pub fn pan_floor(pan: Pan, angle: f32) -> Point {
+    let [x, y] = instrument_pan_floor(pan, angle);
+    [x * INSTRUMENT_SCALE + INSTRUMENT_OFFSET[0], y * INSTRUMENT_SCALE + INSTRUMENT_OFFSET[1]]
 }
 
 pub fn pan_at(point: Point, angle: f32) -> Option<Pan> {
@@ -38,15 +46,17 @@ pub fn pan_at(point: Point, angle: f32) -> Option<Pan> {
     })
 }
 
-pub const FLAGS: [Rect; 2] = [[47., 171., 73., 47.], [1000., 171., 73., 47.]];
-pub const BACK: Rect = [34., 640., 105., 37.];
-pub const SUBMIT: Rect = [914., 637., 164., 36.];
+pub const FLAGS: [Rect; 2] = [[42., 112., 64., 43.], [1014., 112., 64., 43.]];
+pub const BACK: Rect = [34., 638., 124., 40.];
+pub const RESET: Rect = [498., 638., 124., 40.];
+pub const SUBMIT: Rect = [912., 638., 174., 40.];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Target {
     Card(ChipKind),
     Pan(Pan),
     Back,
+    Reset,
     Submit,
 }
 struct Press {
@@ -68,13 +78,6 @@ pub struct Participant {
     pub polity_index: Option<usize>,
 }
 
-/// Low-pass map samples for the stationary negotiation camera.
-pub struct Frost {
-    pub viewport: [u32; 2],
-    pub grid: [usize; 2],
-    pub colors: Vec<[u8; 4]>,
-}
-
 pub struct Meeting {
     pub balance: Balance,
     pub people: [Participant; 2],
@@ -83,7 +86,6 @@ pub struct Meeting {
     pub threshold: f64,
     choices: Choices,
     pub click_pan: Pan,
-    pub backdrop: Option<Frost>,
     ids: [Option<ChipId>; 4],
     pub age: f64,
     press: Option<Press>,
@@ -108,7 +110,6 @@ impl Meeting {
             threshold,
             choices: [None; 4],
             click_pan: Pan::Left,
-            backdrop: None,
             ids: [None; 4],
             age: if reduced { Self::reveal_time() } else { 0. },
             press: None,
@@ -137,10 +138,10 @@ impl Meeting {
         let i = kind.index();
         let progress = smooth((self.age - i as f64 * CARD_STAGGER) / TRAY_SECONDS) as f32;
         [
-            42.,
-            453. + 43. * i as f32 + TRAY_RISE * (1. - progress),
-            1036.,
-            39.,
+            34.,
+            376. + 52. * i as f32 + TRAY_RISE * (1. - progress),
+            228.,
+            44.,
         ]
     }
 
@@ -150,6 +151,9 @@ impl Meeting {
         }
         if contains(SUBMIT, at) {
             return Some(Target::Submit);
+        }
+        if contains(RESET, at) {
+            return Some(Target::Reset);
         }
         ChipKind::ALL
             .into_iter()
@@ -202,6 +206,12 @@ impl Meeting {
             match p.target {
                 Target::Back => return Ok(Some(Action::Back)),
                 Target::Submit => return Ok(Some(Action::Submit)),
+                Target::Reset => {
+                    self.balance.clear();
+                    self.choices = [None; 4];
+                    self.ids = [None; 4];
+                    self.click_pan = Pan::Left;
+                }
                 Target::Pan(pan) => self.click_pan = pan,
                 Target::Card(kind) => {
                     let pan = self.choices[kind.index()]

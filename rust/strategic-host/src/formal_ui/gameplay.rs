@@ -1,10 +1,10 @@
-use super::{panel, Command, Display, BRASS, IVORY, MUTED};
+use super::{arc, panel, Command, Display, BRASS, IVORY, MUTED, RIM};
 use crate::{
     overlay::Mesh,
     ui::{Action, Hit, Mode},
     world::World,
 };
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, f32::consts::TAU};
 use wwo_map_lab::{
     administrative::AdminId,
     formal_bootstrap::{
@@ -152,8 +152,15 @@ fn act(c: Control) -> Action {
     Action::Hud(Command::Gameplay(c))
 }
 pub fn drawer_rect([w, h]: [u32; 2]) -> [f32; 4] {
-    let width = 416_f32.min(w as f32 - 16.);
-    [w as f32 - width - 43., 124., width, (h as f32 - 222.).max(125.)]
+    [22., 84., (w as f32 * 0.44).clamp(250., 416.), (h as f32 - 264.).max(120.)]
+}
+
+fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]) {
+    let points: Vec<_> = (0..48).map(|i| {
+        let (s, c) = (TAU * i as f32 / 48.).sin_cos();
+        [x + c * radius, y + s * radius]
+    }).collect();
+    mesh.shape(&points, color);
 }
 
 enum Entry {
@@ -225,6 +232,7 @@ impl Display<'_> {
         }
         self.desk_button(m, t, hits, [105., 47., 66., 26.], self.skin.choose("政务簿", "Affairs"),
             act(Control::Open(Drawer::Register)), desk.drawer == Drawer::Register);
+        self.crisis_badge(world.active_dynamic_crises().count(), m, t, hits);
         if desk.drawer == Drawer::Closed { return; }
         let mut list = List(Vec::new());
         let title = match desk.drawer {
@@ -274,9 +282,57 @@ impl Display<'_> {
             Drawer::Forces => { operations::draw(self, &mut list, map, world, operations::Panel::Forces); "陆海军指挥" }
             Drawer::Finance => { operations::draw(self, &mut list, map, world, operations::Panel::Finance); "银行与企业" }
             Drawer::Telegraph => { briefings::draw(self, &mut list, map, world, false); "世界电讯报" }
-            Drawer::Crises => { briefings::draw(self, &mut list, map, world, true); "动态危机" }
+            Drawer::Crises => { briefings::draw(self, &mut list, map, world, true); "动荡与危机" }
         };
         self.desk_list(title, list, m, t, hits);
+    }
+
+    fn crisis_badge(&self, active: usize, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
+        let width = self.size[0] as f32;
+        let radius = 28.;
+        let feedback_rows = u8::from(!self.feedback.is_empty()) + u8::from(self.saved_battle_feedback.is_some());
+        let center = [crate::thematic_map::panel_left(width) - radius - 12.,
+            if feedback_rows == 0 { 96. } else { 59. + 12. + 20. * f32::from(feedback_rows) + radius + 8. }];
+        let [x, y] = center;
+        let hovering = (self.cursor[0] as f32 - x).hypot(self.cursor[1] as f32 - y) <= radius;
+        let selected = self.hud.desk.drawer == Drawer::Crises;
+        medallion_disc(m, [x, y + 2.], radius + 1., [5, 8, 12, 210]);
+        medallion_disc(m, center, radius - 2., if selected || hovering { [40, 48, 52, 255] } else { [16, 29, 40, 255] });
+        for (r, w, color) in [(27., 3., RIM), (26., 1.2, IVORY), (23., 1.4, BRASS), (20.5, 0.8, RIM)] {
+            arc(m, center, r, 0., TAU, w, color);
+        }
+        for i in 0..16 {
+            let (s, c) = (TAU * (i as f32 + 0.5) / 16.).sin_cos();
+            let point = |r| [x + c * r, y + s * r];
+            m.line(point(21.3), point(22.7), 0.8, IVORY);
+        }
+
+        // Separate silhouettes stay legible on the native HUD at one pixel per unit.
+        let mut shape = |points: &[[f32; 2]], color| {
+            let translated: Vec<_> = points.iter().map(|p| [x + p[0], y + p[1]]).collect();
+            m.shape(&translated, color);
+        };
+        // Sword, flame and the two open leaves of the book.
+        shape(&[[14., -15.], [14., -8.], [3., 5.], [0., 3.]], IVORY);
+        shape(&[[1., 1.], [7., 6.], [5., 8.], [-1., 3.]], BRASS);
+        shape(&[[-8., -14.], [-3., -19.], [-4., -13.], [0., -10.], [-2., -5.], [-8., -5.], [-11., -9.]], [215, 142, 69, 255]);
+        shape(&[[-8., -9.], [-5., -12.], [-3., -8.], [-5., -5.], [-8., -6.]], IVORY);
+        shape(&[[-9., -5.], [-3., -5.], [-5., 3.], [-7., 3.]], BRASS);
+        shape(&[[-16., 5.], [-8., 5.], [0., 9.], [0., 17.], [-8., 13.], [-16., 13.]], IVORY);
+        shape(&[[0., 9.], [8., 5.], [16., 5.], [16., 13.], [8., 13.], [0., 17.]], [203, 174, 113, 255]);
+        for offset in [0., 3.] {
+            m.line([x - 14., y + 7. + offset], [x - 4., y + 9. + offset], 0.75, RIM);
+            m.line([x + 4., y + 9. + offset], [x + 14., y + 7. + offset], 0.75, RIM);
+        }
+
+        let count = if active > 999 { "999+".into() } else { active.to_string() };
+        let [bx, by] = [x + 18., y - 17.];
+        medallion_disc(m, [bx, by], 10., BRASS);
+        medallion_disc(m, [bx, by], 8.7, if active > 0 { [108, 41, 41, 255] } else { [25, 33, 37, 255] });
+        let scale = (16. / self.skin.width(&count, 0).max(1.)).min(0.62);
+        let text_width = self.skin.width(&count, 0) * scale;
+        self.skin.paragraph(t, &count, 0, [bx - text_width * 0.5, by - 6., text_width + 1., 15.], IVORY, scale);
+        hits.push(Hit { area: [x - radius, y - radius, radius * 2. + 1., radius * 2.], action: act(Control::Open(Drawer::Crises)) });
     }
 
     fn desk_list(&self, title: &str, list: List, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {

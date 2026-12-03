@@ -87,7 +87,7 @@ jobs:
           } finally {
             Stop-Transcript
           }
-      - name: Open the native game and capture the main view and seven Affairs views
+      - name: Capture the native HUD, seven Affairs views and the bargaining balance
         shell: pwsh
         run: |
           $screenshots = Join-Path $env:RUNNER_TEMP 'wave10-windows-screenshots'

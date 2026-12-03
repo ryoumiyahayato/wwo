@@ -59,7 +59,10 @@ def capture_game(host, output):
         if not state["gameplay_ready"]:
             raise RuntimeError(f"{label}: native gameplay is not ready")
         write(output / f"{label}.json", reply)
-        if page and page != "register":
+        if page == "bargaining":
+            if not state["audit"]["bargaining"]:
+                raise RuntimeError(f"{label}: the native bargaining view did not render")
+        elif page:
             if not state["session"]["written_access"]:
                 raise RuntimeError(f"{label}: language gate (无法阅读此语言)")
             if state["audit"]["drawer"] != page or state["audit"]["rows"] < 2:
@@ -108,15 +111,19 @@ def capture_game(host, output):
 
     wait_for("live dispatches and local crises", settled, timeout=300)
     wait_for("paused observation", paused)
-    # Keep the production HUD at the same regional framing for all eight views.
+    # Keep the production HUD at the same regional framing for all nine views.
     host.ask("focus", lon=2.3522, lat=48.8566, mpp=6000, value="north", timeout=90)
     capture("01-main")
-    for index, page in enumerate(("register", "actions", "government", "forces",
-                                  "finance", "telegraph", "crises"), 2):
+    click(58, 44)  # The formal flag and Affairs button both open the left drawer.
+    capture("02-register", "register")
+    for index, page in enumerate(("actions", "government", "forces", "finance",
+                                  "telegraph", "crises"), 3):
         reply = host.ask("audit-page", value=page, timeout=90)
         if (reply["extra"] or {}).get("drawer") != page:
             raise RuntimeError(f"Native game did not open {page}")
         capture(f"{index:02}-{page}", page)
+    host.ask("audit-bargaining", timeout=90)
+    capture("09-bargaining-balance", "bargaining")
 
 
 def main():
