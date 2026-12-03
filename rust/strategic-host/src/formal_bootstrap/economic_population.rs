@@ -18,6 +18,7 @@ impl InitialWorld {
             *market_open.entry(center.as_str()).or_default() |= self.administration()
                 .get(district).is_none_or(|state| !state.contested);
         }
+        let crisis = self.dynamic_crises.industry_effects(self.clock.current_day());
         let inputs = book
             .nodes
             .iter()
@@ -34,7 +35,7 @@ impl InitialWorld {
                             * weight
                     };
                     tech.efficiency += bonus(ProductionEfficiency);
-                    tech.industry += bonus(IndustrialCapacity) + self.crisis_industry_bonus(&owner) * n as f64 / count;
+                    tech.industry += bonus(IndustrialCapacity) + crisis.industry_bonus(&owner) * n as f64 / count;
                     tech.crops += bonus(CropYield);
                     tech.health += bonus(PopulationHealth);
                     tech.tax += self.tax_rates(&owner).map_or(0., |r| {

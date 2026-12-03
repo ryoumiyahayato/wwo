@@ -202,20 +202,31 @@ pub(super) struct CrisisBook {
     pub(super) last_day: Option<i64>,
 }
 impl CrisisBook {
-    pub(super) fn industry_bonus(&self, owner: &str) -> f64 {
-        if self.log.iter().any(|r| {
-            r.active()
-                && r.signal.kind == CrisisKind::TechFirstBreakthrough
-                && r.signal
-                    .leader
-                    .as_ref()
-                    .is_some_and(|s| s.split('|').any(|o| o == owner))
-        }) {
-            0.05
-        } else {
-            0.
+    pub(super) fn industry_effects(&self, day: i64) -> IndustryEffects<'_> {
+        let mut effects = IndustryEffects::default();
+        for row in &self.log {
+            if row.active() && row.signal.kind == CrisisKind::TechFirstBreakthrough {
+                if let Some(leader) = &row.signal.leader {
+                    effects.innovators.extend(leader.split('|'));
+                }
+            }
+            let Scope::District(district) = row.signal.scope else { continue; };
+            let policy = row.policy(day);
+            if row.active() && row.signal.kind == CrisisKind::GeneralStrike
+                && !matches!(policy, Some(Decision::MediateWages | Decision::LimitedConcession | Decision::Suppress))
+            {
+                effects.strikes.insert(district);
+            }
+            let wage = match policy {
+                Some(Decision::MediateWages) => 12_000,
+                Some(Decision::LimitedConcession) => 11_000,
+                _ => continue,
+            };
+            effects.wages.entry(district).and_modify(|bp| *bp = (*bp).max(wage)).or_insert(wage);
         }
+        effects
     }
+
     fn observe(&mut self, day: i64, signal: Signal) -> Option<usize> {
         let key = signal.key();
         let watch = self.watches.entry(key).or_default();
@@ -266,30 +277,29 @@ impl CrisisBook {
         watch.active = Some(i);
         Some(i)
     }
-    pub(super) fn strikes(&self, district: AdminId, day: i64) -> bool {
-        self.log.iter().any(|r| {
-            r.active()
-                && r.signal.kind == CrisisKind::GeneralStrike
-                && r.signal.scope == Scope::District(district)
-                && !matches!(
-                    r.policy(day),
-                    Some(Decision::MediateWages | Decision::LimitedConcession | Decision::Suppress)
-                )
-        })
+}
+
+#[derive(Default)]
+pub(super) struct IndustryEffects<'a> {
+    innovators: BTreeSet<&'a str>,
+    strikes: BTreeSet<AdminId>,
+    wages: BTreeMap<AdminId, u16>,
+}
+
+impl IndustryEffects<'_> {
+    pub(super) fn strikes(&self, district: AdminId) -> bool {
+        self.strikes.contains(&district)
     }
-    pub(super) fn wage_bp(&self, district: AdminId, day: i64) -> u16 {
-        self.log
-            .iter()
-            .filter(|r| r.signal.scope == Scope::District(district))
-            .map(|r| match r.policy(day) {
-                Some(Decision::MediateWages) => 12_000,
-                Some(Decision::LimitedConcession) => 11_000,
-                _ => 10_000,
-            })
-            .max()
-            .unwrap_or(10_000)
+
+    pub(super) fn wage_bp(&self, district: AdminId) -> u16 {
+        self.wages.get(&district).copied().unwrap_or(10_000)
+    }
+
+    pub(super) fn industry_bonus(&self, owner: &str) -> f64 {
+        if self.innovators.contains(owner) { 0.05 } else { 0. }
     }
 }
+
 impl InitialWorld {
     pub fn dynamic_crisis_log(&self) -> &[Occurrence] {
         &self.dynamic_crises.log
@@ -497,9 +507,6 @@ impl InitialWorld {
             })
             .count() as u32
             * 100
-    }
-    pub(crate) fn crisis_industry_bonus(&self, owner: &str) -> f64 {
-        self.dynamic_crises.industry_bonus(owner)
     }
     pub fn technology_catch_up_signals<'a>(
         &'a self,

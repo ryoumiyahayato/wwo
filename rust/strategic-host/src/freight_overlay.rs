@@ -281,9 +281,7 @@ struct PlaceNames(BTreeMap<String, String>);
 
 impl PlaceNames {
     fn new(world: &InitialWorld) -> io::Result<Self> {
-        // The same source used by formal_ui::Skin::opening_name.
-        let mut names: BTreeMap<String, String> = serde_json::from_str(include_str!(
-            "../../../data/character/prologue/place-names-zh.json"))?;
+        let mut names = wwo_map_lab::display_names::opening_place_names().clone();
         let network = world.transport();
         let aliases: Vec<_> = names.iter().filter_map(|(id, name)| {
             if !id.starts_with("place:") { return None; }

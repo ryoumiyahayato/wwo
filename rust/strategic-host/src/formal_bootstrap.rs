@@ -903,27 +903,37 @@ impl InitialWorld {
         if self.settled_purchase_requests.get(person).is_some_and(|requests| requests.contains(request)) {
             return Err(invalid("purchase request was already settled"));
         }
-        let amount = self.buy_livelihood_stock(person, market, good, quantity_milli, quoted_unit_price, self.clock.snapshot().total_minutes, true)?;
+        let amount = self.buy_livelihood_stock(person, market, good, quantity_milli, quoted_unit_price, self.clock.snapshot().total_minutes, true, None)?;
         self.settled_purchase_requests.entry(person.to_owned()).or_default().insert(request.to_owned());
         Ok(amount)
     }
 
     pub(crate) fn buy_livelihood_stock(
         &mut self, person: &str, market: &str, good: &str, quantity_milli: i64, quoted_unit_price: i64, minute: i64,
-        explicit_action: bool,
+        explicit_action: bool, location: Option<(&str, &str)>,
     ) -> io::Result<i64> {
         if let Some(holding) = self.holdings.get(person).and_then(|goods| goods.get(good)) {
             holding.check_purchase(quantity_milli)?;
         }
         let available = self.ledger.default_account(person).ok_or_else(|| invalid("person lacks a cash account"))?.available;
-        let local_unit = self.market_unit_for_person(person)
-            .ok_or_else(|| invalid("person is not present at an accessible market"))?.to_owned();
+        // Automatic meals reuse their location within one settlement. Each
+        // purchase still quotes current stock and verifies the offered price.
+        let resolved;
+        let (local_unit, center) = if let Some(location) = location {
+            location
+        } else {
+            let place = self.current_place(person)
+                .ok_or_else(|| invalid("person is not present at an accessible market"))?;
+            let unit = self.population_unit_at(place)
+                .ok_or_else(|| invalid("person is not present at an accessible market"))?;
+            resolved = (unit.to_owned(), self.stock_center(unit, place));
+            (resolved.0.as_str(), resolved.1.as_str())
+        };
         let day = self.character.day;
         let record_id = format!("personal_life:{}", self.next_living_record);
-        let center = self.stock_center(&local_unit, self.current_place(person).unwrap_or(""));
-        let quote = self.retail_quote_at(&local_unit, &center, good, quantity_milli)?;
+        let quote = self.retail_quote_at(local_unit, center, good, quantity_milli)?;
         let (amount, viewed_character) = self.macro_economy.sell_existing_stock(
-            &local_unit, market, quote, quoted_unit_price, |amount| {
+            local_unit, market, quote, quoted_unit_price, |amount| {
                 let player_view = if explicit_action {
                     let mut character = formal_character::assess_purchase(
                         person, &self.identities, day, &self.character, market, amount as u64, available as u64,
@@ -953,14 +963,17 @@ impl InitialWorld {
     }
 
     pub fn buy_local_bread(&mut self, qty: i64) -> io::Result<i64> {
-        self.buy_local_firm_meal(&self.player.clone(), qty, self.clock.snapshot().total_minutes)?
+        self.buy_local_firm_meal(&self.player.clone(), qty, self.clock.snapshot().total_minutes, |_| {})?
             .ok_or_else(|| invalid("本地商铺当前无法交付所需面包。"))
     }
 
-    pub(crate) fn buy_local_firm_meal(&mut self, person: &str, qty: i64, minute: i64) -> io::Result<Option<i64>> {
+    pub(crate) fn buy_local_firm_meal(
+        &mut self, person: &str, qty: i64, minute: i64, observe_offer: impl FnOnce(&BreadOffer<'_>),
+    ) -> io::Result<Option<i64>> {
         if qty <= 0 { return Err(invalid("bread quantity must be positive")); }
         let Some(place) = self.current_place(person) else { return Ok(None); };
         let Some(offer) = self.enterprises.bread_offer(&self.enterprise_opening, place, qty) else { return Ok(None); };
+        observe_offer(&offer);
         let record = format!("personal_life:{}", self.next_living_record);
         if let Some(holding) = self.holdings.get(person).and_then(|goods| goods.get("bread")) {
             holding.check_purchase(qty)?;

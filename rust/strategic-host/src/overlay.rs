@@ -15,8 +15,7 @@ impl Atlas {
             "ui.type_atlas.read", "ui.map_text", "asset-load", "地图文字图集无法加载", error,
         ).with_path(path).with_expected("type.json 字形坐标表".to_owned()).into_io())?;
         let mut report = DiagnosticReport::new("asset-load");
-        // Mesh::text has exactly three variants; glyph() indexes every printable
-        // ASCII character and maps all other characters to that variant's '?'.
+        // Preserve validation of the three published ASCII atlas variants.
         for variant in 0..3 {
             for character in b' '..=b'~' {
                 let key = format!("{variant}:{}", char::from(character));
@@ -25,16 +24,12 @@ impl Atlas {
                         "ui.type_atlas.missing_glyph", "ui.map_text", "asset-load",
                         "该字号的地图文字会缺失或在绘制时越界", "缺少必需字形",
                     ).with_path(path).with_record(key.clone())
-                        .with_dependency(format!("overlay::Atlas::glyph -> {key}")));
+                        .with_dependency(format!("overlay::Atlas::open -> {key}")));
                 }
             }
         }
         if report.has_errors() { return Err(report.into_io()); }
         Ok(atlas)
-    }
-
-    pub fn glyph(&self, variant: usize, ch: char) -> [f32; 3] {
-        self.0[&format!("{variant}:{}", if ch.is_ascii_graphic() || ch == ' ' { ch } else { '?' })]
     }
 }
 
@@ -106,25 +101,6 @@ impl Mesh {
             let [ul, ur] = [u + (r - u) * a, u + (r - u) * d];
             self.polygon(&[[left, top_left], [right, top_right], [right, top_right + h * 1.25], [left, top_left + h * 1.25]],
                 [[ul, v], [ur, v], [ur, b], [ul, b]], [255, 255, 255, opacity as u8]);
-        }
-    }
-    pub fn text(&mut self, atlas: &Atlas, variant: usize, text: &str, [mut x, y]: [f32; 2], color: [u8; 4]) {
-        let size = [17., 23., 35.][variant];
-        for ch in text.chars() {
-            let [u, v, advance] = atlas.glyph(variant, ch);
-            if ch != ' ' {
-                let w = advance.ceil() + 5.;
-                let h = size + 8.;
-                let left = (u + 3.) / 1024.;
-                let top = (v + 3.) / 1024.;
-                let right = left + w / 1024.;
-                let bottom = top + h / 1024.;
-                self.polygon(
-                    &[[x, y], [x + w, y], [x + w, y + h], [x, y + h]],
-                    [[left, top], [right, top], [right, bottom], [left, bottom]], color,
-                );
-            }
-            x += advance;
         }
     }
 }

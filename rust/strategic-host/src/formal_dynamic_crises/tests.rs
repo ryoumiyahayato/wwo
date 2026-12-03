@@ -26,6 +26,30 @@ fn detector_signal(kind: CrisisKind) -> Signal {
     }
 }
 #[test]
+fn industrial_effects_respect_resolved_wage_policies_and_live_strikes() {
+    let signal = detector_signal(CrisisKind::GeneralStrike);
+    let Scope::District(district) = signal.scope else { unreachable!() };
+    let mut book = CrisisBook::default();
+    for day in 1..=3 {
+        book.observe(day, signal.clone());
+    }
+
+    let effect = |book: &CrisisBook, day| {
+        let effects = book.industry_effects(day);
+        (effects.strikes(district), effects.wage_bp(district))
+    };
+    assert_eq!(effect(&book, 3), (true, 10_000));
+    book.log[0].choice = Some(Choice {
+        day: 3, decision: Decision::MediateWages, paid_centimes: 0, government: None,
+        reform_motion: None, reform_enacted_day: None,
+    });
+    assert_eq!(effect(&book, 3), (false, 12_000));
+    book.log[0].resolved_day = Some(4);
+    assert_eq!(effect(&book, 62), (false, 12_000));
+    assert_eq!(effect(&book, 63), (false, 10_000));
+}
+
+#[test]
 fn all_six_detectors_require_continuity_recovery_and_full_cooldown() {
     for kind in CrisisKind::ALL {
         let mut b = CrisisBook::default();
@@ -428,7 +452,7 @@ fn dynamic_crises_180_day_native_multiscenario() {
     assert_eq!(tech[0].resolved_day, Some(210));
     assert_eq!(w.scientific_prestige(DE), 100);
     assert_eq!(w.scientific_prestige(US), 100);
-    assert_eq!(w.crisis_industry_bonus(DE), 0.);
+    assert_eq!(w.dynamic_crises.industry_effects(w.clock().current_day()).industry_bonus(DE), 0.);
     // The same native slot resumes without duplicate crises or research awards.
     let count = w.dynamic_crisis_log().len();
     let mut restored = reload(&b, &w);

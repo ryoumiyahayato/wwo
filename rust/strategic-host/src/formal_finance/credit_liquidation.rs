@@ -150,8 +150,8 @@ mod tests {
             .filter(|a| a.available >= 73).map(|a| a.account_id.to_owned())).unwrap();
         // A prior, unrelated sale already obliges the national clearing account.
         world.ledger.transfer("pending_producer_sale", &buyer, &seller, 73, 0, "goods", &center).unwrap();
+        world.macro_economy.add_test_producer_receipts(&center, 73);
         let local = world.macro_economy.local.get_mut(&center).unwrap();
-        local.receipts_due += 73;
         local.producer_cash = 1_000.;
         local.goods.get_mut("machinery").unwrap().price_centimes = 1_000;
         let local_stock = local.goods["machinery"].inventory;

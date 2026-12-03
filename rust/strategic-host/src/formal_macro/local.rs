@@ -235,6 +235,7 @@ impl MacroEconomy {
                 },
             );
         }
+        self.rebuild_producer_receipts();
     }
 
     pub(crate) fn restore_local(&mut self, mut local: BTreeMap<String, LocalMarket>, migration: CatalogMigration) -> io::Result<()> {
@@ -315,6 +316,7 @@ impl MacroEconomy {
             }
         }
         self.local = local;
+        self.rebuild_producer_receipts();
         self.stock_revision += 1;
         Ok(())
     }
