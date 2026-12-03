@@ -16,6 +16,13 @@ pub(crate) struct OpeningOffice {
     pub source: &'static str,
     pub residence_pool: Option<&'static str>,
     pub district: &'static str,
+    pub literacy: Option<OpeningLiteracy<'static>>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+pub(crate) struct OpeningLiteracy<'a> {
+    pub language: wwo_character_core::Language,
+    pub source: &'a str,
 }
 
 // Officeholders on 1900-01-01. Seats are the opening simulation locations.
@@ -33,6 +40,7 @@ pub(super) const OPENING_OFFICES: &[OpeningOffice] = &[
         residence_pool: None,
         district: "administrative_region:gb_historic_surrey",
         source: "https://www.gov.uk/government/history/past-prime-ministers/robert-gascoyne-cecil",
+        literacy: None,
     },
     OpeningOffice {
         person: "person:historical_yamagata_aritomo",
@@ -47,6 +55,7 @@ pub(super) const OPENING_OFFICES: &[OpeningOffice] = &[
         residence_pool: None,
         district: "administrative_region:codh_jp_13",
         source: "https://japan.kantei.go.jp/past_cabinet/009.html",
+        literacy: None,
     },
     OpeningOffice {
         person: "person:historical_william_mckinley",
@@ -61,6 +70,7 @@ pub(super) const OPENING_OFFICES: &[OpeningOffice] = &[
         residence_pool: None,
         district: "administrative_region:newberry_us_dc",
         source: "https://guides.loc.gov/william-mckinley/introduction",
+        literacy: None,
     },
 ];
 
@@ -84,6 +94,8 @@ struct Incumbent<'a> {
     title: &'a str,
     birth_year: u16,
     sex: CohortSex,
+    #[serde(borrow)]
+    literacy: Option<OpeningLiteracy<'a>>,
 }
 
 pub(crate) fn historical_offices() -> io::Result<&'static [OpeningOffice]> {
@@ -123,6 +135,7 @@ pub(crate) fn historical_offices() -> io::Result<&'static [OpeningOffice]> {
                     district: gov.district,
                     residence_pool: gov.residence_pool,
                     source: gov.source,
+                    literacy: m.literacy,
                 }));
             }
             Ok(offices)

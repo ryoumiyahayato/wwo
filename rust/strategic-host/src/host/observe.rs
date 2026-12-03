@@ -308,13 +308,17 @@ impl Host {
                 "character":s.character,
                 "property":s.property.iter().map(|r|(&r.id,r.quantity)).collect::<Vec<_>>(),"departure":s.departure })
         });
-        let officeholder_button = self.config.observe_warp.then(|| self.hits.iter().find_map(|hit| {
-            matches!(hit.action, Action::Hud(crate::formal_ui::Command::Lobby(crate::lobby::Command::Officeholder)))
-                .then(|| {
+        let hit_center = |matches: fn(Action) -> bool| {
+            self.config.observe_warp.then(|| self.hits.iter().rev().find_map(|hit| {
+                matches(hit.action).then(|| {
                     let [x,y,width,height] = hit.area;
                     [x + width / 2., y + height / 2.]
                 })
-        })).flatten();
+            })).flatten()
+        };
+        let officeholder_button = hit_center(|action| {
+            matches!(action, Action::Hud(crate::formal_ui::Command::Lobby(crate::lobby::Command::Officeholder)))
+        });
         let lobby=self.state.lobby.as_ref().map(|s|serde_json::json!({"page":format!("{:?}",self.lobby_page),"ready":s.ready,
             "selection_ready":s.selection_ready,"busy":s.busy,"status":s.status,
             "opening_stage": format!("{:?}", self.opening_nav.stage),
@@ -325,6 +329,7 @@ impl Host {
             "birthplace": self.opening_choice().and_then(|row| row.sites.get(self.opening_nav.site?)).map(|site| &site.id),
             "prologue_chapter": self.prologue.as_ref().map(|draft| draft.stage + 1),
             "globe_center": 0.5 + self.camera.screen_offset_x,
+            "globe_settled": self.opening_nav.shift.is_none(),
             "slots":s.slots.iter().map(|s|(s.slot,s.can_read)).collect::<Vec<_>>()}));
         let land_battle=world.and_then(|world|{
             use wwo_map_lab::land_battle::LandTeam;
@@ -348,14 +353,23 @@ impl Host {
             if self.feedback.is_empty() { self.saved_battle_feedback() } else { None }
         });
         let military_selection = self.visible_military_selection();
-        let audit = world.filter(|_| self.config.observe_warp).map(|world| serde_json::json!({
-            "drawer": format!("{:?}", self.hud.desk.drawer).to_ascii_lowercase(),
-            "rows": self.hud.desk.row_count.get(),
-            "event_pending": self.hud.desk.pending(world).is_some(),
-            "bargaining": self.meeting_active(),
-            "has_dispatches": world.world_telegraph().query(Default::default()).next().is_some(),
-            "has_local_crises": world.player_active_crises().next().is_some(),
-        }));
+        let audit = world.filter(|_| self.config.observe_warp).map(|world| {
+            use crate::formal_ui::{gameplay::{Control, Drawer}, Command};
+            serde_json::json!({
+                "drawer": format!("{:?}", self.hud.desk.drawer).to_ascii_lowercase(),
+                "rows": self.hud.desk.row_count.get(),
+                "event_pending": self.hud.desk.pending(world).is_some(),
+                "bargaining": self.meeting_active(),
+                "has_dispatches": world.world_telegraph().query(Default::default()).next().is_some(),
+                "has_local_crises": world.player_active_crises().next().is_some(),
+                "register_button": hit_center(|action| {
+                    matches!(action, Action::Hud(Command::Gameplay(Control::Open(Drawer::Register))))
+                }),
+                "crisis_button": hit_center(|action| {
+                    matches!(action, Action::Hud(Command::Gameplay(Control::Open(Drawer::Crises))))
+                }),
+            })
+        });
         serde_json::json!({
             "level":match self.camera.level{Level::World=>"WORLD",Level::Region=>"REGION",Level::Local=>"LOCAL"},
             "mode":self.mode.key(),"center":self.camera.coordinates(),"mpp":self.camera.mpp,"orientation":self.camera.axes,

@@ -202,6 +202,15 @@ pub struct Literacy {
 }
 
 impl Literacy {
+    pub(crate) fn documented_opening(language: Language, source: &str) -> Result<Self> {
+        require(valid_text(source), "missing source for documented opening literacy")?;
+        Ok(Self {
+            language: Some(language),
+            reading: BTreeMap::from([(language, SCALE)]),
+            sources: BTreeSet::from([source.into()]),
+        })
+    }
+
     pub fn language(&self) -> Option<Language> {
         self.language
     }

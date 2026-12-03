@@ -11,6 +11,11 @@ from PIL import Image, ImageChops
 from capture_z7_pages import Observer, write
 
 
+FRANCE = "state:country_fra"
+FRENCH_OFFICEHOLDER = "person:historical_emile_loubet"
+SETTLEMENT_LIMIT = 21 * 1440
+
+
 def validate_png(path, viewport):
     with Image.open(path) as png:
         if png.format != "PNG" or png.size != viewport:
@@ -44,85 +49,124 @@ def capture_game(host, output):
             if ready(state):
                 return state
             time.sleep(min(0.25, max(0, deadline - time.monotonic())))
-        raise TimeoutError(f"{label}: {state['date']}, {state['lobby']}, {state['audit']}, {state['feedback']}")
+        session = state["session"] or {}
+        raise TimeoutError(
+            f"{label}: {state['date']}, minute={session.get('total_minutes')}, "
+            f"paused={session.get('paused')}, speed={session.get('speed')}, "
+            f"{state['lobby']}, {state['audit']}, {state['feedback']}"
+        )
 
     def key(value):
         host.ask("key", value=value, timeout=90)
 
     def click(x, y):
-        host.ask("click", x=x, y=y, timeout=90)
+        return host.ask("click", x=x, y=y, timeout=90)["state"]
+
+    def focus(mpp):
+        return host.ask("focus", lon=2.3522, lat=48.8566, mpp=mpp,
+                        value="north", timeout=90)["state"]
+
+    def click_drawer(frame, button, page):
+        point = frame["audit"][button]
+        if point is None:
+            raise RuntimeError(f"{page}: the preceding frame has no {button} hit target")
+        state = click(*point)
+        if state["audit"]["drawer"] != page:
+            raise RuntimeError(f"{page}: click opened {state['audit']['drawer']} at {point}")
 
     def capture(label, page=None):
         reply = host.ask("capture", label=label, timeout=120)
         state = reply["state"]
         png = output / f"{label}.png"
+        write(output / f"{label}.json", reply)
         if not state["gameplay_ready"]:
             raise RuntimeError(f"{label}: native gameplay is not ready")
-        write(output / f"{label}.json", reply)
+        if not state["session"]["written_access"]:
+            raise RuntimeError(f"{label}: language gate (无法阅读此语言)")
+        audit = state["audit"]
+        if not state["session"]["paused"] or audit["event_pending"]:
+            raise RuntimeError(f"{label}: the world is running or a historical event covers the view")
         if page == "bargaining":
-            if not state["audit"]["bargaining"]:
+            if not audit["bargaining"]:
                 raise RuntimeError(f"{label}: the native bargaining view did not render")
-        elif page:
-            if not state["session"]["written_access"]:
-                raise RuntimeError(f"{label}: language gate (无法阅读此语言)")
-            if state["audit"]["drawer"] != page or state["audit"]["rows"] < 2:
-                raise RuntimeError(f"{label}: native drawer did not render its content")
+        elif audit["bargaining"] or audit["drawer"] != (page or "closed"):
+            raise RuntimeError(f"{label}: unexpected native view {audit}")
+        elif page and audit["rows"] < 2:
+            raise RuntimeError(f"{label}: native drawer did not render its content")
+        required_content = {"telegraph": "has_dispatches", "crises": "has_local_crises"}.get(page)
+        if required_content and not audit[required_content]:
+            raise RuntimeError(f"{label}: native drawer is missing {required_content}")
+        reported_png = (reply["extra"] or {}).get("png", "")
+        if Path(reported_png).name != png.name:
+            raise RuntimeError(f"{label}: observer did not confirm {png.name}")
         fraction = validate_png(png, tuple(state["viewport"]))
         print(f"Captured {png.name} on {state['gpu']}, {fraction:.2%} non-black pixels", flush=True)
+        return state
+
+    def lobby_at(state, page, stage=None):
+        lobby = state["lobby"]
+        return (lobby is not None and lobby["page"] == page and not lobby["busy"]
+                and (stage is None or lobby["opening_stage"] == stage))
 
     # Open the registered French officeholder through the same control as normal play.
-    state = wait_for("main menu", lambda s: s["lobby"] and s["lobby"]["ready"], timeout=420)
+    state = wait_for("main menu", lambda s: lobby_at(s, "Home") and s["lobby"]["ready"], timeout=420)
     print(f"Native offscreen renderer initialized on {state['gpu']}", flush=True)
     key("Enter")
-    state = wait_for("country selection", lambda s: s["lobby"]["selection_ready"])
+    state = wait_for("country selection", lambda s: lobby_at(s, "Selection", "Globe")
+                     and s["lobby"]["selection_ready"])
     width, height = state["viewport"]
     click(width / 2, height / 2)
-    state = wait_for("country directory", lambda s: s["lobby"]["globe_center"] <= 0.391)
-    host.ask("focus", lon=2.3522, lat=48.8566, mpp=1500, value="north", timeout=90)
+    wait_for("country directory", lambda s: lobby_at(s, "Selection", "Directory")
+             and s["lobby"]["globe_settled"])
+    state = focus(1500)
     click(width * state["lobby"]["globe_center"], height / 2)
-    state = wait_for("French officeholder opening", lambda s: s["lobby"]["officeholder_button"])
-    if state["lobby"]["opening_polity"] != "state:country_fra":
-        raise RuntimeError("Native selection did not open the French profile")
+    state = wait_for("country profile", lambda s: lobby_at(s, "Selection", "Profile"))
+    polity = state["lobby"]["opening_polity"]
+    if polity != FRANCE:
+        raise RuntimeError(f"Native selection opened {polity}, expected {FRANCE}")
+    state = wait_for("French officeholder button", lambda s: lobby_at(s, "Selection", "Profile")
+                     and s["lobby"]["officeholder_button"] is not None)
     click(*state["lobby"]["officeholder_button"])
-    state = wait_for("normal game world", lambda s: s["gameplay_ready"], timeout=180)
+    state = wait_for("normal game world", lambda s: s["gameplay_ready"] and s["session"] is not None
+                     and s["audit"] is not None, timeout=180)
+    if state["session"]["player"] != FRENCH_OFFICEHOLDER:
+        raise RuntimeError(f"Unexpected native opening player: {state['session']['player']}")
     if not state["session"]["written_access"]:
         raise RuntimeError("The opening officeholder cannot read the local language (无法阅读此语言)")
 
     def settled(state):
+        session = state["session"]
         audit = state["audit"]
+        if state["feedback"].startswith("游戏时钟推进失败"):
+            raise RuntimeError(state["feedback"])
         if audit["event_pending"]:
             key("Escape")  # Defer the modal through its normal control.
-        elif audit["has_dispatches"] and audit["has_local_crises"]:
-            return True
-        elif state["session"]["total_minutes"] >= 21 * 1440:
-            raise RuntimeError("The first 21 settled days produced no dispatches or actionable crisis")
-        elif state["session"]["paused"]:
+        elif audit["has_dispatches"] and audit["has_local_crises"] and session["total_minutes"] >= 1440:
+            if session["paused"]:
+                return True
+            key("0")
+        elif session["total_minutes"] >= SETTLEMENT_LIMIT:
+            raise RuntimeError(f"No capture-ready dispatch and local crisis by day 21: {audit}")
+        elif session["paused"] or session["speed"] != 4:
             key("4")
         return False
 
-    def paused(state):
-        if state["audit"]["event_pending"]:
-            key("Escape")
-        elif state["session"]["paused"]:
-            return True
-        else:
-            key("0")
-        return False
-
-    wait_for("live dispatches and local crises", settled, timeout=300)
-    wait_for("paused observation", paused)
+    wait_for("paused world with live dispatches and local crises", settled, timeout=420)
     # Keep the production HUD at the same regional framing for all nine views.
-    host.ask("focus", lon=2.3522, lat=48.8566, mpp=6000, value="north", timeout=90)
-    capture("01-main")
-    click(58, 44)  # The formal flag and Affairs button both open the left drawer.
+    focus(6000)
+    frame = capture("01-main")
+    click_drawer(frame, "register_button", "register")
     capture("02-register", "register")
-    for index, page in enumerate(("actions", "government", "forces", "finance",
-                                  "telegraph", "crises"), 3):
+    for index, page in enumerate(("actions", "government", "forces", "finance", "telegraph"), 3):
         reply = host.ask("audit-page", value=page, timeout=90)
-        if (reply["extra"] or {}).get("drawer") != page:
+        if (reply["extra"] or {}).get("drawer") != page or reply["state"]["audit"]["drawer"] != page:
             raise RuntimeError(f"Native game did not open {page}")
-        capture(f"{index:02}-{page}", page)
-    host.ask("audit-bargaining", timeout=90)
+        frame = capture(f"{index:02}-{page}", page)
+    click_drawer(frame, "crisis_button", "crises")
+    capture("08-crises", "crises")
+    reply = host.ask("audit-bargaining", timeout=90)
+    if (reply["extra"] or {}).get("meeting") is not True or not reply["state"]["audit"]["bargaining"]:
+        raise RuntimeError("Native trade meeting did not open")
     capture("09-bargaining-balance", "bargaining")
 
 

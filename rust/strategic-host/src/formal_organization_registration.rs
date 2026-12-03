@@ -318,6 +318,10 @@ impl InitialWorld {
         for office in historical_offices()? {
             self.materialize_resident(office.person, office.name.into(), office.seat, office.birth_year, None)
                 .map_err(|e| invalid(format!("{} at {}: {e}", office.person, office.seat)))?;
+            if let Some(literacy) = office.literacy {
+                self.character.system.record_opening_literacy(office.person, literacy.language, literacy.source)
+                    .map_err(|e| invalid(format!("{}: {e}", office.person)))?;
+            }
             let org = &directory.rows[office.organization];
             if let Some(principal) = org.officer.as_ref().filter(|p| p.person == office.person) {
                 self.organization_members.appoint(org, principal);
