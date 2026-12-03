@@ -515,6 +515,56 @@ impl Skin {
         }
     }
 
+    /// Fit a complete name and any attached title into one or two lines.
+    pub(crate) fn person_name(&self, mesh: &mut Mesh, value: &str, font: usize,
+                             [x, y, width, height]: [f32; 4], color: [u8; 4], max_scale: f32) -> f32 {
+        if width <= 1. || height <= 0. || max_scale <= 0. { return 0.; }
+        let value = self.localized(value).replace(['\r', '\n'], " ");
+        let name = value.trim();
+        if name.is_empty() { return 0.; }
+        let measure = |line: &str| line.chars().map(|ch| self.glyph(font, ch).advance).sum::<f32>();
+        let total = measure(name);
+        let available = width - 1.;
+        let mut split = None;
+        let em = HUD_FONT_EMS[font];
+        let (line_height, step) = (em + 7., em + 5.);
+        if total * max_scale.min(height / line_height) > available {
+            let mut prefix = 0.;
+            let mut preferred = (0, f32::INFINITY);
+            let mut balanced = (0, f32::INFINITY);
+            for (start, ch) in name.char_indices() {
+                let advance = self.glyph(font, ch).advance;
+                prefix += advance;
+                let end = start + ch.len_utf8();
+                if end == name.len() { break; }
+                let left = if ch.is_whitespace() { prefix - advance } else { prefix };
+                let span = left.max(total - prefix);
+                if span < balanced.1 { balanced = (end, span); }
+                if (ch.is_whitespace() || matches!(ch, '·' | '・' | '-' | '‐' | '‑' | '–'))
+                    && span < preferred.1 {
+                    preferred = (end, span);
+                }
+            }
+            if balanced.0 != 0 {
+                let end = if preferred.1 <= (available / max_scale).max(balanced.1 * 1.2) {
+                    preferred.0
+                } else {
+                    balanced.0
+                };
+                split = Some((name[..end].trim_end(), name[end..].trim_start()));
+            }
+        }
+        let (first, second) = split.unwrap_or((name, ""));
+        let span = if second.is_empty() { total } else { measure(first).max(measure(second)) };
+        let block_height = if second.is_empty() { line_height } else { line_height + step };
+        let scale = max_scale.min(height / block_height).min(available / span.max(1.));
+        self.draw_line(mesh, first, font, [x, y, width], color, scale, false, false);
+        if !second.is_empty() {
+            self.draw_line(mesh, second, font, [x, y + step * scale, width], color, scale, false, false);
+        }
+        block_height * scale
+    }
+
     pub(crate) fn paragraph(&self, mesh: &mut Mesh, s: &str, font: usize,
                             [left, top, width, height]: [f32; 4], color: [u8; 4], scale: f32) {
         if !(width > 0. && scale > 0.) { return; }
@@ -679,7 +729,13 @@ impl Display<'_> {
 
     fn history_rect(&self)->[f32;4] {
         let w=self.size[0] as f32;
-        let left=148.;let right=(w-clock_radius(w)-36.).max(left+80.);
+        let left = 148.;
+        let mut right = w - clock_radius(w) - 36.;
+        if self.hud.page == Page::Map && self.hud.menu == Menu::None
+            && self.written_world.is_some_and(|world| world.active_dynamic_crises().next().is_some()) {
+            right = right.min(gameplay::crisis_badge_bounds(w)[0] - 12.);
+        }
+        let right = right.max(left + 80.);
         let width=(right-left).min(560.);
         [(left+right-width)*0.5,24.,width,20.]
     }
@@ -1338,8 +1394,9 @@ impl Display<'_> {
             else { character.location.as_deref().unwrap_or(absent) };
         let place_and_day = if skin.english() { format!("Location · {location} · Day {}", character.settled_day + 1) }
             else { format!("所在地 · {location} · 第 {} 日", character.settled_day + 1) };
+        let caption_height = skin.person_name(t, &caption, 0, [x+22.,y+61.,w-44.,42.], IVORY, 1.);
+        let extra = (caption_height - 22.).max(0.);
         let entries = [
-            caption,
             place_and_day,
             format!("{} · {}",say("工作","Work"),social.occupation.as_deref().unwrap_or(absent)),
             social.economic_situation.as_deref().unwrap_or(say("现金资料不可用","Cash record unavailable")).into(),
@@ -1347,16 +1404,17 @@ impl Display<'_> {
             format!("{} · {}",social.family_background.as_deref().unwrap_or(absent),social.education.as_deref().unwrap_or(absent)),
         ];
         for (index, entry) in entries.iter().enumerate() {
-            skin.text(t, entry, 0, [x+22.,y+61.+index as f32*22.], w-44., IVORY);
+            skin.text(t, entry, 0, [x+22.,y+83.+extra+index as f32*22.], w-44., IVORY);
         }
         let history = if profile.history.is_empty() { absent.to_owned() } else { profile.history.join("、") };
         let oral_work = self.session.and_then(|session| session.activities.as_ref())
             .is_some_and(|activities| activities.oral_work.is_some());
         let history_height = (h-333.).clamp(24.,85.);
         let history_height = if oral_work { history_height.min(h-336.) } else { history_height };
+        let history_height = history_height - extra;
         if history_height >= 18. {
             skin.paragraph(t, &format!("{} · {history}", say("经历","History")),
-                0, [x+22.,y+193.,w-44.,history_height], IVORY, 1.);
+                0, [x+22.,y+193.+extra,w-44.,history_height], IVORY, 1.);
         }
         let conditions = profile.traits.iter().filter(|value| !profile.history.contains(value)).map(String::as_str).collect::<Vec<_>>();
         let traits_y = y + (h - 140.).clamp(221., 282.);

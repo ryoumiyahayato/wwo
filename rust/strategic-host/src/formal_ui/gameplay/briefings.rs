@@ -1,5 +1,5 @@
 //! Newspaper and crisis commands rendered only through the original desk list.
-use super::{Desk, Display, InitialWorld, List, World};
+use super::{Desk, Display, Drawer, InitialWorld, List, World};
 use std::{cell::RefCell, io};
 use wwo_map_lab::{
     administrative::AdminId,
@@ -86,12 +86,31 @@ fn news_point(world: &InitialWorld, map: &World, row: &TelegraphDispatch) -> Opt
 }
 fn crisis_point(world: &InitialWorld, map: &World, row: &Occurrence) -> Option<[f64; 2]> {
     row.signal.center.as_deref().and_then(|id| place_point(world, map, id))
-        .or_else(|| match row.signal.scope { Scope::District(id) => district_point(map, id), _ => None })
         .or_else(|| match &row.signal.scope {
+            Scope::District(id) => district_point(map, *id),
             Scope::Bank(id) | Scope::Government(id) => world.organization(id).and_then(|o| place_point(world, map, &o.place)),
             _ => None,
         })
+        .or_else(|| world.organization(&row.signal.government).and_then(|o| place_point(world, map, &o.place)))
+        .or_else(|| {
+            let polity = if let Scope::Commodity { unit, .. } = &row.signal.scope {
+                unit
+            } else {
+                world.political_organization(&row.signal.government)?.opening_polity_id.as_ref()?
+            };
+            let id = polity.strip_prefix("state:").unwrap_or(polity);
+            map.polities.iter().find(|p| p.id == id).map(|p| p.capital_coordinates)
+        })
 }
+
+pub(crate) fn focus_active(desk: &mut Desk, world: &InitialWorld, map: &World) -> Option<[f64; 2]> {
+    let row = world.player_active_crises().last().or_else(|| world.active_dynamic_crises().last())?;
+    desk.open(Drawer::Crises);
+    while desk.briefings.dismiss() {}
+    desk.briefings.crisis = Some(row.id);
+    crisis_point(world, map, row)
+}
+
 fn scope_name(world: &InitialWorld, map: &World, row: &Occurrence) -> String {
     let label = match &row.signal.scope {
         Scope::District(id) => map.fixed_admin_index(*id).and_then(|i| map.admin.get(i))

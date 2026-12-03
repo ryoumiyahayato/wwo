@@ -20,6 +20,14 @@ pub fn logical(size: [u32; 2], pos: [f64; 2]) -> Point {
     ]
 }
 
+/// Condition bars use screen edges even when the instrument is letterboxed.
+pub(super) fn condition_bar(size: [u32; 2], pan: Pan) -> Rect {
+    let [x, y, w, _] = viewport(size);
+    let scale = w / DESIGN_SIZE[0];
+    let width = size[0] as f32 / (6. * scale);
+    [-x / scale + 5. * width * pan.index() as f32, -y / scale, width, size[1] as f32 / scale]
+}
+
 pub fn contains([x, y, w, h]: Rect, [px, py]: Point) -> bool {
     px >= x && px <= x + w && py >= y && py <= y + h
 }
@@ -46,14 +54,13 @@ pub fn pan_at(point: Point, angle: f32) -> Option<Pan> {
     })
 }
 
-pub const FLAGS: [Rect; 2] = [[42., 112., 64., 43.], [1014., 112., 64., 43.]];
 pub const BACK: Rect = [402., 639., 96., 34.];
 pub const RESET: Rect = [512., 639., 96., 34.];
 pub const SUBMIT: Rect = [622., 639., 96., 34.];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Target {
-    Card(ChipKind),
+    Card(ChipKind, Pan),
     Pan(Pan),
     Back,
     Reset,
@@ -75,7 +82,6 @@ pub struct Participant {
     pub name: String,
     pub office: String,
     pub polity: String,
-    pub polity_index: Option<usize>,
 }
 
 pub struct Meeting {
@@ -144,18 +150,19 @@ impl Meeting {
         self.balance.frame_with_threshold(self.threshold)
     }
 
-    pub fn card_rect(&self, kind: ChipKind) -> Rect {
+    pub fn card_rect(&self, size: [u32; 2], side: Pan, kind: ChipKind) -> Rect {
+        let [x, y, width, _] = condition_bar(size, side);
         let i = kind.index();
         let progress = smooth((self.age - i as f64 * CARD_STAGGER) / TRAY_SECONDS) as f32;
         [
-            34.,
-            376. + 52. * i as f32 + TRAY_RISE * (1. - progress),
-            228.,
-            44.,
+            x + 10.,
+            y + 90. + 46. * i as f32 + TRAY_RISE * (1. - progress),
+            width - 20.,
+            39.,
         ]
     }
 
-    fn target(&self, at: Point) -> Option<Target> {
+    fn target(&self, size: [u32; 2], at: Point) -> Option<Target> {
         if contains(BACK, at) {
             return Some(Target::Back);
         }
@@ -165,16 +172,18 @@ impl Meeting {
         if contains(RESET, at) {
             return Some(Target::Reset);
         }
-        ChipKind::ALL
-            .into_iter()
-            .find(|&kind| contains(self.card_rect(kind), at))
-            .map(Target::Card)
+        [Pan::Left, Pan::Right].into_iter().find_map(|side| {
+            ChipKind::ALL.into_iter().find(|&kind| {
+                (side == Pan::Left || self.choices[kind.index()] != Some(Pan::Left))
+                    && contains(self.card_rect(size, side, kind), at)
+            }).map(|kind| Target::Card(kind, side))
+        })
             .or_else(|| pan_at(at, self.frame().angle).map(Target::Pan))
     }
 
-    pub fn press(&mut self, at: Point) {
+    pub fn press(&mut self, size: [u32; 2], at: Point) {
         self.cursor = at;
-        self.press = self.target(at).map(|target| Press {
+        self.press = self.target(size, at).map(|target| Press {
             target,
             origin: at,
             moved: false,
@@ -195,7 +204,7 @@ impl Meeting {
     pub fn dragging(&self) -> Option<ChipKind> {
         match &self.press {
             Some(Press {
-                target: Target::Card(kind),
+                target: Target::Card(kind, _),
                 moved: true,
                 ..
             }) => Some(*kind),
@@ -203,16 +212,16 @@ impl Meeting {
         }
     }
 
-    pub fn release(&mut self, at: Point) -> Result<Option<Action>, BalanceError> {
+    pub fn release(&mut self, size: [u32; 2], at: Point) -> Result<Option<Action>, BalanceError> {
         self.motion(at);
         let Some(p) = self.press.take() else {
             return Ok(None);
         };
         if p.moved {
-            if let (Target::Card(kind), Some(pan)) = (p.target, pan_at(at, self.frame().angle)) {
+            if let (Target::Card(kind, _), Some(pan)) = (p.target, pan_at(at, self.frame().angle)) {
                 self.place(kind, Some(pan))?;
             }
-        } else if self.target(at) == Some(p.target) {
+        } else if self.target(size, at) == Some(p.target) {
             match p.target {
                 Target::Back => return Ok(Some(Action::Back)),
                 Target::Submit => return Ok(Some(Action::Submit)),
@@ -223,10 +232,9 @@ impl Meeting {
                     self.click_pan = Pan::Left;
                 }
                 Target::Pan(pan) => self.click_pan = pan,
-                Target::Card(kind) => {
-                    let pan = self.choices[kind.index()]
-                        .is_none()
-                        .then_some(self.click_pan);
+                Target::Card(kind, side) => {
+                    let target = if side == Pan::Right { side } else { self.click_pan };
+                    let pan = self.choices[kind.index()].is_none().then_some(target);
                     self.place(kind, pan)?;
                 }
             }

@@ -12,6 +12,13 @@ pub trait Canvas {
     fn polygon(&mut self, points: &[Point], color: Color);
     fn line(&mut self, from: Point, to: Point, width: f32, color: Color);
     fn text(&mut self, text: &str, origin: Point, size: f32, width: f32, color: Color);
+    fn person_name(&mut self, text: &str, [x, y, w, _]: Rect, size: f32, color: Color) {
+        self.text(text, [x, y], size, w, color);
+    }
+    fn text_center(&mut self, text: &str, [x, y]: Point, size: f32, width: f32, color: Color) {
+        let advance: f32 = text.chars().map(|c| if c.is_ascii() { size * 0.55 } else { size }).sum();
+        self.text(text, [x - advance.min(width) * 0.5, y], size, width, color);
+    }
     fn text_right(&mut self, text: &str, end: Point, size: f32, width: f32, color: Color) {
         let advance: f32 = text
             .chars()
@@ -231,40 +238,19 @@ fn instrument<C: Canvas>(p: &mut Paint<C>, balance: &Balance, threshold: f64, ho
     let angle = balance.frame_with_threshold(threshold).angle;
     let [x, y] = PIVOT;
     p.ellipse([x, 390.], [94., 7.], alpha(INK, 0.11));
-    p.ellipse([x, y], [82., 81.], [37, 39, 39, 201]);
-    p.arc([x, y], [76., 76.], PI, TAU, 1.3, BRASS);
-    p.arc([x, y], [70., 70.], PI, TAU, 0.8, alpha(BRASS, 0.85));
-    if threshold > 0. {
-        let center = 1.5 * PI;
-        p.arc([x, y], [79., 79.], center - 1.02, center, 2.4, JADE);
-        p.arc(
-            [x, y],
-            [79., 79.],
-            center,
-            center + 1.02,
-            2.4,
-            alpha(CLARET, 0.72),
-        );
+    // A lowered scale uses the descending end of the beam as its marker.
+    let [rx, ry] = [78_f32, 31_f32];
+    p.arc(PIVOT, [rx, ry], 0., PI, 1.3, BRASS);
+    p.arc(PIVOT, [rx - 5., ry - 5.], 0., PI, 0.8, alpha(BRASS, 0.7));
+    for i in 0..=6 {
+        let (sine, cosine) = (MAX_TILT_RADIANS * i as f32 / 6.).sin_cos();
+        let radius = (cosine / rx).hypot(sine / ry).recip();
+        for side in [-1., 1.] {
+            let point = |r| [x + side * cosine * r, y + sine * r];
+            let mark = if i % 3 == 0 { 11. } else { 7. };
+            p.line(point(radius - mark), point(radius), 1.15, if i % 3 == 0 { GLEAM } else { BRASS });
+        }
     }
-    for i in -12..=12 {
-        let a = i as f32 * 0.085;
-        let pt = |r: f32| [x + a.sin() * r, y - a.cos() * r];
-        p.line(
-            pt(if i % 4 == 0 { 59. } else { 66. }),
-            pt(72.),
-            if i % 4 == 0 { 1.8 } else { 0.9 },
-            if i == 0 { CLARET } else { BRASS },
-        );
-    }
-    let needle = angle / MAX_TILT_RADIANS;
-    p.poly(
-        &[
-            [x - 3., y],
-            [x + 70. * needle.sin(), y - 70. * needle.cos()],
-            [x + 3., y],
-        ],
-        CLARET,
-    );
     p.poly(
         &[[x - 4., y], [x + 4., y], [x + 11., 371.], [x - 11., 371.]],
         PATINA,
@@ -452,26 +438,44 @@ fn chip_card<C: Canvas>(p: &mut Paint<C>, [x, y, w, h]: Rect, kind: ChipKind,
                         chip: &super::Chip, highlighted: bool) {
     let color = if highlighted { [72, 60, 41, 171] } else { [27, 33, 37, 136] };
     p.rect([x, y, w, h], color);
-    symbol(p, kind, [x + 20., y + h * 0.67], still(kind), 0.95, 0.58);
+    symbol(p, kind, [x + 16., y + h * 0.67], still(kind), 0.95, 0.49);
     let label = chip.label.split(" · ").next().unwrap_or(&chip.label);
-    p.text(label, [x + 37., y + (h - 22.) * 0.5], 15., w - 96., PAPER);
-    p.aligned_text(&format!("{:.1}", chip.weight), [x + w - 9., y + (h - 22.) * 0.5],
-        15., 46., GLEAM, true);
+    let baseline = y + (h - 20.) * 0.5;
+    p.text(label, [x + 30., baseline], 14., w - 79., PAPER);
+    p.aligned_text(&format!("{:.1}", chip.weight), [x + w - 8., baseline],
+        14., 41., GLEAM, true);
 }
 
 pub fn draw_meeting<C: Canvas>(
-    m: &Meeting, c: &mut C, rect: Rect, accepted: bool, message: &str, english: bool,
+    m: &Meeting, c: &mut C, size: [u32; 2], accepted: bool, message: &str, english: bool,
 ) {
-    let Some(mut p) = paint(c, rect) else { return; };
+    let Some(mut p) = paint(c, meeting::viewport(size)) else { return; };
     let tr = |zh, en| if english { en } else { zh };
     let frame = m.frame();
+    let choices = m.choices();
 
-    p.aligned_text(&format!("{:.1}", m.threshold), [587., 56.], 21., 84.,
-        if accepted { GLEAM } else { PAPER }, true);
-    for (i, right, x, center) in [(0, false, 34., 148.), (1, true, 1086., 972.)] {
-        let person = &m.people[i];
-        engraving(&mut p, [center, 242.], !right);
-        p.aligned_text(&person.name, [x, 316.], 22., 228., PAPER, right);
+    for side in [Pan::Left, Pan::Right] {
+        let bounds = meeting::condition_bar(size, side);
+        let [x, y, w, _] = bounds;
+        p.rect(bounds, [19, 21, 24, 140]);
+        let person = &m.people[side.index()];
+        let origin = p.at([x + 32., y + 39.]);
+        let mut portrait = Paint { c: &mut *p.c, origin, s: p.s * 0.36 };
+        engraving(&mut portrait, [0., 0.], side == Pan::Left);
+        let name = if person.office.is_empty() {
+            person.name.clone()
+        } else {
+            format!("{} · {}", person.name, person.office)
+        };
+        let origin = p.at([x + 62., y + 16.]);
+        p.c.person_name(&name, [origin[0], origin[1], (w - 72.) * p.s, 55. * p.s], 17. * p.s, PAPER);
+        for kind in ChipKind::ALL {
+            let placement = choices[kind.index()];
+            if side == Pan::Right && placement == Some(Pan::Left) { continue; }
+            let area = m.card_rect(size, side, kind);
+            chip_card(&mut p, area, kind, &m.chips[kind.index()],
+                placement == Some(side) || meeting::contains(area, m.cursor));
+        }
     }
 
     let hover = m.dragging().and_then(|_| meeting::pan_at(m.cursor, frame.angle));
@@ -479,22 +483,17 @@ pub fn draw_meeting<C: Canvas>(
     let mut stage = Paint { c: &mut *p.c, origin, s: p.s * meeting::INSTRUMENT_SCALE };
     instrument(&mut stage, &m.balance, m.threshold, hover);
     for (i, pan, x) in [(0, Pan::Left, 398.), (1, Pan::Right, 820.)] {
-        p.aligned_text(&format!("{:.1}", frame.totals[i]), [x, 522.], 22., 74.,
+        p.aligned_text(&format!("{:.1}", frame.totals[i]), [x, 509.], 22., 74.,
             if m.click_pan == pan { GLEAM } else { PAPER }, true);
     }
+    let difference = frame.totals[0] - frame.totals[1];
+    let status = if accepted { tr("达到条件", "Conditions met") } else { tr("未达到条件", "Conditions unmet") };
+    let line = format!("{} {difference:+.1} · {status}", tr("差额", "Difference"));
+    let origin = p.at([560., 532.]);
+    p.c.text_center(&line, origin, 20. * p.s, 420. * p.s, if accepted { GLEAM } else { PAPER });
     if !message.is_empty() {
-        p.text(message, [365., 573.], 15., 390., PAPER);
-    }
-
-    let choices = m.choices();
-    for kind in ChipKind::ALL {
-        let i = kind.index();
-        let chip = &m.chips[i];
-        let area = m.card_rect(kind);
-        chip_card(&mut p, area, kind, chip, choices[i] == Some(Pan::Left) || meeting::contains(area, m.cursor));
-        if choices[i] != Some(Pan::Left) {
-            chip_card(&mut p, [858., area[1], area[2], area[3]], kind, chip, choices[i] == Some(Pan::Right));
-        }
+        let origin = p.at([560., 571.]);
+        p.c.text_center(message, origin, 15. * p.s, 390. * p.s, PAPER);
     }
 
     gold_button(&mut p, meeting::BACK, tr("取消", "Cancel"), meeting::contains(meeting::BACK, m.cursor));
@@ -502,7 +501,9 @@ pub fn draw_meeting<C: Canvas>(
     gold_button(&mut p, meeting::SUBMIT, tr("提交", "Submit"),
         accepted || meeting::contains(meeting::SUBMIT, m.cursor));
     if let Some(kind) = m.dragging() {
-        let [x, y] = [(m.cursor[0] - 100.).clamp(0., 904.), (m.cursor[1] - 45.).clamp(0., 655.)];
-        chip_card(&mut p, [x, y, 216., 35.], kind, &m.chips[kind.index()], true);
+        let [left, top, sidebar, height] = meeting::condition_bar(size, Pan::Left);
+        let x = (m.cursor[0] - 99.).clamp(left, left + 6. * sidebar - 198.);
+        let y = (m.cursor[1] - 45.).clamp(top, top + height - 35.);
+        chip_card(&mut p, [x, y, 198., 35.], kind, &m.chips[kind.index()], true);
     }
 }

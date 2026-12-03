@@ -67,10 +67,6 @@ impl Host {
             now.saturating_duration_since(self.last_present)
                 .as_secs_f64(),
         );
-        let flags = meeting.people.each_ref().map(|person| person.polity_index.and_then(|i| {
-            let record = self.visuals.record(i);
-            record.active(&date).then_some(record.flag)
-        }));
         let choices = meeting.choices();
         let accepted = assessment.accepts_choices(order, choices);
         let missing_land = order.missing_cession(choices);
@@ -84,7 +80,6 @@ impl Host {
             self.size,
             &self.skin,
             assessment.meeting.as_ref().unwrap(),
-            flags,
             accepted,
             message,
             self.hud.english,
@@ -182,7 +177,7 @@ impl Host {
     }
     pub(super) fn gameplay_action(&mut self, control: Control) {
         self.stop_map_drag();
-        if matches!(control, Control::Open(_)) {
+        if matches!(control, Control::Open(_) | Control::FocusCrisis) {
             self.select_transport(None);
             if self.hud.page != Page::Map {
                 self.hud_action(formal_ui::Command::Page(Page::Map));
@@ -219,13 +214,17 @@ impl Host {
         match control {
             Control::Operations(c) => gameplay::operations::apply(c,desk,w,&self.world)?,
             Control::Briefings(c) => locate=gameplay::briefings::apply(c,desk,w,&self.world)?,
-            Control::Open(d) => {
+            Control::Open(_) | Control::FocusCrisis => {
                 self.country = None;
                 self.country_click = None;
                 self.details = false;
                 self.hud.messages = false;
                 self.transport_detail = None;
-                desk.open(if desk.drawer == d { Drawer::Closed } else { d });
+                if let Control::Open(d) = control {
+                    desk.open(if desk.drawer == d { Drawer::Closed } else { d });
+                } else {
+                    locate = gameplay::briefings::focus_active(desk, w, &self.world);
+                }
             }
             Control::Category(i) => {
                 desk.category = i;
