@@ -9,7 +9,7 @@ use crate::state::{ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES};
 use crate::world::{AdministrativeIdDomain, AdministrativePixel, PoliticalIds};
 use bytemuck::{Pod,Zeroable};
 use std::collections::{HashMap, HashSet};
-use std::{fs::File,io,ops::Range,path::{Path,PathBuf},sync::{atomic::{AtomicBool, Ordering}, Arc},time::{Duration,Instant}};
+use std::{fs::File,io,ops::Range,path::{Path,PathBuf},sync::{atomic::{AtomicBool, Ordering}, mpsc, Arc, Mutex},time::{Duration,Instant}};
 use wgpu::util::DeviceExt;
 use winit::window::Window;
 use wwo_map_lab::diagnostics::{self, Diagnostic};
@@ -369,6 +369,7 @@ pub struct Renderer {
     target:RenderTarget,
     device:wgpu::Device,
     queue:wgpu::Queue,
+    warp_device_loss: Option<Arc<Mutex<Option<String>>>>,
     pub gpu:String,
     frame_timer:Option<FrameTimer>,
     city_upload_timing: Option<CityUploadTiming>,
@@ -1631,6 +1632,15 @@ impl Renderer {
             memory_hints:wgpu::MemoryHints::MemoryUsage
         },None).await.map_err(|error| Diagnostic::error("GPU_DEVICE_INIT_FAILED", "render", "renderer.init", "无法初始化游戏渲染设备。", error)
             .with_record(info.name.clone()).with_dependency(dependency).into_io())?;
+        let warp_device_loss = observe_warp.then(|| {
+            let loss = Arc::new(Mutex::new(None));
+            let reported = Arc::clone(&loss);
+            device.set_device_lost_callback(move |reason, message| {
+                let error = format!("WARP device lost ({reason:?}): {message}");
+                *reported.lock().unwrap() = Some(error);
+            });
+            loss
+        });
         let (target,format)=if let Some(surface)=surface {
             let [width,height]=checked_surface_size(&device,size)?;
             let caps=surface.get_capabilities(&adapter);
@@ -1804,7 +1814,7 @@ impl Renderer {
         }
         let meshes=std::array::from_fn(|_|MeshBuffers::new(&device,65536,32768));
         let models=ModelLayer::new(&device,format,&surface,events);
-        Ok(Self{target,device,queue,gpu:format!("{} {:?}",info.name,info.backend),
+        Ok(Self{target,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,palette,flag_poses,fallback,
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
@@ -2341,6 +2351,22 @@ impl Renderer {
         [overlay.network.is_some(),overlay.economy.is_some(),vehicles]
     }
 
+    fn wait_for_warp<T>(&self, ready: &mpsc::Receiver<T>, stage: &str) -> io::Result<T> {
+        let loss = self.warp_device_loss.as_ref().expect("WARP renderer");
+        let deadline = Instant::now() + Duration::from_secs(75);
+        loop {
+            let _ = self.device.poll(wgpu::Maintain::Poll);
+            if let Some(error) = loss.lock().unwrap().as_ref() {
+                return Err(io::Error::other(format!("{stage}: {error}")));
+            }
+            match ready.recv_timeout(Duration::from_millis(10)) {
+                Ok(result) => return Ok(result),
+                Err(mpsc::RecvTimeoutError::Timeout) if Instant::now() < deadline => {}
+                Err(error) => return Err(io::Error::other(format!("{stage}: {error}"))),
+            }
+        }
+    }
+
     pub fn render(&mut self, view:&View,base:&Page,pages:&[(&Page,&Tile,[u32;4],f32)],
                   meshes:&crate::ui::Layers,journal:&[(Mesh,Ink)],fade:Option<&crate::ui::Layers>,seconds:f32,show_map:bool,capture:Option<&Path>,models:&[VisibleModel],
                   city_plan:Option<PlanDraw<'_>>,transport:Option<TransportOverlay<'_>>,
@@ -2624,14 +2650,25 @@ impl Renderer {
             slot.pending = Some((frame, ready));
         }
         if let Some(frame)=frame {frame.present();}
+        if self.warp_device_loss.is_some() && readback.is_none() {
+            // An offscreen texture has no presentation to pace the next frame.
+            let (send, ready) = mpsc::channel();
+            self.queue.on_submitted_work_done(move || { let _ = send.send(()); });
+            self.wait_for_warp(&ready, "WARP frame submission")?;
+        }
         let saved=(|| -> io::Result<()> {
             let Some(path)=capture else{return Ok(());};
             let data=readback.ok_or_else(||io::Error::other("Window surface does not support screenshot readback"))?;
             let slice=data.slice(..);
             let (send,receive)=std::sync::mpsc::channel();
             slice.map_async(wgpu::MapMode::Read,move |result|{let _=send.send(result);});
-            self.device.poll(wgpu::Maintain::WaitForSubmissionIndex(submission));
-            receive.recv().map_err(io::Error::other)?.map_err(io::Error::other)?;
+            if self.warp_device_loss.is_some() {
+                self.wait_for_warp(&receive, "WARP screenshot readback")?
+                    .map_err(|error| io::Error::other(format!("WARP screenshot mapping failed: {error}")))?;
+            } else {
+                self.device.poll(wgpu::Maintain::WaitForSubmissionIndex(submission));
+                receive.recv().map_err(io::Error::other)?.map_err(io::Error::other)?;
+            }
             let raw=slice.get_mapped_range();
             let mut rgba=Vec::with_capacity((w*h*4) as usize);
             for row in raw.chunks_exact(padded as usize) {rgba.extend_from_slice(&row[..(w*4) as usize]);}

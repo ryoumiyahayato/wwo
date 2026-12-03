@@ -1057,7 +1057,10 @@ impl ApplicationHandler<HostEvent> for Host {
             let pending = self.dirty || fading || (self.trial.timing && !self.trial.passive_timing)
                 || self.config.observe_warp && (animated || transitioning || expiry || city_uploading);
             let due=now.saturating_duration_since(self.last_present)>=Duration::from_millis(33);
-            if (pending&&due)||!self.trial.captures.is_empty() {
+            // Once in the game, the audit drives frames with capture requests.
+            // Avoid queuing unused software draws while it opens the next page.
+            let background_frame = !self.config.observe_warp || self.in_lobby();
+            if (background_frame && pending && due) || !self.trial.captures.is_empty() {
                 if let Err(error)=self.draw(){self.set_fatal("render.offscreen",&error);event_loop.exit();}
             }
         }
@@ -1066,7 +1069,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 || self.lobby_page == lobby::Page::Prologue && self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && draft.changed.elapsed() < crate::prologue_ui::CHAPTER_FADE));
         let fast=opening_animation||self.focus.is_some()||self.animate||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||city_uploading;
         let frame=now+Duration::from_millis(if fast||transitioning{16}else if animated{50}else if self.state.session.as_ref().is_some_and(|s|!s.paused){50}else{120});
-        let frame=if self.config.offscreen() && self.dirty {frame.min(self.last_present+Duration::from_millis(33))} else {frame};
+        let frame=if self.config.offscreen() && self.dirty && (!self.config.observe_warp || self.in_lobby()) {frame.min(self.last_present+Duration::from_millis(33))} else {frame};
         event_loop.set_control_flow(ControlFlow::WaitUntil(self.country_click.as_ref().map_or(frame,|click|frame.min(click.deadline))));
     }
 }
