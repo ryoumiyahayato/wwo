@@ -1768,7 +1768,8 @@ impl Renderer {
             render_pipeline(&device,format,groups,module,v,f,buffers)
         };
         let map_groups=[&glob,&pages,&close_layout,&surface.layout];
-        let globe=pipeline(&map_groups,&globe_shader,"triangle","map",&[]);
+        let globe=pipeline(&map_groups,&globe_shader,"triangle",
+            if observe_warp { "map_audit_overview" } else { "map" },&[]);
         let roads=pipeline(&map_groups,&globe_shader,"triangle","map_roads",&[]);
         let rivers=river_source.map(|source| {
             let proxy=events.clone();
@@ -2372,12 +2373,10 @@ impl Renderer {
                   city_plan:Option<PlanDraw<'_>>,transport:Option<TransportOverlay<'_>>,
                   (camera,landscape_enabled,now):(&Camera,bool,Instant),
                   battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
-        // Only --visual-audit installs this device-loss handler. Keep the HUD
-        // pass shared with normal play and omit the software-rendered map.
-        let audit_ui_only = self.warp_device_loss.is_some();
-        let show_map = show_map && !audit_ui_only;
-        let pages = if audit_ui_only { &[][..] } else { pages };
-        let map_frame = !audit_ui_only && battle.is_none();
+        // Keep the software adapter on the world overview, with the regular HUD compositing pass.
+        let audit_overview = self.warp_device_loss.is_some();
+        let pages = if audit_overview { &[][..] } else { pages };
+        let map_frame = !audit_overview && battle.is_none();
         crate::formal_ui::system_glyphs::upload(|[x,y], pixels| {
             let cell = crate::formal_ui::system_glyphs::CELL;
             write_texture_region(&self.queue, &self.hud_type_texture, [cell,cell,1], 4, pixels, 0, wgpu::Origin3d { x, y, z: 0 });
@@ -2403,7 +2402,7 @@ impl Renderer {
         if map_frame {self.prepare_landscape(camera,size,landscape_enabled,now,seconds);}
         self.maintain_city_gpu(now);
         let mut encoder=self.device.create_command_encoder(&Default::default());
-        if map_frame { self.upload_palette(&mut encoder); }
+        if map_frame || (audit_overview && show_map) { self.upload_palette(&mut encoder); }
         let submitted = self.models.city_submitted.iter().map(|batch|batch.budget_bytes).sum::<u64>();
         let resident = self.models.residents.iter().filter(|(key,_)|key.is_city()).map(|(_,model)|model.gpu_bytes()).sum::<u64>();
         let used = submitted + resident + self.models.city_uniforms.size() + self.survey_stencil.bytes()
@@ -2426,13 +2425,15 @@ impl Renderer {
         let format=texture.format();
         if map_frame {
             self.models.prepare(&self.device,&self.queue,[w,h],models,camera.mpp as f32,&mut city_uploads);
+        } else { self.models.idle(now); }
+        if map_frame || (audit_overview && show_map) {
             let mut frame_view=*view;
             frame_view.projection_axes[0][3]=seconds;
             if let Some(water)=&self.water_pages {
                 frame_view.water_clock=water.shader_clock(now);
             }
             self.queue.write_buffer(&self.view,0,bytemuck::bytes_of(&frame_view));
-        } else { self.models.idle(now); }
+        }
         self.models.city_upload_due=city_uploads.retry;
         self.city_upload_costs=city_uploads.costs;
         self.city_upload_timing = city_uploads.cpu.map(|cpu| CityUploadTiming {
@@ -2478,7 +2479,7 @@ impl Renderer {
             encoder.write_timestamp(&timer.queries, 0);
             Some((frame, slot))
         });
-        if show_map {
+        if show_map && !audit_overview {
             if let Some(water)=&self.water_pages {
                 self.surface.project_water(&self.device,&mut encoder,[w,h],view,water.revision());
             }
@@ -2486,7 +2487,22 @@ impl Renderer {
         if let Some(battle) = battle {
             let scene = self.battle.as_mut().ok_or_else(|| io::Error::other("battle renderer not initialized"))?;
             scene.draw(&self.device, &self.queue, &mut encoder, &image, size, battle.view, battle.state, battle.terrain);
-        } else if !audit_ui_only {
+        } else if audit_overview && show_map {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("WWO audit world overview"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &image, resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: None, occlusion_query_set: None, timestamp_writes: None,
+            });
+            pass.set_pipeline(&self.globe);
+            pass.set_bind_group(0, &self.globals, &[]);
+            pass.set_bind_group(1, &base.group, &[]);
+            pass.set_bind_group(2, &self.close_group, &[]);
+            pass.set_bind_group(3, &self.surface.group, &[]);
+            pass.draw(0..3, 0..1);
+        } else if !audit_overview {
             let draw_city=show_map&&pages.iter().any(|(_,tile,_,_)|tile.city_ink_only);
             let road_scissor=if show_map && camera.mpp<300. && view.road_layer[0]<2 {
                 self.surface.road_bounds.iter().filter_map(|&bounds| road_scissor(camera,size,bounds))
@@ -2603,7 +2619,7 @@ impl Renderer {
             self.models.draw(&mut encoder, &image);
         }
         {
-            let load = if audit_ui_only {
+            let load = if audit_overview && !show_map {
                 // Keep the background below the PNG gate's brightness cutoff.
                 wgpu::LoadOp::Clear(wgpu::Color { r:4./255., g:6./255., b:8./255., a:1. })
             } else {

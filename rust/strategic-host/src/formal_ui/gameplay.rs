@@ -216,6 +216,7 @@ impl Display<'_> {
         &self,
         map: &World,
         world: &InitialWorld,
+        thematic: &crate::thematic_map::State,
         m: &mut Mesh,
         t: &mut Mesh,
         hits: &mut Vec<Hit>,
@@ -226,8 +227,6 @@ impl Display<'_> {
             self.event_dialog(world,event,m,t,hits);
             return;
         }
-        self.desk_button(m, t, hits, [105., 47., 66., 26.], self.skin.choose("政务簿", "Affairs"),
-            act(Control::Open(Drawer::Register)), desk.drawer == Drawer::Register);
         self.crisis_badge(world.active_dynamic_crises().count(), m, t, hits);
         if desk.drawer == Drawer::Closed { return; }
         let mut list = List(Vec::new());
@@ -278,7 +277,14 @@ impl Display<'_> {
             Drawer::Forces => { operations::draw(self, &mut list, map, world, operations::Panel::Forces); "陆海军指挥" }
             Drawer::Finance => { operations::draw(self, &mut list, map, world, operations::Panel::Finance); "银行与企业" }
             Drawer::Telegraph => { briefings::draw(self, &mut list, map, world, false); "世界电讯报" }
-            Drawer::Crises => { briefings::draw(self, &mut list, map, world, true); "动荡与危机" }
+            Drawer::Crises => {
+                if self.mode == Mode::Political {
+                    list.0.extend(thematic.crisis_controls().into_iter()
+                        .map(|(label, command)| Entry::Button(label.into(), Action::Thematic(command))));
+                }
+                briefings::draw(self, &mut list, map, world, true);
+                "动荡与危机"
+            }
         };
         self.desk_list(title, list, m, t, hits);
     }
@@ -286,9 +292,7 @@ impl Display<'_> {
     fn crisis_badge(&self, active: usize, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
         let width = self.size[0] as f32;
         let radius = 28.;
-        let feedback_rows = u8::from(!self.feedback.is_empty()) + u8::from(self.saved_battle_feedback.is_some());
-        let center = [crate::thematic_map::panel_left(width) - radius - 12.,
-            if feedback_rows == 0 { 96. } else { 59. + 12. + 20. * f32::from(feedback_rows) + radius + 8. }];
+        let center = [width - super::clock_radius(width) - radius - 14., 78.];
         let [x, y] = center;
         let hovering = (self.cursor[0] as f32 - x).hypot(self.cursor[1] as f32 - y) <= radius;
         let selected = self.hud.desk.drawer == Drawer::Crises;

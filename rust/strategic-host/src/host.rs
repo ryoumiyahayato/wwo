@@ -1113,7 +1113,7 @@ impl Host {
         if !loading && !self.in_lobby() && self.gameplay_visible() {
             if let Some(world) = written_world {
                 let (mut surface,mut text)=(crate::overlay::Mesh::default(),crate::overlay::Mesh::default());
-                formal.gameplay(&self.world,world,&mut surface,&mut text,&mut hits);
+                formal.gameplay(&self.world,world,&self.thematic,&mut surface,&mut text,&mut hits);
                 journal.extend([(surface,ui::Ink::Solid),(text,ui::Ink::HudText)]);
             }
         }

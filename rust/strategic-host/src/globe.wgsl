@@ -1974,6 +1974,36 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     return map_color(p,true);
 }
 
+// Use the real world overview on the software adapter without streaming terrain,
+// projecting water pages, or submitting landscape meshes during a HUD audit.
+@fragment fn map_audit_overview(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    let t=view.viewport.w;
+    let xy=(p.xy-view.chart_origin.xy)*view.viewport.z*vec2f(1.,-1./view.chart_origin.z);
+    let r=length(xy);
+    if r>=1.+t*(PI*.5-1.) {return vec4f(sky(p.xy),1.);}
+    let point=chart_normal(xy,r,t);
+    let ll=degrees(vec2f(atan2(point.x,point.z),atan2(point.y,length(point.xz))));
+    let uv=vec2f((ll.x-tile.extent.x)/(tile.extent.z-tile.extent.x),
+                 (tile.extent.w-ll.y)/(tile.extent.w-tile.extent.y));
+    let terrain=raw(uv);
+    let relief=smoothstep(0.,2100.,height(terrain));
+    var land=mix(vec3f(.55,.61,.45),vec3f(.76,.72,.60),relief);
+    if view.settings.z>.5 && view.settings.y>.5 && view.settings.y<2.5 {
+        let dims=political_dimensions(false);
+        let at=vec2i(floor(uv*vec2f(dims)));
+        let owner=ids(at,dims).x;
+        if owner!=0u {
+            let index=(u32(view.settings.y)-1u)*256u+owner;
+            let ink=unpack4x8unorm(palette[index/4u][index%4u]);
+            land=mix(land,ink.rgb,.62*ink.a);
+            let border=ids(at+vec2i(1,0),dims).x!=owner || ids(at+vec2i(0,1),dims).x!=owner;
+            if border {land=mix(land,vec3f(.28,.32,.28),.42);}
+        }
+    }
+    let water=mix(vec3f(.25,.44,.49),vec3f(.13,.29,.37),terrain.a);
+    return vec4f(mix(land,water,terrain.b),1.);
+}
+
 @fragment fn map_replacement_ground(@builtin(position) p:vec4f) -> @location(0) vec4f {
     return map_color(p,false);
 }

@@ -182,7 +182,42 @@ impl Session {
 pub(crate) const HUD_TYPE_WIDTH: u32 = 2048;
 pub(crate) const HUD_TYPE_BASE_HEIGHT: u32 = 2048;
 pub(crate) const PACKED_TYPE_HEIGHT: u32 = HUD_TYPE_BASE_HEIGHT + 160;
-pub(crate) const HUD_TYPE_HEIGHT: u32 = PACKED_TYPE_HEIGHT + system_glyphs::CELL * 32;
+pub(crate) const HUD_TYPE_HEIGHT: u32 = PACKED_TYPE_HEIGHT + system_glyphs::CELL * system_glyphs::ROWS;
+const HUD_FONT_EMS: [f32; 8] = [15., 20., 24., 13., 10., 13., 11., 12.];
+
+#[derive(Clone, Copy)]
+struct HudGlyph {
+    rect: [f32; 4],
+    advance: f32,
+    scale: f32,
+    baseline_shift: f32,
+}
+
+impl HudGlyph {
+    fn at_em([u, v, w, h, advance]: [f32; 5], source_em: f32, target_em: f32) -> Self {
+        let scale = target_em / source_em;
+        // Both atlases use a 2px pen inset and an em + 2 baseline in source pixels.
+        Self { rect: [u, v, w, h], advance: advance * scale, scale,
+            baseline_shift: target_em + 2. - (source_em + 2.) * scale }
+    }
+
+    fn draw(self, mesh: &mut Mesh, [pen, top]: [f32; 2], scale: f32,
+            [left, right]: [f32; 2], color: [u8; 4]) {
+        let [u, v, w, h] = self.rect;
+        let pixel = self.scale * scale;
+        let x = pen - 2. * pixel;
+        let y = top + self.baseline_shift * scale;
+        let start = x.max(left);
+        let end = (x + w * pixel).min(right);
+        if end <= start { return; }
+        mesh.image([start, y, end - start, h * pixel], [
+            (u + (start - x) / pixel) / HUD_TYPE_WIDTH as f32,
+            v / HUD_TYPE_HEIGHT as f32,
+            (u + (end - x) / pixel) / HUD_TYPE_WIDTH as f32,
+            (v + h) / HUD_TYPE_HEIGHT as f32,
+        ], color);
+    }
+}
 
 pub struct Skin {
     art:HashMap<String,[f32;4]>,
@@ -354,12 +389,12 @@ impl Skin {
             let mut end = 0;
             let mut word_end = 0;
             for (start, ch) in rest.char_indices() {
-                let advance = self.glyph(font, ch)[4] * scale;
+                let advance = self.glyph(font, ch).advance * scale;
                 if ch.is_whitespace() && !rest[start..].trim_start().starts_with(cjk_closing_punctuation) { word_end = end; }
                 if end > 0 && (ch == '\n' || used + advance > width) { break; }
                 used += advance;
                 end = start + ch.len_utf8();
-                if !ch.is_ascii() && !rest[end..].starts_with(cjk_closing_punctuation) { word_end = end; }
+                if cjk_character(ch) && !rest[end..].starts_with(cjk_closing_punctuation) { word_end = end; }
             }
             if end < rest.len() && word_end > 0 && !rest[end..].starts_with('\n') { end = word_end; }
             lines.push(rest[..end].trim().to_owned());
@@ -415,62 +450,90 @@ impl Skin {
         let [u,v,w,h]=self.art[name];
         mesh.image(area,[(u+0.5)/1024.,(v+0.5)/1024.,(u+w-0.5)/1024.,(v+h-0.5)/1024.],tint);
     }
-    fn glyph(&self,font:usize,ch:char)->[f32;5]{
-        let key=format!("{font}:{ch}");
-        self.glyphs.get(&key).copied().or_else(|| (font > 0)
-            .then(|| self.glyphs.get(&format!("0:{ch}")).copied()).flatten())
-            .or_else(|| system_glyphs::lookup(ch))
-            .unwrap_or_else(||self.glyphs[&format!("{}:?",font.min(2))])
+    fn glyph(&self, font: usize, ch: char) -> HudGlyph {
+        let target = HUD_FONT_EMS[font];
+        if let Some(&entry) = self.glyphs.get(&format!("{font}:{ch}")) {
+            return HudGlyph::at_em(entry, target, target);
+        }
+        for fallback in [0, 1, 2] {
+            if fallback == font { continue; }
+            if let Some(&entry) = self.glyphs.get(&format!("{fallback}:{ch}")) {
+                return HudGlyph::at_em(entry, HUD_FONT_EMS[fallback], target);
+            }
+        }
+        if let Some(entry) = system_glyphs::lookup(ch) {
+            return HudGlyph::at_em(entry, system_glyphs::EM as f32, target);
+        }
+        let fallback = font.min(2);
+        HudGlyph::at_em(self.glyphs[&format!("{fallback}:?")], HUD_FONT_EMS[fallback], target)
     }
-    pub(crate) fn width(&self,s:&str,font:usize)->f32 {self.localized(s).chars().map(|c|self.glyph(font,c)[4]).sum()}
-    pub(crate) fn text(&self,mesh:&mut Mesh,s:&str,font:usize,position:[f32;2],limit:f32,color:[u8;4]){
-        let text = self.localized(s);
-        self.text_raw(mesh, &text, font, position, limit, color);
+
+    pub(crate) fn width(&self, s: &str, font: usize) -> f32 {
+        self.localized(s).chars().take_while(|&ch| ch != '\n').map(|ch| self.glyph(font, ch).advance).sum()
     }
-    pub(crate) fn text_raw(&self,mesh:&mut Mesh,s:&str,font:usize,[mut x,y]:[f32;2],limit:f32,color:[u8;4]){
-        let end=x+limit;
-        for ch in s.chars() {
-            let [u,v,w,h,advance]=self.glyph(font,ch);
-            if x+advance>end {break;}
-            mesh.image([x-2.,y,w,h],[u / HUD_TYPE_WIDTH as f32, v / HUD_TYPE_HEIGHT as f32,
-                (u+w) / HUD_TYPE_WIDTH as f32, (v+h) / HUD_TYPE_HEIGHT as f32],color);
-            x+=advance;
+
+    pub(crate) fn text(&self, mesh: &mut Mesh, s: &str, font: usize,
+                       position: [f32; 2], limit: f32, color: [u8; 4]) {
+        self.text_raw(mesh, &self.localized(s), font, position, limit, color);
+    }
+
+    pub(crate) fn text_raw(&self, mesh: &mut Mesh, s: &str, font: usize,
+                           [x, y]: [f32; 2], limit: f32, color: [u8; 4]) {
+        self.draw_line(mesh, s, font, [x, y, limit], color, 1., false, false);
+    }
+
+    pub(crate) fn text_scaled(&self, mesh: &mut Mesh, s: &str, font: usize,
+                              bounds: [f32; 3], color: [u8; 4], scale: f32, right: bool) {
+        self.draw_line(mesh, &self.localized(s), font, bounds, color, scale, right, false);
+    }
+
+    fn draw_line(&self, mesh: &mut Mesh, s: &str, font: usize, [x, y, width]: [f32; 3],
+                 color: [u8; 4], scale: f32, right: bool, more_lines: bool) {
+        if !(width > 0. && scale > 0.) { return; }
+        let (line, following) = s.split_once('\n').map_or((s, false), |(line, rest)| (line, !rest.is_empty()));
+        let mut glyphs: Vec<_> = line.trim_end().chars().map(|ch| self.glyph(font, ch)).collect();
+        let limit = width / scale;
+        let mut used: f32 = glyphs.iter().map(|glyph| glyph.advance).sum();
+        if more_lines || following || used > limit {
+            let ellipsis = self.glyph(font, '…');
+            let mut prefix = 0.;
+            let count = glyphs.iter().take_while(|glyph| {
+                prefix += glyph.advance;
+                prefix + ellipsis.advance <= limit
+            }).count();
+            if ellipsis.advance > limit { return; }
+            glyphs.truncate(count);
+            glyphs.push(ellipsis);
+            used = glyphs.iter().map(|glyph| glyph.advance).sum();
+        }
+        let left = if right { x - width } else { x };
+        let end = left + width;
+        let mut pen = if right { end - used * scale } else { left };
+        for glyph in glyphs {
+            glyph.draw(mesh, [pen, y], scale, [left, end], color);
+            pen += glyph.advance * scale;
         }
     }
 
-    pub(crate) fn paragraph(&self,mesh:&mut Mesh,s:&str,font:usize,[left,top,width,height]:[f32;4],color:[u8;4],scale:f32) {
-        let localized = self.localized(s);
-        let glyphs: Vec<_> = localized.chars().map(|ch| (ch, self.glyph(font,ch))).collect();
-        let Some((_,[_,_,_,line_height,_])) = glyphs.first().copied() else { return; };
-        let mut rest = glyphs.as_slice();
-        let mut y = top;
-        while !rest.is_empty() && y + line_height * scale <= top + height {
-            let mut used = 0.;
-            let mut count = 0;
-            let mut word_end = 0;
-            for (ch,[_,_,_,_,advance]) in rest {
-                if ch.is_whitespace() && !rest[count..].iter().find(|(ch,_)| !ch.is_whitespace())
-                    .is_some_and(|(ch,_)| cjk_closing_punctuation(*ch)) { word_end = count; }
-                if (used + advance) * scale > width { break; }
-                used += advance;
-                count += 1;
-                if !ch.is_ascii() && !rest.get(count).is_some_and(|(ch,_)| cjk_closing_punctuation(*ch)) { word_end = count; }
-            }
-            if count == 0 { break; }
-            if count < rest.len() && word_end > 0 { count = word_end; }
-            let mut x = left;
-            for (_,[u,v,w,h,advance]) in &rest[..count] {
-                mesh.image([x-2.*scale,y,w*scale,h*scale],[u / HUD_TYPE_WIDTH as f32, v / HUD_TYPE_HEIGHT as f32,
-                    (u+w) / HUD_TYPE_WIDTH as f32, (v+h) / HUD_TYPE_HEIGHT as f32],color);
-                x += advance * scale;
-            }
-            rest = &rest[count..];
-            while rest.first().is_some_and(|(ch,_)| ch.is_whitespace()) {
-                rest = &rest[1..];
-            }
-            y += (line_height - 2.) * scale;
+    pub(crate) fn paragraph(&self, mesh: &mut Mesh, s: &str, font: usize,
+                            [left, top, width, height]: [f32; 4], color: [u8; 4], scale: f32) {
+        if !(width > 0. && scale > 0.) { return; }
+        let em = HUD_FONT_EMS[font];
+        let line_height = (em + 7.) * scale;
+        let step = (em + 5.) * scale;
+        if height < line_height { return; }
+        let limit = 1 + ((height - line_height) / step).floor() as usize;
+        let lines = self.wrapped_lines_raw(&self.localized(s), font, width, scale);
+        for (index, line) in lines.iter().take(limit).enumerate() {
+            self.draw_line(mesh, line, font, [left, top + index as f32 * step, width],
+                color, scale, false, index + 1 == limit && lines.len() > limit);
         }
     }
+}
+
+fn cjk_character(ch: char) -> bool {
+    matches!(ch, '\u{3000}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}'
+        | '\u{ff00}'..='\u{ffef}' | '\u{20000}'..='\u{323af}')
 }
 
 fn cjk_closing_punctuation(ch: char) -> bool {
@@ -707,14 +770,23 @@ impl Display<'_> {
         let cx=w*0.5;
         let s=self.session;
         let visual=self.skin;
-        if let Some(slot)=self.flags {flags.flag([22.,19.,72.,50.],slot);}
-        if s.is_some() {
-            let command = if self.written_world.is_some() {
-                Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Register))
-            } else {
-                Command::PlayerCountry
-            };
-            Self::hit(hits,[12.,12.,92.,64.],command);
+        if let Some(slot)=self.flags {
+            let area = [12., 12., 92., 64.];
+            flags.flag([22.,19.,72.,50.],slot);
+            if s.is_some() {
+                let open = self.hud.page == Page::Map && self.hud.desk.drawer != gameplay::Drawer::Closed;
+                if crate::lobby::contains(area, self.cursor) && !self.hud.menu.modal() {
+                    panels.shape(&cornered(area, 5.), [38, 43, 44, 176]);
+                    rim(panels, area, 5., 1.5, BRASS);
+                }
+                let command = if self.written_world.is_some() {
+                    let drawer = if open { gameplay::Drawer::Closed } else { gameplay::Drawer::Register };
+                    Command::Gameplay(gameplay::Control::Open(drawer))
+                } else {
+                    Command::PlayerCountry
+                };
+                Self::hit(hits, area, command);
+            }
         }
         self.draw_clock(art,clock,text,hits);
         if self.hud.menu.modal(){self.menu(panels,text,hits);return;}
@@ -1052,8 +1124,12 @@ impl Display<'_> {
         let [x,y,w,_]=a;
         m.shape(&cornered(a,5.),if active{[63,66,60,255]}else{[9,14,20,245]});
         rim(m,a,5.,1.,if active{BRASS}else{RIM});
-        let tx=if w<40.{x+(w-self.skin.width(label,0))*0.5}else{x+9.};
-        self.skin.text(t,label,0,[tx,y+4.],if w<40.{w}else{w-18.},if action.is_some(){IVORY}else{MUTED});
+        let color=if action.is_some(){IVORY}else{MUTED};
+        if w<40. {
+            self.center(t,label,0,[x+w*0.5,y+4.],w,color);
+        } else {
+            self.skin.text(t,label,0,[x+9.,y+4.],w-18.,color);
+        }
         if let Some(action)=action{hits.push(Hit{area:a,action});}
     }
     pub(crate) fn settings(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,[x,y,width,_]:[f32;4],back:Command,slider:bool){

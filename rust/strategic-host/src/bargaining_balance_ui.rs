@@ -75,19 +75,11 @@ impl Canvas for HudCanvas<'_> {
     }
     fn text_right(&mut self, value: &str, end: [f32; 2], size: f32, width: f32, color: Color) {
         let (font, em) = font_size(size);
-        let advance = (self.skin.width(value, font) * size / em).min(width);
-        self.text(value, [end[0] - advance, end[1]], size, width, color);
+        self.skin.text_scaled(self.text, value, font, [end[0], end[1], width], color, size / em, true);
     }
-    fn text(&mut self, value: &str, origin: [f32; 2], size: f32, width: f32, color: Color) {
-        let start = self.text.vertices.len();
+    fn text(&mut self, value: &str, [x, y]: [f32; 2], size: f32, width: f32, color: Color) {
         let (font, em) = font_size(size);
-        let scale = (size / em).min(width / self.skin.width(value, font).max(1.));
-        self.skin
-            .text(self.text, value, font, origin, width / scale + 0.01, color);
-        for vertex in &mut self.text.vertices[start..] {
-            vertex.position[0] = origin[0] + (vertex.position[0] - origin[0]) * scale;
-            vertex.position[1] = origin[1] + (vertex.position[1] - origin[1]) * scale;
-        }
+        self.skin.text_scaled(self.text, value, font, [x, y, width], color, size / em, false);
     }
 }
 
@@ -118,7 +110,7 @@ pub fn meeting_layers(
     layers[12].1 = Ink::HudText;
     let (solid, text) = layers.split_at_mut(12);
     // Leave the live map visible under a single full-viewport curtain.
-    solid[5].0.rect(0., 0., size[0] as f32, size[1] as f32, [17, 19, 24, 158]);
+    solid[5].0.rect(0., 0., size[0] as f32, size[1] as f32, [32, 33, 35, 153]);
     let viewport = wwo_map_lab::negotiation_balance::meeting::viewport(size);
     let [x, y, w, _] = viewport;
     let scale = w / wwo_map_lab::negotiation_balance::tuning::DESIGN_SIZE[0];

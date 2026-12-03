@@ -2,7 +2,9 @@
 use super::{HUD_TYPE_HEIGHT, HUD_TYPE_WIDTH, PACKED_TYPE_HEIGHT};
 use std::{cell::RefCell, collections::HashMap};
 
-pub(crate) const CELL: u32 = 24;
+pub(crate) const EM: i32 = 24;
+pub(crate) const CELL: u32 = 32;
+pub(crate) const ROWS: u32 = 44;
 struct Tile {
     origin: [u32; 2],
     pixels: Vec<u8>,
@@ -32,7 +34,7 @@ pub(super) fn lookup(ch: char) -> Option<[f32; 5]> {
                     origin: [x, y],
                     pixels,
                 });
-                [x as f32, y as f32, 21., 22., advance]
+                [x as f32, y as f32, CELL as f32, (EM + 7) as f32, advance]
             });
         cache.metrics.insert(ch, value);
         value
@@ -114,7 +116,7 @@ fn rasterize(ch: char) -> Option<(Vec<u8>, f32)> {
         if dc.is_null() {
             return None;
         }
-        let font = CreateFontW(-16, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, face.as_ptr());
+        let font = CreateFontW(-EM, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, face.as_ptr());
         if font.is_null() {
             DeleteDC(dc);
             return None;
@@ -142,8 +144,8 @@ fn rasterize(ch: char) -> Option<(Vec<u8>, f32)> {
     for y in 0..metrics.height {
         for x in 0..metrics.width {
             let tx = 2 + metrics.x + x as i32;
-            let ty = 17 - metrics.y + y as i32;
-            if !(0..21).contains(&tx) || !(0..22).contains(&ty) {
+            let ty = EM + 2 - metrics.y + y as i32;
+            if !(0..CELL as i32).contains(&tx) || !(0..EM + 7).contains(&ty) {
                 continue;
             }
             let alpha = bitmap[stride * y as usize + x as usize] as u32;
@@ -151,5 +153,5 @@ fn rasterize(ch: char) -> Option<(Vec<u8>, f32)> {
             pixels[i..i + 4].copy_from_slice(&[255, 255, 255, (alpha.min(64) * 255 / 64) as u8]);
         }
     }
-    Some((pixels, f32::from(metrics.advance).clamp(1., 20.)))
+    Some((pixels, f32::from(metrics.advance).clamp(0., (CELL - 2) as f32)))
 }
