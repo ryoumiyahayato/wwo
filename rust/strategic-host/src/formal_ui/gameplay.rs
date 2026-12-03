@@ -218,6 +218,7 @@ impl Display<'_> {
         hits: &mut Vec<Hit>,
     ) {
         let desk = &self.hud.desk;
+        desk.row_count.set(0);
         if let Some(event) = desk.pending(world) {
             self.event_dialog(world,event,m,t,hits);
             return;

@@ -116,7 +116,111 @@ jobs:
   rust-tests:
     name: Rust library tests (bootstrap and historical industry)
     runs-on: windows-latest
-    # Native suites take about 40 minutes; AI PRs also rebuild and time the main parent.
+    timeout-minutes: 40
+    env:
+      RUST_BACKTRACE: full
+      CARGO_PROFILE_TEST_DEBUG: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Restore the published shoreline for native tests
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install zstandard
+          python tools/restore_map_test_resources.py --water-only --data data
+      - name: Test bootstrap, historical industry and library regressions
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          WWO_TELEGRAPH_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave6
+          WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
+          WWO_NAVY_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave5
+          WWO_CRISIS_AUDIT_DIR: ${{ runner.temp }}/wwo-crisis-audit
+        run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib
+          if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --doc
+          if ($LASTEXITCODE) { throw 'Strategic host doc tests failed.' }
+      - name: Test character core independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml
+          if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
+      - name: Compare the checked-in telegraph journal with the native run
+        shell: pwsh
+        run: |
+          $journal = 'local-artifacts/world-data-audit/wave6/wave6_b_telegraph_dispatches.json'
+          if (git diff --name-only HEAD^1 HEAD -- $journal) {
+            $committed = git rev-parse "HEAD:$journal"
+            $native = git hash-object --no-filters $journal
+            if ($native -ne $committed) { throw 'Regenerate the newspaper plates from the native journal.' }
+          }
+      - name: Retain the native private-credit stress series
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave3-b-credit-series
+          path: ${{ runner.temp }}/wwo-credit-audit/wave3_b_credit_stress.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Render the native naval acceptance figures
+        shell: pwsh
+        run: |
+          python -m pip install matplotlib
+          if ($LASTEXITCODE) { throw 'Could not install matplotlib.' }
+          python tools/world_data/plot_wave5_b_navy.py
+          if ($LASTEXITCODE) { throw 'Native naval acceptance plot failed.' }
+      - name: Render the native telegraph acceptance pages
+        shell: pwsh
+        run: |
+          $env:WWO_TELEGRAPH_FONT = Join-Path $env:RUNNER_TEMP 'NotoSerifCJKsc-Regular.otf'
+          curl.exe --fail --location --retry 3 'https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Serif/OTF/SimplifiedChinese/NotoSerifCJKsc-Regular.otf' -o $env:WWO_TELEGRAPH_FONT
+          if ($LASTEXITCODE) { throw 'Could not load the Chinese newspaper typeface.' }
+          python tools/world_data/plot_wave6_b_telegraph.py
+      - name: Retain the 120-day dispatches and acceptance pages
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave6-b-world-telegraph
+          path: local-artifacts/world-data-audit/wave6/wave6_b_telegraph_*
+          if-no-files-found: error
+          retention-days: 14
+      - name: Retain the native naval blockade and landing series
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave5-b-naval-series
+          path: local-artifacts/world-data-audit/wave5/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Plot the native dynamic-crisis acceptance series
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          python -m pip install matplotlib numpy
+          if ($LASTEXITCODE) { throw 'Could not install the requested plotting dependencies.' }
+          python tools/world_data/audit_wave6_a_dynamic_crises.py --input '${{ runner.temp }}/wwo-crisis-audit/wave6_a_dynamic_crises.json'
+          if ($LASTEXITCODE) { throw 'Native crisis acceptance plotting failed.' }
+
+      - name: Retain the native dynamic-crisis series
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave6-a-crisis-series
+          path: |
+            ${{ runner.temp }}/wwo-crisis-audit/wave6_a_dynamic_crises.json
+            local-artifacts/world-data-audit/wave6/*.png
+          if-no-files-found: error
+          retention-days: 7
+
+  rust-native-audits:
+    name: Rust native thematic and AI audits
+    runs-on: windows-latest
     timeout-minutes: 60
     env:
       RUST_BACKTRACE: full
@@ -148,10 +252,6 @@ jobs:
           WWO_WAVE9_EXPORT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave9
           WWO_WAVE9_BASEMAP_DIR: ${{ github.workspace }}/rust/data/maps/regional-2026-11-14
         run: |
-          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab resource_ -- --nocapture
-          if ($LASTEXITCODE) { throw 'Resource overlay tests failed.' }
-          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab freight_overlay::tests -- --nocapture
-          if ($LASTEXITCODE) { throw 'Freight overlay tests failed.' }
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab wave9_overlay_headless_export -- --nocapture
           if ($LASTEXITCODE) { throw 'Native Wave 9 overlay export failed.' }
           python tools/render_wave9_overlays.py local-artifacts/world-data-audit/wave9
@@ -213,39 +313,6 @@ jobs:
           $saved = Get-FileHash $path
           $native = Get-FileHash "${{ runner.temp }}/wave7/wave7_a_ai_decisions.json"
           if ($saved.Hash -ne $native.Hash) { throw 'Regenerate the Wave 7 annual decision journal and plots.' }
-      - name: Test the telegraph archive and export 120 native days
-        shell: pwsh
-        env:
-          WWO_TELEGRAPH_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave6
-        run: |
-          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib telegraph::tests:: -- --nocapture
-          if ($LASTEXITCODE) { throw 'Native telegraph tests failed.' }
-          $journal = 'local-artifacts/world-data-audit/wave6/wave6_b_telegraph_dispatches.json'
-          if (git diff --name-only HEAD^1 HEAD -- $journal) {
-            $committed = git rev-parse "HEAD:$journal"
-            $native = git hash-object --no-filters $journal
-            if ($native -ne $committed) { throw 'Regenerate the newspaper plates from the native journal.' }
-          }
-      - name: Test bootstrap, historical industry and library regressions
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        # The host suite covers the character lifecycle library regressions.
-        # The official pages restored above also enable binary map tests.
-        env:
-          WWO_CREDIT_AUDIT_DIR: ${{ runner.temp }}/wwo-credit-audit
-          WWO_NAVY_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave5
-          WWO_CRISIS_AUDIT_DIR: ${{ runner.temp }}/wwo-crisis-audit
-        run: |
-          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml
-          if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
-          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab transport_scene::tests
-          if ($LASTEXITCODE) { throw 'Transport scene tests failed.' }
-      - name: Test character core independently
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: |
-          cargo +stable test --locked --manifest-path rust/character-core/Cargo.toml
-          if ($LASTEXITCODE) { throw 'Character core library tests failed.' }
       - name: Compare native review costs for AI changes
         if: github.event_name == 'pull_request'
         shell: pwsh
@@ -255,70 +322,11 @@ jobs:
             python tools/world_data/bench_wave7_a.py --base HEAD^1 --output "${{ runner.temp }}/wave7-timing.json"
             if ($LASTEXITCODE) { throw 'Paired AI review benchmark failed.' }
           }
-      - name: Retain the native private-credit stress series
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: wave3-b-credit-series
-          path: ${{ runner.temp }}/wwo-credit-audit/wave3_b_credit_stress.json
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Render the native naval acceptance figures
-        shell: pwsh
-        run: |
-          python -m pip install matplotlib
-          if ($LASTEXITCODE) { throw 'Could not install matplotlib.' }
-          python tools/world_data/plot_wave5_b_navy.py
-          if ($LASTEXITCODE) { throw 'Native naval acceptance plot failed.' }
-      - name: Render the native telegraph acceptance pages
-        shell: pwsh
-        run: |
-          $env:WWO_TELEGRAPH_FONT = Join-Path $env:RUNNER_TEMP 'NotoSerifCJKsc-Regular.otf'
-          curl.exe --fail --location --retry 3 'https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Serif/OTF/SimplifiedChinese/NotoSerifCJKsc-Regular.otf' -o $env:WWO_TELEGRAPH_FONT
-          if ($LASTEXITCODE) { throw 'Could not load the Chinese newspaper typeface.' }
-          python tools/world_data/plot_wave6_b_telegraph.py
-      - name: Retain the 120-day dispatches and acceptance pages
-        uses: actions/upload-artifact@v4
-        with:
-          name: wave6-b-world-telegraph
-          path: local-artifacts/world-data-audit/wave6/wave6_b_telegraph_*
-          if-no-files-found: error
-          retention-days: 14
-      - name: Retain the native naval blockade and landing series
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: wave5-b-naval-series
-          path: local-artifacts/world-data-audit/wave5/
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Plot the native dynamic-crisis acceptance series
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: |
-          python -m pip install matplotlib numpy
-          if ($LASTEXITCODE) { throw 'Could not install the requested plotting dependencies.' }
-          python tools/world_data/audit_wave6_a_dynamic_crises.py --input '${{ runner.temp }}/wwo-crisis-audit/wave6_a_dynamic_crises.json'
-          if ($LASTEXITCODE) { throw 'Native crisis acceptance plotting failed.' }
-
-      - name: Retain the native dynamic-crisis series
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: wave6-a-crisis-series
-          path: |
-            ${{ runner.temp }}/wwo-crisis-audit/wave6_a_dynamic_crises.json
-            local-artifacts/world-data-audit/wave6/*.png
-          if-no-files-found: error
-          retention-days: 7
 
   rust-windows:
     name: Build Rust Windows game
     runs-on: windows-latest
-    # Cold release + test builds now include several native 180-day scenarios.
-    timeout-minutes: 60
+    timeout-minutes: 40
     permissions:
       contents: write
     steps:
@@ -334,20 +342,24 @@ jobs:
           . ./tools/wwo-build-context.ps1
           Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation:($env:GITHUB_REF -ne 'refs/heads/main')
           cargo +stable build --release --locked --bin wwo-map-lab --bin wwo-formal-state
-      - name: Restore the published shoreline for bootstrap tests
+      - name: Reuse official map test resources
+        uses: actions/cache@v4
+        with:
+          path: rust/data/maps/regional-2026-11-14
+          key: wwo-map-test-750599396-v1
+      - name: Restore the official pages needed by binary map tests
+        run: python tools/restore_map_test_resources.py --data rust/data
+      - name: Restore the published shoreline for native tests
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install zstandard
           python tools/restore_map_test_resources.py --water-only --data data
-      - name: Test formal bootstrap and organization registration
-        working-directory: rust/strategic-host
+      - name: Test the Windows game binaries
         shell: pwsh
         run: |
-          . ./tools/wwo-build-context.ps1
-          Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation
-          cargo +stable test --locked --lib formal_bootstrap -- --test-threads=2
-          if ($LASTEXITCODE) { throw 'Formal bootstrap tests failed.' }
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bins
+          if ($LASTEXITCODE) { throw 'Windows game binary tests failed.' }
       - name: Stage the offline Windows build
         if: github.ref == 'refs/heads/main'
         shell: pwsh

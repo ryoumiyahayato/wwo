@@ -1,9 +1,11 @@
 use super::*;
 use wwo_map_lab::formal_bootstrap::{character_actions::{ActionOutcome, TRAITS}, regime::{ChallengeKind, ChallengeOutcome}};
 
-pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
+pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld, can_read: bool) {
     tabs(list, state, Panel::Actions, &["行动与特质", "组织与舆论", "经商办厂", "秘密斗争"]);
     match state.tabs[Panel::Actions.index()] {
+        0 => overview(list, state, w),
+        _ if !can_read => list.note("此分栏须能阅读当地书面语，可在人物页学习。"),
         1 => organizations(list, state, map, w),
         2 => business(list, state, w),
         3 => intrigue(list, state, map, w),

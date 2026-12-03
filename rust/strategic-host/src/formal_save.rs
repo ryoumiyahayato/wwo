@@ -18,11 +18,11 @@ const NATIVE_FORMAT: &str = "wwo_rust_formal_world_v1";
 const NATIVE_ZSTD_FORMAT: &str = "wwo_rust_formal_world_zstd_v1";
 const NATIVE_HEADER_BYTES: u64 = 1024;
 const NATIVE_WINDOW_LOG: u32 = 23;
-// JSON includes full simulation history. Keep its bound independent of the
-// compressed file size, and also admit existing uncompressed year-end saves.
+// JSON includes full settlement history. A genuine year-end slot can exceed
+// 256 MiB before compression, so budget its decoded body separately.
 const NATIVE_LIMITS: NativeLimits = NativeLimits {
     encoded: 128 * 1024 * 1024,
-    decoded: 256 * 1024 * 1024,
+    decoded: 512 * 1024 * 1024,
 };
 const SOURCE_FORMAT: &str = "formal_world_exact_variant_v1";
 const SNAPSHOT_SCHEMA: &str = "formal_world_simulation_v15";
