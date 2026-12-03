@@ -21,6 +21,7 @@ jobs:
       RUST_BACKTRACE: 'full'
       RUST_LOG: warn,wgpu_hal::dx12::instance=debug
       WGPU_DX12_COMPILER: dxc
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,7 +72,7 @@ jobs:
             gh release download global-water-geometry-20261120 --repo $repo --dir $hydrology --pattern hydrology-color.qhw
             gh release download global-shoreline-audit-20261120 --repo $repo --dir $hydrology `
               --pattern water-geometry.qwg.zst --pattern river-centrelines.qhl.zst
-            python -m pip install zstandard Pillow
+            python -m pip install zstandard
             @'
           import sys
           from pathlib import Path
@@ -87,7 +88,7 @@ jobs:
           } finally {
             Stop-Transcript
           }
-      - name: Capture the native HUD, seven Affairs views and the bargaining balance
+      - name: Run the native nine-frame WARP visual audit
         shell: pwsh
         run: |
           $screenshots = Join-Path $env:RUNNER_TEMP 'wave10-windows-screenshots'
@@ -97,8 +98,8 @@ jobs:
           python rust/strategic-host/tools/capture_wave10_windows.py `
             --exe rust/strategic-host/target/release/wwo-map-lab.exe `
             --data (Join-Path $env:RUNNER_TEMP 'wwo-visual-runtime/data') --output $screenshots
-          if ($LASTEXITCODE) { throw 'Native frame capture failed. See the screenshot artifact for renderer logs and diagnostics.' }
-      - name: Upload the PNGs and rendering diagnostics
+          if ($LASTEXITCODE) { throw 'Native visual audit reported a failure. See the screenshot artifact for saved frames and audit-summary.txt.' }
+      - name: Upload saved PNGs, audit summary and rendering diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:

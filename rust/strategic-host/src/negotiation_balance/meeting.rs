@@ -130,6 +130,16 @@ impl Meeting {
     pub fn choices(&self) -> Choices {
         self.choices
     }
+
+    #[cfg(feature = "visual-audit")]
+    pub fn stage_audit_terms(&mut self) -> Result<(), BalanceError> {
+        let mut kinds = ChipKind::ALL;
+        kinds.sort_by(|a, b| self.chips[b.index()].weight.total_cmp(&self.chips[a.index()].weight));
+        self.place(kinds[0], Some(Pan::Left))?;
+        self.place(kinds[1], Some(Pan::Right))?;
+        self.advance(4.);
+        Ok(())
+    }
     pub fn frame(&self) -> super::Frame {
         self.balance.frame_with_threshold(self.threshold)
     }

@@ -97,11 +97,7 @@ impl Desk {
     }
 
     pub fn pending(&self, world: &InitialWorld) -> Option<usize> {
-        world
-            .historical_event_log()
-            .iter()
-            .enumerate()
-            .position(|(i, row)| row.outcome.is_none() && !self.deferred.contains(&i) && world.player_event(&row.event))
+        world.pending_player_event_index(&self.deferred)
     }
 }
 

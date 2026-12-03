@@ -429,7 +429,6 @@ impl Host {
         #[cfg(windows)]
         if let Some(desktop)=&mut self.config.desktop {desktop.poll();}
         if self.exit_requested {event_loop.exit();return;}
-        // The offscreen audit can wait for gameplay before requesting another frame.
         if self.opening_nav.arrival_cloud.is_some_and(|start|
             now.saturating_duration_since(start).as_secs_f32() >= lobby::CLOUD_ARRIVE_TIME) {
             self.opening_nav.arrival_cloud = None;
@@ -615,7 +614,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 pollster::block_on(Renderer::new(window.clone(),atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),detail,self.events.clone(),self.config.observe.is_some()))?
             } else {
                 let sample=self.config.terrain_close_sample.as_deref().map(render::CloseSample::read).transpose()?;
-                pollster::block_on(Renderer::new_offscreen(self.size,atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),sample,detail,self.events.clone(),self.config.observe_warp))?
+                pollster::block_on(Renderer::new_offscreen(self.size,atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),sample,detail,self.events.clone(),self.config.audit_output.is_some()))?
             };
             let (pixels, texture) = self.base_pixels.take().ok_or("world overview already uploaded")?;
             #[cfg(windows)]
@@ -634,7 +633,14 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.window=window;self.renderer=Some(renderer);self.base=Some(base);
                 if let Some(themes)=menu_themes {self.menu_themes=themes;self.save_preferences();}
                 diagnostics::set_stage("runtime.event_loop");
-                if self.config.observe_warp { eprintln!("WARP offscreen renderer ready; entering the native event loop"); }
+                #[cfg(all(windows, feature = "visual-audit"))]
+                if let Some(output) = self.config.audit_output.clone() {
+                    if let Err(error) = self.run_visual_audit(&output) {
+                        self.set_fatal("runtime.visual_audit", &error);
+                    }
+                    event_loop.exit();
+                    return;
+                }
                 if self.config.terrain_review {self.dirty=false;}
             }
             Err(e)=>{self.set_fatal("window.renderer.init",e.as_ref());event_loop.exit();}
@@ -1067,13 +1073,9 @@ impl ApplicationHandler<HostEvent> for Host {
                 && window.is_visible() != Some(false) && window.is_minimized() != Some(true);
             if foreground_play||self.dirty||expiry||periodic||(self.trial.timing&&!self.trial.passive_timing)||!self.trial.captures.is_empty()||self.screenshot.is_some(){window.request_redraw();}
         } else if self.config.offscreen() && self.renderer.is_some() {
-            let pending = self.dirty || fading || (self.trial.timing && !self.trial.passive_timing)
-                || self.config.observe_warp && (animated || transitioning || expiry || city_uploading);
+            let pending = self.dirty || fading || (self.trial.timing && !self.trial.passive_timing);
             let due=now.saturating_duration_since(self.last_present)>=Duration::from_millis(33);
-            // Once in the game, the audit drives frames with capture requests.
-            // Avoid queuing unused software draws while it opens the next page.
-            let background_frame = !self.config.observe_warp || self.in_lobby();
-            if (background_frame && pending && due) || !self.trial.captures.is_empty() {
+            if (pending && due) || !self.trial.captures.is_empty() {
                 if let Err(error)=self.draw(){self.set_fatal("render.offscreen",&error);event_loop.exit();}
             }
         }
@@ -1082,7 +1084,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 || self.lobby_page == lobby::Page::Prologue && self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && draft.changed.elapsed() < crate::prologue_ui::CHAPTER_FADE));
         let fast=opening_animation||self.focus.is_some()||self.animate||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||city_uploading;
         let frame=now+Duration::from_millis(if fast||transitioning{16}else if animated{50}else if self.state.session.as_ref().is_some_and(|s|!s.paused){50}else{120});
-        let frame=if self.config.offscreen() && self.dirty && (!self.config.observe_warp || self.in_lobby()) {frame.min(self.last_present+Duration::from_millis(33))} else {frame};
+        let frame=if self.config.offscreen() && self.dirty {frame.min(self.last_present+Duration::from_millis(33))} else {frame};
         event_loop.set_control_flow(ControlFlow::WaitUntil(self.country_click.as_ref().map_or(frame,|click|frame.min(click.deadline))));
     }
 }

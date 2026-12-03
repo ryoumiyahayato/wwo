@@ -354,6 +354,20 @@ impl InitialWorld {
         self.dynamic_crises.log[i].active().then_some(i)
     }
 
+    #[cfg(feature = "visual-audit")]
+    pub(super) fn install_audit_crisis(&mut self, signal: Signal) -> io::Result<()> {
+        if self.clock.current_day() != 0 || self.dynamic_crises.watches.contains_key(&signal.key()) {
+            return Err(invalid("audit crisis requires a fresh opening"));
+        }
+        // The supplied audit scenario starts on the final day of a known stress streak.
+        // Open the real crisis and publish its dispatch through the same rule as daily settlement.
+        let watch = self.dynamic_crises.watches.entry(signal.key()).or_default();
+        watch.last_day = Some(-1);
+        watch.bad_days = signal.kind.timing().0 - 1;
+        self.observe_news(0, signal).ok_or_else(|| invalid("audit crisis did not open"))?;
+        Ok(())
+    }
+
     pub(super) fn inspect_dynamic_crises(&mut self) -> io::Result<()> {
         self.refresh_crisis_response_governments();
         self.refresh_crisis_reform_choices();

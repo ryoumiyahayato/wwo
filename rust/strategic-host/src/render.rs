@@ -2372,7 +2372,7 @@ impl Renderer {
                   city_plan:Option<PlanDraw<'_>>,transport:Option<TransportOverlay<'_>>,
                   (camera,landscape_enabled,now):(&Camera,bool,Instant),
                   battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
-        // Only --observe-warp installs this device-loss handler. Keep the HUD
+        // Only --visual-audit installs this device-loss handler. Keep the HUD
         // pass shared with normal play and omit the software-rendered map.
         let audit_ui_only = self.warp_device_loss.is_some();
         let show_map = show_map && !audit_ui_only;

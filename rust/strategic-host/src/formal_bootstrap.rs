@@ -40,6 +40,8 @@ mod save;
 mod historical_places;
 pub mod ideology;
 mod opening;
+#[cfg(feature = "visual-audit")]
+pub mod visual_audit;
 mod administration;
 mod economic_population;
 pub(crate) mod bulk_trade;
