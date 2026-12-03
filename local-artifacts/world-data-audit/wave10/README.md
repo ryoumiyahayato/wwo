@@ -1,20 +1,20 @@
 # WWO Windows WARP 视觉验收
 
-第 12 次大验收共 9 张，全部通过。原始记录见 [audit-summary.txt](audit-summary.txt)。
+最新一次成功截图共 9 张。原始记录见 [audit-summary.txt](audit-summary.txt)。
 
 | 截图 | 状态 | 尺寸 | 非黑可见像素 |
 | --- | --- | --- | --- |
-| [01 主界面](01-main.png) | OK | 1280 × 720 | 13.17% |
-| [02 政务簿](02-register.png) | OK | 1280 × 720 | 34.19% |
-| [03 个人行动](03-actions.png) | OK | 1280 × 720 | 34.19% |
-| [04 政务与继承](04-government.png) | OK | 1280 × 720 | 34.19% |
-| [05 陆海军指挥](05-forces.png) | OK | 1280 × 720 | 34.19% |
-| [06 银行与企业](06-finance.png) | OK | 1280 × 720 | 34.19% |
-| [07 世界电讯报](07-telegraph.png) | OK | 1280 × 720 | 34.19% |
-| [08 动荡与危机](08-crises.png) | OK | 1280 × 720 | 34.19% |
+| [01 主界面](01-main.png) | OK | 1280 × 720 | 99.11% |
+| [02 政务簿](02-register.png) | OK | 1280 × 720 | 99.11% |
+| [03 个人行动](03-actions.png) | OK | 1280 × 720 | 99.11% |
+| [04 政务与继承](04-government.png) | OK | 1280 × 720 | 99.11% |
+| [05 陆海军指挥](05-forces.png) | OK | 1280 × 720 | 99.11% |
+| [06 银行与企业](06-finance.png) | OK | 1280 × 720 | 99.11% |
+| [07 世界电讯报](07-telegraph.png) | OK | 1280 × 720 | 99.11% |
+| [08 动荡与危机](08-crises.png) | OK | 1280 × 720 | 99.11% |
 | [09 英法谈判天平](09-bargaining-balance.png) | OK | 1280 × 720 | 100.00% |
 
-[GitHub Actions 运行 #12](https://github.com/ryoumiyahayato/wwo/actions/runs/47084119434) · [原始截图包](https://github.com/ryoumiyahayato/wwo/actions/runs/47084119434/artifacts/15708712035)
+[GitHub Actions 运行 #2](https://github.com/ryoumiyahayato/wwo/actions/runs/47114343600) · [截图对应提交](https://github.com/ryoumiyahayato/wwo/commit/103ea2b08bc575516c0154b30a7ba91edd402f92)
 
 ## 01 主界面
 
