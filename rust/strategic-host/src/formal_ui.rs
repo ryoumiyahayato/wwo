@@ -355,11 +355,11 @@ impl Skin {
             let mut word_end = 0;
             for (start, ch) in rest.char_indices() {
                 let advance = self.glyph(font, ch)[4] * scale;
-                if ch.is_whitespace() { word_end = end; }
+                if ch.is_whitespace() && !rest[start..].trim_start().starts_with(cjk_closing_punctuation) { word_end = end; }
                 if end > 0 && (ch == '\n' || used + advance > width) { break; }
                 used += advance;
                 end = start + ch.len_utf8();
-                if !ch.is_ascii() { word_end = end; }
+                if !ch.is_ascii() && !rest[end..].starts_with(cjk_closing_punctuation) { word_end = end; }
             }
             if end < rest.len() && word_end > 0 && !rest[end..].starts_with('\n') { end = word_end; }
             lines.push(rest[..end].trim().to_owned());
@@ -449,11 +449,12 @@ impl Skin {
             let mut count = 0;
             let mut word_end = 0;
             for (ch,[_,_,_,_,advance]) in rest {
-                if ch.is_whitespace() { word_end = count; }
+                if ch.is_whitespace() && !rest[count..].iter().find(|(ch,_)| !ch.is_whitespace())
+                    .is_some_and(|(ch,_)| cjk_closing_punctuation(*ch)) { word_end = count; }
                 if (used + advance) * scale > width { break; }
                 used += advance;
                 count += 1;
-                if !ch.is_ascii() { word_end = count; }
+                if !ch.is_ascii() && !rest.get(count).is_some_and(|(ch,_)| cjk_closing_punctuation(*ch)) { word_end = count; }
             }
             if count == 0 { break; }
             if count < rest.len() && word_end > 0 { count = word_end; }
@@ -470,6 +471,10 @@ impl Skin {
             y += (line_height - 2.) * scale;
         }
     }
+}
+
+fn cjk_closing_punctuation(ch: char) -> bool {
+    "。，、；：？！）》」』】”’".contains(ch)
 }
 #[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
 pub enum Page {#[default] Map,Finance,Technology,Market,Property,Relations,Character,Travel}

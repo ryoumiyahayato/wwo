@@ -302,15 +302,24 @@ impl Host {
         let session=self.state.session.as_ref().map(|s|{
             let market=s.market.as_ref().map(market_ui::Market::status);
             serde_json::json!({"player":s.player,"time":[s.hour,s.minute],"total_minutes":s.total_minutes,"paused":s.paused,"speed":s.speed,
+                "written_access":s.written_access,
                 "subminute_millis":world.map(|world|world.clock().snapshot().subminute_millis),
                 "finance":s.finance.summary,"message_count":s.messages.len(),"slots":s.slots.len(),"market":market,"training":s.training,
                 "character":s.character,
                 "property":s.property.iter().map(|r|(&r.id,r.quantity)).collect::<Vec<_>>(),"departure":s.departure })
         });
+        let officeholder_button = self.config.observe_warp.then(|| self.hits.iter().find_map(|hit| {
+            matches!(hit.action, Action::Hud(crate::formal_ui::Command::Lobby(crate::lobby::Command::Officeholder)))
+                .then(|| {
+                    let [x,y,width,height] = hit.area;
+                    [x + width / 2., y + height / 2.]
+                })
+        })).flatten();
         let lobby=self.state.lobby.as_ref().map(|s|serde_json::json!({"page":format!("{:?}",self.lobby_page),"ready":s.ready,
             "selection_ready":s.selection_ready,"busy":s.busy,"status":s.status,
             "opening_stage": format!("{:?}", self.opening_nav.stage),
             "opening_polity": self.opening_choice().map(|row| &row.id),
+            "officeholder_button": officeholder_button,
             "birthplace_drawer": self.opening_nav.drawer,
             "opening_area": self.opening_nav.path.last(),
             "birthplace": self.opening_choice().and_then(|row| row.sites.get(self.opening_nav.site?)).map(|site| &site.id),
@@ -339,6 +348,13 @@ impl Host {
             if self.feedback.is_empty() { self.saved_battle_feedback() } else { None }
         });
         let military_selection = self.visible_military_selection();
+        let audit = world.filter(|_| self.config.observe_warp).map(|world| serde_json::json!({
+            "drawer": format!("{:?}", self.hud.desk.drawer).to_ascii_lowercase(),
+            "rows": self.hud.desk.row_count.get(),
+            "event_pending": self.hud.desk.pending(world).is_some(),
+            "has_dispatches": world.world_telegraph().query(Default::default()).next().is_some(),
+            "has_local_crises": world.player_active_crises().next().is_some(),
+        }));
         serde_json::json!({
             "level":match self.camera.level{Level::World=>"WORLD",Level::Region=>"REGION",Level::Local=>"LOCAL"},
             "mode":self.mode.key(),"center":self.camera.coordinates(),"mpp":self.camera.mpp,"orientation":self.camera.axes,
@@ -361,6 +377,7 @@ impl Host {
             "workspace":format!("{:?}",self.hud.page),"menu":format!("{:?}",self.hud.menu),"messages":self.hud.messages,
             "session":session,"lobby":lobby,
             "gameplay_ready":self.config.observe_warp && self.gameplay_visible() && !self.opening_transition_active(),
+            "audit":audit,
             "military_grid":{"active":self.military_grid_active(),"step_m":u32::from(self.military_grid_size())*1000,"selected":military_selection.map(|selection|selection.cell),
                 "selected_tactical":military_selection.and_then(SelectedMilitaryCell::tactical_cell),
                 "terrain_ready":false,"enter_pending":false},
@@ -420,8 +437,10 @@ impl Host {
             "key"=>self.key(match input.value.as_str() {"Escape"=>Key::Named(NamedKey::Escape),"Space"|"space"=>Key::Named(NamedKey::Space),"Enter"=>Key::Named(NamedKey::Enter),"Home"=>Key::Named(NamedKey::Home),"Delete"=>Key::Named(NamedKey::Delete),"Backspace"=>Key::Named(NamedKey::Backspace),"ArrowUp"=>Key::Named(NamedKey::ArrowUp),"ArrowDown"=>Key::Named(NamedKey::ArrowDown),"ArrowLeft"=>Key::Named(NamedKey::ArrowLeft),"ArrowRight"=>Key::Named(NamedKey::ArrowRight),"PageUp"=>Key::Named(NamedKey::PageUp),"PageDown"=>Key::Named(NamedKey::PageDown),"F1"=>Key::Named(NamedKey::F1),"F2"=>Key::Named(NamedKey::F2),"F3"=>Key::Named(NamedKey::F3),"F4"=>Key::Named(NamedKey::F4),"F5"=>Key::Named(NamedKey::F5),"F6"=>Key::Named(NamedKey::F6),"F7"=>Key::Named(NamedKey::F7),"F8"=>Key::Named(NamedKey::F8),"F9"=>Key::Named(NamedKey::F9),"F10"=>Key::Named(NamedKey::F10),"F11"=>Key::Named(NamedKey::F11),"Tab"=>Key::Named(NamedKey::Tab),_=>Key::Character(input.value.into())}),
             "home"=>self.action(Action::Home),
             "north"=>{self.camera.north_up();self.dirty=true;}
+            #[cfg(feature = "visual-audit")]
             "audit-page" if self.config.observe_warp => {
                 use crate::formal_ui::gameplay::{Control, Drawer};
+                use crate::formal_ui::gameplay::operations::{self, Panel};
 
                 let drawer = match input.value.as_str() {
                     "register" => Drawer::Register,
@@ -433,14 +452,27 @@ impl Host {
                     "crises" => Drawer::Crises,
                     _ => Drawer::Closed,
                 };
-                if drawer == Drawer::Closed || !self.gameplay_visible() || self.opening_transition_active() {
+                if drawer == Drawer::Closed || !self.gameplay_visible() || self.opening_transition_active() || self.gameplay_modal() {
                     extra = serde_json::json!({"error":"Audit page requires the active gameplay map and a valid page"});
                 } else {
                     if self.hud.desk.drawer != drawer {
                         self.gameplay_action(Control::Open(drawer));
                     }
+                    #[cfg(windows)]
+                    let world = self.config.native.as_ref().and_then(crate::native_start::NativeSession::active_world);
+                    #[cfg(not(windows))]
+                    let world: Option<&wwo_map_lab::formal_bootstrap::InitialWorld> = None;
+                    let panel = match drawer {
+                        Drawer::Forces => Some(Panel::Forces),
+                        Drawer::Finance => Some(Panel::Finance),
+                        _ => None,
+                    };
                     extra = if self.hud.desk.drawer == drawer {
-                        serde_json::json!({"drawer": input.value})
+                        match world.zip(panel).map(|(world, panel)|
+                            operations::select_audit_detail(&mut self.hud.desk.operations, world, panel)).transpose() {
+                            Ok(_) => serde_json::json!({"drawer": input.value}),
+                            Err(error) => serde_json::json!({"error":error.to_string()}),
+                        }
                     } else {
                         serde_json::json!({"error":"Audit page did not open"})
                     };

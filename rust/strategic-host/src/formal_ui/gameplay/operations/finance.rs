@@ -17,7 +17,8 @@ fn visible_enterprise(w: &InitialWorld, id: &str) -> bool {
 
 fn enterprises(list: &mut List, state: &State, w: &InitialWorld) {
     let selected = state.selected[Panel::Finance.index()].as_deref();
-    let Some((plant, batches)) = selected.and_then(|id| w.industrial_plants().find(|(p, _)| p.organization() == id && visible_enterprise(w, id))) else {
+    let Some((plant, batches)) = selected.and_then(|id| w.industrial_plants().find(|(p, _)|
+        p.organization() == id && (visible_enterprise(w, id) || state.audit_enterprise.as_deref() == Some(id)))) else {
         list.heading("本人经营或持股的企业");
         let mut count = 0;
         for (plant, _) in w.industrial_plants().filter(|(p, _)| visible_enterprise(w, &p.organization())) {

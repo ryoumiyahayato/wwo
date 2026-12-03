@@ -37,6 +37,7 @@ pub(crate) enum Picker {
 pub(crate) struct State {
     tabs: [usize; 4],
     selected: [Option<String>; 4],
+    audit_enterprise: Option<String>,
     picker: Picker,
     pub(crate) amount: i64,
     annual_rate_bp: u16,
@@ -49,7 +50,7 @@ pub(crate) struct State {
 }
 impl Default for State {
     fn default() -> Self {
-        Self { tabs: [0; 4], selected: Default::default(), picker: Picker::None, amount: 100,
+        Self { tabs: [0; 4], selected: Default::default(), audit_enterprise: None, picker: Picker::None, amount: 100,
             annual_rate_bp: 600, periods: 6, ideology: 1, bank: None, landing_army: None,
             offers: RefCell::new(Vec::new()), pending: None }
     }
@@ -126,7 +127,8 @@ fn ideology(index: usize) -> Ideology {
 const IDEOLOGY_LABELS: [&str; 5] = ["保守", "自由", "民族", "社会主义", "军国主义"];
 
 pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, w: &InitialWorld, kind: Panel) {
-    if !display.can_read_world() { list.note("当前人物无法阅读此语言，可先学习当地语言。"); return; }
+    let can_read = display.can_read_world();
+    if kind != Panel::Actions && !can_read { list.note("当前人物无法阅读此语言，可先学习当地语言。"); return; }
     let state = &display.hud.desk.operations;
     state.offers.borrow_mut().clear();
     if let Some(pending) = &state.pending {
@@ -138,11 +140,36 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, w: &Init
         return;
     }
     match kind {
-        Panel::Actions => actions::draw(list, state, map, w),
+        Panel::Actions => actions::draw(list, state, map, w, can_read),
         Panel::Government => government::draw(list, state, map, w),
         Panel::Forces => forces::draw(list, state, map, w),
         Panel::Finance => finance::draw(list, state, w),
     }
+}
+
+#[cfg(feature = "visual-audit")]
+pub(crate) fn select_audit_detail(state: &mut State, world: &InitialWorld, panel: Panel) -> io::Result<()> {
+    match panel {
+        Panel::Forces => {
+            let (id, _) = world.naval_fleets().iter()
+                .find(|(_, fleet)| world.player_commands_government(&fleet.government))
+                .ok_or_else(|| io::Error::other("no fleet under the opening officeholder's command"))?;
+            state.tabs[panel.index()] = 1;
+            state.selected[panel.index()] = Some(id.clone());
+        }
+        Panel::Finance => {
+            let (plant, _) = world.industrial_plants()
+                .filter(|(plant, _)| Some(plant.polity.as_str()) == world.domestic_market())
+                .max_by_key(|(_, batches)| *batches)
+                .ok_or_else(|| io::Error::other("no registered domestic industrial enterprise"))?;
+            let id = plant.organization();
+            state.selected[panel.index()] = Some(id.clone());
+            // The audit can inspect an existing plant without taking ownership.
+            state.audit_enterprise = Some(id);
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, _map: &World) -> io::Result<()> {
