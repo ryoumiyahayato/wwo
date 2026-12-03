@@ -942,7 +942,9 @@ impl Host {
         view.settings=[self.state.date.season_day(),self.mode.index() as f32,u8::from(active) as f32,u8::from(self.theme) as f32];
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
         let land_detail=self.mode==Mode::Geographic && !self.in_lobby();
-        view.close_sample=self.renderer.as_mut().unwrap().update_close_terrain(&self.camera,self.size,land_detail,now);
+        if !self.config.observe_warp {
+            view.close_sample=self.renderer.as_mut().unwrap().update_close_terrain(&self.camera,self.size,land_detail,now);
+        }
         let coord=self.camera.vector(self.cursor,self.size).map(camera::geographic);
         let military_grid_km=self.military_grid_active().then(||self.military_grid_size());
         if let Some(size)=military_grid_km {
@@ -1145,8 +1147,7 @@ impl Host {
             Some((lobby::ease_cloud(time / 0.70), time / lobby::CLOUD_DEPART_TIME * 0.45))
         } else if let Some(start) = self.opening_nav.arrival_cloud {
             let t = start.elapsed().as_secs_f32() / lobby::CLOUD_ARRIVE_TIME;
-            if t < 1. { Some((1. - lobby::ease_cloud(t), 0.45 + 0.55 * t)) }
-            else { self.opening_nav.arrival_cloud = None; None }
+            (t < 1.).then(|| (1. - lobby::ease_cloud(t), 0.45 + 0.55 * t))
         } else { None };
         if let Some((opacity, travel)) = cloud {
             fade = Some(lobby::cloud_cover(self.size, opacity, travel, &self.skin));
@@ -1209,12 +1210,16 @@ impl Host {
                 &mut models,|model|renderer.has_model(model));
             Some(render::TransportOverlay{network:scene.map_overlay(),economy:scene.economic_overlay(),vehicles:&vehicle_markers})
         } else {None};
-        renderer.update_terrain(&self.camera,self.size,now)?;
+        if !self.config.observe_warp {
+            renderer.update_terrain(&self.camera,self.size,now)?;
+        }
         view.map_style[2]=renderer.terrain_view_level() as f32;
         view.natural_lod=renderer.terrain_viewport_mix();
         view.set_terrain_exact(renderer.terrain_exact());
         let landscape_enabled=!loading&&(!self.config.managed||self.state.session.is_some());
-        renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
+        if !self.config.observe_warp {
+            renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
+        }
         let palette_version=(self.state.date,self.state.administration_revision);
         let palette = (self.last_palette != Some(palette_version)).then(|| {
             self.last_palette = Some(palette_version);
