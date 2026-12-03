@@ -1,0 +1,205 @@
+name: Windows UI screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-ui-screenshots.yml'
+      - 'rust/strategic-host/Cargo.*'
+      - 'rust/strategic-host/build.rs'
+      - 'rust/strategic-host/src/main.rs'
+      - 'rust/strategic-host/src/ui*.rs'
+      - 'rust/strategic-host/src/*_ui.rs'
+      - 'rust/strategic-host/src/formal_ui/**'
+      - 'rust/strategic-host/src/host.rs'
+      - 'rust/strategic-host/src/host/**'
+      - 'rust/strategic-host/src/negotiation_balance/**'
+      - 'rust/strategic-host/src/render.rs'
+      - 'rust/strategic-host/src/*_render.rs'
+      - 'rust/strategic-host/src/**/*.wgsl'
+      - 'rust/strategic-host/src/camera.rs'
+      - 'rust/strategic-host/src/interface.rs'
+      - 'rust/strategic-host/src/lobby.rs'
+      - 'rust/strategic-host/src/thematic*.rs'
+      - 'rust/strategic-host/src/thematic_overlays/**'
+      - 'rust/strategic-host/src/menu_theme.rs'
+      - 'rust/strategic-host/src/native_start*/**'
+      - 'rust/strategic-host/src/native_start.rs'
+      - 'rust/strategic-host/src/desktop_start.rs'
+      - 'rust/strategic-host/tools/**'
+      - 'assets/**'
+      - 'data/menu-themes/**'
+      - 'data/city-overlays/**'
+      # GitHub only accepts one of paths and paths-ignore per event.
+      - '!local-artifacts/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-ui-screenshots-main
+  cancel-in-progress: false
+
+jobs:
+  screenshots:
+    name: Native Windows WARP screenshots
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 70
+    env:
+      RUSTUP_TOOLCHAIN: stable
+      RUST_BACKTRACE: 'full'
+      RUST_LOG: warn,wgpu_hal::dx12::instance=debug
+      WGPU_DX12_COMPILER: dxc
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/strategic-host -> target
+          key: windows-visual-audit
+          cache-on-failure: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build the formal Windows game with opt-in WARP capture
+        working-directory: rust/strategic-host
+        shell: pwsh
+        run: |
+          . ./tools/wwo-build-context.ps1
+          Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation
+          cargo +stable build --release --locked --bin wwo-map-lab --features visual-audit
+          if ($LASTEXITCODE) { throw 'Windows game build failed.' }
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'
+          $dxc = Get-ChildItem -LiteralPath $sdk -Directory | Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName 'x64' } | Where-Object {
+              (Test-Path (Join-Path $_ 'dxcompiler.dll')) -and (Test-Path (Join-Path $_ 'dxil.dll'))
+            } | Select-Object -First 1
+          if (-not $dxc) { throw 'The Windows SDK is missing the x64 DXC compiler and validator.' }
+          Copy-Item (Join-Path $dxc 'dxcompiler.dll'), (Join-Path $dxc 'dxil.dll') -Destination target/release
+      - name: Restore the published Windows map, HUD and hydrology resources
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $release = 'rust-native-windows-20261115'
+          $runtime = 'wwo-rust-windows-runtime-20261115.tar'
+          $terrain = 'wwo-terrain-z0-z6-15s-v2.tar'
+          $repo = $env:GITHUB_REPOSITORY
+          $stage = Join-Path $env:RUNNER_TEMP 'wwo-visual-runtime'
+          $screenshots = Join-Path $env:RUNNER_TEMP 'wave10-windows-screenshots'
+          $data = Join-Path $stage 'data'
+          $hydrology = Join-Path $data 'worldcrs84quad-15s-v2-hydrology'
+          New-Item -ItemType Directory -Force -Path $stage, $screenshots | Out-Null
+          Start-Transcript -Path (Join-Path $screenshots 'resources.log')
+          try {
+            gh release download $release --repo $repo --dir $stage --pattern $runtime --pattern $terrain
+            tar -xf (Join-Path $stage $runtime) -C $stage data
+            tar -xf (Join-Path $stage $terrain) -C $stage
+            Move-Item -LiteralPath (Join-Path $data 'worldcrs84quad-15s-v2') -Destination $hydrology
+            gh release download z6-z7-surface-20261119 --repo $repo --dir $hydrology --clobber `
+              --pattern index.json --pattern z6-land-material-6.qpk --pattern landscape-cover-v2.qsc
+            Move-Item -LiteralPath (Join-Path $hydrology 'z6-land-material-6.qpk') -Destination (Join-Path $hydrology '6.qpk') -Force
+            gh release download terrain-surface-20261115 --repo $repo --pattern z7-land-material-7.qpk --output (Join-Path $hydrology '7.qpk')
+            gh release download global-water-geometry-20261120 --repo $repo --dir $hydrology --pattern hydrology-color.qhw
+            gh release download global-shoreline-audit-20261120 --repo $repo --dir $hydrology `
+              --pattern water-geometry.qwg.zst --pattern river-centrelines.qhl.zst
+            python -m pip install zstandard
+            @'
+          import sys
+          from pathlib import Path
+          from zstandard import ZstdDecompressor
+
+          for filename in ("water-geometry.qwg", "river-centrelines.qhl"):
+              path = Path(sys.argv[1]) / filename
+              with path.with_suffix(path.suffix + ".zst").open("rb") as source, path.open("wb") as target:
+                  ZstdDecompressor().copy_stream(source, target)
+          '@ | python - "$hydrology"
+            ./rust/strategic-host/tools/package_population.ps1 -DataDirectory $data
+            Copy-Item data/menu-themes, data/city-overlays -Destination $data -Recurse -Force
+          } finally {
+            Stop-Transcript
+          }
+      - name: Run the native nine-frame WARP visual audit
+        shell: pwsh
+        run: |
+          $screenshots = Join-Path $env:RUNNER_TEMP 'wave10-windows-screenshots'
+          Get-CimInstance Win32_VideoController -ErrorAction Continue |
+            Format-List Name, DriverVersion, VideoProcessor |
+            Out-File (Join-Path $screenshots 'display-adapters.log')
+          python rust/strategic-host/tools/capture_wave10_windows.py `
+            --exe rust/strategic-host/target/release/wwo-map-lab.exe `
+            --data (Join-Path $env:RUNNER_TEMP 'wwo-visual-runtime/data') --output $screenshots
+          if ($LASTEXITCODE) { throw 'Native visual audit reported a failure. See the screenshot artifact for saved frames and audit-summary.txt.' }
+      - name: Publish the nine verified frames to the GitHub preview
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $screenshots = Join-Path $env:RUNNER_TEMP 'wave10-windows-screenshots'
+          $preview = 'local-artifacts/world-data-audit/wave10'
+          $readme = Join-Path $preview 'README.md'
+          $frames = [ordered]@{
+            '01-main.png' = '01 主界面'
+            '02-register.png' = '02 政务簿'
+            '03-actions.png' = '03 个人行动'
+            '04-government.png' = '04 政务与继承'
+            '05-forces.png' = '05 陆海军指挥'
+            '06-finance.png' = '06 银行与企业'
+            '07-telegraph.png' = '07 世界电讯报'
+            '08-crises.png' = '08 动荡与危机'
+            '09-bargaining-balance.png' = '09 英法谈判天平'
+          }
+          $summary = Join-Path $screenshots 'audit-summary.txt'
+          $results = @{}
+          foreach ($line in Get-Content -LiteralPath $summary) {
+            if ($line -match '^(\d\d-[a-z-]+\.png)\s+OK\s+(\d+)x(\d+)\s+(\d+(?:\.\d+)?%)$') {
+              $results[$Matches[1]] = "| OK | $($Matches[2]) × $($Matches[3]) | $($Matches[4]) |"
+            }
+          }
+          $rows = foreach ($frame in $frames.Keys) {
+            $image = Join-Path $screenshots $frame
+            if (!$results.ContainsKey($frame) -or !(Test-Path -LiteralPath $image -PathType Leaf)) {
+              throw "The audit did not produce a verified $frame. See the uploaded artifact."
+            }
+            "| [$($frames[$frame])]($frame) $($results[$frame])"
+          }
+
+          git pull --rebase origin main
+          $gallery = (Get-Content -LiteralPath $readme -Raw) -split '(?m)(?=^## 01 )', 2
+          if ($gallery.Count -ne 2) { throw 'The Wave 10 README is missing its first image heading.' }
+          $repoUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
+          $runUrl = "$repoUrl/actions/runs/$env:GITHUB_RUN_ID"
+          $sourceUrl = "$repoUrl/commit/$env:GITHUB_SHA"
+          $header = @'
+          # WWO Windows WARP 视觉验收
+
+          最新一次成功截图共 9 张。原始记录见 [audit-summary.txt](audit-summary.txt)。
+
+          | 截图 | 状态 | 尺寸 | 非黑可见像素 |
+          | --- | --- | --- | --- |
+          '@
+          $links = "[GitHub Actions 运行 #$env:GITHUB_RUN_NUMBER]($runUrl) · [截图对应提交]($sourceUrl)"
+          $updated = @($header; $rows; ''; $links; ''; $gallery[1].TrimEnd()) -join "`n"
+          Set-Content -LiteralPath $readme -Value $updated -Encoding utf8NoBOM
+          $files = @($frames.Keys) + 'audit-summary.txt'
+          foreach ($file in $files) {
+            Copy-Item -LiteralPath (Join-Path $screenshots $file) -Destination (Join-Path $preview $file) -Force
+          }
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          $outputs = $files | ForEach-Object { "$preview/$_" }
+          git add -- $readme @outputs
+          if (!(git diff --cached --name-only -- $preview)) { return }
+          git commit -m 'Update Windows UI screenshots [skip ci]'
+          git push origin HEAD:refs/heads/main
+      - name: Upload saved PNGs, audit summary and rendering diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave10-windows-screenshots
+          path: ${{ runner.temp }}/wave10-windows-screenshots
+          if-no-files-found: error
+          retention-days: 14
