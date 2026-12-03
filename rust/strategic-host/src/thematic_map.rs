@@ -216,25 +216,36 @@ impl State {
         [left, 82., size[0] as f32 - left - 17., if self.layer(mode).is_some() { 268. } else { 39. }]
     }
 
-    pub fn interaction_bounds(&self, size: [u32; 2], mode: Mode) -> [f32; 4] {
+    pub(crate) fn crisis_controls(&self) -> Vec<(&'static str, Command)> {
+        if !self.political {
+            return vec![("显示动荡地图", Command::Select(ThematicLayer::Unrest))];
+        }
+        vec![
+            ("返回政区总览", Command::Overview),
+            (if self.heat { "隐藏热力底色" } else { "显示热力底色" }, Command::Heat),
+            (if self.accents { "隐藏地图危机标记" } else { "显示地图危机标记" }, Command::Accents),
+        ]
+    }
+
+    pub fn interaction_bounds(&self, size: [u32; 2], mode: Mode) -> Option<[f32; 4]> {
+        if mode != Mode::Economic { return None; }
         let mut bounds = self.bounds(size, mode);
         if self.layer(mode).is_some() { bounds[3] = (size[1] as f32 - bounds[1] - 65.).max(bounds[3]); }
-        bounds
+        Some(bounds)
     }
 
     pub fn draw_panel(&self, formal: &Display<'_>, hover: Option<AdminId>, panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
         let mode = formal.mode;
+        if mode != Mode::Economic { return; }
         let [x, y, width, height] = self.bounds(formal.size, mode);
         let layer = self.layer(mode);
-        let desired = if mode == Mode::Political { ThematicLayer::Unrest } else { ThematicLayer::MarketCapacity };
-        let labels = if mode == Mode::Political { ["政区总览", "动荡与危机"] } else { ["商品物价", "市场能力"] };
         panels.rect(x, y, width, height, [15, 25, 34, 240]);
         panels.rect(x, y, width, 1., [183, 151, 95, 255]);
         let half = (width - 24.) / 2.;
-        formal.row(panels, text, hits, [x + 8., y + 6., half, 27.], labels[0],
+        formal.row(panels, text, hits, [x + 8., y + 6., half, 27.], "商品物价",
             Some(Action::Thematic(Command::Overview)), layer.is_none());
-        formal.row(panels, text, hits, [x + 16. + half, y + 6., half, 27.], labels[1],
-            Some(Action::Thematic(Command::Select(desired))), layer.is_some());
+        formal.row(panels, text, hits, [x + 16. + half, y + 6., half, 27.], "市场能力",
+            Some(Action::Thematic(Command::Select(ThematicLayer::MarketCapacity))), layer.is_some());
         let Some(layer) = layer else { return; };
         formal.row(panels, text, hits, [x + 8., y + 42., half, 25.], "热力底色",
             Some(Action::Thematic(Command::Heat)), self.heat);

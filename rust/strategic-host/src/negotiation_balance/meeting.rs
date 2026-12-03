@@ -47,9 +47,9 @@ pub fn pan_at(point: Point, angle: f32) -> Option<Pan> {
 }
 
 pub const FLAGS: [Rect; 2] = [[42., 112., 64., 43.], [1014., 112., 64., 43.]];
-pub const BACK: Rect = [34., 638., 124., 40.];
-pub const RESET: Rect = [498., 638., 124., 40.];
-pub const SUBMIT: Rect = [912., 638., 174., 40.];
+pub const BACK: Rect = [402., 639., 96., 34.];
+pub const RESET: Rect = [512., 639., 96., 34.];
+pub const SUBMIT: Rect = [622., 639., 96., 34.];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Target {

@@ -296,7 +296,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     if matches!(ui.selected,Some(Object::Place(_)|Object::Administration(_))){occupied.push([17.,73.,300.,213.]);}
     if let Some(rect)=ui.formal.page_rect(){occupied.push(rect);}
     if let Some(thematic)=ui.thematic {
-        occupied.push(thematic.interaction_bounds(ui.size,ui.mode));
+        occupied.extend(thematic.interaction_bounds(ui.size,ui.mode));
         thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
     }
     if let Some(resources)=ui.resources.filter(|resources| resources.open) {
@@ -525,7 +525,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     }
     if let Some(thematic)=ui.thematic {
         thematic.draw_panel(&ui.formal,ui.thematic_hover,&mut panels,&mut hud_type,&mut hits);
-        if thematic.layer(ui.mode).is_some() {debug_right=350.;}
+        if ui.mode == Mode::Economic && thematic.layer(ui.mode).is_some() {debug_right=350.;}
     }
     if ui.formal.hud.market_map && ui.formal.hud.menu==crate::formal_ui::Menu::None {
         if let Some(market)=ui.formal.session.and_then(|s|s.market.as_ref()) {

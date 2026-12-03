@@ -461,13 +461,15 @@ impl Host {
         let [x,y]=p.map(|v|v as f32);
         let contains=|[a,b,w,h]:[f32;4]| x>=a&&x<=a+w&&y>=b&&y<=b+h;
         if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(formal_ui::gameplay::drawer_rect(self.size))) {
-            if let Some(hit)=self.hits.iter().rev().find(|hit| contains(hit.area) && matches!(hit.action, Action::Hud(HudCommand::Gameplay(_)|HudCommand::Page(_)|HudCommand::Market(_, _)|HudCommand::MilitaryGrid))) {
+            if let Some(hit)=self.hits.iter().rev().find(|hit| contains(hit.area) &&
+                (matches!(hit.action, Action::Hud(HudCommand::Gameplay(_)|HudCommand::Page(_)|HudCommand::Market(_, _)|HudCommand::MilitaryGrid))
+                    || !self.gameplay_modal() && matches!(hit.action, Action::Thematic(_)))) {
                 self.action(hit.action);
             }
             return;
         }
         let resource_map=self.resources_available()&&self.resources.open;
-        let in_thematic=self.thematic_available()&&contains(self.thematic.interaction_bounds(self.size,self.mode));
+        let in_thematic=self.thematic_available()&&self.thematic.interaction_bounds(self.size,self.mode).is_some_and(contains);
         let in_menu=self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size));
         if self.hud.menu==HudMenu::MapModes&&in_menu {
             if let Some(hit)=self.hits.iter().rev().find(|hit|matches!(hit.action,
@@ -679,7 +681,7 @@ impl Host {
         let modal=self.hud.menu.modal();
         modal||self.search.is_some()||self.details||self.transport_panel_at(p)||
             (self.resources_available()&&self.resources.open&&contains(crate::resource_map::bounds(self.size)))||
-            (self.thematic_available()&&contains(self.thematic.interaction_bounds(self.size,self.mode)))||
+            (self.thematic_available()&&self.thematic.interaction_bounds(self.size,self.mode).is_some_and(contains))||
             self.country.is_some_and(|country|contains(country.rect(self.size)))||
             formal_ui::page_rect(&self.hud,self.size).is_some_and(contains)||
             (self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size)))||

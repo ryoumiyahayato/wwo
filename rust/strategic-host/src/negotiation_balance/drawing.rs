@@ -417,9 +417,6 @@ fn engraving<C: Canvas>(p: &mut Paint<C>, [x, y]: Point, facing_right: bool) {
     let shadow = [114, 113, 100, 102];
     let face = [171, 163, 142, 105];
     let lapel = [175, 155, 120, 130];
-    p.ellipse([x, y + 4.], [87., 100.], [26, 31, 35, 118]);
-    p.ring([x, y + 4.], [87., 100.], 0.9, [183, 151, 96, 99]);
-    p.ring([x, y + 4.], [82., 95.], 0.65, [183, 151, 96, 75]);
     poly(p, &[[-66., 70.], [-60., 45.], [-40., 31.], [-15., 21.],
         [19., 21.], [46., 32.], [65., 47.], [68., 70.], [46., 84.], [-43., 84.]], shadow);
     poly(p, &[[-18., 5.], [16., 5.], [18., 27.], [3., 41.], [-16., 29.]], face);
@@ -442,16 +439,24 @@ fn engraving<C: Canvas>(p: &mut Paint<C>, [x, y]: Point, facing_right: bool) {
 
 fn gold_button<C: Canvas>(p: &mut Paint<C>, rect: Rect, label: &str, highlighted: bool) {
     let [x, y, w, h] = rect;
-    let top = if highlighted { [116, 87, 47, 230] } else { [29, 38, 45, 234] };
-    p.wash(rect, top, [13, 21, 29, 239]);
-    for inset in [0., 3.] {
-        let [l, t, r, b] = [x + inset, y + inset, x + w - inset, y + h - inset];
-        let color = if inset == 0. { BRASS } else { alpha(GLEAM, 0.45) };
-        for (a, b) in [([l, t], [r, t]), ([r, t], [r, b]), ([r, b], [l, b]), ([l, b], [l, t])] {
-            p.line(a, b, 0.95, color);
-        }
-    }
-    p.text(label, [x + 16., y + 9.], 19., w - 32., PAPER);
+    let color = if highlighted { [80, 65, 43, 194] } else { [21, 27, 32, 168] };
+    p.poly(&[[x + 5., y], [x + w - 5., y], [x + w, y + 5.], [x + w, y + h - 5.],
+             [x + w - 5., y + h], [x + 5., y + h], [x, y + h - 5.], [x, y + 5.]], color);
+    p.line([x + 6., y + h - 1.], [x + w - 6., y + h - 1.], 0.9,
+        if highlighted { GLEAM } else { alpha(BRASS, 0.65) });
+    let width: f32 = label.chars().map(|ch| if ch.is_ascii() { 9. } else { 18. }).sum();
+    p.text(label, [x + (w - width) * 0.5, y + 6.], 18., w - 16., PAPER);
+}
+
+fn chip_card<C: Canvas>(p: &mut Paint<C>, [x, y, w, h]: Rect, kind: ChipKind,
+                        chip: &super::Chip, highlighted: bool) {
+    let color = if highlighted { [72, 60, 41, 171] } else { [27, 33, 37, 136] };
+    p.rect([x, y, w, h], color);
+    symbol(p, kind, [x + 20., y + h * 0.67], still(kind), 0.95, 0.58);
+    let label = chip.label.split(" · ").next().unwrap_or(&chip.label);
+    p.text(label, [x + 37., y + (h - 22.) * 0.5], 15., w - 96., PAPER);
+    p.aligned_text(&format!("{:.1}", chip.weight), [x + w - 9., y + (h - 22.) * 0.5],
+        15., 46., GLEAM, true);
 }
 
 pub fn draw_meeting<C: Canvas>(
@@ -459,98 +464,45 @@ pub fn draw_meeting<C: Canvas>(
 ) {
     let Some(mut p) = paint(c, rect) else { return; };
     let tr = |zh, en| if english { en } else { zh };
-    let quiet = [199, 187, 158, 255];
-    let gold = alpha(BRASS, 0.64);
     let frame = m.frame();
 
-    p.wash([0., 0., 1120., 104.], [15, 23, 30, 150], [18, 24, 29, 22]);
-    p.text(tr("外交谈判", "Negotiation"), [34., 23.], 30., 475., PAPER);
-    p.text(&m.subject, [34., 64.], 18., 545., GLEAM);
-    p.aligned_text(&format!("{}  {:.1}", tr("接受门槛", "Acceptance threshold"), m.threshold),
-        [1086., 42.], 20., 310., GLEAM, true);
-    for y in [97., 100., 612., 615.] {
-        p.line([34., y], [1086., y], 0.85, gold);
-    }
-    for x in [277., 843.] {
-        p.line([x, 113.], [x, 597.], 0.8, gold);
-    }
-
-    for (i, right, x, center) in [(0, false, 42., 148.), (1, true, 1078., 972.)] {
+    p.aligned_text(&format!("{:.1}", m.threshold), [587., 56.], 21., 84.,
+        if accepted { GLEAM } else { PAPER }, true);
+    for (i, right, x, center) in [(0, false, 34., 148.), (1, true, 1086., 972.)] {
         let person = &m.people[i];
         engraving(&mut p, [center, 242.], !right);
-        let name_x = if right { x - 75. } else { x + 75. };
-        p.aligned_text(if right { tr("对方代表", "Counterparty") } else { tr("我方代表", "Proposer") },
-            [name_x, 114.], 16., 149., GLEAM, right);
-        p.aligned_text(&person.polity, [name_x, 137.], 14., 149., quiet, right);
-        p.aligned_text(&person.name, [x, 297.], 24., 215., PAPER, right);
-        p.aligned_text(&person.office, [x, 325.], 15., 215., quiet, right);
+        p.aligned_text(&person.name, [x, 316.], 22., 228., PAPER, right);
     }
 
     let hover = m.dragging().and_then(|_| meeting::pan_at(m.cursor, frame.angle));
     let origin = p.at(meeting::INSTRUMENT_OFFSET);
     let mut stage = Paint { c: &mut *p.c, origin, s: p.s * meeting::INSTRUMENT_SCALE };
     instrument(&mut stage, &m.balance, m.threshold, hover);
-    for (i, pan, x, label) in [
-        (0, Pan::Left, 342., tr("我方给出", "Our offer")),
-        (1, Pan::Right, 648., tr("对方诉求", "Their request")),
-    ] {
-        p.text(label, [x, 493.], 15., 120., quiet);
-        p.text(&format!("{:.1}", frame.totals[i]), [x, 520.], 25., 124., PAPER);
-        if m.click_pan == pan {
-            p.line([x, 551.], [x + 80., 551.], 1.5, BRASS);
-        }
+    for (i, pan, x) in [(0, Pan::Left, 398.), (1, Pan::Right, 820.)] {
+        p.aligned_text(&format!("{:.1}", frame.totals[i]), [x, 522.], 22., 74.,
+            if m.click_pan == pan { GLEAM } else { PAPER }, true);
     }
-    let delta = frame.totals[0] - frame.totals[1];
-    let bias = if delta > 0.05 { tr("偏向我方", "Our pan is heavier") }
-        else if delta < -0.05 { tr("偏向对方", "Their pan is heavier") }
-        else { tr("双方持平", "Pans balanced") };
-    p.text(&format!("{}  {delta:+.1}", tr("倾向差值", "Weight difference")),
-        [467., 493.], 17., 164., GLEAM);
-    p.text(bias, [467., 520.], 15., 164., PAPER);
-    p.text(tr("拖动筹码到秤盘，或选中秤盘后点击条款", "Drag offers to a pan, or select a pan and click a term"),
-        [342., 566.], 14., 450., quiet);
+    if !message.is_empty() {
+        p.text(message, [365., 573.], 15., 390., PAPER);
+    }
 
-    p.text(tr("我方筹码 · 条件与把柄", "Our terms and leverage"), [34., 347.], 16., 228., GLEAM);
-    p.text(tr("对方诉求 · 条款估值", "Counterparty requests and values"), [858., 347.], 16., 228., GLEAM);
     let choices = m.choices();
     for kind in ChipKind::ALL {
         let i = kind.index();
         let chip = &m.chips[i];
-        let area @ [x, y, w, h] = m.card_rect(kind);
-        let status = match choices[i] {
-            Some(Pan::Left) => tr("我方已给出", "Offered"),
-            Some(Pan::Right) => tr("对方盘 · 已索取", "Requested"),
-            None => tr("待议", "Unplaced"),
-        };
-        p.rect(area, if meeting::contains(area, m.cursor) { [76, 62, 41, 207] } else { [22, 34, 43, 181] });
-        let marker = [BRASS, CLARET, JADE, SLATE][i];
-        p.line([x, y], [x + w, y], 0.85, gold);
-        p.line([x, y], [x, y + h], 1.6, marker);
-        symbol(&mut p, kind, [x + 22., y + 32.], still(kind), 1., 0.65);
-        p.text(&chip.label, [x + 42., y + 3.], 15., w - 51., PAPER);
-        p.text(status, [x + 42., y + 24.], 12., 130., quiet);
-
-        if choices[i] == Some(Pan::Left) { continue; }
-        let [rx, ry] = [858., 376. + 52. * i as f32];
-        p.rect([rx, ry, 228., h], if choices[i] == Some(Pan::Right) { [65, 53, 35, 215] } else { [22, 34, 43, 166] });
-        p.line([rx, ry], [rx + 228., ry], 0.85, gold);
-        p.text(&chip.label, [rx + 10., ry + 3.], 15., 205., PAPER);
-        p.text(status, [rx + 10., ry + 23.], 12., 140., quiet);
-        p.aligned_text(&format!("{:.1}", chip.weight), [rx + 215., ry + 21.], 16., 65., GLEAM, true);
+        let area = m.card_rect(kind);
+        chip_card(&mut p, area, kind, chip, choices[i] == Some(Pan::Left) || meeting::contains(area, m.cursor));
+        if choices[i] != Some(Pan::Left) {
+            chip_card(&mut p, [858., area[1], area[2], area[3]], kind, chip, choices[i] == Some(Pan::Right));
+        }
     }
 
-    let status = if !message.is_empty() { message }
-        else if accepted { tr("可成交", "Acceptable") }
-        else { tr("未达门槛", "Below threshold") };
-    p.text(status, [647., 646.], 16., 243., if accepted { GLEAM } else { quiet });
-    gold_button(&mut p, meeting::BACK, tr("取消", "Cancel"), false);
-    gold_button(&mut p, meeting::RESET, tr("重置", "Reset"), false);
-    gold_button(&mut p, meeting::SUBMIT, tr("提交提案", "Submit proposal"), accepted);
+    gold_button(&mut p, meeting::BACK, tr("取消", "Cancel"), meeting::contains(meeting::BACK, m.cursor));
+    gold_button(&mut p, meeting::RESET, tr("重置", "Reset"), meeting::contains(meeting::RESET, m.cursor));
+    gold_button(&mut p, meeting::SUBMIT, tr("提交", "Submit"),
+        accepted || meeting::contains(meeting::SUBMIT, m.cursor));
     if let Some(kind) = m.dragging() {
-        let [x, y] = [(m.cursor[0] - 92.).clamp(0., 904.), (m.cursor[1] - 45.).clamp(0., 655.)];
-        p.rect([x, y, 216., 35.], [26, 32, 37, 246]);
-        p.line([x, y], [x + 216., y], 1.2, GLEAM);
-        symbol(&mut p, kind, [x + 20., y + 26.], still(kind), 1., 0.62);
-        p.text(&m.chips[kind.index()].label, [x + 39., y + 8.], 15., 168., PAPER);
+        let [x, y] = [(m.cursor[0] - 100.).clamp(0., 904.), (m.cursor[1] - 45.).clamp(0., 655.)];
+        chip_card(&mut p, [x, y, 216., 35.], kind, &m.chips[kind.index()], true);
     }
 }
