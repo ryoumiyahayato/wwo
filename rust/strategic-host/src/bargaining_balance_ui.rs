@@ -104,98 +104,6 @@ pub fn draw(balance: &Balance, rect: [f32; 4], skin: &Skin, solid: &mut Mesh, te
     );
 }
 
-/// The camera is held still during the meeting. Average physical pixels into small
-/// tiles, then apply a separable binomial blur before interpolating the glass surface.
-pub fn frost(map: crate::compact::Raster) -> wwo_map_lab::negotiation_balance::meeting::Frost {
-    use wwo_map_lab::negotiation_balance::meeting::Frost;
-    let [w, h] = map.size.map(|n| n as usize);
-    let step = (h / 90).max(4);
-    let [cols, rows] = [w, h].map(|n| n.div_ceil(step));
-    let mut colors = Vec::with_capacity(cols * rows);
-    for row in 0..rows {
-        for col in 0..cols {
-            let (x0, x1) = (col * step, ((col + 1) * step).min(w));
-            let (y0, y1) = (row * step, ((row + 1) * step).min(h));
-            let mut sum = [0u32; 3];
-            for y in y0..y1 {
-                for pixel in map.pixels[(y * w + x0) * 4..(y * w + x1) * 4].chunks_exact(4) {
-                    for i in 0..3 {
-                        sum[i] += u32::from(pixel[i]);
-                    }
-                }
-            }
-            let n = ((x1 - x0) * (y1 - y0)) as u32;
-            colors.push([
-                (sum[0] / n) as u8,
-                (sum[1] / n) as u8,
-                (sum[2] / n) as u8,
-                255,
-            ]);
-        }
-    }
-    let mut output = colors.clone();
-    for horizontal in [true, false] {
-        for y in 0..rows {
-            for x in 0..cols {
-                let mut sum = [0u32; 3];
-                for (i, weight) in [1, 4, 6, 4, 1].into_iter().enumerate() {
-                    let offset = i as isize - 2;
-                    let xx = if horizontal {
-                        x.saturating_add_signed(offset).min(cols - 1)
-                    } else {
-                        x
-                    };
-                    let yy = if horizontal {
-                        y
-                    } else {
-                        y.saturating_add_signed(offset).min(rows - 1)
-                    };
-                    let sample = colors[yy * cols + xx];
-                    for c in 0..3 {
-                        sum[c] += u32::from(sample[c]) * weight;
-                    }
-                }
-                for c in 0..3 {
-                    output[y * cols + x][c] = (sum[c] / 16) as u8;
-                }
-            }
-        }
-        std::mem::swap(&mut output, &mut colors);
-    }
-    Frost {
-        viewport: map.size,
-        grid: [cols, rows],
-        colors,
-    }
-}
-
-fn draw_frost(mesh: &mut Mesh, map: &wwo_map_lab::negotiation_balance::meeting::Frost) {
-    use wwo_map_lab::negotiation_balance::meeting::viewport;
-    let [x, y, w, h] = viewport(map.viewport);
-    let [cols, rows] = map.grid;
-    let [sw, sh] = map.viewport.map(|n| n as f32);
-    let scale = w / 1120.;
-    for row in 0..rows {
-        for col in 0..cols {
-            let px = col as f32 * sw / (cols - 1).max(1) as f32;
-            let py = row as f32 * sh / (rows - 1).max(1) as f32;
-            let edge = (px - x).min(x + w - px).min(py - y).min(y + h - py) / scale - 17.;
-            let mut color = map.colors[row * cols + col];
-            color[3] = (250. * (edge / 13.).clamp(0., 1.)) as u8;
-            mesh.vertices.push(crate::compact::Vertex {
-                position: [px, py],
-                color,
-                uv: [0.; 2],
-            });
-            if row + 1 < rows && col + 1 < cols {
-                let a = (row * cols + col) as u32;
-                let b = a + cols as u32;
-                mesh.indices.extend([a, a + 1, b, b, a + 1, b + 1]);
-            }
-        }
-    }
-}
-
 pub fn meeting_layers(
     size: [u32; 2],
     skin: &Skin,
@@ -209,14 +117,11 @@ pub fn meeting_layers(
     let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
     layers[12].1 = Ink::HudText;
     let (solid, text) = layers.split_at_mut(12);
-    if let Some(map) = &meeting.backdrop {
-        draw_frost(&mut solid[4].0, map);
-    }
-    solid[5]
-        .0
-        .rect(0., 0., size[0] as f32, size[1] as f32, [12, 18, 23, 59]);
-    let [x, y, w, _] = wwo_map_lab::negotiation_balance::meeting::viewport(size);
-    let scale = w / 1120.;
+    // Leave the live map visible under a single full-viewport curtain.
+    solid[5].0.rect(0., 0., size[0] as f32, size[1] as f32, [17, 19, 24, 158]);
+    let viewport = wwo_map_lab::negotiation_balance::meeting::viewport(size);
+    let [x, y, w, _] = viewport;
+    let scale = w / wwo_map_lab::negotiation_balance::tuning::DESIGN_SIZE[0];
     solid[8].1 = Ink::Flag;
     for (rect, flag) in wwo_map_lab::negotiation_balance::meeting::FLAGS
         .into_iter()
@@ -238,7 +143,7 @@ pub fn meeting_layers(
     drawing::draw_meeting(
         meeting,
         &mut canvas,
-        wwo_map_lab::negotiation_balance::meeting::viewport(size),
+        viewport,
         accepted,
         message,
         english,

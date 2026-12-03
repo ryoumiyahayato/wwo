@@ -421,6 +421,7 @@ impl Host {
         agrees.then_some(owner)
     }
     pub(super) fn click(&mut self,p:[f64;2]) {
+        if self.meeting_active() {return;}
         if self.opening_transition_active() {
             if lobby::contains(lobby::cloud_skip_rect(self.size), p) {
                 self.skip_opening_transition();
@@ -658,7 +659,7 @@ impl Host {
         p[0]>=x && p[0]<=x+w && p[1]>=y && p[1]<=y+h
     }
     pub(super) fn is_panel(&self,p:[f64;2])->bool {
-        if self.loading(){return true;}
+        if self.loading() || self.meeting_active(){return true;}
         let [x,y]=p;
         let contains=|[a,b,w,h]:[f32;4]| x>=f64::from(a)&&x<=f64::from(a+w)&&y>=f64::from(b)&&y<=f64::from(b+h);
         let [w,h]=self.size.map(|v|v as f32);

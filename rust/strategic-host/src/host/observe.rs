@@ -352,6 +352,7 @@ impl Host {
             "drawer": format!("{:?}", self.hud.desk.drawer).to_ascii_lowercase(),
             "rows": self.hud.desk.row_count.get(),
             "event_pending": self.hud.desk.pending(world).is_some(),
+            "bargaining": self.meeting_active(),
             "has_dispatches": world.world_telegraph().query(Default::default()).next().is_some(),
             "has_local_crises": world.player_active_crises().next().is_some(),
         }));
@@ -437,6 +438,13 @@ impl Host {
             "key"=>self.key(match input.value.as_str() {"Escape"=>Key::Named(NamedKey::Escape),"Space"|"space"=>Key::Named(NamedKey::Space),"Enter"=>Key::Named(NamedKey::Enter),"Home"=>Key::Named(NamedKey::Home),"Delete"=>Key::Named(NamedKey::Delete),"Backspace"=>Key::Named(NamedKey::Backspace),"ArrowUp"=>Key::Named(NamedKey::ArrowUp),"ArrowDown"=>Key::Named(NamedKey::ArrowDown),"ArrowLeft"=>Key::Named(NamedKey::ArrowLeft),"ArrowRight"=>Key::Named(NamedKey::ArrowRight),"PageUp"=>Key::Named(NamedKey::PageUp),"PageDown"=>Key::Named(NamedKey::PageDown),"F1"=>Key::Named(NamedKey::F1),"F2"=>Key::Named(NamedKey::F2),"F3"=>Key::Named(NamedKey::F3),"F4"=>Key::Named(NamedKey::F4),"F5"=>Key::Named(NamedKey::F5),"F6"=>Key::Named(NamedKey::F6),"F7"=>Key::Named(NamedKey::F7),"F8"=>Key::Named(NamedKey::F8),"F9"=>Key::Named(NamedKey::F9),"F10"=>Key::Named(NamedKey::F10),"F11"=>Key::Named(NamedKey::F11),"Tab"=>Key::Named(NamedKey::Tab),_=>Key::Character(input.value.into())}),
             "home"=>self.action(Action::Home),
             "north"=>{self.camera.north_up();self.dirty=true;}
+            #[cfg(feature = "visual-audit")]
+            "audit-bargaining" if self.config.observe_warp => {
+                extra = match self.prepare_audit_bargaining() {
+                    Ok(()) => serde_json::json!({"meeting":true}),
+                    Err(error) => serde_json::json!({"error":error.to_string()}),
+                };
+            }
             #[cfg(feature = "visual-audit")]
             "audit-page" if self.config.observe_warp => {
                 use crate::formal_ui::gameplay::{Control, Drawer};

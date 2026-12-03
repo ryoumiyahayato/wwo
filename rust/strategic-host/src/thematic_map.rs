@@ -19,6 +19,10 @@ const CRISIS: u32 = 1 << 19;
 const HEAT: u32 = 1 << 20;
 const RESERVED: u32 = THEMATIC | CRISIS | HEAT;
 
+pub(crate) fn panel_left(width: f32) -> f32 {
+    width - (width - 34.).clamp(180., 326.) - 17.
+}
+
 #[derive(Clone, Copy)]
 pub enum Command {
     Select(ThematicLayer),
@@ -208,8 +212,8 @@ impl State {
     }
 
     pub fn bounds(&self, size: [u32; 2], mode: Mode) -> [f32; 4] {
-        let width = (size[0] as f32 - 34.).clamp(180., 326.);
-        [size[0] as f32 - width - 17., 82., width, if self.layer(mode).is_some() { 268. } else { 39. }]
+        let left = panel_left(size[0] as f32);
+        [left, 82., size[0] as f32 - left - 17., if self.layer(mode).is_some() { 268. } else { 39. }]
     }
 
     pub fn interaction_bounds(&self, size: [u32; 2], mode: Mode) -> [f32; 4] {
