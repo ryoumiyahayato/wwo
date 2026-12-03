@@ -191,7 +191,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           $outputs = $files | ForEach-Object { "$preview/$_" }
-          git add -- $readme @outputs
+          # The repository ignores local-artifacts; stage only the named preview files.
+          git add -f -- $readme @outputs
           if (!(git diff --cached --name-only -- $preview)) { return }
           git commit -m 'Update Windows UI screenshots [skip ci]'
           git push origin HEAD:refs/heads/main
