@@ -93,6 +93,9 @@ def capture_game(host, output):
     if not state["session"]["paused"]:
         key("Space")
         wait_for("paused observation", lambda s: s["session"]["paused"])
+    # A regional overview keeps the map in frame without the fine viewport
+    # water projection used at the closer birthplace-selection zoom.
+    host.ask("focus", lon=2.3522, lat=48.8566, mpp=6000, value="north", timeout=90)
     capture("01-main")
     for index, page in enumerate(("register", "actions", "government", "forces",
                                   "finance", "telegraph", "crises"), 2):

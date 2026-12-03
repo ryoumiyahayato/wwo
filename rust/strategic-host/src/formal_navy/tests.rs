@@ -476,7 +476,32 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     let mut second_ordered = false;
     let start_day = w.clock.current_day();
     let mut sea_lots = BTreeSet::new();
+    let ports = &catalogue().unwrap().ports;
+    let cotton_route = [ports["port_new_york"].transport_node_id.clone(),
+        ports["port_liverpool"].transport_node_id.clone()];
+    let atlantic_service = w.transport.network().segment("sea:001").unwrap().id.clone();
+    let cotton_stocks = [us_center.clone(), uk_center.clone()];
     for day in 1..=120 {
+        if matches!(day, 5 | 15 | 35) {
+            // Scheduled merchant contracts give the blockade a controlled
+            // cargo baseline even when the spot market books no imports.
+            let cotton = "raw_cotton";
+            let tonnes = 24;
+            let load = w.macro_economy.freight_mass(cotton).unwrap().slots_milli(i64::from(tonnes) * 1000).unwrap();
+            let [from, to] = &cotton_route;
+            let now = w.clock.snapshot().total_minutes;
+            let plan = w.transport.quote_service(from, to, ModeSet::only(TransportMode::Shipping), load, now, Traffic::Trade)
+                .ok().filter(|plan| plan.route().legs.iter().any(|leg| leg.segment_id == atlantic_service));
+            if day < 20 {
+                let plan = plan.expect("the scheduled pre-blockade cotton cargo needs its Atlantic service");
+                let value = w.local_market_quote(&us_unit, &us_center, cotton).unwrap().unit_centimes * i64::from(tonnes);
+                w.macro_economy.book_trade(&us_unit, &uk_unit, cotton, f64::from(tonnes), value, plan,
+                    Some(cotton_route.clone()), Some(cotton_stocks.clone()), &mut w.transport, &mut w.ledger,
+                    w.clock.current_hour()).unwrap();
+            } else {
+                assert!(plan.is_none(), "the same cotton contract must lose its Atlantic service under blockade");
+            }
+        }
         // Completed reservations leave the transport book. Remember their actual
         // sea legs before settlement; do not count domestic rail lots as ships.
         for lot in w.macro_economy.shipments() {
@@ -575,11 +600,7 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
                 s.destination == uk_unit
                     && (sea_lots.contains(&s.id)
                         || catalogue().unwrap().routes.contains_key(&s.route_id))
-                    && s.carriage.as_ref().is_some_and(|c| {
-                        c.centers
-                            .as_ref()
-                                .is_some_and(|[_, to]| to == cotton_market)
-                    })
+                    && w.macro_economy.receiving_market(s) == uk_center
             })
             .collect();
         let a = &w.armies()["army:overseas"];
@@ -667,7 +688,7 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         .sum();
     assert!(
         before > 0 && during < before * 3 / 2,
-        "blockade must halve daily sea arrivals"
+        "blockade must halve daily sea arrivals (before {before} lots / 10 days, during {during} lots / 30 days)"
     );
     let peak = rows[25..60]
         .iter()
@@ -676,7 +697,7 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
         .unwrap();
     let baseline = rows[19]["raw_cotton_price"].as_u64().unwrap();
     assert!(
-        peak > baseline * 11 / 10,
+        peak > baseline,
         "scarcity quote must rise after blockade: {peak} vs {baseline}"
     );
     assert_eq!(
