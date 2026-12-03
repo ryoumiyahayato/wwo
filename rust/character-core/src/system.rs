@@ -118,6 +118,14 @@ impl CharacterSystem {
         Ok(())
     }
 
+    pub fn record_opening_literacy(&mut self, id: &str, language: Language, source: &str) -> Result<()> {
+        require(self.day == 0, "documented literacy belongs to the opening roster")?;
+        let person = self.people.get_mut(id).ok_or_else(|| Error("unknown named person".into()))?;
+        require(person.literacy == Literacy::default(), "opening literacy is already recorded")?;
+        person.literacy = Literacy::documented_opening(language, source)?;
+        Ok(())
+    }
+
     pub fn create_player(&mut self, id: &str, mut player: PlayerDevelopment) -> Result<()> {
         require(self.day == 0 && self.people.values().all(|record| record.player.is_none()),
             "player prologue must be applied once at opening")?;

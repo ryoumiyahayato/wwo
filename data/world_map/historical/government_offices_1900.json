@@ -206,7 +206,11 @@
           "name": "埃米尔·卢贝",
           "birth_year": 1838,
           "sex": "male",
-          "title": "共和国总统"
+          "title": "共和国总统",
+          "literacy": {
+            "language": "French",
+            "source": "https://www.elysee.fr/emile-loubet"
+          }
         },
         {
           "person": "person:historical_waldeck_rousseau",
