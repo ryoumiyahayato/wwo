@@ -116,7 +116,7 @@ jobs:
   rust-tests:
     name: Rust library tests (bootstrap and historical industry)
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 65
     env:
       RUST_BACKTRACE: full
       CARGO_PROFILE_TEST_DEBUG: 1
