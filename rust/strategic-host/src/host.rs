@@ -4,6 +4,8 @@ mod map;
 mod menus;
 mod gameplay;
 mod observe;
+#[cfg(all(windows, feature = "visual-audit"))]
+mod visual_audit;
 
 use self::{config::Config, observe::{Observation, Trial}};
 use crate::{
@@ -916,13 +918,17 @@ impl Host {
         if occupied+required<=CACHE_BUDGET{self.reader.request(i,tile);}
     }
     fn draw(&mut self)->io::Result<()> {
+        self.draw_with_capture(None).map(|_| ())
+    }
+
+    fn draw_with_capture(&mut self, audit_png: Option<&Path>) -> io::Result<bool> {
         let now=Instant::now();
         if self.battle_view.is_some() {
             if let Some(catalogue)=&mut self.city_models {
                 catalogue.idle_pages();
                 catalogue.idle_plans();
             }
-            return self.draw_battle(now);
+            return self.draw_battle(now).map(|_| false);
         }
         self.refresh_tiles(now);
         #[cfg(windows)]
@@ -942,7 +948,7 @@ impl Host {
         view.settings=[self.state.date.season_day(),self.mode.index() as f32,u8::from(active) as f32,u8::from(self.theme) as f32];
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
         let land_detail=self.mode==Mode::Geographic && !self.in_lobby();
-        if !self.config.observe_warp {
+        if self.config.audit_output.is_none() {
             view.close_sample=self.renderer.as_mut().unwrap().update_close_terrain(&self.camera,self.size,land_detail,now);
         }
         let coord=self.camera.vector(self.cursor,self.size).map(camera::geographic);
@@ -1210,14 +1216,14 @@ impl Host {
                 &mut models,|model|renderer.has_model(model));
             Some(render::TransportOverlay{network:scene.map_overlay(),economy:scene.economic_overlay(),vehicles:&vehicle_markers})
         } else {None};
-        if !self.config.observe_warp {
+        if self.config.audit_output.is_none() {
             renderer.update_terrain(&self.camera,self.size,now)?;
         }
         view.map_style[2]=renderer.terrain_view_level() as f32;
         view.natural_lod=renderer.terrain_viewport_mix();
         view.set_terrain_exact(renderer.terrain_exact());
         let landscape_enabled=!loading&&(!self.config.managed||self.state.session.is_some());
-        if !self.config.observe_warp {
+        if self.config.audit_output.is_none() {
             renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
         }
         let palette_version=(self.state.date,self.state.administration_revision);
@@ -1235,8 +1241,8 @@ impl Host {
             renderer.set_politics(bytes,&self.visuals.uniforms(&date));
         }
         let player_capture=self.screenshot.is_some();
-        let capture=self.screenshot.as_ref().or_else(||self.trial.captures.front().map(|request|&request.png))
-            .map(PathBuf::as_path);
+        let capture=audit_png.or_else(|| self.screenshot.as_deref())
+            .or_else(|| self.trial.captures.front().map(|request| request.png.as_path()));
         let mut redraw=false;
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
@@ -1250,7 +1256,9 @@ impl Host {
             let presented=Instant::now();
             self.last_present=presented;
             if self.trial.first.is_none(){self.trial.first=Some(ms(self.started));}
-            if player_capture {
+            if audit_png.is_some() {
+                return result.map(|_| true);
+            } else if player_capture {
                 let path=self.screenshot.take().unwrap();
                 let status=match result {Ok(())=>format!("F12  Saved: {}",path.display()),Err(e)=>format!("F12  Screenshot failed: {e}")};
                 if let Some(window)=&self.window{window.set_title(&format!("{} | {status}",crate::build_identity::window_title()));}
@@ -1278,7 +1286,7 @@ impl Host {
             }
         }
         self.dirty=redraw || self.screenshot.is_some() || !self.trial.captures.is_empty();
-        Ok(())
+        Ok(false)
     }
 
     fn draw_battle(&mut self, now: Instant) -> io::Result<()> {

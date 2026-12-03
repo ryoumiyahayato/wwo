@@ -378,6 +378,12 @@ impl InitialWorld {
         &self.historical_events.log
     }
 
+    pub fn pending_player_event_index(&self, deferred: &BTreeSet<usize>) -> Option<usize> {
+        self.historical_event_log().iter().enumerate().position(|(index, row)| {
+            row.outcome.is_none() && !deferred.contains(&index) && self.player_event(&row.event)
+        })
+    }
+
     pub(super) fn public_scandal(&self, government: &str) -> bool {
         // The Putumayo report is a published exposure in the historical catalogue.
         // It becomes bargaining leverage only once this world's journal records publication.

@@ -9,7 +9,7 @@ pub(super) struct Config {
     pub(super) requests: Option<PathBuf>,
     pub(super) scenario: Option<PathBuf>,
     pub(super) observe: Option<PathBuf>,
-    pub(super) observe_warp: bool,
+    pub(super) audit_output: Option<PathBuf>,
     pub(super) managed: bool,
     pub(super) preferences: Option<PathBuf>,
     pub(super) terrain_candidate: Option<PathBuf>,
@@ -28,12 +28,12 @@ pub(super) struct Config {
 
 impl Config {
     pub(super) fn offscreen(&self) -> bool {
-        self.terrain_review || self.observe_warp
+        self.terrain_review || self.audit_output.is_some()
     }
 
     pub(super) fn parse()->io::Result<Self> {
         let home=std::env::current_exe()?.parent().unwrap().to_owned();
-        let mut result=Self{root:home.join("data"),world:None,requests:None,scenario:None,observe:None,observe_warp:false,managed:false,preferences:None,terrain_candidate:None,background:false,
+        let mut result=Self{root:home.join("data"),world:None,requests:None,scenario:None,observe:None,audit_output:None,managed:false,preferences:None,terrain_candidate:None,background:false,
             terrain_review:false,terrain_selection:terrain::LayerSelection::Auto,terrain_layer_candidate:None,
             terrain_close_sample:None,terrain_detail:None,battlefield_data:None,
             #[cfg(windows)] desktop:None,
@@ -56,7 +56,7 @@ impl Config {
                 Some("--requests")=>result.requests=Some(path(&mut args)?),
                 Some("--observe")=>result.observe=Some(path(&mut args)?),
                 #[cfg(all(windows, feature = "visual-audit"))]
-                Some("--observe-warp")=>result.observe_warp=true,
+                Some("--visual-audit")=>result.audit_output=Some(path(&mut args)?),
                 Some("--background")=>result.background=true,
                 Some("--preferences")=>result.preferences=Some(path(&mut args)?),
                 Some("--terrain-candidate")=>result.terrain_candidate=Some(path(&mut args)?),
@@ -87,10 +87,14 @@ impl Config {
             }
         }
         #[cfg(all(windows, feature = "visual-audit"))]
-        if result.observe_warp && (!start_game || result.observe.is_none() || r68_comparison || resume) {
-            return Err(io::Error::other("--observe-warp requires --play --observe"));
+        if result.audit_output.is_some() && (!start_game || result.observe.is_some() || r68_comparison || resume) {
+            return Err(io::Error::other("--visual-audit requires a fresh --play session"));
         }
-        if result.observe_warp { result.background = true; }
+        #[cfg(all(windows, feature = "visual-audit"))]
+        if let Some(output) = &result.audit_output {
+            super::visual_audit::initialize_summary(output)?;
+        }
+        if result.audit_output.is_some() { result.background = true; }
         let has_data_override = data_override.is_some();
         if let Some(path) = data_override { result.root = path; }
         if result.terrain_review {

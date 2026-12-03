@@ -149,6 +149,13 @@ impl NativeSession {
         Ok(session)
     }
 
+    #[cfg(feature = "visual-audit")]
+    pub(crate) fn install_visual_audit(&mut self) -> io::Result<wwo_map_lab::formal_bootstrap::visual_audit::AuditContent> {
+        let (world, content) = wwo_map_lab::formal_bootstrap::visual_audit::prepare(&self.bootstrap)?;
+        self.install(Ok(world))?;
+        Ok(content)
+    }
+
     fn install(&mut self, candidate: io::Result<InitialWorld>) -> io::Result<()> {
         // The bootstrap/reader owns validation. Resolve its complete result
         // before touching the installed world or any session state.

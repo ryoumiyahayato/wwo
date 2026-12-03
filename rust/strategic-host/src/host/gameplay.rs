@@ -25,43 +25,12 @@ impl Host {
         self.hud.desk.proposal.as_mut()?.1.meeting.as_deref_mut()
     }
 
-    #[cfg(feature = "visual-audit")]
-    pub(super) fn prepare_audit_bargaining(&mut self) -> std::io::Result<()> {
-        use wwo_map_lab::negotiation_balance::{meeting, ChipKind, Pan};
-        if !self.gameplay_visible() || self.gameplay_modal() || self.opening_transition_active() {
-            return Err(std::io::Error::other("Bargaining capture requires the active gameplay map"));
-        }
-        let partner = self.world.polities.iter().position(|row| row.id == "british_isles_1900")
-            .ok_or_else(|| std::io::Error::other("The registered British counterpart is missing"))?;
-        if self.hud.desk.drawer != Drawer::Diplomacy {
-            self.gameplay_action(Control::Open(Drawer::Diplomacy));
-        }
-        self.gameplay_action(Control::Partner(partner));
-        self.gameplay_action(Control::Propose(gameplay::Terms::Trade));
-        if !self.meeting_active() {
-            return Err(std::io::Error::other(format!("Native trade meeting did not open: {}", self.hud.desk.message)));
-        }
-        let m = self.meeting_mut().unwrap();
-        m.advance(2.);
-        let mut kinds = ChipKind::ALL;
-        kinds.sort_by(|a, b| m.chips[b.index()].weight.total_cmp(&m.chips[a.index()].weight));
-        for (kind, pan) in kinds.into_iter().zip([Pan::Left, Pan::Right]) {
-            let [x, y, w, h] = m.card_rect(kind);
-            let destination = meeting::pan_floor(pan, m.frame().angle);
-            m.press([x + w * 0.5, y + h * 0.5]);
-            m.release(destination).map_err(std::io::Error::other)?;
-            if m.choices()[kind.index()] != Some(pan) {
-                return Err(std::io::Error::other("The meeting did not place a draft term on its pan"));
-            }
-        }
-        m.cancel();
-        m.advance(4.);
-        self.dirty = true;
-        Ok(())
-    }
-
     /// Render the live map and modal negotiation layers into the same frame.
     pub(super) fn draw_meeting(&mut self) -> std::io::Result<()> {
+        self.draw_meeting_with_capture(None).map(|_| ())
+    }
+
+    pub(super) fn draw_meeting_with_capture(&mut self, audit_png: Option<&std::path::Path>) -> std::io::Result<bool> {
         use std::time::Instant;
         let now = Instant::now();
         let date = self.state.date.to_string();
@@ -120,9 +89,8 @@ impl Host {
             message,
             self.hud.english,
         );
-        let capture = self
-            .screenshot
-            .as_deref()
+        let capture = audit_png
+            .or_else(|| self.screenshot.as_deref())
             .or_else(|| self.trial.captures.front().map(|r| r.png.as_path()));
         let result = renderer.render(
             &view,
@@ -145,7 +113,9 @@ impl Host {
         self.dirty = result.is_none();
         self.hits.clear();
         if let Some(result) = result {
-            if let Some(path) = self.screenshot.take() {
+            if audit_png.is_some() {
+                return result.map(|_| true);
+            } else if let Some(path) = self.screenshot.take() {
                 let status = match result {
                     Ok(()) => format!("F12  Saved: {}", path.display()),
                     Err(e) => format!("F12  Screenshot failed: {e}"),
@@ -162,7 +132,7 @@ impl Host {
                 self.write_observation(&id, extra)?;
             }
         }
-        Ok(())
+        Ok(false)
     }
 
     pub(super) fn gameplay_visible(&self) -> bool {
