@@ -81,7 +81,7 @@ def capture_game(host, output):
     host.ask("focus", lon=2.3522, lat=48.8566, mpp=1500, value="north", timeout=90)
     click(width * state["lobby"]["globe_center"], height / 2)
     state = wait_for("French officeholder opening", lambda s: s["lobby"]["officeholder_button"])
-    if state["lobby"]["opening_polity"] != "country_fra":
+    if state["lobby"]["opening_polity"] != "state:country_fra":
         raise RuntimeError("Native selection did not open the French profile")
     click(*state["lobby"]["officeholder_button"])
     state = wait_for("normal game world", lambda s: s["gameplay_ready"], timeout=180)
