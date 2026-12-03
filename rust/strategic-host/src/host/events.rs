@@ -429,6 +429,12 @@ impl Host {
         #[cfg(windows)]
         if let Some(desktop)=&mut self.config.desktop {desktop.poll();}
         if self.exit_requested {event_loop.exit();return;}
+        // The offscreen audit can wait for gameplay before requesting another frame.
+        if self.opening_nav.arrival_cloud.is_some_and(|start|
+            now.saturating_duration_since(start).as_secs_f32() >= lobby::CLOUD_ARRIVE_TIME) {
+            self.opening_nav.arrival_cloud = None;
+            self.dirty = true;
+        }
         if self.country_click.as_ref().is_some_and(|click|now>=click.deadline) {
             let click=self.country_click.take().unwrap();
             self.open_country(click.polity);
