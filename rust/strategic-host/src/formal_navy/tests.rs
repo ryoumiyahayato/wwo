@@ -476,9 +476,12 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
     let mut second_ordered = false;
     let start_day = w.clock.current_day();
     let mut sea_lots = BTreeSet::new();
-    let ports = &catalogue().unwrap().ports;
-    let cotton_route = [ports["port_new_york"].transport_node_id.clone(),
-        ports["port_liverpool"].transport_node_id.clone()];
+    // The freight record names the stock centers' stations. Its port
+    // transfers link those stations to the piers on the Atlantic service.
+    let cotton_route = [&us_center, &uk_center].map(|center| {
+        center.strip_prefix("market:center:").expect("cotton market needs a local station").to_owned()
+    });
+    let cotton_modes = ModeSet::only(TransportMode::Shipping).with(TransportMode::PortTransfer);
     let atlantic_service = w.transport.network().segment("sea:001").unwrap().id.clone();
     let cotton_stocks = [us_center.clone(), uk_center.clone()];
     for day in 1..=120 {
@@ -490,7 +493,7 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
             let load = w.macro_economy.freight_mass(cotton).unwrap().slots_milli(i64::from(tonnes) * 1000).unwrap();
             let [from, to] = &cotton_route;
             let now = w.clock.snapshot().total_minutes;
-            let plan = w.transport.quote_service(from, to, ModeSet::only(TransportMode::Shipping), load, now, Traffic::Trade)
+            let plan = w.transport.quote_service(from, to, cotton_modes, load, now, Traffic::Trade)
                 .ok().filter(|plan| plan.route().legs.iter().any(|leg| leg.segment_id == atlantic_service));
             if day < 20 {
                 let plan = plan.expect("the scheduled pre-blockade cotton cargo needs its Atlantic service");
