@@ -483,7 +483,7 @@ impl InitialWorld {
         };
         let mut available = account.available;
         let mut cash_short = false;
-        if let Some(offer) = self.local_bread_offer_for(person, *remaining) {
+        let purchase = self.buy_local_firm_meal(person, *remaining, minute, |offer| {
             let affordable = available / offer.price;
             cash_short = affordable < *remaining;
             attempts.push(FoodOfferAttempt {
@@ -492,9 +492,9 @@ impl InitialWorld {
                 offered_kg: offer.quantity, affordable_kg_at_quote: affordable,
                 purchased_kg: 0, paid_centimes: 0,
             });
-        }
+        });
 
-        let firm_unavailable = match self.buy_local_firm_meal(person, *remaining, minute) {
+        let firm_unavailable = match purchase {
             Ok(Some(amount)) => {
                 let quantity = *remaining;
                 let attempt = attempts.last_mut().expect("firm meal has a matching offer");
@@ -508,10 +508,11 @@ impl InitialWorld {
             Ok(None) => false,
             Err(_) => true,
         };
-        let Some(market) = self
-            .market_unit_for_person(person)
-            .and_then(|unit| self.macro_economy().markets().get(unit))
-        else {
+        let Some((unit, center, market_id)) = self.current_place(person).and_then(|place| {
+            let unit = self.population_unit_at(place)?;
+            let market = self.macro_economy().markets().get(unit)?;
+            Some((unit.to_owned(), self.stock_center(unit, place), market.id.clone()))
+        }) else {
             return Some(if firm_unavailable {
                 FoodShortfall::TransactionUnavailable
             } else if cash_short {
@@ -520,13 +521,11 @@ impl InitialWorld {
                 FoodShortfall::NoReachableMarket
             });
         };
-        let market_id = market.id.clone();
-        let center = self.stock_center(self.market_unit_for_person(person).unwrap(),self.current_place(person).unwrap_or(""));
         let mut offers = STAPLES
             .iter()
             .filter_map(|&good| {
                 let quantity = (self.macro_economy().local_good(&center,good)?.inventory * 1000.).floor() as i64;
-                let price = self.retail_quote_at(self.market_unit_for_person(person)?, &center, good, 1).ok()?.unit_centimes;
+                let price = self.retail_quote_at(&unit, &center, good, 1).ok()?.unit_centimes;
                 (quantity > 0).then_some((
                     price,
                     good,
@@ -552,7 +551,7 @@ impl InitialWorld {
             if quantity == 0 {
                 continue;
             }
-            match self.buy_livelihood_stock(person, &market_id, good, quantity, price, minute, false) {
+            match self.buy_livelihood_stock(person, &market_id, good, quantity, price, minute, false, Some((&unit, &center))) {
                 Ok(amount) => {
                     available -= amount;
                     let attempt = attempts.last_mut().expect("purchase has a matching offer");

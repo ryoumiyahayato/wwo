@@ -45,6 +45,14 @@ fn json(source: &str) -> Value {
     serde_json::from_str(source).expect("bundled display-name source must be valid JSON")
 }
 
+pub fn opening_place_names() -> &'static BTreeMap<String, String> {
+    static NAMES: OnceLock<BTreeMap<String, String>> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../data/character/prologue/place-names-zh.json"))
+            .expect("invalid opening place translations")
+    })
+}
+
 fn slug(value: &str) -> String {
     // Matches transport::historical::key. Only creates lookup aliases; it never
     // changes the transport network or guesses names across national boundaries.
@@ -142,11 +150,8 @@ impl Catalogue {
                 }
             }
         }
-        let opening_places = json(include_str!("../../../data/character/prologue/place-names-zh.json"));
-        if let Some(rows) = opening_places.as_object() {
-            for (id, zh) in rows {
-                if let Some(zh) = zh.as_str() { result.add("places", id, zh, ""); }
-            }
+        for (id, zh) in opening_place_names() {
+            result.add("places", id, zh, "");
         }
         // Explicit ID-bound translations override legacy names, never source IDs.
         let display = json(include_str!("../../../data/world_map/historical/display_names_zh.json"));

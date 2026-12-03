@@ -108,6 +108,8 @@ pub struct MacroEconomy {
     next_shipment: u64,
     stock_revision: u64,
     pub(crate) local: BTreeMap<String, LocalMarket>,
+    // Derived from the per-center amounts and reconstructed on load.
+    producer_receipts: BTreeMap<String, i128>,
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
     industrial_orders: BTreeMap<String,BTreeMap<String,[f64;2]>>,
     industrial_payroll: BTreeMap<String,f64>,
@@ -269,7 +271,7 @@ impl MacroEconomy {
 
             });
         }
-        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
@@ -279,7 +281,7 @@ impl MacroEconomy {
     /// Posted seller receipts remain payable to the producing catchments.
     /// Only the market's unencumbered cash and wholesale reserve fund new orders.
     pub(crate) fn trade_budget(&self, unit: &str, ledger: &Ledger) -> i64 {
-        self.markets[unit].available_trade_budget(ledger, producer_receipts_due(&self.local, unit))
+        self.markets[unit].available_trade_budget(ledger, Self::producer_receipts_due(&self.producer_receipts, unit))
     }
 
     #[cfg(test)]
@@ -308,7 +310,7 @@ impl MacroEconomy {
     fn remit_market_payment(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64,
         (prefix, kind): (&str, &str)) -> io::Result<()> {
         if amount == 0 { return Ok(()); }
-        let receipts_due = producer_receipts_due(&self.local, unit);
+        let receipts_due = Self::producer_receipts_due(&self.producer_receipts, unit);
         let market = self.markets.get_mut(unit).ok_or_else(|| invalid("unknown fiscal market"))?;
         let id = format!("{prefix}:{unit}:{treasury}:{day}");
         let minute = day * MINUTES_PER_DAY;
@@ -502,7 +504,7 @@ impl MacroEconomy {
         let quantity = quantity_milli as f64 / 1000.;
         let paid = pay(amount_centimes)?;
         stock.inventory -= quantity;
-        self.local.get_mut(&stock_center).unwrap().receipts_due += amount_centimes;
+        Self::update_producer_receipts(&mut self.producer_receipts, self.local.get_mut(&stock_center).unwrap(), amount_centimes);
         state.inventory = (state.inventory-quantity).max(0.);
         self.stock_revision += 1;
         Ok((amount_centimes, paid))
@@ -529,7 +531,7 @@ impl MacroEconomy {
         let state = market.commodities[good];
         let restocking = self.inputs.commodities.iter().find(|c| c.commodity_id == good)
             .is_some_and(|c| state.unmet > 0.0 || state.inventory < state.demanded * c.target_stock_days);
-        let receipts_due = producer_receipts_due(&self.local, unit);
+        let receipts_due = Self::producer_receipts_due(&self.producer_receipts, unit);
         if restocking { market.available_trade_budget(ledger, receipts_due) }
         else { market.available_cash(ledger, receipts_due) }
     }
@@ -543,7 +545,7 @@ impl MacroEconomy {
         if expected_price != current.unit_centimes || amount != current.amount_centimes {
             return Err(invalid("目的地收购报价已变动。"));
         }
-        let receipts_due = producer_receipts_due(&self.local, unit);
+        let receipts_due = Self::producer_receipts_due(&self.producer_receipts, unit);
         let stock = self.local.get_mut(&stock_center).filter(|node| node.unit==unit).and_then(|n| n.goods.get_mut(&good))
             .ok_or_else(|| invalid("unknown freight receiver"))?;
         let market = self.markets.get_mut(unit).expect("quoted market");
@@ -692,7 +694,7 @@ impl MacroEconomy {
 
         for (id,node) in &mut self.local {
             let paid = ledger.redeem_producer_receipts(&self.markets[&node.unit].id,id,node.receipts_due,minute)?;
-            node.receipts_due -= paid;
+            Self::update_producer_receipts(&mut self.producer_receipts, node, -paid);
             node.producer_cash += paid as f64;
             node.sales += paid as f64;
         }
@@ -818,7 +820,7 @@ impl MacroEconomy {
             let Ok(plan) = transport.quote_held_trade(c.reservation, &from, &to, modes, slots, now) else { continue };
             let buyer = &self.markets[&row.destination].id;
             let fare = plan.fare_centimes();
-            let receipts_due = producer_receipts_due(&self.local, &row.destination);
+            let receipts_due = Self::producer_receipts_due(&self.producer_receipts, &row.destination);
             if self.markets[&row.destination].available_trade_budget(ledger, receipts_due) < fare { continue; }
             let arrival = plan.arrival_minute();
             let route_id = carriage_corridor(&plan).to_owned();
@@ -878,7 +880,7 @@ impl MacroEconomy {
                     let unmet = local.unmet + (2.0 * (local.demanded + material_orders - local.produced) - local.inventory).max(0.0) - due;
                     (unmet > QUANTITY_EPSILON).then_some((id, unmet, FreightMass(commodity.unit_mass_kg)))
                 }).collect();
-            let receipts_due = producer_receipts_due(&self.local, receiver);
+            let receipts_due = Self::producer_receipts_due(&self.producer_receipts, receiver);
             if shortages.is_empty() || self.markets[receiver].available_trade_budget(ledger, receipts_due) == 0 { continue; }
             let Some(&station) = stations.get(receiver) else { continue };
 
@@ -968,7 +970,7 @@ impl MacroEconomy {
             PaymentLeg { id: &goods_id, from: &payer, to: &seller, amount: value, kind: "goods", reference: &id },
             PaymentLeg { id: &fare_id, from: &payer, to: TRANSPORT_ACCOUNT, amount: fare, kind: "freight", reference: &id },
         ];
-        let receipts_due = producer_receipts_due(&self.local, receiver);
+        let receipts_due = Self::producer_receipts_due(&self.producer_receipts, receiver);
         let market = self.markets.get_mut(receiver).unwrap();
         let pay = |ledger: &mut Ledger, _: &str| {
             ledger.batch_payment(&id, if internal { &legs[1..] } else { &legs }, now, &BTreeMap::new())
@@ -994,7 +996,7 @@ impl MacroEconomy {
             producer.producer_cash += value as f64;
             producer.sales += value as f64;
         } else {
-            producer.receipts_due += value;
+            Self::update_producer_receipts(&mut self.producer_receipts, producer, value);
         }
         let good = self.markets.get_mut(origin).unwrap().commodities.get_mut(commodity).unwrap();
         let stock = self.local.get_mut(&source).unwrap().goods.get_mut(commodity).unwrap();
@@ -1031,9 +1033,59 @@ impl CommodityState {
     }
 }
 
-fn producer_receipts_due(local: &BTreeMap<String, LocalMarket>, unit: &str) -> i64 {
-    local.values().filter(|node| node.unit == unit)
-        .fold(0i64, |total, node| total.saturating_add(node.receipts_due))
+impl MacroEconomy {
+    fn producer_receipts_due(totals: &BTreeMap<String, i128>, unit: &str) -> i64 {
+        // Pending amounts are nonnegative. Clamp on read to preserve the old
+        // saturating sum and keep redemptions accurate even above that bound.
+        totals.get(unit).copied().unwrap_or(0).min(i128::from(i64::MAX)) as i64
+    }
+
+    fn update_producer_receipts(totals: &mut BTreeMap<String, i128>, node: &mut LocalMarket, delta: i64) {
+        if delta == 0 { return; }
+        node.receipts_due += delta;
+        if let Some(total) = totals.get_mut(&node.unit) {
+            *total += i128::from(delta);
+        } else {
+            totals.insert(node.unit.clone(), i128::from(delta));
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn add_test_producer_receipts(&mut self, center: &str, amount: i64) {
+        Self::update_producer_receipts(&mut self.producer_receipts, self.local.get_mut(center).unwrap(), amount);
+    }
+
+    fn rebuild_producer_receipts(&mut self) {
+        self.producer_receipts.clear();
+        for node in self.local.values().filter(|node| node.receipts_due != 0) {
+            *self.producer_receipts.entry(node.unit.clone()).or_default() += i128::from(node.receipts_due);
+        }
+    }
+}
+
+#[cfg(test)]
+mod producer_receipts_tests {
+    use super::*;
+    use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn producer_totals_follow_posting_redemption_and_rebuild() {
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let unit = world.player_market_unit().unwrap();
+        let mut economy = MacroEconomy::initialize(Arc::clone(&world.macro_economy().inputs), world.population_units());
+        let center = economy.markets()[unit].id.clone();
+        economy.open_local(std::iter::once((center.as_str(), unit, world.population_units()[unit])));
+        economy.add_test_producer_receipts(&center, 73);
+        assert_eq!(MacroEconomy::producer_receipts_due(&economy.producer_receipts, unit), 73);
+
+        economy.rebuild_producer_receipts();
+        assert_eq!(MacroEconomy::producer_receipts_due(&economy.producer_receipts, unit), 73);
+        MacroEconomy::update_producer_receipts(
+            &mut economy.producer_receipts, economy.local.get_mut(&center).unwrap(), -19,
+        );
+        assert_eq!(economy.local[&center].receipts_due, 54);
+        assert_eq!(MacroEconomy::producer_receipts_due(&economy.producer_receipts, unit), 54);
+    }
 }
 
 impl Market {

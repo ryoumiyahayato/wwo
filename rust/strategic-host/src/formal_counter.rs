@@ -583,7 +583,7 @@ impl InitialWorld {
                     let market = &self.macro_economy.markets()[unit];
                     let market = market.id.clone();
                     let unit_price = self.retail_quote_at(unit, &center, good, 1)?.unit_centimes;
-                    self.buy_livelihood_stock(&person, &market, good, 1, unit_price, minute, false)?;
+                    self.buy_livelihood_stock(&person, &market, good, 1, unit_price, minute, false, None)?;
                     self.settle_retail_need(&person, good, 0)?;
                 }
             }

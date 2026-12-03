@@ -307,10 +307,10 @@ impl InitialWorld {
                 .then_some(EnterpriseOrder::Operate(true));
         }
         let home_demand = signal.offered && (signal.shortage || profit > 0 && signal.firm_price_supported);
-        let mut choices = self.ai_calendar.industrial_places.get(&org.unit).cloned().unwrap_or_default();
-        if !choices.contains(&org.place) { choices.push(org.place.clone()); }
         if parcels.active.contains(&org.id) { return None; }
-        let (place, city, parcel_id, capacity, _) = choices.iter().filter_map(|place| {
+        let choices = self.ai_calendar.industrial_places.get(&org.unit).map_or(&[][..], Vec::as_slice);
+        let home = (!choices.contains(&org.place)).then_some(&org.place);
+        let (place, city, parcel_id, capacity, _) = choices.iter().chain(home).filter_map(|place| {
             let city = self.ai_calendar.sites.places.get(place)?;
             let slots = self.ai_calendar.sites.slots.get(city)?;
             let (&parcel, &area) = slots.iter().find(|(id, a)| **a >= 36

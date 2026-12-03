@@ -212,17 +212,6 @@ impl InitialWorld {
         &self.telegraph
     }
 
-    fn telegraph_place_names() -> &'static std::collections::BTreeMap<String, String> {
-        static NAMES: std::sync::LazyLock<std::collections::BTreeMap<String, String>> =
-            std::sync::LazyLock::new(|| {
-                serde_json::from_str(include_str!(
-                    "../../../data/character/prologue/place-names-zh.json"
-                ))
-                .expect("opening place translations")
-            });
-        &NAMES
-    }
-
     fn place_label(&self, id: &str) -> Option<String> {
         Some(crate::display_names::place_ref(id, false).unwrap_or_else(|| self.place_name(id)))
         .filter(|s| is_copy(s) && *s != "未知地点")

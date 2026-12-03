@@ -42,6 +42,7 @@ impl InitialWorld {
         boundary: GameClock,
         local: &mut BTreeMap<String, crate::formal_macro::LocalInputs>,
     ) -> std::io::Result<()> {
+        let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
         self.enterprises.industry_daily_batches.clear();
         let mut hours: BTreeMap<_, _> = local
             .iter()
@@ -123,7 +124,7 @@ impl InitialWorld {
             let inputs = local.get_mut(&center).expect("industrial market");
             let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
             let technology = &inputs.technology;
-            let organization_bonus = self.dynamic_crises.industry_bonus(&operator);
+            let organization_bonus = crisis.industry_bonus(&operator);
             let productivity = (1. + technology.efficiency)
                 * if crop {
                     1. + technology.crops
@@ -173,14 +174,14 @@ impl InitialWorld {
                         .floor() as i64,
                 );
             }
-            if self.dynamic_crises.strikes(plant.district_id,boundary.current_day()) {capacity/=2;}
+            if crisis.strikes(plant.district_id) {capacity/=2;}
             let completed = self.macro_economy.process_industrial_materials_with_wages(
                 plant,
                 &center,
                 prior,
                 capacity,
                 crew,
-                self.dynamic_crises.wage_bp(plant.district_id,boundary.current_day()),
+                crisis.wage_bp(plant.district_id),
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
             )?;

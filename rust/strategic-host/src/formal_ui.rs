@@ -221,7 +221,8 @@ impl HudGlyph {
 
 pub struct Skin {
     art:HashMap<String,[f32;4]>,
-    glyphs:HashMap<String,[f32;5]>,
+    glyphs: HashMap<(usize, char), [f32; 5]>,
+    resolved_glyphs: std::cell::RefCell<HashMap<(usize, char), HudGlyph>>,
     pub map_symbols:HashMap<String,MapSymbol>,
     english:bool,
     messages:HashMap<String,String>,
@@ -248,13 +249,7 @@ pub struct MapSymbol {
     pub world:bool,
     pub world_max_mpp:f64,
 }
-fn opening_names() -> &'static HashMap<String, String> {
-    static NAMES: std::sync::LazyLock<HashMap<String, String>> = std::sync::LazyLock::new(|| {
-        serde_json::from_str(include_str!("../../../data/character/prologue/place-names-zh.json"))
-            .expect("invalid opening place translations")
-    });
-    &NAMES
-}
+
 
 fn read_skin_json<T: serde::de::DeserializeOwned>(
     root: &Path, name: &str, module: &str, required: bool, report: &mut DiagnosticReport,
@@ -342,8 +337,16 @@ impl Skin {
             }
         }
         if report.has_errors() { return Err(report.into_io()); }
-        Ok(Self{art:art.unwrap_or_default(),glyphs:glyphs.unwrap_or_default(),
-            map_symbols,geography,english:false,messages,fragments})
+        let glyphs = glyphs.unwrap_or_default().into_iter().filter_map(|(key, glyph)| {
+            let (font, character) = key.split_once(':')?;
+            let number = font.parse::<usize>().ok()?;
+            let mut characters = character.chars();
+            let ch = characters.next()?;
+            (number < HUD_FONT_EMS.len() && font.len() == 1 && characters.next().is_none())
+                .then_some(((number, ch), glyph))
+        }).collect();
+        Ok(Self { art: art.unwrap_or_default(), glyphs, resolved_glyphs: Default::default(),
+            map_symbols, geography, english: false, messages, fragments })
     }
     pub fn set_english(&mut self,value:bool){self.english=value;}
     pub fn english(&self)->bool {self.english}
@@ -370,7 +373,7 @@ impl Skin {
             .or_else(|| names::entity_ref("admin1", id, self.english))
             .or_else(|| self.geographic_name(id)) { return name; }
         if self.english { return names::safe_label(fallback, true, "Unnamed place"); }
-        opening_names().get(id).map(String::as_str)
+        names::opening_place_names().get(id).map(String::as_str)
             .or_else(|| world.places.iter().find(|place| place.id == id && !place.name_zh.is_empty())
                 .map(|place| place.name_zh.as_str()))
             .unwrap_or_else(|| names::safe_label(fallback, true, "未载明地点"))
@@ -451,21 +454,26 @@ impl Skin {
         mesh.image(area,[(u+0.5)/1024.,(v+0.5)/1024.,(u+w-0.5)/1024.,(v+h-0.5)/1024.],tint);
     }
     fn glyph(&self, font: usize, ch: char) -> HudGlyph {
+        let key = (font, ch);
+        // Layout and draw use the same resolved metrics, including fallback
+        // font scale and baseline, without acquiring a second system glyph.
+        if let Some(&glyph) = self.resolved_glyphs.borrow().get(&key) {
+            return glyph;
+        }
         let target = HUD_FONT_EMS[font];
-        if let Some(&entry) = self.glyphs.get(&format!("{font}:{ch}")) {
-            return HudGlyph::at_em(entry, target, target);
-        }
-        for fallback in [0, 1, 2] {
-            if fallback == font { continue; }
-            if let Some(&entry) = self.glyphs.get(&format!("{fallback}:{ch}")) {
-                return HudGlyph::at_em(entry, HUD_FONT_EMS[fallback], target);
-            }
-        }
-        if let Some(entry) = system_glyphs::lookup(ch) {
-            return HudGlyph::at_em(entry, system_glyphs::EM as f32, target);
+        let packed = std::iter::once(font).chain([0, 1, 2].into_iter().filter(|&f| f != font))
+            .find_map(|source| {
+                self.glyphs.get(&(source, ch))
+                    .map(|&entry| HudGlyph::at_em(entry, HUD_FONT_EMS[source], target))
+            });
+        if let Some(glyph) = packed.or_else(|| system_glyphs::lookup(ch)
+            .map(|entry| HudGlyph::at_em(entry, system_glyphs::EM as f32, target)))
+        {
+            self.resolved_glyphs.borrow_mut().insert(key, glyph);
+            return glyph;
         }
         let fallback = font.min(2);
-        HudGlyph::at_em(self.glyphs[&format!("{fallback}:?")], HUD_FONT_EMS[fallback], target)
+        HudGlyph::at_em(self.glyphs[&(fallback, '?')], HUD_FONT_EMS[fallback], target)
     }
 
     pub(crate) fn width(&self, s: &str, font: usize) -> f32 {

@@ -38,8 +38,11 @@ struct Account {
     receipts: Vec<usize>,
 }
 
+type OwnerAccounts = BTreeMap<String, BTreeMap<String, BTreeSet<String>>>;
+
 pub struct Ledger {
     accounts: BTreeMap<String, Account>,
+    owner_accounts: OwnerAccounts,
     transaction_indexes: BTreeMap<String, usize>,
     last_minute: i64,
     budget: i64,
@@ -108,6 +111,30 @@ struct Receipt<'a> {
 }
 
 impl Ledger {
+    fn index_account(index: &mut OwnerAccounts, id: &str, account: &Account) {
+        index.entry(account.owner.clone()).or_default()
+            .entry(account.denomination.clone()).or_default().insert(id.to_owned());
+    }
+
+    fn insert_account(&mut self, id: String, account: Account) {
+        debug_assert!(!self.accounts.contains_key(&id));
+        Self::index_account(&mut self.owner_accounts, &id, &account);
+        self.accounts.insert(id, account);
+    }
+
+    fn remove_account(&mut self, id: &str) {
+        let Some(account) = self.accounts.remove(id) else { return; };
+        let currencies = self.owner_accounts.get_mut(&account.owner).expect("indexed account owner");
+        let ids = currencies.get_mut(&account.denomination).expect("indexed account currency");
+        ids.remove(id);
+        if ids.is_empty() {
+            currencies.remove(&account.denomination);
+        }
+        if currencies.is_empty() {
+            self.owner_accounts.remove(&account.owner);
+        }
+    }
+
     /// Open related zero-balance accounts together after checking their identifiers.
     pub(crate) fn open_merchant_accounts<'a>(
         &mut self, firm: &str, account: &str, residents: impl Iterator<Item = &'a str>,
@@ -118,13 +145,13 @@ impl Ledger {
             if key == account || personal.insert(key, owner).is_some() { return Err(invalid("duplicate merchant account")); }
         }
         self.open_firm(firm, account, 0)?;
-        for (id, owner) in personal { self.accounts.insert(id, Account::new(owner, PERSONAL_ROLE, 0)); }
+        for (id, owner) in personal { self.insert_account(id, Account::new(owner, PERSONAL_ROLE, 0)); }
         Ok(())
     }
 
     pub(crate) fn open_person_cash(&mut self, owner: &str) -> io::Result<()> {
         let account = self.new_personal_account(owner)?;
-        self.accounts.insert(account, Account::new(owner, PERSONAL_ROLE, 0));
+        self.insert_account(account, Account::new(owner, PERSONAL_ROLE, 0));
         Ok(())
     }
 
@@ -148,7 +175,7 @@ impl Ledger {
         self.regional.get_or_insert_with(|| RegionalLedger {
             reservations: BTreeMap::new(), currency_budgets: None, payment_batches: BTreeMap::new(),
         });
-        self.accounts.insert(account.to_owned(), Account::new(owner, "r1_firm", 0));
+        self.insert_account(account.to_owned(), Account::new(owner, "r1_firm", 0));
         self.budget += cash;
         self.accounts.get_mut(SOURCE).unwrap().balance += cash;
         if cash > 0 {
@@ -206,25 +233,26 @@ impl Ledger {
 
     pub(crate) fn initialize_people<'a>(endowments: impl IntoIterator<Item = (&'a str, i64)>) -> io::Result<Self> {
         let mut ledger = Self {
-            accounts: BTreeMap::from([
-                (SOURCE.to_owned(), Account::new(SOURCE_OWNER, "opening_source", 0)),
-            ]),
+            accounts: BTreeMap::new(),
+            owner_accounts: OwnerAccounts::new(),
             transaction_indexes: BTreeMap::new(),
             last_minute: 0,
             budget: 0,
             transactions: Vec::new(),
             regional: None,
         };
+        ledger.insert_account(SOURCE.to_owned(), Account::new(SOURCE_OWNER, "opening_source", 0));
         let mut people = Vec::new();
         for (person, cash) in endowments {
             let person_key = person.strip_prefix("person:").filter(|key| !key.is_empty())
                 .ok_or_else(|| invalid("invalid opening person ID"))?;
             let account_id = format!("account:personal:{person_key}");
             if !(0..=MAX_AMOUNT - ledger.budget).contains(&cash)
-                || ledger.accounts.insert(account_id.clone(), Account::new(person, PERSONAL_ROLE, 0)).is_some()
+                || ledger.accounts.contains_key(&account_id)
             {
                 return Err(invalid("invalid endowment or repeated opening person"));
             }
+            ledger.insert_account(account_id.clone(), Account::new(person, PERSONAL_ROLE, 0));
             ledger.budget += cash;
             people.push((person, account_id, cash));
         }
@@ -250,7 +278,7 @@ impl Ledger {
         let id = format!("purchase:{reference}");
         let result = self.transfer(&id, &from, &to, amount, minute, "purchase", reference);
         if result.is_err() && created {
-            self.accounts.remove(&to);
+            self.remove_account(&to);
         }
         result
     }
@@ -262,7 +290,7 @@ impl Ledger {
             if self.default_account(market).is_some() {
                 return Err(invalid("market already has a different account"));
             }
-            self.accounts.insert(to.clone(), Account::new(market, MARKET_ROLE, 0));
+            self.insert_account(to.clone(), Account::new(market, MARKET_ROLE, 0));
         } else {
             let seller = &self.accounts[&to];
             if seller.role != MARKET_ROLE || seller.owner != market {
@@ -299,7 +327,7 @@ impl Ledger {
             PaymentLeg { id: &format!("purchase:{reference}"), from: &payer, to: &seller, amount: goods, kind: "purchase", reference },
             PaymentLeg { id: &format!("service:{hold}"), from: &payer, to: &merchant, amount: fee, kind: "service_fee", reference: hold },
         ], minute, &BTreeMap::from([(hold, reserved)]));
-        if result.is_err() && created { self.accounts.remove(&seller); }
+        if result.is_err() && created { self.remove_account(&seller); }
         result
     }
 
@@ -316,7 +344,7 @@ impl Ledger {
         }
         let account = format!("account:market_receipts:{market}");
         let created = !self.accounts.contains_key(&account);
-        if created { self.accounts.insert(account.clone(), Account::new(market, MARKET_ROLE, 0)); }
+        if created { self.insert_account(account.clone(), Account::new(market, MARKET_ROLE, 0)); }
         if self.accounts[&account].owner != market || self.accounts[&account].role != MARKET_ROLE { return Err(invalid("invalid market reserve account")); }
         let previous_minute = self.last_minute;
         self.accounts.get_mut(SOURCE).unwrap().balance += reserve;
@@ -324,7 +352,7 @@ impl Ledger {
         if let Err(error) = self.transfer(&id, SOURCE, &account, reserve, minute, "reserve_conversion", market) {
             self.accounts.get_mut(SOURCE).unwrap().balance -= reserve;
             self.budget -= reserve;
-            if created { self.accounts.remove(&account); }
+            if created { self.remove_account(&account); }
             return Err(error);
         }
         if let Err(error) = pay(self, market) {
@@ -335,7 +363,7 @@ impl Ledger {
             self.last_minute = previous_minute;
             self.budget -= reserve;
             if created {
-                self.accounts.remove(&account);
+                self.remove_account(&account);
             } else {
                 self.accounts.get_mut(&account).unwrap().balance -= reserve;
             }
@@ -357,7 +385,10 @@ impl Ledger {
 
     pub(crate) fn ensure_market_seller(&mut self, market: &str) -> io::Result<()> {
         let id = format!("account:market_receipts:{market}");
-        let account = self.accounts.entry(id).or_insert_with(|| Account::new(market, MARKET_ROLE, 0));
+        if !self.accounts.contains_key(&id) {
+            self.insert_account(id.clone(), Account::new(market, MARKET_ROLE, 0));
+        }
+        let account = &self.accounts[&id];
         if account.owner != market || account.role != MARKET_ROLE || account.denomination != CURRENCY {
             return Err(invalid("invalid market receipt account"));
         }
@@ -372,7 +403,10 @@ impl Ledger {
 
     pub(crate) fn treasury_account(&mut self, government: &str) -> io::Result<String> {
         let id = format!("account:treasury:{government}");
-        let account = self.accounts.entry(id.clone()).or_insert_with(|| Account::new(government, "public_treasury", 0));
+        if !self.accounts.contains_key(&id) {
+            self.insert_account(id.clone(), Account::new(government, "public_treasury", 0));
+        }
+        let account = &self.accounts[&id];
         if account.owner != government || account.role != "public_treasury" { return Err(invalid("invalid treasury")); }
         Ok(id)
     }
@@ -424,7 +458,7 @@ impl Ledger {
         if self.default_account(TRANSPORT_OWNER).is_some() {
             return Err(invalid("运输收款方已绑定其他账户。"));
         }
-        self.accounts.insert(TRANSPORT_ACCOUNT.to_owned(), Account::new(TRANSPORT_OWNER, TRANSPORT_ROLE, 0));
+        self.insert_account(TRANSPORT_ACCOUNT.to_owned(), Account::new(TRANSPORT_OWNER, TRANSPORT_ROLE, 0));
         Ok(())
     }
 
@@ -701,8 +735,13 @@ impl Ledger {
         }
         if sources.values().any(|(id, _)| !accounts.contains_key(id)) { return Err(invalid("missing scenario source account")); }
 
+        let mut owner_accounts = OwnerAccounts::new();
+        for (id, account) in &accounts {
+            Self::index_account(&mut owner_accounts, id, account);
+        }
         let mut ledger = Self {
             accounts,
+            owner_accounts,
             transaction_indexes: BTreeMap::new(),
             last_minute: 0,
             budget: sources[CURRENCY].1,
@@ -790,7 +829,9 @@ impl Ledger {
     }
 
     pub fn account_for(&self, owner: &str, denomination: &str) -> Option<Balance<'_>> {
-        let (id, account) = self.accounts.iter().find(|(_, item)| item.owner == owner && item.denomination == denomination)?;
+        // Match the first ID from the original ordered account scan.
+        let id = self.owner_accounts.get(owner)?.get(denomination)?.first()?;
+        let account = &self.accounts[id];
         Some(Balance { account_id: id, denomination: &account.denomination, cash: account.balance,
             reserved: account.reserved, available: account.balance - account.reserved })
     }
@@ -913,6 +954,21 @@ fn optional_map(value: Option<&Value>) -> io::Result<&[Value]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn account_index_keeps_the_first_id_and_removes_a_rolled_back_market_account() {
+        let mut ledger = Ledger::initialize_people([("person:buyer", 0)]).unwrap();
+        let owner = "organization:index_test";
+        let treasury = ledger.treasury_account(owner).unwrap();
+        let market = format!("account:market_receipts:{owner}");
+        assert_eq!(ledger.default_account(owner).unwrap().account_id, treasury);
+        assert!(ledger.pay_with_market_reserve(owner, 1, "account_index", 0, |ledger, _| {
+            assert_eq!(ledger.default_account(owner).unwrap().account_id, market);
+            Err(invalid("cancel the temporary account"))
+        }).is_err());
+        assert_eq!(ledger.default_account(owner).unwrap().account_id, treasury);
+        assert!(!ledger.accounts.contains_key(&market));
+    }
 
     #[test]
     fn crisis_payments_debit_real_balances_round_trip_and_reject_unknown_kinds() {

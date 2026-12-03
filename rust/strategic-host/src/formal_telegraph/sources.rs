@@ -66,7 +66,7 @@ impl InitialWorld {
             place_label: Some(chinese(place, "本埠").into()),
             ..Default::default()
         };
-        if let Some((id, _)) = Self::telegraph_place_names()
+        if let Some((id, _)) = crate::display_names::opening_place_names()
             .iter()
             .find(|(id, name)| id.starts_with("place:") && name.as_str() == place)
         {

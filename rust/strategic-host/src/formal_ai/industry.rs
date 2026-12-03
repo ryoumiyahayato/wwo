@@ -15,7 +15,9 @@ pub(super) struct Opportunity {
 }
 
 impl InitialWorld {
-    pub(super) fn industrial_opportunity(&self, plant: &IndustrialPlant) -> Option<Opportunity> {
+    pub(super) fn industrial_opportunity(
+        &self, plant: &IndustrialPlant, crisis: &super::super::dynamic_crises::IndustryEffects<'_>,
+    ) -> Option<Opportunity> {
         let center = self.credit_center(plant).ok()?;
         let local = self.macro_economy.local.get(&center)?;
         let domestic = &self.macro_economy.markets().get(&plant.polity)?.commodities;
@@ -35,15 +37,14 @@ impl InitialWorld {
         let mut gap = 0.0_f64;
         let mut premium = 0.0_f64;
         let mut glut = true;
-        let day = self.clock.current_day();
-        let wage_bp = self.dynamic_crises.wage_bp(plant.district_id, day);
+        let wage_bp = crisis.wage_bp(plant.district_id);
         let mut value = -self.macro_economy.industrial_wage_bill(plant, plant.workers_per_batch, wage_bp);
         let batches = plant.daily_capacity as f64 * REVIEW_DAYS as f64;
         let mut working_cost = -value * batches;
         let mut feasible = !self
             .administration()
             .get(plant.district_id)
-            .is_some_and(|s| s.contested) && !self.dynamic_crises.strikes(plant.district_id, day);
+            .is_some_and(|s| s.contested) && !crisis.strikes(plant.district_id);
         let mut can_restart = feasible && plant.daily_capacity > 0;
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
@@ -135,6 +136,7 @@ impl InitialWorld {
             .filter(|l| !l.closed)
             .map(|l| l.order.borrower.clone())
             .collect();
+        let crisis = self.dynamic_crises.industry_effects(day);
         let mut candidates = Vec::new();
         for id in &batch.plants {
             if self.player_directs(id)
@@ -153,7 +155,7 @@ impl InitialWorld {
             else {
                 continue;
             };
-            let Some(signal) = self.industrial_opportunity(plant) else {
+            let Some(signal) = self.industrial_opportunity(plant, &crisis) else {
                 continue;
             };
             let firm = plant.firm();
@@ -313,7 +315,7 @@ mod tests {
         for (stock, should_restart) in [(0.999, false), (1., true)] {
             world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("iron_ore").unwrap().inventory = stock;
             world.enterprises.set_operating(firm, false);
-            let signal = world.industrial_opportunity(&plant).unwrap();
+            let signal = world.industrial_opportunity(&plant, &world.dynamic_crises.industry_effects(world.clock.current_day())).unwrap();
             assert!(signal.margin > 0. && signal.gap > 0.);
             assert_eq!(signal.can_restart, should_restart);
             assert!(!signal.feasible, "one batch cannot justify an eleventh batch of capacity");

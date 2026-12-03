@@ -1,10 +1,7 @@
 //! Native WWO HUD adapter for the reusable negotiation scale.
 //! The bargaining owner supplies validated weights and owns the component lifecycle.
 use crate::{formal_ui::Skin, overlay::Mesh};
-use wwo_map_lab::negotiation_balance::{
-    drawing::{self, Canvas, Color, Labels},
-    Balance,
-};
+use wwo_map_lab::negotiation_balance::drawing::{self, Canvas, Color};
 
 struct HudCanvas<'a> {
     solid: &'a mut Mesh,
@@ -91,19 +88,6 @@ impl Canvas for HudCanvas<'_> {
         let (font, em) = font_size(size);
         self.skin.text_scaled(self.text, value, font, [x, y, width], color, size / em, false);
     }
-}
-
-pub fn draw(balance: &Balance, rect: [f32; 4], skin: &Skin, solid: &mut Mesh, text: &mut Mesh) {
-    drawing::draw(
-        balance,
-        &mut HudCanvas { solid, text, skin },
-        rect,
-        &Labels {
-            title: skin.choose("交涉 · 筹码天平", "Negotiation · Balance of offers"),
-            left: skin.choose("我方筹码", "Our offer"),
-            right: skin.choose("对方筹码", "Their offer"),
-        },
-    );
 }
 
 pub fn meeting_layers(
