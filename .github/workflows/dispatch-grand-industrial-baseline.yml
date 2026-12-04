@@ -1,0 +1,25 @@
+name: Dispatch merged industrial baseline
+on:
+  push:
+    branches:
+      - ci/dispatch-windows-ui-screenshots-425
+    paths:
+      - .github/workflows/dispatch-grand-industrial-baseline.yml
+permissions:
+  actions: write
+  contents: read
+jobs:
+  dispatch:
+    if: github.event.head_commit.message == 'Dispatch the merged industrial baseline once'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -eu
+          main_sha="$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)"
+          test "$main_sha" = 'f2a417926e0cedb88efa612c75134bdc8a8e448f'
+          gh workflow run grand-visual-and-baseline-audit.yml --ref main -f baseline_days=365
