@@ -16,6 +16,7 @@ struct MeetingLayout {
     width: f32,
     height: f32,
     scale: f32,
+    portrait_top: f32,
     pivot: Point,
     hangers: [Point; 2],
 }
@@ -33,7 +34,10 @@ impl MeetingLayout {
             let [x, y] = meeting::pan_floor(pan, angle);
             at([x, y - chain])
         });
-        Self { width: size[0] as f32, height: size[1] as f32, scale, pivot, hangers }
+        // Allow room below the lowest tilted pan, including its hover ring.
+        let lowest_pan = meeting::pan_floor(Pan::Right, MAX_TILT_RADIANS)[1];
+        let portrait_top = at([0., lowest_pan + 38.])[1];
+        Self { width: size[0] as f32, height: size[1] as f32, scale, portrait_top, pivot, hangers }
     }
 
     fn pedestal_y(&self, y: f32) -> f32 {
@@ -127,9 +131,9 @@ impl HudCanvas<'_> {
         let caption = (sidebar - 10. * scale).min(176. * scale);
         let inset = 12. * scale + caption * 0.5;
         let center = if side == Pan::Left { sidebar + inset } else { 5. * sidebar - inset };
-        let portrait_width = (107. * scale).min(caption);
+        let portrait_width = (88. * scale).min(caption);
         let magnification = portrait_width / (right - left);
-        let portrait_top = 43. * scale;
+        let portrait_top = self.layout.portrait_top;
         for vertex in vertices {
             let [x, y] = vertex.position;
             vertex.position = [center + (x - (left + right) * 0.5) * magnification,
