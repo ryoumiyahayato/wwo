@@ -1,0 +1,25 @@
+name: Dispatch Victorian balance screenshots
+on:
+  push:
+    branches:
+      - ci/dispatch-windows-ui-screenshots-425
+    paths:
+      - .github/workflows/dispatch-victorian-balance-screenshots.yml
+permissions:
+  actions: write
+  contents: read
+jobs:
+  dispatch:
+    if: github.event.head_commit.message == 'Dispatch Victorian balance screenshots once'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -eu
+          main_sha="$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)"
+          test "$main_sha" = '3df468fd004256c630ed9711ba1e408cd866fcfb'
+          gh workflow run windows-ui-screenshots.yml --ref main
