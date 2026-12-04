@@ -316,7 +316,9 @@ impl TransportNetwork {
     }
 
     pub fn nodes(&self) -> impl Iterator<Item = &TransportNode> { self.nodes.iter() }
-    pub fn segments(&self) -> impl Iterator<Item = &TransportSegment> { self.segments.iter() }
+    pub fn segments(&self) -> impl Iterator<Item = &TransportSegment> {
+        self.segments.iter().filter(|segment| !self.catalogue.retired_access.contains(&segment.id))
+    }
     pub fn availability_revision(&self) -> u64 { self.availability_revision }
 
     pub fn segment(&self, id: &str) -> Option<&TransportSegment> {

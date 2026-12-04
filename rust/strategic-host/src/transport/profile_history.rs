@@ -10,6 +10,7 @@ use std::{collections::BTreeSet, io};
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub(super) enum ProfileVersion {
     UnsplitNationalAccess,
+    BeforeNamedRail,
     PrototypeMap,
     FormerPrototypeShippingDistance,
     UnsplitPorts,

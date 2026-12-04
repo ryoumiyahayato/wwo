@@ -1,4 +1,4 @@
-//! Country statistics describe aggregate access. Only named corridors supply international edges.
+//! Country statistics describe aggregate access. Named corridors supply rail edges.
 use super::{
     NodeKind, SegmentProfile, TransportMode, TransportNetwork, TransportNode, TransportSegment,
 };
@@ -25,6 +25,9 @@ const MAP_IDENTITIES: &[u8] =
 const BASELINE: &str = "1900-01-01";
 const RAIL: &[u8] = include_bytes!(
     "../../../../data/alpha/historical_transport_network_1900/international_rail.json"
+);
+const NAMED_RAIL: &[u8] = include_bytes!(
+    "../../../../data/alpha/historical_transport_network_1900/named_rail.json"
 );
 
 type PlaceRow = (
@@ -176,6 +179,7 @@ pub(super) struct Catalogue {
     domestic: BTreeMap<String, DomesticStatistics>,
     evidence: BTreeMap<String, SegmentEvidence>,
     pub(super) former_profiles: BTreeMap<String, Vec<HistoricalProfile>>,
+    pub(super) retired_access: BTreeSet<String>,
 }
 struct NodeRecord {
     label: String,
@@ -647,39 +651,62 @@ pub(super) fn load(
     for river in rivers {
         b.import_river(river)?;
     }
-    b.import_international_rail()?;
+    b.import_international_rail(sources, RAIL)?;
     if !b.river_bindings.is_empty() {
         return Err(invalid("unmatched river hub binding"));
     }
+    // Capture the previously released access legs before joining land components.
+    let access_start = b.segments.len();
     b.bind_domestic();
-    for (unit, name) in external {
-        // The source explicitly labels the external gateway. Unknown host jurisdiction stays unknown.
-        let slug = key(&name);
-        let mut matches = b
-            .cities
-            .iter()
-            .filter(|((_, n), _)| *n == slug)
-            .map(|(_, id)| id.clone());
-        let first = matches.next();
-        let hub = if let Some(id) = first.filter(|_| matches.next().is_none()) {
-            id
-        } else {
-            b.city("external", None, &name, None)
-        };
-        b.attach_domestic(&unit, &hub, true);
+    b.bind_external(&external);
+    b.allocate_national_capacity(false);
+    let former_access: Vec<_> = b.segments.split_off(access_start).into_iter().map(|segment| {
+        let evidence = b.catalogue.evidence.remove(&segment.id).expect("catalogued domestic access");
+        (segment, evidence)
+    }).collect();
+
+    b.import_international_rail(sources, NAMED_RAIL)?;
+    b.bind_domestic();
+    b.bind_external(&external);
+    b.allocate_national_capacity(true);
+    let current_access: BTreeMap<_, _> = b.segments[access_start..].iter()
+        .filter(|segment| segment.mode == TransportMode::Domestic)
+        .map(|segment| (segment.id.clone(), segment.profile)).collect();
+    let mut retired = Vec::new();
+    for (segment, origin) in former_access {
+        match current_access.get(&segment.id) {
+            Some(&profile) if profile != segment.profile => {
+                b.catalogue.remember_profile(segment.id.clone(), HistoricalProfile {
+                    version: ProfileVersion::BeforeNamedRail,
+                    profile: segment.profile,
+                    prototype_only: false,
+                });
+            }
+            Some(_) => {}
+            None => retired.push((segment, origin)),
+        }
     }
-    b.allocate_national_capacity();
     for (id, historical) in super::profile_history::port_profiles()? {
         b.catalogue.remember_profile(id, historical);
     }
     b.import_map_identities(sources)?;
     b.bind_population(sources)?;
+    // Existing plans retain their identifiers and booked capacity. New routes
+    // use only the current access legs and cannot bypass a named railway.
+    for (segment, origin) in retired {
+        b.catalogue.evidence.insert(segment.id.clone(), origin);
+        b.catalogue.retired_access.insert(segment.id.clone());
+        b.segments.push(segment);
+    }
     let nodes = b
         .kinds
         .into_iter()
         .map(|(id, kind)| TransportNode { id, kind })
         .collect();
     let mut network = TransportNetwork::new(nodes, b.segments, cache_limit).map_err(invalid)?;
+    for arcs in &mut network.outgoing {
+        arcs.retain(|arc| !b.catalogue.retired_access.contains(&network.segments[arc.segment].id));
+    }
     for (unit, id) in &b.catalogue.areas {
         for alias in [unit.clone(), format!("market:legacy_aggregate:{unit}")] {
             network.node_ids.insert(alias, network.node_ids[id]);
@@ -899,14 +926,14 @@ impl Builder {
     }
 
     /// The domestic table supplies one estimate per country, with no port-by-port shares.
-    fn allocate_national_capacity(&mut self) {
+    fn allocate_national_capacity(&mut self, include_ports: bool) {
         #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
         enum Pool { Access, Port }
         let mut pools = BTreeMap::<(String, Pool), Vec<usize>>::new();
         for (index, segment) in self.segments.iter().enumerate() {
             let (unit, pool) = match segment.mode {
                 TransportMode::Domestic => (segment.from.strip_prefix("area:"), Pool::Access),
-                TransportMode::PortTransfer if segment.to.starts_with("water:") || segment.prototype_only => {
+                TransportMode::PortTransfer if include_ports && (segment.to.starts_with("water:") || segment.prototype_only) => {
                     (self.catalogue.nodes.get(&segment.from).and_then(|n| n.unit.as_deref()), Pool::Port)
                 }
                 _ => continue,
@@ -1025,7 +1052,7 @@ impl Builder {
         }
         Ok(())
     }
-    fn import_international_rail(&mut self) -> io::Result<()> {
+    fn import_international_rail(&mut self, sources: &WorldSources, data: &[u8]) -> io::Result<()> {
         #[derive(Deserialize)]
         struct Rail {
             id: String,
@@ -1033,45 +1060,81 @@ impl Builder {
             origin_city: String,
             destination_entity_id: String,
             destination_city: String,
+            origin_point: Option<[f64; 2]>,
+            destination_point: Option<[f64; 2]>,
             station_pair: String,
             opened_on: String,
             source: String,
             profile_basis: String,
             profile: SegmentProfile,
         }
-        for row in serde_json::from_slice::<Vec<Rail>>(RAIL)? {
-            if row.opened_on.as_str() > BASELINE
+        for row in serde_json::from_slice::<Vec<Rail>>(data)? {
+            let invalid_row = || invalid(format!("invalid named rail corridor {}", row.id));
+            if !rail_opening_date(&row.opened_on)
                 || row.profile.travel_minutes == 0
                 || row.profile.capacity_units == 0
-                || row.origin_entity_id == row.destination_entity_id
+                || row.id.trim().is_empty()
+                || key(&row.origin_city).is_empty()
+                || key(&row.destination_city).is_empty()
+                || row.station_pair.trim().is_empty()
+                || row.source.trim().is_empty()
+                || row.profile_basis.trim().is_empty()
                 || ![&row.origin_entity_id, &row.destination_entity_id]
                     .iter()
-                    .all(|u| self.catalogue.areas.contains_key(*u))
+                    .all(|u| self.catalogue.areas.contains_key(*u) || sources.polities().contains_key(*u))
+                || [row.origin_point, row.destination_point].into_iter().flatten().any(|[lon, lat]|
+                    !(-180.0..=180.0).contains(&lon) || !(-90.0..=90.0).contains(&lat))
+                || self.aliases.contains_key(&row.id)
             {
-                return Err(invalid(format!(
-                    "invalid international rail corridor {}",
-                    row.id
-                )));
+                return Err(invalid_row());
             }
-            let from = self.city(
-                &row.origin_entity_id,
-                Some(&row.origin_entity_id),
-                &row.origin_city,
-                None,
-            );
-            let to = self.city(
-                &row.destination_entity_id,
-                Some(&row.destination_entity_id),
-                &row.destination_city,
-                None,
-            );
+            let mut city = |entity: &str, name: &str, point| {
+                // A dated polity may operate a railroad without a modeled national market.
+                let unit = if self.catalogue.areas.contains_key(entity) {
+                    Some(entity)
+                } else {
+                    sources.polity_population_bindings().get(entity).map(String::as_str)
+                };
+                self.city(unit.unwrap_or(entity), unit, name, point)
+            };
+            let from = city(&row.origin_entity_id, &row.origin_city, row.origin_point);
+            let to = city(&row.destination_entity_id, &row.destination_city, row.destination_point);
+            if from == to {
+                return Err(invalid_row());
+            }
+            let parallel = self.segments.iter().position(|segment| segment.mode == TransportMode::Rail
+                && ((segment.from == from && segment.to == to)
+                    || (segment.from == to && segment.to == from)));
+            if self.segments.iter().enumerate().any(|(index, segment)|
+                segment.id == row.id && Some(index) != parallel)
+            {
+                return Err(invalid_row());
+            }
             let source = format!(
                 "{}; {}. {}",
                 row.station_pair, row.source, row.profile_basis
             );
             let mut origin = evidence(NetworkLayer::Detailed, source, None);
             origin.opened_on = Some(row.opened_on);
-            self.add(row.id, &from, &to, TransportMode::Rail, row.profile, origin);
+            if let Some(index) = parallel {
+                let existing = &mut self.segments[index];
+                if !existing.prototype_only {
+                    return Err(invalid_row());
+                }
+                self.catalogue.remember_profile(existing.id.clone(), HistoricalProfile {
+                    version: ProfileVersion::PrototypeMap,
+                    profile: existing.profile,
+                    prototype_only: true,
+                });
+                existing.profile = row.profile;
+                existing.prototype_only = false;
+                self.catalogue.evidence.insert(existing.id.clone(), origin);
+                if row.id != existing.id {
+                    self.aliases.insert(row.id, existing.id.clone());
+                }
+            } else {
+                self.add(row.id, &from, &to, TransportMode::Rail, row.profile, origin);
+            }
         }
         Ok(())
     }
@@ -1322,6 +1385,32 @@ impl Builder {
             }
         }
     }
+
+    fn bind_external(&mut self, external: &[(String, String)]) {
+        for (unit, name) in external {
+            // An external gateway with unknown host jurisdiction stays unknown.
+            let slug = key(name);
+            let mut matches = self.cities.iter()
+                .filter(|((_, n), _)| *n == slug)
+                .map(|(_, id)| id.clone());
+            let first = matches.next();
+            let hub = first.filter(|_| matches.next().is_none())
+                .unwrap_or_else(|| self.city("external", None, name, None));
+            self.attach_domestic(unit, &hub, true);
+        }
+    }
+}
+fn rail_opening_date(date: &str) -> bool {
+    fn parse(date: &str) -> Option<(i32, u32, u32)> {
+        let (year, rest) = date.split_once('-')?;
+        let (month, day) = rest.split_once('-')?;
+        Some((year.parse().ok()?, month.parse().ok()?, day.parse().ok()?))
+    }
+    parse(date).is_some_and(|(year, month, day)| {
+        date <= BASELINE && year > 0 && (1..=12).contains(&month)
+            && (1..=crate::calendar::month_length(year, month)).contains(&day)
+            && date == format!("{year:04}-{month:02}-{day:02}")
+    })
 }
 #[cfg(test)]
 mod tests {
@@ -1603,7 +1692,7 @@ mod tests {
         }
         let japan = "empire_of_japan";
         let area = net.area_node(japan).unwrap().to_owned();
-        let city = net.routing_node("place:yokohama").unwrap().to_owned();
+        let city = "hub:empire_of_japan:nagasaki".to_owned();
         let mut old = net.route(&query(&area, &city, ModeSet::only(TransportMode::Domestic))).unwrap();
         let leg = &mut old.legs[0];
         let segment = leg.segment_id.clone();
@@ -2043,8 +2132,10 @@ mod tests {
         let crossing = "rail:chiasso_como_san_giovanni";
         let trip = net.route(&italy).unwrap();
         describe(&net, &trip);
-        assert_eq!(trip.legs.len(), 3);
-        assert_eq!(trip.legs[1].segment_id, crossing);
+        assert_eq!(trip.legs.first().unwrap().mode, TransportMode::Domestic);
+        assert_eq!(trip.legs.last().unwrap().mode, TransportMode::Domestic);
+        assert_eq!(trip.legs.iter().filter(|leg| leg.segment_id == crossing).count(), 1);
+        assert!(trip.legs[1..trip.legs.len()-1].iter().all(|leg| leg.mode == TransportMode::Rail));
         assert!(!net.evidence(crossing).unwrap().applies_on("1876-09-27"));
         assert!(net.evidence(crossing).unwrap().applies_on("1876-09-28"));
         net.set_availability(crossing, false, 0).unwrap();
