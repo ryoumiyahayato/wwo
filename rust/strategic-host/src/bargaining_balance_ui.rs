@@ -1,24 +1,35 @@
 //! Native WWO HUD adapter for the reusable negotiation scale.
 //! The bargaining owner supplies validated weights and owns the component lifecycle.
 use crate::{formal_ui::Skin, overlay::Mesh};
-use std::f32::consts::PI;
+use std::f32::consts::TAU;
 use wwo_map_lab::negotiation_balance::{
     drawing::{self, Canvas, Color},
     meeting::{self, Meeting, Point},
-    tuning::{ARM, CHAIN_LENGTH, DESIGN_SIZE, MAX_TILT_RADIANS},
+    tuning::{ARM, DESIGN_SIZE, MAX_TILT_RADIANS},
     ChipKind, Pan,
 };
 
-const BEAM_RISE: f32 = 38.;
-const BASE_DROP: f32 = 14.;
+const BRASS_SHADOW: Color = [75, 48, 25, 255];
+const BRASS: Color = [173, 135, 73, 255];
+const GLEAM: Color = [237, 211, 146, 255];
+const BRASS_BANDS: [(f32, Color); 6] = [
+    (0., BRASS_SHADOW),
+    (0.15, [140, 98, 46, 255]),
+    (0.33, GLEAM),
+    (0.52, BRASS),
+    (0.83, [117, 78, 36, 255]),
+    (1., BRASS_SHADOW),
+];
 
 struct MeetingLayout {
     width: f32,
     height: f32,
     scale: f32,
     portrait_top: f32,
+    angle: f32,
     pivot: Point,
-    hangers: [Point; 2],
+    pans: [Point; 2],
+    shared_foot_offset: f32,
 }
 
 impl MeetingLayout {
@@ -27,41 +38,23 @@ impl MeetingLayout {
         let scale = width / DESIGN_SIZE[0];
         let at = |[x, y]: Point| [left + x * scale, top + y * scale];
         let neutral = [Pan::Left, Pan::Right].map(|pan| meeting::pan_floor(pan, 0.));
-        let instrument_scale = (neutral[1][0] - neutral[0][0]) / (2. * ARM);
-        let chain = CHAIN_LENGTH * instrument_scale;
-        let pivot = at([(neutral[0][0] + neutral[1][0]) * 0.5, neutral[0][1] - chain]);
-        let hangers = [Pan::Left, Pan::Right].map(|pan| {
-            let [x, y] = meeting::pan_floor(pan, angle);
-            at([x, y - chain])
-        });
+        let pivot = at([DESIGN_SIZE[0] * 0.5, neutral[0][1] + 37.]);
+        let pans = [Pan::Left, Pan::Right].map(|pan| at(meeting::pan_floor(pan, angle)));
+        let shared_foot_offset = 14. * scale * (neutral[1][0] - neutral[0][0]) / (2. * ARM);
         // Allow room below the lowest tilted pan, including its hover ring.
         let lowest_pan = meeting::pan_floor(Pan::Right, MAX_TILT_RADIANS)[1];
         let portrait_top = at([0., lowest_pan + 38.])[1];
-        Self { width: size[0] as f32, height: size[1] as f32, scale, portrait_top, pivot, hangers }
-    }
-
-    fn pedestal_y(&self, y: f32) -> f32 {
-        let fraction = ((y - self.pivot[1]) / (200. * self.scale)).min(1.);
-        y + (fraction * (BEAM_RISE + BASE_DROP) - BEAM_RISE) * self.scale
-    }
-
-    fn lift_hanger(&self, point: Point) -> Point {
-        let [x, y] = point;
-        // The beam ends, rings and upper ends of the ropes move together.
-        // Their lower ends and the animated chips stay with the interactive pans.
-        let lift = self.hangers.iter().any(|&[hx, hy]| {
-            (x - hx).abs() <= 10. * self.scale && (y - hy).abs() <= 10. * self.scale
-        });
-        [x, y - if lift { BEAM_RISE * self.scale } else { 0. }]
+        Self { width: size[0] as f32, height: size[1] as f32, scale, portrait_top,
+            angle, pivot, pans, shared_foot_offset }
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 enum InstrumentPass {
     Waiting,
-    Shadow,
-    Dial,
-    Hardware,
+    Start,
+    Casting(Pan),
+    Chips(Pan),
     Done,
 }
 
@@ -88,30 +81,177 @@ fn font_size(size: f32) -> (usize, f32) {
 }
 
 impl HudCanvas<'_> {
+    fn instrument(&mut self) {
+        let [x, y] = self.layout.pivot;
+        let s = self.layout.scale;
+        self.oval([x, y + 68. * s], [96. * s, 12. * s], [9, 7, 5, 54], [9, 7, 5, 15]);
+        for (height, radius, lip) in [(59., 78., 7.), (49., 65., 6.), (41., 48., 5.)] {
+            self.brass_disk([x, y + height * s], [radius, radius * 0.13], lip);
+        }
+        // Engraved leaves follow the round front face of the bottom step.
+        for column in -7..=7 {
+            let offset = column as f32 * 9.;
+            let h = 62. + 6. * (1. - (offset / 72.).powi(2)).sqrt();
+            let point = |dx, dy| [x + (offset + dx) * s, y + (h + dy) * s];
+            let leaf = [point(-3., 0.), point(0., -3.), point(3., 0.), point(0., 2.)];
+            self.solid.shape(&leaf, BRASS_SHADOW);
+            self.stroke(leaf[0], leaf[1], s, GLEAM);
+        }
+        self.turned_brass([x, y], &[
+            (-10., 13.), (-4., 20.), (4., 19.), (10., 13.), (18., 13.),
+            (27., 17.), (34., 21.), (38., 30.), (44., 32.),
+        ]);
+        self.dial();
+        for pan in self.layout.pans {
+            self.curved_arm(pan);
+        }
+        self.oval([x, y], [16. * s, 16. * s], GLEAM, BRASS_SHADOW);
+        self.oval([x, y], [12. * s, 12. * s], BRASS_SHADOW, BRASS);
+        self.oval([x, y], [7. * s, 7. * s], GLEAM, BRASS);
+        self.stroke([x - 3. * s, y + 2. * s], [x + 3. * s, y - 2. * s], s, BRASS_SHADOW);
+    }
+
     fn dial(&mut self) {
         let [x, y] = self.layout.pivot;
-        let scale = self.layout.scale;
-        let center_y = y - BEAM_RISE * scale;
+        let s = self.layout.scale;
         let point = |angle: f32, radius: f32| {
             let (sine, cosine) = angle.sin_cos();
-            [x + radius * scale * cosine, center_y - radius * scale * sine]
+            [x + radius * s * sine, y - radius * s * cosine]
         };
-        let brass = [173, 135, 73, 255];
-        let radius = 94.;
-        for step in 0..72 {
-            let a = PI * step as f32 / 72.;
-            let b = PI * (step + 1) as f32 / 72.;
-            self.stroke(point(a, radius), point(b, radius), 1.7 * scale, brass);
+        // A solid cast sector with an inset dark enamel face and gilt flange.
+        for (radius, half_angle, inset, top, bottom) in [
+            (91., 0.66, 1., GLEAM, BRASS_SHADOW),
+            (86., 0.61, 7., [55, 45, 32, 255], [24, 23, 22, 255]),
+        ] {
+            let mut sector: [Point; 33] = std::array::from_fn(|i| {
+                point(half_angle * (i as f32 / 15.5 - 1.), radius)
+            });
+            sector[32] = point(0., inset);
+            self.shaded(&sector, y - radius * s, y - inset * s, top, bottom);
         }
-        // The raised end of the beam points at the graduations on its side.
-        for step in 0..=6 {
-            let angle = MAX_TILT_RADIANS * step as f32 / 6.;
-            let major = step % 3 == 0;
-            let (length, color) = if major { (12., [237, 211, 146, 255]) } else { (7., brass) };
-            for angle in [angle, PI - angle] {
-                self.stroke(point(angle, radius - length), point(angle, radius), 1.25 * scale, color);
+        let crown = [point(0., 102.), [x + 9. * s, y - 89. * s],
+            point(0., 86.), [x - 9. * s, y - 89. * s]];
+        self.shaded(&crown, y - 102. * s, y - 86. * s, GLEAM, BRASS);
+        for tick in -4i32..=4 {
+            let angle = tick as f32 * 0.1275;
+            let major = tick % 2 == 0;
+            self.stroke(point(angle, if major { 69. } else { 74. }), point(angle, 80.),
+                if major { 1.8 * s } else { s }, if major { GLEAM } else { BRASS });
+        }
+        let index = self.layout.angle / MAX_TILT_RADIANS * 0.51;
+        self.stroke(point(index, 56.), point(index, 65.), 3. * s, [255, 226, 151, 255]);
+    }
+
+    fn curved_arm(&mut self, [end_x, pan_y]: Point) {
+        let [x, y] = self.layout.pivot;
+        let s = self.layout.scale;
+        let end_y = pan_y + 15. * s;
+        let dy = end_y - y;
+        let dx = end_x - x;
+        // Cast S-profile with an eased shoulder and a raised bearing under the tray.
+        let section = |t: f32| {
+            let u = 1. - t;
+            let rise = (3. * u * u * t * 39. - 3. * u * t * t * 16.) * s;
+            let slope = dy + (3. * u * (1. - 3. * t) * 39.
+                - 3. * t * (2. - 3. * t) * 16.) * s;
+            let half = (11. - 5. * t) * s;
+            let normal = [-slope * dx.signum(), dx.abs()];
+            let width = half / dx.hypot(slope);
+            let center = [x + dx * t, y + dy * t + rise];
+            BRASS_BANDS.map(|(fraction, color)| {
+                let shift = (fraction * 2. - 1.) * width;
+                ([center[0] + normal[0] * shift, center[1] + normal[1] * shift], color)
+            })
+        };
+        let mut previous = section(0.);
+        for i in 1..=26 {
+            let next = section(i as f32 / 26.);
+            for j in 0..BRASS_BANDS.len() - 1 {
+                self.colored_quad([previous[j], next[j], next[j + 1], previous[j + 1]]);
+            }
+            previous = next;
+        }
+    }
+
+    fn tray(&mut self, pan: Pan) {
+        let [x, y] = self.layout.pans[pan.index()];
+        let s = self.layout.scale;
+        if self.meeting.dragging().is_some()
+            && meeting::pan_at(self.meeting.cursor, self.layout.angle) == Some(pan)
+        {
+            for (r, width, color) in [(94., 5., [68, 122, 114, 65]), (89., 1.7, [122, 215, 216, 225])] {
+                for step in 0..48 {
+                    let point = |i| {
+                        let (sine, cosine) = (TAU * i as f32 / 48.).sin_cos();
+                        [x + r * s * cosine, y + (3. + 24. * sine) * s]
+                    };
+                    self.stroke(point(step), point(step + 1), width * s, color);
+                }
             }
         }
+        self.turned_brass([x, y], &[(3., 12.), (9., 12.), (11., 9.), (19., 9.), (20., 13.)]);
+        self.oval([x, y + 17. * s], [11. * s, 5. * s], GLEAM, BRASS_SHADOW);
+        self.brass_disk([x, y - s], [82., 8.], 6.);
+        self.oval([x, y - s], [76. * s, 5.4 * s], [144, 100, 48, 255], [208, 173, 100, 255]);
+        self.oval([x, y], [66. * s, 3.5 * s], BRASS, [199, 161, 91, 255]);
+    }
+
+    fn brass_disk(&mut self, [x, y]: Point, [radius, depth]: Point, lip: f32) {
+        let s = self.layout.scale;
+        let radii = [radius * s, depth * s];
+        self.oval([x, y + lip * s], radii, BRASS, BRASS_SHADOW);
+        self.turned_brass([x, y], &[(0., radius), (lip, radius)]);
+        self.oval([x, y], radii, GLEAM, BRASS);
+    }
+
+    fn turned_brass(&mut self, [x, y]: Point, profile: &[(f32, f32)]) {
+        let s = self.layout.scale;
+        for rows in profile.windows(2) {
+            let band = |(height, radius): (f32, f32), (t, color): (f32, Color)| {
+                ([x + (2. * t - 1.) * radius * s, y + height * s], color)
+            };
+            for stops in BRASS_BANDS.windows(2) {
+                self.colored_quad([band(rows[0], stops[0]), band(rows[0], stops[1]),
+                    band(rows[1], stops[1]), band(rows[1], stops[0])]);
+            }
+        }
+    }
+
+    fn colored_quad(&mut self, quad: [(Point, Color); 4]) {
+        let start = self.solid.vertices.len();
+        self.solid.shape(&quad.map(|(point, _)| point), BRASS);
+        for (vertex, (_, color)) in self.solid.vertices[start..].iter_mut().zip(quad) {
+            vertex.color = color;
+        }
+    }
+
+    fn oval(&mut self, [x, y]: Point, [rx, ry]: Point, top: Color, bottom: Color) {
+        let points: [Point; 48] = std::array::from_fn(|i| {
+            let (sine, cosine) = (TAU * i as f32 / 48.).sin_cos();
+            [x + rx * cosine, y + ry * sine]
+        });
+        self.shaded(&points, y - ry, y + ry, top, bottom);
+    }
+
+    fn shaded(&mut self, points: &[Point], top_y: f32, bottom_y: f32, top: Color, bottom: Color) {
+        let start = self.solid.vertices.len();
+        self.solid.shape(points, top);
+        for vertex in &mut self.solid.vertices[start..] {
+            let t = ((vertex.position[1] - top_y) / (bottom_y - top_y)).clamp(0., 1.);
+            vertex.color = std::array::from_fn(|i| {
+                (f32::from(top[i]) * (1. - t) + f32::from(bottom[i]) * t).round() as u8
+            });
+        }
+    }
+
+    fn shared_tray_foot(&self, points: &[Point], pan: Pan) -> bool {
+        // The shared painter's final tray polygon is the little elliptical foot.
+        // Its center lets us resume those same animated chip sprites immediately above it.
+        let [x, y] = self.layout.pans[pan.index()];
+        points.len() == 80
+            && ((points[0][0] + points[40][0]) * 0.5 - x).abs() < 0.1 * self.layout.scale
+            && ((points[0][1] + points[40][1]) * 0.5 - y - self.layout.shared_foot_offset).abs()
+                < 0.1 * self.layout.scale
     }
 
     fn place_portrait(&mut self, side: Pan, color: Color) {
@@ -196,48 +336,47 @@ impl HudCanvas<'_> {
 
 impl Canvas for HudCanvas<'_> {
     fn polygon(&mut self, points: &[Point], color: Color) {
-        // The shared painter draws the shadow, dial strokes, then the brass casting.
-        if self.instrument == InstrumentPass::Dial {
-            self.dial();
-            self.instrument = InstrumentPass::Hardware;
-        }
-        if self.instrument == InstrumentPass::Shadow
-            || self.instrument == InstrumentPass::Hardware
-                && points.iter().all(|p| (p[0] - self.layout.pivot[0]).abs() <= 82. * self.layout.scale)
-        {
-            let points: Vec<_> = points.iter().map(|&[x, y]| [x, self.layout.pedestal_y(y)]).collect();
-            self.solid.shape(&points, color);
-            if self.instrument == InstrumentPass::Shadow {
-                self.instrument = InstrumentPass::Dial;
+        match self.instrument {
+            InstrumentPass::Start => {
+                // The shadow is the first geometry after the condition cards.
+                self.instrument();
+                self.instrument = InstrumentPass::Casting(Pan::Left);
             }
-        } else {
-            self.solid.shape(points, color);
-            // The full-height sidebar immediately precedes its engraving.
-            if self.portraits < 2 && points.len() == 4
-                && points.iter().any(|p| p[1].abs() < 0.5)
-                && points.iter().any(|p| (p[1] - self.layout.height).abs() < 0.5)
-            {
-                self.portrait_start = self.solid.vertices.len();
+            InstrumentPass::Casting(pan) => {
+                if self.shared_tray_foot(points, pan) {
+                    self.tray(pan);
+                    self.instrument = InstrumentPass::Chips(pan);
+                }
+            }
+            _ => {
+                self.solid.shape(points, color);
+                // The full-height sidebar immediately precedes its engraving.
+                if self.portraits < 2 && points.len() == 4
+                    && points.iter().any(|p| p[1].abs() < 0.5)
+                    && points.iter().any(|p| (p[1] - self.layout.height).abs() < 0.5)
+                {
+                    self.portrait_start = self.solid.vertices.len();
+                }
             }
         }
     }
 
-    fn line(&mut self, mut from: Point, mut to: Point, width: f32, color: Color) {
-        if self.instrument == InstrumentPass::Dial { return; }
-        if self.instrument == InstrumentPass::Hardware {
-            from = self.layout.lift_hanger(from);
-            to = self.layout.lift_hanger(to);
+    fn line(&mut self, from: Point, to: Point, width: f32, color: Color) {
+        match self.instrument {
+            InstrumentPass::Casting(_) => {}
+            // All left chip motion stays on its side of the spindle. The
+            // first stroke on the right starts its shared tray hardware.
+            InstrumentPass::Chips(Pan::Left)
+                if from[0].min(to[0]) > self.layout.pivot[0] =>
+            {
+                self.instrument = InstrumentPass::Casting(Pan::Right);
+            }
+            _ => self.stroke(from, to, width, color),
         }
-        self.stroke(from, to, width, color);
     }
 
     fn wash(&mut self, [x, y, w, h]: [f32; 4], top: Color, bottom: Color) {
-        let (y, h) = if self.instrument == InstrumentPass::Hardware {
-            let top = self.layout.pedestal_y(y);
-            (top, self.layout.pedestal_y(y + h) - top)
-        } else {
-            (y, h)
-        };
+        if matches!(self.instrument, InstrumentPass::Casting(_)) { return; }
         let start = self.solid.vertices.len();
         self.solid.rect(x, y, w, h, top);
         for vertex in &mut self.solid.vertices[start..] {
@@ -251,7 +390,7 @@ impl Canvas for HudCanvas<'_> {
         self.place_portrait(side, color);
         self.portraits += 1;
         if side == Pan::Right && self.right_cards == 0 {
-            self.instrument = InstrumentPass::Shadow;
+            self.instrument = InstrumentPass::Start;
         }
     }
     fn text_center(&mut self, value: &str, [x, y]: [f32; 2], size: f32, width: f32, color: Color) {
@@ -263,13 +402,17 @@ impl Canvas for HudCanvas<'_> {
     fn text_right(&mut self, value: &str, end: [f32; 2], size: f32, width: f32, color: Color) {
         // Right-side cards each end with their weight. The next right-aligned
         // text after the hardware belongs to the pan totals.
-        if self.instrument == InstrumentPass::Hardware {
-            self.instrument = InstrumentPass::Done;
-        } else if self.instrument == InstrumentPass::Waiting && self.portraits == 2 {
-            self.right_cards -= 1;
-            if self.right_cards == 0 {
-                self.instrument = InstrumentPass::Shadow;
+        match self.instrument {
+            InstrumentPass::Chips(_) | InstrumentPass::Casting(_) => {
+                self.instrument = InstrumentPass::Done;
             }
+            InstrumentPass::Waiting if self.portraits == 2 => {
+                self.right_cards -= 1;
+                if self.right_cards == 0 {
+                    self.instrument = InstrumentPass::Start;
+                }
+            }
+            _ => {}
         }
         let (font, em) = font_size(size);
         self.skin.text_scaled(self.text, value, font, [end[0], end[1], width], color, size / em, true);
