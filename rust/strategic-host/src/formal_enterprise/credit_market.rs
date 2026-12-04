@@ -23,6 +23,7 @@ impl MacroEconomy {
         let quantity = milli as f64 / 1000.;
         let local = self.local.get_mut(center).unwrap();
         local.goods.get_mut(good).unwrap().inventory -= quantity;
+        local.record_paid_order(good, quantity);
         Self::update_producer_receipts(&mut self.producer_receipts, local, amount);
         let aggregate = self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap();
         aggregate.inventory = (aggregate.inventory - quantity).max(0.);

@@ -57,15 +57,12 @@ impl InitialWorld {
             labor.entry(plant.labor_pool.as_str())
                 .or_insert_with(|| self.industrial_labor_supply(&plant.labor_pool, boundary));
         }
-        let batches = self
-            .enterprises
-            .industry_batches
-            .get_or_insert_with(BTreeMap::new);
+        self.enterprises.industry_batches.get_or_insert_with(BTreeMap::new);
         for plant in self.enterprise_opening.industry.values().chain(self.enterprises.workshops.values().map(|w| &w.plant))
             .chain(self.enterprises.construction.registered_plants()) {
             let firm = plant.firm();
             let original = plant;
-            let prior = batches.get(&firm).copied().unwrap_or(0);
+            let prior = self.enterprises.industry_batches.as_ref().unwrap().get(&firm).copied().unwrap_or(0);
             let operator = if let Some(state) = self.finance.private_credit.sites.get(&plant.organization()) {
                 let Some(operator) = self.finance.private_credit.active_operator(&state.operator) else {
                     self.enterprises.industry_restart_limits.remove(&firm);
@@ -80,7 +77,7 @@ impl InitialWorld {
             let operating_firm = self.organization_directory.rows.get(&operator)
                 .and_then(|o| o.firm.as_deref()).unwrap_or(&firm);
             let stopped = self.enterprises.stopped.contains(operating_firm);
-            if stopped || self.enterprises.construction.removed(&firm) {
+            if stopped && self.player_directs(&operator) || self.enterprises.construction.removed(&firm) {
                 self.enterprises.industry_restart_limits.remove(&firm);
                 continue;
             }
@@ -105,21 +102,13 @@ impl InitialWorld {
                 .as_ref()
                 .expect("opening market catchments");
             let extraction = plant.inputs.is_empty();
-            let center = book
-                .districts
-                .get(&plant.district_id)
-                .map(|(id, _)| id)
-                .or_else(|| book.resource_centers.get(&plant.district_id))
-                .or_else(|| book.pool_markets.get(&plant.labor_pool))
-                .filter(|id| book.nodes[*id].unit == plant.polity)
-                .unwrap_or(&self.macro_economy.markets()[&plant.polity].id)
-                .clone();
+            let domestic = &self.macro_economy.markets()[&plant.polity].id;
+            let center = book.plant_market(plant, domestic).unwrap_or(domestic).to_owned();
             let remaining = hours
                 .get_mut(center.as_str())
                 .expect("registered industrial catchment");
             let (adults, unclassified) = labor.get_mut(plant.labor_pool.as_str())
                 .expect("registered industrial labor pool");
-            let prior = batches.get(&firm).copied().unwrap_or(0);
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
             let inputs = local.get_mut(&center).expect("industrial market");
             let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
@@ -179,12 +168,14 @@ impl InitialWorld {
                 plant,
                 &center,
                 prior,
-                capacity,
+                if stopped { capacity.min(1) } else { capacity },
                 crew,
                 crisis.wage_bp(plant.district_id),
+                !stopped,
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
             )?;
+            if stopped { continue; }
             if let Some(state) = credit {
                 state.employed = completed * crew;
                 if completed > 0 { state.staffed_positions = state.employed; }
@@ -226,7 +217,7 @@ impl InitialWorld {
                 *remaining -= (assigned * 8) as f64;
                 *adults -= classified;
                 *unclassified -= assigned - classified;
-                batches.insert(firm.clone(), prior + completed);
+                self.enterprises.industry_batches.as_mut().unwrap().insert(firm, prior + completed);
             }
         }
         Ok(())

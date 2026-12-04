@@ -1,4 +1,4 @@
-use super::MacroEconomy;
+use super::{IndustrialBid, MacroEconomy};
 use crate::formal_enterprise::IndustrialPlant;
 
 impl super::MarketInputs {
@@ -52,10 +52,10 @@ impl MacroEconomy {
         ledger: &mut crate::formal_ledger::Ledger,
         minute: i64,
     ) -> std::io::Result<i64> {
-        self.process_industrial_materials_with_wages(plant,center,prior,capacity,crew,10_000,ledger,minute)
+        self.process_industrial_materials_with_wages(plant,center,prior,capacity,crew,10_000,true,ledger,minute)
     }
     pub(crate) fn process_industrial_materials_with_wages(&mut self,plant:&IndustrialPlant,center:&str,
-        prior:i64,capacity:i64,crew:i64,wage_bp:u16,ledger:&mut crate::formal_ledger::Ledger,minute:i64)->std::io::Result<i64> {
+        prior:i64,capacity:i64,crew:i64,wage_bp:u16,operating:bool,ledger:&mut crate::formal_ledger::Ledger,minute:i64)->std::io::Result<i64> {
         let wages = self.industrial_wage_bill(plant, crew, wage_bp);
         let Some(market) = self.markets.get_mut(&plant.polity) else {
             return Ok(0);
@@ -74,6 +74,10 @@ impl MacroEconomy {
                 .sum::<f64>()
         };
         let revenue = value(&plant.outputs);
+        let replacement_margin = revenue - value(&plant.inputs) - wages;
+        if !operating && replacement_margin <= 0. {
+            return Ok(0);
+        }
         let available = local.map(|node| {
             (node.producer_cash - self.industrial_payroll.get(center).copied().unwrap_or(0.))
                 .max(0.)
@@ -110,10 +114,17 @@ impl MacroEconomy {
                     let row = &node.goods[id];
                     let orders = row.demanded
                         + node.input_orders.get(id).copied().unwrap_or(0.)
+                        + node.paid_order_rate(id)
                         + node.export_bids.get(id).copied().unwrap_or(0.)
                         + row.exports;
-                    let days = self.inputs.commodities[self.inputs.indexes[id]].target_stock_days;
-                    ((orders * days - row.inventory).max(0.) * 1000. / *qty as f64).ceil() as i64
+                    let good = &self.inputs.commodities[self.inputs.indexes[id]];
+                    let shortfall = if good.category == "local_service" {
+                        // Yesterday's unused service capacity cannot supply this shift.
+                        orders
+                    } else {
+                        (orders * good.target_stock_days - row.inventory).max(0.)
+                    };
+                    (shortfall * 1000. / *qty as f64).ceil() as i64
                 })
                 .max()
                 .unwrap_or(0);
@@ -123,23 +134,39 @@ impl MacroEconomy {
         let funded = batches;
         let orders = self.industrial_orders.entry(center.into()).or_default();
         for (good, per_batch) in &plant.inputs {
-            orders.entry(good.clone()).or_default()[0] +=
-                (funded * per_batch - plant.remaining_material_milli(good, prior)).max(0) as f64
-                    / 1000.;
-            let Some(stock) = market.commodities.get(good) else {
-                return Ok(0);
-            };
-            let inventory = self
-                .local
-                .get(center)
-                .map_or(stock.inventory, |node| node.goods[good].inventory);
-            let market_milli = (inventory.max(0.) * 1000.).floor() as i64;
             let reserve = plant.remaining_material_milli(good, prior);
+            // The opening buffer belongs to the factory. It covers today's
+            // input, but withdrawing it must not hide orders until it runs dry.
+            let days = self.inputs.commodities[self.inputs.indexes[good]].target_stock_days.max(1.);
+            let committed = (funded * per_batch) as f64;
+            let covered = if replacement_margin > 0. { reserve as f64 / days } else { reserve as f64 };
+            let Some(stock) = market.commodities.get(good) else { return Ok(0); };
+            let inventory = local.map_or(stock.inventory, |node| node.goods[good].inventory);
+            let market_milli = (inventory.max(0.) * 1000.).floor() as i64;
+            let order = if operating || reserve.saturating_add(market_milli) < *per_batch {
+                (committed - covered).max(0.) / 1000.
+            } else {
+                0.
+            };
+            if order > 0. { orders.entry(good.clone()).or_default()[0] += order; }
+            if order > 0. && replacement_margin > 0. {
+                // Reserve half the prospective margin for the factory. The other
+                // half may cover freight and duties even above the local quote.
+                let landed_limit = (price(good) + 500. * replacement_margin
+                    / (plant.inputs.len() as f64 * *per_batch as f64)).floor() as i64;
+                let bid = self.industrial_bids.entry(center.to_owned()).or_default()
+                    .entry(good.clone()).or_insert(IndustrialBid { units_per_day: 0., landed_limit });
+                bid.units_per_day += order;
+                bid.landed_limit = bid.landed_limit.min(landed_limit);
+            }
             batches = batches.min(reserve.saturating_add(market_milli) / per_batch);
         }
         // A smaller material-constrained batch can use more prepaid stock per
         // unit, so recompute its net payout instead of assuming cash scales linearly.
         batches = affordable(batches);
+        // A stopped firm can seek one funded restart lot. Only its normal AI
+        // review may authorize production; the materials must actually arrive.
+        if !operating { return Ok(0); }
         let (_, surplus) = settlement(batches);
         if batches == 0
             || plant
@@ -207,6 +234,46 @@ impl MacroEconomy {
 mod tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn paid_orders_reopen_production_and_publish_input_demand_before_stockout() {
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let (plant, _) = world.industrial_plants()
+            .find(|(plant, _)| plant.firm() == "firm:amoskeag").unwrap();
+        let mut economy = MacroEconomy::initialize(
+            world.macro_economy().inputs.clone(), world.population().totals(),
+        );
+        let unit = &plant.polity;
+        let center = economy.markets[unit].id.clone();
+        economy.open_local(std::iter::once((center.as_str(), unit.as_str(), world.population().totals()[unit])));
+        economy.last_settlement_hour = 24;
+        economy.set_test_local_inventory(&center, "cotton_cloth", 1.);
+        let failed = economy.credit_purchase(unit, &center, "cotton_cloth", 1000, |_| {
+            Err(std::io::Error::other("declined invoice"))
+        });
+        assert!(failed.is_err());
+        economy.local.get_mut(&center).unwrap().roll_paid_orders();
+        assert_eq!(economy.local[&center].paid_order_rate("cotton_cloth"), 0.);
+
+        let buyer = "person:factory_test_buyer";
+        let mut ledger = crate::formal_ledger::Ledger::initialize_people([(buyer, 10_000)]).unwrap();
+        let seller = plant.firm();
+        ledger.open_firm(&seller, &plant.account(), 0).unwrap();
+        economy.credit_purchase(unit, &center, "cotton_cloth", 1000, |amount| {
+            ledger.buy_from_market(buyer, &center, "paid_factory_order", amount, 0)
+        }).unwrap();
+        economy.local.get_mut(&center).unwrap().roll_paid_orders();
+        let stock = economy.local[&center].goods["raw_cotton"].inventory;
+        assert_eq!(economy.process_industrial_materials(
+            plant, &center, 0, 1, plant.workers_per_batch, &mut ledger, 1440,
+        ).unwrap(), 1);
+        let [ordered, taken] = economy.industrial_orders[&center]["raw_cotton"];
+        assert!(ordered > 0.);
+        assert_eq!(taken, 0.);
+        assert_eq!(economy.local[&center].goods["raw_cotton"].inventory, stock);
+        let (cash, budget) = ledger.cash_conservation();
+        assert_eq!(cash, budget);
+    }
 
     #[test]
     fn historical_opening_refinery_uses_every_input_and_accounts_for_both_outputs() {

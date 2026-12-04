@@ -50,12 +50,14 @@ impl InitialWorld {
             let row = local.goods.get(good)?;
             let orders = row.demanded
                 + row.exports
+                + local.paid_order_rate(good)
                 + local.input_orders.get(good).copied().unwrap_or(0.)
                 + local.export_bids.get(good).copied().unwrap_or(0.);
             let width = orders.max(1.);
             gap = gap.max(((orders - row.produced - row.inventory / 7.).max(row.unmet) / width).clamp(0., 1.));
             premium = premium.max(row.price_centimes as f64 / domestic.get(good)?.price_centimes.max(1) as f64 - 1.);
-            glut &= row.inventory > 28. * width && row.unmet == 0.;
+            let stock_days = self.macro_economy.target_stock_days(good)?.max(1.);
+            glut &= row.inventory > stock_days * orders && row.unmet == 0.;
             value += row.price_centimes as f64 * *qty as f64 / 1000.;
         }
         if plant.inputs.is_empty() {

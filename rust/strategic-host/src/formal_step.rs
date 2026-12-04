@@ -238,9 +238,14 @@ impl InitialWorld {
         self.transport.advance(minute);
         self.settle_background_migrations(minute)?;
         let managed = self.managed_residents(managed_population)?;
+        // Freight already at the midnight boundary and receipts already paid
+        // by customers must be available to the shift that starts here.
+        let first_arrival = self.macro_economy.begin_settlement(
+            boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger,
+        )?;
         let mut local = self.local_economic_inputs(&managed);
         self.settle_industrial_plants(boundary,&mut local)?;
-        let first_arrival = self.macro_economy.settle(boundary, self.population.totals(), &managed, &local, &mut self.transport, &mut self.ledger)?;
+        self.macro_economy.finish_settlement(boundary, &local);
         self.assess_arrivals(first_arrival)?;
         if boundary.current_day() % 30 == 0 {
             self.settle_population_month(boundary, managed_population, &local)?;
