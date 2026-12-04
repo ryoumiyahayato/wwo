@@ -74,3 +74,22 @@ cargo test --manifest-path rust/strategic-host/Cargo.toml historical_opening_gov
 
 - [`wave1_a_53_countries_figures.png`](wave1_a_53_countries_figures.png)：3360 × 5040，54 政体均至少 1 人，53/53 主权国家无空缺。
 - [`wave1_a_enterprises_distribution.png`](wave1_a_enterprises_distribution.png)：4320 × 3120，六大洲 × 七类实体行业热力图及全球厂址散点图；同城点位允许重叠。
+
+## 任务 1-C · 1900 年全球具名铁路
+
+| 指标 | 基线 `407245ff` | 补全后 |
+| --- | ---: | ---: |
+| 正式铁路段数 | 1 | 239 |
+| 运行铁路段数，含原型 | 10 | 239 |
+| 有正式交通端点的冻结城市 | 47 / 298 | 131 / 298 |
+| 有正式铁路端点的冻结城市 | 0 / 298 | 115 / 298 |
+| 铁路运营图连通分量 | 1 | 21 |
+| 铁路与 58 条海运航线的运营图连通分量 | 2 | 9 |
+| 加入全部 298 城后的海陆图连通分量 | 271 | 182 |
+
+接入率沿用 #336 的城区半径与最近城市匹配，保留巴黎和纽约的既有交接。统计用同一冻结名单与前后两次 `wwo-formal-state export-city-transport-nodes` 导出，剔除原型。海陆图以正式铁路和蒸汽船航线为边，保留沿途站点和港口作为中间节点，未命中端点的城市各为一个分量。正式交通端点接入率也计入运行导出中的内河端点。
+
+- [`wave1_c_global_rail_shipping_map.png`](wave1_c_global_rail_shipping_map.png) 展示 239 段正式铁路和全部 58 条海运航线。航线采用示意航路点。
+- [`wave1_c_city_coverage_before_after.png`](wave1_c_city_coverage_before_after.png) 展示 298 城的正式交通端点和铁路端点接入变化。
+
+在更新后的工作树运行 `python tools/world_map/audit_wave1_c_rail.py <基线端点.json> <补全后端点.json>` 可复现。线路来源和 1900 年以后通车的区段见[铁路数据说明](../../../data/alpha/historical_transport_network_1900/RAIL.md)。

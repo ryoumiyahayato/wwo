@@ -512,7 +512,9 @@ impl Operations {
     }
 
     pub(crate) fn quote_direct(&self, segment: &str, from: &str, to: &str) -> io::Result<Plan> {
-        if !self.network.availability(segment).is_some_and(|access| access.supports(1)) {
+        if self.network.catalogue.retired_access.contains(segment)
+            || !self.network.availability(segment).is_some_and(|access| access.supports(1))
+        {
             return Err(invalid("线路目前中断或没有运力。"));
         }
         self.schedule(self.direct_route(segment, from, to)?, 1, self.now, Traffic::Passenger, i64::MAX, None)
@@ -1177,7 +1179,7 @@ mod tests {
     fn former_profiles_restore_all_service_limits_and_keep_committed_departures() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let reference = Operations::restore(bootstrap.sources(), 0, OperationsState::default()).unwrap();
-        let modes = ModeSet::only(TransportMode::Domestic);
+        let modes = ModeSet::only(TransportMode::Domestic).with(TransportMode::Rail);
         for departure in [0, 100] {
             let mut state = former_service_bookings(&reference, departure,
                 &[(45, Traffic::Trade, false), (6, Traffic::Passenger, false)]);
@@ -1190,10 +1192,14 @@ mod tests {
             assert_eq!(ops.plan(1).unwrap().route(), &old_route);
             assert_eq!(ops.plan(1).unwrap().first_departure_minute(), departure);
             assert_eq!(ops.plan(1).unwrap().arrival_minute(), ends);
-            // A fresh booking cannot use the former, larger freight allowance.
+            // New bookings use the connected railway, while older reservations
+            // retain the window on the retired Yokohama access leg.
+            assert!(ops.quote_direct(FORMER_ACCESS, FORMER_FROM, FORMER_TO).is_err());
             assert!(ops.quote_service(FORMER_FROM, FORMER_TO, modes, 45, 1, Traffic::Trade).is_err());
             let next = ops.quote_service(FORMER_FROM, FORMER_TO, modes, 1, 1, Traffic::Trade).unwrap();
-            assert_eq!(next.first_departure_minute(), ends);
+            assert_eq!(next.first_departure_minute(), 1);
+            assert!(next.route().legs.iter().any(|leg| leg.mode == TransportMode::Rail));
+            assert!(next.route().legs.iter().all(|leg| leg.segment_id != FORMER_ACCESS));
             // Restoring the migrated state again keeps the accepted profile too.
             let saved = serde_json::to_vec(ops.state()).unwrap();
             ops = Operations::restore(bootstrap.sources(), 1, serde_json::from_slice(&saved).unwrap()).unwrap();

@@ -68,8 +68,8 @@ fn legacy_opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
     (b, w)
 }
 
-// Isolate two exporters of sugar on a common opening date. All other goods,
-// routes, capacities and buyers still compete for freight.
+// Isolate two exporters of sugar on a common opening date. Restock the other
+// goods so unrelated industrial shortages cannot fill the daily dispatch cap.
 fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
     let b = three_continent_bootstrap();
     let w = b.create("german_empire").unwrap();
@@ -82,19 +82,19 @@ fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
         (node.unit.clone(),center.clone(),if surplus {100_000_000.} else {0.})
     }).collect();
     let mut save = w.snapshot();
-    let mut changes = BTreeMap::<(String, &str),f64>::new();
+    let mut changes = BTreeMap::<(String, String), f64>::new();
     for (unit,center,units) in &stocks {
         let node = &w.macro_economy.local[center];
-        let mut replace = |good: &'static str, next: f64| {
+        let mut replace = |good: &str, next: f64| {
             save["local_markets"][center]["goods"][good]["inventory"] = next.into();
-            *changes.entry((unit.clone(),good)).or_default() += next - node.goods[good].inventory;
+            *changes.entry((unit.clone(), good.to_owned())).or_default() += next - node.goods[good].inventory;
         };
         replace(SUGAR,*units);
-        // These orders exercise discretionary sugar imports from solvent households with food in stock.
+        for commodity in w.macro_economy.district_commodities().filter(|commodity| commodity.id != SUGAR) {
+            let buffer = 1_000_000. + node.residents_served * 0.01;
+            replace(commodity.id, node.goods[commodity.id].inventory.max(buffer));
+        }
         if buyers.contains(center) {
-            for good in ["salt","bread","flour","wheat","rice","rye","maize","potatoes","pulses","vegetable_oil","clothing","coal","timber"] {
-                replace(good,node.goods[good].inventory + node.residents_served * 0.01);
-            }
             save["local_markets"][center]["household_cash"] = (node.household_cash + node.residents_served * 10.).into();
         }
     }
@@ -102,7 +102,7 @@ fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
         for pair in entry(&mut save["markets"], "market_states")[1].as_array_mut().unwrap() {
             let market = &mut pair[1];
             if entry(market,"source_economic_aggregate_id").as_str() == Some(&unit) {
-                *entry(entry(market,"inventory"),good) = encode_number((w.macro_economy.markets()[&unit].commodities[good].inventory + delta).max(0.));
+                *entry(entry(market, "inventory"), &good) = encode_number((w.macro_economy.markets()[&unit].commodities[&good].inventory + delta).max(0.));
             }
         }
     }
