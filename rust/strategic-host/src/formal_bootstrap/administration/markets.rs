@@ -113,6 +113,23 @@ impl InitialWorld {
 }
 
 impl MarketBook {
+    pub(in crate::formal_bootstrap) fn plant_market(
+        &self, plant: &crate::formal_enterprise::IndustrialPlant, domestic: &str,
+    ) -> Option<&str> {
+        let same_polity = |id: &&String| self.nodes.get(*id).is_some_and(|node| node.unit == plant.polity);
+        let district = self.districts.get(&plant.district_id).map(|(id, _)| id)
+            .filter(same_polity).or_else(|| self.resource_centers.get(&plant.district_id).filter(same_polity));
+        let workforce = self.pool_markets.get(&plant.labor_pool).filter(same_polity);
+        // An unlocated industrial district can use the plant's registered
+        // workforce market, rather than a domestic till without its workers.
+        // Extraction remains tied to the resource catchment.
+        if !plant.inputs.is_empty() && district.is_none_or(|id| id == domestic) {
+            workforce.or(district).map(String::as_str)
+        } else {
+            district.or(workforce).map(String::as_str)
+        }
+    }
+
     pub(super) fn open(world: &InitialWorld) -> Self {
         let opening = &world.administrative_opening;
         let economy = world.macro_economy.markets();
@@ -483,7 +500,7 @@ impl MarketBook {
         let demand = if economy.last_settlement_hour() == 0 {
             population.household_demand.get(good.id).copied()
                 .unwrap_or(good.demand_per_resident * population.residents as f64)
-        } else { row.demanded } + settled.input_orders.get(good.id).copied().unwrap_or(0.);
+        } else { row.demanded } + settled.input_orders.get(good.id).copied().unwrap_or(0.) + settled.paid_order_rate(good.id);
         let production = row.produced;
         let (price, unmet) = if economy.last_settlement_hour() == 0 {
             good.price(demand, production, stock)

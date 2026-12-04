@@ -110,7 +110,10 @@ impl InitialWorld {
             }
             match_centers(self, book, &policy, Some(&mut offers), None, Some(&mut bids));
         }
-        offers.sort_by(|a,b| b.margin.cmp(&a.margin)
+        // Restore a priced production input before adding more speculative
+        // inventory, while sharing the same transport and booking limits.
+        offers.sort_by(|a,b| b.industry_restock.cmp(&a.industry_restock)
+            .then_with(|| b.margin.cmp(&a.margin))
             .then_with(|| (&a.to, &a.good, &a.from).cmp(&(&b.to, &b.good, &b.from))));
         let mut used = BTreeMap::<_, f64>::new();
         let mut ordered = self.bulk_inbound();
@@ -123,7 +126,7 @@ impl InitialWorld {
                 .min(self.macro_economy.local[&offer.source_stock].goods[&offer.good].inventory);
             if amount < 1.0 { continue; }
             let budget = self.macro_economy.trade_budget(&offer.buyer, &self.ledger);
-            let (mass, _, _) = self.macro_economy.bulk_terms(&offer.good).expect("bulk offer");
+            let (mass, _, _) = self.macro_economy.freight_terms(&offer.good).expect("freight offer");
             let Some(path) = self.transport.bulk_route(&offer.from, &offer.to, offer.modes) else { continue };
             let affordable = self.macro_economy.local[&offer.target_stock].producer_cash / offer.ask as f64;
             let desired = amount.min(affordable).min(mass.units_fitting(path.ceiling)).floor();
@@ -180,6 +183,7 @@ pub(super) struct Offer {
     source_stock: String, target_stock: String,
     from: String, to: String, seller: String, buyer: String, good: String,
     modes: ModeSet, ask: i64, bid: i64, margin: i64, supply: f64, need: f64,
+    industry_restock: bool,
 }
 
 #[cfg(test)]
@@ -226,10 +230,11 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     let mut sellers = BTreeMap::<_, Vec<_>>::new();
     for (key, place, route, node, quotes) in &centers {
         for (good, q) in quotes {
-            let Some((_, _, liquidity)) = world.macro_economy.bulk_terms(good) else { continue };
+            let Some((_, _, liquidity)) = world.macro_economy.freight_terms(good) else { continue };
             let supply = (q.allocated_stock_units - 2.0 * q.demand_units_per_day).min(liquidity);
             let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
-                && world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i));
+                && (q.production_units_per_day > 0.
+                    || world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i)));
             if supply >= 1.0 || potential {
                 sellers.entry(*good).or_default().push((*key, *place, *route, node.unit.as_str(), q.unit_centimes, supply.max(0.), potential));
             }
@@ -243,7 +248,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         let mut nominal = None;
         for (good, q) in quotes {
             let Some(sources) = sellers.get(good) else { continue };
-            let (mass, days, liquidity) = world.macro_economy.bulk_terms(good).expect("bulk supplier");
+            let (mass, days, liquidity) = world.macro_economy.freight_terms(good).expect("freight supplier");
             // Residents and workshops need an immediate reserve. Only the part not
             // replenished by local production needs imports over the catalogue horizon.
             let spot_days = days.min(2.);
@@ -251,12 +256,22 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let target = spot_days*q.demand_units_per_day + (days-spot_days)*daily_deficit;
             let need = (target - q.allocated_stock_units).min(liquidity);
             if need < 1.0 { continue; }
-            let bid = q.unit_centimes;
+            // A recurring, funded material requirement can pay a delivered
+            // price above the ordinary quote up to its real operating margin.
+            let industrial = if orders.is_some() {
+                world.macro_economy.industrial_freight_bid(key, good)
+                    .filter(|&(_, bid)| bid >= q.unit_centimes)
+                    .and_then(|(daily, bid)| {
+                        let restock = (daily * days.min(7.) - q.allocated_stock_units).min(need);
+                        (restock >= 1.).then_some((restock, bid))
+                    })
+            } else { None };
             let mut open_saving = 0.0_f64;
             let mut normal_saving = 0.0_f64;
             let mut best = None;
             for &(source_stock, from, route, seller, ask, supply, potential) in sources {
-                if from == *to || ask * 105 > bid * 100 { continue; }
+                let ordinary = ask * 105 <= q.unit_centimes * 100;
+                if from == *to || !ordinary && industrial.is_none() { continue; }
                 let access = policy.access(from, to);
                 // Economic sanctions decide whether these parties may trade. Only
                 // the transport network's actual naval control closes sea routes.
@@ -264,7 +279,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 let cost = |rate: u64| ask + (mass.tonnes(1.) * rate as f64).ceil() as i64;
                 let saving = |route: &crate::transport::operations::FreightAccess| {
                     let volume = need.min(supply).min(mass.units_fitting(route.slots));
-                    (bid - cost(route.fare)).max(0) as f64 * (volume / need)
+                    (q.unit_centimes - cost(route.fare)).max(0) as f64 * (volume / need)
                 };
                 if premiums.is_some() {
                     if let Some(rate) = nominal.get_or_insert_with(|| rates(ModeSet::ALL, true))[route].as_ref() {
@@ -276,20 +291,24 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 let Some(rate) = live[route].as_ref() else { continue };
                 let landed = cost(rate.fare);
                 open_saving = open_saving.max(saving(rate));
-                if landed < bid {
-                    if potential && best.is_none_or(|(cost,_,_)| landed < cost) {
+                for (is_restock, (quantity, bid)) in industrial.into_iter().map(|o| (true, o))
+                    .chain(ordinary.then_some((false, (need, q.unit_centimes))))
+                {
+                    if landed >= bid { continue; }
+                    if potential && best.is_none_or(|(cost,_,_,_)| landed < cost) {
                         let funded = world.macro_economy.local[*key].producer_cash / landed.max(1) as f64;
-                        best = Some((landed,source_stock, mass.units_fitting(rate.slots).min(funded).min(liquidity)));
+                        best = Some((landed,source_stock,quantity,mass.units_fitting(rate.slots).min(funded).min(liquidity)));
                     }
                     if supply < 1. { continue; }
                     if let Some(list) = orders.as_deref_mut() {
                         list.push(Offer { source_stock: source_stock.into(), target_stock: (*key).into(), from: from.into(), to: (*to).into(), seller: seller.into(),
-                            buyer: node.unit.clone(), good: (*good).into(), modes, ask, bid, margin: bid - landed, supply, need });
+                            buyer: node.unit.clone(), good: (*good).into(), modes, ask, bid, margin: bid - landed, supply, need: quantity,
+                            industry_restock: is_restock });
                     }
                 }
             }
-            if let (Some((_,source,limit)),Some(list)) = (best,bids.as_deref_mut()) {
-                list.push((source.into(),(*key).into(),(*good).into(),need,limit));
+            if let (Some((_,source,quantity,limit)),Some(list)) = (best,bids.as_deref_mut()) {
+                list.push((source.into(),(*key).into(),(*good).into(),quantity,limit));
             }
             if normal_saving > open_saving {
                 if let Some(changes) = premiums.as_deref_mut() {

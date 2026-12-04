@@ -32,6 +32,10 @@ pub(crate) struct LocalMarket {
     pub input_orders: BTreeMap<String, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub export_bids: BTreeMap<String, f64>,
+    /// Actual non-household spot sales outside the market's daily settlement.
+    /// The two values are unobserved volume and its trailing daily rate.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    paid_orders: BTreeMap<String, [f64; 2]>,
     pub producer_cash: f64,
     pub receipts_due: i64,
     pub household_cash: f64,
@@ -60,6 +64,24 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    pub(super) fn record_paid_order(&mut self, good: &str, quantity: f64) {
+        self.paid_orders.entry(good.to_owned()).or_default()[0] += quantity;
+    }
+
+    pub(crate) fn paid_order_rate(&self, good: &str) -> f64 {
+        self.paid_orders.get(good).map_or(0., |order| order[1])
+    }
+
+    pub(super) fn roll_paid_orders(&mut self) {
+        // Use the existing weekly wholesale horizon. A one-off purchase
+        // supports replacement of the lot without becoming a permanent order.
+        self.paid_orders.retain(|_, order| {
+            order[1] = (order[1] * 6. + order[0]) / 7.;
+            order[0] = 0.;
+            order[1] >= 0.001
+        });
+    }
+
     pub(crate) fn initialize_household_accounts(&mut self, shares: [f64; 5]) {
         self.class_accounts.get_or_insert_with(|| {
             shares.map(|share| ClassAccount { cash: share * self.household_cash, ..ClassAccount::default() })
@@ -220,6 +242,7 @@ impl MacroEconomy {
                     goods,
                     input_orders: BTreeMap::new(),
                     export_bids: BTreeMap::new(),
+                    paid_orders: BTreeMap::new(),
                     producer_cash: till * 6. / 7.,
                     receipts_due: 0,
                     household_cash: till / 7.,
@@ -272,6 +295,9 @@ impl MacroEconomy {
                     .iter()
                     .chain(&node.export_bids)
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
+                || node.paid_orders.iter().any(|(good, q)| {
+                    !node.goods.contains_key(good) || q.iter().any(|n| !n.is_finite() || *n < 0.)
+                })
                 || expected.unit != node.unit
                 || node.goods.keys().ne(expected.goods.keys())
                 || ![
@@ -564,6 +590,7 @@ impl LocalMarket {
             free_meals.push(ration);
             household.push(quantity-ration);
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
+            if g.category == "local_service" { row.inventory = 0.; }
             row.inventory += row.produced;
         }
         // Yesterday's funded discretionary orders guide the next shift and its upstream purchases.
@@ -606,6 +633,7 @@ impl LocalMarket {
                     row.demanded
                 };
                 households
+                    + self.paid_order_rate(&good.commodity_id)
                     + self
                         .export_bids
                         .get(&good.commodity_id)
@@ -668,7 +696,7 @@ impl LocalMarket {
                 self.input_orders
                     .insert(g.commodity_id.clone(), input_orders[i]);
             }
-            let total_orders = q + input_orders[i];
+            let total_orders = q + input_orders[i] + self.paid_order_rate(&g.commodity_id);
             let target = total_orders * g.target_stock_days;
             let pressure = if target + row.inventory > 0. {
                 (target - row.inventory) / (target + row.inventory)
@@ -780,6 +808,15 @@ impl LocalMarket {
                 })
                 .fold(0., f64::max);
             let mut batches = orders * capacity.sqrt() * margin.sqrt();
+            if !process.inputs.is_empty() {
+                // Named production is already on the shelf. Fill the remaining
+                // stock target instead of supplying the same order a second time.
+                let remaining = process.outputs.iter().map(|&(j, qty)| {
+                    let target = goods[j].target_stock_days.max(1.) * requirements[j];
+                    ((target - rows[j].inventory).max(0.)) / qty
+                }).fold(0., f64::max);
+                batches = batches.min(remaining);
+            }
             if process.inputs.is_empty() {
                 let (primary, units) = process.outputs[0];
                 batches = batches.min(
@@ -921,7 +958,7 @@ mod migration_cash_tests {
     fn household_purchases_cannot_spend_departed_families_savings() {
         let mut market = LocalMarket {
             relief_food: BTreeMap::new(),
-            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(),
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
             producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),

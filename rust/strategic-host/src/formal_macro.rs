@@ -112,8 +112,15 @@ pub struct MacroEconomy {
     producer_receipts: BTreeMap<String, i128>,
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
     industrial_orders: BTreeMap<String,BTreeMap<String,[f64;2]>>,
+    industrial_bids: BTreeMap<String, BTreeMap<String, IndustrialBid>>,
     industrial_payroll: BTreeMap<String,f64>,
     industrial_hours: BTreeMap<String,f64>,
+}
+
+#[derive(Clone, Copy)]
+struct IndustrialBid {
+    units_per_day: f64,
+    landed_limit: i64,
 }
 
 /// A current offer for one physical stock center. The host supplies its posted
@@ -271,7 +278,7 @@ impl MacroEconomy {
 
             });
         }
-        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
@@ -327,11 +334,26 @@ impl MacroEconomy {
 
     pub(crate) fn bulk_terms(&self, good: &str) -> Option<(FreightMass, f64, f64)> {
         let item = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
-        (item.trade_class == "global_bulk" && item.international_liquidity_units > 0 && item.unit_mass_kg > 0)
+        if item.trade_class != "global_bulk" { return None; }
+        self.freight_terms(good)
+    }
+
+    pub(crate) fn freight_terms(&self, good: &str) -> Option<(FreightMass, f64, f64)> {
+        let item = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
+        (item.category != "local_service" && item.international_liquidity_units > 0 && item.unit_mass_kg > 0)
             .then_some((FreightMass(item.unit_mass_kg), item.target_stock_days, item.international_liquidity_units as f64))
     }
 
     pub(crate) fn stock_revision(&self) -> u64 { self.stock_revision }
+
+    pub(crate) fn target_stock_days(&self, good: &str) -> Option<f64> {
+        self.inputs.indexes.get(good).map(|&index| self.inputs.commodities[index].target_stock_days)
+    }
+
+    pub(crate) fn industrial_freight_bid(&self, center: &str, good: &str) -> Option<(f64, i64)> {
+        let bid = self.industrial_bids.get(center)?.get(good)?;
+        Some((bid.units_per_day, bid.landed_limit))
+    }
 
     pub(crate) fn district_commodities(&self) -> impl Iterator<Item = DistrictCommodity<'_>> {
         self.inputs.commodities.iter().filter_map(move |item| {
@@ -500,11 +522,12 @@ impl MacroEconomy {
             .ok_or_else(|| invalid("person cannot access this statistical market"))?;
         let state = market.commodities.get_mut(&commodity_id)
             .ok_or_else(|| invalid("commodity is absent from the market"))?;
-        let stock = self.local.get_mut(&stock_center).unwrap().goods.get_mut(&commodity_id).unwrap();
         let quantity = quantity_milli as f64 / 1000.;
         let paid = pay(amount_centimes)?;
-        stock.inventory -= quantity;
-        Self::update_producer_receipts(&mut self.producer_receipts, self.local.get_mut(&stock_center).unwrap(), amount_centimes);
+        let node = self.local.get_mut(&stock_center).unwrap();
+        node.goods.get_mut(&commodity_id).unwrap().inventory -= quantity;
+        node.record_paid_order(&commodity_id, quantity);
+        Self::update_producer_receipts(&mut self.producer_receipts, node, amount_centimes);
         state.inventory = (state.inventory-quantity).max(0.);
         self.stock_revision += 1;
         Ok((amount_centimes, paid))
@@ -662,12 +685,11 @@ impl MacroEconomy {
 
     // The simulation owner calls this with the formal clock and current
     // population responsibility at each day boundary.
-    pub(crate) fn settle(
+    pub(crate) fn begin_settlement(
         &mut self,
         clock: GameClock,
         population: &BTreeMap<String, u64>,
         managed_population: &BTreeMap<String, u64>,
-        inputs: &BTreeMap<String, LocalInputs>,
         transport: &mut Operations,
         ledger: &mut Ledger,
     ) -> io::Result<usize> {
@@ -677,6 +699,7 @@ impl MacroEconomy {
             return Err(invalid("macro settlement requires the next daily boundary"));
         }
         self.check_responsibility(population, managed_population)?;
+        self.industrial_bids.clear();
         let hour = clock.current_hour();
         for market in self.markets.values_mut() {
             for state in market.commodities.values_mut() {
@@ -697,11 +720,15 @@ impl MacroEconomy {
             Self::update_producer_receipts(&mut self.producer_receipts, node, -paid);
             node.producer_cash += paid as f64;
             node.sales += paid as f64;
+            node.roll_paid_orders();
         }
-        self.settle_local_markets(inputs);
-        self.last_settlement_hour = hour;
-        self.stock_revision += 1;
         Ok(first_arrival)
+    }
+
+    pub(crate) fn finish_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>) {
+        self.settle_local_markets(inputs);
+        self.last_settlement_hour = clock.current_hour();
+        self.stock_revision += 1;
     }
 
     fn deliver_legacy_shipments(&mut self, hour: i64) {
@@ -876,8 +903,9 @@ impl MacroEconomy {
                     let due = inbound.get(&self.markets[receiver].id).and_then(|market| market.get(id)).copied().unwrap_or(0.0);
                     let local = self.local[&self.markets[receiver].id].goods[id];
                     // Buy for the next two settlements when local output cannot replenish the stock.
-                    let material_orders = self.local[&self.markets[receiver].id].input_orders.get(id).copied().unwrap_or(0.);
-                    let unmet = local.unmet + (2.0 * (local.demanded + material_orders - local.produced) - local.inventory).max(0.0) - due;
+                    let node = &self.local[&self.markets[receiver].id];
+                    let material_orders = node.input_orders.get(id).copied().unwrap_or(0.);
+                    let unmet = local.unmet + (2.0 * (local.demanded + material_orders + node.paid_order_rate(id) - local.produced) - local.inventory).max(0.0) - due;
                     (unmet > QUANTITY_EPSILON).then_some((id, unmet, FreightMass(commodity.unit_mass_kg)))
                 }).collect();
             let receipts_due = Self::producer_receipts_due(&self.producer_receipts, receiver);
@@ -894,7 +922,7 @@ impl MacroEconomy {
                 let mut suppliers: Vec<_> = origins.iter().filter_map(|origin| {
                     // A second aggregate order must not bypass a center's customs or blocked route.
                     if center_units.contains(receiver) && center_units.contains(origin)
-                        && self.bulk_terms(commodity).is_some() { return None; }
+                        && self.freight_terms(commodity).is_some() { return None; }
                     let source_station = *stations.get(origin)?;
                     let rate = transport.freight_rates_from(source_station, station, ModeSet::ALL, false)[source_station]?.fare;
                     let good = self.local[&self.markets[origin].id].goods[commodity];
