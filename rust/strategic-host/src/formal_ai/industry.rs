@@ -38,7 +38,7 @@ impl InitialWorld {
         let mut premium = 0.0_f64;
         let mut glut = true;
         let wage_bp = crisis.wage_bp(plant.district_id);
-        let mut value = -self.macro_economy.industrial_wage_bill(plant, plant.workers_per_batch, wage_bp);
+        let mut value = -self.macro_economy.industrial_wage_bill(plant, &center, plant.workers_per_batch, wage_bp);
         let batches = plant.daily_capacity as f64 * REVIEW_DAYS as f64;
         let mut working_cost = -value * batches;
         let mut feasible = !self
@@ -48,17 +48,13 @@ impl InitialWorld {
         let mut can_restart = feasible && plant.daily_capacity > 0;
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
-            let orders = row.demanded
-                + row.exports
-                + local.paid_order_rate(good)
-                + local.input_orders.get(good).copied().unwrap_or(0.)
-                + local.export_bids.get(good).copied().unwrap_or(0.);
-            let width = orders.max(1.);
-            gap = gap.max(((orders - row.produced - row.inventory / 7.).max(row.unmet) / width).clamp(0., 1.));
-            premium = premium.max(row.price_centimes as f64 / domestic.get(good)?.price_centimes.max(1) as f64 - 1.);
-            let stock_days = self.macro_economy.target_stock_days(good)?.max(1.);
-            glut &= row.inventory > stock_days * orders && row.unmet == 0.;
-            value += row.price_centimes as f64 * *qty as f64 / 1000.;
+            let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
+            let orders = turnover + open;
+            let missing = self.macro_economy.commissioning_shortfall(&center, good);
+            gap = gap.max((missing / orders.max(1.)).clamp(0., 1.));
+            premium = premium.max(row.unit_price() / domestic.get(good)?.unit_price() - 1.);
+            glut &= missing <= 0.;
+            value += row.unit_price() * *qty as f64 / 1000.;
         }
         if plant.inputs.is_empty() {
             let primary = &crate::formal_population::workforce::production_recipe(&plant.recipe)?
@@ -78,8 +74,9 @@ impl InitialWorld {
             can_restart &= stock >= *qty as f64;
             feasible &= stock >= *qty as f64 * (plant.daily_capacity + 1) as f64;
             let prepaid = plant.remaining_material_milli(good, completed) as f64;
-            working_cost += row.price_centimes as f64 * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
-            value -= row.price_centimes as f64 * *qty as f64 / 1000.;
+            let price = self.macro_economy.industrial_input_price(&center, good);
+            working_cost += price * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
+            value -= price * *qty as f64 / 1000.;
         }
         Some(Opportunity {
             center,
@@ -305,13 +302,14 @@ mod tests {
         let node = world.macro_economy.local.get_mut(&center).unwrap();
         let input = node.goods.get_mut("iron_ore").unwrap();
         input.inventory = 1.; // Exactly 1,000 milli-units, enough for one batch.
-        input.price_centimes = 1;
+        input.set_price(1.);
         let output = node.goods.get_mut("steel").unwrap();
         output.inventory = 0.;
         output.produced = 0.;
         output.demanded = 100.;
         output.unmet = 100.;
-        output.price_centimes = 10_000;
+        output.set_price(10_000.);
+        node.set_test_factory_order("steel", 100.);
         let batch = Batch { plants: vec![owner.into()], ..Default::default() };
         let before = world.private_credit().investments.len();
         for (stock, should_restart) in [(0.999, false), (1., true)] {

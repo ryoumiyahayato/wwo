@@ -26,6 +26,7 @@ use std::{collections::BTreeMap, io, sync::Arc};
 
 const HOURS_PER_DAY: i64 = MINUTES_PER_DAY / MINUTES_PER_HOUR;
 const BASIS_POINTS: i64 = 10_000;
+pub(crate) const PRICE_SCALE: i64 = 1_000_000;
 const QUANTITY_EPSILON: f64 = 0.0001;
 pub(crate) const MAX_DAILY_SHIPMENTS: usize = 96;
 const MAX_SUPPLIERS_PER_GOOD: usize = 4;
@@ -75,12 +76,12 @@ impl FreightMass {
 
     pub(crate) fn units_fitting(self, slots: u32) -> f64 { f64::from(slots) * 1000.0 / f64::from(self.0) }
 
-    pub(crate) fn affordable_units(self, ceiling: u32, price: i64, slot_fare: i64, budget: i64) -> f64 {
-        let smooth_price = price as f64 + self.tonnes(1.0) * slot_fare as f64;
+    pub(crate) fn affordable_units(self, ceiling: u32, price: f64, slot_fare: i64, budget: i64) -> f64 {
+        let smooth_price = price + self.tonnes(1.0) * slot_fare as f64;
         let full = self.tonnes(budget as f64 / smooth_price).floor().clamp(0.0, f64::from(ceiling)) as u32;
         let next = full.saturating_add(1).min(ceiling);
         let after_fare = budget.saturating_sub(slot_fare.saturating_mul(i64::from(next)));
-        self.units_fitting(full).max(self.units_fitting(next).min(after_fare as f64 / price as f64))
+        self.units_fitting(full).max(self.units_fitting(next).min(after_fare as f64 / price))
     }
 }
 
@@ -120,7 +121,7 @@ pub struct MacroEconomy {
 #[derive(Clone, Copy)]
 struct IndustrialBid {
     units_per_day: f64,
-    landed_limit: i64,
+    landed_limit: f64,
 }
 
 /// A current offer for one physical stock center. The host supplies its posted
@@ -192,6 +193,11 @@ struct DailyTotals {
 pub struct CommodityState {
     pub inventory: f64,
     pub price_centimes: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    precise_price: Option<i64>,
+    /// Observed cost of received stock, including booked freight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    landed_unit_cost: Option<f64>,
     pub demanded: f64,
     pub produced: f64,
     pub consumed: f64,
@@ -346,11 +352,12 @@ impl MacroEconomy {
 
     pub(crate) fn stock_revision(&self) -> u64 { self.stock_revision }
 
+    #[cfg(test)]
     pub(crate) fn target_stock_days(&self, good: &str) -> Option<f64> {
         self.inputs.indexes.get(good).map(|&index| self.inputs.commodities[index].target_stock_days)
     }
 
-    pub(crate) fn industrial_freight_bid(&self, center: &str, good: &str) -> Option<(f64, i64)> {
+    pub(crate) fn industrial_freight_bid(&self, center: &str, good: &str) -> Option<(f64, f64)> {
         let bid = self.industrial_bids.get(center)?.get(good)?;
         Some((bid.units_per_day, bid.landed_limit))
     }
@@ -490,7 +497,7 @@ impl MacroEconomy {
         if price <= 0 || !(1..=MAX_AMOUNT).contains(&quantity) {
             return Err(invalid("invalid local purchase price or quantity"));
         }
-        let amount_centimes = CommodityState { price_centimes: price, ..*stock }.quote(quantity)?;
+        let amount_centimes = stock.quote_at(quantity, stock.price_ticks_at(price))?;
         Ok(RetailQuote { unit_centimes: price, amount_centimes,
             stock_center: center.into(), commodity_id: good.into(), quantity_milli: quantity })
     }
@@ -504,7 +511,7 @@ impl MacroEconomy {
 
     /// Match the current local offer against existing physical stock. The aggregate
     /// market receives payment and records the inventory total, but supplies no price.
-    /// Prices are whole minor units, quantities are thousandths of a catalogue unit.
+    /// Invoices settle in whole minor units, quantities are thousandths of a catalogue unit.
     pub(crate) fn sell_existing_stock<T>(
         &mut self,
         resident_unit: &str,
@@ -536,13 +543,13 @@ impl MacroEconomy {
     /// A consigned lot enters the destination's physical inventory at its effective
     /// local price. Round buyer payouts down; the receiver need not own stock already.
     pub(crate) fn freight_bid(&self, unit: &str, center: &str, good: &str, quantity_milli: i64, price: i64) -> io::Result<FreightBid> {
-        self.local.get(center).filter(|node| node.unit == unit).and_then(|node| node.goods.get(good))
+        let stock = self.local.get(center).filter(|node| node.unit == unit).and_then(|node| node.goods.get(good))
             .filter(|_| self.purchasable(good))
             .ok_or_else(|| invalid("目的地没有接收此货物的市场。"))?;
         if !(1..=MAX_AMOUNT).contains(&quantity_milli) || price <= 0 {
             return Err(invalid("货量或买价无效。"));
         }
-        let value = i128::from(quantity_milli) * i128::from(price) / 1000;
+        let value = i128::from(quantity_milli) * i128::from(stock.price_ticks_at(price)) / (1000 * i128::from(PRICE_SCALE));
         let amount = i64::try_from(value).ok().filter(|amount| (1..=crate::formal_ledger::MAX_AMOUNT).contains(amount))
             .ok_or_else(|| invalid("货批金额超出可结算范围。"))?;
         Ok(FreightBid { unit_centimes: price, amount_centimes: amount,
@@ -748,6 +755,12 @@ impl MacroEconomy {
         let market = self.markets.get_mut(&shipment.destination).expect("known destination");
         let good = market.commodities.get_mut(&shipment.commodity).expect("known good");
         let stock = self.local.get_mut(&key).expect("receiving catchment").goods.get_mut(&shipment.commodity).unwrap();
+        let fare = shipment.carriage.as_ref().map_or(0, |carriage| carriage.fare_centimes);
+        let value = shipment.value_centimes as f64 + fare as f64;
+        stock.landed_unit_cost = Some(
+            (stock.inventory * stock.landed_unit_cost.unwrap_or_else(|| stock.unit_price()) + value)
+                / (stock.inventory + shipment.units),
+        );
         stock.inventory += shipment.units;
         stock.imports += shipment.units;
         good.inventory += shipment.units;
@@ -918,7 +931,7 @@ impl MacroEconomy {
             let mut filled_goods = 0;
             for (commodity, mut remaining, mass) in shortages {
                 let Some(origins) = surplus_markets.get(commodity) else { continue };
-                let bid = self.local[&self.markets[receiver].id].goods[commodity].price_centimes as u128 * 1000;
+                let bid = self.local[&self.markets[receiver].id].goods[commodity].unit_price();
                 let mut suppliers: Vec<_> = origins.iter().filter_map(|origin| {
                     // A second aggregate order must not bypass a center's customs or blocked route.
                     if center_units.contains(receiver) && center_units.contains(origin)
@@ -926,10 +939,10 @@ impl MacroEconomy {
                     let source_station = *stations.get(origin)?;
                     let rate = transport.freight_rates_from(source_station, station, ModeSet::ALL, false)[source_station]?.fare;
                     let good = self.local[&self.markets[origin].id].goods[commodity];
-                    let landed = good.price_centimes as u128 * 1000 + u128::from(rate) * u128::from(mass.0);
+                    let landed = good.unit_price() + rate as f64 * mass.tonnes(1.);
                     (landed <= bid && good.surplus() > QUANTITY_EPSILON).then_some((landed, origin))
                 }).collect();
-                suppliers.sort_unstable();
+                suppliers.sort_unstable_by(|(a, source_a), (b, source_b)| a.total_cmp(b).then_with(|| source_a.cmp(source_b)));
                 let mut filled_suppliers = 0;
                 for (_, origin) in suppliers {
                     if remaining <= QUANTITY_EPSILON || self.markets[receiver].available_trade_budget(ledger, receipts_due) <= 0 { break; }
@@ -940,15 +953,16 @@ impl MacroEconomy {
                     let base_fare = path.route.cost_units as i64;
                     let budget = self.markets[receiver].available_trade_budget(ledger, receipts_due);
                     let good = self.local[&self.markets[origin].id].goods[commodity];
-                    let affordable = self.local[&self.markets[receiver].id].producer_cash / good.price_centimes as f64;
+                    let price = good.unit_price();
+                    let affordable = self.local[&self.markets[receiver].id].producer_cash / price;
                     let units = remaining.min(good.surplus()).min(affordable.floor())
-                        .min(mass.affordable_units(ceiling, good.price_centimes, base_fare, budget));
+                        .min(mass.affordable_units(ceiling, price, base_fare, budget));
                     if units <= QUANTITY_EPSILON { continue; }
                     let slots = mass.slots(units)?;
                     let Ok(plan) = transport.quote_bulk(&path, slots, now, now + MINUTES_PER_DAY - 1) else { continue };
                     let fare = plan.fare_centimes();
-                    let value = ((units * good.price_centimes as f64).ceil() as i64).max(1);
-                    let destination_value = (units * self.local[&self.markets[receiver].id].goods[commodity].price_centimes as f64).ceil() as i64;
+                    let value = ((units * price).ceil() as i64).max(1);
+                    let destination_value = (units * bid).ceil() as i64;
                     if value as f64 > self.local[&self.markets[receiver].id].producer_cash || value > budget - fare || value > MAX_AMOUNT || value + fare > destination_value { continue; }
                     self.book_trade(origin, receiver, commodity, units, value, plan, None, None, transport, ledger, hour)?;
                     remaining -= units;
@@ -1050,14 +1064,43 @@ fn carriage_corridor(plan: &crate::transport::operations::Plan) -> &str {
 }
 
 impl CommodityState {
+    pub(crate) fn unit_price(self) -> f64 {
+        self.price_ticks() as f64 / PRICE_SCALE as f64
+    }
+
+    pub(crate) fn price_ticks(self) -> i64 {
+        self.precise_price.unwrap_or_else(|| self.price_centimes.saturating_mul(PRICE_SCALE)).max(PRICE_SCALE)
+    }
+
+    pub(crate) fn price_ticks_at(self, quoted_centimes: i64) -> i64 {
+        let ticks = quoted_centimes.saturating_mul(PRICE_SCALE);
+        let fraction = self.precise_price.map_or(0, |price| price - self.price_centimes * PRICE_SCALE);
+        ticks.saturating_add(fraction).max(PRICE_SCALE)
+    }
+
+    fn input_price(self) -> f64 {
+        self.landed_unit_cost.filter(|_| self.inventory > QUANTITY_EPSILON)
+            .unwrap_or_else(|| self.unit_price()).max(self.unit_price())
+    }
+
+    pub(crate) fn set_price(&mut self, price: f64) {
+        let ticks = (price.clamp(1., i32::MAX as f64) * PRICE_SCALE as f64).round() as i64;
+        self.precise_price = Some(ticks);
+        self.price_centimes = (ticks + PRICE_SCALE / 2) / PRICE_SCALE;
+    }
+
     fn quote(self, quantity_milli: i64) -> io::Result<i64> {
+        self.quote_at(quantity_milli, self.price_ticks())
+    }
+
+    fn quote_at(self, quantity_milli: i64, price_ticks: i64) -> io::Result<i64> {
         use crate::formal_ledger::MAX_AMOUNT;
         if quantity_milli <= 0 || quantity_milli as f64 / 1000.0 > self.inventory {
             return Err(invalid("市场现货不足或数量无效。"));
         }
-        let amount = quantity_milli.checked_mul(self.price_centimes).filter(|total| *total <= MAX_AMOUNT - 999)
-            .ok_or_else(|| invalid("purchase amount exceeds formal bounds"))?;
-        Ok((amount + 999) / 1000)
+        let amount = crate::formal_household::demand::precise_expense(quantity_milli as u64, price_ticks as u64);
+        i64::try_from(amount).ok().filter(|v| *v <= MAX_AMOUNT)
+            .ok_or_else(|| invalid("purchase amount exceeds formal bounds"))
     }
 }
 
@@ -1155,6 +1198,8 @@ impl Market {
             *commodity = CommodityState {
                 inventory: nonnegative(inventory, id)?,
                 price_centimes: integer(field(prices, id)?)?,
+                precise_price: None,
+                landed_unit_cost: None,
                 demanded: nonnegative(metric, "demand")?,
                 produced: nonnegative(metric, "produced")?,
                 consumed: nonnegative(metric, "consumed")?,

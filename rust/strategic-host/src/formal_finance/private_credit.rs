@@ -166,6 +166,8 @@ pub struct FinancedSite {
 pub(crate) struct Investment {
     pub id: String, pub organization: String, pub commodity: String,
     pub quantity_milli: i64, pub unit_price: i64, pub amount: i64, pub minute: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_price_ticks: Option<i64>,
     pub expansion: bool,
 }
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

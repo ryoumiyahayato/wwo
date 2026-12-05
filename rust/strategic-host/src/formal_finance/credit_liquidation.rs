@@ -153,7 +153,7 @@ mod tests {
         world.macro_economy.add_test_producer_receipts(&center, 73);
         let local = world.macro_economy.local.get_mut(&center).unwrap();
         local.producer_cash = 1_000.;
-        local.goods.get_mut("machinery").unwrap().price_centimes = 1_000;
+        local.goods.get_mut("machinery").unwrap().set_price(1_000.);
         let local_stock = local.goods["machinery"].inventory;
         let pending = local.receipts_due;
         let national_stock = world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory;
@@ -188,7 +188,7 @@ mod tests {
         let center = world.credit_center(&plant).unwrap();
         let local = world.macro_economy.local.get_mut(&center).unwrap();
         local.producer_cash = 1_000.;
-        local.goods.get_mut("machinery").unwrap().price_centimes = 1_000;
+        local.goods.get_mut("machinery").unwrap().set_price(1_000.);
         let before = serde_json::to_value(&world.macro_economy.local).unwrap();
         let stock = world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory;
         let ledger = world.ledger.snapshot();
@@ -216,14 +216,14 @@ mod tests {
             id: "forest_equipment_loan".into(), lender: BANK.into(), borrower: FOREST.into(),
             principal: 2_000, annual_rate_bp: 1_000, period_days: 1, periods: 1, purpose: LoanPurpose::Expansion,
         }).unwrap();
-        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("machinery").unwrap().price_centimes = 2_000;
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("machinery").unwrap().set_price(2_000.);
         world.invest_enterprise_loan("forest_extra_machine", "forest_equipment_loan", "machinery", 1_000).unwrap();
         assert_eq!(world.ledger.default_account(FOREST_FIRM).unwrap().cash, 0);
         for _ in 0..3 {
             // An actual quote shock makes logging unprofitable; the ordinary
             // dispatcher records arrears and opens administration itself.
             for good in plant.outputs.keys() {
-                world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().price_centimes = 1;
+                world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(1.);
             }
             world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         }
@@ -244,7 +244,7 @@ mod tests {
         let day = world.clock.current_day();
         let local = world.macro_economy.local.get_mut(&center).unwrap();
         local.producer_cash = 1_000.;
-        local.goods.get_mut("machinery").unwrap().price_centimes = 1_000;
+        local.goods.get_mut("machinery").unwrap().set_price(1_000.);
         let stock = local.goods["machinery"].inventory;
         let cash = world.ledger.default_account(FOREST_FIRM).unwrap().cash;
         assert!(!world.liquidate_enterprise_assets(FOREST, FOREST, day).unwrap());
@@ -280,7 +280,7 @@ mod tests {
         let day = world.clock.current_day();
         let local = world.macro_economy.local.get_mut(&center).unwrap();
         local.producer_cash = 3_000.;
-        local.goods.get_mut("machinery").unwrap().price_centimes = 1_000;
+        local.goods.get_mut("machinery").unwrap().set_price(1_000.);
         let stock = local.goods["machinery"].inventory;
         assert!(world.liquidate_enterprise_assets(FOREST, FOREST, day).unwrap());
         let record = &world.private_credit().sites[FOREST].equipment_disposals[&day];
@@ -305,6 +305,8 @@ mod tests {
         // Reproduce the old Closed meaning explicitly: its input-only disposal
         // loop had no rows, wrote off the loan, and closed without a machine sale.
         // This is a legacy-format fixture, not the current liquidation path.
+        let remaining = world.private_credit().loans["forest_equipment_loan"].remaining_principal;
+        assert!(remaining > 0);
         world.finance.private_credit.distribute_estate(&mut world.ledger, FOREST, day, true).unwrap();
         let site = world.finance.private_credit.sites.get_mut(FOREST).unwrap();
         site.status = EnterpriseStatus::Closed;
@@ -320,7 +322,7 @@ mod tests {
         case.workers_released = case.workers_at_filing;
         case.resolved_day = Some(day);
         assert_eq!(case.proceeds, 0);
-        assert_eq!(case.principal_written_off, 2_000);
+        assert_eq!(case.principal_written_off, remaining);
         let mut legacy = world.snapshot();
         let credit = legacy["finance"]["private_credit"].as_object_mut().unwrap();
         credit.remove("liquidation_revision");
@@ -353,7 +355,7 @@ mod tests {
         assert_eq!(world.ledger.snapshot(), ledger);
         let local = world.macro_economy.local.get_mut(&center).unwrap();
         local.producer_cash = 3_000.;
-        local.goods.get_mut("machinery").unwrap().price_centimes = 1_000;
+        local.goods.get_mut("machinery").unwrap().set_price(1_000.);
         assert!(world.liquidate_enterprise_assets(FOREST, FOREST, day).unwrap());
         assert_eq!(world.private_credit().sites[FOREST].equipment_disposals[&day].quantity_milli, 3_000);
         assert_eq!(world.private_credit().cases[FOREST].proceeds, 2_100);
