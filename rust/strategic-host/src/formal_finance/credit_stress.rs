@@ -91,7 +91,8 @@ pub(in crate::formal_bootstrap) fn fund_portfolio(world: &mut InitialWorld) {
             }).unwrap();
             let stock = world.macro_economy.local[&center].goods[good];
             let cash = world.ledger.default_account(&plant.firm()).unwrap().available;
-            let quantity = ((i128::from(cash) * 1000 / i128::from(stock.price_centimes)) as i64)
+            let quantity = ((i128::from(cash) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
+                / i128::from(stock.price_ticks())) as i64)
                 .min((stock.inventory * 1000.).floor() as i64).min(1_000_000_000);
             world.invest_enterprise_loan(&format!("materials:{key}"), &order.id, good, quantity).unwrap();
         }
@@ -103,7 +104,7 @@ pub(in crate::formal_bootstrap) fn depress_exposed_quotes(world: &mut InitialWor
         let plant = world.enterprise_opening.industry[&format!("firm:{key}")].clone();
         let center = world.credit_center(&plant).unwrap();
         for good in plant.inputs.keys().chain(plant.outputs.keys()) {
-            world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().price_centimes = 1;
+            world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(1.);
         }
     }
 }
@@ -205,7 +206,17 @@ fn simulate(bootstrap: &WorldBootstrap, saved: &serde_json::Value, shock: bool) 
     } else {
         assert_eq!(world.private_credit().bankruptcies().count(), 0);
         assert!(world.private_credit().loans().all(|l| l.written_off == 0));
-        assert!(world.private_credit().loans().filter(|l| l.maturity_day <= world.clock.current_day()).all(|l| l.closed));
+        let last_day = world.clock.current_day();
+        for loan in world.private_credit().loans().filter(|l| l.maturity_day <= last_day && !l.closed) {
+            // A last-day shortfall must remain a recognized receivable. This
+            // sample ends at the coupon, before missed payments can age into
+            // insolvency, and must not silently forgive any remaining debt.
+            assert_eq!(loan.maturity_day, last_day, "old matured debt: {}", loan.order.id);
+            assert_eq!(loan.first_overdue_day, Some(last_day), "untracked or persistent arrears: {}", loan.order.id);
+            assert!(loan.overdue(last_day));
+            assert_eq!(loan.paid_principal + loan.remaining_principal, loan.order.principal);
+            assert!(loan.remaining_principal > 0 || loan.accrued_interest > loan.paid_interest);
+        }
         assert!(BANKS.iter().all(|id| { let b = &world.private_credit().banks[*id]; b.capital() > b.capital_paid }), "both banks in the original portfolio must earn a funded profit");
     }
     rows

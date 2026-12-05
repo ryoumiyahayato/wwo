@@ -1,5 +1,5 @@
 //! Fixed-point financial boundary to the existing statistical spot inventory.
-//! Only the legacy inventory representation is converted; prices and invoices stay integral.
+//! Keep a precise spot rate until the actual invoice is rounded to centimes.
 use super::MacroEconomy;
 use crate::{formal_ledger::MAX_AMOUNT, formal_save::invalid};
 use std::io;
@@ -12,8 +12,7 @@ impl MacroEconomy {
             || milli > (stock.inventory.max(0.) * 1000.).floor() as i64 || stock.price_centimes <= 0 {
             return Err(invalid("insufficient local inventory for funded investment"));
         }
-        let amount = (i128::from(milli) * i128::from(stock.price_centimes) + 999) / 1000;
-        let amount = i64::try_from(amount).ok().filter(|n| (1..=MAX_AMOUNT).contains(n)).ok_or_else(|| invalid("investment invoice exceeds bounds"))?;
+        let amount = stock.quote(milli)?;
         Ok((stock.price_centimes, amount))
     }
     pub(crate) fn credit_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64,

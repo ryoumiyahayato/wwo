@@ -289,13 +289,13 @@ mod tests {
         for good in plant.inputs.keys() {
             let stock = market.goods.get_mut(good).unwrap();
             stock.inventory = 1_000_000.;
-            stock.price_centimes = 1;
+            stock.set_price(1.);
         }
         for good in plant.outputs.keys() {
             let stock = market.goods.get_mut(good).unwrap();
             stock.inventory = 0.;
             stock.demanded = 1_000.;
-            stock.price_centimes = 10_000;
+            stock.set_price(10_000.);
         }
         let mut opening = EnterpriseOpening::default();
         if workshop {
@@ -383,12 +383,13 @@ mod tests {
             let local = world.macro_economy.local.get_mut(&center).unwrap();
             assert!(local.producer_cash >= 1_000_000., "the existing wholesale pool funds all ten batches");
             for good in plant.inputs.keys() {
-                local.goods.get_mut(good).unwrap().price_centimes = 1;
+                local.goods.get_mut(good).unwrap().set_price(1.);
             }
             for good in plant.outputs.keys() {
                 let row = local.goods.get_mut(good).unwrap();
-                row.price_centimes = 10_000;
+                row.set_price(10_000.);
                 row.demanded = 1_000_000.;
+                local.set_test_factory_order(good, 1_000_000.);
             }
         };
         fund_orders(&mut world);

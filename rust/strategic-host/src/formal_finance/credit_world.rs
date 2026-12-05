@@ -158,7 +158,9 @@ impl InitialWorld {
             return Err(invalid("investment is inconsistent with the funded purpose or site"));
         }
         let center = self.credit_center(&plant)?;
-        let (_, invoice) = self.macro_economy.credit_spot_quote(&plant.polity, &center, commodity, quantity_milli)?;
+        let (quoted_price, invoice) = self.macro_economy.credit_spot_quote(&plant.polity, &center, commodity, quantity_milli)?;
+        let ticks = self.macro_economy.local[&center].goods[commodity].price_ticks();
+        let unit_price_ticks = (ticks != quoted_price * crate::formal_macro::PRICE_SCALE).then_some(ticks);
         if expansion && site.equipment_value > crate::formal_ledger::MAX_AMOUNT - invoice
             || !expansion && site.purchased_materials_milli.get(commodity).copied().unwrap_or(0)
                 > crate::formal_ledger::MAX_AMOUNT - quantity_milli {
@@ -185,7 +187,7 @@ impl InitialWorld {
             *site.prepaid_materials_milli.entry(commodity.into()).or_default() += quantity_milli;
         }
         credit.investments.insert(id.into(), Investment { id: id.into(), organization: org.clone(), commodity: commodity.into(),
-            quantity_milli, unit_price, amount, minute, expansion });
+            quantity_milli, unit_price, unit_price_ticks, amount, minute, expansion });
         if expansion && (quantity_milli / 1000) * 10 >= previous_capacity {
             self.report_firm(format!("investment:{id}"), &org, None, "扩充厂务", format!("机器已经交割装妥，每日可增产{}批。", quantity_milli / 1000));
         }

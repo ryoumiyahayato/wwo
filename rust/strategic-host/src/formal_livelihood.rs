@@ -524,9 +524,11 @@ impl InitialWorld {
         let mut offers = STAPLES
             .iter()
             .filter_map(|&good| {
-                let quantity = (self.macro_economy().local_good(&center,good)?.inventory * 1000.).floor() as i64;
+                let stock = self.macro_economy().local_good(&center, good)?;
+                let quantity = (stock.inventory * 1000.).floor() as i64;
                 let price = self.retail_quote_at(&unit, &center, good, 1).ok()?.unit_centimes;
                 (quantity > 0).then_some((
+                    stock.price_ticks_at(price),
                     price,
                     good,
                     quantity,
@@ -536,9 +538,10 @@ impl InitialWorld {
         offers.sort_unstable();
 
         let mut purchase_failed = firm_unavailable;
-        for (price, good, stock) in offers {
+        for (price_ticks, price, good, stock) in offers {
             let needed_stock = (*remaining).min(stock);
-            let affordable = (i128::from(available) * 1000 / i128::from(price))
+            let affordable = (i128::from(available) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
+                / i128::from(price_ticks))
                 .min(i128::from(MAX_AMOUNT)) as i64;
             let quantity = needed_stock.min(affordable);
             cash_short |= quantity < needed_stock;

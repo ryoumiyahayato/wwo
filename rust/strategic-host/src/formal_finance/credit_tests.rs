@@ -405,7 +405,7 @@ fn private_credit_liquidation_clears_sub_minor_unit_stock_without_minting_cash()
     let (_, mut world) = funded_world();
     let plant = world.enterprise_opening.industry["firm:carnegie_steel"].clone();
     let center = world.credit_center(&plant).unwrap();
-    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("pig_iron").unwrap().price_centimes = 100;
+    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("pig_iron").unwrap().set_price(100.);
     let before = world.ledger.cash_conservation();
     let stock = world.macro_economy.local[&center].goods["pig_iron"].inventory;
     let result = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "pig_iron", 1,

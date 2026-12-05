@@ -44,7 +44,7 @@ fn opening() -> (WorldBootstrap, InitialWorld, Plans) {
         let benchmark = world.macro_economy.markets()[UNIT].commodities[&good].price_centimes;
         world.macro_economy.set_test_local_inventory(&center, &good, 1.);
         let quote = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(&good).unwrap();
-        quote.demanded = 100.; quote.unmet = 100.; quote.produced = 0.; quote.price_centimes = benchmark;
+        quote.demanded = 100.; quote.unmet = 100.; quote.produced = 0.; quote.set_price(benchmark as f64);
     }
     (bootstrap, world, plans)
 }
@@ -95,12 +95,13 @@ fn ai_cross_district_construction_completes_and_produces_at_destination() {
     let center = world.stock_center(UNIT, DESTINATION);
     for good in plant.inputs.keys() {
         world.macro_economy.set_test_local_inventory(&center, good, 1_000_000.);
-        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().price_centimes = 1;
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(1.);
     }
     for good in plant.outputs.keys() {
         world.macro_economy.set_test_local_inventory(&center, good, 0.);
         let quote = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap();
-        quote.demanded = 1_000_000.; quote.unmet = 1_000_000.; quote.price_centimes = 10_000;
+        quote.demanded = 1_000_000.; quote.unmet = 1_000_000.; quote.set_price(10_000.);
+        world.macro_economy.local.get_mut(&center).unwrap().set_test_factory_order(good, 1_000_000.);
     }
     assert!(world.macro_economy.local[&center].producer_cash > 100_000., "existing wholesaler funds must cover production");
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();

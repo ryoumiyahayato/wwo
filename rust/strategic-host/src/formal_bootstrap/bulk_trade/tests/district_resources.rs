@@ -106,12 +106,12 @@ fn physical_ore_oil_and_processing_across_three_continents() {
         for (id, milli) in &plant.inputs {
             let row = node.goods.get_mut(id).unwrap();
             row.inventory = if id == raw { 0. } else { *milli as f64 / 1000. };
-            row.price_centimes = 85;
+            row.set_price(85.);
         }
         let output = node.goods.get_mut(product).unwrap();
-        output.price_centimes = 1000;
+        output.set_price(1000.);
         output.inventory = 0.;
-        output.demanded = 100.;
+        node.set_test_factory_order(product, plant.outputs[product] as f64 / 1000.);
         let process = |w: &mut InitialWorld, minute| {
             w.macro_economy
                 .process_industrial_materials(
@@ -167,18 +167,33 @@ fn physical_ore_oil_and_processing_across_three_continents() {
             world.macro_economy.local[&center].goods[raw].inventory,
             units as f64
         );
-        // A commissioned batch can absorb a spot price spike, but its payroll
-        // still requires cash. Keep the delivered material unchanged on failure.
+        // Even a funded buyer cannot commission a loss after an input price
+        // spike. The paid shipment remains on the shelf.
+        let market = &mut world.macro_economy;
+        market.local.get_mut(&center).unwrap().goods.get_mut(raw).unwrap().set_price(50_000.);
+        let firm_cash = world.ledger.default_account(&plant.firm()).unwrap().cash;
+        assert_eq!(process(&mut world, arrival), 0);
+        assert_eq!(world.ledger.default_account(&plant.firm()).unwrap().cash, firm_cash);
+        assert_eq!(world.macro_economy.local[&center].goods[raw].inventory, units as f64);
+
+        // Reprice the spot input, then use the booked landed costs and local
+        // wages to isolate the producer's cash constraint on a profitable order.
+        let market = &mut world.macro_economy;
+        market.local.get_mut(&center).unwrap().goods.get_mut(raw).unwrap().set_price(85.);
+        let costs = plant.inputs.iter().map(|(good, milli)| {
+            market.industrial_input_price(&center, good) * *milli as f64 / 1000.
+        }).sum::<f64>() + market.industrial_wage_bill(&plant, &center, plant.workers_per_batch, 10_000);
+        let output_units = plant.outputs[product] as f64 / 1000.;
         let node = world.macro_economy.local.get_mut(&center).unwrap();
+        node.goods.get_mut(product).unwrap().set_price((costs + 100.) / output_units);
+        node.set_test_factory_order(product, output_units);
         let producer_cash = std::mem::replace(&mut node.producer_cash, 0.);
-        node.goods.get_mut(raw).unwrap().price_centimes = 5_000;
         assert_eq!(process(&mut world, arrival), 0);
         let node = world.macro_economy.local.get_mut(&center).unwrap();
         assert_eq!(node.goods[raw].inventory, units as f64);
         node.producer_cash = producer_cash;
-        let firm_cash = world.ledger.default_account(&plant.firm()).unwrap().cash;
         assert_eq!(process(&mut world, arrival), 1);
-        assert_eq!(world.ledger.default_account(&plant.firm()).unwrap().cash, firm_cash);
+        assert!(world.ledger.default_account(&plant.firm()).unwrap().cash > firm_cash);
         assert_eq!(world.macro_economy.local[&center].goods[raw].inventory, 0.);
     }
 }
@@ -292,7 +307,9 @@ fn class_income_bid_price_and_native_legacy() {
             high_order > low_order,
             "{id} upstream {high_order} vs {low_order}"
         );
-        assert!(high.goods["raw_silk"].price_centimes >= low.goods["raw_silk"].price_centimes);
+        // The transmitted order enters the stock market's funded requirements.
+        // Absolute quotes also respond to filled volume and landed costs.
+        assert!(high.funded_daily_orders("raw_silk") > low.funded_daily_orders("raw_silk"));
     }
     let mut old = snapshot;
     for n in old["local_markets"].as_object_mut().unwrap().values_mut() {

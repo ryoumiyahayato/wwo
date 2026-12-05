@@ -94,7 +94,9 @@ impl MacroEconomy {
     pub(crate) fn cap_crisis_price(&mut self, unit: &str, good: &str, cap: i64) {
         for n in self.local.values_mut().filter(|n| n.unit == unit) {
             if let Some(g) = n.goods.get_mut(good) {
-                g.price_centimes = g.price_centimes.min(cap);
+                if g.unit_price() > cap as f64 {
+                    g.set_price(cap as f64);
+                }
             }
         }
         if let Some(g) = self
@@ -105,5 +107,26 @@ impl MacroEconomy {
             g.price_centimes = g.price_centimes.min(cap);
         }
         self.stock_revision += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn crisis_cap_changes_the_executable_fractional_price() {
+        let bootstrap = crate::formal_bootstrap::WorldBootstrap::load().unwrap();
+        let world = bootstrap.create("country_fra").unwrap();
+        let mut economy = MacroEconomy::initialize(world.macro_economy().inputs.clone(), world.population().totals());
+        let center = economy.markets["country_fra"].id.clone();
+        economy.open_local(std::iter::once((center.as_str(), "country_fra", world.population().totals()["country_fra"])));
+        let stock = economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap();
+        stock.inventory = 1.;
+        stock.set_price(100.25);
+        assert_eq!(stock.price_centimes, 100);
+        assert_eq!(stock.quote(1000).unwrap(), 101);
+        economy.cap_crisis_price("country_fra", "coal", 100);
+        assert_eq!(economy.local[&center].goods["coal"].quote(1000).unwrap(), 100);
     }
 }

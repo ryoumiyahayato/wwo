@@ -35,7 +35,7 @@ fn quote_assets(world: &mut InitialWorld, firm: &str, cash: Option<f64>) -> Stri
     let local = world.macro_economy.local.get_mut(&center).unwrap();
     if let Some(cash) = cash { local.producer_cash = cash; }
     for good in plant.inputs.keys().map(String::as_str).chain(std::iter::once("machinery")) {
-        local.goods.get_mut(good).unwrap().price_centimes = 1_000;
+        local.goods.get_mut(good).unwrap().set_price(1_000.);
     }
     center
 }
@@ -60,8 +60,9 @@ fn failed_operator_custody_stops_acquired_plants_and_keeps_their_sales_in_its_es
     let asset_center = quote_assets(&mut world, ASSET_FIRM, None);
     for good in asset_plant.outputs.keys() {
         let stock = world.macro_economy.local.get_mut(&asset_center).unwrap().goods.get_mut(good).unwrap();
-        stock.price_centimes = 10_000;
+        stock.set_price(10_000.);
         stock.demanded = 1_000_000.;
+        world.macro_economy.local.get_mut(&asset_center).unwrap().set_test_factory_order(good, 1_000_000.);
     }
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert_eq!(world.enterprises.industry_daily_batches[ASSET_FIRM], 2);
@@ -113,7 +114,7 @@ fn failed_operator_custody_stops_acquired_plants_and_keeps_their_sales_in_its_es
     // attached to its operator; the ordinary dispatcher opens and cascades default.
     for day in [5, 6, 7] {
         for good in asset_plant.outputs.keys() {
-            world.macro_economy.local.get_mut(&asset_center).unwrap().goods.get_mut(good).unwrap().price_centimes = 1;
+            world.macro_economy.local.get_mut(&asset_center).unwrap().goods.get_mut(good).unwrap().set_price(1.);
         }
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert_eq!(world.clock.current_day(), day);
@@ -138,8 +139,9 @@ fn failed_operator_custody_stops_acquired_plants_and_keeps_their_sales_in_its_es
         .filter(|row| row.organization == ASSET).cloned().collect();
     for good in asset_plant.outputs.keys() {
         let stock = world.macro_economy.local.get_mut(&asset_center).unwrap().goods.get_mut(good).unwrap();
-        stock.price_centimes = 10_000;
+        stock.set_price(10_000.);
         stock.demanded = 1_000_000.;
+        world.macro_economy.local.get_mut(&asset_center).unwrap().set_test_factory_order(good, 1_000_000.);
     }
     quote_assets(&mut world, OPERATOR_FIRM, None);
     transfer_from_investor(&mut world, "successor_purchase_cash", "firm:vickers_sons_maxim", 500_000);

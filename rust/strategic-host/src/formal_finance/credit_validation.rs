@@ -214,11 +214,16 @@ impl InitialWorld {
         for (id, i) in &credit.investments {
             let site = credit.sites.get(&i.organization).ok_or_else(|| invalid("unknown investment owner"))?;
             let plant = &self.enterprise_opening.industry[&site.firm];
-            if id != &i.id || !(1..=1_000_000_000).contains(&i.quantity_milli) || i.unit_price <= 0
+            let scale = i128::from(crate::formal_macro::PRICE_SCALE);
+            let price = i.unit_price_ticks.map_or(i128::from(i.unit_price) * scale, i128::from);
+            let rounded_price = (price + scale / 2) / scale;
+            let denominator = 1000 * scale;
+            if id != &i.id || !(1..=1_000_000_000).contains(&i.quantity_milli)
+                || i.unit_price <= 0 || price < scale || rounded_price != i128::from(i.unit_price)
                 || i.expansion && (i.commodity != "machinery" || i.quantity_milli % 1000 != 0)
                 || !i.expansion && !plant.inputs.contains_key(&i.commodity)
                 || !(site.enrolled_day * MINUTES_PER_DAY..=self.clock.snapshot().total_minutes).contains(&i.minute)
-                || i128::from(i.amount) != (i128::from(i.quantity_milli) * i128::from(i.unit_price) + 999) / 1000 {
+                || i128::from(i.amount) != (i128::from(i.quantity_milli) * price + denominator - 1) / denominator {
                 return Err(invalid("invalid investment asset record"));
             }
             let flow = credit.flows.get(&format!("private_credit:investment:{id}")).ok_or_else(|| invalid("investment has no payment"))?;
