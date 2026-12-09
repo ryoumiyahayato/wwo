@@ -261,6 +261,15 @@ impl Landscape {
         }
     }
 
+    // The base map already draws continuous canopy at these footprints. Do not
+    // allocate the separate instance layer just to return without drawing it.
+    pub(crate) fn outside_model_scale(mpp: f64, size: [u32; 2]) -> bool {
+        let scale = (f64::from(size[0]) * f64::from(size[1]) / 2_073_600.)
+            .sqrt()
+            .max(1.);
+        mpp * scale >= MODEL_LIMIT_MPP
+    }
+
     pub fn prepare(
         &mut self,
         queue: &wgpu::Queue,
@@ -270,12 +279,8 @@ impl Landscape {
         enabled: bool,
         seconds: f32,
     ) {
-        let scale = (f64::from(size[0]) * f64::from(size[1]) / 2_073_600.)
-            .sqrt()
-            .max(1.);
-        let footprint = camera.mpp * scale;
         self.awaiting_pages.clear();
-        if !enabled || footprint >= MODEL_LIMIT_MPP {
+        if !enabled || Self::outside_model_scale(camera.mpp, size) {
             self.active.clear();
             self.requested.clear();
             self.previous = None;
@@ -526,6 +531,24 @@ impl Landscape {
         }
         if self.statistics.is_some() { pass.end_pipeline_statistics_query(); }
         self.profiled = true;
+    }
+}
+
+#[cfg(test)]
+mod model_scale_tests {
+    use super::{Landscape, MODEL_LIMIT_MPP};
+
+    #[test]
+    fn landscape_instances_use_the_same_footprint_before_and_after_allocation() {
+        for size in [[640, 360], [1280, 720], [1920, 1080]] {
+            assert!(!Landscape::outside_model_scale(MODEL_LIMIT_MPP - 0.001, size));
+            assert!(Landscape::outside_model_scale(MODEL_LIMIT_MPP, size));
+            assert!(Landscape::outside_model_scale(25.5, size));
+            assert!(Landscape::outside_model_scale(60.0, size));
+        }
+        // Quadrupling pixel count doubles the effective model footprint.
+        assert!(!Landscape::outside_model_scale(MODEL_LIMIT_MPP / 2.0 - 0.001, [3840, 2160]));
+        assert!(Landscape::outside_model_scale(MODEL_LIMIT_MPP / 2.0, [3840, 2160]));
     }
 }
 

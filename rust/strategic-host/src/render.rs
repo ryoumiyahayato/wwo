@@ -2078,7 +2078,7 @@ impl Renderer {
         let Some(terrain)=&mut self.terrain else {return;};
         let enabled=enabled&&terrain.view_max().max(terrain.view_demand())>=6;
         if enabled && camera.mpp<1460. && terrain.landscape_cover() {
-            if self.landscape.is_none() {
+            if self.landscape.is_none() && !Landscape::outside_model_scale(camera.mpp, size) {
                 let format=match &self.target {
                     RenderTarget::Window(_, config)=>config.format,
                     RenderTarget::Offscreen(texture)=>texture.format(),
