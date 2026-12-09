@@ -172,15 +172,20 @@ impl Ledger {
         {
             return Err(invalid("invalid opening firm account"));
         }
+        self.insert_account(account.to_owned(), Account::new(owner, "r1_firm", 0));
+        if cash > 0 {
+            // Stage the endowment in clearing; authorize supply only after the receipt commits.
+            self.accounts.get_mut(SOURCE).unwrap().balance += cash;
+            if let Err(error) = self.transfer(&format!("opening:{owner}"), SOURCE, account, cash, 0, "opening_cash", owner) {
+                self.accounts.get_mut(SOURCE).unwrap().balance -= cash;
+                self.remove_account(account);
+                return Err(error);
+            }
+            self.budget += cash;
+        }
         self.regional.get_or_insert_with(|| RegionalLedger {
             reservations: BTreeMap::new(), currency_budgets: None, payment_batches: BTreeMap::new(),
         });
-        self.insert_account(account.to_owned(), Account::new(owner, "r1_firm", 0));
-        self.budget += cash;
-        self.accounts.get_mut(SOURCE).unwrap().balance += cash;
-        if cash > 0 {
-            self.transfer(&format!("opening:{owner}"), SOURCE, account, cash, 0, "opening_cash", owner)?;
-        }
         Ok(())
     }
     pub(crate) fn open_private_bank(&mut self, organization: &str) -> io::Result<()> {
@@ -1022,6 +1027,26 @@ mod tests {
             assert_eq!(book.operating_result("account:test", 1), -15);
             assert_eq!(book.operating_result("account:test", 29), -3);
         }
+    }
+
+    #[test]
+    fn opening_grant_is_atomic_on_receipt_conflict() {
+        let mut ledger = Ledger::initialize_people([("person:a", 10), ("person:b", 0)]).unwrap();
+        ledger.transfer("opening:firm:conflict", "account:personal:a", "account:personal:b",
+            1, 0, "wage", "shift").unwrap();
+        let before = ledger.snapshot();
+
+        assert!(ledger.open_firm("firm:conflict", "account:conflict", 7).is_err());
+        assert_eq!(ledger.cash_conservation(), (10, 10));
+        assert!(ledger.default_account("firm:conflict").is_none());
+        assert_eq!(ledger.snapshot(), before);
+
+        ledger.open_firm("firm:valid", "account:valid", 7).unwrap();
+        assert_eq!(ledger.cash_conservation(), (17, 17));
+        assert!(ledger.has_payment("opening:firm:valid", SOURCE, "account:valid", 7,
+            "opening_cash", "firm:valid"));
+        let saved = ledger.snapshot();
+        assert_eq!(Ledger::restore(&saved, true).unwrap().snapshot(), saved);
     }
 
     #[test]
