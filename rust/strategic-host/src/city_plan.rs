@@ -882,11 +882,17 @@ impl Plan {
 
         let metadata_bytes = wwo.transport_bytes();
         let transport = wwo.transport;
-        if wwo.reserves.iter().any(|s| !valid_point(s.point) || !s.heading_degrees.is_finite() || s.capacity_m2 == 0) {
+        if wwo
+            .reserves
+            .iter()
+            .any(|s| !valid_point(s.point) || !s.heading_degrees.is_finite())
+        {
             return Err(invalid(format!("Invalid reserve in {file}")));
         }
+        let mut reserves = wwo.reserves;
+        reserves.retain(|s| s.capacity_m2 > 0);
         let mut plan = Self {
-            reserves: wwo.reserves,
+            reserves,
             city_id: wwo.city_id,
             replaces_survey_ink: source.replaces_survey_ink,
             longitude: wwo.origin[0],
@@ -1637,4 +1643,83 @@ fn read_json(path: &Path, limit: usize, reserved: usize, cancelled: &AtomicBool,
 
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_plan_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("wwo_{name}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_test_plan(path: &Path, reserves_json: &str) {
+        let payload = format!(
+            r#"{{
+  "type": "FeatureCollection",
+  "wwo": {{
+    "city_id": "test-city",
+    "origin": [0.1, 49.5],
+    "reserves": {reserves_json}
+  }},
+  "features": []
+}}"#
+        );
+        std::fs::write(path, payload).unwrap();
+    }
+
+    #[test]
+    fn zero_capacity_reserve_is_filtered_while_invalid_coords_fail() {
+        let dir = test_plan_dir("city_plan_reserves");
+        let file = "sample.geojson";
+        let path = dir.join(file);
+        write_test_plan(
+            &path,
+            r#"[
+              {"parcel_id": [1, 0], "point": [0.1, 49.5], "heading_degrees": 90.0, "capacity_m2": 0},
+              {"parcel_id": [2, 0], "point": [0.11, 49.5], "heading_degrees": 45.0, "capacity_m2": 120}
+            ]"#,
+        );
+        let source = PlanSource {
+            replaces_survey_ink: false,
+            city_id: "test-city".into(),
+            file: file.into(),
+            extent: PlanExtent::Geometry([0.0, 49.0, 1.0, 50.0]),
+            pages: Arc::new(HashMap::new()),
+            input_bytes: plan_input_bytes(&path).unwrap(),
+        };
+        let cancelled = AtomicBool::new(false);
+        let plan = Plan::open(
+            &dir,
+            &source,
+            source.input_bytes,
+            plan_load_reservation(source.input_bytes),
+            &cancelled,
+            None,
+        )
+        .expect("zero-capacity reserve placeholder should be filtered cleanly");
+        assert_eq!(plan.reserves.len(), 1);
+        assert_eq!(plan.reserves[0].parcel_id, [2, 0]);
+
+        write_test_plan(
+            &path,
+            r#"[{"parcel_id": [3, 0], "point": [999.0, 49.5], "heading_degrees": 90.0, "capacity_m2": 120}]"#,
+        );
+        let err = Plan::open(
+            &dir,
+            &source,
+            source.input_bytes,
+            plan_load_reservation(source.input_bytes),
+            &cancelled,
+            None,
+        )
+        .err()
+        .expect("out-of-range coordinate reserve must still fail");
+        assert!(err.to_string().contains("Invalid reserve"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
