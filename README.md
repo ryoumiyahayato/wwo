@@ -17,7 +17,7 @@
 
 | 机制 | 已做到哪 | 缺口／下一步 |
 | --- | --- | --- |
-| [客运与货批](rust/strategic-host/src/formal_freight.rs) | **已有**：人物买票、通勤和到站；货物有报价、发运、到货与销售。 | **分支**：[运费凭证](https://github.com/ryoumiyahayato/wwo/tree/transport/fare-receipts)只显示已入账运费的实际收款方。**缺口**：全球航线仍缺承运方账户，钱会留在运输总账户。 |
+| [客运与货批](rust/strategic-host/src/formal_freight.rs) | **已有**：人物买票、通勤和到站；货物有报价、发运、到货与销售。 | **分支**：[运费凭证](https://github.com/ryoumiyahayato/wwo/tree/transport/fare-receipts)定向验证确认：只认实际入账，不把报价当付款。**缺口**：全球航线尚未绑定承运人账户；即使货已送达，运费也只进运输总账户，尚未结给承运人。 |
 
 ## 经济
 
@@ -44,7 +44,7 @@
 | 机制 | 已做到哪 | 缺口／下一步 |
 | --- | --- | --- |
 | [经营、制度和继承](rust/strategic-host/src/formal_regime.rs) | **已有**：入会、介绍工作和企业经营；政体议案、权力挑战、遗嘱接续和外交有正式接口。 | **待核**：分别验证某个职位能做的事，以及变更后哪份规则或关系真的生效。 |
-| [AI、危机与电讯](rust/strategic-host/src/formal_ai.rs) | **已有**：28 天周期内分槽评审；危机由状态触发，电讯报告变化，不等同于决策。 | **分支**：[民用 AI 错峰](https://github.com/ryoumiyahayato/wwo/tree/organization/civil-review)：7／14／21／28 天评审，征税和债息不变；排程复测和 Windows 编译检查通过，未做整局验收。 |
+| [AI、危机与电讯](rust/strategic-host/src/formal_ai.rs) | **已有**：28 天周期内分槽评审；危机由状态触发，电讯报告变化，不等同于决策。 | **分支**：[民用 AI 错峰](https://github.com/ryoumiyahayato/wwo/tree/organization/civil-review)：仅民用自主决策改为 7／14／21／28 天评审；定向复测确认征税日未移动，债息排程未改。Windows 编译检查通过，未做整局验收。 |
 
 ## 军事
 
