@@ -781,7 +781,7 @@ impl MacroEconomy {
             let buyer = format!("account:market_receipts:{}", self.markets[&shipment.destination].id);
             let seller = format!("account:market_receipts:{}", self.markets[&shipment.origin].id);
             if !shipment.internal_transfer() && !ledger.has_payment(&format!("goods:{}", shipment.id), &buyer, &seller, shipment.value_centimes, "goods", &shipment.id)
-                || !ledger.has_payment(&format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT, c.fare_centimes, "freight", &shipment.id)
+                || !shipment.has_transport_receipt(ledger, &self.markets[&shipment.destination].id)
                 || c.centers.as_ref().is_some_and(|[from, to]| from == to
                     || transport.network().unit_at(from) != Some(&shipment.origin)
                     || transport.network().unit_at(to) != Some(&shipment.destination))
@@ -1260,7 +1260,53 @@ impl Market {
     }
 }
 
+#[cfg(test)]
+mod fare_receipt_tests {
+    use super::*;
+
+    #[test]
+    fn signed_fare_is_not_a_receipt_until_the_matching_payment_posts() {
+        let mut ledger = Ledger::initialize_people([("person:payer", 25)]).unwrap();
+        ledger.open_firm("firm:test", "account:test", 0).unwrap();
+        ledger.ensure_market_seller("market:buyer").unwrap();
+        ledger.ensure_transport_account().unwrap();
+        let buyer = "account:market_receipts:market:buyer";
+        ledger.transfer("fund", "account:personal:payer", buyer, 25, 0, "wage", "setup").unwrap();
+        let mut shipment = Shipment {
+            id: "formal_shipment:7".into(), origin: "src".into(), destination: "dst".into(),
+            commodity: "grain".into(), units: 1., value_centimes: 10, dispatch_hour: 0, arrival_hour: 1,
+            route_id: "rail:1".into(), carriage: Some(TradeCarriage {
+                reservation: 42, from: "src".into(), fare_centimes: 25, arrival_minute: 60,
+                held: false, centers: None, stock_markets: None, mass_slots: Some(1),
+            }),
+        };
+        assert!(!shipment.has_transport_receipt(&ledger, "market:buyer"));
+        ledger.batch_payment(&shipment.id, &[PaymentLeg {
+            id: "carriage:42", from: buyer, to: TRANSPORT_ACCOUNT,
+            amount: 25, kind: "freight", reference: &shipment.id,
+        }], 0, &BTreeMap::new()).unwrap();
+        let before = ledger.snapshot();
+        let restored = Ledger::restore(&before, true).unwrap();
+        assert!(shipment.has_transport_receipt(&restored, "market:buyer"));
+        assert!(!shipment.has_transport_receipt(&restored, "market:other"));
+        shipment.carriage.as_mut().unwrap().fare_centimes = 24;
+        assert!(!shipment.has_transport_receipt(&restored, "market:buyer"));
+        shipment.carriage = None;
+        assert!(!shipment.has_transport_receipt(&restored, "market:buyer"));
+        assert_eq!(restored.snapshot(), before);
+    }
+}
+
 impl Shipment {
+    /// True only for the posted fare for this reservation, not a quote or a
+    /// payment to a carrier. The global network does not bind a carrier account.
+    pub fn has_transport_receipt(&self, ledger: &Ledger, destination_market: &str) -> bool {
+        self.carriage.as_ref().is_some_and(|c| ledger.has_payment(
+            &format!("carriage:{}", c.reservation), &format!("account:market_receipts:{destination_market}"),
+            TRANSPORT_ACCOUNT, c.fare_centimes, "freight", &self.id,
+        ))
+    }
+
     fn internal_transfer(&self) -> bool {
         self.origin == self.destination && self.carriage.as_ref().and_then(|c| c.centers.as_ref()).is_some_and(|[a,b]| a != b)
     }

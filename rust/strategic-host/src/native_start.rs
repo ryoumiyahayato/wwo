@@ -1333,6 +1333,11 @@ impl MarketPage {
             if let Some(c) = &shipment.carriage {
                 if let Some(slots) = c.mass_slots { details.push_str(&format!(" · {slots} 货位")); }
                 details.push_str(&format!(" · 本次预约运费 {} 生丁", c.fare_centimes));
+                if arrived && economy.markets().get(&shipment.destination)
+                    .is_some_and(|buyer| shipment.has_transport_receipt(world.ledger(), &buyer.id))
+                {
+                    details.push_str(" · 收款：运输总账户（未绑定承运人）");
+                }
             }
             json!({"name":format!("{} → {} · {}",label(&shipment.origin),label(&shipment.destination),
                 names::entity_or("commodities", &shipment.commodity,
