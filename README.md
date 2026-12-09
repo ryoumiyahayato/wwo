@@ -4,6 +4,13 @@ WWO 是一款从 **1900 年** 开始的历史沙盒。选一座城市和一种�
 
 [Windows 预览](https://github.com/ryoumiyahayato/wwo/releases/tag/global-transport-1900-20261121) · [启动与地图资源](docs/BUILD_AND_RECOVERY.md)
 
+## Project map
+
+- [**Playtest**](docs/BUILD_AND_RECOVERY.md)：查 Windows 预览、运行方式和地图资源。上方是阶段预览，仓库的 `local-artifacts/` 不是安装目录。
+- [**Source**](rust/)：[游戏宿主](rust/strategic-host/src/) · [人物系统](rust/character-core/)。
+- [**Assets**](assets/) · [**Data**](data/)：地图、美术、界面素材与历史数据。
+- [**Build**](rust/strategic-host/tools/wwo-cargo.ps1) · [**Tests**](tests/) · [**Tools**](tools/)：构建、验证和数据处理。
+
 ![新游戏的国家选择界面，地球上显示 1900 年的历史旗帜](docs/gameplay/world-map.jpg)
 
 ## 从人物开始
