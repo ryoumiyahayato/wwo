@@ -987,6 +987,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn history_preserves_wire_values_and_exact_older_proofs() {
+        let (a, b) = ("account:personal:a", "account:personal:b");
+        let mut ledger = Ledger::initialize_people([("person:a", 100), ("person:b", 50)]).unwrap();
+        ledger.open_firm("firm:test", "account:test", 0).unwrap();
+        ledger.transfer("old-wage", a, b, 11, 0, "wage", "work:1").unwrap();
+        let legs = [PaymentLeg { id: "private_credit:original", from: b, to: a,
+            amount: 5, kind: "loan_repayment", reference: "loan:1" }];
+        ledger.batch_payment("private_credit:service:1", &legs, 0, &BTreeMap::new()).unwrap();
+        ledger.transfer("refund", b, a, 2, 365 * crate::formal_clock::MINUTES_PER_DAY, "cargo_refund", "held:1").unwrap();
+        ledger.reserve("hold:still-live", a, 1).unwrap();
+        let mut old = ledger.snapshot();
+        // Historically accepted maps could reorder fields. This row cannot be
+        // reconstructed in the serializer's standard order without changing it.
+        let tx = old[1].as_array_mut().unwrap().iter_mut().find(|f| f[0] == "transactions").unwrap();
+        let saved_wage = tx[1][1][2][1].as_array_mut().unwrap();
+        saved_wage.swap(2, 5);
+        let original_bytes = serde_json::to_vec(&old).unwrap();
+        let mut restored = Ledger::restore(&old, true).unwrap();
+        assert!(restored.has_payment("old-wage", a, b, 11, "wage", "work:1"));
+        restored.validate_wage_history([("work:1", a, b, 0, 11)].into_iter(), restored.last_minute()).unwrap();
+        assert_eq!(restored.private_credit_receipts().collect::<Vec<_>>(),
+            vec![("private_credit:original", b, a, "loan_repayment", 0, 5)]);
+        assert!(restored.has_payment_batch("private_credit:service:1"));
+        assert!(restored.has_payment("refund", b, a, 2, "cargo_refund", "held:1"));
+        assert_eq!(restored.default_account("person:a").unwrap().reserved, 1);
+        restored.transfer("old-wage", a, b, 11, 0, "wage", "work:1").unwrap();
+        assert!(restored.transfer("old-wage", a, b, 12, 0, "wage", "work:1").is_err());
+        assert_eq!(serde_json::to_vec(&restored.snapshot()).unwrap(), original_bytes);
+    }
+
+    #[test]
     fn account_index_keeps_the_first_id_and_removes_a_rolled_back_market_account() {
         let mut ledger = Ledger::initialize_people([("person:buyer", 0)]).unwrap();
         let owner = "organization:index_test";
