@@ -866,19 +866,26 @@ impl Ledger {
 
     fn apply_receipts(&mut self, rows: &[Receipt<'_>], releases: &BTreeMap<String, i64>) -> io::Result<()> {
         let mut totals = BTreeMap::<&str, (i64, i64)>::new();
+        // Gross debits and credits are bounded independently: incoming funds
+        // cannot fund outgoing legs in the same atomic settlement.
+        let add = |sum: &mut i64, amount: i64| -> io::Result<()> {
+            *sum = sum.checked_add(amount).filter(|&n| n <= MAX_AMOUNT)
+                .ok_or_else(|| invalid("payment batch total exceeds amount limit"))?;
+            Ok(())
+        };
         for row in rows {
             let source = self.accounts.get(row.from).ok_or_else(|| invalid("missing source account"))?;
             let target = self.accounts.get(row.to).ok_or_else(|| invalid("missing destination account"))?;
             if row.from == row.to || source.denomination != row.currency || target.denomination != row.currency {
                 return Err(invalid("incompatible payment accounts"));
             }
-            totals.entry(row.from).or_default().0 += row.amount;
-            totals.entry(row.to).or_default().1 += row.amount;
+            add(&mut totals.entry(row.from).or_default().0, row.amount)?;
+            add(&mut totals.entry(row.to).or_default().1, row.amount)?;
         }
         for (&id, &(debit, credit)) in &totals {
             let account = &self.accounts[id];
             let freed = releases.get(id).copied().unwrap_or(0);
-            if debit > account.balance - account.reserved + freed || credit > MAX_AMOUNT
+            if debit > account.balance - account.reserved + freed
                 || account.balance - debit > MAX_AMOUNT - credit
             {
                 return Err(invalid("insufficient funds or payment bounds exceeded"));
@@ -1042,6 +1049,45 @@ mod tests {
         let after = ledger.snapshot();
         assert!(ledger.pay_market_bid(market, "person:seller", reference, 100, 10).is_err());
         assert_eq!(ledger.snapshot(), after);
+    }
+
+
+    #[test]
+    fn large_credit_batch_checks_gross_totals_before_posting() {
+        const A: &str = "account:personal:a";
+        const B: &str = "account:personal:b";
+        const C: &str = "account:personal:c";
+        const BATCH: &str = "private_credit:service:limits";
+        let mut ledger = Ledger::initialize_people([("person:a", MAX_AMOUNT), ("person:b", 0), ("person:c", 0)]).unwrap();
+        ledger.open_firm("firm:test", "account:test", 0).unwrap();
+        ledger.reserve("hold", A, 1).unwrap();
+        let releases = BTreeMap::from([("hold", 1)]);
+        let before = ledger.snapshot();
+        let ids: Vec<_> = (0..2049).map(|n| format!("loan:{n}")).collect();
+        let mut legs: Vec<_> = ids.iter().map(|id| PaymentLeg {
+            id, from: A, to: C, amount: MAX_AMOUNT, kind: "loan_repayment", reference: "schedule",
+        }).collect();
+
+        // First exercise a single payer, then split the debits so the
+        // destination's gross sum exceeds i64 first. Neither attempt consumes the hold or IDs.
+        for split in [false, true] {
+            for (i, leg) in legs.iter_mut().enumerate() {
+                leg.from = if split && i % 2 == 1 { B } else { A };
+            }
+            assert_eq!(ledger.batch_payment(BATCH, &legs, 1, &releases).unwrap_err().kind(), io::ErrorKind::InvalidData);
+            assert_eq!(ledger.snapshot(), before);
+        }
+        // Same batch and receipt IDs: exactly MAX_AMOUNT remains a valid total,
+        // including when spread over more than 1,024 small payments.
+        for leg in &mut legs {
+            leg.from = A;
+            leg.amount = 1;
+        }
+        legs[0].amount = MAX_AMOUNT - (legs.len() as i64 - 1);
+        ledger.batch_payment(BATCH, &legs, 1, &releases).unwrap();
+        let payer = ledger.default_account("person:a").unwrap();
+        assert_eq!((payer.cash, payer.reserved), (0, 0));
+        assert_eq!(ledger.default_account("person:c").unwrap().cash, MAX_AMOUNT);
     }
 
     #[test]
