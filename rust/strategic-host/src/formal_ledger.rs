@@ -46,7 +46,7 @@ pub struct Ledger {
     transaction_indexes: BTreeMap<String, usize>,
     last_minute: i64,
     budget: i64,
-    transactions: Vec<Value>,
+    transactions: Vec<PostedReceipt>,
     regional: Option<RegionalLedger>,
 }
 
@@ -108,6 +108,55 @@ struct Receipt<'a> {
     currency: &'a str,
     amount: i64,
     minute: i64,
+}
+
+/// Every posted receipt is kept. The verbose transfer-JSON tree is a wire format,
+/// not the in-memory history; old payments remain indexed and individually auditable.
+struct PostedReceipt {
+    id: Box<str>,
+    from: Box<str>,
+    to: Box<str>,
+    currency: Box<str>,
+    kind: Box<str>,
+    reference: Box<str>,
+    amount: i64,
+    minute: i64,
+    // Accepted historical maps need not have the serializer's exact field order
+    // or pair layout. Preserve their original wire representation on re-save.
+    unusual_wire: Option<Box<Value>>,
+}
+
+impl PostedReceipt {
+    fn new(r: &Receipt<'_>, kind: &str, reference: &str) -> Self {
+        Self { id: r.id.into(), from: r.from.into(), to: r.to.into(), currency: r.currency.into(),
+            kind: kind.into(), reference: reference.into(), amount: r.amount, minute: r.minute, unusual_wire: None }
+    }
+
+    fn as_receipt(&self) -> Receipt<'_> {
+        Receipt { id: &self.id, from: &self.from, to: &self.to, currency: &self.currency,
+            amount: self.amount, minute: self.minute }
+    }
+
+    fn snapshot(&self) -> Value {
+        match &self.unusual_wire {
+            Some(original) => (**original).clone(),
+            None => self.as_receipt().snapshot(&self.kind, &self.reference),
+        }
+    }
+
+    // Called only after Receipt::read and full history reconciliation succeeded.
+    fn from_wire(row: &Value, fields: &[Value], r: &Receipt<'_>, kind: &str) -> io::Result<Self> {
+        let mut entry = Self::new(r, kind, string(fields, "reference_id")?);
+        const KEYS: [&str; 9] = ["transaction_id", "from_account_id", "to_account_id",
+            "denomination", "amount", "effective_minute", "kind", "reference_id", "basis"];
+        // Receipt::read already requires all nine canonical values; only the
+        // order/shape of map entries can vary without changing those values.
+        if !fields.iter().zip(KEYS).all(|(f, key)| f.as_array().is_some_and(|p|
+            p.len() == 2 && p[0].as_str() == Some(key))) {
+            entry.unusual_wire = Some(Box::new(row.clone()));
+        }
+        Ok(entry)
+    }
 }
 
 impl Ledger {
@@ -196,14 +245,10 @@ impl Ledger {
     pub fn personal_receipts(&self, owner: &str) -> impl Iterator<Item = PersonalReceipt<'_>> {
         let account = self.default_account(owner).map(|balance| balance.account_id);
         let indices = account.map_or(&[][..], |id| self.accounts[id].receipts.as_slice());
-        indices.iter().rev().filter_map(move |&index| {
+        indices.iter().rev().map(move |&index| {
             let row = &self.transactions[index];
-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
-            let incoming = Some(receipt.to) == account;
-            Some(PersonalReceipt {
-                id: receipt.id, reference: string(map(row).ok()?, "reference_id").ok()?,
-                incoming, kind: string(map(row).ok()?, "kind").ok()?, minute: receipt.minute, amount: receipt.amount,
-            })
+            PersonalReceipt { id: &row.id, reference: &row.reference, incoming: Some(row.to.as_ref()) == account,
+                kind: &row.kind, minute: row.minute, amount: row.amount }
         })
     }
 
@@ -216,19 +261,14 @@ impl Ledger {
     }
 
     pub(crate) fn private_credit_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, i64, i64)> {
-        self.transactions.iter().filter_map(|row| {
-            let fields = map(row).ok()?;
-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
-            receipt.id.starts_with("private_credit:").then(|| (
-                receipt.id, receipt.from, receipt.to, string(fields, "kind").unwrap(), receipt.minute, receipt.amount))
-        })
+        self.transactions.iter().filter(|r| r.id.starts_with("private_credit:")).map(|r|
+            (r.id.as_ref(), r.from.as_ref(), r.to.as_ref(), r.kind.as_ref(), r.minute, r.amount))
     }
 
     pub(crate) fn has_purchase(&self, owner: &str, record: &str) -> bool {
         let account = self.default_account(owner).map(|balance| balance.account_id);
         self.transaction_indexes.get(&format!("purchase:{record}"))
-            .and_then(|index| Receipt::read(&self.transactions[*index], self.regional.is_some()).ok())
-            .is_some_and(|receipt| Some(receipt.from) == account)
+            .is_some_and(|&i| Some(self.transactions[i].from.as_ref()) == account)
     }
 
     pub(crate) fn initialize_people<'a>(endowments: impl IntoIterator<Item = (&'a str, i64)>) -> io::Result<Self> {
@@ -417,13 +457,9 @@ impl Ledger {
     }
 
     pub(crate) fn debt_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, &str, i64, i64)> {
-        self.transactions.iter().filter_map(|row| {
-            let fields = map(row).ok()?;
-            let kind = string(fields, "kind").ok()?;
-            if !matches!(kind, "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations") { return None; }
-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
-            Some((string(fields, "reference_id").ok()?, kind, receipt.id, receipt.from, receipt.to, receipt.minute, receipt.amount))
-        })
+        self.transactions.iter().filter(|r| matches!(r.kind.as_ref(),
+            "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations")).map(|r|
+            (r.reference.as_ref(), r.kind.as_ref(), r.id.as_ref(), r.from.as_ref(), r.to.as_ref(), r.minute, r.amount))
     }
 
     pub(crate) fn treasuries(&self) -> impl Iterator<Item = &str> {
@@ -466,9 +502,8 @@ impl Ledger {
         let Some(row) = self.transaction_indexes.get(id).and_then(|&i| self.transactions.get(i)) else {
             return false;
         };
-        Receipt::read(row, self.regional.is_some()).is_ok_and(|r| r.from == from && r.to == to && r.amount == amount && r.currency == CURRENCY)
-            && map(row).is_ok_and(|fields| string(fields, "kind").ok() == Some(kind)
-                && string(fields, "reference_id").ok() == Some(reference))
+        row.from.as_ref() == from && row.to.as_ref() == to && row.amount == amount && row.currency.as_ref() == CURRENCY
+            && row.kind.as_ref() == kind && row.reference.as_ref() == reference
     }
 
     pub(crate) fn material_receipt_count(&self) -> usize {
@@ -486,12 +521,8 @@ impl Ledger {
 
     pub(crate) fn payment(&self, id: &str) -> Option<LedgerPayment<'_>> {
         let row = &self.transactions[*self.transaction_indexes.get(id)?];
-        let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
         Some(LedgerPayment {
-            id: receipt.id,
-            denomination: receipt.currency,
-            minute: receipt.minute,
-            amount: receipt.amount,
+            id: &row.id, denomination: &row.currency, minute: row.minute, amount: row.amount,
         })
     }
 
@@ -521,10 +552,7 @@ impl Ledger {
     fn post(&mut self, receipt: Receipt<'_>, kind: &str, reference: &str) -> io::Result<()> {
         if let Some(&index) = self.transaction_indexes.get(receipt.id) {
             let old = &self.transactions[index];
-            let fields = map(old)?;
-            if Receipt::read(old, self.regional.is_some())? == receipt
-                && string(fields, "kind")? == kind
-                && string(fields, "reference_id")? == reference
+            if old.as_receipt() == receipt && old.kind.as_ref() == kind && old.reference.as_ref() == reference
             {
                 return Ok(());
             }
@@ -550,7 +578,7 @@ impl Ledger {
         self.index_receipt(&receipt, self.transactions.len(), kind);
         self.transaction_indexes.insert(receipt.id.to_owned(), self.transactions.len());
         self.last_minute = receipt.minute;
-        self.transactions.push(receipt.snapshot(kind, reference));
+        self.transactions.push(PostedReceipt::new(&receipt, kind, reference));
     }
 
     pub fn transfer(
@@ -657,7 +685,8 @@ impl Ledger {
             ("denomination", json!(CURRENCY)),
             ("scenario_budget", typed_int(self.budget)),
             ("accounts", json!(["array", accounts])),
-            ("transactions", json!(["array", self.transactions])),
+            ("transactions", Value::Array(vec![json!("array"),
+                Value::Array(self.transactions.iter().map(PostedReceipt::snapshot).collect())])),
         ];
         if let Some(regional) = &self.regional {
             let reservations = regional.reservations.iter().map(|(id, reservation)| {
@@ -675,7 +704,10 @@ impl Ledger {
                     .map(|(id, row)| (id, row.clone())))));
             }
         }
-        typed_map(fields)
+        // Move the already-materialized account/history trees into the header;
+        // passing this Vec through to_value would copy the entire history again.
+        Value::Array(vec![json!("map"), Value::Array(fields.into_iter().map(|(k, v)|
+            Value::Array(vec![json!(k), v])).collect())])
     }
 
     pub(crate) fn restore(value: &Value, native: bool) -> io::Result<Self> {
@@ -819,8 +851,13 @@ impl Ledger {
             return Err(invalid("balances do not match recorded transactions"));
         }
         ledger.last_minute = previous_minute;
-        for (i, (row, receipt)) in transactions.iter().zip(&receipts).enumerate() { ledger.index_receipt(receipt, i, string(map(row)?, "kind")?); }
-        ledger.transactions = transactions.to_vec();
+        ledger.transactions.reserve(transactions.len());
+        for (i, (row, receipt)) in transactions.iter().zip(&receipts).enumerate() {
+            let fields = map(row)?;
+            let kind = string(fields, "kind")?;
+            ledger.index_receipt(receipt, i, kind);
+            ledger.transactions.push(PostedReceipt::from_wire(row, fields, receipt, kind)?);
+        }
         Ok(ledger)
     }
 
@@ -842,15 +879,14 @@ impl Ledger {
         let mut claims: BTreeMap<_, _> = claims.map(|(id, from, to, maturity, paid)| {
             (id, (from, to, maturity, paid))
         }).collect();
-        for value in &self.transactions {
-            let row = map(value)?;
-            let id = string(row, "reference_id")?;
-            if string(row, "kind")? != "wage" || !id.starts_with("work:") {
+        for row in &self.transactions {
+            let id = row.reference.as_ref();
+            if row.kind.as_ref() != "wage" || !id.starts_with("work:") {
                 continue;
             }
             let (from, to, maturity, unpaid) = claims.get_mut(id)
                 .ok_or_else(|| invalid("wage payment has no completed work"))?;
-            let receipt = Receipt::read(value, self.regional.is_some())?;
+            let receipt = row.as_receipt();
             if receipt.from != *from || receipt.to != *to || receipt.minute < *maturity
                 || receipt.minute > through || receipt.amount > *unpaid
             {
@@ -899,17 +935,12 @@ impl Account {
 
 impl<'a> Receipt<'a> {
     fn snapshot(&self, kind: &str, reference: &str) -> Value {
-        typed_map([
-            ("transaction_id", json!(self.id)),
-            ("from_account_id", json!(self.from)),
-            ("to_account_id", json!(self.to)),
-            ("denomination", json!(self.currency)),
-            ("amount", typed_int(self.amount)),
-            ("effective_minute", typed_int(self.minute)),
-            ("kind", json!(kind)),
-            ("reference_id", json!(reference)),
-            ("basis", json!("GENERATED_SIMULATION_ASSUMPTION")),
-        ])
+        json!(["map", [
+            ["transaction_id", self.id], ["from_account_id", self.from], ["to_account_id", self.to],
+            ["denomination", self.currency], ["amount", ["int", self.amount.to_string()]],
+            ["effective_minute", ["int", self.minute.to_string()]], ["kind", kind],
+            ["reference_id", reference], ["basis", "GENERATED_SIMULATION_ASSUMPTION"],
+        ]])
     }
 
     fn read(value: &'a Value, native: bool) -> io::Result<Self> {
