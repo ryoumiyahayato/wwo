@@ -16,7 +16,7 @@ impl InitialWorld {
             .saturating_sub(subsistence).max(0)
     }
 
-    pub(super) fn review_government(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<()> {
+    pub(super) fn review_government(&mut self, owner: &str, area: &Assessment, districts: &[AdminId], agenda: GovernmentAgenda) -> io::Result<()> {
         let day = self.clock.current_day();
         let now = self.clock.snapshot().total_minutes;
         let market = &self.macro_economy.markets()[&area.unit];
@@ -103,10 +103,10 @@ impl InitialWorld {
             domestic_bp: step(rates.domestic_bp, target, 10).max(3),
             import_bp: step(rates.import_bp, import, 100),
         };
-        if next != rates {
+        if agenda.fixed() && next != rates {
             self.set_tax_rates(owner, next)?;
         }
-        if war
+        if agenda.fixed() && war
             && expense > cash
             && income > 0
             && due == 0
@@ -178,13 +178,15 @@ impl InitialWorld {
             if food_emergency == Some(id) || !flexible || food > 0.25 {
                 let relief = self.ai_relief(owner, id);
                 if let Some((good, quantity_milli)) = relief {
-                    self.apply_district_order(DistrictOrder {
-                        id: key.clone(),
-                        government: owner.into(),
-                        district: id,
-                        action: DistrictAction::GrainRelief { good, quantity_milli },
-                    })?;
-                } else if unsettled && !flexible && matches!(dominant, Some(0 | 4)) {
+                    if agenda.civil() {
+                        self.apply_district_order(DistrictOrder {
+                            id: key.clone(),
+                            government: owner.into(),
+                            district: id,
+                            action: DistrictAction::GrainRelief { good, quantity_milli },
+                        })?;
+                    }
+                } else if agenda.fixed() && unsettled && !flexible && matches!(dominant, Some(0 | 4)) {
                     let army = self
                         .armies()
                         .iter()
@@ -204,11 +206,11 @@ impl InitialWorld {
                     }
                 }
             }
-            if flexible && unsettled {
+            if agenda.civil() && flexible && unsettled {
                 self.ai_reform(owner, dominant == Some(3))?;
             }
         }
-        if war {
+        if agenda.fixed() && war {
             self.protect_transport(owner, districts);
         }
         Ok(())

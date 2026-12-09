@@ -29,8 +29,12 @@ mod government;
 #[path = "formal_ai/diplomacy.rs"]
 mod diplomacy;
 
-// A four-week policy cycle. The stable roster spreads reviews across midnights;
-// the saved world day determines the next batch even for a pre-AI slot.
+#[path = "formal_ai/civil_cadence.rs"]
+mod civil_cadence;
+use civil_cadence::{CivilCadence, WHEEL_DAYS};
+
+// Unchanged contractual, fiscal and financial-observation horizon. Do not use
+// the variable civil-decision cadence to shorten tax periods or reserve windows.
 pub(crate) const REVIEW_DAYS: i64 = 28;
 const PERIOD: usize = REVIEW_DAYS as usize;
 
@@ -70,7 +74,7 @@ impl ReservedParcels {
 }
 
 pub(super) struct Calendar {
-    days: [Batch; PERIOD],
+    days: [Batch; WHEEL_DAYS],
     borders: diplomacy::Borders,
     pub(super) jurisdictions: BTreeMap<String, Assessment>,
     pub(super) sites: IndustrialSites,
@@ -87,7 +91,7 @@ impl Calendar {
         models: &Path,
     ) -> io::Result<Self> {
         let firms: Vec<_> = directory.rows.values().filter(|o| o.kind == OrganizationKind::Enterprise && o.principal().is_some()).collect();
-        let mut days: [Batch; PERIOD] = Default::default();
+        let mut days: [Batch; WHEEL_DAYS] = std::array::from_fn(|_| Batch::default());
         let mut jurisdictions: BTreeMap<String, Assessment> = sources
             .population_units()
             .map(|unit| (unit.to_owned(), Assessment { unit: unit.to_owned(), opening: Vec::new(), districts: Vec::new() }))
@@ -117,19 +121,19 @@ impl Calendar {
             }
         }
         for (i, unit) in jurisdictions.keys().enumerate() {
-            days[i % PERIOD].taxes.push(unit.clone());
+            for slot in civil_cadence::fiscal_slots(i, PERIOD) { days[slot].taxes.push(unit.clone()); }
         }
-        for (i, org) in firms.iter().enumerate() {
-            days[i % PERIOD].enterprises.push(org.id.clone());
+        for org in &firms {
+            for slot in CivilCadence::for_id(&org.id).slots() { days[slot].enterprises.push(org.id.clone()); }
         }
         let mut investors = BTreeMap::<String, Vec<String>>::new();
-        for (i, org) in directory.rows.values().filter(|o| o.kind == OrganizationKind::Enterprise
-            && o.principal().is_none() && o.firm.is_some()).enumerate() {
-            days[i % PERIOD].plants.push(org.id.clone());
+        for org in directory.rows.values().filter(|o| o.kind == OrganizationKind::Enterprise
+            && o.principal().is_none() && o.firm.is_some()) {
+            for slot in CivilCadence::for_id(&org.id).slots() { days[slot].plants.push(org.id.clone()); }
             investors.entry(org.unit.clone()).or_default().push(org.id.clone());
         }
-        for (i, group) in directory.rows.values().filter(|o| o.kind == OrganizationKind::Conglomerate).enumerate() {
-            days[i % PERIOD].groups.push(group.id.clone());
+        for group in directory.rows.values().filter(|o| o.kind == OrganizationKind::Conglomerate) {
+            for slot in CivilCadence::for_id(&group.id).slots() { days[slot].groups.push(group.id.clone()); }
         }
         let places = firms.iter().map(|o| o.place.as_str()).collect();
         let borders = diplomacy::Borders::open(sources, admin, models)?;
@@ -153,6 +157,14 @@ struct Signal {
     offered: bool,
     shortage: bool,
     firm_price_supported: bool,
+}
+
+#[derive(Copy, Clone)]
+enum GovernmentAgenda { Fixed, Civil, Both }
+
+impl GovernmentAgenda {
+    fn fixed(self) -> bool { matches!(self, Self::Fixed | Self::Both) }
+    fn civil(self) -> bool { matches!(self, Self::Civil | Self::Both) }
 }
 
 enum EnterpriseOrder {
@@ -186,10 +198,19 @@ impl InitialWorld {
     pub(super) fn review_ai_day(&mut self) -> io::Result<()> {
         let calendar = Arc::clone(&self.ai_calendar);
         let day = self.clock.current_day();
-        let batch = &calendar.days[((day - 1) % PERIOD as i64) as usize];
+        let batch = &calendar.days[civil_cadence::wheel_slot(day)];
         if batch.taxes.iter().any(|unit| !calendar.jurisdictions[unit].districts.is_empty()) {
             self.refresh_administrative_markets();
         }
+        let mut due: BTreeMap<_,_> = self.government_roster().filter_map(|gov| {
+            let owner = &gov.identity.id;
+            if !CivilCadence::for_id(owner).due(day) || self.player_directs(owner)
+                || !self.diplomatic_actor(owner) { return None; }
+            let home = gov.opening_polity_id.as_deref().and_then(|p|
+                self.sources.polity_population_bindings().get(p.strip_prefix("state:").unwrap_or(p)))
+                .cloned();
+            Some((owner.clone(), home))
+        }).collect();
         let mut reviewed = BTreeSet::new();
         for unit in &batch.taxes {
             let area = &calendar.jurisdictions[unit];
@@ -202,13 +223,14 @@ impl InitialWorld {
             }
             for owner in self.collect_domestic_tax(area, day)? {
                 if !self.player_directs(&owner) && reviewed.insert(owner.clone()) {
-                    self.review_government(&owner, area, controlled.get(&owner).map(Vec::as_slice).unwrap_or_default())?;
-                    if let Some(project) = self.evaluate_research(&owner, unit) {
-                        self.start_research(&owner, &project)?;
-                    }
+                    // If both schedules coincide, evaluate this government once, after its levy.
+                    let agenda = if due.remove(&owner).is_some() { GovernmentAgenda::Both } else { GovernmentAgenda::Fixed };
+                    self.review_government(&owner, area, controlled.get(&owner).map(Vec::as_slice).unwrap_or_default(), agenda)?;
+                    if agenda.civil() { self.review_research(&owner, unit)?; }
                 }
             }
         }
+        self.review_civil_governments(&calendar, due)?;
         self.review_diplomacy(day)?;
         self.review_industrial_capital(batch)?;
         if batch.enterprises.iter().any(|id| self.organization(id).is_some()) {
@@ -231,6 +253,43 @@ impl InitialWorld {
                 self.execute_enterprise(id, order)?;
             }
         }
+        Ok(())
+    }
+
+    // Extra civil review dates do not collect a levy or run security/diplomacy early.
+    fn review_civil_governments(&mut self, calendar: &Calendar, due: BTreeMap<String, Option<String>>) -> io::Result<()> {
+        // Most governments can use their current home market. Only a newly
+        // founded or displaced government needs the cross-jurisdiction fallback.
+        let mut displaced = BTreeSet::new();
+        let mut decisions = BTreeMap::new();
+        for (owner, home) in due {
+            if let Some(unit) = home.filter(|unit| calendar.jurisdictions.contains_key(unit)
+                && self.customs_shares(unit, None).contains_key(&Some(owner.clone()))) {
+                decisions.insert(owner, unit);
+            } else { displaced.insert(owner); }
+        }
+        for unit in calendar.jurisdictions.keys() {
+            if displaced.is_empty() { break; }
+            for owner in self.customs_shares(unit, None).into_keys().flatten() {
+                if displaced.remove(&owner) { decisions.insert(owner, unit.clone()); }
+            }
+        }
+        if decisions.values().any(|unit| !calendar.jurisdictions[unit].districts.is_empty()) {
+            self.refresh_administrative_markets();
+        }
+        for (owner, unit) in decisions {
+            let area = &calendar.jurisdictions[&unit];
+            let districts: Vec<_> = area.districts.iter().copied().filter(|&id|
+                self.administration().get(id).is_some_and(|s| !s.contested
+                    && s.controlling_government_org_id.as_deref() == Some(owner.as_str()))).collect();
+            self.review_government(&owner, area, &districts, GovernmentAgenda::Civil)?;
+            self.review_research(&owner, &unit)?;
+        }
+        Ok(())
+    }
+
+    fn review_research(&mut self, owner: &str, unit: &str) -> io::Result<()> {
+        if let Some(project) = self.evaluate_research(owner, unit) { self.start_research(owner, &project)?; }
         Ok(())
     }
 

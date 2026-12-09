@@ -255,9 +255,10 @@ fn wave7_native_year() {
     let mut seen = BTreeSet::new();
     LOG.with_borrow_mut(|r| *r = Some(Vec::new()));
     let washington = "organization:opening_washington_merchant";
-    let review = 1 + w.ai_calendar.days.iter().position(|b| b.enterprises.iter().any(|id| id == washington)).unwrap() as i64;
+    let second_review = 1 + w.ai_calendar.days.iter().enumerate()
+        .filter(|(_, b)| b.enterprises.iter().any(|id| id == washington)).nth(1).unwrap().0 as i64;
     for day in 1..=365 {
-        if day == REVIEW_DAYS + review {
+        if day == second_review {
             // The second paid delivery contract falls before the inland merchant's scheduled review.
             let account = w.organization(washington).unwrap().account.clone().unwrap();
             let treasury = w.ledger.treasury_account(&cases[2].1).unwrap();
