@@ -1,6 +1,6 @@
 # WWO 游戏机制
 
-<a href="docs/wwo-system-map.svg"><img src="docs/wwo-system-map.svg" width="1280" alt="系统与机制：四个象限用虚线表示分类，实框是具体模块。科技和人物位于中央，箭头仅画已接通的部分关系。"></a>
+<a href="docs/wwo-system-map-orthogonal.svg"><img src="docs/wwo-system-map-orthogonal.svg" width="1280" alt="系统与机制：四个象限用虚线表示分类，实框是具体模块。科技和人物在中央并排靠拢，连线只走横竖，箭头仅画已接通的部分关系。"></a>
 
 **已有**：查到正式实现。**分支**：未合入主线。**待核**：未跑通或待确认。**待做**：下面的想法还不是功能。
 
