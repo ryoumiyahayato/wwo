@@ -1,71 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="684" viewBox="0 0 1120 684" role="img" aria-labelledby="title desc">
-<title id="title">四个系统内的机制与它们相互改变的状态</title>
-<desc id="desc">四个同级系统内，用整行横条区分八个子系统。运输状态限制异地销售，已解锁科技可增加运力；交战取用地形，战果可写回辖区控制；市场盈亏影响企业决策，获授权的人可替商号采购，组织职务也约束指挥权限；军需采购受预算约束，交战可限制部分货运。</desc>
-<defs><marker id="arrow" viewBox="0 0 12 10" markerWidth="7" markerHeight="7" refX="10" refY="5" orient="auto"><path d="M0 0 11 5 0 10 2 5Z" fill="#49675f"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768" role="img" aria-labelledby="title desc">
+<title id="title">系统与机制</title><desc id="desc">四个象限的虚线边界只表示分类。物理世界含地图、交通；经济含市场；军事含军事模拟；组织含人口与家庭、组织与政治。中央独立实框是科技、人物。箭头表示选出的已实现关系，不是完整关系清单。</desc>
+<defs><marker id="arr" viewBox="0 0 12 10" refX="10" refY="5" markerWidth="8" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 11 5 0 10 2 5Z" fill="#577369"/></marker></defs>
 <style>
 text{font-family:system-ui,"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
-.name{font-size:26px;fill:#fff;font-weight:700}.band{font-size:19px;font-weight:700;fill:#253939}
-.item{font-size:18px;fill:#25393b}.pending{font-size:16px;fill:#62583d}
-.edge{fill:none;stroke:#49675f;stroke-width:2;marker-end:url(#arrow);stroke-linecap:round;stroke-linejoin:round}
-.caption{font-size:16px;font-weight:620;fill:#3c554c;paint-order:stroke;stroke:#f7f8f6;stroke-width:3px;stroke-linejoin:round}
+.category rect{fill:none;stroke-width:1.6;stroke-dasharray:7 7}
+.category text{font-size:21px;font-weight:650}
+.module rect{fill:#fbfcfb;stroke:#334c49;stroke-width:1.8}
+.module text{font-size:23px;font-weight:650;text-anchor:middle;fill:#243a36}
+.wire{fill:none;stroke:#577369;stroke-width:1.7;marker-end:url(#arr);stroke-linecap:round;stroke-linejoin:round}
+.note{font-size:17px;fill:#3e574e;paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round}
 </style>
-<rect x="1" y="1" width="1118" height="682" rx="14" fill="#f7f8f6" stroke="#d3dcd6"/>
-<g class="system" aria-label="物理世界"><rect x="24" y="16" width="418" height="272" rx="9" fill="#fff" stroke="#345b66" stroke-width="2"/>
-<path d="M33 16h400q9 0 9 9v37H24V25q0 -9 9 -9Z" fill="#345b66"/>
-<text x="39" y="48" class="name">物理世界</text>
-<rect x="25" y="62" width="416" height="27" fill="#eaf1f3"/>
-<text x="39" y="82" class="band">地图</text>
-<text x="41" y="117" class="item">地形与资源：查询地块、水域和资源分布</text>
-<text x="41" y="146" class="item">区划专题图层：同日复用，可主动刷新</text>
-<rect x="25" y="163" width="416" height="27" fill="#eaf1f3"/>
-<text x="39" y="183" class="band">交通</text>
-<text x="41" y="219" class="item">客运按班次运行，乘客到站后更新位置</text>
-<text x="41" y="250" class="item">货批按重量占用运力，可续运或中断</text>
-</g>
-<g class="system" aria-label="经济"><rect x="678" y="16" width="418" height="272" rx="9" fill="#fff" stroke="#476448" stroke-width="2"/>
-<path d="M687 16h400q9 0 9 9v37H678V25q0 -9 9 -9Z" fill="#476448"/>
-<text x="693" y="48" class="name">经济</text>
-<rect x="679" y="62" width="416" height="27" fill="#eef3e9"/>
-<text x="693" y="82" class="band">市场</text>
-<text x="695" y="114" class="item">分户记账，整批付款在入账前校验</text>
-<text x="695" y="141" class="item">排产看订单、用料、毛利与现金</text>
-<text x="695" y="168" class="item">储备退佣与周转金回流；违约后可清算</text>
-<rect x="679" y="184" width="416" height="27" fill="#eef3e9"/>
-<text x="693" y="204" class="band">科技</text>
-<text x="695" y="235" class="item">组织出资选项目，按完整游戏日推进</text>
-<text x="695" y="264" class="item">已解锁的成果按项目提供修正</text>
-</g>
-<g class="system" aria-label="军事"><rect x="24" y="396" width="418" height="272" rx="9" fill="#fff" stroke="#536076" stroke-width="2"/>
-<path d="M33 396h400q9 0 9 9v37H24V405q0 -9 9 -9Z" fill="#536076"/>
-<text x="39" y="428" class="name">军事</text>
-<rect x="25" y="442" width="416" height="27" fill="#eef0f5"/>
-<text x="39" y="462" class="band">军事模拟</text>
-<text x="41" y="500" class="item">交战记录绑定地图格，保留演算进度</text>
-<text x="41" y="530" class="item">正式交战可改变辖区控制，留下地块记录</text>
-<text x="41" y="560" class="item">舰队、港口状态随世界保存</text>
-<text x="41" y="622" class="pending">待核：场景进出后，时间与状态是否连续</text>
-</g>
-<g class="system" aria-label="组织"><rect x="678" y="396" width="418" height="272" rx="9" fill="#fff" stroke="#76566b" stroke-width="2"/>
-<path d="M687 396h400q9 0 9 9v37H678V405q0 -9 9 -9Z" fill="#76566b"/>
-<text x="693" y="428" class="name">组织</text>
-<rect x="679" y="442" width="416" height="27" fill="#f4edf2"/>
-<text x="693" y="462" class="band">人物</text>
-<text x="695" y="493" class="item">识字、班次与工资记录；任职决定权限</text>
-<rect x="679" y="508" width="416" height="27" fill="#f4edf2"/>
-<text x="693" y="528" class="band">人口与家庭</text>
-<text x="695" y="559" class="item">按地区分组核算人口，另记家庭与迁居</text>
-<rect x="679" y="574" width="416" height="27" fill="#f4edf2"/>
-<text x="693" y="594" class="band">组织与政治</text>
-<text x="695" y="623" class="item">经营、政体与继承；AI 按固定日槽评审</text>
-<text x="695" y="647" class="item">危机依状态触发，电讯记录事件</text>
-</g>
-<path d="M442 211H620V129H676" class="edge"/><text x="552" y="199" text-anchor="middle" class="caption">到站后方可异地出售</text>
-<path d="M678 245H444" class="edge"/><text x="556" y="267" text-anchor="middle" class="caption">研发成果可增加运力</text>
-<path d="M84 288V394" class="edge"/><text x="99" y="331" text-anchor="start" class="caption">按地图格取地形</text>
-<path d="M377 396V290" class="edge"/><text x="362" y="372" text-anchor="end" class="caption">战果可改变辖区控制方</text>
-<path d="M738 288V394" class="edge"/><text x="753" y="331" text-anchor="start" class="caption">依据盈亏停工或复工</text>
-<path d="M1030 396V290" class="edge"/><text x="1015" y="372" text-anchor="end" class="caption">经授权代商号采购</text>
-<path d="M678 619H444" class="edge"/><text x="558" y="607" text-anchor="middle" class="caption">任职约束指挥权限</text>
-<path d="M678 274H650V325H458V420H444" class="edge"/><text x="552" y="316" text-anchor="middle" class="caption">军需采购受预算约束</text>
-<path d="M442 448H483V372H666V282H676" class="edge"/><text x="573" y="363" text-anchor="middle" class="caption">交战可限制部分货运</text>
+<rect width="1280" height="768" fill="#fff"/>
+<g class="category" aria-label="物理世界"><rect x="153" y="102" width="314" height="140" rx="10" stroke="#52717a"/><text x="169" y="132" fill="#52717a">物理世界</text></g>
+<g class="category" aria-label="经济"><rect x="813" y="102" width="314" height="140" rx="10" stroke="#62785c"/><text x="829" y="132" fill="#62785c">经济</text></g>
+<g class="category" aria-label="军事"><rect x="153" y="526" width="314" height="140" rx="10" stroke="#68768c"/><text x="169" y="556" fill="#68768c">军事</text></g>
+<g class="category" aria-label="组织"><rect x="813" y="526" width="314" height="140" rx="10" stroke="#81677a"/><text x="829" y="556" fill="#81677a">组织</text></g>
+<path class="wire" d="M255 216V576" marker-start="url(#arr)"/>
+<path class="wire" d="M448 186H904"/>
+<path class="wire" d="M405 380H386V216"/>
+<path class="wire" d="M392 590L914 215" marker-start="url(#arr)"/>
+<path class="wire" d="M851 352L954 216"/>
+<path class="wire" d="M800 408L891 576"/>
+<path class="wire" d="M1045 576V380H878"/>
+<text class="note" x="240" y="331" text-anchor="end">取用地形</text><text class="note" x="269" y="475" text-anchor="start">战果回写辖区控制</text>
+<text class="note" x="679" y="174" text-anchor="middle">到站后方可异地出售</text>
+<text class="note" x="398" y="300" text-anchor="start">提高货运运力</text>
+<text class="note" x="761" y="314" text-anchor="end">预算限制采购</text><text class="note" x="493" y="535" text-anchor="start">部分海运受限</text>
+<text class="note" x="908" y="297" text-anchor="start">按报价购货</text>
+<text class="note" x="835" y="504" text-anchor="end">加入共同住户</text>
+<text class="note" x="969" y="367" text-anchor="middle">任职授予权限</text>
+<g class="module" aria-label="地图"><rect x="174" y="159" width="120" height="54" rx="6"/><text x="234" y="194">地图</text></g>
+<g class="module" aria-label="交通"><rect x="326" y="159" width="120" height="54" rx="6"/><text x="386" y="194">交通</text></g>
+<g class="module" aria-label="市场"><rect x="907" y="159" width="126" height="54" rx="6"/><text x="970" y="194">市场</text></g>
+<g class="module" aria-label="军事模拟"><rect x="230" y="579" width="160" height="54" rx="6"/><text x="310" y="614">军事模拟</text></g>
+<g class="module" aria-label="人口与家庭"><rect x="827" y="579" width="139" height="54" rx="6"/><text x="896.5" y="614">人口与家庭</text></g>
+<g class="module" aria-label="组织与政治"><rect x="976" y="579" width="139" height="54" rx="6"/><text x="1045.5" y="614">组织与政治</text></g>
+<g class="module" aria-label="科技"><rect x="405" y="353" width="120" height="54" rx="6"/><text x="465" y="388">科技</text></g>
+<g class="module" aria-label="人物"><rect x="756" y="353" width="120" height="54" rx="6"/><text x="816" y="388">人物</text></g>
 </svg>
