@@ -194,6 +194,7 @@ impl InitialWorld {
                 shift,
                 crisis.wage_bp(plant.district_id),
                 !stopped,
+                Some((inputs, remaining)),
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
             )?;
@@ -258,6 +259,7 @@ impl InitialWorld {
                 self.enterprises.industry_batches.as_mut().unwrap().insert(firm, prior + completed);
             }
         }
+        self.macro_economy.price_workshop_shortages();
         Ok(())
     }
 }
@@ -280,6 +282,8 @@ mod tests {
         let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
         let mut counts = [0_u64; 16];
         let mut observed = [0_u64; 5];
+        let mut cloth_sales = 0;
+        let mut cloth_batches = 0;
         let mut shifts = 0;
         let mut batches = 0;
         let mut output_milli = 0;
@@ -320,6 +324,13 @@ mod tests {
             let stops = world.stopped_plant_attributions();
             let produced = &world.enterprises.industry_daily_batches;
             assert_eq!(stops.len() + produced.len(), before.len());
+            let (sold, pending) = economy.settled_good_milli("cotton_cloth");
+            cloth_sales += sold;
+            let mills = world.industrial_plants().filter(|(p, _)| p.outputs.contains_key("cotton_cloth"));
+            let daily_cloth = mills.map(|(p, _)| produced.get(&p.firm()).copied().unwrap_or_default()).sum::<i64>();
+            cloth_batches += daily_cloth;
+            let losses = stops.values().filter(|s| s.reason == NegativeMargin).count();
+            println!("day={day} operating={}/{} loss={losses} mill_batches={daily_cloth} cloth_sold_milli={sold} pending_milli={pending}", produced.len(), before.len());
             shifts += before.len();
             for (plant, total) in world.industrial_plants() {
                 let firm = plant.firm();
@@ -374,6 +385,7 @@ mod tests {
         let stops = counts.iter().sum::<u64>();
         let (cash, budget) = world.ledger.cash_conservation();
         println!("30 {shifts} {} {stops} {cash} {budget} {}", stopped_firms.len(), cash - budget);
+        println!("cloth_sales_milli={cloth_sales} cloth_batches={cloth_batches}");
         println!("primary={counts:?}");
         println!("{} {} {} {} {}", observed[0], observed[1], observed[2], observed[3], observed[4]);
         println!("batches={batches} output_milli={output_milli} paid_freight_batches={paid_freight_batches}");
