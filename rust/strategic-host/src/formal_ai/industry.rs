@@ -167,6 +167,7 @@ impl InitialWorld {
             .map(|l| l.order.borrower.clone())
             .collect();
         let crisis = self.dynamic_crises.industry_effects(day);
+        let mut distressed = Vec::new();
         let mut candidates = Vec::new();
         for id in &batch.plants {
             if self.player_directs(id)
@@ -194,6 +195,17 @@ impl InitialWorld {
                 self.ledger.operating_result(&plant.account(), day - 2 * REVIEW_DAYS + 1) - result
             } else { 0 };
             let repeated_loss = result < 0 && previous < 0;
+            if self.supply_mandate(plant, id, &signal.center).is_some() {
+                // The next shift rechecks the appropriation against actual lots.
+                continue;
+            }
+            if repeated_loss && self.ledger.default_account(&firm).is_some_and(|a| a.cash == 0) {
+                if let Some(shortfall) = self.uncovered_losses(&firm, previous, result) {
+                    let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
+                    distressed.push((plant.clone(), shortfall, recovery));
+                    continue;
+                }
+            }
             let eligible = previous > 0 && result > 0 && signal.margin > 0.
                 && !busy.contains(id) && !self.enterprises.stopped.contains(&firm)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm);
@@ -251,6 +263,9 @@ impl InitialWorld {
                 principal,
                 annual_rate_bp,
             ));
+        }
+        for (plant, shortfall, recovery) in distressed {
+            self.resolve_private_distress(&plant, shortfall, recovery)?;
         }
         // Limited domestic bank reserves go to the most valuable feasible proposals first.
         candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));

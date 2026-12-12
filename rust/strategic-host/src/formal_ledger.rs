@@ -3,6 +3,9 @@ use serde_json::{json, Value};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 use crate::formal_save::{field, integer, invalid, lookup, map, tagged, typed_int, typed_map};
 
+#[path = "formal_enterprise/production_subsidy.rs"]
+mod production_subsidy;
+
 pub(crate) const CURRENCY: &str = "denomination:formal_simulation_minor_v1";
 const SOURCE: &str = "account:scenario_livelihood_r1";
 const SOURCE_OWNER: &str = "scenario:livelihood_r1";
@@ -1147,7 +1150,7 @@ fn valid_kind(kind: &str, regional: bool) -> bool {
         || regional && matches!(kind, "producer_receipts" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
-            | "crisis_relief" | "crisis_enforcement" | "crisis_charter"
+            | "crisis_relief" | "crisis_enforcement" | "crisis_charter" | "production_subsidy"
             | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bank_rescue" | "bank_liquidation" | "bank_equity_return" | "estate_equity_return")
 }
 

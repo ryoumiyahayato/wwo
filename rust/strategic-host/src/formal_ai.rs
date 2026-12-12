@@ -26,6 +26,8 @@ use std::{
 mod industry;
 #[path = "formal_ai/government.rs"]
 mod government;
+#[path = "formal_ai/enterprise_lifecycle.rs"]
+pub(crate) mod enterprise_lifecycle;
 #[path = "formal_ai/diplomacy.rs"]
 mod diplomacy;
 

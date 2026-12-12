@@ -5,6 +5,8 @@ use super::super::{
     regime::{Amendment, CentralDecision, DistrictAction, DistrictOrder, GovernmentProposal, LocalGovernance},
 };
 use super::*;
+use super::enterprise_lifecycle::SupplyMandate;
+use crate::formal_enterprise::IndustrialPlant;
 use crate::{formal_clock::MINUTES_PER_DAY, formal_ledger::MAX_AMOUNT, formal_macro::PRICE_SCALE, transport::TransportMode};
 
 // Invert the spot invoice before rounding. The market rounds the total up,
@@ -15,6 +17,63 @@ fn affordable_lot(cash: i64, price_ticks: i64, stock_milli: i64) -> i64 {
 }
 
 impl InitialWorld {
+    // A government can commission an essential line for a local shortage.
+    // A market subscription establishes eligibility for designation, not public ownership.
+    pub(in crate::formal_bootstrap) fn supply_mandate(
+        &self, plant: &IndustrialPlant, operator: &str, center: &str,
+    ) -> Option<SupplyMandate> {
+        let sponsor = self.enterprises.construction.sponsor(operator);
+        let public = sponsor.and_then(|id| self.organization(id))
+            .is_some_and(|org| org.kind == OrganizationKind::Government);
+        if !public && (!plant.is_market_opening() || self.enterprise_equity(operator).is_some()) {
+            return None;
+        }
+        let node = self.macro_economy.local.get(center)?;
+        let (good, quantity, shortage) = plant.outputs.iter().find_map(|(good, &qty)| {
+            if !self.macro_economy.is_staple(good)
+                && !matches!(good.as_str(), "coal" | "crude_oil" | "electricity" | "iron_ore" | "copper_ore") {
+                return None;
+            }
+            let gap = self.macro_economy.domestic_supply_shortfall(center, good);
+            (gap > 0.).then_some((good, qty, gap))
+        })?;
+        if operator != plant.organization() || self.player_directs(operator) || node.unit != plant.polity {
+            return None;
+        }
+        if !public {
+            let market = &self.macro_economy.markets()[&plant.polity].id;
+            self.ledger.posted_amount(&format!("market_subscription:{}", plant.firm()),
+                &format!("account:market_receipts:{market}"), &plant.account(), "equity_issue", center)?;
+        }
+        let government = match self.administration().get(plant.district_id) {
+            Some(district) if !district.contested => district.controlling_government_org_id.as_deref()?,
+            Some(_) => return None,
+            // Unlocated processing plants may have only the economic unit's jurisdiction.
+            None => {
+                let area = self.ai_calendar.jurisdictions.get(&plant.polity)?;
+                let [owner] = area.opening.as_slice() else { return None };
+                if !area.districts.is_empty() { return None; }
+                self.government_at(None, Some(owner))?
+            }
+        };
+        if public && sponsor != Some(government) || self.political_organization(government).is_none()
+            || self.player_directs(government) {
+            return None;
+        }
+        // Simulation policy: cap the shortage lot at 90% of the catalogue price.
+        // Never raise a cheaper quote or discount yesterday's discount again.
+        let ceiling = (self.macro_economy.crisis_base_price(good)? as f64 * 0.9).max(1.);
+        let mut quote = node.goods[good];
+        quote.set_price(quote.unit_price().min(ceiling));
+        Some(SupplyMandate {
+            government: government.into(),
+            budget: self.discretionary_cash(government),
+            good: good.clone(),
+            price: quote.unit_price(),
+            batches: (shortage * 1000. / quantity as f64).ceil() as i64,
+        })
+    }
+
     pub(in crate::formal_bootstrap) fn discretionary_cash(&self, owner: &str) -> i64 {
         let cash = self.ledger.default_account(owner).map_or(0, |a| a.available);
         let spending = self.war_exhaustion(owner).map_or(0, |s| s.daily_spending);

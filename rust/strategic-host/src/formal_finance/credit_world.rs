@@ -84,10 +84,19 @@ impl InitialWorld {
             .ok_or_else(|| invalid("plant has no registered local market"))
     }
     fn enroll_plant(&mut self, organization: &str, plant: &crate::formal_enterprise::IndustrialPlant) -> io::Result<bool> {
+        if !self.finance.private_credit.sites.contains_key(organization) && self.enterprises.stopped.contains(&plant.firm()) {
+            return Err(invalid("closed firm cannot apply for credit"));
+        }
+        Ok(self.register_financed_plant(organization, plant))
+    }
+
+    // An idle factory can enter administration even if it never borrowed.
+    pub(in crate::formal_bootstrap) fn register_financed_plant(
+        &mut self, organization: &str, plant: &crate::formal_enterprise::IndustrialPlant,
+    ) -> bool {
         let day = self.clock.current_day();
         let newly_enrolled = !self.finance.private_credit.sites.contains_key(organization);
         if newly_enrolled {
-            if self.enterprises.stopped.contains(&plant.firm()) { return Err(invalid("closed firm cannot apply for credit")); }
             let batches = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&plant.firm())).copied().unwrap_or(0);
             self.finance.private_credit.sites.insert(organization.to_owned(), FinancedSite {
                 organization: organization.to_owned(), firm: plant.firm(), site: plant.site(), operator: organization.to_owned(),
@@ -101,7 +110,7 @@ impl InitialWorld {
             });
             self.finance.private_credit.rebuild_operator_assets();
         }
-        Ok(newly_enrolled)
+        newly_enrolled
     }
 
     pub fn request_enterprise_loan(&mut self, order: LoanOrder) -> io::Result<()> {

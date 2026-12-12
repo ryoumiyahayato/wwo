@@ -94,6 +94,13 @@ impl InitialWorld {
                 self.enterprises.industry_daily_stops.insert(firm, excluded(reason));
                 continue;
             }
+            let book = self.administrative_market_book.as_ref().expect("opening market catchments");
+            let domestic = &self.macro_economy.markets()[&plant.polity].id;
+            let center = book.plant_market(plant, domestic).unwrap_or(domestic).to_owned();
+            let mandate = self.supply_mandate(plant, &operator, &center);
+            // A funded mandate can reopen an AI stop. A player's stop, an
+            // inactive operator and credit suspension still take precedence.
+            let stopped = stopped && mandate.is_none();
             let credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
                 if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
@@ -114,13 +121,7 @@ impl InitialWorld {
                 self.enterprises.industry_daily_stops.insert(firm, excluded(StopReason::Contested));
                 continue;
             }
-            let book = self
-                .administrative_market_book
-                .as_ref()
-                .expect("opening market catchments");
             let extraction = plant.inputs.is_empty();
-            let domestic = &self.macro_economy.markets()[&plant.polity].id;
-            let center = book.plant_market(plant, domestic).unwrap_or(domestic).to_owned();
             let remaining = hours
                 .get_mut(center.as_str())
                 .expect("registered industrial catchment");
@@ -194,6 +195,7 @@ impl InitialWorld {
                 shift,
                 crisis.wage_bp(plant.district_id),
                 !stopped,
+                mandate.as_ref(),
                 Some((inputs, remaining)),
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
@@ -206,7 +208,12 @@ impl InitialWorld {
                     if let Some(quote) = &assessment {
                         assert_eq!(quote.center, center);
                         assert_eq!(quote.crew, crew);
-                        self.macro_economy.assert_stop_quote(plant, prior, crisis.wage_bp(plant.district_id), quote);
+                        if matches!(reason, StopReason::NoFundedDemand | StopReason::MissingMaterials
+                            | StopReason::InsufficientWorkingCash) {
+                            assert!(quote.replacement_margin > 0. || mandate.is_some());
+                        }
+                        if reason == StopReason::SubsidySuspended { assert!(mandate.is_some()); }
+                        self.macro_economy.assert_stop_quote(plant, prior, crisis.wage_bp(plant.district_id), mandate.as_ref(), quote);
                     }
                     self.enterprises.industry_daily_stops.insert(firm.clone(), StoppedPlantAttribution {
                         day, reason, assessment,
@@ -233,6 +240,7 @@ impl InitialWorld {
                 }
             }
             if completed > 0 {
+                if mandate.is_some() { self.enterprises.stopped.remove(&firm); }
                 if let Some(limit) = self.enterprises.industry_restart_limits.get_mut(&firm) {
                     // Grow only from an actually completed recovery shift. Normal
                     // operating factories have no restart limit.
@@ -280,7 +288,7 @@ mod tests {
         use StopReason::*;
 
         let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
-        let mut counts = [0_u64; 16];
+        let mut counts = [0_u64; 17];
         let mut observed = [0_u64; 5];
         let mut cloth_sales = 0;
         let mut cloth_batches = 0;
@@ -352,6 +360,7 @@ mod tests {
                     ZeroMargin => 6, NegativeRoundedSurplus => 7, InactiveOperator => 8,
                     Removed => 9, CreditSuspension => 10, Contested => 11, CapacityLimit => 12,
                     ResourceLimit => 13, Strike => 14, MissingMarket => 15,
+                    SubsidySuspended => 16,
                 };
                 counts[index] += 1;
                 let Some(q) = &stop.assessment else {
@@ -371,7 +380,7 @@ mod tests {
                     assert!(shortfalls[index], "{firm} day {day}: {stop:?}");
                 }
                 if matches!(stop.reason, NoFundedDemand | MissingMaterials | InsufficientWorkingCash) {
-                    assert!(q.replacement_margin > 0. && q.labor_batches > 0);
+                    assert!(q.labor_batches > 0);
                 }
                 if matches!(stop.reason, MissingMaterials | InsufficientWorkingCash) {
                     assert_ne!(q.commissioned_batches, Some(0));
