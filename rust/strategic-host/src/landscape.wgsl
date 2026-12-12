@@ -633,7 +633,7 @@ fn cultivated_fields(base: vec3f, ll: vec2f, world: vec3f, mpp: f32, height: f32
 
 fn material_grain(world: vec3f, mpp: f32, layer: i32, span: f32, fade: f32) -> f32 {
     if mpp >= fade { return 0.; }
-    let average = textureLoad(surface_art,vec2i(0),layer,i32(textureNumLevels(surface_art))-1).rgb;
+    let average = textureLoad(surface_art,vec2i(0),layer,max(0, i32(textureNumLevels(surface_art)) - 1)).rgb;
     let paint = painted_material(world,mpp,layer,span);
     let light = vec3f(.24,.65,.11);
     return dot(paint-average,light)/max(.18,dot(average,light))*(1.-smoothstep(fade*.45,fade,mpp));
@@ -818,9 +818,145 @@ fn atlas_elevation_ink(height: f32, grade: f32, mpp: f32, interval: f32) -> f32 
     return antialias * support;
 }
 
+struct OilMark {
+    zoom: vec3f, // 500 km, 50 km, 2 km
+    stroke: f32,
+    ridge: vec2f,
+    polar: f32,
+    detail: f32,
+    eye: vec3f,
+};
+
+const OIL_LUMA: vec3f = vec3f(.2126,.7152,.0722);
+
+fn oil_ramp(lo: f32, hi: f32, mpp: f32) -> f32 {
+    return smoothstep(log2(lo),log2(hi),log2(max(mpp,1.)));
+}
+
+// xyz is the signed rise across the stroke, w the amount of pigment.
+// Each half-cell neighbourhood shares its eight absolute brush centres.
+fn oil_stamp_band(world: vec3f, across: vec3f, steer: f32, footprint: f32,
+                  span: f32, band: u32) -> vec4f {
+    let long_axis = .56;
+    let short_axis = .16;
+    let aa = smoothstep(1.6,3.5,2. * short_axis * span / footprint);
+    if aa <= 0. { return vec4f(0.); }
+    var axes = mat3x3f(vec3f(2.,1.,-2.),vec3f(-2.,2.,-1.),vec3f(1.,2.,2.)) * (1./3.);
+    if (band & 1u) != 0u { axes = transpose(axes); }
+    let q = axes * (world * (EARTH/span)) + vec3f(.37,.61,.83) * f32(band+1u) - .5;
+    let cell = bitcast<vec3u>(vec3i(floor(q)));
+    let local = fract(q) + .5;
+    let inv_long = 1. / (long_axis * long_axis);
+    let narrow = 1. / (short_axis * short_axis) - inv_long;
+    var total = 0.;
+    var sum = vec4f(0.);
+    for (var i = 0u; i < 8u; i += 1u) {
+        let corner = vec3u(i,i>>1u,i>>2u) & vec3u(1u);
+        let id = cell + corner;
+        let key = id.x*116831u + id.y*24571u + id.z*141937u + band*104729u;
+        let bits = u32(landscape_random(key) * 16777216.);
+        let jitter = mix(vec3f(.25),vec3f(.75),
+            vec3f(vec3u(bits,bits>>5u,bits>>10u) & vec3u(31u)) / 31.);
+        // Nearest omitted centre is at least .75 cells away, outside .56.
+        let d = transpose(axes) * (local - vec3f(corner) - jitter);
+        let radius = dot(d,d) * inv_long;
+        if radius >= 1. { continue; }
+        let axis = vec3f(.74,-.21,.64) + (jitter-.5) * 1.4;
+        let tangent = axis - world * dot(axis,world);
+        let len2 = dot(tangent,tangent);
+        let flat = tangent * inverseSqrt(max(1.e-8,len2));
+        let x = vec2f(dot(d,flat),dot(d,across));
+        let coverage = (1. - smoothstep(vec2f(.32),vec2f(1.),radius + x*x*narrow))
+            * vec2f(smoothstep(0.,.0004,len2),1.);
+        let w = mix(coverage.x,coverage.y,steer);
+        let rim = mix(flat*x.x*coverage.x,across*x.y*coverage.y,steer) / short_axis;
+        let ink = f32(bits>>15u) * (2./511.) - 1.;
+        // Keep the tapered envelope even where only one brush contributes.
+        sum += w * vec4f(rim,ink*w);
+        total += w;
+    }
+    let mark = sum / max(total,1.e-4);
+    let ridge = mark.xyz / max(1.,length(mark.xyz));
+    return aa * vec4f(ridge,clamp(mark.w,-1.,1.));
+}
+
+fn oil_marks(world: vec3f, slope: vec2f, support: f32, mpp: f32) -> OilMark {
+    let east = vec3f(world.z,0.,-world.x) / max(.0001,length(world.xz));
+    let north = cross(world,east);
+    let polar = smoothstep(.015,.09,length(world.xz));
+    let gradient = east*slope.x + north*slope.y;
+    let across = gradient * inverseSqrt(max(1.e-8,dot(gradient,gradient)));
+    let steer = support * polar * smoothstep(.025,.15,length(slope));
+    let cp = clamp(view.chart_origin.z,.30,1.);
+    let foreshortening = mix(1.,max(.25,dot(world,view.forward.xyz)),oil_ramp(2000.,5500.,mpp));
+    let footprint = mpp / (cp * foreshortening);
+
+    // Both sides of a transition use the exact same world scale and seed
+    // for the shared band. Only the contribution changes with the camera.
+    var anchors = array<f32,6>(25.5,62.5,200.,625.,2000.,6250.);
+    var lo = 0u;
+    for (var i = 1u; i < 5u; i += 1u) {
+        if mpp >= anchors[i] { lo = i; }
+    }
+    let hi = lo + 1u;
+    let t = oil_ramp(anchors[lo],anchors[hi],mpp);
+    var mark = vec4f(0.);
+    if t < 1. { mark += (1.-t) * oil_stamp_band(world,across,steer,footprint,16.*anchors[lo],lo); }
+    if t > 0. { mark += t * oil_stamp_band(world,across,steer,footprint,16.*anchors[hi],hi); }
+    let far = oil_ramp(625.,6250.,mpp);
+    let close = 1. - oil_ramp(25.5,625.,mpp);
+    let zoom = vec3f(far,1.-far-close,close);
+    let overlay = view.settings.z>.5 && view.settings.y>.5 && view.settings.y<2.5;
+    let gain = select(1.,1.-.5*smoothstep(140.,440.,mpp),overlay);
+    let ridge = vec2f(dot(mark.xyz,east),dot(mark.xyz,north));
+    let up = vec2f(dot(view.chart_north.xyz,east),dot(view.chart_north.xyz,north));
+    let eye = normalize(vec3f(-up*sqrt(max(0.,1.-cp*cp)),cp));
+    let detail = (1.-oil_ramp(45.,240.,footprint)) * gain;
+    return OilMark(zoom,mark.w*gain,ridge/max(1.,length(ridge)),polar,detail,eye);
+}
+
+fn oil_block(color: vec3f, mark: OilMark, theme: MapThemeParams) -> vec3f {
+    let block_weight = dot(mark.zoom,vec3f(.36,.42,.18));
+    let brush = theme.brush_strength * dot(mark.zoom,vec3f(.45,.75,.50));
+    let y = dot(color,OIL_LUMA);
+    let u = 10.*y;
+    let grouped = (floor(u) + smoothstep(.18,.82,fract(u))) * .1;
+    let delta = block_weight*(grouped-y) + brush*mark.stroke*y;
+    return color + color * (delta/max(.15,y));
+}
+
+fn oil_tone(color: vec3f, h: f32, mark: OilMark, theme: MapThemeParams) -> vec3f {
+    let tint = mix(theme.shadow_cool,theme.sun_warmth,smoothstep(-.20,.20,h));
+    let tinted = color * tint;
+    let matched = tinted * (dot(color,OIL_LUMA)/max(.0001,dot(tinted,OIL_LUMA)));
+    let amount = dot(mark.zoom,vec3f(.22,.62,.46)) * smoothstep(.01,.15,abs(h));
+    return mix(color,matched,amount);
+}
+
+fn oil_base_light(base: vec3f) -> f32 {
+    return .16 * (2.*smoothstep(.23,.75,dot(base,OIL_LUMA))-1.);
+}
+
+fn oil_residual(p: PbrSample, layer: i32, weight: f32) -> f32 {
+    if weight <= 0. { return 0.; }
+    let last = max(0, i32(textureNumLevels(surface_art)) - 1);
+    let mean = textureLoad(surface_art,vec2i(0),layer,last);
+    return weight * (.85 * dot(p.albedo-mean.rgb,OIL_LUMA) + .12 * (p.height-mean.a));
+}
+
+fn oil_glaze(geometry: vec3f, light: vec3f, normal_xy: vec2f, rough: f32, mark: OilMark) -> f32 {
+    let relief = mark.polar * (.26*normal_xy + .20*mark.ridge);
+    let surface = normalize(vec3f(geometry.xy + relief,geometry.z));
+    let halfway = normalize(light + mark.eye);
+    let power = mix(50.,10.,rough);
+    let raised = pow(clamp(dot(surface,halfway),0.,1.),power);
+    let flat = pow(clamp(dot(geometry,halfway),0.,1.),power);
+    return (1.-.65*rough) * max(0.,dot(geometry,light)) * max(0.,raised-flat);
+}
+
 fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
                 slope: vec2f, height: f32, fine: LandscapeLayer, water: f32, mpp: f32,
-                unrecorded: f32) -> vec3f {
+                unrecorded: f32, mark: OilMark) -> vec3f {
     if view.road_layer.x==4u {return vec3f(land.urban,land.grass+land.crop,land.forest);}
     // Keep partial land-cover mixtures. The field ink resolves in observed
     // arable ground and cannot claim woods, water or settled land.
@@ -882,13 +1018,19 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
     let idx = top3.idx;
     let top_w = top3.weights;
 
+    let theme = map_theme();
+    // Only the close, resolved atlas uses the scans. A neutral 1x1 detail
+    // array denotes the legacy pack, whose alpha does not encode height.
+    let use_pbr = theme.realistic > .5 || (mark.detail > 0. && textureDimensions(terrain_pbr).x > 1u);
     let neutral = PbrSample(base,.5,vec2f(0.),.82,1.);
     var p0 = neutral;
     var p1 = neutral;
     var p2 = neutral;
-    if top_w.x > 0. { p0 = sample_pbr_layer(world,mpp,idx.x,biome_span(idx.x)); }
-    if top_w.y > 0. { p1 = sample_pbr_layer(world,mpp,idx.y,biome_span(idx.y)); }
-    if top_w.z > 0. { p2 = sample_pbr_layer(world,mpp,idx.z,biome_span(idx.z)); }
+    if use_pbr {
+        if top_w.x > 0. { p0 = sample_pbr_layer(world,mpp,idx.x,biome_span(idx.x)); }
+        if top_w.y > 0. { p1 = sample_pbr_layer(world,mpp,idx.y,biome_span(idx.y)); }
+        if top_w.z > 0. { p2 = sample_pbr_layer(world,mpp,idx.z,biome_span(idx.z)); }
+    }
 
     let h_vec = vec3f(p0.height,p1.height,p2.height);
     let h_mod = mix(vec3f(1.),.72 + .56 * h_vec,1. - smoothstep(35.,180.,mpp));
@@ -896,25 +1038,14 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
     let bw = weighted / max(.0001,dot(weighted,vec3f(1.)));
     let confidence = smoothstep(0.,.18,dot(top_w,vec3f(1.)));
 
-    let pbr_albedo = mix(base,p0.albedo * bw.x + p1.albedo * bw.y + p2.albedo * bw.z,confidence);
     let pbr_nxy = (p0.normal_xy * bw.x + p1.normal_xy * bw.y + p2.normal_xy * bw.z) * confidence;
     let pbr_rough = mix(.82,clamp(p0.roughness * bw.x + p1.roughness * bw.y + p2.roughness * bw.z,.08,.98),confidence);
     let pbr_ao = mix(1.,clamp(p0.ao * bw.x + p1.ao * bw.y + p2.ao * bw.z,.15,1.),confidence);
 
     let unsettled = unrecorded * (1. - smoothstep(5., 24., mpp));
-    let crop_tint = mix(pbr_albedo, cultivation, .55 * crop * owned * (1. - smoothstep(24., 120., mpp)));
-    let urban_tint = mix(crop_tint, mix(BUILT_GROUND, vec3f(.511,.519,.412), unsettled), land.urban * .35);
-    let macro_luma = max(.12, dot(urban_tint, vec3f(.299, .587, .114)));
-    let matched_pbr = clamp(urban_tint * mix(vec3f(1.), base / vec3f(macro_luma), .58), vec3f(0.), vec3f(1.));
-
+    let crop_weight = .55 * crop * owned * (1. - smoothstep(24., 120., mpp));
+    let built = mix(BUILT_GROUND, vec3f(.511,.519,.412), unsettled);
     let material_support = 1. - smoothstep(200.,760.,mpp);
-    let theme = map_theme();
-    let pp = world * (EARTH / 635.);
-    let stone_grain = ground_field(pp * vec3f(.84,1.19,1.03));
-    let broad_grain = ground_field(pp.zxy * .39 + vec3f(1.7,4.1,8.9));
-    let micro_support = 1. - smoothstep(44.,215.,mpp);
-    let relief_grain = broad_grain * .61 + stone_grain * .39 * micro_support;
-
     let arable_shift = natural_arable_variation(world,mpp,land.crop + land.grass * .65,land.urban,grade,theme.field_contrast);
     let damp = smoothstep(.04,.50,land.damp);
     let substrate = max(.72,land.regional);
@@ -924,30 +1055,33 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
         detail_slope = mix(slope,landscape_slope(fine.page,ll.y,.48,7u),.72 * fine_detail);
     }
     if theme.realistic < .5 {
-        // An upper-left key, warm pigments and contour ink distinguish
-        // the printed relief. Scan detail also responds to that atlas key.
-        let oil_target = oil_biome_palette(idx.x) * bw.x + oil_biome_palette(idx.y) * bw.y + oil_biome_palette(idx.z) * bw.z;
-        let oil_anchor = mix(base,oil_target,.50 * confidence);
-        let brush_uv = pp * vec3f(1.29,.58,.83) + vec3f(detail_slope.x,detail_slope.y,0.) * .75;
-        let stroke = ground_field(brush_uv + vec3f(4.3,1.9,7.1));
-        let impasto = (stroke * .66 + relief_grain * .34) * theme.brush_strength;
-        let paint_height = (dot(h_vec,bw) - .5) * confidence;
-        let close = 1. - smoothstep(36.,180.,mpp);
-        let binder = mix(oil_anchor,matched_pbr,mix(.36,.78,close) * confidence);
-        let pigment = mix(base,binder,material_support * mix(.85,.98,close) * mix(substrate,1.,close));
+        // Use cover fractions for the pigment. Height-modulated weights only
+        // affect the fine material, after grouping the broad tonal masses.
+        let area = top_w / max(.0001,dot(top_w,vec3f(1.)));
+        let pigment = oil_biome_palette(idx.x)*area.x + oil_biome_palette(idx.y)*area.y
+            + oil_biome_palette(idx.z)*area.z;
+        let amount = clamp((dot(mark.zoom,vec3f(0.,.54,.62)) + .08*mark.stroke)*confidence,0.,1.);
+        let block = oil_block(mix(base,pigment,amount),mark,theme);
+        let fabric = mix(mix(block,cultivation,crop_weight),built,land.urban*.35);
         let atlas_sun = normalize(vec3f(-.63,.44,.64));
-        let normal = normalize(vec3f(-detail_slope * 2.05 + pbr_nxy * mix(.16,.56,close),1.));
+        let normal = normalize(vec3f(-1.85 * detail_slope * mark.polar,1.));
         let incline = dot(normal,atlas_sun) - atlas_sun.z;
-        let wash = mix(theme.shadow_cool,theme.sun_warmth,smoothstep(-.21,.19,incline));
+        let tone = oil_tone(fabric,mix(oil_base_light(base),incline,mark.polar),mark,theme);
+        var paint = tone * (1. + clamp(.56*incline + arable_shift.x,-.27,.23));
+        if use_pbr && confidence > 0. {
+            let texture_delta = oil_residual(p0,idx.x,bw.x) + oil_residual(p1,idx.y,bw.y)
+                + oil_residual(p2,idx.z,bw.z);
+            let strength = mark.detail * confidence;
+            let relief = clamp(texture_delta - .07*(1.-pbr_ao),-.09,.09);
+            let glaze = oil_glaze(normal,atlas_sun,pbr_nxy,clamp(pbr_rough,.12,.96),mark);
+            paint += vec3f(.85*strength*relief) + vec3f(1.,.97,.91)*min(.026,.065*strength*glaze);
+        }
         let contour_mix = smoothstep(45.,215.,mpp);
         let fine_ink = atlas_elevation_ink(height,grade,mpp,100.);
         let index_ink = atlas_elevation_ink(height,grade,mpp,500.);
         let contours = (fine_ink * (1. - contour_mix) * .10 + index_ink * .14)
             * (1. - smoothstep(340.,760.,mpp)) * (1. - land.snow * .36);
-        let relief = clamp(incline * .65 + impasto + paint_height * mix(.12,.34,close)
-            - (1. - pbr_ao) * .16 * close + arable_shift.x,-.40,.30);
-        var paint = pigment * mix(vec3f(1.),wash,.27 + smoothstep(.08,.42,grade) * .35)
-            * (1. + relief * material_support) * (1. - contours);
+        paint *= 1. - min(.09,.55*contours);
         paint = mix(paint,paint * vec3f(.73,.86,.82),damp * material_support * .36);
         return clamp(paint,vec3f(0.),vec3f(1.));
     }
@@ -955,6 +1089,16 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
     // The natural theme retains measured albedo, normal, AO and roughness.
     // The low-amplitude substrate grain also covers the pack's flat-normal
     // fallback without introducing atlas contours or paper into this theme.
+    let pbr_albedo = mix(base,p0.albedo * bw.x + p1.albedo * bw.y + p2.albedo * bw.z,confidence);
+    let crop_tint = mix(pbr_albedo,cultivation,crop_weight);
+    let urban_tint = mix(crop_tint,built,land.urban * .35);
+    let macro_luma = max(.12, dot(urban_tint, vec3f(.299, .587, .114)));
+    let matched_pbr = clamp(urban_tint * mix(vec3f(1.), base / vec3f(macro_luma), .58), vec3f(0.), vec3f(1.));
+    let pp = world * (EARTH / 635.);
+    let stone_grain = ground_field(pp * vec3f(.84,1.19,1.03));
+    let broad_grain = ground_field(pp.zxy * .39 + vec3f(1.7,4.1,8.9));
+    let micro_support = 1. - smoothstep(44.,215.,mpp);
+    let relief_grain = broad_grain * .61 + stone_grain * .39 * micro_support;
     let pigment = mix(base,matched_pbr,material_support * .78 * substrate * confidence);
     let albedo = pigment * (1. + (relief_grain * .18 + arable_shift.x) * material_support);
     let geometry = normalize(vec3f(-detail_slope * 1.56,1.));
@@ -981,19 +1125,27 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
 
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                   unrecorded: f32) -> vec3f {
-    if water > .65 || mpp >= LAND_MATERIAL_MPP || all(base==vec3f(1.,0.,1.)) { return base; }
-    let strength = ground_material_weight(water,mpp);
-    if strength <= .001 { return base; }
-    let layers = landscape_layers(ll);
+    let theme = map_theme();
+    let oil = theme.realistic < .5 && view.road_layer.x != 4u;
+    if water > .65 || (!oil && mpp >= LAND_MATERIAL_MPP) || all(base==vec3f(1.,0.,1.)) { return base; }
+    // Atlas coverage is applied once to both the underpaint and mapped ground.
+    let strength = ground_material_weight(select(water,0.,oil),mpp);
+    if !oil && strength <= .001 { return base; }
+    var layers: LandscapeLayers;
+    if mpp < LAND_MATERIAL_MPP { layers = landscape_layers(ll); }
     let weight = layers.fine.weight+layers.regional.weight;
     let modern = 1.-landscape_survey_mask(ll,mpp);
-    let overview = smoothstep(110.,320.,mpp)*natural_lod_weight(5u);
     var fallback = base;
-    if overview > .001 && weight*modern < .999 {
-        fallback = mix(base,natural_overview_pbr(vec4f(base,water),ll,world,mpp),strength*overview);
+    let dry = modern * (1.-smoothstep(.04,.65,water));
+    if oil {
+        if dry <= 0. { return base; }
+    } else {
+        let overview = smoothstep(110.,320.,mpp)*natural_lod_weight(5u);
+        if overview > .001 && weight*modern < .999 {
+            fallback = mix(base,natural_overview_pbr(vec4f(base,water),ll,world,mpp),strength*overview);
+        }
+        if weight*modern <= .001 { return fallback; }
     }
-    if weight*modern <= .001 { return fallback; }
-    let land = blended_landcover(layers,weight,mpp);
     var slope = vec2f(0.);
     var height = 0.;
     for (var i=0u; i<2u; i+=1u) {
@@ -1004,8 +1156,21 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         slope += landscape_slope(layer.page,ll.y,radius,7u-i)*layer.weight;
         height += landscape_elevation(layer.page,vec2f(0.))*layer.weight;
     }
+    var mark: OilMark;
+    let mapped = strength * weight;
+    if oil {
+        // Outside Z6/Z7, the same brush follows the QPK without sampling a
+        // missing page. A partially resident page steers it continuously.
+        mark = oil_marks(world,slope/max(.001,weight),mapped,mpp);
+        if mapped < 1. {
+            fallback = oil_tone(oil_block(base,mark,theme),oil_base_light(base),mark,theme);
+        }
+        if mapped <= .001 { return mix(base,fallback,dry); }
+    }
+    let land = blended_landcover(layers,weight,mpp);
     let cover = rural_cover(land,length(slope)/weight,height/weight,0.0);
-    let ground = ground_motif(base,ll,world,cover,slope/weight,height/weight,layers.fine,water,mpp,unrecorded);
+    let ground = ground_motif(base,ll,world,cover,slope/weight,height/weight,layers.fine,water,mpp,unrecorded,mark);
+    if oil { return mix(base,mix(fallback,ground,mapped),dry); }
     return mix(fallback,ground,strength*modern*weight);
 }
 

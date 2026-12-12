@@ -1699,6 +1699,7 @@ mod tests {
         );
         let source = PlanSource {
             replaces_survey_ink: false,
+            fringe: None,
             city_id: "test-city".into(),
             file: file.into(),
             extent: PlanExtent::Geometry([0.0, 49.0, 1.0, 50.0]),

@@ -118,7 +118,7 @@ fn map_theme() -> MapThemeParams {
             0.0,
             1.09,
             vec3f(1.02, 1.00, .96),
-            .018,
+            0.0,
             .18,
             .82,
             .78,
@@ -1476,6 +1476,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     let dy=max(1.,metres.y*du.y);
     let base_mpp=view.viewport.z*EARTH;
     let use_natural=view.map_style.y>.5;
+    let oil_land=use_natural && map_theme().realistic<.5 && view.road_layer.x!=4u;
     var data=vec4f(0.);
     var z=0.;
     var color=vec3f(.50,.48,.40);
@@ -1552,7 +1553,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         }
         color=landscape_relief(color,ll,normal_world,terrain.a,base_mpp,survey_streets);
         if view.chart_origin.w <= .5 {
-            color=land_pigment(color,normal_world,terrain.a,base_mpp);
+            if !oil_land {color=land_pigment(color,normal_world,terrain.a,base_mpp);}
             color=natural_water_color(color,ll,normal_world,pixel,0.,terrain.a,base_mpp,shore);
         }
         relief_light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
@@ -1625,7 +1626,13 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     }
     color=theme_grade_color(color,normal_world,select(data.b,terrain.a,use_natural));
     let regional=clamp(view.viewport.w,0.,1.);
-    let lighting=1.-regional;
+    var lighting=1.-regional;
+    if oil_land {
+        // Both projection switches are inside the unlit end of the atlas ramp.
+        // Keep the original sea lighting and the flag's unpainted relief_light.
+        let daylight=smoothstep(log2(7000.),log2(12500.),log2(max(1.,base_mpp)));
+        lighting=mix(lighting,daylight,1.-smoothstep(.04,.65,terrain.a));
+    }
     color=mix(color,solar_ground(color,normal_view),lighting);
     let lit_terrain=color;
     if view.settings.y>.5 && view.settings.y<2.5 {
