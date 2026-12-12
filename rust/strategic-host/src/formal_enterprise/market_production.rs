@@ -1,5 +1,6 @@
 use super::{IndustrialBid, MacroEconomy};
 use crate::formal_enterprise::IndustrialPlant;
+use crate::formal_ledger::producer_clearing::PlantInvoice;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -254,7 +255,7 @@ impl MacroEconomy {
         minute: i64,
     ) -> std::io::Result<i64> {
         let shift = ShiftCapacity { batches: capacity, crew, labor_batches: capacity, blocked_by: None };
-        Ok(match self.process_industrial_materials_with_wages(plant, center, prior, shift, 10_000, true, None, ledger, minute)? {
+        Ok(match self.process_industrial_materials_with_wages(plant, center, prior, shift, 10_000, true, None, ledger, minute, None)? {
             IndustrialRun::Produced(batches) => batches,
             IndustrialRun::Stopped(..) => 0,
         })
@@ -270,6 +271,7 @@ impl MacroEconomy {
         suppliers: Option<(&mut super::LocalInputs, &mut f64)>,
         ledger: &mut crate::formal_ledger::Ledger,
         minute: i64,
+        clearing: Option<&mut Vec<PlantInvoice>>,
     ) -> std::io::Result<IndustrialRun> {
         let crew = shift.crew;
         let wages = self.industrial_wage_bill(plant, center, crew, wage_bp);
@@ -439,33 +441,19 @@ impl MacroEconomy {
         if plant.outputs.keys().any(|id| !market.commodities.contains_key(id)) {
             return Ok(stopped(StopReason::MissingMarket));
         }
-        if local.is_some() {
-            let market_account = format!("account:market_receipts:{}", market.id);
-            let firm = plant.account();
-            let reference = plant.production_payment_reference(minute);
-            // The producer pool acts as both supplier and payroll agent.
-            // Net the firm's spot-material invoice and wage bill against the
-            // wholesale sale. Its operating surplus belongs to the legal firm.
-            if surplus > 0 {
-                ledger.pay_with_market_reserve(
-                    &market.id,
-                    surplus,
-                    &reference,
-                    minute,
-                    |ledger, _| {
-                        ledger.transfer(
-                            &reference,
-                            &market_account,
-                            &firm,
-                            surplus,
-                            minute,
-                            "goods",
-                            &plant.site(),
-                        )
-                    },
-                )?;
-                self.local.get_mut(center).unwrap().producer_cash -= surplus as f64;
+        if local.is_some() && surplus > 0 {
+            // Reserve the net invoice now so competing shifts see the debit.
+            // Private invoices share the seller's clearing funds after the last shift.
+            let invoice = PlantInvoice {
+                account: plant.account(), site: plant.site(),
+                reference: plant.production_payment_reference(minute), surplus,
+            };
+            if let Some(pending) = clearing {
+                pending.push(invoice);
+            } else {
+                invoice.pay(ledger, &market.id, minute, 0)?;
             }
+            self.local.get_mut(center).unwrap().producer_cash -= surplus as f64;
         }
         if let Some((inputs, remaining, resources)) = delivery {
             inputs.resources = resources;
@@ -598,7 +586,7 @@ mod tests {
             };
             shift.limit(workers, InsufficientLabor);
             let result = market.process_industrial_materials_with_wages(
-                plant, &center, 100, shift, 10_000, true, None, &mut ledger, 2880,
+                plant, &center, 100, shift, 10_000, true, None, &mut ledger, 2880, None,
             ).unwrap();
             let IndustrialRun::Stopped(reason, Some(q)) = result else { panic!("expected a stopped shift") };
             assert_eq!(reason, expected);

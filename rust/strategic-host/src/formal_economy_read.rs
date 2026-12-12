@@ -630,31 +630,50 @@ fn market_debug_snapshot_30_days() {
         let mut market_inflows = BTreeMap::new();
         let mut redeemed = BTreeMap::new();
         let mut producer_outflow = 0i128;
+        let mut household_payout = 0i128;
+        let mut private_funding = 0i128;
+        let mut retail_funding = 0i128;
+        let mut restocking = 0i128;
         for tx in tagged(field(map(ledger)?, "transactions")?, "array")?.iter().rev() {
             let row = map(tx)?;
             if field(row, "denomination")? != crate::formal_ledger::CURRENCY { continue; }
             let to = field(row, "to_account_id")?.as_str().unwrap();
             let kind = field(row, "kind")?.as_str().unwrap();
-            // Merchant restocking spends cleared receipts without moving the redemption cutoff.
-            if kind == "producer_receipts" && field(row, "from_account_id")?.as_str().unwrap() == source.account_id {
-                producer_outflow += i128::from(integer(field(row, "amount")?)?);
+            let from = field(row, "from_account_id")?.as_str().unwrap();
+            let id = field(row, "transaction_id")?.as_str().unwrap();
+            let amount = i128::from(integer(field(row, "amount")?)?);
+            // Neither the producer payout nor merchant restocking is a new redemption.
+            if kind == "producer_receipts" && from == source.account_id {
+                producer_outflow += amount;
+                if id.starts_with("arbitrage-funding:") {
+                    restocking += amount;
+                } else if to.starts_with("account:cohort:producers:") {
+                    household_payout += amount;
+                } else {
+                    assert!(id.ends_with(":industry") && to.starts_with("account:market_receipts:"));
+                    private_funding += amount;
+                }
+            } else if from.starts_with("account:cohort:producers:") {
+                assert_eq!(kind, "purchase");
+                retail_funding += amount;
             }
             if to == source.account_id && kind == "producer_receipts" {
                 let day = integer(field(row, "effective_minute")?)? / MINUTES_PER_DAY;
                 before_cutoff = true;
-                *redeemed.entry(day).or_insert(0i128) += i128::from(integer(field(row, "amount")?)?);
+                *redeemed.entry(day).or_insert(0i128) += amount;
             } else if let Some(market) = to.strip_prefix("account:market_receipts:") {
-                let id = field(row, "transaction_id")?.as_str().unwrap();
                 let order = id.strip_prefix("reserve_conversion:").and_then(|s| s.strip_prefix(market))
                     .and_then(|s| s.strip_prefix(':')).unwrap_or(id);
                 let path = order.split(':').next().unwrap();
                 let period = if before_cutoff { "through_clearing" } else { "after_clearing" };
-                *market_inflows.entry((period, kind, path)).or_insert(0i128) += i128::from(integer(field(row, "amount")?)?);
+                *market_inflows.entry((period, kind, path)).or_insert(0i128) += amount;
             }
         }
         let producer_inflow = redeemed.values().sum::<i128>();
         assert_eq!(producer_inflow - producer_outflow, receipts.get("producer_receipts").copied().unwrap_or(0));
-        println!("producer_inflow={producer_inflow} producer_outflow={producer_outflow}");
+        assert_eq!(producer_outflow, restocking + household_payout + private_funding);
+        assert_eq!(sum("r1_cohort"), household_payout - retail_funding);
+        println!("producer_inflow={producer_inflow} producer_outflow={producer_outflow} restocking={restocking} household_payout={household_payout} private_funding={private_funding} retail_funding={retail_funding}");
         println!("daily_redemptions={redeemed:?} market_inflows={market_inflows:?}");
         Ok(())
     }

@@ -48,6 +48,15 @@ impl InitialWorld {
         boundary: GameClock,
         local: &mut BTreeMap<String, crate::formal_macro::LocalInputs>,
     ) -> std::io::Result<()> {
+        use super::organization_registration::OrganizationKind;
+        // Use the same ownership boundary as the six cash pools, including
+        // government-sponsored sites and the operator after a takeover.
+        let public: std::collections::BTreeSet<_> = self.organizations().filter(|org| {
+            org.kind == OrganizationKind::Government || self.enterprises.construction.sponsor(&org.id)
+                .and_then(|sponsor| self.organization(sponsor))
+                .is_some_and(|org| org.kind == OrganizationKind::Government)
+        }).filter_map(|org| org.account.clone()).collect();
+        let mut invoices = BTreeMap::new();
         let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
         self.enterprises.industry_daily_batches.clear();
         self.enterprises.industry_daily_stops.clear();
@@ -197,6 +206,7 @@ impl InitialWorld {
                 Some((inputs, remaining)),
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
+                (!public.contains(&plant.account())).then(|| invoices.entry(center.clone()).or_default()),
             )?;
             let completed = match run {
                 IndustrialRun::Produced(batches) => batches,
@@ -259,6 +269,9 @@ impl InitialWorld {
                 self.enterprises.industry_batches.as_mut().unwrap().insert(firm, prior + completed);
             }
         }
+        self.macro_economy.settle_producer_payouts(
+            &mut self.ledger, boundary.snapshot().total_minutes, invoices,
+        )?;
         self.macro_economy.price_workshop_shortages();
         Ok(())
     }

@@ -1,6 +1,7 @@
 //! Physical stocks are owned by catchments. The domestic book is their consolidated report.
 use super::*;
 use crate::formal_population::workforce::production_recipes;
+use crate::formal_ledger::producer_clearing::{ClassFlow, PlantInvoice};
 
 /// One market's local settlement, in millionths of a centime. Order payments
 /// outside this window convert reserves to ledger cash and are not rebates.
@@ -454,6 +455,29 @@ impl MacroEconomy {
         self.local = local;
         self.rebuild_producer_receipts();
         self.stock_revision += 1;
+        Ok(())
+    }
+
+    /// The last household settlement is still intact here. Only actual net
+    /// incomes (including smallholder draws) and completed private shifts
+    /// can claim funds. Orders, unsold production and new receipts cannot.
+    pub(crate) fn settle_producer_payouts(
+        &self, ledger: &mut Ledger, minute: i64, invoices: BTreeMap<String, Vec<PlantInvoice>>,
+    ) -> io::Result<()> {
+        let mut budgets = ledger.producer_budgets(minute);
+        for center in invoices.keys() {
+            budgets.entry(center.clone()).or_default();
+        }
+        for (center, budget) in budgets {
+            let node = self.local.get(&center).ok_or_else(|| invalid("missing producer settlement market"))?;
+            let bills = invoices.get(&center).map(Vec::as_slice).unwrap_or_default();
+            if budget == 0 && bills.is_empty() { continue; }
+            let cents = |n: f64| n.floor().clamp(0., MAX_AMOUNT as f64) as i64;
+            let classes = node.class_accounts.unwrap_or_default().map(|a| ClassFlow {
+                income: cents(a.income), spent: cents(a.spending), closing: cents(a.cash),
+            });
+            ledger.settle_producer_income(&center, &self.markets[&node.unit].id, minute, budget, classes, bills)?;
+        }
         Ok(())
     }
 
