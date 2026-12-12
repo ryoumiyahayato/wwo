@@ -133,7 +133,9 @@ impl OrganizationDirectory {
         for plant in enterprises.industry.values() {
             directory.insert(Organization {
                 id: plant.organization(), name: plant.name.clone(), place: plant.district.clone(), unit: plant.polity.clone(),
-                kind: OrganizationKind::Enterprise, basis: "1900 年 1 月 1 日在营历史企业",
+                kind: OrganizationKind::Enterprise,
+                basis: if plant.is_market_opening() { "1900 年开局按市场需求与资源估算的企业" }
+                    else { "1900 年 1 月 1 日在营历史企业" },
                 firm: Some(plant.firm()), site: Some(plant.site()), account: Some(plant.account()), officer: None,
                 goods: plant.outputs.keys().cloned().collect(), jobs: Vec::new(), terms: None, opening_member: None, historical_office: None,
             })?;
