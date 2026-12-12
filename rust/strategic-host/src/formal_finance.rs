@@ -127,6 +127,9 @@ struct IssuedBond {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Finance {
+    // Physical balances rebuilt from paid government lots, like the debt index below.
+    #[serde(skip)]
+    pub(super) government_stores_milli: BTreeMap<String, BTreeMap<String, i64>>,
     #[serde(default)]
     pub(crate) private_credit: private_credit::PrivateCredit,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -412,6 +415,7 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(super) fn restore_finance(&mut self, mut book: Finance) -> io::Result<()> {
+        book.government_stores_milli = self.restore_government_stores()?;
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
             return Err(invalid("invalid weekly industrial credit observation"));
         }

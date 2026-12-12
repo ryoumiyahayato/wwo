@@ -9,6 +9,9 @@ use super::enterprise_lifecycle::SupplyMandate;
 use crate::formal_enterprise::IndustrialPlant;
 use crate::{formal_clock::MINUTES_PER_DAY, formal_ledger::MAX_AMOUNT, formal_macro::PRICE_SCALE, transport::TransportMode};
 
+#[path = "government_procurement.rs"]
+mod government_procurement;
+
 // Invert the spot invoice before rounding. The market rounds the total up,
 // so a rounded per-unit price can otherwise overrun a small appropriation.
 fn affordable_lot(cash: i64, price_ticks: i64, stock_milli: i64) -> i64 {
@@ -45,17 +48,7 @@ impl InitialWorld {
             self.ledger.posted_amount(&format!("market_subscription:{}", plant.firm()),
                 &format!("account:market_receipts:{market}"), &plant.account(), "equity_issue", center)?;
         }
-        let government = match self.administration().get(plant.district_id) {
-            Some(district) if !district.contested => district.controlling_government_org_id.as_deref()?,
-            Some(_) => return None,
-            // Unlocated processing plants may have only the economic unit's jurisdiction.
-            None => {
-                let area = self.ai_calendar.jurisdictions.get(&plant.polity)?;
-                let [owner] = area.opening.as_slice() else { return None };
-                if !area.districts.is_empty() { return None; }
-                self.government_at(None, Some(owner))?
-            }
-        };
+        let government = self.supply_authority(plant)?;
         if public && sponsor != Some(government) || self.political_organization(government).is_none()
             || self.player_directs(government) {
             return None;
@@ -72,6 +65,20 @@ impl InitialWorld {
             price: quote.unit_price(),
             batches: (shortage * 1000. / quantity as f64).ceil() as i64,
         })
+    }
+
+    fn supply_authority(&self, plant: &IndustrialPlant) -> Option<&str> {
+        match self.administration().get(plant.district_id) {
+            Some(district) if !district.contested => district.controlling_government_org_id.as_deref(),
+            Some(_) => return None,
+            // Unlocated processing plants may have only the economic unit's jurisdiction.
+            None => {
+                let area = self.ai_calendar.jurisdictions.get(&plant.polity)?;
+                let [owner] = area.opening.as_slice() else { return None };
+                if !area.districts.is_empty() { return None; }
+                self.government_at(None, Some(owner))
+            }
+        }
     }
 
     pub(in crate::formal_bootstrap) fn discretionary_cash(&self, owner: &str) -> i64 {
@@ -288,7 +295,10 @@ impl InitialWorld {
         if war {
             self.protect_transport(owner, districts);
         } else if surplus {
-            self.circulate_surplus(owner, &area.unit, districts, expense)?;
+            let remaining = self.circulate_surplus(owner, &area.unit, districts, expense)?;
+            if remaining > 0 {
+                self.procure_government_stores(owner, &area.unit, districts, remaining)?;
+            }
         }
         Ok(())
     }
@@ -296,17 +306,24 @@ impl InitialWorld {
     // One budget per government, even if it taxes several markets on different days.
     // Do not spend bond proceeds as a surplus. Retain half the uncommitted balance
     // for mid-cycle shocks and other projects (simulation policy).
-    fn circulate_surplus(&mut self, owner: &str, unit: &str, districts: &[AdminId], prior_expense: i64) -> io::Result<()> {
+    fn circulate_surplus(&mut self, owner: &str, unit: &str, districts: &[AdminId], prior_expense: i64) -> io::Result<i64> {
         let cash = self.ledger.default_account(owner).map_or(0, |a| a.available);
-        let mut budget = self.discretionary_cash(owner).min(cash.saturating_sub(prior_expense).max(0)) / 2;
-        if budget == 0 { return Ok(()); }
+        let free = self.discretionary_cash(owner);
+        if free < 2 || cash <= prior_expense { return Ok(0); }
         let now = self.clock.snapshot().total_minutes;
         let since = now - REVIEW_DAYS * MINUTES_PER_DAY;
-        if self.ledger.personal_receipts(owner).take_while(|r| r.minute > since)
-            .any(|r| !r.incoming && (r.id.starts_with("public_rations:") || r.kind == "bank_rescue"))
-        {
-            return Ok(());
+        let mut subsidies = 0_i64;
+        for row in self.ledger.personal_receipts(owner).take_while(|r| r.minute > since).filter(|r| !r.incoming) {
+            if row.id.starts_with("public_rations:") || row.id.starts_with("public_stock:") || row.kind == "bank_rescue" {
+                return Ok(0);
+            }
+            if row.kind == "production_subsidy" {
+                subsidies = subsidies.saturating_add(row.amount);
+            }
         }
+        let protected = subsidies.max(self.supply_subsidy_reserve(owner));
+        let mut budget = free.saturating_sub(protected).min(cash - prior_expense).max(0) / 2;
+        if budget == 0 { return Ok(0); }
 
         // Use the existing crisis decision so a rescue can only cover a registered
         // domestic panic. A partial injection would consume its one response.
@@ -323,40 +340,28 @@ impl InitialWorld {
             self.choose_dynamic_crisis(id, owner, Decision::Rescue { centimes })?;
             budget -= centimes;
         }
-        if budget == 0 { return Ok(()); }
+        if budget == 0 { return Ok(0); }
 
-        // Each controlled catchment gets at most one day of a staple. Leave a
-        // day's stock on sale and deduct any food already in public storage.
-        let Some(book) = self.administrative_market_book() else { return Ok(()) };
+        // Simulation policy: a quarter for food, with unused funds returned
+        // to the same appropriation for the three non-food lines.
+        let mut rations = budget / 4;
+        if rations == 0 { return Ok(budget); }
+        let centers = self.procurement_centers(owner, unit, districts);
         let market = self.macro_economy.markets()[unit].id.clone();
-        // Use the same opening jurisdiction as domestic taxation when the world
-        // has no district bindings for this market. Never fall back on lost territory.
-        let area = &self.ai_calendar.jurisdictions[unit];
-        let domestic = (area.districts.is_empty() && districts.is_empty()
-            && self.customs_shares(unit, None).contains_key(&Some(owner.to_owned())))
-            .then_some(&market);
-        let centers = districts.iter().filter_map(|id| {
-            let state = self.administration().get(*id)?;
-            if state.contested || state.controlling_government_org_id.as_deref() != Some(owner) {
-                return None;
-            }
-            Some(&book.districts.get(id)?.0)
-        }).chain(domestic).filter_map(|center| {
-            let local = self.macro_economy.local.get(center)?;
-            (local.unit == unit && local.residents_served > 0.)
-                .then(|| ((local.nutrition * 10_000.).round() as u16, center.clone()))
-        }).collect::<BTreeSet<_>>();
         let payer = self.ledger.treasury_account(owner)?;
         let seller = format!("account:market_receipts:{market}");
+        // Each controlled catchment gets at most one day of a staple. Leave a
+        // day's stock on sale and deduct any food already in public storage.
         for (_, center) in centers {
-            if budget == 0 { break; }
+            if rations == 0 { break; }
             let local = &self.macro_economy.local[&center];
+            if local.residents_served <= 0. { continue; }
             let lot = local.goods.iter().filter_map(|(good, row)| {
                 if !self.macro_economy.is_staple(good) { return None; }
                 let stored = local.relief_food.get(good).copied().unwrap_or_default();
                 let need = (row.demanded - stored).min(row.inventory - row.demanded)
                     .min(MAX_AMOUNT as f64 / 1000. - stored);
-                let milli = affordable_lot(budget, row.price_ticks(), (need * 1000.).floor() as i64);
+                let milli = affordable_lot(rations, row.price_ticks(), (need * 1000.).floor() as i64);
                 if milli == 0 { return None; }
                 Some((milli, good.clone()))
             }).max();
@@ -364,11 +369,13 @@ impl InitialWorld {
             self.ledger.ensure_market_seller(&market)?;
             let id = format!("public_rations:{owner}:{center}:{good}:{}", self.clock.current_day());
             let ledger = &mut self.ledger;
-            budget -= self.macro_economy.procure_crisis_relief(unit, &center, &good, milli, false, |amount| {
+            let paid = self.macro_economy.procure_crisis_relief(unit, &center, &good, milli, false, |amount| {
                 ledger.transfer(&id, &payer, &seller, amount, now, "purchase", &center)
             })?;
+            rations -= paid;
+            budget -= paid;
         }
-        Ok(())
+        Ok(budget)
     }
 
     fn ai_relief(&self, owner: &str, district: AdminId) -> Option<(String, i64)> {
