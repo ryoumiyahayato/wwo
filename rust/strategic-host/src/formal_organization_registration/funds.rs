@@ -79,6 +79,10 @@ impl InitialWorld {
     /// This creates no enterprise, plant, employment, opening issue or treasury.
     pub fn open_organization_fund(&mut self, organization: &str, actor: &str) -> io::Result<()> {
         self.require_coordinator(organization, actor)?;
+        self.create_organization_fund(organization)
+    }
+
+    pub(super) fn create_organization_fund(&mut self, organization: &str) -> io::Result<()> {
         self.ledger.open_firm(&fund_owner(organization), &fund_account(organization), 0)
     }
 
@@ -88,12 +92,15 @@ impl InitialWorld {
             .filter(|account| account.account_id == fund_account(organization))
     }
 
-    fn fund_id(&self, organization: &str) -> io::Result<String> {
+    pub(super) fn fund_id(&self, organization: &str) -> io::Result<String> {
+        if self.labor_union(organization).is_some_and(|union| union.dissolved()) {
+            return Err(invalid("dissolved union fund"));
+        }
         self.organization_fund(organization).map(|a| a.account_id.to_owned())
             .ok_or_else(|| invalid("organization fund has not been opened"))
     }
 
-    fn enterprise_account(&self, organization: &str) -> io::Result<String> {
+    pub(super) fn enterprise_account(&self, organization: &str) -> io::Result<String> {
         let org = self.organization(organization).filter(|org| org.kind == OrganizationKind::Enterprise)
             .ok_or_else(|| invalid("unknown enterprise"))?;
         org.firm.as_deref().and_then(|firm| self.ledger.default_account(firm))

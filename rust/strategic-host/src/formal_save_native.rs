@@ -288,6 +288,7 @@ impl WorldBootstrap {
             .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change);
         world.restore_territory(saved.admin_state, battle_changes())?;
         world.restore_constructed_enterprises()?;
+        world.restore_registered_collectives()?;
         world.restore_research(saved.technology)?;
         let booked_technology = world.booked_transport_technology(battle_changes());
         world.transport = Operations::restore_with_freight_technology(&world.sources, minute, saved.transport, booked_technology)?;

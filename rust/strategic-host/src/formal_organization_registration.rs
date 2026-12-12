@@ -17,6 +17,12 @@ pub use government::{GovernmentAnchor, GovernmentScaffold, GovernmentStatus};
 #[path = "formal_organization_registration/funds.rs"]
 mod funds;
 pub use funds::{FundPayment, OrganizationCapitalTrade};
+#[path = "formal_organization_registration/unions.rs"]
+pub mod unions;
+#[path = "formal_organization_registration/chambers.rs"]
+pub mod chambers;
+// A collective settlement must fit in one ordinary Ledger::batch_payment.
+const MAX_COLLECTIVE_PAYEES: usize = 512;
 #[path = "formal_organization_registration/territory.rs"]
 mod territory;
 pub use territory::{
@@ -137,6 +143,10 @@ pub(crate) struct OrganizationMembers {
     volunteers: BTreeMap<String, BTreeSet<String>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     capital_transfers: Vec<funds::CapitalTransfer>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    labor_unions: BTreeMap<String, unions::LaborUnion>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    chambers: BTreeMap<String, chambers::Chamber>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     visited_cities: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "territory::TerritorialHistory::is_empty")]
@@ -279,6 +289,54 @@ impl OrganizationMembers {
 }
 
 impl InitialWorld {
+    // Only the binding to an existing enterprise is saved. Rebuild public
+    // identities from the directory after runtime workshops have been restored.
+    fn collective_identity(&self, id: &str, enterprise: &str, kind: OrganizationKind) -> io::Result<Organization> {
+        let (prefix, label) = match kind {
+            OrganizationKind::LaborUnion => ("organization:union_", "工会"),
+            OrganizationKind::Syndicate => ("organization:chamber_", "同业公会"),
+            _ => return Err(invalid("invalid collective kind")),
+        };
+        if !id.strip_prefix(prefix).is_some_and(|key| key.len() <= 128 && local_id(key))
+            || self.organization_directory.rows.contains_key(id) || self.organization(id).is_some()
+        {
+            return Err(invalid("invalid or duplicate collective identity"));
+        }
+        self.enterprise_account(enterprise)?;
+        let anchor = self.organization(enterprise).unwrap();
+        Ok(Organization {
+            id: id.into(), name: format!("{}{label}", anchor.name), kind,
+            place: anchor.place.clone(), unit: anchor.unit.clone(), basis: "企业职工或同业成员联署登记",
+            firm: None, site: None, account: None, goods: Vec::new(), jobs: Vec::new(),
+            officer: None, opening_member: None, historical_office: None, terms: None,
+        })
+    }
+
+    pub(super) fn restore_registered_collectives(&mut self) -> io::Result<()> {
+        for (id, union) in &self.organization_members.labor_unions {
+            let org = self.collective_identity(id, &union.enterprise, OrganizationKind::LaborUnion)?;
+            self.runtime_organizations.insert(id.clone(), org);
+        }
+        for (id, chamber) in &self.organization_members.chambers {
+            let org = self.collective_identity(id, &chamber.founder, OrganizationKind::Syndicate)?;
+            self.runtime_organizations.insert(id.clone(), org);
+        }
+        self.validate_labor_unions()?;
+        self.validate_chambers()
+    }
+
+    // Opening industrial plants without individual owners act in their own
+    // name. Never let an enterprise ID bypass a manager or an insolvency case.
+    fn enterprise_consent(&self, enterprise: &str, actor: &str) -> bool {
+        let Some(org) = self.organization(enterprise).filter(|o| o.kind == OrganizationKind::Enterprise) else {
+            return false;
+        };
+        self.organization_can_manage(enterprise, actor) || (actor == enterprise && org.principal().is_none()
+            && org.firm.as_ref().is_some_and(|firm| self.enterprise_opening.industry.contains_key(firm))
+            && !self.enterprises.equity.contains_key(enterprise)
+            && !self.finance.private_credit.sites().any(|s| s.organization == enterprise))
+    }
+
     pub fn organizations(&self) -> impl Iterator<Item = &Organization> {
         self.organization_directory.opening().chain(self.runtime_organizations.values()).chain(self.avatar_office.iter()).chain(self.organization_members.visited_cities.iter()
             .flat_map(|place| self.organization_directory.at(place)))
@@ -523,7 +581,8 @@ impl InitialWorld {
             }
         }
         for (id, people) in &self.organization_members.volunteers {
-            if people.is_empty() || !self.organization(id).is_some_and(|org| {
+            if self.labor_union(id).is_some() || self.chamber(id).is_some()
+                || people.is_empty() || !self.organization(id).is_some_and(|org| {
                 org.kind.accepts_members() && people.iter().all(|person| {
                     Some(person.as_str()) != org.principal()
                         && self.person_age_years(person).is_ok_and(|age| age >= 18)
@@ -585,6 +644,12 @@ impl InitialWorld {
 
     fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
+        if let Some(union) = self.labor_union(&org.id) {
+            return union.is_member(person).then_some(OrganizationRole::Member);
+        }
+        if let Some(chamber) = self.chamber(&org.id) {
+            return chamber.representative_role(self, person);
+        }
         if self.civic_leader(&org.id) == Some(person) {
             return Some(OrganizationRole::Coordinator);
         }
@@ -688,7 +753,8 @@ impl InitialWorld {
 
     pub fn can_join_local_association(&self, id: &str) -> bool {
         let Some(org) = self.organization(id) else { return false };
-        org.kind.accepts_members() && self.organization_role(org, &self.player).is_none()
+        self.labor_union(id).is_none() && self.chamber(id).is_none()
+            && org.kind.accepts_members() && self.organization_role(org, &self.player).is_none()
             && self.organization_is_local(org)
             && (org.kind.is_civic() || self.active_coordinator(id).is_some())
             && self.civic_organization(id).is_none_or(|c| c.legality != CivicLegality::Underground)
