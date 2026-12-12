@@ -1,9 +1,9 @@
 {
-  "source": "WWO map_identities for Saigon, GeoNames via WWO city_detail and https://download.geonames.org/export/dump/cities5000.zip with individual GeoNames gateway records",
+  "source": "WWO map_identities for Saigon, GeoNames via WWO city_detail and https://download.geonames.org/export/dump/cities5000.zip, cities1000.zip (Lyttelton), CD.zip (Stanley Pool / Pool Malebo) and individual GeoNames gateway records",
   "license": "CC BY 4.0",
   "license_url": "https://creativecommons.org/licenses/by/4.0/",
   "attribution": "Contains GeoNames geographical data, licensed under CC BY 4.0.",
-  "use": "Settlement and port reference points only. Historical gateway membership comes from transport_compact.json. No harbour geometry or national affiliation inferred from coordinates.",
+  "use": "Settlement, port and named waterbody reference points only. Historical gateway membership comes from transport_compact.json. No harbour geometry or national affiliation inferred from coordinates.",
   "positions": [
     ["Chiasso", "geonames:2661176", [9.03119, 45.83203]],
     ["Como", "geonames:3178229", [9.0832, 45.80819]],
@@ -148,6 +148,29 @@
     ["Tamatave", "geonames:1053384", [49.40234, -18.1492]],
     ["Tangier", "geonames:2530335", [-5.79975, 35.76727]],
     ["Tanjong Priok", "geonames:1624865", [106.88, -6.1]],
-    ["Zanzibar", "geonames:148730", [39.19793, -6.16394]]
+    ["Zanzibar", "geonames:148730", [39.19793, -6.16394]],
+    ["Aarhus", "geonames:2624652", [10.21076, 56.15674]],
+    ["Acapulco", "geonames:3533462", [-99.90891, 16.84942]],
+    ["Arica", "geonames:3899361", [-70.30058, -18.47552]],
+    ["Aswan", "geonames:359792", [32.89942, 24.09082]],
+    ["Ayutthaya", "geonames:1607532", [100.57739, 14.35167]],
+    ["Barranquilla", "geonames:3689147", [-74.78132, 10.96854]],
+    ["Belem", "geonames:3405870", [-48.50444, -1.45583]],
+    ["Buenaventura", "geonames:3688451", [-77.03105, 3.87962]],
+    ["Casablanca", "geonames:2553604", [-7.61138, 33.58831]],
+    ["Fremantle", "geonames:2071223", [115.74557, -32.05632]],
+    ["Iquique", "geonames:3887127", [-70.15027, -20.21326]],
+    ["Iquitos", "geonames:3696183", [-73.2529, -3.74814]],
+    ["Lyttelton", "geonames:6220981", [172.71765, -43.60314]],
+    ["Manaus", "geonames:3663517", [-60.025, -3.10194]],
+    ["Maracaibo", "geonames:3633009", [-71.61089, 10.64232]],
+    ["Matadi", "geonames:2313002", [13.46306, -5.83861]],
+    ["Mogador", "geonames:2549263", [-9.77, 31.5125]],
+    ["Mollendo", "geonames:3934707", [-72.01472, -17.02306]],
+    ["Patras", "geonames:255683", [21.73508, 38.2462]],
+    ["Recife", "geonames:3390760", [-34.88111, -8.05389]],
+    ["Salvador", "geonames:3450554", [-38.49096, -12.97563]],
+    ["Stanley Pool", "geonames:9166121", [15.48861, -4.28194]],
+    ["Wonsan", "geonames:1866923", [127.44361, 39.15278]]
   ]
 }
