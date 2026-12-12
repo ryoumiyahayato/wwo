@@ -13,17 +13,16 @@ def read(root, name):
 
 def population_contract(root, economy=None):
     table = economy or read(root, ECONOMY)
-    countries = {row[1]: dict(zip(table['field_order'], row)) for row in table['rows']}
+    rows = (dict(zip(table['field_order'], row, strict=True)) for row in table['rows'])
+    countries = {row['entity_id']: row for row in rows}
     units = read(root, 'data/world_map/historical/political_units_1900.json')['units']
     bindings = {p['id']: p['id'] for p in units if p['id'] in countries}
-    for row in read(root, 'data/world_map/historical/major_economy_polity_crosswalk_1900.json')['records']:
-        for polity in row['polity_ids']:
-            bindings[polity] = row['economy_entity_id']
+    roots = read(root, 'data/world_map/historical/major_economy_polity_crosswalk_1900.json')['census_roots']
     folder = Path(root) / 'data/historical_population_1900'
-    manifest = json.loads((folder / 'runtime-manifest.json').read_text())
+    manifest = read(folder, 'runtime-manifest.json')
     groups = {}
     def inherit(version):
-        document = json.loads((folder / manifest['versions'][str(version)]['opening']).read_text())
+        document = read(folder, manifest['versions'][str(version)]['opening'])
         if document.get('inherits'):
             inherit(document['inherits'])
         for group in document.get('groups', []):
@@ -31,16 +30,25 @@ def population_contract(root, economy=None):
     inherit(manifest['current_version'])
     pools, places, totals = {}, {}, {p: r['population_value'] for p, r in countries.items()}
     for parent, group in groups.items():
-        totals[parent] = group['population_value']
+        # Census roots describe source partitions only. A mapped partition
+        # belongs to its opening polity and accounts for that polity's total.
+        mapped = {leaf: polity for polity, leaf in roots.get(parent, {}).items() if leaf}
+        # For a partitioned census, measure unassigned residents against its
+        # own source total, before Rust apportions the opening population.
+        if parent in countries and group.get('units'):
+            totals[parent] = group['population_value']
         for unit in group.get('units', []):
-            pools[unit['unit_id']] = (parent, unit['population_value'])
+            polity = mapped[unit['unit_id']] if mapped else parent
+            if polity not in bindings:
+                raise ValueError(f"Unbound census partition {unit['unit_id']} for {polity}")
+            pools[unit['unit_id']] = (polity, totals[polity] if mapped else unit['population_value'])
             for place in unit.get('place_ids', []):
                 places[place] = unit['unit_id']
     residual = {p: n - sum(v for parent, v in pools.values() if parent == p) for p, n in totals.items()}
     return countries, bindings, pools, places, residual
 
 def capital_nodes(root, bindings):
-    source = (Path(root) / 'rust/strategic-host/src/transport/historical.rs').read_text()
+    source = (Path(root) / 'rust/strategic-host/src/transport/historical.rs').read_text(encoding='utf-8')
     if 'format!("hub:{scope}:{slug}")' not in source:
         raise ValueError('Capital registration contract changed')
     aliases = {'saint_petersburg_petrograd': 'st_petersburg', 'saint_petersburg': 'st_petersburg',
@@ -107,11 +115,14 @@ def schema_errors(roster, enterprises):
             errors.append(path + ': members expected array'); continue
         for j, member in enumerate(row.get('members', [])):
             path2 = f'{path}.members[{j}]'
-            if fields(member, 'person name birth_year sex title', '', path2):
+            if fields(member, 'person name birth_year sex title', 'literacy', path2):
                 strings(member, 'person name sex title', path2, ['name', 'title'])
                 if type(member['birth_year']) is not int or not 1780 <= member['birth_year'] <= 1900:
                     errors.append(path2 + ': invalid birth_year')
                 if member['sex'] not in ['male', 'female']: errors.append(path2 + ': invalid sex')
+                literacy = member.get('literacy')
+                if literacy is not None and fields(literacy, 'language source', '', path2 + '.literacy'):
+                    strings(literacy, 'language source', path2 + '.literacy')
     for i, row in enumerate(enterprises.get('sites', [])):
         path = f'sites[{i}]'
         if fields(row, 'key name site_name polity district labor_pool recipe daily_capacity opening_stock_milli source', 'crew_from_unclassified crew_source', path):

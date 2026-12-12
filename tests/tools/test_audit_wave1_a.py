@@ -23,6 +23,11 @@ class Wave1AIds(unittest.TestCase):
         errors, counts = audit.validate_ids(self.roster, self.enterprises, self.registry)
         self.assertEqual(errors, [])
         self.assertGreater(counts["commodity"], 0)
+        countries, bindings, pools, _, residual = audit.population_contract(ROOT)
+        self.assertEqual(countries.keys(), self.registry["polities"].keys())
+        self.assertEqual(residual.keys(), countries.keys())
+        self.assertEqual(bindings, {polity: polity for polity in countries})
+        self.assertTrue(all(parent in countries for parent, _ in pools.values()))
 
     def test_each_external_id_namespace_rejects_unknown_ids(self):
         for field in ["polity", "organization", "district", "recipe", "commodity"]:
@@ -76,9 +81,11 @@ class Wave1AIds(unittest.TestCase):
         report = audit.audit(ROOT)
         self.assertTrue(report['numeric_targets_met'])
         self.assertEqual(report['id_validation']['errors'], [])
+        self.assertEqual(report['registry_counts']['polity'], 151)
         self.assertEqual(report['coverage']['government_polities'], 54)
         self.assertEqual(report['coverage']['covered_sovereign_polities'], 53)
         self.assertEqual(report['coverage']['total_figures'], 159)
+        # Only historical sites are serialized here. Rust seeds additional plants at opening.
         self.assertEqual(report['coverage']['enterprises'], 66 + 6)
         self.assertEqual(report['coverage']['wave1_a_chart_enterprises'], 66)
         self.assertEqual(set(report['coverage']['upstream_enterprises']), audit.UPSTREAM_SITES)
@@ -96,6 +103,7 @@ class Wave1AIds(unittest.TestCase):
                     errors, _ = audit.validate_ids(roster, enterprises, self.registry)
                     self.assertTrue(any('missing field ' + field in e for e in errors), errors)
         for field in self.roster['governments'][0]['members'][0]:
+            if field == 'literacy': continue
             roster = copy.deepcopy(self.roster)
             del roster['governments'][0]['members'][0][field]
             errors, _ = audit.validate_ids(roster, self.enterprises, self.registry)
@@ -157,6 +165,21 @@ class Wave1AIds(unittest.TestCase):
         errors, _ = audit.validate_ids(roster, self.enterprises, self.registry)
         for expected in ['non-Chinese display', 'birth_year', 'sex']:
             self.assertTrue(any(expected in e for e in errors))
+
+    def test_optional_literacy_requires_registered_language_and_source(self):
+        roster = copy.deepcopy(self.roster)
+        member = next(m for g in roster["governments"] for m in g["members"] if m.get("literacy"))
+        literacy = member.pop("literacy")
+        self.assertEqual(audit.validate_ids(roster, self.enterprises, self.registry)[0], [])
+        for value, message in [
+            ({"language": literacy["language"]}, "missing field source"),
+            (dict(literacy, source=" "), "invalid nonempty string source"),
+            (dict(literacy, language="unknown"), "unknown language"),
+        ]:
+            with self.subTest(value=value):
+                member["literacy"] = value
+                errors, _ = audit.validate_ids(roster, self.enterprises, self.registry)
+                self.assertTrue(any(message in e for e in errors), errors)
 
     def test_bad_container_and_id_types_fail_before_lookup(self):
         for collection, field, value in [('governments', 'polity', []),

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,26 +24,45 @@ def rows_to_dicts(document: dict, prefix: str) -> list[dict]:
     return [dict(zip(fields, row, strict=True)) for row in document[f"{prefix}_rows"]]
 
 
-def audit_crosswalk(expected: set[str], unit_ids: set[str], document: dict) -> set[str]:
+def audit_crosswalk(profiles: set[str], unit_ids: set[str], document: dict) -> set[str]:
+    """Resolve the historical transport profiles without aliasing opening markets."""
     assert document["schema_id"] == "major_economy_polity_crosswalk_1900_v1"
     policy = document["policy"]
-    assert policy["economy_count_is_not_world_polity_count"] is True
-    assert policy["one_economy_may_cover_multiple_map_units"] is True
-    records = document["records"]
-    economy_ids: set[str] = set()
-    covered_ids: set[str] = set()
-    for record in records:
-        economy_id = str(record["economy_entity_id"])
-        polity_ids = [str(value) for value in record["polity_ids"]]
-        assert economy_id in expected and economy_id not in economy_ids
-        assert polity_ids and all(value in unit_ids for value in polity_ids)
-        assert not covered_ids.intersection(polity_ids)
-        economy_ids.add(economy_id)
-        covered_ids.update(polity_ids)
-    assert expected - unit_ids == economy_ids
-    assert {"australia_colonies_1900", "kingdom_of_luxembourg"} <= economy_ids
-    assert len(covered_ids) == sum(len(record["polity_ids"]) for record in records)
+    assert policy["economy_count_is_not_world_polity_count"] is False
+    assert policy["one_economy_may_cover_multiple_map_units"] is False
+    assert document["records"] == []
+    roots = document["census_roots"]
+    assert roots.keys() == profiles - unit_ids
+    covered_ids = profiles & unit_ids
+    for root, targets in roots.items():
+        assert targets and targets.keys() <= unit_ids and covered_ids.isdisjoint(targets), root
+        covered_ids.update(targets)
     return covered_ids
+
+
+def opening_population(table: dict, unit_ids: set[str]) -> Counter[str]:
+    """Count each research unit once, using its explicit split or sole candidate."""
+    accounts = load(ROOT / "data/historical_population_1900/world_accounts.json")
+    allocations = table["population_allocations"]
+    totals = Counter()
+    seen = set()
+    for row in accounts["research_units"]:
+        key, value = row["unit_id"], row["population_value"]
+        assert key not in seen and type(value) is int and value > 0, key
+        seen.add(key)
+        if key in allocations:
+            split = allocations[key]
+            assert split.keys() <= unit_ids, key
+            assert all(type(n) is int and n > 0 for n in split.values()), key
+            assert sum(split.values()) == value, key
+            totals.update(split)
+        else:
+            candidates = row["candidate_polity_ids"]
+            assert len(candidates) == 1 and candidates[0] in unit_ids, key
+            totals[candidates[0]] += value
+    assert allocations.keys() <= seen
+    assert totals.keys() == unit_ids
+    return totals
 
 
 def main() -> None:
@@ -67,23 +87,20 @@ def main() -> None:
 
     fields = countries_table["field_order"]
     countries = [dict(zip(fields, row, strict=True)) for row in countries_table["rows"]]
-    expected = {str(value["entity_id"]) for value in profiles["profiles"]}
-    # Population bindings for the remaining sovereign governments are not
-    # promoted to the 50 high-detail economies or transport calibrations.
-    supplemental = load(HISTORICAL / "wave1_a_audit_metadata.json")["population_prerequisites"]
-    assert len(supplemental) == 11 and not expected.intersection(supplemental)
-    assert countries and len(countries) == len(expected) + len(supplemental)
-    assert {str(value["entity_id"]) for value in countries} == expected.union(supplemental)
-    assert sorted(int(value["rank"]) for value in countries) == list(range(1, len(countries) + 1))
+    unit_ids = {row["id"] for row in political_units["units"]}
+    assert political_units["unit_count"] == len(unit_ids) == len(political_units["units"]) == 151
+    assert len(countries) == len(unit_ids) and {row["entity_id"] for row in countries} == unit_ids
+    assert sorted(row["rank"] for row in countries) == list(range(1, len(countries) + 1))
+    population = opening_population(countries_table, unit_ids)
 
-    unit_ids = {str(value["id"]) for value in political_units["units"]}
-    assert int(political_units["unit_count"]) == len(unit_ids) == len(political_units["units"])
+    profile_ids = {row["entity_id"] for row in profiles["profiles"]}
+    assert len(profile_ids) == len(profiles["profiles"]) == world["coverage_summary"]["formal_entity_count"]
+    transport_ids = audit_crosswalk(profile_ids, unit_ids, crosswalk)
+    # These anchors document the earlier economic priors. Opening populations
+    # now come from the same research accounts for all polities.
+    supplemental = load(HISTORICAL / "wave1_a_audit_metadata.json")["population_prerequisites"]
+    assert len(supplemental) == 11 and transport_ids.isdisjoint(supplemental)
     assert set(supplemental) <= {u["id"] for u in political_units["units"] if u["status"] == "sovereign"}
-    crosswalk_polity_ids = audit_crosswalk(expected, unit_ids, crosswalk)
-    direct_ids = expected.intersection(unit_ids)
-    detailed_polity_ids = direct_ids.union(crosswalk_polity_ids)
-    assert detailed_polity_ids <= unit_ids
-    assert {"country_fra", "german_empire"} <= detailed_polity_ids
 
     templates = {str(value["template_id"]): value for value in budgets["templates"]}
     assert templates
@@ -91,8 +108,8 @@ def main() -> None:
         assert sum(int(value) for value in template["shares_bp"].values()) == 10000
         assert 0 < int(template["confidence_bp"]) <= 10000
 
-    population_total = 0
     for country in countries:
+        assert country["population_value"] == population[country["entity_id"]], country["entity_id"]
         for prefix, confidence_field in (
             ("population", "population_confidence_bp"),
             ("gdp_pc", "gdp_confidence_bp"),
@@ -103,46 +120,44 @@ def main() -> None:
         assert int(country["rail_lower_km"]) <= int(country["rail_route_km"]) <= int(country["rail_upper_km"])
         assert str(country["household_budget_template_id"]) in templates
         confidence = int(country["overall_confidence_bp"])
-        assert bool(country["formal_simulation_allowed"]) == (confidence >= threshold)
+        assert country["formal_simulation_allowed"] is (confidence >= threshold)
         if country["entity_id"] in supplemental:
             anchor = supplemental[country["entity_id"]]
             assert country["formal_simulation_allowed"] is False
-            assert country["population_value"] == anchor["population_anchor"]
-            assert country["population_lower"] == anchor["lower"]
-            assert country["population_upper"] == anchor["upper"]
+            assert anchor["lower"] <= anchor["population_anchor"] <= anchor["upper"]
             assert anchor["source"].startswith("https://") and anchor["method"]
             assert anchor["nonpopulation_fields"]
-        else:
-            population_total += int(country["population_value"])
 
+    # The earlier 50-profile summary includes residual regions already covered
+    # by the complete opening table. Keep its arithmetic separate.
     summary = world["coverage_summary"]
     residual_population = sum(int(value["population_estimate"]) for value in world["world_residual_aggregates"])
-    assert population_total == int(summary["formal_entity_population"])
     assert residual_population == int(summary["residual_population"])
-    assert population_total + residual_population == int(summary["estimated_world_population"])
+    assert int(summary["formal_entity_population"]) + residual_population == int(summary["estimated_world_population"])
     assert 1_550_000_000 <= int(summary["estimated_world_population"]) <= 1_750_000_000
+    assert 1_550_000_000 <= population.total() <= 1_750_000_000
 
     domestic = rows_to_dicts(transport_table, "domestic")
     maritime = rows_to_dicts(transport_table, "maritime")
     rivers = rows_to_dicts(transport_table, "river")
-    assert len(domestic) == len(expected)
-    assert {str(value["entity_id"]) for value in domestic} == expected
+    assert len(domestic) == len(transport_ids)
+    assert {row["entity_id"] for row in domestic} == transport_ids
     assert maritime and rivers
     for route in maritime:
-        assert str(route["origin_entity_id"]) in expected
-        assert str(route["destination_entity_id"]) in expected
+        assert route["origin_entity_id"] in transport_ids
+        assert route["destination_entity_id"] in transport_ids
         assert int(route["duration_days"]) > 0
+    for river in rivers:
+        assert river["entity_ids"] and set(river["entity_ids"]) <= unit_ids
 
     source_ids = {str(value["source_id"]) for value in world["source_manifest"]}
     assert {"maddison_2023", "cow_nmc_v7", "cepii_tradhist", "bls_1901_family_budget"} <= source_ids
     print({
-        "major_economies": len(expected),
-        "supplemental_government_population_bindings": len(supplemental),
+        "major_profiles": len(profile_ids),
+        "opening_economies": len(countries),
         "world_political_units": len(unit_ids),
-        "detailed_polity_units": len(detailed_polity_ids),
-        "background_polity_units": len(unit_ids - detailed_polity_ids),
-        "crosswalk_economies": sorted(expected - unit_ids),
-        "estimated_world_population": summary["estimated_world_population"],
+        "domestic_transport_units": len(domestic),
+        "estimated_world_population": population.total(),
         "sea_corridors": len(maritime),
         "river_corridors": len(rivers),
     })

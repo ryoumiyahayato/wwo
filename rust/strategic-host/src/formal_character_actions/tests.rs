@@ -103,17 +103,22 @@ fn character_actions_real_workshop_equity_and_dividend_rights() {
     advance(&mut world, 10 * MINUTES_PER_DAY);
     // Explicit market fixture: isolate commissioning from the global resource shortages.
     // The 180-day exported story below uses untouched opening markets instead.
-    // Existing producer funds must pay the invoice; this fixture adds no money.
     let plant = world.enterprises.workshops[&firm].plant.clone();
     let center = world.stock_center(&plant.polity, "place:paris");
-    let node = world.macro_economy.local.get_mut(&center).unwrap();
-    assert!(node.producer_cash >= 10., "wholesaler must fund the ten-unit invoice");
-    for (good, price) in [("timber",95), ("vegetable_oil",440)] {
-        node.goods.get_mut(good).unwrap().inventory = 1.;
-        node.goods.get_mut(good).unwrap().price_centimes = price;
+    for (good, price) in [("timber", 95.), ("vegetable_oil", 440.)] {
+        world.macro_economy.set_test_local_inventory(&center, good, 1.);
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(price);
     }
-    let output = node.goods.get_mut("candles_matches").unwrap();
-    output.inventory = 0.; output.demanded = 1.; output.price_centimes = 1000;
+    // A 0.01-unit batch invoices 25 before materials and piecework. Only the
+    // posted net surplus can fund the five-unit dividend, never the subscription.
+    let product = "candles_matches";
+    let quantity = plant.outputs[product] as f64 / 1000.;
+    world.macro_economy.set_test_local_inventory(&center, product, 0.);
+    let node = world.macro_economy.local.get_mut(&center).unwrap();
+    node.goods.get_mut(product).unwrap().set_price(2500.);
+    assert!(node.producer_cash >= quantity * node.goods[product].unit_price());
+    node.set_test_factory_order(product, quantity);
+    let before_batch = world.ledger.default_account(&firm).unwrap().cash;
     let prior = world.industrial_plants().find(|(p,_)| p.firm() == firm).unwrap().1;
     advance(&mut world, MINUTES_PER_DAY);
     let batches = world.industrial_plants().find(|(p,_)| p.firm() == firm).unwrap().1;
@@ -121,6 +126,15 @@ fn character_actions_real_workshop_equity_and_dividend_rights() {
     let cash_owner = world.ledger.default_account(&owner).unwrap().cash;
     let cash_investor = world.ledger.default_account(&investor).unwrap().cash;
     let cash_firm = world.ledger.default_account(&firm).unwrap().cash;
+    let payment = plant.production_payment_reference(world.clock.current_day() * MINUTES_PER_DAY);
+    let surplus = world.ledger.posted_amount(
+        &payment,
+        &format!("account:market_receipts:{}", world.macro_economy.markets()[&plant.polity].id),
+        &plant.account(), "goods", &plant.site(),
+    ).expect("the workshop must receive the settled batch surplus");
+    assert_eq!(cash_firm - before_batch, surplus);
+    assert!(surplus >= 5, "batch surplus was {surplus}");
+    assert!(world.distribute_character_dividend(&owner, &org, 5).is_err());
     world.distribute_character_dividend(&investor, &org, 5).unwrap();
     assert_eq!(world.ledger.default_account(&owner).unwrap().cash, cash_owner + 2);
     assert_eq!(world.ledger.default_account(&investor).unwrap().cash, cash_investor + 3);

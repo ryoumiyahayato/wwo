@@ -289,8 +289,9 @@ fn pre_finance_slot_settles_new_import_once_at_arrival() {
     let mut old = b.create("british_isles_1900").unwrap().snapshot();
     old.as_object_mut().unwrap().remove("finance");
     // An in-transit pre-carriage shipment on the historical Antwerp–London route.
+    let shipment_id = "formal_shipment:1";
     let shipment = typed_map([
-        ("shipment_id", json!("formal_shipment:1")),
+        ("shipment_id", json!(shipment_id)),
         ("origin_entity_id", json!("kingdom_of_belgium")),
         ("destination_entity_id", json!("british_isles_1900")),
         ("commodity_id", json!("wheat")),
@@ -318,6 +319,8 @@ fn pre_finance_slot_settles_new_import_once_at_arrival() {
     );
     let mut w = resumed(&b, &w);
     close_day(&mut w);
+    assert_eq!(w.macro_economy.last_arrivals().iter().filter(|s| s.id == shipment_id).count(), 1);
+    // Customs is posted per market, treasury and day. Later imports have their own batch.
     let treasury = format!("account:treasury:{UK}");
     let id = format!("customs:british_isles_1900:{treasury}:2");
     assert!(w.ledger.has_payment(
@@ -334,12 +337,14 @@ fn pre_finance_slot_settles_new_import_once_at_arrival() {
     );
     let mut w = resumed(&b, &w);
     close_day(&mut w);
+    assert!(!w.macro_economy.last_arrivals().iter().any(|s| s.id == shipment_id));
     assert_eq!(
         w.ledger
             .personal_receipts(UK)
-            .filter(|r| r.kind == "import_duty")
-            .count(),
-        1
+            .filter(|r| r.kind == "import_duty" && r.id == id)
+            .map(|r| (r.incoming, r.reference, r.minute, r.amount))
+            .collect::<Vec<_>>(),
+        [(true, "british_isles_1900", 2 * MINUTES_PER_DAY, 240)]
     );
 }
 
