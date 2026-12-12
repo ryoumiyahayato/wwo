@@ -11,6 +11,12 @@ mod historical_offices;
 pub(super) use historical_offices::{opening_office_for, historical_offices};
 use historical_offices::OpeningOffice;
 use historical_offices::OPENING_OFFICES;
+#[path = "formal_organization_registration/government.rs"]
+mod government;
+pub use government::{GovernmentAnchor, GovernmentScaffold, GovernmentStatus};
+#[path = "formal_organization_registration/funds.rs"]
+mod funds;
+pub use funds::{FundPayment, OrganizationCapitalTrade};
 #[path = "formal_organization_registration/territory.rs"]
 mod territory;
 pub use territory::{
@@ -129,6 +135,8 @@ impl Organization {
 pub(crate) struct OrganizationMembers {
     appointments: BTreeSet<String>,
     volunteers: BTreeMap<String, BTreeSet<String>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    capital_transfers: Vec<funds::CapitalTransfer>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     visited_cities: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "territory::TerritorialHistory::is_empty")]
@@ -489,6 +497,7 @@ impl InitialWorld {
     }
 
     pub(crate) fn validate_organization_members(&self) -> io::Result<()> {
+        self.validate_organization_capital()?;
         for place in &self.organization_members.visited_cities {
             if self.organization_directory.at(place).any(|org| !self.organization_members.appointments.contains(&org.id)) {
                 return Err(invalid("visited city lacks its founding appointments"));
@@ -848,7 +857,8 @@ mod tests {
         assert_eq!(countries.len(), 54);
         assert_eq!(countries.values().sum::<usize>(), 159);
         assert!(countries.values().all(|n| *n >= 1));
-        assert_eq!(world.industrial_plants().count(), 66 + 6);
+        assert_eq!(world.industrial_plants().filter(|(plant, _)| !plant.is_market_opening()).count(), 66 + 6);
+        assert_eq!(world.industrial_plants().count(), 398);
         for (plant, batches) in world.industrial_plants() {
             assert_eq!(batches, 0);
             let org = world.organization(&plant.organization()).unwrap();
@@ -866,6 +876,7 @@ mod tests {
         stopped.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         world.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let mut outputs = BTreeMap::new();
+        let mut spot_inputs = BTreeMap::new();
         for (plant, batches) in world.industrial_plants() {
             assert!((0..=plant.daily_capacity).contains(&batches));
             assert_eq!(stopped.industrial_plants().find(|(p,_)| p.firm() == plant.firm()).unwrap().1, 0);
@@ -873,9 +884,23 @@ mod tests {
             for (good, per_batch) in &plant.outputs {
                 *outputs.entry((&plant.polity, good)).or_insert(0) += per_batch * batches;
             }
-            for good in plant.inputs.keys() {
-                assert_eq!(plant.remaining_material_milli(good, 0) - plant.remaining_material_milli(good, batches), batches * plant.inputs[good]);
+            for (good, per_batch) in &plant.inputs {
+                let required = batches * per_batch;
+                let opening = plant.remaining_material_milli(good, 0);
+                let used = opening - plant.remaining_material_milli(good, batches);
+                if plant.is_market_opening() {
+                    // Seeded plants prepay only selected inputs. Spot purchases
+                    // enter settled turnover alongside other producers' orders.
+                    assert_eq!(used, required.min(opening));
+                    *spot_inputs.entry(good).or_insert(0) += required - used;
+                } else {
+                    assert_eq!(used, required);
+                }
             }
+        }
+        assert!(spot_inputs.values().any(|&milli| milli > 0));
+        for (good, milli) in spot_inputs {
+            assert!(world.macro_economy.settled_good_milli(good).0 >= milli, "{good}");
         }
         for ((polity, good), milli) in outputs {
             let produced = world.macro_economy.markets()[polity].commodities[good].produced;
@@ -884,7 +909,8 @@ mod tests {
         }
         let snapshot = world.snapshot();
         let restored = bootstrap.restore_native(serde_json::from_value(snapshot.clone()).unwrap()).unwrap();
-        assert_eq!(restored.industrial_plants().count(), 66 + 6);
+        assert_eq!(restored.industrial_plants().filter(|(plant, _)| !plant.is_market_opening()).count(), 66 + 6);
+        assert_eq!(restored.industrial_plants().count(), 398);
         assert!(snapshot == restored.snapshot());
     }
 
