@@ -703,3 +703,155 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
 
 #[path = "wave5_tests.rs"]
 mod wave5;
+
+#[test]
+fn military_market_procurement_and_demobilization_over_60_days() {
+    let b = opening();
+    let mut w = b.create("empire_of_japan").unwrap();
+    let (place, owner, _, scale) = CASES[2];
+    let (other_place, enemy, _, other_scale) = CASES[1];
+    let id = "army:market";
+    wave5::settle_opening_fronts(&mut w, owner);
+    wave5::fund(&mut w, owner, 100_000_000, "market");
+    let treasury = w.ledger.treasury_account(owner).unwrap();
+    let population = |w: &InitialWorld| w.population.resident_pools().map(|(_, n)| n).sum::<u64>();
+    let residents = population(&w);
+    let cash = w.ledger.base_money() as i128;
+    let pool = w.army_recruitment_site(place).unwrap().1.to_owned();
+    let civilians = wave5::civilian_adults(&w, &pool);
+    w.recruit_army(id, owner, place, 1000, scale).unwrap();
+    w.set_army_composition(
+        owner, id, ArmyComposition { infantry: 800, artillery: 200, ..Default::default() },
+    ).unwrap();
+    assert_eq!(wave5::civilian_adults(&w, &pool), civilians - 1000);
+    diplomacy(&mut w, "market_war", owner, enemy, DiplomaticAction::DeclareWar);
+    w.mobilize_army(owner, id).unwrap();
+    w.refresh_administrative_markets();
+    let unit = w.market_unit_at(place).unwrap().to_owned();
+    let center = w.stock_center(&unit, place);
+    let seller = w.macro_economy.markets()[&unit].id.clone();
+    let receipts = format!("account:market_receipts:{seller}");
+    // A single opening stock, shared with civilian and industrial demand.
+    for good in MILITARY_GOODS {
+        let stock = if matches!(good, "ammunition" | "small_arms") { 100. } else { 100_000. };
+        w.macro_economy.set_test_local_inventory(&center, good, stock);
+    }
+    let mut spending = [0i64; 2];
+    let mut volume = [0i64; 2];
+    let mut stores = [0i64; 2];
+    let mut ammo_rate = 0.0;
+    let mut ammo_sold = 0;
+    let mut equipment = BTreeMap::new();
+    let hold = w.ledger.default_account(owner).unwrap().available - 20;
+    w.ledger.reserve("market:hold", &treasury, hold).unwrap();
+    for day in 1..=60 {
+        // Run the formal market and army boundaries in isolation: no demographic
+        // events, autonomous orders or currency issuance in this closed cohort.
+        let phase = usize::from(day > 30);
+        w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        assert_eq!(w.clock.current_day(), day);
+        w.transport.advance(w.clock.snapshot().total_minutes);
+        if !w.administrative_markets_cached() {
+            w.refresh_administrative_markets();
+        }
+        let mut managed = w.population.named_counts().clone();
+        managed.retain(|unit, _| w.population.totals().contains_key(unit));
+        w.macro_economy.begin_settlement(
+            w.clock, w.population.totals(), &managed, &mut w.transport, &mut w.ledger,
+        ).unwrap();
+        let local = w.local_economic_inputs(&managed);
+        w.macro_economy.finish_settlement(w.clock, &local).unwrap();
+        // A trailing market rate decays after peace. Only a new paid lot can raise it.
+        ammo_rate = (ammo_rate * 6. + ammo_sold as f64 / 1000.) / 7.;
+        if ammo_rate < 0.001 { ammo_rate = 0.; }
+        let node = &w.macro_economy.local[&center];
+        assert!((node.paid_order_rate("ammunition") - ammo_rate).abs() < 1e-10);
+        assert_eq!(node.receipts_due, 0);
+        if day == 1 {
+            // A displayed 100 costs 100.49. Buying 200 milli would overdraw by 1.
+            w.macro_economy.local.get_mut(&center).unwrap().goods
+                .get_mut("ammunition").unwrap().set_price(100.49);
+        }
+        let inventory = |w: &InitialWorld| MILITARY_GOODS.map(|good| {
+            w.macro_economy.local_good(&center, good).unwrap().inventory
+        });
+        let before = inventory(&w);
+        let buyer = w.ledger.default_account(owner).unwrap().cash;
+        let seller_cash = w.ledger.market_cash(&seller);
+        w.advance_army_day().unwrap();
+        let sites = w.army_sites().unwrap();
+        w.procure_army_day(id, &sites).unwrap();
+        let issue = &w.armies()[id].ordnance;
+        assert_eq!(issue.last_day, Some(day));
+        assert_eq!(issue.mobilized, day <= 30);
+        let paid = buyer - w.ledger.default_account(owner).unwrap().cash;
+        assert_eq!(paid, w.ledger.market_cash(&seller) - seller_cash);
+        assert_eq!(paid, w.macro_economy.local[&center].receipts_due);
+        assert_eq!(paid, issue.last_spending);
+        assert_eq!(paid, w.war_exhaustion(owner).unwrap().daily_spending);
+        let mut invoices = 0;
+        for ((good, start), end) in MILITARY_GOODS.into_iter().zip(before).zip(inventory(&w)) {
+            let sold = ((start - end) * 1000.).round() as i64;
+            let delivered = issue.field_stores_milli.get(good).copied().unwrap_or(0);
+            let durable = issue.equipment_milli.get(good).copied().unwrap_or(0);
+            assert_eq!(sold, issue.last_bought_milli.get(good).copied().unwrap_or(0));
+            assert_eq!(sold, delivered + durable - equipment.get(good).copied().unwrap_or(0));
+            let reference = format!("ordnance:{id}:{day}:{center}:{good}");
+            let receipt = w.ledger.posted_amount(&reference, &treasury, &receipts, "purchase", id);
+            assert_eq!(receipt.is_some(), sold > 0);
+            invoices += receipt.unwrap_or(0);
+            volume[phase] += sold;
+        }
+        assert_eq!(paid, invoices);
+        equipment = issue.equipment_milli.clone();
+        ammo_sold = issue.last_bought_milli.get("ammunition").copied().unwrap_or(0);
+        spending[phase] += paid;
+        stores[phase] = issue.field_stores_milli.values().sum();
+        if day <= 30 {
+            assert!(paid > 0 && ammo_sold > 0);
+            assert_eq!(issue.field_stores_milli["ammunition"], ammo_sold);
+            assert!(issue.last_demand_milli.values().all(|&n| n > 0));
+        } else {
+            assert!(issue.last_demand_milli.is_empty() && issue.last_bought_milli.is_empty());
+            assert!(issue.field_stores_milli.is_empty());
+            assert_eq!(paid, 0);
+            assert_eq!(wave5::civilian_adults(&w, &pool), civilians);
+        }
+        if day == 1 {
+            assert_eq!((paid, ammo_sold), (20, 199));
+            w.ledger.release("market:hold", hold).unwrap();
+        } else if day == 30 {
+            assert_eq!(equipment, w.armies()[id].equipment_targets());
+            let coal = issue.field_stores_milli["coal"];
+            let cell = w.armies()[id].cell;
+            w.recruit_army("army:contact", enemy, other_place, 100, other_scale).unwrap();
+            w.deploy_armies(id, Some("army:contact"), cell, None).unwrap();
+            let entry = w.tactical_entry().unwrap();
+            assert_eq!(entry.force(LandTeam::Friendly).ammunition_milli, ammo_sold);
+            assert_eq!(entry.force(LandTeam::Friendly).supplies_milli["coal"], coal);
+            // Resolve the paid issue, then cease fire before committing casualties.
+            let delta = entry.start().resolve();
+            let used = delta.side(LandTeam::Friendly);
+            assert!((1..=ammo_sold).contains(&used.ammunition_used_milli));
+            assert!((1..=coal).contains(&used.supplies_used_milli["coal"]));
+            diplomacy(&mut w, "market_stop", owner, enemy, DiplomaticAction::Armistice { until_day: None });
+            diplomacy(&mut w, "market_peace", owner, enemy, DiplomaticAction::MakePeace { cede: BTreeSet::new() });
+            w.procure_army_day(id, &sites).unwrap();
+            let army = &w.armies()[id];
+            assert_eq!((army.strength, army.ordnance.demobilized), (0, 1000));
+            assert_eq!(wave5::civilian_adults(&w, &pool), civilians);
+            assert_eq!(w.service.assigned_cohorts(&pool, &ServiceTarget::Strategic(id.into())).count(), 0);
+            assert!(army.ordnance.last_demand_milli.is_empty());
+            assert!(army.ordnance.field_stores_milli.is_empty());
+            assert_eq!(army.ordnance.last_spending, paid);
+            assert_eq!(buyer - w.ledger.default_account(owner).unwrap().cash, paid);
+            assert_eq!(w.military_depot(owner).unwrap(), &equipment);
+            equipment.clear();
+        }
+        assert_eq!(w.ledger.cash_conservation(), (cash, cash));
+        assert_eq!(population(&w), residents);
+    }
+    assert!(spending[0] > 0 && volume[0] > 0 && stores[0] > 0);
+    assert_eq!((spending[1], volume[1], stores[1]), (0, 0, 0));
+    println!("spending={spending:?} volume={volume:?} stores={stores:?} cash={cash} population={residents}");
+}

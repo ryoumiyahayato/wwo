@@ -3,14 +3,14 @@
 use super::*;
 use crate::land_battle::{FormationTerrain, LandCombatModifiers};
 
-fn fund(w: &mut InitialWorld, owner: &str, cash: i64, label: &str) {
+pub(super) fn fund(w: &mut InitialWorld, owner: &str, cash: i64, label: &str) {
     let firm = format!("firm:wave5_{label}");
     let account = format!("account:wave5_{label}");
     w.ledger.open_firm(&firm, &account, cash).unwrap();
     let treasury = w.ledger.treasury_account(owner).unwrap();
     w.ledger.transfer(&format!("wave5-capital:{label}"), &account, &treasury, cash, 0, "opening_cash", owner).unwrap();
 }
-fn settle_opening_fronts(w: &mut InitialWorld, owner: &str) {
+pub(super) fn settle_opening_fronts(w: &mut InitialWorld, owner: &str) {
     let others: Vec<_> = w.government_roster().filter(|g| w.bilateral_relation(owner,&g.identity.id)
         .is_some_and(|r| r.conflict != Conflict::Peace)).map(|g|g.identity.id.clone()).collect();
     for (i,other) in others.into_iter().enumerate() {
@@ -151,7 +151,7 @@ fn combined_arms_change_actual_tactical_damage_and_terrain_mobility() {
     }
 }
 
-fn civilian_adults(w: &InitialWorld, pool: &str) -> u64 {
+pub(super) fn civilian_adults(w: &InitialWorld, pool: &str) -> u64 {
     w.population.cohorts_in(pool).filter(|(_,d,_)| d.age_bounds(w.clock).is_some_and(|(a,b)|a>=18&&b<=64))
         .map(|(c,_,n)| n-w.service.cohort_serving(pool,c)).sum()
 }

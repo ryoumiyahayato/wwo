@@ -89,7 +89,7 @@ impl InitialWorld {
         army.destination = None;
         // Releasing part of a formation does not stand down those still serving.
         if army.strength == 0 && army.condition.wounded == 0 {
-            army.ordnance.mobilized = false;
+            army.ordnance.close_field_issue();
             army.ordnance.peacetime = true;
         }
         army.ordnance.demobilized = army.ordnance.demobilized.saturating_add(released);
