@@ -3,11 +3,12 @@ use super::super::finance::private_credit::{BankPolicy, BankStatus, EnterpriseSt
 use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY, formal_enterprise::IndustrialPlant, formal_ledger::Ledger, formal_macro::MacroEconomy};
 
-pub(super) struct Opportunity {
+pub(in crate::formal_bootstrap) struct Opportunity {
     pub center: String,
     pub premium: f64,
     pub gap: f64,
     pub margin: f64,
+    pub high_margin: bool,
     pub feasible: bool,
     pub can_restart: bool,
     pub glut: bool,
@@ -46,7 +47,7 @@ fn service_plant(
 }
 
 impl InitialWorld {
-    pub(super) fn industrial_opportunity(
+    pub(in crate::formal_bootstrap) fn industrial_opportunity(
         &self, plant: &IndustrialPlant, crisis: &super::super::dynamic_crises::IndustryEffects<'_>,
     ) -> Option<Opportunity> {
         let center = self.credit_center(plant).ok()?;
@@ -67,6 +68,7 @@ impl InitialWorld {
         let plant = financed.as_ref().unwrap_or(plant);
         let mut gap = 0.0_f64;
         let mut premium = 0.0_f64;
+        let mut revenue = 0.;
         let mut glut = true;
         let wage_bp = crisis.wage_bp(plant.district_id);
         let mut value = -self.macro_economy.industrial_wage_bill(plant, &center, plant.workers_per_batch, wage_bp);
@@ -85,7 +87,9 @@ impl InitialWorld {
             gap = gap.max((missing / orders.max(1.)).clamp(0., 1.));
             premium = premium.max(row.unit_price() / domestic.get(good)?.unit_price() - 1.);
             glut &= missing <= 0.;
-            value += row.unit_price() * *qty as f64 / 1000.;
+            let sales = row.unit_price() * *qty as f64 / 1000.;
+            revenue += sales;
+            value += sales;
         }
         if plant.inputs.is_empty() {
             let primary = &crate::formal_population::workforce::production_recipe(&plant.recipe)?
@@ -114,6 +118,9 @@ impl InitialWorld {
             gap,
             premium,
             margin: value,
+            // Fast review assumption: keep at least 20% of sales after
+            // replacing every input at landed cost and paying the crew.
+            high_margin: value > 0. && value >= revenue * 0.20,
             working_reserve: working_cost.ceil() as i64,
             feasible,
             can_restart,

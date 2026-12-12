@@ -4,7 +4,7 @@ use super::super::organization_registration::OrganizationKind;
 use std::{collections::BTreeMap, io};
 
 // Scenario book value per installed daily batch, shared by quotes and enrollment.
-const EQUIPMENT_PER_BATCH: i64 = 10_000;
+pub(super) const EQUIPMENT_PER_BATCH: i64 = 10_000;
 
 impl InitialWorld {
     fn publish_liquidity_notices(&mut self) {
@@ -305,7 +305,7 @@ impl InitialWorld {
     }
     // Opening processors start without cash and carry two weeks of materials.
     // A domestic consortium needs a paid subscription before it can lend.
-    fn capitalize_first_banks(&mut self, day: i64) -> io::Result<()> {
+    pub(super) fn capitalize_first_banks(&mut self, day: i64) -> io::Result<()> {
         let mut groups = BTreeMap::new();
         for org in self.organizations().filter(|o| o.kind == OrganizationKind::Conglomerate) {
             if !self.player_directs(&org.id) && !self.private_credit().banks.contains_key(&org.id) {
@@ -341,76 +341,6 @@ impl InitialWorld {
             let bank = &groups[&unit];
             self.register_commercial_bank(bank, BankPolicy::default())?;
             self.subscribe_bank_capital(&format!("ai_subscription:{bank}"), bank, &investor, capital)?;
-        }
-        Ok(())
-    }
-
-    // Review first-time financing weekly once two paid weeks are observable.
-    // Later investment remains with the regular industrial capital review.
-    fn review_first_credit(&mut self, day: i64) -> io::Result<()> {
-        if day < 14 || day % 7 != 0 { return Ok(()); }
-        self.capitalize_first_banks(day)?;
-        let mut lenders = BTreeMap::<String, Vec<String>>::new();
-        for bank in self.private_credit().banks() {
-            if bank.status != BankStatus::Operating || self.player_directs(&bank.organization)
-                || self.crisis_bank_restricted(&bank.organization) { continue; }
-            if let Some(org) = self.organization(&bank.organization) {
-                lenders.entry(org.unit.clone()).or_default().push(org.id.clone());
-            }
-        }
-        // Rank by the smaller week's receipts. No refinancing or simultaneous
-        // claims on the same equipment. Purchases re-quote after earlier fills.
-        let mut borrowers = Vec::new();
-        for (firm, &shift) in &self.enterprises.industry_daily_batches {
-            let Some(plant) = self.enterprise_opening.industry.get(firm) else { continue };
-            let id = plant.organization();
-            if !lenders.contains_key(&plant.polity) || self.player_directs(&id)
-                || self.private_credit().sites.contains_key(&id) || self.private_credit().banks.contains_key(&id)
-                || self.enterprises.stopped.contains(firm) || self.enterprises.industry_restart_limits.contains_key(firm) {
-                continue;
-            }
-            let account = plant.account();
-            let week = self.ledger.operating_result(&account, day - 6);
-            let income = week.min(self.ledger.operating_result(&account, day - 13) - week);
-            if income > 0 { borrowers.push((income, firm.clone(), shift)); }
-        }
-        borrowers.sort_unstable_by(|a, b| b.cmp(a));
-        for (income, firm, shift) in borrowers {
-            let plant = &self.enterprise_opening.industry[&firm];
-            let Ok(center) = self.credit_center(plant) else { continue };
-            let Some(&completed) = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&firm)) else { continue };
-            let account = plant.account();
-            let cash = self.ledger.default_account(&firm).ok_or_else(|| invalid("missing plant account"))?.available;
-            let wage_bp = self.dynamic_crises.industry_effects(day).wage_bp(plant.district_id);
-            let collateral = super::fraction(plant.daily_capacity * EQUIPMENT_PER_BATCH, COLLATERAL_LENDING_BP, super::BP);
-            for lender in &lenders[&plant.polity] {
-                let bank = &self.private_credit().banks[lender];
-                if self.private_credit().flows.values().any(|f| f.kind == "bank_capital"
-                    && f.to == bank.account && f.from == account) { continue; }
-                let available = self.ledger.default_account(&bank.owner()).ok_or_else(|| invalid("bank account missing"))?.available;
-                let limit = available.min(bank.single_borrower_limit()).min(collateral)
-                    .min(income.min(i128::from(cash)) as i64);
-                if limit <= 0 { continue; }
-                let Some((purpose, good, milli, principal)) = self.macro_economy.first_credit_purchase(
-                    plant, &center, completed, shift, wage_bp, cash, limit,
-                ) else { continue };
-                let borrower = plant.organization();
-                let id = format!("first_{}_{day}", borrower.trim_start_matches("organization:"));
-                let purchase = match purpose {
-                    LoanPurpose::Expansion => format!("machine:{id}"),
-                    LoanPurpose::WorkingCapital => format!("materials:{id}"),
-                };
-                // Simulation terms: four weekly coupons at the AI's 8% annual rate.
-                let order = LoanOrder {
-                    id: id.clone(), lender: lender.clone(), borrower, principal,
-                    annual_rate_bp: 800, period_days: 7, periods: 4, purpose,
-                };
-                if !order.earns_interest() || self.private_credit().loans.contains_key(&id)
-                    || self.private_credit().investments.contains_key(&purchase) { continue; }
-                self.request_enterprise_loan(order)?;
-                self.invest_enterprise_loan(&purchase, &id, &good, milli)?;
-                break;
-            }
         }
         Ok(())
     }
@@ -513,10 +443,27 @@ impl InitialWorld {
                 credit.cases.get_mut(&borrower).unwrap().resolved_day = Some(day);
             }
         }
-        self.review_first_credit(day)?;
+        // Repayments and resolutions must post before any fresh exposure.
+        self.review_rolling_credit(day)?;
         self.finance.private_credit.settled_day = day;
         self.publish_liquidity_notices();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+pub(super) fn reconcile_funded_banks(world: &InitialWorld) {
+    let day = world.clock.current_day();
+    let (cash, base) = world.ledger.cash_conservation();
+    assert_eq!(cash - base, 0, "day {day}");
+    for bank in world.private_credit().banks() {
+        let mut expected = bank.capital_paid;
+        for loan in world.private_credit().loans().filter(|l| l.order.lender == bank.organization) {
+            expected += loan.paid_principal + loan.paid_interest - loan.order.principal;
+        }
+        let account = world.ledger.default_account(&bank.owner()).unwrap();
+        assert_eq!(expected, account.cash, "{} day {day}", bank.organization);
+        assert_eq!(account.reserved, bank.reserve_commitment());
     }
 }
 
@@ -528,8 +475,7 @@ fn private_credit_cold_start_30_days() {
     assert_eq!(world.market_debug_snapshot(None).unwrap().cash.pools.banks_and_credit, 0);
     for day in 1..=30 {
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-        let (cash, budget) = world.ledger.cash_conservation();
-        assert_eq!(cash - budget, 0, "day {day}");
+        reconcile_funded_banks(&world);
         if day % 7 == 0 || day == 30 {
             world.validate_private_credit().unwrap();
             let credit = world.private_credit();
