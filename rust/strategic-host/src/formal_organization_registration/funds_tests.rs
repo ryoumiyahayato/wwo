@@ -103,7 +103,7 @@ fn government_grants_require_office_and_settle_all_recipients_or_none() {
     }
     assert_eq!(world.organization_fund(LONDON).unwrap().cash, 6);
     assert_eq!(world.organization_fund(BERLIN).unwrap().cash, 9);
-    assert_eq!(world.industrial_plants().count(), 398);
+    assert_eq!(world.industrial_plants().count(), super::super::OPENING_PLANT_COUNT);
     let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
     assert_eq!(restored.organization_fund(BERLIN).unwrap().cash, 9);
     conserved(&restored, before);

@@ -756,6 +756,10 @@ impl InitialWorld {
     }
 }
 
+// Historical plants plus market plants seeded from the opening resource districts.
+#[cfg(test)]
+const OPENING_PLANT_COUNT: usize = 72 + 350;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -858,7 +862,7 @@ mod tests {
         assert_eq!(countries.values().sum::<usize>(), 159);
         assert!(countries.values().all(|n| *n >= 1));
         assert_eq!(world.industrial_plants().filter(|(plant, _)| !plant.is_market_opening()).count(), 66 + 6);
-        assert_eq!(world.industrial_plants().count(), 398);
+        assert_eq!(world.industrial_plants().count(), OPENING_PLANT_COUNT);
         for (plant, batches) in world.industrial_plants() {
             assert_eq!(batches, 0);
             let org = world.organization(&plant.organization()).unwrap();
@@ -910,7 +914,7 @@ mod tests {
         let snapshot = world.snapshot();
         let restored = bootstrap.restore_native(serde_json::from_value(snapshot.clone()).unwrap()).unwrap();
         assert_eq!(restored.industrial_plants().filter(|(plant, _)| !plant.is_market_opening()).count(), 66 + 6);
-        assert_eq!(restored.industrial_plants().count(), 398);
+        assert_eq!(restored.industrial_plants().count(), OPENING_PLANT_COUNT);
         assert!(snapshot == restored.snapshot());
     }
 

@@ -142,12 +142,14 @@ class OpeningTests(unittest.TestCase):
         markets = self.report["markets"]
         members = [key for component in graph["components"] for key in component]
         self.assertCountEqual(members, markets.keys())
-        self.assertEqual(graph["component_sizes"], {115: 1, 2: 3, 1: 109})
-        self.assertEqual(graph["dead_end_count"], 30)
-        self.assertEqual(graph["high_hop_threshold"], 8)
-        self.assertEqual(graph["high_hop_count"], 20)
-        self.assertIn("market:legacy_aggregate:bolivia_1900", graph["isolated_with_local_links"])
-        self.assertIn("market:center:hub:cshapes_gw_590:port_louis", graph["isolated"])
+        self.assertEqual(graph["component_sizes"], {230: 1})
+        self.assertEqual(graph["dead_end_count"], 28)
+        self.assertEqual(graph["high_hop_threshold"], 7)
+        self.assertEqual(graph["high_hop_count"], 65)
+        self.assertEqual(graph["isolated_with_local_links"], [])
+        self.assertEqual(graph["isolated"], [])
+        for market in ("market:legacy_aggregate:bolivia_1900", "market:center:hub:cshapes_gw_590:port_louis"):
+            self.assertGreater(markets[market]["degree"], 0)
         self.assertIn("market:center:hub:empire_of_japan:yokohama", markets)
         self.assertIn("market:center:place:dover", markets)
         self.assertNotIn("market:center:place:london", markets)
@@ -176,7 +178,10 @@ class OpeningTests(unittest.TestCase):
         self.assertEqual(joint["none_reachable_markets"], missing)
         self.assertEqual(joint["none_reachable_count"], len(missing))
         self.assertEqual(joint["none_reachable_population"], sum(markets[m]["population"] for m in missing))
-        self.assertIn("market:legacy_aggregate:cshapes_gw_850", joint["isolated_suppliers"]["crude_petroleum"])
+        self.assertEqual(joint["isolated_suppliers"], {good: [] for good in audit.MINERALS})
+        self.assertEqual(markets["market:legacy_aggregate:cshapes_gw_850"]["nearest_supply_hops"]["crude_petroleum"], 0)
+        for good in audit.MINERALS:
+            self.assertEqual(self.report["resources"][good]["unreachable_markets"], [])
 
     def test_mineral_duplicates_closed_sites_and_partial_extraction(self):
         slots = {(r["commodity"], r["admin_id"]): r for r in self.report["four_minerals"]["slots"]}
@@ -186,7 +191,7 @@ class OpeningTests(unittest.TestCase):
         self.assertEqual(slots["crude_petroleum", 6645]["capacity_milli_per_day"], 180_000)
         self.assertEqual(slots["coal", 580]["market"], "market:center:place:berlin")
         self.assertEqual(slots["coal", 9675]["market"], "market:center:hub:united_states_1900:baltimore")
-        for good, count in zip(audit.GOODS, (14, 8, 7, 9, 4430)):
+        for good, count in zip(audit.GOODS, (64, 31, 25, 26, 4430), strict=True):
             self.assertEqual(self.report["resources"][good]["covered_districts"], count)
 
 

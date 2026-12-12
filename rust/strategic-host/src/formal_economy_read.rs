@@ -721,7 +721,12 @@ fn market_debug_snapshot_30_days() {
         let (actual, authorized) = world.ledger.cash_conservation();
         assert_eq!(actual, authorized, "day {day}");
         let clearing = i128::from(world.ledger.default_account(SOURCE_OWNER).unwrap().cash);
+        let dispatch_hour = world.macro_economy.last_settlement_hour();
+        let dispatched = || world.macro_economy.shipments().iter()
+            .filter(|s| s.dispatch_hour == dispatch_hour);
+        let centers = dispatched().filter(|s| s.carriage.as_ref().is_some_and(|c| c.centers.is_some())).count();
         if day != 1 && day != 30 {
+            println!("day={day} center_shipments={centers} aggregate_shipments={}", dispatched().count() - centers);
             let cash = world.market_debug_cash().unwrap();
             assert_eq!(cash.pools.producer_clearing, clearing, "day {day}");
             assert_eq!(cash.pools.total(), actual, "day {day}");
@@ -783,10 +788,8 @@ fn market_debug_snapshot_30_days() {
         println!("day={day} markets={} goods={} bytes={} cash={} since_minute={} delta={} industry={industry:?}",
             sample.markets.len(), sample.global.len(), encoded.len(), serde_json::to_string(&sample.cash).unwrap(),
             baseline.minute, serde_json::to_string(&delta).unwrap());
+        println!("day={day} credit={:?} calculated_balance={}", sample.credit, sample.credit.calculated_balance());
         // Keep freight and cloth visible even when cloth is no longer an extreme price mover.
-        let dispatched = || world.macro_economy.shipments().iter()
-            .filter(|s| s.dispatch_hour == sample.last_settlement_hour);
-        let centers = dispatched().filter(|s| s.carriage.as_ref().is_some_and(|c| c.centers.is_some())).count();
         let cloth = dispatched().filter(|s| s.commodity == "cotton_cloth");
         let received: f64 = world.macro_economy.local.values().map(|m| m.goods["cotton_cloth"].imports).sum();
         let export_bids: f64 = world.macro_economy.local.values().filter_map(|m| m.export_bids.get("cotton_cloth")).sum();

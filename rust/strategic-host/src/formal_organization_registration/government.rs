@@ -190,7 +190,7 @@ mod tests {
         assert_eq!(districts, anchors);
         assert_eq!(world.controlling_polities().len(), 53);
         assert_eq!(world.government_roster().count(), 55);
-        assert_eq!(world.industrial_plants().count(), 398);
+        assert_eq!(world.industrial_plants().count(), super::super::OPENING_PLANT_COUNT);
     }
 
     #[test]
