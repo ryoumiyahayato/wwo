@@ -110,3 +110,52 @@ impl Population {
         (Region::at(root, pool), part.is_some_and(|part| part.urban_municipality))
     }
 }
+
+/// Scenario input, independent of population snapshots. Each table maps an
+/// exact social label to commodity IDs and weights in basis points. Missing
+/// entries are neutral (10_000), zero excludes the good for that group.
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ConsumptionPreferences {
+    pub culture: PreferenceTable,
+    pub religion: PreferenceTable,
+    pub class: PreferenceTable,
+}
+
+type PreferenceTable = std::collections::BTreeMap<String, std::collections::BTreeMap<String, u32>>;
+
+const NEUTRAL_BP: u32 = 10_000;
+
+fn weight(table: &PreferenceTable, label: &str, good: &str) -> u32 {
+    table.get(label).and_then(|row| row.get(good)).copied().unwrap_or(NEUTRAL_BP)
+}
+
+impl ConsumptionPreferences {
+    /// Culture and religion are separate marginals, not joint observations.
+    /// Assume the same mix within each class. Unreported people retain weight 1.
+    pub(super) fn community_factor(&self, social: &super::SocialDistribution<'_>, good: &str) -> f64 {
+        if social.population_total == 0 { return 1.0; }
+        let baseline = u128::from(social.population_total) * u128::from(NEUTRAL_BP);
+        let mut factor = 1.0;
+        for (dimension, table) in [("culture", &self.culture), ("religion", &self.religion)] {
+            if table.is_empty() { continue; }
+            let Some(groups) = social.dimensions.get(dimension) else { continue; };
+            // Replace only known groups' neutral contributions. Even a single
+            // person at MAX_POPULATION must survive the integer accumulation.
+            let mut weighted = baseline;
+            for rows in groups.by_classification.values() {
+                for (&label, &count) in rows {
+                    let bp = weight(table, label, good);
+                    weighted -= u128::from(count) * u128::from(NEUTRAL_BP);
+                    weighted += u128::from(count) * u128::from(bp);
+                }
+            }
+            factor *= weighted as f64 / baseline as f64;
+        }
+        factor
+    }
+
+    pub(super) fn class_factor(&self, class: &str, good: &str) -> f64 {
+        f64::from(weight(&self.class, class, good)) / f64::from(NEUTRAL_BP)
+    }
+}

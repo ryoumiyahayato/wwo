@@ -1,8 +1,111 @@
-//! Conditional physiological estimates and food energy references.
+//! Household consumption preferences, physiological estimates and food energy references.
 
 use serde::Serialize;
 
-use super::CohortSex;
+use super::{
+    households::{HouseholdCommodity, HouseholdNeed, HouseholdNeeds},
+    CohortSex, Population, PopulationInspection, SocialDistribution,
+};
+use crate::{formal_bootstrap::InitialWorld, formal_clock::GameClock};
+
+pub use super::profiles::ConsumptionPreferences;
+
+impl Population {
+    /// Apply scenario preferences on top of the existing regional and class
+    /// estimates. No weights or derived quantities are written to the population.
+    pub fn household_needs_with_preferences<'a>(
+        &self, unit: Option<&str>, clock: GameClock, preferences: &ConsumptionPreferences,
+        catalogue: impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
+    ) -> Option<HouseholdNeeds> {
+        let structure = self.structure_for_inspection(unit, clock, false)?;
+        let social = self.social_distribution(unit)?;
+        let basket = self.household_needs_for(unit, &structure, Some(&social), &catalogue);
+        Some(preferences.adjust(basket, &social, catalogue))
+    }
+}
+
+impl InitialWorld {
+    /// As for population_household_needs, including settled income scales.
+    pub fn population_household_needs_with_preferences(
+        &self, report: &PopulationInspection<'_>, preferences: &ConsumptionPreferences,
+    ) -> Option<HouseholdNeeds> {
+        let social = self.population().social_distribution(report.account_id)?;
+        let basket = self.population_household_needs_with_social(report, Some(&social))?;
+        Some(preferences.adjust(basket, &social, |id| self.macro_economy().household_catalogue_rate(id)))
+    }
+}
+
+// Comparable daily goods only. Keep the regional_basket staple energy basis
+// (kcal/kg), and use kg for drinks and cloth, never raw catalogue units.
+fn substitution(good: &str) -> Option<(usize, f64)> {
+    Some(match good {
+        "bread" => (0, 2570.0),
+        "flour" | "maize" => (0, 3640.0),
+        "rice" => (0, 3560.0),
+        "potatoes" => (0, 770.0),
+        "rye" => (0, 3380.0),
+        "tea" | "coffee" => (1, 1.0),
+        "cotton_cloth" | "wool_cloth" => (2, 1.0),
+        _ => return None,
+    })
+}
+
+impl ConsumptionPreferences {
+    pub(super) fn adjust<'a>(
+        &self, mut basket: HouseholdNeeds, social: &SocialDistribution<'_>,
+        catalogue: impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
+    ) -> HouseholdNeeds {
+        if self.culture.is_empty() && self.religion.is_empty() && self.class.is_empty() {
+            return basket;
+        }
+        // household_needs_for emits all class rows in the same order as the
+        // totals, including a separate slice for unidentified households.
+        let mut changed = false;
+        let mut factors = Vec::with_capacity(basket.needs.len());
+        for row in &basket.needs {
+            let factor = row.commodity_id.map_or(1.0, |good| self.community_factor(social, good));
+            let group = row.commodity_id.and_then(|good| {
+                let (group, per_kg) = substitution(good)?;
+                Some((group, per_kg * f64::from(catalogue(good)?.mass_kg)))
+            });
+            factors.push((factor, group));
+        }
+        let mut adjust_class = |class: Option<&str>, rows: &mut [HouseholdNeed]| {
+            let mut before = [0.0; 3];
+            let mut after = [0.0; 3];
+            for (row, &(community, group)) in rows.iter_mut().zip(&factors) {
+                let Some(good) = row.commodity_id else { continue; };
+                let factor = community * class.map_or(1.0, |name| self.class_factor(name, good));
+                changed |= factor != 1.0;
+                if let Some((index, units)) = group {
+                    before[index] += row.quantity * units;
+                    after[index] += row.quantity * factor * units;
+                }
+                row.quantity *= factor;
+            }
+            // A fully forbidden group has no valid substitute. Leave it at
+            // zero rather than restoring a taboo good or spending on another tier.
+            for (row, &(_, group)) in rows.iter_mut().zip(&factors) {
+                if let Some((index, _)) = group {
+                    if after[index] > 0.0 {
+                        row.quantity *= before[index] / after[index];
+                    }
+                }
+            }
+        };
+        for class in &mut basket.by_class {
+            adjust_class(Some(&class.class), &mut class.needs);
+        }
+        adjust_class(None, &mut basket.unclassified_needs);
+        if changed {
+            for (index, row) in basket.needs.iter_mut().enumerate() {
+                row.quantity = basket.by_class.iter().map(|class| class.needs[index].quantity)
+                    .sum::<f64>() + basket.unclassified_needs[index].quantity;
+            }
+        }
+        basket
+    }
+}
 
 /// Complete years, with inclusive endpoints. An absent upper endpoint is open.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]

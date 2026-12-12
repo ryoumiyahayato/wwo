@@ -203,3 +203,173 @@ fn rural_market_population_audit_counts_only_settled_crossings() {
     assert_eq!(pop.settled_migration(DAY, |p| p == "b").net(), 3);
     assert_eq!(pop.settled_migration(DAY, |_| true), RegionalMigration::default());
 }
+
+fn test_commodity(id: &str) -> Option<households::HouseholdCommodity<'static>> {
+    // Unequal packages expose accidental substitution by raw catalogue units.
+    let mass_kg = match id {
+        "bread" | "tea" | "cotton_cloth" => 2,
+        "rice" | "coffee" | "wool_cloth" => 5,
+        "tobacco" | "fine_wine_spirits" | "meat" | "soap" => 1,
+        _ => return None,
+    };
+    Some(households::HouseholdCommodity { unit: "pack", mass_kg, daily_units_per_person: 0.0 })
+}
+
+fn quantity(rows: &[households::HouseholdNeed], id: &str) -> f64 {
+    rows.iter().find(|row| row.id == id).unwrap().quantity
+}
+
+#[test]
+fn single_resident_changes_are_exact_through_needs_and_replay() {
+    for initial in [0, 1, 9_999, 999_999, 16_777_216, MAX_POPULATION - 1] {
+        let seed = || Population::initialize(BTreeMap::from([("a".into(), initial), ("b".into(), 0)]));
+        let mut pop = seed();
+        let check = |pop: &Population, a: u64, b: u64| {
+            assert_eq!(pop.global_total(), a + b);
+            for (unit, expected) in [("a", a), ("b", b)] {
+                let scope = Some(unit);
+                assert_eq!(pop.population_total(unit), Some(expected));
+                assert_eq!(pop.unclassified(unit), Some(expected));
+                assert_eq!(pop.social_distribution(scope).unwrap().population_total, expected);
+                let basket = pop.household_needs_with_preferences(
+                    scope, GameClock::default(), &needs::ConsumptionPreferences::default(), test_commodity,
+                ).unwrap();
+                assert_eq!((basket.residents, basket.unclassified_residents), (expected, expected));
+                for row in basket.needs.iter().filter(|row| row.commodity_id.is_some()) {
+                    assert_eq!(row.eligible_people, expected);
+                }
+                if expected > 0 {
+                    assert_eq!(quantity(&basket.needs, "tea"), quantity(&basket.unclassified_needs, "tea"));
+                }
+            }
+        };
+        check(&pop, initial, 0);
+        pop.record_anonymous_births("a", 1, 1).unwrap();
+        check(&pop, initial + 1, 0);
+        pop.transfer_unmanaged("a", "b", 1, 0, 2).unwrap();
+        check(&pop, initial, 1);
+        let saved = serde_json::to_vec(&pop.snapshot()).unwrap();
+        let mut restored = seed().restore_native(serde_json::from_slice(&saved).unwrap(), 2).unwrap();
+        check(&restored, initial, 1);
+        restored.record_anonymous_deaths("b", 1, 3).unwrap();
+        check(&restored, initial, 0);
+    }
+}
+
+fn community_basket(preferences: &needs::ConsumptionPreferences, abstaining: u64) -> households::HouseholdNeeds {
+    let pop = Population::initialize(BTreeMap::from([("pool".into(), 11)]));
+    let mut social = pop.social_distribution(None).unwrap();
+    for (key, classification, rows) in [
+        ("culture", "affiliation", vec![("A", 6), ("B", 3)]),
+        ("religion", "faith", vec![("R", abstaining)]),
+        ("class", "opening_household_class_scenario_v44",
+            vec![("Manual and service households", 6), ("Salaried and professional households", 4)]),
+    ] {
+        let dim = social.dimensions.get_mut(key).unwrap();
+        dim.assigned_residents = rows.iter().map(|(_, count)| count).sum();
+        dim.unknown_residents = 11 - dim.assigned_residents;
+        dim.by_classification.insert(classification, rows.into_iter().collect());
+    }
+    let structure = pop.structure(None, GameClock::default()).unwrap();
+    let basket = pop.household_needs_for(None, &structure, Some(&social), test_commodity);
+    preferences.adjust(basket, &social, test_commodity)
+}
+
+#[test]
+fn community_preferences_preserve_neutral_baskets_and_count_unknowns_once() {
+    let base = community_basket(&needs::ConsumptionPreferences::default(), 4);
+    let neutral = serde_json::from_str(r#"{"culture":{"A":{"tea":10000}},"religion":{"other":{"meat":0}}}"#).unwrap();
+    assert_eq!(serde_json::to_value(&base).unwrap(), serde_json::to_value(community_basket(&neutral, 4)).unwrap());
+
+    let rules = serde_json::from_str(r#"{
+        "culture":{"A":{"meat":20000},"B":{"meat":5000}},
+        "religion":{"R":{"meat":0,"tobacco":0,"fine_wine_spirits":0}},
+        "class":{"Manual and service households":{"tobacco":0}}
+    }"#).unwrap();
+    let weighted = community_basket(&rules, 4);
+    let repeat = community_basket(&rules, 4);
+    assert_eq!(serde_json::to_value(&weighted).unwrap(), serde_json::to_value(repeat).unwrap());
+    assert_eq!(weighted.by_class.iter().map(|c| c.residents).collect::<Vec<_>>(), [6, 4]);
+    assert_eq!(weighted.unclassified_residents, 1);
+    let ratio = |id| quantity(&weighted.needs, id) / quantity(&base.needs, id);
+    assert!((ratio("meat") - (6. * 2. + 3. * 0.5 + 2.) / 11. * 7. / 11.).abs() < 1e-14);
+    assert!((ratio("fine_wine_spirits") - 7. / 11.).abs() < 1e-14);
+    assert_eq!(quantity(&weighted.by_class[0].needs, "tobacco"), 0.);
+    assert!(quantity(&weighted.by_class[1].needs, "tobacco") > 0.);
+    assert_eq!(ratio("soap"), 1.);
+    assert_eq!(ratio("domestic_water"), 1.);
+    for (index, row) in weighted.needs.iter().enumerate() {
+        assert_eq!(row.quantity, weighted.by_class.iter().map(|c| c.needs[index].quantity).sum::<f64>()
+            + weighted.unclassified_needs[index].quantity);
+        assert_eq!(row.eligible_people, base.needs[index].eligible_people);
+    }
+    let one = community_basket(&rules, 10);
+    let none = community_basket(&rules, 11);
+    for id in ["meat", "tobacco", "fine_wine_spirits"] {
+        assert!((quantity(&one.needs, id) * 7. - quantity(&weighted.needs, id)).abs() < 1e-14);
+        assert_eq!(quantity(&none.needs, id), 0.);
+    }
+}
+
+#[test]
+fn preferences_redistribute_staple_energy_and_comparable_mass_per_class() {
+    let base = community_basket(&needs::ConsumptionPreferences::default(), 11);
+    let rules = serde_json::from_str(r#"{
+        "culture":{"A":{"tea":20000,"wool_cloth":5000}},
+        "religion":{"R":{"bread":0}}
+    }"#).unwrap();
+    let weighted = community_basket(&rules, 11);
+    fn rows(basket: &households::HouseholdNeeds) -> impl Iterator<Item = &Vec<households::HouseholdNeed>> {
+        basket.by_class.iter().map(|c| &c.needs).chain([&basket.unclassified_needs, &basket.needs])
+    }
+    for (before, after) in rows(&base).zip(rows(&weighted)) {
+        assert_eq!(quantity(after, "bread"), 0.);
+        assert!(quantity(after, "rice") > quantity(before, "rice"));
+        assert!(quantity(after, "tea") > quantity(before, "tea"));
+        assert!(quantity(after, "coffee") < quantity(before, "coffee"));
+        assert!(quantity(after, "cotton_cloth") > quantity(before, "cotton_cloth"));
+        for (a, b, first, second) in [
+            ("bread", "rice", 2. * 2570., 5. * 3560.),
+            ("tea", "coffee", 2., 5.),
+            ("cotton_cloth", "wool_cloth", 2., 5.),
+        ] {
+            let budget = |items: &[households::HouseholdNeed]| quantity(items, a) * first + quantity(items, b) * second;
+            assert!((budget(after) / budget(before) - 1.).abs() < 1e-14);
+        }
+    }
+}
+
+#[test]
+fn one_permitted_resident_survives_a_near_total_taboo() {
+    let rules: needs::ConsumptionPreferences = serde_json::from_str(
+        r#"{"religion":{"R":{"tobacco":0}}}"#,
+    ).unwrap();
+    let pop = Population::initialize(BTreeMap::from([("pool".into(), MAX_POPULATION)]));
+    let mut social = pop.social_distribution(None).unwrap();
+    let structure = pop.structure(None, GameClock::default()).unwrap();
+    for remaining in [0, 1, 2, 1, 0] {
+        let dim = social.dimensions.get_mut("religion").unwrap();
+        dim.unknown_residents = remaining;
+        dim.assigned_residents = MAX_POPULATION - remaining;
+        dim.by_classification.insert("faith", BTreeMap::from([("R", dim.assigned_residents)]));
+        let base = pop.household_needs_for(None, &structure, Some(&social), test_commodity);
+        let per_person = quantity(&base.needs, "tobacco") / MAX_POPULATION as f64;
+        let adjusted = rules.adjust(base, &social, test_commodity);
+        assert_eq!(adjusted.residents, MAX_POPULATION);
+        assert_eq!(adjusted.unclassified_residents, MAX_POPULATION);
+        let implied_people = quantity(&adjusted.needs, "tobacco") / per_person;
+        assert!((implied_people - remaining as f64).abs() < 1e-14);
+    }
+}
+
+#[test]
+fn no_substitute_can_reinstate_a_prohibited_good() {
+    let rules = serde_json::from_str(r#"{"religion":{"R":{"tea":0,"coffee":0}}}"#).unwrap();
+    let basket = community_basket(&rules, 11);
+    for row in basket.needs.iter().chain(&basket.unclassified_needs)
+        .chain(basket.by_class.iter().flat_map(|class| &class.needs))
+    {
+        assert!(row.quantity.is_finite() && row.quantity >= 0.0);
+        if matches!(row.id, "tea" | "coffee") { assert_eq!(row.quantity, 0.0); }
+    }
+}
