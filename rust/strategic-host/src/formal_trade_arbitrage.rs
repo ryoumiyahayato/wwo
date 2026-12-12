@@ -133,8 +133,10 @@ impl InitialWorld {
         let lot = &self.freight.lots[&id];
         let Ok((price, amount)) = self.lot_sale_quote(lot, policy) else { return Ok(()) };
         let unit = self.market_unit_at(lot.delivery()?).expect("quoted market");
-        if self.spot_cash(unit) >= amount {
-            self.settle_lot_sale(id, price, amount)?;
+        let cash = self.spot_cash(unit);
+        let floor = lot.arbitrage.as_ref().map_or(amount, |order| order.bid);
+        if cash >= amount.min(floor) {
+            self.settle_lot_sale(id, price, amount.min(cash))?;
         }
         Ok(())
     }

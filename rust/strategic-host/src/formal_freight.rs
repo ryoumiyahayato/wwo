@@ -480,7 +480,8 @@ impl InitialWorld {
         let reference = format!("freight-lot:{id}:{destination}");
         let duties = self.freight_duties(&lot.origin, &destination, &unit, value)?;
         let center = self.stock_center(&unit, &destination);
-        let bid = self.freight_bid_at(&unit, &center, &lot.good, lot.quantity_milli)?;
+        let mut bid = self.freight_bid_at(&unit, &center, &lot.good, lot.quantity_milli)?;
+        bid.amount_centimes = value;
         let revenue = self.macro_economy.receive_player_freight(
             &unit, bid,
             quoted_unit_price,

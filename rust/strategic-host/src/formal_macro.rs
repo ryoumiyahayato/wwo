@@ -576,7 +576,7 @@ impl MacroEconomy {
     ) -> io::Result<i64> {
         let FreightBid { stock_center, commodity_id: good, quantity_milli, unit_centimes: price, amount_centimes: amount } = bid;
         let current = self.freight_bid(unit, &stock_center, &good, quantity_milli, price)?;
-        if expected_price != current.unit_centimes || amount != current.amount_centimes {
+        if expected_price != current.unit_centimes || !(1..=current.amount_centimes).contains(&amount) {
             return Err(invalid("目的地收购报价已变动。"));
         }
         let receipts_due = Self::producer_receipts_due(&self.producer_receipts, unit);
