@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768" role="img" aria-labelledby="title desc">
+<title id="title">系统与机制</title><desc id="desc">四个象限的虚线边界只表示分类。物理世界含地图、交通；经济含市场；军事含军事模拟；组织含人口与家庭、组织与政治。中央独立实框是科技、人物。箭头表示选出的已实现关系，不是完整关系清单。</desc>
+<defs><marker id="arr" viewBox="0 0 12 10" refX="10" refY="5" markerWidth="8" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 11 5 0 10 2 5Z" fill="#577369"/></marker></defs>
+<style>
+text{font-family:system-ui,"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
+.category rect{fill:none;stroke-width:1.6;stroke-dasharray:7 7}
+.category text{font-size:21px;font-weight:650}
+.module rect{fill:#fbfcfb;stroke:#334c49;stroke-width:1.8}
+.module text{font-size:23px;font-weight:650;text-anchor:middle;fill:#243a36}
+.wire{fill:none;stroke:#577369;stroke-width:1.7;marker-end:url(#arr);stroke-linecap:round;stroke-linejoin:miter}
+.note{font-size:17px;fill:#3e574e;paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round}
+</style>
+<rect width="1280" height="768" fill="#fff"/>
+<g class="category" aria-label="物理世界"><rect x="153" y="102" width="314" height="140" rx="10" stroke="#52717a"/><text x="169" y="132" fill="#52717a">物理世界</text></g>
+<g class="category" aria-label="经济"><rect x="813" y="102" width="314" height="140" rx="10" stroke="#62785c"/><text x="829" y="132" fill="#62785c">经济</text></g>
+<g class="category" aria-label="军事"><rect x="153" y="526" width="314" height="140" rx="10" stroke="#68768c"/><text x="169" y="556" fill="#68768c">军事</text></g>
+<g class="category" aria-label="组织"><rect x="813" y="526" width="314" height="140" rx="10" stroke="#81677a"/><text x="829" y="556" fill="#81677a">组织</text></g>
+<path class="wire" d="M255 216V576" marker-start="url(#arr)"/>
+<path class="wire" d="M448 186H904"/>
+<path class="wire" d="M504 380H386V216"/>
+<path class="wire" d="M392 606H640V251H927V216" marker-start="url(#arr)"/>
+<path class="wire" d="M738 351V303H987V216"/>
+<path class="wire" d="M738 409V467H891V576"/>
+<path class="wire" d="M1045 576V380H778"/>
+<text class="note" x="240" y="331" text-anchor="end">取用地形</text><text class="note" x="269" y="475" text-anchor="start">战果回写辖区控制</text>
+<text class="note" x="679" y="174" text-anchor="middle">到站后方可异地出售</text>
+<text class="note" x="398" y="300" text-anchor="start">提高货运运力</text>
+<text class="note" x="746" y="239" text-anchor="middle">预算限制采购</text><text class="note" x="506" y="594" text-anchor="middle">部分海运受限</text>
+<text class="note" x="863" y="291" text-anchor="middle">按报价购货</text>
+<text class="note" x="815" y="455" text-anchor="middle">加入共同住户</text>
+<text class="note" x="969" y="367" text-anchor="middle">任职授予权限</text>
+<g class="module" aria-label="地图"><rect x="174" y="159" width="120" height="54" rx="6"/><text x="234" y="194">地图</text></g>
+<g class="module" aria-label="交通"><rect x="326" y="159" width="120" height="54" rx="6"/><text x="386" y="194">交通</text></g>
+<g class="module" aria-label="市场"><rect x="907" y="159" width="126" height="54" rx="6"/><text x="970" y="194">市场</text></g>
+<g class="module" aria-label="军事模拟"><rect x="230" y="579" width="160" height="54" rx="6"/><text x="310" y="614">军事模拟</text></g>
+<g class="module" aria-label="人口与家庭"><rect x="827" y="579" width="139" height="54" rx="6"/><text x="896.5" y="614">人口与家庭</text></g>
+<g class="module" aria-label="组织与政治"><rect x="976" y="579" width="139" height="54" rx="6"/><text x="1045.5" y="614">组织与政治</text></g>
+<g class="module" aria-label="科技"><rect x="504" y="353" width="120" height="54" rx="6"/><text x="564" y="388">科技</text></g>
+<g class="module" aria-label="人物"><rect x="656" y="353" width="120" height="54" rx="6"/><text x="716" y="388">人物</text></g>
+</svg>
