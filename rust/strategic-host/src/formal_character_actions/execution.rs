@@ -14,6 +14,9 @@ impl InitialWorld {
             return Err(invalid("action requires a living adult civilian at a known location"));
         }
         if let Some(id) = order.organization() {
+            if self.civic_chapter(id).is_some() && matches!(order, CharacterAction::Join { .. }) {
+                return Err(invalid("registered chapters require a funded application"));
+            }
             let civic = self.civic_organization(id).ok_or_else(|| invalid("action requires a registered civic organization"))?;
             if !self.local_to_civic(actor, id) { return Err(invalid("actor is outside the organization's district")); }
             match order {
@@ -204,10 +207,14 @@ impl InitialWorld {
             }
             CharacterAction::Campaign { organization } => {
                 // The previous historical leader remains an ordinary member after an election.
-                if let Some(previous) = self.civic_leader(organization).map(str::to_owned) {
-                    self.admit_character_member(organization, &previous);
+                if let Some(chapter) = self.civic_chapter_mut(organization) {
+                    chapter.coordinator = r.actor.clone();
+                } else {
+                    if let Some(previous) = self.civic_leader(organization).map(str::to_owned) {
+                        self.admit_character_member(organization, &previous);
+                    }
+                    self.admit_character_member(organization, &r.actor);
                 }
-                self.admit_character_member(organization, &r.actor);
                 self.character_actions.covert_members.entry(organization.clone()).or_default().remove(&r.actor);
                 self.character_actions.leaders.insert(organization.clone(), CivicLeadership { leader: r.actor.clone(), action_id: r.id });
                 self.gain_influence(&r.actor, organization, 600);

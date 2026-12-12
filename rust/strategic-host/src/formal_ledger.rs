@@ -264,6 +264,20 @@ impl Ledger {
         }
         Ok(())
     }
+    /// A new collective and its first settlement form a single operation.
+    pub(crate) fn open_firm_with_payment(
+        &mut self, owner: &str, account: &str, batch: &str, legs: &[PaymentLeg<'_>], minute: i64,
+    ) -> io::Result<()> {
+        let had_regional = self.regional.is_some();
+        self.open_firm(owner, account, 0)?;
+        if let Err(error) = self.batch_payment(batch, legs, minute, &BTreeMap::new()) {
+            self.remove_account(account);
+            if !had_regional { self.regional = None; }
+            return Err(error);
+        }
+        Ok(())
+    }
+
     pub(crate) fn open_private_bank(&mut self, organization: &str) -> io::Result<()> {
         let account = format!("account:private_bank:{organization}");
         self.open_firm(&format!("firm:private_bank:{organization}"), &account, 0)?;
@@ -272,6 +286,11 @@ impl Ledger {
     }
     pub(crate) fn private_bank_owners(&self) -> impl Iterator<Item = &str> {
         self.accounts.values().filter(|a| a.role == "commercial_bank").map(|a| a.owner.as_str())
+    }
+
+    pub(crate) fn organization_fund_ids(&self) -> impl Iterator<Item = &str> {
+        const PREFIX: &str = "firm:organization_fund:";
+        self.owner_accounts.range(PREFIX.to_owned()..).map_while(|(owner, _)| owner.strip_prefix(PREFIX))
     }
 
     pub fn personal_receipts(&self, owner: &str) -> impl Iterator<Item = PersonalReceipt<'_>> {

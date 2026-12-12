@@ -107,6 +107,7 @@ impl InitialWorld {
                 self.service_private_credit()?;
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
+                self.settle_civic_closes()?;
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 3);
                 self.advance_army_day()?;

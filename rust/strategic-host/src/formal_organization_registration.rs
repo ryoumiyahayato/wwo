@@ -21,6 +21,10 @@ pub use funds::{FundPayment, OrganizationCapitalTrade};
 pub mod unions;
 #[path = "formal_organization_registration/chambers.rs"]
 pub mod chambers;
+#[path = "formal_organization_registration/parties.rs"]
+pub mod parties;
+#[path = "formal_organization_registration/lifecycle.rs"]
+pub mod lifecycle;
 // A collective settlement must fit in one ordinary Ledger::batch_payment.
 const MAX_COLLECTIVE_PAYEES: usize = 512;
 #[path = "formal_organization_registration/territory.rs"]
@@ -34,7 +38,7 @@ pub use territory::{
 mod civic;
 pub use civic::{CivicCareerTrack, CivicLegality, CivicOrganization, CivicLocation, CivicSource};
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum OrganizationKind {
     Enterprise, MutualAid, Government, PoliticalParty, LaborUnion, Conglomerate,
     Syndicate, ParliamentaryFaction, SecretSociety, Underground,
@@ -147,6 +151,10 @@ pub(crate) struct OrganizationMembers {
     labor_unions: BTreeMap<String, unions::LaborUnion>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     chambers: BTreeMap<String, chambers::Chamber>,
+    #[serde(default, skip_serializing_if = "lifecycle::CivicRegistry::is_empty")]
+    civic_registry: lifecycle::CivicRegistry,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    assemblies: BTreeMap<GovernmentAnchor, parties::PolicyRecord>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     visited_cities: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "territory::TerritorialHistory::is_empty")]
@@ -321,8 +329,10 @@ impl InitialWorld {
             let org = self.collective_identity(id, &chamber.founder, OrganizationKind::Syndicate)?;
             self.runtime_organizations.insert(id.clone(), org);
         }
+        self.restore_civic_registry()?;
         self.validate_labor_unions()?;
-        self.validate_chambers()
+        self.validate_chambers()?;
+        self.validate_policy_sessions()
     }
 
     // Opening industrial plants without individual owners act in their own
@@ -340,9 +350,11 @@ impl InitialWorld {
     pub fn organizations(&self) -> impl Iterator<Item = &Organization> {
         self.organization_directory.opening().chain(self.runtime_organizations.values()).chain(self.avatar_office.iter()).chain(self.organization_members.visited_cities.iter()
             .flat_map(|place| self.organization_directory.at(place)))
+            .filter(|org| !self.civic_retired(&org.id))
     }
 
     pub fn organization(&self, id: &str) -> Option<&Organization> {
+        if self.civic_retired(id) { return None; }
         self.runtime_organizations.get(id).or_else(|| self.organization_directory.rows.get(id).filter(|org| self.organization_directory.is_opening(id)
             || self.organization_members.visited_cities.contains(&org.place)).or_else(|| self.avatar_office.as_ref().filter(|org| org.id == id)))
     }
@@ -581,7 +593,7 @@ impl InitialWorld {
             }
         }
         for (id, people) in &self.organization_members.volunteers {
-            if self.labor_union(id).is_some() || self.chamber(id).is_some()
+            if self.labor_union(id).is_some() || self.chamber(id).is_some() || self.civic_chapter(id).is_some()
                 || people.is_empty() || !self.organization(id).is_some_and(|org| {
                 org.kind.accepts_members() && people.iter().all(|person| {
                     Some(person.as_str()) != org.principal()
@@ -644,6 +656,9 @@ impl InitialWorld {
 
     fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
+        if let Some(chapter) = self.civic_chapter(&org.id) {
+            return chapter.role(person);
+        }
         if let Some(union) = self.labor_union(&org.id) {
             return union.is_member(person).then_some(OrganizationRole::Member);
         }
@@ -753,7 +768,7 @@ impl InitialWorld {
 
     pub fn can_join_local_association(&self, id: &str) -> bool {
         let Some(org) = self.organization(id) else { return false };
-        self.labor_union(id).is_none() && self.chamber(id).is_none()
+        self.labor_union(id).is_none() && self.chamber(id).is_none() && self.civic_chapter(id).is_none()
             && org.kind.accepts_members() && self.organization_role(org, &self.player).is_none()
             && self.organization_is_local(org)
             && (org.kind.is_civic() || self.active_coordinator(id).is_some())
@@ -769,6 +784,7 @@ impl InitialWorld {
 
     pub fn leave_local_association(&mut self, id: &str) -> io::Result<()> {
         if !self.player_alive() { return Err(invalid("人物已故。")); }
+        if self.civic_chapter(id).is_some() { return self.leave_civic_chapter(id, &self.player.clone()); }
         let volunteers = self.organization_members.volunteers.get_mut(id).ok_or_else(|| invalid("未登记为该会会员。"))?;
         if !volunteers.remove(&self.player) { return Err(invalid("未登记为该会会员。")); }
         if volunteers.is_empty() { self.organization_members.volunteers.remove(id); }

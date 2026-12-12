@@ -453,17 +453,20 @@ impl InitialWorld {
     }
 
     fn valid_event_parties(&self, event: &OrganizationEvent) -> bool {
-        let Some(org) = self.organization(&event.organization) else { return false };
+        // A recorded initiative outlives its chapter. Only accept the original
+        // character record, without restoring the retired organization to the directory.
+        let org = self.organization(&event.organization);
+        if org.is_none() && !self.civic_retired(&event.organization) { return false; }
         match event.action {
             OrganizationAction::CharacterInitiative => event.resources.strip_prefix("character-action:")
                 .and_then(|id| id.parse::<u64>().ok()).and_then(|id| self.character_organization_event(id))
                 .is_some_and(|expected| expected == *event),
-            OrganizationAction::JobReferral => self.appointed_coordinator(&org.id) == Some(&event.initiator)
+            OrganizationAction::JobReferral => org.is_some_and(|org| self.appointed_coordinator(&org.id) == Some(&event.initiator)
                 && self.person(&event.target).is_some() && event.target != event.initiator
                 && self.work_opening.entry_job(&event.resources).is_some_and(|job| job.place == org.place)
-                && (self.population.unit_for_person(&event.target).is_none() || self.work.has_referral(&event.target, &event.resources)),
+                && (self.population.unit_for_person(&event.target).is_none() || self.work.has_referral(&event.target, &event.resources))),
             OrganizationAction::MaterialRequest | OrganizationAction::MaterialDelivery => {
-                let Some(buyer) = org.firm.as_deref() else { return false };
+                let Some(buyer) = org.and_then(|o| o.firm.as_deref()) else { return false };
                 let Some(seller) = self.organization(&event.target).and_then(|o| o.firm.as_deref()) else { return false };
                 let work_day = event.start_minute / MINUTES_PER_DAY + i64::from(event.action == OrganizationAction::MaterialRequest);
                 self.enterprise_opening.authorized_material_pair(buyer, seller, work_day)
