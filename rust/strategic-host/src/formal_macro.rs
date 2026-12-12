@@ -19,7 +19,7 @@ use crate::{
         households::HouseholdCommodity,
         needs::{conditional_market_food_energy, recorded_food_energy, FoodEnergyEstimate},
     },
-    transport::{ModeSet, operations::{Operations, Traffic}},
+    transport::operations::{Operations, Traffic},
     formal_save::{field, lookup, integer, invalid, map, number, tagged, typed_int, typed_map},
     legacy_variant::encode_number,
 };
@@ -30,10 +30,8 @@ use std::{collections::BTreeMap, io, sync::Arc};
 const HOURS_PER_DAY: i64 = MINUTES_PER_DAY / MINUTES_PER_HOUR;
 const BASIS_POINTS: i64 = 10_000;
 pub(crate) const PRICE_SCALE: i64 = 1_000_000;
-const QUANTITY_EPSILON: f64 = 0.0001;
-pub(crate) const MAX_DAILY_SHIPMENTS: usize = 96;
-const MAX_SUPPLIERS_PER_GOOD: usize = 4;
-const MAX_GOODS_PER_BUYER: usize = 10;
+pub(crate) const QUANTITY_EPSILON: f64 = 0.0001;
+pub(crate) const SPOT_DAYS: f64 = 2.;
 
 pub(crate) struct CountryInputs {
     pub income: u64,
@@ -364,6 +362,28 @@ impl MacroEconomy {
     pub(crate) fn industrial_freight_bid(&self, center: &str, good: &str) -> Option<(f64, f64)> {
         let bid = self.industrial_bids.get(center)?.get(good)?;
         Some((bid.units_per_day, bid.landed_limit))
+    }
+
+    /// Ex-works price for an actual processor order against surplus stock. Keep
+    /// replacement inputs, the workshop wage share of value added and any higher
+    /// landed cost. Only the share outside the local spot reserve can be discounted.
+    pub(crate) fn surplus_input_ask(&self, center: &str, good: &str, posted: f64, surplus: f64) -> f64 {
+        let node = &self.local[center];
+        let stock = node.goods[good];
+        if surplus < 1. || stock.inventory < 1. { return posted; }
+        let recipes = crate::formal_population::workforce::production_recipes();
+        let mut costs = recipes.iter().filter_map(|recipe| {
+            let [out] = recipe.outputs.as_slice() else { return None };
+            if out.commodity_id != good || recipe.inputs.is_empty() { return None; }
+            Some(recipe.inputs.iter().map(|i| node.goods[&i.commodity_id].input_price() * i.units)
+                .sum::<f64>() / out.units)
+        });
+        let Some(inputs) = costs.next() else { return posted };
+        // A mixed output or an ambiguous recipe has no unique replacement cost.
+        if costs.next().is_some() || inputs >= posted { return posted; }
+        let floor = (inputs + 0.72 * (posted - inputs)).max(stock.landed_unit_cost.unwrap_or_default());
+        let share = (surplus / stock.inventory).min(1.);
+        (posted - (posted - floor).max(0.) * share).max(1.)
     }
 
     pub(crate) fn district_commodities(&self) -> impl Iterator<Item = DistrictCommodity<'_>> {
@@ -888,101 +908,31 @@ impl MacroEconomy {
         Ok(())
     }
 
-    pub(crate) fn dispatch_shortages(&mut self, hour: i64, transport: &mut Operations, ledger: &mut Ledger,
-        policy: &crate::formal_bootstrap::bulk_trade::TradePolicy, center_units: &std::collections::BTreeSet<String>, mut dispatched: usize) -> io::Result<()> {
-        let now = hour * MINUTES_PER_HOUR;
-        if dispatched >= MAX_DAILY_SHIPMENTS { return Ok(()); }
-        let mut inbound = BTreeMap::<String, BTreeMap<String, f64>>::new();
-        for s in self.fulfillable_shipments() {
-            *inbound.entry(self.receiving_market(s)).or_default().entry(s.commodity.clone()).or_default() += s.units;
-        }
-        // Stocks can only be sold down during this matching pass. Recheck each seller
-        // against its remaining inventory before committing an order.
-        let mut surplus_markets = BTreeMap::<String, Vec<String>>::new();
-        for (unit, market) in &self.markets {
-            for (id, stock) in &self.local[&market.id].goods {
-                if stock.surplus() > QUANTITY_EPSILON {
-                    surplus_markets.entry(id.clone()).or_default().push(unit.clone());
-                }
-            }
-        }
-        let inputs = Arc::clone(&self.inputs);
-        let stations: BTreeMap<_, _> = inputs.countries.keys().filter_map(|unit| {
-            let place = transport.network().area_node(unit)?;
-            Some((unit, transport.freight_station(place)?))
+    /// The aggregate fallback buys for two settlements out of its own warehouse.
+    /// Count only orders backed by wallets once the first clearing is available.
+    pub(crate) fn aggregate_shortages(&self, receiver: &str, inbound: &BTreeMap<(String, String), f64>)
+        -> Vec<(String, f64, FreightMass)>
+    {
+        let market = &self.markets[receiver].id;
+        let node = &self.local[market];
+        let mut shortages: Vec<_> = self.inputs.commodities.iter().filter_map(|commodity| {
+            let id = &commodity.commodity_id;
+            let (mass, _, liquidity) = self.freight_terms(id)?;
+            let stock = node.goods[id];
+            let (daily, pending) = if self.last_settlement_hour == 0 {
+                (stock.demanded + node.input_orders.get(id).copied().unwrap_or_default()
+                    + node.paid_order_rate(id), stock.unmet)
+            } else {
+                (node.funded_daily_orders(id), node.funded_household_orders(id)[1])
+            };
+            let target = pending + (SPOT_DAYS * (daily - stock.produced) - stock.inventory).max(0.);
+            if target <= QUANTITY_EPSILON { return None; }
+            let due = inbound.get(&(market.clone(), id.clone())).copied().unwrap_or_default();
+            let unmet = target.min(liquidity) - due;
+            (unmet > QUANTITY_EPSILON).then(|| (id.clone(), unmet, mass))
         }).collect();
-        for receiver in inputs.countries.keys() {
-            let Some(to) = transport.network().area_node(receiver).map(str::to_owned) else { continue };
-
-            let mut shortages: Vec<_> = inputs.commodities.iter()
-                .filter(|commodity| commodity.international_liquidity_units > 0 && commodity.unit_mass_kg > 0)
-                .filter_map(|commodity| {
-                    let id = &commodity.commodity_id;
-                    let due = inbound.get(&self.markets[receiver].id).and_then(|market| market.get(id)).copied().unwrap_or(0.0);
-                    let local = self.local[&self.markets[receiver].id].goods[id];
-                    // Buy for the next two settlements when local output cannot replenish the stock.
-                    let node = &self.local[&self.markets[receiver].id];
-                    let material_orders = node.input_orders.get(id).copied().unwrap_or(0.);
-                    let unmet = local.unmet + (2.0 * (local.demanded + material_orders + node.paid_order_rate(id) - local.produced) - local.inventory).max(0.0) - due;
-                    (unmet > QUANTITY_EPSILON).then_some((id, unmet, FreightMass(commodity.unit_mass_kg)))
-                }).collect();
-            let receipts_due = Self::producer_receipts_due(&self.producer_receipts, receiver);
-            if shortages.is_empty() || self.markets[receiver].available_trade_budget(ledger, receipts_due) == 0 { continue; }
-            let Some(&station) = stations.get(receiver) else { continue };
-
-            // Route ceilings and base fares are shared by all goods on a market pair.
-            // Occupied windows and congestion supplements are quoted anew for each lot.
-            shortages.sort_by(|a, b| b.1.total_cmp(&a.1));
-            let mut filled_goods = 0;
-            for (commodity, mut remaining, mass) in shortages {
-                let Some(origins) = surplus_markets.get(commodity) else { continue };
-                let bid = self.local[&self.markets[receiver].id].goods[commodity].unit_price();
-                let mut suppliers: Vec<_> = origins.iter().filter_map(|origin| {
-                    // A second aggregate order must not bypass a center's customs or blocked route.
-                    if center_units.contains(receiver) && center_units.contains(origin)
-                        && self.freight_terms(commodity).is_some() { return None; }
-                    let source_station = *stations.get(origin)?;
-                    let rate = transport.freight_rates_from(source_station, station, ModeSet::ALL, false)[source_station]?.fare;
-                    let good = self.local[&self.markets[origin].id].goods[commodity];
-                    let landed = good.unit_price() + rate as f64 * mass.tonnes(1.);
-                    (landed <= bid && good.surplus() > QUANTITY_EPSILON).then_some((landed, origin))
-                }).collect();
-                suppliers.sort_unstable_by(|(a, source_a), (b, source_b)| a.total_cmp(b).then_with(|| source_a.cmp(source_b)));
-                let mut filled_suppliers = 0;
-                for (_, origin) in suppliers {
-                    if remaining <= QUANTITY_EPSILON || self.markets[receiver].available_trade_budget(ledger, receipts_due) <= 0 { break; }
-                    let Some(from) = transport.network().area_node(origin).map(str::to_owned) else { continue };
-                    let Some(modes) = policy.modes(origin, receiver, None) else { continue };
-                    let Some(path) = transport.bulk_route(&from, &to, modes) else { continue };
-                    let ceiling = path.ceiling;
-                    let base_fare = path.route.cost_units as i64;
-                    let budget = self.markets[receiver].available_trade_budget(ledger, receipts_due);
-                    let good = self.local[&self.markets[origin].id].goods[commodity];
-                    let price = good.unit_price();
-                    let affordable = self.local[&self.markets[receiver].id].producer_cash / price;
-                    let units = remaining.min(good.surplus()).min(affordable.floor())
-                        .min(mass.affordable_units(ceiling, price, base_fare, budget));
-                    if units <= QUANTITY_EPSILON { continue; }
-                    let slots = mass.slots(units)?;
-                    let Ok(plan) = transport.quote_bulk(&path, slots, now, now + MINUTES_PER_DAY - 1) else { continue };
-                    let fare = plan.fare_centimes();
-                    let value = ((units * price).ceil() as i64).max(1);
-                    let destination_value = (units * bid).ceil() as i64;
-                    if value as f64 > self.local[&self.markets[receiver].id].producer_cash || value > budget - fare || value > MAX_AMOUNT || value + fare > destination_value { continue; }
-                    self.book_trade(origin, receiver, commodity, units, value, plan, None, None, transport, ledger, hour)?;
-                    remaining -= units;
-                    dispatched += 1;
-                    if dispatched == MAX_DAILY_SHIPMENTS { return Ok(()); }
-                    filled_suppliers += 1;
-                    if filled_suppliers == MAX_SUPPLIERS_PER_GOOD { break; }
-                }
-                if filled_suppliers > 0 {
-                    filled_goods += 1;
-                    if filled_goods == MAX_GOODS_PER_BUYER { break; }
-                }
-            }
-        }
-        Ok(())
+        shortages.sort_by(|a, b| b.1.total_cmp(&a.1));
+        shortages
     }
 }
 
@@ -1352,9 +1302,14 @@ fn nonnegative(row: &[Value], key: &str) -> io::Result<f64> {
     Ok(value)
 }
 
-impl CommodityState {
-    fn surplus(&self) -> f64 {
-        (self.inventory - self.demanded * 10.0).max(0.0)
+impl MacroEconomy {
+    pub(crate) fn aggregate_surplus(&self, unit: &str, good: &str) -> f64 {
+        let Some((_, _, liquidity)) = self.freight_terms(good) else { return 0. };
+        let node = &self.local[&self.markets[unit].id];
+        let stock = node.goods[good];
+        // Keep the aggregate reserve and never re-export the center's funded spot cover.
+        let reserve = (stock.demanded * 10.).max(SPOT_DAYS * node.funded_daily_orders(good));
+        (stock.inventory - reserve).min(liquidity - stock.exports).max(0.)
     }
 }
 
