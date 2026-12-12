@@ -1,6 +1,6 @@
 # 1900 年饮食提案与事件、意识形态覆盖审计
 
-基点 `98b6d2bb`。按 [政治名册](../../data/world_map/historical/political_units_1900.json) 的 `id` 与[经济表](../../data/alpha/historical_world_economy_1900/countries_compact.json) 的 `entity_id` 对齐。共 151 个单位，1,595,074,246 人。人口取经济表的 `population_value`。计数按 ID 去重，覆盖率按单位等权。[JSON 明细](1900_culture_diet_and_events_audit.json)含全部单位及各自的事件、覆写和空白 ID。
+基点 `20f0950b`。按 [政治名册](../../data/world_map/historical/political_units_1900.json) 的 `id` 与[经济表](../../data/alpha/historical_world_economy_1900/countries_compact.json) 的 `entity_id` 对齐。共 151 个单位，1,595,074,246 人。人口取经济表的 `population_value`。计数按 ID 去重，覆盖率按单位等权。[JSON 明细](1900_culture_diet_and_events_audit.json)含全部单位及各自的事件、覆写和空白 ID。
 
 开局日 1900-01-01 有效 148 个。东北罗得西亚、西北罗得西亚和南罗得西亚的有效期从 1 月 29 日开始。三者都保留在经济分母内。
 
@@ -8,9 +8,9 @@
 |---|---:|---:|---:|
 | 事件直接引用政府或市场 | 38/151 | 25.17% | 113 |
 | 事件含可回查的开局关联 | 39/151 | 25.83% | 112 |
-| 意识形态政体默认值 | 53/151 | 35.10% | 98 |
+| 意识形态政体默认值 | 151/151 | 100.00% | 0 |
 
-事件按含开局关联口径统计。事件与意识形态都空白的有 87 个。其中 71 个还使用 `Other`，合计 **110,774,063 人**。按这三项同时缺失的人口排序，前三位为北尼日利亚保护国（14,935,219）、法属西非内陆领地（10,639,834）、法属印度支那越南诸保护地（9,451,248）。
+按开局关联口径，事件与意识形态同时缺失的政体有 0 个。
 
 ## 饮食分类
 
@@ -218,19 +218,26 @@
 - 189 条事件没有可回查的开局单位。`chosen` 只连接前置选项。标题、地点和背景不自动赋予覆盖。例如 `haiti_occupation` 提到海地，只有前置事件和记录效果。`maji_maji` 发生在德属东非，圈存指向桑给巴尔。
 - 领土选项定义 10 个后建组织，见 JSON 的 `founded_organizations`。按定义解析引用，不增加 1900 分母。检查市场、组织、人物、政区、采购商品、事件选项和[事件链清单](../../tools/world_data/wave1_b_chains.json)引用。引用存在不保证分支可达。
 
-[Wave 2-B](../../data/world_map/historical/ideologies_1900.json) 有 53 条政体默认值。开局 53 个独立政体中缺 0 个。64 条政区覆写归属 9 个单位。[查询](../../rust/strategic-host/src/formal_bootstrap/ideology.rs)先要求本政体默认值，再按同政体的政区 ID 覆写，不继承宗主国。检查政体、覆写归属、政区和来源 ID。
+[Wave 2-B](../../data/world_map/historical/ideologies_1900.json) 有 151 条政体默认值。开局日有效名册覆盖 148/148，另有 3 条预设供稍后生效的单位使用。开局 53 个独立政体中缺 0 个。64 条政区覆写归属 9 个单位。按本政体的默认值计覆盖，覆写和宗主国均不能补足缺行。检查政体、覆写归属、政区和来源 ID。
+
+**运行限制**　本表统计数据覆盖。[Rust 加载器](../../rust/strategic-host/src/formal_bootstrap/ideology.rs)仅接受开局 53 个独立政体，会拒绝整份扩充后的目录。原有政体的查询也受影响。
 
 - 事件孤儿 ID 或归属异常共 0 项。
 - 意识形态孤儿 ID 或归属异常共 0 项。
 
 ### 空白政体清单
 
-下列三组互斥。各项完整清单另见 JSON 中相应的 `missing_ids`。在 `Other` 内，事件空白 87 个，意识形态空白 73 个。
+下列三组互斥。各项完整清单另见 JSON 中相应的 `missing_ids`。在 `Other` 内，事件空白 87 个，意识形态空白 0 个。
 
-#### 两项均空白（87）
+#### 两项均空白（0）
+
+无。
+
+#### 仅事件空白（112）
 
 - 突尼斯贝伊国 `beylicate_of_tunis`
 - 纽芬兰殖民地 `colony_of_newfoundland`
+- 哥斯达黎加共和国 `costa_rica_1900`
 - 英属圭亚那 `cshapes_gw_110`
 - 荷属圭亚那 `cshapes_gw_115`
 - 法属圭亚那 `cshapes_gw_120`
@@ -310,24 +317,17 @@
 - 法属新喀里多尼亚 `cshapes_gw_930`
 - 英属所罗门群岛 `cshapes_gw_940`
 - 斐济殖民地 `cshapes_gw_950`
-- 布哈拉酋长国 `emirate_of_bukhara`
-- 冰岛 `iceland_under_denmark`
-- 希瓦汗国 `khanate_of_khiva`
-- 文莱苏丹国 `sultanate_of_brunei`
-- 日治台湾 `taiwan_under_japan`
-- 特鲁西尔诸酋长国 `trucial_states`
-
-#### 仅事件空白（25）
-
-- 哥斯达黎加共和国 `costa_rica_1900`
 - 多米尼加共和国 `dominican_republic_1900`
 - 厄瓜多尔共和国 `ecuador_1900`
 - 萨尔瓦多共和国 `el_salvador_1900`
 - 阿富汗酋长国 `emirate_of_afghanistan`
+- 布哈拉酋长国 `emirate_of_bukhara`
 - 卢森堡大公国 `grand_duchy_of_luxembourg`
 - 危地马拉共和国 `guatemala_1900`
 - 海地共和国 `haiti_1900`
 - 洪都拉斯共和国 `honduras_1900`
+- 冰岛 `iceland_under_denmark`
+- 希瓦汗国 `khanate_of_khiva`
 - 不丹王国 `kingdom_of_bhutan`
 - 丹麦王国 `kingdom_of_denmark`
 - 希腊王国 `kingdom_of_greece`
@@ -341,23 +341,16 @@
 - 保加利亚公国 `principality_of_bulgaria`
 - 黑山公国 `principality_of_montenegro`
 - 利比里亚共和国 `republic_of_liberia`
+- 文莱苏丹国 `sultanate_of_brunei`
 - 马斯喀特和阿曼苏丹国 `sultanate_of_muscat_oman`
 - 瑞士联邦 `swiss_confederation`
+- 日治台湾 `taiwan_under_japan`
+- 特鲁西尔诸酋长国 `trucial_states`
 - 乌拉圭东岸共和国 `uruguay_1900`
 
-#### 仅意识形态空白（11）
+#### 仅意识形态空白（0）
 
-- 英属印度 `cshapes_gw_750`
-- 新南威尔士殖民地 `cshapes_gw_901`
-- 南澳大利亚殖民地 `cshapes_gw_903`
-- 维多利亚殖民地 `cshapes_gw_904`
-- 昆士兰殖民地 `cshapes_gw_905`
-- 新西兰殖民地 `cshapes_gw_920`
-- 古巴军事占领区 `cuba_occupation_1900`
-- 加拿大自治领 `dominion_of_canada`
-- 埃及赫迪夫国 `khedivate_of_egypt`
-- 奥兰治自由邦 `orange_free_state`
-- 南非共和国 `south_african_republic`
+无。
 
 ## 复算与资料
 

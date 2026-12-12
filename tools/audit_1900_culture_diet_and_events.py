@@ -391,7 +391,9 @@ def ideology_audit(units, data, registry, owners):
         raise ValueError("Ideology date mismatch")
     defaults = index(data["polity_defaults"], "polity_id")
     overrides = index(data["district_overrides"], "district_id")
-    sovereigns = {k for k, u in units.items() if u["active"] and u["relationship"] == "independent_state"}
+    active = {k for k, u in units.items() if u["active"]}
+    sovereigns = {k for k in active if units[k]["relationship"] == "independent_state"}
+    matched = defaults.keys() & units.keys()
     orphans = defaultdict(set)
     districts = defaultdict(list)
     for row in [*defaults.values(), *overrides.values()]:
@@ -412,7 +414,9 @@ def ideology_audit(units, data, registry, owners):
     return {
         **coverage(units, defaults), "default_rows": len(defaults),
         "sovereign_count": len(sovereigns), "sovereign_missing_ids": sorted(sovereigns - defaults.keys()),
-        "outside_sovereign_scope": sorted(defaults.keys() - sovereigns),
+        "outside_sovereign_scope": sorted(matched - sovereigns),
+        "active_count": len(active), "active_covered": len(matched & active),
+        "inactive_default_ids": sorted(matched - active),
         "override_rows": len(overrides), "overrides_by_polity": {k: sorted(v) for k, v in districts.items()},
         "orphan_ids": {k: sorted(v) for k, v in orphans.items() if v},
     }
@@ -547,7 +551,7 @@ def audit(prior=None):
         row["ideology_default"] = key in ideology["covered_ids"]
         row["district_overrides"] = len(ideology["overrides_by_polity"].get(key, []))
     return {
-        "base": "98b6d2bb", "demand_reference": "c812d7d8", "snapshot_date": DAY,
+        "base": "20f0950b", "demand_reference": "c812d7d8", "snapshot_date": DAY,
         "roster": {**summarize(units.values()), "inactive_ids": [k for k, u in units.items() if not u["active"]]},
         "polities": units, "diet": diet, "wave1_b_events": events, "wave2_b_ideology": ideology,
         "gaps": {"both_missing_ids": sorted(both_missing), "other_and_both_missing_ids": sorted(other & both_missing),
@@ -588,11 +592,13 @@ def markdown(report):
                      f"{section['percent']:.2f}% | {len(section['missing_ids'])} |")
     lines += [
         "",
-        f"事件按含开局关联口径统计。事件与意识形态都空白的有 {len(gaps['both_missing_ids'])} 个。"
-        f"其中 {len(joint)} 个还使用 `Other`，合计 **{joint_pop:,} 人**。"
-        "按这三项同时缺失的人口排序，前三位为" +
-        "、".join(f"{units[k]['name_zh']}（{units[k]['population']:,}）"
-                 for k in sorted(joint, key=lambda k: (-units[k]['population'], k))[:3]) + "。",
+        f"按开局关联口径，事件与意识形态同时缺失的政体有 {len(gaps['both_missing_ids'])} 个。",
+    ]
+    if joint:
+        largest = sorted(joint, key=lambda k: (-units[k]["population"], k))[:3]
+        lines[-1] += f"其中 {len(joint)} 个还使用 `Other`，合计 **{joint_pop:,} 人**。按人口降序列出" + "、".join(
+            f"{units[k]['name_zh']}（{units[k]['population']:,}）" for k in largest) + "。"
+    lines += [
         "",
         "## 饮食分类",
         "",
@@ -660,10 +666,15 @@ def markdown(report):
         "引用存在不保证分支可达。",
         "",
         f"[Wave 2-B](../../data/world_map/historical/ideologies_1900.json) 有 {ideology['default_rows']} 条政体默认值。"
+        f"开局日有效名册覆盖 {ideology['active_covered']}/{ideology['active_count']}，"
+        f"另有 {len(ideology['inactive_default_ids'])} 条预设供稍后生效的单位使用。"
         f"开局 {ideology['sovereign_count']} 个独立政体中缺 {len(ideology['sovereign_missing_ids'])} 个。"
         f"{ideology['override_rows']} 条政区覆写归属 {len(ideology['overrides_by_polity'])} 个单位。"
-        "[查询](../../rust/strategic-host/src/formal_bootstrap/ideology.rs)先要求本政体默认值，"
-        "再按同政体的政区 ID 覆写，不继承宗主国。检查政体、覆写归属、政区和来源 ID。",
+        "按本政体的默认值计覆盖，覆写和宗主国均不能补足缺行。检查政体、覆写归属、政区和来源 ID。",
+        "",
+        "**运行限制**　本表统计数据覆盖。"
+        "[Rust 加载器](../../rust/strategic-host/src/formal_bootstrap/ideology.rs)仅接受开局 53 个独立政体，"
+        "会拒绝整份扩充后的目录。原有政体的查询也受影响。",
         "",
     ]
     for label, section in (("事件", events), ("意识形态", ideology)):
@@ -680,7 +691,10 @@ def markdown(report):
     for title, keys in (("两项均空白", event_gap & ideology_gap), ("仅事件空白", event_gap - ideology_gap),
                         ("仅意识形态空白", ideology_gap - event_gap)):
         lines += ["", f"#### {title}（{len(keys)}）", ""]
-        lines.extend(f"- {units[k]['name_zh']} `{k}`" for k in sorted(keys))
+        if keys:
+            lines.extend(f"- {units[k]['name_zh']} `{k}`" for k in sorted(keys))
+        else:
+            lines.append("无。")
     lines += [
         "", "## 复算与资料", "",
         "在仓库根目录用 Python 3.10 以上版本运行。默认仅依赖本分支和标准库。"

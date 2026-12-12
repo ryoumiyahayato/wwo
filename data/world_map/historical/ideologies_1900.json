@@ -3,12 +3,12 @@
   "snapshot_date": "1900-01-01",
   "metadata": {
     "basis": "historically_informed_gameplay_prior_not_polling",
-    "scope": "Exactly the 53 independent_state records active on 1900-01-01 in political_units_1900.json; this is the repository roster, not a new adjudication of historical sovereignty. Includes its Bulgaria, Zanzibar and Congo Free State classifications. Dependencies and belligerent_state are excluded. No independent Oceania entry exists in this roster.",
+    "scope": "Full 151-ID roster shared by political_units_1900.json and the economic table. The original 53 active independent_state rows are followed by the 98 missing IDs from the 20f0950b audit. 148 units are valid on 1900-01-01. The three Rhodesian entries are advance priors for registry IDs valid from 1900-01-29. Their dates and the registry's sovereignty classifications are unchanged.",
     "interpretation": "Relative initial receptivity to five gameplay currents across society, not party vote shares, ethnicity, universal personal beliefs, ruling-party power or a census. Ideologies overlap in history; a fixed 10000-bps composition is a modeling simplification. One bps = 0.01 percentage point. All values are author estimates in coarse 100-bps steps, not measurements inferred from sources.",
-    "uncertainty": "Country and district rationales describe qualitative context, not evidence for exact percentages. Registry-only and broad regional sources imply low confidence. National baselines are independently calibrated fallback priors, not population-weighted means reconstructed from selected overrides.",
+    "uncertainty": "Qualitative sources support the relative emphasis, not exact percentages. Regional sources and small differences between comparable territories imply low confidence. Crown or company rule is weighed alongside local authority, not as evidence of popular approval. Zero means negligible evidence at this resolution. No polity is inferred from its controller or selected districts.",
     "date_cutoff": "1900-01-01. Excludes later 1900 events, the 1905 Russian Revolution, 1906 Iranian constitution, 1907 Bhutan monarchy, 1910 Mexican Revolution and 1930s Japanese militarism. Russian serfdom was abolished in 1861.",
     "district_scope": "Exact registered ID lookup only; no inheritance, spatial interpolation or guessed IDs. UK historic counties, German provinces (not absent Berlin/Ruhr subdistricts), Russian provinces, Qing provincial references and Japanese prefectural reference areas retain their source granularity. The Qing Jiangsu/Guangdong rows are province-wide estimates influenced by treaty ports, not separate port or concession statistics.",
-    "query_rules": "Exact same-polity district override wins; absent or unconfigured district falls back to the requested polity baseline; an override belonging to another polity returns that requested polity baseline. Unknown polity returns no result. state: polity prefix is accepted at the Rust query boundary. Equal maxima use conservative, liberal, nationalist, socialist, militarist order.",
+    "query_rules": "Catalogue semantics: exact same-polity district override, otherwise the requested polity default. Unknown polity has no result. Equal maxima use conservative, liberal, nationalist, socialist, militarist order. The legacy Rust loader accepts only 53 active sovereigns and rejects this expanded catalogue before query.",
     "ideology_definitions": {
       "conservative": "保守：传统王权、地主、宗教与既有建制",
       "liberal": "自由：立宪、议会、民权与自由贸易；各国具体立场不同",
@@ -82,7 +82,7 @@
       }
     },
     "policy_mapping_note": "Nationalist uses the regional reference solely for five-axis compatibility; it is not interchangeable with liberal, anti-colonial or expansionist movements. The source also has military_mobilization; it is deliberately outside this five-axis mapping. This metadata does not execute policy or AI changes.",
-    "global_mean_method": "Unweighted arithmetic mean of the 53 polity_defaults, excluding district_overrides to avoid double-counting; not a global population estimate.",
+    "global_mean_method": "Unweighted arithmetic mean of all 151 polity_defaults including the three later-valid IDs. Excludes district_overrides. No population weighting.",
     "sources": {
       "de_dhm": {
         "title": "Deutsches Historisches Museum: Kaiserreich / Arbeiterbewegung",
@@ -163,7 +163,477 @@
         "title": "WWO dated political and administrative catalogues",
         "url": "https://github.com/ryoumiyahayato/wwo/tree/main/data/world_map/historical",
         "scope": "Authoritative IDs, sovereignty roster and administrative granularity, not measured political beliefs. Less documented countries are low-confidence design priors."
-      }
+      },
+        "yearbook": {
+          "title": "J. Scott Keltie (ed.), The Statesman’s Year-Book, 1899",
+          "url": "https://link.springer.com/book/10.1057/9780230270282",
+          "scope": "各属地的正式机构与经济背景。年鉴侧重行政视角，无法据此推定地方认同。"
+        },
+        "laurier": {
+          "title": "Dictionary of Canadian Biography, Wilfrid Laurier",
+          "url": "https://www.biographi.ca/en/bio.php?BioId=41636",
+          "scope": "1896 年自由党组阁、曼尼托巴学校问题与英法社群之间的妥协。"
+        },
+        "reid": {
+          "title": "Memorial University, Newfoundland and Labrador Heritage, Robert Gillespie Reid",
+          "url": "https://www.heritage.nf.ca/articles/economy/robert-gillespie-reid.php",
+          "scope": "纽芬兰铁路承包和 1898 年合同引起的政治分歧。"
+        },
+        "alaska": {
+          "title": "US National Park Service, Skagway, District of Alaska and the Klondike gold rush",
+          "url": "https://irma.nps.gov/DataStore/FileSource/Get/2192861?filename=Spude1983_GatewayKlondike.pdf",
+          "scope": "1884 年行政建制与淘金潮对港口的影响。矿区经验不外推到全境。"
+        },
+        "hawaii": {
+          "title": "US National Archives, The 1897 Petition Against the Annexation of Hawaii",
+          "url": "https://www.archives.gov/education/lessons/hawaii-petition",
+          "scope": "王国被推翻后的社团、反兼并请愿与 1898 年兼并。"
+        },
+        "antilles": {
+          "title": "Library of Congress, Autonomy and War",
+          "url": "https://www.loc.gov/collections/puerto-rico-books-and-pamphlets/articles-and-essays/nineteenth-century-puerto-rico/autonomy-and-the-war/",
+          "scope": "1897 年古巴与波多黎各自治安排及战争中断。"
+        },
+        "cuba": {
+          "title": "Library of Congress, Cuba, World Digital Library 11323",
+          "url": "https://www.loc.gov/resource/gdcwdl.wdl_11323/",
+          "scope": "馆藏说明中的古巴独立战争和美国军事占领时间。弃用地图上的保护国标注。"
+        },
+        "bahamas": {
+          "title": "Bahamas Constitutional Commission, Report (2013), ch. 5",
+          "url": "https://cdn.bahamas.gov.bs/tenant/tenanttgotb/documents/All%20Documents/ConstitutionCommissionReport20138JULY2013-20240119174548.pdf",
+          "scope": "历史回顾中巴哈马议会的延续。"
+        },
+        "caribbean": {
+          "title": "Library of Congress, Islands of the Commonwealth Caribbean, A Regional Study",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/is/islandsofcommonw00medi/islandsofcommonw00medi.pdf",
+          "scope": "历史与各岛章节。比较牙买加、特立尼达和巴巴多斯的议制、糖业与劳动力。"
+        },
+        "guiana_belize": {
+          "title": "Library of Congress, Guyana and Belize, Country Studies",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/gu/guyanabelizecoun00merr_0/guyanabelizecoun00merr_0.pdf",
+          "scope": "英属圭亚那 1891 年改革、种植业及英属洪都拉斯的木材经济与直辖制。"
+        },
+        "suriname": {
+          "title": "Nationaal Archief, 5 juni, Dag van aankomst in Suriname",
+          "url": "https://www.nationaalarchief.nl/beleven/nieuws/5-juni-dag-van-aankomst-in-suriname",
+          "scope": "殖民议会、种植园劳力需求和英属印度契约移民。"
+        },
+        "guyane": {
+          "title": "Enquête parlementaire sur le régime des établissements pénitentiaires, vol. I, p. 141",
+          "url": "https://criminocorpus.org/media/filer_public/44/4d/444db01a-2833-4b7f-acfa-420e9b899c16/eprep_1872_01.pdf",
+          "scope": "法属圭亚那流放制度的设立。仅据此估计行政强制的影响。"
+        },
+        "legitimus": {
+          "title": "Assemblée nationale, Hégésippe Légitimus",
+          "url": "https://www2.assemblee-nationale.fr/sycomore/fiche?num_dept=7717",
+          "scope": "瓜德罗普的社会主义报刊及 1898 年当选。"
+        },
+        "deproge": {
+          "title": "Assemblée nationale, Louis Deproge",
+          "url": "https://www2.assemblee-nationale.fr/sycomore/fiche?legislature=30&num_dept=2398",
+          "scope": "马提尼克 1882 至 1898 年的议会代表与共和派竞争。"
+        },
+        "malta": {
+          "title": "University of Malta, The Representative Government Constitution of 1887",
+          "url": "https://www.um.edu.mt/library/oar/bitstream/123456789/55175/1/The_representative_government_constitution_of_1887.pdf",
+          "scope": "马耳他代议改革和语言政策争论。"
+        },
+        "iceland": {
+          "title": "Althingi, Legislative assembly from 1874",
+          "url": "https://www.althingi.is/pdf/enska_2000.pdf",
+          "scope": "冰岛内部事务立法、财政权限与丹麦王室关系。"
+        },
+        "bosnia": {
+          "title": "Edinburgh University Press, Austro-Hungarian Confessional Politics in Bosnia Herzegovina",
+          "url": "https://edinburghuniversitypress.com/pub/media/ebooks/9781399511353.pdf",
+          "scope": "奥匈治下的宗教教育、社群自治运动及其由黑塞哥维那向波斯尼亚的传播。"
+        },
+        "ghana_lands": {
+          "title": "Journal of Institutional Economics, When tax authority and land authority diverge",
+          "url": "https://www.cambridge.org/core/journals/journal-of-institutional-economics/article/when-tax-authority-and-land-authority-diverge-property-tax-reform-and-institutional-persistence-in-ghana/9F24AA4CBED66E5359085AF38A752743",
+          "scope": "黄金海岸酋长和城市精英反对殖民土地立法的历史回顾。"
+        },
+        "africa_vii": {
+          "title": "UNESCO, A. Adu Boahen (ed.), General History of Africa VII, Africa under Colonial Domination, 1880–1935",
+          "url": "https://unesdoc.unesco.org/ark:/48223/pf0000184296",
+          "scope": "第 3 至 10 章分区讨论北非、东北非、西非、东非、中非、南部非洲及马达加斯加的地方应对。只用截至 1899 年的史实。地方抵抗不直接推定统一民族运动。"
+        },
+        "egypt": {
+          "title": "Library of Congress, Egypt, A Country Study",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/eg/egyptcountrystud00metz/egyptcountrystud00metz.pdf",
+          "scope": "乌拉比运动、1882 年占领和赫迪夫治下的民族诉求。"
+        },
+        "tunis": {
+          "title": "Annales, Ce que protéger veut dire",
+          "url": "https://www.cambridge.org/core/journals/annales-histoire-sciences-sociales/article/ce-que-proteger-veut-dire/A792B185214A60F70D1E70B16B81E25A",
+          "scope": "1881 年保护条约后的贝伊政权和法国管辖并存。"
+        },
+        "rio_oro": {
+          "title": "American Journal of International Law, An Antecedent, Algeciras",
+          "url": "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/E665529B99B84EF6C5C1D75C455E2BA9/S0002930000098250a.pdf/div-class-title-an-antecedent-algeciras-div.pdf",
+          "scope": "1884 年西班牙对撒哈拉海岸宣布保护，无法证明腹地的实际控制程度。"
+        },
+        "cabo_verde": {
+          "title": "History in Africa, Cabo Verde, Gulag of the South Atlantic",
+          "url": "https://www.cambridge.org/core/journals/history-in-africa/article/cabo-verde-gulag-of-the-south-atlantic-racism-fishing-prohibitions-and-famines1/E883F45C2DE0E6574DFC6F572C361CAA",
+          "scope": "殖民官员、土地所有者与岛民生计之间的历史矛盾。"
+        },
+        "bissau": {
+          "title": "M. M. P. Stoleroff, SOAS, Social boundaries, political elite bargains, §3.2.2",
+          "url": "https://eprints.soas.ac.uk/18441/1/Stoleroff_3599.pdf",
+          "scope": "葡属几内亚的沿海贸易据点和内地控制过程。"
+        },
+        "fernando_po": {
+          "title": "Journal of African History, African and European Cocoa Producers on Fernando Póo",
+          "url": "https://www.cambridge.org/core/journals/journal-of-african-history/article/abs/african-and-european-cocoa-producers-on-fernando-poo-1880s-to-1910s/A9344126B2C84898433F00B1C96A31ED",
+          "scope": "1880 年代以来费尔南多波的克里奥尔与布比可可生产者。大陆部分资料较弱。"
+        },
+        "gambia": {
+          "title": "A Political History of The Gambia, Constitutional Change in The Gambia, 1816–1994",
+          "url": "https://www.cambridge.org/core/books/abs/political-history-of-the-gambia-18161994/constitutional-change-in-the-gambia-18161994/90E1B0F127CA3D62479566082FC0EA3D",
+          "scope": "巴瑟斯特的殖民议制和内地保护体制的区别。"
+        },
+        "senegal": {
+          "title": "Assemblée nationale, François Carpot",
+          "url": "https://www2.assemblee-nationale.fr/sycomore/fiche?num_dept=1461",
+          "scope": "1898 年圣路易选举竞争。只用于沿海代议渠道。"
+        },
+        "hut_tax": {
+          "title": "Cambridge Historical Journal, The Establishment of the Sierra Leone Protectorate and the Insurrection of 1898",
+          "url": "https://www.cambridge.org/core/journals/cambridge-historical-journal/article/abs/iv-the-establishment-of-the-sierra-leone-protectorate-and-the-insurrection-of-18981/3AF7D282B682C6DF80D06C0ED396E68A",
+          "scope": "内陆保护国建立、房屋税与 1898 年反抗。"
+        },
+        "togo": {
+          "title": "Deutsches Historisches Museum, Die deutsche Kolonie Togo",
+          "url": "https://www.dhm.de/lemo/kapitel/kaiserreich/aussenpolitik/die-deutsche-kolonie-togo",
+          "scope": "1884 年以来德属多哥沿海建制与商贸关系。"
+        },
+        "kamerun": {
+          "title": "Deutsches Historisches Museum, Die deutsche Kolonie Kamerun",
+          "url": "https://www.dhm.de/lemo/kapitel/kaiserreich/aussenpolitik/die-deutsche-kolonie-kamerun",
+          "scope": "杜阿拉商贸、保护条约和德方扩张。"
+        },
+        "lagos": {
+          "title": "History in Africa, A Class of Their Own, Newspaper Obituaries and the Colonial Public Sphere in Lagos",
+          "url": "https://www.cambridge.org/core/journals/history-in-africa/article/class-of-their-own-newspaper-obituaries-and-the-colonial-public-sphere-in-lagos-18801920/8CC23059BA814D54B456D19272AC2833",
+          "scope": "拉各斯非洲精英与 19 世纪末的报刊公共讨论。"
+        },
+        "nigeria": {
+          "title": "Library of Congress, Nigeria, A Country Study",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/ni/nigeriacountryst00metz_0/nigeriacountryst00metz_0.pdf",
+          "scope": "尼日尔河贸易、公司治权、北方哈里发国与埃米尔体制。"
+        },
+        "delta": {
+          "title": "Imperial Incarceration, Removing Rulers in the Niger Delta, 1887–1897",
+          "url": "https://www.cambridge.org/core/books/imperial-incarceration/removing-rulers-in-the-niger-delta-18871897/A98E79E85212C0EB9C06C961C4E9BA12",
+          "scope": "英国撤换当地统治者与沿河贸易权之争。"
+        },
+        "concessions": {
+          "title": "Journal of African History, The Concession Policy in the French Congo and the British Reaction, 1898–1906",
+          "url": "https://www.cambridge.org/core/journals/journal-of-african-history/article/abs/concession-policy-in-the-french-congo-and-the-british-reaction-18981906/79A4A0AA23925AEDDA7B7C75197AEF69",
+          "scope": "1899 年法国在刚果地区划拨特许经营区，未将日后公司统治程度提前。"
+        },
+        "somalia": {
+          "title": "Library of Congress, Somalia, A Country Study",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/so/somaliacountryst00metz_0/somaliacountryst00metz_0.pdf",
+          "scope": "索马里各地宗族结构、沿岸分治与 1899 年宗教动员。"
+        },
+        "obock": {
+          "title": "US Department of State, International Boundary Study 154, Djibouti–Ethiopia",
+          "url": "https://library.law.fsu.edu/Digital-Collections/LimitsinSeas/pdf/ibs154.pdf",
+          "scope": "奥博克与吉布提沿岸的条约和港口变迁。"
+        },
+        "rhodesia": {
+          "title": "The Cambridge History of Africa, British Central Africa",
+          "url": "https://www.cambridge.org/core/books/abs/cambridge-history-of-africa/british-central-africa/365BDE1050AD2A2236B6E4EB705765D4",
+          "scope": "英南非公司、赞比西河南北的王权和定居差异。仅作 1900 年前后结构背景，生效日期依本仓库。"
+        },
+        "boer_war": {
+          "title": "South African History Online, Second Anglo-Boer War, 1899–1902",
+          "url": "https://sahistory.org.za/article/second-anglo-boer-war-1899-1902",
+          "scope": "两共和国、矿业、外来居民权利与 1899 年开战。未使用战后结局。"
+        },
+        "cape_bond": {
+          "title": "South African History Online, The Afrikaner Bond",
+          "url": "https://sahistory.org.za/article/afrikaner-bond",
+          "scope": "开普责任政府、议会与阿非利卡人联盟。"
+        },
+        "natal": {
+          "title": "South African History Online, The Natal Legislature plans to introduce the Indian Franchise Bill",
+          "url": "https://sahistory.org.za/dated-event/natal-legislature-plans-introduce-indian-franchise-bill",
+          "scope": "1894 年纳塔尔选举权争议和印度社群请愿。"
+        },
+        "witbooi": {
+          "title": "Central European History, From Boondoggle to Settlement Colony",
+          "url": "https://www.cambridge.org/core/journals/central-european-history/article/from-boondoggle-to-settlement-colony-hendrik-witbooi-and-the-evolution-of-germanys-imperial-project-in-southwest-africa-18841894/FCFB2D98384A5380494F38821AF76DB8",
+          "scope": "维特博伊与德国在西南非洲的殖民扩张，1884 至 1894 年。"
+        },
+        "basotho": {
+          "title": "Elizabeth A. Eldredge, Power in Colonial Africa, Conflict and Discourse in Lesotho",
+          "url": "https://sahistory.org.za/sites/default/files/archive-files/elizabeth_a._eldredge_power_in_colonial_africa.pdf",
+          "scope": "巴苏陀首领与开普当局围绕自治权和解除武装的冲突。"
+        },
+        "dikgosi": {
+          "title": "Cambridge University Press, Pandemic Kinship, historical introduction",
+          "url": "https://resolve.cambridge.org/core/services/aop-cambridge-core/content/view/683BF944856F7E488EC23833FB2BA8E2/9781009150224AR.pdf/Pandemic_Kinship.pdf?event-type=FTLA",
+          "scope": "1895 年三位茨瓦纳首领赴英反对公司接管的回顾。"
+        },
+        "swazi": {
+          "title": "Colonial Reports, Swaziland 1929, historical sketch",
+          "url": "https://libsysdigi.library.illinois.edu/ilharvest/Africana/Books2011-05/469190/469190_1929/469190_1929_opt.pdf",
+          "scope": "回溯特许权、南非共和国管理与 1899 年战争造成的中断。仅采用开战前后的沿革。"
+        },
+        "reunion": {
+          "title": "Assemblée nationale, François Césaire de Mahy",
+          "url": "https://www2.assemblee-nationale.fr/sycomore/fiche/4897",
+          "scope": "留尼汪自 1870 年起的共和派议会代表。"
+        },
+        "mauritius": {
+          "title": "Government of Mauritius, Historical overview",
+          "url": "https://tourism.govmu.org/Pages/Tourist%20Sector/newoverview.aspx",
+          "scope": "糖业、劳工迁移及 1886 年政务会加入民选代表。"
+        },
+        "duquesnay": {
+          "title": "Assemblée nationale, Osman Duquesnay",
+          "url": "https://www2.assemblee-nationale.fr/sycomore/fiche/2746?legislature=35",
+          "scope": "地方议会与 1898 年马提尼克的代表更替。"
+        },
+        "algeria": {
+          "title": "Assemblée nationale, Rapport d’information 1501 sur l’Algérie",
+          "url": "https://www.assemblee-nationale.fr/14/rap-info/i1501.asp",
+          "scope": "19 世纪定居移民、殖民制度和公民资格差异。"
+        },
+        "sudan": {
+          "title": "Library of Congress, Sudan, A Country Study",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/su/sudancountrystud00metz/sudancountrystud00metz.pdf",
+          "scope": "马赫迪政权、1898 年恩图曼之战与 1899 年共管安排。"
+        },
+        "east_africa": {
+          "title": "Journal of African History, Masai and Kikuyu Responses to the Establishment of British Administration in the East Africa Protectorate",
+          "url": "https://www.cambridge.org/core/journals/journal-of-african-history/article/abs/masai-and-kikuyu-responses-to-the-establishment-of-british-administration-in-the-east-africa-protectorate1/D180C36810145404C327F8E6C1E70BFC",
+          "scope": "马赛、基库尤和南迪等地对英国扩张的不同反应。"
+        },
+        "ostafrika": {
+          "title": "Deutsches Historisches Museum, Die Kolonie Deutsch-Ostafrika",
+          "url": "https://www.dhm.de/lemo/kapitel/kaiserreich/aussenpolitik/ostafrika",
+          "scope": "沿岸反抗与 1880 年代末以来的德国扩张。"
+        },
+        "menalamba": {
+          "title": "Journal of African History, The political elite of Imerina and the revolt of the Menalamba",
+          "url": "https://www.cambridge.org/core/journals/journal-of-african-history/article/abs/political-elite-of-imerina-and-the-revolt-of-the-menalamba-the-creation-of-a-colonial-myth-in-madagascar-189518981/41A475B55A35891C4D4764642FBC0C49",
+          "scope": "1895 至 1898 年马达加斯加反抗与旧王朝精英的关系存在争议。"
+        },
+        "futa": {
+          "title": "Journal of African History, Fula Resistance to French Expansion into Futa Jallon 1889–1896",
+          "url": "https://www.cambridge.org/core/journals/journal-of-african-history/article/abs/fula-resistance-to-french-expansion-into-futa-jallon-18891896/D126B7C90CCB5A3A3826EE12438FB697",
+          "scope": "富塔贾隆的抵抗与权力结构。"
+        },
+        "buganda": {
+          "title": "Journal of African History, The Emergence of Politico-Religious Groupings in Late Nineteenth-Century Buganda",
+          "url": "https://www.cambridge.org/core/journals/journal-of-african-history/article/abs/emergence-of-politicoreligious-groupings-in-late-nineteenthcentury-buganda/07C5D5FDF92BB8EB5EE9C8194D8A0718",
+          "scope": "布干达的继承争端与宗教政治派别。"
+        },
+        "benadir": {
+          "title": "Journal of African Law, Colonial Origins of the Public Domain in Southern Somalia",
+          "url": "https://www.cambridge.org/core/journals/journal-of-african-law/article/abs/colonial-origins-of-the-public-domain-in-southern-somalia-18921912/C87901090CA794D581429767769A5F72",
+          "scope": "1890 年代南索马里的租借、公司与土地管辖。"
+        },
+        "angola": {
+          "title": "Library of Congress, Angola, A Country Study",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/an/angolacountrystu00coll_0/angolacountrystu00coll_0.pdf",
+          "scope": "内地商路、奥温本杜及乔奎等政治经济网络。"
+        },
+        "mozambique": {
+          "title": "International Review of Social History, Colonial State Formation Without Integration",
+          "url": "https://www.cambridge.org/core/journals/international-review-of-social-history/article/colonial-state-formation-without-integration-tax-capacity-and-labour-regimes-in-portuguese-mozambique-1890s1970s/D10934ACA671BFEC0E15240A728A6401",
+          "scope": "莫桑比克 1890 年代的多区域统治、特许公司和劳工制度。"
+        },
+        "lozi": {
+          "title": "Journal of African History, The Colonial African, Godwin Mbikusita-Lewanika",
+          "url": "https://www.cambridge.org/core/journals/journal-of-african-history/article/colonial-african-godwin-mbikusitalewanika-and-his-struggle-for-and-against-zambian-nationalism/C5F4808E76BAD082A61E6D83BECB6B32",
+          "scope": "仅取开篇对洛齐王国与英南非公司关系的回溯。"
+        },
+        "shona": {
+          "title": "Journal of African History, Chimurenga, the Shona Rising of 1896–97",
+          "url": "https://www.cambridge.org/core/journals/journal-of-african-history/article/abs/chimurenga-the-shona-rising-of-189697/29803BA5026D35BF5002DB87AE37C6E2",
+          "scope": "绍纳社群对公司扩张的反抗，参与方式有地区差异。"
+        },
+        "nyasa": {
+          "title": "Journal of African History, The Development of Labour Migration from Nyasaland, 1891–1914",
+          "url": "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/AB290128301357018FC03DC26A3A39CA/S0021853700002462a.pdf/development_of_labour_migration_from_nyasaland_18911914.pdf",
+          "scope": "尼亚萨湖区 1890 年代的劳工迁移背景。"
+        },
+        "central_asia": {
+          "title": "Encyclopaedia Iranica, Central Asia VII, In the 18th–19th Centuries",
+          "url": "https://www.iranicaonline.org/articles/central-asia-vii/",
+          "scope": "俄国与布哈拉、希瓦的条约和实际支配程度。保留登记分类，不把两地法理地位视作相同。"
+        },
+        "khiva": {
+          "title": "Encyclopaedia Iranica, Khiva",
+          "url": "https://www.iranicaonline.org/articles/khiva/",
+          "scope": "希瓦宫廷与宗教网络的历史背景。"
+        },
+        "trucial": {
+          "title": "Qatar Digital Library, Trucial Chiefs, historical summary, p. 6",
+          "url": "https://www.qdl.qa/download/pdf/81055_vdc_100000000833.0x0003d3_en.pdf",
+          "scope": "1892 年排他协定对对外关系和领土转让的限制。"
+        },
+        "raj": {
+          "title": "UK Parliament, Government of the Raj 1858–1914",
+          "url": "https://www.parliament.uk/about/living-heritage/evolutionofparliament/legislativescrutiny/parliament-and-empire/parliament-and-the-american-colonies-before-1765/government-of-the-raj-1858-1914/",
+          "scope": "英属印度行政、1885 年国大党和有限的议事会改革。"
+        },
+        "ceylon": {
+          "title": "Library of Congress, Sri Lanka, A Country Study",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/sr/srilankacountrys00ross/srilankacountrys00ross.pdf",
+          "scope": "英属锡兰的立法机构、教育与 19 世纪佛教复兴。"
+        },
+        "maldives": {
+          "title": "Library of Congress, Indian Ocean, Five Island Countries",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/in/indianoceanfivei00metz_0/indianoceanfivei00metz_0.pdf",
+          "scope": "马尔代夫 1887 年保护安排及苏丹的内政地位。"
+        },
+        "southeast_asia": {
+          "title": "The Cambridge History of Southeast Asia, Political Structures in the Nineteenth and Early Twentieth Centuries",
+          "url": "https://www.cambridge.org/core/books/abs/cambridge-history-of-southeast-asia/political-structures-in-the-nineteenth-and-early-twentieth-centuries/4364217674799567D2F321E18C13651B",
+          "scope": "欧洲行政体制与既有本地政治机构的并置，各地差异按开局前史实估计。"
+        },
+        "cambodia": {
+          "title": "Library of Congress, Cambodia, A Country Study",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/ca/cambodiacountrys00ross/cambodiacountrys00ross.pdf",
+          "scope": "诺罗敦时期、1884 年协约与其后的反抗。"
+        },
+        "laos": {
+          "title": "Library of Congress, Laos, A Country Study",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/la/laoscountrystudy00sava_0/laoscountrystudy00sava_0.pdf",
+          "scope": "1893 年法暹条约、琅勃拉邦王室与法国保护行政。"
+        },
+        "vietnam": {
+          "title": "Library of Congress, Vietnam, A Country Study",
+          "url": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/vi/vietnamcountryst00cima_0/vietnamcountryst00cima_0.pdf",
+          "scope": "勤王运动中的士人与乡民、法国统治初期的区域差异。"
+        },
+        "residents": {
+          "title": "Sejarah, The early British administrators in the Malay States, 1874–1909",
+          "url": "https://mysitasi.mohe.gov.my/journal-website/get-meta-article?artId=de468e72-60a5-11ef-a699-005056a6a970&env=web&jnlId=df4835fb-5f76-11ef-a699-005056a6a970&template=_ARTICLE",
+          "scope": "参政司制度及马来诸邦的行政变迁。"
+        },
+        "johor": {
+          "title": "Johor, History of the Johor Sultanate",
+          "url": "https://kemahkotaan.johor.gov.my/pengenalan/sejarah-kesultanan-johor/?lang=en",
+          "scope": "1895 年阿布巴卡颁布柔佛州宪法。"
+        },
+        "sabah": {
+          "title": "Journal of Southeast Asian Studies, Mat Salleh and Krani Usman",
+          "url": "https://www.cambridge.org/core/journals/journal-of-southeast-asian-studies/article/abs/mat-salleh-and-krani-usman/DEE48A532C257EB59B84FDBEDE72145C",
+          "scope": "北婆罗洲公司扩权与 1890 年代马沙烈抗争的地方性质。"
+        },
+        "sarawak": {
+          "title": "Journal of Asian Studies, Administrative Policy and Practice in Sarawak",
+          "url": "https://www.cambridge.org/core/journals/journal-of-asian-studies/article/administrative-policy-and-practice-in-sarawak-continuity-and-change-under-the-brookes/4F0F0B1AECAFA9ED48CCD1871179E4C8",
+          "scope": "布鲁克家族统治与地方行政精英。"
+        },
+        "singapore": {
+          "title": "National Library Board Singapore, The Life of Sir Song Ong Siang",
+          "url": "https://biblioasia.nlb.gov.sg/all-sections/vol-16-issue-1-apr-jun-2020-kings-chinese-the-life-of-sir-song-ong-siang/",
+          "scope": "海峡殖民地华人参政、教育及 1890 年代社团讨论。"
+        },
+        "philippines": {
+          "title": "US Office of the Historian, The Philippine-American War, 1899–1902",
+          "url": "https://history.state.gov/milestones/1899-1913/war",
+          "scope": "1898 年独立宣告与 1899 年美菲战争，不依据战后安排。"
+        },
+        "aceh": {
+          "title": "Bulletin of the School of Oriental and African Studies, The dream of the king and the holy war against the Dutch",
+          "url": "https://www.cambridge.org/core/journals/bulletin-of-the-school-of-oriental-and-african-studies/article/abs/dream-of-the-king-and-the-holy-war-against-the-dutch-the-koteubah-of-the-acehnese-epic-hikayat-prang-gompeuni/BFECF51109F7B3574BE61A1805C32DA9",
+          "scope": "亚齐战争中的王权、信仰与抵抗话语，仅代表群岛的一部分。"
+        },
+        "timor": {
+          "title": "C. J. Shepherd and A. McWilliam, Cultivating Plantations and Subjects in East Timor",
+          "url": "https://openresearch-repository.anu.edu.au/server/api/core/bitstreams/6958713a-f772-40ae-bc2f-24a8f320252f/content",
+          "scope": "咖啡种植、地方利乌赖和葡方行政的关系。"
+        },
+        "brunei": {
+          "title": "Brunei Information Department, Brunei in Brief, Important Dates",
+          "url": "https://www.information.gov.bn/Media%20Document%20Library/Brunei%20Today/brunei%20in%20brief_FINAL%202.pdf",
+          "scope": "1888 年英国保护地位与王朝沿革。"
+        },
+        "taiwan": {
+          "title": "台湾高等检察署，皇华台北，军政时期及民政前期",
+          "url": "https://www.tph.moj.gov.tw/media/187500/%E7%9A%87%E8%8F%AF%E8%87%BA%E5%8C%97-%E9%91%A0%E6%B3%95%E8%96%AA%E5%82%B3-004-%E5%8F%B2%E5%AF%A6-002.pdf",
+          "scope": "1895 年割让、抗日与总督府接收初期的统治。"
+        },
+        "australia": {
+          "title": "Parliamentary Education Office, The Federation of Australia",
+          "url": "https://peo.gov.au/understand-our-parliament/history-of-parliament/federation/the-federation-of-australia",
+          "scope": "六殖民地的关税、联邦讨论和各地公投时间，排除联邦成立后的制度。"
+        },
+        "labor": {
+          "title": "National Museum of Australia, ALP forms",
+          "url": "https://www.nma.gov.au/defining-moments/resources/alp-forms",
+          "scope": "海员和剪羊毛工罢工、1890 年代各殖民地的劳工参政。劳工票不直接折算为社会主义。"
+        },
+        "forrest": {
+          "title": "Parliament of Western Australia, Joint Select Committees in the Forrest Era of Responsible Government",
+          "url": "https://www.parliament.wa.gov.au/WebCMS/webcms.nsf/resources/file-parliamentary-committees-dr-harry/%24file/Parliamentary_Committees-Dr_Harry_Phillips.pdf",
+          "scope": "福雷斯特政府与东部金矿区的政治分歧。"
+        },
+        "sa_votes": {
+          "title": "Parliament of South Australia, Voting History in SA",
+          "url": "https://education.parliament.sa.gov.au/learn/voting-history-in-sa/",
+          "scope": "1894 年南澳妇女选举权和议会改革。"
+        },
+        "victoria": {
+          "title": "ILO, Minimum Wage Policy Guide, A short history",
+          "url": "https://www.ilo.org/resource/13-short-history",
+          "scope": "1896 年维多利亚的最低工资实践，仅作社会立法背景。"
+        },
+        "dawson": {
+          "title": "Australian Dictionary of Biography, Andrew Dawson",
+          "url": "https://adb.anu.edu.au/lifesummary/dawson-andrew-5921",
+          "scope": "昆士兰劳工议员与 1899 年短暂组阁。"
+        },
+        "tasmania": {
+          "title": "Parliament of Tasmania, 150 years of responsible government",
+          "url": "https://www.parliament.tas.gov.au/resources/150parl/150chronology",
+          "scope": "塔斯马尼亚两院、选举制度和联邦议程的时间线。"
+        },
+        "new_guinea": {
+          "title": "National Archives of Australia, Papua New Guinea records 1883–1942",
+          "url": "https://www.naa.gov.au/sites/default/files/2020-06/research-guide-papua-new-guinea-records.pdf",
+          "scope": "英属和德属新几内亚的行政沿革，公司特许权及接管。"
+        },
+        "macgregor": {
+          "title": "Readings in New Guinea History, Sir William MacGregor",
+          "url": "https://openresearch-repository.anu.edu.au/bitstream/1885/126311/1/Readings_in_New_Guinea_History.pdf",
+          "scope": "麦格雷戈尔时代的英属新几内亚基层行政。"
+        },
+        "nz_labor": {
+          "title": "Te Ara, Reviving the unions, 1890–1913",
+          "url": "https://teara.govt.nz/en/unions-and-employee-organisations/page-3",
+          "scope": "1890 年自由党组阁、劳工支持与 1890 年代仲裁实践。"
+        },
+        "kanak": {
+          "title": "DENC, La Nouvelle-Calédonie et la France du XVIIIe siècle à la fin du XIXe siècle",
+          "url": "https://denc.gouv.nc/sites/default/files/documents/histoire_module2_chapitre13.pdf",
+          "scope": "刑殖、定居扩张与 1878 年卡纳克反抗。"
+        },
+        "solomons": {
+          "title": "ANU, Solomon Mamaloni, ch. 2, Colonial Rule and the Pacific War",
+          "url": "https://openresearch-repository.anu.edu.au/bitstream/1885/262993/1/Solomon_Mamaloni_bio_2022.pdf",
+          "scope": "保护国早期的劳工招募、传教、贸易与地方社会。"
+        },
+        "fiji": {
+          "title": "Comparative Studies in Society and History, Sanitation and Seeing, The Creation of State Power in Early Colonial Fiji",
+          "url": "https://www.cambridge.org/core/journals/comparative-studies-in-society-and-history/article/abs/sanitation-and-seeing-the-creation-of-state-power-in-early-colonial-fiji/8F2AA57C3CBFFAC7A3FC78D3F9826A5F",
+          "scope": "戈登时期的殖民政府、村社与酋长层级。"
+        },
+        "pacific": {
+          "title": "The Cambridge History of the Pacific Islanders",
+          "url": "https://www.cambridge.org/core/books/cambridge-history-of-the-pacific-islanders/93C6C844C025ECC806D63B200A8B5918",
+          "scope": "太平洋岛民视角下的殖民接触、土地和劳动迁移。只取 19 世纪背景。"
+        }
     }
   },
   "polity_defaults": [
@@ -961,6 +1431,1556 @@
       "rationale": "朱拉隆功王权改革与保持独立的诉求；低置信度估计。",
       "source_ids": [
         "registry"
+      ]
+    },
+    {
+      "polity_id": "dominion_of_canada",
+      "name_zh": "加拿大自治领",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 3600,
+        "nationalist": 1900,
+        "socialist": 800,
+        "militarist": 500
+      },
+      "rationale": "劳里埃自由党在 1896 年组阁。议会妥协和贸易议题使自由派略占优，保守党与教会学校仍有根基。法语社群自治和城市工运分计。",
+      "source_ids": [
+        "laurier",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "colony_of_newfoundland",
+      "name_zh": "纽芬兰殖民地",
+      "bps": {
+        "conservative": 3700,
+        "liberal": 3200,
+        "nationalist": 2100,
+        "socialist": 500,
+        "militarist": 500
+      },
+      "rationale": "责任政府下，渔商与教会网络仍强。1898 年铁路合同引发对政府让利的争论，议会监督与保留本地决策权各有支持。尚非加拿大一省。",
+      "source_ids": [
+        "reid",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_3",
+      "name_zh": "阿拉斯加领地",
+      "bps": {
+        "conservative": 3900,
+        "liberal": 2200,
+        "nationalist": 2600,
+        "socialist": 400,
+        "militarist": 900
+      },
+      "rationale": "1884 年后由联邦任命官员，淘金港口有商业自治诉求。原住民社区维持土地与地方权威，自治权重不由淘金移民单独决定。",
+      "source_ids": [
+        "alaska",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_4",
+      "name_zh": "夏威夷领地",
+      "bps": {
+        "conservative": 2600,
+        "liberal": 2100,
+        "nationalist": 4000,
+        "socialist": 500,
+        "militarist": 800
+      },
+      "rationale": "1897 年反兼并请愿显示本土自主诉求，1898 年兼并后仍给最高权重。王室传统和种植园建制都影响保守项，未预置后来的领地议制。",
+      "source_ids": [
+        "hawaii"
+      ]
+    },
+    {
+      "polity_id": "cuba_occupation_1900",
+      "name_zh": "古巴军事占领区",
+      "bps": {
+        "conservative": 2000,
+        "liberal": 2200,
+        "nationalist": 3900,
+        "socialist": 500,
+        "militarist": 1400
+      },
+      "rationale": "独立战争刚结束，美国军政府掌行政。独立建国高于军政取向，另计民政立宪诉求、糖业地主和城市工人，未预置共和国。",
+      "source_ids": [
+        "cuba",
+        "antilles"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_6",
+      "name_zh": "波多黎各",
+      "bps": {
+        "conservative": 2400,
+        "liberal": 3300,
+        "nationalist": 2700,
+        "socialist": 500,
+        "militarist": 1100
+      },
+      "rationale": "1897 年自治宪章开启议会改革，旋因战争和美军接管中断。将扩大公民权与岛内自治分列，自由项居首，军管不等于居民拥护军政。",
+      "source_ids": [
+        "antilles"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_31",
+      "name_zh": "巴哈马",
+      "bps": {
+        "conservative": 4200,
+        "liberal": 3100,
+        "nationalist": 1700,
+        "socialist": 400,
+        "militarist": 600
+      },
+      "rationale": "拿骚商人和财产资格维系旧秩序。长期存在的议会给本地利益表达渠道，自由项高于直辖岛屿，外岛自主另计。",
+      "source_ids": [
+        "bahamas",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_51",
+      "name_zh": "牙买加",
+      "bps": {
+        "conservative": 3900,
+        "liberal": 2000,
+        "nationalist": 2800,
+        "socialist": 600,
+        "militarist": 700
+      },
+      "rationale": "莫兰特湾事件后改为直辖，恢复部分选举席位仍受限制。土地诉求与小农自主推高民族项，未把农村抗争全计作工运。",
+      "source_ids": [
+        "caribbean"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_52",
+      "name_zh": "特立尼达和多巴哥",
+      "bps": {
+        "conservative": 4100,
+        "liberal": 2300,
+        "nationalist": 2200,
+        "socialist": 800,
+        "militarist": 600
+      },
+      "rationale": "总督与委任议会、糖业资本同属建制。港口改革诉求和契约移民的劳动处境提供不同动因，工运权重限于城市及种植业的部分群体。",
+      "source_ids": [
+        "caribbean"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_53",
+      "name_zh": "巴巴多斯",
+      "bps": {
+        "conservative": 4500,
+        "liberal": 2700,
+        "nationalist": 1700,
+        "socialist": 600,
+        "militarist": 500
+      },
+      "rationale": "保留代议机关，但土地和选举资格使蔗园主影响突出。议会政治抬高自由项，雇农未按选民结构折算。",
+      "source_ids": [
+        "caribbean"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_65",
+      "name_zh": "瓜德罗普",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 2900,
+        "nationalist": 1600,
+        "socialist": 2200,
+        "militarist": 500
+      },
+      "rationale": "莱吉蒂穆斯依托社会主义报刊与工人动员在 1898 年当选，左翼权重高于邻岛。共和选举与糖业地主仍有独立影响。",
+      "source_ids": [
+        "legitimus"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_66",
+      "name_zh": "马提尼克",
+      "bps": {
+        "conservative": 3100,
+        "liberal": 3400,
+        "nationalist": 1600,
+        "socialist": 1400,
+        "militarist": 500
+      },
+      "rationale": "德普罗热等共和派长期参与议会竞争，公民平权诉求突出。糖业地产和城乡劳动分化并存，左翼权重低于瓜德罗普。",
+      "source_ids": [
+        "deproge",
+        "duquesnay"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_80",
+      "name_zh": "英属洪都拉斯",
+      "bps": {
+        "conservative": 4400,
+        "liberal": 1700,
+        "nationalist": 2500,
+        "socialist": 700,
+        "militarist": 700
+      },
+      "rationale": "木材特许经营与直辖行政巩固旧有精英。玛雅村社的土地自主不同于伯利兹城的代议诉求，伐木雇工另给少量左翼权重。",
+      "source_ids": [
+        "guiana_belize"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_110",
+      "name_zh": "英属圭亚那",
+      "bps": {
+        "conservative": 3800,
+        "liberal": 2600,
+        "nationalist": 1900,
+        "socialist": 1100,
+        "militarist": 600
+      },
+      "rationale": "1891 年宪制改革仍限制选民，种植园主保持优势。城镇改革派和糖业劳工各有组织基础，契约身份本身不计作社会主义。",
+      "source_ids": [
+        "guiana_belize"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_115",
+      "name_zh": "荷属圭亚那",
+      "bps": {
+        "conservative": 4300,
+        "liberal": 2000,
+        "nationalist": 2300,
+        "socialist": 800,
+        "militarist": 600
+      },
+      "rationale": "殖民议会推动引进契约工，种植园利益与行政建制相连。内地马龙社群自主、帕拉马里博的代议活动和庄园劳资冲突分开估计。",
+      "source_ids": [
+        "suriname"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_120",
+      "name_zh": "法属圭亚那",
+      "bps": {
+        "conservative": 3400,
+        "liberal": 2300,
+        "nationalist": 2000,
+        "socialist": 600,
+        "militarist": 1700
+      },
+      "rationale": "流放体系使强制行政的分量高于邻近圭亚那。卡宴的代议政治与内地社群自主并存，未将囚犯数当成军政支持率。",
+      "source_ids": [
+        "guyane",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "iceland_under_denmark",
+      "name_zh": "冰岛",
+      "bps": {
+        "conservative": 2900,
+        "liberal": 3000,
+        "nationalist": 3500,
+        "socialist": 400,
+        "militarist": 200
+      },
+      "rationale": "1874 年宪制使议会参与内部立法与财政。扩大本地权限的诉求略强于一般代议改革，乡村传统仍稳，军事项很低。",
+      "source_ids": [
+        "iceland"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_338",
+      "name_zh": "马耳他殖民地",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 2400,
+        "nationalist": 3100,
+        "socialist": 400,
+        "militarist": 900
+      },
+      "rationale": "1887 年代议改革与语言争议并行。教会和帝国据点支撑建制，反英语化的自主要求接近保守项，议席之争另计自由项。",
+      "source_ids": [
+        "malta"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_3461",
+      "name_zh": "波斯尼亚占领区",
+      "bps": {
+        "conservative": 4000,
+        "liberal": 1200,
+        "nationalist": 3300,
+        "socialist": 300,
+        "militarist": 1200
+      },
+      "rationale": "奥匈占领行政与既有地主秩序叠加。东正教学校和教会自治请愿推高民族项，未把宗教归属直接换算成民族阵营。",
+      "source_ids": [
+        "bosnia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_3462",
+      "name_zh": "黑塞哥维那占领区",
+      "bps": {
+        "conservative": 3400,
+        "liberal": 1100,
+        "nationalist": 3900,
+        "socialist": 200,
+        "militarist": 1400
+      },
+      "rationale": "莫斯塔尔在 1899 年出现围绕宗教教育的自治动员。地方自主权重高于波斯尼亚行，仍保留地方显贵和占领当局的影响。两区差值为估计。",
+      "source_ids": [
+        "bosnia"
+      ]
+    },
+    {
+      "polity_id": "beylicate_of_tunis",
+      "name_zh": "突尼斯贝伊国",
+      "bps": {
+        "conservative": 4800,
+        "liberal": 1500,
+        "nationalist": 2800,
+        "socialist": 200,
+        "militarist": 700
+      },
+      "rationale": "贝伊、宗教法权与法国驻节官的权力并存。保守项兼收旧宫廷和保护国行政，主权受限推高自主意识，改革派尚集中在城市。",
+      "source_ids": [
+        "tunis",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_615",
+      "name_zh": "法属阿尔及利亚",
+      "bps": {
+        "conservative": 3800,
+        "liberal": 1500,
+        "nationalist": 3200,
+        "socialist": 400,
+        "militarist": 1100
+      },
+      "rationale": "定居者代议机构与原住民差别法律并行。殖民建制和宗教传统推高保守项，土地与政治权利的不平等使地方抵抗高于普遍立宪诉求。",
+      "source_ids": [
+        "algeria",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_610",
+      "name_zh": "西属西非",
+      "bps": {
+        "conservative": 5300,
+        "liberal": 400,
+        "nationalist": 3400,
+        "socialist": 0,
+        "militarist": 900
+      },
+      "rationale": "西班牙宣布沿海保护权，内地部族与宗教网络仍主导。民族项表示维持游牧社群自主，沿海据点仅给有限军政权重。腹地估计置信度低。",
+      "source_ids": [
+        "rio_oro",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "khedivate_of_egypt",
+      "name_zh": "埃及赫迪夫国",
+      "bps": {
+        "conservative": 3400,
+        "liberal": 1800,
+        "nationalist": 3600,
+        "socialist": 200,
+        "militarist": 1000
+      },
+      "rationale": "赫迪夫和地主维系建制，英国占领与乌拉比运动的记忆使自主诉求略占优。报刊和立宪改革另计，未套用后来的群众政党。",
+      "source_ids": [
+        "egypt",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_625",
+      "name_zh": "英埃苏丹",
+      "bps": {
+        "conservative": 4000,
+        "liberal": 400,
+        "nationalist": 3200,
+        "socialist": 0,
+        "militarist": 2400
+      },
+      "rationale": "恩图曼战后新设英埃共管，军政当局权重较高。地方宗教网络和马赫迪运动遗留的反外来统治诉求仍强，两项分别估计。",
+      "source_ids": [
+        "sudan",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_402",
+      "name_zh": "佛得角",
+      "bps": {
+        "conservative": 4400,
+        "liberal": 2200,
+        "nationalist": 2400,
+        "socialist": 400,
+        "militarist": 600
+      },
+      "rationale": "土地所有者与葡方官署影响岛民生计。港口商贸增加自由项，岛屿社会的地方权益另计，未假定成形的独立党。",
+      "source_ids": [
+        "cabo_verde",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_404",
+      "name_zh": "葡属几内亚",
+      "bps": {
+        "conservative": 4900,
+        "liberal": 700,
+        "nationalist": 3500,
+        "socialist": 0,
+        "militarist": 900
+      },
+      "rationale": "葡方控制重在比绍、卡谢乌等据点。内地各社群的首领权威和对征服的抵制占主要权重，沿海贸易带来的改良诉求较弱。",
+      "source_ids": [
+        "bissau",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_411",
+      "name_zh": "西属几内亚",
+      "bps": {
+        "conservative": 4700,
+        "liberal": 1400,
+        "nationalist": 2900,
+        "socialist": 200,
+        "militarist": 800
+      },
+      "rationale": "费尔南多波的布比社区与克里奥尔可可园主并存。地方土地权和商人利益分列，西班牙行政影响集中于岛上。大陆部分置信度低。",
+      "source_ids": [
+        "fernando_po",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_420",
+      "name_zh": "冈比亚殖民地",
+      "bps": {
+        "conservative": 4800,
+        "liberal": 1200,
+        "nationalist": 3100,
+        "socialist": 100,
+        "militarist": 800
+      },
+      "rationale": "巴瑟斯特港商与内陆保护地处境不同。地方首领和宗教网络权重高，河谷社群自主强于港口代议改革。",
+      "source_ids": [
+        "gambia",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_430",
+      "name_zh": "法属西非内陆领地",
+      "bps": {
+        "conservative": 3700,
+        "liberal": 400,
+        "nationalist": 4100,
+        "socialist": 0,
+        "militarist": 1800
+      },
+      "rationale": "西苏丹诸政权在法军推进中分化。萨莫里于 1898 年被俘，跨地区抵抗和地方自主仍居首，军政项反映征服前线的统治方式。",
+      "source_ids": [
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_433",
+      "name_zh": "塞内加尔",
+      "bps": {
+        "conservative": 3600,
+        "liberal": 2400,
+        "nationalist": 3000,
+        "socialist": 200,
+        "militarist": 800
+      },
+      "rationale": "圣路易等沿海市镇已有议会选举竞争，民权改良权重高于西非内陆。内地宗教网络、地方首领和自治诉求仍占多数。",
+      "source_ids": [
+        "senegal",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_434",
+      "name_zh": "达荷美",
+      "bps": {
+        "conservative": 4100,
+        "liberal": 700,
+        "nationalist": 3600,
+        "socialist": 100,
+        "militarist": 1500
+      },
+      "rationale": "阿波美王权败于法国后，宫廷传统和地方社群仍有影响。反征服诉求高于沿海代议改革，军事占领另计。",
+      "source_ids": [
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_437",
+      "name_zh": "象牙海岸",
+      "bps": {
+        "conservative": 4300,
+        "liberal": 900,
+        "nationalist": 3500,
+        "socialist": 100,
+        "militarist": 1200
+      },
+      "rationale": "法国主要凭沿海据点和向内地推进的行政网络立足。地方首领、商路与村社自主权重较高，尚缺全境统一的政治动员。",
+      "source_ids": [
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_438",
+      "name_zh": "法属几内亚",
+      "bps": {
+        "conservative": 4400,
+        "liberal": 600,
+        "nationalist": 3700,
+        "socialist": 0,
+        "militarist": 1300
+      },
+      "rationale": "富塔贾隆伊斯兰权威和地方势力经历法方征服。宗教秩序与拒绝外来支配分计，科纳克里商贸的政治影响仍有限。",
+      "source_ids": [
+        "africa_vii",
+        "futa"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_451",
+      "name_zh": "塞拉利昂殖民地",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 1700,
+        "nationalist": 3900,
+        "socialist": 200,
+        "militarist": 1000
+      },
+      "rationale": "1898 年房屋税引发内地反抗，使地方自主居首。弗里敦克里奥尔社群的法律与代议诉求另计，不把沿岸精英视作全境代表。",
+      "source_ids": [
+        "hut_tax",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_452",
+      "name_zh": "黄金海岸殖民地",
+      "bps": {
+        "conservative": 3400,
+        "liberal": 2100,
+        "nationalist": 3600,
+        "socialist": 200,
+        "militarist": 700
+      },
+      "rationale": "酋长和城镇精英共同反对土地法案。习惯土地权、请愿改革和反殖民自主并存，未提前计入 1900 年稍后的阿散蒂战事。",
+      "source_ids": [
+        "ghana_lands",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_460",
+      "name_zh": "德属多哥兰",
+      "bps": {
+        "conservative": 4300,
+        "liberal": 1400,
+        "nationalist": 3100,
+        "socialist": 200,
+        "militarist": 1000
+      },
+      "rationale": "沿海商人与德方保护条约下的行政机构并存。商贸开放抬高自由项，内地社群保留传统权威与自决诉求。",
+      "source_ids": [
+        "togo",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_470",
+      "name_zh": "德属喀麦隆",
+      "bps": {
+        "conservative": 3900,
+        "liberal": 1200,
+        "nationalist": 3400,
+        "socialist": 100,
+        "militarist": 1400
+      },
+      "rationale": "杜阿拉贸易首领与德国商社在港口相互依赖，内陆控制仍在扩张。商权和土地自主分别计入自由与民族项，征服行政提高军政项。",
+      "source_ids": [
+        "kamerun",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_4781",
+      "name_zh": "拉各斯殖民地",
+      "bps": {
+        "conservative": 3300,
+        "liberal": 2900,
+        "nationalist": 2600,
+        "socialist": 400,
+        "militarist": 800
+      },
+      "rationale": "拉各斯商人、律师和报刊形成公共议论空间，自由改良接近保守建制。传统首领及城市本地权益仍重要，与内陆酋邦分估。",
+      "source_ids": [
+        "lagos",
+        "nigeria"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_4783",
+      "name_zh": "南尼日利亚保护国",
+      "bps": {
+        "conservative": 4200,
+        "liberal": 1000,
+        "nationalist": 3300,
+        "socialist": 200,
+        "militarist": 1300
+      },
+      "rationale": "尼日尔三角洲商贸统治者遭英方撤换，贝宁王城在 1897 年失守。地方政治自主与旧有王权各占较高权重，港口商业另计。",
+      "source_ids": [
+        "delta",
+        "nigeria"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_4784",
+      "name_zh": "北尼日利亚保护国",
+      "bps": {
+        "conservative": 6200,
+        "liberal": 400,
+        "nationalist": 2400,
+        "socialist": 0,
+        "militarist": 1000
+      },
+      "rationale": "保护国名义下，索科托哈里发国和各埃米尔仍掌握大片地区的司法与征税。宗教和王权主导，未把后来征服完成后的间接统治提前。",
+      "source_ids": [
+        "nigeria",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_481",
+      "name_zh": "加蓬",
+      "bps": {
+        "conservative": 4300,
+        "liberal": 1500,
+        "nationalist": 3000,
+        "socialist": 200,
+        "militarist": 1000
+      },
+      "rationale": "利伯维尔的贸易与传教教育扩大城市改良空间。河谷首领和社群自主仍占主要权重，1899 年特许区划分刚开始。",
+      "source_ids": [
+        "concessions",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_484",
+      "name_zh": "法属刚果",
+      "bps": {
+        "conservative": 4000,
+        "liberal": 600,
+        "nationalist": 3800,
+        "socialist": 100,
+        "militarist": 1500
+      },
+      "rationale": "法属刚果内陆特许经营区新划，河运据点以外地方权威仍强。土地和贸易自主接近保守项，强制行政高于加蓬沿海。",
+      "source_ids": [
+        "concessions",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_500",
+      "name_zh": "乌干达保护国",
+      "bps": {
+        "conservative": 5100,
+        "liberal": 700,
+        "nationalist": 3000,
+        "socialist": 0,
+        "militarist": 1200
+      },
+      "rationale": "布干达王权、酋长与宗教派别竞争，保护国依靠地方合作者。布尼奥罗等地反抗提高自主项，未使用稍后签订的布干达协定。",
+      "source_ids": [
+        "buganda",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_501",
+      "name_zh": "东非保护国",
+      "bps": {
+        "conservative": 4500,
+        "liberal": 800,
+        "nationalist": 3500,
+        "socialist": 100,
+        "militarist": 1100
+      },
+      "rationale": "铁路沿线的南迪抵抗和部分马赛首领的合作并存。传统政治权威居首，地方自主次之，不按单一族群推算全保护国。",
+      "source_ids": [
+        "east_africa",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_510",
+      "name_zh": "德属东非",
+      "bps": {
+        "conservative": 3600,
+        "liberal": 500,
+        "nationalist": 4000,
+        "socialist": 100,
+        "militarist": 1800
+      },
+      "rationale": "沿海反抗与赫赫人抗争后，德方以军事手段扩大控制。反征服倾向较强，军政权重也高，未前推马及马及起义。",
+      "source_ids": [
+        "ostafrika",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_5200",
+      "name_zh": "意属索马里兰",
+      "bps": {
+        "conservative": 5100,
+        "liberal": 900,
+        "nationalist": 2900,
+        "socialist": 0,
+        "militarist": 1100
+      },
+      "rationale": "贝纳迪尔港口处于租借与公司经营之下，北部另有苏丹政权。宗族、宗教与地方统治者权重较高，港商利益集中沿海。",
+      "source_ids": [
+        "benadir",
+        "somalia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_521",
+      "name_zh": "英属索马里兰",
+      "bps": {
+        "conservative": 4600,
+        "liberal": 400,
+        "nationalist": 3800,
+        "socialist": 0,
+        "militarist": 1200
+      },
+      "rationale": "英国沿海保护安排与牧区宗族权威并存。1899 年哈桑的宗教动员使反外来控制诉求上升，未按后续战事规模估计。",
+      "source_ids": [
+        "somalia",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_522",
+      "name_zh": "法属索马里海岸",
+      "bps": {
+        "conservative": 4400,
+        "liberal": 1600,
+        "nationalist": 2700,
+        "socialist": 100,
+        "militarist": 1200
+      },
+      "rationale": "法国港口行政与阿法尔、伊萨等社群的地方权威并存。吉布提转运贸易使商业开放高于相邻牧区，条约外的地方自主仍重要。",
+      "source_ids": [
+        "obock",
+        "somalia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_531",
+      "name_zh": "厄立特里亚殖民地",
+      "bps": {
+        "conservative": 4000,
+        "liberal": 600,
+        "nationalist": 3100,
+        "socialist": 100,
+        "militarist": 2200
+      },
+      "rationale": "阿杜瓦战后意大利保有厄立特里亚，边境驻军与殖民行政影响较大。高地和沿海的宗教社群、地方自主各有基础。",
+      "source_ids": [
+        "ethiopia_loc",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_540",
+      "name_zh": "葡属安哥拉",
+      "bps": {
+        "conservative": 4500,
+        "liberal": 1000,
+        "nationalist": 3200,
+        "socialist": 100,
+        "militarist": 1200
+      },
+      "rationale": "罗安达的葡语商政网络与高原奥温本杜商路并存。内地首领权威高于殖民城市改良派，维持商路自主计入民族项。",
+      "source_ids": [
+        "angola",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_541",
+      "name_zh": "葡属莫桑比克",
+      "bps": {
+        "conservative": 3700,
+        "liberal": 700,
+        "nationalist": 3800,
+        "socialist": 200,
+        "militarist": 1600
+      },
+      "rationale": "南部加扎政权败亡，中北部另有特许公司和地方势力。反征服与土地自主略高于建制，劳工迁移未直接折算为工运。",
+      "source_ids": [
+        "mozambique",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_5518",
+      "name_zh": "东北罗得西亚",
+      "bps": {
+        "conservative": 4800,
+        "liberal": 500,
+        "nationalist": 3300,
+        "socialist": 0,
+        "militarist": 1400
+      },
+      "rationale": "名册自 1 月 29 日生效。按此前东向希雷河谷的公司扩张估计，本巴等地首领与村社仍强，边地行政的强制性高于西北部。",
+      "source_ids": [
+        "rhodesia",
+        "africa_vii",
+        "registry"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_5519",
+      "name_zh": "西北罗得西亚",
+      "bps": {
+        "conservative": 5900,
+        "liberal": 500,
+        "nationalist": 2900,
+        "socialist": 0,
+        "militarist": 700
+      },
+      "rationale": "名册自 1 月 29 日生效。洛齐王权与公司有特许交涉，王廷仍是重要中介。通过王权维持地方权限的倾向高于直接对抗。",
+      "source_ids": [
+        "rhodesia",
+        "lozi",
+        "registry"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_552",
+      "name_zh": "南罗得西亚",
+      "bps": {
+        "conservative": 3300,
+        "liberal": 900,
+        "nationalist": 4000,
+        "socialist": 200,
+        "militarist": 1600
+      },
+      "rationale": "名册自 1 月 29 日生效。依据此前公司夺地和 1896 至 1897 年恩德贝莱、绍纳抵抗，地方自主居首，定居者议政力量只占一部分。",
+      "source_ids": [
+        "rhodesia",
+        "shona",
+        "registry"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "尼亚萨兰",
+      "bps": {
+        "conservative": 4600,
+        "liberal": 1000,
+        "nationalist": 3200,
+        "socialist": 200,
+        "militarist": 1000
+      },
+      "rationale": "按英属中非保护国时期估计。希雷高地庄园与传教教育扩大劳务和改良渠道，湖区首领与村社自主仍占主导。",
+      "source_ids": [
+        "nyasa",
+        "rhodesia",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "开普殖民地",
+      "bps": {
+        "conservative": 3000,
+        "liberal": 2600,
+        "nationalist": 2600,
+        "socialist": 600,
+        "militarist": 1200
+      },
+      "rationale": "开普已有责任政府，选举资格仍限制参与。阿非利卡人联盟和不同社群的自主诉求与议会政治并存，战争提高军政权重。",
+      "source_ids": [
+        "cape_bond",
+        "boer_war"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_562",
+      "name_zh": "纳塔尔殖民地",
+      "bps": {
+        "conservative": 3600,
+        "liberal": 1700,
+        "nationalist": 2400,
+        "socialist": 500,
+        "militarist": 1800
+      },
+      "rationale": "定居者议会限制印度裔参政，引发请愿。祖鲁社群的地方权威与自主诉求另计，1899 年战事使军政项高于开普。",
+      "source_ids": [
+        "natal",
+        "boer_war"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_565",
+      "name_zh": "德属西南非洲",
+      "bps": {
+        "conservative": 3800,
+        "liberal": 500,
+        "nationalist": 3700,
+        "socialist": 100,
+        "militarist": 1900
+      },
+      "rationale": "维特博伊与德方的冲突、条约和定居者扩张并行。地方首领权威与土地自主接近，军事强制较强，未计入 1904 年后的战争。",
+      "source_ids": [
+        "witbooi",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_570",
+      "name_zh": "巴苏陀兰",
+      "bps": {
+        "conservative": 5300,
+        "liberal": 800,
+        "nationalist": 3200,
+        "socialist": 0,
+        "militarist": 700
+      },
+      "rationale": "巴苏陀首领在反对开普解除武装的冲突后仍掌地方事务。保留传统权威与抗拒外部接管分计，传教教育支持少量改良诉求。",
+      "source_ids": [
+        "basotho",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_571",
+      "name_zh": "贝专纳兰",
+      "bps": {
+        "conservative": 5600,
+        "liberal": 1200,
+        "nationalist": 2700,
+        "socialist": 0,
+        "militarist": 500
+      },
+      "rationale": "1895 年三位首领赴英反对公司接管。酋长权威和保护本地土地权限居前，借请愿与谈判争权增加自由项，军政项较低。",
+      "source_ids": [
+        "dikgosi",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_572",
+      "name_zh": "斯威士兰",
+      "bps": {
+        "conservative": 6000,
+        "liberal": 300,
+        "nationalist": 2900,
+        "socialist": 0,
+        "militarist": 800
+      },
+      "rationale": "1899 年战争打断南非共和国的行政安排，王室与地方首领仍维系政治秩序。特许权争端推高自治项，未提前采用战后保护制。",
+      "source_ids": [
+        "swazi",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_580",
+      "name_zh": "法属马达加斯加",
+      "bps": {
+        "conservative": 3500,
+        "liberal": 600,
+        "nationalist": 4300,
+        "socialist": 100,
+        "militarist": 1500
+      },
+      "rationale": "法国吞并和废黜王室后，红巾反抗反映地方自主与宗教传统。反殖民项居首，未把各地抗争都解释为王廷组织的复辟。",
+      "source_ids": [
+        "menalamba",
+        "africa_vii"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_585",
+      "name_zh": "留尼汪",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 3300,
+        "nationalist": 1400,
+        "socialist": 1500,
+        "militarist": 600
+      },
+      "rationale": "留尼汪有长期共和派议员和民选渠道。种植园利益接近议会改革的权重，糖业劳动分化使左翼高于邻近的有限选举殖民地。",
+      "source_ids": [
+        "reunion",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "毛里求斯殖民地",
+      "bps": {
+        "conservative": 4000,
+        "liberal": 2400,
+        "nationalist": 1800,
+        "socialist": 1200,
+        "militarist": 600
+      },
+      "rationale": "政务会自 1886 年吸收民选代表，选举资格仍偏向有产者。蔗园精英占优，印度裔劳工权益和城市改革各留独立权重。",
+      "source_ids": [
+        "mauritius",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "orange_free_state",
+      "name_zh": "奥兰治自由邦",
+      "bps": {
+        "conservative": 3400,
+        "liberal": 1400,
+        "nationalist": 3500,
+        "socialist": 100,
+        "militarist": 1600
+      },
+      "rationale": "农牧业、教会与公民议会支撑保守共和传统。1899 年参战使保卫共和国独立略居首，军政项低于矿区矛盾更强的德兰士瓦。",
+      "source_ids": [
+        "boer_war"
+      ]
+    },
+    {
+      "polity_id": "south_african_republic",
+      "name_zh": "南非共和国",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 1200,
+        "nationalist": 3300,
+        "socialist": 300,
+        "militarist": 2000
+      },
+      "rationale": "克鲁格政府依靠布尔农民与教会，金矿区外来居民争取参政。战争推动保卫独立及军事动员，矿工利益只小部分计入社会主义。",
+      "source_ids": [
+        "boer_war"
+      ]
+    },
+    {
+      "polity_id": "emirate_of_bukhara",
+      "name_zh": "布哈拉酋长国",
+      "bps": {
+        "conservative": 6600,
+        "liberal": 600,
+        "nationalist": 2000,
+        "socialist": 0,
+        "militarist": 800
+      },
+      "rationale": "俄国势力制约对外事务，埃米尔、宗教学者与经学院仍主导内政。商路接触带来有限改良空间，未前推后来的青年布哈拉运动。",
+      "source_ids": [
+        "central_asia"
+      ]
+    },
+    {
+      "polity_id": "khanate_of_khiva",
+      "name_zh": "希瓦汗国",
+      "bps": {
+        "conservative": 6200,
+        "liberal": 400,
+        "nationalist": 2200,
+        "socialist": 0,
+        "militarist": 1200
+      },
+      "rationale": "1873 年后汗廷受俄国约束，地方宗教网络与绿洲权贵仍强。汗权和部族关系使强制统治分量高于布哈拉，地方自主次于传统秩序。",
+      "source_ids": [
+        "central_asia",
+        "khiva"
+      ]
+    },
+    {
+      "polity_id": "trucial_states",
+      "name_zh": "特鲁西尔诸酋长国",
+      "bps": {
+        "conservative": 6100,
+        "liberal": 900,
+        "nationalist": 2200,
+        "socialist": 0,
+        "militarist": 800
+      },
+      "rationale": "1892 年排他协定限制对外交往，各酋长仍理内政。部族与家族权威居首，沿海贸易增加开放倾向，诸港自主不合并为统一民族运动。",
+      "source_ids": [
+        "trucial",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_750",
+      "name_zh": "英属印度",
+      "bps": {
+        "conservative": 4400,
+        "liberal": 1900,
+        "nationalist": 2700,
+        "socialist": 300,
+        "militarist": 700
+      },
+      "rationale": "乡村地主、宗教社群与殖民官僚构成多重建制。国大党早期的议事会改革与印度自主诉求分别入账，纺织城市工运未外推至广大农村。",
+      "source_ids": [
+        "raj",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_780",
+      "name_zh": "英属锡兰",
+      "bps": {
+        "conservative": 4300,
+        "liberal": 1900,
+        "nationalist": 2600,
+        "socialist": 400,
+        "militarist": 800
+      },
+      "rationale": "委任议席和英语教育支持有限改良，佛教复兴既维护宗教传统也争取文化自主。庄园劳工处境单列，未假定成熟劳工政党。",
+      "source_ids": [
+        "ceylon"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_781",
+      "name_zh": "马尔代夫苏丹国",
+      "bps": {
+        "conservative": 7100,
+        "liberal": 400,
+        "nationalist": 2000,
+        "socialist": 0,
+        "militarist": 500
+      },
+      "rationale": "1887 年协定将对外事务置于英国影响下，苏丹及伊斯兰秩序仍主持内政。岛屿自主高于议会改良，军事和左翼组织基础有限。",
+      "source_ids": [
+        "maldives"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_811",
+      "name_zh": "柬埔寨保护国",
+      "bps": {
+        "conservative": 5500,
+        "liberal": 500,
+        "nationalist": 3100,
+        "socialist": 0,
+        "militarist": 900
+      },
+      "rationale": "诺罗敦王廷与寺院仍有权威，1884 年法方强推改革引发反抗。护持王权与反对外部干预分计，立宪改良较弱。",
+      "source_ids": [
+        "cambodia",
+        "southeast_asia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_812",
+      "name_zh": "老挝保护国",
+      "bps": {
+        "conservative": 5800,
+        "liberal": 400,
+        "nationalist": 3000,
+        "socialist": 0,
+        "militarist": 800
+      },
+      "rationale": "1893 年以后法国建立保护行政，琅勃拉邦王室、寺院和各地首领仍有影响。地方自主主要依托各地政治共同体，城市改良基础小。",
+      "source_ids": [
+        "laos"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_815",
+      "name_zh": "法属印度支那越南诸保护地",
+      "bps": {
+        "conservative": 3900,
+        "liberal": 800,
+        "nationalist": 3800,
+        "socialist": 100,
+        "militarist": 1400
+      },
+      "rationale": "勤王运动把拥护阮朝与抵抗法国相连。士绅秩序与自主诉求权重接近，法国军政压力另计，未预设 20 世纪革命组织。",
+      "source_ids": [
+        "vietnam",
+        "southeast_asia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "马来联邦",
+      "bps": {
+        "conservative": 4700,
+        "liberal": 1600,
+        "nationalist": 2400,
+        "socialist": 400,
+        "militarist": 900
+      },
+      "rationale": "马来联邦把参政司行政和苏丹权威结合。锡矿与商业城市提高开放及劳工权重，邦内自治仍强于跨邦民族组织。",
+      "source_ids": [
+        "residents",
+        "southeast_asia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "马来属邦",
+      "bps": {
+        "conservative": 5500,
+        "liberal": 1600,
+        "nationalist": 2300,
+        "socialist": 0,
+        "militarist": 600
+      },
+      "rationale": "按名册所指柔佛估计。1895 年成文宪法给制度改革一定权重，但苏丹与显贵仍居主导。未纳入 1909 年后北部诸邦安排。",
+      "source_ids": [
+        "johor",
+        "registry"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_823",
+      "name_zh": "北婆罗洲",
+      "bps": {
+        "conservative": 3700,
+        "liberal": 1000,
+        "nationalist": 3900,
+        "socialist": 100,
+        "militarist": 1300
+      },
+      "rationale": "北婆罗洲公司试图扩大征收与行政管辖，马沙烈等人的抵抗使地方自主略居首。民族项指各地拒绝公司干预，未假定统一国家认同。",
+      "source_ids": [
+        "sabah"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_824",
+      "name_zh": "砂拉越王国",
+      "bps": {
+        "conservative": 5400,
+        "liberal": 1000,
+        "nationalist": 2600,
+        "socialist": 100,
+        "militarist": 900
+      },
+      "rationale": "布鲁克王朝倚重地方马来官员与各社群领袖。王朝和首领秩序权重高，河谷社区自治与商人诉求另计。",
+      "source_ids": [
+        "sarawak"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "海峡殖民地",
+      "bps": {
+        "conservative": 3300,
+        "liberal": 3200,
+        "nationalist": 2000,
+        "socialist": 700,
+        "militarist": 800
+      },
+      "rationale": "新加坡等转口港的商业开放与殖民建制接近。华人商绅、教育社团和议政渠道抬高自由项，码头劳工另计。",
+      "source_ids": [
+        "singapore",
+        "yearbook"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_840",
+      "name_zh": "菲律宾群岛",
+      "bps": {
+        "conservative": 2100,
+        "liberal": 1800,
+        "nationalist": 4100,
+        "socialist": 300,
+        "militarist": 1700
+      },
+      "rationale": "1899 年共和国与美菲战争使独立诉求居首。马洛洛斯立宪和地方精英各有影响，战争动员单列，未假定所有岛屿支持同一派别。",
+      "source_ids": [
+        "philippines",
+        "southeast_asia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_850",
+      "name_zh": "荷属东印度",
+      "bps": {
+        "conservative": 4500,
+        "liberal": 1000,
+        "nationalist": 3100,
+        "socialist": 200,
+        "militarist": 1200
+      },
+      "rationale": "爪哇地方官僚和荷方行政稳固，亚齐等地的宗教抵抗提高自主项。群岛差异很大，未将局地战事视作全境统一独立运动。",
+      "source_ids": [
+        "aceh",
+        "southeast_asia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_860",
+      "name_zh": "葡属帝汶",
+      "bps": {
+        "conservative": 5000,
+        "liberal": 500,
+        "nationalist": 3200,
+        "socialist": 0,
+        "militarist": 1300
+      },
+      "rationale": "咖啡征收和种植安排依赖地方利乌赖，王公与村社仍掌资源。抗拒外来征役和殖民强制并存，港口改良力量有限。",
+      "source_ids": [
+        "timor"
+      ]
+    },
+    {
+      "polity_id": "sultanate_of_brunei",
+      "name_zh": "文莱苏丹国",
+      "bps": {
+        "conservative": 6700,
+        "liberal": 600,
+        "nationalist": 2200,
+        "socialist": 0,
+        "militarist": 500
+      },
+      "rationale": "1888 年进入英国保护关系后苏丹与宗亲仍主内政。面对邻近砂拉越的扩张，维护疆域和王朝自主有分量，未提前计入英国驻扎官体制。",
+      "source_ids": [
+        "brunei",
+        "sarawak"
+      ]
+    },
+    {
+      "polity_id": "taiwan_under_japan",
+      "name_zh": "日治台湾",
+      "bps": {
+        "conservative": 3600,
+        "liberal": 900,
+        "nationalist": 3700,
+        "socialist": 100,
+        "militarist": 1700
+      },
+      "rationale": "1895 年割让后的抵抗、地方士绅网络与总督府强制行政并存。地方自主略高于保守项，未把各种抗日行动归成单一政治纲领。",
+      "source_ids": [
+        "taiwan"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_901",
+      "name_zh": "新南威尔士殖民地",
+      "bps": {
+        "conservative": 2300,
+        "liberal": 3600,
+        "nationalist": 1700,
+        "socialist": 1900,
+        "militarist": 500
+      },
+      "rationale": "新南威尔士的自由贸易派与保护派争夺议会，劳工已独立参选。商业自由居首，工运和联邦认同另计，未套用联邦成立后的党制。",
+      "source_ids": [
+        "australia",
+        "labor"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_902",
+      "name_zh": "西澳大利亚殖民地",
+      "bps": {
+        "conservative": 3400,
+        "liberal": 2900,
+        "nationalist": 1800,
+        "socialist": 1300,
+        "militarist": 600
+      },
+      "rationale": "福雷斯特政府和西部既有利益占优，东部金矿移民推动代表权与联邦争论。矿区劳工另计，开局尚未举行本地联邦公投。",
+      "source_ids": [
+        "forrest",
+        "australia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_903",
+      "name_zh": "南澳大利亚殖民地",
+      "bps": {
+        "conservative": 2300,
+        "liberal": 3800,
+        "nationalist": 1700,
+        "socialist": 1800,
+        "militarist": 400
+      },
+      "rationale": "南澳 1894 年通过妇女选举权改革。议会改良居首，劳工代表与自由派合作但保留独立权重，另计联邦认同。",
+      "source_ids": [
+        "sa_votes",
+        "labor",
+        "australia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_904",
+      "name_zh": "维多利亚殖民地",
+      "bps": {
+        "conservative": 2700,
+        "liberal": 3000,
+        "nationalist": 1700,
+        "socialist": 2100,
+        "militarist": 500
+      },
+      "rationale": "墨尔本制造业、保护关税与 1896 年工资委员会并存。议会改革略占优，工人组织和工资保护使左翼高于新南威尔士。",
+      "source_ids": [
+        "victoria",
+        "labor",
+        "australia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_905",
+      "name_zh": "昆士兰殖民地",
+      "bps": {
+        "conservative": 2800,
+        "liberal": 2500,
+        "nationalist": 1700,
+        "socialist": 2300,
+        "militarist": 700
+      },
+      "rationale": "牧场主和剪羊毛工冲突促成劳工参政，1899 年道森短暂组阁。保守利益仍强，劳工权重居六殖民地之首，未按执政天数折算。",
+      "source_ids": [
+        "dawson",
+        "labor",
+        "australia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_906",
+      "name_zh": "塔斯马尼亚殖民地",
+      "bps": {
+        "conservative": 3500,
+        "liberal": 3000,
+        "nationalist": 1900,
+        "socialist": 1100,
+        "militarist": 500
+      },
+      "rationale": "两院责任政府与上院财产资格维持地方有产者影响。联邦公投动员另计，工人政治分量低于东部大工业城市。",
+      "source_ids": [
+        "tasmania",
+        "australia"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_911",
+      "name_zh": "英属新几内亚",
+      "bps": {
+        "conservative": 5400,
+        "liberal": 600,
+        "nationalist": 3200,
+        "socialist": 0,
+        "militarist": 800
+      },
+      "rationale": "麦格雷戈尔时期行政通过沿海据点和村级中介扩展。村社习惯和地方自主居前，殖民管辖有限，内陆权重置信度低。",
+      "source_ids": [
+        "macgregor",
+        "new_guinea",
+        "pacific"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_912",
+      "name_zh": "德属新几内亚",
+      "bps": {
+        "conservative": 4700,
+        "liberal": 700,
+        "nationalist": 3300,
+        "socialist": 100,
+        "militarist": 1200
+      },
+      "rationale": "德方在 1899 年接管公司行政，种植园和沿海贸易仍重要。村社权威与土地自主并存，劳工招募带来的冲突未等同有组织左翼。",
+      "source_ids": [
+        "new_guinea",
+        "pacific"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_920",
+      "name_zh": "新西兰殖民地",
+      "bps": {
+        "conservative": 2400,
+        "liberal": 3800,
+        "nationalist": 1400,
+        "socialist": 2000,
+        "militarist": 400
+      },
+      "rationale": "自由党执政和 1894 年劳资仲裁制度使议会改良居首。工会复兴另列，毛利土地与自治诉求计入民族项，未套用后来的工党。",
+      "source_ids": [
+        "nz_labor",
+        "pacific"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_930",
+      "name_zh": "法属新喀里多尼亚",
+      "bps": {
+        "conservative": 3200,
+        "liberal": 1200,
+        "nationalist": 3600,
+        "socialist": 400,
+        "militarist": 1600
+      },
+      "rationale": "刑殖和定居扩张压缩卡纳克社群土地，1878 年反抗使自主项居首。传统首领和定居者建制各有影响，流放行政提高强制权重。",
+      "source_ids": [
+        "kanak",
+        "pacific"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_940",
+      "name_zh": "英属所罗门群岛",
+      "bps": {
+        "conservative": 5200,
+        "liberal": 600,
+        "nationalist": 3500,
+        "socialist": 0,
+        "militarist": 700
+      },
+      "rationale": "英国保护机构初设，海岛社群仍自理土地和日常事务。对外出招工与贸易的地方控制提高自主项，传教站影响有地域限制。",
+      "source_ids": [
+        "solomons",
+        "pacific"
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_950",
+      "name_zh": "斐济殖民地",
+      "bps": {
+        "conservative": 5700,
+        "liberal": 900,
+        "nationalist": 2300,
+        "socialist": 400,
+        "militarist": 700
+      },
+      "rationale": "割让后英方借酋长层级治理村社，保守权重高。土地自主与糖业契约劳工处境分计，未假定已形成跨社群的劳工政党。",
+      "source_ids": [
+        "fiji",
+        "pacific"
       ]
     }
   ],

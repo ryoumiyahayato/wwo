@@ -48,28 +48,42 @@ def district_owners():
     return owners
 
 
+def distribution(rows):
+    means = {axis: sum(r['bps'][axis] for r in rows) / len(rows) for axis in AXES}
+    counts = Counter(dominant(r) for r in rows)
+    return {'count': len(rows), 'mean_bps': means,
+            'mean_percent': {k: v / 100 for k, v in means.items()},
+            'dominant_counts': {axis: counts[axis] for axis in AXES}}
+
+
 def validate(data):
     from jsonschema import Draft202012Validator
     schema = read(HIST / 'ideologies_1900.schema.json')
     Draft202012Validator.check_schema(schema)
     Draft202012Validator(schema).validate(data)
     political = read(HIST / 'political_units_1900.json')
-    active = {r['id']: r for r in political['units']
-              if r['valid_from'] <= data['snapshot_date'] <= r['valid_to']
-              and r['relationship'] == 'independent_state'}
+    # Use the same full political roster as the economy audit, including the
+    # three Rhodesian IDs valid from Jan 29. They have priors but no Jan 1 map.
+    roster = {r['id'] for r in political['units']}
+    active = {r['id'] for r in political['units']
+              if r['valid_from'] <= data['snapshot_date'] <= r['valid_to']}
+    sovereigns = {r['id'] for r in political['units']
+                  if r['id'] in active and r['relationship'] == 'independent_state'}
     registry = read(HIST / 'admin_id_registry.json')
     owners = district_owners()
     defaults, overrides = data['polity_defaults'], data['district_overrides']
-    ids = [r['polity_id'] for r in defaults]
-    if len(ids) != 53 or len(set(ids)) != 53 or set(ids) != set(active):
-        raise ValueError(f'baseline roster differs: missing={set(active)-set(ids)}, extra={set(ids)-set(active)}')
+    ids = {r['polity_id'] for r in defaults}
+    if len(ids) != len(defaults):
+        raise ValueError('duplicate polity default')
+    if ids != roster:
+        raise ValueError(f'baseline roster differs: missing={sorted(roster-ids)}, extra={sorted(ids-roster)}')
     districts = [r['district_id'] for r in overrides]
     if len(districts) != len(set(districts)):
         raise ValueError('duplicate district override')
     for row in defaults + overrides:
         label = row.get('district_id', row['polity_id'])
-        if row['polity_id'] not in active:
-            raise ValueError(f'{label}: non-sovereign/unknown polity')
+        if not row['name_zh'].strip() or not row['rationale'].strip():
+            raise ValueError(f'{label}: blank name or rationale')
         # JSON Schema permits 1.0 for integer; the storage contract requires JSON ints.
         if any(type(value) is not int or not 0 <= value <= 10000 for value in row['bps'].values()):
             raise ValueError(f'{label}: bps must be nonnegative JSON integers')
@@ -78,6 +92,8 @@ def validate(data):
         if not set(row['source_ids']) <= set(data['metadata']['sources']):
             raise ValueError(f'{label}: missing source')
         if 'district_id' in row:
+            if row['polity_id'] not in active:
+                raise ValueError(f'{label}: inactive or unknown polity')
             if not 1 <= registry.get(label, 0) <= 65535:
                 raise ValueError(f'{label}: unregistered district')
             if owners.get(label) != row['polity_id']:
@@ -91,17 +107,24 @@ def validate(data):
         reference = forces[mapping['reference_force_kind']]['policy_preferences']
         if mapping['policy_preferences'] != {k: reference[k] for k in POLICY_AXES}:
             raise ValueError(f'{ideology}: policy reference differs from existing values')
-    means = {axis: sum(r['bps'][axis] for r in defaults) / len(defaults) for axis in AXES}
+    total = distribution(defaults)
     counts = Counter(r['polity_id'] for r in overrides)
-    return {'snapshot_date': data['snapshot_date'], 'sovereigns_covered': len(defaults),
-            'sovereigns_expected': len(active), 'missing_polities': [], 'extra_polities': [],
+    return {'snapshot_date': data['snapshot_date'],
+            'polities_covered': len(ids & roster), 'polities_expected': len(roster),
+            'coverage_percent': round(100 * len(ids & roster) / len(roster), 2),
+            'active_polities_covered': len(ids & active), 'active_polities_expected': len(active),
+            'inactive_polities': sorted(roster - active),
+            'sovereigns_covered': len(ids & sovereigns), 'sovereigns_expected': len(sovereigns),
+            'missing_polities': sorted(roster - ids), 'extra_polities': sorted(ids - roster),
             'district_overrides': len(overrides), 'override_counts_by_polity': dict(sorted(counts.items())),
             'checks': dict.fromkeys(['json_schema', 'bps_conservation', 'nonnegative_integers',
                                     'polity_whitelist', 'district_whitelist', 'district_ownership',
                                     'unique_ids', 'policy_reference_alignment'], 'PASS'),
             'global_mean_method': data['metadata']['global_mean_method'],
-            'global_mean_bps': means, 'global_mean_percent': {k: v / 100 for k, v in means.items()},
-            'dominant_counts': dict(Counter(dominant(r) for r in defaults)),
+            'global_mean_bps': total['mean_bps'], 'global_mean_percent': total['mean_percent'],
+            'dominant_counts': total['dominant_counts'],
+            'sovereigns': distribution([r for r in defaults if r['polity_id'] in sovereigns]),
+            'other_polities': distribution([r for r in defaults if r['polity_id'] not in sovereigns]),
             'countries': [{'polity_id': r['polity_id'], 'name_zh': r['name_zh'],
                            'override_count': counts[r['polity_id']], 'bps': r['bps'],
                            'dominant': dominant(r)} for r in defaults]}
@@ -152,46 +175,53 @@ def plots(data, report, out):
         for spine in ax.spines.values():
             spine.set_visible(False)
 
-    fig, ax = plt.subplots(figsize=(18, 26), facecolor='#FAFBFD')
-    fig.subplots_adjust(left=.285, right=.96, top=.905, bottom=.09)
+    fig, panels = plt.subplots(1, 3, figsize=(36, 26), facecolor='#FAFBFD')
+    fig.subplots_adjust(left=.135, right=.98, top=.905, bottom=.09, wspace=.55)
     rows = data['polity_defaults']
-    stacked(ax, rows, [f'{i+1:02d}  {r["name_zh"]}' for i, r in enumerate(rows)], fontsize=11)
-    for boundary in [18.5, 37.5, 42.5]:
-        ax.axhline(boundary, color='#9CA7B3', lw=1.0)
-    ax.set_xlabel('五系初始倾向占比（每条严格为 10,000 bps；数字为百分比）', labelpad=15)
-    fig.text(.06, .967, 'WWO · 1900 年 53 国初始思潮分布', fontsize=27, weight='bold', color='#17365D')
-    fig.text(.06, .946, '第 2 波 · 任务 2-B  |  53 / 53 国家基线  ·  64 条政区覆写  ·  1900-01-01', fontsize=14, color='#516273')
+    inactive = set(report['inactive_polities'])
+    size = (len(rows) + len(panels) - 1) // len(panels)
+    for i, ax in enumerate(panels):
+        part = rows[i * size:(i + 1) * size]
+        labels = [r['name_zh'] + (' *' if r['polity_id'] in inactive else '') for r in part]
+        stacked(ax, part, labels, fontsize=10)
+    fig.text(.06, .967, 'WWO · 1900 年政体初始思潮分布', fontsize=27, weight='bold', color='#17365D')
+    fig.text(.06, .946, f'第 2 波 · 任务 2-B  |  {len(rows)} 条默认值  ·  {len(by_district)} 条政区覆写  ·  {data["snapshot_date"]}', fontsize=14, color='#516273')
     fig.legend(handles=handles, loc='upper center', bbox_to_anchor=(.61, .931), ncol=5, frameon=False, fontsize=12)
     means = '    '.join(f'{label} {report["global_mean_percent"][axis]:.2f}%' for axis, label in zip(AXES, LABELS))
-    fig.text(.06, .055, '53 国等权均值：' + means, fontsize=12, weight='bold', color='#17365D')
+    fig.text(.06, .055, '全名册等权均值  ' + means, fontsize=12, weight='bold', color='#17365D')
     fig.text(.06, .025,
-             '读图口径：国家按注册表顺序排列（美洲 / 欧洲 / 非洲 / 亚洲）；该 53 国名单不含独立大洋洲条目。\n'
-             '这是历史语境下的游戏倾向估计，不是民调、选票、统治合法性或人口统计。全球均值不按人口加权，亦不重复计入地区覆写。\n'
-             '保留原注册表的主权分类；社会主义不等于所有工会，民族主义也概括地方自主与反殖民抵抗。来源与逐条理由见正式 JSON。',
+             '星号标出 1 月 29 日才生效的名册项。每行合计 10,000 基点，图中数字为百分比。\n'
+             '历史情境下的游戏估计。各政体等权，均值排除政区覆写。民族项含地方自主与反殖民抵抗。来源与逐条理由见正式 JSON。',
              fontsize=10.5, color='#516273', linespacing=1.6)
-    fig.savefig(out / 'wave2_b_53_countries_ideology_profile.png', dpi=220)
+    fig.savefig(out / 'wave2_b_polities_ideology_profile.png', dpi=220)
     plt.close(fig)
 
     political = read(HIST / 'political_units_1900.json')
     units = {r['geometry_feature_id']: r for r in political['units']}
     geo = read(HIST / 'cshapes_1900_snapshot.json')
-    # Assert every one of the 53 has a visible, date-valid historical geometry.
+    # Restrict the opening map, but not the profile or audit, to valid units.
+    by_polity = {k: v for k, v in by_polity.items() if k not in inactive}
     geometries = {f['id']: f for f in geo['features']}
+    # The roster admits French Somaliland and Eritrea on Jan 1, but their
+    # snapshot polygons start Jan 24. Show their capitals without backdating.
+    markers_only = set()
     for unit in political['units']:
         if unit['id'] in by_polity:
             feature = geometries[unit['geometry_feature_id']]
             if not feature['valid_from'] <= data['snapshot_date'] <= feature['valid_to']:
-                raise ValueError(f'{unit["id"]}: map geometry not valid on opening date')
+                if unit['relationship'] == 'independent_state':
+                    raise ValueError(f'{unit["id"]}: map geometry not valid on opening date')
+                markers_only.add(unit['id'])
     fig = plt.figure(figsize=(24, 23), facecolor='#FAFBFD')
     grid = fig.add_gridspec(2, 1, height_ratios=[1.25, 1], hspace=.30,
-                          left=.065, right=.97, top=.895, bottom=.095)
+                          left=.065, right=.97, top=.895, bottom=.112)
     map_ax = fig.add_subplot(grid[0])
 
     def draw_map(ax, extent, markers=True):
         patches, colors = [], []
         for feature in geo['features']:
             unit = units[feature['id']]
-            row = by_polity.get(unit['id'])
+            row = None if unit['id'] in markers_only else by_polity.get(unit['id'])
             color = COLORS[AXES.index(dominant(row))] if row else '#DCE1E7'
             geometry = feature['geometry']
             polygons = geometry['coordinates'] if geometry['type'] == 'MultiPolygon' else [geometry['coordinates']]
@@ -222,11 +252,14 @@ def plots(data, report, out):
         for spine in ax.spines.values(): spine.set_color('#CBD3DD')
 
     draw_map(map_ax, [-180, 180, -60, 85])
-    map_ax.set_title('A  |  53 国国家基线的主导思潮', loc='left', fontsize=19, weight='bold', color='#17365D', pad=20)
+    map_ax.set_title(f'A  |  开局有效的 {len(by_polity)} 个政体的主导思潮', loc='left', fontsize=19, weight='bold', color='#17365D', pad=20)
     inset = map_ax.inset_axes([.015, .04, .24, .35])
     draw_map(inset, [-12, 34, 35, 62]); inset.set_xticks([]); inset.set_yticks([])
     inset.set_title('欧洲局部 · 小国首都点', fontsize=10)
-    map_ax.text(.98, .04, '灰色：本次 53 国范围之外\n颜色不向殖民地或属地外推\n首都点补充显示小国', transform=map_ax.transAxes,
+    key = '灰色表示政体或边界尚未生效\n属地使用自身默认值'
+    if markers_only:
+        key += '\n仅标首府的政体有 ' + '、'.join(by_polity[k]['name_zh'] for k in sorted(markers_only))
+    map_ax.text(.78, .04, key, transform=map_ax.transAxes,
                 ha='right', va='bottom', fontsize=11, color='#516273', bbox={'facecolor':'white','edgecolor':'none','alpha':.85})
     panels = grid[1].subgridspec(2, 3, hspace=.58, wspace=.55)
     examples = [
@@ -243,16 +276,17 @@ def plots(data, report, out):
         ax.set_title(label, loc='left', fontsize=16, weight='bold', color='#17365D', pad=13)
         ax.axhline(.5, color='#AFBAC6', lw=.9)
     fig.text(.065, .96, 'WWO · 全球主导思潮与国内异质地区', fontsize=29, weight='bold', color='#17365D')
-    fig.text(.065, .937, '第 2 波 · 任务 2-B  |  国家基线 + 地区覆写  |  同一套五系配色贯穿两图', fontsize=14, color='#516273')
+    fig.text(.065, .937, '第 2 波 · 任务 2-B  |  政体默认值与政区覆写  |  1900-01-01', fontsize=14, color='#516273')
     fig.legend(handles=handles, loc='upper center', bbox_to_anchor=(.52, .921), ncol=5, frameon=False, fontsize=13)
     fig.text(.065, .474, 'B  |  六国全国基线 vs 典型异质地区', fontsize=19, weight='bold', color='#17365D')
+    active_counts = Counter(dominant(row) for row in by_polity.values())
     fig.text(.065, .058,
              '* 全国基线是全国倾向的设计估计，也是未配置地区的回退值；不是用所列地区计算的人口加权平均。地区条形采用正式注册范围。\n'
              '清朝通商口岸影响体现在江苏、广东省级参考区；勃兰登堡不冒充柏林独立区，莱茵省也不等于鲁尔工人区。\n'
-             '53 国主导类别：' + ' / '.join(f'{LABELS[AXES.index(k)]} {report["dominant_counts"].get(k,0)} 国' for k in AXES),
+             '开局有效政体主导类别  ' + ' / '.join(f'{label} {active_counts[k]}' for k, label in zip(AXES, LABELS)),
              fontsize=11, color='#516273', linespacing=1.7)
     fig.text(.065, .017,
-             '底图：仓库 CShapes 2.0 历史快照（1900-03-12；53 国所用几何的有效期均覆盖 1900-01-01）。Schvitz et al. (2022), CC BY-NC-SA 4.0。\n'
+             '底图采用仓库 CShapes 2.0 历史快照（1900-03-12），着色限开局日有效的几何。Schvitz et al. (2022), CC BY-NC-SA 4.0。\n'
              '颜色为本任务的历史游戏估计；不代表现实调查或现代边界。数据理由与史料链接见 ideologies_1900.json。',
              fontsize=9.5, color='#667585', linespacing=1.6)
     fig.savefig(out / 'wave2_b_global_ideology_and_overrides.png', dpi=220)

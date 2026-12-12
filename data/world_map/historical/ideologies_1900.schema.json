@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "WWO 1900 initial ideology priors",
-  "$comment": "Conservation sum == 10000, unique IDs, dated sovereignty roster and district ownership require semantic validation in audit_wave2_b_ideology.py and ideology.rs.",
+  "$comment": "audit_wave2_b_ideology.py checks conservation, unique IDs, full roster membership and district ownership. This catalogue includes three rows whose registry validity starts after the snapshot. The legacy Rust loader still accepts only 53 active sovereigns.",
   "description": "Data-only initial priors; never electoral polling.",
   "$defs": {
     "bps": {
@@ -528,8 +528,8 @@
     },
     "polity_defaults": {
       "type": "array",
-      "minItems": 53,
-      "maxItems": 53,
+      "minItems": 151,
+      "maxItems": 151,
       "items": {
         "type": "object",
         "properties": {

@@ -78,17 +78,19 @@ class CultureAuditTests(unittest.TestCase):
             audit.compare_prior(self.units, old)
 
     def test_coverage_partitions_and_joint_gaps(self):
-        for result, n in ((self.events["direct"], 38), (self.events, 39), (self.ideology, 53)):
+        for result, n in ((self.events["direct"], 38), (self.events, 39), (self.ideology, 151)):
             self.assertEqual((result["covered"], result["denominator"]), (n, 151))
             self.assertEqual(result["percent"], round(100 * n / 151, 2))
             self.assertCountEqual(result["covered_ids"] + result["missing_ids"], self.units.keys())
         gaps = self.report["gaps"]
-        self.assertEqual(len(gaps["both_missing_ids"]), 87)
+        self.assertEqual(gaps["both_missing_ids"], [])
+        self.assertEqual(gaps["other_missing_ideology"], [])
         joint = {k for k, u in self.units.items() if u["profiles"] == ["Other"]
                  and not u["event_count"] and not u["ideology_default"]}
         self.assertEqual(sorted(joint), gaps["other_and_both_missing_ids"])
-        self.assertEqual(len(joint), 71)
-        self.assertEqual(sum(self.units[k]["population"] for k in joint), 110_774_063)
+        self.assertEqual(joint, set())
+        self.assertEqual(gaps["other_and_both_missing_population"], 0)
+        self.assertNotIn("按人口降序", audit.markdown(self.report))
 
     def test_events_resolve_admin_and_separate_new_governments(self):
         self.assertEqual(self.events["event_count"], 300)
@@ -117,24 +119,47 @@ class CultureAuditTests(unittest.TestCase):
     def test_ideology_default_required_and_overrides_not_double_counted(self):
         self.assertEqual(self.ideology["orphan_ids"], {})
         self.assertEqual(self.ideology["sovereign_missing_ids"], [])
-        self.assertEqual(self.ideology["outside_sovereign_scope"], [])
+        self.assertEqual(self.ideology["sovereign_count"], 53)
+        self.assertEqual(self.ideology["default_rows"], 151)
+        self.assertEqual(self.ideology["missing_ids"], [])
+        others = {k for k, u in self.units.items() if u["relationship"] != "independent_state"}
+        self.assertEqual(len(others), 98)
+        self.assertEqual(self.ideology["outside_sovereign_scope"], sorted(others))
+        self.assertEqual(self.ideology["active_covered"], 148)
+        self.assertEqual(self.ideology["active_count"], 148)
+        self.assertEqual(self.ideology["inactive_default_ids"], self.report["roster"]["inactive_ids"])
         self.assertEqual(len(self.ideology["overrides_by_polity"]), 9)
         self.assertEqual(sum(u["district_overrides"] for u in self.units.values()), 64)
-        self.assertIn("cshapes_gw_750", self.ideology["missing_ids"])
+        self.assertTrue(all(u["ideology_default"] for u in self.units.values()))
+
+    def test_missing_default_cannot_be_replaced_by_district_or_controller(self):
+        data = audit.read(audit.HIST / "ideologies_1900.json")
+        missing = {"country_fra", "dominion_of_canada"}
+        data["polity_defaults"] = [r for r in data["polity_defaults"] if r["polity_id"] not in missing]
+        result = audit.ideology_audit(self.units, data, self.registry, self.owners)
+        self.assertEqual(result["covered"], 149)
+        self.assertEqual(result["missing_ids"], sorted(missing))
+        self.assertEqual(result["sovereign_missing_ids"], ["country_fra"])
+        self.assertEqual(result["orphan_ids"]["override_without_default"], ["country_fra"])
+        self.assertNotIn("country_fra", result["overrides_by_polity"])
 
     def test_unknown_ideology_polity_district_and_wrong_owner(self):
         data = audit.read(audit.HIST / "ideologies_1900.json")
         invalid = copy.deepcopy(data["polity_defaults"][0])
         invalid["polity_id"] = "unknown"
+        invalid["source_ids"] = ["missing_source"]
         data["polity_defaults"].append(invalid)
         data["district_overrides"][0]["district_id"] = "not_registered"
         data["district_overrides"][1]["polity_id"] = "haiti_1900"
         data["district_overrides"][2]["polity_id"] = "cshapes_gw_750"
         result = audit.ideology_audit(self.units, data, self.registry, self.owners)
-        self.assertEqual(result["covered"], 53)
+        self.assertEqual(result["covered"], 151)
         self.assertEqual(result["orphan_ids"]["polity"], ["unknown"])
+        self.assertEqual(result["orphan_ids"]["source"], ["missing_source"])
+        self.assertNotIn("unknown", result["outside_sovereign_scope"])
         self.assertEqual(result["orphan_ids"]["district"], ["not_registered"])
-        self.assertEqual(result["orphan_ids"]["override_without_default"], ["cshapes_gw_750"])
+        self.assertNotIn("override_without_default", result["orphan_ids"])
+        self.assertIn(data["district_overrides"][2]["district_id"], result["orphan_ids"]["district_owner_mismatch"])
         self.assertIn(data["district_overrides"][1]["district_id"], result["orphan_ids"]["district_owner_mismatch"])
 
 
