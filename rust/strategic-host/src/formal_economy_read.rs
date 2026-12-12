@@ -629,11 +629,16 @@ fn market_debug_snapshot_30_days() {
         let mut before_cutoff = false;
         let mut market_inflows = BTreeMap::new();
         let mut redeemed = BTreeMap::new();
+        let mut producer_outflow = 0i128;
         for tx in tagged(field(map(ledger)?, "transactions")?, "array")?.iter().rev() {
             let row = map(tx)?;
             if field(row, "denomination")? != crate::formal_ledger::CURRENCY { continue; }
             let to = field(row, "to_account_id")?.as_str().unwrap();
             let kind = field(row, "kind")?.as_str().unwrap();
+            // Merchant restocking spends cleared receipts without moving the redemption cutoff.
+            if kind == "producer_receipts" && field(row, "from_account_id")?.as_str().unwrap() == source.account_id {
+                producer_outflow += i128::from(integer(field(row, "amount")?)?);
+            }
             if to == source.account_id && kind == "producer_receipts" {
                 let day = integer(field(row, "effective_minute")?)? / MINUTES_PER_DAY;
                 before_cutoff = true;
@@ -647,7 +652,9 @@ fn market_debug_snapshot_30_days() {
                 *market_inflows.entry((period, kind, path)).or_insert(0i128) += i128::from(integer(field(row, "amount")?)?);
             }
         }
-        assert_eq!(redeemed.values().sum::<i128>(), receipts.get("producer_receipts").copied().unwrap_or(0));
+        let producer_inflow = redeemed.values().sum::<i128>();
+        assert_eq!(producer_inflow - producer_outflow, receipts.get("producer_receipts").copied().unwrap_or(0));
+        println!("producer_inflow={producer_inflow} producer_outflow={producer_outflow}");
         println!("daily_redemptions={redeemed:?} market_inflows={market_inflows:?}");
         Ok(())
     }
