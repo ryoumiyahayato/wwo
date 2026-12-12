@@ -17,6 +17,10 @@ pub struct ArmyOrdnance {
     pub last_day: Option<i64>,
     pub last_demand_milli: BTreeMap<String, i64>,
     pub last_bought_milli: BTreeMap<String, i64>,
+    /// Unspent part of today's field issue. Procurement history and durable
+    /// equipment are never debited by a tactical settlement.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub field_stores_milli: BTreeMap<String, i64>,
     pub last_spending: i64,
     pub mobilized: bool,
     pub peacetime: bool,
@@ -27,7 +31,7 @@ impl Default for ArmyOrdnance {
     fn default() -> Self {
         Self { equipment_milli: BTreeMap::new(), equipment_bp: 0, ammunition_bp: 0, maintenance_bp: 0,
             rail_supported: false, last_day: None, last_demand_milli: BTreeMap::new(), last_bought_milli: BTreeMap::new(),
-            last_spending: 0, mobilized: false, peacetime: false, demobilized: 0, march_credit: 0 }
+            field_stores_milli: BTreeMap::new(), last_spending: 0, mobilized: false, peacetime: false, demobilized: 0, march_credit: 0 }
     }
 }
 impl ArmyOrdnance {
@@ -35,6 +39,10 @@ impl ArmyOrdnance {
         [self.equipment_bp, self.ammunition_bp, self.maintenance_bp].into_iter().all(|v| v <= 10_000)
             && self.last_day.is_none_or(|d| (0..=day).contains(&d)) && (0..=MAX_AMOUNT).contains(&self.last_spending)
             && self.march_credit < 10_000
+            && self.field_stores_milli.iter().all(|(good, n)| {
+                matches!(good.as_str(), "ammunition" | "coal" | "coke" | "pig_iron" | "steel" | "crude_petroleum")
+                    && *n > 0 && self.last_bought_milli.get(good).is_some_and(|bought| n <= bought)
+            })
             && self.equipment_milli.iter().all(|(g,n)| EQUIPMENT.contains(&g.as_str()) && (0..=MAX_AMOUNT).contains(n))
             && [&self.last_demand_milli, &self.last_bought_milli].into_iter().all(|m|
                 m.iter().all(|(g,n)| MILITARY_GOODS.contains(&g.as_str()) && (0..=MAX_AMOUNT).contains(n)))
@@ -133,8 +141,12 @@ impl InitialWorld {
         let army = self.armies.units.get_mut(id).unwrap();
         let mut ammo = 10_000u16;
         let mut maintenance = 10_000u16;
+        army.ordnance.field_stores_milli.clear();
         for (good, n) in &consumables {
             let got = bought.get(good).copied().unwrap_or(0).min(*n);
+            if got > 0 {
+                army.ordnance.field_stores_milli.insert(good.clone(), got);
+            }
             let ratio = (i128::from(got) * 10_000 / i128::from(*n)) as u16;
             if good == "ammunition" { ammo = ratio; } else { maintenance = maintenance.min(ratio); }
         }

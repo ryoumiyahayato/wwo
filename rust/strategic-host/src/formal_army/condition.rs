@@ -9,6 +9,9 @@ pub struct ArmyCondition {
     pub organization_bp: u16,
     pub shortage_days: u16,
     pub wounded: u64,
+    /// Still living and reserved on the service roll, unavailable for recovery.
+    #[serde(default)]
+    pub captured: u64,
     march_credit: u16,
     attrition_credit: u16,
     wound_credit: u16,
@@ -21,6 +24,7 @@ impl Default for ArmyCondition {
             organization_bp: FULL,
             shortage_days: 0,
             wounded: 0,
+            captured: 0,
             march_credit: 0,
             attrition_credit: 0,
             wound_credit: 0,
@@ -37,6 +41,12 @@ fn accrue(count: u64, rate: u64, credit: &mut u16) -> u64 {
 }
 
 impl ArmyCondition {
+    pub(in crate::formal_bootstrap) fn battle_wounds(
+        casualties: u64, (rate, mut credit): (u64, u16),
+    ) -> (u64, u16) {
+        (accrue(casualties, rate, &mut credit), credit)
+    }
+
     pub(super) fn valid(&self) -> bool {
         self.organization_bp <= FULL
             && [
@@ -180,19 +190,31 @@ impl InitialWorld {
         }
     }
 
-    pub(super) fn record_battle_casualties(&mut self, id: &str, casualties: u64) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn battle_wound_terms(&self, id: &str) -> (u64, u16) {
         let army = &self.armies.units[id];
         let medical = self
             .technology_modifier_basis_points(&army.organization, Modifier::MilitaryMedicalSupport)
             .unwrap_or(0);
         // In the game half of disabled personnel survive before medical modifiers.
-        let wound_rate = (5_000 + medical).min(u64::from(FULL));
-        let mut credit = army.condition.wound_credit;
-        let wounded = accrue(casualties, wound_rate, &mut credit);
+        ((5_000 + medical).min(u64::from(FULL)), army.condition.wound_credit)
+    }
+
+    pub(super) fn record_battle_casualties(&mut self, id: &str, casualties: u64) -> io::Result<()> {
+        self.record_tactical_losses(id, casualties, 0)
+    }
+
+    pub(in crate::formal_bootstrap) fn record_tactical_losses(
+        &mut self, id: &str, casualties: u64, captured: u64,
+    ) -> io::Result<()> {
+        if casualties.checked_add(captured).is_none_or(|n| n > self.armies.units[id].strength) {
+            return Err(invalid("battle losses exceed active personnel"));
+        }
+        let (wounded, credit) = ArmyCondition::battle_wounds(casualties, self.battle_wound_terms(id));
         self.record_army_deaths(id, casualties - wounded)?;
         let army = self.armies.units.get_mut(id).unwrap();
-        army.strength -= wounded;
+        army.strength -= wounded + captured;
         army.condition.wounded += wounded;
+        army.condition.captured += captured;
         army.condition.wound_credit = credit;
         army.resize_composition();
         Ok(())

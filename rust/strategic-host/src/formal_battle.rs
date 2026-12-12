@@ -9,6 +9,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 
+#[path = "formal_tactical_2d.rs"]
+pub mod tactical_2d;
+
 #[derive(Deserialize, Serialize)]
 struct BattleTiming {
     clock: ClockSnapshot,
@@ -26,6 +29,16 @@ struct LandEngagement {
 }
 
 impl LandEngagement {
+    fn control_change(&self, at: ClockSnapshot) -> BattleControlChange {
+        BattleControlChange {
+            admin_id: self.admin_id,
+            objective: self.objective,
+            at,
+            previous_government_org_id: self.defending_government_org_id.clone(),
+            controlling_government_org_id: self.attacking_government_org_id.clone(),
+        }
+    }
+
     fn attacker_won(&self, outcome: LandBattleOutcome) -> bool {
         matches!((self.attacking_team, outcome),
             (LandTeam::Friendly, LandBattleOutcome::FriendlyVictory)
@@ -214,6 +227,16 @@ impl InitialWorld {
 
     pub fn land_battle_in_progress(&self) -> bool { self.land_battle().is_some_and(|state| state.outcome.is_none()) }
 
+    /// The turn solver works on a detached snapshot of the current army contact.
+    pub fn tactical_entry(&mut self) -> io::Result<tactical_2d::TacticalEntrySnapshot> {
+        self.ensure_no_incomplete_day()?;
+        let terrain = self.active_land_battle_terrain()?
+            .ok_or_else(|| invalid("no active land battle"))?;
+        tactical_2d::TacticalEntrySnapshot::from_world_battle(
+            self.land_battle_record().unwrap(), self, &terrain,
+        )
+    }
+
     /// Reuse the same world sites and parcel terrain that advance the active battle.
     pub fn active_land_battle_terrain(&mut self) -> io::Result<Option<Arc<BattlefieldTerrain>>> {
         let Some(active) = self.land_battle.as_ref().filter(|state| state.battle.outcome.is_none()) else { return Ok(None); };
@@ -361,16 +384,20 @@ impl InitialWorld {
                 controls = self.apply_land_step(terrain, controls, modifiers);
                 self.apply_army_losses()?;
                 if let Some(outcome) = self.land_battle().and_then(|b| b.outcome) {
-                    self.report_settled_land_battle(outcome);
-                    self.end_army_contact(outcome);
-                    self.refresh_naval_access()?;
-                    self.start_pending_army_battle()?;
+                    self.finish_army_battle(outcome)?;
                     return result;
                 }
             }
             result?;
         }
         Ok(())
+    }
+
+    fn finish_army_battle(&mut self, outcome: LandBattleOutcome) -> io::Result<()> {
+        self.report_settled_land_battle(outcome);
+        self.end_army_contact(outcome);
+        self.refresh_naval_access()?;
+        self.start_pending_army_battle()
     }
 
     fn report_settled_land_battle(&mut self, outcome: LandBattleOutcome) {
@@ -444,13 +471,7 @@ impl InitialWorld {
             if let Some(engagement) = state.engagement.as_ref().filter(|engagement| {
                 engagement.attacker_won(outcome) && engagement.objective_is_held(&state.battle, terrain)
             }) {
-                let change = BattleControlChange {
-                    admin_id: engagement.admin_id,
-                    objective: engagement.objective,
-                    at: self.clock.snapshot(),
-                    previous_government_org_id: engagement.defending_government_org_id.clone(),
-                    controlling_government_org_id: engagement.attacking_government_org_id.clone(),
-                };
+                let change = engagement.control_change(self.clock.snapshot());
                 if AdminStateTable::apply_battle_control(administrative, &change) {
                     state.control_change = Some(change);
                     control_changed = true;

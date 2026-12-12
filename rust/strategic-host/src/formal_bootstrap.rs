@@ -64,7 +64,7 @@ mod battle;
 pub mod army;
 #[path = "formal_navy.rs"]
 pub mod navy;
-pub use battle::WorldLandBattle;
+pub use battle::{tactical_2d, WorldLandBattle};
 #[path = "formal_organization_registration.rs"]
 pub mod organization_registration;
 #[path = "formal_regime.rs"]
