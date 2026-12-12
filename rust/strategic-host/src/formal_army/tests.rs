@@ -322,6 +322,148 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
 }
 
 #[test]
+fn tactical_2d_uses_paid_consumables_without_reissuing_equipment_or_history() {
+    let b = opening();
+    let mut w = b.create("empire_of_japan").unwrap();
+    let (place, owner, _, size) = CASES[2];
+    let id = "army:stores";
+    w.recruit_army(id, owner, place, 1000, size).unwrap();
+    w.set_army_composition(
+        owner,
+        id,
+        ArmyComposition { infantry: 800, artillery: 200, ..Default::default() },
+    )
+    .unwrap();
+    w.refresh_administrative_markets();
+    let market = w.market_unit_at(place).unwrap().to_owned();
+    let center = w.stock_center(&market, place);
+    for good in MILITARY_GOODS {
+        w.macro_economy.set_test_local_inventory(&center, good, 100.);
+    }
+    w.ledger.open_firm("firm:stores", "account:stores", 1_000_000).unwrap();
+    let treasury = w.ledger.treasury_account(owner).unwrap();
+    w.ledger
+        .transfer("stores:fund", "account:stores", &treasury, 1_000_000, 0, "opening_cash", owner)
+        .unwrap();
+    let sites = w.army_sites().unwrap();
+    w.procure_army_day(id, &sites).unwrap();
+    let issue = &w.armies()[id].ordnance;
+    let paid = issue.last_bought_milli.clone();
+    assert_eq!(issue.field_stores_milli["ammunition"], paid["ammunition"]);
+    assert_eq!(issue.field_stores_milli["coal"], paid["coal"]);
+    assert_eq!(issue.field_stores_milli["steel"] + issue.equipment_milli["steel"], paid["steel"]);
+    assert!(!issue.field_stores_milli.contains_key("small_arms"));
+    w.armies.units.get_mut(id).unwrap().ordnance.field_stores_milli.clear();
+    w.procure_army_day(id, &sites).unwrap();
+    assert!(w.armies()[id].ordnance.field_stores_milli.is_empty());
+    assert_eq!(w.armies()[id].ordnance.last_bought_milli, paid);
+}
+
+#[test]
+fn tactical_2d_conserves_personnel_and_stores_and_writes_back_once() {
+    use crate::formal_bootstrap::tactical_2d::GridScale;
+
+    let b = opening();
+    for (place, owner, id, size) in CASES {
+        let size = size.min(25);
+        let mut w = b.create("empire_of_japan").unwrap();
+        let district = AdminId::from_pixel(id).unwrap();
+        let attacker = "army:attacker";
+        let defender = "army:defender";
+        w.recruit_army(attacker, owner, place, 113, size).unwrap();
+        territory(
+            &mut w,
+            "secede",
+            TerritorialChange::Secede {
+                regions: [district].into(),
+                from: owner.into(),
+                founded: PoliticalOrganizationSeed {
+                    id: WARLORD.into(),
+                    name: "Test council".into(),
+                    kind: PoliticalOrganizationKind::Warlord,
+                },
+            },
+        );
+        w.recruit_army(defender, WARLORD, place, 79, size).unwrap();
+        diplomacy(&mut w, "war", owner, WARLORD, DiplomaticAction::DeclareWar);
+        // Unequal, odd headcounts cannot be reconstructed from the marker ratio.
+        for (army, n, morale) in [(attacker, 17, 100), (defender, 1, 18)] {
+            let a = w.armies.units.get_mut(army).unwrap();
+            a.morale = morale;
+            let o = &mut a.ordnance;
+            o.last_day = Some(w.clock.current_day());
+            o.last_bought_milli = [("ammunition".into(), n), ("coal".into(), 80)].into();
+            o.field_stores_milli = o.last_bought_milli.clone();
+            o.ammunition_bp = 10_000;
+            o.equipment_bp = 10_000;
+            o.maintenance_bp = 10_000;
+        }
+        let cell = w.armies()[attacker].cell;
+        let goal = MilitaryCell::at(w.place_coordinates(place).unwrap(), 1).unwrap();
+        w.deploy_armies(attacker, Some(defender), cell, Some((goal, district))).unwrap();
+        let pool = w.armies()[attacker].pool.clone();
+        let before = w.population.resident_pool(&pool).unwrap();
+        let entry = w.tactical_entry().unwrap();
+        assert_eq!(entry.grid_scale(), if size == 5 { GridScale::Grid5x5 } else { GridScale::Grid25x25 });
+        assert_eq!(entry.objective(), goal);
+        assert_eq!(entry.force(LandTeam::Friendly).strength, 113);
+        assert_eq!(entry.force(LandTeam::Opposing).strength, 79);
+
+        let delta = entry.clone().start().resolve();
+        let mut replay = entry.clone().start();
+        let start = replay.position(LandTeam::Friendly);
+        assert_eq!(replay.step_turn(), None);
+        assert_ne!(start, replay.position(LandTeam::Friendly));
+        assert_eq!(replay.resolve(), delta);
+        assert_eq!(delta.controller(), Some(owner));
+        let losses = delta.side(LandTeam::Opposing);
+        assert!(losses.killed > 0 && losses.wounded > 0 && losses.captured > 0);
+        assert_eq!(losses.ammunition_used_milli, 1);
+
+        // A stale second side must leave the first one untouched.
+        w.armies.units.get_mut(defender).unwrap().morale -= 1;
+        assert!(delta.apply(&mut w).is_err());
+        assert_eq!(w.armies()[attacker].strength, 113);
+        w.armies.units.get_mut(defender).unwrap().morale += 1;
+        assert!(delta.apply(&mut w).unwrap());
+        assert!(!delta.apply(&mut w).unwrap());
+        let mut dead = 0;
+        for team in [LandTeam::Friendly, LandTeam::Opposing] {
+            let initial = entry.force(team);
+            let side = delta.side(team);
+            let army = &w.armies()[initial.army_id.as_ref().unwrap()];
+            assert_eq!(side.surviving + side.killed + side.wounded + side.captured, initial.strength);
+            assert!((0..=initial.ammunition_milli).contains(&side.ammunition_used_milli));
+            assert_eq!(army.strength, side.surviving);
+            assert_eq!(army.effective_composition().total(), Some(side.surviving));
+            assert_eq!(army.condition.wounded, side.wounded);
+            assert_eq!(army.condition.captured, side.captured);
+            let stores = &army.ordnance.field_stores_milli;
+            assert_eq!(
+                stores.get("ammunition").copied().unwrap_or(0) + side.ammunition_used_milli,
+                initial.ammunition_milli
+            );
+            assert_eq!(stores["coal"] + side.supplies_used_milli["coal"], 80);
+            assert!(side.supplies_used_milli["coal"] > 0);
+            dead += side.killed;
+        }
+        assert_eq!(w.population.resident_pool(&pool), Some(before - dead));
+        assert_eq!(
+            w.administration().get(district).unwrap().controlling_government_org_id.as_deref(),
+            Some(owner)
+        );
+        assert_eq!(w.land_battle_record().unwrap().control_change(), delta.control_change());
+        w.validate_armies().unwrap();
+        if size == 5 {
+            let mut loaded = resume(&b, &w, 6300);
+            assert!(!delta.apply(&mut loaded).unwrap());
+            assert_eq!(loaded.snapshot()["armies"], w.snapshot()["armies"]);
+            assert_eq!(loaded.population.resident_pool(&pool), Some(before - dead));
+        }
+    }
+}
+
+#[test]
 fn warlord_army_contact_respects_peace_and_writes_cohort_losses_once() {
     let b = opening();
     let mut w = b.create("empire_of_japan").unwrap();

@@ -97,6 +97,10 @@ pub(super) struct ArmyBook {
 }
 
 impl ArmyBook {
+    pub(super) fn contact_battle_id(&self) -> Option<u64> {
+        self.contact.as_ref().map(|contact| contact.battle_id)
+    }
+
     pub(super) fn contains_target(&self, target: &ServiceTarget) -> bool {
         matches!(target, ServiceTarget::Strategic(id) if self.units.contains_key(id))
     }
@@ -852,6 +856,7 @@ impl InitialWorld {
                     !strategic(c) || c.interior_point().is_none() || a.strength == 0
                 })
                 || a.strength.checked_add(a.condition.wounded)
+                    .and_then(|n| n.checked_add(a.condition.captured))
                     != Some(counts.get(id).copied().unwrap_or(0))
             {
                 return Err(bad());
