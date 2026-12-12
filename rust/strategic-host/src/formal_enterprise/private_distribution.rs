@@ -16,7 +16,8 @@ pub(super) fn review_due(day: i64) -> bool {
 pub(super) fn hiring_bid(stop: Option<&StoppedPlantAttribution>, day: i64) -> bool {
     stop.is_some_and(|s| s.day == day - 1 && s.reason == StopReason::InsufficientLabor
         && s.assessment.as_ref().is_some_and(|q| q.replacement_margin > 0.
-            && q.rounded_surplus > 0 && q.commissioned_batches != Some(0)))
+            && q.rounded_surplus > 0 && q.commissioned_batches != Some(0)
+            && q.available_cash.is_some_and(|cash| cash >= q.required_cash)))
 }
 
 fn wage_offer(base_bp: u16, wage: f64, margin: f64, missing: i64, requested: i64) -> u16 {
@@ -27,19 +28,35 @@ fn wage_offer(base_bp: u16, wage: f64, margin: f64, missing: i64, requested: i64
 }
 
 pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
-    crew: i64, base_bp: u16, labor: i64, capacity: i64, recruiting: bool) -> u16 {
-    if !recruiting && labor >= capacity { return base_bp; }
+    crew: i64, base_bp: u16, labor: i64, capacity: i64, recruiting: bool, free_cash: i64) -> u16 {
+    if free_cash <= 0 || (!recruiting && labor >= capacity) { return base_bp; }
     let orders = plant.outputs.iter().map(|(id, units)| {
         (economy.commissioning_shortfall(center, id) * 1000. / *units as f64).ceil() as i64
     }).max().unwrap_or_default();
-    let requested = if economy.last_settlement_hour() == 0 { capacity } else { orders.min(capacity) };
+    // An opening capacity allowance by itself is not a funded job.
+    let requested = orders.min(capacity);
     let missing = if recruiting { requested } else { requested - labor };
     if missing <= 0 { return base_bp; }
     let wage = economy.industrial_wage_bill(plant, center, crew, base_bp);
     let revenue = plant.outputs.iter().map(|(id, units)|
         economy.local[center].goods[id].unit_price() * *units as f64 / 1000.).sum::<f64>();
     let inputs = input_cost(economy, plant, center);
-    wage_offer(base_bp, wage, revenue - inputs - wage, missing, requested)
+    let offer = wage_offer(base_bp, wage, revenue - inputs - wage, missing, requested);
+    if offer == base_bp { return base_bp; }
+    let raised = economy.industrial_wage_bill(plant, center, crew, offer);
+    // The firm's free Ledger balance must cover the largest promised
+    // premium. Even a partial shift must actually pay an extra centime.
+    // Production rechecks the buyer's remaining cash and realized surplus.
+    let extra = raised - wage;
+    if (extra * requested as f64).ceil() > free_cash as f64
+        || (1..=requested).take_while(|&n| extra * (n as f64) < 1.)
+            .any(|n| (raised * n as f64).round() <= (wage * n as f64).round())
+        || revenue.round() > economy.local[center].producer_cash
+        || revenue.round() - inputs.round() - raised.round() < 0.
+    {
+        return base_bp;
+    }
+    offer
 }
 
 fn input_cost(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str) -> f64 {

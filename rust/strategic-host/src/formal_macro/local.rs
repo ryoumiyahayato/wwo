@@ -3,6 +3,8 @@ use super::*;
 use crate::formal_population::workforce::production_recipes;
 use crate::formal_ledger::producer_clearing::PlantInvoice;
 
+mod carryover;
+
 struct Checkout<'a> {
     ledger: &'a mut Ledger,
     center: &'a str,
@@ -88,6 +90,8 @@ pub(crate) struct LocalMarket {
     /// Paid turnover and unfilled bids backed by the last clearing's wallets.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     funded_household: BTreeMap<String, [f64; 2]>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    household_remainders: BTreeMap<String, [u32; 5]>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) material_turnover: BTreeMap<String, f64>,
     /// Actual local wages paid by comparable production processes.
@@ -384,6 +388,7 @@ impl MacroEconomy {
                     export_bids: BTreeMap::new(),
                     paid_orders: BTreeMap::new(),
                     funded_household: BTreeMap::new(),
+                    household_remainders: BTreeMap::new(),
                     material_turnover: BTreeMap::new(),
                     workshop_hourly_wages: BTreeMap::new(),
                     producer_cash: till * 6. / 7.,
@@ -443,6 +448,9 @@ impl MacroEconomy {
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
                 || node.paid_orders.iter().chain(&node.funded_household).any(|(good, q)| {
                     !node.goods.contains_key(good) || q.iter().any(|n| !n.is_finite() || *n < 0.)
+                })
+                || node.household_remainders.iter().any(|(good, amounts)| {
+                    !node.goods.contains_key(good) || !carryover::valid(amounts)
                 })
                 || node.workshop_hourly_wages.iter().any(|(recipe, wage)| {
                     !wage.is_finite() || *wage <= 0.
@@ -1217,23 +1225,33 @@ impl LocalMarket {
             price: r.price_ticks() as u64,
             reference_price: (g.base_price_centimes.max(1) * PRICE_SCALE) as u64,
         }).collect();
-        let baskets = class_needs.map(|basket| basket.into_iter().map(|q| quantize(q * 1000.)).collect());
-        let basic: [u64;5] = std::array::from_fn(|c| fixed_goods.iter().zip(&baskets[c])
-            .filter(|(g,_)| g.tier == Tier::Survival)
-            .fold(0u64, |sum,(g,&q)| sum.saturating_add(demand::precise_expense(q,g.price))));
+        let mut remainders: Vec<_> = goods.iter().map(|g|
+            self.household_remainders.get(&g.commodity_id).copied().unwrap_or_default()
+        ).collect();
         let mut stock: Vec<_> = rows.iter().map(|r| quantize(r.inventory * 1000.)).collect();
         let mut fixed_accounts = std::array::from_fn(|c| Account {
             cash: quantize(available(c)),
             income: quantize(accounts[c].income),
             spending: 0,
         });
-        let purchases = demand::settle_precise(&fixed_goods, &baskets, &mut stock, &mut fixed_accounts);
+        let (purchases, basic) = demand::settle_precise(&fixed_goods, &mut stock, &mut fixed_accounts,
+            |i, c, factor| carryover::order(&mut remainders[i][c], class_needs[c][i], factor));
         if let Some(book) = checkout {
             book.ledger.pay_household_orders(book.center, book.market, book.minute,
                 fixed_accounts.map(|a| a.spending as i64))?;
         }
         self.funded_household.clear();
         for (i, row) in rows.iter_mut().enumerate() {
+            // Commit the carry only after the entire checkout has posted.
+            let id = &goods[i].commodity_id;
+            let next = carryover::settle(remainders[i], purchases.by_class[i]);
+            if next == [0; 5] {
+                self.household_remainders.remove(id);
+            } else if let Some(saved) = self.household_remainders.get_mut(id) {
+                *saved = next;
+            } else {
+                self.household_remainders.insert(id.clone(), next);
+            }
             let filled = purchases.bought[i] as f64 / 1000.;
             let pending = purchases.unfilled_funded[i] as f64 / 1000.;
             // Purchases cannot exceed the integer shelf. Multiplying by 1000
@@ -1333,7 +1351,8 @@ mod migration_cash_tests {
         let market = LocalMarket {
             relief_food: BTreeMap::new(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
-            funded_household: BTreeMap::new(), material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
+            funded_household: BTreeMap::new(), household_remainders: BTreeMap::new(),
+            material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
             producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
@@ -1344,6 +1363,53 @@ mod migration_cash_tests {
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
         (market, coal)
+    }
+
+    #[test]
+    fn small_cohort_carries_clothing_salt_and_scaled_orders_to_ledger_checkout() {
+        let (mut market, _) = household_fixture();
+        let goods = [("clothing", 850), ("salt", 55), ("rye", 100), ("soap", 200)].map(|(id, price)| {
+            let (_, mut good) = household_fixture();
+            good.commodity_id = id.into();
+            good.base_price_centimes = price;
+            good
+        });
+        let mut stock = goods.each_ref().map(|g| CommodityState {
+            inventory: 1., price_centimes: g.base_price_centimes, ..Default::default()
+        });
+        let mut ledger = Ledger::initialize_people([]).unwrap();
+        ledger.open_firm("firm:mill", "account:mill", 0).unwrap();
+        ledger.open_household_accounts("town", [0, 0, 0, 100, 0]).unwrap();
+        // 111 owners, 85 adult equivalents. A small ordinary order also
+        // crosses the threshold only after applying the preference factor.
+        let needs = [111. * 1.55 / 365_000., 85. * 0.010 / 1000., 0.00125, 0.00008];
+        let checkout = |market: &mut LocalMarket, stock: &mut [CommodityState], ledger: &mut Ledger, day| {
+            market.settle_class_purchases(&goods, stock, &needs, [0., 0., 0., 1., 0.],
+                [0.; 5], 0., 0., Some(Checkout { ledger, center: "town", market: "market",
+                    minute: day * MINUTES_PER_DAY }))
+        };
+        let mut spent = 0;
+        let mut soap = 0.;
+        for day in 1..=4 {
+            let (orders, bought, paid) = checkout(&mut market, &mut stock, &mut ledger, day).unwrap();
+            assert_eq!(orders, bought);
+            assert_eq!(bought[0], if day == 3 { 0.001 } else { 0. });
+            assert_eq!(bought[1], if day > 1 { 0.001 } else { 0. });
+            assert_eq!(bought[2], if day == 4 { 0.002 } else { 0.001 });
+            soap += bought[3];
+            assert!(market.household_remainders.values().all(|v| v[0..3] == [0; 3] && v[4] == 0));
+            let minute = day * MINUTES_PER_DAY;
+            assert!(ledger.has_payment(&format!("household-retail:town:{minute}:3"),
+                "account:cohort:producers:town:3", "account:market_receipts:market", paid as i64, "purchase", "town"));
+            spent += paid as i64;
+            assert_eq!(ledger.household_wallets("town", minute).unwrap()[3].cash, 100 - spent);
+            assert_eq!(ledger.cash_conservation(), (100, 100));
+            println!("owners=111 day={day} bought_clothing_salt_rye_soap={bought:?} paid={paid}");
+        }
+        assert!(soap > 0.);
+        let before = market.household_remainders.clone();
+        assert!(checkout(&mut market, &mut stock, &mut ledger, 4).is_err());
+        assert_eq!(market.household_remainders, before);
     }
 
     #[test]

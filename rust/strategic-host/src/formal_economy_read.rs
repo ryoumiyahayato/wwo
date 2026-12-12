@@ -638,6 +638,9 @@ fn market_debug_snapshot_30_days() {
         let mut retail_funding = 0i128;
         let mut dividends = 0i128;
         let mut premiums = 0i128;
+        let mut daily_premiums = 0i128;
+        let mut wage_payers = BTreeSet::new();
+        let mut daily_wage_payers = BTreeSet::new();
         let mut dividend_markets = BTreeSet::new();
         let mut wage_markets = BTreeSet::new();
         let mut retail_remitted = 0i128;
@@ -681,6 +684,11 @@ fn market_debug_snapshot_30_days() {
                     "wage" => {
                         assert!(to.ends_with(":0"));
                         premiums += amount;
+                        wage_payers.insert(from);
+                        if minute == cash.minute {
+                            daily_premiums += amount;
+                            daily_wage_payers.insert(from);
+                        }
                         wage_markets.insert(&world.macro_economy.local[center].unit);
                     }
                     _ => panic!("unexpected cohort receipt {id}"),
@@ -722,6 +730,8 @@ fn market_debug_snapshot_30_days() {
         }
         println!("opening_cash={opening_cash} daily_purchases_and_producer_income={daily_households:?}");
         println!("dividends={dividends} wage_premiums={premiums} household_purchases={retail_funding}");
+        println!("wage_payers={} wage_polities={} daily_payers={} daily_premiums={daily_premiums}",
+            wage_payers.len(), wage_markets.len(), daily_wage_payers.len());
         println!("dividend_markets={dividend_markets:?} wage_markets={wage_markets:?}");
         println!("producer_inflow={producer_inflow} producer_outflow={producer_outflow} restocking={restocking} household_payout={household_payout} private_funding={private_funding} retail_funding={retail_funding}");
         println!("daily_redemptions={redeemed:?} market_inflows={market_inflows:?}");
@@ -770,6 +780,17 @@ fn market_debug_snapshot_30_days() {
         assert_eq!(industry.stopped, industry.by_reason.iter().map(|(_, n)| n).sum::<usize>());
         for (reason, count) in &industry.by_reason {
             assert_eq!(*count, world.stopped_plant_attributions().values().filter(|s| s.reason == *reason).count());
+        }
+        if day == 30 {
+            let vacancies: Vec<_> = world.stopped_plant_attributions().values()
+                .filter(|s| s.reason == StopReason::InsufficientLabor)
+                .filter_map(|s| s.assessment.as_ref()).collect();
+            println!("labor_stops={} without_orders={} without_margin={} without_cash={} missing_materials={}",
+                vacancies.len(),
+                vacancies.iter().filter(|q| q.commissioned_batches == Some(0)).count(),
+                vacancies.iter().filter(|q| q.replacement_margin <= 0. || q.rounded_surplus <= 0).count(),
+                vacancies.iter().filter(|q| q.available_cash.is_none_or(|cash| cash < q.required_cash)).count(),
+                vacancies.iter().filter(|q| !q.missing_materials.is_empty()).count());
         }
         let markets = world.macro_economy.markets();
         assert_eq!(sample.markets.len(), markets.len());

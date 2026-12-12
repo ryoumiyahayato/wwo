@@ -7,24 +7,28 @@ use std::collections::BTreeMap;
 mod private_distribution;
 
 impl InitialWorld {
-    fn industrial_labor_supply(&self, pool: &str, boundary: GameClock) -> (i64, i64) {
+    fn industrial_labor_supply(&self, pool: &str, boundary: GameClock) -> (i64, i64, i64) {
+        use crate::formal_population::{households::age_share, ResidentCohort};
         let reserved_unclassified: u64 = self.population.resident_pools()
             .filter(|(resident_pool, _)| self.population.pool_in_scope(resident_pool, pool))
             .map(|(resident_pool, _)| self.migration_reserved_at(resident_pool))
             .sum();
-        self.population
-            .structure_for_inspection(Some(pool), boundary, false)
-            .and_then(|structure| {
-                structure.count_cohort_ages(18, 64, |cohort| {
-                    cohort.members
-                        .saturating_sub(self.service.cohort_serving(cohort.unit_id, cohort.id))
-                        .saturating_sub(self.migration_reserved_cohort(cohort.unit_id, Some(cohort.id)))
-                })
-            })
-            .map_or((0, 0), |coverage| {
-                (coverage.definitely_in_range as i64,
-                 coverage.age_unknown.saturating_sub(reserved_unclassified) as i64)
-            })
+        let Some(structure) = self.population.structure_for_inspection(Some(pool), boundary, false)
+            else { return (0, 0, 0) };
+        let free = |cohort: &ResidentCohort<'_>| cohort.members
+            .saturating_sub(self.service.cohort_serving(cohort.unit_id, cohort.id))
+            .saturating_sub(self.migration_reserved_cohort(cohort.unit_id, Some(cohort.id)));
+        let coverage = structure.count_cohort_ages(18, 64, free).unwrap();
+        // A source band such as 20+ contributes civilian workshop hours but
+        // no definite 18–64 crew. Only its modeled adult share can be hired
+        // away. Exclude full bands and keep unknown ages under the site cap.
+        let recruitable = structure.cohorts.iter().filter_map(|cohort| {
+            let ages = cohort.age_years?;
+            let share = age_share(ages.youngest, ages.oldest, 18, 64);
+            (share > 0. && share < 1.).then(|| share * free(cohort) as f64)
+        }).sum::<f64>().floor() as i64;
+        (coverage.definitely_in_range as i64,
+            coverage.age_unknown.saturating_sub(reserved_unclassified) as i64, recruitable)
     }
 
     pub fn industrial_plants(&self) -> impl Iterator<Item = (&IndustrialPlant, i64)> {
@@ -150,7 +154,7 @@ impl InitialWorld {
             let remaining = hours
                 .get_mut(center.as_str())
                 .expect("registered industrial catchment");
-            let (adults, unclassified) = labor.get_mut(plant.labor_pool.as_str())
+            let (adults, unclassified, recruitable) = labor.get_mut(plant.labor_pool.as_str())
                 .expect("registered industrial labor pool");
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
             let inputs = local.get_mut(&center).expect("industrial market");
@@ -168,8 +172,22 @@ impl InitialWorld {
             let crew = (plant.workers_per_batch as f64 / productivity)
                 .ceil()
                 .max(1.) as i64;
-            let labor_batches = ((*adults + documented) / crew)
-                .min((*remaining / (8 * crew) as f64).floor() as i64);
+            let hours_limit = (*remaining / (8 * crew) as f64).floor() as i64;
+            let regular = ((*adults + documented) / crew).min(hours_limit);
+            let private = !public.contains(&plant.account());
+            let base_bp = crisis.wage_bp(plant.district_id);
+            let wage_bp = if private && !stopped && !crisis.strikes(plant.district_id) {
+                let capacity = self.enterprises.industry_restart_limits.get(&firm)
+                    .copied().unwrap_or(plant.daily_capacity).min(plant.daily_capacity);
+                let cash = self.ledger.default_account(operating_firm)
+                    .filter(|b| b.account_id == plant.account()).map_or(0, |b| b.available);
+                private_distribution::bid(&self.macro_economy, plant, &center, crew,
+                    base_bp, regular, capacity, recruiting, cash)
+            } else { base_bp };
+            // The premium competes for the same pool and market hours.
+            let labor_batches = if wage_bp > base_bp {
+                ((*adults + documented + *recruitable) / crew).min(hours_limit)
+            } else { regular };
             let mut shift = ShiftCapacity {
                 batches: plant.daily_capacity, crew, labor_batches,
                 blocked_by: (plant.daily_capacity <= 0).then_some(StopReason::CapacityLimit),
@@ -213,14 +231,6 @@ impl InitialWorld {
             }
             if crisis.strikes(plant.district_id) { shift.limit(shift.batches / 2, StopReason::Strike); }
             if stopped { shift.batches = shift.batches.min(1); }
-            let private = !public.contains(&plant.account());
-            let base_bp = crisis.wage_bp(plant.district_id);
-            let wage_bp = if private && !stopped && !crisis.strikes(plant.district_id) {
-                let capacity = self.enterprises.industry_restart_limits.get(&firm)
-                    .copied().unwrap_or(plant.daily_capacity).min(plant.daily_capacity);
-                private_distribution::bid(&self.macro_economy, plant, &center, crew,
-                    base_bp, shift.labor_batches, capacity, recruiting)
-            } else { base_bp };
             let run = self.macro_economy.process_industrial_materials_with_wages(
                 plant,
                 &center,
@@ -293,9 +303,11 @@ impl InitialWorld {
                 }
                 let assigned = completed * crew;
                 let classified = assigned.min(*adults);
+                let registered = (assigned - classified).min(documented);
                 *remaining -= (assigned * 8) as f64;
                 *adults -= classified;
-                *unclassified -= assigned - classified;
+                *unclassified -= registered;
+                *recruitable -= assigned - classified - registered;
                 self.enterprises.industry_batches.as_mut().unwrap().insert(firm, prior + completed);
             }
         }
@@ -319,6 +331,51 @@ mod tests {
         formal_population::{CohortBirthYears, CohortDefinition, CohortId, CohortProvenance},
     };
     use std::sync::Arc;
+
+    #[test]
+    fn small_cohort_hiring_premiums_require_funded_profitable_shifts() {
+        use crate::formal_bootstrap::{WorldBootstrap, MINUTES_PER_DAY};
+        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let mut vacancies = BTreeMap::new();
+        for (plant, _) in world.industrial_plants() {
+            let Some(stop) = world.stopped_plant_attributions().get(&plant.firm()) else { continue };
+            if stop.reason != StopReason::InsufficientLabor { continue; }
+            let q = stop.assessment.as_ref().unwrap();
+            let (adults, unknown, recruitable) = world.industrial_labor_supply(&plant.labor_pool, world.clock());
+            let economy = &world.macro_economy;
+            let quote = |cash| private_distribution::bid(economy, plant, &q.center, q.crew,
+                10_000, 0, plant.daily_capacity, true, cash);
+            let balance = world.ledger.default_account(&plant.firm()).unwrap().available;
+            let bid = quote(balance);
+            assert_eq!(quote(0), 10_000);
+            let funded = plant.outputs.keys().any(|g| economy.commissioning_shortfall(&q.center, g) > 0.);
+            if !funded { assert_eq!(bid, 10_000); }
+            println!("vacancy={} crew={} adults={adults} unknown={unknown} recruitable={recruitable} funded={funded} bid={bid}",
+                plant.firm(), q.crew);
+            vacancies.insert(plant.firm(), (q.center.clone(), balance));
+        }
+        let minute = 2 * MINUTES_PER_DAY;
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let mut hired = std::collections::BTreeSet::new();
+        for (plant, _) in world.industrial_plants() {
+            let firm = plant.firm();
+            let id = format!("private-wage:{}:{minute}", plant.site());
+            let Some(payment) = world.ledger.payment(&id) else { continue };
+            assert!(world.enterprises.industry_daily_batches[&firm] > 0);
+            let invoice = world.ledger.payment(&plant.production_payment_reference(minute)).unwrap();
+            assert!((1..=invoice.amount).contains(&payment.amount));
+            let Some((center, balance)) = vacancies.get(&firm) else { continue };
+            assert!(*balance >= payment.amount);
+            assert!(world.ledger.has_payment(&id, &plant.account(),
+                &format!("account:cohort:producers:{center}:0"), payment.amount, "wage", &plant.site()));
+            hired.insert(plant.polity.clone());
+        }
+        println!("day=2 vacancies={} resumed_with_paid_premium={hired:?}", vacancies.len());
+        assert!(hired.len() > 1);
+        let (cash, authorized) = world.ledger.cash_conservation();
+        assert_eq!(cash, authorized);
+    }
 
     #[test]
     fn stopped_plant_attribution_thirty_daily_settlements() {
@@ -536,7 +593,7 @@ mod tests {
         assert!(world.background_migration(&source).unwrap().arrival_minute > 1);
         let mut inputs = world.local_economic_inputs(&BTreeMap::new());
         assert!(inputs[&center].hours > 8., "pool B still supplies the market");
-        assert_eq!(world.industrial_labor_supply(&source, world.clock()), (0, 0));
+        assert_eq!(world.industrial_labor_supply(&source, world.clock()), (0, 0, 0));
         world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
         assert_eq!(world.enterprises.industry_batches.as_ref().unwrap()[&firm], 1,
             "zero additional batches: A cannot borrow B's hours to employ its departed crew");

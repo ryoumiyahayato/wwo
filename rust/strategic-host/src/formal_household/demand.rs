@@ -106,34 +106,38 @@ fn allocate_stock(stock: u64, requested: [u64; 5]) -> [u64; 5] {
 /// One stock, five purses. Every purchase is funded; scarce goods are allocated
 /// proportionately, with whole milli-unit remainders assigned by largest remainder.
 pub fn settle(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accounts: &mut [Account; 5]) -> Purchases {
-    clear(goods, baskets, stock, accounts, 1)
+    assert!(baskets.iter().all(|b| b.len() == goods.len()));
+    clear(goods, stock, accounts, 1, |i, c, factor| mul_div(baskets[c][i], factor, BP)).0
 }
-pub(crate) fn settle_precise(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accounts: &mut [Account; 5]) -> Purchases {
-    let purchases = clear(goods, baskets, stock, accounts, crate::formal_macro::PRICE_SCALE as u64);
+pub(crate) fn settle_precise(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5],
+    order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
+    let (purchases, basic) = clear(goods, stock, accounts, crate::formal_macro::PRICE_SCALE as u64, order);
     #[cfg(test)]
     tests::record_paid(goods, &purchases);
-    purchases
+    (purchases, basic)
 }
-fn clear(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accounts: &mut [Account; 5], scale: u64) -> Purchases {
+fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: u64,
+    mut order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
     let denominator = 1000 * scale;
     let expense = |q,p| invoice(q,p,denominator);
     assert_eq!(goods.len(), stock.len());
-    assert!(baskets.iter().all(|b| b.len() == goods.len()));
     let mut result = Purchases {
         demand: vec![0; goods.len()], bought: vec![0; goods.len()], by_class: vec![[0; 5]; goods.len()],
         unfilled_funded: vec![0; goods.len()],
     };
     let mut unfilled = vec![[0; 5]; goods.len()];
     let initial = *accounts;
-    let basic: [u64; 5] = std::array::from_fn(|c| goods.iter().zip(&baskets[c])
-        .filter(|(g, _)| g.tier == Tier::Survival)
-        .fold(0u64, |sum, (g, &q)| sum.saturating_add(expense(q, g.price))));
+    // Quote each good once, after applying its tier factor. Both survival
+    // stages finish before discretionary spending draws on the shared budget.
+    let mut basic = [0u64; 5];
     let mut basic_fulfilled = [true; 5];
-    // Paid orders and the remaining funded bids draw on one daily allowance.
-    let mut discretionary_cash = std::array::from_fn::<_, 5, _>(|c| {
-        discretionary_budget(initial[c].cash, initial[c].income, basic[c])
-    });
+    let mut discretionary_cash = [0; 5];
     for stage in 0..4 {
+        if stage == 2 {
+            discretionary_cash = std::array::from_fn(|c| {
+                discretionary_budget(initial[c].cash, initial[c].income, basic[c])
+            });
+        }
         let discretionary = stage >= 2;
         let mut orders = vec![[0u64; 5]; goods.len()];
         for (i, g) in goods.iter().enumerate() {
@@ -143,7 +147,10 @@ fn clear(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accounts: &
                 if stage == 3 && !basic_fulfilled[c] { continue; }
                 let factor = scale_bp(&parameters().profiles[c], g.tier, initial[c].cash, initial[c].income,
                                       basic[c], g.price, g.reference_price);
-                orders[i][c] = mul_div(baskets[c][i], factor, BP);
+                orders[i][c] = order(i, c, factor);
+                if !discretionary {
+                    basic[c] = basic[c].saturating_add(expense(orders[i][c], g.price));
+                }
             }
             if !discretionary { result.demand[i] = orders[i].iter().copied().fold(0, u64::saturating_add); }
         }
@@ -228,7 +235,7 @@ fn clear(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accounts: &
             }
         }
     }
-    result
+    (result, basic)
 }
 
 /// Export the exact purchase engine for the acceptance figure. The standardized
