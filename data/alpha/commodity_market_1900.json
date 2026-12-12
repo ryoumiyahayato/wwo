@@ -2,7 +2,7 @@
   "config_version": 1,
   "schema_id": "alpha_commodity_market_1900_v1",
   "calibration_year": 1900,
-  "calibration_notice_zh": "消费率与价格是以1900年前后统计资料约束的游戏校准值，不是所有国家和阶层的统一历史真值。",
+  "calibration_notice_zh": "消费率与价格是以1900年前后统计资料约束的游戏校准值，不是所有国家和阶层的统一历史真值。包装、机械配件和设施维护按批次折算耗材。用量与目录设施产能均为游戏估计。",
   "policies": {
     "population_unit": 1000000,
     "basis_points": 10000,
@@ -34,6 +34,16 @@
       "source_id": "uk_food_consumption_1909_1913",
       "title": "United Kingdom weekly per-capita food consumption estimates, 1909–1913",
       "use": "人口食品消费数量级校准"
+    },
+    {
+      "source_id": "cement_kilns_packing",
+      "title": "Cement Kilns: British Standard, Packing cement",
+      "use": "水泥包装使用可回收黄麻袋"
+    },
+    {
+      "source_id": "boston_belting_1878",
+      "title": "Historic New England, Boston Belting Company letterhead, 1878 (GUSN 258160)",
+      "use": "机械用橡胶传动带与蒸汽密封材料"
     }
   ],
   "commodities": [
@@ -451,7 +461,7 @@
       "target_stock_days": 80,
       "international_liquidity_units": 85000,
       "storage_priority": 6,
-      "historical_note": "麻袋、绳索和包装材料原料。"
+      "historical_note": "麻袋、绳索和包装材料原料。水泥厂按周转麻袋的补充量折算黄麻投入。"
     },
     {
       "commodity_id": "hides",
@@ -483,7 +493,7 @@
       "target_stock_days": 120,
       "international_liquidity_units": 18000,
       "storage_priority": 4,
-      "historical_note": "1900年前后需求正在上升的高价值原料。"
+      "historical_note": "机械厂将传动带和蒸汽密封件折算为天然橡胶投入。"
     },
     {
       "commodity_id": "coal",
@@ -931,7 +941,7 @@
       "target_stock_days": 45,
       "international_liquidity_units": 90000,
       "storage_priority": 8,
-      "historical_note": "城市建设、港口和铁路工程材料。"
+      "historical_note": "城市建设、港口和铁路工程材料。货运场站与发电厂按批次分摊基础设施修缮用量。"
     },
     {
       "commodity_id": "machinery",
@@ -963,7 +973,7 @@
       "target_stock_days": 180,
       "international_liquidity_units": 9000,
       "storage_priority": 7,
-      "historical_note": "机车、车厢、钢轨附件和信号设备合并。"
+      "historical_note": "机车、车厢、钢轨附件和信号设备合并。综合货运每批分摊固定的铁路设备更新量。"
     },
     {
       "commodity_id": "small_arms",
@@ -1735,6 +1745,10 @@
         {
           "commodity_id": "coal",
           "units": 3
+        },
+        {
+          "commodity_id": "jute",
+          "units": 0.04
         }
       ],
       "outputs": [
@@ -1760,6 +1774,10 @@
         {
           "commodity_id": "coal",
           "units": 0.5
+        },
+        {
+          "commodity_id": "natural_rubber",
+          "units": 0.05
         }
       ],
       "outputs": [
@@ -1856,6 +1874,10 @@
         {
           "commodity_id": "coal",
           "units": 5
+        },
+        {
+          "commodity_id": "cement",
+          "units": 0.05
         }
       ],
       "outputs": [
@@ -1877,6 +1899,14 @@
         {
           "commodity_id": "lumber",
           "units": 0.2
+        },
+        {
+          "commodity_id": "cement",
+          "units": 0.05
+        },
+        {
+          "commodity_id": "railway_equipment",
+          "units": 0.002
         }
       ],
       "outputs": [
@@ -2110,6 +2140,14 @@
       "opening_operating_bp": 9000
     },
     {
+      "site_id": "dawnbay_oil",
+      "region_id": "region:loran_dawnbay",
+      "recipe_id": "oil_press",
+      "capacity_batches_per_day": 14,
+      "workers_capacity": 8000,
+      "opening_operating_bp": 9000
+    },
+    {
       "site_id": "dawnbay_soap",
       "region_id": "region:loran_dawnbay",
       "recipe_id": "soap_works",
@@ -2222,6 +2260,22 @@
       "opening_operating_bp": 9000
     },
     {
+      "site_id": "forgeplain_copper",
+      "region_id": "region:loran_forgeplain",
+      "recipe_id": "copper_smelter",
+      "capacity_batches_per_day": 3,
+      "workers_capacity": 3000,
+      "opening_operating_bp": 9000
+    },
+    {
+      "site_id": "forgeplain_chemicals",
+      "region_id": "region:loran_forgeplain",
+      "recipe_id": "chemical_works",
+      "capacity_batches_per_day": 6,
+      "workers_capacity": 6000,
+      "opening_operating_bp": 9000
+    },
+    {
       "site_id": "forgeplain_arms",
       "region_id": "region:loran_forgeplain",
       "recipe_id": "arms_factory",
@@ -2259,6 +2313,14 @@
       "recipe_id": "farm_livestock",
       "capacity_batches_per_day": 14,
       "workers_capacity": 22000,
+      "opening_operating_bp": 9000
+    },
+    {
+      "site_id": "southridge_meat",
+      "region_id": "region:loran_southridge",
+      "recipe_id": "meat_processing",
+      "capacity_batches_per_day": 4,
+      "workers_capacity": 3200,
       "opening_operating_bp": 9000
     },
     {
@@ -2334,6 +2396,14 @@
       "opening_operating_bp": 9000
     },
     {
+      "site_id": "silverfield_silk",
+      "region_id": "region:vesta_silverfield",
+      "recipe_id": "silk_weaving",
+      "capacity_batches_per_day": 2,
+      "workers_capacity": 400,
+      "opening_operating_bp": 9000
+    },
+    {
       "site_id": "silverfield_fine",
       "region_id": "region:vesta_silverfield",
       "recipe_id": "fine_clothing_workshop",
@@ -2371,6 +2441,14 @@
       "recipe_id": "sawmill",
       "capacity_batches_per_day": 14,
       "workers_capacity": 11000,
+      "opening_operating_bp": 9000
+    },
+    {
+      "site_id": "eastlake_pulp",
+      "region_id": "region:vesta_eastlake",
+      "recipe_id": "pulp_mill",
+      "capacity_batches_per_day": 23,
+      "workers_capacity": 16000,
       "opening_operating_bp": 9000
     },
     {
@@ -2451,6 +2529,14 @@
       "recipe_id": "machine_works",
       "capacity_batches_per_day": 9,
       "workers_capacity": 16000,
+      "opening_operating_bp": 9000
+    },
+    {
+      "site_id": "redhill_railway",
+      "region_id": "region:vesta_redhill",
+      "recipe_id": "railway_works",
+      "capacity_batches_per_day": 2,
+      "workers_capacity": 4000,
       "opening_operating_bp": 9000
     },
     {

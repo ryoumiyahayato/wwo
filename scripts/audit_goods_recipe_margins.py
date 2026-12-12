@@ -607,8 +607,8 @@ def audit(stops=None):
     return evaluate(read(path, parse_float=Decimal), market_inputs(), path.relative_to(ROOT).as_posix(), stops)
 
 
-def evaluate(catalogue, geography, catalogue_reference, stops=None):
-    """Evaluate one set of prices and census assignments against the opening data."""
+def evaluate(catalogue, geography, catalogue_reference, stops=None, *, expected_sites=56):
+    """Evaluate current or historical recipes, sites, prices and census assignments."""
     tiers = read(DATA / "alpha/household_demand_1900.json")["commodities"]
     historical = read(HISTORY / "industrial_enterprises_1900.json")
     require(historical["date"] == DATE, "Unexpected enterprise opening date")
@@ -641,7 +641,7 @@ def evaluate(catalogue, geography, catalogue_reference, stops=None):
         "markets": len(residents), "population": sum(residents.values()), "districts": len(bindings),
         "markets_without_districts": len(missing), "population_without_districts": sum(r["population"] for r in missing),
     }
-    require((len(goods), len(recipes), len(sites)) == (67, 48, 49), "Incomplete catalogue")
+    require((len(goods), len(recipes), len(sites)) == (67, 48, expected_sites), "Incomplete catalogue")
     require(len(residents) == 230 and len(bindings) == len(districts) == 8722, "Incomplete market coverage")
     risk = {tag: sorted(k for k, r in recipes.items() if r["risk"] == tag) for tag in ("negative", "thin")}
     risk["negative_after_reference_wage"] = sorted(k for k, r in recipes.items() if r["after_wage_centimes"] < 0)
@@ -810,8 +810,13 @@ def main():
         report = audit(stops)
         if args.summary:
             rows = report["recipes"].values()
+            gaps = report["gaps"]
             print(json.dumps({
                 "counts": report["counts"], "risk": report["risk"],
+                "orphan_resource_only_goods": gaps["orphan_resource_only_goods"],
+                "orphan_recipe_outputs": gaps["orphan_recipe_outputs"],
+                "inputs_without_catalogue_line_or_district": gaps["inputs_without_catalogue_line_or_district"],
+                "unreachable_inputs": gaps["unreachable_inputs"],
                 "recipes_meeting_target": sum(r["risk"] == "positive" and r["after_wage_centimes"] > 0
                                               for r in rows),
                 "min_gross_margin_pct": min(r["gross_margin_pct"] for r in rows),

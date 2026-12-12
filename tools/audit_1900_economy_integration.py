@@ -119,7 +119,7 @@ def main() -> None:
         assert set(candidates) <= enterprise_ids
         assigned_enterprises.update(candidates)
     assert assigned_enterprises
-    assert len(site_ids) == 49
+    assert len(site_ids) == 56
 
     procurement = integration.get("government_procurement", [])
     assert procurement

@@ -10,7 +10,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import audit_goods_recipe_margins as audit
 
 
-# Replay 54f94c26 in memory, keeping the published audit as the pre-calibration snapshot.
+# Undo the new material flows and lines before replaying the published 54f94c26 audit.
+ADDED_INPUTS_MILLI = {
+    "cement_works": {"jute": 40},
+    "machine_works": {"natural_rubber": 50},
+    "thermal_power": {"cement": 50},
+    "freight_network": {"cement": 50, "railway_equipment": 2},
+}
+ADDED_LINES = {
+    "dawnbay_oil": "oil_press", "forgeplain_copper": "copper_smelter",
+    "forgeplain_chemicals": "chemical_works", "southridge_meat": "meat_processing",
+    "silverfield_silk": "silk_weaving", "eastlake_pulp": "pulp_mill", "redhill_railway": "railway_works",
+}
 OLD_PRICES = {"cigars": 2400, "paper_pulp": 240, "preserved_food": 460,
               "vegetable_oil": 440, "soap": 520, "pig_iron": 240}
 REGIONS = {
@@ -25,6 +36,10 @@ REGIONS = {
 
 def before_calibration():
     catalogue = audit.read(audit.DATA / "alpha/commodity_market_1900.json", parse_float=Decimal)
+    catalogue["production_sites"] = [s for s in catalogue["production_sites"] if s["site_id"] not in ADDED_LINES]
+    for recipe in catalogue["recipes"]:
+        added = ADDED_INPUTS_MILLI.get(recipe["recipe_id"], {})
+        recipe["inputs"] = [item for item in recipe["inputs"] if item["commodity_id"] not in added]
     for good in catalogue["commodities"]:
         if good["commodity_id"] in OLD_PRICES:
             good["base_price_centimes"] = OLD_PRICES[good["commodity_id"]]
@@ -32,7 +47,7 @@ def before_calibration():
     _, _, resources, _, _ = geography
     for pool in REGIONS:
         del resources["census_regions"][pool]
-    return audit.evaluate(catalogue, geography, "c94b051a")
+    return audit.evaluate(catalogue, geography, "c94b051a", expected_sites=49)
 
 
 class CatalogueAudit(unittest.TestCase):
@@ -128,8 +143,12 @@ class CatalogueAudit(unittest.TestCase):
 
     def test_facility_scopes(self):
         sites = self.report["production_sites"]
-        self.assertEqual(len(sites), 49)
-        self.assertEqual(len({s["recipe_id"] for s in sites.values()}), 29)
+        self.assertEqual(len(sites), 56)
+        self.assertEqual(len({s["recipe_id"] for s in sites.values()}), 36)
+        for key, recipe in ADDED_LINES.items():
+            self.assertEqual(sites[key]["recipe_id"], recipe, key)
+            self.assertTrue(sites[key]["opening_line"], key)
+            self.assertGreaterEqual(sites[key]["worker_batch_limit"], sites[key]["capacity_batches_per_day"], key)
         self.assertEqual(len({firm for r in self.recipes.values() for firm in r["historical_firms"]}), 72)
         for key, site in sites.items():
             row = self.recipes[site["recipe_id"]]
@@ -148,12 +167,14 @@ class CatalogueAudit(unittest.TestCase):
                          {"firm:hanyang_iron_works": "blast_furnace", "firm:lever_brothers": "soap_works"})
 
     def test_direct_gaps_and_upstream_propagation(self):
-        self.assertEqual(self.report["counts"]["recipe_inputs"], 37)
-        self.assertEqual(len(self.gaps["inputs_without_catalogue_opening_line"]), 20)
-        self.assertEqual(self.gaps["inputs_without_catalogue_line_or_district"],
+        self.assertEqual(self.report["counts"]["recipe_inputs"], 41)
+        self.assertEqual(len(self.gaps["inputs_without_catalogue_opening_line"]), 16)
+        self.assertEqual(self.before["gaps"]["inputs_without_catalogue_line_or_district"],
                          ["copper", "industrial_chemicals", "meat", "paper_pulp", "silk_goods", "vegetable_oil"])
-        self.assertEqual(self.gaps["inputs_without_any_listed_site_or_district"],
+        self.assertEqual(self.before["gaps"]["inputs_without_any_listed_site_or_district"],
                          ["paper_pulp", "silk_goods", "vegetable_oil"])
+        self.assertEqual(self.gaps["inputs_without_catalogue_line_or_district"], [])
+        self.assertEqual(self.gaps["inputs_without_any_listed_site_or_district"], [])
         self.assertEqual(self.gaps["unreachable_inputs"], [])
         self.assertEqual(self.gaps["inputs_blocked_at_base_prices"], [])
         self.assertEqual(self.gaps["all_goods_blocked_at_base_prices"], [])
@@ -161,13 +182,24 @@ class CatalogueAudit(unittest.TestCase):
         self.assertEqual(self.before["gaps"]["all_goods_blocked_at_base_prices"],
                          ["butter", "candles_matches", "cigars", "paper", "paper_pulp", "perfume_cosmetics",
                           "preserved_food", "soap", "vegetable_oil"])
-        self.assertTrue(self.graph["silk_goods"]["reachable_at_positive_gross"])
+        self.assertTrue(all(row["reachable_at_positive_gross"] for row in self.graph.values()))
         self.assertTrue(self.graph["raw_silk"]["smallholder_fallback"])
 
     def test_household_and_catalogue_definitions(self):
-        self.assertEqual(self.gaps["orphan_recipe_outputs"],
+        self.assertEqual(self.before["gaps"]["orphan_recipe_outputs"],
                          ["ammunition", "cement", "freight_service", "railway_equipment", "small_arms"])
-        self.assertEqual(self.gaps["orphan_resource_only_goods"], ["jute", "natural_rubber"])
+        self.assertEqual(self.before["gaps"]["orphan_resource_only_goods"], ["jute", "natural_rubber"])
+        self.assertEqual(self.gaps["orphan_recipe_outputs"], ["ammunition", "freight_service", "small_arms"])
+        self.assertEqual(self.gaps["orphan_resource_only_goods"], [])
+        for good, row in self.graph.items():
+            if row["resource_districts"]:
+                self.assertTrue(row["household_tier"] or row["required_by"], good)
+        for recipe, inputs in ADDED_INPUTS_MILLI.items():
+            for good, quantity in inputs.items():
+                self.assertEqual(self.recipes[recipe]["inputs_milli"][good], quantity, recipe)
+                self.assertIn(recipe, self.graph[good]["required_by"])
+                self.assertIsNone(self.graph[good]["household_tier"])
+                self.assertFalse(self.graph[good]["positive_catalogue_demand"])
         self.assertNotIn("freight_service", self.gaps["orphan_outputs_by_catalogue_demand"])
         self.assertIn("rye", self.gaps["orphan_outputs_by_catalogue_demand"])
 
