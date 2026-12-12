@@ -2,11 +2,37 @@
 import json
 import sys
 import unittest
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import audit_goods_recipe_margins as audit
+
+
+# Replay 54f94c26 in memory, keeping the published audit as the pre-calibration snapshot.
+OLD_PRICES = {"cigars": 2400, "paper_pulp": 240, "preserved_food": 460,
+              "vegetable_oil": 440, "soap": 520, "pig_iron": 240}
+REGIONS = {
+    "ar_central_chaco_comparable": [1512],
+    "be_census_liege": [1747], "be_census_limburg": [1749],
+    "be_census_luxembourg": [1734], "be_census_namur": [1730],
+    # IND-3253 has two indivisible resource records in this polity.
+    "raj_agra_allahabad": [4437], "raj_agra_benares": [4438],
+    "us_city_nebraska_omaha": [9666], "zanzibar_pemba": [8621, 8622, 8623, 8624],
+}
+
+
+def before_calibration():
+    catalogue = audit.read(audit.DATA / "alpha/commodity_market_1900.json", parse_float=Decimal)
+    for good in catalogue["commodities"]:
+        if good["commodity_id"] in OLD_PRICES:
+            good["base_price_centimes"] = OLD_PRICES[good["commodity_id"]]
+    geography = audit.market_inputs()
+    _, _, resources, _, _ = geography
+    for pool in REGIONS:
+        del resources["census_regions"][pool]
+    return audit.evaluate(catalogue, geography, "c94b051a")
 
 
 class CatalogueAudit(unittest.TestCase):
@@ -16,12 +42,16 @@ class CatalogueAudit(unittest.TestCase):
         cls.recipes = cls.report["recipes"]
         cls.graph = cls.report["goods"]
         cls.gaps = cls.report["gaps"]
+        cls.before = before_calibration()
 
     def test_repeatable_and_matches_published_reports(self):
         first = audit.render(self.report)
         self.assertEqual(first, audit.render(audit.audit()))
         self.assertEqual(json.loads(first[0]), self.report)
-        for text, suffix in zip(first, (".json", ".md")):
+        # The optional report writer may have regenerated both files from the current data.
+        published = audit.read(audit.REPORT.with_suffix(".json"))
+        expected = self.before if published["scope"]["catalogue_reference"] == "c94b051a" else self.report
+        for text, suffix in zip(audit.render(expected), (".json", ".md")):
             self.assertEqual(text, audit.REPORT.with_suffix(suffix).read_text(encoding="utf-8"))
 
     def test_exact_costs_and_all_edges(self):
@@ -47,12 +77,19 @@ class CatalogueAudit(unittest.TestCase):
         self.assertEqual(self.graph["hides"]["produced_by"], ["farm_livestock", "meat_processing"])
 
     def test_margin_risks_and_wage_floor(self):
-        risk = self.report["risk"]
+        risk = self.before["risk"]
         self.assertEqual(risk["negative"], ["cigar_rolling", "oil_press", "preserving", "pulp_mill", "soap_works"])
         self.assertEqual(risk["thin"], ["blast_furnace"])
-        self.assertEqual(self.recipes["blast_furnace"]["after_wage_centimes"], -4.24)
-        self.assertEqual(self.recipes["oil_press"]["gross_centimes"], -57.5)
+        self.assertEqual(self.before["recipes"]["blast_furnace"]["after_wage_centimes"], -4.24)
+        self.assertEqual(self.before["recipes"]["oil_press"]["gross_centimes"], -57.5)
+        self.assertEqual(self.report["risk"], {"negative": [], "thin": [], "negative_after_reference_wage": []})
         for row in self.recipes.values():
+            cost, sale = Decimal(str(row["input_centimes"])), Decimal(str(row["output_centimes"]))
+            gross = sale - cost
+            wage = Decimal("0.72") * max(gross, sale / 10)
+            self.assertGreaterEqual(gross * 10, sale, row["name_zh"])
+            self.assertEqual(Decimal(str(row["after_wage_centimes"])), gross - wage, row["name_zh"])
+            self.assertGreater(gross - wage, 0, row["name_zh"])
             minimum = row["min_output_price_for_positive_after_wage_centimes"]
             if len(row["outputs_milli"]) > 1:
                 self.assertIsNone(minimum)
@@ -60,19 +97,34 @@ class CatalogueAudit(unittest.TestCase):
             quantity = Decimal(next(iter(row["outputs_milli"].values()))) / 1000
             for price in (minimum - 1, minimum):
                 sale = quantity * price
-                profit = sale - Decimal(str(row["input_centimes"]))
+                profit = sale - cost
                 wage = Decimal("0.72") * max(profit, sale / 10)
                 self.assertEqual(profit > wage, price == minimum, row["name_zh"])
 
     def test_price_feedback_is_not_an_independent_price_list(self):
-        effects = self.report["price_effects"]
+        effects = self.before["price_effects"]
         self.assertEqual(effects["oil_press"]["scenario_price"], 494)
         soap = effects["oil_press"]["downstream"]["soap_works"]
         self.assertEqual(soap["extra_cost_centimes"], 162)
         self.assertEqual(soap["gross_centimes"], -175)
         self.assertEqual(soap["min_output_price_for_positive_after_wage_centimes"], 620)
-        self.assertEqual(self.recipes["soap_works"]["gross_centimes"], -13)
+        self.assertEqual(self.before["recipes"]["soap_works"]["gross_centimes"], -13)
         self.assertEqual(effects["pulp_mill"]["downstream"]["paper_mill"]["extra_cost_centimes"], 400)
+        self.assertEqual(self.report["price_effects"], {})
+        # Target 13% gross, rounding the selling price up to ten centimes after repricing inputs.
+        for good in OLD_PRICES:
+            producer, = self.graph[good]["produced_by"]
+            row = self.recipes[producer]
+            qty = Decimal(row["outputs_milli"][good]) / 1000
+            cost = Decimal(str(row["input_centimes"]))
+            price = self.graph[good]["base_price_centimes"]
+            self.assertEqual(price % 10, 0, good)
+            self.assertLess((price - 10) * qty * Decimal("0.87"), cost, good)
+            self.assertGreaterEqual(price * qty * Decimal("0.87"), cost, good)
+        self.assertEqual(self.recipes["soap_works"]["min_output_price_for_positive_after_wage_centimes"], 656)
+        for recipe, cost in {"soap_works": 1947, "paper_mill": 1928.5, "steelworks": 2408,
+                             "match_and_candle_works": 404.25, "margarine_works": 481.8, "perfumery": 80.6}.items():
+            self.assertEqual(self.recipes[recipe]["input_centimes"], cost, recipe)
 
     def test_facility_scopes(self):
         sites = self.report["production_sites"]
@@ -83,9 +135,12 @@ class CatalogueAudit(unittest.TestCase):
             row = self.recipes[site["recipe_id"]]
             self.assertIn(key, row["catalogue_sites"])
             self.assertEqual(site["gross_centimes_per_batch"], row["gross_centimes"])
-        self.assertEqual({k for k, r in sites.items() if r["risk"] == "negative"},
+        self.assertEqual({k for k, r in self.before["production_sites"].items() if r["risk"] == "negative"},
                          {"dawnbay_preserving", "dawnbay_soap"})
-        comparison = self.report["stop_comparison"]
+        self.assertTrue(all(r["risk"] == "positive" for r in sites.values()))
+        self.assertEqual(self.report["stop_comparison"]["exposed_seed_recipes"], [])
+        self.assertEqual(self.report["stop_comparison"]["exposed_historical_firms"], {})
+        comparison = self.before["stop_comparison"]
         self.assertIsNone(comparison["observed"])
         self.assertEqual(comparison["exposed_seed_recipes"], ["oil_press"])
         self.assertEqual(comparison["base_only_hypothesis"]["minimum_seed_losses_required"], 32)
@@ -100,8 +155,10 @@ class CatalogueAudit(unittest.TestCase):
         self.assertEqual(self.gaps["inputs_without_any_listed_site_or_district"],
                          ["paper_pulp", "silk_goods", "vegetable_oil"])
         self.assertEqual(self.gaps["unreachable_inputs"], [])
-        self.assertEqual(self.gaps["inputs_blocked_at_base_prices"], ["paper_pulp", "vegetable_oil"])
-        self.assertEqual(self.gaps["all_goods_blocked_at_base_prices"],
+        self.assertEqual(self.gaps["inputs_blocked_at_base_prices"], [])
+        self.assertEqual(self.gaps["all_goods_blocked_at_base_prices"], [])
+        self.assertEqual(self.before["gaps"]["inputs_blocked_at_base_prices"], ["paper_pulp", "vegetable_oil"])
+        self.assertEqual(self.before["gaps"]["all_goods_blocked_at_base_prices"],
                          ["butter", "candles_matches", "cigars", "paper", "paper_pulp", "perfume_cosmetics",
                           "preserved_food", "soap", "vegetable_oil"])
         self.assertTrue(self.graph["silk_goods"]["reachable_at_positive_gross"])
@@ -114,8 +171,8 @@ class CatalogueAudit(unittest.TestCase):
         self.assertNotIn("freight_service", self.gaps["orphan_outputs_by_catalogue_demand"])
         self.assertIn("rye", self.gaps["orphan_outputs_by_catalogue_demand"])
 
-    def test_five_unassigned_markets_and_recipients(self):
-        rows = {r["market_id"]: r for r in self.report["markets_without_districts"]}
+    def test_five_unassigned_markets_before_calibration(self):
+        rows = {r["market_id"]: r for r in self.before["markets_without_districts"]}
         self.assertEqual({k: r["population"] for k, r in rows.items()}, {
             "market:center:hub:argentina_1900:rosario": 1078542,
             "market:center:hub:cshapes_gw_750:benares": 891144,
@@ -123,7 +180,7 @@ class CatalogueAudit(unittest.TestCase):
             "market:legacy_aggregate:kingdom_of_belgium": 1642142,
             "market:legacy_aggregate:sultanate_of_zanzibar": 49701,
         })
-        self.assertEqual(self.report["counts"]["population_without_districts"], 3764056)
+        self.assertEqual(self.before["counts"]["population_without_districts"], 3764056)
         for r in rows.values():
             self.assertEqual(r["district_count"], 0)
             self.assertEqual(sum(r["resident_pools"].values()), r["population"])
@@ -141,6 +198,31 @@ class CatalogueAudit(unittest.TestCase):
         self.assertGreater(omaha["nearest_district"]["distance_deg"], 2)
         for k, n in (("kingdom_of_belgium", 28), ("sultanate_of_zanzibar", 10)):
             self.assertEqual(rows[audit.domestic(k)]["assignment_counts"], {"nearest": n})
+
+    def test_market_assignments_and_population(self):
+        totals, polities, resources, districts, registry = audit.market_inputs()
+        _, residents, _, _, pool_market, _, bindings, reasons = audit.markets(
+            totals, polities, resources, districts, registry)
+        self.assertEqual((len(totals), len(residents), len(bindings), sum(residents.values())),
+                         (151, 230, 8722, 1_595_074_246))
+        counts = Counter(bindings.values())
+        self.assertEqual(counts.keys(), residents.keys())
+        self.assertEqual(self.report["markets_without_districts"], [])
+        self.assertEqual(self.report["counts"]["markets_without_districts"], 0)
+        self.assertEqual(self.report["counts"]["population_without_districts"], 0)
+        for pool, ids in REGIONS.items():
+            self.assertEqual(resources["census_regions"][pool], ids)
+            for i in ids:
+                self.assertEqual((bindings[i], reasons[i]), (pool_market[pool], "parent"), i)
+        for row in self.before["markets_without_districts"]:
+            market = row["market_id"]
+            self.assertEqual(residents[market], row["population"])
+            self.assertEqual({i for i, center in bindings.items() if center == market},
+                             {d["admin_id"] for d in row["review_districts"]}, market)
+        self.assertEqual(bindings[1509], "market:center:place:buenos_aires")
+        self.assertEqual(bindings[4437], "market:center:hub:cshapes_gw_750:allahabad")
+        self.assertEqual(counts["market:center:hub:cshapes_gw_750:lucknow"], 5)
+        self.assertEqual(counts["market:center:hub:sultanate_of_zanzibar:zanzibar_city"], 6)
 
     def test_only_primary_negative_stops_count(self):
         market = "market:center:hub:argentina_1900:rosario"

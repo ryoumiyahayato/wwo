@@ -581,10 +581,7 @@ def match_stops(stops, firms, residents, recipes):
             "negative_after_reference_wage": sum(n for r, n in counts.items() if recipes[r]["after_wage_centimes"] < 0)}
 
 
-def audit(stops=None):
-    catalogue = read(DATA / "alpha/commodity_market_1900.json", parse_float=Decimal)
-    tiers = read(DATA / "alpha/household_demand_1900.json")["commodities"]
-    historical = read(HISTORY / "industrial_enterprises_1900.json")
+def market_inputs():
     resources = read(HISTORY / "district_resources_1900.json")
     registry = read(HISTORY / "admin_id_registry.json")
     countries = read(DATA / "alpha/historical_world_economy_1900/countries_compact.json")
@@ -593,7 +590,7 @@ def audit(stops=None):
     totals = {k: r["population_value"] for k, r in index(country_rows, "entity_id").items()}
     require(totals.keys() == polities.keys() and len(totals) == 151
             and sum(totals.values()) == 1_595_074_246, "Opening country roster or population")
-    require(resources["date"] == historical["date"] == DATE and resources["district_columns"] ==
+    require(resources["date"] == DATE and resources["district_columns"] ==
             "admin_id market_polity longitude latitude cropland_km2 forest_km2 pasture_km2 coastal_km".split(),
             "Unexpected district schema or date")
     districts = index(resources["districts"], 0)
@@ -602,6 +599,20 @@ def audit(stops=None):
     for i, row in districts.items():
         require(len(row) == 8 and all(math.isfinite(n) for n in row[2:]) and abs(row[2]) <= 180
                 and abs(row[3]) <= 90 and min(row[4:]) >= 0, f"District geography: {i}")
+    return totals, polities, resources, districts, registry
+
+
+def audit(stops=None):
+    path = DATA / "alpha/commodity_market_1900.json"
+    return evaluate(read(path, parse_float=Decimal), market_inputs(), path.relative_to(ROOT).as_posix(), stops)
+
+
+def evaluate(catalogue, geography, catalogue_reference, stops=None):
+    """Evaluate one set of prices and census assignments against the opening data."""
+    tiers = read(DATA / "alpha/household_demand_1900.json")["commodities"]
+    historical = read(HISTORY / "industrial_enterprises_1900.json")
+    require(historical["date"] == DATE, "Unexpected enterprise opening date")
+    totals, polities, resources, districts, registry = geography
     goods = index(catalogue["commodities"], "commodity_id")
     raw_recipes = index(catalogue["recipes"], "recipe_id")
     require(catalogue["schema_id"] == "alpha_commodity_market_1900_v1" and tiers.keys() <= goods.keys()
@@ -644,7 +655,7 @@ def audit(stops=None):
     return {
         "scope": {
             "opening": DATE, "population_version": version, "market_reference": "c61783d2",
-            "catalogue_reference": "c94b051a",
+            "catalogue_reference": catalogue_reference,
             "amounts": "每批目录数量以千分之一单位计。金额为生丁，联产品按基价合计。毛利率分母为产值。",
             "price_floor": "单产出配方固定原料基价和数量，重算参考工资后余量严格为正的最低整数单价。多产出留空。",
             "thin_below_bp": THIN_BP, "reference_wage": "满员标准工资率，0.72 × max(毛利, 产值 × 0.10)。",
@@ -685,11 +696,18 @@ def markdown(report):
         "## 每批基价毛利", "",
         f"毛利率 =（全部产值 − 原料成本）÷ 全部产值。微利区间为 0% 至不足 {THIN_BP / 100:g}%，"
         "取自 standard_margin 的下限。工资按满员、标准工资率、无既往工坊工资计算。金额单位为生丁。", "",
-        "末列固定投入价格与配方数量，只调整产出单价，列出重算参考工资后余量严格为正的最低整数价。", "",
-        "| 配方 | 原料 | 产值 | 毛利 | 毛利率 | 扣参考工资后 | 目录设施 / 历史厂 | 基价 → 最低价 |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for name in sorted(risk["negative"] + risk["thin"], key=lambda k: recipes[k]["gross_margin_pct"]):
+    flagged = risk["negative"] + risk["thin"]
+    if flagged:
+        lines += [
+            "末列固定投入价格与配方数量，只调整产出单价，列出重算参考工资后余量严格为正的最低整数价。", "",
+            "| 配方 | 原料 | 产值 | 毛利 | 毛利率 | 扣参考工资后 | 目录设施 / 历史厂 | 基价 → 最低价 |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+    else:
+        lowest = min(recipes.values(), key=lambda r: r["gross_margin_pct"])
+        lines.append(f"毛利率最低的是{lowest['name_zh']}，为 {lowest['gross_margin_pct']:.2f}%。")
+    for name in sorted(flagged, key=lambda k: recipes[k]["gross_margin_pct"]):
         r = recipes[name]
         floor = r["min_output_price_for_positive_after_wage_centimes"]
         price = report["goods"][next(iter(r["outputs_milli"]))]["base_price_centimes"]
@@ -701,6 +719,8 @@ def markdown(report):
                        for firm, r in sorted(comparison["exposed_historical_firms"].items()))
     seeds = "、".join(recipes[r]["name_zh"] for r in comparison["exposed_seed_recipes"])
     needed = comparison["base_only_hypothesis"]["minimum_seed_losses_required"]
+    hypothesis = (f"若只考虑开局厂，且全由基价与参考工资解释，至少要有 {needed} 家增设厂（{seeds}）亏损。"
+                  if seeds else "按当前目录基价和参考工资，增设候选中没有亏损配方。")
     observed = comparison["observed"]
     if observed is None:
         status = "未提供逐厂日结，无法从汇总确定厂型和持续天数。"
@@ -718,7 +738,7 @@ def markdown(report):
         "", f"倒挂 {len(risk['negative'])} 条，微利 {len(risk['thin'])} 条。"
         f"扣参考工资后为负的历史厂有 {exposed or '零家'}。增设候选中有{seeds or '零种'}。", "",
         f"任务给出的停工数为 {comparison['reported_negative_margin']} / {comparison['reported_plants']}。"
-        f"若只考虑开局厂，且全由基价与参考工资解释，至少要有 {needed} 家增设厂（{seeds}）亏损。"
+        f"{hypothesis}"
         "实际日结以当地售价减补货成本和工资判定 NegativeMargin，另有优先停工原因。" + status,
         "", "## 供需缺口", "",
         f"首次日结前，{counts['recipe_inputs']} 种输入的实产字段均初始化为零。"
@@ -751,18 +771,21 @@ def markdown(report):
         f"按 c61783d2 的无行政地图口径复算 {counts['markets']} 个市场、{counts['districts']:,} 个区县。"
         f"{counts['markets_without_districts']} 个市场共 {counts['population_without_districts']:,} 人。"
         "区县按普查直绑、上级、同政体两度内最近城市、国内市场依次归属。", "",
-        "| 市场 ID | 政体 | 人口 | 原因 | 修复建议 |", "|---|---|---:|---|---|",
     ]
-    for row in report["markets_without_districts"]:
-        lines.append(f"| `{row['market_id']}` | {row['polity_name_zh']} | {row['population']:,} | "
-                     f"{row['reason']} | {row['recommendation']} |")
+    if report["markets_without_districts"]:
+        lines += ["| 市场 ID | 政体 | 人口 | 原因 | 修复建议 |", "|---|---|---:|---|---|"]
+        for row in report["markets_without_districts"]:
+            lines.append(f"| `{row['market_id']}` | {row['polity_name_zh']} | {row['population']:,} | "
+                         f"{row['reason']} | {row['recommendation']} |")
+        lines += ["", "候选编号供边界核对。拆分须保持人口、土地和资源总量，避免重复分配。"]
+    else:
+        lines.append("全部居民市场均有资源区县归属。")
     lines += [
-        "", "候选编号供边界核对。拆分须保持人口、土地和资源总量，避免重复分配。", "",
-        "## 复算", "",
+        "", "## 复算", "",
         "在仓库根目录运行 `python -B scripts/audit_goods_recipe_margins.py`。"
         "可选 `--stops 文件路径` 读取单日 JSON 中的 `enterprises.industry_daily_stops` 或该字典本身。"
         "运行 `python -B tests/test_goods_recipe_margins.py` 检查本审计。", "",
-        "目录基点 `c94b051a`。口径见 `rust/strategic-host/src/` 下的 `formal_macro.rs`、`formal_macro/local.rs`、`formal_macro/resources.rs`、"
+        f"目录基点 `{report['scope']['catalogue_reference']}`。口径见 `rust/strategic-host/src/` 下的 `formal_macro.rs`、`formal_macro/local.rs`、`formal_macro/resources.rs`、"
         "`resource_geography/endowments.rs`、`formal_enterprise/industry.rs`、"
         "`formal_enterprise/market_production.rs` 和 `formal_bootstrap/administration/markets.rs`。",
     ]
@@ -776,6 +799,7 @@ def render(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--summary", action="store_true", help="Print current results without writing report files")
     parser.add_argument("--stops", type=Path, help="Optional single-day JSON snapshot or industry_daily_stops map")
     args = parser.parse_args()
     try:
@@ -784,6 +808,17 @@ def main():
             data = read(args.stops)
             stops = data["enterprises"]["industry_daily_stops"] if "enterprises" in data else data
         report = audit(stops)
+        if args.summary:
+            rows = report["recipes"].values()
+            print(json.dumps({
+                "counts": report["counts"], "risk": report["risk"],
+                "recipes_meeting_target": sum(r["risk"] == "positive" and r["after_wage_centimes"] > 0
+                                              for r in rows),
+                "min_gross_margin_pct": min(r["gross_margin_pct"] for r in rows),
+                "min_after_wage_centimes": min(r["after_wage_centimes"] for r in rows),
+                "observed": report["stop_comparison"]["observed"],
+            }, ensure_ascii=False))
+            return
         for suffix, content in zip((".json", ".md"), render(report)):
             path = REPORT.with_suffix(suffix)
             path.write_text(content, encoding="utf-8", newline="\n")
