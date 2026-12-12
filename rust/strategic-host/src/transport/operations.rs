@@ -26,6 +26,12 @@ struct Window {
 
 impl Plan {
     pub fn route(&self) -> &Route { &self.route }
+    /// Bind a carrier to this booking only. Quoting never posts a payment.
+    pub fn with_carrier_account(mut self, account_id: impl Into<String>) -> Self {
+        self.route.carrier_account_id = Some(account_id.into());
+        self
+    }
+
     pub(crate) fn naval_origin(&self) -> &str { self.naval_origin.as_deref().unwrap_or(&self.route.from) }
     pub fn load_units(&self) -> u32 { self.load }
     pub fn departure_minute(&self) -> i64 { self.departure }
@@ -501,6 +507,7 @@ impl Operations {
         let profile = segment.profile;
         let route = Route {
             from: from.into(), to: to.into(),
+            carrier_account_id: None,
             legs: vec![RouteLeg { segment_id: segment.id.clone(), from: from.into(), to: to.into(),
                 mode: segment.mode, profile, prototype_only: segment.prototype_only }],
             travel_minutes: u64::from(profile.travel_minutes),

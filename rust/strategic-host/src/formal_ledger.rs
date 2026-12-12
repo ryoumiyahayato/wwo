@@ -462,13 +462,22 @@ impl Ledger {
         Ok(())
     }
 
+    pub(crate) fn is_carrier_account(&self, id: &str) -> bool {
+        self.accounts.get(id).is_some_and(|account| account.denomination == CURRENCY
+            && matches!(account.role.as_str(), "r1_carrier" | "r1_firm" | PERSONAL_ROLE))
+    }
+
+    pub(crate) fn posted_amount(&self, id: &str, from: &str, to: &str, kind: &str, reference: &str) -> Option<i64> {
+        let row = self.transactions.get(*self.transaction_indexes.get(id)?)?;
+        let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
+        let fields = map(row).ok()?;
+        (receipt.from == from && receipt.to == to && receipt.currency == CURRENCY
+            && string(fields, "kind").ok()? == kind && string(fields, "reference_id").ok()? == reference)
+            .then_some(receipt.amount)
+    }
+
     pub(crate) fn has_payment(&self, id: &str, from: &str, to: &str, amount: i64, kind: &str, reference: &str) -> bool {
-        let Some(row) = self.transaction_indexes.get(id).and_then(|&i| self.transactions.get(i)) else {
-            return false;
-        };
-        Receipt::read(row, self.regional.is_some()).is_ok_and(|r| r.from == from && r.to == to && r.amount == amount && r.currency == CURRENCY)
-            && map(row).is_ok_and(|fields| string(fields, "kind").ok() == Some(kind)
-                && string(fields, "reference_id").ok() == Some(reference))
+        self.posted_amount(id, from, to, kind, reference) == Some(amount)
     }
 
     pub(crate) fn material_receipt_count(&self) -> usize {
@@ -495,10 +504,10 @@ impl Ledger {
         })
     }
 
-    pub(crate) fn freight_transaction_counts(&self) -> (usize, usize) {
+    pub(crate) fn freight_transaction_counts(&self) -> (usize, usize, usize) {
         let count = |prefix: &str| self.transaction_indexes.range(prefix.to_owned()..)
             .take_while(|(id, _)| id.starts_with(prefix)).count();
-        (count("purchase:freight-lot:"), count("sale:freight-lot:"))
+        (count("purchase:freight-lot:"), count("sale:freight-lot:"), count("transport:carrier:"))
     }
 
     pub(crate) fn pay_market_bid(&mut self, market: &str, seller: &str, reference: &str, amount: i64, minute: i64) -> io::Result<()> {
