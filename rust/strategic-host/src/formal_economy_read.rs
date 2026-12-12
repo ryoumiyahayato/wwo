@@ -12,8 +12,9 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 use crate::administrative::{AdminId, DistrictMarketQuote};
 pub use super::administration::MarketPopulation;
 
-/// Formal-denomination centimes, including reserved balances. Statistical household
-/// wallets, producer float and wholesale reserves are outside the ledger.
+/// Formal-denomination centimes, including reserved balances. Household
+/// mirrors are not additional cash. Producer float and wholesale reserves
+/// remain outside the ledger.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct MarketCashPools {
     pub residents: i128,
@@ -633,6 +634,11 @@ fn market_debug_snapshot_30_days() {
         let mut household_payout = 0i128;
         let mut private_funding = 0i128;
         let mut retail_funding = 0i128;
+        let mut dividends = 0i128;
+        let mut premiums = 0i128;
+        let mut dividend_markets = BTreeSet::new();
+        let mut wage_markets = BTreeSet::new();
+        let mut retail_remitted = 0i128;
         let mut restocking = 0i128;
         for tx in tagged(field(map(ledger)?, "transactions")?, "array")?.iter().rev() {
             let row = map(tx)?;
@@ -653,11 +659,29 @@ fn market_debug_snapshot_30_days() {
                     assert!(id.ends_with(":industry") && to.starts_with("account:market_receipts:"));
                     private_funding += amount;
                 }
+            } else if to.starts_with("account:cohort:producers:") {
+                let (center, _) = to["account:cohort:producers:".len()..].rsplit_once(':').unwrap();
+                match kind {
+                    "cohort_migration" => assert!(from.starts_with("account:cohort:producers:")),
+                    "dividend" => {
+                        assert!(to.ends_with(":3"));
+                        dividends += amount;
+                        dividend_markets.insert(&world.macro_economy.local[center].unit);
+                    }
+                    "wage" => {
+                        assert!(to.ends_with(":0"));
+                        premiums += amount;
+                        wage_markets.insert(&world.macro_economy.local[center].unit);
+                    }
+                    _ => panic!("unexpected cohort receipt {id}"),
+                }
             } else if from.starts_with("account:cohort:producers:") {
                 assert_eq!(kind, "purchase");
+                assert!(to.starts_with("account:market_receipts:"));
                 retail_funding += amount;
             }
             if to == source.account_id && kind == "producer_receipts" {
+                if id.starts_with("producer-receipts:retail:") { retail_remitted += amount; }
                 let day = integer(field(row, "effective_minute")?)? / MINUTES_PER_DAY;
                 before_cutoff = true;
                 *redeemed.entry(day).or_insert(0i128) += amount;
@@ -672,7 +696,10 @@ fn market_debug_snapshot_30_days() {
         let producer_inflow = redeemed.values().sum::<i128>();
         assert_eq!(producer_inflow - producer_outflow, receipts.get("producer_receipts").copied().unwrap_or(0));
         assert_eq!(producer_outflow, restocking + household_payout + private_funding);
-        assert_eq!(sum("r1_cohort"), household_payout - retail_funding);
+        assert_eq!(retail_remitted, retail_funding);
+        assert_eq!(sum("r1_cohort"), household_payout + dividends + premiums - retail_funding);
+        println!("dividends={dividends} wage_premiums={premiums} household_purchases={retail_funding}");
+        println!("dividend_markets={dividend_markets:?} wage_markets={wage_markets:?}");
         println!("producer_inflow={producer_inflow} producer_outflow={producer_outflow} restocking={restocking} household_payout={household_payout} private_funding={private_funding} retail_funding={retail_funding}");
         println!("daily_redemptions={redeemed:?} market_inflows={market_inflows:?}");
         Ok(())

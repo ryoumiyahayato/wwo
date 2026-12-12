@@ -271,10 +271,12 @@ impl MacroEconomy {
         suppliers: Option<(&mut super::LocalInputs, &mut f64)>,
         ledger: &mut crate::formal_ledger::Ledger,
         minute: i64,
-        clearing: Option<&mut Vec<PlantInvoice>>,
+        clearing: Option<(&mut Vec<PlantInvoice>, u16)>,
     ) -> std::io::Result<IndustrialRun> {
         let crew = shift.crew;
         let wages = self.industrial_wage_bill(plant, center, crew, wage_bp);
+        let ordinary = clearing.as_ref().filter(|(_, base)| *base < wage_bp)
+            .map_or(wages, |(_, base)| self.industrial_wage_bill(plant, center, crew, *base));
         let commission = (self.last_settlement_hour > 0 && self.local.contains_key(center)).then(|| {
             plant.outputs.iter().map(|(good, qty)| {
                 (1000. * self.commissioning_shortfall(center, good) / *qty as f64).ceil() as i64
@@ -305,7 +307,9 @@ impl MacroEconomy {
             let payroll = wages * batches as f64;
             let invoice = (revenue * batches as f64).round() as i64;
             let surplus = invoice - purchase - payroll.round() as i64;
-            (invoice, payroll + surplus as f64, surplus)
+            let base_pay = ordinary * batches as f64;
+            let draw = base_pay + (invoice - purchase - base_pay.round() as i64) as f64;
+            (invoice, draw.max(payroll + surplus as f64), surplus)
         };
         // Evaluate evidence lazily only for zero output. Include simultaneous
         // constraints even when the first rejection precludes placing bids.
@@ -438,6 +442,11 @@ impl MacroEconomy {
             return Ok(stopped(reason));
         }
         let (_, _, surplus) = settlement(batches);
+        // Split the original net invoice, rounding the two payrolls on the
+        // completed lot. The premium is paid by the firm, not by a second
+        // withdrawal from the workshop till.
+        let premium = (wages * batches as f64).round() as i64 - (ordinary * batches as f64).round() as i64;
+        let surplus = surplus + premium;
         if plant.outputs.keys().any(|id| !market.commodities.contains_key(id)) {
             return Ok(stopped(StopReason::MissingMarket));
         }
@@ -446,9 +455,9 @@ impl MacroEconomy {
             // Private invoices share the seller's clearing funds after the last shift.
             let invoice = PlantInvoice {
                 account: plant.account(), site: plant.site(),
-                reference: plant.production_payment_reference(minute), surplus,
+                reference: plant.production_payment_reference(minute), surplus, premium,
             };
-            if let Some(pending) = clearing {
+            if let Some((pending, _)) = clearing {
                 pending.push(invoice);
             } else {
                 invoice.pay(ledger, &market.id, minute, 0)?;
@@ -473,7 +482,7 @@ impl MacroEconomy {
         *self
             .industrial_payroll
             .entry(center.to_owned())
-            .or_default() += batches as f64 * wages + supplier_wages;
+            .or_default() += batches as f64 * ordinary + supplier_wages;
         *self.industrial_hours.entry(center.to_owned()).or_default() += (batches * crew * 8) as f64 + supplier_hours;
         let outputs = self
             .industrial_output_milli
@@ -519,7 +528,7 @@ mod tests {
 
         // Check the live books during headless dispatch. A later comparison would
         // see other plants' withdrawals and the next market's prices and bids.
-        pub(crate) fn assert_stop_quote(&self, plant: &IndustrialPlant, prior: i64, wage_bp: u16, q: &PlantAssessment) {
+        pub(crate) fn assert_stop_quote(&self, plant: &IndustrialPlant, prior: i64, wage_bp: u16, base_bp: u16, q: &PlantAssessment) {
             let Some(node) = self.local.get(&q.center) else {
                 assert!(q.available_cash.is_none() && q.commissioned_batches.is_none());
                 return;
@@ -561,7 +570,9 @@ mod tests {
             assert_eq!(q.replacement_margin, sale - replacement - wage);
             let surplus = sale.round() as i64 - purchase.round() as i64 - wage.round() as i64;
             assert_eq!(q.rounded_surplus, surplus);
-            assert_eq!(q.required_cash, sale.round().max(wage + surplus as f64));
+            let base = self.industrial_wage_bill(plant, &q.center, q.crew, base_bp);
+            let gross = sale.round() as i64 - purchase.round() as i64 - base.round() as i64;
+            assert_eq!(q.required_cash, sale.round().max(wage + surplus as f64).max(base + gross as f64));
         }
     }
 
@@ -590,7 +601,7 @@ mod tests {
             ).unwrap();
             let IndustrialRun::Stopped(reason, Some(q)) = result else { panic!("expected a stopped shift") };
             assert_eq!(reason, expected);
-            market.assert_stop_quote(plant, 100, 10_000, &q);
+            market.assert_stop_quote(plant, 100, 10_000, 10_000, &q);
             assert!(q.missing_materials.iter().any(|row| row.good == "raw_cotton"));
             assert_eq!(ledger.cash_conservation(), before);
         };

@@ -246,7 +246,7 @@ impl InitialWorld {
         )?;
         let mut local = self.local_economic_inputs(&managed);
         self.settle_industrial_plants(boundary,&mut local)?;
-        self.macro_economy.finish_settlement(boundary, &local)?;
+        self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger)?;
         self.assess_arrivals(first_arrival)?;
         if boundary.current_day() % 30 == 0 {
             self.settle_population_month(boundary, managed_population, &local)?;

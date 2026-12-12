@@ -1,7 +1,14 @@
 //! Physical stocks are owned by catchments. The domestic book is their consolidated report.
 use super::*;
 use crate::formal_population::workforce::production_recipes;
-use crate::formal_ledger::producer_clearing::{ClassFlow, PlantInvoice};
+use crate::formal_ledger::producer_clearing::PlantInvoice;
+
+struct Checkout<'a> {
+    ledger: &'a mut Ledger,
+    center: &'a str,
+    market: &'a str,
+    minute: i64,
+}
 
 /// One market's local settlement, in millionths of a centime. Order payments
 /// outside this window convert reserves to ledger cash and are not rebates.
@@ -108,6 +115,14 @@ pub(crate) struct ClassAccount {
     pub cash: f64,
     pub income: f64,
     pub spending: f64,
+    /// Net earnings already charged to the till but not yet paid from
+    /// redeemed sales. Earlier slots used the last income as their claim.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unpaid_income: Option<f64>,
+    /// Already in cash, credited after checkout. Count it as income exactly
+    /// once, at the next visit, without adding it to the balance again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closing_income: Option<i64>,
     /// Last quoted survival basket, centimes. Older native saves omit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basic_cost_centimes: Option<u64>,
@@ -273,7 +288,8 @@ impl MacroEconomy {
                 observed = true;
                 for (sum,value) in totals[c].iter_mut().zip([
                     // Reconstruct cash immediately before this day's purchases.
-                    (a.cash+a.spending).floor().clamp(0.,MAX_AMOUNT as f64) as u64,
+                    (a.cash + a.spending - a.closing_income.unwrap_or(0) as f64)
+                        .floor().clamp(0.,MAX_AMOUNT as f64) as u64,
                     a.income.floor().clamp(0.,MAX_AMOUNT as f64) as u64, basic]) {
                     *sum = sum.saturating_add(value);
                 }
@@ -380,6 +396,8 @@ impl MacroEconomy {
                 || node.class_accounts.is_some_and(|accounts| {
                 accounts.iter().any(|a| {
                     a.basic_cost_centimes.is_some_and(|q| q > MAX_AMOUNT as u64)
+                        || a.unpaid_income.is_some_and(|q| !q.is_finite() || q < 0.)
+                        || a.closing_income.is_some_and(|q| !(1..=MAX_AMOUNT).contains(&q))
                         || [a.cash, a.income, a.spending]
                         .iter()
                         .any(|q| !q.is_finite() || *q < 0.)
@@ -473,15 +491,27 @@ impl MacroEconomy {
             let bills = invoices.get(&center).map(Vec::as_slice).unwrap_or_default();
             if budget == 0 && bills.is_empty() { continue; }
             let cents = |n: f64| n.floor().clamp(0., MAX_AMOUNT as f64) as i64;
-            let classes = node.class_accounts.unwrap_or_default().map(|a| ClassFlow {
-                income: cents(a.income), spent: cents(a.spending), closing: cents(a.cash),
-            });
+            let classes = node.class_accounts.unwrap_or_default().map(|a| cents(a.unpaid_income.unwrap_or(a.income)));
             ledger.settle_producer_income(&center, &self.markets[&node.unit].id, minute, budget, classes, bills)?;
         }
         Ok(())
     }
 
     pub(super) fn settle_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
+        // Standalone price and resource calculations have no world ledger.
+        self.clear_local_markets(inputs, None)
+    }
+
+    pub(crate) fn finish_resident_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>,
+        ledger: &mut Ledger) -> io::Result<()> {
+        self.clear_local_markets(inputs, Some((ledger, clock.snapshot().total_minutes)))?;
+        self.last_settlement_hour = clock.current_hour();
+        self.stock_revision += 1;
+        Ok(())
+    }
+
+    fn clear_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>,
+        mut payment: Option<(&mut Ledger, i64)>) -> io::Result<()> {
         let catalog = &self.inputs;
         let mut weighted = BTreeMap::<String, f64>::new();
         let mut working_capital = BTreeMap::<String, Vec<(String, f64)>>::new();
@@ -511,7 +541,13 @@ impl MacroEconomy {
                 crew,
                 self.industrial_payroll.remove(id).unwrap_or(0.),
                 self.industrial_orders.remove(id).unwrap_or_default(),
-            );
+                payment.as_mut().map(|(ledger, minute)| Checkout {
+                    ledger, center: id, market: &market.id, minute: *minute,
+                }),
+            )?;
+            if let Some((ledger, minute)) = &mut payment {
+                node.close_retail_income(ledger, id, &market.id, *minute)?;
+            }
             // Surplus wholesale float returns to the producers who supplied this market.
             let reserve_target = 7. * node.sales;
             let rebate = commission.min((market.gold_reserve_units - reserve_target).max(0.));
@@ -720,7 +756,8 @@ impl LocalMarket {
         plant_hours: f64,
         plant_wages: f64,
         material_orders: BTreeMap<String, [f64; 2]>,
-    ) -> (f64, f64) {
+        checkout: Option<Checkout<'_>>,
+    ) -> io::Result<(f64, f64)> {
         self.residents_served = pop.people;
         let goods = &catalog.commodities;
         let mut household = Vec::with_capacity(goods.len());
@@ -818,7 +855,8 @@ impl LocalMarket {
             pop.reserved_household_cash,
             wages,
             proprietor_income,
-        );
+            checkout,
+        )?;
         self.relief_food.retain(|_,q|*q>0.);
         self.input_orders.clear();
         self.material_turnover.clear();
@@ -869,7 +907,7 @@ impl LocalMarket {
         self.sales = spending - commission;
         self.producer_cash += self.sales;
         self.reserve_upstream_orders(catalog, rows, (pop.hours - plant_hours).max(0.));
-        (commission, withholding)
+        Ok((commission, withholding))
     }
 
     fn reserve_upstream_orders(&mut self, catalog: &MarketInputs, rows: &[CommodityState], mut hours: f64) {
@@ -1074,6 +1112,21 @@ impl LocalMarket {
         (wages, input_orders, inputs_used, material_gap)
     }
 
+    fn close_retail_income(&mut self, ledger: &mut Ledger, center: &str, market: &str, minute: i64) -> io::Result<()> {
+        let accounts = self.class_accounts.as_mut().unwrap();
+        if accounts.iter().all(|a| a.spending == 0.) { return Ok(()); }
+        let due = accounts.map(|a| a.unpaid_income.unwrap_or_default().floor().min(MAX_AMOUNT as f64) as i64);
+        let paid = ledger.settle_retail_income(center, market, minute, due)?;
+        for (account, credit) in accounts.iter_mut().zip(paid) {
+            if credit == 0 { continue; }
+            account.cash += credit as f64;
+            account.closing_income = Some(credit);
+            *account.unpaid_income.as_mut().unwrap() -= credit as f64;
+        }
+        self.household_cash = accounts.iter().map(|a| a.cash).sum();
+        Ok(())
+    }
+
     fn settle_class_purchases(
         &mut self,
         goods: &[Commodity],
@@ -1083,9 +1136,12 @@ impl LocalMarket {
         reserved: [f64; 5],
         wages: f64,
         proprietor_income: f64,
-    ) -> (Vec<f64>, Vec<f64>, f64) {
-        self.initialize_household_accounts(shares);
-        let accounts = self.class_accounts.as_mut().unwrap();
+        checkout: Option<Checkout<'_>>,
+    ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
+        let wallets = checkout.as_ref().map(|book|
+            book.ledger.household_wallets(book.center, book.minute)).transpose()?;
+        let mut accounts = self.class_accounts.unwrap_or_else(|| shares.map(|share|
+            ClassAccount { cash: share * self.household_cash, ..Default::default() }));
         let wages_by_class = [1., 0.85, 1.8, 1.5, 1.];
         let sales_by_class = [0.18, 1.8, 0.55, 7., 1.];
         let claims = std::array::from_fn::<_, 5, _>(|c| {
@@ -1093,18 +1149,35 @@ impl LocalMarket {
         });
         let claimed: f64 = claims.iter().sum();
         for (c, a) in accounts.iter_mut().enumerate() {
-            a.income = if claimed > 0. {
+            let accrued = if claimed > 0. {
                 self.income * claims[c] / claimed
             } else {
                 0.
             };
-            a.cash += a.income;
+            // Accrued work determines the next producer claim. Only posted
+            // money can pay for goods in a live market, including on day one.
+            if let Some(w) = &wallets {
+                let due = a.unpaid_income.unwrap_or(a.income);
+                a.unpaid_income = Some((due - w[c].producer_income as f64).max(0.) + accrued);
+                a.income = w[c].income as f64 + a.closing_income.take().unwrap_or(0) as f64;
+                // Keep pre-ledger passengers' frozen shares representable
+                // until arrival. They never enter the available amount below.
+                a.cash = (w[c].cash as f64).max(reserved[c]);
+            } else {
+                if a.unpaid_income.is_some() { return Err(invalid("live households require a ledger")); }
+                a.income = accrued;
+                a.cash += accrued;
+            }
             a.spending = 0.;
         }
+        let available = |c: usize| {
+            let liquid = wallets.as_ref().map_or(accounts[c].cash, |w| w[c].available as f64);
+            (liquid - reserved[c]).max(0.)
+        };
         let class_needs = std::array::from_fn::<_, 5, _>(|c| {
             let mut basket: Vec<_> = needs.iter().map(|q| q * shares[c]).collect();
             let shelf: Vec<_> = rows.iter().map(|r| r.inventory * shares[c]).collect();
-            affordable_staples(goods, rows, &mut basket, &shelf, (accounts[c].cash - reserved[c]).max(0.));
+            affordable_staples(goods, rows, &mut basket, &shelf, available(c));
             basket
         });
         // The old native market stores doubles. Quantize once at this boundary;
@@ -1124,10 +1197,15 @@ impl LocalMarket {
             .fold(0u64, |sum,(g,&q)| sum.saturating_add(demand::precise_expense(q,g.price))));
         let mut stock: Vec<_> = rows.iter().map(|r| quantize(r.inventory * 1000.)).collect();
         let mut fixed_accounts = std::array::from_fn(|c| Account {
-            cash: quantize((accounts[c].cash - reserved[c]).max(0.)),
-            income: quantize(accounts[c].income), spending: 0,
+            cash: quantize(available(c)),
+            income: quantize(accounts[c].income),
+            spending: 0,
         });
         let purchases = demand::settle_precise(&fixed_goods, &baskets, &mut stock, &mut fixed_accounts);
+        if let Some(book) = checkout {
+            book.ledger.pay_household_orders(book.center, book.market, book.minute,
+                fixed_accounts.map(|a| a.spending as i64))?;
+        }
         self.funded_household.clear();
         for (i, row) in rows.iter_mut().enumerate() {
             let filled = purchases.bought[i] as f64 / 1000.;
@@ -1152,7 +1230,9 @@ impl LocalMarket {
         let bought = purchases.bought.into_iter().map(|q| q as f64 / 1000.).collect();
         let demand = purchases.demand.into_iter().map(|q| q as f64 / 1000.).collect();
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
-        (demand, bought, accounts.iter().map(|a| a.spending).sum())
+        if wallets.is_some() { self.income = accounts.iter().map(|a| a.income).sum(); }
+        self.class_accounts = Some(accounts);
+        Ok((demand, bought, accounts.iter().map(|a| a.spending).sum()))
     }
 }
 
@@ -1223,9 +1303,8 @@ mod migration_cash_tests {
         assert_eq!(row, restored);
     }
 
-    #[test]
-    fn household_purchases_cannot_spend_departed_families_savings() {
-        let mut market = LocalMarket {
+    fn household_fixture() -> (LocalMarket, Commodity) {
+        let market = LocalMarket {
             relief_food: BTreeMap::new(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
@@ -1238,8 +1317,67 @@ mod migration_cash_tests {
             unit_mass_kg: 1000, base_price_centimes: 100, base_daily_units_per_million: 1., income_elasticity_bp: 0,
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
+        (market, coal)
+    }
+
+    #[test]
+    fn resident_payout_checkout_ignores_statistical_cash_and_spends_only_free_ledger_funds() {
+        let (mut market, coal) = household_fixture();
         let mut stock = [CommodityState { inventory: 1., price_centimes: 100, ..CommodityState::default() }];
-        let (_, bought, spent) = market.settle_class_purchases(std::slice::from_ref(&coal), &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], 0., 0.);
+        let mut ledger = Ledger::initialize_people([]).unwrap();
+        ledger.open_firm("firm:mill", "account:mill", 150).unwrap();
+        let vouchers = ledger.monetary_vouchers().len();
+        let checkout = |node: &mut LocalMarket, rows: &mut [CommodityState], ledger: &mut Ledger, minute| {
+            node.settle_class_purchases(std::slice::from_ref(&coal), rows, &[1.],
+                [1., 0., 0., 0., 0.], [10., 0., 0., 0., 0.], 100., 0.,
+                Some(Checkout { ledger, center: "town", market: "market", minute }))
+        };
+        market.income = 10_000.;
+        assert_eq!(checkout(&mut market, &mut stock, &mut ledger, 1).unwrap().2, 0.);
+        assert_eq!(market.household_cash, 10.); // only the legacy passenger hold
+        assert_eq!(stock[0].inventory, 1.);
+        ledger.pay_private_income("account:mill", "town", "mill", 2, 100, "wage").unwrap();
+        ledger.pay_private_income("account:mill", "town", "mill", 2, 50, "dividend").unwrap();
+        let worker = "account:cohort:producers:town:0";
+        ledger.reserve("rent", worker, 30).unwrap();
+        let (_, bought, spent) = checkout(&mut market, &mut stock, &mut ledger, 2).unwrap();
+        assert_eq!((bought, spent), (vec![0.6], 60.));
+        assert!(ledger.has_payment("household-retail:town:2:0", worker,
+            "account:market_receipts:market", 60, "purchase", "town"));
+        assert_eq!(market.household_cash, 90.);
+        assert_eq!(ledger.default_account("cohort:producers:town:3").unwrap().cash, 50);
+        assert_eq!(ledger.default_account("cohort:producers:town:0").unwrap().available, 10);
+        let saved = ledger.snapshot();
+        let mut restored = Ledger::restore(&saved, true).unwrap();
+        assert!(checkout(&mut market, &mut stock, &mut restored, 2).is_err());
+        assert_eq!(restored.snapshot(), saved);
+        assert_eq!(stock[0].inventory, 0.4);
+        assert!(restored.move_household_savings("town", "next", 1, 3, [11, 0, 0, 0, 0]).is_err());
+        assert_eq!(restored.snapshot(), saved);
+        restored.move_household_savings("town", "next", 1, 3, [10, 0, 0, 0, 0]).unwrap();
+        assert_eq!(restored.default_account("cohort:producers:town:0").unwrap().available, 0);
+        assert_eq!(restored.default_account("cohort:producers:next:0").unwrap().cash, 10);
+        assert_eq!(restored.monetary_vouchers().len(), vouchers);
+        assert_eq!(restored.cash_conservation(), (150, 150));
+
+        market.close_retail_income(&mut ledger, "town", "market", 2).unwrap();
+        let worker = market.class_accounts.unwrap()[0];
+        assert_eq!((worker.cash, worker.closing_income), (100., Some(60)));
+        assert_eq!(worker.unpaid_income, Some(9940.));
+        market.income = 0.;
+        assert_eq!(checkout(&mut market, &mut stock, &mut ledger, 3).unwrap().2, 40.);
+        let worker = market.class_accounts.unwrap()[0];
+        assert_eq!((worker.income, worker.cash, worker.closing_income), (60., 60., None));
+        assert_eq!(worker.unpaid_income, Some(9940.));
+        assert_eq!(ledger.default_account("cohort:producers:town:0").unwrap().cash, 60);
+        assert_eq!(ledger.cash_conservation(), (150, 150));
+    }
+
+    #[test]
+    fn household_purchases_cannot_spend_departed_families_savings() {
+        let (mut market, coal) = household_fixture();
+        let mut stock = [CommodityState { inventory: 1., price_centimes: 100, ..CommodityState::default() }];
+        let (_, bought, spent) = market.settle_class_purchases(std::slice::from_ref(&coal), &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], 0., 0., None).unwrap();
         assert_eq!(bought, [0.6]);
         assert_eq!(spent, 60.);
         assert_eq!(market.household_cash, 40.);
@@ -1247,7 +1385,7 @@ mod migration_cash_tests {
         assert_eq!(stock[0].inventory, 0.4);
 
         stock[0].inventory = 0.117_f64.next_down();
-        let (_, bought, spent) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [0.; 5], 0., 0.);
+        let (_, bought, spent) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [0.; 5], 0., 0., None).unwrap();
         assert_eq!(bought, [0.117]);
         assert_eq!(spent, 12.);
         assert_eq!(market.household_cash, 28.);
@@ -1493,13 +1631,13 @@ mod dynamic_pricing_tests {
                 let mut fixed = rows.clone();
                 fixed[i].set_price(initial[i].unit_price());
                 let mut copy = node.clone();
-                copy.settle(catalog, &inputs, &mut fixed, &BTreeMap::new(), 0., 0., BTreeMap::new());
+                copy.settle(catalog, &inputs, &mut fixed, &BTreeMap::new(), 0., 0., BTreeMap::new(), None).unwrap();
                 fixed[i]
             };
             let old_clothing = control(clothes);
             let old_milk = control(milk);
             let prices = [rows[clothes].unit_price(), rows[milk].unit_price()];
-            commission += node.settle(catalog, &inputs, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new()).0;
+            commission += node.settle(catalog, &inputs, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new(), None).unwrap().0;
             let [shirt, dairy] = [rows[clothes], rows[milk]];
             restarted |= old_clothing.produced == 0. && shirt.produced > 0. && shirt.consumed > 0.;
             extra_sales += dairy.consumed - old_milk.consumed;

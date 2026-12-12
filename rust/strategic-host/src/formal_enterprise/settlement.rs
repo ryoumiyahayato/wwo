@@ -3,6 +3,9 @@ use crate::{formal_clock::GameClock, formal_enterprise::IndustrialPlant};
 use crate::formal_macro::{IndustrialRun, ShiftCapacity, StopReason, StoppedPlantAttribution};
 use std::collections::BTreeMap;
 
+#[path = "private_distribution.rs"]
+mod private_distribution;
+
 impl InitialWorld {
     fn industrial_labor_supply(&self, pool: &str, boundary: GameClock) -> (i64, i64) {
         let reserved_unclassified: u64 = self.population.resident_pools()
@@ -57,10 +60,14 @@ impl InitialWorld {
                 .is_some_and(|org| org.kind == OrganizationKind::Government)
         }).filter_map(|org| org.account.clone()).collect();
         let mut invoices = BTreeMap::new();
+        let mut distributions = Vec::new();
         let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
         self.enterprises.industry_daily_batches.clear();
-        self.enterprises.industry_daily_stops.clear();
+        let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
         let day = boundary.current_day();
+        let review = private_distribution::review_due(day);
+        let borrowers: std::collections::BTreeSet<_> = self.finance.private_credit.loans()
+            .filter(|loan| !loan.closed).map(|loan| loan.borrower_account.clone()).collect();
         let excluded = |reason| StoppedPlantAttribution { day, reason, assessment: None };
         let mut hours: BTreeMap<_, _> = local
             .iter()
@@ -69,15 +76,21 @@ impl InitialWorld {
         let mut labor = BTreeMap::new();
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.
+        let mut shifts = Vec::new();
         for plant in self.enterprise_opening.industry.values()
             .chain(self.enterprises.workshops.values().map(|workshop| &workshop.plant))
             .chain(self.enterprises.construction.registered_plants()) {
             labor.entry(plant.labor_pool.as_str())
                 .or_insert_with(|| self.industrial_labor_supply(&plant.labor_pool, boundary));
+            let recruiting = private_distribution::hiring_bid(previous_stops.get(&plant.firm()), day)
+                && !public.contains(&plant.account()) && !self.enterprises.stopped.contains(&plant.firm());
+            shifts.push((plant, recruiting));
         }
+        // A profitable unfilled job bids first next morning. Keep the original
+        // ordering on ties and consume the same pool of people and hours.
+        shifts.sort_by_key(|(_, recruiting)| !*recruiting);
         self.enterprises.industry_batches.get_or_insert_with(BTreeMap::new);
-        for plant in self.enterprise_opening.industry.values().chain(self.enterprises.workshops.values().map(|w| &w.plant))
-            .chain(self.enterprises.construction.registered_plants()) {
+        for (plant, recruiting) in shifts {
             let firm = plant.firm();
             let original = plant;
             let prior = self.enterprises.industry_batches.as_ref().unwrap().get(&firm).copied().unwrap_or(0);
@@ -103,6 +116,10 @@ impl InitialWorld {
                 self.enterprises.industry_daily_stops.insert(firm, excluded(reason));
                 continue;
             }
+            let autonomous = review && !self.player_directs(&operator)
+                && !self.enterprises.equity.contains_key(&operator)
+                && !self.enterprises.industry_restart_limits.contains_key(&firm)
+                && operator == plant.organization();
             let credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
                 if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
@@ -196,17 +213,25 @@ impl InitialWorld {
             }
             if crisis.strikes(plant.district_id) { shift.limit(shift.batches / 2, StopReason::Strike); }
             if stopped { shift.batches = shift.batches.min(1); }
+            let private = !public.contains(&plant.account());
+            let base_bp = crisis.wage_bp(plant.district_id);
+            let wage_bp = if private && !stopped && !crisis.strikes(plant.district_id) {
+                let capacity = self.enterprises.industry_restart_limits.get(&firm)
+                    .copied().unwrap_or(plant.daily_capacity).min(plant.daily_capacity);
+                private_distribution::bid(&self.macro_economy, plant, &center, crew,
+                    base_bp, shift.labor_batches, capacity, recruiting)
+            } else { base_bp };
             let run = self.macro_economy.process_industrial_materials_with_wages(
                 plant,
                 &center,
                 prior,
                 shift,
-                crisis.wage_bp(plant.district_id),
+                wage_bp,
                 !stopped,
                 Some((inputs, remaining)),
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
-                (!public.contains(&plant.account())).then(|| invoices.entry(center.clone()).or_default()),
+                private.then(|| (invoices.entry(center.clone()).or_default(), base_bp)),
             )?;
             let completed = match run {
                 IndustrialRun::Produced(batches) => batches,
@@ -216,7 +241,7 @@ impl InitialWorld {
                     if let Some(quote) = &assessment {
                         assert_eq!(quote.center, center);
                         assert_eq!(quote.crew, crew);
-                        self.macro_economy.assert_stop_quote(plant, prior, crisis.wage_bp(plant.district_id), quote);
+                        self.macro_economy.assert_stop_quote(plant, prior, wage_bp, base_bp, quote);
                     }
                     self.enterprises.industry_daily_stops.insert(firm.clone(), StoppedPlantAttribution {
                         day, reason, assessment,
@@ -243,6 +268,11 @@ impl InitialWorld {
                 }
             }
             if completed > 0 {
+                if private && autonomous && !borrowers.contains(&plant.account()) && inputs.classes[3] > 0. {
+                    distributions.push(private_distribution::Distribution::for_shift(
+                        &self.macro_economy, plant, &center, crew, wage_bp, completed,
+                    ));
+                }
                 if let Some(limit) = self.enterprises.industry_restart_limits.get_mut(&firm) {
                     // Grow only from an actually completed recovery shift. Normal
                     // operating factories have no restart limit.
@@ -272,6 +302,9 @@ impl InitialWorld {
         self.macro_economy.settle_producer_payouts(
             &mut self.ledger, boundary.snapshot().total_minutes, invoices,
         )?;
+        for payment in distributions {
+            payment.settle(&mut self.ledger, boundary.snapshot().total_minutes)?;
+        }
         self.macro_economy.price_workshop_shortages();
         Ok(())
     }
