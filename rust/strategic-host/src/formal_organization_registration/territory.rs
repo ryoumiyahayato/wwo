@@ -74,24 +74,30 @@ pub struct TerritorialEvent {
     pub changes: Vec<TerritorialDelta>,
 }
 
-#[derive(Default)]
 pub(in crate::formal_bootstrap) struct OpeningGovernments {
+    pub(super) geography: super::government::GovernmentGeography,
     rows: BTreeMap<String, PoliticalOrganization>,
     by_polity: BTreeMap<String, String>,
 }
 
 impl OpeningGovernments {
-    pub(super) fn load(world: &WorldSources) -> Self {
-        let mut governments = Self::default();
-        for polity in world.polities().values().filter(|row|
-            matches!(row.relationship.as_str(), "independent_state" | "belligerent_state")) {
-            let id = format!("organization:gov_{}", polity.id);
+    pub(super) fn load(world: &WorldSources) -> io::Result<Self> {
+        let geography = super::government::GovernmentGeography::load(world)?;
+        let mut rows = BTreeMap::new();
+        let mut by_polity = BTreeMap::new();
+        // The dated diplomatic roster is a subset of the geographical register.
+        for office in geography.rows.values() {
+            let Some(polity) = world.polities().get(&office.polity) else { continue };
+            if !matches!(polity.relationship.as_str(), "independent_state" | "belligerent_state") {
+                continue;
+            }
+            let id = office.organization.clone();
             let polity_id = polity.runtime_id();
             // Diplomatic recognition of belligerents does not establish territorial control.
             if polity.relationship == "independent_state" {
-                governments.by_polity.insert(polity_id.clone(), id.clone());
+                by_polity.insert(polity_id.clone(), id.clone());
             }
-            governments.rows.insert(id.clone(), PoliticalOrganization {
+            rows.insert(id.clone(), PoliticalOrganization {
                 identity: PoliticalOrganizationSeed {
                     id,
                     name: polity.name_zh.clone(),
@@ -102,7 +108,7 @@ impl OpeningGovernments {
                 founded_minute: 0,
             });
         }
-        governments
+        Ok(Self { geography, rows, by_polity })
     }
 
     pub(in crate::formal_bootstrap) fn for_polity(&self, polity: &str) -> Option<&str> {
@@ -324,8 +330,10 @@ mod tests {
         let [galway, clare, tokyo, washington, sydney] = AREAS.map(|(id, _, _)| AdminId::from_pixel(id).unwrap());
         let mut world = bootstrap.create("british_isles_1900").unwrap();
         let opening = Arc::clone(world.administration());
+        let anchors = [galway, tokyo, washington].map(|id| world.district_government_scaffold(id).unwrap().anchor);
         for (id, controller) in [(galway, BRITAIN), (clare, BRITAIN), (tokyo, JAPAN), (washington, USA)] {
             assert_eq!(opening.get(id).unwrap().controlling_government_org_id.as_deref(), Some(controller));
+            assert_eq!(world.district_government_scaffold(id).unwrap().organization, controller);
             assert_eq!(world.political_organization(controller).unwrap().identity.kind, PoliticalOrganizationKind::Government);
         }
         let transfer = |id: &str, regions: BTreeSet<AdminId>, from: &str, to: &str| TerritorialOrder {
@@ -370,9 +378,10 @@ mod tests {
         let markets = Arc::clone(world.administration());
         world.advance_migrated_domains(5, &BTreeMap::new()).unwrap();
         assert_eq!(world.territorial_events().last().unwrap().minute, 5);
-        for id in [galway, tokyo, washington] {
+        for (id, anchor) in [galway, tokyo, washington].into_iter().zip(anchors) {
             let row = world.administration().get(id).unwrap();
             assert_eq!(row.controlling_government_org_id.as_deref(), Some(SPLINTER));
+            assert_eq!(world.district_government_scaffold(id).unwrap().anchor, anchor);
             assert_eq!(row.legal_polity_id, opening.get(id).unwrap().legal_polity_id);
             assert_eq!(row.commodity, markets.get(id).unwrap().commodity);
             assert_eq!(row.occupation, Occupation::Occupied);
@@ -386,8 +395,9 @@ mod tests {
         assert!(world.apply_territorial_order(transfer("retired", [tokyo].into(), JAPAN, SPLINTER)).is_err());
         let slot = world.snapshot();
         let restored = bootstrap.restore_native(serde_json::from_value(slot.clone()).unwrap()).unwrap();
-        for id in [galway, tokyo, washington] {
+        for (id, anchor) in [galway, tokyo, washington].into_iter().zip(anchors) {
             assert_eq!(restored.administration().get(id).unwrap().controlling_government_org_id.as_deref(), Some(JAPAN));
+            assert_eq!(restored.district_government_scaffold(id).unwrap().anchor, anchor);
         }
         let mut corrupt = slot;
         corrupt["admin_state"].as_array_mut().unwrap().iter_mut().find(|row| row["admin_id"] == 1259).unwrap()

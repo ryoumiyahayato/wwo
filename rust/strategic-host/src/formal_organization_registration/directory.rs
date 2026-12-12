@@ -58,7 +58,7 @@ impl OrganizationDirectory {
         templates.validate()?;
         let paris: ParisOpening = serde_json::from_slice(include_bytes!("../../../../data/formal/paris_employment_opening_r1.json"))?;
         let mut directory = Self {
-            rows: BTreeMap::new(), governments: territory::OpeningGovernments::load(world),
+            rows: BTreeMap::new(), governments: territory::OpeningGovernments::load(world)?,
             office_seats: BTreeMap::new(), civic: BTreeMap::new(), opening_ids: BTreeSet::new(), candidates: BTreeMap::new(),
         };
         let mut existing = BTreeSet::new();

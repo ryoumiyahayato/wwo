@@ -1,0 +1,293 @@
+//! Explicit organization orders. Cash and earmarks live only in the native Ledger.
+//! No accounts, balances or payments are seeded by directory loading or a daily tick.
+use super::{local_id, GovernmentAnchor, InitialWorld, Organization, OrganizationKind, OrganizationRole};
+use crate::{
+    formal_ledger::{Balance, PaymentLeg, MAX_AMOUNT},
+    formal_save::invalid,
+};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, io};
+
+#[cfg(test)]
+#[path = "funds_tests.rs"]
+mod tests;
+
+pub enum FundPayment<'a> {
+    Dues,
+    Reserve,
+    Relief { reservation: &'a str, member: &'a str },
+    Service { enterprise: &'a str },
+    Transfer { recipient: &'a str },
+}
+
+/// A unit records one minor unit of paid-in capital. It is not cash, a
+/// management appointment or a share of the character-owned voting register.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrganizationCapitalTrade {
+    pub enterprise: String,
+    pub buyer: String,
+    pub units: i64,
+    /// None for a primary subscription at par. Secondary trades pay the seller.
+    pub seller: Option<String>,
+    pub unit_price: i64,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CapitalTransfer {
+    id: String,
+    trade: OrganizationCapitalTrade,
+}
+
+fn amount(value: i64) -> io::Result<i64> {
+    if !(1..=MAX_AMOUNT).contains(&value) { return Err(invalid("invalid organization amount")); }
+    Ok(value)
+}
+
+fn reference(id: &str) -> io::Result<String> {
+    if !local_id(id) || id.len() > 128 { return Err(invalid("invalid organization order")); }
+    Ok(format!("organization_fund:{id}"))
+}
+
+fn fund_owner(organization: &str) -> String {
+    format!("firm:organization_fund:{organization}")
+}
+
+fn fund_account(organization: &str) -> String {
+    format!("account:organization_fund:{organization}")
+}
+
+fn reserve_id(organization: &str, order: &str) -> io::Result<String> {
+    Ok(format!("{}:reserve:{organization}", reference(order)?))
+}
+
+impl InitialWorld {
+    fn association(&self, id: &str) -> io::Result<&Organization> {
+        self.organization(id).filter(|org| org.kind.accepts_members())
+            .ok_or_else(|| invalid("unknown membership organization"))
+    }
+
+    fn require_coordinator(&self, organization: &str, actor: &str) -> io::Result<()> {
+        if self.organization_role(self.association(organization)?, actor) != Some(OrganizationRole::Coordinator) {
+            return Err(invalid("fund requires a serving coordinator"));
+        }
+        Ok(())
+    }
+
+    /// Use the same non-trading settlement role as a private equity estate.
+    /// This creates no enterprise, plant, employment, opening issue or treasury.
+    pub fn open_organization_fund(&mut self, organization: &str, actor: &str) -> io::Result<()> {
+        self.require_coordinator(organization, actor)?;
+        self.ledger.open_firm(&fund_owner(organization), &fund_account(organization), 0)
+    }
+
+    pub fn organization_fund(&self, organization: &str) -> Option<Balance<'_>> {
+        self.association(organization).ok()?;
+        self.ledger.default_account(&fund_owner(organization))
+            .filter(|account| account.account_id == fund_account(organization))
+    }
+
+    fn fund_id(&self, organization: &str) -> io::Result<String> {
+        self.organization_fund(organization).map(|a| a.account_id.to_owned())
+            .ok_or_else(|| invalid("organization fund has not been opened"))
+    }
+
+    fn enterprise_account(&self, organization: &str) -> io::Result<String> {
+        let org = self.organization(organization).filter(|org| org.kind == OrganizationKind::Enterprise)
+            .ok_or_else(|| invalid("unknown enterprise"))?;
+        org.firm.as_deref().and_then(|firm| self.ledger.default_account(firm))
+            .filter(|a| Some(a.account_id) == org.account.as_deref()).map(|a| a.account_id.to_owned())
+            .ok_or_else(|| invalid("unresolved enterprise account"))
+    }
+
+    fn member_account(&self, organization: &str, person: &str) -> io::Result<String> {
+        let role = self.organization_role(self.association(organization)?, person);
+        if !matches!(role, Some(OrganizationRole::Member | OrganizationRole::Coordinator)) {
+            return Err(invalid("payment requires a current member"));
+        }
+        self.ledger.default_account(person).map(|a| a.account_id.to_owned())
+            .ok_or_else(|| invalid("member has no cash account"))
+    }
+
+    pub fn post_organization_payment(&mut self, order: &str, organization: &str, actor: &str,
+        value: i64, payment: FundPayment<'_>) -> io::Result<()>
+    {
+        let value = amount(value)?;
+        let id = reference(order)?;
+        let fund = self.fund_id(organization)?;
+        let mut releases = BTreeMap::new();
+        let reservation;
+        if !matches!(payment, FundPayment::Dues) {
+            self.require_coordinator(organization, actor)?;
+        }
+        // Keep the organization purpose in the reference across native saves.
+        let (from, to, kind, purpose) = match payment {
+            FundPayment::Dues => (self.member_account(organization, actor)?, fund, "service_fee", "dues"),
+            FundPayment::Reserve => {
+                // A hold reduces available cash without creating a second purse.
+                return self.ledger.reserve(&reserve_id(organization, order)?, &fund, value);
+            }
+            FundPayment::Relief { reservation: hold, member } => {
+                reservation = reserve_id(organization, hold)?;
+                releases.insert(reservation.as_str(), value);
+                (fund, self.member_account(organization, member)?, "crisis_relief", "relief")
+            }
+            FundPayment::Service { enterprise } => (fund, self.enterprise_account(enterprise)?, "service_fee", "service"),
+            FundPayment::Transfer { recipient } => (fund, self.fund_id(recipient)?, "asset_trade", "transfer"),
+        };
+        let purpose = format!("organization_{purpose}:{organization}");
+        let leg = PaymentLeg { id: &id, from: &from, to: &to, amount: value, kind, reference: &purpose };
+        self.ledger.batch_payment(&id, &[leg], self.clock.snapshot().total_minutes, &releases)
+    }
+
+    /// The officer supplies approved, capped claims. No parent, occupier or
+    /// protector gains a debit right from the historical controller field.
+    pub fn grant_organization_funds(&mut self, order: &str, donor: GovernmentAnchor, officer: &str,
+        budget: i64, claims: &BTreeMap<String, i64>) -> io::Result<BTreeMap<String, i64>>
+    {
+        let id = reference(order)?;
+        let government = &self.government_scaffold(donor).ok_or_else(|| invalid("unknown grant anchor"))?.organization;
+        if !self.serves_government(government, officer) || amount(budget)? > self.discretionary_cash(government) {
+            return Err(invalid("grant exceeds fiscal authority or free treasury cash"));
+        }
+        let from = self.ledger.default_account(government)
+            .filter(|a| a.account_id == format!("account:treasury:{government}"))
+            .ok_or_else(|| invalid("missing grant treasury"))?.account_id.to_owned();
+        let shares = split_grants(budget, claims)?;
+        let mut payments = Vec::new();
+        for (recipient, &share) in &shares {
+            let target = self.fund_id(recipient)?;
+            if share != 0 {
+                payments.push((format!("{id}:{recipient}"), target, format!("organization_grant:{recipient}"), share));
+            }
+        }
+        let legs: Vec<_> = payments.iter().map(|(key, to, purpose, share)| PaymentLeg {
+            id: key, from: &from, to, amount: *share, kind: "crisis_relief", reference: purpose,
+        }).collect();
+        self.ledger.batch_payment(&id, &legs, self.clock.snapshot().total_minutes, &BTreeMap::new())?;
+        Ok(shares)
+    }
+}
+
+// Freeze a single budget before any posting. Break remainder ties by stable
+// recipient ID and allocate at most one extra minor unit per claimant.
+fn split_grants(budget: i64, claims: &BTreeMap<String, i64>) -> io::Result<BTreeMap<String, i64>> {
+    if claims.is_empty() { return Err(invalid("empty grant order")); }
+    let total = claims.values().try_fold(0_i128, |sum, &n| Ok::<_, io::Error>(sum + i128::from(amount(n)?)))?;
+    if total <= i128::from(budget) { return Ok(claims.clone()); }
+    let mut left = budget;
+    let mut remainder = Vec::new();
+    let mut result = BTreeMap::new();
+    for (key, &claim) in claims {
+        let weighted = i128::from(budget) * i128::from(claim);
+        let share = (weighted / total) as i64;
+        left -= share;
+        result.insert(key.clone(), share);
+        remainder.push((std::cmp::Reverse(weighted % total), key));
+    }
+    remainder.sort_unstable();
+    for (_, key) in remainder.into_iter().take(left as usize) {
+        *result.get_mut(key).unwrap() += 1;
+    }
+    Ok(result)
+}
+
+impl CapitalTransfer {
+    fn payment(&self, world: &InitialWorld) -> io::Result<(String, String, i64, &'static str)> {
+        let trade = &self.trade;
+        let cost = amount(trade.units)?.checked_mul(amount(trade.unit_price)?)
+            .ok_or_else(|| invalid("organization capital price overflow"))?;
+        let from = world.fund_id(&trade.buyer)?;
+        let issuer = world.enterprise_account(&trade.enterprise)?;
+        let (to, kind) = match &trade.seller {
+            Some(seller) => (world.fund_id(seller)?, "asset_trade"),
+            None if trade.unit_price == 1 => (issuer, "equity_issue"),
+            None => return Err(invalid("organization subscription must be at par")),
+        };
+        if from == to { return Err(invalid("capital trade between identical accounts")); }
+        Ok((from, to, amount(cost)?, kind))
+    }
+
+    fn reference(&self, index: usize) -> String {
+        // Bind both the quantity and the issue to the cash receipt. An equal
+        // price product with a different unit count is not the same trade.
+        format!("organization_capital:{index}:{}:{}", self.trade.enterprise, self.trade.units)
+    }
+}
+
+impl InitialWorld {
+    pub fn organization_capital(&self, organization: &str, enterprise: &str) -> i64 {
+        self.organization_members.capital_transfers.iter()
+            .map(|row| &row.trade).filter(|trade| trade.enterprise == enterprise)
+            .map(|trade| {
+                if trade.buyer == organization { trade.units }
+                else if trade.seller.as_deref() == Some(organization) { -trade.units }
+                else { 0 }
+            }).sum()
+    }
+
+    /// A primary issue requires the enterprise's consent. A resale requires
+    /// the selling organization's consent and transfers only existing units.
+    pub fn trade_organization_capital(&mut self, order: &str, buyer_agent: &str, seller_agent: &str,
+        trade: OrganizationCapitalTrade) -> io::Result<()>
+    {
+        self.require_coordinator(&trade.buyer, buyer_agent)?;
+        if let Some(seller) = &trade.seller {
+            self.require_coordinator(seller, seller_agent)?;
+            if self.organization_capital(seller, &trade.enterprise) < trade.units {
+                return Err(invalid("organization does not own the offered capital"));
+            }
+        } else if !self.organization_can_manage(&trade.enterprise, seller_agent)
+            || self.organization(&trade.enterprise).is_none_or(|org| org.is_merchant())
+        {
+            // Local partnerships already have their own consent and contribution path.
+            return Err(invalid("missing enterprise consent or conflicting partnership"));
+        }
+        if self.organization_capital(&trade.buyer, &trade.enterprise) > MAX_AMOUNT - amount(trade.units)? {
+            return Err(invalid("organization capital holding exceeds limit"));
+        }
+        let row = CapitalTransfer { id: reference(order)?, trade };
+        let (from, to, amount, kind) = row.payment(self)?;
+        let reference = row.reference(self.organization_members.capital_transfers.len());
+        let leg = PaymentLeg { id: &row.id, from: &from, to: &to, amount, kind, reference: &reference };
+        self.ledger.batch_payment(&row.id, &[leg], self.clock.snapshot().total_minutes, &BTreeMap::new())?;
+        // Nothing fallible follows the single native cash commit.
+        self.organization_members.capital_transfers.push(row);
+        Ok(())
+    }
+
+    pub(super) fn validate_organization_capital(&self) -> io::Result<()> {
+        let mut units = BTreeMap::new();
+        let mut recorded = std::collections::BTreeSet::new();
+        let mut previous = 0;
+        for (index, row) in self.organization_members.capital_transfers.iter().enumerate() {
+            let (from, to, cost, kind) = row.payment(self)?;
+            let minute = self.ledger.payment_minute(&row.id).ok_or_else(|| invalid("missing capital payment"))?;
+            if minute < previous || !row.id.strip_prefix("organization_fund:").is_some_and(local_id)
+                || !self.ledger.has_payment_batch(&row.id) || !recorded.insert(row.id.as_str())
+                || !self.ledger.has_payment(&row.id, &from, &to, cost, kind, &row.reference(index))
+            {
+                return Err(invalid("organization capital differs from the native ledger"));
+            }
+            previous = minute;
+            let trade = &row.trade;
+            if let Some(seller) = &trade.seller {
+                let owned = units.entry((&trade.enterprise, seller)).or_insert(0);
+                if *owned < trade.units { return Err(invalid("unfunded organization capital sale")); }
+                *owned -= trade.units;
+            }
+            let owned = units.entry((&trade.enterprise, &trade.buyer)).or_insert(0);
+            if *owned > MAX_AMOUNT - trade.units { return Err(invalid("invalid organization capital balance")); }
+            *owned += trade.units;
+        }
+        for org in self.organizations().filter(|org| org.kind.accepts_members()) {
+            if self.ledger.personal_receipts(&fund_owner(&org.id)).any(|r| !r.incoming
+                && r.reference.starts_with("organization_capital:") && !recorded.contains(r.id))
+            {
+                return Err(invalid("unregistered organization capital payment"));
+            }
+        }
+        Ok(())
+    }
+}
