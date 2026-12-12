@@ -1,5 +1,5 @@
 {
-  "basis": "Scenario demand parameters, not historical estimates. Cash and income are centimes; quantities are catalogue milli-units. Income is already in cash. A 30-day savings draw funds discretionary demand only after survival is fulfilled. Profiles follow existing population class order. No new commodity IDs; the optional last survival quote loads from older saves without changing cash or stock.",
+  "basis": "Scenario assumptions, not historical estimates. Cash includes income (centimes); quantities are catalogue milli-units. Protect today's entire survival basket, then use surplus income and a seven-day draw on remaining savings. Affluent demand requires filled basics; reserve_days sets the savings buffer for full preference. Thresholds are daily discretionary centimes per survival cost in basis points. Profiles follow population class order.",
   "price_elasticity_bp": [
     0,
     6500,
@@ -8,32 +8,32 @@
   "profiles": [
     {
       "preference_bp": 8100,
-      "reserve_days": 7,
-      "affluent_threshold_bp": 10000,
+      "reserve_days": 3,
+      "affluent_threshold_bp": 4000,
       "class": "manual"
     },
     {
       "preference_bp": 9000,
-      "reserve_days": 10,
-      "affluent_threshold_bp": 10000,
+      "reserve_days": 3,
+      "affluent_threshold_bp": 3000,
       "class": "smallholder"
     },
     {
       "preference_bp": 12000,
-      "reserve_days": 14,
-      "affluent_threshold_bp": 7500,
+      "reserve_days": 2,
+      "affluent_threshold_bp": 2000,
       "class": "salaried"
     },
     {
       "preference_bp": 15200,
-      "reserve_days": 21,
-      "affluent_threshold_bp": 5000,
+      "reserve_days": 2,
+      "affluent_threshold_bp": 1500,
       "class": "proprietor"
     },
     {
       "preference_bp": 10000,
-      "reserve_days": 10,
-      "affluent_threshold_bp": 10000,
+      "reserve_days": 3,
+      "affluent_threshold_bp": 3000,
       "class": "unclassified"
     }
   ],
