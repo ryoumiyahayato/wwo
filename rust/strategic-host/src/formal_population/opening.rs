@@ -277,6 +277,29 @@ struct CollectiveScope {
 }
 
 #[derive(Deserialize)]
+struct CensusCrosswalk {
+    // Source root -> opening polity -> source partition (if available).
+    census_roots: BTreeMap<String, BTreeMap<String, Option<String>>>,
+}
+
+/// Largest remainders, with equal residues resolved in input order.
+pub(super) fn apportion(total: u64, weights: &[u64]) -> Vec<u64> {
+    let denominator: u128 = weights.iter().map(|&n| u128::from(n)).sum();
+    let mut order = Vec::with_capacity(weights.len());
+    let mut counts: Vec<_> = weights.iter().enumerate().map(|(i, &n)| {
+        let product = u128::from(n) * u128::from(total);
+        order.push((std::cmp::Reverse(product % denominator), i));
+        (product / denominator) as u64
+    }).collect();
+    order.sort_unstable();
+    let remainder = total - counts.iter().sum::<u64>();
+    for (_, i) in order.into_iter().take(remainder as usize) {
+        counts[i] += 1;
+    }
+    counts
+}
+
+#[derive(Deserialize)]
 struct AggregateInput {
     unit_id: String,
     name: String,
@@ -324,33 +347,58 @@ impl HistoricalOpening {
             standalone: BTreeMap::new(),
             collective_scopes: BTreeMap::new(), declared_places: BTreeMap::new(), places: OnceLock::new(),
         };
+        let crosswalk: CensusCrosswalk = serde_json::from_slice(include_bytes!(
+            "../../../../data/world_map/historical/major_economy_polity_crosswalk_1900.json"
+        ))?;
+        let mut replacements = BTreeMap::new();
+        let mut residuals = BTreeMap::new();
         let mut occupied_scopes: BTreeSet<String> = groups.keys().cloned().collect();
+        let mut assigned = occupied_scopes.clone();
         occupied_scopes.extend(legacy.keys().cloned());
         for group in groups.into_values() {
             let root = group.unit_id;
-            if let Some(scope) = group.collective_scope {
-                if !root.starts_with("statistical_area:") || known_polity(&root) || legacy.contains_key(&root)
-                    || scope.name.trim().is_empty() || scope.polity_ids.len() < 2 || !group.units.is_empty()
-                    || scope.polity_ids.iter().any(|id| !known_polity(id) || !occupied_scopes.insert(id.clone()))
-                {
+            let mut parents = BTreeMap::new();
+            let targets: Vec<_> = if let Some(scope) = group.collective_scope {
+                if !root.starts_with("statistical_area:") || known_polity(&root)
+                    || scope.name.trim().is_empty() || scope.polity_ids.len() < 2 || !group.units.is_empty() {
                     return Err(invalid(format!("invalid collective historical population group {root}")));
                 }
-                opening.collective_scopes.insert(root.clone(), scope.name);
+                scope.polity_ids
+            } else if let Some(mapping) = crosswalk.census_roots.get(&root) {
+                for (target, partition) in mapping {
+                    if let Some(id) = partition {
+                        if parents.insert(id.clone(), target.clone()).is_some() {
+                            return Err(invalid("duplicate mapped census partition"));
+                        }
+                    }
+                }
+                mapping.keys().cloned().collect()
+            } else {
+                Vec::new()
+            };
+            if !targets.is_empty() {
+                if legacy.contains_key(&root) || targets.iter().any(|id|
+                    !known_polity(id) || !legacy.contains_key(id) || !assigned.insert(id.clone())) {
+                    return Err(invalid(format!("invalid census crosswalk for {root}")));
+                }
+                replacements.insert(root.clone(), targets);
             }
-            if (!legacy.contains_key(&root) && !known_polity(&root) && !opening.collective_scopes.contains_key(&root))
+            if (!legacy.contains_key(&root) && !replacements.contains_key(&root))
                 || group.population_value == 0 || group.population_value > MAX_POPULATION
                 || [&group.source_id, &group.locator, &group.method].iter().any(|text| text.trim().is_empty())
             {
                 return Err(invalid(format!("invalid historical population group {root}")));
-            }
-            if !legacy.contains_key(&root) {
-                opening.standalone.insert(root.clone(), group.population_value);
             }
             let mut remaining = group.population_value;
             let partitioned = !group.units.is_empty();
             let mut aggregate_members = BTreeMap::<String, Vec<String>>::new();
             for leaf in group.units {
                 let id = leaf.unit_id;
+                let parent = if replacements.contains_key(&root) {
+                    parents.remove(&id).ok_or_else(|| invalid(format!("unmapped census partition {id}")))?
+                } else {
+                    root.clone()
+                };
                 if id.trim().is_empty() || leaf.name.trim().is_empty() || known_polity(&id)
                     || !occupied_scopes.insert(id.clone()) || leaf.population_value == 0
                     || leaf.coextensive_place && leaf.place_ids.is_empty()
@@ -361,7 +409,7 @@ impl HistoricalOpening {
                     .ok_or_else(|| invalid(format!("historical population partitions exceed {root}")))?;
                 let exact_place = leaf.coextensive_place.then(|| leaf.place_ids[0].clone());
                 for place in leaf.place_ids {
-                    if market_at(&place) != Some(root.as_str())
+                    if market_at(&place) != Some(parent.as_str())
                         || opening.declared_places.insert(place.clone(), id.clone()).is_some()
                     {
                         return Err(invalid(format!("invalid or repeated historical residence binding {place} in {id}")));
@@ -386,7 +434,7 @@ impl HistoricalOpening {
                     aggregate_members.entry(parent.clone()).or_default().push(id.clone());
                 }
                 opening.partitions.insert(id, Partition {
-                    parent: root.clone(), name: leaf.name, statistical_parent: leaf.statistical_parent,
+                    parent, name: leaf.name, statistical_parent: leaf.statistical_parent,
                     exact_place, urban_municipality: leaf.urban_municipality || leaf.coextensive_place,
                 });
             }
@@ -411,17 +459,22 @@ impl HistoricalOpening {
                 return Err(invalid(format!("missing statistical population scopes in {root}")));
             }
             if let Some(residual) = group.legacy_unlocated_balance {
-                if !partitioned || remaining != residual || legacy.get(&root) != Some(&group.population_value)
+                if !partitioned || remaining != residual
                     || group.research_unlocated_balance.is_some() {
                     return Err(invalid(format!("unlocated balance differs from the legacy control for {root}")));
                 }
-                // The verified leaves already debit this pool. Its control retains its
-                // original provenance and must not be exposed as a historical observation.
+                residuals.insert(root, residual);
                 continue;
             }
             if partitioned && remaining != group.research_unlocated_balance.unwrap_or(0)
                 || !partitioned && group.research_unlocated_balance.is_some() {
                 return Err(invalid(format!("historical population partitions do not sum to {root}")));
+            }
+            if !replacements.contains_key(&root) && remaining > 0 && partitioned {
+                residuals.insert(root.clone(), remaining);
+            }
+            if partitioned && replacements.contains_key(&root) {
+                continue;
             }
             if opening.estimates.insert(root.clone(), OpeningPopulationEstimate {
                 population_value: group.population_value, source_id: group.source_id,
@@ -438,8 +491,7 @@ impl HistoricalOpening {
             partition.exact_place = Some(place);
             partition.urban_municipality = true;
         }
-        let totals = opening.totals(legacy);
-        if totals.values().chain(opening.standalone.values()).try_fold(0u64, |sum, &value| {
+        if legacy.values().try_fold(0u64, |sum, &value| {
             sum.checked_add(value).filter(|&sum| sum <= MAX_POPULATION)
         }).is_none() {
             return Err(invalid("historical opening exceeds the supported population"));
@@ -452,7 +504,53 @@ impl HistoricalOpening {
             let bytes = assets.read(version, "social", file)?;
             opening.social = OpeningSocial::load(&opening, &bytes)?;
         }
+        // Validate the observation files in their original scopes first. Only
+        // then project their distributions onto the single economic roster.
+        for id in replacements.keys() {
+            opening.estimates.remove(id);
+        }
+        for (root, &total) in legacy {
+            let members: Vec<_> = opening.partitions.iter()
+                .filter(|(_, part)| part.parent == *root).map(|(id, _)| id.clone()).collect();
+            let mut residual = None;
+            if !members.is_empty() {
+                let mut weights: Vec<_> = members.iter().map(|id| opening.estimates[id].population_value).collect();
+                weights.push(residuals.get(root).copied().unwrap_or(0));
+                let mut counts = apportion(total, &weights);
+                residual = counts.pop().filter(|&n| n > 0);
+                for (id, n) in members.into_iter().zip(counts) {
+                    opening.set_allocation(id, n, None);
+                }
+            }
+            opening.set_allocation(root.clone(), total, residual);
+        }
+        let aggregates: Vec<_> = opening.statistical_aggregates.iter().map(|(id, scope)| {
+            (id.clone(), scope.members.iter().map(|key| opening.estimates[key].population_value).sum())
+        }).collect();
+        for (id, n) in aggregates {
+            opening.set_allocation(id, n, None);
+        }
+        opening.demography.rebase(&opening.estimates, &replacements)?;
+        opening.social.rebase(&opening.estimates)?;
         Ok(opening)
+    }
+
+    fn set_allocation(&mut self, id: String, population_value: u64, research_unlocated_balance: Option<u64>) {
+        if self.estimates.get(&id).is_some_and(|e| e.population_value == population_value
+            && e.research_unlocated_balance == research_unlocated_balance) {
+            return;
+        }
+        let locator = self.estimates.get(&id).map_or_else(|| id.clone(),
+            |e| format!("{id} weighted by {} {}", e.source_id, e.locator));
+        self.estimates.insert(id, OpeningPopulationEstimate {
+            population_value, research_unlocated_balance, locator,
+            source_id: "countries_compact".into(),
+            method: "world_accounts research components and largest-remainder census allocation".into(),
+            context: EstimateContext {
+                date: Some("1900-01-01".into()), scope: None, population_lower: None, population_upper: None,
+                uncertainty_kind: Some("model allocation".into()),
+            },
+        });
     }
 
     pub(crate) fn partition_identities(&self) -> impl Iterator<Item = (&str, &str, &str)> {
@@ -498,8 +596,6 @@ impl HistoricalOpening {
     }
 
     pub(crate) fn totals(&self, legacy: &BTreeMap<String, u64>) -> BTreeMap<String, u64> {
-        legacy.iter().map(|(unit, &legacy_total)| {
-            (unit.clone(), self.estimate(unit).map_or(legacy_total, |row| row.population_value))
-        }).collect()
+        legacy.clone()
     }
 }

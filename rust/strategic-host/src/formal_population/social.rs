@@ -49,6 +49,25 @@ pub struct OpeningSocialDistribution {
 }
 
 impl OpeningSocial {
+    pub(super) fn rebase(&mut self, estimates: &BTreeMap<String, super::OpeningPopulationEstimate>) -> io::Result<()> {
+        for (id, region) in &mut self.regions {
+            let total = estimates.get(id).ok_or_else(|| invalid("missing social allocation"))?.population_value;
+            if total == region.opening_total { continue; }
+            for row in region.marginal_distributions.values_mut() {
+                let mut weights: Vec<_> = row.counts.values().copied().collect();
+                weights.push(row.unknown);
+                let mut counts = super::opening::apportion(total, &weights);
+                row.unknown = counts.pop().unwrap();
+                for (count, n) in row.counts.values_mut().zip(counts) {
+                    *count = n;
+                }
+                row.method.push_str(" (weighted to opening population)");
+            }
+            region.opening_total = total;
+        }
+        Ok(())
+    }
+
     pub(super) fn load(opening: &HistoricalOpening, bytes: &[u8]) -> io::Result<Self> {
         let manifest: Manifest = serde_json::from_slice(bytes)?;
         if manifest.version != 1 {

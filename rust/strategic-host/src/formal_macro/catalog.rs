@@ -2,13 +2,13 @@
 //!
 //! The original roster is frozen at a85d2404bfb230eaf0b373f956e884f7ca4fcf3a.
 //! Unversioned slots are recognized by their complete identities, never a count
-//! tolerance. New slots record version 2 so a damaged current roster cannot
+//! tolerance. New slots record version 3 so a damaged current roster cannot
 //! silently re-enter this one-time migration.
 use super::*;
 use crate::formal_enterprise::EnterpriseOpening;
 use std::collections::BTreeSet;
 
-pub(super) const CURRENT_VERSION: i64 = 2;
+pub(super) const CURRENT_VERSION: i64 = 3;
 
 const ORIGINAL_UNITS: [&str; 50] = [
     "argentina_1900", "australia_colonies_1900", "austria_hungary", "bolivia_1900",
@@ -74,11 +74,18 @@ impl CatalogMigration {
             if !units.insert(unit) { return Err(invalid("duplicate saved market identity")); }
         }
         let original: BTreeSet<_> = ORIGINAL_UNITS.into_iter().collect();
-        let current: BTreeSet<_> = ORIGINAL_UNITS.into_iter().chain(ADDED_UNITS).collect();
+        #[derive(serde::Deserialize)]
+        struct Roster { units: Vec<PolityId> }
+        #[derive(serde::Deserialize)]
+        struct PolityId { id: String }
+        let roster: Roster = serde_json::from_slice(include_bytes!(
+            "../../../../data/world_map/historical/political_units_1900.json"
+        ))?;
+        let current: BTreeSet<_> = roster.units.iter().map(|row| row.id.as_str()).collect();
         let version = lookup(state, "catalog_version").map(integer).transpose()?;
         if units == original && version.is_none_or(|version| version == 1) {
             Ok(Self::Expand50To61)
-        } else if units == current && version.is_none_or(|version| version == CURRENT_VERSION) {
+        } else if units == current && version == Some(CURRENT_VERSION) {
             Ok(Self::None)
         } else {
             Err(invalid("saved market catalogue version or roster differs from the formal world"))

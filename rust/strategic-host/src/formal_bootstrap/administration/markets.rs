@@ -178,7 +178,10 @@ impl MarketBook {
                 .initial
                 .get(id)
                 .and_then(|state| state.legal_polity_id.as_deref())
-                .or_else(|| region.market_polity());
+                .or_else(|| region.market_polity())
+                .filter(|id| world.sources.polity_population_bindings()
+                    .contains_key(id.strip_prefix("state:").unwrap_or(id)))
+                .or_else(|| world.district_resources.districts.get(&id).map(|slot| slot.polity.as_str()));
             let unit = polity
                 .and_then(|id| {
                     world
@@ -322,13 +325,14 @@ impl MarketBook {
         let mut resource_centers = BTreeMap::new();
         let mut district_slots = BTreeMap::<String, Vec<_>>::new();
         for (&id, slot) in &world.district_resources.districts {
-            let center = districts.get(&id).map(|(center, _)| center).or_else(|| {
+            let Some(unit) = world.sources.polity_population_bindings().get(&slot.polity) else { continue };
+            let matches_unit = |center: &&String| nodes[*center].unit == *unit;
+            let center = districts.get(&id).map(|(center, _)| center).filter(matches_unit).or_else(|| {
                 // Headless worlds use the same geographic endowments at the district's
                 // census or domestic market. Never assign an unlocated mine to a different polity.
-                if let Some(&center) = census_centers.get(&id) { return Some(center); }
+                if let Some(center) = census_centers.get(&id).copied().filter(matches_unit) { return Some(center); }
                 let region = opening.region_id(id);
-                if let Some(center) = region.and_then(|r| pool_markets.get(r)) { return Some(center); }
-                let unit = world.sources.polity_population_bindings().get(&slot.polity)?;
+                if let Some(center) = region.and_then(|r| pool_markets.get(r)).filter(matches_unit) { return Some(center); }
                 if let Some(center) = slot.parent.as_deref().and_then(|r| pool_markets.get(r))
                     .filter(|c| nodes[*c].unit == *unit) {
                     return Some(center);
@@ -608,6 +612,64 @@ mod tests {
         formal_bootstrap::WorldBootstrap,
     };
     use serde_json::{json, Map, Value};
+
+    #[test]
+    fn global_151_market_coverage_and_conservation() {
+        let accounts: Value = serde_json::from_str(include_str!(
+            "../../../../../data/historical_population_1900/world_accounts.json"
+        )).unwrap();
+        let units = accounts["research_units"].as_array().unwrap();
+        assert_eq!(units.len(), 160);
+        let total: u64 = units.iter().map(|row| row["population_value"].as_u64().unwrap()).sum();
+        assert_eq!(total, 1_595_074_246);
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("german_empire").unwrap();
+        world.refresh_administrative_markets();
+        let book = world.administrative_market_book().unwrap();
+        let economy = &world.macro_economy;
+        let (_, polities) = super::super::super::historical_places::load_polities().unwrap();
+        assert_eq!(polities.len(), 151);
+        assert_eq!(economy.markets().len(), polities.len());
+        let mut residents = BTreeMap::<_, u64>::new();
+        for (id, local) in &economy.local {
+            let node = &book.nodes[id];
+            assert_eq!(node.unit, local.unit);
+            *residents.entry(&local.unit).or_default() += node.population.residents;
+        }
+        for polity in &polities {
+            assert_eq!(world.sources.polity_population_bindings()[polity], *polity);
+            assert_eq!(economy.local[&economy.markets()[polity].id].unit, *polity);
+            assert!(residents[polity] > 0, "no resident market in {polity}");
+            assert_eq!(residents[polity], world.population.totals()[polity], "{polity}");
+            assert_eq!(residents[polity], bootstrap.populations[polity], "{polity}");
+        }
+        let slots = &world.district_resources.districts;
+        let empty = slots.values().filter(|slot| slot.polity.is_empty()).count();
+        assert_eq!((empty, slots.len()), (0, 8722));
+        assert_eq!(book.resource_centers.len(), slots.len());
+        assert_eq!(slots.values().map(|s| &s.polity).collect::<BTreeSet<_>>().len(), polities.len());
+        for (id, slot) in slots {
+            assert_eq!(economy.local[&book.resource_centers[id]].unit, slot.polity, "{id:?}");
+        }
+        assert_eq!(world.population.global_total(), total);
+        assert_eq!(residents.values().sum::<u64>(), total);
+        let (cash, budget) = world.ledger.cash_conservation();
+        assert_eq!(cash - budget, 0);
+        println!("covered={}/{} local_markets={} empty={}/{} population={total} cash_difference={}",
+            residents.len(), polities.len(), economy.local.len(), empty, slots.len(), cash - budget);
+        for good in ["raw_cotton", "sugar", "coffee", "natural_rubber", "coal", "iron_ore",
+            "copper_ore", "crude_petroleum", "phosphate_guano", "sulfur", "salt", "nitrates", "limestone"] {
+            let index = economy.commodity_index(good).unwrap();
+            let eligible: Vec<_> = slots.values().filter(|slot| slot.supports_working_capacity(index, 1)).collect();
+            let suppliers: BTreeSet<_> = eligible.iter().map(|slot| &slot.polity).collect();
+            assert!(!suppliers.is_empty(), "{good}");
+            println!("{good}: districts={} polities={}", eligible.len(), suppliers.len());
+        }
+        let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+        assert_eq!(restored.population.global_total(), total);
+        assert_eq!(restored.macro_economy.local.len(), economy.local.len());
+        assert_eq!(restored.ledger.cash_conservation(), (cash, budget));
+    }
 
     // Economic outcomes belong to the market book regardless of which records
     // the current character can read. These fixtures deliberately lack literacy.

@@ -41,9 +41,9 @@ impl WorldBootstrap {
             Err(error) => return Err(error),
         };
         administrative_opening.bind_water_geometry(water)?;
-        let polities = load_polities()?;
+        let (polities, roster) = load_polities()?;
         let (populations, countries) = load_countries()?;
-        let (polity_units, population_name_aliases) = load_population_bindings(&polities, &populations)?;
+        let (polity_units, population_name_aliases) = load_population_bindings(&roster, &populations)?;
         let population_income = countries.iter().map(|(unit, inputs)| (unit.clone(), inputs.income)).collect();
         let markets = MarketInputs::load(countries)?;
         let opening_cash = load_opening_cash()?;
@@ -101,7 +101,7 @@ impl WorldBootstrap {
             (network.unit_at(node) == Some(unit)).then(|| node.to_owned())
         })?;
         for (polity_id, unit) in &world.polity_population_bindings {
-            if opening_people.contains_key(polity_id) || populations[unit] == 0 { continue; }
+            if !world.polities.contains_key(polity_id) || opening_people.contains_key(polity_id) || populations[unit] == 0 { continue; }
             let Some(place) = network.capital_node(polity_id) else { continue; };
             if network.node_coordinates(place).is_none() || network.unit_at(place) != Some(unit) { continue; }
             opening_people.insert(polity_id.clone(), Arc::new(OpeningPerson {
