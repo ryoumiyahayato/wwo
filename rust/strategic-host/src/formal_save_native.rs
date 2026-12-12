@@ -31,6 +31,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     character_actions: character_actions::CharacterActions,
     #[serde(default)]
+    negotiations: negotiation::NegotiationBook,
+    #[serde(default)]
     historical_events: Vec<events::Occurrence>,
     #[serde(default)]
     dynamic_crises: Option<dynamic_crises::CrisisBook>,
@@ -149,6 +151,9 @@ impl InitialWorld {
             "land_battle_history": self.land_battle_history,
         });
         snapshot["regime"] = serde_json::json!(&self.regime);
+        if !self.negotiations.is_empty() {
+            snapshot["negotiations"] = serde_json::json!(&self.negotiations);
+        }
         if let Some(id)=&self.opening_appointment { snapshot["opening_appointment"] = Value::String(id.clone()); }
         if !self.administrative_state.is_empty() {
             snapshot["admin_state"] = serde_json::json!(self.administrative_opening.records(&self.administrative_state));
@@ -424,6 +429,7 @@ impl WorldBootstrap {
         }
         world.restore_dynamic_crises(saved.dynamic_crises)?;
         world.validate_character_actions()?;
+        world.restore_negotiations(saved.negotiations, &saved.ledger)?;
         world.telegraph = saved.world_telegraph;
         world.restore_armistice_expiration_dispatches()?;
         world.refresh_administrative_markets();

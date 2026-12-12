@@ -454,6 +454,7 @@ impl WorldBootstrap {
             dynamic_crises: Default::default(),
             telegraph: Default::default(),
             character_actions: Default::default(),
+            negotiations: Default::default(),
             runtime_organizations: BTreeMap::new(),
             activity: OrganizationActivity::default(),
             counters: CounterBook::default(),

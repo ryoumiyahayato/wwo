@@ -25,6 +25,8 @@ pub mod baseline_metrics;
 pub mod baseline_runner;
 #[path = "formal_character_actions.rs"]
 pub mod character_actions;
+#[path = "formal_negotiation/world.rs"]
+pub mod negotiation;
 #[path = "formal_step.rs"]
 mod step;
 #[path = "formal_tech.rs"]
@@ -366,6 +368,7 @@ pub struct InitialWorld {
     dynamic_crises: dynamic_crises::CrisisBook,
     telegraph: telegraph::WorldTelegraph,
     character_actions: character_actions::CharacterActions,
+    negotiations: negotiation::NegotiationBook,
     runtime_organizations: BTreeMap<String, organization_registration::Organization>,
     activity: OrganizationActivity,
     counters: CounterBook,
