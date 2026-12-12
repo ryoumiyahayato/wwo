@@ -66,6 +66,16 @@ impl Host {
             }
             return;
         }
+        if key==Key::Named(NamedKey::F6) && !self.in_lobby() && self.written_world().is_some() && !self.hud.menu.modal() {
+            if self.population_debug.as_ref().is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) {
+                self.population_debug = None;
+            } else {
+                self.population_debug.get_or_insert_with(pop_debug_ui::Panel::default);
+                self.population_page(pop_debug_ui::Page::Market);
+            }
+            self.dirty = true;
+            return;
+        }
         if key==Key::Named(NamedKey::F7) && !self.in_lobby() && self.written_world().is_some() && !self.hud.menu.modal() {
             if self.population_debug.take().is_none() {
                 self.population_debug=Some(pop_debug_ui::Panel::default());
@@ -84,6 +94,7 @@ impl Host {
         if let Some(panel)=&mut self.population_debug {
             match key {
                 Key::Named(NamedKey::Escape)=>self.population_debug=None,
+                Key::Named(NamedKey::Enter) if panel.page == pop_debug_ui::Page::Market => self.read_market_debug(),
                 Key::Named(NamedKey::Enter)=>{
                     let query=if panel.input.trim().is_empty() {panel.query.clone()} else {panel.input.trim().to_owned()};
                     if query != panel.query { panel.place_name = None; }
@@ -104,7 +115,7 @@ impl Host {
                     let speed=self.state.session.as_ref().map_or(0,|s|if s.paused{s.speed}else{0});
                     self.hud_action(HudCommand::Clock(speed));
                 }
-                Key::Character(value)=>{
+                Key::Character(value) if panel.page != pop_debug_ui::Page::Market =>{
                     for ch in value.chars().filter(|ch|ch.is_ascii_alphanumeric()||matches!(ch,'_'|':'|'-'|'.')) {
                         if panel.input.len()<160 {panel.input.push(ch);}
                     }
@@ -421,6 +432,9 @@ impl Host {
             self.freight_overlay=None;
             self.last_palette=None;
             self.thematic.invalidate();
+            if self.population_debug.as_ref().is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) {
+                self.population_debug = None;
+            }
         }
         if self.config.managed&&(had_session!=connected||loaded){
             self.battle_pointer_release |= self.battle_view.is_some();

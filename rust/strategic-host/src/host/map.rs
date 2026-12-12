@@ -386,7 +386,8 @@ impl Host {
         if self.loading(){return;}
         if let Some(panel)=self.population_debug.as_mut().filter(|_|p[1]<f64::from(self.size[1].saturating_sub(92))) {
             if panel.contains(self.size,p) {
-                if let Some(page) = panel.page_at(self.size, p) { self.population_page(page); }
+                if panel.close_at(self.size, p) { self.population_debug = None; self.dirty = true; }
+                else if let Some(page) = panel.page_at(self.size, p) { self.population_page(page); }
                 else { panel.click_control(self.size, p); self.dirty=true; }
                 return;
             }
