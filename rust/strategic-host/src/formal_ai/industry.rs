@@ -1,7 +1,7 @@
 //! Demand and physical feasibility are assessed at the same catchment that settles the plant.
 use super::super::finance::private_credit::{BankPolicy, BankStatus, EnterpriseStatus, LoanOrder, LoanPurpose};
 use super::*;
-use crate::{formal_clock::MINUTES_PER_DAY, formal_enterprise::IndustrialPlant, formal_ledger::Ledger, formal_macro::MacroEconomy};
+use crate::formal_enterprise::IndustrialPlant;
 
 pub(in crate::formal_bootstrap) struct Opportunity {
     pub center: String,
@@ -13,37 +13,6 @@ pub(in crate::formal_bootstrap) struct Opportunity {
     pub can_restart: bool,
     pub glut: bool,
     pub working_reserve: i64,
-}
-
-// Gameplay estimates per installed daily batch and four-week service interval,
-// in milli-units. These are independent repairs, consumed at delivery. A whole
-// machine is a separate investment and must go through the capacity register.
-const UPKEEP: [(&str, i64); 4] = [("coal", 50), ("pig_iron", 10), ("lumber", 20), ("steel", 10)];
-
-fn service_plant(
-    ledger: &mut Ledger, market: &mut MacroEconomy, plant: &IndustrialPlant,
-    center: &str, capacity: i64, minute: i64, mut budget: i64,
-) -> io::Result<()> {
-    let seller = market.markets()[&plant.polity].id.clone();
-    let to = format!("account:market_receipts:{seller}");
-    let from = plant.account();
-    let prefix = format!("upkeep:{}:{}", plant.firm(), minute / MINUTES_PER_DAY);
-    for (good, per_line) in UPKEEP {
-        let quantity = per_line * capacity;
-        let id = format!("{prefix}:{good}");
-        // Ledger transfers are idempotent, but a second stock withdrawal is not.
-        if ledger.payment(&id).is_some() { continue; }
-        let Ok((_, cost)) = market.credit_spot_quote(&plant.polity, center, good, quantity) else {
-            continue;
-        };
-        if cost <= 0 || cost > budget { continue; }
-        ledger.ensure_market_seller(&seller)?;
-        market.credit_purchase(&plant.polity, center, good, quantity, |amount| {
-            ledger.transfer(&id, &from, &to, amount, minute, "goods", good)
-        })?;
-        budget -= cost;
-    }
-    Ok(())
 }
 
 impl InitialWorld {
@@ -193,7 +162,7 @@ impl InitialWorld {
             else {
                 continue;
             };
-            let Some(mut signal) = self.industrial_opportunity(plant, &crisis) else {
+            let Some(signal) = self.industrial_opportunity(plant, &crisis) else {
                 continue;
             };
             let firm = plant.firm();
@@ -216,19 +185,6 @@ impl InitialWorld {
             let eligible = previous > 0 && result > 0 && signal.margin > 0.
                 && !busy.contains(id) && !self.enterprises.stopped.contains(&firm)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm);
-            // Service existing equipment even when all output orders are filled.
-            // Keep four weeks of wages and inputs, and spend at most a quarter
-            // of the smaller of two consecutive realized surpluses.
-            let cash = self.ledger.default_account(&firm).map_or(0, |b| b.available);
-            let budget = i128::from(cash - signal.working_reserve).min(previous.min(result) / 4);
-            if eligible && budget > 0 && signal.can_restart {
-                let capacity = self.private_credit().sites.get(id).map_or(plant.daily_capacity, |s| s.daily_capacity);
-                service_plant(&mut self.ledger, &mut self.macro_economy, plant, &signal.center,
-                    capacity, self.clock.snapshot().total_minutes, budget as i64)?;
-                // Servicing may consume a production input needed for expansion.
-                let Some(updated) = self.industrial_opportunity(plant, &crisis) else { continue };
-                signal = updated;
-            }
             let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
             // The firm receives only a positive net wholesale payout. Its ledger
             // can therefore show zero while its producer pool bears a current
@@ -244,7 +200,6 @@ impl InitialWorld {
                 self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
             }
             if !eligible || !signal.feasible || signal.gap <= 0. { continue; }
-            let result = self.ledger.operating_result(&plant.account(), day - REVIEW_DAYS + 1);
             let Ok((_, price)) = self
                 .macro_economy
                 .credit_spot_quote(&plant.polity, &signal.center, "machinery", 1000)
@@ -342,6 +297,8 @@ fn expansion_principal(price: i64, cash: i64, reserve: i64, daily_profit: f64, a
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::asset_depreciation::UPKEEP;
+    use crate::formal_clock::MINUTES_PER_DAY;
     use crate::{formal_bootstrap::WorldBootstrap, formal_save::{read_native_slot, write_native_slot}};
     use serde_json::json;
 
@@ -402,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn upkeep_and_machinery_require_realized_profits_and_unreserved_cash() {
+    fn expansion_requires_realized_profits_and_never_bills_two_shifts_for_upkeep() {
         let bootstrap = WorldBootstrap::load().unwrap();
         for case in ["loss", "reserved", "funded"] {
             let mut world = bootstrap.create("empire_of_japan").unwrap();
@@ -458,12 +415,13 @@ mod tests {
             for (good, quantity) in UPKEEP.map(|(g, q)| (g, q * plant.daily_capacity))
                 .into_iter().chain([("machinery", 1000)]) {
                 let delta = stock[good].inventory - world.macro_economy.local[&center].goods[good].inventory;
-                let expected = if funded { quantity as f64 / 1000. } else { 0. };
+                let purchased = funded && good == "machinery";
+                let expected = if purchased { quantity as f64 / 1000. } else { 0. };
                 assert!((delta - expected).abs() < 1e-9, "{case} {good}");
                 let id = if good == "machinery" { "private_credit:investment:machine:ai_carnegie_steel_56".into() }
                     else { format!("upkeep:{firm}:56:{good}") };
                 let payment = world.ledger.payment(&id);
-                assert_eq!(payment.is_some(), funded, "{case} {good}");
+                assert_eq!(payment.is_some(), purchased, "{case} {good}");
                 paid += payment.map_or(0, |r| r.amount);
             }
             assert_eq!(before - after, paid);

@@ -245,7 +245,7 @@ impl InitialWorld {
             boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger,
         )?;
         let mut local = self.local_economic_inputs(&managed);
-        self.settle_industrial_plants(boundary,&mut local)?;
+        self.settle_factory_shifts(boundary, &mut local)?;
         self.macro_economy.finish_settlement(boundary, &local)?;
         self.assess_arrivals(first_arrival)?;
         if boundary.current_day() % 30 == 0 {

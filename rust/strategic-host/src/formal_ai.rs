@@ -24,6 +24,8 @@ use std::{
 
 #[path = "formal_ai/industry.rs"]
 mod industry;
+#[path = "formal_ai/asset_depreciation.rs"]
+pub(crate) mod asset_depreciation;
 #[path = "formal_ai/government.rs"]
 mod government;
 #[path = "formal_ai/enterprise_lifecycle.rs"]

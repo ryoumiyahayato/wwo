@@ -387,6 +387,14 @@ impl WorldBootstrap {
         world.refresh_naval_access()?;
         world.restore_army_supply()?;
         world.validate_armies()?;
+        // Weekly industrial credit observations reference local market centers.
+        // Rebuild and restore those markets before validating the finance book.
+        world.administrative_market_book = None;
+        world.refresh_administrative_markets();
+        if let Some(local) = saved.local_markets {
+            world.macro_economy.restore_local(local, catalog_migration)?;
+            world.refresh_administrative_markets();
+        }
         world.restore_finance(saved.finance)?;
         world.validate_private_credit()?;
         world.restore_district_policy()?;
@@ -403,12 +411,6 @@ impl WorldBootstrap {
         }
         if migrate_regime { world.settle_will_succession()?; }
         world.validate_will_succession(&deaths)?;
-        world.administrative_market_book = None;
-        world.refresh_administrative_markets();
-        if let Some(local) = saved.local_markets {
-            world.macro_economy.restore_local(local, catalog_migration)?;
-            world.refresh_administrative_markets();
-        }
         world.restore_migration_funds()?;
         for row in world.macro_economy.shipments().iter().chain(world.macro_economy.last_arrivals()) {
             if let Some(c) = &row.carriage {
