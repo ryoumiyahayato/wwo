@@ -23,7 +23,9 @@ pub const MIPS: u32 = 4;
 const MATERIAL_FORMAT: &[u8; 8] = b"WWODTL01";
 const SURVEY_FORMAT: &[u8; 8] = b"WWODTL02";
 const MAX_INDEX: u32 = 131_072;
-const MAX_MPP: f64 = 110.;
+const DETAIL_FULL_MPP: f64 = 72.;
+const DETAIL_FAR_MPP: f64 = 150.;
+const DETAIL_PREFETCH_MPP: f64 = 180.;
 
 #[derive(Deserialize)]
 struct Index {
@@ -192,7 +194,8 @@ impl Stream {
             self.target_weight = 0.;
             return None;
         }
-        let corners = (camera.mpp < MAX_MPP).then(|| viewport(camera, size)).flatten();
+        // Select the source in the prefetch band, outside the visible scale band.
+        let corners = (camera.mpp < DETAIL_PREFETCH_MPP).then(|| viewport(camera, size)).flatten();
         self.wanted = corners.and_then(|corners| {
             let center = camera.coordinates()[0];
             let view = view_extent(corners, center);
@@ -203,7 +206,7 @@ impl Stream {
                 .max_by(|a, b| a.1.cmp(&b.1).then_with(|| a.2.total_cmp(&b.2)))
                 .map(|(index, _, _)| index)
         });
-        let scale = 1. - smooth(75., MAX_MPP, camera.mpp) as f32;
+        let scale = 1. - smooth(DETAIL_FULL_MPP, DETAIL_FAR_MPP, camera.mpp) as f32;
         self.target_weight = self.wanted.filter(|&index| self.resident == Some(index)).map_or(0., |_| scale);
         let step = self.time.replace(now).map_or(0., |previous| {
             now.saturating_duration_since(previous).as_secs_f32().min(1./30.) / 0.18

@@ -32,6 +32,7 @@ mod flag_territory;
 mod render;
 mod state;
 mod terrain;
+mod map_timing;
 mod terrain_detail;
 mod transport_scene;
 mod transport_ui;
@@ -121,10 +122,16 @@ fn main() {
     }
     let result = || -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(windows)]
-        if !std::env::args_os().any(|arg|arg=="--terrain-review"||arg=="--background") {
+        let _splash = if !std::env::args_os().any(|arg|arg=="--terrain-review"||arg=="--background"||arg=="--offscreen"||arg=="--audit-output"||arg=="--smoke") {
             diagnostics::set_stage("startup.build_identity");
             build_identity::check()?;
-        }
+            if desktop_start::focus_existing_or_prelock() {
+                return Ok(());
+            }
+            (!std::env::args_os().any(|arg|arg=="--world"||arg=="--observe")).then(desktop_start::StartupSplash::show)
+        } else {
+            None
+        };
         host::run()
     };
     if let Err(e)=result(){

@@ -57,6 +57,10 @@ impl InitialWorld {
         self.publish_market_status(commodity.as_deref());
     }
 
+    pub fn administrative_markets_cached(&self) -> bool {
+        self.administrative_market_book.is_some()
+    }
+
     pub(super) fn administrative_market_book(&self) -> Option<&MarketBook> {
         self.administrative_market_book.as_ref()
     }

@@ -500,3 +500,62 @@ fn telegraph_publishes_once_on_each_crisis_transition() {
         }
     }
 }
+
+#[test]
+fn ai_crises_auto_respond_and_expire_without_affecting_player() {
+    let b = three_continent_bootstrap();
+    let mut w = b.create_sovereign("german_empire").unwrap();
+    w.refresh_administrative_markets();
+    let book = w.administrative_market_book().unwrap().clone();
+    let us_district = *book
+        .districts
+        .iter()
+        .find(|(&id, _)| {
+            w.administration()
+                .get(id)
+                .and_then(|s| s.controlling_government_org_id.as_deref())
+                == Some(US)
+        })
+        .unwrap()
+        .0;
+    let de_district = *book
+        .districts
+        .iter()
+        .find(|(&id, _)| {
+            w.administration()
+                .get(id)
+                .and_then(|s| s.controlling_government_org_id.as_deref())
+                == Some(DE)
+        })
+        .unwrap()
+        .0;
+    let entry = i64::from(CrisisKind::Famine.timing().0);
+    for day in 1..=entry {
+        w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        let mut us_sig = detector_signal(CrisisKind::Famine);
+        us_sig.scope = Scope::District(us_district);
+        us_sig.government = US.into();
+        w.observe_news(day, us_sig);
+        let mut de_sig = detector_signal(CrisisKind::Famine);
+        de_sig.scope = Scope::District(de_district);
+        de_sig.government = DE.into();
+        w.observe_news(day, de_sig);
+    }
+    w.refresh_crisis_response_governments();
+    assert_eq!(w.active_dynamic_crises().count(), 2);
+
+    w.resolve_ai_dynamic_crises(entry + 45);
+    let us_row = w.dynamic_crisis_log().iter().find(|r| r.signal.government == US).unwrap();
+    let de_row = w.dynamic_crisis_log().iter().find(|r| r.signal.government == DE).unwrap();
+    assert_eq!(
+        us_row.choice.as_ref().map(|c| c.decision.clone()),
+        Some(Decision::DutyHoliday)
+    );
+    assert!(de_row.choice.is_none());
+
+    w.resolve_ai_dynamic_crises(entry + 120);
+    let us_row = w.dynamic_crisis_log().iter().find(|r| r.signal.government == US).unwrap();
+    let de_row = w.dynamic_crisis_log().iter().find(|r| r.signal.government == DE).unwrap();
+    assert!(!us_row.active());
+    assert!(de_row.active());
+}

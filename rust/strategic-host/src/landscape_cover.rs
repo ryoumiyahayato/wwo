@@ -27,7 +27,6 @@ pub struct RegionalCover {
 pub struct RegionalFrame {
     offset: u64,
     length: usize,
-    pub near_only: bool,
 }
 
 impl RegionalCover {
@@ -52,13 +51,12 @@ impl RegionalCover {
         let mut frames = HashMap::with_capacity(pages as usize);
         let max_frame = zstd::zstd_safe::compress_bound(page as usize * page as usize * REGIONAL_CHANNELS);
         for record in directory.chunks_exact(8) {
-            let near_only = tagged && record[0] & 0x80 != 0;
             let z = u32::from(if tagged { record[0] & 0x7f } else { record[0] });
             let x = u32::from(record[1]);
             let y = u32::from(u16::from_le_bytes(record[2..4].try_into().unwrap()));
             let len = u32::from_le_bytes(record[4..8].try_into().unwrap()) as usize;
             if !(6..=7).contains(&z) || x >= 2 << z || y >= 1 << z || !(1..=max_frame).contains(&len)
-                || frames.insert(Key(z, x, y), RegionalFrame { offset, length: len, near_only }).is_some()
+                || frames.insert(Key(z, x, y), RegionalFrame { offset, length: len }).is_some()
             {
                 return Err(invalid());
             }
@@ -68,6 +66,10 @@ impl RegionalCover {
             return Err(invalid());
         }
         Ok(Self { file, frames: Arc::new(frames), decoder: zstd::bulk::Decompressor::new()? })
+    }
+
+    pub(crate) fn parallel_reader(&self,path:&Path)->io::Result<Self> {
+        Ok(Self{file:File::open(path)?,frames:self.frames.clone(),decoder:zstd::bulk::Decompressor::new()?})
     }
 
     pub fn index(&self) -> Arc<HashMap<Key, RegionalFrame>> {
@@ -92,7 +94,7 @@ impl RegionalCover {
 
 pub struct CoverPack {
     file: File,
-    offsets: Vec<u64>,
+    offsets: Arc<[u64]>,
     decoder: zstd::bulk::Decompressor<'static>,
     legacy: bool,
 }
@@ -131,10 +133,14 @@ impl CoverPack {
         }
         Ok(Self {
             file,
-            offsets,
+            offsets: offsets.into(),
             decoder: zstd::bulk::Decompressor::new()?,
             legacy,
         })
+    }
+
+    pub(crate) fn parallel_reader(&self,path:&Path)->io::Result<Self> {
+        Ok(Self{file:File::open(path)?,offsets:self.offsets.clone(),legacy:self.legacy,decoder:zstd::bulk::Decompressor::new()?})
     }
 
     pub fn read(&mut self, level: u32, x: u32, y: u32, size: usize) -> io::Result<Vec<u8>> {

@@ -210,6 +210,8 @@ impl State {
             let state = self.administration(id);
             let legal = state.and_then(|row| row.legal_polity_id.as_ref())
                 .and_then(|polity| polity_slots.get(polity)).copied().unwrap_or(0);
+            let registered = area.registered_polity_id().and_then(|id| by_name.get(id)).copied().unwrap_or(0);
+            let opening = area.registered_polity_id().and_then(|id| historical_controller.get(id)).copied().unwrap_or(registered);
             let (controller, government) = if let Some(org) = state.and_then(|row| row.controlling_government_org_id.as_deref()) {
                 let slot = self.government_display.get(org).and_then(|id| polity_slots.get(id)).copied().unwrap_or(0);
                 (slot, frames.organization_key(org))
@@ -217,8 +219,9 @@ impl State {
                 (0,0)
             } else {
                 // Dependencies can have a documented opening controller and no administrative government row.
+                let fallback_slot = if legal != 0 { legal } else { registered };
                 let slot = area.registered_polity_id().and_then(|id| historical_controller.get(id)).copied()
-                    .or_else(|| (self.session.is_none() && legal != 0).then_some(legal)).unwrap_or(0);
+                    .or_else(|| (self.session.is_none() && fallback_slot != 0).then_some(fallback_slot)).unwrap_or(0);
                 let group = opening_governments.get(&slot).copied().unwrap_or_else(|| if slot == 0 { 0 } else { (1<<31) | slot });
                 (slot, group)
             };
@@ -228,10 +231,18 @@ impl State {
                 _ => 0,
             };
             let commodity = state.map_or(ADMIN_MARKET_STATUS[0].0, |row| administrative_market_color(&self.admin_state, row));
-            let registered = area.registered_polity_id().and_then(|id| by_name.get(id)).copied().unwrap_or(0);
-            let opening = area.registered_polity_id().and_then(|id| historical_controller.get(id)).copied().unwrap_or(registered);
             let display = flag_polity(registered, opening, controller, government, occupation, legal);
-            owners[id.index()] = (u64::from(government) << 32) | u64::from(display);
+            // Keep registered historical districts without a separate legal_polity_id row (e.g.
+            // Baden in Germany or RISTAT Siberian/Far-East provinces in Russia) in the same
+            // territory frame group as their surrounding country unless occupied/contested.
+            let frame_group = if government != 0 {
+                government
+            } else if occupation != 2 && display != 0 {
+                opening_governments.get(&display).copied().unwrap_or((1<<31) | display)
+            } else {
+                0
+            };
+            owners[id.index()] = (u64::from(frame_group) << 32) | u64::from(display);
             let row = [
                 legal | (occupation << 16) | (display << 24), controller, government,
                 u32::from_le_bytes(commodity),

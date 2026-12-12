@@ -322,6 +322,7 @@ impl InitialWorld {
                 self.character.system.record_opening_literacy(office.person, literacy.language, literacy.source)
                     .map_err(|e| invalid(format!("{}: {e}", office.person)))?;
             }
+            self.activities.register_office_languages(&mut self.character.system, office.person, office.polity)?;
             let org = &directory.rows[office.organization];
             if let Some(principal) = org.officer.as_ref().filter(|p| p.person == office.person) {
                 self.organization_members.appoint(org, principal);

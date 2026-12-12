@@ -1,9 +1,9 @@
-use super::{decode_rgba, font, hud_type_atlas, ms, Drag, Host, HostEvent, Resident, CACHE_TTL, VIEW_SIZE};
+use super::{decode_rgba, font, hud_type_atlas, ms, Drag, Host, HostEvent, CACHE_TTL, VIEW_SIZE};
 use crate::{
     battle_view, camera::{Camera, Level}, compact::Raster,
     formal_ui::{self, Command as HudCommand, Hud, Menu as HudMenu, Page as HudPage},
     lobby, map_release, politics::PoliticalVisuals, pop_debug_ui, render::{self, Renderer},
-    terrain, terrain_detail, timeline::Date, ui::{Action, CountryAction, Mode},
+    terrain, terrain_detail, timeline::Date, ui::{Action, CountryAction, Mode, Object},
 };
 #[cfg(windows)]
 use crate::native_start;
@@ -18,6 +18,12 @@ use wwo_map_lab::diagnostics::{self, Diagnostic};
 impl Host {
     pub(super) fn key(&mut self,key:Key) {
         self.country_click=None;
+        if self.hud.floating.moving() {
+            if key==Key::Named(NamedKey::Escape) {
+                self.hud.floating.release(); self.map_pointer_release=true; self.panel_pointer_press=false; self.dirty=true;
+            }
+            return;
+        }
         if self.meeting_active() {
             if key==Key::Named(NamedKey::Escape) {self.gameplay_action(formal_ui::gameplay::Control::Dismiss);}
             if key==Key::Named(NamedKey::F12) {self.queue_screenshot();}
@@ -43,6 +49,7 @@ impl Host {
         }
         if self.hud.clock_drag.is_some() && matches!(&key,Key::Named(NamedKey::Escape|NamedKey::Space)) {
             self.hud.clock_drag=None;
+            self.hud.clock_origin=None;
             if key==Key::Named(NamedKey::Space){let speed=self.state.session.as_ref().map_or(0,|s|if s.paused{s.speed}else{0});self.hud_action(HudCommand::Clock(speed));}
             self.dirty=true;return;
         }
@@ -51,18 +58,13 @@ impl Host {
             return;
         }
         if self.loading(){return;}
-        if self.gameplay_visible() {
-            use formal_ui::gameplay::{Control,Drawer};
-            if self.gameplay_modal() {
-                if key==Key::Named(NamedKey::Escape) {
-                    let pending=self.written_world().and_then(|w|self.hud.desk.pending(w));
-                    self.gameplay_action(pending.map_or(Control::Dismiss,Control::Later));
-                }
-                return;
+        if self.gameplay_visible() && self.gameplay_modal() {
+            use formal_ui::gameplay::Control;
+            if key==Key::Named(NamedKey::Escape) {
+                let pending=self.written_world().and_then(|w|self.hud.desk.pending(w));
+                self.gameplay_action(pending.map_or(Control::Dismiss,Control::Later));
             }
-            if key==Key::Named(NamedKey::Escape) && self.hud.desk.drawer!=Drawer::Closed {
-                self.dismiss_gameplay();return;
-            }
+            return;
         }
         if key==Key::Named(NamedKey::F7) && !self.in_lobby() && self.written_world().is_some() && !self.hud.menu.modal() {
             if self.population_debug.take().is_none() {
@@ -235,16 +237,22 @@ impl Host {
             return;
         }
         if let Some(s)=self.state.session.as_ref(){
+            let step_up=||formal_ui::CLOCK_SPEEDS[(self.hud.mechanical.selected(formal_ui::clock_index(Some(s)))+1).min(formal_ui::CLOCK_SPEEDS.len()-1)];
+            let step_down=||{
+                let index=self.hud.mechanical.selected(formal_ui::clock_index(Some(s))).saturating_sub(1);
+                let speed=formal_ui::CLOCK_SPEEDS[index];
+                if speed==3 && self.config.requests.is_some(){2}else{speed}
+            };
             let speed=match &key {
                 Key::Character(v)=>match v.as_str(){
                     "0"=>Some(0),"1"=>Some(1),"2"=>Some(2),"3"=>Some(3),"4"=>Some(4),
-                    "+"|"="=>Some(formal_ui::CLOCK_SPEEDS[(self.hud.mechanical.selected(formal_ui::clock_index(Some(s)))+1).min(formal_ui::CLOCK_SPEEDS.len()-1)]),
-                    "-"=>{
-                        let index=self.hud.mechanical.selected(formal_ui::clock_index(Some(s))).saturating_sub(1);
-                        let speed=formal_ui::CLOCK_SPEEDS[index];
-                        Some(if speed==3 && self.config.requests.is_some(){2}else{speed})
-                    },_=>None,
-                },_=>None,
+                    "+"|"="=>Some(step_up()),
+                    "-"=>Some(step_down()),
+                    _=>None,
+                },
+                Key::Named(NamedKey::ArrowRight)=>Some(step_up()),
+                Key::Named(NamedKey::ArrowLeft)=>Some(step_down()),
+                _=>None,
             };
             if let Some(speed)=speed{self.action(Action::Hud(HudCommand::Clock(speed)));return;}
             if let Key::Named(NamedKey::F5|NamedKey::F9)=&key {
@@ -257,7 +265,45 @@ impl Host {
         let year=self.state.date.year;
         match key {
             Key::Named(NamedKey::Home)=>self.action(Action::Home),
-            Key::Named(NamedKey::Escape)=>if self.hud.clock_drag.take().is_some(){}else if self.hud.menu!=HudMenu::None{self.hud_action(HudCommand::Menu(HudMenu::None));}else if self.country.is_some(){self.country_action(CountryAction::Close);}else if self.hud.messages{self.hud.messages=false;}else if self.hud.page!=HudPage::Map{self.hud_action(HudCommand::Page(HudPage::Map));}else if self.details{self.details=false;}else if self.transport_selection.is_some(){self.select_transport(None);}else{self.hud.menu=HudMenu::System;},
+            Key::Named(NamedKey::Escape)=>{
+                if self.hud.clock_drag.take().is_some(){
+                    self.hud.clock_origin=None;
+                }else if self.hud.menu!=HudMenu::None{
+                    self.hud_action(HudCommand::Menu(HudMenu::None));
+                }else if self.country.is_some(){
+                    self.country_action(CountryAction::Close);
+                }else if self.gameplay_visible() && self.hud.desk.drawer!=formal_ui::gameplay::Drawer::Closed{
+                    if matches!(self.hud.desk.drawer,formal_ui::gameplay::Drawer::Region(_)) {
+                        if self.hud.desk.operations.dismiss()
+                            || self.hud.desk.briefings.dismiss()
+                            || self.hud.desk.operations.dismiss_detail(self.hud.desk.drawer)
+                            || std::mem::take(&mut self.hud.desk.select_cession)
+                        {
+                            self.hud.desk.offset=0;
+                            self.hud.desk.message.clear();
+                        } else {
+                            self.hud.desk.open(formal_ui::gameplay::Drawer::Closed);
+                            if matches!(self.selected,Some(Object::Administration(_))) {
+                                self.select(None);
+                            }
+                        }
+                    } else {
+                        self.dismiss_gameplay();
+                    }
+                }else if self.hud.messages{
+                    self.hud.messages=false;
+                }else if self.hud.page!=HudPage::Map{
+                    self.hud_action(HudCommand::Page(HudPage::Map));
+                }else if self.details{
+                    self.details=false;
+                }else if self.selected.is_some(){
+                    self.select(None);
+                }else if self.transport_selection.is_some(){
+                    self.select_transport(None);
+                }else{
+                    self.hud.menu=HudMenu::System;
+                }
+            },
             Key::Named(NamedKey::Backspace) if self.country.is_some()=>self.country_action(CountryAction::Back),
             Key::Named(NamedKey::Backspace) if self.hud.page==HudPage::Relations=>{
                 let has_detail=self.state.session.as_ref().and_then(|s|s.relations.as_ref())
@@ -281,7 +327,12 @@ impl Host {
             Key::Character(value)=>match value.to_ascii_lowercase().as_str() {
                 "g"=>self.action(Action::Mode(Mode::Geographic)),"p"=>self.action(Action::Mode(Mode::Political)),
                 "e"=>self.action(Action::Mode(Mode::Economic)),"/"=>self.action(Action::Search),
-                "t"=>self.theme=!self.theme,"n"=>self.labels=!self.labels,"["=>self.set_date(self.state.date.offset(-1)),"]"=>self.set_date(self.state.date.offset(1)),
+                "t"=>{
+                    self.map_style_theme=self.map_style_theme.next();
+                    self.hud.map_style_theme=self.map_style_theme;
+                    self.save_preferences();
+                }
+                "n"=>self.labels=!self.labels,"["=>self.set_date(self.state.date.offset(-1)),"]"=>self.set_date(self.state.date.offset(1)),
                 "v" if self.landmarks.is_some()&&self.hud.page==HudPage::Map=>{
                     self.focus=None;self.velocity=[0.;2];self.camera.toggle_oblique(self.size);
                 }
@@ -388,7 +439,7 @@ impl Host {
                 self.loading_status = "正在安装地图".into();
             }
             self.prologue = None;
-            self.hud=Hud{fullscreen:self.hud.fullscreen,volume:self.hud.volume,english:self.hud.english,reduce_opening_motion:self.hud.reduce_opening_motion,..Hud::default()};
+            self.hud=Hud{fullscreen:self.hud.fullscreen,volume:self.hud.volume,english:self.hud.english,reduce_opening_motion:self.hud.reduce_opening_motion,map_style_theme:self.hud.map_style_theme,..Hud::default()};
             self.selected=None;self.details=false;self.country=None;self.country_click=None;
             self.search=None;self.history.clear();self.focus=None;self.velocity=[0.;2];self.hits.clear();
             self.mode=Mode::Political;
@@ -426,8 +477,6 @@ impl Host {
     }
 
     pub(super) fn poll(&mut self,event_loop:&ActiveEventLoop,now:Instant) {
-        #[cfg(windows)]
-        if let Some(desktop)=&mut self.config.desktop {desktop.poll();}
         if self.exit_requested {event_loop.exit();return;}
         if self.opening_nav.arrival_cloud.is_some_and(|start|
             now.saturating_duration_since(start).as_secs_f32() >= lobby::CLOUD_ARRIVE_TIME) {
@@ -499,39 +548,64 @@ impl Host {
         }
         #[cfg(windows)]
         if let Some(native)=&mut self.config.native {
-            let profile=self.trial.timing && self.trial.profile_frames;
-            let tick_start=profile.then(Instant::now);
-            let (same_battle, can_command, before) = native.active_world().map_or((false, false, None), |world| {
-                let same = world.land_battle_record().is_some_and(|record|
-                    self.battle_view.as_ref().is_some_and(|view| view.battle_id == record.id));
-                (same, same && world.player_commands_land_battle(), world.land_battle().and_then(|battle| battle.selected_ammunition()))
-            });
-            if let Some(view) = &mut self.battle_view { view.set_commandable(can_command); }
-            let controls = self.battle_view.as_ref().filter(|_| same_battle).map_or_else(Default::default, |view| view.controls());
-            let terrain = self.battle_terrain.as_ref().filter(|_| same_battle).map(|(cell, terrain)| (*cell, terrain.as_ref()));
-            let advanced=native.tick(now,terrain,controls);
-            if let Some(start)=tick_start { self.trial.tick_time+=start.elapsed(); }
-            let result=advanced.and_then(|changed| {
-                if changed {
-                    if let (Some(view), Some((_, terrain)), Some(world)) = (
-                        &mut self.battle_view, &self.battle_terrain, native.active_world(),
-                    ) {
-                        if let Some(record) = world.land_battle_record().filter(|record| record.id == view.battle_id) {
-                            view.set_commandable(world.player_commands_land_battle());
-                            view.after_step(&record.battle, terrain, before);
-                        }
-                    }
-                    let view_start=profile.then(Instant::now);
-                    native.update_after_tick(&mut self.state)?;
-                    if let Some(start)=view_start { self.trial.session_view_time+=start.elapsed(); }
+            let need_full_view = self.hud.page != HudPage::Map
+                || self.hud.messages
+                || matches!(self.hud.menu, HudMenu::Save | HudMenu::Load | HudMenu::Overwrite(_));
+            if need_full_view {
+                if let Err(error) = native.sync_dirty_view(&mut self.state) {
+                    let _ = native.update_view(&mut self.state);
+                    native.clear_view_dirty();
+                    self.feedback = format!("视图同步失败：{error}");
+                    self.dirty = true;
                 }
-                Ok(changed)
-            });
-            match result {
-                Ok(changed)=>self.dirty|=changed,
-                Err(error)=>{
-                    let _=native.update_view(&mut self.state);
-                    self.feedback=format!("游戏时钟推进失败：{error}");self.dirty=true;
+            }
+            let camera_busy = self.drag.as_ref().is_some_and(|d| d.moved)
+                || self.focus.is_some()
+                || self.velocity[0].hypot(self.velocity[1]) > 9.
+                || self.last_camera_input.is_some_and(|t| now.saturating_duration_since(t) < Duration::from_millis(120));
+            let defer_tick = if camera_busy {
+                let deferred_since = *self.sim_deferred_since.get_or_insert(now);
+                now.saturating_duration_since(deferred_since) < Duration::from_millis(180)
+            } else {
+                false
+            };
+            if !defer_tick {
+                self.sim_deferred_since = None;
+                let profile=self.trial.timing && self.trial.profile_frames;
+                let tick_start=profile.then(Instant::now);
+                let (same_battle, can_command, before) = native.active_world().map_or((false, false, None), |world| {
+                    let same = world.land_battle_record().is_some_and(|record|
+                        self.battle_view.as_ref().is_some_and(|view| view.battle_id == record.id));
+                    (same, same && world.player_commands_land_battle(), world.land_battle().and_then(|battle| battle.selected_ammunition()))
+                });
+                if let Some(view) = &mut self.battle_view { view.set_commandable(can_command); }
+                let controls = self.battle_view.as_ref().filter(|_| same_battle).map_or_else(Default::default, |view| view.controls());
+                let terrain = self.battle_terrain.as_ref().filter(|_| same_battle).map(|(cell, terrain)| (*cell, terrain.as_ref()));
+                let advanced=native.tick(now,terrain,controls);
+                if let Some(start)=tick_start { self.trial.tick_time+=start.elapsed(); }
+                let result=advanced.and_then(|changed| {
+                    if changed {
+                        if let (Some(view), Some((_, terrain)), Some(world)) = (
+                            &mut self.battle_view, &self.battle_terrain, native.active_world(),
+                        ) {
+                            if let Some(record) = world.land_battle_record().filter(|record| record.id == view.battle_id) {
+                                view.set_commandable(world.player_commands_land_battle());
+                                view.after_step(&record.battle, terrain, before);
+                            }
+                        }
+                        let view_start=profile.then(Instant::now);
+                        native.update_after_tick(&mut self.state, need_full_view)?;
+                        if let Some(start)=view_start { self.trial.session_view_time+=start.elapsed(); }
+                    }
+                    Ok(changed)
+                });
+                match result {
+                    Ok(changed)=>self.dirty|=changed,
+                    Err(error)=>{
+                        let _=native.update_view(&mut self.state);
+                        native.clear_view_dirty();
+                        self.feedback=format!("游戏时钟推进失败：{error}");self.dirty=true;
+                    }
                 }
             }
         }
@@ -540,22 +614,28 @@ impl Host {
             self.leave_battle_view();
         }
         self.refresh_population_debug();
-        #[cfg(windows)]
-        if let Some(desktop) = &mut self.config.desktop {
-            if let Err(error) = desktop.tick_clock(self.state.session.as_ref(), now) {
-                self.feedback = format!("游戏时钟推进请求失败：{error}");
-                self.dirty = true;
-            }
-        }
     }
 }
 
 impl ApplicationHandler<HostEvent> for Host {
+    fn new_events(&mut self,_:&ActiveEventLoop,cause:winit::event::StartCause) {
+        use winit::event::StartCause;
+        crate::map_timing::sample(|now| {
+            let (name,start,deadline)=match cause {
+                StartCause::ResumeTimeReached{start,requested_resume}=>("deadline",start,Some(requested_resume)),
+                StartCause::WaitCancelled{start,requested_resume}=>("event",start,requested_resume),
+                StartCause::Poll=>("poll",now,None), StartCause::Init=>("init",now,None),
+            };
+            crate::map_timing::Event::Wake{cause:name,waited_ms:crate::map_timing::delta_ms(now,start),
+                requested_ms:deadline.map(|end|crate::map_timing::delta_ms(end,start))}
+        });
+    }
     fn resumed(&mut self,event_loop:&ActiveEventLoop) {
         if self.renderer.is_some(){return;}
         let result=(|| -> Result<_,Box<dyn std::error::Error>>{
             let window=if self.config.offscreen() {None} else {
                 let mut attributes=Window::default_attributes().with_title(crate::build_identity::window_title())
+                    .with_visible(false)
                     .with_inner_size(PhysicalSize::new(VIEW_SIZE[0],VIEW_SIZE[1])).with_min_inner_size(LogicalSize::new(800.,480.))
                     .with_fullscreen((self.hud.fullscreen&&!self.config.background).then_some(winit::window::Fullscreen::Borderless(None)));
                 if self.config.background {attributes=attributes.with_active(false).with_position(winit::dpi::PhysicalPosition::new(10000,10000));}
@@ -594,7 +674,14 @@ impl ApplicationHandler<HostEvent> for Host {
                 PoliticalVisuals::read_atlas(&path)?
             };
             self.visuals.install_flag_cells(&mut flags)?;
-            let globe_art=[art("galactic-chart.png")?,decode_rgba(&include_bytes!("../ocean-material.png")[..])?];
+            let ocean_path = self.config.root.join("materials/ocean_surface.png");
+            let fallback_ocean = || Raster { size: [1, 1], pixels: vec![71, 128, 128, 186] };
+            let ocean_raster = if ocean_path.is_file() {
+                font(&ocean_path).unwrap_or_else(|_| fallback_ocean())
+            } else {
+                fallback_ocean()
+            };
+            let globe_art=[art("galactic-chart.png")?,ocean_raster];
             let atlas=font(&self.config.root.join("type.png"))?;
             let detail=if self.natural.is_some() && self.config.terrain_close_sample.is_none()
                 && matches!(self.config.terrain_selection,terrain::LayerSelection::Auto) {
@@ -611,21 +698,22 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
             }else{None};
             let renderer=if let Some(window)=&window {
-                pollster::block_on(Renderer::new(window.clone(),atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),detail,self.events.clone(),self.config.observe.is_some()))?
+                pollster::block_on(Renderer::new(window.clone(),atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),detail,self.events.clone(),self.config.observe.is_some(),&self.config.root))?
             } else {
                 let sample=self.config.terrain_close_sample.as_deref().map(render::CloseSample::read).transpose()?;
-                pollster::block_on(Renderer::new_offscreen(self.size,atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),sample,detail,self.events.clone(),self.config.audit_output.is_some()))?
+                pollster::block_on(Renderer::new_offscreen(self.size,atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),sample,detail,self.events.clone(),self.config.audit_output.is_some(),&self.config.root))?
             };
             let (pixels, texture) = self.base_pixels.take().ok_or("world overview already uploaded")?;
             #[cfg(windows)]
             if self.config.native.is_some() && !self.config.background {
                 let exe=std::env::current_exe()?.display().to_string();
+                let country_fonts = crate::ui::country_labels::fonts::selection_log();
                 crate::desktop_start::write_runtime_log(&format!(
-                    "EXE: {exe}\nData: {}\nMap: {}\n{}",self.config.root.display(),
+                    "EXE: {exe}\nData: {}\nMap: {}\n{country_fonts}\n{}",self.config.root.display(),
                     self.map_root.display(),self.resource_warnings.join("\n")
                 ));
             }
-            let base=renderer.upload(&self.world.tiles[0],pixels,texture)?;
+            let base=renderer.upload_overview(&self.world.tiles[0],pixels,texture);
             Ok((window,renderer,base,selected_theme.then_some(menu_themes)))
         })();
         match result {
@@ -641,9 +729,29 @@ impl ApplicationHandler<HostEvent> for Host {
                     event_loop.exit();
                     return;
                 }
-                if self.config.terrain_review {self.dirty=false;}
+                if self.config.terrain_review {
+                    self.dirty=false;
+                } else if self.window.is_some() {
+                    if let Err(error) = self.draw() {
+                        #[cfg(windows)]
+                        crate::desktop_start::close_splash_if_open();
+                        self.set_fatal("render.initial", &error);
+                        event_loop.exit();
+                        return;
+                    }
+                }
+                if let Some(window) = &self.window {
+                    window.set_visible(true);
+                }
+                #[cfg(windows)]
+                crate::desktop_start::close_splash_if_open();
             }
-            Err(e)=>{self.set_fatal("window.renderer.init",e.as_ref());event_loop.exit();}
+            Err(e)=>{
+                #[cfg(windows)]
+                crate::desktop_start::close_splash_if_open();
+                self.set_fatal("window.renderer.init",e.as_ref());
+                event_loop.exit();
+            }
         }
     }
     fn user_event(&mut self,event_loop:&ActiveEventLoop,event:HostEvent) {
@@ -706,9 +814,11 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.dirty=true;
                 return;
             }
-            HostEvent::TerrainRegional(key,result)=>{
+            HostEvent::TerrainRegional(ticket,sample,result)=>{
+                let key=ticket.key;
+                crate::map_timing::decode("regional",key,sample,result.is_ok());
                 if let Some(renderer)=&mut self.renderer {
-                    if let Err(error)=renderer.terrain_regional_ready(key,result) {
+                    if let Err(error)=renderer.terrain_regional_ready(ticket,result) {
                         let terrain::Key(z,x,y)=key;
                         if self.resource_warnings.len()<24 {
                             self.resource_warnings.push(format!("Regional landscape {z}/{x}/{y} · {error}"));
@@ -719,6 +829,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 return;
             }
             HostEvent::Terrain(event)=>{
+                crate::map_timing::decode("qpk",event.key,event.sample,event.result.is_ok());
                 if let Some(renderer)=&mut self.renderer {
                     if self.trial.timing {
                         if let Ok(tile)=&event.result {
@@ -754,23 +865,16 @@ impl ApplicationHandler<HostEvent> for Host {
                 return;
             }
         };
-        self.reader.inflight=None;
         self.flag_frames.extend(event.pieces);
-        let page=event.result.and_then(|pixels| {
-            self.candidate.contains(&event.id).then(|| {
-                self.renderer.as_ref().unwrap().upload(&self.world.tiles[event.id],pixels,event.texture)
-            }).transpose()
-        });
-        match page {
-            Ok(Some(page))=>{
-                let now=Instant::now();
-                self.cached.insert(event.id,Resident{page,ready:now,used:now});
-                if self.trial.timing {
-                    self.trial.loads.push((self.world.tiles[event.id].path.clone(),ms(event.requested)));
-                    if self.trial.profile_frames {self.trial.load_frames.push(self.trial.frames.len());}
-                }
+        match event.result {
+            Ok(pixels) if self.candidate.contains(&event.id) => {
+                // The reader slot stays reserved until the page is ready or no longer wanted.
+                self.renderer.as_mut().unwrap().queue_regional_upload(event.id, event.requested,
+                    self.world.tiles[event.id].clone(), pixels, event.texture);
+                self.dirty = true;
+                return;
             }
-            Ok(None)=>{}
+            Ok(_) => {}
             Err(e) if self.map_signature.is_some() && !self.world.tiles[event.id].city_ink_only=>{
                 let error=Diagnostic::error("MAP_TILE_LOAD_FAILED", "map", "runtime.load", "正式地图分片不可用，无法继续显示地图。", e)
                     .with_path(&self.map_root.join(&self.world.tiles[event.id].path))
@@ -787,6 +891,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
             }
         }
+        self.reader.inflight = None;
         self.dirty=true;
     }
     fn window_event(&mut self,event_loop:&ActiveEventLoop,_:WindowId,event:WindowEvent) {
@@ -829,6 +934,7 @@ impl ApplicationHandler<HostEvent> for Host {
             }
             WindowEvent::CursorMoved{position,..}=>{
                 let next:[f64;2]=position.into();self.cursor=next;
+                if self.hud.floating.motion(self.size,next) {self.dirty=true;return;}
                 if self.meeting_active() {
                     let at=wwo_map_lab::negotiation_balance::meeting::logical(self.size,next);
                     self.meeting_mut().unwrap().motion(at); self.dirty=true; return;
@@ -848,7 +954,12 @@ impl ApplicationHandler<HostEvent> for Host {
                     self.country_directory.slide(self.size,next[1]);self.dirty=true;return;
                 }
                 if self.hud.volume_drag {self.slide_volume();return;}
-                if self.hud.clock_drag.is_some(){self.hud.clock_drag=Some(formal_ui::clock_angle(next,self.size[0]));self.dirty=true;return;}
+                if self.hud.clock_drag.is_some() {
+                    if self.hud.clock_origin.is_none_or(|p|(p[0]-next[0]).hypot(p[1]-next[1])>=4.) {
+                        self.hud.clock_drag=Some(formal_ui::clock_angle(next,self.size[0]));
+                    }
+                    self.dirty=true;return;
+                }
                 if self.is_panel(next) {self.stop_map_drag();self.dirty=true;return;}
                 if let Some(mut d)=self.drag.take(){
                     if (next[0]-d.origin[0]).hypot(next[1]-d.origin[1])>3. {d.moved=true;self.country_click=None;}
@@ -857,6 +968,7 @@ impl ApplicationHandler<HostEvent> for Host {
                         if !d.bearing {
                             self.velocity=std::array::from_fn(|i|(0.55*self.velocity[i]+0.45*(next[i]-d.at[i])/dt).clamp(-2400.,2400.));
                         }
+                        self.last_camera_input=Some(now);
                         self.rotate(d.at,next,d.bearing);d.at=next;d.last=now;
                     }
                     self.drag=Some(d);
@@ -864,6 +976,12 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.dirty=true;
             }
             WindowEvent::MouseInput{state,button,..} if matches!(button,MouseButton::Left|MouseButton::Right)=>{
+                if self.hud.floating.moving() {
+                    if button==MouseButton::Left && state==ElementState::Released {
+                        self.hud.floating.release(); self.panel_pointer_press=false; self.map_pointer_release=false; self.dirty=true;
+                    }
+                    return;
+                }
                 if button == MouseButton::Left {
                     if state == ElementState::Pressed {
                         self.battle_pointer_release=false;self.map_pointer_release=false;self.panel_pointer_press=false;
@@ -942,6 +1060,7 @@ impl ApplicationHandler<HostEvent> for Host {
                     if button==MouseButton::Left&&self.volume_slider().is_some_and(|[x,y,w,h]|{
                         self.cursor[0]>=x&&self.cursor[0]<=x+w&&self.cursor[1]>=y&&self.cursor[1]<=y+h
                     }) {self.hud.volume_drag=true;self.slide_volume();return;}
+                    if button==MouseButton::Left && self.begin_panel_move() {return;}
                     if button==MouseButton::Left&&self.hud.menu==HudMenu::None&&self.hud_clock_hit(){
                         self.hud.clock_origin=Some(self.cursor);
                         self.hud.clock_drag=Some(self.hud.mechanical.angle.unwrap_or(formal_ui::clock_angle(self.cursor,self.size[0])));
@@ -968,7 +1087,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 } else if button==MouseButton::Left&&self.hud.volume_drag {
                     self.slide_volume();self.hud.volume_drag=false;
                 } else if button==MouseButton::Left&&self.hud.clock_drag.is_some() {
-                    if self.hud.clock_origin.take().is_some_and(|p|(p[0]-self.cursor[0]).hypot(p[1]-self.cursor[1])<2.) {self.hud.clock_drag=None;}
+                    if self.hud.clock_origin.take().is_some_and(|p|(p[0]-self.cursor[0]).hypot(p[1]-self.cursor[1])<4.) {self.hud.clock_drag=None;}
                     if self.hud.menu==HudMenu::None {
                         let angle=formal_ui::clock_angle(self.cursor,self.size[0]);
                         self.action(Action::Hud(HudCommand::Clock(formal_ui::CLOCK_SPEEDS[formal_ui::clock_at(angle)])));
@@ -980,6 +1099,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 } else if button==MouseButton::Left && !self.hud_clock_hit() {self.click(self.cursor);}
             }
             WindowEvent::MouseWheel{delta,..}=>{
+                if self.hud.floating.moving() {return;}
                 if self.meeting_active() {return;}
                 if self.opening_transition_active() {return;}
                 self.country_click=None;
@@ -999,7 +1119,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 }else if (self.hud.transport_lots_open || matches!(self.hud.page,HudPage::Market|HudPage::Property|HudPage::Relations)) &&
                     formal_ui::page_rect(&self.hud,self.size).is_some_and(|[x,y,w,h]| (f64::from(x)..=f64::from(x+w)).contains(&self.cursor[0])&&(f64::from(y)..=f64::from(y+h)).contains(&self.cursor[1])) {
                     self.action(Action::Hud(HudCommand::MarketScroll(-(steps.signum() as i32)*3)));
-                }else if !self.is_panel(self.cursor) {self.zoom(self.cursor,steps);}
+                }else if !self.is_panel(self.cursor) {self.last_camera_input=Some(Instant::now());self.zoom(self.cursor,steps);}
             }
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.hud.market_search.is_some()=>self.type_market_search(&text),
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.hud.transport_directory.is_some()=>self.type_transport_search(&text),
@@ -1017,6 +1137,7 @@ impl ApplicationHandler<HostEvent> for Host {
             WindowEvent::Focused(false)=>{if let Some(m)=self.meeting_mut(){m.cancel();self.dirty=true;}
                 if let Some(view) = &mut self.battle_view {view.clear_controls();}
                 self.drag=None;self.country_click=None;self.hud.volume_drag=false;self.dirty|=self.hud.clock_drag.take().is_some();
+                if self.hud.floating.release() {self.map_pointer_release=true;self.panel_pointer_press=false;self.dirty=true;}
                 self.dirty|=self.country_directory.drag.take().is_some();
                 self.dirty |= self.opening_nav.drawer_drag.take().is_some();self.velocity=[0.;2];}
             _=>(),
@@ -1025,7 +1146,10 @@ impl ApplicationHandler<HostEvent> for Host {
     fn about_to_wait(&mut self,event_loop:&ActiveEventLoop) {
         let now=Instant::now();self.poll(event_loop,now);
         if let Some(catalogue)=&mut self.city_models { catalogue.maintain(now); }
-        let city_uploading=self.renderer.as_mut().is_some_and(|renderer|renderer.maintain_city_gpu(now));
+        let gpu_uploading = self.renderer.as_mut().is_some_and(|renderer| {
+            let city = renderer.maintain_city_gpu(now);
+            city || renderer.regional_upload_active()
+        });
         if let Some(renderer) = &self.renderer {
             self.trial.record_idle_city_memory(now,&self.camera,self.city_models.as_ref(),renderer);
         }
@@ -1056,36 +1180,107 @@ impl ApplicationHandler<HostEvent> for Host {
                     }
                 }
             }
-            event_loop.set_control_flow(ControlFlow::WaitUntil(now+Duration::from_millis(if animating {16}else{100})));
+            let meeting_polling = self.config.world.is_some()
+                || self.config.observe.is_some()
+                || self.config.offscreen()
+                || self.state.session.as_ref().is_some_and(|s| !s.paused)
+                || !self.trial.captures.is_empty()
+                || self.screenshot.is_some();
+            if animating {
+                event_loop.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(16)));
+            } else if meeting_polling {
+                event_loop.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(100)));
+            } else {
+                event_loop.set_control_flow(ControlFlow::Wait);
+            }
             return;
         }
         let fading=self.renderer.as_ref().is_some_and(Renderer::terrain_fading)||self.cached.values().any(|p|now.saturating_duration_since(p.ready)<Duration::from_millis(180));
         let expiry=self.cached.iter().any(|(id,p)|now.saturating_duration_since(p.used)>CACHE_TTL && !self.candidate.contains(id));
         let clock_animating=self.state.session.as_ref().is_some_and(|s|
             !self.hud.mechanical.hidden && (!s.paused || self.hud.mechanical.moving()));
-        let animated=self.loading() || clock_animating;
+        let focus = self.window.as_ref().is_none_or(|w| w.has_focus());
+        let minimized = self.window.as_ref().is_some_and(|w| w.is_minimized() == Some(true));
+        let profile_active = self.in_lobby()
+            && !self.hud.reduce_opening_motion
+            && self.lobby_page == lobby::Page::Selection
+            && self.opening_nav.stage == lobby::SelectionStage::Profile
+            && self.opening_choice().is_some()
+            && focus
+            && !minimized;
+        let profile_crossfade = self.opening_nav.previous_country
+            .is_some_and(|(_, at)| at.elapsed() < Duration::from_millis(350));
+        let selection_profile_flag = profile_active
+            && (profile_crossfade || now.saturating_duration_since(self.opening_nav.last_input) < Duration::from_secs(2));
+        let profile_flag_deadline = (profile_active && !selection_profile_flag).then_some(())
+            .filter(|_| false);
+        let _ = profile_flag_deadline;
+        let animated=self.loading() || clock_animating || selection_profile_flag;
         let transitioning = self.loading_fade.is_some_and(|t| t.elapsed() < Duration::from_millis(320))
             || self.opening_transition_active();
+        let clock_moving = self.hud.mechanical.moving();
         if let Some(window)=&self.window {
-            let periodic=(animated||transitioning||fading||city_uploading)&&now.saturating_duration_since(self.last_present)>=Duration::from_millis(if fading||transitioning||city_uploading{16}else{100});
+            let periodic=(animated||transitioning||fading||gpu_uploading)&&now.saturating_duration_since(self.last_present)>=Duration::from_millis(if fading||transitioning||gpu_uploading||clock_moving{16}else if selection_profile_flag{33}else{100});
             // The FIFO swap chain paces foreground play at the display refresh rate.
             let foreground_play = self.state.session.as_ref().is_some_and(|session| !session.paused)
                 && !self.config.background && window.has_focus()
                 && window.is_visible() != Some(false) && window.is_minimized() != Some(true);
             if foreground_play||self.dirty||expiry||periodic||(self.trial.timing&&!self.trial.passive_timing)||!self.trial.captures.is_empty()||self.screenshot.is_some(){window.request_redraw();}
         } else if self.config.offscreen() && self.renderer.is_some() {
-            let pending = self.dirty || fading || (self.trial.timing && !self.trial.passive_timing);
+            let pending = self.dirty || fading || gpu_uploading || (self.trial.timing && !self.trial.passive_timing);
             let due=now.saturating_duration_since(self.last_present)>=Duration::from_millis(33);
             if (pending && due) || !self.trial.captures.is_empty() {
                 if let Err(error)=self.draw(){self.set_fatal("render.offscreen",&error);event_loop.exit();}
             }
         }
         let opening_animation = self.in_lobby() && !self.hud.reduce_opening_motion
-            && (self.opening_nav.shift.is_some() || self.lobby_page == lobby::Page::Cloud
+            && (self.opening_nav.shift.is_some()
+                || self.lobby_page == lobby::Page::Cloud
+                || self.selection_globe_rotating(now)
                 || self.lobby_page == lobby::Page::Prologue && self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && draft.changed.elapsed() < crate::prologue_ui::CHAPTER_FADE));
-        let fast=opening_animation||self.focus.is_some()||self.animate||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||city_uploading;
-        let frame=now+Duration::from_millis(if fast||transitioning{16}else if animated{50}else if self.state.session.as_ref().is_some_and(|s|!s.paused){50}else{120});
-        let frame=if self.config.offscreen() && self.dirty {frame.min(self.last_present+Duration::from_millis(33))} else {frame};
-        event_loop.set_control_flow(ControlFlow::WaitUntil(self.country_click.as_ref().map_or(frame,|click|frame.min(click.deadline))));
+        let fast=opening_animation||self.focus.is_some()||self.animate||clock_moving||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||gpu_uploading;
+        let running_sim = self.state.session.as_ref().is_some_and(|s| !s.paused);
+        let polling_mode = self.config.world.is_some()
+            || self.config.observe.is_some()
+            || self.lobby_request
+            || self.config.offscreen()
+            || self.trial.timing
+            || !self.trial.captures.is_empty()
+            || self.screenshot.is_some();
+        if fast || transitioning || animated || running_sim || polling_mode {
+            let globe_auto = self.in_lobby() && !self.hud.reduce_opening_motion
+                && self.lobby_page == lobby::Page::Selection
+                && self.selection_globe_rotating(now);
+            let other_fast = self.in_lobby() && !self.hud.reduce_opening_motion
+                && (self.opening_nav.shift.is_some()
+                    || self.lobby_page == lobby::Page::Cloud
+                    || self.lobby_page == lobby::Page::Prologue && self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && draft.changed.elapsed() < crate::prologue_ui::CHAPTER_FADE))
+                || self.focus.is_some()||self.animate||clock_moving||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||gpu_uploading;
+            let frame=now+Duration::from_millis(if other_fast||transitioning{16}else if globe_auto||selection_profile_flag{33}else if animated||running_sim{50}else{120});
+            let frame=if self.config.offscreen() && (self.dirty || gpu_uploading) {frame.min(self.last_present+Duration::from_millis(33))} else {frame};
+            event_loop.set_control_flow(ControlFlow::WaitUntil(self.country_click.as_ref().map_or(frame,|click|frame.min(click.deadline))));
+        } else {
+            let mut wake = self.country_click.as_ref().map(|click| click.deadline);
+            let mut fold = |deadline: Instant| {
+                wake = Some(wake.map_or(deadline, |current| current.min(deadline)));
+            };
+            if let Some((at, _)) = &self.screenshot_status {
+                fold(*at + Duration::from_secs(7));
+            }
+            if let Some(deadline) = self.selection_globe_idle_deadline().filter(|&d| now < d) {
+                fold(deadline);
+            }
+            if let Some(tile_expiry) = self.cached.iter()
+                .filter(|(id, _)| !self.candidate.contains(id))
+                .map(|(_, p)| p.used + CACHE_TTL + Duration::from_millis(5))
+                .min()
+            {
+                fold(tile_expiry);
+            }
+            match wake {
+                Some(deadline) => event_loop.set_control_flow(ControlFlow::WaitUntil(deadline)),
+                None => event_loop.set_control_flow(ControlFlow::Wait),
+            }
+        }
     }
 }

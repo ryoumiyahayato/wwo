@@ -1,0 +1,705 @@
+{
+  "date": "1900-01-01",
+  "basis": "GENERATED_SIMULATION_ASSUMPTION",
+  "references": {
+    "policy": "Instructional register at the start date, not ethnicity, a statement that all subjects knew it, or a modern statutory official language. Choices in multilingual states and dependencies are gameplay assumptions; alternatives are local registers, not blanket co-official or personal knowledge. Diplomatic literacy is a role assumption for the listed court/diplomatic offices, not a biographical claim or an automatic grant to the general population. Existing saved facts remain authoritative.",
+    "americas": "https://constitutions.albasio.eu/wp-content/uploads/American-Constitutions-1905-Vol-I.pdf",
+    "spain": "https://constitucion.congreso.es/otras-constituciones/constituciones-espanolas",
+    "belgium": "https://www.senate.be/lexdocs/S0659/S06590970.pdf",
+    "swiss": "https://www.bar.admin.ch/en/the-swiss-state-and-its-citizens-after-1848",
+    "austria": "https://alex.onb.ac.at/",
+    "norway": "https://www.stortinget.no/globalassets/pdf/stortingsarkivet/overordentlig-storting-1814/01_protokoll_stortinget.pdf",
+    "afghan": "https://www.loc.gov/item/2013415207/",
+    "bhutan": "https://www.dzongkha.gov.bt/uploads/files/articles/A_Paper_on_Language_Policy_in_Bhutan_by_Pema_Wangdi_589122b330f65d9113690a8277bab43d.pdf",
+    "zanzibar": "https://discovery.ucl.ac.uk/id/eprint/10189196/1/the-sultans-of-zanzibar-and-the-abolition-of-slavery-in-east-africa.pdf",
+    "morocco": "https://history.state.gov/historicaldocuments/frus1908/d612",
+    "oman": "https://www.qdl.qa/archive/81055/vdc_100022770480.0x00001f",
+    "ethiopia": "https://gspi.unipr.it/sites/gspi/files/allegatiparagrafo/17-02-2015/documenti_-_treaty_of_wuchale_1889.pdf",
+    "khiva": "https://www.unesco.org/en/memory-world/archives-chancellery-khiva-khans",
+    "congo": "https://catalogue.bnf.fr/ark:/12148/cb32731778k",
+    "korean": "https://www.nl.go.kr/EN/contents/EN35300000000.do",
+    "nepali": "https://eprints.soas.ac.uk/28974/1/10673218.pdf",
+    "siam": "https://www.nat.go.th/Portals/0/ebook/PricelessDocumentsOfSiam.pdf",
+    "diplomacy": "https://ihl-databases.icrc.org/en/ihl-treaties/hague-finact-1899",
+    "ottoman": "https://en.wikisource.org/wiki/Page:Ottoman_constitution_of_1876.pdf/3",
+    "german_empire": "https://www.dhm.de/lemo/kapitel/kaiserreich/reich/verfassung",
+    "kingdom_of_italy": "https://risorse.lattes.app/wp-content/uploads/2023/12/U6_6_statuto_albertino.pdf",
+    "kingdom_of_netherlands": "https://commons.wikimedia.org/wiki/File:Grondwet_voor_het_Koningrijk_der_Nederlanden_(1887).pdf",
+    "kingdom_of_portugal": "https://www.parlamento.pt/Parlamento/Paginas/PercursosConstituicao.aspx",
+    "principality_of_montenegro": "https://plus-legacy.cobiss.net/cobiss/sr/sr/bib/sanu/37029648",
+    "kingdom_of_serbia": "https://www.uzzpro.gov.rs/biblioteka-digit.html",
+    "kingdom_of_romania": "https://www.cdep.ro/ords/pls/dic/site2015.page?den=istorie3",
+    "principality_of_bulgaria": "https://www.nationallibrary.bg/www/wp-content/uploads/2025/07/Biblioteka_br6_2019.pdf",
+    "kingdom_of_greece": "https://www.hellenicparliament.gr/en/Vouli-ton-Ellinon/To-Politevma/Syntagmatiki-Istoria/",
+    "kingdom_of_denmark": "https://www.rigsarkivet.dk/udforsk/grundloven/",
+    "british_isles_1900": "https://hansard.parliament.uk/Commons/1900-01-20",
+    "country_fra": "https://presselocaleancienne.bnf.fr/html/journal-officiel",
+    "qing_empire": "https://fhac.com.cn/detail/1259.html",
+    "empire_of_japan": "https://ndlsearch.ndl.go.jp/en/books/R100000002-I000000862358",
+    "russian_empire": "https://static.statmuseum.ru/results/1897/nalichnoe-naselenie-oboego-pola-po-uezdam-rodnye-yazyki.pdf",
+    "persia_qajar": "https://searcharchives.bl.uk/catalog/032-004343542",
+    "grand_duchy_of_luxembourg": "https://conseil-etat.public.lu/dam-assets/fr/publications/juridique.pdf",
+    "republic_of_liberia": "https://digitallibrary.un.org/record/860912/files/1946-E.pdf",
+    "cshapes_gw_750": "https://www.indiacode.nic.in/repealedfileopen?rfilename=A1837-29.pdf"
+  },
+  "polities": {
+    "argentina_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "austria_hungary": {
+      "primary": "German",
+      "other_local_registers": [
+        "Hungarian"
+      ],
+      "source": "austria"
+    },
+    "beylicate_of_tunis": {
+      "primary": "Arabic",
+      "other_local_registers": [
+        "French"
+      ]
+    },
+    "bolivia_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "brazil_1900": {
+      "primary": "Portuguese",
+      "source": "americas"
+    },
+    "british_isles_1900": {
+      "primary": "English",
+      "source": "british_isles_1900"
+    },
+    "chile_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "colony_of_newfoundland": {
+      "primary": "English"
+    },
+    "congo_free_state": {
+      "primary": "French",
+      "source": "congo"
+    },
+    "costa_rica_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "country_fra": {
+      "primary": "French",
+      "source": "country_fra"
+    },
+    "cshapes_gw_110": {
+      "primary": "English"
+    },
+    "cshapes_gw_115": {
+      "primary": "Dutch"
+    },
+    "cshapes_gw_120": {
+      "primary": "French"
+    },
+    "cshapes_gw_3": {
+      "primary": "English"
+    },
+    "cshapes_gw_31": {
+      "primary": "English"
+    },
+    "cshapes_gw_338": {
+      "primary": "Italian",
+      "other_local_registers": [
+        "English"
+      ]
+    },
+    "cshapes_gw_3461": {
+      "primary": "Bosnian",
+      "other_local_registers": [
+        "German"
+      ]
+    },
+    "cshapes_gw_3462": {
+      "primary": "Bosnian",
+      "other_local_registers": [
+        "German"
+      ]
+    },
+    "cshapes_gw_4": {
+      "primary": "English"
+    },
+    "cshapes_gw_402": {
+      "primary": "Portuguese"
+    },
+    "cshapes_gw_404": {
+      "primary": "Portuguese"
+    },
+    "cshapes_gw_411": {
+      "primary": "Spanish"
+    },
+    "cshapes_gw_420": {
+      "primary": "English"
+    },
+    "cshapes_gw_430": {
+      "primary": "French"
+    },
+    "cshapes_gw_433": {
+      "primary": "French"
+    },
+    "cshapes_gw_434": {
+      "primary": "French"
+    },
+    "cshapes_gw_437": {
+      "primary": "French"
+    },
+    "cshapes_gw_438": {
+      "primary": "French"
+    },
+    "cshapes_gw_451": {
+      "primary": "English"
+    },
+    "cshapes_gw_452": {
+      "primary": "English"
+    },
+    "cshapes_gw_460": {
+      "primary": "German"
+    },
+    "cshapes_gw_470": {
+      "primary": "German"
+    },
+    "cshapes_gw_4781": {
+      "primary": "English"
+    },
+    "cshapes_gw_4783": {
+      "primary": "English"
+    },
+    "cshapes_gw_4784": {
+      "primary": "English"
+    },
+    "cshapes_gw_481": {
+      "primary": "French"
+    },
+    "cshapes_gw_484": {
+      "primary": "French"
+    },
+    "cshapes_gw_500": {
+      "primary": "English"
+    },
+    "cshapes_gw_501": {
+      "primary": "English"
+    },
+    "cshapes_gw_51": {
+      "primary": "English"
+    },
+    "cshapes_gw_510": {
+      "primary": "German",
+      "other_local_registers": [
+        "Swahili"
+      ]
+    },
+    "cshapes_gw_52": {
+      "primary": "English"
+    },
+    "cshapes_gw_5200": {
+      "primary": "Italian"
+    },
+    "cshapes_gw_521": {
+      "primary": "English"
+    },
+    "cshapes_gw_522": {
+      "primary": "French"
+    },
+    "cshapes_gw_53": {
+      "primary": "English"
+    },
+    "cshapes_gw_531": {
+      "primary": "Italian"
+    },
+    "cshapes_gw_540": {
+      "primary": "Portuguese"
+    },
+    "cshapes_gw_541": {
+      "primary": "Portuguese"
+    },
+    "cshapes_gw_553": {
+      "primary": "English"
+    },
+    "cshapes_gw_561": {
+      "primary": "English",
+      "other_local_registers": [
+        "Dutch"
+      ]
+    },
+    "cshapes_gw_562": {
+      "primary": "English"
+    },
+    "cshapes_gw_565": {
+      "primary": "German"
+    },
+    "cshapes_gw_570": {
+      "primary": "English"
+    },
+    "cshapes_gw_571": {
+      "primary": "English"
+    },
+    "cshapes_gw_572": {
+      "primary": "English"
+    },
+    "cshapes_gw_580": {
+      "primary": "Malagasy",
+      "other_local_registers": [
+        "French"
+      ]
+    },
+    "cshapes_gw_585": {
+      "primary": "French"
+    },
+    "cshapes_gw_590": {
+      "primary": "English",
+      "other_local_registers": [
+        "French"
+      ]
+    },
+    "cshapes_gw_6": {
+      "primary": "Spanish",
+      "other_local_registers": [
+        "English"
+      ]
+    },
+    "cshapes_gw_610": {
+      "primary": "Spanish"
+    },
+    "cshapes_gw_615": {
+      "primary": "French"
+    },
+    "cshapes_gw_625": {
+      "primary": "Arabic",
+      "other_local_registers": [
+        "English"
+      ]
+    },
+    "cshapes_gw_65": {
+      "primary": "French"
+    },
+    "cshapes_gw_66": {
+      "primary": "French"
+    },
+    "cshapes_gw_750": {
+      "primary": "English",
+      "source": "cshapes_gw_750"
+    },
+    "cshapes_gw_780": {
+      "primary": "English"
+    },
+    "cshapes_gw_781": {
+      "primary": "Dhivehi"
+    },
+    "cshapes_gw_80": {
+      "primary": "English"
+    },
+    "cshapes_gw_811": {
+      "primary": "Khmer",
+      "other_local_registers": [
+        "French"
+      ]
+    },
+    "cshapes_gw_812": {
+      "primary": "Lao",
+      "other_local_registers": [
+        "French"
+      ]
+    },
+    "cshapes_gw_815": {
+      "primary": "WrittenChinese",
+      "other_local_registers": [
+        "Vietnamese",
+        "French"
+      ]
+    },
+    "cshapes_gw_821": {
+      "primary": "Malay"
+    },
+    "cshapes_gw_822": {
+      "primary": "Malay"
+    },
+    "cshapes_gw_823": {
+      "primary": "English"
+    },
+    "cshapes_gw_824": {
+      "primary": "Malay"
+    },
+    "cshapes_gw_827": {
+      "primary": "English"
+    },
+    "cshapes_gw_840": {
+      "primary": "Spanish",
+      "other_local_registers": [
+        "English"
+      ]
+    },
+    "cshapes_gw_850": {
+      "primary": "Dutch",
+      "other_local_registers": [
+        "Malay"
+      ]
+    },
+    "cshapes_gw_860": {
+      "primary": "Portuguese"
+    },
+    "cshapes_gw_901": {
+      "primary": "English"
+    },
+    "cshapes_gw_902": {
+      "primary": "English"
+    },
+    "cshapes_gw_903": {
+      "primary": "English"
+    },
+    "cshapes_gw_904": {
+      "primary": "English"
+    },
+    "cshapes_gw_905": {
+      "primary": "English"
+    },
+    "cshapes_gw_906": {
+      "primary": "English"
+    },
+    "cshapes_gw_911": {
+      "primary": "English"
+    },
+    "cshapes_gw_912": {
+      "primary": "German"
+    },
+    "cshapes_gw_920": {
+      "primary": "English"
+    },
+    "cshapes_gw_930": {
+      "primary": "French"
+    },
+    "cshapes_gw_940": {
+      "primary": "English"
+    },
+    "cshapes_gw_950": {
+      "primary": "English"
+    },
+    "cuba_occupation_1900": {
+      "primary": "Spanish"
+    },
+    "dominican_republic_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "dominion_of_canada": {
+      "primary": "English",
+      "other_local_registers": [
+        "French"
+      ]
+    },
+    "ecuador_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "el_salvador_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "emirate_of_afghanistan": {
+      "primary": "Persian",
+      "other_local_registers": [
+        "Pashto"
+      ],
+      "source": "afghan"
+    },
+    "emirate_of_bukhara": {
+      "primary": "Persian"
+    },
+    "empire_of_japan": {
+      "primary": "Japanese",
+      "source": "empire_of_japan"
+    },
+    "ethiopian_empire": {
+      "primary": "Amharic",
+      "source": "ethiopia"
+    },
+    "german_empire": {
+      "primary": "German",
+      "source": "german_empire"
+    },
+    "grand_duchy_of_luxembourg": {
+      "primary": "French",
+      "other_local_registers": [
+        "German"
+      ],
+      "source": "grand_duchy_of_luxembourg"
+    },
+    "guatemala_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "haiti_1900": {
+      "primary": "French",
+      "source": "americas"
+    },
+    "honduras_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "iceland_under_denmark": {
+      "primary": "Icelandic",
+      "other_local_registers": [
+        "Danish"
+      ]
+    },
+    "khanate_of_khiva": {
+      "primary": "Chagatai",
+      "other_local_registers": [
+        "Persian"
+      ],
+      "source": "khiva"
+    },
+    "khedivate_of_egypt": {
+      "primary": "Arabic"
+    },
+    "kingdom_of_belgium": {
+      "primary": "French",
+      "other_local_registers": [
+        "Dutch"
+      ],
+      "source": "belgium"
+    },
+    "kingdom_of_bhutan": {
+      "primary": "ClassicalTibetan",
+      "spoken": "Dzongkha",
+      "source": "bhutan"
+    },
+    "kingdom_of_denmark": {
+      "primary": "Danish",
+      "source": "kingdom_of_denmark"
+    },
+    "kingdom_of_greece": {
+      "primary": "Greek",
+      "source": "kingdom_of_greece"
+    },
+    "kingdom_of_italy": {
+      "primary": "Italian",
+      "source": "kingdom_of_italy"
+    },
+    "kingdom_of_nepal": {
+      "primary": "Nepali",
+      "source": "nepali"
+    },
+    "kingdom_of_netherlands": {
+      "primary": "Dutch",
+      "source": "kingdom_of_netherlands"
+    },
+    "kingdom_of_portugal": {
+      "primary": "Portuguese",
+      "source": "kingdom_of_portugal"
+    },
+    "kingdom_of_romania": {
+      "primary": "Romanian",
+      "source": "kingdom_of_romania"
+    },
+    "kingdom_of_serbia": {
+      "primary": "Serbian",
+      "source": "kingdom_of_serbia"
+    },
+    "kingdom_of_siam": {
+      "primary": "Thai",
+      "source": "siam"
+    },
+    "kingdom_of_spain": {
+      "primary": "Spanish",
+      "source": "spain"
+    },
+    "korean_empire": {
+      "primary": "Korean",
+      "source": "korean"
+    },
+    "mexican_republic": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "moroccan_sultanate": {
+      "primary": "Arabic",
+      "source": "morocco"
+    },
+    "nicaragua_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "orange_free_state": {
+      "primary": "Dutch"
+    },
+    "ottoman_empire": {
+      "primary": "OttomanTurkish",
+      "source": "ottoman"
+    },
+    "paraguay_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "persia_qajar": {
+      "primary": "Persian",
+      "source": "persia_qajar"
+    },
+    "peru_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "principality_of_bulgaria": {
+      "primary": "Bulgarian",
+      "source": "principality_of_bulgaria"
+    },
+    "principality_of_montenegro": {
+      "primary": "Serbian",
+      "source": "principality_of_montenegro"
+    },
+    "qing_empire": {
+      "primary": "WrittenChinese",
+      "source": "qing_empire",
+      "spoken": "Mandarin",
+      "other_local_registers": [
+        "Manchu"
+      ]
+    },
+    "republic_of_colombia_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "republic_of_liberia": {
+      "primary": "English",
+      "source": "republic_of_liberia"
+    },
+    "russian_empire": {
+      "primary": "Russian",
+      "source": "russian_empire"
+    },
+    "south_african_republic": {
+      "primary": "Dutch"
+    },
+    "sultanate_of_brunei": {
+      "primary": "Malay"
+    },
+    "sultanate_of_muscat_oman": {
+      "primary": "Arabic",
+      "source": "oman"
+    },
+    "sultanate_of_zanzibar": {
+      "primary": "Arabic",
+      "other_local_registers": [
+        "Swahili"
+      ],
+      "source": "zanzibar"
+    },
+    "sweden_norway_union": {
+      "primary": "Swedish",
+      "other_local_registers": [
+        "Norwegian"
+      ],
+      "source": "norway"
+    },
+    "swiss_confederation": {
+      "primary": "German",
+      "other_local_registers": [
+        "French",
+        "Italian"
+      ],
+      "source": "swiss"
+    },
+    "taiwan_under_japan": {
+      "primary": "Japanese"
+    },
+    "trucial_states": {
+      "primary": "Arabic"
+    },
+    "united_states_1900": {
+      "primary": "English",
+      "source": "americas"
+    },
+    "uruguay_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    },
+    "venezuela_1900": {
+      "primary": "Spanish",
+      "source": "americas"
+    }
+  },
+  "office_registers": {
+    "person:historical_salisbury": {
+      "diplomatic": "French"
+    },
+    "person:historical_victoria": {
+      "diplomatic": "French"
+    },
+    "person:historical_wilhelm_ii": {
+      "diplomatic": "French"
+    },
+    "person:historical_hohenlohe_schillingsfurst": {
+      "diplomatic": "French"
+    },
+    "person:historical_bernhard_bulow": {
+      "diplomatic": "French"
+    },
+    "person:historical_nicholas_ii": {
+      "diplomatic": "French"
+    },
+    "person:historical_franz_joseph_i": {
+      "diplomatic": "French"
+    },
+    "person:historical_agenor_goluchowski": {
+      "diplomatic": "French"
+    },
+    "person:historical_umberto_i": {
+      "diplomatic": "French"
+    },
+    "person:historical_emilio_visconti_venosta": {
+      "diplomatic": "French"
+    },
+    "person:historical_leopold_ii": {
+      "diplomatic": "French"
+    },
+    "person:historical_paul_favereau": {
+      "diplomatic": "French"
+    },
+    "person:historical_maria_cristina": {
+      "diplomatic": "French"
+    },
+    "person:historical_francisco_silvela": {
+      "diplomatic": "French"
+    },
+    "person:historical_alfonso_xiii": {
+      "diplomatic": "French"
+    },
+    "person:historical_carlos_i": {
+      "diplomatic": "French"
+    },
+    "person:historical_christian_ix": {
+      "diplomatic": "French"
+    },
+    "person:historical_carol_i": {
+      "diplomatic": "French"
+    },
+    "person:historical_wilhelmina": {
+      "diplomatic": "French"
+    },
+    "person:historical_willem_beaufort": {
+      "diplomatic": "French"
+    },
+    "person:historical_adolphe_luxembourg": {
+      "diplomatic": "French"
+    },
+    "person:historical_george_greece": {
+      "diplomatic": "French"
+    },
+    "person:historical_oscar_ii": {
+      "diplomatic": "French"
+    },
+    "person:historical_kalman_szell": {
+      "domestic": "Hungarian"
+    },
+    "person:historical_johannes_steen": {
+      "domestic": "Norwegian"
+    }
+  }
+}

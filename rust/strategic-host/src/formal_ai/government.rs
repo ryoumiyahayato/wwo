@@ -67,7 +67,8 @@ impl InitialWorld {
             }
         }
         let due = self.upcoming_debt(owner, REVIEW_DAYS);
-        let strain = due > cash || interest > income / 4 || expense > income && cash < expense;
+        let under_pressure = self.fiscal_standing(owner).is_some_and(|s| s.under_pressure);
+        let strain = under_pressure || due > cash || interest > income / 4 || expense > income && cash < expense;
         let war = self.active_opponent(owner).is_some();
         let tired = self.war_exhaustion(owner).is_some_and(|w| w.war_exhaustion >= 6000);
         let rates = self.tax_rates(owner).unwrap();
@@ -80,6 +81,8 @@ impl InitialWorld {
         let consumer_stress = household_stress || food > 0.25 || unrest >= 3500;
         let target: u16 = if consumer_stress {
             5
+        } else if (strain || cash == 0) && unrest >= 2500 {
+            25
         } else if strain || cash == 0 || war {
             45
         } else {

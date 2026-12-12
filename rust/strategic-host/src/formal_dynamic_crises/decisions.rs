@@ -249,7 +249,8 @@ impl InitialWorld {
         self.active_dynamic_crises()
             .any(|r| r.signal.scope == Scope::Bank(bank.into()))
     }
-    pub(super) fn apply_crisis_price_caps(&mut self) {
+    pub(super) fn apply_crisis_price_caps(&mut self) -> bool {
+        let mut applied = false;
         for row in &self.dynamic_crises.log {
             if row.policy(self.clock.current_day()) != Some(&Decision::PriceCap) {
                 continue;
@@ -258,9 +259,11 @@ impl InitialWorld {
                 if let Some(base) = self.macro_economy.crisis_base_price(good) {
                     self.macro_economy
                         .cap_crisis_price(unit, good, (base * 11 / 10).max(1));
+                    applied = true;
                 }
             }
         }
+        applied
     }
     pub(crate) fn crisis_famine_at(&self, center: &str) -> bool {
         self.active_dynamic_crises().any(|r| {

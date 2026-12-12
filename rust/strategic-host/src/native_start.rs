@@ -48,6 +48,7 @@ pub struct NativeSession {
     work_feedback: String,
     oral_work_feedback: Option<OralWorkFeedback>,
     work_revision: u64,
+    session_view_dirty: bool,
 }
 
 #[derive(Default)]
@@ -139,6 +140,7 @@ impl NativeSession {
             work_feedback: String::new(),
             oral_work_feedback: None,
             work_revision: 0,
+            session_view_dirty: false,
         };
         session.refresh_slots();
         if resume {
@@ -160,7 +162,9 @@ impl NativeSession {
         // The bootstrap/reader owns validation. Resolve its complete result
         // before touching the installed world or any session state.
         let mut world = candidate?;
-        world.refresh_administrative_markets();
+        if !world.administrative_markets_cached() {
+            world.refresh_administrative_markets();
+        }
         self.world = Some(world);
         self.revision += 1;
         self.control = TimeControl::default();
@@ -178,6 +182,7 @@ impl NativeSession {
         self.work_feedback.clear();
         self.oral_work_feedback = None;
         self.work_revision += 1;
+        self.session_view_dirty = false;
         Ok(())
     }
 
@@ -388,7 +393,9 @@ impl NativeSession {
             self.control.paused = true;
             return Err(error);
         }
-        world.refresh_administrative_markets();
+        if !world.administrative_markets_cached() {
+            world.refresh_administrative_markets();
+        }
         if let Some(place) = world.player_current_place().filter(|_| was_traveling) {
             self.work_feedback = format!("已抵达{}。", place_label(world, place));
         }
@@ -787,7 +794,7 @@ impl NativeSession {
                        "page":self.finance_page,"more":receipts.next().is_some(),"rows":rows},
             "technology":{"country":country,"public_country":"","foundation":[],
                           "public_foundation":[],"project_active":false,"milestones":[]},
-            "messages":messages, "written_access":world.can_read_opening_language(), "activities":activities,
+            "messages":messages, "written_access":world.can_read_translated_records(), "activities":activities,
             "slots":self.slots,"slot_open":self.slot_open,"slot_error":self.slot_error,
             "property":property,"property_feedback":self.property_feedback,
             "market":self.market.as_ref().map(|page| page.view(world)),
@@ -803,37 +810,68 @@ impl NativeSession {
         Ok(())
     }
 
-    pub fn update_after_tick(&self, state: &mut State) -> io::Result<()> {
+    pub fn clear_view_dirty(&mut self) {
+        self.session_view_dirty = false;
+    }
+
+    pub fn sync_dirty_view(&mut self, state: &mut State) -> io::Result<()> {
+        if self.session_view_dirty && self.world.is_some() {
+            self.update_view(state)?;
+            self.session_view_dirty = false;
+        }
+        Ok(())
+    }
+
+    pub fn update_after_tick(&mut self, state: &mut State, need_full_view: bool) -> io::Result<()> {
         let world = self.world.as_ref().unwrap();
         let clock = world.clock();
         state.install_native_administration(world);
         if let Some(view) = state.session.as_mut() {
             let minute = clock.snapshot().total_minutes as u64;
             if view.total_minutes == minute { return Ok(()); }
-            let transport = serde_json::from_value(self.transport.view(world))?;
-            if view.total_minutes / MINUTES_PER_DAY as u64 == clock.current_day() as u64
-                && view.place == world.player_current_place().unwrap_or_default()
-                && view.transport == Some(transport) {
-                let date = clock.current_date();
+            let date = clock.current_date();
+            let day_changed = view.total_minutes / MINUTES_PER_DAY as u64 != clock.current_day() as u64;
+            let place = world.player_current_place().unwrap_or_default();
+            let place_changed = view.place != place;
+            let in_transit = world.passenger_in_transit();
+            if day_changed {
+                state.date = Date::new(i32::try_from(date.year).map_err(io::Error::other)?, date.month, date.day);
+                self.session_view_dirty = true;
+            }
+            if !need_full_view && !place_changed && !in_transit {
                 view.hour = date.hour as u32;
                 view.minute = date.minute as u32;
                 view.total_minutes = minute;
-                if let Some(activities) = &mut view.activities {
-                    activities.lesson = world.can_schedule_personal_activity(PersonalActivity::Lesson);
-                    activities.rest = world.can_schedule_personal_activity(PersonalActivity::Rest);
-                    activities.read_notice = world.can_schedule_personal_activity(PersonalActivity::ReadNotice);
-                    activities.refresh_oral_work_booking(|| world.can_book_work());
-                }
-                if let Some(market) = view.market.as_mut() {
-                    market.minute = view.total_minutes;
-                }
-                if let Some(relations) = view.relations.as_mut().filter(|relations| relations.drawer == "work") {
-                    *relations = serde_json::from_value(self.work_view(world, "work"))?;
-                }
+                view.clock_ack = self.clock_ack;
+                view.paused = self.control.paused;
+                view.speed = self.control.speed as u32;
                 return Ok(());
             }
+            if !day_changed && !place_changed {
+                let transport = serde_json::from_value(self.transport.view(world))?;
+                if view.transport == Some(transport) {
+                    view.hour = date.hour as u32;
+                    view.minute = date.minute as u32;
+                    view.total_minutes = minute;
+                    if let Some(activities) = &mut view.activities {
+                        activities.lesson = world.can_schedule_personal_activity(PersonalActivity::Lesson);
+                        activities.rest = world.can_schedule_personal_activity(PersonalActivity::Rest);
+                        activities.read_notice = world.can_schedule_personal_activity(PersonalActivity::ReadNotice);
+                        activities.refresh_oral_work_booking(|| world.can_book_work());
+                    }
+                    if let Some(market) = view.market.as_mut() {
+                        market.minute = view.total_minutes;
+                    }
+                    if let Some(relations) = view.relations.as_mut().filter(|relations| relations.drawer == "work") {
+                        *relations = serde_json::from_value(self.work_view(world, "work"))?;
+                    }
+                    return Ok(());
+                }
+            }
         }
-        self.update_view(state)
+        self.update_view(state)?;
+        self.session_view_dirty = false;
+        Ok(())
     }
 
     fn work_view(&self, world: &InitialWorld, drawer: &str) -> Value {

@@ -93,7 +93,7 @@ git fetch origin tag archive/godot-r68-source-20261120
 git worktree add --detach ../wwo-r68-candidate archive/godot-r68-source-20261120
 ```
 
-归档含旧场景、GDScript、着色器、候选导出入口及历史回归。旧 `.display` 编码用 `tools/map/build_geographic_foundation.py --compile-display --godot <Godot> --r68-project <归档目录>`。Rust 的 R68 对照与界面字形重建见 [宿主文档](../rust/strategic-host/README.md#r68-对照)。
+归档含旧场景、GDScript、着色器、候选导出入口及历史回归。旧 `.display` 编码用 `tools/map/build_geographic_foundation.py --compile-display --godot <Godot> --r68-project <归档目录>`。正式宿主的旧入口退役说明与界面字形重建见 [宿主文档](../rust/strategic-host/README.md#r68-对照)。
 
 ## 阶段提交
 

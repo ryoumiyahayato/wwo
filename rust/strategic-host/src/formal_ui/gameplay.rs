@@ -233,17 +233,33 @@ impl Display<'_> {
         let desk = &self.hud.desk;
         desk.row_count.set(0);
         if let Some(event) = desk.pending(world) {
+            hits.push(Hit { area:[-1.,-1.,0.,0.], action: Action::DeskSurface });
             self.event_dialog(world,event,m,t,hits);
             return;
         }
-        self.crisis_badge(world.active_dynamic_crises().count(), m, t, hits);
+        self.crisis_badge(world.player_active_crises().count(), m, t, hits);
         if desk.drawer == Drawer::Closed { return; }
+        if let Drawer::Region(i)=desk.drawer {
+            if !self.can_read_world() {
+                // The local navigation title is not the economic record beneath it.
+                let title=self.skin.choose("政区与经济","District and economy");
+                let home=self.session.map(|s|s.polity.strip_prefix("state:").unwrap_or(&s.polity));
+                let region=map.admin.get(i).filter(|r|home.is_some_and(|id|{
+                    r.admin_id.and_then(|key|world.administration().get(key))
+                        .and_then(|state|state.legal_polity_id.as_deref())
+                        .map(|value|value.strip_prefix("state:").unwrap_or(value)).or_else(||r.registered_polity_id())==Some(id)
+                }));
+                let title=region.map_or_else(||title.to_owned(),|r|format!("{title} · {}",self.skin.division_name(r)));
+                self.desk_list(&title,None,m,t,hits);
+                return;
+            }
+        }
         let mut list = List(Vec::new());
         let title = match desk.drawer {
             Drawer::Closed => return,
             Drawer::Region(i) => {
                 self.district(&mut list, map, world, i);
-                "政区与经济"
+                self.skin.choose("政区与经济","District and economy")
             }
             Drawer::Economy => {
                 self.economy(&mut list, world);
@@ -295,7 +311,7 @@ impl Display<'_> {
                 "动荡与危机"
             }
         };
-        self.desk_list(title, list, m, t, hits);
+        self.desk_list(title, Some(list), m, t, hits);
     }
 
     fn crisis_badge(&self, active: usize, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
@@ -345,8 +361,9 @@ impl Display<'_> {
         hits.push(Hit { area: bounds, action: act(Control::FocusCrisis) });
     }
 
-    fn desk_list(&self, title: &str, list: List, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
-        let [x, y, w, h] = drawer_rect(self.size);
+    fn desk_list(&self, title: &str, list: Option<List>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
+        let [x, y, w, h] = self.hud.drawer_bounds(self.size);
+        hits.push(Hit { area:[-1.,-1.,0.,0.], action: Action::DeskSurface });
         panel(m, [x, y, w, h], FACE);
         self.skin
             .text(t, title, 1, [x + 16., y + 9.], w - 70., IVORY);
@@ -359,6 +376,10 @@ impl Display<'_> {
             act(Control::Open(Drawer::Closed)),
             false,
         );
+        let Some(list)=list else {
+            self.mask_record(m,t,[x,y,w,h]);
+            return;
+        };
         let width = w - 32.;
         let msg = &self.hud.desk.message;
         let bottom = y + h - if msg.is_empty() { 40. } else { 80. };

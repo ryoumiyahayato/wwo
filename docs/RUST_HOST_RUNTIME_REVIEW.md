@@ -98,7 +98,7 @@ Windows 正式入口 `wwo-map-lab --play` 使用 Rust 的 `NativeSession`、`Ini
 | 世界与生计 | `formal_bootstrap.rs`、`formal_livelihood.rs`、`formal_enterprise.rs`、`formal_household.rs` | 同一时钟处理统计供需与货运、现货与货批、班次与工资、巴黎有限原料生产与口粮、共同住户和迁居 |
 | 交通 | `formal_travel_live.rs`、`formal_freight.rs`、`transport/operations.rs`、`transport_scene.rs` | 逐段旅行、通勤和实物货运使用同一套线路预约。支持中途下车与退款、货批交割和市场回购。地图车辆由正式运输事件驱动。原生档恢复在途状态和预约 |
 | 原生存档 | `native_start.rs` → `formal_save.rs` → `WorldBootstrap::restore_native` | `wwo_rust_formal_world_v1` 槽位。手动保存、保存并退出、重新启动后恢复 |
-| R68 对照与维护 | `--r68` → `desktop_start.rs` → Godot 4.6.3。独立 `wwo-formal-state` 含旧格式维护命令 | 对照及离线维护。正式入口使用 Rust 世界和原生槽位 |
+| R68 归档与离线维护 | 正式宿主不再启动旧引擎。独立 `wwo-formal-state` 保留离线格式维护命令 | 正式入口、原生槽位与已兼容的存档读取器不变 |
 
 ## 施工顺序和依赖
 

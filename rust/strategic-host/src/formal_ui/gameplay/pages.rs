@@ -83,10 +83,6 @@ impl Display<'_> {
                 })
             }
         ));
-        if !crate::ui::can_read_object(map, Some(world), crate::ui::Object::Administration(i)) {
-            list.note("当前人物无法阅读该地书面记录");
-            return;
-        }
         list.text(
             world
                 .population()

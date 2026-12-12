@@ -32,6 +32,7 @@ impl Host {
         let preferences=interface::Preferences{
             fullscreen:self.hud.fullscreen,volume:self.hud.volume,english:self.hud.english,
             reduce_opening_motion:self.hud.reduce_opening_motion,
+            map_style_theme:self.map_style_theme,
             fixed_painting:fixed.map(str::to_owned),last_painting:last.map(str::to_owned),
         };
         if let Some(path)=&self.config.preferences {
@@ -245,6 +246,12 @@ impl Host {
                 self.skin.set_english(english);
                 self.save_interface();
             }
+            HudCommand::MapTheme(theme)=>{
+                self.map_style_theme=theme;
+                self.hud.map_style_theme=theme;
+                self.save_preferences();
+                self.dirty=true;
+            }
             HudCommand::Quit=>{
                 if self.config.managed&&self.state.session.is_some(){self.hud_action(HudCommand::Departure("system:quit"));}
                 else if self.state.session.is_some(){self.feedback="此兼容会话请关闭窗口退出。".into();}
@@ -336,10 +343,34 @@ impl Host {
                 self.lobby_page==lobby::Page::Selection&&!s.selection_ready&&self.feedback.is_empty()&&s.status.is_empty())
             || self.state.lobby.is_none()&&self.state.session.is_none()&&self.feedback.is_empty())
     }
+    pub(super) fn selection_globe_idle_deadline(&self) -> Option<Instant> {
+        use lobby::{Page, SelectionStage};
+        if !self.in_lobby()
+            || self.hud.reduce_opening_motion
+            || self.window.as_ref().is_some_and(|window| !window.has_focus() || window.is_minimized() == Some(true))
+            || self.lobby_page != Page::Selection
+            || self.opening_nav.stage == SelectionStage::Profile
+            || self.focus.is_some()
+            || self.drag.is_some()
+            || self.camera.blend() != 0.
+        {
+            return None;
+        }
+        let start = self.opening_nav.last_input + Duration::from_secs(2);
+        let end = self.opening_nav.last_input + Duration::from_secs(17);
+        (Instant::now() < end).then_some(start)
+    }
+
+    pub(super) fn selection_globe_rotating(&self, now: Instant) -> bool {
+        self.selection_globe_idle_deadline().is_some_and(|deadline| {
+            now >= deadline && now < self.opening_nav.last_input + Duration::from_secs(17)
+        })
+    }
+
     pub(super) fn animate_opening(&mut self, now: Instant) {
         use lobby::{Page, SelectionStage};
         if !self.in_lobby() || self.hud.reduce_opening_motion
-            || self.window.as_ref().is_some_and(|window| window.is_minimized() == Some(true)) { return; }
+            || self.window.as_ref().is_some_and(|window| !window.has_focus() || window.is_minimized() == Some(true)) { return; }
         let elapsed = now.saturating_duration_since(self.opening_nav.last_animation);
         if let Some((start, from, to)) = self.opening_nav.shift {
             let t = (now.saturating_duration_since(start).as_secs_f64() / 0.5).min(1.);
@@ -363,18 +394,24 @@ impl Host {
                 }
                 self.dirty = true;
             }
-            Page::Selection if elapsed >= Duration::from_millis(125) => {
-                self.opening_nav.last_animation = now;
-                if self.opening_nav.stage == SelectionStage::Profile {
+            Page::Selection if self.opening_nav.stage == SelectionStage::Profile && elapsed >= Duration::from_millis(33) => {
+                let crossfade = self.opening_nav.previous_country
+                    .is_some_and(|(_, at)| at.elapsed() < Duration::from_millis(350));
+                let since_input = now.saturating_duration_since(self.opening_nav.last_input);
+                if crossfade || since_input < Duration::from_secs(2) {
+                    self.opening_nav.last_animation = now;
                     self.dirty = self.opening_choice().is_some() || self.dirty;
-                } else if self.focus.is_none() && self.drag.is_none() && self.camera.blend() == 0.
-                    && now.saturating_duration_since(self.opening_nav.last_input) >= Duration::from_secs(2)
-                {
-                    let [lon, lat] = self.camera.coordinates();
-                    let lon = (lon + 180. + elapsed.as_secs_f64().min(0.25) * 0.7).rem_euclid(360.) - 180.;
-                    self.camera.focus([lon, lat], self.camera.mpp, self.size);
+                } else if self.opening_nav.last_animation.saturating_duration_since(self.opening_nav.last_input) < Duration::from_secs(2) {
+                    self.opening_nav.last_animation = now;
                     self.dirty = true;
                 }
+            }
+            Page::Selection if self.selection_globe_rotating(now) && elapsed >= Duration::from_millis(33) => {
+                self.opening_nav.last_animation = now;
+                let [lon, lat] = self.camera.coordinates();
+                let lon = (lon + 180. + elapsed.as_secs_f64().min(0.08) * 2.4).rem_euclid(360.) - 180.;
+                self.camera.focus([lon, lat], self.camera.mpp, self.size);
+                self.dirty = true;
             }
             Page::Prologue if self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && now.saturating_duration_since(draft.changed) < prologue_ui::CHAPTER_FADE) => {
                 self.dirty = true;
@@ -395,7 +432,7 @@ impl Host {
         }
     }
 
-    fn opening_focus(&mut self, target: [f64; 2], mpp: f64) {
+    pub(super) fn opening_focus(&mut self, target: [f64; 2], mpp: f64) {
         self.velocity = [0.; 2];
         if self.hud.reduce_opening_motion {
             self.focus = None;
@@ -414,7 +451,8 @@ impl Host {
 
     fn opening_area(&mut self, path: Vec<String>) {
         self.opening_nav.map_area = path.iter().rev()
-            .find_map(|id| self.world.admin.iter().position(|admin| admin.has_legacy_pixels() && &admin.id == id));
+            .find_map(|id| self.world.admin.iter().position(|admin| (admin.has_legacy_pixels() || admin.admin_id.is_some()) && &admin.id == id));
+        self.opening_nav.area_note = None;
         if !self.opening_nav.site.and_then(|i| self.opening_choice()?.sites.get(i)).is_some_and(|site|
             site.path.iter().map(|area| &area.id).take(path.len()).eq(path.iter())) {
             self.opening_nav.site = None;
@@ -440,6 +478,125 @@ impl Host {
         });
         if let Some((point, mpp)) = focus { self.opening_focus(point, mpp); }
         self.dirty = true;
+    }
+
+    fn opening_map_division(&mut self, index: usize) {
+        let Some(admin) = self.world.admin.get(index) else { return; };
+        let admin_id = admin.id.clone();
+        let admin_level = admin.level();
+        let bounds = admin.bounds;
+        let division_label = self.skin.division_name(admin).to_owned();
+        enum Match {
+            Path(Vec<String>),
+            Contained { common_path: Vec<String>, single_available: Option<usize> },
+            Empty { parent_admin: Option<(String, String)>, has_l2_children: bool },
+        }
+        let outcome = {
+            let Some(admin) = self.world.admin.get(index) else { return; };
+            let polity_id = admin.polity_id();
+            let parent_admin = if admin_level == Some(2) {
+                let center = [(bounds[0] + bounds[2]) * 0.5, (bounds[1] + bounds[3]) * 0.5];
+                self.world.admin.iter().find(|cand| {
+                    cand.level() == Some(1) && polity_id.is_some() && cand.polity_id() == polity_id && cand.contains(center)
+                }).map(|cand| (cand.id.clone(), self.skin.division_name(cand).to_owned()))
+            } else {
+                None
+            };
+            let has_l2_children = admin_level == Some(1) && polity_id.is_some() && self.world.admin.iter().any(|cand| {
+                cand.level() == Some(2) && cand.polity_id() == polity_id && {
+                    let center = [(cand.bounds[0] + cand.bounds[2]) * 0.5, (cand.bounds[1] + cand.bounds[3]) * 0.5];
+                    admin.contains(center)
+                }
+            });
+            if let Some(opening) = self.opening_choice() {
+                if let Some(path) = opening.sites.iter().find_map(|site| {
+                    let depth = site.path.iter().position(|area| area.id == admin_id)?;
+                    Some(site.path.iter().take(depth + 1).map(|area| area.id.clone()).collect())
+                }) {
+                    Match::Path(path)
+                } else {
+                    let contained: Vec<_> = opening.sites.iter().enumerate()
+                        .filter(|(_, site)| admin.contains(site.coordinates))
+                        .collect();
+                    if contained.is_empty() {
+                        Match::Empty { parent_admin, has_l2_children }
+                    } else {
+                        let first = &contained[0].1.path;
+                        let mut common_len = first.len();
+                        for (_, site) in &contained[1..] {
+                            common_len = common_len.min(
+                                first.iter().zip(&site.path).take_while(|(a, b)| a.id == b.id).count()
+                            );
+                        }
+                        let common_path = first.iter().take(common_len).map(|a| a.id.clone()).collect();
+                        let mut avail = contained.iter().filter(|(_, s)| s.unavailable.is_none());
+                        let single_available = match (avail.next(), avail.next()) {
+                            (Some((i, _)), None) => Some(*i),
+                            _ => None,
+                        };
+                        Match::Contained { common_path, single_available }
+                    }
+                }
+            } else {
+                Match::Empty { parent_admin, has_l2_children }
+            }
+        };
+        match outcome {
+            Match::Path(path) => {
+                self.opening_area(path);
+                self.opening_nav.map_area = Some(index);
+            }
+            Match::Contained { common_path, single_available } => {
+                self.opening_nav.map_area = Some(index);
+                self.opening_nav.area_note = None;
+                self.opening_nav.path = if common_path.is_empty() && admin_level == Some(1) {
+                    vec![admin_id]
+                } else {
+                    common_path
+                };
+                self.opening_nav.site = single_available;
+                self.opening_nav.drawer = true;
+                self.opening_nav.drawer_drag = None;
+                self.opening_nav.offset = 0;
+                self.country_directory.query.clear();
+                self.country_directory.search_active = false;
+                if let Some((point, mpp)) = camera::fit_bounds(bounds, self.size) {
+                    self.opening_focus(point, mpp);
+                }
+                self.dirty = true;
+            }
+            Match::Empty { parent_admin, has_l2_children } => {
+                self.opening_nav.map_area = Some(index);
+                self.opening_nav.site = None;
+                self.opening_nav.drawer = true;
+                self.opening_nav.drawer_drag = None;
+                self.opening_nav.offset = 0;
+                if admin_level == Some(1) && has_l2_children {
+                    self.opening_nav.path = vec![admin_id];
+                    self.opening_nav.area_note = None;
+                } else {
+                    self.opening_nav.path = match &parent_admin {
+                        Some((parent_id, _)) => vec![parent_id.clone(), admin_id],
+                        None => vec![admin_id],
+                    };
+                    let full_label = parent_admin
+                        .map_or_else(|| division_label.clone(), |(_, parent)| format!("{parent} / {division_label}"));
+                    self.opening_nav.area_note = Some(format!(
+                        "{full_label} · {}",
+                        self.skin.choose(
+                            "该政区暂无可登记开局城镇，可从列表或地图光点选择其他城镇",
+                            "No opening towns here; choose another town from the list or map"
+                        )
+                    ));
+                }
+                self.country_directory.query.clear();
+                self.country_directory.search_active = false;
+                if let Some((point, mpp)) = camera::fit_bounds(bounds, self.size) {
+                    self.opening_focus(point, mpp);
+                }
+                self.dirty = true;
+            }
+        }
     }
 
     fn enter_prologue_world(&mut self) {
@@ -544,8 +701,30 @@ impl Host {
             }
             Command::Up => {
                 let mut path = self.opening_nav.path.clone();
-                path.pop();
-                self.opening_area(path);
+                if path.pop().is_some() {
+                    if path.is_empty() {
+                        self.opening_nav.path.clear();
+                        self.opening_nav.map_area = None;
+                        self.opening_nav.area_note = None;
+                        self.opening_nav.offset = 0;
+                        let polity = &self.world.polities[self.lobby_country];
+                        let (target, mpp) = self.visuals.record(self.lobby_country).focus(self.size)
+                            .unwrap_or((polity.coordinates, 3000.));
+                        self.opening_focus(target, mpp);
+                        self.dirty = true;
+                    } else {
+                        self.opening_area(path);
+                    }
+                } else if self.opening_nav.map_area.is_some() {
+                    self.opening_nav.map_area = None;
+                    self.opening_nav.area_note = None;
+                    self.opening_nav.offset = 0;
+                    let polity = &self.world.polities[self.lobby_country];
+                    let (target, mpp) = self.visuals.record(self.lobby_country).focus(self.size)
+                        .unwrap_or((polity.coordinates, 3000.));
+                    self.opening_focus(target, mpp);
+                    self.dirty = true;
+                }
             }
             Command::Area(index, depth) => {
                 if let Some(site) = self.opening_choice().and_then(|opening| opening.sites.get(index)) {
@@ -554,8 +733,8 @@ impl Host {
                 }
             }
             Command::MapArea(index) => {
-                if let Some(admin) = self.world.admin.get(index).filter(|admin| admin.has_legacy_pixels()) {
-                    self.opening_area(vec![admin.id.clone()]);
+                if self.world.admin.get(index).is_some_and(|admin| admin.has_legacy_pixels() || admin.admin_id.is_some()) {
+                    self.opening_map_division(index);
                 }
             }
             Command::Site(index) => {
@@ -564,9 +743,12 @@ impl Host {
                 {
                     let point = site.coordinates;
                     let path: Vec<_> = site.path.iter().map(|area| area.id.clone()).collect();
+                    let mapped_area = path.iter().rev().find_map(|id|
+                        self.world.admin.iter().position(|area| (area.has_legacy_pixels() || area.admin_id.is_some()) && &area.id == id))
+                        .or_else(|| self.object_at(point).1);
                     self.opening_nav.site = Some(index);
-                    self.opening_nav.map_area = path.iter().rev().find_map(|id|
-                        self.world.admin.iter().position(|area| area.has_legacy_pixels() && &area.id == id));
+                    self.opening_nav.map_area = mapped_area;
+                    self.opening_nav.area_note = None;
                     self.opening_nav.path = path;
                     self.opening_nav.drawer = false;
                     self.country_directory.search_active = false;

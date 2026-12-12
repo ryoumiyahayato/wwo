@@ -126,6 +126,13 @@ impl CharacterSystem {
         Ok(())
     }
 
+    pub fn record_opening_office_languages(&mut self, id: &str, domestic: Language, spoken: Language,
+        diplomatic: Option<Language>, source: &str) -> Result<()> {
+        require(self.day == 0, "office language belongs to the opening roster")?;
+        self.people.get_mut(id).ok_or_else(|| Error("unknown named person".into()))?
+            .literacy.grant_office_languages(domestic, spoken, diplomatic, source)
+    }
+
     pub fn create_player(&mut self, id: &str, mut player: PlayerDevelopment) -> Result<()> {
         require(self.day == 0 && self.people.values().all(|record| record.player.is_none()),
             "player prologue must be applied once at opening")?;

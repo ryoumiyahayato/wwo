@@ -30,6 +30,47 @@ const METRES_PER_DEGREE:f64=camera::EARTH*std::f64::consts::PI/180.;
 const BLOCK_METRES:f64=96.;
 pub(crate) const MAX_INSTANCE_RUNS: usize = 12;
 
+#[derive(Clone, Copy)]
+pub(crate) struct CityFringe {
+    center: [f64; 2],
+    longitude_scale: f64,
+    radius: f64,
+}
+
+impl CityFringe {
+    pub(crate) fn from_bounds([west, south, east, north]: [f64; 4]) -> Option<Self> {
+        let span = (east - west).rem_euclid(360.);
+        let lat = (south + north) * 0.5;
+        let longitude_scale = lat.to_radians().cos();
+        let radius = (span * longitude_scale).min(north - south) * 0.5;
+        (radius > 0. && span < 180.).then_some(Self {
+            center: [west + span * 0.5, lat], longitude_scale, radius,
+        })
+    }
+
+    pub(crate) fn coverage(self, [lon, lat]: [f64; 2]) -> f64 {
+        let delta = (lon - self.center[0] + 180.).rem_euclid(360.) - 180.;
+        let east = delta * self.longitude_scale / self.radius;
+        let north = (lat - self.center[1]) / self.radius;
+        // One continuous field per settlement, including across city pages.
+        let noise_at = |x: i64, y: i64| {
+            let key = (x as u32).wrapping_mul(0x9e37_79b9) ^ (y as u32).wrapping_mul(0x85eb_ca6b);
+            let key = (key ^ (key >> 16)).wrapping_mul(0x7feb_352d);
+            f64::from(key ^ (key >> 15)) / f64::from(u32::MAX)
+        };
+        let x = east * 4. + 3.7;
+        let y = north * 4. + 8.3;
+        let ix = x.floor() as i64;
+        let iy = y.floor() as i64;
+        let u = camera::smooth(0., 1., x - ix as f64);
+        let v = camera::smooth(0., 1., y - iy as f64);
+        let a = noise_at(ix, iy) * (1. - u) + noise_at(ix + 1, iy) * u;
+        let b = noise_at(ix, iy + 1) * (1. - u) + noise_at(ix + 1, iy + 1) * u;
+        let contour = east.hypot(north) + 0.20 * (a * (1. - v) + b * v);
+        1. - camera::smooth(0.45, 0.98, contour)
+    }
+}
+
 #[derive(Deserialize)]
 struct Header {
     version: String,
@@ -63,6 +104,8 @@ struct Tile {
     reservation: usize,
     #[serde(skip)]
     referenced: bool,
+    #[serde(skip)]
+    fringe: Option<CityFringe>,
 }
 
 impl Tile {
@@ -84,7 +127,7 @@ impl Tile {
         check()?;
         let rows = read_tile(File::open(root.join(&self.file))?, self.buildings, self.kit, memory)?;
         check()?;
-        CityPage::pack(rows, self.anchor(), self.kit, elevation, self.referenced, check, memory)
+        CityPage::pack(rows, self, elevation, check, memory)
     }
 }
 
@@ -323,13 +366,15 @@ impl CityPage {
             + self.mesh.instances.iter().map(|rows| rows.capacity() * size_of::<FootprintModel>()).sum::<usize>()
     }
 
-    fn pack(mut rows: Vec<Building>, anchor: [f64; 2], kit: Option<usize>,
-        elevation: Option<&SharedElevation>, referenced: bool, check: impl Fn() -> io::Result<()>,
+    fn pack(mut rows: Vec<Building>, tile: &Tile,
+        elevation: Option<&SharedElevation>, check: impl Fn() -> io::Result<()>,
         memory: Option<&CityLoadMemory>) -> io::Result<Self>
     {
+        let anchor = tile.anchor();
+        let kit = tile.kit;
         let paris = kit.is_none() && rows.first().is_some_and(|row| row.module > 2);
         // GeoJSON references the original WCB order. Rendering later groups by spatial block.
-        let row_footprints = if referenced {
+        let row_footprints = if tile.referenced {
             rows.iter().map(|row| BuildingFootprint {
                 center: row.coordinates,
                 size: [row.dimensions[0] as f32, row.dimensions[2] as f32],
@@ -397,6 +442,7 @@ impl CityPage {
             let starts=instances.each_ref().map(|rows|rows.len() as u32);
             for row in buildings {
                 let module = row.module - 1;
+                let first_vertex = mesh.vertices.len();
                 let [east, south] = row.offset.map(|value| value as f32);
                 let [width, height, depth] = row.dimensions.map(|value| value as f32);
                 max_depth[module] = max_depth[module].max(depth);
@@ -411,6 +457,10 @@ impl CityPage {
                     }
                 } else {
                     row.extrude(row.offset, &mut mesh);
+                }
+                if let Some(fringe) = tile.fringe {
+                    let coverage = fringe.coverage(row.anchor()) as f32;
+                    for vertex in &mut mesh.vertices[first_vertex..] { vertex.color[3] *= coverage; }
                 }
                 instances[module].push(FootprintModel::new(row.offset,row.heading,row.dimensions,row.foundation));
             }
@@ -757,6 +807,9 @@ impl Catalogue {
             sources.push(format!("{} · {} {}", city.name, city.source, city.attribution));
             let first = tiles.len();
             let referenced = kit.is_some() && city.plan.is_some();
+            let fringe = if referenced && !city.replaces_survey_ink {
+                city.plan_bounds.and_then(CityFringe::from_bounds)
+            } else { None };
             for mut tile in city.tiles {
                 let [w,s,e,n] = tile.bounds;
                 if !tile.file.ends_with(".wcb") || !tile.file.bytes().all(|c|c.is_ascii_alphanumeric()||b"-_.".contains(&c))
@@ -766,6 +819,7 @@ impl Catalogue {
                 }
                 tile.kit = kit;
                 tile.referenced = referenced;
+                tile.fringe = fringe;
                 // Includes the capped decode window, grouped rows, block ranges and footprint buffers.
                 tile.reservation = 12 * 1024 * 1024 + tile.buildings
                     * (mesh_per_row + 8 * size_of::<Building>() + size_of::<Block>() + 2 * size_of::<FootprintModel>()

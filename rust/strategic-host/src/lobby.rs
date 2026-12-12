@@ -25,15 +25,24 @@ pub struct Opening {
 impl Lobby {
     pub(crate) fn bind_map_areas(&mut self, world: &World) {
         if self.map_bound || !self.native { return; }
-        // The installed administrative outlines currently cover 1900 metropolitan France.
-        if let Some(france) = self.choices.iter_mut().find(|opening| opening.id == "state:country_fra") {
-            for site in &mut france.sites {
-                if let Some(depth) = site.path.iter().position(|area| world.admin.iter().any(|admin| admin.has_legacy_pixels() && admin.id == area.id)) {
+        for opening in &mut self.choices {
+            let belongs = |admin: &crate::world::Admin| {
+                admin.polity_id().is_some_and(|pid| {
+                    pid == opening.id
+                        || pid.strip_prefix("state:") == opening.id.strip_prefix("state:")
+                })
+            };
+            let has_l1 = world.admin.iter().any(|admin| belongs(admin) && admin.level() == Some(1));
+            let top_level = if has_l1 { 1 } else { 2 };
+            for site in &mut opening.sites {
+                if let Some(depth) = site.path.iter().position(|area| {
+                    world.admin.iter().any(|admin| belongs(admin) && admin.level() == Some(top_level) && admin.id == area.id)
+                }) {
                     let area = site.path.remove(depth);
                     site.path.insert(0, area);
                     continue;
                 }
-                let Some(admin) = world.admin.iter().find(|admin| admin.has_legacy_pixels() && admin.contains(site.coordinates)) else { continue; };
+                let Some(admin) = world.admin.iter().find(|admin| belongs(admin) && admin.level() == Some(top_level) && admin.contains(site.coordinates)) else { continue; };
                 site.path.insert(0, wwo_map_lab::formal_bootstrap::OpeningArea {
                     id: admin.id.clone(), label: admin.name.clone(),
                 });
@@ -67,7 +76,7 @@ struct BirthplaceRow<'a> {
 }
 
 pub type Rect = [f32;4];
-pub const SETTINGS_HEIGHT: f32 = 332.;
+pub const SETTINGS_HEIGHT: f32 = 390.;
 
 pub fn contains([x,y,w,h]: Rect, [px,py]: [f64;2]) -> bool {
     (f64::from(x)..=f64::from(x+w)).contains(&px)
@@ -87,6 +96,7 @@ pub struct Selection {
     pub drawer: bool,
     pub profile_scroll: usize,
     pub map_area: Option<usize>,
+    pub area_note: Option<String>,
     pub path: Vec<String>,
     pub site: Option<usize>,
     pub offset: usize,
@@ -105,7 +115,7 @@ impl Default for Selection {
     fn default() -> Self {
         let now = Instant::now();
         Self {
-            stage: SelectionStage::Globe, drawer: false, profile_scroll: 0, map_area: None, path: Vec::new(),
+            stage: SelectionStage::Globe, drawer: false, profile_scroll: 0, map_area: None, area_note: None, path: Vec::new(),
             site: None, offset: 0, drawer_rows: 5, drawer_drag: None, last_input: now, last_animation: now,
             shift: None, cloud: None, departure_cloud: None, arrival_cloud: None, previous_country: None,
         }
@@ -117,6 +127,7 @@ impl Selection {
         self.drawer = false;
         self.profile_scroll = 0;
         self.map_area = None;
+        self.area_note = None;
         self.path.clear();
         self.site = None;
         self.offset = 0;
@@ -124,10 +135,14 @@ impl Selection {
     }
 
     pub fn path_label(&self, opening: &Opening, world: &World, skin: &formal_ui::Skin) -> Option<String> {
-        let site = opening.sites.get(self.site?)?;
-        Some(site.path.iter().map(|area| skin.opening_name(world, &area.id, &area.label))
-            .chain(std::iter::once(skin.opening_name(world, &site.id, &site.label)))
-            .collect::<Vec<_>>().join(" / "))
+        if let Some(site) = self.site.and_then(|i| opening.sites.get(i)) {
+            return Some(site.path.iter().map(|area| skin.opening_name(world, &area.id, &area.label))
+                .chain(std::iter::once(skin.opening_name(world, &site.id, &site.label)))
+                .collect::<Vec<_>>().join(" / "));
+        }
+        let area_idx = self.map_area?;
+        let area = world.admin.get(area_idx)?;
+        Some(skin.division_name(area).to_owned())
     }
 
     fn rows<'a>(&self, opening: &'a Opening, query: &str, world: &'a World, skin: &'a formal_ui::Skin)
@@ -138,34 +153,105 @@ impl Selection {
             id.contains(&query) || original.to_lowercase().contains(&query)
                 || skin.opening_name(world, id, original).to_lowercase().contains(&query)
         };
-        let matching = || opening.sites.iter().enumerate().filter(|(_, site)|
-            site.path.iter().map(|area| &area.id).take(self.path.len()).eq(self.path.iter()));
-        let flat = !self.path.is_empty() && (matching().filter(|(_, site)| site.unavailable.is_none()).count() <= 1
-            || opening.id == "state:country_fra" && self.path.len() == 1);
-        let mut areas = BTreeMap::new();
+        let belongs = |admin: &crate::world::Admin| {
+            admin.polity_id().is_some_and(|pid| {
+                pid == opening.id
+                    || pid.strip_prefix("state:") == opening.id.strip_prefix("state:")
+            })
+        };
+        let active_admin = self.map_area.and_then(|i| world.admin.get(i))
+            .filter(|a| self.path.last().is_some_and(|id| &a.id == id))
+            .or_else(|| self.path.last().and_then(|id| world.admin.iter().find(|a| &a.id == id)));
+        let site_in_path = |site: &OpeningSite| -> bool {
+            site.path.iter().map(|area| &area.id).take(self.path.len()).eq(self.path.iter())
+                || (self.path.len() == 1
+                    && active_admin.is_some_and(|admin| admin.contains(site.coordinates)))
+        };
         let mut sites = Vec::new();
-        if opening.id == "state:country_fra" && self.path.is_empty() {
-            for (index, division) in world.admin.iter().enumerate().filter(|(_, admin)| admin.has_legacy_pixels()) {
-                if query.is_empty() || matches(&division.id, &division.name) {
-                    areas.insert(division.id.as_str(), BirthplaceRow {
-                        command: Command::MapArea(index), label: skin.division_name(division), status: "›",
+        if self.path.is_empty() {
+            let has_l1 = world.admin.iter().any(|a| belongs(a) && a.level() == Some(1));
+            let top_level = if has_l1 { 1 } else { 2 };
+            let mut seen_ids = std::collections::HashSet::new();
+            let mut divisions: Vec<(bool, bool, BirthplaceRow<'a>)> = Vec::new();
+            for (index, division) in world.admin.iter().enumerate() {
+                if !belongs(division) || division.level() != Some(top_level) {
+                    continue;
+                }
+                if !query.is_empty() && !matches(&division.id, &division.name) {
+                    continue;
+                }
+                seen_ids.insert(division.id.as_str());
+                let mut has_site = false;
+                let mut has_avail = false;
+                for site in &opening.sites {
+                    if site.path.iter().any(|a| a.id == division.id) || division.contains(site.coordinates) {
+                        has_site = true;
+                        if site.unavailable.is_none() {
+                            has_avail = true;
+                            break;
+                        }
+                    }
+                }
+                divisions.push((has_avail, has_site, BirthplaceRow {
+                    command: Command::MapArea(index),
+                    label: skin.division_name(division),
+                    status: if has_site { "›" } else { "— ›" },
+                }));
+            }
+            let mut path_areas = BTreeMap::new();
+            for (index, site) in opening.sites.iter().enumerate() {
+                if query.is_empty() {
+                    if let Some(area) = site.path.first() {
+                        if !seen_ids.contains(area.id.as_str()) {
+                            let entry = path_areas.entry(area.id.as_str()).or_insert_with(|| (
+                                false,
+                                true,
+                                BirthplaceRow {
+                                    command: Command::Area(index, 0),
+                                    label: skin.opening_name(world, &area.id, &area.label),
+                                    status: "›",
+                                },
+                            ));
+                            if site.unavailable.is_none() {
+                                entry.0 = true;
+                            }
+                        }
+                    } else {
+                        sites.push(BirthplaceRow {
+                            command: Command::Site(index),
+                            label: skin.opening_name(world, &site.id, &site.label),
+                            status: site.unavailable.as_deref().unwrap_or(""),
+                        });
+                    }
+                } else if matches(&site.id, &site.label) {
+                    sites.push(BirthplaceRow {
+                        command: Command::Site(index),
+                        label: skin.opening_name(world, &site.id, &site.label),
+                        status: site.unavailable.as_deref().unwrap_or(""),
                     });
                 }
             }
+            divisions.extend(path_areas.into_values());
+            divisions.sort_by(|a, b| {
+                b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)).then_with(|| a.2.label.cmp(b.2.label))
+            });
+            let mut rows = Vec::new();
+            rows.extend(divisions.into_iter().map(|(_, _, row)| row));
+            rows.extend(sites);
+            return rows;
         }
-        for (index, site) in matching() {
+        let mut areas = BTreeMap::new();
+        for (index, site) in opening.sites.iter().enumerate() {
+            if !site_in_path(site) {
+                continue;
+            }
             let label = skin.opening_name(world, &site.id, &site.label);
             let area_row = |area: &'a wwo_map_lab::formal_bootstrap::OpeningArea, depth| BirthplaceRow {
                 command: Command::Area(index, depth),
                 label: skin.opening_name(world, &area.id, &area.label),
                 status: "›",
             };
-            if query.is_empty() {
-                if let Some(area) = site.path.get(self.path.len()).filter(|_| !flat) {
-                    areas.entry(area.id.as_str()).or_insert_with(|| area_row(area, self.path.len()));
-                    continue;
-                }
-            } else if !matches(&site.id, &site.label) {
+            if !query.is_empty() && !matches(&site.id, &site.label) {
                 for (depth, area) in site.path.iter().enumerate().skip(self.path.len()) {
                     if matches(&area.id, &area.label) {
                         areas.entry(area.id.as_str()).or_insert_with(|| area_row(area, depth));
@@ -177,10 +263,36 @@ impl Selection {
                 command: Command::Site(index), label, status: site.unavailable.as_deref().unwrap_or(""),
             });
         }
+        if let Some(parent) = active_admin.filter(|a| a.level() == Some(1)) {
+            for (index, division) in world.admin.iter().enumerate() {
+                if !belongs(division) || division.level() != Some(2) {
+                    continue;
+                }
+                if !query.is_empty() && !matches(&division.id, &division.name) {
+                    continue;
+                }
+                let center = [
+                    (division.bounds[0] + division.bounds[2]) * 0.5,
+                    (division.bounds[1] + division.bounds[3]) * 0.5,
+                ];
+                if !parent.contains(center) {
+                    continue;
+                }
+                let has_site = opening.sites.iter().any(|site| {
+                    site.path.iter().any(|a| a.id == division.id) || division.contains(site.coordinates)
+                });
+                areas.entry(division.id.as_str()).or_insert_with(|| BirthplaceRow {
+                    command: Command::MapArea(index),
+                    label: skin.division_name(division),
+                    status: if has_site { "›" } else { "— ›" },
+                });
+            }
+        }
         let mut regions: Vec<_> = areas.into_values().collect();
         regions.sort_by_key(|row| row.label);
-        regions.extend(sites);
-        regions
+        let mut out = sites;
+        out.extend(regions);
+        out
     }
 }
 
@@ -548,7 +660,6 @@ impl Display<'_> {
                             }
                         }
                     }
-                    self.draw_prologue_reference(&mut panels, &mut text, draft, opening);
                 }
             }
             Page::Load=>{
@@ -650,12 +761,13 @@ impl Display<'_> {
         }
         formal_ui::panel(panels, layout.card, [9, 19, 30, 251]);
         if let Some(slot) = self.flags {
-            let flag_area = [x + 16., y + 13., 60., 33.];
-            if self.hud.reduce_opening_motion {
+            let flag_area = [x + 16., y + 14.5, 60., 30.];
+            let fade = nav.previous_country.map_or(1., |(_, at)| (at.elapsed().as_secs_f32() / 0.3).clamp(0., 1.));
+            let idle_wave = nav.last_input.elapsed().as_secs_f32() < 2.;
+            if self.hud.reduce_opening_motion || (fade >= 1. && !idle_wave) {
                 flags.flag(flag_area, slot);
             } else {
                 let elapsed = nav.last_animation.saturating_duration_since(nav.last_input).as_secs_f32();
-                let fade = nav.previous_country.map_or(1., |(_, at)| (at.elapsed().as_secs_f32() / 0.3).clamp(0., 1.));
                 if let Some((index, _)) = nav.previous_country.filter(|_| fade < 1.) {
                     flags.flag_wave(flag_area, view.visuals.record(index).flag, elapsed, (1. - fade) * 255.);
                 }
@@ -695,13 +807,15 @@ impl Display<'_> {
         self.row(panels, text, hits, [x + w - 14. - button_width, y + h - 40., button_width, 29.],
             begin, can_enter.then_some(action(Command::Enter)), can_enter);
         if !can_enter {
-            let status = if opening.is_some_and(|o|o.sovereign && o.sites.iter().all(|s|s.unavailable.is_some())) {
+            let status = if let Some(note) = nav.area_note.as_deref() {
+                note
+            } else if opening.is_some_and(|o|o.sovereign && o.sites.iter().all(|s|s.unavailable.is_some())) {
                 say("可使用本国任职人物开局", "An officeholder is available")
             } else if !has_sites { say("没有已登记的地点", "No places in the opening directory") }
                 else if opening.is_some_and(|row| row.sites.iter().all(|site| site.unavailable.is_some())) {
                     say("尚无符合居住条件的地点", "No place has eligible residents")
                 } else { say("请选择可登记居民的城镇", "Choose a town with eligible residents") };
-            self.skin.text(text, status, 0, [x + 17., y + h - 64.], w - 34., MUTED);
+            self.skin.paragraph(text, status, 0, [x + 17., y + h - 64., w - 34., 22.], MUTED, 0.9);
         }
     }
 
@@ -718,10 +832,13 @@ impl Display<'_> {
             }
             opening.sites.iter().flat_map(|site| &site.path).find(|area| area.id == *id)
                 .map(|area| self.skin.opening_name(view.world, &area.id, &area.label))
+        }).or_else(|| {
+            nav.map_area.and_then(|i| view.world.admin.get(i))
+                .map(|admin| self.skin.division_name(admin))
         }).unwrap_or(&opening.label);
         self.skin.paragraph(text, path, 0, [x + 13., y + 7., w - 90., 35.], IVORY, 0.9);
         self.row(panels, text, hits, [x + w - 76., y + 7., 64., 25.], self.skin.choose("上一级", "Up"),
-            (!nav.path.is_empty()).then_some(action(Command::Up)), false);
+            (!nav.path.is_empty() || nav.map_area.is_some()).then_some(action(Command::Up)), false);
         self.row(panels, text, hits, [x + 12., y + 38., w - 90., 27.],
             if directory.query.is_empty() { self.skin.choose("搜索地点或行政区", "Search places or areas") } else { &directory.query },
             Some(action(Command::Search)), directory.search_active);
@@ -789,7 +906,7 @@ impl Display<'_> {
             let row_y=top+row as f32*row_height;
             self.row(panels,text,hits,[left,row_y,width-16.,row_height-3.],"",
                 (!busy).then_some(action(Command::Country(index))),false);
-            flags.flag([left + 8., row_y + 16., 23., 13.], visuals.record(index).flag);
+            flags.flag([left + 8., row_y + 16.5, 24., 12.], visuals.record(index).flag);
             let eligible = opening.is_some_and(|row| state.is_some_and(|state| state.can_open(row)));
             self.skin.paragraph(text, title, 0, [left + 39., row_y + 6., width - 62., row_height - 11.],
                 if eligible { IVORY } else { MUTED }, 0.94);
@@ -815,11 +932,7 @@ pub fn ease_cloud(t: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 
-pub fn cloud_skip_rect(size: [u32; 2]) -> Rect {
-    [size[0] as f32 - 191., size[1] as f32 - 58., 172., 35.]
-}
-
-pub fn cloud_cover(size: [u32; 2], coverage: f32, travel: f32, skin: &crate::formal_ui::Skin) -> crate::ui::Layers {
+pub fn cloud_cover(size: [u32; 2], coverage: f32, travel: f32, _skin: &crate::formal_ui::Skin) -> crate::ui::Layers {
     use crate::ui::Ink;
     let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
     let [w, h] = size.map(|value| value as f32);
@@ -837,12 +950,6 @@ pub fn cloud_cover(size: [u32; 2], coverage: f32, travel: f32, skin: &crate::for
         let alpha = (coverage.powf(1. + index as f32 * 0.35) * 255. * strength) as u8;
         layers[1].0.image([x, y, span.0, span.1], uv, [tint[0], tint[1], tint[2], alpha]);
     }
-    let rect = cloud_skip_rect(size);
-    let [x, y, width, _] = rect;
-    formal_ui::panel(&mut layers[2].0, rect, [6, 14, 23, 247]);
-    layers[3].1 = Ink::HudText;
-    skin.text(&mut layers[3].0, skin.choose("跳过过场 · Esc", "Skip transition · Esc"), 0,
-        [x + 11., y + 8.], width - 22., IVORY);
     layers
 }
 

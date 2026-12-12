@@ -47,7 +47,7 @@ struct Tile {
 @group(0) @binding(10) var terrain_world: texture_2d_array<f32>;
 @group(0) @binding(11) var terrain_detail: texture_2d_array<f32>;
 @group(0) @binding(12) var terrain_index: texture_2d<u32>;
-@group(3) @binding(0) var land_surface: texture_2d<f32>;
+@group(3) @binding(0) var terrain_pbr: texture_2d_array<f32>;
 @group(3) @binding(1) var land_repeat: sampler;
 @group(3) @binding(2) var landscape_data: texture_2d_array<f32>;
 @group(3) @binding(3) var<storage,read> water_geometry: array<u32>;
@@ -92,9 +92,86 @@ fn solar_ground(ink:vec3f, normal:vec3f)->vec3f {
     let fill=mix(vec3f(.33,.42,.54),vec3f(1.07,1.035,.985),day);
     return ink*fill*(1.+.26*max(incidence,0.));
 }
+
+struct MapThemeParams {
+    realistic: f32,
+    saturation: f32,
+    warmth: vec3f,
+    paper_grain: f32,
+    normal_strength: f32,
+    fresnel_strength: f32,
+    sun_glint_strength: f32,
+    ocean_tint: vec3f,
+    contrast: f32,
+    sun_warmth: vec3f,
+    shadow_cool: vec3f,
+    brush_strength: f32,
+    field_contrast: f32,
+    coast_ink: f32,
+};
+
+fn map_theme() -> MapThemeParams {
+    let id = clamp(i32(round(view.settings.w)), 0, 1);
+    var table = array<MapThemeParams, 2>(
+        // 0: OilAtlas (refined Victoria 3 / 1900 classic hand-painted topographic atlas)
+        MapThemeParams(
+            0.0,
+            1.09,
+            vec3f(1.02, 1.00, .96),
+            .018,
+            .18,
+            .82,
+            .78,
+            vec3f(.89, .97, .98),
+            1.03,
+            vec3f(1.06, 1.02, .94),
+            vec3f(.84, .89, .99),
+            .17,
+            .85,
+            .73,
+        ),
+        // 1: RealisticNatural (raw scanned PBR textures & natural daylight)
+        MapThemeParams(
+            1.0,
+            1.00,
+            vec3f(1.00, 1.00, 1.00),
+            0.0,
+            1.18,
+            1.10,
+            1.14,
+            vec3f(.95, 1.01, 1.06),
+            1.02,
+            vec3f(1.01, 1.00, .99),
+            vec3f(.96, .98, 1.01),
+            0.0,
+            .30,
+            0.0,
+        ),
+    );
+    return table[id];
+}
+
+fn theme_grade_color(color: vec3f, world: vec3f, water: f32) -> vec3f {
+    let theme = map_theme();
+    let luma = dot(color, vec3f(.2126, .7152, .0722));
+    var pigment = mix(vec3f(luma), color, theme.saturation);
+    pigment *= mix(theme.warmth, theme.ocean_tint, water);
+    pigment = clamp((pigment - vec3f(.45)) * theme.contrast + vec3f(.45), vec3f(0.), vec3f(1.));
+    if theme.paper_grain == 0. { return pigment; }
+
+    let period = 1800.;
+    let resolved = 1. - smoothstep(period / 10., period / 4., view.viewport.z * EARTH);
+    let paper = theme.paper_grain * (1. - water) * resolved;
+    if paper <= 0. { return pigment; }
+    let sizing = ground_field(world * (EARTH / period) + vec3f(17.3,9.1,3.7));
+    return clamp(pigment * (1. + sizing * paper),vec3f(0.),vec3f(1.));
+}
+
 fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
+    let theme=map_theme();
     let uv=vec2f(ll.x/360.+.5,clamp(.5-ll.y/180.,.03125,.96875));
     let detail=textureSampleLevel(ocean_material,world_sampler,uv,0.).r;
+    let wave=stochastic_surface(ocean_material,uv*vec2f(14.,7.)+vec2f(.004,.003)*view.east.w,1.).gb-.5;
     let variation=clamp((detail-.28)*2.2,-.18,.18)*(1.-smoothstep(.86,.98,abs(earth.y)));
     var base=mix(vec3f(.12,.20,.23),vec3f(.055,.20,.29),.75)*(1.+variation);
     base+=vec3f(-.010,.012,.020)*variation;
@@ -104,14 +181,16 @@ fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
         let floe=stochastic_surface(ocean_material,earth.xz*2.2+.5,0.).a;
         ice=polar*mix(.93,1.,floe);
     }
+    base*=mix(theme.ocean_tint,vec3f(1.),ice);
     base=mix(base,vec3f(.61,.73,.78),ice);
+    let n=normalize(vec3f(normal.xy+wave*(.12*(1.-ice)),max(.02,normal.z)));
     let half_vector=normalize(CHART_SUN_VIEW+vec3f(0.,0.,1.));
-    let incidence=max(dot(normal,CHART_SUN_VIEW),0.);
-    let glint=pow(max(dot(normal,half_vector),0.),384.)*incidence*(1.-.85*ice);
-    let grazing=1.-clamp(normal.z,0.,1.);
-    let rim=pow(grazing,4.5)*mix(.25,1.,smoothstep(0.,.6,incidence));
-    return solar_ground(base,normal)*mix(.94,1.06,grazing)+vec3f(.15,.19,.18)*glint
-        +vec3f(.035,.080,.110)*rim*(1.-ice*.6);
+    let incidence=max(dot(n,CHART_SUN_VIEW),0.);
+    let glint=pow(max(dot(n,half_vector),0.),320.)*incidence*(1.-.88*ice)*theme.sun_glint_strength;
+    let grazing=1.-clamp(n.z,0.,1.);
+    let rim=pow(grazing,4.2)*mix(.25,1.,smoothstep(0.,.6,incidence))*theme.fresnel_strength;
+    return solar_ground(base,n)*mix(.94,1.06,grazing)+vec3f(.16,.20,.19)*glint
+        +vec3f(.042,.095,.135)*rim*(1.-ice*.65);
 }
 fn sky(p: vec2f) -> vec3f {
     let size=vec2f(textureDimensions(galactic_chart));
@@ -247,8 +326,11 @@ fn territory_uv(bounds:vec4f,center:vec2f,ll:vec2f) -> vec2f {
     let physical=max(extent*metric,vec2f(.000001));
     let atlas=vec2f(textureDimensions(flags));
     let aspect=atlas.x/atlas.y;
-    let height=min(physical.y,physical.x/aspect);
-    return .5+vec2f(point.x-center.x,center.y-point.y)*metric/(height*vec2f(aspect,1.));
+    let terr_aspect=physical.x/physical.y;
+    let eff_aspect=clamp(terr_aspect,1.05,aspect);
+    let height=min(physical.y,physical.x/0.62);
+    let width=height*eff_aspect;
+    return .5+vec2f(point.x-center.x,center.y-point.y)*metric/vec2f(width,height);
 }
 fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
     let east=admin_wrapped_point(bounds,ll).z;
@@ -276,7 +358,7 @@ fn thematic_admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,id:u32,state:vec
         let hatch=1.-smoothstep(.12,.30,abs(fract(stripe/pitch)-.5));
         color=mix(color,vec3f(.43,.12,.14),.26*hatch);
     }
-    if id!=0u {
+    if id!=0u && width>0. {
         let x=fixed_admin_id(ids(at+vec2i(1,0),dims));
         let y=fixed_admin_id(ids(at+vec2i(0,1),dims));
         let l=fixed_admin_id(ids(at-vec2i(1,0),dims));
@@ -291,19 +373,38 @@ fn thematic_admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,id:u32,state:vec
     }
     return color;
 }
+fn home_admin_lines(owner:u32,home:u32)->bool { return home!=0u && owner==home; }
 fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
-               regional:f32,relief:f32,width:f32) -> vec3f {
+               home:u32,regional:f32,relief:f32,width:f32) -> vec3f {
     let id=fixed_admin_id(pixel);
     let state=fixed_admin_state(id);
     let unknown=vec3f(147.,147.,131.)/255.;
     let thematic=(state.x&262144u)!=0u;
-    if view.settings.y>1.5 {
+    let close_fade=smoothstep(140.,440.,mpp);
+    if view.settings.y>1.5 && !(thematic && (state.x&1048576u)!=0u) {
         let commodity=unpack4x8unorm(state.w);
-        let economic=mix(base,mix(unknown,commodity.rgb,commodity.a),.78);
-        if thematic && (state.x&1048576u)!=0u {
-            return thematic_admin_color(base,ll,at,dims,id,state,mpp,regional,relief,width);
-        }
+        let economic=mix(base,mix(unknown,commodity.rgb,commodity.a),.78*close_fade);
         return economic;
+    }
+    let display=state.x>>24u;
+    let show_internal=home_admin_lines(display,home);
+    // id gates only the outline in the thematic pass, not heat or crisis fills.
+    let own_thematic=thematic && show_internal;
+    var border_id=select(0u,id,own_thematic);
+    var state_edge=false;
+    if id!=0u && !own_thematic && width>0. {
+        let x=fixed_admin_id(ids(at+vec2i(1,0),dims));
+        let y=fixed_admin_id(ids(at+vec2i(0,1),dims));
+        let l=fixed_admin_id(ids(at-vec2i(1,0),dims));
+        let b=fixed_admin_id(ids(at-vec2i(0,1),dims));
+        if x!=id || y!=id || l!=id || b!=id {
+            state_edge=(x!=id && control_boundary(state,x)) || (y!=id && control_boundary(state,y))
+                || (l!=id && control_boundary(state,l)) || (b!=id && control_boundary(state,b));
+            if state_edge || show_internal { border_id=id; }
+        }
+    }
+    if view.settings.y>1.5 {
+        return thematic_admin_color(base,ll,at,dims,border_id,state,mpp,regional,relief,width);
     }
     let legal=country_ink(state.x&65535u);
     let controller=country_ink(state.y);
@@ -313,8 +414,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         ink=vec3f(.40)+.25*cos(6.283185*(vec3f(hue)+vec3f(0.,.666667,.333333)));
     }
     let form=mix(1.,relief,mix(.22,1.,regional));
-    var color=mix(base,ink*form,mix(.86,.58,regional));
-    let display=state.x>>24u;
+    var color=mix(base,ink*form,mix(.86,.58,regional)*close_fade);
     let show_flag=mpp>300. && display!=0u;
     let occupied=((state.x>>16u)&3u)==2u;
     if show_flag || occupied {
@@ -332,20 +432,13 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
             color=mix(color,mix(vec3f(.19,.20,.18),legal.rgb,legal.a*.65),.19*hatching);
         }
     }
+    let outline=width*(1.-select(0.,country_filter_strength(mpp),state_edge));
     if thematic {
-        return thematic_admin_color(color,ll,at,dims,id,state,mpp,regional,relief,width);
+        return thematic_admin_color(color,ll,at,dims,border_id,state,mpp,regional,relief,outline);
     }
-    if id!=0u {
-        let x=fixed_admin_id(ids(at+vec2i(1,0),dims));
-        let y=fixed_admin_id(ids(at+vec2i(0,1),dims));
-        let l=fixed_admin_id(ids(at-vec2i(1,0),dims));
-        let b=fixed_admin_id(ids(at-vec2i(0,1),dims));
-        if x!=id || y!=id || l!=id || b!=id {
-            let state_edge=(x!=id && control_boundary(state,x)) || (y!=id && control_boundary(state,y))
-                || (l!=id && control_boundary(state,l)) || (b!=id && control_boundary(state,b));
-            let boundary=mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional);
-            color=mix(color,boundary,width*select(.36,.83,state_edge));
-        }
+    if border_id!=0u {
+        let boundary=mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional);
+        color=mix(color,boundary,outline*select(.36,.83,state_edge));
     }
     return color;
 }
@@ -368,7 +461,9 @@ fn natural_lod_weight(zoom:u32) -> f32 {
 fn page_readiness(cell:vec2i, columns:i32, rows:i32, shift:u32) -> f32 {
     let x=(cell.x+columns)%columns;
     let y=clamp(cell.y,0,rows-1)+rows-1;
-    let index=textureLoad(terrain_index,vec2i(x,y),0).r;
+    let entry=textureLoad(terrain_index,vec2i(x,y),0);
+    if shift==32u {return f32(min(entry.g&255u,min((entry.r>>24u)&255u,(entry.r>>16u)&255u)))/255.;}
+    let index=entry.r;
     let fade=(index>>shift)&255u;
     // A landscape page can be decoded before its color is visible.
     return f32(select(fade,min(fade,(index>>16u)&255u),shift==24u))/255.;
@@ -691,7 +786,53 @@ fn exposed_ground(ll:vec2f, fallback:vec3f) -> vec3f {
     return ground+geographic_ground_tint(ll,fallback)*(1.-observed);
 }
 
-fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32) -> vec4f {
+struct WaterMetrics {
+    land_near: f32,
+    land_mid: f32,
+    fetch: f32,
+    sea_blend: f32,
+};
+
+fn sample_water_metrics(pixel: vec2f, shore: Shore) -> WaterMetrics {
+    var dirs = array<vec2f, 8>(
+        vec2f(1.,0.), vec2f(-1.,0.), vec2f(0.,1.), vec2f(0.,-1.),
+        vec2f(.7071,.7071), vec2f(-.7071,.7071), vec2f(.7071,-.7071), vec2f(-.7071,-.7071)
+    );
+    var rot_dirs = array<vec2f, 8>(
+        vec2f(.9239,.3827), vec2f(-.9239,-.3827), vec2f(-.3827,.9239), vec2f(.3827,-.9239),
+        vec2f(.3827,.9239), vec2f(-.9239,.3827), vec2f(.9239,-.3827), vec2f(-.3827,-.9239)
+    );
+    var dry_near = 0.;
+    var dry_mid = 0.;
+    var dry_far = 0.;
+    var wet_hits = select(0., 1., (shore.sample & 2u) != 0u);
+    var marine_hits = select(0., 1., (shore.sample & 3u) == 2u);
+    for (var i = 0u; i < 8u; i += 1u) {
+        let s1 = screen_water(pixel + dirs[i] * 4.);
+        if s1 != 0u {
+            if (s1 & 2u) == 0u { dry_near += 1.; }
+            else { wet_hits += 1.; if (s1 & 3u) == 2u { marine_hits += 1.; } }
+        }
+        let s2 = screen_water(pixel + dirs[i] * 14.);
+        if s2 != 0u {
+            if (s2 & 2u) == 0u { dry_mid += 1.; }
+            else { wet_hits += 1.; if (s2 & 3u) == 2u { marine_hits += 1.; } }
+        }
+        let s3 = screen_water(pixel + rot_dirs[i] * 32.);
+        if s3 != 0u {
+            if (s3 & 2u) == 0u { dry_far += 1.; }
+            else { wet_hits += 1.; if (s3 & 3u) == 2u { marine_hits += 1.; } }
+        }
+    }
+    let land_near = dry_near * .125;
+    let land_mid = dry_mid * .125;
+    let land_far = dry_far * .125;
+    let fetch = clamp(1. - (land_near * .35 + land_mid * .35 + land_far * .30), 0., 1.);
+    let sea_blend = marine_hits / max(1., wet_hits);
+    return WaterMetrics(land_near, land_mid, fetch, sea_blend);
+}
+
+fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pixel:vec2f) -> vec4f {
     if view.water_clock==0u || view.chart_origin.w>.5 {return base;}
     let zoom=geographic_water_weight();
     if zoom<=0. {return base;}
@@ -700,16 +841,28 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32) -> 
     if shore.wet==0. && base.a==0. {return base;}
     let sea=mix(vec3f(.18,.37,.43),vec3f(.095,.25,.34),smoothstep(9.,240.,depth));
     let river=vec3f(.20,.38,.45);
-    let preserve=smoothstep(640.,2450.,view.viewport.z*EARTH)*smoothstep(.88,.995,base.a);
+    let preserve=smoothstep(640.,2450.,view.viewport.z*EARTH)*smoothstep(.78,.94,base.a);
     let ice=smoothstep(52.,68.,abs(ll.y))
         *smoothstep(.46,.68,min(base.r,base.g))*smoothstep(.80,.98,base.a);
+    var wm = WaterMetrics(0., 0., smoothstep(.35, .95, base.a), select(0., 1., area == 2u));
+    if shore.sample != 0u {
+        wm = sample_water_metrics(pixel, shore);
+    }
     // The Antarctic QPK paints SCAR ADD shelves into marine samples while
     // keeping their water alpha. Nearby bright ground and lakes do not carry
     // that shelf pigment. Retain the generic ice tint only in raster fallback.
     let shelf_color=vec3f(215.,226.,229.)/255.;
     let shelf=select(0.,(1.-smoothstep(.03,.14,distance(base.rgb,shelf_color)))
-        *smoothstep(.93,.995,base.a),ll.y<-60. && area==2u);
-    let ink=mix(select(sea,river,area==3u),base.rgb,max(shelf,preserve));
+        *smoothstep(.93,.995,base.a),ll.y<-60. && wm.sea_blend > .5);
+    let preserve_all=max(ice,max(shelf,preserve));
+    let lake=vec3f(.15,.29,.36);
+    let basin=max(1.-smoothstep(.012,.040,distance(base.rgb,river)),
+                  (1.-smoothstep(.009,.027,distance(base.rgb,lake)))*(1.-smoothstep(5.,38.,depth)));
+    let fallback=mix(base.rgb,mix(mix(sea,river,basin),base.rgb,preserve_all),
+                     zoom*smoothstep(.15,.92,base.a));
+    let inland_mix = clamp((1. - wm.fetch) * .55 + (1. - wm.sea_blend) * .20, 0., 1.);
+    let water_ink=mix(mix(sea,river,inland_mix),base.rgb,preserve_all);
+    let ink=mix(fallback,water_ink,zoom);
     var resolved=vec4f(ink,1.);
     if w>0. && shore.wet<1. {
         var bank=base.rgb;
@@ -718,13 +871,6 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32) -> 
     }
     if w>=1. {return resolved;}
 
-    let lake=vec3f(.15,.29,.36);
-    let basin=max(1.-smoothstep(.012,.040,distance(base.rgb,river)),
-                  (1.-smoothstep(.009,.027,distance(base.rgb,lake)))*(1.-smoothstep(5.,38.,depth)));
-    // Render agreed water with the same pigments while geometry is in flight.
-    // The QPK samples still define fallback coverage and large-scale bathymetry.
-    let fallback=mix(base.rgb,mix(mix(sea,river,basin),base.rgb,max(ice,preserve)),
-                     zoom*smoothstep(.15,.92,base.a));
     return mix(vec4f(fallback,base.a),resolved,w);
 }
 
@@ -762,15 +908,6 @@ fn stochastic_surface(tex:texture_2d<f32>, uv:vec2f, mip:f32) -> vec4f {
         +textureSampleLevel(tex,land_repeat,t[1].xy,t[1].z)*t[1].w
         +textureSampleLevel(tex,land_repeat,t[2].xy,t[2].z)*t[2].w;
 }
-
-fn land_material_band(earth:vec3f, planes:vec3f, footprint:f32, period:f32) -> vec4f {
-    let p=earth*(EARTH/period);
-    let mip=log2(footprint*f32(textureDimensions(land_surface).x)/period);
-    return stochastic_surface(land_surface,p.yz,mip)*planes.x
-        +stochastic_surface(land_surface,p.xz+vec2f(.21,.43),mip)*planes.y
-        +stochastic_surface(land_surface,p.xy+vec2f(.67,.29),mip)*planes.z;
-}
-
 fn landscape_random(seed: u32) -> f32 {
     let state = seed * 747796405u + 2891336453u;
     let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
@@ -843,21 +980,36 @@ fn land_pigment(color:vec3f, earth:vec3f, water:f32, mpp:f32) -> vec3f {
     return clamp(color+tone*amount,vec3f(0.),vec3f(1.));
 }
 
-const GRASS:i32=0;
-const SOIL:i32=1;
-const FIELD:i32=2;
-const WOODLAND:i32=3;
-const ROCK:i32=4;
-const SAND:i32=5;
-const SNOW:i32=6;
-const DIRT_ROAD:i32=7;
-const GRAVEL:i32=8;
-const SETTS:i32=9;
+const BIOME_FOREST_BROADLEAF:i32=0;
+const BIOME_FOREST_CONIFER:i32=1;
+const BIOME_RAINFOREST:i32=2;
+const BIOME_MEADOW:i32=3;
+const BIOME_SHRUB_STEPPE:i32=4;
+const BIOME_FARMLAND:i32=5;
+const BIOME_HILL_EARTH:i32=6;
+const BIOME_STEEP_ROCK:i32=7;
+const BIOME_TALUS_GRAVEL:i32=8;
+const BIOME_MARSH_WET:i32=9;
+const BIOME_SAND_DUNE:i32=10;
+const BIOME_TUNDRA:i32=11;
+const BIOME_SNOW:i32=12;
+const BIOME_URBAN:i32=13;
+
+const GRASS:i32=BIOME_MEADOW;
+const SOIL:i32=BIOME_HILL_EARTH;
+const FIELD:i32=BIOME_FARMLAND;
+const WOODLAND:i32=BIOME_FOREST_BROADLEAF;
+const ROCK:i32=BIOME_STEEP_ROCK;
+const SAND:i32=BIOME_SAND_DUNE;
+const SNOW:i32=BIOME_SNOW;
+const DIRT_ROAD:i32=BIOME_HILL_EARTH;
+const GRAVEL:i32=BIOME_TALUS_GRAVEL;
+const SETTS:i32=BIOME_URBAN;
 
 fn painted_material(earth:vec3f, mpp:f32, layer:i32, period:f32) -> vec3f {
     var p=earth*(EARTH/period);
     var filter_width=1.35;
-    if layer<DIRT_ROAD {
+    if layer!=BIOME_URBAN && layer!=BIOME_TALUS_GRAVEL {
         // Bend the brush strokes in two independent directions before the
         // plane blend. Every cover layer keeps its own physical brush size.
         let drift=ground_field(p*.39);
@@ -876,64 +1028,104 @@ fn painted_material(earth:vec3f, mpp:f32, layer:i32, period:f32) -> vec3f {
     return art/dot(weight,vec3f(1.));
 }
 
-fn cover_material(color:vec3f, earth:vec3f, mpp:f32, weights:vec4f, bare:vec2f, snow:f32) -> vec3f {
-    let amount=max(1.,dot(weights,vec4f(1.))+bare.x+bare.y+snow);
-    let strength=(1.-smoothstep(38.,230.,mpp))*.76/amount;
-    if strength<=.001 {return color;}
-    let weathering=painted_material(earth,mpp,SOIL,1420.);
-    let tone=1.+(weathering.r-.55)*.37;
-    var painted=vec3f(0.);
-    if weights.x>.008 {painted+=(painted_material(earth,mpp,GRASS,95.)*tone-color)*weights.x;}
-    if weights.y>.008 {painted+=(painted_material(earth,mpp,FIELD,142.)*tone-color)*weights.y;}
-    if weights.z>.008 {painted+=(painted_material(earth,mpp,WOODLAND,190.)*tone-color)*weights.z;}
-    if weights.w>.008 {painted+=(painted_material(earth,mpp,ROCK,166.)*tone-color)*weights.w;}
-    if bare.x>.008 {painted+=(painted_material(earth,mpp,SOIL,83.)*tone-color)*bare.x;}
-    if bare.y>.008 {painted+=(painted_material(earth,mpp,SAND,142.)*tone-color)*bare.y;}
-    if snow>.008 {painted+=(painted_material(earth,mpp,SNOW,214.)-color)*snow;}
-    return color+painted*strength;
+struct PbrSample {
+    albedo: vec3f,
+    height: f32,
+    normal_xy: vec2f,
+    roughness: f32,
+    ao: f32,
+};
+
+fn pbr_at(uv: vec2f, layer: i32, metres_per_uv: f32, mpp: f32) -> PbrSample {
+    // Explicit footprint keeps array samples valid in biome/projection branches.
+    let lod = log2(max(1.,mpp * f32(textureDimensions(surface_art).x) / metres_per_uv));
+    let mip = clamp(lod,0.,f32(textureNumLevels(surface_art)-1u));
+    let detail_lod = log2(max(1.,mpp * f32(textureDimensions(terrain_pbr).x) / metres_per_uv));
+    let detail_mip = clamp(detail_lod,0.,f32(textureNumLevels(terrain_pbr)-1u));
+    let a = textureSampleLevel(surface_art,land_repeat,uv,layer,mip);
+    let b = textureSampleLevel(terrain_pbr,land_repeat,uv,layer,detail_mip);
+    // Mip averaging is already the band limit. Remove the 8-bit midpoint
+    // bias so the neutral fallback never looks like a tilted normal map.
+    let n = (b.rg - vec2f(128./255.)) * 2.;
+    return PbrSample(a.rgb,a.a,n,b.b,b.a);
 }
 
-fn natural_land_material(terrain:vec4f, earth:vec3f, footprint:f32) -> vec3f {
-    let base=terrain.rgb;
-    let land=1.-smoothstep(.02,.42,terrain.a);
-    let brightest=max(base.r,max(base.g,base.b));
-    let darkest=min(base.r,min(base.g,base.b));
-    let snow=smoothstep(.58,.82,darkest)*(1.-smoothstep(.06,.17,brightest-darkest));
-    if land<.001 || footprint>=LAND_MATERIAL_MPP || all(base==vec3f(1.,0.,1.)) {return base;}
-
-    // Use the baked palette as a cue for artistic motifs. Normalize away
-    // multiplicative relief lighting before comparing Z6/Z7 or shaded slopes.
-    let chroma=land_chroma(base);
-    let woods=max(land_palette_weight(chroma,vec3f(.255,.41,.31),.106),
-                  land_palette_weight(chroma,vec3f(.25,.41,.33),.106));
-    let sward=land_palette_weight(chroma,vec3f(.47,.53,.33),.078)*(1.-woods*.75);
-    let soil=max(land_palette_weight(chroma,vec3f(.61,.57,.36),.060),sward);
-    let rock=land_palette_weight(chroma,vec3f(.51,.47,.41),.105);
-    let sand=land_palette_weight(chroma,vec3f(.775,.632,.433),.051);
-    let motifs=vec4f(woods,soil,rock,sand);
-    let total=dot(motifs,vec4f(1.));
-    let materials=motifs/max(1.,total)+vec4f(0.,0.,.12,.88)*(1.-min(1.,total));
-
-    let facing=abs(earth)*abs(earth);
-    let planes=facing*facing/dot(facing,facing);
-    let broad=land_material_band(earth,planes,footprint,14500.)-.5;
-    // Broad forest and sand grain stays weaker than exposed rock. The baked
-    // geographic albedo and shading remain legible on flat, uniform surfaces.
-    let solid=mix(materials,vec4f(0.,0.,.12,.30),snow);
-    var relief=dot(broad,solid*vec4f(.19,.095,.28,0.))*(1.-smoothstep(210.,LAND_MATERIAL_MPP,footprint));
-    if solid.w+solid.y>.01 {
-        let sediment=sediment_structure(earth,footprint);
-        relief+=dot(sediment,vec2f(.20,.13))*(solid.w+solid.y*.68);
+fn sample_pbr_plane(uv: vec2f, layer: i32, period: f32, mpp: f32, broad_mix: f32) -> PbrSample {
+    // Both fields remain fixed on the Earth. Only their weights change as
+    // the footprint grows; interpolating UV frequency would make land swim.
+    var a = PbrSample(vec3f(0.),0.,vec2f(0.),0.,0.);
+    var b = a;
+    if broad_mix < 1. { a = pbr_at(uv,layer,period,mpp); }
+    if broad_mix > 0. {
+        let rotation = mat2x2f(vec2f(.7986355,-.6018150),vec2f(.6018150,.7986355));
+        b = pbr_at(rotation * uv / 3.29 + vec2f(.37,.71),layer,period * 3.29,mpp);
+        b.normal_xy = transpose(rotation) * b.normal_xy;
     }
-    if footprint<102. {
-        let fine=land_material_band(earth,planes,footprint,2150.)-.5;
-        relief+=dot(fine,solid*vec4f(.18,.075,.28,.12))*(1.-smoothstep(38.,102.,footprint));
+    return PbrSample(mix(a.albedo,b.albedo,broad_mix),mix(a.height,b.height,broad_mix),
+        mix(a.normal_xy,b.normal_xy,broad_mix),mix(a.roughness,b.roughness,broad_mix),mix(a.ao,b.ao,broad_mix));
+}
+
+fn sample_pbr_layer(earth: vec3f, mpp: f32, layer: i32, period: f32) -> PbrSample {
+    // Nonrepeating, low-frequency displacement breaks planar repeats without
+    // making a new tile boundary. The same world field drives all projections.
+    let grain = ground_field(earth * (EARTH / 1890.) + vec3f(7.1,2.3,4.7));
+    let drift = ground_field(earth.zxy * (EARTH / 5770.) + vec3f(2.1,5.7,8.9));
+    let p = earth * (EARTH / period) + grain * vec3f(.73,-.62,.49)
+        + drift * vec3f(-.38,.81,.59);
+    let coarse_share = smoothstep(log2(period / 84.),log2(period / 12.),log2(max(1.,mpp)));
+    let variation = .18 + .36 * smoothstep(-.43,.43,grain + drift * .53);
+    let broad_mix = mix(variation,1.,coarse_share);
+    let plane = abs(earth);
+    let dom = max(plane.x,max(plane.y,plane.z));
+    let pw = smoothstep(vec3f(dom - .23),vec3f(dom),plane);
+    let wsum = dot(pw,vec3f(1.));
+    var albedo = vec3f(0.);
+    var height = 0.;
+    var world_normal = vec3f(0.);
+    var rough = 0.;
+    var ao = 0.;
+    if pw.x > 0. {
+        let s = sample_pbr_plane(p.zy + vec2f(.16,.39),layer,period,mpp,broad_mix);
+        let w = pw.x / wsum;
+        albedo += s.albedo*w; height += s.height*w; world_normal += vec3f(0.,s.normal_xy.y,s.normal_xy.x)*w; rough += s.roughness*w; ao += s.ao*w;
     }
-    let color=base*(1.+relief*land);
-    let open=soil*(1.-snow);
-    let painted=cover_material(color,earth,footprint,vec4f(open*sward,0.,woods,rock*(1.-snow))*land,
-        vec2f(open*(1.-sward),sand*(1.-snow))*land,snow*land);
-    return clamp(painted,vec3f(0.),vec3f(1.));
+    if pw.y > 0. {
+        let s = sample_pbr_plane(p.xz + vec2f(.82,.33),layer,period,mpp,broad_mix);
+        let w = pw.y / wsum;
+        albedo += s.albedo*w; height += s.height*w; world_normal += vec3f(s.normal_xy.x,0.,s.normal_xy.y)*w; rough += s.roughness*w; ao += s.ao*w;
+    }
+    if pw.z > 0. {
+        let s = sample_pbr_plane(p.xy + vec2f(.37,.68),layer,period,mpp,broad_mix);
+        let w = pw.z / wsum;
+        albedo += s.albedo*w; height += s.height*w; world_normal += vec3f(s.normal_xy.x,s.normal_xy.y,0.)*w; rough += s.roughness*w; ao += s.ao*w;
+    }
+    let normal_fade = 1. - smoothstep(260.,1800.,mpp);
+    // The UV normal gradient of each projection has different world axes.
+    // Blend in one frame before expressing the result in local east/north.
+    // A geographic tangent becomes singular at a pole; regularizing its
+    // length continuously avoids either choosing a meridian or dividing by 0.
+    let east = vec3f(earth.z,0.,-earth.x) / max(.0001,length(earth.xz));
+    let north = cross(earth,east);
+    let nxy = vec2f(dot(world_normal,east),dot(world_normal,north));
+    return PbrSample(albedo,height,nxy * normal_fade,rough,ao);
+}
+
+fn natural_overview_pbr(terrain:vec4f, ll:vec2f, earth:vec3f, footprint:f32) -> vec3f {
+    let base = terrain.rgb;
+    let land = 1. - smoothstep(.02,.42,terrain.a);
+    let fade = (1. - smoothstep(460.,LAND_MATERIAL_MPP,footprint)) * land;
+    if fade <= 0. || all(base == vec3f(1.,0.,1.)) { return base; }
+    let snow_keep = smoothstep(.66,.88,min(base.r,min(base.g,base.b)));
+    let sample = sample_pbr_layer(earth,footprint,BIOME_HILL_EARTH,3800.);
+    let theme = map_theme();
+    let broad = ground_field(earth * (EARTH / 5700.));
+    let painted = (sample.height - .5) * .24 + broad * .14;
+    let n_light = clamp(dot(normalize(vec3f(sample.normal_xy * .70,1.)),
+        vec3f(-.59,.54,.60)) - .60,-.24,.24);
+    let scanned = (sample.height - .5) * .10 + n_light * .50;
+    let grain = 1. + mix(painted,scanned,theme.realistic) * fade * (1. - snow_keep * .70);
+    let cavity = mix(1.,sample.ao,theme.realistic * .34 * fade);
+    return clamp(base * grain * cavity,vec3f(0.),vec3f(1.));
 }
 
 fn close_terrain(ll:vec2f,footprint:f32,base:vec4f) -> vec4f {
@@ -944,10 +1136,10 @@ fn close_terrain(ll:vec2f,footprint:f32,base:vec4f) -> vec4f {
     let delta=ll.x-middle;
     let lon=middle+delta-360.*floor((delta+180.)/360.);
     let uv=vec2f(lon-close_extent.x,close_extent.w-ll.y)/span;
-    let streamed=view.close_sample.y>.5;
     let survey=view.close_sample.z>.5;
     let distance=min(uv,1.-uv);
-    if streamed && min(distance.x,distance.y)<=0. {return base;}
+    let coverage=smoothstep(0.,.14,distance.x)*smoothstep(0.,.14,distance.y);
+    if coverage<=0. {return base;}
     let latitude_scale=cos(radians((close_extent.y+close_extent.w)*.5));
     let span_metres=span*111195.*vec2f(latitude_scale,1.);
     let source_spacing=span_metres/vec2f(textureDimensions(close_surface));
@@ -966,11 +1158,12 @@ fn close_terrain(ll:vec2f,footprint:f32,base:vec4f) -> vec4f {
         let other=max(0.,1.-dot(occupied,vec3f(1.)));
         let crop_ink=vec3f(.57,.54,.36);
         var crop_surface=crop_ink;
-        if occupied.b>.12 && footprint<180. {
+        let parcel_weight=1.-smoothstep(120.,180.,footprint);
+        if occupied.b>.12 && parcel_weight>0. {
             let crop=occupied.b*(1.-smoothstep(.04,.26,occupied.r));
-            let contact=FarmContact(vec2f(0.),vec2f(0.),0.,0.,0.,LandscapePage(vec2f(0.),-1,-1,0.,false));
+            let contact=FarmContact(vec2f(0.),vec2f(0.),0.,0.,0.,LandscapePage(vec2f(0.),-1,-1,0.,0.));
             crop_surface=mix(crop_ink,cultivated_fields(crop_ink,ll,landscape_world(ll),footprint,0.,contact),
-                smoothstep(.12,.72,crop));
+                smoothstep(.12,.72,crop)*parcel_weight);
         }
         let dry=1.-occupied.r;
         let surface=(other*vec3f(.43,.51,.33)
@@ -979,17 +1172,12 @@ fn close_terrain(ll:vec2f,footprint:f32,base:vec4f) -> vec4f {
         let blend=surveyed*weight*crop*dry*(1.-base.a);
         return vec4f(mix(base.rgb,surface,blend),base.a);
     }
-    if streamed {
-        // Keep the global albedo and the authoritative water coverage. The
-        // native-source residual adds only local contrast inside valid land.
-        let reference=textureSampleLevel(close_surface,linear,uv,3.);
-        let land=1.-smoothstep(.02,.50,max(max(base.a,sample.a),reference.a));
-        let detail=clamp(sample.rgb-reference.rgb,vec3f(-.13),vec3f(.13));
-        let coverage=smoothstep(0.,.14,distance.x)*smoothstep(0.,.14,distance.y);
-        return vec4f(clamp(base.rgb+detail*(weight*coverage*land),vec3f(0.),vec3f(1.)),base.a);
-    }
-    let land=1.-max(base.a,sample.a);
-    return vec4f(mix(base.rgb,sample.rgb,weight*land),base.a);
+    // All material packs are residual detail over the global color and
+    // authoritative water coverage; no old whole-region RGB replacement.
+    let reference=textureSampleLevel(close_surface,linear,uv,3.);
+    let land=1.-smoothstep(.02,.50,max(max(base.a,sample.a),reference.a));
+    let detail=clamp(sample.rgb-reference.rgb,vec3f(-.13),vec3f(.13));
+    return vec4f(clamp(base.rgb+detail*(weight*coverage*land),vec3f(0.),vec3f(1.)),base.a);
 }
 
 fn water_packets(point:vec3f, planes:vec3f, footprint:f32, period:f32, channel:u32) -> f32 {
@@ -1001,71 +1189,123 @@ fn water_packets(point:vec3f, planes:vec3f, footprint:f32, period:f32, channel:u
     return dot(vec3f(x[channel],y[channel],z[channel])-.5,planes);
 }
 
-fn natural_water_color(color:vec3f, world:vec3f, depth:f32, coverage:f32, mpp:f32, shore:Shore) -> vec3f {
+fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f32, coverage:f32, mpp:f32, shore:Shore) -> vec3f {
     if coverage <= .04 || mpp > 18000. { return color; }
-    let ice = smoothstep(.47,.68,min(color.r,color.g));
-    let surface = smoothstep(.28,.88,coverage)*(1.-ice)*(1.-smoothstep(6400.,18000.,mpp));
-    let shelf = smoothstep(2.,22.,depth)*(1.-smoothstep(80.,640.,depth));
-    let off_shore = smoothstep(105.,2400.,depth);
-    let open = max(shelf,off_shore);
-    var wave = 0.;
-    var glint = 0.;
-    let basin=shore.basin;
-    let marine=mix(open,select(0.,1.,basin==2u),water_weight(shore.sample));
-    if mpp<6400. && surface>.001 && (marine>.01 || (basin==3u && mpp<270.)) {
-        // Advect independently seeded crests, with a world-space warp across repeats.
-        let time = view.chart_east.w;
-        let point=world*EARTH;
-        let warp=ground_field(point/47500.+vec3f(.6,2.9,6.3));
-        let facing=world*world;
-        let planes=facing*facing/dot(facing,facing);
-        if marine>.01 {
-            let swells=point+warp*vec3f(47000.,-26000.,71000.)-time*vec3f(2.3,.4,1.3);
-            wave=water_packets(swells,planes,mpp,106000.,1u)
-                *marine*mix(1.42,2.05,off_shore)*(1.-smoothstep(720.,6400.,mpp));
-        }
-        if mpp<270. {
-            let chop=point+warp*vec3f(-7200.,9600.,4400.)+time*vec3f(.38,-.22,.64);
-            let chop_height=water_packets(chop,planes,mpp,15800.,2u);
-            wave+=chop_height
-                * max(marine*1.20,select(0.,.36,basin==3u))*(1.-smoothstep(68.,270.,mpp));
-            let footprint=mpp/max(.3,view.chart_origin.z);
-            let spacing=mix(32.,68.,marine);
-            let resolved=1.-smoothstep(.16,.46,footprint/spacing);
-            if resolved>0. {
-                // Two world-space slopes tilt short crests towards the chart light.
-                // The existing chop breaks up the glint; both phases are band limited.
-                let a=vec3f(.78,.52,-.35);
-                let b=vec3f(-.31,.83,.46);
-                let phase=vec2f(dot(point,a),dot(point,b)*.67)*(2.*PI/spacing);
-                let patch_uv=vec2f(dot(point,a),dot(point,b))/(spacing*12.);
-                let variation=stochastic_surface(ocean_material,patch_uv,
-                    log2(footprint*f32(textureDimensions(ocean_material).x)/(spacing*12.))).gb-.5;
-                let bend=ground_field(point/(spacing*6.73));
-                let packet=sin(phase.yx*vec2f(.31,.19)+variation*7.+vec2f(.12,-.09)*time);
-                let slope=cos(phase+vec2f(.65,-.47)*time+packet*vec2f(2.8,3.7)
-                    +chop_height*vec2f(5.,8.)+bend*marine*vec2f(7.3,-4.9));
-                let light=view.east.xyz*CHART_SUN_VIEW.x+view.north.xyz*CHART_SUN_VIEW.y
-                    +view.forward.xyz*CHART_SUN_VIEW.z;
-                let eye=normalize(view.chart_forward.xyz+view.chart_north.xyz*sqrt(max(0.,1.-view.chart_origin.z*view.chart_origin.z)));
-                let half_dir=normalize(light+eye);
-                let tangent=half_dir-world*dot(world,half_dir);
-                // Open water carries crossing packets. Vary their strengths
-                // locally so a single crest direction cannot span the view.
-                let crossing=marine*smoothstep(-.32,.32,bend);
-                let crest=mix(vec2f(1.,.52),vec2f(.18,1.12),crossing)*slope;
-                let tilt=dot(tangent,a*crest.x+b*crest.y);
-                glint=resolved*smoothstep(.12,.69,tilt)*smoothstep(-.08,.16,variation.x+variation.y*.5)
-                    *smoothstep(-.2,.8,packet.x+packet.y*.45)
-                    *smoothstep(.80,1.,coverage);
-                wave+=resolved*(.26*crest.x+.34*crest.y);
-            }
-        }
-        wave*=smoothstep(.82,1.,coverage);
+    let theme = map_theme();
+    let ice_color = smoothstep(.47,.68,min(color.r,color.g));
+    let abs_lat = abs(ll.y);
+    let polar = smoothstep(63., 78., abs_lat);
+    var ice = ice_color;
+    if polar > .01 {
+        let floe = stochastic_surface(ocean_material, world.xz * 2.4 + vec2f(.5), 0.).a;
+        ice = max(ice, polar * .55 * smoothstep(.42, .80, floe));
     }
-    let pigment = vec3f(.018,.062,.059)*shelf*open
-        + mix(vec3f(.010,.019,.023),vec3f(.009,.017,.024),open)*wave;
-    return clamp(color+(pigment+vec3f(.018,.023,.025)*glint)*surface,vec3f(0.),vec3f(1.));
+    let surface = smoothstep(.28,.88,coverage)*(1.-ice)*(1.-smoothstep(6400.,18000.,mpp));
+    var base = color;
+    if ice > .01 {
+        base = mix(base, vec3f(.68, .78, .82), ice * .72);
+    }
+    if surface <= .001 { return base; }
+
+    var wm = WaterMetrics(0., 0., smoothstep(.35, .95, coverage), 1.);
+    if shore.sample != 0u {
+        wm = sample_water_metrics(pixel, shore);
+    }
+    let openness = clamp(wm.fetch * .82 + wm.sea_blend * .18, 0., 1.);
+
+    let time = view.east.w;
+    let point = world * EARTH;
+    let plane = world * world;
+    let planes = plane * plane / dot(plane, plane);
+    // The scale ruler targets 80 px: 10 / 5 / 2 km are about 125 / 62.5 / 25.5 mpp.
+    // Cross-fade energy, not wavelength or scroll speed, so zoom cannot reset phase.
+    let middle_share = 1. - smoothstep(48., 160., mpp);
+    let ripple_share = 1. - smoothstep(30., 94., mpp);
+    let swell_w = mix(.58, .26, middle_share) * mix(1., .70, ripple_share)
+        * (1. - smoothstep(1400., 16000., mpp)) * smoothstep(.18, .82, openness);
+    let mid_w = .42 * middle_share * mix(1., .78, ripple_share) * mix(.38, 1., openness);
+    let fine_w = .34 * ripple_share * mix(.65, 1., openness);
+
+    var n_xy = vec2f(0.);
+    let tex_side = f32(textureDimensions(ocean_material).x);
+    // Discard only exact zero-energy bands. A nonzero band always contributes.
+    if swell_w > 0. {
+        let p1 = point / 18500.;
+        let m1 = max(0., log2(max(1., mpp * tex_side / 18500.)));
+        let d1 = vec2f(.016, .011) * time;
+        let s1 = (stochastic_surface(ocean_material, p1.zy + d1, m1).gb * planes.x
+            + stochastic_surface(ocean_material, p1.xz + vec2f(.21,.43) + d1, m1).gb * planes.y
+            + stochastic_surface(ocean_material, p1.xy + vec2f(.67,.29) + d1, m1).gb * planes.z) * 2. - 1.;
+        n_xy += s1 * swell_w;
+    }
+    if mid_w > 0. {
+        let rot = mat2x2f(vec2f(.7986, -.6018), vec2f(.6018, .7986));
+        let p2 = point / 2743.;
+        let m2 = max(0., log2(max(1., mpp * tex_side / 2743.)));
+        let d2 = vec2f(-.048, .039) * time;
+        let s2 = (stochastic_surface(ocean_material, rot * p2.zy + d2, m2).gb * planes.x
+            + stochastic_surface(ocean_material, rot * p2.xz + vec2f(.47,.19) + d2, m2).gb * planes.y
+            + stochastic_surface(ocean_material, rot * p2.xy + vec2f(.13,.83) + d2, m2).gb * planes.z) * 2. - 1.;
+        n_xy += s2 * mid_w;
+    }
+    if fine_w > 0. {
+        let rot2 = mat2x2f(vec2f(.6018, .7986), vec2f(-.7986, .6018));
+        let p3 = point / 768.;
+        let m3 = max(0., log2(max(1., mpp * tex_side / 768.)));
+        let d3 = vec2f(.115, -.088) * time;
+        let s3 = (stochastic_surface(ocean_material, rot2 * p3.zy + d3, m3).gb * planes.x
+            + stochastic_surface(ocean_material, rot2 * p3.xz + vec2f(.31,.71) + d3, m3).gb * planes.y
+            + stochastic_surface(ocean_material, rot2 * p3.xy + vec2f(.77,.23) + d3, m3).gb * planes.z) * 2. - 1.;
+        n_xy += s3 * fine_w;
+    }
+
+    var water_col = base * mix(vec3f(1.), theme.ocean_tint, surface);
+    let deep_tone = mix(vec3f(.055, .175, .265), water_col, theme.realistic);
+    let shallow_tone = mix(vec3f(.13, .36, .44), vec3f(.15, .35, .42), theme.realistic);
+    water_col = mix(water_col, deep_tone, openness * (1. - theme.realistic) * .32 * surface);
+    water_col = mix(water_col, shallow_tone, (1. - openness) * .28 * surface);
+
+    if shore.sample != 0u {
+        let coast_detail = 1. - smoothstep(1950.,4800.,mpp);
+        let shoal = clamp(wm.land_near * .62 + wm.land_mid * .38,0.,1.)
+            * smoothstep(.10,.92,coverage) * smoothstep(.18,.65,wm.fetch) * coast_detail;
+        if theme.realistic > .5 {
+            // Natural shoals follow available fetch and water coverage, without
+            // the printed shore keyline. Whitecaps break with the wave normals.
+            let tropical = 1. - smoothstep(24.,62.,abs_lat);
+            let shallows = mix(vec3f(.13,.39,.45),vec3f(.16,.56,.54),tropical);
+            water_col = mix(water_col,shallows,shoal * .46);
+            let foam_band = wm.land_near * smoothstep(.52,.98,shore.wet) * (1. - shore.wet * .48)
+                * (1. - smoothstep(22.,240.,mpp)) * smoothstep(.20,.70,wm.fetch);
+            let foam_break = clamp(.45 + n_xy.x * .85 + n_xy.y * .55,0.,1.);
+            water_col = mix(water_col,vec3f(.72,.81,.84),foam_band * foam_break * .46);
+        } else {
+            // Two distinct ink loads: a broad soft wet wash and the sharper
+            // dry nib near the bank. Pigment granulation is fixed to the Earth.
+            let granule = ground_field(world * (EARTH / 730.));
+            let wash = smoothstep(.02,.61,wm.land_mid * .56 + wm.land_near * .44)
+                * coast_detail * smoothstep(.08,.83,coverage);
+            let keyline = smoothstep(.19,.68,wm.land_near)
+                * (1. - smoothstep(.76,1.,shore.wet)) * coast_detail;
+            water_col = mix(water_col,vec3f(.11,.43,.46),wash * (.48 + granule * .15));
+            water_col = mix(water_col,vec3f(.041,.110,.133),
+                keyline * theme.coast_ink * (.78 + granule * .18));
+        }
+    }
+
+    let wave_amp = mix(.36, .62, openness) * smoothstep(.35, .95, coverage);
+    let n = normalize(vec3f(n_xy * wave_amp, 1.));
+    let pitch = sqrt(max(0., 1. - view.chart_origin.z * view.chart_origin.z));
+    let view_dir = normalize(vec3f(0., -pitch, max(.28, view.chart_origin.z)));
+    let fresnel = (.02 + .96 * pow(1. - max(dot(n, view_dir), 0.), 4.5)) * theme.fresnel_strength * surface;
+    let sky_refl = mix(vec3f(.20, .34, .44), vec3f(.28, .44, .56), openness * .5 + .5);
+    water_col = mix(water_col, sky_refl, clamp(fresnel * .52, 0., .45));
+    let sun_dir = normalize(vec3f(.22, .48, .85));
+    let half_vec = normalize(sun_dir + view_dir);
+    let spec_pow = mix(110., 220., openness);
+    let glint = pow(max(dot(n, half_vec), 0.), spec_pow) * theme.sun_glint_strength * surface * (.35 + .65 * smoothstep(.75, 1., coverage));
+    let swell_shade = clamp(dot(n, sun_dir) - .85, -.14, .16) * .45 * surface;
+    return clamp(water_col * (1. + swell_shade) + vec3f(.86, .91, .93) * (glint * .28), vec3f(0.), vec3f(1.));
 }
 
 fn military_band_edge(band:u32,width:f32)->f32 {
@@ -1110,76 +1350,199 @@ fn military_mark(mark:MilitaryMark,point:vec2f,band:u32,legacy:bool,pixel_m:vec2
     return vec2f(inside,inside*(1.-smoothstep(.95,2.4,distance)));
 }
 
-fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore, survey_streets:bool) -> vec3f {
+fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:vec4u,
+                       base_mpp:f32,regional:f32,relief_light:f32,ink:vec3f,datum:vec4f) -> vec3f {
+    let lat=radians(ll.y);
+    var color=base;
+    let close_fade=smoothstep(140.,440.,base_mpp);
+    let print_weight=mix(.12,.68,smoothstep(log(300.),log(6500.),log(max(base_mpp,1.))))
+        *close_fade;
+    let fill=mix(.86*close_fade,print_weight,regional)*select(0.,1.,id.x!=0u&&datum.a>0.);
+    let rotation=textureLoad(flag_poses,vec2i(2,i32(id.x)),0);
+    let emphasis=select(.18,1.,id.x==u32(view.map_style.x));
+    let ink_form=mix(mix(1.,relief_light,.22),relief_light,regional);
+    let ink_value=dot(ink,vec3f(.2126,.7152,.0722));
+    let region_ink=mix(vec3f(ink_value),ink,mix(.26,.67,emphasis))*mix(.86,1.04,emphasis);
+    color=mix(color,mix(ink,region_ink,regional)*ink_form,fill);
+    if base_mpp>300. && view.settings.z>.5 && datum.a>0. {
+        var flag_uv=political_flag_uv(id.x,ll);
+        var slot=u32(rotation.z);
+        var frame=textureLoad(flag_poses,vec2i(0,i32(id.x)),0);
+        if tile.administration.x!=0u && view.administration.w>128u {
+            let fine=political_dimensions(true);
+            let pixel=ids(vec2i(floor(uv*vec2f(fine))),fine);
+            var piece=land_piece(pixel);
+            var admin=fixed_admin_id(pixel);
+            if admin==0u && tile.administration.x==3u {
+                let coarse_admin=fixed_admin_id(id);
+                if coarse_admin!=0u {
+                    piece=land_piece(id);
+                    admin=coarse_admin;
+                }
+            }
+            if admin==0u {
+                let sx=select(-1,1,fract(uv.x*f32(dims_id.x))>.5);
+                let sy=select(-1,1,fract(uv.y*f32(dims_id.y))>.5);
+                var p=ids(at+vec2i(sx,0),dims_id);
+                var pa=fixed_admin_id(p);
+                if pa==0u || p.x!=id.x { p=ids(at+vec2i(0,sy),dims_id); pa=fixed_admin_id(p); }
+                if pa==0u || p.x!=id.x { p=ids(at+vec2i(-sx,0),dims_id); pa=fixed_admin_id(p); }
+                if pa==0u || p.x!=id.x { p=ids(at+vec2i(0,-sy),dims_id); pa=fixed_admin_id(p); }
+                if pa!=0u && p.x==id.x {
+                    piece=land_piece(p);
+                    admin=pa;
+                }
+            }
+            let display=fixed_admin_state(admin).x>>24u;
+            if admin!=0u {
+                frame=bitcast<vec4f>(palette[piece_row(piece)+1u]);
+                let center=bitcast<vec2f>(palette[piece_row(piece)].yz);
+                flag_uv=territory_uv(frame,center,ll);
+                slot=u32(textureLoad(flag_poses,vec2i(2,i32(display)),0).z);
+            }
+        }
+        let flag=political_flag(slot,flag_uv);
+        let span=min((admin_wrapped_point(frame,ll).z-frame.x)*111195.*max(.035,cos(lat)),(frame.w-frame.y)*111195.)/base_mpp;
+        let print_strength=mix(.62,.82,smoothstep(.60,.96,emphasis))
+            *smoothstep(12.,48.,span)*mix(1.,.68,smoothstep(120.,340.,span));
+        let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*flag.a*datum.a;
+        let regional_tone=mix(vec3f(dot(flag.rgb,vec3f(.2126,.7152,.0722))),flag.rgb,mix(.76,.94,emphasis));
+        let peak=max(regional_tone.r,max(regional_tone.g,regional_tone.b));
+        let regional_print=regional_tone*(mix(.84,.98,emphasis)/(1.+.25*peak));
+        color=mix(color,mix(flag.rgb,regional_print,regional)*ink_form,weight);
+    }
+    if id.x!=0u && datum.a>0. {
+        let luminance=dot(color,vec3f(.2126,.7152,.0722));
+        color=mix(color,vec3f(1.),close_fade*max(.18-luminance,0.)/max(1.-luminance,.0001));
+    }
+    return color;
+}
+
+fn country_region(pixel:vec4u,fixed:bool) -> vec4u {
+    if !fixed { return vec4u(pixel.x,0u,0u,0u); }
+    let id=fixed_admin_id(pixel);
+    let state=fixed_admin_state(id);
+    return vec4u(state.x&0xff00ffffu,state.y,state.z,select(0u,1u,id!=0u));
+}
+
+fn country_filter_strength(mpp:f32) -> f32 {
+    return 1.-smoothstep(600.,1150.,mpp);
+}
+
+fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:vec2i,
+                       primary:vec4u,fixed:bool,mpp:f32,regional:f32,relief:f32) -> vec3f {
+    let strength=country_filter_strength(mpp);
+    if strength<=0. {return painted;}
+    // Interpolate color coverage around texel centres; IDs remain exact.
+    let grid=uv*vec2f(dims)-.5;
+    let cell=vec2i(floor(grid));
+    let f=fract(grid);
+    var offsets=array<vec2i,4>(vec2i(0,0),vec2i(1,0),vec2i(0,1),vec2i(1,1));
+    let weights=vec4f((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y);
+    let region=country_region(primary,fixed);
+    var color=painted;
+    var own_coverage=1.;
+    for (var i=0u;i<4u;i+=1u) {
+        let tap=cell+offsets[i];
+        let weight=weights[i];
+        if all(tap==at) || weight<=0. {continue;}
+        let pixel=ids(tap,dims);
+        if all(country_region(pixel,fixed)==region) {continue;}
+        var neighbor=base;
+        if fixed {
+            neighbor=admin_color(base,ll,tap,dims,pixel,mpp,u32(view.map_style.x),regional,relief,0.);
+        } else if pixel.x!=0u {
+            let datum=country_ink(pixel.x);
+            let ink=mix(vec3f(.58,.58,.52),datum.rgb,datum.a*view.settings.z);
+            neighbor=legacy_country_fill(base,ll,uv,tap,dims,pixel,mpp,regional,relief,ink,datum);
+            if pixel.x==u32(view.selection.x) {
+                neighbor=mix(neighbor,vec3f(1.,.78,.31),.24);
+            }
+        }
+        own_coverage-=weight;
+        color+=(neighbor-painted)*weight*strength;
+    }
+    let border=1.-smoothstep(.025,.22,abs(own_coverage-.5));
+    let boundary=mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional);
+    return mix(color,boundary,border*strength*.26*smoothstep(140.,440.,mpp));
+}
+
+fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore, survey_streets:bool) -> vec3f {
     let dims=vec2f(textureDimensions(terrain_data));
     let du=1./dims;
-    let data=raw(uv);
-    let z=height(data);
     let lat=radians(ll.y);
     let metres=(tile.extent.zw-tile.extent.xy)*111195.*vec2f(max(.035,cos(lat)),1.);
     let dx=max(1.,metres.x*du.x);
     let dy=max(1.,metres.y*du.y);
     let base_mpp=view.viewport.z*EARTH;
     let use_natural=view.map_style.y>.5;
-    var grad=vec2f(0.);
-    if !use_natural {
-        grad=vec2f(
-            height(raw(uv+vec2f(du.x,0.)))-height(raw(uv-vec2f(du.x,0.))),
-            height(raw(uv+vec2f(0.,du.y)))-height(raw(uv-vec2f(0.,du.y)))
-        )/(2.*vec2f(dx,dy));
-    }
-    let slope=length(grad);
-    let south=select(0.,182.5,ll.y<0.);
-    let day=(view.settings.x+south)%365.;
-    let cold=.5+.5*cos((day-24.)*.0172142);
-    let warm=1.-cold;
-    let season_strength=smoothstep(13.,42.,abs(ll.y));
-    let lag=max(z,0.)*.015+(abs(ll.y)-46.)*2.7;
-    let leaves=smoothstep(79.,127.,day-lag);
-    let fall=smoothstep(260.,308.,day+lag*.56);
-    let dormant=max(1.-leaves,smoothstep(301.,338.,day+lag*.4));
-    let green=mix(vec3f(.55,.64,.39),vec3f(.39,.53,.32),warm);
-    let broad=mix(green,mix(vec3f(.65,.46,.26),vec3f(.48,.43,.33),dormant),max(fall,dormant)*season_strength);
-    let pine=mix(vec3f(.31,.43,.36),vec3f(.35,.50,.36),warm);
-    let crop=mix(vec3f(.66,.64,.48),vec3f(.76,.70,.50),warm);
-    let meadow=vec3f(.61,.66,.47);
-    let rock=mix(vec3f(.53,.54,.51),vec3f(.78,.74,.65),clamp(z/3900.,0.,1.));
-    let log_height=log(1.+max(z,0.)/400.)/log(16.);
-    var color=mix(mix(vec3f(.41,.45,.37),vec3f(.50,.48,.40),smoothstep(.08,.60,log_height)),
-        vec3f(.60,.57,.50),smoothstep(.60,.98,log_height));
+    var data=vec4f(0.);
+    var z=0.;
+    var color=vec3f(.50,.48,.40);
     var terrain=vec4f(0.);
     var forest=0.;
-    var urban=0.;
+    var relief_light=1.;
     let has_cover=tile.options.y==1.;
-    if has_cover && (!use_natural || view.selection.y>0.) {
-        let cover_uv=uv;
-        let footprint=du*clamp(base_mpp/min(dx,dy),0.,4.)*.45;
-        let v=textureSampleLevel(material_data,linear,cover_uv,0.)*.40
-            +(textureSampleLevel(material_data,linear,cover_uv+footprint,0.)+textureSampleLevel(material_data,linear,cover_uv-footprint,0.)
-            +textureSampleLevel(material_data,linear,cover_uv+vec2f(footprint.x,-footprint.y),0.)
-            +textureSampleLevel(material_data,linear,cover_uv+vec2f(-footprint.x,footprint.y),0.))*.15;
-        forest=v.x;
-        urban=v.z;
-        let bare=(1.-smoothstep(.01,.12,v.x))*v.w;
-        color=meadow*max(0.,1.-v.x-v.y-v.z)+mix(pine,broad,clamp(.35+v.w*.65,0.,1.))*v.x+
-               crop*v.y+vec3f(.74,.65,.60)*v.z;
-        color=mix(color,rock,bare*.75);
-        color=mix(color,rock,smoothstep(.31,1.38,slope)*.48*(1.-urban));
+    if !use_natural || view.selection.y>0. {
+        data=raw(uv);
+        z=height(data);
+        var grad=vec2f(0.);
+        if !use_natural {
+            grad=vec2f(
+                height(raw(uv+vec2f(du.x,0.)))-height(raw(uv-vec2f(du.x,0.))),
+                height(raw(uv+vec2f(0.,du.y)))-height(raw(uv-vec2f(0.,du.y)))
+            )/(2.*vec2f(dx,dy));
+        }
+        let slope=length(grad);
+        let south=select(0.,182.5,ll.y<0.);
+        let day=(view.settings.x+south)%365.;
+        let cold=.5+.5*cos((day-24.)*.0172142);
+        let warm=1.-cold;
+        let season_strength=smoothstep(13.,42.,abs(ll.y));
+        let lag=max(z,0.)*.015+(abs(ll.y)-46.)*2.7;
+        let leaves=smoothstep(79.,127.,day-lag);
+        let fall=smoothstep(260.,308.,day+lag*.56);
+        let dormant=max(1.-leaves,smoothstep(301.,338.,day+lag*.4));
+        let green=mix(vec3f(.55,.64,.39),vec3f(.39,.53,.32),warm);
+        let broad=mix(green,mix(vec3f(.65,.46,.26),vec3f(.48,.43,.33),dormant),max(fall,dormant)*season_strength);
+        let pine=mix(vec3f(.31,.43,.36),vec3f(.35,.50,.36),warm);
+        let crop=mix(vec3f(.66,.64,.48),vec3f(.76,.70,.50),warm);
+        let meadow=vec3f(.61,.66,.47);
+        let rock=mix(vec3f(.53,.54,.51),vec3f(.78,.74,.65),clamp(z/3900.,0.,1.));
+        let log_height=log(1.+max(z,0.)/400.)/log(16.);
+        color=mix(mix(vec3f(.41,.45,.37),vec3f(.50,.48,.40),smoothstep(.08,.60,log_height)),
+            vec3f(.60,.57,.50),smoothstep(.60,.98,log_height));
+        var urban=0.;
+        if has_cover {
+            let cover_uv=uv;
+            let footprint=du*clamp(base_mpp/min(dx,dy),0.,4.)*.45;
+            let v=textureSampleLevel(material_data,linear,cover_uv,0.)*.40
+                +(textureSampleLevel(material_data,linear,cover_uv+footprint,0.)+textureSampleLevel(material_data,linear,cover_uv-footprint,0.)
+                +textureSampleLevel(material_data,linear,cover_uv+vec2f(footprint.x,-footprint.y),0.)
+                +textureSampleLevel(material_data,linear,cover_uv+vec2f(-footprint.x,footprint.y),0.))*.15;
+            forest=v.x;
+            urban=v.z;
+            let bare=(1.-smoothstep(.01,.12,v.x))*v.w;
+            color=meadow*max(0.,1.-v.x-v.y-v.z)+mix(pine,broad,clamp(.35+v.w*.65,0.,1.))*v.x+
+                   crop*v.y+vec3f(.74,.65,.60)*v.z;
+            color=mix(color,rock,bare*.75);
+            color=mix(color,rock,smoothstep(.31,1.38,slope)*.48*(1.-urban));
+        }
+        let southward=grad.y/max(.13,slope);
+        let snowline=mix(4150.,850.,cold*season_strength)-max(0.,abs(ll.y)-44.)*74.;
+        let snow=smoothstep(snowline-190.,snowline+320.,z-160.*southward)*(1.-.53*forest);
+        if !use_natural && has_cover {
+            color=mix(color,vec3f(.90,.94,.93),snow*.91);
+        }else if ll.y< -60. {
+            color=mix(color,mix(vec3f(.70,.78,.81),vec3f(.84,.88,.89),smoothstep(.04,.82,log_height)),.80);
+        }
+        let sun=normalize(vec3f(-.69,-.72,1.));
+        let normal=normalize(vec3f(-grad*1.5,1.));
+        relief_light=clamp(.92+.58*(dot(normal,sun)-sun.z),.48,1.12);
+        color *= relief_light;
     }
-    let southward=grad.y/max(.13,slope);
-    let snowline=mix(4150.,850.,cold*season_strength)-max(0.,abs(ll.y)-44.)*74.;
-    let snow=smoothstep(snowline-190.,snowline+320.,z-160.*southward)*(1.-.53*forest);
-    if !use_natural && has_cover {
-        color=mix(color,vec3f(.90,.94,.93),snow*.91);
-    }else if ll.y< -60. {
-        color=mix(color,mix(vec3f(.70,.78,.81),vec3f(.84,.88,.89),smoothstep(.04,.82,log_height)),.80);
-    }
-    let sun=normalize(vec3f(-.69,-.72,1.));
-    let normal=normalize(vec3f(-grad*1.5,1.));
-    var relief_light=clamp(.92+.58*(dot(normal,sun)-sun.z),.48,1.12);
-    color *= relief_light;
     if use_natural {
-        terrain=water_surface(ll,shore,natural_surface(ll),color,max(0.,-z)*data.a);
+        terrain=water_surface(ll,shore,natural_surface(ll),color,0.,pixel);
         color=terrain.rgb;
         if view.close_sample.x>0. && base_mpp<LAND_DETAIL_MPP {
             let foreshortening=mix(max(.25,dot(normal_world,view.chart_forward.xyz)),1.,view.viewport.w);
@@ -1187,14 +1550,10 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
             terrain=close_terrain(ll,detail_footprint,terrain);
             color=terrain.rgb;
         }
-        if view.settings.y<.5 || base_mpp>=180. {
-            color=landscape_relief(color,ll,normal_world,terrain.a,base_mpp,survey_streets);
-        }
+        color=landscape_relief(color,ll,normal_world,terrain.a,base_mpp,survey_streets);
         if view.chart_origin.w <= .5 {
-            if view.settings.y<.5 {
-                color=land_pigment(color,normal_world,terrain.a,base_mpp);
-            }
-            color=natural_water_color(color,normal_world,max(0.,-z)*data.a,terrain.a,base_mpp,shore);
+            color=land_pigment(color,normal_world,terrain.a,base_mpp);
+            color=natural_water_color(color,ll,normal_world,pixel,0.,terrain.a,base_mpp,shore);
         }
         relief_light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
     } else if tile.options.y>=5. {
@@ -1226,11 +1585,12 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
             color=mix(color,mix(vec3f(.60,.588,.512),print.rgb,.75),print.a);
         }
     }
-    if has_cover && base_mpp<150. && (!use_natural || view.selection.y>0.) {
+    let legacy_ground_weight=1.-smoothstep(92.,150.,base_mpp);
+    if has_cover && legacy_ground_weight>0. && (!use_natural || view.selection.y>0.) {
         let m=ll*111195.*vec2f(cos(lat),1.);
         let detail=(noise(m/43.)-.5)*(1.-smoothstep(9.,43.,base_mpp));
         let grain=(noise(m/239.)-.5)*.022+detail*.039;
-        if !use_natural {color+=grain;}
+        if !use_natural {color+=grain*legacy_ground_weight;}
         for (var i=0u;i<u32(view.selection.y);i++) {
             let edit=view.edits[i];
             let d=(ll-edit.area.xy)*111195.*vec2f(cos(lat),1.)/edit.area.zw;
@@ -1249,7 +1609,7 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
                 ground=mix(ground,vec3f(.77,.74,.64),scenario_ink.x*fade);
                 ground=mix(ground,vec3f(.54,.49,.43),scenario_ink.y*fade);
             }
-            color=mix(color,ground,a);
+            color=mix(color,ground,a*legacy_ground_weight);
         }
     }
     var bridges=0.;
@@ -1263,11 +1623,7 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
         color=mix(color,mix(vec3f(.68,.56,.48),vec3f(.80,.71,.62),max(0.,buildings.r-edge)),buildings.r*detail*.91);
         bridges=buildings.y*detail;
     }
-    if view.settings.w>.5 {
-        let l=dot(color,vec3f(.30,.55,.15));
-        let warm_form=select(smoothstep(150.,3350.,z),smoothstep(.43,.76,l),use_natural);
-        color=mix(color,vec3f(l)*mix(vec3f(.85,.98,.90),vec3f(1.17,1.05,.91),warm_form),.68);
-    }
+    color=theme_grade_color(color,normal_world,select(data.b,terrain.a,use_natural));
     let regional=clamp(view.viewport.w,0.,1.);
     let lighting=1.-regional;
     color=mix(color,solar_ground(color,normal_view),lighting);
@@ -1279,7 +1635,7 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
         if view.administration.x!=0u {
             if view.settings.z>.5 {
                 let spacing=metres/vec2f(dims_id);
-                color=admin_color(color,ll,at,dims_id,id,base_mpp,regional,
+                color=admin_color(color,ll,at,dims_id,id,base_mpp,u32(view.map_style.x),regional,
                     relief_light,clamp(base_mpp/max(spacing.x,spacing.y),.035,1.));
             }
         } else {
@@ -1287,47 +1643,9 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
             let datum=unpack4x8unorm(palette[index/4u][index%4u]);
             let ink=mix(vec3f(.58,.58,.52),datum.rgb,datum.a*view.settings.z);
             if view.settings.y<1.5 {
-                let print_weight=mix(.12,.68,smoothstep(log(300.),log(6500.),log(max(base_mpp,1.))))
-                    *smoothstep(150.,450.,base_mpp);
-                let fill=mix(.86,print_weight,regional)*select(0.,1.,id.x!=0u&&datum.a>0.);
-                let rotation=textureLoad(flag_poses,vec2i(2,i32(id.x)),0);
-                let emphasis=select(.18,1.,id.x==u32(view.map_style.x));
-                let ink_form=mix(mix(1.,relief_light,.22),relief_light,regional);
-                let ink_value=dot(ink,vec3f(.2126,.7152,.0722));
-                let region_ink=mix(vec3f(ink_value),ink,mix(.26,.67,emphasis))*mix(.86,1.04,emphasis);
-                color=mix(color,mix(ink,region_ink,regional)*ink_form,fill);
-                if base_mpp>300. && view.settings.z>.5 && datum.a>0. {
-                    var flag_uv=political_flag_uv(id.x,ll);
-                    var slot=u32(rotation.z);
-                    var frame=textureLoad(flag_poses,vec2i(0,i32(id.x)),0);
-                    if tile.administration.x!=0u && view.administration.w>128u {
-                        let fine=political_dimensions(true);
-                        let pixel=ids(vec2i(floor(uv*vec2f(fine))),fine);
-                        let admin=fixed_admin_id(pixel);
-                        let display=fixed_admin_state(admin).x>>24u;
-                        if admin!=0u {
-                            frame=bitcast<vec4f>(palette[piece_row(land_piece(pixel))+1u]);
-                            let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
-                            flag_uv=territory_uv(frame,center,ll);
-                            slot=u32(textureLoad(flag_poses,vec2i(2,i32(display)),0).z);
-                        }
-                    }
-                    let flag=political_flag(slot,flag_uv);
-                    let span=min((admin_wrapped_point(frame,ll).z-frame.x)*111195.*max(.035,cos(lat)),(frame.w-frame.y)*111195.)/base_mpp;
-                    let print_strength=mix(.62,.82,smoothstep(.60,.96,emphasis))
-                        *smoothstep(12.,48.,span)*mix(1.,.68,smoothstep(120.,340.,span));
-                    let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*flag.a*datum.a;
-                    let regional_tone=mix(vec3f(dot(flag.rgb,vec3f(.2126,.7152,.0722))),flag.rgb,mix(.76,.94,emphasis));
-                    let peak=max(regional_tone.r,max(regional_tone.g,regional_tone.b));
-                    let regional_print=regional_tone*(mix(.84,.98,emphasis)/(1.+.25*peak));
-                    color=mix(color,mix(flag.rgb,regional_print,regional)*ink_form,weight);
-                }
-                if id.x!=0u && datum.a>0. {
-                    let luminance=dot(color,vec3f(.2126,.7152,.0722));
-                    color=mix(color,vec3f(1.),max(.18-luminance,0.)/max(1.-luminance,.0001));
-                }
+                color=legacy_country_fill(color,ll,uv,at,dims_id,id,base_mpp,regional,relief_light,ink,datum);
             } else {
-                let economic_weight=.92*smoothstep(log(250.),log(1200.),log(max(base_mpp,1.)));
+                let economic_weight=.92*smoothstep(log(180.),log(1100.),log(max(base_mpp,1.)));
                 color=mix(color,ink,economic_weight*select(0.,1.,id.x!=0u&&view.settings.z>.5));
             }
             if view.settings.z>.5 {
@@ -1336,17 +1654,40 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
                 let l=ids(at-vec2i(1,0),dims_id);
                 let b=ids(at-vec2i(0,1),dims_id);
                 let national=(x.x!=id.x || y.x!=id.x || l.x!=id.x || b.x!=id.x) && id.x!=0u;
-                let admin=administrative_edge(id,x) || administrative_edge(id,y)
-                    || administrative_edge(id,l) || administrative_edge(id,b);
-                if national || (admin && view.settings.y<1.5 && base_mpp<2400.) {
+                let show_internal=home_admin_lines(id.x,u32(view.map_style.x));
+                var admin=false;
+                if show_internal && !national && view.settings.y<1.5 && base_mpp<2400. {
+                    admin=administrative_edge(id,x) || administrative_edge(id,y)
+                        || administrative_edge(id,l) || administrative_edge(id,b);
+                    if !admin && tile.administration.x!=0u && view.administration.w>128u
+                        && historical_admin_id(id)==0u {
+                        let fa=fixed_admin_id(id);
+                        if fa!=0u {
+                            let fx=fixed_admin_id(x);
+                            let fy=fixed_admin_id(y);
+                            let fl=fixed_admin_id(l);
+                            let fb=fixed_admin_id(b);
+                            admin=(fx!=0u && fx!=fa) || (fy!=0u && fy!=fa)
+                                || (fl!=0u && fl!=fa) || (fb!=0u && fb!=fa);
+                        }
+                    }
+                }
+                if national || admin {
                     let linewidth=clamp(base_mpp/max(dx,dy),.035,1.);
                     let boundary=mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional);
-                    color=mix(color,boundary,linewidth*select(.34,.74,national));
+                    let edge_alpha=select(select(.34,.52,id.x!=0u && id.x==u32(view.selection.x)),.74,national);
+                    let near=select(0.,country_filter_strength(base_mpp),national && view.settings.y<1.5);
+                    color=mix(color,boundary,linewidth*edge_alpha*(1.-near));
                 }
                 if id.x!=0u && id.x==u32(view.selection.x) {
-                    color=mix(color,vec3f(1.,.78,.31),select(.24,.87,national));
+                    let edge=select(0.,1.-country_filter_strength(base_mpp),national && view.settings.y<1.5);
+                    color=mix(color,vec3f(1.,.78,.31),mix(.24,.87,select(edge,1.,national && view.settings.y>=1.5)));
                 }
             }
+        }
+        if view.settings.y<1.5 && view.settings.z>.5 {
+            color=smooth_country_fill(color,lit_terrain,ll,uv,at,dims_id,id,view.administration.x!=0u,
+                base_mpp,regional,relief_light);
         }
     }
     if use_natural {
@@ -1365,7 +1706,9 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
         let at=vec2i(floor(uv*vec2f(dims)));
         let pixel=ids(at,dims);
         let id=select(historical_admin_id(pixel),fixed_admin_id(pixel),fixed);
-        if id==u32(view.selection.z) && (fixed || pixel.x==view.administration.y) {
+        var owner=pixel.x;
+        if fixed {owner=fixed_admin_state(id).x>>24u;}
+        if home_admin_lines(owner,u32(view.map_style.x)) && id==u32(view.selection.z) && (fixed || pixel.x==view.administration.y) {
             let x=ids(at+vec2i(1,0),dims);
             let y=ids(at+vec2i(0,1),dims);
             let l=ids(at-vec2i(1,0),dims);
@@ -1402,7 +1745,7 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Sh
         let stroke=(1.-smoothstep(.22,.95,min(min(gap.x,gap.y),clip_px)))*fade;
         let selected=military_mark(view.military_selected,point,u32(chart.z),legacy,pixel_m,clip_px);
         let hover=military_mark(view.military_hover,point,u32(chart.z),legacy,pixel_m,clip_px);
-        color=mix(color,vec3f(.72,.81,.63),stroke*mix(.66,.50,data.b));
+        color=mix(color,vec3f(.72,.81,.63),stroke*mix(.66,.50,select(data.b,terrain.a,use_natural)));
         color=mix(color,vec3f(.72,.81,.63),(.055*hover.x+.52*hover.y)*fade);
         color=mix(color,vec3f(.93,.72,.38),(.12*selected.x+.73*selected.y)*fade);
     }
@@ -1694,7 +2037,7 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
     let du=1./vec2f(textureDimensions(city_data));
     let pixel_metres=(tile.extent.zw-tile.extent.xy)*du*111195.*vec2f(max(.08,cos(radians(ll.y))),1.);
     let mip=max(0.,log2(mpp/max(1.,min(pixel_metres.x,pixel_metres.y))));
-    if view.settings.y>.5 && view.road_layer.x!=2u {
+    if view.settings.y>.5 && view.road_layer.x!=2u && mpp>280. {
         // Thematic views keep a block silhouette and use the main-road layer.
         if shore.wet>=1. || (tile.options.z>3.5 && tile.options.z<4.5) {return vec4f(0.);}
         let blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)).r;
@@ -1950,16 +2293,16 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     let shore=screen_shore(p.xy,ll,v);
     let mpp=view.viewport.z*EARTH;
     let city_on_natural=view.map_style.y>.5 && tile.options.z>.5 && view.selection.y<.5;
-    if tile.options.z>1.5 || (city_on_natural && view.settings.y<.5 && view.selection.z<.5) {
+    if tile.options.z>1.5 || (city_on_natural && (view.settings.y<.5 || mpp<360.) && view.selection.z<.5) {
         let ink=city_ink(ll,v,uv,mpp,edge_distance,shore,survey_streets);
         return vec4f(ink.rgb,ink.a*tile.options.x*coverage);
     }
-    var color=shade_map(ll,uv,v,normal_view,shore,survey_streets);
+    var color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets);
     if city_on_natural {
         let ink=city_ink(ll,v,uv,mpp,edge_distance,shore,survey_streets);
         color=mix(color,ink.rgb,ink.a);
     }
-    if view.settings.y<.5 && (is_world || tile.options.z<.5) {
+    if (view.settings.y<.5 || mpp<360.) && (is_world || tile.options.z<.5) {
         color=park_ground(color,ll,v,mpp,shore);
     }
     if is_world {

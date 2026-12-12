@@ -203,8 +203,12 @@ impl InitialWorld {
             for owner in self.collect_domestic_tax(area, day)? {
                 if !self.player_directs(&owner) && reviewed.insert(owner.clone()) {
                     self.review_government(&owner, area, controlled.get(&owner).map(Vec::as_slice).unwrap_or_default())?;
-                    if let Some(project) = self.evaluate_research(&owner, unit) {
-                        self.start_research(&owner, &project)?;
+                    if !self.fiscal_standing(&owner).is_some_and(|s| s.under_pressure)
+                        && self.discretionary_cash(&owner) > 0
+                    {
+                        if let Some(project) = self.evaluate_research(&owner, unit) {
+                            self.start_research(&owner, &project)?;
+                        }
                     }
                 }
             }

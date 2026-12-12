@@ -1,16 +1,51 @@
 use std::{fs,io,path::Path};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MapStyleTheme {
+    #[default]
+    OilAtlas,
+    RealisticNatural,
+}
+
+impl MapStyleTheme {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::OilAtlas => "oil_atlas",
+            Self::RealisticNatural => "realistic_natural",
+        }
+    }
+    pub fn from_id(raw: &str) -> Self {
+        match raw.trim().trim_matches('"') {
+            "realistic_natural" | "true" => Self::RealisticNatural,
+            _ => Self::OilAtlas,
+        }
+    }
+    pub fn shader_index(self) -> f32 {
+        match self {
+            Self::OilAtlas => 0.0,
+            Self::RealisticNatural => 1.0,
+        }
+    }
+    pub fn next(self) -> Self {
+        match self {
+            Self::OilAtlas => Self::RealisticNatural,
+            Self::RealisticNatural => Self::OilAtlas,
+        }
+    }
+}
+
 pub struct Preferences {
     pub fullscreen:bool,
     pub volume:u8,
     pub english:bool,
     pub reduce_opening_motion:bool,
+    pub map_style_theme:MapStyleTheme,
     pub fixed_painting:Option<String>,
     pub last_painting:Option<String>,
 }
 
 impl Default for Preferences {
-    fn default()->Self {Self{fullscreen:false,volume:80,english:false,reduce_opening_motion:false,fixed_painting:None,last_painting:None}}
+    fn default()->Self {Self{fullscreen:false,volume:80,english:false,reduce_opening_motion:false,map_style_theme:MapStyleTheme::default(),fixed_painting:None,last_painting:None}}
 }
 
 impl Preferences {
@@ -26,6 +61,7 @@ impl Preferences {
                 ("[display]","fullscreen")=>value.fullscreen=raw=="true",
                 ("[display]","locale")=>value.english=raw.trim_matches('"').starts_with("en"),
                 ("[display]","reduce_opening_motion")=>value.reduce_opening_motion=raw=="true",
+                ("[display]","map_style_theme")=>value.map_style_theme=MapStyleTheme::from_id(raw),
                 ("[menu]","fixed")=>value.fixed_painting=painting_id(raw),
                 ("[menu]","last")=>value.last_painting=painting_id(raw),
                 ("[audio]","volume")=>{
@@ -42,6 +78,9 @@ impl Preferences {
     pub fn locale(&self)->&'static str {
         if self.english {"en"} else {"zh_CN"}
     }
+    pub fn map_style_theme(&self)->&'static str {
+        self.map_style_theme.id()
+    }
 
     pub fn save(&self,path:&Path)->io::Result<()> {
         let mut text=match fs::read_to_string(path) {
@@ -51,6 +90,7 @@ impl Preferences {
         };
         set(&mut text,"[display]","fullscreen",&self.fullscreen.to_string());
         set(&mut text,"[display]","reduce_opening_motion",&self.reduce_opening_motion.to_string());
+        set(&mut text,"[display]","map_style_theme",&format!("\"{}\"",self.map_style_theme()));
         set(&mut text,"[display]","locale",&format!("\"{}\"",self.locale()));
         set(&mut text,"[audio]","volume",&format!("{:.2}",f64::from(self.volume)/100.));
         set(&mut text,"[menu]","fixed",&format!("\"{}\"",self.fixed_painting.as_deref().unwrap_or("")));
@@ -85,4 +125,28 @@ fn set(text:&mut String,section:&str,key:&str,value:&str) {
         lines.extend([section,&line]);
     }
     *text=lines.join("\n")+"\n";
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn map_style_theme_defaults_to_oil_atlas_and_round_trips() {
+        let mut prefs = Preferences::default();
+        assert_eq!(prefs.map_style_theme, MapStyleTheme::OilAtlas);
+        assert_eq!(prefs.map_style_theme(), "oil_atlas");
+        assert_eq!(MapStyleTheme::from_id("classical_1900"), MapStyleTheme::OilAtlas);
+        let dir = std::env::temp_dir().join(format!("wwo_prefs_test_{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let path = dir.join("prefs.cfg");
+        prefs.map_style_theme = MapStyleTheme::RealisticNatural;
+        prefs.save(&path).expect("save realistic");
+        assert_eq!(Preferences::load(&path).map_style_theme, MapStyleTheme::RealisticNatural);
+        prefs.map_style_theme = MapStyleTheme::OilAtlas;
+        prefs.save(&path).expect("save oil atlas");
+        assert_eq!(Preferences::load(&path).map_style_theme, MapStyleTheme::OilAtlas);
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_dir(&dir);
+    }
 }

@@ -132,13 +132,13 @@ fn player_prologue_selected_birthplace_survives_native_restore() {
 }
 
 #[test]
-fn player_prologue_without_reading_language_has_no_invented_literacy() {
+fn every_opening_has_a_local_course_but_an_illiterate_commoner_must_learn() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let (source, site) = bootstrap
         .sources()
         .polities()
         .keys()
-        .filter(|source| bootstrap.opening_language(source).is_none())
+        .filter(|source| !OPENINGS.iter().any(|(old, _)| source.as_str() == *old))
         .find_map(|source| {
             Some((
                 source,
@@ -154,11 +154,13 @@ fn player_prologue_without_reading_language_has_no_invented_literacy() {
         education: Education::ReadingLessons,
         ..prologue()
     };
-    assert!(
-        bootstrap
-            .create_at_with_prologue(source, &site.id, reading, None)
-            .is_err()
-    );
+    assert!(bootstrap.sources().polities().keys().all(|id| bootstrap.opening_language(id).is_some()));
+    assert!(bootstrap.opening_language(source).is_some());
+    assert_eq!(bootstrap.opening_language("kingdom_of_spain"), Some(wwo_character_core::Language::Spanish));
+    assert!(bootstrap.opening_language_options("emirate_of_afghanistan").any(|l| l == wwo_character_core::Language::Pashto));
+    let reader = bootstrap.create_at_with_prologue(source, &site.id, reading, None).unwrap();
+    assert!(reader.can_read_polity_record("empire_of_japan"));
+    assert!(reader.can_read_language(bootstrap.opening_language(source).unwrap()));
     let opening = Prologue {
         education: Education::HomeWork,
         ..reading
@@ -169,6 +171,8 @@ fn player_prologue_without_reading_language_has_no_invented_literacy() {
     assert_eq!(world.player().place_id, site.id);
     assert_eq!(world.player_birth_year(), 1880);
     assert!(!world.can_read_opening_language());
+    assert!(!world.can_read_translated_records());
+    assert!(world.can_schedule_personal_activity(PersonalActivity::Lesson));
     let restored = bootstrap
         .restore_native(serde_json::from_value(world.snapshot()).unwrap())
         .unwrap();
@@ -318,8 +322,8 @@ fn player_prologue_learning_and_work_apply_combined_modifiers() {
     );
     assert!(reader.can_read_polity_record("country_fra"));
     assert!(reader.can_read_place_record("place:paris"));
-    assert!(!reader.can_read_polity_record("empire_of_japan"));
-    assert!(!reader.can_read_place_record("place:tokyo"));
+    assert!(reader.can_read_polity_record("empire_of_japan"));
+    assert!(reader.can_read_place_record("place:tokyo"));
     assert!(!slower.can_read_opening_language());
     assert!(
         !slower
@@ -472,4 +476,21 @@ fn player_prologue_real_injury_recovery_and_death_settle_with_population_and_wor
     assert_eq!(restored.player, deputy);
     assert!(restored.population.known_dead(&patient));
     assert_eq!(restored.population_units()["country_fra"], before - 1);
+}
+
+#[test]
+fn direct_sovereign_has_domestic_skills_and_translated_records() {
+    use wwo_character_core::Language;
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let world = bootstrap.create_sovereign("kingdom_of_spain").unwrap();
+    assert!(world.can_read_language(Language::Spanish));
+    let literacy = world.player_literacy().unwrap();
+    assert!(literacy.can_write(Language::Spanish));
+    assert!(literacy.can_listen(Language::Spanish) && literacy.can_speak(Language::Spanish));
+    assert!(world.can_read_language(Language::French) && literacy.can_write(Language::French));
+    assert!(!world.can_read_language(Language::Japanese));
+    assert!(world.can_read_polity_record("empire_of_japan") && world.can_read_place_record("place:tokyo"));
+    let saved = world.snapshot();
+    let resumed = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+    assert_eq!(resumed.snapshot(), saved);
 }

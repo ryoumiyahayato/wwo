@@ -7,7 +7,7 @@ const LOCAL_ENTER: f64 = 200.;
 const LOCAL_EXIT: f64 = 280.;
 pub const CITY_INK_MPP: f64 = 900.;
 pub const SCALE_TARGET_PIXELS: f64 = 80.;
-const MIN_MPP: f64 = 1.5;
+pub const MIN_MPP: f64 = 25.5;
 pub type V3 = [f64; 3];
 
 pub fn dot(a: V3, b: V3) -> f64 { a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
@@ -322,7 +322,7 @@ pub fn fit_bounds(bounds:[f64;4],size:[u32;2])->Option<([f64;2],f64)> {
     }
     let viewport = [(f64::from(size[0])-80.).max(180.), (f64::from(size[1])-180.).max(240.)];
     let scale = 2.32*EARTH*(extent[0]/viewport[0]).max(extent[1]/viewport[1]);
-    Some((center, scale.clamp(8., Camera::overview(size)/0.74)))
+    Some((center, scale.clamp(MIN_MPP, Camera::overview(size)/0.74)))
 }
 
 pub fn inside([x,y]:[f64;2],[w,s,e,n]:[f64;4])->bool { w<=x && x<=e && s<=y && y<=n }
@@ -352,6 +352,8 @@ mod tests {
 
     #[test]
     fn close_zoom_and_pan_use_the_same_scale_in_city_and_countryside() {
+        let ruler_metres = MIN_MPP * SCALE_TARGET_PIXELS;
+        assert!((2000.0..5000.0).contains(&ruler_metres));
         let size=[1280,720];
         let pointer=[1040.,445.];
         for start in [[2.46,48.86],[0.11,51.52],[179.98,4.]] {

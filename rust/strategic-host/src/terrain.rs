@@ -1,7 +1,8 @@
-use crate::{camera::{dot,frame,geographic,Camera},landscape_cover::{CoverPack, RegionalCover, RegionalFrame, REGIONAL_BANKS, REGIONAL_SLOTS},render::write_texture_layer,terrain_detail};
+use crate::{camera::{dot,frame,geographic,smooth,Camera,EARTH},landscape_cover::{CoverPack, RegionalCover, RegionalFrame, REGIONAL_BANKS, REGIONAL_SLOTS},render::write_texture_layer,terrain_detail};
+use crate::map_timing::{self, Event as PerfEvent};
 use flate2::read::ZlibDecoder;
 use serde::Deserialize;
-use std::{collections::{HashMap,HashSet,VecDeque},fs,io::{self,Read,Seek,SeekFrom},path::{Path,PathBuf},sync::{mpsc,Arc,Mutex,MutexGuard},time::{Duration,Instant}};
+use std::{collections::{HashMap,HashSet,VecDeque},fs,io::{self,Read,Seek,SeekFrom},path::{Path,PathBuf},sync::{atomic::{AtomicBool, Ordering},mpsc,Arc,Mutex,MutexGuard},time::{Duration,Instant}};
 use winit::event_loop::EventLoopProxy;
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
@@ -23,12 +24,14 @@ const MAX_LEVEL: u32 = 7;
 const MAX_PAGES: u32 = 160;
 const MAX_PACK_PAGES: u32 = 256;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bc7RgbaUnorm;
-const LOD_HYSTERESIS: f64 = 0.12;
+// Native sample spacing at level zero, measured along a meridian.
+const LEVEL_ZERO_MPP: f64 = std::f64::consts::PI*EARTH/(TILE_SIZE as f64);
 const PAGE_BLEND_COLLAR: f64 = 0.04;
 const PAGE_FADE_SECONDS: f32 = 0.22;
 const GROUPED_LOD_START: u32 = 1;
 const GROUPED_LOD_COUNT: usize = (MAX_LEVEL-GROUPED_LOD_START+1) as usize;
 const GROUPED_LOADS_PER_FRAME: u32 = 3;
+const DECODE_LANES: usize = 2;
 const COARSE_CACHE_LEVEL: u32 = 3;
 // Request ahead of the 625 m/px blend in landscape.wgsl.
 const REGIONAL_PREFETCH_MPP: f64 = 750.;
@@ -446,6 +449,19 @@ enum Source {
 }
 
 impl Source {
+    fn parallel_reader(&self)->io::Result<Self> {
+        match self {
+            Self::Files(root)=>Ok(Self::Files(root.clone())),
+            Self::Packs{levels,water,elevation}=>{
+                let mut levels=levels.iter().map(|p|p.as_ref().map(LevelPack::parallel_reader).transpose())
+                    .collect::<io::Result<Vec<_>>>()?;
+                if let Some(shared)=elevation {
+                    levels[MAX_LEVEL as usize]=Some(shared.lock()?.pack.parallel_reader()?);
+                }
+                Ok(Self::Packs{levels,water:water.as_ref().map(WaterColors::parallel_reader).transpose()?,elevation:None})
+            }
+        }
+    }
     fn read(&mut self,key:Key,cover:Option<&mut CoverPack>,landscape:bool)->io::Result<DecodedTile> {
         match self {
             Self::Files(root)=>{
@@ -532,9 +548,12 @@ impl ElevationSampler<'_> {
     }
 }
 
-struct WaterColors {file:fs::File, offsets:Vec<u64>}
+struct WaterColors {file:fs::File, path:PathBuf, offsets:Arc<[u64]>}
 
 impl WaterColors {
+    fn parallel_reader(&self)->io::Result<Self> {
+        Ok(Self{file:fs::File::open(&self.path)?,path:self.path.clone(),offsets:self.offsets.clone()})
+    }
     fn open(path:&Path,lengths:[u64;8])->io::Result<Self> {
         let mut file=fs::File::open(path)?;
         let mut header=[0;72];
@@ -552,7 +571,7 @@ impl WaterColors {
                 .is_none_or(|len|len>u64::from(PAGE_SIZE*PAGE_SIZE+1024))) {
             return Err(io::Error::other("水文颜色页索引无效"));
         }
-        Ok(Self{file,offsets})
+        Ok(Self{file,path:path.to_owned(),offsets:offsets.into()})
     }
 
     fn frame(&mut self,Key(z,x,y):Key)->io::Result<Option<Vec<u8>>> {
@@ -573,9 +592,17 @@ enum ColorDecoder {
     Zstandard(zstd::bulk::Decompressor<'static>),
 }
 
-struct LevelPack {file:fs::File,path:PathBuf,width:u32,offsets:Vec<u64>,decoder:ColorDecoder}
+struct LevelPack {file:fs::File,path:PathBuf,width:u32,offsets:Arc<[u64]>,decoder:ColorDecoder}
 
 impl LevelPack {
+    // File::try_clone shares a seek position. Each lane needs its own cursor and decoder.
+    fn parallel_reader(&self)->io::Result<Self> {
+        let decoder=match self.decoder {
+            ColorDecoder::Deflate=>ColorDecoder::Deflate,
+            ColorDecoder::Zstandard(_)=>ColorDecoder::Zstandard(zstd::bulk::Decompressor::new()?),
+        };
+        Ok(Self{file:fs::File::open(&self.path)?,path:self.path.clone(),width:self.width,offsets:self.offsets.clone(),decoder})
+    }
     fn open(path:&Path,level:Level,version:&str)->io::Result<Self> {
         let open = || -> io::Result<Self> {
         let mut file=fs::File::open(path)?;
@@ -601,7 +628,7 @@ impl LevelPack {
         let decoder=if version==COMPACT_VERSION {
             ColorDecoder::Zstandard(zstd::bulk::Decompressor::new()?)
         } else {ColorDecoder::Deflate};
-        Ok(Self{file,path:path.to_owned(),width:level.width,offsets,decoder})
+        Ok(Self{file,path:path.to_owned(),width:level.width,offsets:offsets.into(),decoder})
         };
         open().map_err(|error| Diagnostic::error("TERRAIN_QPK_INVALID", "terrain.qpk", "asset_load",
             "对应地貌层级无法加载", error).with_path(path).with_record(format!("Z{}", level.z))
@@ -748,18 +775,86 @@ pub struct DecodedTile {
     classified:bool,
     pub decode_time:Duration,
 }
-pub struct Completion {pub key:Key,pub requested:Instant,pub result:io::Result<DecodedTile>}
+pub struct Completion {ticket:DecodeTicket,pub key:Key,pub requested:Instant,pub sample:map_timing::DecodeStamp,pub result:io::Result<DecodedTile>}
 
 enum DecodeRequest {
-    Page(Key, Instant),
-    Regional(Key),
+    Page(DecodeTicket, Instant, Option<Instant>),
+    Regional(DecodeTicket, Option<Instant>),
     Detail(usize, Arc<terrain_detail::Catalogue>),
+}
+
+/// Request identity is per dispatch, not per geographic key. A delayed old result cannot
+/// consume a replacement request for the same key, including after renderer recreation.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DecodeKind { Page, Regional }
+#[derive(Clone)]
+pub(crate) struct DecodeTicket {pub(crate) key:Key, kind:DecodeKind, cancelled:Arc<AtomicBool>}
+
+struct DecodeWindow { active:Vec<DecodeTicket>, lanes:usize }
+impl DecodeWindow {
+    fn new(lanes:usize)->Self { Self{active:Vec::with_capacity(lanes),lanes} }
+    fn next(&self, selected:&[Key], visible:&HashSet<Key>, needs:impl Fn(Key)->Option<DecodeKind>)->Option<(Key,DecodeKind)> {
+        if self.active.len()>=self.lanes {return None;}
+        let candidate=|key:Key| (!self.active.iter().any(|t|t.key==key)).then(||needs(key)).flatten();
+        // Current visible requests lead, preserving selection order within each class.
+        // At most one speculative decode, and only after the visible work drains.
+        selected.iter().copied().filter(|k|visible.contains(k)).find_map(|k|candidate(k).map(|kind|(k,kind)))
+            .or_else(||if self.active.is_empty() {selected.iter().copied().filter(|k|!visible.contains(k))
+                .find_map(|k|candidate(k).map(|kind|(k,kind)))} else {None})
+    }
+    fn supersede(&self, wanted:impl Fn(&DecodeTicket)->bool) {
+        for t in &self.active {if !wanted(t) {t.cancelled.store(true,Ordering::Relaxed);}}
+    }
+    fn finish(&mut self,ticket:&DecodeTicket)->bool {
+        let Some(i)=self.active.iter().position(|t|Arc::ptr_eq(&t.cancelled,&ticket.cancelled)) else {return false;};
+        self.active.remove(i);
+        !ticket.cancelled.load(Ordering::Relaxed)
+    }
+}
+
+struct DecodeReaders {source:Source, cover:Option<CoverPack>, regional:Option<RegionalCover>}
+impl DecodeReaders {
+    fn parallel_reader(&self,cover_path:Option<&Path>,regional_path:Option<&Path>)->io::Result<Self> {
+        Ok(Self{source:self.source.parallel_reader()?,
+            cover:self.cover.as_ref().zip(cover_path).map(|(r,p)|r.parallel_reader(p)).transpose()?,
+            regional:self.regional.as_ref().zip(regional_path).map(|(r,p)|r.parallel_reader(p)).transpose()?})
+    }
+    fn spawn(mut self,n:usize,rx:Arc<Mutex<mpsc::Receiver<DecodeRequest>>>,proxy:EventLoopProxy<crate::HostEvent>,height_enabled:bool)->io::Result<()> {
+        std::thread::Builder::new().name(format!("WWO natural terrain {n}")).spawn(move||loop {
+            // Do not hold the receiver lock while reading files, decoding, or notifying the UI.
+            let request={let Ok(receiver)=rx.lock() else {break;};receiver.recv()};
+            let Ok(request)=request else {break;};
+            let event=match request {
+                DecodeRequest::Page(ticket,requested,sent)=>{
+                    let key=ticket.key;
+                    let stamp=sent.map(|sent|(sent,Instant::now()));
+                    let result=if ticket.cancelled.load(Ordering::Relaxed) {Err(io::ErrorKind::Interrupted.into())}
+                        else {self.source.read(key,self.cover.as_mut(),height_enabled)};
+                    let sample=stamp.map(|(sent,start)|(sent,start,Instant::now()));
+                    crate::HostEvent::Terrain(Completion{ticket,key,requested,sample,result})
+                }
+                DecodeRequest::Regional(ticket,sent)=>{
+                    let stamp=sent.map(|sent|(sent,Instant::now()));
+                    let result=if ticket.cancelled.load(Ordering::Relaxed) {Err(io::ErrorKind::Interrupted.into())}
+                        else {self.regional.as_mut().ok_or(io::ErrorKind::NotFound.into())
+                            .and_then(|cover|cover.read(ticket.key,PAGE_SIZE as usize))};
+                    crate::HostEvent::TerrainRegional(ticket,stamp.map(|(sent,start)|(sent,start,Instant::now())),result)
+                }
+                DecodeRequest::Detail(index,catalogue)=>{
+                    let result=catalogue.read(index).map_err(|error|catalogue.load_diagnostic(index,error));
+                    crate::HostEvent::TerrainDetail(index,result)
+                }
+            };
+            if proxy.send_event(event).is_err(){break;}
+        })?;
+        Ok(())
+    }
 }
 
 struct Page {
     slot:u32,
     regional_slot:Option<u32>,
-    regional_near_only:bool,
+    regional_fade:u8,
     ready:Option<Instant>,
     used:Instant,
     fade:u8,
@@ -772,11 +867,108 @@ impl Page {
         // Nine bits for the QPK slot, seven for the regional cover slot.
         let slots=(u32::from(self.landscape_fade.unwrap_or(0))<<24)
             | (u32::from(self.fade)<<16) | (self.regional_slot.map_or(0,|slot|slot+1)<<9) | (self.slot+1);
-        u64::from(slots) | (u64::from(self.regional_near_only && self.regional_slot.is_some())<<32)
+        u64::from(slots) | (u64::from(self.regional_fade)<<32)
     }
 }
 
 struct Visible {key:Key,axis:[f64;3],radius:f64}
+
+struct CandidateIndex {
+    tiles: Vec<Visible>,
+    // Each layer is a complete Y-major WorldCRS84Quad grid, or empty in Exact/Maximum.
+    offsets: [usize; MAX_LEVEL as usize + 2],
+}
+
+#[derive(Clone, Copy)]
+struct CandidateCaps {
+    target: u32,
+    viewport: f64,
+    prefetch: f64,
+    parent: f64,
+    retreat: f64,
+    reserve_coarse: bool,
+    polar: bool,
+}
+
+fn polar_collar(z: u32) -> f64 {
+    std::f64::consts::PI / f64::from(1 << z) * PAGE_BLEND_COLLAR * std::f64::consts::SQRT_2
+}
+
+impl CandidateCaps {
+    // Union of all admission caps, before each tile's individual radius is added.
+    fn reach(self, z: u32) -> f64 {
+        if self.reserve_coarse && z <= COARSE_CACHE_LEVEL { return std::f64::consts::PI; }
+        let mut cap = self.prefetch;
+        if z < self.target { cap = cap.max(self.parent); }
+        if z == MAX_LEVEL { cap = cap.max(self.retreat); }
+        if self.polar { cap = cap.max(self.viewport + polar_collar(z)); }
+        cap
+    }
+}
+
+impl CandidateIndex {
+    fn new(pages: Vec<Key>) -> Self {
+        let tiles: Vec<_> = pages.into_iter().map(|key| {
+            let [w,s,e,n]=key.bounds();
+            let axis=frame([(w+e)*0.5,(s+n)*0.5])[2];
+            let radius=[(w,s),(w,n),(e,s),(e,n)].into_iter().map(|(x,y)|
+                dot(axis,frame([x,y])[2]).clamp(-1.,1.).acos()).fold(0.,f64::max);
+            Visible {key,axis,radius}
+        }).collect();
+        let offsets = std::array::from_fn(|z| tiles.partition_point(|t| (t.key.0 as usize) < z));
+        Self { tiles, offsets }
+    }
+
+    // Preserve the original Z/Y/X order, including when the window wraps around X=0:
+    // equal priorities/scores reach the unstable sort in precisely the same sequence.
+    fn candidates(&self, inspected:u32, location:[f64;2], caps:CandidateCaps) -> impl Iterator<Item=&Visible> {
+        self.offsets.windows(2).enumerate().take(inspected as usize + 1)
+            .filter(|(_, span)| span[0] != span[1])
+            .flat_map(move |(level, span)| {
+                let tiles = &self.tiles[span[0]..span[1]];
+                let width = 2usize << level;
+                let (rows, columns) = candidate_window(level as u32, location, caps.reach(level as u32));
+                rows.flat_map(move |row| {
+                    let start = row * width;
+                    columns.into_iter().flat_map(move |(a,b)| tiles[start+a..start+b].iter())
+                })
+            })
+    }
+}
+
+// Bounding box of a spherical cap in geographic coordinates; the per-tile dot products
+// and polar geographic test remain authoritative. Row/column edge cells are included.
+fn candidate_window(z:u32, [lon,lat]:[f64;2], reach:f64)
+    -> (std::ops::Range<usize>, [(usize,usize);2]) {
+    use std::f64::consts::{FRAC_PI_2, PI};
+    let h = 1usize << z;
+    let w = 2*h;
+    let step = PI / h as f64;
+    // A path from centre to corner along a meridian and parallel is at most one cell step.
+    // Guard tiny unit-vector / trig roundoff independently of the pixel size.
+    let radius = reach + step + 1e-7;
+    if !radius.is_finite() || !lat.is_finite() || !lon.is_finite() || radius >= FRAC_PI_2 {
+        return (0..h, [(0,w),(0,0)]);
+    }
+    let lat = lat.to_radians();
+    let lon = (lon.to_radians() + PI).rem_euclid(2.*PI); // offset from west edge
+    let edge = |value:f64, max:usize| (value.floor() as usize).min(max);
+    let start = edge((FRAC_PI_2-lat-radius)/step,h);
+    let end = edge((FRAC_PI_2-lat+radius)/step+1.,h);
+    // Cap touches a pole: its longitude range cannot be narrowed.
+    if lat.abs()+radius >= FRAC_PI_2 {
+        return (start..end, [(0,w),(0,0)]);
+    }
+    let dx = (radius.sin()/lat.cos()).clamp(0.,1.).asin();
+    let low = lon-dx;
+    let high = lon+dx;
+    let col = |x| edge(x / step,w);
+    let after = |x:f64| edge(x / step + 1.,w);
+    let columns = if low < 0. { [(0,after(high)), (col(low+2.*PI),w)] }
+        else if high >= 2.*PI { [(0,after(high-2.*PI)), (col(low),w)] }
+        else { [(col(low),after(high)), (0,0)] };
+    (start..end, columns)
+}
 
 #[derive(Default)]
 struct ViewportTransition {
@@ -788,16 +980,13 @@ struct ViewportTransition {
 }
 
 impl ViewportTransition {
-    fn update(&mut self,pages:&HashMap<Key,Page>,level:u32,target:bool,lod:f64,now:Instant) {
+    fn update(&mut self,pages:&HashMap<Key,Page>,level:u32,target:bool,mpp:f64,now:Instant) {
         let seconds=self.previous.replace(now).map_or(0.,|then|now.saturating_duration_since(then).as_secs_f32());
         self.missing=self.visible.iter().filter(|key|!pages.contains_key(key)).count();
-        // Detail appears at the same scale in both directions. Selection can
-        // keep pages inside the hysteresis interval without displaying them.
-        let midpoint=f64::from(level)-0.5;
-        let (start,span)=if level<=4 {(midpoint-LOD_HYSTERESIS,0.05)}
-            else {(midpoint+LOD_HYSTERESIS,0.37)};
-        let t=((lod-start)/span).clamp(0.,1.) as f32;
-        self.goal=if target {t*t*(3.-2.*t)} else {0.};
+        // One mpp curve per octave; camera latitude, heading and individual
+        // tile readiness never change its endpoints. Unready pixels use the parent.
+        let spacing=LEVEL_ZERO_MPP/f64::from(1u32<<level);
+        self.goal=if target {1.-smooth(spacing*1.1,spacing*1.8,mpp) as f32} else {0.};
         let step=seconds.min(1./30.)/PAGE_FADE_SECONDS;
         self.mix+=(self.goal-self.mix).clamp(-step,step);
     }
@@ -814,13 +1003,15 @@ pub struct Terrain {
     regional_index:Option<Arc<HashMap<Key,RegionalFrame>>>,
     regional_wanted:HashSet<Key>,
     regional_failed:HashSet<Key>,
+    regional_updated:Option<Instant>,
     height_enabled:bool,
     landscape_cover_path:Option<PathBuf>,
     water_colors:bool,
     landscape_revision:u32,
-    keys:Vec<Visible>,
-    sender:mpsc::Sender<DecodeRequest>,
-    inflight:Option<Key>,
+    keys:CandidateIndex,
+    sender:mpsc::SyncSender<DecodeRequest>,
+    inflight:DecodeWindow,
+    decode_visible:HashSet<Key>,
     requests_this_frame:u32,
     pages:HashMap<Key,Page>,
     slots:Vec<u32>,
@@ -860,7 +1051,7 @@ impl Terrain {
         let capacity=if version!=VERSION {MAX_PACK_PAGES.min(device.limits().max_texture_array_layers)} else {MAX_PAGES};
         let atlas=texture("Natural terrain page cache",PAGE_SIZE,PAGE_SIZE,capacity,1,FORMAT);
         let height_enabled=version==COMPACT_VERSION&&selection.limit()>=6;
-        let (regional_path,mut regional_cover)=cover_root.as_ref().filter(|_|height_enabled)
+        let (regional_path,regional_cover)=cover_root.as_ref().filter(|_|height_enabled)
             .and_then(|root|{
                 let path=root.join(RegionalCover::FILE_NAME);
                 match RegionalCover::open(&path,PAGE_SIZE) {
@@ -870,7 +1061,7 @@ impl Terrain {
                 }
             }).unzip();
         let regional_index=regional_cover.as_ref().map(RegionalCover::index);
-        let (landscape_cover_path,mut cover)=cover_root.filter(|_|height_enabled).and_then(|root|{
+        let (landscape_cover_path,cover)=cover_root.filter(|_|height_enabled).and_then(|root|{
             CoverPack::FILE_NAMES.into_iter().find_map(|name|{
                 let path=root.join(name);
                 match CoverPack::open(&path,PAGE_SIZE) {
@@ -882,44 +1073,29 @@ impl Terrain {
         }).map_or((None,None),|(path,cover)|(Some(path),Some(cover)));
         let [width,height]=[2<<max_level,(2<<max_level)-1];
         let table=texture("Natural terrain page indices",width,height,1,1,wgpu::TextureFormat::Rg32Uint);
-        let keys=pages.into_iter().map(|key|{
-            let [w,s,e,n]=key.bounds();
-            let axis=frame([(w+e)*0.5,(s+n)*0.5])[2];
-            let radius=[(w,s),(w,n),(e,s),(e,n)].into_iter().map(|(x,y)|
-                dot(axis,frame([x,y])[2]).clamp(-1.,1.).acos()).fold(0.,f64::max);
-            Visible {key,axis,radius}
-        }).collect();
-        let (sender,receiver)=mpsc::channel();
-        std::thread::Builder::new().name("WWO natural terrain".into()).spawn(move||{
-            while let Ok(request)=receiver.recv() {
-                let event=match request {
-                    DecodeRequest::Page(key,requested)=>{
-                        let result=source.read(key,cover.as_mut(),height_enabled);
-                        crate::HostEvent::Terrain(Completion{key,requested,result})
-                    }
-                    DecodeRequest::Regional(key)=>{
-                        let result=regional_cover.as_mut().ok_or(io::ErrorKind::NotFound.into())
-                            .and_then(|cover|cover.read(key,PAGE_SIZE as usize));
-                        crate::HostEvent::TerrainRegional(key,result)
-                    }
-                    DecodeRequest::Detail(index,catalogue)=>{
-                        let result=catalogue.read(index).map_err(|error|catalogue.load_diagnostic(index,error));
-                        crate::HostEvent::TerrainDetail(index,result)
-                    }
-                };
-                if proxy.send_event(event).is_err(){break;}
-            }
-        })?;
+        let keys=CandidateIndex::new(pages);
+        // Only active page tickets and the existing single close-detail ticket enter the channel.
+        // All undispatched candidates remain on the UI side and are replaced with each new view.
+        let (sender,receiver)=mpsc::sync_channel(DECODE_LANES+1);
+        let receiver=Arc::new(Mutex::new(receiver));
+        let readers=DecodeReaders{source,cover,regional:regional_cover};
+        let mut lanes=1;
+        if std::thread::available_parallelism().is_ok_and(|n|n.get()>=DECODE_LANES) {
+            let result=readers.parallel_reader(landscape_cover_path.as_deref(),regional_path.as_deref())
+                .and_then(|reader|reader.spawn(1,receiver.clone(),proxy.clone(),height_enabled));
+            match result {Ok(())=>lanes=DECODE_LANES,Err(e)=>eprintln!("Terrain using one decode lane: {e}")}
+        }
+        readers.spawn(0,receiver,proxy,height_enabled)?;
         Ok(Self{base,atlas,table,landscape:None,regional:None,regional_slots:(0..REGIONAL_SLOTS).rev().collect(),
-            regional_path,regional_index,regional_wanted:HashSet::new(),regional_failed:HashSet::new(),
-            height_enabled,landscape_cover_path,water_colors,landscape_revision:0,keys,sender,inflight:None,requests_this_frame:0,pages:HashMap::new(),
+            regional_path,regional_index,regional_wanted:HashSet::new(),regional_failed:HashSet::new(),regional_updated:None,
+            height_enabled,landscape_cover_path,water_colors,landscape_revision:0,keys,sender,inflight:DecodeWindow::new(lanes),decode_visible:HashSet::new(),requests_this_frame:0,pages:HashMap::new(),
             slots:(0..capacity).rev().collect(),selected:Vec::new(),view:None,max_level,view_max:0,
             target_level:None,projected_lod:0.,version,selection,layer_candidate,required_pages:0,viewport_pages:0,
             transitions:Default::default()})
     }
 
     pub fn request_detail(&self, index:usize, catalogue:Arc<terrain_detail::Catalogue>) -> bool {
-        self.sender.send(DecodeRequest::Detail(index,catalogue)).is_ok()
+        self.sender.try_send(DecodeRequest::Detail(index,catalogue)).is_ok()
     }
 
     pub fn views(&self)->[wgpu::TextureView;3] {
@@ -984,6 +1160,11 @@ impl Terrain {
         }
     }
 
+    fn selected_ready(&self) -> bool {
+        self.selected.iter().all(|key|self.pages.get(key).is_some_and(|p|self.selection.exact()||p.fade==255))
+            && self.transitions.iter().all(|transition|transition.mix==transition.goal)
+    }
+
     pub fn status(&self) -> serde_json::Value {
         let resident_by_level=(1..=self.max_level).map(|z|self.pages.keys().filter(|k|k.0==z).count()).collect::<Vec<_>>();
         let wanted_by_level=(1..=self.max_level).map(|z|self.selected.iter().filter(|k|k.0==z).count()).collect::<Vec<_>>();
@@ -1004,10 +1185,11 @@ impl Terrain {
             "required_detail_pages": self.required_pages,
             "viewport_detail_pages": self.viewport_pages,
             "exact_view_over_capacity": self.selection.exact() && self.required_pages>self.selected.len(),
-            "selected_ready": self.selected.iter().all(|key|self.pages.get(key).is_some_and(|p|self.selection.exact()||p.fade==255))
-                && self.transitions.iter().all(|transition|transition.mix==transition.goal),
+            "selected_ready": self.selected_ready(),
             "detail_capacity": self.atlas.depth_or_array_layers(),
-            "loading": self.inflight.is_some(),
+            "loading": !self.inflight.active.is_empty(),
+            "decode_lanes":self.inflight.lanes,
+            "inflight_count":self.inflight.active.len(),
             "hydrology_colors": self.water_colors,
             "landscape_cover": self.landscape_cover(),
             "landscape_cover_path": self.landscape_cover_path,
@@ -1124,16 +1306,31 @@ impl Terrain {
         if self.view!=Some(view) {
             let previous=self.view.as_ref().map(|(..,center)|*center);
             self.view=Some(view);
+            let timer=map_timing::timer();
             self.select(camera,center,previous,size,now);
+            self.inflight.supersede(|t|self.selected.contains(&t.key)
+                && (t.kind==DecodeKind::Page || self.regional_wanted.contains(&t.key)));
+            if let Some(start)=timer { map_timing::sample(|end| PerfEvent::Select{
+                cpu_ms:map_timing::delta_ms(end,start),center:camera.coordinates(),mpp:camera.mpp,selected:self.selected.len()}); }
         }
+        let previous=self.regional_updated.replace(now);
+        let regional_step=previous.map_or(0,|then| {
+            (now.saturating_duration_since(then).as_secs_f32().min(1./30.)*255./PAGE_FADE_SECONDS)
+                .ceil() as u8
+        });
         for (&key,page) in &mut self.pages {
-            if page.fade==255 && page.landscape_fade.is_none_or(|fade|fade==255) {continue;}
-            let Some(ready)=page.ready else {continue;};
-            let progress=(now.saturating_duration_since(ready).as_secs_f32()/PAGE_FADE_SECONDS).clamp(0.,1.);
-            let fade=(progress*255.).round() as u8;
             let before=page.index();
-            page.fade=page.fade.max(fade);
-            if let Some(previous)=&mut page.landscape_fade {*previous=(*previous).max(fade);}
+            if page.regional_slot.is_some() {
+                page.regional_fade=if self.regional_wanted.contains(&key) {
+                    page.regional_fade.saturating_add(regional_step)
+                } else {page.regional_fade.saturating_sub(regional_step)};
+            }
+            if let Some(ready)=page.ready {
+                let progress=(now.saturating_duration_since(ready).as_secs_f32()/PAGE_FADE_SECONDS).clamp(0.,1.);
+                let fade=(progress*255.).round() as u8;
+                page.fade=page.fade.max(fade);
+                if let Some(previous)=&mut page.landscape_fade {*previous=(*previous).max(fade);}
+            }
             if before!=page.index() {
                 Self::write_index(&self.table,queue,key,page.index());
             }
@@ -1141,39 +1338,45 @@ impl Terrain {
         let exact=self.exact();
         for (index,transition) in self.transitions.iter_mut().enumerate() {
             let level=GROUPED_LOD_START+index as u32;
-            transition.update(&self.pages,level,!exact && self.view_max>=level,self.projected_lod,now);
+            transition.update(&self.pages,level,!exact && self.view_max>=level,camera.mpp,now);
         }
         self.requests_this_frame=0;
         self.request_page(now);
+        map_timing::sample(|_| PerfEvent::Readiness{wanted:self.selected.len(),
+            missing:self.selected.iter().filter(|k|!self.pages.contains_key(*k)).count(),
+            inflight:self.inflight.active.first().map(|t|t.key),selected_ready:self.selected_ready()});
     }
 
     fn request_page(&mut self,now:Instant) {
-        if self.inflight.is_some(){return;}
-        let next=self.selected.iter().find_map(|&key|match self.pages.get(&key) {
-            None=>Some((key,DecodeRequest::Page(key,now))),
-            Some(page) if page.landscape_fade.is_some() && page.regional_slot.is_none()
-                && self.regional_wanted.contains(&key) && !self.regional_failed.contains(&key)
-                =>Some((key,DecodeRequest::Regional(key))),
-            _=>None,
-        });
-        if let Some((key,request))=next.filter(|_|self.requests_this_frame<GROUPED_LOADS_PER_FRAME) {
-            if self.sender.send(request).is_ok(){
-                self.inflight=Some(key);
-                self.requests_this_frame+=1;
-            }
+        while self.requests_this_frame<GROUPED_LOADS_PER_FRAME {
+            let next=self.inflight.next(&self.selected,&self.decode_visible,|key|match self.pages.get(&key) {
+                None=>Some(DecodeKind::Page),
+                Some(page) if page.landscape_fade.is_some() && page.regional_slot.is_none()
+                    && self.regional_wanted.contains(&key) && !self.regional_failed.contains(&key)=>Some(DecodeKind::Regional),
+                _=>None,
+            });
+            let Some((key,kind))=next else {break;};
+            let ticket=DecodeTicket{key,kind,cancelled:Arc::new(AtomicBool::new(false))};
+            let request=match kind {
+                DecodeKind::Page=>DecodeRequest::Page(ticket.clone(),now,map_timing::timer()),
+                DecodeKind::Regional=>DecodeRequest::Regional(ticket.clone(),map_timing::timer()),
+            };
+            if self.sender.try_send(request).is_err(){break;}
+            self.inflight.active.push(ticket);
+            self.requests_this_frame+=1;
         }
     }
 
     fn select(&mut self,camera:&Camera,center:[f64;3],previous:Option<[f64;3]>,size:[u32;2],now:Instant) {
-        self.projected_lod=projected_lod(camera,center,size);
+        self.projected_lod=(LEVEL_ZERO_MPP/camera.mpp).log2();
         let limit=self.max_level.min(self.selection.limit());
-        let lod=self.projected_lod.clamp(0.,f64::from(limit));
-        let threshold=0.5+LOD_HYSTERESIS;
-        let low=(lod-threshold).ceil() as u32;
-        let high=(lod+threshold).floor() as u32;
-        let target=if self.selection.exact() {limit} else {self.target_level.unwrap_or(lod.round() as u32).clamp(low,high).min(limit)};
+        // Decode one octave ahead. The visible curve starts only after its
+        // page crosses 1.8 times native spacing, independent of decode order.
+        let target=if self.selection.exact() {limit}
+            else {((self.projected_lod+1.).floor() as u32).min(limit)};
         self.target_level=Some(target);
         self.selected.clear();
+        self.decode_visible.clear();
         let viewport=camera.extent(size,0.);
         let prefetch=camera.extent(size,180.);
         let ahead=previous.map_or(center,|previous| {
@@ -1214,7 +1417,9 @@ impl Terrain {
         });
         let mut near=Vec::new();
         self.viewport_pages=0;
-        for tile in self.keys.iter().take_while(|tile|tile.key.0<=inspected) {
+        let caps = CandidateCaps {target,viewport,prefetch,parent:parent_prefetch,retreat:retreat_prefetch,
+            reserve_coarse,polar:polar_view.is_some()};
+        for tile in self.keys.candidates(inspected,geographic(center),caps) {
             let proximity=dot(center,tile.axis);
             let near_view=proximity>=(prefetch+tile.radius).min(std::f64::consts::PI).cos();
             let reserved=(reserve_coarse && tile.key.0<=COARSE_CACHE_LEVEL)
@@ -1225,8 +1430,7 @@ impl Terrain {
             let prefetch_page = near_view || reserved || retreat_detail;
             let in_view = if let Some((longitude, latitude, min_dot)) = polar_view {
                 // A geographic collar adds at most this angular distance to the tile cap.
-                let padding = std::f64::consts::PI / f64::from(1 << tile.key.0)
-                    * PAGE_BLEND_COLLAR * std::f64::consts::SQRT_2;
+                let padding = polar_collar(tile.key.0);
                 proximity >= (viewport + tile.radius + padding).min(std::f64::consts::PI).cos()
                     && tile.key.intersects_viewport_cap(longitude, latitude, min_dot)
             } else {
@@ -1234,6 +1438,7 @@ impl Terrain {
             };
             if prefetch_page || in_view {
                 if in_view {
+                    self.decode_visible.insert(tile.key);
                     if let Some(index)=grouped_lod(tile.key.0).filter(|&index|needed[index]) {
                         self.transitions[index].visible.push(tile.key);
                     }
@@ -1282,8 +1487,7 @@ impl Terrain {
     }
 
     pub fn complete(&mut self,queue:&wgpu::Queue,completion:Completion) -> io::Result<()> {
-        self.inflight=None;
-        if !self.selected.contains(&completion.key){return Ok(());}
+        if !self.inflight.finish(&completion.ticket) || !self.selected.contains(&completion.key){return Ok(());}
         let tile=completion.result?;
         let slot=if let Some(slot)=self.slots.pop(){slot}else {
             let Some((&key,_))=self.pages.iter().filter(|(key,_)|!self.selected.contains(key))
@@ -1308,7 +1512,7 @@ impl Terrain {
         let now=Instant::now();
         let fade=if self.exact() {255} else {0};
         let ready=(landscape_fade.is_none() || self.exact()).then_some(now);
-        let page=Page{slot,regional_slot:None,regional_near_only:false,ready,used:now,fade,landscape_fade,classified:tile.classified};
+        let page=Page{slot,regional_slot:None,regional_fade:0,ready,used:now,fade,landscape_fade,classified:tile.classified};
         Self::write_index(&self.table,queue,completion.key,page.index());
         self.pages.insert(completion.key,page);
         if !self.exact() && self.view_max>=GROUPED_LOD_START && self.requests_this_frame<GROUPED_LOADS_PER_FRAME {
@@ -1317,11 +1521,11 @@ impl Terrain {
         Ok(())
     }
 
-    pub fn complete_regional(&mut self,queue:&wgpu::Queue,key:Key,result:io::Result<Vec<u8>>) -> io::Result<()> {
-        self.inflight=None;
+    pub fn complete_regional(&mut self,queue:&wgpu::Queue,ticket:DecodeTicket,result:io::Result<Vec<u8>>) -> io::Result<()> {
+        let key=ticket.key;
+        if !self.inflight.finish(&ticket) || !self.regional_wanted.contains(&key){return Ok(());}
         match result {
-            Ok(pixels) if self.regional_wanted.contains(&key)=>self.upload_regional(queue,key,&pixels),
-            Ok(_)=>{},
+            Ok(pixels)=>self.upload_regional(queue,key,&pixels),
             Err(error)=>{
                 self.regional_failed.insert(key);
                 self.regional_wanted.remove(&key);
@@ -1334,12 +1538,13 @@ impl Terrain {
     }
 
     fn upload_regional(&mut self,queue:&wgpu::Queue,key:Key,pixels:&[u8]) {
+        let exact=self.exact();
         let Some(texture)=&self.regional else {return;};
         if !self.pages.contains_key(&key){return;}
         let slot=if let Some(slot)=self.regional_slots.pop(){slot}else{
             // A regional page can retire while its terrain page remains resident.
             let Some((&old,_))=self.pages.iter().filter(|(key,page)|
-                page.regional_slot.is_some() && !self.regional_wanted.contains(key))
+                page.regional_slot.is_some() && page.regional_fade==0 && !self.regional_wanted.contains(key))
                 .min_by_key(|(key,page)|(page.used,key.0,key.1,key.2)) else {return;};
             let page=self.pages.get_mut(&old).unwrap();
             let slot=page.regional_slot.take().unwrap();
@@ -1353,15 +1558,15 @@ impl Terrain {
             wgpu::Extent3d{width,height:PAGE_SIZE,depth_or_array_layers:1});
         let page=self.pages.get_mut(&key).unwrap();
         page.regional_slot=Some(slot);
-        page.regional_near_only=self.regional_index.as_ref().and_then(|index|index.get(&key))
-            .is_some_and(|frame|frame.near_only);
+        page.regional_fade=if exact {255} else {0};
         Self::write_index(&self.table,queue,key,page.index());
         self.landscape_revision=self.landscape_revision.wrapping_add(1);
     }
 
     pub fn fading(&self)->bool {
         self.transitions.iter().any(|transition|transition.mix!=transition.goal)
-            || self.pages.values().any(|page|page.fade<255 || page.landscape_fade.is_some_and(|fade|fade<255))
+            || self.pages.iter().any(|(key,page)|page.fade<255 || page.landscape_fade.is_some_and(|fade|fade<255)
+                || page.regional_slot.is_some() && page.regional_fade!=if self.regional_wanted.contains(key) {255} else {0})
     }
 }
 
@@ -1370,20 +1575,126 @@ fn cell(uv:[f32;2],z:u32)->(Key,[f32;2]) {
     (Key(z,x as u32,y as u32),[x.fract(),y.fract()])
 }
 
-fn projected_lod(camera:&Camera,center:[f64;3],size:[u32;2])->f64 {
-    let ll=geographic(center);
-    let [east,north,_]=frame(ll);
-    let pixel=camera.project_vec(center,size).unwrap_or(size.map(|n|f64::from(n)*0.5));
-    let span=1e-5_f64;
-    let (sin,cos)=span.sin_cos();
-    let projected=|axis:[f64;3]| {
-        let point=std::array::from_fn(|i|center[i]*cos+axis[i]*sin);
-        camera.project_vec(point,size).map_or(0.,|p|(p[0]-pixel[0]).hypot(p[1]-pixel[1])/span)
-    };
-    // Longitude spacing shrinks at high latitudes. Use the RMS projection of
-    // the two sample axes so north–south detail still counts at the poles.
-    let angular_step=std::f64::consts::TAU/f64::from(2*TILE_SIZE);
-    let east=projected(east)*ll[1].to_radians().cos();
-    let north=projected(north);
-    (east.hypot(north)*angular_step/std::f64::consts::SQRT_2).max(f64::MIN_POSITIVE).log2()
+#[cfg(test)]
+mod indexed_selection_tests {
+    use super::*;
+
+    fn grid(levels:std::ops::RangeInclusive<u32>) -> CandidateIndex {
+        let mut pages = Vec::new();
+        for z in levels.filter(|&z| z != 0) {
+            for y in 0..1<<z {
+                for x in 0..2<<z { pages.push(Key(z,x,y)); }
+            }
+        }
+        CandidateIndex::new(pages)
+    }
+
+    // Independent reference: classify using the original full-scan predicates, not reach().
+    // Keeping the complete ordered list + flags checks admission, tie order, and the values
+    // that govern priorities, transitioning resident pages, viewport counts and overflow.
+    fn accepted<'a>(tiles:impl Iterator<Item=&'a Visible>, center:[f64;3], c:CandidateCaps)
+        -> Vec<(Key,[bool;4])> {
+        let ll = geographic(center);
+        tiles.filter_map(|tile| {
+            let z = tile.key.0;
+            let dot = dot(center,tile.axis);
+            let within = |angle:f64| dot >= (angle+tile.radius).min(std::f64::consts::PI).cos();
+            let near = within(c.prefetch);
+            let reserved = (c.reserve_coarse && z<=COARSE_CACHE_LEVEL)
+                || (c.parent>0. && z<c.target && within(c.parent));
+            let retreat = c.retreat>0. && z==MAX_LEVEL && within(c.retreat);
+            let prefetch = near || reserved || retreat;
+            let visible = if c.polar {
+                let pad = std::f64::consts::PI / f64::from(1<<z)
+                    * PAGE_BLEND_COLLAR * std::f64::consts::SQRT_2;
+                within(c.viewport+pad) && tile.key.intersects_viewport_cap(
+                    ll[0], [center[1],center[0].hypot(center[2])],c.viewport.cos())
+            } else { prefetch && within(c.viewport) };
+            (prefetch || visible).then_some((tile.key,[near,reserved,retreat,visible]))
+        }).collect()
+    }
+
+    fn compare(index:&CandidateIndex, inspected:u32, ll:[f64;2], c:CandidateCaps) {
+        let center = frame(ll)[2];
+        let before = accepted(index.tiles.iter().take_while(|t| t.key.0<=inspected),center,c);
+        let after = accepted(index.candidates(inspected,geographic(center),c),center,c);
+        assert_eq!(before,after,"ll={ll:?}, inspected={inspected}, target={}",c.target);
+    }
+
+    #[test]
+    fn indexed_selection_matches_full_scan_at_seams_poles_and_transitions() {
+        let index = grid(1..=MAX_LEVEL);
+        let near = CandidateCaps {target:7,viewport:0.007,prefetch:0.010,parent:0.032,
+            retreat:0.023,reserve_coarse:false,polar:false};
+        for ll in [[69.2,34.5],[-47.9,-15.8],[13.4,52.5],[0.,0.],[180.,0.],[-180.,60.],
+            [179.99,80.],[-179.99,-80.],[45.,89.99],[-135.,-90.],[0.,90.],[0.703125,0.703125]] {
+            let polar = ll[1] >= 80. || ll[1] <= -80.;
+            compare(&index,7,ll,CandidateCaps {polar,..near});
+            // Inspect fading descendants above target; reserve whole low layers.
+            compare(&index,7,ll,CandidateCaps {target:3,viewport:0.07,prefetch:0.10,parent:0.2,
+                retreat:0.,reserve_coarse:true,polar});
+            compare(&index,7,ll,CandidateCaps {viewport:1.52,prefetch:1.58,parent:2.2,
+                retreat:2.4,polar,..near});
+            compare(&index,4,ll,CandidateCaps {target:4,retreat:0.,..near});
+        }
+    }
+
+    #[test]
+    fn indexed_selection_handles_exact_missing_parents_and_small_windows() {
+        let index = grid(7..=7);
+        let c = CandidateCaps {target:7,viewport:0.006,prefetch:0.009,parent:0.,
+            retreat:0.,reserve_coarse:false,polar:false};
+        for ll in [[69.,34.],[-47.,-15.],[13.,52.],[-179.999,0.],[179.999,0.],[80.,89.99]] {
+            compare(&index,7,ll,c);
+            compare(&index,6,ll,c);
+        }
+        assert!(index.candidates(7,[69.,34.],c).count()<64, "local exact Z7 must not scan 32768 cells");
+        compare(&grid(0..=0),0,[0.,0.],CandidateCaps{target:0,..c});
+    }
+}
+
+#[cfg(test)]
+mod decode_queue_tests {
+    use super::*;
+    fn ticket(key:Key,kind:DecodeKind)->DecodeTicket {
+        DecodeTicket{key,kind,cancelled:Arc::new(AtomicBool::new(false))}
+    }
+    #[test]
+    fn terrain_queue_visible_first_bounded_and_one_prefetch() {
+        let [p,a,b,q]=[Key(5,0,0),Key(5,1,0),Key(5,2,0),Key(5,3,0)];
+        // Deliberately put prefetch first: exact-layer selection may do this.
+        let selected=[p,a,b,q]; let visible=HashSet::from([a,b]);
+        let mut win=DecodeWindow::new(2);
+        let next=|win:&DecodeWindow|win.next(&selected,&visible,|_|Some(DecodeKind::Page)).map(|r|r.0);
+        assert_eq!(next(&win),Some(a));
+        let first=ticket(a,DecodeKind::Page); win.active.push(first.clone());
+        assert_eq!(next(&win),Some(b));
+        let second=ticket(b,DecodeKind::Regional);win.active.push(second.clone());
+        assert_eq!(next(&win),None);
+        assert!(win.finish(&second));assert!(win.finish(&first));
+        let outside=HashSet::new();
+        assert_eq!(win.next(&selected,&outside,|_|Some(DecodeKind::Page)).map(|x|x.0),Some(p));
+        win.active.push(ticket(p,DecodeKind::Page));
+        assert!(win.next(&selected,&outside,|_|Some(DecodeKind::Page)).is_none());
+        // Panning exposes a different visible key even with one speculative ticket running.
+        assert_eq!(next(&win),Some(a));
+    }
+    #[test]
+    fn terrain_queue_old_errors_and_duplicate_completions_do_not_claim_current_slots() {
+        let k=Key(7,88,6);let other=Key(7,1,2);let mut win=DecodeWindow::new(2);
+        let old=ticket(k,DecodeKind::Regional);let kept=ticket(other,DecodeKind::Page);
+        win.active.extend([old.clone(),kept.clone()]);
+        win.supersede(|t|t.key==other);
+        win.supersede(|_|true); // Even returning to the same view does not revive the obsolete ticket.
+        assert!(!win.finish(&old)); assert_eq!(win.active.len(),1);
+        let replacement=ticket(k,DecodeKind::Regional);win.active.push(replacement.clone());
+        assert!(!win.finish(&old)); assert_eq!(win.active.len(),2);
+        assert!(win.finish(&kept));assert!(win.finish(&replacement));assert!(win.active.is_empty());
+    }
+    #[test]
+    fn terrain_queue_single_lane_fallback_never_issues_a_second_request() {
+        let k=Key(4,1,1);let other=Key(4,2,2);let mut win=DecodeWindow::new(1);
+        win.active.push(ticket(k,DecodeKind::Regional));
+        assert!(win.next(&[other],&HashSet::from([other]),|_|Some(DecodeKind::Page)).is_none());
+    }
 }

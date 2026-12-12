@@ -1,7 +1,7 @@
-use std::{env, fs::{self, File, OpenOptions}, io, os::windows::process::CommandExt,
-    path::{Path, PathBuf}, process::{Child, Command}, thread, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
-use crate::{formal_ui::Session, state::Request};
-use wwo_map_lab::formal_clock::TimeControl;
+use std::{env, ffi::c_void, fs::{self, File, OpenOptions}, io,
+    path::{Path, PathBuf},
+    sync::{Mutex, OnceLock, atomic::{AtomicBool, AtomicIsize, Ordering}},
+    thread::{self, JoinHandle}, time::Duration};
 
 pub(crate) const TICK_INTERVAL: Duration = Duration::from_millis(250);
 
@@ -40,6 +40,23 @@ pub(crate) fn configured_data() -> io::Result<Option<PathBuf>> {
     Ok(Some(config.data_directory))
 }
 
+static SPLASH_CLOSED: AtomicBool = AtomicBool::new(false);
+static SPLASH_HWND: AtomicIsize = AtomicIsize::new(0);
+
+pub(crate) fn close_splash_if_open() {
+    SPLASH_CLOSED.store(true, Ordering::SeqCst);
+    let raw = SPLASH_HWND.swap(0, Ordering::SeqCst);
+    if raw != 0 {
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn PostMessageW(hwnd: *mut c_void, msg: u32, wp: usize, lp: isize) -> i32;
+        }
+        unsafe {
+            PostMessageW(raw as *mut c_void, 0x0010, 0, 0);
+        }
+    }
+}
+
 pub(crate) fn write_runtime_log(text: &str) {
     let Ok(dir) = runtime_directory() else { return; };
     if fs::create_dir_all(&dir).is_err() { return; }
@@ -49,6 +66,7 @@ pub(crate) fn write_runtime_log(text: &str) {
 }
 
 pub(crate) fn report_fatal(report: &wwo_map_lab::diagnostics::DiagnosticReport) {
+    close_splash_if_open();
     use wwo_map_lab::diagnostics::{self, Severity};
     let saved = wwo_map_lab::diagnostics::persist_report(report);
     let errors = report.diagnostics.iter().filter(|d| matches!(d.severity, Severity::Error | Severity::Fatal)).count();
@@ -80,7 +98,6 @@ pub(crate) fn report_fatal(report: &wwo_map_lab::diagnostics::DiagnosticReport) 
 }
 
 pub(crate) fn notify_program_update(message: &str) {
-    use std::sync::atomic::{AtomicBool, Ordering};
     static NOTIFIED: AtomicBool = AtomicBool::new(false);
     if !NOTIFIED.swap(true, Ordering::Relaxed) {
         if let Some(path) = env::var_os("WWO_UPDATE_READY_FILE") {
@@ -110,7 +127,13 @@ pub(crate) fn require_writable_directory(path: &Path) -> io::Result<()> {
         .map(drop).map_err(|error| io::Error::other(format!("目录无法写入或替换文件 · {} · {error}", path.display())))
 }
 
-pub(crate) fn lock_profile() -> io::Result<(PathBuf, File)> {
+static PRE_LOCK: OnceLock<Mutex<Option<(PathBuf, File)>>> = OnceLock::new();
+
+fn pre_lock_slot() -> &'static Mutex<Option<(PathBuf, File)>> {
+    PRE_LOCK.get_or_init(|| Mutex::new(None))
+}
+
+fn try_open_profile_lock() -> io::Result<(PathBuf, File, bool)> {
     let profile = env::var("WWO_RUST_PROFILE").unwrap_or_else(|_| "Default".into());
     if profile.is_empty() || profile.len() > 40 || !profile.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')) {
         return Err(io::Error::other("WWO_RUST_PROFILE 无效。"));
@@ -121,121 +144,294 @@ pub(crate) fn lock_profile() -> io::Result<(PathBuf, File)> {
     let path = profile.join("session.lock");
     let lock = OpenOptions::new().create(true).truncate(false).read(true).write(true).open(&path)
         .map_err(|e| io::Error::other(format!("无法打开会话锁 {} · {e}", path.display())))?;
-    lock.try_lock().map_err(|e| io::Error::other(format!("档案正在使用，或无法锁定 {} · {e}", path.display())))?;
+    let locked = lock.try_lock().is_ok();
+    Ok((profile, lock, locked))
+}
+
+pub(crate) fn focus_existing_or_prelock() -> bool {
+    let Ok((profile, lock, locked)) = try_open_profile_lock() else {
+        return false;
+    };
+    if locked {
+        if let Ok(mut guard) = pre_lock_slot().lock() {
+            *guard = Some((profile, lock));
+        }
+        return false;
+    }
+    focus_existing_wwo_window()
+}
+
+pub(crate) fn lock_profile() -> io::Result<(PathBuf, File)> {
+    if let Ok(mut guard) = pre_lock_slot().lock() {
+        if let Some(pair) = guard.take() {
+            return Ok(pair);
+        }
+    }
+    let (profile, lock, locked) = try_open_profile_lock()?;
+    if !locked {
+        if focus_existing_wwo_window() {
+            std::process::exit(0);
+        }
+        return Err(io::Error::other(format!("档案正在使用，或无法锁定 {}", profile.join("session.lock").display())));
+    }
     Ok((profile, lock))
 }
 
-pub struct DesktopSession {
-    pub state: PathBuf,
-    pub requests: PathBuf,
-    pub preferences: PathBuf,
-    control: PathBuf,
-    child: Child,
-    _slot_lock: File,
-    clock_world: String,
-    tick_serial: u64,
-    awaiting_tick: bool,
-    next_tick: Instant,
+fn focus_existing_wwo_window() -> bool {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn EnumWindows(func: unsafe extern "system" fn(*mut c_void, isize) -> i32, lparam: isize) -> i32;
+        fn GetClassNameW(hwnd: *mut c_void, buf: *mut u16, max: i32) -> i32;
+        fn GetWindowTextW(hwnd: *mut c_void, buf: *mut u16, max: i32) -> i32;
+        fn IsIconic(hwnd: *mut c_void) -> i32;
+        fn ShowWindow(hwnd: *mut c_void, cmd: i32) -> i32;
+        fn SetForegroundWindow(hwnd: *mut c_void) -> i32;
+    }
+    unsafe extern "system" fn find_proc(hwnd: *mut c_void, lparam: isize) -> i32 {
+        let mut class_buf = [0u16; 64];
+        let clen = unsafe { GetClassNameW(hwnd, class_buf.as_mut_ptr(), class_buf.len() as i32) };
+        let class_name = if clen > 0 { String::from_utf16_lossy(&class_buf[..clen as usize]) } else { String::new() };
+        let mut title_buf = [0u16; 256];
+        let tlen = unsafe { GetWindowTextW(hwnd, title_buf.as_mut_ptr(), title_buf.len() as i32) };
+        let title = if tlen > 0 { String::from_utf16_lossy(&title_buf[..tlen as usize]) } else { String::new() };
+        if class_name == "WWOStartupSplash" || title.starts_with("WWO |") || title == "WWO 运行诊断" {
+            let found = unsafe { &mut *(lparam as *mut isize) };
+            *found = hwnd as isize;
+            return 0;
+        }
+        1
+    }
+    let mut found: isize = 0;
+    unsafe {
+        EnumWindows(find_proc, (&mut found as *mut isize) as isize);
+        if found != 0 {
+            let hwnd = found as *mut c_void;
+            ShowWindow(hwnd, if IsIconic(hwnd) != 0 { 9 } else { 5 });
+            SetForegroundWindow(hwnd);
+            return true;
+        }
+    }
+    false
 }
 
-impl DesktopSession {
-    pub fn start(home: &Path) -> io::Result<Self> {
-        let project = env::var_os("WWO_R68_PROJECT").map(PathBuf::from)
-            .or_else(|| home.ancestors().map(|folder| folder.join("wwo-r68-candidate"))
-                .find(|folder| folder.join("project.godot").is_file()))
-            .ok_or_else(|| io::Error::other("找不到 R68 项目。请设置 WWO_R68_PROJECT 指向 R68 源码目录。"))?;
-        if !project.join("project.godot").is_file() {
-            return Err(io::Error::other(format!("该目录没有 R68 项目文件\n{}", project.display())));
-        }
-        let godot = env::var_os("WWO_GODOT_EXE").map(PathBuf::from)
-            .or_else(|| [home.join("Godot_v4.6.3-stable_win64_console.exe"),
-                PathBuf::from("D:/Tools/Godot-4.6.3/Godot_v4.6.3-stable_win64_console.exe")]
-                .into_iter().find(|file| file.is_file()))
-            .ok_or_else(|| io::Error::other("找不到 Godot 4.6.3。请设置 WWO_GODOT_EXE 指向 Godot 程序。"))?;
-        let script = home.join("tools/formal_host_bridge.gd");
-        if !script.is_file() { return Err(io::Error::other(format!("缺少会话文件\n{}", script.display()))); }
+pub(crate) struct StartupSplash {
+    worker: Option<JoinHandle<()>>,
+}
 
-        let (profile, lock) = lock_profile()?;
-
-        let time = SystemTime::now().duration_since(UNIX_EPOCH).map_err(io::Error::other)?.as_nanos();
-        let dir = env::temp_dir().join(format!("WWO-V-desktop-{}-{time}", std::process::id()));
-        fs::create_dir(&dir)?;
-        let control = dir.join("godot-control.json");
-        let child = Command::new(godot).current_dir(&project).arg("--path").arg(&project)
-            .arg("--script").arg(script).arg("--log-file").arg(dir.join("godot.log"))
-            .args(["--", "--dev-preview", "--dev-background", "--rust-menu", "--rust-clock"])
-            .arg(format!("--observe-file={}", control.display())).arg(format!("--formal-bridge={}", dir.display()))
-            .env("APPDATA", &profile).env("LOCALAPPDATA", &profile).env("WWO_DEV_USER_ROOT", &profile)
-            .env("WWO_FORMAL_CHARACTER_BRIDGE", &dir)
-            .env_remove("WWO_DEV_RESUME").creation_flags(0x0800_0000).spawn()?;
-        Ok(Self { state: dir.join("world.json"), requests: dir.join("requests.ndjson"),
-            preferences: profile.join("WWO_R68_Candidate/interface_settings.cfg"), control, child,
-            _slot_lock: lock, clock_world: String::new(), tick_serial: 0, awaiting_tick: false,
-            next_tick: Instant::now() + TICK_INTERVAL })
+impl StartupSplash {
+    pub(crate) fn show() -> Self {
+        SPLASH_CLOSED.store(false, Ordering::SeqCst);
+        SPLASH_HWND.store(0, Ordering::SeqCst);
+        let worker = thread::Builder::new().name("WWO splash".into()).spawn(move || {
+            run_splash_window();
+        }).ok();
+        Self { worker }
     }
 
-    pub fn poll(&mut self) {
-        if let Some(folder) = self.state.parent() {
-            let _ = wwo_map_lab::formal_character::poll(folder);
+    pub(crate) fn close(&mut self) {
+        close_splash_if_open();
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
         }
-        if let Ok(Some(status)) = self.child.try_wait() {
-            let marker = self.state.with_file_name("bridge-exited");
-            if !marker.exists() { let _ = fs::write(marker, status.to_string()); }
-        }
-    }
-
-    pub fn tick_clock(&mut self, session: Option<&Session>, now: Instant) -> io::Result<()> {
-        let Some((session, clock)) = session.and_then(|s| s.rust_clock.as_ref().map(|clock| (s, clock))) else {
-            self.clock_world.clear();
-            self.awaiting_tick = false;
-            return Ok(());
-        };
-        if self.clock_world != clock.world {
-            self.clock_world.clone_from(&clock.world);
-            self.awaiting_tick = false;
-            self.next_tick = now + TICK_INTERVAL;
-        }
-        if clock.tick_ack == self.tick_serial {
-            self.awaiting_tick = false;
-        }
-        if session.paused {
-            self.next_tick = now + TICK_INTERVAL;
-            return Ok(());
-        }
-        if self.awaiting_tick || now < self.next_tick {
-            return Ok(());
-        }
-
-        let control = TimeControl { paused: session.paused, speed: i64::from(session.speed) };
-        if let Some(minutes) = control.tick() {
-            let serial = self.tick_serial + 1;
-            self.next_tick = now + TICK_INTERVAL;
-            Request::ClockTick {
-                world: &clock.world, serial, expected_minute: session.total_minutes,
-                speed: session.speed, minutes,
-            }.output(Some(&self.requests))?;
-            self.tick_serial = serial;
-            self.awaiting_tick = true;
-        }
-        Ok(())
     }
 }
 
-impl Drop for DesktopSession {
+impl Drop for StartupSplash {
     fn drop(&mut self) {
-        if matches!(self.child.try_wait(), Ok(Some(_))) { return; }
-        let temporary = self.control.with_extension("tmp");
-        if fs::write(&temporary, r#"{"id":"desktop-quit","action":"quit"}"#).is_ok() {
-            let _ = fs::rename(temporary, &self.control);
-        }
-        let until = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < until && matches!(self.child.try_wait(), Ok(None)) {
-            thread::sleep(Duration::from_millis(50));
+        self.close();
+    }
+}
+
+fn run_splash_window() {
+    #[repr(C)]
+    struct WndClassExW {
+        cb_size: u32,
+        style: u32,
+        lpfn_wnd_proc: unsafe extern "system" fn(*mut c_void, u32, usize, isize) -> isize,
+        cb_cls_extra: i32,
+        cb_wnd_extra: i32,
+        h_instance: *mut c_void,
+        h_icon: *mut c_void,
+        h_cursor: *mut c_void,
+        hbr_background: *mut c_void,
+        lpsz_menu_name: *const u16,
+        lpsz_class_name: *const u16,
+        h_icon_sm: *mut c_void,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct Rect { left: i32, top: i32, right: i32, bottom: i32 }
+    #[repr(C)]
+    struct PaintStruct {
+        hdc: *mut c_void,
+        f_erase: i32,
+        rc_paint: Rect,
+        f_restore: i32,
+        f_inc_update: i32,
+        rgb_reserved: [u8; 32],
+    }
+    #[repr(C)]
+    struct Msg {
+        hwnd: *mut c_void,
+        message: u32,
+        wparam: usize,
+        lparam: isize,
+        time: u32,
+        pt: [i32; 2],
+        l_private: u32,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetModuleHandleW(name: *const u16) -> *mut c_void;
+    }
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn RegisterClassExW(wc: *const WndClassExW) -> u16;
+        fn CreateWindowExW(
+            ex_style: u32, class_name: *const u16, title: *const u16, style: u32,
+            x: i32, y: i32, w: i32, h: i32, parent: *mut c_void, menu: *mut c_void,
+            inst: *mut c_void, param: *mut c_void,
+        ) -> *mut c_void;
+        fn DefWindowProcW(hwnd: *mut c_void, msg: u32, wp: usize, lp: isize) -> isize;
+        fn DestroyWindow(hwnd: *mut c_void) -> i32;
+        fn PostQuitMessage(code: i32);
+        fn GetMessageW(msg: *mut Msg, hwnd: *mut c_void, min: u32, max: u32) -> i32;
+        fn TranslateMessage(msg: *const Msg) -> i32;
+        fn DispatchMessageW(msg: *const Msg) -> isize;
+        fn BeginPaint(hwnd: *mut c_void, ps: *mut PaintStruct) -> *mut c_void;
+        fn EndPaint(hwnd: *mut c_void, ps: *const PaintStruct) -> i32;
+        fn GetClientRect(hwnd: *mut c_void, rect: *mut Rect) -> i32;
+        fn FillRect(hdc: *mut c_void, rect: *const Rect, brush: *mut c_void) -> i32;
+        fn FrameRect(hdc: *mut c_void, rect: *const Rect, brush: *mut c_void) -> i32;
+        fn DrawTextW(hdc: *mut c_void, text: *const u16, cch: i32, rect: *mut Rect, fmt: u32) -> i32;
+        fn GetSystemMetrics(index: i32) -> i32;
+        fn LoadCursorW(inst: *mut c_void, name: *const u16) -> *mut c_void;
+    }
+    #[link(name = "gdi32")]
+    unsafe extern "system" {
+        fn CreateSolidBrush(color: u32) -> *mut c_void;
+        fn DeleteObject(obj: *mut c_void) -> i32;
+        fn SetBkMode(hdc: *mut c_void, mode: i32) -> i32;
+        fn SetTextColor(hdc: *mut c_void, color: u32) -> u32;
+        fn CreateFontW(
+            h: i32, w: i32, esc: i32, orient: i32, weight: i32,
+            italic: u32, under: u32, strike: u32, charset: u32,
+            out_prec: u32, clip_prec: u32, quality: u32, pitch: u32, face: *const u16,
+        ) -> *mut c_void;
+        fn SelectObject(hdc: *mut c_void, obj: *mut c_void) -> *mut c_void;
+    }
+    unsafe extern "system" fn wnd_proc(hwnd: *mut c_void, msg: u32, wp: usize, lp: isize) -> isize {
+        const WM_DESTROY: u32 = 0x0002;
+        const WM_CLOSE: u32 = 0x0010;
+        const WM_PAINT: u32 = 0x000F;
+        match msg {
+            WM_PAINT => {
+                let mut ps = unsafe { std::mem::zeroed::<PaintStruct>() };
+                let hdc = unsafe { BeginPaint(hwnd, &mut ps) };
+                let mut rc = Rect { left: 0, top: 0, right: 0, bottom: 0 };
+                unsafe { GetClientRect(hwnd, &mut rc); }
+                let bg = unsafe { CreateSolidBrush(0x001E_1911) }; // RGB(17, 25, 30)
+                let border = unsafe { CreateSolidBrush(0x006C_A8C4) }; // RGB(196, 168, 108)
+                unsafe {
+                    FillRect(hdc, &rc, bg);
+                    FrameRect(hdc, &rc, border);
+                    SetBkMode(hdc, 1); // TRANSPARENT
+                    let face: Vec<u16> = "Microsoft YaHei UI\0".encode_utf16().collect();
+                    let title_font = CreateFontW(-26, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, face.as_ptr());
+                    let old_font = SelectObject(hdc, title_font);
+                    SetTextColor(hdc, 0x0078_B5D1); // soft gold
+                    let mut title_rc = Rect { left: rc.left + 16, top: rc.top + 32, right: rc.right - 16, bottom: rc.top + 74 };
+                    let title: Vec<u16> = "WWO · 1900".encode_utf16().collect();
+                    DrawTextW(hdc, title.as_ptr(), title.len() as i32, &mut title_rc, 0x0001 | 0x0020);
+                    let sub_font = CreateFontW(-15, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, face.as_ptr());
+                    SelectObject(hdc, sub_font);
+                    SetTextColor(hdc, 0x00C4_D3D8);
+                    let mut sub_rc = Rect { left: rc.left + 16, top: rc.top + 88, right: rc.right - 16, bottom: rc.top + 124 };
+                    let sub: Vec<u16> = "正在载入世界与历史档案，请稍候…".encode_utf16().collect();
+                    DrawTextW(hdc, sub.as_ptr(), sub.len() as i32, &mut sub_rc, 0x0001 | 0x0020);
+                    SelectObject(hdc, old_font);
+                    DeleteObject(title_font);
+                    DeleteObject(sub_font);
+                    DeleteObject(bg);
+                    DeleteObject(border);
+                    EndPaint(hwnd, &ps);
+                }
+                0
+            }
+            WM_CLOSE => {
+                unsafe { DestroyWindow(hwnd); }
+                0
+            }
+            WM_DESTROY => {
+                unsafe { PostQuitMessage(0); }
+                0
+            }
+            _ => unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
         }
     }
+
+    if SPLASH_CLOSED.load(Ordering::SeqCst) {
+        return;
+    }
+    let class_name: Vec<u16> = "WWOStartupSplash\0".encode_utf16().collect();
+    let title: Vec<u16> = "WWO\0".encode_utf16().collect();
+    let inst = unsafe { GetModuleHandleW(std::ptr::null()) };
+    let cursor = unsafe { LoadCursorW(std::ptr::null_mut(), 32512usize as *const u16) }; // IDC_ARROW
+    let wc = WndClassExW {
+        cb_size: std::mem::size_of::<WndClassExW>() as u32,
+        style: 0x0003,
+        lpfn_wnd_proc: wnd_proc,
+        cb_cls_extra: 0,
+        cb_wnd_extra: 0,
+        h_instance: inst,
+        h_icon: std::ptr::null_mut(),
+        h_cursor: cursor,
+        hbr_background: std::ptr::null_mut(),
+        lpsz_menu_name: std::ptr::null(),
+        lpsz_class_name: class_name.as_ptr(),
+        h_icon_sm: std::ptr::null_mut(),
+    };
+    unsafe { RegisterClassExW(&wc); }
+    let w = 440;
+    let h = 152;
+    let x = unsafe { (GetSystemMetrics(0) - w) / 2 };
+    let y = unsafe { (GetSystemMetrics(1) - h) / 2 };
+    const WS_POPUP: u32 = 0x8000_0000;
+    const WS_VISIBLE: u32 = 0x1000_0000;
+    let hwnd = unsafe {
+        CreateWindowExW(
+            0x0000_0080, // WS_EX_TOOLWINDOW
+            class_name.as_ptr(),
+            title.as_ptr(),
+            WS_POPUP | WS_VISIBLE,
+            x, y, w, h,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            inst,
+            std::ptr::null_mut(),
+        )
+    };
+    if hwnd.is_null() {
+        return;
+    }
+    SPLASH_HWND.store(hwnd as isize, Ordering::SeqCst);
+    if SPLASH_CLOSED.load(Ordering::SeqCst) {
+        let _ = SPLASH_HWND.compare_exchange(hwnd as isize, 0, Ordering::SeqCst, Ordering::SeqCst);
+        unsafe { DestroyWindow(hwnd); }
+        return;
+    }
+    let mut msg = unsafe { std::mem::zeroed::<Msg>() };
+    while unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) } > 0 {
+        unsafe {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    let _ = SPLASH_HWND.compare_exchange(hwnd as isize, 0, Ordering::SeqCst, Ordering::SeqCst);
 }
 
 pub fn show_error(message: &str) {
+    close_splash_if_open();
     #[link(name = "user32")]
     unsafe extern "system" {
         fn MessageBoxW(window: *mut core::ffi::c_void, text: *const u16, caption: *const u16, flags: u32) -> i32;
@@ -271,6 +467,28 @@ pub fn debug_release_focus(window:&winit::window::Window) {
                 ShowWindow(handle.hwnd.get() as *mut core::ffi::c_void,0);
                 ShowWindow(handle.hwnd.get() as *mut core::ffi::c_void,4);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod splash_tests {
+    use super::*;
+
+    #[test]
+    fn splash_immediate_drop_does_not_deadlock() {
+        for _ in 0..3 {
+            let splash = StartupSplash::show();
+            drop(splash);
+
+            let splash = StartupSplash::show();
+            thread::sleep(Duration::from_millis(5));
+            close_splash_if_open();
+            drop(splash);
+
+            let splash = StartupSplash::show();
+            thread::sleep(Duration::from_millis(40));
+            drop(splash);
         }
     }
 }

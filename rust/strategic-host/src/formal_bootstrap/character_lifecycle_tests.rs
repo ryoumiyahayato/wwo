@@ -220,7 +220,7 @@ fn inherited_unknown_literacy_denies_all_reading_gates_but_allows_rest() {
 }
 
 #[test]
-fn inherited_common_literacy_preserves_only_the_recorded_language() {
+fn inherited_literacy_preserves_original_language_and_translated_access() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let world = bootstrap.create("country_fra").unwrap();
     let predecessor = world.player.clone();
@@ -242,9 +242,9 @@ fn inherited_common_literacy_preserves_only_the_recorded_language() {
     assert!(world.can_read_language(Language::French));
     assert!(!world.can_read_language(Language::English));
     assert!(world.can_read_polity_record("country_fra"));
-    assert!(!world.can_read_polity_record("empire_of_japan"));
+    assert!(world.can_read_polity_record("empire_of_japan"));
     assert!(world.can_read_place_record("place:paris"));
-    assert!(!world.can_read_place_record("place:tokyo"));
+    assert!(world.can_read_place_record("place:tokyo"));
     let saved = world.snapshot();
     let resumed = restore_slot(&bootstrap, saved.clone());
     assert!(resumed.can_read_language(Language::French));

@@ -176,11 +176,80 @@ pub enum Language {
     Russian,
     WrittenChinese,
     Japanese,
+    // Append only: preserve the six historical serde discriminants.
+    Spanish,
+    Portuguese,
+    Italian,
+    Dutch,
+    Swedish,
+    Norwegian,
+    Danish,
+    Hungarian,
+    Serbian,
+    Greek,
+    Bulgarian,
+    Romanian,
+    Amharic,
+    Arabic,
+    Persian,
+    Pashto,
+    OttomanTurkish,
+    Korean,
+    Mandarin,
+    Manchu,
+    ClassicalTibetan,
+    Dzongkha,
+    Nepali,
+    Thai,
+    Swahili,
+    Malay,
+    Khmer,
+    Lao,
+    Icelandic,
+    Vietnamese,
+    Dhivehi,
+    Chagatai,
+    Malagasy,
+    Bosnian,
 }
 
 impl Language {
     pub fn label(self) -> &'static str {
         match self {
+            Self::Spanish => "西班牙语",
+            Self::Portuguese => "葡萄牙语",
+            Self::Italian => "意大利语",
+            Self::Dutch => "荷兰语",
+            Self::Swedish => "瑞典语",
+            Self::Norwegian => "挪威语",
+            Self::Danish => "丹麦语",
+            Self::Hungarian => "匈牙利语",
+            Self::Serbian => "塞尔维亚语",
+            Self::Greek => "希腊语",
+            Self::Bulgarian => "保加利亚语",
+            Self::Romanian => "罗马尼亚语",
+            Self::Amharic => "阿姆哈拉语",
+            Self::Arabic => "阿拉伯语",
+            Self::Persian => "波斯语",
+            Self::Pashto => "普什图语",
+            Self::OttomanTurkish => "奥斯曼土耳其语",
+            Self::Korean => "朝鲜语",
+            Self::Mandarin => "官话",
+            Self::Manchu => "满语",
+            Self::ClassicalTibetan => "古典藏文",
+            Self::Dzongkha => "宗卡语",
+            Self::Nepali => "尼泊尔语",
+            Self::Thai => "泰语",
+            Self::Swahili => "斯瓦希里语",
+            Self::Malay => "马来语",
+            Self::Khmer => "高棉语",
+            Self::Lao => "老挝语",
+            Self::Icelandic => "冰岛语",
+            Self::Vietnamese => "越南语",
+            Self::Dhivehi => "迪维希语",
+            Self::Chagatai => "察合台语",
+            Self::Malagasy => "马达加斯加语",
+            Self::Bosnian => "波斯尼亚语",
             Self::French => "法语",
             Self::English => "英语",
             Self::German => "德语",
@@ -198,6 +267,12 @@ impl Language {
 pub struct Literacy {
     language: Option<Language>,
     reading: BTreeMap<Language, u16>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    writing: BTreeSet<Language>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    speaking: BTreeSet<Language>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    listening: BTreeSet<Language>,
     sources: BTreeSet<String>,
 }
 
@@ -208,8 +283,32 @@ impl Literacy {
             language: Some(language),
             reading: BTreeMap::from([(language, SCALE)]),
             sources: BTreeSet::from([source.into()]),
+            ..Self::default()
         })
     }
+
+    /// A role assumption is separate from biographical evidence and can never be
+    /// applied at load to an unknown/illiterate saved person.
+    pub(crate) fn grant_office_languages(&mut self, domestic: Language, spoken: Language,
+        diplomatic: Option<Language>, source: &str) -> Result<()> {
+        require(valid_text(source), "missing opening language role provenance")?;
+        self.language.get_or_insert(domestic);
+        self.sources.insert(source.into());
+        for language in std::iter::once(domestic).chain(diplomatic) {
+            self.reading.insert(language, SCALE);
+            self.writing.insert(language);
+        }
+        self.speaking.insert(spoken);
+        self.listening.insert(spoken);
+        Ok(())
+    }
+
+    pub fn readable_languages(&self) -> impl Iterator<Item = Language> + '_ {
+        self.reading.iter().filter_map(|(&language, &level)| (level == SCALE).then_some(language))
+    }
+    pub fn can_write(&self, language: Language) -> bool { self.writing.contains(&language) }
+    pub fn can_speak(&self, language: Language) -> bool { self.speaking.contains(&language) }
+    pub fn can_listen(&self, language: Language) -> bool { self.listening.contains(&language) }
 
     pub fn language(&self) -> Option<Language> {
         self.language
@@ -221,7 +320,8 @@ impl Literacy {
 
     pub(crate) fn validate(&self) -> Result<()> {
         require(
-            self.reading.values().all(|&progress| progress <= SCALE)
+            self.writing.iter().all(|&language| self.can_read(language))
+                && self.reading.values().all(|&progress| progress <= SCALE)
                 && self.sources.iter().all(|source| valid_text(source)),
             "invalid literacy record",
         )
@@ -236,6 +336,7 @@ impl Literacy {
         let gain = (f64::from(effort) * rate).round() as u16;
         let progress = self.reading.entry(language).or_default();
         *progress = progress.saturating_add(gain).min(SCALE);
+        if *progress == SCALE { self.writing.insert(language); }
         Ok(())
     }
 }
@@ -490,6 +591,7 @@ impl PlayerDevelopment {
         let mut literacy = self.opening_literacy();
         if let Some(reading) = self.legacy_reading.take() {
             literacy.reading = reading;
+            literacy.writing.clear();
         }
         literacy
     }
@@ -506,7 +608,8 @@ impl PlayerDevelopment {
             (Education::ReadingLessons, Some(language)) => BTreeMap::from([(language, SCALE)]),
             _ => BTreeMap::new(),
         };
-        Literacy { language: self.language, reading, sources: BTreeSet::new() }
+        let writing = reading.keys().copied().collect();
+        Literacy { language: self.language, reading, writing, ..Literacy::default() }
     }
     pub fn trait_labels(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.traits
@@ -885,5 +988,23 @@ mod tests {
         );
         assert_eq!(player, after);
         assert!(!literacy.can_read(Language::English));
+    }
+}
+
+#[cfg(test)]
+mod language_compatibility_tests {
+    use super::*;
+    #[test]
+    fn old_wire_names_and_partial_reading_survive_without_granted_oral_skills() {
+        let raw = r#"{"language":"French","reading":{"French":1000,"WrittenChinese":500},"sources":[]}"#;
+        let literacy: Literacy = serde_json::from_str(raw).unwrap();
+        assert!(literacy.can_read(Language::French));
+        assert!(!literacy.can_read(Language::WrittenChinese));
+        assert!(!literacy.can_speak(Language::French) && !literacy.can_write(Language::French));
+        assert_eq!(serde_json::to_value(&literacy).unwrap(), serde_json::from_str::<serde_json::Value>(raw).unwrap());
+        for (i, lang) in [Language::French, Language::English, Language::German, Language::Russian,
+            Language::WrittenChinese, Language::Japanese].into_iter().enumerate() {
+            assert_eq!(lang as usize, i);
+        }
     }
 }

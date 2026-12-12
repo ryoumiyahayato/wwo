@@ -61,18 +61,31 @@ struct CityBatch {
                   position*dimensions*inverse.xyz,city_batch.material.xy);
 }
 
-@fragment fn model_fragment(input: Output) -> @location(0) vec4f {
-    let metre_dx=dpdx(input.local_metres);
-    let metre_dy=dpdy(input.local_metres);
-    if input.waterline > 0.5 && input.model_height < 0.0 { discard; }
+fn model_visible(input: Output) -> bool {
+    if input.waterline > 0.5 && input.model_height < 0.0 { return false; }
     if input.lod_range.x>0. || input.lod_range.y<1. {
         // Complementary coverage lets both opaque LODs share the depth buffer.
         let p=vec2u(input.position.xy)%4u;
         let bayer=array<u32,16>(0u,8u,2u,10u,12u,4u,14u,6u,3u,11u,1u,9u,15u,7u,13u,5u);
         let rank=(f32(bayer[p.y*4u+p.x])+.5)/16.;
-        if rank<input.lod_range.x || rank>=input.lod_range.y {discard;}
+        return rank>=input.lod_range.x && rank<input.lod_range.y;
     }
+    return true;
+}
+
+@fragment fn model_fragment(input: Output) -> @location(0) vec4f {
+    let metre_dx=dpdx(input.local_metres);
+    let metre_dy=dpdy(input.local_metres);
+    if !model_visible(input) { discard; }
     return shade_model(input, metre_dx, metre_dy);
+}
+
+@fragment fn city_overview_fragment(input: Output) -> @location(0) vec4f {
+    let metre_dx=dpdx(input.local_metres);
+    let metre_dy=dpdy(input.local_metres);
+    let coverage=mix(1.,input.color.a,smoothstep(5.,20.,input.city_material.y));
+    if coverage<=.001 || !model_visible(input) { discard; }
+    return vec4f(shade_model(input,metre_dx,metre_dy).rgb,coverage);
 }
 
 @fragment fn opaque_city_fragment(input: Output) -> @location(0) vec4f {

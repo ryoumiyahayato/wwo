@@ -101,6 +101,7 @@ impl Trial {
         if let Some(interval) = interval { self.times.push(interval); }
         self.previous = Some(presented);
         if self.profile_frames {
+            crate::map_timing::sample(|_|crate::map_timing::Event::Frame{index:self.frames.len()});
             self.frames.push(FrameTiming {
                 interval_ms:interval,
                 draw_wall_ms:presented.duration_since(started).as_secs_f64()*1000.,
@@ -489,6 +490,7 @@ impl Host {
                     self.trial.load_frames.clear();
                     self.trial.battle_openings.clear();
                     if self.trial.profile_frames {
+                        crate::map_timing::begin();
                         if let Some(renderer)=&mut self.renderer {renderer.start_frame_timing();}
                     }
                     self.trial.times.clear();
@@ -503,6 +505,7 @@ impl Host {
                         "terrain_decode_ms":self.trial.terrain_decodes,"frames":self.trial.frames,
                         "gpu_frame_ms":gpu,"load_frame_indices":self.trial.load_frames,
                         "battle_openings":self.trial.battle_openings});
+                    if let Some(profile)=crate::map_timing::finish() {extra["map_pipeline"]=profile;}
                     if self.trial.city_memory.take().is_some() {
                         extra["city_view_query"]=city_query_percentiles(&self.trial.frames);
                         extra["city_memory_samples"]=serde_json::json!(std::mem::take(&mut self.trial.city_memory_samples));

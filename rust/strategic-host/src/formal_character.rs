@@ -470,9 +470,7 @@ fn person_profile(system: &CharacterSystem, person: &str, social: SocialFacts) -
     let mut profile = system.view(person, social)?;
     profile.age_years = calendar_age(system, person)?;
     let literacy = system.literacy(person)?;
-    let known_languages = [Language::French, Language::English, Language::German, Language::Russian,
-        Language::WrittenChinese, Language::Japanese].into_iter()
-        .filter(|&language| literacy.can_read(language)).map(Language::label).collect::<Vec<_>>();
+    let known_languages = literacy.readable_languages().map(Language::label).collect::<Vec<_>>();
     if !known_languages.is_empty() {
         profile.social.education = Some(format!("识字 · {}", known_languages.join("、")));
     }

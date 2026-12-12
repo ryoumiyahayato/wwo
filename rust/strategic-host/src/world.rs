@@ -3,6 +3,8 @@ use serde::Deserialize;
 use std::{collections::{HashMap,HashSet},fs::File,io,path::{Path,PathBuf},sync::mpsc,time::Instant};
 use winit::event_loop::EventLoopProxy;
 
+pub(crate) mod country_label;
+
 pub const POLITICAL_PIXEL_BYTES: usize = 4;
 pub const MIXED_POLITICAL_PIXEL_BYTES: usize = 8;
 pub(crate) const POLITICAL_OPENING_DATE: &str = "1900-01-01";
@@ -296,6 +298,17 @@ impl HistoricalAdminSourceYear {
 }
 
 impl Admin {
+    pub fn level(&self) -> Option<u8> {
+        self.level
+    }
+
+    pub fn polity_id(&self) -> Option<&str> {
+        self.registration
+            .as_ref()
+            .map(|record| record.polity_id.as_str())
+            .filter(|id| !id.is_empty())
+    }
+
     pub fn registration(&self) -> Option<&AdminRegistration> {
         self.registration.as_ref().filter(|record| {
             !record.source_id.trim().is_empty() && !record.source_title.trim().is_empty()
@@ -348,6 +361,8 @@ pub struct World {
     fixed_admin: Vec<Option<usize>>,
     #[serde(skip)]
     pub initial_admin_state: AdminStateTable,
+    #[serde(skip)]
+    pub(crate) country_labels: Vec<Option<country_label::LabelTerritory>>,
 }
 pub struct Pixels {
     pub terrain:Vec<u8>,
@@ -530,6 +545,11 @@ impl Pixels {
     }
 }
 impl World {
+    pub(crate) fn init_country_labels(&mut self, water_path: Option<&Path>) {
+        let water = water_path.and_then(|path| wwo_map_lab::water_geometry::WaterGeometry::open(path).ok());
+        self.country_labels = country_label::load(self, water.as_ref());
+    }
+
     pub fn open(path: &Path) -> io::Result<Self> {
         let mut world: Self = serde_json::from_reader(io::BufReader::new(File::open(path)?))?;
         crate::politics::restore_opening_politics(&mut world)?;

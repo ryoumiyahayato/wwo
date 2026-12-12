@@ -176,9 +176,21 @@ impl Debt {
         }
     }
 
-    fn late(&self, day: i64) -> bool {
+    fn maturity_day(&self) -> i64 {
+        self.start_day + i64::from(self.interval) * i64::from(self.periods)
+    }
+
+    fn arrears(&self, day: i64) -> bool {
         let due = self.due(day);
         self.paid.interest < due.interest || self.paid.principal < due.principal
+    }
+
+    fn restructured(&self, day: i64) -> bool {
+        self.defaulted && day >= self.maturity_day() + 90
+    }
+
+    fn late(&self, day: i64) -> bool {
+        !self.restructured(day) && self.arrears(day)
     }
 
     fn principal_kind(&self) -> &'static str {
@@ -322,10 +334,17 @@ impl InitialWorld {
     }
 
     pub(super) fn upcoming_debt(&self, government: &str, days: i64) -> i64 {
-        self.finance.debts.values().filter(|d| d.government == government).fold(0i64, |total, d| {
-            let due = d.due(self.clock.current_day() + days);
-            total.saturating_add(due.interest - d.paid.interest).saturating_add(due.principal - d.paid.principal)
-        })
+        let today = self.clock.current_day();
+        self.finance
+            .debts
+            .values()
+            .filter(|d| d.government == government && !d.restructured(today))
+            .fold(0i64, |total, d| {
+                let due = d.due(today + days);
+                total
+                    .saturating_add(due.interest - d.paid.interest)
+                    .saturating_add(due.principal - d.paid.principal)
+            })
     }
 
     pub fn fiscal_standing(&self, government: &str) -> Option<FiscalStanding> {
@@ -452,7 +471,7 @@ impl InitialWorld {
             {
                 return Err(invalid("invalid debt service receipt"));
             }
-            debt.defaulted |= debt.late(day - 1);
+            debt.defaulted |= debt.arrears(day - 1);
             match kind {
                 "bond_interest" if amount <= due.interest - debt.paid.interest => debt.paid.interest += amount,
                 k if k == debt.principal_kind() && amount <= due.principal - debt.paid.principal => {
@@ -462,7 +481,7 @@ impl InitialWorld {
             }
         }
         for debt in book.debts.values_mut() {
-            debt.defaulted |= debt.late(self.clock.current_day());
+            debt.defaulted |= debt.arrears(self.clock.current_day());
         }
         self.finance = book;
         self.restore_private_credit_resolution()

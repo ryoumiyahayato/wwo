@@ -186,9 +186,9 @@ pub(crate) const HUD_TYPE_HEIGHT: u32 = PACKED_TYPE_HEIGHT + system_glyphs::CELL
 const HUD_FONT_EMS: [f32; 8] = [15., 20., 24., 13., 10., 13., 11., 12.];
 
 #[derive(Clone, Copy)]
-struct HudGlyph {
+pub(crate) struct HudGlyph {
     rect: [f32; 4],
-    advance: f32,
+    pub(crate) advance: f32,
     scale: f32,
     baseline_shift: f32,
 }
@@ -199,6 +199,13 @@ impl HudGlyph {
         // Both atlases use a 2px pen inset and an em + 2 baseline in source pixels.
         Self { rect: [u, v, w, h], advance: advance * scale, scale,
             baseline_shift: target_em + 2. - (source_em + 2.) * scale }
+    }
+
+    pub(crate) fn map_quad(self) -> ([f32; 4], [f32; 4]) {
+        let [u, v, w, h] = self.rect;
+        ([-2. * self.scale, self.baseline_shift, w * self.scale, h * self.scale],
+         [u / HUD_TYPE_WIDTH as f32, v / HUD_TYPE_HEIGHT as f32,
+          (u + w) / HUD_TYPE_WIDTH as f32, (v + h) / HUD_TYPE_HEIGHT as f32])
     }
 
     fn draw(self, mesh: &mut Mesh, [pen, top]: [f32; 2], scale: f32,
@@ -480,6 +487,14 @@ impl Skin {
         self.localized(s).chars().take_while(|&ch| ch != '\n').map(|ch| self.glyph(font, ch).advance).sum()
     }
 
+    pub(crate) fn country_label_text<'a>(&'a self, name: &'a str) -> std::borrow::Cow<'a, str> {
+        self.localized(name)
+    }
+
+    pub(crate) fn country_label_fallback_glyph(&self, ch: char) -> HudGlyph {
+        self.glyph(0, ch)
+    }
+
     pub(crate) fn text(&self, mesh: &mut Mesh, s: &str, font: usize,
                        position: [f32; 2], limit: f32, color: [u8; 4]) {
         self.text_raw(mesh, &self.localized(s), font, position, limit, color);
@@ -608,6 +623,7 @@ impl Menu {
 pub enum Tech {#[default] Capacity,Chronicle,Public}
 #[derive(Default)]
 pub struct Hud {
+    pub(crate) floating: crate::ui::floating::Layout,
     pub desk: gameplay::Desk,
     pub page:Page,pub menu:Menu,pub messages:bool,pub message_offset:usize,pub tech:Tech,pub milestone:usize,
     pub place_filters:[PlaceFilter;4],
@@ -627,8 +643,15 @@ pub struct Hud {
     pub transport_lots_open: bool,
     pub volume:u8,pub english:bool,pub volume_drag:bool,
     pub reduce_opening_motion:bool,
+    pub map_style_theme:crate::interface::MapStyleTheme,
 }
 impl Hud {
+    pub(crate) fn drawer_bounds(&self, size: [u32;2]) -> [f32;4] {
+        self.floating.bounds(crate::ui::floating::Kind::Drawer,size,gameplay::drawer_rect(size))
+    }
+    pub(crate) fn country_bounds(&self, country: CountryPanel, size: [u32;2]) -> [f32;4] {
+        self.floating.bounds(crate::ui::floating::Kind::Country,size,country.rect(size))
+    }
     pub fn place_filter(&self,mode:Mode)->PlaceFilter {
         self.place_filters[mode.index() as usize]
     }
@@ -638,7 +661,7 @@ pub enum Command {
     Gameplay(gameplay::Control),
     Page(Page),Menu(Menu),PlaceFilters(Mode),PlaceFilterScroll(i32),Messages,MessageScroll(i32),Technology(Tech),Milestone(usize),
     FinancePage(usize),Clock(u32),Player,LocatePlayer,PlayerCountry,Slot(u8),SlotDiagnostic(u8),ConfirmSlot(u8),MessageLink(usize),
-    Labels,Fullscreen,MilitaryGrid,Quit,PlayerMarker,Volume(u8),Language(bool),
+    Labels,Fullscreen,MilitaryGrid,Quit,PlayerMarker,Volume(u8),Language(bool),MapTheme(crate::interface::MapStyleTheme),
     Market(&'static str,usize),MarketScroll(i32),
     Transport(&'static str,usize),
     TransportDetail(usize),ToggleTransportDetail,CloseTransportDetail,
@@ -726,9 +749,12 @@ pub struct Display<'a> {
     pub population_debug:bool,
     pub search_open:bool,
 }
+pub(crate) fn record_readable(written:Option<&wwo_map_lab::formal_bootstrap::InitialWorld>,session:Option<&Session>)->bool {
+    written.map_or_else(||session.is_none_or(|s|s.written_access),|world|world.can_read_translated_records())
+}
 impl Display<'_> {
     pub(crate) fn can_read_world(&self) -> bool {
-        self.session.is_none_or(|session| session.written_access)
+        record_readable(self.written_world,self.session)
     }
 
     pub(crate) fn ink_block(&self, mesh: &mut Mesh, [x,y,w,h]: [f32;4]) {
@@ -740,7 +766,7 @@ impl Display<'_> {
         let left = 148.;
         let mut right = w - clock_radius(w) - 36.;
         if self.hud.page == Page::Map && self.hud.menu == Menu::None
-            && self.written_world.is_some_and(|world| world.active_dynamic_crises().next().is_some()) {
+            && self.written_world.is_some_and(|world| world.player_active_crises().next().is_some()) {
             right = right.min(gameplay::crisis_badge_bounds(w)[0] - 12.);
         }
         let right = right.max(left + 80.);
@@ -835,14 +861,10 @@ impl Display<'_> {
         let s=self.session;
         let visual=self.skin;
         if let Some(slot)=self.flags {
-            let area = [12., 12., 92., 64.];
-            flags.flag([22.,19.,72.,50.],slot);
+            let area = [14., 22., 88., 44.];
+            flags.flag(area,slot);
             if s.is_some() {
                 let open = self.hud.page == Page::Map && self.hud.desk.drawer != gameplay::Drawer::Closed;
-                if crate::lobby::contains(area, self.cursor) && !self.hud.menu.modal() {
-                    panels.shape(&cornered(area, 5.), [38, 43, 44, 176]);
-                    rim(panels, area, 5., 1.5, BRASS);
-                }
                 let command = if self.written_world.is_some() {
                     let drawer = if open { gameplay::Drawer::Closed } else { gameplay::Drawer::Register };
                     Command::Gameplay(gameplay::Control::Open(drawer))
@@ -991,12 +1013,17 @@ impl Display<'_> {
         }
         }
         if let Some((world,country,flag))=self.country {
-            if crate::ui::can_read_object(world, self.written_world, crate::ui::Object::Polity(country.polity)) {
+            if self.can_read_world() {
                 self.country(world,country,flag,panels,art,text,flags,hits);
             } else {
-                let [x,y,w,h] = country.rect(self.size);
+                let [x,y,w,h] = self.hud.country_bounds(country,self.size);
                 panel(panels,[x,y,w,h],FACE);
-                if let Some(slot) = flag { flags.flag([x+18.,y+14.,44.,30.],slot); }
+                if let Some(slot) = flag { flags.flag([x+18.,y+18.,44.,22.],slot); }
+                if let Some(home)=self.session.map(|s|s.polity.strip_prefix("state:").unwrap_or(&s.polity)) {
+                    if let Some(polity)=world.polities.get(country.polity).filter(|p|p.id==home) {
+                        self.skin.text(text,self.skin.country_name(polity),1,[x+74.,y+15.],w-128.,IVORY);
+                    }
+                }
                 close_button(panels, hits, [x + w - 15., y + 8.], Action::Country(CountryAction::Close));
                 self.mask_record(panels,text,[x,y,w,h]);
             }
@@ -1040,7 +1067,7 @@ impl Display<'_> {
         right_rows.extend(self.city_sources.iter().cloned());
         let right_x = w - width - 43.;
         let (left_x, left_width) = if self.written_world.is_some() && self.hud.desk.drawer != gameplay::Drawer::Closed {
-            let [x, _, drawer_width, _] = gameplay::drawer_rect(self.size);
+            let [x, _, drawer_width, _] = self.hud.drawer_bounds(self.size);
             let start = x + drawer_width + 16.;
             (start, (right_x - start - 12.).clamp(24., width))
         } else { (12., width) };
@@ -1065,7 +1092,7 @@ impl Display<'_> {
         let say=|zh,en|skin.choose(zh,en);
         let p=&world.polities[country.polity];
         let name=skin.country_name(p);
-        let area=country.rect(self.size);
+        let area=self.hud.country_bounds(country,self.size);
         let [x,y,w,h]=area;
         panel(m,area,[11,19,28,255]);
         let heading=match country.view {
@@ -1093,14 +1120,14 @@ impl Display<'_> {
                 let width=w-if flag.is_some() && !summary {122.}else{36.};
                 if let Some(slot)=flag {
                     let flag_y=if summary {bottom-15.}else{y+94.};
-                    flags.flag([x+w-92.,flag_y,70.,44.],slot);
+                    flags.flag([x+w-92.,flag_y,70.,35.],slot);
                 }
                 let mut rows=vec![if summary {status.into()}else{format!("{} · {status}",say("历史身份","Historical status"))}];
                 if !capital.is_empty() {rows.push(format!("{} · {capital}",say("首都","Capital")));}
                 if !summary {
                     rows.push(format!("{} · {} — {}",say("资料有效期","Record dates"),p.from_date,p.to_date));
                     if let Some(controller)=world.polities.iter().find(|state|state.id==p.controller_id) {
-                        let text = if self.written_world.is_none_or(|world| world.can_read_polity_record(&controller.id)) {
+                        let text = if self.can_read_world() {
                             skin.country_name(controller)
                         } else { "■■■■" };
                         rows.push(format!("{} · {text}",say("历史管辖","Historical authority")));
@@ -1224,16 +1251,21 @@ impl Display<'_> {
         self.skin.text(t,"语言",7,[x+16.,y+185.],width-32.,IVORY);
         row(m,t,hits,[x+16.,y+207.,half,29.],"简体中文",Command::Language(false),!self.hud.english);
         row(m,t,hits,[x+24.+half,y+207.,half,29.],"English",Command::Language(true),self.hud.english);
+        self.skin.text(t,self.skin.choose("地图画风","Map style"),7,[x+16.,y+243.],width-32.,IVORY);
+        row(m,t,hits,[x+16.,y+265.,half,29.],self.skin.choose("油画地形图","Oil Atlas"),
+            Command::MapTheme(crate::interface::MapStyleTheme::OilAtlas),self.hud.map_style_theme==crate::interface::MapStyleTheme::OilAtlas);
+        row(m,t,hits,[x+24.+half,y+265.,half,29.],self.skin.choose("写实自然","Realistic Natural"),
+            Command::MapTheme(crate::interface::MapStyleTheme::RealisticNatural),self.hud.map_style_theme==crate::interface::MapStyleTheme::RealisticNatural);
         let back_y = if slider {
             let label = if self.hud.reduce_opening_motion {
                 self.skin.choose("减少开局动效 · 开启", "Reduce opening motion: On")
             } else {
                 self.skin.choose("减少开局动效 · 关闭", "Reduce opening motion: Off")
             };
-            row(m,t,hits,[x+16.,y+248.,width-32.,29.],label,
+            row(m,t,hits,[x+16.,y+306.,width-32.,29.],label,
                 Command::Lobby(crate::lobby::Command::ToggleOpeningMotion),self.hud.reduce_opening_motion);
-            289.
-        } else { 248. };
+            347.
+        } else { 306. };
         row(m,t,hits,[x+16.,y+back_y,width-32.,29.],"返回",back,false);
     }
     pub(crate) fn folio(&self,m:&mut Mesh,art:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],title:&str){
@@ -1781,6 +1813,14 @@ pub fn clock_at(angle:f32)->usize {
     let spacing=CLOCK_ANGLES[0]-CLOCK_ANGLES[1];
     (((CLOCK_ANGLES[0]-angle)/spacing).round() as usize).min(CLOCK_ANGLES.len()-1)
 }
+pub fn clock_sector_hit([x,y]:[f64;2],width:u32,session:Option<&Session>)->bool {
+    if session.is_none(){return false;}
+    let width=width as f32;
+    let [dx,dy]=[x as f32-width,y as f32];
+    let radius=clock_radius(width);
+    let factor=radius/184.;
+    dx<=0. && dy>=0. && dx.hypot(dy)<=radius+4.*factor
+}
 pub fn clock_hit([x,y]:[f64;2],width:u32,session:Option<&Session>,display:Option<f32>)->bool {
     if session.is_none(){return false;}
     let width=width as f32;
@@ -1789,11 +1829,10 @@ pub fn clock_hit([x,y]:[f64;2],width:u32,session:Option<&Session>,display:Option
     let factor=radius/184.;
     let distance=x.hypot(y);
     if distance<=34.*factor {return false;}
-    let angle=y.atan2(x).to_degrees().rem_euclid(360.);
-    if (125.*factor..=radius+3.*factor).contains(&distance)&&(82. ..=188.).contains(&angle){return true;}
+    if x<=0. && y>=0. && distance<=radius+4.*factor {return true;}
     let (dy,dx)=display.unwrap_or(CLOCK_ANGLES[clock_index(session)]).to_radians().sin_cos();
     let shaft=(x*dx+y*dy).clamp(32.*factor,CLOCK_HAND_TIP*factor);
-    (x-dx*shaft).hypot(y-dy*shaft)<=7.
+    (x-dx*shaft).hypot(y-dy*shaft)<=10.
 }
 pub fn gear_hit([x,y]:[f64;2],width:u32)->bool {
     (x-f64::from(width)).hypot(y)<=f64::from(clock_radius(width as f32)*34./184.)
@@ -1836,14 +1875,27 @@ pub fn menu_rect(hud:&Hud,size:[u32;2])->[f32;4]{
     let [w,h]=size.map(|v|v as f32);
     match hud.menu {
         Menu::MapModes=>map_modes_rect(size,hud.place_filters_open),
-        Menu::System=>[w-292.,145.,280.,252.],
-        Menu::Settings=>[(w-340.)*0.5,(h-290.)*0.5,340.,290.],
+        Menu::System=>[(w-280.)*0.5,(h-252.)*0.5,280.,252.],
+        Menu::Settings=>[(w-340.)*0.5,(h-348.)*0.5,340.,348.],
         Menu::Save|Menu::Load=>[(w-500.)*0.5,(h-368.)*0.5,500.,368.],
         Menu::Overwrite(_)=>[(w-430.)*0.5,(h-130.)*0.5,430.,130.],
         Menu::Departure=>[(w-440.)*0.5,(h-150.)*0.5,440.,150.],
         Menu::None=>[0.;4],
     }
 }
+#[cfg(test)]
+mod centered_system_test {
+    use super::*;
+    #[test]
+    fn system_panel_keeps_both_axes_centered_on_resize() {
+        let hud=Hud{menu:Menu::System,..Hud::default()};
+        for size in [[1280,720],[1177,813]] {
+            let [x,y,w,h]=menu_rect(&hud,size);
+            assert_eq!([2.*x+w,2.*y+h],size.map(|v|v as f32));
+        }
+    }
+}
+
 fn globe_radius(width:f32)->f32 {
     (width*0.056).clamp(52.,78.)
 }

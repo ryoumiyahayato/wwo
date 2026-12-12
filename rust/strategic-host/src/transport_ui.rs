@@ -89,6 +89,9 @@ impl Detail {
         [17., TOP, 402_f32.min(size[0] as f32 - 34.),
             (base + details).min((size[1] as f32 - TOP - 145.).max(base))]
     }
+    pub fn floating_rect(&self,hud:&crate::formal_ui::Hud,size:[u32;2])->[f32;4] {
+        hud.floating.bounds(crate::ui::floating::Kind::Transport,size,self.rect(size,hud.transport_detail_expanded))
+    }
 }
 
 impl Context<'_> {
@@ -272,7 +275,7 @@ impl Context<'_> {
 impl Display<'_> {
     pub(crate) fn transport_detail(&self, d: &Detail, panel: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
         let expanded = self.hud.transport_detail_expanded;
-        let [x, y, w, h] = d.rect(self.size, expanded);
+        let [x, y, w, h] = d.floating_rect(self.hud,self.size);
         let left = x + 14.;
         let width = w - 28.;
         panel.rect(x, y, w, h, [13, 24, 31, 246]);

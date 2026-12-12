@@ -360,3 +360,34 @@ fn opening_calendar_posts_three_continents_without_a_fiscal_command() {
         assert_eq!(receipt.minute, day * MINUTES_PER_DAY);
     }
 }
+
+#[test]
+fn defaulted_bond_restructures_after_maturity_grace_and_restores_identically() {
+    let b = WorldBootstrap::load().unwrap();
+    let mut w = b.base_opening("empire_of_japan", None, true).unwrap();
+    w.set_tax_rates(JAPAN, rates(0, 0)).unwrap();
+    w.issue_government_bond(bond("restructure_works", BondPurpose::Construction)).unwrap();
+    close_day(&mut w);
+    close_day(&mut w);
+    assert_eq!(
+        w.fiscal_standing(JAPAN).unwrap(),
+        FiscalStanding {
+            credit_bp: 9500,
+            under_pressure: true,
+        }
+    );
+    for _ in 0..90 {
+        close_day(&mut w);
+    }
+    assert_eq!(
+        w.fiscal_standing(JAPAN).unwrap(),
+        FiscalStanding {
+            credit_bp: 9500,
+            under_pressure: false,
+        }
+    );
+    assert_eq!(w.upcoming_debt(JAPAN, 30), 0);
+    let restored = resumed(&b, &w);
+    assert_eq!(restored.fiscal_standing(JAPAN), w.fiscal_standing(JAPAN));
+    assert_eq!(restored.upcoming_debt(JAPAN, 30), 0);
+}

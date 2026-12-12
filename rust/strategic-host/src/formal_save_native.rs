@@ -369,7 +369,7 @@ impl WorldBootstrap {
             || world.player_day.last_read_notice.is_some_and(|notice| {
                 !(MINUTES_PER_DAY..=minute).contains(&notice) || notice % MINUTES_PER_DAY != 0
             })
-            || world.opening_language().is_none() && (world.player_day.booking.is_some_and(|booking| {
+            || world.lesson_language().is_none() && (world.player_day.booking.is_some_and(|booking| {
                 matches!(booking.kind, PersonalActivity::Lesson | PersonalActivity::ReadNotice)
             }) || world.player_day.last_read_notice.is_some())
         { return Err(invalid("invalid saved personal activity")); }

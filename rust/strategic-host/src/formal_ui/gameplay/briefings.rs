@@ -104,7 +104,7 @@ fn crisis_point(world: &InitialWorld, map: &World, row: &Occurrence) -> Option<[
 }
 
 pub(crate) fn focus_active(desk: &mut Desk, world: &InitialWorld, map: &World) -> Option<[f64; 2]> {
-    let row = world.player_active_crises().last().or_else(|| world.active_dynamic_crises().last())?;
+    let row = world.player_active_crises().last()?;
     desk.open(Drawer::Crises);
     while desk.briefings.dismiss() {}
     desk.briefings.crisis = Some(row.id);
@@ -241,7 +241,7 @@ fn draw_telegraph(state: &State, list: &mut List, map: &World, world: &InitialWo
 }
 
 pub(crate) fn apply(control: Control, desk: &mut Desk, world: &mut InitialWorld, map: &World) -> io::Result<Option<[f64; 2]>> {
-    if !world.can_read_opening_language() { return Err(io::Error::other("当前人物尚不能阅读本国书面公报")); }
+    if !world.can_read_translated_records() { return Err(io::Error::other("当前人物尚不能阅读本国书面公报")); }
     let invalid = || io::Error::other("电讯或危机已经变化，请重新选择");
     desk.offset = 0;
     desk.message.clear();

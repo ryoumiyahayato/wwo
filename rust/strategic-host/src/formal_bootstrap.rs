@@ -106,8 +106,35 @@ struct OpeningActivities {
     work_injury_interval: u32,
     work_injury_damage: u16,
     work_injury_permanent_loss: u16,
+    #[serde(skip)]
     openings: BTreeMap<String, Language>,
+    #[serde(skip)]
+    spoken: BTreeMap<String, Language>,
+    #[serde(skip)]
+    alternate: BTreeMap<String,Vec<Language>>,
+    #[serde(skip)]
+    office_registers: BTreeMap<String, OfficeRegister>,
     written_job_notices: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OfficeRegister {
+    domestic: Option<Language>,
+    diplomatic: Option<Language>,
+}
+
+impl OpeningActivities {
+    fn register_office_languages(&self, system: &mut wwo_character_core::CharacterSystem,
+        person: &str, polity: &str) -> io::Result<()> {
+        let default = self.openings.get(polity).copied().ok_or_else(|| invalid("opening office lacks domestic language"))?;
+        let role = self.office_registers.get(person).copied().unwrap_or_default();
+        let domestic = role.domestic.unwrap_or(default);
+        let spoken = role.domestic.or_else(|| self.spoken.get(polity).copied()).unwrap_or(domestic);
+        let source = format!("opening-office-register:1900:{polity}");
+        system.record_opening_office_languages(person, domestic, spoken, role.diplomatic, &source)
+            .map_err(io::Error::other)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -730,13 +757,24 @@ impl InitialWorld {
         self.character.system.can_read(&self.player, language)
     }
 
+    /// Display-language summaries may be read in translation. Real source-language
+    /// reading, lessons, and native-slot integrity checks use their own predicates.
+    pub fn can_read_translated_records(&self) -> bool {
+        self.player_literacy().is_some_and(|l| l.readable_languages().next().is_some())
+    }
+
+    pub fn player_literacy(&self) -> Option<&wwo_character_core::Literacy> {
+        self.character.system.literacy(&self.player).ok()
+    }
+
     pub fn can_read_polity_record(&self, id: &str) -> bool {
-        self.activities.openings.get(id).is_some_and(|&language| self.can_read_language(language))
+        self.can_read_translated_records()
+            && (self.activities.openings.contains_key(id) || self.macro_economy.markets().contains_key(id))
     }
 
     pub fn can_read_place_record(&self, id: &str) -> bool {
-        self.sources.places.get(id).is_some_and(|place| self.can_read_polity_record(historical_place_polity(place)))
-            || self.population_unit_at(id).is_some_and(|unit| self.can_read_polity_record(unit))
+        self.can_read_translated_records() && (self.sources.places.contains_key(id)
+            || self.transport.network().node(id).is_some() || self.population_unit_at(id).is_some())
     }
 
     pub fn regimental_opening_stations(&self, place_id: &str) -> &[RegimentalOpeningStation] {
@@ -748,6 +786,19 @@ impl InitialWorld {
 
     pub fn opening_language(&self) -> Option<Language> {
         self.character.system.language(&self.player)
+    }
+
+    /// Study language is independent of current proficiency. In particular, an
+    /// older valid slot can have a null language while its home has a course.
+    pub(crate) fn lesson_language(&self) -> Option<Language> {
+        self.opening_language().or_else(|| {
+            let origin = self.player();
+            self.activities.openings.get(&origin.opening_source_id).copied()
+                .or_else(|| self.sources.dated_place_jurisdiction(&origin.place_id)
+                    .and_then(|id| self.activities.openings.get(id).copied()))
+                .or_else(|| self.sources.place_polity(&origin.place_id)
+                    .and_then(|p| self.activities.openings.get(&p.id).copied()))
+        })
     }
 
     pub fn scheduled_activity(&self) -> Option<PersonalActivity> {
@@ -784,15 +835,10 @@ impl InitialWorld {
         let today = minute.rem_euclid(MINUTES_PER_DAY);
         match kind {
             PersonalActivity::Lesson | PersonalActivity::ReadNotice => {
-                let reachable = self.opening_language().is_some()
-                    && self.player_current_place() == Some(self.player().place_id.as_str())
-                    && OPENINGS.iter().any(|&(source, place)| {
-                        self.player().opening_source_id == source
-                            && self.player().place_id.strip_prefix("place:") == Some(place)
-                    })
-                    && self.activities.openings.contains_key(&self.player().opening_source_id)
+                let Some(language) = self.lesson_language() else { return false; };
+                let reachable = self.player_current_place() == Some(self.player().place_id.as_str())
                     && today <= self.activities.lesson_start_hour * MINUTES_PER_HOUR;
-                reachable && !self.can_read_opening_language()
+                reachable && !self.can_read_language(language)
                     && (kind != PersonalActivity::ReadNotice || self.player_day.last_read_notice.is_none())
             }
             PersonalActivity::Rest => self.player_current_place().is_some() && today <= 16 * MINUTES_PER_HOUR,

@@ -40,8 +40,9 @@ impl Host {
             self.state.date.season_day(),
             self.mode.index() as f32,
             u8::from(crate::world::World::active_politics(&date)) as f32,
-            u8::from(self.theme) as f32,
+            self.map_style_theme.shader_index(),
         ];
+        view.set_water_phase(self.water_phase as f32);
         view.administration[0] = u32::from(self.fixed_administrative_view());
         view.administration[3] = ((crate::state::LEGACY_PALETTE_BYTES
             + self.world.fixed_admin_slots() * crate::state::ADMIN_PALETTE_ROW_BYTES) / 16) as u32;
@@ -139,7 +140,9 @@ impl Host {
         self.written_world().is_some_and(|w| self.hud.desk.pending(w).is_some())
     }
     pub(super) fn hud_clock_hit(&self) -> bool {
-        !(self.gameplay_visible() && self.gameplay_modal()) && formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle)
+        !(self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != Drawer::Closed
+            && crate::lobby::contains(self.hud.drawer_bounds(self.size),self.cursor)))
+            && formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle)
     }
     pub(super) fn stop_map_drag(&mut self) {
         if let Some(drag)=self.drag.take() {
@@ -168,7 +171,7 @@ impl Host {
     pub(super) fn scroll_gameplay(&mut self, point:[f64;2], steps:f64)->bool {
         if !self.gameplay_visible() {return false;}
         if self.gameplay_modal() {self.stop_map_drag();return true;}
-        let [x,y,w,h]=gameplay::drawer_rect(self.size).map(f64::from);
+        let [x,y,w,h]=self.hud.drawer_bounds(self.size).map(f64::from);
         if self.hud.desk.drawer==Drawer::Closed || point[0]<x || point[0]>x+w || point[1]<y || point[1]>y+h {return false;}
         self.hud.desk.offset=self.hud.desk.offset.saturating_add_signed(-(steps.signum() as isize)*3)
             .min(self.hud.desk.row_count.get().saturating_sub(1));

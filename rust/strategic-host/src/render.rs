@@ -5,6 +5,7 @@ use crate::city_plan::PlanDraw;
 use crate::terrain_detail;
 use crate::landscape::{Landscape,LandscapeCounts};
 use crate::hydrology::Rivers;
+use crate::flag_territory::PieceTexture;
 use crate::state::{ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES};
 use crate::world::{AdministrativeIdDomain, AdministrativePixel, PoliticalIds};
 use bytemuck::{Pod,Zeroable};
@@ -65,6 +66,10 @@ impl View {
         result
     }
 
+    pub fn set_water_phase(&mut self,phase:f32) {
+        self.axes[0][3]=phase;
+    }
+
     pub fn set_terrain_exact(&mut self,exact:bool) {
         self.projection_origin[3]=if exact {1.} else {0.};
     }
@@ -113,6 +118,115 @@ pub struct Page {
     water:Vec<u8>,
     pub bytes:usize,
 }
+// Match the staging row alignment so the frame budget includes row padding.
+const POLITICAL_UPLOAD_BUDGET: usize = 1024 * 1024;
+
+struct PoliticalRows {
+    size: [u32; 2],
+    channels: u32,
+    next_row: u32,
+}
+
+impl PoliticalRows {
+    fn row_bytes(&self) -> usize {
+        self.size[0] as usize * self.channels as usize
+    }
+
+    fn take(&mut self, budget: usize) -> Range<u32> {
+        let alignment = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize;
+        let stride = self.row_bytes().div_ceil(alignment) * alignment;
+        let start = self.next_row;
+        let count = (budget / stride).min((self.size[1] - start) as usize);
+        self.next_row += count as u32;
+        start..self.next_row
+    }
+
+    fn complete(&self) -> bool {
+        self.next_row == self.size[1]
+    }
+}
+
+struct PoliticalTexture {
+    texture: wgpu::Texture,
+    rows: PoliticalRows,
+    pieces: Option<PieceTexture>,
+}
+
+struct PreparedMapPage {
+    page: Page,
+    politics: Option<PoliticalTexture>,
+}
+
+impl PreparedMapPage {
+    fn upload_politics(&mut self, queue: &wgpu::Queue, budget: usize) -> bool {
+        let Some(politics) = &mut self.politics else { return true; };
+        let rows = politics.rows.take(budget);
+        if !rows.is_empty() {
+            let bytes = politics.pieces.as_ref().map_or(self.page.ids.bytes.as_slice(), |p| p.bytes.as_slice());
+            let stride = politics.rows.row_bytes();
+            let data = &bytes[rows.start as usize * stride..rows.end as usize * stride];
+            let start = crate::map_timing::timer();
+            write_texture_region(queue, &politics.texture,
+                [politics.rows.size[0], rows.end - rows.start, 1], politics.rows.channels,
+                data, 0, wgpu::Origin3d { x: 0, y: rows.start, z: 0 });
+            if let Some(start) = start {
+                crate::map_timing::sample(|end| crate::map_timing::Event::LayerUpload {
+                    layer: "politics", cpu_ms: crate::map_timing::delta_ms(end, start),
+                    bytes: data.len(), levels: 1,
+                });
+            }
+        }
+        politics.rows.complete()
+    }
+}
+
+enum RegionalPage {
+    Decoded(Tile, Pixels, Option<PieceTexture>),
+    Uploading(PreparedMapPage),
+    Ready(Page),
+}
+
+struct RegionalUpload {
+    id: usize,
+    requested: Instant,
+    page: RegionalPage,
+}
+
+#[cfg(test)]
+mod political_upload_tests {
+    use super::*;
+
+    #[test]
+    fn a_multi_megabyte_texture_is_uploaded_in_order_within_each_frame_budget() {
+        for channels in [4, 8, 16] {
+            let mut rows = PoliticalRows { size: [2048, 1025], channels, next_row: 0 };
+            let mut covered = 0;
+            let mut frames = 0;
+            while !rows.complete() {
+                let part = rows.take(POLITICAL_UPLOAD_BUDGET);
+                assert_eq!(part.start, covered);
+                assert!(!part.is_empty());
+                assert!((part.end - part.start) as usize * rows.row_bytes() <= POLITICAL_UPLOAD_BUDGET);
+                covered = part.end;
+                frames += 1;
+            }
+            assert_eq!(covered, 1025);
+            assert!(frames > 1);
+            assert!(rows.take(POLITICAL_UPLOAD_BUDGET).is_empty());
+        }
+    }
+
+    #[test]
+    fn row_padding_counts_toward_the_budget() {
+        let mut rows = PoliticalRows { size: [257, 3], channels: 4, next_row: 0 };
+        assert_eq!(rows.row_bytes(), 1028);
+        assert!(rows.take(1279).is_empty());
+        assert_eq!(rows.take(2559), 0..1);
+        assert_eq!(rows.take(2560), 1..3);
+        assert!(rows.complete());
+    }
+}
+
 impl Page {
     pub fn ids_at(&self, tile: &Tile, point: [f64; 2]) -> (Option<usize>, AdministrativePixel) {
         if self.ids.bytes.is_empty() {
@@ -393,6 +507,7 @@ pub struct Renderer {
     globe_textures: [wgpu::TextureView;8],
     world_sampler: wgpu::Sampler,
     pages:wgpu::BindGroupLayout,
+    regional_upload: Option<RegionalUpload>,
     palette:wgpu::Buffer,
     flag_poses:wgpu::Texture,
     uploaded_palette: Vec<u8>,
@@ -419,6 +534,8 @@ pub struct Renderer {
     hud_art:wgpu::BindGroup,
     hud_type:wgpu::BindGroup,
     hud_type_texture:wgpu::Texture,
+    country_type:wgpu::BindGroup,
+    country_type_texture:wgpu::Texture,
     menu_art:wgpu::BindGroup,
     prologue_art:wgpu::BindGroup,
     prologue_texture:wgpu::Texture,
@@ -445,8 +562,9 @@ struct GroundSurface {
     group:wgpu::BindGroup,
     repeat:wgpu::Sampler,
     landscape:[wgpu::TextureView;2],
-    art:wgpu::TextureView,
+    pbr_details:wgpu::TextureView,
     materials:wgpu::TextureView,
+    city_materials:wgpu::TextureView,
     water:wgpu::Buffer,
     city_water:wgpu::Buffer,
     road_bounds:Vec<[f64;4]>,
@@ -479,8 +597,8 @@ fn water_pixels(device:&wgpu::Device, bytes:u64)->wgpu::Buffer {
 }
 
 impl GroundSurface {
-    fn new(device:&wgpu::Device, materials:wgpu::TextureView, water_available:bool)->Self {
-        let entries=[sampled(0),sampler_entry(1),wgpu::BindGroupLayoutEntry{
+    fn new(device:&wgpu::Device, pbr_details:wgpu::TextureView, materials:wgpu::TextureView, city_materials:wgpu::TextureView, water_available:bool)->Self {
+        let entries=[texture_entry(0,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),sampler_entry(1),wgpu::BindGroupLayoutEntry{
                 visibility:wgpu::ShaderStages::FRAGMENT|wgpu::ShaderStages::COMPUTE,
                 ..texture_entry(2,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array)
             },water_storage(3,wgpu::ShaderStages::FRAGMENT,true),water_storage(4,wgpu::ShaderStages::FRAGMENT,true),
@@ -498,7 +616,6 @@ impl GroundSurface {
             mag_filter:wgpu::FilterMode::Linear,min_filter:wgpu::FilterMode::Linear,
             mipmap_filter:wgpu::FilterMode::Linear,..Default::default()
         });
-        let art=create_texture(device,[1,1,1],wgpu::TextureFormat::Rgba8Unorm).create_view(&Default::default());
         let water=crate::hydrology::water_buffer(device,water_available);
         let mut city_geometry=zstd::stream::decode_all(&include_bytes!("city-geometry.bin.zst")[..])
             .expect("embedded city geometry");
@@ -517,14 +634,14 @@ impl GroundSurface {
             usage:wgpu::BufferUsages::STORAGE,
         });
         let water_pixels=water_pixels(device,4);
-        let group=Self::bind(device,&layout,&repeat,&art,&landscape,&materials,&water,&water_pixels,&city_water);
-        Self{layout,group,repeat,landscape,art,materials,water,city_water,road_bounds,water_pixels,water_raster:None,loaded:false,custom_art:false}
+        let group=Self::bind(device,&layout,&repeat,&pbr_details,&landscape,&materials,&water,&water_pixels,&city_water);
+        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,road_bounds,water_pixels,water_raster:None,loaded:false,custom_art:false}
     }
 
     fn bind(device:&wgpu::Device, layout:&wgpu::BindGroupLayout, repeat:&wgpu::Sampler,
-            art:&wgpu::TextureView, landscape:&[wgpu::TextureView;2], materials:&wgpu::TextureView,
+            pbr_details:&wgpu::TextureView, landscape:&[wgpu::TextureView;2], materials:&wgpu::TextureView,
             water:&wgpu::Buffer, pixels:&wgpu::Buffer, city_water:&wgpu::Buffer)->wgpu::BindGroup {
-        let entries=[tex_resource(0,art),sampler_resource(1,repeat),tex_resource(2,&landscape[0]),
+        let entries=[tex_resource(0,pbr_details),sampler_resource(1,repeat),tex_resource(2,&landscape[0]),
             buf_resource(3,water),buf_resource(4,pixels),tex_resource(6,materials),buf_resource(7,city_water),
             tex_resource(8,&landscape[1])];
         bind(device,layout,&entries)
@@ -532,12 +649,9 @@ impl GroundSurface {
 
     fn load(&mut self, device:&wgpu::Device, queue:&wgpu::Queue, landscape:Option<[wgpu::TextureView;2]>)->io::Result<()> {
         if self.loaded {return Ok(());}
+        let _ = queue;
         if let Some(landscape)=landscape {self.landscape=landscape;}
-        if !self.custom_art {
-            let art=crate::decode_rgba(&include_bytes!("land-material.png")[..])?;
-            self.art=material_texture(device,queue,art);
-        }
-        self.group=Self::bind(device,&self.layout,&self.repeat,&self.art,&self.landscape,
+        self.group=Self::bind(device,&self.layout,&self.repeat,&self.pbr_details,&self.landscape,
             &self.materials,&self.water,&self.water_pixels,&self.city_water);
         self.loaded=true;
         Ok(())
@@ -559,15 +673,17 @@ impl GroundSurface {
             || view.projection_origin[3]>0.5 {return;}
         let Some(raster)=&mut self.water_raster else {return;};
         if raster.size!=size {
+            let allocation_start=crate::map_timing::timer();
             raster.size=size;
             let bytes=u64::from(size[0])*u64::from(size[1])*4;
             let fits=bytes<=u64::from(device.limits().max_storage_buffer_binding_size);
             self.water_pixels=water_pixels(device,if fits {bytes} else {4});
             raster.buffers=fits.then(||bind(device,&raster.pipeline.get_bind_group_layout(3),
                 &[buf_resource(3,&self.water),buf_resource(5,&self.water_pixels)]));
-            self.group=Self::bind(device,&self.layout,&self.repeat,&self.art,&self.landscape,
+            self.group=Self::bind(device,&self.layout,&self.repeat,&self.pbr_details,&self.landscape,
                 &self.materials,&self.water,&self.water_pixels,&self.city_water);
             raster.previous=None;
+            crate::map_timing::stage_end("water_resize_storage_bind",allocation_start);
         }
         let Some(buffers)=&raster.buffers else {return;};
         let key=(view.projection_axes,view.projection_origin,view.viewport,revision);
@@ -582,6 +698,7 @@ impl GroundSurface {
         pass.set_bind_group(2,&raster.gaps[1],&[]);
         pass.set_bind_group(3,buffers,&[]);
         pass.dispatch_workgroups(size[0].div_ceil(8),size[1].div_ceil(8),1);
+        crate::map_timing::sample(|_|crate::map_timing::Event::WaterDispatch{groups:[size[0].div_ceil(8),size[1].div_ceil(8)]});
     }
 }
 
@@ -852,6 +969,7 @@ impl CityPlanGpu {
 
 struct ModelLayer {
     pipeline: wgpu::RenderPipeline,
+    city_overview_pipeline: wgpu::RenderPipeline,
     city_pipeline: wgpu::RenderPipeline,
     opaque_city_pipeline: wgpu::RenderPipeline,
     city_uniforms: wgpu::Buffer,
@@ -882,7 +1000,7 @@ impl ModelLayer {
             texture_entry(0,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),
             sampler_entry(1),
         ]);
-        let materials=bind(device,&material_layout,&[tex_resource(0,&surface.materials),sampler_resource(1,&surface.repeat)]);
+        let materials=bind(device,&material_layout,&[tex_resource(0,&surface.city_materials),sampler_resource(1,&surface.repeat)]);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label:Some("WWO landmarks and city materials"),
             source:wgpu::ShaderSource::Wgsl(format!("{}\n{}",include_str!("landmark.wgsl"),
@@ -900,7 +1018,7 @@ impl ModelLayer {
             resource:wgpu::BindingResource::Buffer(wgpu::BufferBinding {
             buffer:&city_uniforms,offset:0,size:std::num::NonZeroU64::new(batch_bytes),
         })}]);
-        let pipeline=|vertex_entry,fragment_entry,instance_bytes,attributes:&[wgpu::VertexAttribute],groups:&[&wgpu::BindGroupLayout]| {
+        let pipeline=|vertex_entry,fragment_entry,instance_bytes,attributes:&[wgpu::VertexAttribute],groups:&[&wgpu::BindGroupLayout],blend| {
             let stages=device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label:Some("WWO static model"),bind_group_layouts:groups,push_constant_ranges:&[],
             });
@@ -925,19 +1043,21 @@ impl ModelLayer {
                 },
                 fragment: Some(wgpu::FragmentState {
                     module: &shader, entry_point: Some(fragment_entry), compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })],
+                    targets: &[Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL })],
                 }),
             })
         };
         let city_pipeline_for = |fragment| pipeline("city_vertex",fragment,std::mem::size_of::<landmarks::FootprintModel>() as u64,
             &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x3,5=>Float32x3],
-            &[&material_layout,&city_layout]);
+            &[&material_layout,&city_layout],None);
         let city_pipeline = city_pipeline_for("model_fragment");
         let opaque_city_pipeline = city_pipeline_for("opaque_city_fragment");
-        let pipeline=pipeline("model_vertex","model_fragment",std::mem::size_of::<ModelInstance>() as u64,
+        let model_pipeline=|fragment,blend| pipeline("model_vertex",fragment,std::mem::size_of::<ModelInstance>() as u64,
             &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4],
-            &[&material_layout]);
-        Self { pipeline, city_pipeline, opaque_city_pipeline, city_uniforms, city_bindings, city_batches:Vec::new(),city_batch_uniforms:DrawBufferRows::new(),
+            &[&material_layout],blend);
+        let city_overview_pipeline=model_pipeline("city_overview_fragment",Some(wgpu::BlendState::ALPHA_BLENDING));
+        let pipeline=model_pipeline("model_fragment",None);
+        Self { pipeline, city_overview_pipeline, city_pipeline, opaque_city_pipeline, city_uniforms, city_bindings, city_batches:Vec::new(),city_batch_uniforms:DrawBufferRows::new(),
             materials, depth: None, residents: HashMap::new(), visible: HashSet::new(), previous_visible: HashSet::new(),
             pending: HashSet::new(), failed: HashSet::new(), events, city_override:None,city_revision:0,
             city_meshes:HashMap::new(),city_loads:None,city_upload_due:false,city_submitted:Vec::new() }
@@ -1222,15 +1342,18 @@ impl ModelLayer {
                 stencil_ops: None,
             }), occlusion_query_set: None, timestamp_writes: None,
         });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0,&self.materials,&[]);
-        for model in self.residents.values().filter(|model|!model.transforms.visible().is_empty()) {
-            pass.set_vertex_buffer(0, model.vertices.slice(..));
-            pass.set_vertex_buffer(1, model.instance_buffer.slice(..));
-            pass.set_index_buffer(model.indices.slice(..), wgpu::IndexFormat::Uint32);
-            let count = model.facade_lod.map_or(model.count, |lod| lod.start);
-            let indices = model.overview_indices.clone().unwrap_or(0..count);
-            pass.draw_indexed(indices, 0, 0..model.transforms.visible().len() as u32);
+        for (city, pipeline) in [(false,&self.pipeline),(true,&self.city_overview_pipeline)] {
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0,&self.materials,&[]);
+            for model in self.residents.values().filter(|model| model.overview_indices.is_some()==city
+                && !model.transforms.visible().is_empty()) {
+                pass.set_vertex_buffer(0, model.vertices.slice(..));
+                pass.set_vertex_buffer(1, model.instance_buffer.slice(..));
+                pass.set_index_buffer(model.indices.slice(..), wgpu::IndexFormat::Uint32);
+                let count = model.facade_lod.map_or(model.count, |lod| lod.start);
+                let indices = model.overview_indices.clone().unwrap_or(0..count);
+                pass.draw_indexed(indices, 0, 0..model.transforms.visible().len() as u32);
+            }
         }
         if !self.city_batches.is_empty() {
             pass.set_pipeline(&self.city_pipeline);
@@ -1351,6 +1474,58 @@ fn surface_materials(device:&wgpu::Device,queue:&wgpu::Queue)->io::Result<wgpu::
         }
     }
     Ok(texture.create_view(&wgpu::TextureViewDescriptor{dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()}))
+}
+
+const TERRAIN_PBR_LAYERS:u32=14;
+
+fn upload_array_mips(device:&wgpu::Device,queue:&wgpu::Queue,side:u32,layers:u32,mut pixels:Vec<u8>)->wgpu::TextureView {
+    let levels=side.ilog2()+1;
+    let texture=create_texture_mips(device,[side,side,layers],wgpu::TextureFormat::Rgba8Unorm,levels);
+    for level in 0..levels {
+        let width=side>>level;
+        write_texture_mip(queue,&texture,[width,width,layers],4,&pixels,level);
+        if level+1<levels {
+            pixels=pixels.chunks_exact((width*width*4) as usize)
+                .flat_map(|layer|downsample_rgba(layer,width,width)).collect();
+        }
+    }
+    texture.create_view(&wgpu::TextureViewDescriptor{dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()})
+}
+
+fn read_pbr_array(device:&wgpu::Device,queue:&wgpu::Queue,path:&Path)->io::Result<wgpu::TextureView> {
+    let bytes=std::fs::read(path)?;
+    let art=crate::decode_rgba(bytes.as_slice())?;
+    let [side,height]=art.size;
+    if !side.is_power_of_two() || height!=side*TERRAIN_PBR_LAYERS {
+        return Err(io::Error::other(format!("Invalid PBR terrain strip dimensions {}x{} in {}",side,height,path.display())));
+    }
+    Ok(upload_array_mips(device,queue,side,TERRAIN_PBR_LAYERS,art.pixels))
+}
+
+fn load_pbr_terrain_arrays(device:&wgpu::Device,queue:&wgpu::Queue,root:&Path)->io::Result<(wgpu::TextureView,wgpu::TextureView)> {
+    let albedo_path=root.join("materials/terrain_albedo_height.png");
+    let detail_path=root.join("materials/terrain_normal_rough_ao.png");
+    if albedo_path.is_file() && detail_path.is_file() {
+        match (read_pbr_array(device,queue,&albedo_path),read_pbr_array(device,queue,&detail_path)) {
+            (Ok(albedo),Ok(detail))=>return Ok((albedo,detail)),
+            (Err(e),_)|(_,Err(e))=>eprintln!("WWO warning: failed reading data/materials PBR pack ({e}); using fallback"),
+        }
+    }
+    let fallback=crate::decode_rgba(&include_bytes!("surface-materials.png")[..])?;
+    let [side,_]=fallback.size;
+    let layer_bytes=(side*side*4) as usize;
+    let mut albedo_pixels=Vec::with_capacity(layer_bytes*TERRAIN_PBR_LAYERS as usize);
+    for i in 0..TERRAIN_PBR_LAYERS as usize {
+        let src=(i.min(11))*layer_bytes;
+        albedo_pixels.extend_from_slice(&fallback.pixels[src..src+layer_bytes]);
+    }
+    let albedo=upload_array_mips(device,queue,side,TERRAIN_PBR_LAYERS,albedo_pixels);
+    let mut detail_pixels=Vec::with_capacity(4*TERRAIN_PBR_LAYERS as usize);
+    for _ in 0..TERRAIN_PBR_LAYERS {
+        detail_pixels.extend_from_slice(&[128,128,200,255]);
+    }
+    let detail=upload_array_mips(device,queue,1,TERRAIN_PBR_LAYERS,detail_pixels);
+    Ok((albedo,detail))
 }
 fn create_texture_mips(device:&wgpu::Device,size:[u32;3],format:wgpu::TextureFormat,levels:u32)->wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
@@ -1572,16 +1747,16 @@ impl Renderer {
         Ok(())
     }
 
-    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool)->io::Result<Self> {
+    pub async fn new(window:Arc<Window>, atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool, data_root:&Path)->io::Result<Self> {
         let size=window.inner_size().into();
-        Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,None,detail,events,observe,false).await
+        Self::with_target(Some(window),size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,None,detail,events,observe,false,data_root).await
     }
 
-    pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>,observe_warp:bool)->io::Result<Self> {
-        Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,close,detail,events,false,observe_warp).await
+    pub async fn new_offscreen(size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>,observe_warp:bool,data_root:&Path)->io::Result<Self> {
+        Self::with_target(None,size,atlas,flags,hud,globe_art,layout_bytes,admin_slots,natural,close,detail,events,false,observe_warp,data_root).await
     }
 
-    async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool,observe_warp:bool)->io::Result<Self> {
+    async fn with_target(window:Option<Arc<Window>>, size:[u32;2], atlas:Raster, flags:Raster, hud:[Raster;5], globe_art:[Raster;2], layout_bytes:&[u8], admin_slots:usize, natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<crate::HostEvent>)>, close:Option<CloseSample>, detail:Option<terrain_detail::Catalogue>, events:winit::event_loop::EventLoopProxy<crate::HostEvent>, observe:bool,observe_warp:bool,data_root:&Path)->io::Result<Self> {
         diagnostics::set_stage("render.initialize");
         #[cfg(feature = "visual-audit")]
         if observe_warp {
@@ -1702,9 +1877,18 @@ impl Renderer {
         let flag_pose_width=FLAG_POSE_ROW_BYTES as u32 / FLAG_POSE_TEXEL_BYTES;
         let flag_poses=create_texture(&device,[flag_pose_width,256,1],wgpu::TextureFormat::Rgba32Float);
         let flag_pose_view=flag_poses.create_view(&Default::default());
-        let flag_texture=create_texture(&device,[flags.size[0],flags.size[1],1],wgpu::TextureFormat::Rgba8Unorm);
-        write_texture(&queue,&flag_texture,[flags.size[0],flags.size[1],1],4,&flags.pixels);
-        let flags=flag_texture.create_view(&Default::default());
+        let max_dim = device.limits().max_texture_dimension_2d;
+        let hud_w = (max_dim.min(2048) & !15).max(16);
+        let hud_flags_raster = crate::politics::PoliticalVisuals::resize_atlas(&flags, [hud_w, hud_w / 2]);
+        let flag_texture=create_texture(&device,[hud_flags_raster.size[0],hud_flags_raster.size[1],1],wgpu::TextureFormat::Rgba8Unorm);
+        write_texture(&queue,&flag_texture,[hud_flags_raster.size[0],hud_flags_raster.size[1],1],4,&hud_flags_raster.pixels);
+        let hud_flags=flag_texture.create_view(&Default::default());
+        let map_w = (max_dim.min(flags.size[0]) & !15).max(16);
+        let map_flags_raster = crate::politics::PoliticalVisuals::resize_atlas(&flags, [map_w, map_w / 2]);
+        let extended_flags=crate::politics::PoliticalVisuals::extend_flag_cells(&map_flags_raster);
+        let map_flag_texture=create_texture(&device,[extended_flags.size[0],extended_flags.size[1],1],wgpu::TextureFormat::Rgba8Unorm);
+        write_texture(&queue,&map_flag_texture,[extended_flags.size[0],extended_flags.size[1],1],4,&extended_flags.pixels);
+        let map_flags=map_flag_texture.create_view(&Default::default());
         let [chart,ocean]=globe_art;
         let [w,h]=chart.size;
         let texture=create_texture(&device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
@@ -1721,8 +1905,9 @@ impl Renderer {
                 .create_view(&wgpu::TextureViewDescriptor{dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()});
             [empty(),empty(),create_texture(&device,[1,1,1],wgpu::TextureFormat::R32Uint).create_view(&Default::default())]
         };
-        let materials=surface_materials(&device,&queue)?;
-        let mut surface=GroundSurface::new(&device,materials,water_source.is_some());
+        let city_materials=surface_materials(&device,&queue)?;
+        let (materials,pbr_details)=load_pbr_terrain_arrays(&device,&queue,data_root)?;
+        let mut surface=GroundSurface::new(&device,pbr_details,materials,city_materials,water_source.is_some());
         let water_pages=water_source.as_ref().map(|source| {
             crate::hydrology::WaterPages::open(source,&queue,&surface.water).map_err(|error|
                 Diagnostic::error("QWG_LOAD_FAILED", "hydrology", "renderer.init", "全球水陆边界不可用，无法显示正式地图。", error)
@@ -1731,9 +1916,9 @@ impl Renderer {
         let close_extent=close.as_ref().map(|sample|sample.extent.map(f64::from));
         let (close_surface,close_bounds)=CloseSample::upload(close,&device,&queue);
         let close_group=bind(&device,&close_layout,&[tex_resource(0,&close_surface),buf_resource(1,&close_bounds)]);
-        let globe_textures=[scenario,flags.clone(),flag_pose_view,galactic_chart,ocean_material,terrain_world,terrain_detail,terrain_index];
+        let globe_textures=[scenario,map_flags,flag_pose_view,galactic_chart,ocean_material,terrain_world,terrain_detail,terrain_index];
         let globals=globe_group(&device,&glob,&view,&linear,&wrap,&palette,&globe_textures);
-        let flag_art=bind(&device,&font_layout,&[tex_resource(0,&flags),sampler_resource(1,&linear)]);
+        let flag_art=bind(&device,&font_layout,&[tex_resource(0,&hud_flags),sampler_resource(1,&linear)]);
         let [w,h]=atlas.size;
         let font=create_texture(&device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
         write_texture(&queue,&font,[w,h,1],4,&atlas.pixels);
@@ -1745,6 +1930,11 @@ impl Renderer {
         let [hud_art,hud_type,menu_art,prologue_paper,opening_cloud]=hud;
         let (hud_art,_)=upload_hud(hud_art)?;
         let (hud_type,hud_type_texture)=upload_hud(hud_type)?;
+        let [country_width, country_height] = crate::ui::country_labels::fonts::SIZE;
+        let country_type_texture = create_texture(&device, [country_width, country_height, 1], wgpu::TextureFormat::Rgba8Unorm);
+        let country_type = bind(&device, &font_layout,
+            &[tex_resource(0, &country_type_texture.create_view(&Default::default())), sampler_resource(1, &linear)]);
+        crate::ui::country_labels::fonts::reset_uploads();
         let (menu_art,_)=upload_hud(menu_art)?;
         let (prologue_paper,_)=upload_hud(prologue_paper)?;
         let (opening_cloud,_)=upload_hud(opening_cloud)?;
@@ -1817,10 +2007,11 @@ impl Renderer {
         let models=ModelLayer::new(&device,format,&surface,events);
         Ok(Self{target,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
-                frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,palette,flag_poses,fallback,
+                frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,fallback,
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
                 globe,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
                 solid,text,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
+                country_type,country_type_texture,
                 prologue_art,prologue_texture,prologue_scene:None,prologue_paper,opening_cloud,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,
                 battle:None,landscape:None,map_layout:glob,landscape_shader:globe_shader,surface,survey_stencil,city_plan:None,city_plan_active:false,transport_network:None,
@@ -1866,22 +2057,16 @@ impl Renderer {
     }
 
     pub fn reload_land_texture(&mut self, root: &Path) -> io::Result<bool> {
-        let path=root.join("land-material.png");
-        let bytes=match std::fs::read(path) {
-            Ok(bytes)=>bytes,
-            Err(error) if error.kind()==io::ErrorKind::NotFound=>return Ok(false),
-            Err(error)=>return Err(error),
-        };
-        let image=crate::decode_rgba(bytes.as_slice())?;
-        let limit=self.device.limits().max_texture_dimension_2d;
-        if image.size.into_iter().any(|dimension| dimension==0||dimension>limit) {
-            return Err(io::Error::other(format!("Landscape texture dimensions exceed {limit} pixels")));
-        }
-        let art=material_texture(&self.device,&self.queue,image);
+        let albedo_path=root.join("terrain_albedo_height.png");
+        let detail_path=root.join("terrain_normal_rough_ao.png");
+        if !albedo_path.is_file() || !detail_path.is_file() { return Ok(false); }
+        let materials=read_pbr_array(&self.device,&self.queue,&albedo_path)?;
+        let pbr_details=read_pbr_array(&self.device,&self.queue,&detail_path)?;
         let surface=&mut self.surface;
-        surface.group=GroundSurface::bind(&self.device,&surface.layout,&surface.repeat,&art,&surface.landscape,
-            &surface.materials,&surface.water,&surface.water_pixels,&surface.city_water);
-        surface.art=art;
+        surface.group=GroundSurface::bind(&self.device,&surface.layout,&surface.repeat,&pbr_details,&surface.landscape,
+            &materials,&surface.water,&surface.water_pixels,&surface.city_water);
+        surface.materials=materials;
+        surface.pbr_details=pbr_details;
         surface.custom_art=true;
         Ok(true)
     }
@@ -2062,13 +2247,13 @@ impl Renderer {
     }
     pub fn update_terrain(&mut self,camera:&Camera,size:[u32;2],now:Instant)->io::Result<()> {
         if let Some(terrain)=&mut self.terrain {
-            terrain.update(&self.queue,camera,size,now);
+            crate::map_timing::timed("qpk_update_inclusive",||terrain.update(&self.queue,camera,size,now));
             if let Some(water)=&mut self.water_pages {
-                water.update(&self.queue,&self.surface.water,camera,size,now)?;
+                crate::map_timing::timed("water_page_update",||water.update(&self.queue,&self.surface.water,camera,size,now))?;
             }
             if terrain.view_demand()>=6 && !self.surface.loaded {
-                let landscape=terrain.enable_landscape(&self.device);
-                self.surface.load(&self.device,&self.queue,landscape)?;
+                let landscape=crate::map_timing::timed("first_landscape_textures",||terrain.enable_landscape(&self.device));
+                crate::map_timing::timed("first_surface_bind",||self.surface.load(&self.device,&self.queue,landscape))?;
             }
         }
         Ok(())
@@ -2078,17 +2263,17 @@ impl Renderer {
         let Some(terrain)=&mut self.terrain else {return;};
         let enabled=enabled&&terrain.view_max().max(terrain.view_demand())>=6;
         if enabled && camera.mpp<1460. && terrain.landscape_cover() {
-            if self.landscape.is_none() {
+            if self.landscape.is_none() && !Landscape::outside_model_scale(camera.mpp, size) {
                 let format=match &self.target {
                     RenderTarget::Window(_, config)=>config.format,
                     RenderTarget::Offscreen(texture)=>texture.format(),
                 };
-                self.landscape=Some(Landscape::new(&self.device,format,
-                    [&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout],&self.landscape_shader));
+                self.landscape=Some(crate::map_timing::timed("first_landscape_new",||Landscape::new(&self.device,format,
+                    [&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout],&self.landscape_shader)));
             }
         }
         if let Some(layer)=&mut self.landscape {
-            layer.prepare(&self.queue,camera,size,terrain,enabled,seconds);
+            crate::map_timing::timed("landscape_prepare",||layer.prepare(&self.queue,camera,size,terrain,enabled,seconds));
             terrain.reveal_pages(layer.awaiting_pages(),now);
         } else {
             terrain.reveal_pages(&HashSet::new(),now);
@@ -2097,9 +2282,11 @@ impl Renderer {
 
     pub fn prepare_rivers(&mut self,camera:&Camera,size:[u32;2],enabled:bool) {
         let Some(layer)=&mut self.rivers else {return;};
+        let river_start=crate::map_timing::timer();
         if let Some(mesh)=layer.rivers.as_mut().and_then(|rivers|rivers.project(camera,size,enabled)) {
             layer.mesh.upload(&self.device,&self.queue,mesh);
         }
+        crate::map_timing::stage_end("rivers_project_upload",river_start);
     }
 
     pub fn rivers_ready(&mut self,result:Result<Rivers,Diagnostic>)->Result<(),Diagnostic> {
@@ -2120,8 +2307,8 @@ impl Renderer {
         Ok(())
     }
 
-    pub fn terrain_regional_ready(&mut self,key:terrain::Key,result:io::Result<Vec<u8>>)->io::Result<()> {
-        if let Some(terrain)=&mut self.terrain {terrain.complete_regional(&self.queue,key,result)?;}
+    pub fn terrain_regional_ready(&mut self,ticket:terrain::DecodeTicket,result:io::Result<Vec<u8>>)->io::Result<()> {
+        if let Some(terrain)=&mut self.terrain {terrain.complete_regional(&self.queue,ticket,result)?;}
         Ok(())
     }
 
@@ -2240,7 +2427,55 @@ impl Renderer {
         }
         self.uploaded_palette = bytes;
     }
-    pub fn upload(&self,tile:&Tile,pixels:Pixels,pieces:Option<crate::flag_territory::PieceTexture>)->io::Result<Page> {
+    // The overview must be resident before the window draws its first frame.
+    pub fn upload_overview(&self, tile: &Tile, pixels: Pixels, pieces: Option<PieceTexture>) -> Page {
+        let mut prepared = self.prepare_map_page(tile, pixels, pieces);
+        prepared.upload_politics(&self.queue, usize::MAX);
+        prepared.page
+    }
+
+    pub fn queue_regional_upload(&mut self, id: usize, requested: Instant, tile: Tile,
+                                 pixels: Pixels, pieces: Option<PieceTexture>) {
+        self.regional_upload = Some(RegionalUpload { id, requested, page: RegionalPage::Decoded(tile, pixels, pieces) });
+    }
+
+    pub fn regional_upload_active(&self) -> bool {
+        self.regional_upload.is_some()
+    }
+
+    pub fn resolve_regional_upload(&mut self, candidates: &[usize]) -> Option<(usize, Instant, Option<Page>)> {
+        let upload = self.regional_upload.as_ref()?;
+        let wanted = candidates.contains(&upload.id);
+        if wanted && !matches!(upload.page, RegionalPage::Ready(_)) {
+            return None;
+        }
+        let RegionalUpload { id, requested, page } = self.regional_upload.take().unwrap();
+        let ready = match page {
+            RegionalPage::Ready(page) if wanted => Some(page),
+            _ => None,
+        };
+        Some((id, requested, ready))
+    }
+
+    fn advance_regional_upload(&mut self) {
+        let Some(mut upload) = self.regional_upload.take() else { return; };
+        let mut prepared = match upload.page {
+            RegionalPage::Decoded(tile, pixels, pieces) => self.prepare_map_page(&tile, pixels, pieces),
+            RegionalPage::Uploading(prepared) => prepared,
+            RegionalPage::Ready(_) => {
+                self.regional_upload = Some(upload);
+                return;
+            }
+        };
+        upload.page = if prepared.upload_politics(&self.queue, POLITICAL_UPLOAD_BUDGET) {
+            RegionalPage::Ready(prepared.page)
+        } else {
+            RegionalPage::Uploading(prepared)
+        };
+        self.regional_upload = Some(upload);
+    }
+
+    fn prepare_map_page(&self, tile: &Tile, pixels: Pixels, pieces: Option<PieceTexture>) -> PreparedMapPage {
         let domain = pixels.ids.admin_domain;
         let uniform=self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor{label:None,
             contents:bytemuck::bytes_of(&TileState::new(tile,1.,[0.;4],[0.;4],domain)),usage:wgpu::BufferUsages::UNIFORM|wgpu::BufferUsages::COPY_DST});
@@ -2253,20 +2488,29 @@ impl Renderer {
             (false, true) => wgpu::TextureFormat::Rg32Uint,
             (false, false) => OWNER_FORMAT,
         };
-        let owner_bytes = pieces.as_ref().map_or(pixels.ids.bytes.as_slice(), |p| p.bytes.as_slice());
+        let owner_bytes = pieces.as_ref().map_or(pixels.ids.bytes.len(), |p| p.bytes.len());
+        let politics = (owner_bytes != 0).then(|| {
+            let size = tile.political_size();
+            let channels = owner_format.block_copy_size(None).unwrap();
+            let rows = PoliticalRows { size, channels, next_row: 0 };
+            debug_assert!(rows.row_bytes() <= POLITICAL_UPLOAD_BUDGET);
+            PoliticalTexture {
+                texture: create_texture_mips(&self.device, [size[0], size[1], 1], owner_format, 1),
+                rows, pieces,
+            }
+        });
         let textures=[
             (wgpu::TextureFormat::Rgba8Unorm,pixels.terrain.as_slice()),
             (wgpu::TextureFormat::Rgba8Unorm,pixels.cover.as_slice()),
             (wgpu::TextureFormat::Rg8Unorm,pixels.city.as_slice()),
-            (owner_format,owner_bytes),
         ].into_iter().enumerate().map(|(index,(format,data))|{
             if data.is_empty(){return None;}
-            let [w,h] = if index == 3 { tile.political_size() } else { [w,h] };
             let levels=match index {
                 1 if tile.surface_span>0 => w.max(h).ilog2()+1,
                 2 => tile.city_levels(),
                 _ => 1,
             };
+            let layer_start=crate::map_timing::timer();
             let tex=create_texture_mips(&self.device,[w,h,1],format,levels);
             let channels=format.block_copy_size(None).unwrap();
             let mut start=0;
@@ -2276,14 +2520,20 @@ impl Renderer {
                 write_texture_mip(&self.queue,&tex,size,channels,&data[start..end],level);
                 start=end;
             }
-            Some(tex.create_view(&Default::default()))
+            let view=tex.create_view(&Default::default());
+            if let Some(start)=layer_start {crate::map_timing::sample(|end|crate::map_timing::Event::LayerUpload{
+                layer:["terrain","cover","city"][index],cpu_ms:crate::map_timing::delta_ms(end,start),bytes:data.len(),levels});}
+            Some(view)
         }).collect::<Vec<_>>();
         let layer=|index:usize| textures[index].as_ref().unwrap_or_else(||&self.fallback[index-1]);
+        let political_view = politics.as_ref().map(|p| p.texture.create_view(&Default::default()));
         let group=bind(&self.device,&self.pages,&[buf_resource(0,&uniform),tex_resource(1,layer(0)),
-            tex_resource(2,layer(1)),tex_resource(3,layer(2)),tex_resource(4,layer(3))]);
-        let bytes=pixels.terrain.len()+pixels.cover.len()+pixels.city.len()+owner_bytes.len();
+            tex_resource(2,layer(1)),tex_resource(3,layer(2)),
+            tex_resource(4,political_view.as_ref().unwrap_or(&self.fallback[2]))]);
+        let bytes=pixels.terrain.len()+pixels.cover.len()+pixels.city.len()+owner_bytes;
         let water=pixels.terrain.chunks_exact(4).map(|p|p[2]).collect();
-        Ok(Page {group,uniform,ids:pixels.ids,water,bytes})
+        let page = Page { group, uniform, ids: pixels.ids, water, bytes };
+        PreparedMapPage { page, politics }
     }
     fn prepare_static_overlay(device:&wgpu::Device,queue:&wgpu::Queue,
         draw:Option<(u64,&Mesh)>,cache:&mut Option<(u64,MeshBuffers)>)
@@ -2381,6 +2631,10 @@ impl Renderer {
             let cell = crate::formal_ui::system_glyphs::CELL;
             write_texture_region(&self.queue, &self.hud_type_texture, [cell,cell,1], 4, pixels, 0, wgpu::Origin3d { x, y, z: 0 });
         });
+        crate::ui::country_labels::fonts::upload(|[x, y], [width, height], pixels| {
+            write_texture_region(&self.queue, &self.country_type_texture, [width, height, 1],
+                4, pixels, 0, wgpu::Origin3d { x, y, z: 0 });
+        });
         let acquire_start = timing_frame.map(|_| Instant::now());
         let frame=if let RenderTarget::Window(surface,config)=&self.target {
             match surface.get_current_texture() {
@@ -2399,7 +2653,9 @@ impl Renderer {
             RenderTarget::Window(_,config)=>[config.width,config.height],
             RenderTarget::Offscreen(texture)=>[texture.width(),texture.height()],
         };
-        if map_frame {self.prepare_landscape(camera,size,landscape_enabled,now,seconds);}
+        if battle.is_none() { self.advance_regional_upload(); }
+        if map_frame {crate::map_timing::timed("landscape_total_inclusive",||self.prepare_landscape(camera,size,landscape_enabled,now,seconds));}
+        let city_start=crate::map_timing::timer();
         self.maintain_city_gpu(now);
         let mut encoder=self.device.create_command_encoder(&Default::default());
         if map_frame || (audit_overview && show_map) { self.upload_palette(&mut encoder); }
@@ -2423,9 +2679,13 @@ impl Renderer {
         };
         let [w,h]=[texture.width(),texture.height()];
         let format=texture.format();
+        crate::map_timing::stage_end("city_palette_transport_prep",city_start);
+        let model_start=crate::map_timing::timer();
         if map_frame {
             self.models.prepare(&self.device,&self.queue,[w,h],models,camera.mpp as f32,&mut city_uploads);
         } else { self.models.idle(now); }
+        crate::map_timing::stage_end("model_prepare",model_start);
+        let upload_start=crate::map_timing::timer();
         if map_frame || (audit_overview && show_map) {
             let mut frame_view=*view;
             frame_view.projection_axes[0][3]=seconds;
@@ -2479,9 +2739,10 @@ impl Renderer {
             encoder.write_timestamp(&timer.queries, 0);
             Some((frame, slot))
         });
+        crate::map_timing::stage_end("view_page_mesh_gpu_encode_prep",upload_start);
         if show_map && !audit_overview {
             if let Some(water)=&self.water_pages {
-                self.surface.project_water(&self.device,&mut encoder,[w,h],view,water.revision());
+                crate::map_timing::timed("project_water_cpu_encode",||self.surface.project_water(&self.device,&mut encoder,[w,h],view,water.revision()));
             }
         }
         if let Some(battle) = battle {
@@ -2636,6 +2897,10 @@ impl Renderer {
                     Ink::Solid=>pass.set_pipeline(&self.solid),
                     Ink::Loading=>pass.set_pipeline(&self.loading),
                     Ink::HistoryLight=>pass.set_pipeline(&self.history_light),
+                    Ink::CountryText=>{
+                        pass.set_pipeline(&self.text);
+                        pass.set_bind_group(1,&self.country_type,&[]);
+                    }
                     Ink::Instrument=>{
                         pass.set_pipeline(&self.instrument);
                         pass.set_bind_group(1,&self.hud_art,&[]);

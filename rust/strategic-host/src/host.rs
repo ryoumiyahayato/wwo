@@ -31,7 +31,7 @@ use wwo_map_lab::diagnostics::{self, Diagnostic, DiagnosticReport, Severity};
 pub(crate) enum HostEvent {
     Map(Completion),
     Terrain(terrain::Completion),
-    TerrainRegional(terrain::Key,io::Result<Vec<u8>>),
+    TerrainRegional(terrain::DecodeTicket,crate::map_timing::DecodeStamp,io::Result<Vec<u8>>),
     TerrainDetail(usize,Result<Vec<u8>,Diagnostic>),
     Rivers(Result<hydrology::Rivers, Diagnostic>),
     Model(u64,landmarks::ModelKey, io::Result<landmarks::ModelMesh>, Option<Arc<crate::city_models::CityLoadMemory>>),
@@ -87,14 +87,14 @@ struct Host {
     base_pixels:Option<(crate::world::Pixels,Option<crate::flag_territory::PieceTexture>)>,
     world:World,visuals:PoliticalVisuals,index:Index,base:Option<Page>,reader:Reader,cached:HashMap<usize,Resident>,
     failed:HashSet<usize>,candidate:Vec<usize>,visible:Vec<usize>,
-    tile_view:Option<(Camera,[u32;2],bool)>,
-    camera:Camera,size:[u32;2],mode:Mode,state:State,theme:bool,labels:bool,
+    tile_view:Option<(Camera,[u32;2],bool,bool)>,
+    camera:Camera,size:[u32;2],mode:Mode,state:State,map_style_theme:interface::MapStyleTheme,labels:bool,
     selected:Option<Object>,details:bool,country:Option<CountryPanel>,country_click:Option<CountryClick>,
     search:Option<String>,history:Vec<Pose>,focus:Option<Focus>,site:usize,
     hits:Vec<Hit>,shown_markers:HashSet<usize>,cursor:[f64;2],drag:Option<Drag>,velocity:[f64;2],moved_at:Instant,
     animate:bool,next_date:Instant,feedback:String,dirty:bool,
     last_input_check:Instant,version:Option<SystemTime>,last_palette:Option<(Date,u64)>,
-    atlas:overlay::Atlas,started:Instant,trial:Trial,
+    atlas:overlay::Atlas,started:Instant,water_phase:f64,last_water_tick:Instant,trial:Trial,
     hud:Hud,skin:Skin,exit_requested:bool,
     prologue: Option<prologue_ui::Draft>,
     opening_nav: lobby::Selection,
@@ -107,6 +107,8 @@ struct Host {
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
+    last_camera_input:Option<Instant>,
+    sim_deferred_since:Option<Instant>,
     selected_army:Option<String>,
     battle_terrain:Option<(MilitaryCell,Arc<BattlefieldTerrain>)>,
     battle_view:Option<battle_view::View>,
@@ -251,8 +253,11 @@ impl Host {
         let formal_map=config.native.is_some()||config.terrain_review;
         #[cfg(not(windows))]
         let formal_map=config.terrain_review;
-        let map_root=if formal_map {map_release::root(&config.root)} else {config.root.clone()};
-        let map_signature=formal_map.then_some(map_release::TILE_SIGNATURE);
+        let use_release_root=formal_map
+            ||(!config.root.join("world.json").is_file()
+                &&map_release::root(&config.root).join("world.json").is_file());
+        let map_root=if use_release_root {map_release::root(&config.root)} else {config.root.clone()};
+        let map_signature=use_release_root.then_some(map_release::TILE_SIGNATURE);
         let natural=if formal_map {
             let (natural_root,packed)=config.terrain_root();
             let catalogue=terrain::Catalogue::open(&natural_root,packed,config.terrain_selection,config.terrain_layer_candidate.clone())?;
@@ -264,7 +269,7 @@ impl Host {
             }
             None
         };
-        let mut world=if map_signature.is_some() {map_release::open(&map_root)?}
+        let mut world=if formal_map {map_release::open(&map_root)?}
             else {World::open(&map_root.join("world.json"))?};
         let mut resource_warnings = if formal_map {
             map_release::add_city_ground(&mut world,&config.root).unwrap_or_else(|error|vec![format!("City ground: {error}")])
@@ -312,6 +317,9 @@ impl Host {
         let index=Index::new(&world.tiles);
         let legacy_cover=natural.is_none()||config.scenario.is_some();
         let pixels = crate::world::Pixels::read_version(&map_root, &world.tiles[0], map_signature, legacy_cover)?;
+        if !config.terrain_review {
+            world.init_country_labels(natural.as_ref().and_then(|(catalogue, _)| catalogue.water_geometry()));
+        }
         let mut pieces = crate::flag_territory::MapPieces::default();
         let (texture, changes) = pieces.read(0, &world.tiles[0], &pixels.ids);
         let mut flag_frames = crate::flag_territory::TerritoryFrames::default();
@@ -324,10 +332,10 @@ impl Host {
         let resources=crate::resource_map::State::new(&config.root);
         let mut host = Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,freight_overlay:None,thematic:crate::thematic_map::State::default(),config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
-            size:VIEW_SIZE,mode,theme:false,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
+            size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
-            version:None,last_palette:None,trial,hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,..Hud::default()},skin,exit_requested:false,
+            version:None,last_palette:None,water_phase:0.,last_water_tick:started,trial,hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,map_style_theme:preferences.map_style_theme,..Hud::default()},skin,exit_requested:false,
             prologue: None,menu_themes,
             opening_nav: lobby::Selection::default(),
             lobby_page:lobby::Page::Home,lobby_country,lobby_request:false,country_directory:lobby::Directory::default(),
@@ -335,7 +343,8 @@ impl Host {
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
-            military_pick:None,selected_army:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
+            military_pick:None,last_camera_input:None,sim_deferred_since:None,
+            selected_army:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
         host.sync_diagnostics();
         Ok(host)
@@ -351,6 +360,7 @@ impl Host {
             self.feedback.clear();
             let dispatched=native.dispatch(request);
             let updated=native.update_view(&mut self.state);
+            native.clear_view_dirty();
             self.exit_requested|=native.exit;
             let loaded=native.revision!=revision;
             if changes_thematic && dispatched.is_ok() {
@@ -880,21 +890,44 @@ impl Host {
         }
         self.dirty = true;
     }
+    fn needs_regional_political_tiles(&self) -> bool {
+        self.natural.is_none()
+            || self.state.timeline.is_some()
+            || self.in_lobby()
+            || matches!(self.mode, Mode::Political | Mode::Economic)
+            || (self.mode == Mode::Military && self.military_grid_active())
+            || matches!(self.selected, Some(Object::Administration(_) | Object::Polity(_)))
+            || self.country.is_some()
+    }
     fn refresh_tiles(&mut self,now:Instant) {
         let show_streets=self.trial.road_layer==2;
-        if self.tile_view.as_ref().is_none_or(|(camera,size,streets)|
-            *camera!=self.camera || *size!=self.size || *streets!=show_streets) {
+        let needs_political=self.needs_regional_political_tiles();
+        if self.tile_view.as_ref().is_none_or(|(camera,size,streets,political)|
+            *camera!=self.camera || *size!=self.size || *streets!=show_streets || *political!=needs_political) {
             self.candidate=self.index.visible(&self.world,&self.camera,self.size,true);
             self.visible=self.index.visible(&self.world,&self.camera,self.size,false);
-            if !show_streets {
-                let active=|id:&usize| !self.world.tiles[*id].city_streets;
-                self.candidate.retain(active);
-                self.visible.retain(active);
-            }
-            self.tile_view=Some((self.camera.clone(),self.size,show_streets));
+            let active=|id:&usize| {
+                let tile=&self.world.tiles[*id];
+                (show_streets || !tile.city_streets) && (needs_political || tile.city_ink_only || tile.city)
+            };
+            self.candidate.retain(active);
+            self.visible.retain(active);
+            self.tile_view=Some((self.camera.clone(),self.size,show_streets,needs_political));
         }
         for id in &self.candidate {if let Some(p)=self.cached.get_mut(id){p.used=now;}}
         self.cached.retain(|_,p|now.duration_since(p.used)<=CACHE_TTL);
+        if let Some((id, requested, page)) = self.renderer.as_mut()
+            .and_then(|renderer| renderer.resolve_regional_upload(&self.candidate))
+        {
+            self.reader.inflight = None;
+            if let Some(page) = page {
+                self.cached.insert(id, Resident { page, ready: now, used: now });
+                if self.trial.timing {
+                    self.trial.loads.push((self.world.tiles[id].path.clone(), ms(requested)));
+                    if self.trial.profile_frames { self.trial.load_frames.push(self.trial.frames.len()); }
+                }
+            }
+        }
         if self.reader.inflight.is_some(){return;}
         let city_first=self.renderer.as_ref().is_some_and(|r|r.terrain_max_level()>0);
         let unloaded=|id:&usize| !self.cached.contains_key(id)&&!self.failed.contains(id);
@@ -923,6 +956,22 @@ impl Host {
 
     fn draw_with_capture(&mut self, audit_png: Option<&Path>) -> io::Result<bool> {
         let now=Instant::now();
+        let dt_water = now.saturating_duration_since(self.last_water_tick).as_secs_f64().min(0.1);
+        self.last_water_tick = now;
+        let sim_running = !self.in_lobby()
+            && (self.state.session.as_ref().is_some_and(|s| !s.paused)
+                || (self.state.session.is_none() && self.animate));
+        if sim_running {
+            let speed_mult = match self.state.session.as_ref().map_or(1, |s| s.speed) {
+                0 => 0.0,
+                1 => 1.00,
+                2 => 1.45,
+                3 => 1.82,
+                4 => 2.15,
+                _ => 2.45,
+            };
+            self.water_phase = (self.water_phase + dt_water * speed_mult) % 100_000.0;
+        }
         if self.battle_view.is_some() {
             if let Some(catalogue)=&mut self.city_models {
                 catalogue.idle_pages();
@@ -945,9 +994,10 @@ impl Host {
         let fixed_administrative = self.fixed_administrative_view();
         view.administration[0] = u32::from(fixed_administrative);
         view.administration[3] = ((state::LEGACY_PALETTE_BYTES + self.world.fixed_admin_slots()*state::ADMIN_PALETTE_ROW_BYTES)/16) as u32;
-        view.settings=[self.state.date.season_day(),self.mode.index() as f32,u8::from(active) as f32,u8::from(self.theme) as f32];
+        view.settings=[self.state.date.season_day(),self.mode.index() as f32,u8::from(active) as f32,self.map_style_theme.shader_index()];
+        view.set_water_phase(self.water_phase as f32);
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
-        let land_detail=self.mode==Mode::Geographic && !self.in_lobby();
+        let land_detail=!self.in_lobby() && (self.mode==Mode::Geographic || self.camera.mpp<450.);
         if self.config.audit_output.is_none() {
             view.close_sample=self.renderer.as_mut().unwrap().update_close_terrain(&self.camera,self.size,land_detail,now);
         }
@@ -959,8 +1009,14 @@ impl Host {
             let hover=coord.filter(|_|on_map).and_then(|point|MilitaryCell::at(point,size));
             view.set_military_grid(size,self.visible_military_selection().map(|selection|selection.cell),hover,None);
         }
-        view.map_style[0]=self.player_polity().map_or(0.,|i|(i+1) as f32);
-        if let Some(Object::Polity(i))=self.selected{view.selection[0]=(i+1) as f32;}
+        view.map_style[0]=if self.in_lobby() {0.} else {self.player_polity().map_or(0.,|i|(i+1) as f32)};
+        let lobby_selected = (self.in_lobby()
+            && self.lobby_page == lobby::Page::Selection
+            && self.opening_nav.stage == lobby::SelectionStage::Profile)
+            .then_some(self.lobby_country);
+        if let Some(i) = lobby_selected.or(match self.selected { Some(Object::Polity(i)) => Some(i), _ => None }) {
+            view.selection[0] = (i + 1) as f32;
+        }
         let selected_admin = if self.in_lobby() {
             self.opening_nav.map_area.filter(|_| self.lobby_page == lobby::Page::Selection)
         } else if self.mode == Mode::Political {
@@ -1002,8 +1058,6 @@ impl Host {
         let admin = hover_admin.map_or_else(String::new, |area| self.administrative_label(area));
         let thematic_hover=hover_admin.and_then(|area|area.admin_id)
             .filter(|_|self.thematic_available() && self.drag.is_none() && !self.is_panel(self.cursor));
-        let selected_admin_status = selected_admin.and_then(|index| self.world.admin.get(index))
-            .and_then(|area| self.administrative_status(area));
         let mut source=if self.renderer.as_ref().unwrap().packed_terrain() {
             self.skin.choose("SRTM15+ V2.5.5 · ESA · HydroRIVERS（现代参照）","SRTM15+ V2.5.5 · ESA · HydroRIVERS (modern reference)").to_owned()
         } else if view.map_style[1]>0. {self.skin.choose("SRTM15+ · ESA · HydroRIVERS（现代参照）","SRTM15+ · ESA · HydroRIVERS (modern reference)").to_owned()}else{self.visible.iter().rev().find(|&&id|self.cached.contains_key(&id)&&camera::inside(center,self.world.tiles[id].core))
@@ -1026,12 +1080,6 @@ impl Host {
         let written_world = self.config.native.as_ref().and_then(native_start::NativeSession::active_world);
         #[cfg(not(windows))]
         let written_world = None;
-        let selected_admin_market = match self.selected {
-            Some(object @ Object::Administration(index)) if self.details && fixed_administrative
-                && self.mode == Mode::Economic && ui::can_read_object(&self.world, written_world, object) =>
-                self.administrative_market_details(&self.world.admin[index]),
-            _ => Vec::new(),
-        };
         let loading=self.loading();
         let transport_world=written_world.filter(|_|!loading&&!self.in_lobby()&&!self.hud.menu.modal());
         let planning_transport = self.planning_transport();
@@ -1069,6 +1117,10 @@ impl Host {
         let military_feedback = self.military_selection_feedback();
         let feedback = military_feedback.as_deref().unwrap_or(self.feedback.as_str());
         let saved_battle_feedback = self.saved_battle_feedback();
+        let mut shown_markers=std::mem::take(&mut self.shown_markers);
+        let home=self.player_polity();
+        let may_read=formal_ui::record_readable(written_world,self.state.session.as_ref());
+        let map_name_visible=|object| may_read || self.home_map_object(home,object);
         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,session:self.state.session.as_ref(),date:self.state.date,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
@@ -1089,23 +1141,36 @@ impl Host {
                 lobby::SelectionView { navigation: &self.opening_nav, camera: &self.camera, visuals: &self.visuals, world: &self.world },
                 &self.menu_themes)
         }else{ui::compose(&self.world,&self.atlas,Ui{
-            mode:self.mode,date:&date,camera:&self.camera,size:self.size,selected:self.selected,admin:&admin,selected_admin_status,
-            selected_admin_state: match self.selected {
-                Some(Object::Administration(index)) if self.details && fixed_administrative =>
-                    self.world.admin[index].admin_id.and_then(|id| self.state.administration(id)),
-                _ => None,
-            },
-            selected_admin_market: &selected_admin_market,
+            mode:self.mode,date:&date,camera:&self.camera,size:self.size,selected:self.selected,gameplay_visible:self.gameplay_visible(),admin:&admin,map_name_visible:&map_name_visible,
             details:self.details,country:self.country,
             search:self.search.as_deref(),search_results:&search,econ_label:&econ_label,econ_legend:&econ_legend,
             resources:self.resources_available().then_some(&self.resources),year:self.state.date.year,
             thematic:self.thematic_available().then_some(&self.thematic),thematic_hover,
             labels:self.labels,formal,
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
-        },&mut self.shown_markers)};
+        },&mut shown_markers)};
+        self.shown_markers=shown_markers;
         if freight_visible {
             if let Some(freight)=&self.freight_overlay {
                 meshes[0].0.append(freight.mesh());
+            }
+        }
+        if !loading && self.in_lobby() && self.lobby_page == lobby::Page::Selection {
+            if let Some(area) = self.opening_nav.map_area.and_then(|i| self.world.admin.get(i)) {
+                let projection = self.camera.point_projection(self.size);
+                let max_chord = f64::from(self.size[0].max(self.size[1])) * 0.45;
+                for ring in &area.outlines {
+                    let mut previous = ring.last().copied().and_then(|pt| projection.project(crate::camera::frame(pt)[2]));
+                    for &pt in ring {
+                        let current = projection.project(crate::camera::frame(pt)[2]);
+                        if let (Some(a), Some(b)) = (previous, current) {
+                            if (b[0] - a[0]).hypot(b[1] - a[1]) <= max_chord {
+                                meshes[0].0.line(a.map(|v| v as f32), b.map(|v| v as f32), 2.0, [248, 196, 86, 225]);
+                            }
+                        }
+                        previous = current;
+                    }
+                }
             }
         }
         let mut hits=hits;
@@ -1171,7 +1236,7 @@ impl Host {
             let scissor=self.index.scissor(id,&self.camera,self.size)?;
             (opacity>0.).then_some((&p.page,tile,scissor,opacity))
         }).collect();
-        let geographic_detail=self.mode==Mode::Geographic;
+        let geographic_detail=self.mode==Mode::Geographic || (!self.in_lobby() && self.camera.mpp<360.);
         let show_city_plan=!loading&&!self.in_lobby();
         if let Some(catalogue)=&mut self.city_models {
             catalogue.begin_view_query();

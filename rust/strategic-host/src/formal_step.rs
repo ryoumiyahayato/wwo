@@ -159,7 +159,7 @@ impl InitialWorld {
             .then_some((self.activities.work_injury_damage, self.activities.work_injury_permanent_loss));
         let booking = self.scheduled_activity();
         let lesson = if booking == Some(PersonalActivity::Lesson) {
-            self.opening_language().map(|language| (language, self.activities.lesson_effort,
+            self.lesson_language().map(|language| (language, self.activities.lesson_effort,
                 format!("reading-room:{}:{day}", self.player().place_id)))
         } else { None };
         for worker in self.work.booked_workers() {

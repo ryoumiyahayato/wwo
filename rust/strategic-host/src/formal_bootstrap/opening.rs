@@ -153,7 +153,7 @@ impl WorldBootstrap {
             report.extend(DiagnosticReport::from_error("world.assembly", &error).diagnostics);
         }
         work.register_regional(organization_directory.opening())?;
-        let activities = load_opening_activities()?;
+        let activities = load_opening_activities(&world.polities)?;
         for (source, job) in &activities.written_job_notices {
             let person = opening_people.get(source);
             // Opening people also register actors materialized only when that opening is selected.
@@ -222,6 +222,11 @@ impl WorldBootstrap {
 
     pub fn opening_language(&self, source: &str) -> Option<Language> {
         self.activities.openings.get(source).copied()
+    }
+
+    pub fn opening_language_options<'a>(&'a self, source: &str) -> impl Iterator<Item = Language> + 'a {
+        self.activities.openings.get(source).into_iter().copied()
+            .chain(self.activities.alternate.get(source).into_iter().flatten().copied())
     }
 
     pub fn opening_cash(&self, source: &str, family: wwo_character_core::Family) -> Option<i64> {
@@ -412,10 +417,14 @@ impl WorldBootstrap {
             .map(|id| super::organization_registration::Organization::avatar_office(id, &political.name_zh,
                 &player_origin.place_id, opening_avatar_pool.as_deref().unwrap_or(source_id)));
         population.seed_opening_demography()?;
-        let character = match development {
+        let mut character = match development {
             Some(development) => formal_character::opening_with_prologue(&player, &identities, development),
             None => formal_character::opening_profile(&player, &identities, 0, ""),
         }.map_err(io::Error::other)?;
+        if office && !historical {
+            self.activities.register_office_languages(&mut character.system, &player, source_id)?;
+            character.refresh_player(&player).map_err(io::Error::other)?;
+        }
         let mut work = WorkState::default();
         work.book_automatic(&self.work, GameClock::default(), |person| {
             if person == player { Some(player_origin.place_id.as_str()) }
@@ -633,13 +642,53 @@ fn load_regional_residents() -> io::Result<Vec<RegionalResident>> {
     read_list(include_bytes!("../../../../data/formal/paris_employment_opening_r1.json"), "opening_residents")
 }
 
-fn load_opening_activities() -> io::Result<OpeningActivities> {
-    let rules: OpeningActivities = serde_json::from_str(include_str!("../../../../data/character/opening_activities.json"))?;
+fn load_opening_activities(polities: &BTreeMap<String, super::Polity>) -> io::Result<OpeningActivities> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct LocalRegister {
+        primary: Language,
+        spoken: Option<Language>,
+        #[serde(default)]
+        other_local_registers: Vec<Language>,
+        source: Option<String>,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Catalog {
+        date: String,
+        basis: String,
+        references: BTreeMap<String,String>,
+        polities: BTreeMap<String, LocalRegister>,
+        office_registers: BTreeMap<String, super::OfficeRegister>,
+    }
+    let catalog: Catalog = serde_json::from_str(include_str!("../../../../data/character/opening_languages_1900.json"))?;
+    if catalog.date != super::START_DATE || catalog.basis != ASSUMPTION || !catalog.polities.keys().eq(polities.keys()) {
+        return Err(invalid("opening languages do not cover the dated polity registry"));
+    }
+    let mut rules: OpeningActivities = serde_json::from_str(include_str!("../../../../data/character/opening_activities.json"))?;
+    for (id, local) in catalog.polities {
+        let mut seen = BTreeSet::from([local.primary]);
+        if local.other_local_registers.iter().any(|&l| !seen.insert(l))
+            || local.source.is_some_and(|key| !catalog.references.contains_key(&key)) {
+            return Err(invalid(format!("invalid opening language metadata for {id}")));
+        }
+        if let Some(spoken) = local.spoken { rules.spoken.insert(id.clone(), spoken); }
+        if !local.other_local_registers.is_empty() { rules.alternate.insert(id.clone(),local.other_local_registers); }
+        rules.openings.insert(id, local.primary);
+    }
+    rules.office_registers = catalog.office_registers;
+    let incumbents = super::organization_registration::historical_offices()?;
+    if rules.office_registers.iter().any(|(id, role)| {
+        let Some(office) = incumbents.iter().find(|o| o.person == id) else { return true; };
+        role.domestic.is_some_and(|lang| rules.openings.get(office.polity) != Some(&lang)
+            && !rules.alternate.get(office.polity).is_some_and(|set| set.contains(&lang)))
+    }) {
+        return Err(invalid("opening language rule refers to an unknown officeholder"));
+    }
     if rules.basis != ASSUMPTION || !(1..=1000).contains(&rules.lesson_effort)
         || !(0..24).contains(&rules.lesson_start_hour) || !(1..=24 - rules.lesson_start_hour).contains(&rules.lesson_hours)
         || rules.work_injury_interval < 2 || rules.work_injury_damage > 1000 || rules.work_injury_permanent_loss > 1000
         || !(1..=MAX_AMOUNT).contains(&rules.meal_milli_for_recovery)
-        || rules.openings.len() != OPENINGS.len() || OPENINGS.iter().any(|(id, _)| !rules.openings.contains_key(*id))
     { return Err(invalid("invalid opening personal activity configuration")); }
     Ok(rules)
 }

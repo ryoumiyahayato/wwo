@@ -227,6 +227,24 @@ impl CrisisBook {
         effects
     }
 
+    fn force_resolve(&mut self, index: usize, day: i64) -> Option<usize> {
+        let row = self.log.get_mut(index)?;
+        if !row.active() {
+            return None;
+        }
+        let (_, _, cooldown) = row.signal.kind.timing();
+        let key = row.signal.key();
+        row.resolved_day = Some(day);
+        if let Some(watch) = self.watches.get_mut(&key) {
+            watch.active = None;
+            watch.bad_days = 0;
+            watch.good_days = 0;
+            watch.next_allowed_day = day + i64::from(cooldown);
+            watch.last_day = Some(day);
+        }
+        Some(index)
+    }
+
     fn observe(&mut self, day: i64, signal: Signal) -> Option<usize> {
         let key = signal.key();
         let watch = self.watches.entry(key).or_default();
@@ -378,6 +396,66 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn resolve_ai_dynamic_crises(&mut self, day: i64) {
+        let ai_responses: Vec<(u64, String, CrisisKind)> = self
+            .dynamic_crises
+            .log
+            .iter()
+            .filter(|r| {
+                r.active()
+                    && r.choice.is_none()
+                    && r.signal.kind != CrisisKind::TechFirstBreakthrough
+                    && day >= r.opened_day + 45
+            })
+            .filter_map(|r| {
+                let owner = r.response_government.as_deref()?;
+                if self.player_directs(owner) || self.political_successor(owner).is_some() {
+                    return None;
+                }
+                Some((r.id, owner.to_owned(), r.signal.kind))
+            })
+            .collect();
+        for (id, owner, kind) in ai_responses {
+            let decision = match kind {
+                CrisisKind::Famine => Decision::DutyHoliday,
+                CrisisKind::GeneralStrike => Decision::MediateWages,
+                CrisisKind::BankingPanic => {
+                    let free = self.discretionary_cash(&owner);
+                    if free >= 2000 {
+                        Decision::Rescue { centimes: free / 2 }
+                    } else {
+                        Decision::WindDown
+                    }
+                }
+                CrisisKind::IndustrialMonopoly => Decision::PriceCap,
+                CrisisKind::RevolutionaryUpheaval => Decision::ParliamentaryReform,
+                CrisisKind::TechFirstBreakthrough => continue,
+            };
+            let _ = self.choose_dynamic_crisis(id, &owner, decision);
+        }
+        let stagnant: Vec<_> = self
+            .dynamic_crises
+            .log
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| {
+                r.active()
+                    && r.signal.kind != CrisisKind::TechFirstBreakthrough
+                    && day >= r.opened_day + 120
+            })
+            .filter(|(_, r)| {
+                let owner = r.response_government.as_deref().unwrap_or(&r.signal.government);
+                !self.player_directs(owner)
+            })
+            .map(|(idx, _)| idx)
+            .collect();
+        for idx in stagnant {
+            if let Some(resolved) = self.dynamic_crises.force_resolve(idx, day) {
+                self.report_crisis(resolved);
+            }
+        }
+    }
+
     pub(super) fn inspect_dynamic_crises(&mut self) -> io::Result<()> {
         self.refresh_crisis_response_governments();
         self.refresh_crisis_reform_choices();
@@ -386,10 +464,45 @@ impl InitialWorld {
             return Ok(());
         }
         self.initialize_crisis_technology();
+        let log_len_before = self.dynamic_crises.log.len();
+        let active_before = self.active_dynamic_crises().count();
+        let mut active_famine_districts: BTreeSet<AdminId> = self
+            .dynamic_crises
+            .log
+            .iter()
+            .filter_map(|r| match (&r.signal.scope, r.active() && r.signal.kind == CrisisKind::Famine) {
+                (Scope::District(id), true) => Some(*id),
+                _ => None,
+            })
+            .collect();
+        let mut active_famine_centers: BTreeSet<(String, String)> = self
+            .dynamic_crises
+            .log
+            .iter()
+            .filter(|r| r.active() && r.signal.kind == CrisisKind::Famine)
+            .filter_map(|r| Some((r.signal.government.clone(), r.signal.center.clone()?)))
+            .collect();
         let signals = self.dynamic_crisis_signals();
         for signal in signals {
+            if signal.kind == CrisisKind::Famine && signal.stressed {
+                if let (Scope::District(id), Some(center)) = (&signal.scope, signal.center.as_ref()) {
+                    if !active_famine_districts.contains(id)
+                        && active_famine_centers.contains(&(signal.government.clone(), center.clone()))
+                    {
+                        continue;
+                    }
+                }
+            }
             if let Some(i) = self.observe_news(day, signal) {
                 let row = &self.dynamic_crises.log[i];
+                if row.signal.kind == CrisisKind::Famine {
+                    if let Scope::District(id) = row.signal.scope {
+                        active_famine_districts.insert(id);
+                    }
+                    if let Some(center) = &row.signal.center {
+                        active_famine_centers.insert((row.signal.government.clone(), center.clone()));
+                    }
+                }
                 if let Scope::Bank(bank) = &row.signal.scope {
                     // A confidence run requests existing deposits, never destroys money.
                     let bank = bank.clone();
@@ -447,10 +560,16 @@ impl InitialWorld {
             s.recovered = true;
             self.observe_news(day, s);
         }
-        self.apply_crisis_price_caps();
+        self.resolve_ai_dynamic_crises(day);
+        let caps_applied = self.apply_crisis_price_caps();
         self.dynamic_crises.last_day = Some(day);
-        self.administrative_markets = None;
-        self.refresh_administrative_markets();
+        if caps_applied
+            || self.dynamic_crises.log.len() != log_len_before
+            || self.active_dynamic_crises().count() != active_before
+        {
+            self.administrative_markets = None;
+            self.refresh_administrative_markets();
+        }
         Ok(())
     }
     pub(crate) fn crisis_unrest_bp(&self, district: AdminId) -> i32 {

@@ -373,7 +373,7 @@ Z7 水文按复杂度加密。QWG 含边界的单元、Natural Earth 的岸线�
 
 ## R68 对照
 
-按 [R68 源码恢复步骤](../../docs/BUILD_AND_RECOVERY.md#恢复-r68-源码) 获取旧项目。`--r68` 使用独立对照模式和旧项目自己的存档。将本目录 `tools/` 下的两个 `formal_*_bridge.gd` 放到 EXE 旁的 `tools/`。通过 `WWO_R68_PROJECT` 和 `WWO_GODOT_EXE` 指定对照项目和 Godot 4.6.3。Godot/R68 旧存档兼容已取消要求。`--play` 使用 Rust 原生槽位。
+正式 Windows 宿主默认或使用 `--play` 启动 Rust 原生会话；`--resume` 继续原生槽位。`--r68` 已停用，不能从当前宿主启动 Godot。历史源码、旧资料和离线工具可按 [R68 源码恢复步骤](../../docs/BUILD_AND_RECOVERY.md#恢复-r68-源码) 恢复；不影响原生读档。重建 HUD 时，`tools/build_hud.py` 使用原版美术资源与仓库中的 `tools/hud-bridge-glyphs.txt`；该文本完整保留原两份桥脚本对 HUD 的字形贡献。
 
 ### 第 4 波：具体人物主动行动
 

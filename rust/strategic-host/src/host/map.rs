@@ -3,20 +3,6 @@ use crate::{camera::{self, Camera}, formal_ui::{self, Command as HudCommand, Men
 use std::time::Instant;
 use wwo_map_lab::display_names as names;
 
-fn market_minute(minute: i64) -> String {
-    let mut clock = wwo_map_lab::formal_clock::GameClock::default();
-    if clock.advance_minutes(minute).is_err() { return String::new(); }
-    let date = clock.current_date();
-    format!("{}-{:02}-{:02} {:02}:{:02}", date.year, date.month, date.day, date.hour, date.minute)
-}
-
-fn market_quantity(quantity: f64) -> String {
-    if quantity > 0. && quantity < 0.001 {
-        return "<0.001".into();
-    }
-    format!("{quantity:.3}").trim_end_matches('0').trim_end_matches('.').to_owned()
-}
-
 impl Host {
     pub(super) fn available(&self,object:Object)->bool {
         let day=self.state.date.to_string();
@@ -31,16 +17,18 @@ impl Host {
     pub(super) fn id(&self,object:Object)->String {
         match object {Object::Place(i)=>self.world.places[i].id.clone(),Object::Polity(i)=>self.world.polities[i].map_id(),Object::Administration(i)=>self.world.admin[i].id.clone()}
     }
-    fn select(&mut self,object:Option<Object>) {
+    pub(super) fn select(&mut self,object:Option<Object>) {
         self.select_transport(None);
         self.country=None;
         self.details=false;
         self.selected=object.filter(|o|self.available(*o));
-        if self.gameplay_visible() {
-            self.hud.desk.open(match self.selected {
-                Some(Object::Administration(i)) => formal_ui::gameplay::Drawer::Region(i),
-                _ => formal_ui::gameplay::Drawer::Closed,
-            });
+        if self.gameplay_visible() && !self.gameplay_modal() {
+            use formal_ui::gameplay::Drawer;
+            match self.selected {
+                Some(Object::Administration(i)) => self.hud.desk.open(Drawer::Region(i)),
+                _ if matches!(self.hud.desk.drawer,Drawer::Region(_)) => self.hud.desk.open(Drawer::Closed),
+                _ => (),
+            }
         }
         if let Some(object)=self.selected {
             let display_only=match object {
@@ -206,6 +194,7 @@ impl Host {
             Action::Close=>self.select(None),
             Action::Details=>self.details=!self.details,
             Action::Country(go)=>self.country_action(go),
+            Action::DeskSurface=>{},
             Action::Locate=>if let Some(o)=self.selected{self.locate_object(o);},
             Action::Select(o)=>if self.search.is_some(){self.locate_object(o);}else{
                 self.select(Some(o));
@@ -239,15 +228,29 @@ impl Host {
         }
         self.dirty=true;
     }
+    pub(super) fn home_map_object(&self,home:Option<usize>,object:Object)->bool {
+        let Some(home)=home else {return false;};
+        match object {
+            Object::Polity(i)=>i==home,
+            Object::Administration(i)=>self.world.admin.get(i).is_some_and(|r|r.belongs_to(&self.world.polities[home])),
+            Object::Place(i)=>self.world.places.get(i).is_some_and(|place|{
+                if let Some(owner)=self.object_at(place.coordinates).0 {return owner==home;}
+                self.written_world().and_then(|w|w.sources().place_polity(&place.id))
+                    .is_some_and(|p|p.id.strip_prefix("state:").unwrap_or(&p.id)==self.world.polities[home].id)
+            }),
+        }
+    }
     pub(super) fn search_results(&self)->Vec<Object> {
         let q=self.search.as_deref().unwrap_or("").trim().to_lowercase();
         if q.is_empty(){return Vec::new();}
         let items=self.world.places.iter().enumerate().map(|(i,p)|(Object::Place(i),p.rank,&p.name,&p.id))
             .chain(self.world.polities.iter().enumerate().map(|(i,p)|(Object::Polity(i),p.rank,&p.name,&p.id)));
+        let home=self.player_polity();
+        let may_read=formal_ui::record_readable(self.written_world(),self.state.session.as_ref());
         let mut rows:Vec<_>=items.filter_map(|(o,rank,name,id)| {
-            let localized=ui::readable_map_name(&self.world,&self.skin,self.written_world(),o)?.to_lowercase();
+            let localized=ui::object_name(&self.world,&self.skin,o).to_lowercase();
             let name=name.to_lowercase();
-            ((name.contains(&q)||localized.contains(&q)||id.contains(&q)||q.strip_prefix("state:")==Some(id))&&self.available(o))
+            ((name.contains(&q)||localized.contains(&q)||id.contains(&q)||q.strip_prefix("state:")==Some(id))&&self.available(o) && (may_read || self.home_map_object(home,o)))
                 .then(||(localized!=q&&name!=q,!localized.starts_with(&q)&&!name.starts_with(&q),rank,localized,o))
         }).collect();
         rows.sort_by(|a,b|(&a.0,&a.1,&a.2,&a.3).cmp(&(&b.0,&b.1,&b.2,&b.3)));
@@ -291,6 +294,19 @@ impl Host {
                 crate::world::AdministrativePixel::FixedLevel2(_)
                     if !self.renderer.as_ref().is_some_and(|renderer| renderer.political_water_at(point) == Some(true)) => admin,
                 _ => crate::world::AdministrativePixel::Unmapped,
+            };
+            (owner, admin)
+        } else if self.in_lobby() && self.lobby_page == lobby::Page::Selection {
+            let (owner, historical) = page.historical_ids_at(tile, point);
+            let admin = if !matches!(historical, crate::world::AdministrativePixel::Unmapped) {
+                historical
+            } else {
+                let (_, fixed) = page.ids_at(tile, point);
+                match fixed {
+                    crate::world::AdministrativePixel::FixedLevel2(_)
+                        if !self.renderer.as_ref().is_some_and(|renderer| renderer.political_water_at(point) == Some(true)) => fixed,
+                    _ => crate::world::AdministrativePixel::Unmapped,
+                }
             };
             (owner, admin)
         } else {
@@ -338,70 +354,6 @@ impl Host {
         })
     }
 
-    pub(super) fn administrative_market_details(&self, area: &crate::world::Admin) -> Vec<String> {
-        use crate::administrative::{MarketLevel, MarketQuote};
-        use wwo_map_lab::formal_clock::MINUTES_PER_HOUR;
-
-        let Some(state) = area.admin_id.and_then(|id| self.state.administration(id)) else { return Vec::new(); };
-        let mut details = Vec::new();
-        if let Some(scope) = &state.market_scope {
-            let level = match scope.level {
-                MarketLevel::District => self.skin.choose("政区中心市场", "District center market"),
-                MarketLevel::Regional => self.skin.choose("区域中心市场", "Regional center market"),
-                MarketLevel::Domestic => self.skin.choose("国内聚合市场", "Domestic aggregate market"),
-            };
-            let center = scope.center_place.as_deref().and_then(|id| {
-                self.written_world().map(|world| world.place_name(id))
-            });
-            details.push(center.map_or_else(|| level.to_owned(), |place| format!("{level} · {place}")));
-            if state.market_id.as_deref().is_some_and(|market| market != scope.domestic_market_id) {
-                details.push(format!("{}  {}", self.skin.choose("上级国内市场", "Parent domestic market"),
-                    names::name(&scope.domestic_market_id, self.skin.english())));
-            }
-        }
-        let currency = self.skin.choose("生丁", "centimes");
-        if let Some(quote) = &state.market_quote {
-            details.push(format!("{}  {} {currency}/{} · {}  {}",
-                self.skin.choose("市场估价", "Market estimate"), quote.unit_centimes, quote.unit,
-                self.skin.choose("有效至", "Valid until"), market_minute(quote.valid_until_minute)));
-            details.push(format!("{}  {} · {}  {} · {}  {} {}",
-                self.skin.choose("日需求", "Daily demand"), market_quantity(quote.demand_units_per_day),
-                self.skin.choose("日产出", "Daily production"), market_quantity(quote.production_units_per_day),
-                self.skin.choose("分摊库存", "Allocated stock"), market_quantity(quote.allocated_stock_units), quote.unit));
-        }
-        let Some(observation) = &state.market_observation else { return details; };
-        let terms = &observation.terms;
-        let unit = &terms.unit;
-        let no_quote = self.skin.choose("无报价", "Unquoted");
-        let quote = |name: &str, record: Option<MarketQuote>| match record {
-            Some(record) => format!("{name}  {} {currency}/{unit} · {} {unit} / {} {currency}",
-                record.unit_centimes, crate::market_ui::format_quantity(record.quantity_milli, 1000),
-                record.amount_centimes),
-            None => format!("{name}  {no_quote}"),
-        };
-        details.push(quote(self.skin.choose("国内市场卖价", "Domestic market ask"), terms.ask));
-        details.push(quote(self.skin.choose("国内市场收购价", "Domestic market bid"), terms.bid));
-        let stock = market_quantity(terms.stock_units);
-        let shortage = terms.unmet_units.map_or_else(
-            || self.skin.choose("未知", "Unknown").into(),
-            |quantity| format!("{} {unit}", market_quantity(quantity)),
-        );
-        details.push(format!("{}  {stock} {unit} · {}  {shortage}",
-            self.skin.choose("国内市场库存", "Domestic market stock"), self.skin.choose("上次日结短缺", "Last settled shortage")));
-        let observed = if terms.ask.is_some() || terms.bid.is_some() {
-            self.skin.choose("报价读取", "Quote read")
-        } else {
-            self.skin.choose("库存读取", "Stock read")
-        };
-        details.push(format!("{observed}  {}", market_minute(observation.minute)));
-        if terms.last_settlement_hour > 0 {
-            if let Some(minute) = terms.last_settlement_hour.checked_mul(MINUTES_PER_HOUR) {
-                details.push(format!("{}  {}", self.skin.choose("上次日结", "Last settlement"), market_minute(minute)));
-            }
-        }
-        details
-    }
-
     fn resource_owner(&self, site: &wwo_map_lab::resource_geography::Resource) -> Option<usize> {
         let [lon, lat] = site.geometry.anchor();
         let owner = self.object_at([lon, lat]).0?;
@@ -423,9 +375,6 @@ impl Host {
     pub(super) fn click(&mut self,p:[f64;2]) {
         if self.meeting_active() {return;}
         if self.opening_transition_active() {
-            if lobby::contains(lobby::cloud_skip_rect(self.size), p) {
-                self.skip_opening_transition();
-            }
             return;
         }
         if let (Some(view),Some((_,terrain)))=(&mut self.battle_view,&self.battle_terrain){
@@ -460,10 +409,13 @@ impl Host {
         }
         let [x,y]=p.map(|v|v as f32);
         let contains=|[a,b,w,h]:[f32;4]| x>=a&&x<=a+w&&y>=b&&y<=b+h;
-        if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(formal_ui::gameplay::drawer_rect(self.size))) {
-            if let Some(hit)=self.hits.iter().rev().find(|hit| contains(hit.area) &&
-                (matches!(hit.action, Action::Hud(HudCommand::Gameplay(_)|HudCommand::Page(_)|HudCommand::Market(_, _)|HudCommand::MilitaryGrid))
-                    || !self.gameplay_modal() && matches!(hit.action, Action::Thematic(_)))) {
+        if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(self.hud.drawer_bounds(self.size))) {
+            // Drawer/modal hits are appended after the background and its marker/menu controls.
+            // Stop at the panel's sentinel, including when a moved drawer covers another HUD control.
+            let hits=self.hits.iter().rev().take_while(|hit| !matches!(hit.action,Action::DeskSurface));
+            if let Some(hit)=hits.filter(|hit| contains(hit.area)).find(|hit|
+                matches!(hit.action, Action::Hud(HudCommand::Gameplay(_)|HudCommand::Page(_)|HudCommand::Market(_, _)|HudCommand::MilitaryGrid))
+                    || !self.gameplay_modal() && matches!(hit.action, Action::Thematic(_))) {
                 self.action(hit.action);
             }
             return;
@@ -471,6 +423,7 @@ impl Host {
         let resource_map=self.resources_available()&&self.resources.open;
         let in_thematic=self.thematic_available()&&self.thematic.interaction_bounds(self.size,self.mode).is_some_and(contains);
         let in_menu=self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size));
+        let in_clock=!self.hud.mechanical.hidden&&formal_ui::clock_sector_hit(p,self.size[0],self.state.session.as_ref());
         if self.hud.menu==HudMenu::MapModes&&in_menu {
             if let Some(hit)=self.hits.iter().rev().find(|hit|matches!(hit.action,
                 Action::Mode(_)|Action::PlaceFilter(_,_)|Action::Hud(HudCommand::PlaceFilters(_)))
@@ -479,13 +432,14 @@ impl Host {
             }
             return;
         }
-        let in_country=!self.hud.menu.modal()&&self.country.is_some_and(|panel|contains(panel.rect(self.size)));
+        let in_country=!self.hud.menu.modal()&&self.country.is_some_and(|panel|contains(self.hud.country_bounds(panel,self.size)));
         if let Some(hit)=self.hits.iter().rev().find(|h|{
             let gear=matches!(h.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&h.area[1]==0.;
             let portrait=match h.action{Action::Hud(HudCommand::PortraitAction(i,_))=>formal_ui::portrait_action_hit(i,self.size[1] as f32,p),_=>true};
             contains(h.area)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
                 &&portrait
                 &&(!in_thematic||matches!(h.action,Action::Thematic(_)))
+                &&(!in_clock||!matches!(h.action,Action::Country(_)|Action::Select(_)))
                 &&(!in_menu||!matches!(h.action,Action::Country(_)|Action::Select(_)))
                 &&(!self.transport_panel_at(p)||!matches!(h.action,Action::Select(_)))
                 &&(!resource_map||!matches!(h.action,Action::Select(_)))
@@ -535,15 +489,44 @@ impl Host {
                     self.opening_nav.stage = SelectionStage::Directory;
                     self.filter_countries();
                     self.opening_shift(-0.11);
+                    if let Some(index) = polity {
+                        self.lobby_action(lobby::Command::Country(index));
+                    }
                 }
                 return;
             }
             if self.opening_nav.stage == SelectionStage::Directory {
-                if let Some(index) = polity { self.lobby_action(lobby::Command::Country(index)); }
+                if let Some(index) = polity {
+                    self.lobby_action(lobby::Command::Country(index));
+                } else {
+                    self.lobby_action(lobby::Command::Back);
+                }
                 return;
             }
-            let admin = map_hit.filter(|_| polity == Some(self.lobby_country)).and_then(|hit| hit.1);
-            if let Some(admin) = admin { self.lobby_action(lobby::Command::MapArea(admin)); }
+            match (polity, map_hit.and_then(|hit| hit.1)) {
+                (Some(index), _) if index != self.lobby_country => {
+                    self.lobby_action(lobby::Command::Country(index));
+                }
+                (Some(_), Some(admin)) => {
+                    self.lobby_action(lobby::Command::MapArea(admin));
+                }
+                (Some(_), None) => {}
+                (None, _) => {
+                    let has_place = !self.opening_nav.path.is_empty()
+                        || self.opening_nav.site.is_some()
+                        || self.opening_nav.map_area.is_some()
+                        || self.opening_nav.drawer;
+                    if has_place {
+                        self.opening_nav.reset_place();
+                        let polity = &self.world.polities[self.lobby_country];
+                        let (target, mpp) = self.visuals.record(self.lobby_country).focus(self.size)
+                            .unwrap_or((polity.coordinates, 3000.));
+                        self.opening_focus(target, mpp);
+                    } else {
+                        self.lobby_action(lobby::Command::Back);
+                    }
+                }
+            }
             return;
         }
         self.select_transport(None);
@@ -657,9 +640,46 @@ impl Host {
 
     fn transport_panel_at(&self, p: [f64; 2]) -> bool {
         let Some((_, detail))=self.transport_detail.as_ref().filter(|_|self.transport_detail_visible()) else{return false;};
-        let [x,y,w,h]=detail.rect(self.size,self.hud.transport_detail_expanded).map(f64::from);
+        let [x,y,w,h]=detail.floating_rect(&self.hud,self.size).map(f64::from);
         p[0]>=x && p[0]<=x+w && p[1]>=y && p[1]<=y+h
     }
+    fn place_card_bounds(&self) -> Option<[f32;4]> {
+        let index=ui::place_card(self.selected,self.hud.page==HudPage::Map)?;
+        Some(ui::map_card_bounds(&self.world,index,self.mode,&self.state.date.to_string(),&self.hud,self.size,self.debug))
+    }
+
+    pub(super) fn begin_panel_move(&mut self) -> bool {
+        use ui::floating::Kind;
+        if self.in_lobby() || self.loading() || self.gameplay_modal() || self.hud.menu!=HudMenu::None
+            || self.hud.page!=HudPage::Map || self.hud.messages || self.search.is_some()
+            || self.population_debug.is_some() || self.hud.market_map { return false; }
+        let at=self.cursor;
+        let drawer = (self.gameplay_visible() && self.hud.desk.drawer!=formal_ui::gameplay::Drawer::Closed)
+            .then(||self.hud.drawer_bounds(self.size));
+        let place_details=match self.selected {
+            Some(Object::Place(i)) if self.details => {
+                let count=if self.mode==Mode::Military {self.written_world().map_or(0,|world|
+                    world.regimental_opening_stations(&self.world.places[i].id).len())} else {0};
+                Some(ui::place_detail_bounds(&self.hud,self.size,count))
+            }
+            _=>None,
+        };
+        let transport=self.transport_detail.as_ref().filter(|_|self.transport_detail_visible())
+            .map(|(_,detail)|detail.floating_rect(&self.hud,self.size));
+        // Test the windows in paint order; never grab the title through a higher panel.
+        let candidate = if let Some(r)=drawer.filter(|r|lobby::contains(*r,at)) { Some((Kind::Drawer,r)) }
+            else if let Some(r)=self.country.map(|c|self.hud.country_bounds(c,self.size)).filter(|r|lobby::contains(*r,at)) { Some((Kind::Country,r)) }
+            else if let Some(r)=transport.filter(|r|lobby::contains(*r,at)) {Some((Kind::Transport,r))}
+            else if self.resources_available() && self.resources.open && lobby::contains(crate::resource_map::bounds(self.size),at)
+                || self.thematic_available() && self.thematic.interaction_bounds(self.size,self.mode).is_some_and(|r|lobby::contains(r,at)) { None }
+            else if let Some(r)=place_details.filter(|r|lobby::contains(*r,at)) {Some((Kind::PlaceDetails,r))}
+            else if self.details {None}
+            else {self.place_card_bounds().filter(|r|lobby::contains(*r,at)).map(|r|(Kind::Selection,r))};
+        if candidate.is_some_and(|(kind,rect)|self.hud.floating.begin(kind,rect,at)) {
+            self.stop_map_drag(); self.panel_pointer_press=true; self.dirty=true; true
+        } else { false }
+    }
+
     pub(super) fn is_panel(&self,p:[f64;2])->bool {
         if self.loading() || self.meeting_active(){return true;}
         let [x,y]=p;
@@ -677,12 +697,13 @@ impl Host {
                 _=>true,
             };
         }
-        if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(formal_ui::gameplay::drawer_rect(self.size))) { return true; }
+        if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(self.hud.drawer_bounds(self.size))) { return true; }
         let modal=self.hud.menu.modal();
         modal||self.search.is_some()||self.details||self.transport_panel_at(p)||
+            (!self.hud.mechanical.hidden&&formal_ui::clock_sector_hit(p,self.size[0],self.state.session.as_ref()))||
             (self.resources_available()&&self.resources.open&&contains(crate::resource_map::bounds(self.size)))||
             (self.thematic_available()&&self.thematic.interaction_bounds(self.size,self.mode).is_some_and(contains))||
-            self.country.is_some_and(|country|contains(country.rect(self.size)))||
+            self.country.is_some_and(|country|contains(self.hud.country_bounds(country,self.size)))||
             formal_ui::page_rect(&self.hud,self.size).is_some_and(contains)||
             (self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size)))||
             (self.hud.messages&&contains(formal_ui::message_rect([w,h],((h+16.)*0.5).max(190.))))||
@@ -690,11 +711,7 @@ impl Host {
                 let gear=matches!(hit.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&hit.area[1]==0.;
                 !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))&&contains(hit.area)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
             })||
-            (self.hud.page==HudPage::Map && match self.selected {
-                Some(Object::Polity(_))=>false,
-                Some(_)=>contains([17.,73.,300.,213.]),
-                None=>false,
-            })
+            self.place_card_bounds().is_some_and(contains)
     }
     pub(super) fn set_date(&mut self,date:Date) {
         if self.config.managed||self.config.world.is_some(){self.feedback="日期由正式世界时钟决定。".into();self.dirty=true;return;}

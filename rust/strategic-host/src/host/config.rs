@@ -22,8 +22,6 @@ pub(super) struct Config {
     pub(super) battlefield_data: Option<PathBuf>,
     #[cfg(windows)]
     pub(super) native: Option<native_start::NativeSession>,
-    #[cfg(windows)]
-    pub(super) desktop: Option<desktop_start::DesktopSession>,
 }
 
 impl Config {
@@ -36,7 +34,6 @@ impl Config {
         let mut result=Self{root:home.join("data"),world:None,requests:None,scenario:None,observe:None,audit_output:None,managed:false,preferences:None,terrain_candidate:None,background:false,
             terrain_review:false,terrain_selection:terrain::LayerSelection::Auto,terrain_layer_candidate:None,
             terrain_close_sample:None,terrain_detail:None,battlefield_data:None,
-            #[cfg(windows)] desktop:None,
             #[cfg(windows)] native:None};
         let mut args=std::env::args_os().skip(1).peekable();
         let mut data_override = None;
@@ -44,8 +41,6 @@ impl Config {
         let mut start_game=false;
         #[cfg(windows)]
         let mut map_comparison=false;
-        #[cfg(windows)]
-        let mut r68_comparison=false;
         #[cfg(windows)]
         let mut resume=false;
         while let Some(arg)=args.next() {
@@ -82,12 +77,12 @@ impl Config {
                 #[cfg(windows)]
                 Some("--map-comparison")=>map_comparison=true,
                 #[cfg(windows)]
-                Some("--r68")=>{start_game=true;r68_comparison=true;},
+                Some("--r68")=>return Err(io::Error::other("--r68 has been retired; use --play for the native game")),
                 _=>return Err(io::Error::other(format!("unknown argument {arg:?}"))),
             }
         }
         #[cfg(all(windows, feature = "visual-audit"))]
-        if result.audit_output.is_some() && (!start_game || result.observe.is_some() || r68_comparison || resume) {
+        if result.audit_output.is_some() && (!start_game || result.observe.is_some() || resume) {
             return Err(io::Error::other("--visual-audit requires a fresh --play session"));
         }
         #[cfg(all(windows, feature = "visual-audit"))]
@@ -120,35 +115,27 @@ impl Config {
         let standalone=map_comparison||result.world.is_some()||result.requests.is_some()||result.scenario.is_some()||result.managed;
         #[cfg(windows)]
         if start_game||!standalone {
-            if standalone{return Err(io::Error::other("--play and --r68 manage their own world; standalone map options cannot be combined with them"));}
+            if standalone{return Err(io::Error::other("--play manages its own world; it cannot be combined with standalone map options"));}
             result.managed=true;
-            if r68_comparison {
-                if resume {return Err(io::Error::other("--resume uses the native game save format"));}
-                let desktop=desktop_start::DesktopSession::start(&home)?;
-                result.world=Some(desktop.state.clone());result.requests=Some(desktop.requests.clone());
-                result.preferences=Some(desktop.preferences.clone());
-                result.desktop=Some(desktop);
-            } else {
-                if !has_data_override {
-                    if let Some(path) = desktop_start::configured_data()?
-                        .or_else(|| std::env::var_os("WWO_DATA_DIR").map(PathBuf::from))
-                    {
-                        result.root = path;
-                    }
+            if !has_data_override {
+                if let Some(path) = desktop_start::configured_data()?
+                    .or_else(|| std::env::var_os("WWO_DATA_DIR").map(PathBuf::from))
+                {
+                    result.root = path;
                 }
-                wwo_map_lab::diagnostics::set_data_root(&result.root);
-                wwo_map_lab::diagnostics::set_stage("startup.preflight");
-                result.validate_resources()?;
-                wwo_map_lab::diagnostics::set_stage("startup.world");
-                let water_root = result.terrain_candidate.clone().unwrap_or_else(|| result.root.join(terrain::HYDROLOGY_DIRECTORY));
-                let native=native_start::NativeSession::start(&result.root,&water_root.join("water-geometry.qwg"),resume)?;
-                if result.preferences.is_none(){result.preferences=Some(native.preferences.clone());}
-                if let Some(parent) = result.preferences.as_deref().and_then(std::path::Path::parent) {
-                    desktop_start::require_writable_directory(if parent.as_os_str().is_empty() { std::path::Path::new(".") } else { parent })?;
-                }
-                result.native=Some(native);
-                return Ok(result);
             }
+            wwo_map_lab::diagnostics::set_data_root(&result.root);
+            wwo_map_lab::diagnostics::set_stage("startup.preflight");
+            result.validate_resources()?;
+            wwo_map_lab::diagnostics::set_stage("startup.world");
+            let water_root = result.terrain_candidate.clone().unwrap_or_else(|| result.root.join(terrain::HYDROLOGY_DIRECTORY));
+            let native=native_start::NativeSession::start(&result.root,&water_root.join("water-geometry.qwg"),resume)?;
+            if result.preferences.is_none(){result.preferences=Some(native.preferences.clone());}
+            if let Some(parent) = result.preferences.as_deref().and_then(std::path::Path::parent) {
+                desktop_start::require_writable_directory(if parent.as_os_str().is_empty() { std::path::Path::new(".") } else { parent })?;
+            }
+            result.native=Some(native);
+            return Ok(result);
         }
         if result.world.is_some() && result.scenario.is_some(){return Err(io::Error::other("world input and isolated land test are exclusive"));}
         if result.managed&&(result.world.is_none()||result.requests.is_none()){return Err(io::Error::other("formal menu requires bridge snapshot and requests paths"));}
