@@ -105,7 +105,6 @@ struct MapThemeParams {
     contrast: f32,
     sun_warmth: vec3f,
     shadow_cool: vec3f,
-    brush_strength: f32,
     field_contrast: f32,
     coast_ink: f32,
 };
@@ -118,7 +117,7 @@ fn map_theme() -> MapThemeParams {
             0.0,
             1.09,
             vec3f(1.02, 1.00, .96),
-            .018,
+            0.0,
             .18,
             .82,
             .78,
@@ -126,7 +125,6 @@ fn map_theme() -> MapThemeParams {
             1.03,
             vec3f(1.06, 1.02, .94),
             vec3f(.84, .89, .99),
-            .17,
             .85,
             .73,
         ),
@@ -143,7 +141,6 @@ fn map_theme() -> MapThemeParams {
             1.02,
             vec3f(1.01, 1.00, .99),
             vec3f(.96, .98, 1.01),
-            0.0,
             .30,
             0.0,
         ),
@@ -165,6 +162,10 @@ fn theme_grade_color(color: vec3f, world: vec3f, water: f32) -> vec3f {
     if paper <= 0. { return pigment; }
     let sizing = ground_field(world * (EARTH / period) + vec3f(17.3,9.1,3.7));
     return clamp(pigment * (1. + sizing * paper),vec3f(0.),vec3f(1.));
+}
+
+fn oil_s(a: f32, b: f32, x: f32) -> f32 {
+    return smoothstep(log2(a),log2(b),log2(max(1.,x)));
 }
 
 fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
@@ -1623,10 +1624,17 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         color=mix(color,mix(vec3f(.68,.56,.48),vec3f(.80,.71,.62),max(0.,buildings.r-edge)),buildings.r*detail*.91);
         bridges=buildings.y*detail;
     }
-    color=theme_grade_color(color,normal_world,select(data.b,terrain.a,use_natural));
+    let surface_water=select(data.b,terrain.a,use_natural);
+    color=theme_grade_color(color,normal_world,surface_water);
     let regional=clamp(view.viewport.w,0.,1.);
     let lighting=1.-regional;
-    color=mix(color,solar_ground(color,normal_view),lighting);
+    if map_theme().realistic < .5 {
+        let dry=oil_dry(surface_water);
+        let oil_solar=mix(lighting,oil_s(7000.,12500.,base_mpp),dry);
+        color=mix(color,solar_ground(color,normal_view),oil_solar);
+    } else {
+        color=mix(color,solar_ground(color,normal_view),lighting);
+    }
     let lit_terrain=color;
     if view.settings.y>.5 && view.settings.y<2.5 {
         let dims_id=political_dimensions(view.administration.x!=0u);
