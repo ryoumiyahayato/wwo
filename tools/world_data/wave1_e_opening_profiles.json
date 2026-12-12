@@ -243,6 +243,15 @@
     "south_african_republic": {
       "tier": 4,
       "rationale": "保留原开局的交战政府，矿业铁路与城市供电有实际基础；不计入53个independent_state。"
+    },
+    "orange_free_state": {
+      "tier": 4,
+      "rationale": "奥兰治自由邦与南非共和国同列交战政府。布隆方丹1874年开通电报，1890年通铁路。自由邦红十字救护队在1899年收治伤员。布隆方丹市政供电始于1900年11月，仅列入研究议程。",
+      "sources": [
+        "https://sahistory.org.za/article/colonial-history-bloemfontein",
+        "https://www.samilitaryhistory.org/vol062jc.html",
+        "https://www.eskom.co.za/heritage/wp-content/uploads/2021/10/FreeState90th.pdf#page=2"
+      ]
     }
   },
   "new_technology_ids": [

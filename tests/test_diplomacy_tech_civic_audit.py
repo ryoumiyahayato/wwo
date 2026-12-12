@@ -41,6 +41,8 @@ class CoverageTests(unittest.TestCase):
                 self.assertEqual(section["coverage_pct"], round(100 * (151 - len(blanks)) / 151, 2))
                 self.assertEqual(section["orphan_count"], len(section["orphan_entries"]))
                 self.assertEqual(section["invalid_count"], len(section["invalid_entries"]))
+                self.assertEqual(section["orphan_entries"], [])
+                self.assertEqual(section["invalid_entries"], [])
                 self.assertEqual(section["record_count"], section["valid_count"]
                                  + section["orphan_count"] + section["invalid_count"])
         self.assertEqual(report["all_three_blank_ids"], sorted(common))
@@ -61,10 +63,32 @@ class CoverageTests(unittest.TestCase):
                          2 * dip["valid_count"])
         self.assertEqual(dip["covered_count"], 55)
         self.assertEqual(dip["treaties_or_suzerainty"]["covered_count"], 49)
-        self.assertEqual(control["record_count"], 92)
-        self.assertEqual(control["neither_active_ids"], ["cshapes_gw_572"])
-        self.assertEqual(self.report["technology"]["default_research_ids"], ["orange_free_state"])
-        self.assertEqual(self.report["technology"]["empty_unlocked_ids"], ["kingdom_of_bhutan"])
+        self.assertEqual(dip["orphan_reference_count"], 0)
+        self.assertEqual(control["record_count"], 93)
+        self.assertEqual(control["neither_active_ids"], [])
+        self.assertEqual(control["with_any_relation"]["covered_count"], self.report["roster"]["active_count"])
+
+        # The 1894 convention granted protection. Local administration continued
+        # after the South African Republic withdrew its officials in October 1899.
+        swazi = self.report["polities"]["cshapes_gw_572"]
+        self.assertEqual(swazi["relationship"], "protected_territory")
+        self.assertEqual(swazi["controller_id"], "south_african_republic")
+        self.assertEqual(swazi["diplomacy_records"], 0)
+
+    def test_all_registered_governments_have_research_seeds(self):
+        tech = self.report["technology"]
+        self.assertEqual(tech["valid_count"], self.report["roster"]["government_count"])
+        self.assertEqual(tech["missing_government_seed_ids"], [])
+        self.assertEqual(tech["default_research_ids"], [])
+        self.assertEqual(tech["empty_unlocked_ids"], ["kingdom_of_bhutan"])
+
+        tree = self.inputs["tech_tree_1900"]
+        orange = tree["opening"]["organization:gov_orange_free_state"]
+        self.assertCountEqual(orange["unlocked"], ["civil_telegraph", "field_hospital", "steam_railway"])
+        self.assertIn("electric_generators", orange["agenda"])
+        first = tree["technologies"][orange["agenda"][0]]
+        self.assertLessEqual(first["available_from"], 1900)
+        self.assertTrue(set(first["prerequisites"]) <= set(orange["unlocked"]))
 
     def test_rejects_short_duplicate_and_misdeclared_roster(self):
         source = self.inputs["political_units_1900"]

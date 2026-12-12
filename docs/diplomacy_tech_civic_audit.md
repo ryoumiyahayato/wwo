@@ -7,7 +7,7 @@
 | 数据 | 原始条数 | 覆盖 | 空白 | 孤儿条目 | 其他无效 | 独立政体覆盖 |
 |---|---:|---:|---:|---:|---:|---:|
 | 外交关系 | 120 | 55/151（36.42%） | 96 | 0 | 0 | 53/53 |
-| 科技配置 | 54 | 54/151（35.76%） | 97 | 0 | 0 | 53/53 |
+| 科技配置 | 55 | 55/151（36.42%） | 96 | 0 | 0 | 53/53 |
 | 公民组织 | 206 | 58/151（38.41%） | 93 | 0 | 0 | 53/53 |
 
 外交和科技按 organization:gov_ 加正式 ID 精确匹配开局登记政府。公民组织直接匹配 polity。未映射的引用按原始条目计孤儿。孤儿和其他无效条目均不计覆盖。
@@ -24,13 +24,13 @@
 
 条约（通商、同盟）覆盖 46/151（30.46%），加上宗藩后覆盖 49/151（32.45%）。宗藩关系第一方为宗主。只涉及竞争或战争的政体为 chile_1900、ecuador_1900、guatemala_1900、kingdom_of_spain、nicaragua_1900、principality_of_montenegro。
 
-名册另有 92 条开局有效的 controller_id 关系，含殖民、保护和占领等，双方覆盖 104/151（68.87%）。与条约、宗藩合并覆盖 142/151（94.04%），与全部外交记录合并覆盖 147/151（97.35%）。两类记录皆无的开局有效政体为 cshapes_gw_572。外交空白仅按双边表判定。
+名册另有 93 条开局有效的 controller_id 关系，含殖民、保护和占领等，双方覆盖 106/151（70.20%）。与条约、宗藩合并覆盖 143/151（94.70%），与全部外交记录合并覆盖 148/151（98.01%）。两类记录皆无的开局有效政体为 无。外交空白仅按双边表判定。
 
 ## 科技（wave1_e_tech）
 
-开局至少解锁一项科技的覆盖率为 53/151（35.10%）。解锁列表为空但已有配置的政体为 kingdom_of_bhutan。
+开局至少解锁一项科技的覆盖率为 54/151（35.76%）。解锁列表为空但已有配置的政体为 kingdom_of_bhutan。
 
-独立政体缺少配置会触发开局诊断。缺项共 0 个。交战方缺项共 1 个（orange_free_state），按政府 ID 查询研究资格时回退到空研究状态。
+独立政体缺少配置会触发开局诊断。缺项共 0 个。交战方缺项共 0 个（无），按政府 ID 查询研究资格时回退到空研究状态。
 
 另有 93 个有效政体无登记政府，3 个政体的有效期不含开局日。这两组没有独立科技配置。运输按控制方取加成时，不计作当地科技开局。
 
@@ -119,7 +119,7 @@
 | cshapes_gw_565 | 德属西南非洲 | controlled_territory | german_empire | 0 | — | 0 |
 | cshapes_gw_570 | 巴苏陀兰 | protected_territory | british_isles_1900 | 0 | — | 0 |
 | cshapes_gw_571 | 贝专纳兰 | protected_territory | british_isles_1900 | 0 | — | 0 |
-| cshapes_gw_572 | 斯威士兰 | wartime_local_administration | — | 0 | — | 0 |
+| cshapes_gw_572 | 斯威士兰 | protected_territory | south_african_republic | 0 | — | 0 |
 | cshapes_gw_580 | 法属马达加斯加 | controlled_territory | country_fra | 0 | — | 0 |
 | cshapes_gw_585 | 留尼汪 | controlled_territory | country_fra | 0 | — | 0 |
 | cshapes_gw_590 | 毛里求斯殖民地 | controlled_territory | british_isles_1900 | 0 | — | 0 |
@@ -189,7 +189,7 @@
 | mexican_republic | 墨西哥合众国 | independent_state | — | 4 | 13 / 12 | 3 |
 | moroccan_sultanate | 摩洛哥苏丹国 | independent_state | — | 4 | 2 / 12 | 2 |
 | nicaragua_1900 | 尼加拉瓜共和国 | independent_state | — | 1 | 5 / 2 | 2 |
-| orange_free_state | 奥兰治自由邦 | belligerent_state | — | 2 | — | 0 |
+| orange_free_state | 奥兰治自由邦 | belligerent_state | — | 2 | 3 / 9 | 0 |
 | ottoman_empire | 奥斯曼帝国 | independent_state | — | 7 | 12 / 9 | 6 |
 | paraguay_1900 | 巴拉圭共和国 | independent_state | — | 2 | 4 / 2 | 2 |
 | persia_qajar | 卡扎尔波斯 | independent_state | — | 3 | 4 / 12 | 1 |

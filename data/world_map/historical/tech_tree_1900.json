@@ -1,5 +1,5 @@
 {
-  "basis": "1900年1月1日情景。available_from 为可开始采用的游戏年份，1900 包含此前已出现的技术。开局列表选取已有实践，未收录的能力可在局中研究。前置关系、国家议程、研发天数和可相加的基点均为游戏设定。100 基点等于 1%。 第1-E波：完整覆盖政治登记中开局日53个independent_state，另保留原有南非共和国belligerent_state。分层是历史能力的游戏抽象，并非人均工业化指数；采用可包含进口设备或特定城市实践，不代表全国普及。财政行政统一使用agriculture_population及census_efficiency，不增加引擎字段。1900年内稍晚的首次应用不计入1月1日开局；传统知识未被目录收录不等于不存在。分层依据和逐国取舍见tools/world_data/wave1_e_opening_profiles.json。",
+  "basis": "1900年1月1日情景。available_from 为可开始采用的游戏年份，1900 包含此前已出现的技术。开局列表选取已有实践，未收录的能力可在局中研究。前置关系、国家议程、研发天数和可相加的基点均为游戏设定。100 基点等于 1%。 第1-E波：覆盖开局日53个独立政体（independent_state）和南非共和国、奥兰治自由邦两个交战政府（belligerent_state）。分层是历史能力的游戏抽象，并非人均工业化指数；采用可包含进口设备或特定城市实践，不代表全国普及。财政行政统一使用agriculture_population及census_efficiency，不增加引擎字段。1900年内稍晚的首次应用不计入1月1日开局；传统知识未被目录收录不等于不存在。分层依据和逐国取舍见tools/world_data/wave1_e_opening_profiles.json。",
   "technologies": {
     "ironworks": {
       "name": "近代高炉炼铁", "category": "industry", "available_from": 1900, "research_days": 120,
@@ -800,6 +800,10 @@
     "organization:gov_nicaragua_1900": {
       "unlocked": ["civil_telegraph","civil_telephone","professional_civil_service","steam_railway","tax_assessment"],
       "agenda": ["field_hospital","field_trials"]
+    },
+    "organization:gov_orange_free_state": {
+      "unlocked": ["civil_telegraph","field_hospital","steam_railway"],
+      "agenda": ["field_telegraph","electric_generators","rail_air_brakes","field_trials","professional_civil_service","tax_assessment","military_nursing","ambulance_trains","fracture_splints"]
     },
     "organization:gov_ottoman_empire": {
       "unlocked": ["budget_audit","civil_telegraph","civil_telephone","coastal_lights","field_hospital","field_telegraph","machine_tools","professional_civil_service","railway_post","steam_railway","tax_assessment","triangulation_mapping"],

@@ -287,27 +287,25 @@
       "principality_of_montenegro"
     ],
     "territorial_control": {
-      "record_count": 92,
-      "covered_count": 104,
-      "coverage_pct": 68.87,
+      "record_count": 93,
+      "covered_count": 106,
+      "coverage_pct": 70.2,
       "with_treaties_or_suzerainty": {
-        "covered_count": 142,
-        "coverage_pct": 94.04
+        "covered_count": 143,
+        "coverage_pct": 94.7
       },
       "with_any_relation": {
-        "covered_count": 147,
-        "coverage_pct": 97.35
+        "covered_count": 148,
+        "coverage_pct": 98.01
       },
-      "neither_active_ids": [
-        "cshapes_gw_572"
-      ]
+      "neither_active_ids": []
     },
     "covered_sovereigns": 53
   },
   "technology": {
-    "covered_count": 54,
-    "coverage_pct": 35.76,
-    "blank_count": 97,
+    "covered_count": 55,
+    "coverage_pct": 36.42,
+    "blank_count": 96,
     "blank_ids": [
       "beylicate_of_tunis",
       "colony_of_newfoundland",
@@ -402,7 +400,6 @@
       "iceland_under_denmark",
       "khanate_of_khiva",
       "khedivate_of_egypt",
-      "orange_free_state",
       "sultanate_of_brunei",
       "taiwan_under_japan",
       "trucial_states"
@@ -411,22 +408,18 @@
     "orphan_entries": [],
     "invalid_count": 0,
     "invalid_entries": [],
-    "record_count": 54,
-    "valid_count": 54,
+    "record_count": 55,
+    "valid_count": 55,
     "with_unlocks": {
-      "covered_count": 53,
-      "coverage_pct": 35.1
+      "covered_count": 54,
+      "coverage_pct": 35.76
     },
     "empty_unlocked_ids": [
       "kingdom_of_bhutan"
     ],
-    "missing_government_seed_ids": [
-      "orange_free_state"
-    ],
+    "missing_government_seed_ids": [],
     "missing_sovereign_seed_ids": [],
-    "default_research_ids": [
-      "orange_free_state"
-    ],
+    "default_research_ids": [],
     "covered_sovereigns": 53
   },
   "civic": {
@@ -1238,9 +1231,9 @@
     },
     "cshapes_gw_572": {
       "name_zh": "斯威士兰",
-      "relationship": "wartime_local_administration",
+      "relationship": "protected_territory",
       "active": true,
-      "controller_id": null,
+      "controller_id": "south_african_republic",
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
@@ -1942,8 +1935,8 @@
       "active": true,
       "controller_id": null,
       "diplomacy_records": 2,
-      "tech_unlocked": null,
-      "tech_agenda": null,
+      "tech_unlocked": 3,
+      "tech_agenda": 9,
       "civic_organizations": 0
     },
     "ottoman_empire": {
