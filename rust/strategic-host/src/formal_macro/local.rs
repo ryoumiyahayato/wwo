@@ -2,6 +2,47 @@
 use super::*;
 use crate::formal_population::workforce::production_recipes;
 
+/// One market's local settlement, in millionths of a centime. Order payments
+/// outside this window convert reserves to ledger cash and are not rebates.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WholesaleReserveAudit {
+    pub opening: i128,
+    pub inflow: i128,
+    pub rebate: i128,
+    pub working_capital: i128,
+    pub closing: i128,
+    expected_balance: f64,
+}
+
+impl WholesaleReserveAudit {
+    pub(crate) fn ticks(balance: f64) -> i128 {
+        (balance * PRICE_SCALE as f64).round() as i128
+    }
+
+    fn open(balance: f64) -> Self {
+        Self {
+            opening: Self::ticks(balance),
+            expected_balance: balance,
+            ..Self::default()
+        }
+    }
+
+    // Replay the requested amounts independently of the actual reserve. Use
+    // differences of rounded running balances to carry sub-tick residues across
+    // catchments, rather than rounding every commission or advance in isolation.
+    fn post(&mut self, amount: f64) -> i128 {
+        let before = Self::ticks(self.expected_balance);
+        self.expected_balance += amount;
+        Self::ticks(self.expected_balance) - before
+    }
+
+    fn close(&mut self, actual: f64) -> bool {
+        self.closing = Self::ticks(actual);
+        actual.is_finite() && actual >= 0. && self.expected_balance == actual
+            && self.opening + self.inflow - self.rebate - self.working_capital == self.closing
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Productivity {
     pub efficiency: f64,
@@ -385,11 +426,12 @@ impl MacroEconomy {
         Ok(())
     }
 
-    pub(super) fn settle_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>) {
+    pub(super) fn settle_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
         let catalog = &self.inputs;
         let mut weighted = BTreeMap::<String, f64>::new();
         let mut working_capital = BTreeMap::<String, Vec<(String, f64)>>::new();
         for market in self.markets.values_mut() {
+            market.wholesale_reserve_audit = Some(WholesaleReserveAudit::open(market.gold_reserve_units));
             market.daily_totals = Some(DailyTotals::default());
             for row in market.commodities.values_mut() {
                 *row = CommodityState::default();
@@ -422,6 +464,9 @@ impl MacroEconomy {
             node.sales += rebate;
             market.gold_reserve_units -= rebate;
             market.gold_reserve_units += commission + withholding;
+            let audit = market.wholesale_reserve_audit.as_mut().unwrap();
+            audit.rebate -= audit.post(-rebate);
+            audit.inflow += audit.post(commission + withholding);
             *weighted.entry(node.unit.clone()).or_default() += population.people;
             let totals = market.daily_totals.as_mut().unwrap();
             for (i, (g, row)) in catalog.commodities.iter().zip(rows).enumerate() {
@@ -490,9 +535,18 @@ impl MacroEconomy {
                 // withdraw as yesterday's profit.
                 market.gold_reserve_units -= returned;
                 self.local.get_mut(&id).unwrap().producer_cash += returned;
+                let audit = market.wholesale_reserve_audit.as_mut().unwrap();
+                audit.working_capital -= audit.post(-returned);
                 remaining -= returned;
             }
         }
+        for market in self.markets.values_mut() {
+            let audit = market.wholesale_reserve_audit.as_mut().unwrap();
+            if !audit.close(market.gold_reserve_units) {
+                return Err(invalid(format!("wholesale reserve mismatch for {}: {audit:?}", market.id)));
+            }
+        }
+        Ok(())
     }
 }
 
@@ -1142,5 +1196,18 @@ impl MacroEconomy {
             row.unmet = (row.unmet - delivered).max(0.);
         }
         Ok(bill)
+    }
+}
+
+#[cfg(test)]
+mod wholesale_reserve_tests {
+    use super::*;
+
+    #[test]
+    fn wholesale_reserve_rejects_an_unrecorded_debit() {
+        let mut audit = WholesaleReserveAudit::open(100.);
+        audit.inflow += audit.post(2.);
+        assert!(!audit.close(101.));
+        assert!(!audit.close(102. - 1e-9));
     }
 }
