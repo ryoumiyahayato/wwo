@@ -196,6 +196,15 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
                 by_good.entry(good).or_default().push((i, cap));
             }
         }
+        // Dispatch common goods from districts with substitutes first. For
+        // example, a wheat order should leave the only coal district free
+        // while another wheat district can still cover it.
+        let fewest_sources: Vec<_> = districts.iter().map(|slot| {
+            slot.limits.iter().map(|(good, _)| by_good[good].len()).min().unwrap_or(0)
+        }).collect();
+        for sites in by_good.values_mut() {
+            sites.sort_by_key(|&(i, _)| std::cmp::Reverse(fewest_sources[i]));
+        }
         Self { districts, by_good }
     }
 }
@@ -203,7 +212,10 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
 #[derive(Clone)]
 pub(crate) struct ResourceDay {
     slots: CatchmentSlots,
-    hours: Vec<f64>,
+    // Some(h) pins h hours to the district (zero if closed). None draws
+    // from the one unlocated workforce shared by open, uncensused sites.
+    district_hours: Vec<Option<f64>>,
+    unlocated_hours: f64,
     non_extractive_hours: f64,
     used: BTreeMap<(AdminId, usize), f64>,
 }
@@ -216,11 +228,15 @@ impl ResourceDay {
         census: &BTreeMap<AdminId, u64>,
         available: impl Fn(AdminId) -> bool,
     ) -> Self {
-        // Known residents supply only their own district, including districts
-        // without resource slots. Only genuinely unlocated labor is distributed
-        // across productive unpartitioned land.
+        // Land still determines the share lost to closed districts. Among
+        // open sites, commit unlocated hours only when a shift is worked.
         let recorded = census.values().copied().sum::<u64>();
         let remaining = annual_hours.saturating_sub(recorded) as f64 * share;
+        let located_share = if recorded > annual_hours {
+            share * (annual_hours as f64 / recorded as f64)
+        } else {
+            share
+        };
         let land: f64 = slots
             .districts
             .iter()
@@ -231,39 +247,42 @@ impl ResourceDay {
             .filter(|s| !census.contains_key(&s.id)).count();
         let mut without_resources = census.clone();
         let mut unlocated_available = slots.districts.is_empty() && census.is_empty();
-        let weights = slots
+        let mut open_land = 0.;
+        let mut open_unpartitioned = 0usize;
+        let district_hours = slots
             .districts
             .iter()
             .map(|slot| {
                 let known_hours = without_resources.remove(&slot.id);
                 if !available(slot.id) {
-                    return 0.;
+                    return Some(0.);
                 }
                 unlocated_available = true;
-                known_hours.map_or_else(
-                    || {
-                        if land > 0. {
-                            remaining * (slot.land / land)
-                        } else if unpartitioned > 0 {
-                            remaining / unpartitioned as f64
-                        } else {
-                            0.
-                        }
-                    },
-                    |h| h as f64 * share,
-                )
+                if known_hours.is_none() {
+                    open_land += slot.land;
+                    open_unpartitioned += 1;
+                }
+                known_hours.map(|h| h as f64 * located_share)
             })
             .collect();
+        let unlocated_hours = if land > 0. {
+            remaining * (open_land / land)
+        } else if unpartitioned > 0 {
+            remaining * (open_unpartitioned as f64 / unpartitioned as f64)
+        } else {
+            0.
+        };
         let non_extractive_hours = without_resources.into_iter()
             .map(|(id, hours)| {
                 if available(id) {
                     unlocated_available = true;
-                    hours as f64 * share
+                    hours as f64 * located_share
                 } else { 0. }
             }).sum::<f64>();
         Self {
             slots: Arc::clone(slots),
-            hours: weights,
+            district_hours,
+            unlocated_hours,
             // Missing extraction rights do not close ordinary workshops, but
             // their located workforce is still subject to the district contest.
             non_extractive_hours: non_extractive_hours
@@ -273,28 +292,32 @@ impl ResourceDay {
     }
 
     pub fn available_labor_hours(&self) -> f64 {
-        self.hours.iter().sum::<f64>() + self.non_extractive_hours
+        self.district_hours.iter().flatten().sum::<f64>() + self.unlocated_hours + self.non_extractive_hours
     }
 
-    fn remaining(&self, i: usize, cap: f64, good: usize, hours_per_unit: f64) -> f64 {
-        (cap - self
-            .used
-            .get(&(self.slots.districts[i].id, good))
-            .copied()
-            .unwrap_or(0.))
-        .max(0.)
-        .min(self.hours[i] / hours_per_unit)
+    fn remaining_limit(&self, id: AdminId, good: usize, cap: f64) -> f64 {
+        (cap - self.used.get(&(id, good)).copied().unwrap_or_default()).max(0.)
     }
 
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
-        self.slots
-            .by_good
-            .get(&good)
-            .into_iter()
-            .flatten()
-            .filter(|&&(i, _)| district.is_none_or(|id| self.slots.districts[i].id == id))
-            .map(|&(i, cap)| self.remaining(i, cap, good, hours_per_unit))
-            .sum()
+        if !hours_per_unit.is_finite() || hours_per_unit <= 0. {
+            return 0.;
+        }
+        let mut located = 0.;
+        let mut unlocated_limit = 0.;
+        for &(i, cap) in self.slots.by_good.get(&good).into_iter().flatten() {
+            let id = self.slots.districts[i].id;
+            if district.is_some_and(|wanted| wanted != id) {
+                continue;
+            }
+            let limit = self.remaining_limit(id, good, cap);
+            match self.district_hours[i] {
+                Some(hours) => located += limit.min(hours / hours_per_unit),
+                None => unlocated_limit += limit,
+            }
+        }
+        // Count the shared hours once, even when several sites supply this good.
+        located + unlocated_limit.min(self.unlocated_hours / hours_per_unit)
     }
 
     pub fn extract(
@@ -304,7 +327,13 @@ impl ResourceDay {
         hours_per_unit: f64,
         district: Option<AdminId>,
     ) -> f64 {
-        let mut left = requested;
+        // LocalMarket::produce has already weighted the request by orders,
+        // inventory coverage and spot margin, then capped labor and payroll.
+        // A larger bid may draw more hours, never more than the funded lot.
+        if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
+            return 0.;
+        }
+        let mut extracted = 0.;
         let Some(entries) = self.slots.by_good.get(&good) else {
             return 0.;
         };
@@ -313,23 +342,151 @@ impl ResourceDay {
             if district.is_some_and(|wanted| wanted != id) {
                 continue;
             }
-            let units = left.min(self.remaining(i, cap, good, hours_per_unit));
+            let limit = self.remaining_limit(id, good, cap);
+            let hours = self.district_hours[i].as_mut().unwrap_or(&mut self.unlocated_hours);
+            let units = (requested - extracted).min(limit).min(*hours / hours_per_unit);
             if units > 0. {
                 *self.used.entry((id, good)).or_default() += units;
-                self.hours[i] = (self.hours[i] - units * hours_per_unit).max(0.);
-                left -= units;
-                if left <= 0. {
+                *hours = (*hours - units * hours_per_unit).max(0.);
+                extracted += units;
+                if extracted >= requested {
                     break;
                 }
             }
         }
-        requested - left
+        extracted
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::formal_macro::{CountryInputs, Ledger, LocalInputs, MacroEconomy, Productivity};
+
+    fn district(id: u16, land: f64, limits: &[(usize, f64)]) -> Arc<DistrictSlots> {
+        Arc::new(DistrictSlots {
+            id: AdminId::from_pixel(id).unwrap(), polity: "fixture".into(), parent: None,
+            point: [0., 0.], land, limits: limits.to_vec(), eligible_limits_milli: BTreeMap::new(),
+        })
+    }
+
+    #[test]
+    fn competing_sites_share_only_the_open_unlocated_hours() {
+        let (coal, ore) = (0, 1);
+        let slots = Arc::new(Catchment::from(vec![
+            district(1, 1., &[(coal, 2.), (ore, 10.)]),
+            district(2, 1., &[(coal, 5.)]),
+            district(3, 2., &[(coal, 100.)]),
+            district(4, 1., &[(ore, 10.)]),
+        ]));
+        let [mine, other, closed, located, workshop] = [1, 2, 3, 4, 5].map(|n| AdminId::from_pixel(n).unwrap());
+        let census = BTreeMap::from([(located, 4), (workshop, 6)]);
+        // Half the unlocated land is closed: 10 flexible hours, 4 pinned, 6 workshop-only.
+        let mut day = ResourceDay::new(&slots, 30, 1., &census, |id| id != closed);
+        assert_eq!(day.available_labor_hours(), 20.);
+        assert_eq!(day.capacity(coal, 2., None), 5.);
+        assert_eq!(day.extract(coal, 10., 2., Some(closed)), 0.);
+        assert_eq!(day.extract(coal, 10., 0., None), 0.);
+        assert_eq!(day.extract(coal, 10., 2., Some(mine)), 2.);
+        assert_eq!(day.extract(coal, 10., 2., Some(mine)), 0.);
+        assert_eq!(day.extract(ore, 1., 2., Some(mine)), 1.);
+        assert_eq!(day.capacity(coal, 2., None), 2.);
+        assert_eq!(day.extract(coal, 10., 2., Some(other)), 2.);
+        assert_eq!(day.extract(coal, 10., 2., None), 0.);
+        assert_eq!(day.extract(ore, 10., 2., None), 2.);
+        assert_eq!(day.available_labor_hours(), 6.);
+    }
+
+    #[test]
+    fn common_orders_leave_located_miners_available_without_moving_workers() {
+        let (wheat, coal) = (0, 1);
+        let mine = district(1, 1., &[(wheat, 20.), (coal, 3.)]);
+        let farm = district(2, 1., &[(wheat, 20.)]);
+        let census = BTreeMap::from([(mine.id, 8), (farm.id, 8)]);
+        let slots = Arc::new(Catchment::from(vec![mine, farm]));
+        let mut day = ResourceDay::new(&slots, 16, 1., &census, |_| true);
+        assert_eq!(day.extract(wheat, 8., 1., None), 8.);
+        assert_eq!(day.extract(coal, 10., 2., None), 3.);
+        assert_eq!(day.capacity(coal, 2., None), 0.);
+        assert_eq!(day.extract(wheat, 10., 1., None), 2.);
+        assert_eq!(day.available_labor_hours(), 0.);
+
+        // A smaller total than the census cannot fund two full shifts.
+        let mut limited = ResourceDay::new(&slots, 8, 1., &census, |_| true);
+        assert_eq!(limited.extract(coal, 3., 2., None), 2.);
+        assert_eq!(limited.extract(wheat, 10., 1., None), 4.);
+        assert_eq!(limited.available_labor_hours(), 0.);
+    }
+
+    #[test]
+    fn scarce_raw_materials_gain_output_after_repricing_with_the_same_shift_and_cash() {
+        const UNIT: &str = "german_empire";
+        let country = CountryInputs {
+            income: 2200, confidence: 10_000, agriculture: 100, industry: 100, minerals: [70; 5],
+        };
+        let catalog = Arc::new(MarketInputs::load(BTreeMap::from([(UNIT.into(), country)])).unwrap());
+        let run = |good: &str, reprice: bool| {
+            let mut economy = MacroEconomy::initialize(Arc::clone(&catalog), &BTreeMap::from([(UNIT.into(), 3000)]));
+            let mut ledger = Ledger::initialize_people([("person:buyer", 1000)]).unwrap();
+            economy.open_local(std::iter::once(("local", UNIT, 3000)));
+            let slots = Arc::new(Catchment::from(vec![
+                district(1, 1., &[(catalog.indexes[good], 10.)]),
+                district(2, 99., &[(catalog.indexes["wheat"], 100.)]),
+            ]));
+            let shift = |hours| {
+                let resources = ResourceDay::new(&slots, hours, 1., &BTreeMap::new(), |_| true);
+                BTreeMap::from([("local".into(), LocalInputs {
+                    hours: resources.available_labor_hours(), resources,
+                    people: 3000., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
+                    basket: BTreeMap::new(), technology: Productivity::default(),
+                })])
+            };
+            economy.set_test_local_inventory("local", good, 0.);
+            economy.set_test_local_inventory("local", "wheat", 0.);
+            let node = economy.local.get_mut("local").unwrap();
+            let base = node.goods[good].unit_price();
+            node.set_test_factory_order(good, 1.5);
+            economy.settle_local_markets(&shift(0)).unwrap();
+            let node = economy.local.get_mut("local").unwrap();
+            assert_eq!(node.goods[good].produced, 0.);
+            assert!(node.goods[good].unit_price() > base);
+            // Only the control reverses the shortage quote. Both shifts face
+            // the same funded orders, empty shelves and binding labor budget.
+            if !reprice {
+                node.goods.get_mut(good).unwrap().set_price(base);
+            }
+            let price = node.goods[good].unit_price();
+            node.set_test_factory_order("wheat", 3.);
+            economy.settle_local_markets(&shift(1200)).unwrap();
+            let node = &economy.local["local"];
+            let output = node.goods[good].produced;
+            let wheat = node.goods["wheat"].produced;
+            assert!((node.worked_hours - 1200.).abs() < 1e-8, "{good}");
+            assert_eq!(node.goods[good].inventory, output);
+            assert!(output > 0. && output <= 10.);
+
+            let market = &economy.markets()[UNIT];
+            let audit = market.wholesale_reserve_audit.unwrap();
+            assert_eq!(audit.opening + audit.inflow - audit.rebate - audit.working_capital, audit.closing);
+            let market_id = market.id.clone();
+            let (_, paid) = economy.credit_purchase(UNIT, "local", good, 100, |amount| {
+                ledger.buy_from_market("person:buyer", &market_id, good, amount, 0)
+            }).unwrap();
+            assert!(paid > 0);
+            assert_eq!(ledger.market_cash(&market_id), paid);
+            assert_eq!(economy.local["local"].goods[good].inventory, output - 0.1);
+            let (cash, budget) = ledger.cash_conservation();
+            assert_eq!(cash - budget, 0);
+            println!("{good} price={price:.4} output={output:.6} wheat={wheat:.6}");
+            (output, wheat)
+        };
+        for good in ["coal", "iron_ore", "raw_cotton", "crude_petroleum"] {
+            let (base, wheat) = run(good, false);
+            let (higher, less_wheat) = run(good, true);
+            assert!(higher > base && less_wheat < wheat, "{good}: {base} -> {higher}, wheat {wheat} -> {less_wheat}");
+        }
+    }
+
     #[test]
     fn unlocated_labor_remains_available_to_non_extractive_work() {
         let day = ResourceDay::new(&Arc::default(), 3_650, 1. / 365., &BTreeMap::new(), |_| true);
