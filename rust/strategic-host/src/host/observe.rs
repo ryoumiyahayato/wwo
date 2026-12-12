@@ -204,9 +204,22 @@ impl Host {
         self.dirty=true;
     }
 
+    pub(super) fn read_market_debug(&mut self) {
+        let Some(mut panel) = self.population_debug.take() else { return; };
+        if let Some(world) = self.written_world() {
+            panel.refresh_market(world);
+            self.dirty = true;
+        }
+        self.population_debug = Some(panel);
+    }
+
     pub(super) fn refresh_population_debug(&mut self) {
         let Some(panel) = &self.population_debug else { return; };
         let Some(world) = self.written_world() else { return; };
+        if panel.page == pop_debug_ui::Page::Market {
+            if panel.market_due(world) { self.read_market_debug(); }
+            return;
+        }
         let revision = (world.clock().current_day(), world.population().journal_revision());
         if panel.revision != Some(revision) {
             self.update_population_debug(panel.query.clone(), false);
@@ -215,13 +228,17 @@ impl Host {
 
     pub(super) fn population_page(&mut self, page: pop_debug_ui::Page) {
         let Some(panel) = self.population_debug.as_mut().filter(|panel| panel.page != page) else { return; };
-        panel.page = page;
-        panel.scroll = 0;
+        panel.switch_page(page);
+        if page == pop_debug_ui::Page::Market {
+            self.read_market_debug();
+            return;
+        }
         let query = panel.query.clone();
         self.inspect_population(query);
     }
 
     pub(super) fn population_location(&mut self, object: Option<Object>) {
+        if self.population_debug.as_ref().is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) { return; }
         let (query, name) = object.map(|object| {
             let name = ui::object_name(&self.world, &self.skin, object);
             (self.id(object), Some(name.to_owned()))

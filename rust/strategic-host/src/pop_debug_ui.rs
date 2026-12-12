@@ -2,7 +2,12 @@ use crate::{formal_ui::Skin, overlay::Mesh};
 use serde_json::Value;
 use std::{cell::Cell, cmp::Reverse, collections::BTreeMap};
 use wwo_map_lab::{
-    formal_macro::MacroEconomy,
+    formal_bootstrap::{
+        economy_read::{MarketCashPools, MarketDebugCash, MarketDebugIndustry, MarketDebugQuote, MarketDebugSnapshot},
+        InitialWorld,
+    },
+    formal_clock::{MINUTES_PER_DAY, MINUTES_PER_HOUR},
+    formal_macro::{MacroEconomy, StopReason},
     formal_population::{
         households::{HouseholdNeed, HouseholdNeeds, NeedPeriod},
         workforce::LaborSupply,
@@ -20,6 +25,8 @@ const INK: Color = [241, 234, 217, 255];
 const MUTED: Color = [172, 188, 192, 255];
 const GOLD: Color = [222, 189, 123, 255];
 const TEAL: Color = [98, 185, 170, 255];
+const BALANCED: Color = [111, 212, 142, 255];
+const ALERT: Color = [255, 124, 111, 255];
 const BLUE: Color = [106, 155, 201, 255];
 const MISSING: Color = [91, 106, 116, 255];
 const PALETTE: [Color; 4] = [TEAL, GOLD, BLUE, [189, 132, 154, 255]];
@@ -35,13 +42,15 @@ pub enum Page {
     Structure,
     Needs,
     Changes,
+    Market,
 }
 
-const PAGES: [(Page, Words); 4] = [
+const PAGES: [(Page, Words); 5] = [
     (Page::Overview, ("概况", "Overview")),
     (Page::Structure, ("结构", "Structure")),
     (Page::Needs, ("需求", "Needs")),
     (Page::Changes, ("变动", "Changes")),
+    (Page::Market, ("市场 F6", "Market F6")),
 ];
 
 const DIMENSIONS: [(&str, Words); 11] = [
@@ -283,6 +292,151 @@ impl Needs {
     }
 }
 
+#[derive(Clone, Copy, Default, PartialEq)]
+enum MarketSection {
+    #[default]
+    Cash,
+    Industry,
+    Goods,
+}
+
+const MARKET_SECTIONS: [(MarketSection, Words); 3] = [
+    (MarketSection::Cash, ("账户池", "Cash pools")),
+    (MarketSection::Industry, ("工业开工", "Industry")),
+    (MarketSection::Goods, ("商品排行", "Top goods")),
+];
+
+#[derive(Default)]
+struct MarketMonitor {
+    day: Option<i64>,
+    baseline: Option<MarketDebugCash>,
+    reading: Option<std::io::Result<MarketReport>>,
+    section: MarketSection,
+}
+
+struct MarketReport {
+    markets: usize,
+    cash: MarketDebugCash,
+    net_change: Option<MarketCashPools>,
+    industry: MarketDebugIndustry,
+    stops: Vec<(Words, usize)>,
+    goods: Vec<RankedGood>,
+}
+
+struct RankedGood {
+    group: Words,
+    name: String,
+    price: String,
+    change: String,
+    days: String,
+    gap: String,
+}
+
+fn unfilled_share(quote: &MarketDebugQuote) -> Option<f64> {
+    (quote.funded_demand > 0.).then(|| quote.unfilled_funded / quote.funded_demand)
+}
+
+fn ranked_goods(global: &BTreeMap<String, MarketDebugQuote>, name: impl Fn(&str) -> String) -> Vec<RankedGood> {
+    let mut quotes: Vec<_> = global.iter().collect();
+    let mut rows = Vec::new();
+    let mut add = |group, id: &str, quote: &MarketDebugQuote| {
+        rows.push(RankedGood {
+            group, name: name(id),
+            price: format!("{:.2}", quote.price_centimes),
+            change: format!("{:+.2}%", quote.change_bp as f64 / 100.),
+            days: quote.stock_days.map_or_else(|| "—".into(), |days| format!("{days:.1}")),
+            gap: unfilled_share(quote).map_or_else(|| "—".into(), |v| format!("{:.2}%", v * 100.)),
+        });
+    };
+    quotes.sort_by_key(|(_, q)| Reverse(q.change_bp));
+    for (id, q) in quotes.iter().filter(|(_, q)| q.change_bp > 0).take(3) {
+        add(("涨", "Up"), id, q);
+    }
+    quotes.sort_by_key(|(_, q)| q.change_bp);
+    for (id, q) in quotes.iter().filter(|(_, q)| q.change_bp < 0).take(3) {
+        add(("跌", "Down"), id, q);
+    }
+    // Catalogue units differ across goods. Compare fractions of funded orders.
+    let mut gaps: Vec<_> = quotes.into_iter().filter_map(|(id, q)| {
+        unfilled_share(q).filter(|&gap| gap > 0.).map(|gap| (id, q, gap))
+    }).collect();
+    gaps.sort_by(|a, b| b.2.total_cmp(&a.2));
+    for (id, q, _) in gaps.into_iter().take(3) {
+        add(("缺口", "Gap"), id, q);
+    }
+    if let Some(q) = global.get("cotton_cloth") {
+        add(("关注", "Watch"), "cotton_cloth", q);
+    }
+    rows
+}
+
+fn stop_label(reason: StopReason) -> Words {
+    use StopReason::*;
+    match reason {
+        NoFundedDemand => ("缺有资金需求", "No funded demand"),
+        MissingMaterials => ("缺原料", "Missing materials"),
+        NegativeMargin => ("负利润", "Negative margin"),
+        ZeroMargin => ("零利润", "Zero margin"),
+        InsufficientWorkingCash => ("周转金不足", "Low working cash"),
+        InsufficientLabor => ("缺劳力", "Labour shortage"),
+        NegativeRoundedSurplus => ("取整后亏损", "Loss after rounding"),
+        OperatorStopped => ("经营者停产", "Operator stopped"),
+        InactiveOperator => ("经营者未活动", "Inactive operator"),
+        Removed => ("已移除", "Removed"),
+        CreditSuspension => ("信贷暂停", "Credit suspended"),
+        Contested => ("争议中", "Contested"),
+        CapacityLimit => ("产能受限", "Capacity limit"),
+        ResourceLimit => ("资源受限", "Resource limit"),
+        Strike => ("罢工", "Strike"),
+        MissingMarket => ("缺市场", "Missing market"),
+    }
+}
+
+impl MarketReport {
+    fn new(sample: MarketDebugSnapshot, economy: &MacroEconomy) -> Self {
+        use StopReason::*;
+        let industry = sample.industry;
+        let primary = [NegativeMargin, MissingMaterials, NoFundedDemand, InsufficientLabor];
+        let mut stops: Vec<_> = primary.into_iter().map(|reason| {
+            let count = industry.by_reason.iter().find(|(r, _)| *r == reason).map_or(0, |row| row.1);
+            (stop_label(reason), count)
+        }).collect();
+        stops.extend(industry.by_reason.iter().filter(|(r, _)| !primary.contains(r))
+            .map(|&(r, count)| (stop_label(r), count)));
+        Self {
+            markets: sample.markets.len(), cash: sample.cash, net_change: sample.net_change,
+            industry, stops, goods: ranked_goods(&sample.global, |id| {
+                economy.commodity_info(id).map_or(id, |(name, _, _)| name).to_owned()
+            }),
+        }
+    }
+}
+
+fn cash_values(pools: MarketCashPools) -> [i128; 7] {
+    [pools.residents, pools.private_business, pools.banks_and_credit,
+        pools.treasury_and_public_business, pools.producer_clearing, pools.trade_and_carriers, pools.total()]
+}
+
+fn cash_number(value: i128, signed: bool) -> String {
+    let sign = if value < 0 { "-" } else if signed && value > 0 { "+" } else { "" };
+    format!("{sign}{}", grouped_digits(&value.unsigned_abs().to_string()))
+}
+
+fn sample_time(minute: i64) -> String {
+    format!("D{} {:02}:{:02}", minute / MINUTES_PER_DAY,
+        minute / MINUTES_PER_HOUR % 24, minute % MINUTES_PER_HOUR)
+}
+
+fn close_rect(size: [u32; 2]) -> [f32; 4] {
+    let [x, y, w, _] = bounds(size);
+    [x + w - 46., y + 7., 34., 28.]
+}
+
+fn section_rect(x: f32, y: f32, w: f32, i: usize) -> [f32; 4] {
+    let width = w / MARKET_SECTIONS.len() as f32;
+    [x + width * i as f32, y, width - 2., 27.]
+}
+
 pub struct Panel {
     pub input: String,
     pub query: String,
@@ -300,6 +454,7 @@ pub struct Panel {
     mobility_open: bool,
     failed: bool,
     max_scroll: Cell<usize>,
+    market: MarketMonitor,
 }
 
 impl Default for Panel {
@@ -310,11 +465,33 @@ impl Default for Panel {
             structure: Structure::default(), needs: Needs::default(), days: Vec::new(),
             population_range: None,
             dimension: 0, class: 0, mobility_open: false, failed: false, max_scroll: Cell::new(0),
+            market: MarketMonitor::default(),
         }
     }
 }
 
 impl Panel {
+    pub fn switch_page(&mut self, page: Page) {
+        self.page = page;
+        self.scroll = 0;
+        self.input.clear();
+        self.market = MarketMonitor::default();
+    }
+
+    pub fn market_due(&self, world: &InitialWorld) -> bool {
+        self.page == Page::Market && self.market.day != Some(world.clock().current_day())
+    }
+
+    pub fn refresh_market(&mut self, world: &InitialWorld) {
+        if self.page != Page::Market { return; }
+        // Cache failures too. Only Enter or a new day may retry a failed scan.
+        self.market.day = Some(world.clock().current_day());
+        self.market.reading = Some(world.market_debug_snapshot(self.market.baseline.as_ref()).map(|sample| {
+            self.market.baseline.get_or_insert(sample.cash);
+            MarketReport::new(sample, world.macro_economy())
+        }));
+    }
+
     pub fn set_report(
         &mut self, report: &PopulationInspection<'_>, social: Option<&SocialDistribution<'_>>,
         needs: Option<&HouseholdNeeds>, labour: Option<&LaborSupply>, market: &MacroEconomy, days: Vec<RecordedPopulationDay>,
@@ -364,6 +541,10 @@ impl Panel {
         inside(bounds(size), point)
     }
 
+    pub fn close_at(&self, size: [u32; 2], point: [f64; 2]) -> bool {
+        self.page == Page::Market && inside(close_rect(size), point)
+    }
+
     pub fn page_at(&self, size: [u32; 2], point: [f64; 2]) -> Option<Page> {
         let [x, y, w, _] = bounds(size);
         let width = (w - 24.) / PAGES.len() as f32;
@@ -384,6 +565,14 @@ impl Panel {
     pub fn click_control(&mut self, size: [u32; 2], point: [f64; 2]) {
         let [x, y, w, _] = self.body(size);
         match self.page {
+            Page::Market => {
+                for (i, &(section, _)) in MARKET_SECTIONS.iter().enumerate() {
+                    if inside(section_rect(x, y, w, i), point) {
+                        self.market.section = section;
+                        self.scroll = 0;
+                    }
+                }
+            }
             Page::Structure => {
                 if let Some(index) = (0..DIMENSIONS.len()).find(|&i| inside(dimension_rect(x, y, w, i), point)) {
                     self.dimension = index;
@@ -429,7 +618,7 @@ impl Panel {
     pub fn draw(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh) {
         let [x, y, w, h] = bounds(size);
         if w < 240. || h < 150. { return; }
-        let mut ui = Surface { skin, fill: background, text };
+        let mut ui = Surface { skin, fill: background, text, market: self.page == Page::Market };
         ui.fill.rect(x, y, w, h, PANEL);
         ui.fill.rect(x, y, w, 2., GOLD);
         let title = match self.overview.name.as_str() {
@@ -437,13 +626,18 @@ impl Panel {
             "unmapped" | "" => skin.choose("未选地区", "No area selected"),
             name => name,
         };
-        ui.label(("人口", "Population"), [x + 13., y + 11., 80., 19.], GOLD);
-        ui.text(title, [x + 95., y + 11., w - 108., 19.], INK);
+        if self.page == Page::Market {
+            ui.label(("Debug 市场监控", "Debug market monitor"), [x + 13., y + 11., w - 66., 19.], GOLD);
+            ui.button(("×", "×"), close_rect(size), false);
+        } else {
+            ui.label(("人口", "Population"), [x + 13., y + 11., 80., 19.], GOLD);
+            ui.text(title, [x + 95., y + 11., w - 108., 19.], INK);
+        }
         let tab_w = (w - 24.) / PAGES.len() as f32;
         for (index, &(page, label)) in PAGES.iter().enumerate() {
             ui.button(label, [x + 12. + tab_w * index as f32, y + 42., tab_w - 2., 30.], page == self.page);
         }
-        if self.failed {
+        if self.failed && self.page != Page::Market {
             ui.label(("查询失败", "Query failed"), self.body(size), MUTED);
         } else {
             let body = self.body(size);
@@ -452,14 +646,90 @@ impl Panel {
                 Page::Structure => self.draw_structure(&mut ui, body),
                 Page::Needs => self.draw_needs(&mut ui, body),
                 Page::Changes => self.draw_changes(&mut ui, body),
+                Page::Market => self.draw_market(&mut ui, body),
             }
         }
         let footer = [x + 12., y + h - FOOTER + 3., w - 24., 20.];
-        if self.input.is_empty() {
+        if self.page == Page::Market {
+            ui.label(("每日刷新  ·  Enter 手动刷新  ·  F6 关闭", "Daily update  ·  Enter refreshes  ·  F6 closes"), footer, MUTED);
+        } else if self.input.is_empty() {
             ui.label(("点击地图切换地区  ·  右击国家  ·  F7 关闭",
                 "Select an area  ·  Right-click a country  ·  F7 closes"), footer, MUTED);
         } else {
             ui.text(&self.input, footer, GOLD);
+        }
+    }
+
+    fn draw_market(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
+        self.max_scroll.set(0);
+        if h < 55. { return; }
+        for (i, &(section, label)) in MARKET_SECTIONS.iter().enumerate() {
+            ui.button(label, section_rect(x, y, w, i), section == self.market.section);
+        }
+        let data = match &self.market.reading {
+            Some(Ok(report)) => report,
+            Some(Err(error)) => {
+                ui.label(("快照失败 · Enter 重试", "Snapshot failed · Enter to retry"), [x, y + 31., w, 20.], ALERT);
+                if h > 78. { ui.text(&error.to_string(), [x, y + 55., w, 20.], MUTED); }
+                return;
+            }
+            None => return,
+        };
+        let diff = data.cash.conservation_difference;
+        let scope = format!("{} {}  ·  {}", data.markets, ui.word(("市场", "markets")), sample_time(data.cash.minute));
+        let balance = format!("{} {diff}", ui.word(("现金守恒差额", "Cash difference")));
+        ui.fill.rect(x, y + 30., w, 26., ROW);
+        ui.text(&balance, [x + 5., y + 34., w * 0.52, 20.], if diff == 0 { BALANCED } else { ALERT });
+        ui.right(&scope, [x + w * 0.52, y + 34., w * 0.48 - 7., 20.], MUTED);
+        if h < 81. { return; }
+        let note = [x + 3., y + 60., w - 6., 20.];
+        let table = [x, y + 83., w, (h - 83.).max(0.)];
+        let skin = ui.skin;
+        match self.market.section {
+            MarketSection::Cash => {
+                if let Some(baseline) = self.market.baseline {
+                    let origin = ui.word(("单位为生丁 · 净变化基准", "Centimes · Net change since"));
+                    ui.text(&format!("{origin}  {}", sample_time(baseline.minute)), note, MUTED);
+                }
+                let labels = [
+                    ("居民", "Residents"), ("私营企业", "Private firms"), ("银行与信贷（净）", "Banks & credit (net)"),
+                    ("国库及公企", "Treasury & public firms"), ("生产者清算", "Producer clearing"),
+                    ("贸易与承运", "Trade & carriers"), ("合计", "Total"),
+                ];
+                let values = cash_values(data.cash.pools);
+                let changes = data.net_change.map(cash_values);
+                let rows = labels.iter().enumerate().map(|(i, &(zh, en))| vec![
+                    skin.choose(zh, en).into(), cash_number(values[i], false),
+                    changes.map_or_else(|| "—".into(), |delta| cash_number(delta[i], true)),
+                ]);
+                self.table(ui, table, &[("账户池", "Pool"), ("现金", "Cash"), ("净变化", "Net change")],
+                    &[0.32, 0.35, 0.33], labels.len(), rows);
+            }
+            MarketSection::Industry => {
+                let industry = &data.industry;
+                let total = industry.operating + industry.stopped;
+                let rate = share(industry.operating as u64, total as u64);
+                let summary = format!("{} {rate}   ·   {} {} / {total}   ·   {} {}",
+                    ui.word(("全球开工率", "Operating rate")), ui.word(("开工", "Running")), industry.operating,
+                    ui.word(("停工", "Stopped")), industry.stopped);
+                ui.text(&summary, note, GOLD);
+                let rows = data.stops.iter().map(|&((zh, en), count)| vec![
+                    skin.choose(zh, en).into(), number(count as u64), share(count as u64, industry.stopped as u64),
+                ]);
+                self.table(ui, table, &[("停工原因", "Stop reason"), ("工厂数", "Plants"), ("占停工", "Of stops")],
+                    &[0.52, 0.23, 0.25], data.stops.len(), rows);
+            }
+            MarketSection::Goods => {
+                ui.label(("全球前 3 · 涨跌对比目录基价 · 缺口按有资金需求未成交占比",
+                    "Top 3 · Change vs base · Gap as % of funded demand"), note, MUTED);
+                let rows = data.goods.iter().map(|good| vec![
+                    format!("{}  {}", skin.choose(good.group.0, good.group.1), good.name),
+                    good.price.clone(), good.change.clone(), good.days.clone(), good.gap.clone(),
+                ]);
+                let headers = [("商品", "Good"), ("现价/生丁", "Price (c)"), ("涨跌", "Change"),
+                    ("库存天数", "Days left"), ("未成交", "Unfilled")];
+                self.table(ui, table, &headers, &[0.31, 0.19, 0.17, 0.17, 0.16], data.goods.len(), rows);
+            }
         }
     }
 
@@ -762,6 +1032,7 @@ struct Surface<'a> {
     skin: &'a Skin,
     fill: &'a mut Mesh,
     text: &'a mut Mesh,
+    market: bool,
 }
 
 impl Surface<'_> {
@@ -808,6 +1079,12 @@ impl Surface<'_> {
             let area = [left + 5., y + 3., width - 10., h];
             let color = if header || value == "—" { MUTED } else { INK };
             if i == 0 || header { self.text(value, area, color); }
+            else if self.market {
+                // Keep all digits of large balances visible even in a narrow window.
+                let scale = ((area[2] - 1.) / self.skin.width(value, 0).max(1.)).clamp(0., 1.);
+                self.skin.text_scaled(self.text, value, 0,
+                    [area[0] + area[2], area[1] + 8. * (1. - scale), area[2]], color, scale, true);
+            }
             else { self.right(value, area, color); }
             left += width;
         }
@@ -836,7 +1113,10 @@ fn short_date(day: &RecordedPopulationDay) -> String {
 }
 
 fn number(value: u64) -> String {
-    let raw = value.to_string();
+    grouped_digits(&value.to_string())
+}
+
+fn grouped_digits(raw: &str) -> String {
     let mut result = String::with_capacity(raw.len() + raw.len() / 3);
     for (i, digit) in raw.chars().enumerate() {
         if i > 0 && (raw.len() - i) % 3 == 0 { result.push(','); }
@@ -894,4 +1174,75 @@ fn magnitude(value: f64, skin: &Skin) -> String {
         else if value >= 100. { format!("{:.1}", value) }
         else if value >= 0.01 { format!("{:.3}", value) }
         else { format!("{:.2e}", value) }
+}
+
+#[cfg(test)]
+mod market_debug_tests {
+    use super::*;
+    use wwo_map_lab::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn movers_and_gaps_use_distinct_rankings() {
+        let quote = |change_bp: i64, traded: f64, open: f64| MarketDebugQuote {
+            price_centimes: 100. + change_bp as f64 / 100., base_price_centimes: 100,
+            change_bp, inventory: 0., stock_days: (traded + open > 0.).then_some(0.),
+            funded_demand: traded + open, unfilled_funded: open, traded, produced: 0.,
+        };
+        let goods = BTreeMap::from([
+            ("coal".into(), quote(125, 90., 10.)),
+            ("rice".into(), quote(-250, 1., 3.)),
+            ("wheat".into(), quote(400, 1., 0.)),
+            ("cotton_cloth".into(), quote(0, 0., 0.)),
+        ]);
+        let rows = ranked_goods(&goods, str::to_owned);
+        let order: Vec<_> = rows.iter().map(|row| (row.group.1, row.name.as_str())).collect();
+        assert_eq!(order, [("Up", "wheat"), ("Up", "coal"), ("Down", "rice"),
+            ("Gap", "rice"), ("Gap", "coal"), ("Watch", "cotton_cloth")]);
+        assert_eq!(rows[2].change, "-2.50%");
+        assert_eq!(rows[3].gap, "75.00%");
+        assert_eq!(rows[5].gap, "—");
+        assert_eq!(rows[5].days, "—");
+    }
+
+    #[test]
+    fn daily_monitor_is_read_only_and_resets_on_exit() {
+        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        let mut panel = Panel::default();
+        assert!(!panel.market_due(&world));
+        panel.switch_page(Page::Market);
+        assert!(panel.market_due(&world));
+        panel.refresh_market(&world);
+        let opening = panel.market.reading.as_ref().unwrap().as_ref().unwrap();
+        assert!(opening.net_change.is_none());
+        assert_eq!(opening.cash.conservation_difference, 0);
+        let baseline = opening.cash;
+        assert!(!panel.market_due(&world));
+
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert!(panel.market_due(&world));
+        let before = world.ledger().snapshot();
+        panel.refresh_market(&world);
+        assert!(!panel.market_due(&world));
+        let report = panel.market.reading.as_ref().unwrap().as_ref().unwrap();
+        assert_eq!(report.markets, world.macro_economy().markets().len());
+        assert_eq!(report.cash.conservation_difference, 0);
+        assert_eq!(report.cash.pools.total(), report.cash.authorized_budget);
+        let delta = cash_values(report.net_change.unwrap());
+        let balances = cash_values(report.cash.pools);
+        let previous = cash_values(baseline.pools);
+        for i in 0..balances.len() {
+            assert_eq!(delta[i], balances[i] - previous[i]);
+        }
+        assert_eq!(report.stops.iter().map(|row| row.1).sum::<usize>(), report.industry.stopped);
+        assert_eq!(report.industry.operating + report.industry.stopped, world.industrial_plants().count());
+        assert!(report.goods.iter().any(|row| row.group.1 == "Watch"));
+        println!("markets={} cash difference={} operating={} stopped={}", report.markets,
+            report.cash.conservation_difference, report.industry.operating, report.industry.stopped);
+        panel.refresh_market(&world);
+        assert_eq!(panel.market.baseline.unwrap().minute, baseline.minute);
+        assert!(world.ledger().snapshot() == before);
+        panel.switch_page(Page::Overview);
+        assert!(panel.market.baseline.is_none() && panel.market.reading.is_none());
+        assert!(!panel.market_due(&world));
+    }
 }
