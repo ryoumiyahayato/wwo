@@ -54,6 +54,23 @@ pub struct MarketDebugCash {
     pub conservation_difference: i128,
 }
 
+/// Cumulative commercial credit in centimes. The independent net balance is
+/// already in MarketCashPools::banks_and_credit.
+#[derive(Debug, Default, Serialize)]
+pub struct MarketDebugCredit {
+    pub banks: usize,
+    pub capital_paid: i128,
+    pub principal_issued: i128,
+    pub principal_repaid: i128,
+    pub interest_received: i128,
+}
+
+impl MarketDebugCredit {
+    pub fn calculated_balance(&self) -> i128 {
+        self.capital_paid - self.principal_issued + self.principal_repaid + self.interest_received
+    }
+}
+
 /// Quantities use the catalogue unit for this commodity, never mixed across goods.
 #[derive(Debug, Serialize)]
 pub struct MarketDebugQuote {
@@ -82,6 +99,7 @@ pub struct MarketDebugSnapshot {
     pub day: i64,
     pub last_settlement_hour: i64,
     pub cash: MarketDebugCash,
+    pub credit: MarketDebugCredit,
     pub baseline_minute: Option<i64>,
     pub net_change: Option<MarketCashPools>,
     /// Commodity ID -> quote. Global prices are weighted by residents served.
@@ -161,6 +179,22 @@ impl InitialWorld {
         })
     }
 
+    fn market_debug_credit(&self) -> MarketDebugCredit {
+        let credit = self.private_credit();
+        let mut totals = MarketDebugCredit::default();
+        for bank in credit.banks() {
+            totals.banks += 1;
+            totals.capital_paid += i128::from(bank.capital_paid);
+        }
+        // Include closed loans. Only cash received counts, not accruals or write-offs.
+        for loan in credit.loans() {
+            totals.principal_issued += i128::from(loan.order.principal);
+            totals.principal_repaid += i128::from(loan.paid_principal);
+            totals.interest_received += i128::from(loan.paid_interest);
+        }
+        totals
+    }
+
     /// Caller supplies a previous reading from the same timeline. Without one
     /// net change is unknown. The world stores no monitor history.
     pub fn market_debug_snapshot(&self, baseline: Option<&MarketDebugCash>) -> io::Result<MarketDebugSnapshot> {
@@ -227,6 +261,7 @@ impl InitialWorld {
             day: self.clock.current_day(),
             last_settlement_hour: economy.last_settlement_hour(),
             cash,
+            credit: self.market_debug_credit(),
             baseline_minute: baseline.map(|old| old.minute),
             net_change: baseline.map(|old| cash.pools.change_since(old.pools)),
             global, markets,

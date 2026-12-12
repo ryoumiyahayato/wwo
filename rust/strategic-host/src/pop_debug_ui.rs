@@ -3,7 +3,8 @@ use serde_json::Value;
 use std::{cell::Cell, cmp::Reverse, collections::BTreeMap};
 use wwo_map_lab::{
     formal_bootstrap::{
-        economy_read::{MarketCashPools, MarketDebugCash, MarketDebugIndustry, MarketDebugQuote, MarketDebugSnapshot},
+        economy_read::{MarketCashPools, MarketDebugCash, MarketDebugCredit, MarketDebugIndustry,
+            MarketDebugQuote, MarketDebugSnapshot},
         InitialWorld,
     },
     formal_clock::{MINUTES_PER_DAY, MINUTES_PER_HOUR},
@@ -298,12 +299,14 @@ enum MarketSection {
     Cash,
     Industry,
     Goods,
+    Credit,
 }
 
-const MARKET_SECTIONS: [(MarketSection, Words); 3] = [
+const MARKET_SECTIONS: [(MarketSection, Words); 4] = [
     (MarketSection::Cash, ("账户池", "Cash pools")),
     (MarketSection::Industry, ("工业开工", "Industry")),
     (MarketSection::Goods, ("商品排行", "Top goods")),
+    (MarketSection::Credit, ("银行与信贷", "Banks & credit")),
 ];
 
 #[derive(Default)]
@@ -317,10 +320,35 @@ struct MarketMonitor {
 struct MarketReport {
     markets: usize,
     cash: MarketDebugCash,
+    credit: CreditReport,
     net_change: Option<MarketCashPools>,
     industry: MarketDebugIndustry,
     stops: Vec<(Words, usize)>,
     goods: Vec<RankedGood>,
+}
+
+struct CreditReport {
+    banks: usize,
+    balanced: bool,
+    rows: [(Words, String); 7],
+}
+
+impl CreditReport {
+    fn new(credit: &MarketDebugCredit, pools: &MarketCashPools) -> Self {
+        let balance = pools.banks_and_credit;
+        let calculated = credit.calculated_balance();
+        let difference = calculated - balance;
+        let rows = [
+            (("实缴资本", "Paid-in capital"), credit.capital_paid),
+            (("累计放款", "Total loans issued"), credit.principal_issued),
+            (("累计收回本金", "Principal repaid"), credit.principal_repaid),
+            (("累计已收利息", "Interest received"), credit.interest_received),
+            (("计算余额", "Calculated balance"), calculated),
+            (("银行与信贷净余额", "Banks & credit (net)"), balance),
+            (("差额（计算值 - 净余额）", "Difference (calc. - net)"), difference),
+        ].map(|(label, value)| (label, cash_number(value, false)));
+        Self { banks: credit.banks, balanced: difference == 0, rows }
+    }
 }
 
 struct RankedGood {
@@ -361,7 +389,7 @@ fn ranked_goods(global: &BTreeMap<String, MarketDebugQuote>, name: impl Fn(&str)
         unfilled_share(q).filter(|&gap| gap > 0.).map(|gap| (id, q, gap))
     }).collect();
     gaps.sort_by(|a, b| b.2.total_cmp(&a.2));
-    for (id, q, _) in gaps.into_iter().take(3) {
+    for (id, q, _) in gaps.into_iter().take(10) {
         add(("缺口", "Gap"), id, q);
     }
     if let Some(q) = global.get("cotton_cloth") {
@@ -405,6 +433,7 @@ impl MarketReport {
             .map(|&(r, count)| (stop_label(r), count)));
         Self {
             markets: sample.markets.len(), cash: sample.cash, net_change: sample.net_change,
+            credit: CreditReport::new(&sample.credit, &sample.cash.pools),
             industry, stops, goods: ranked_goods(&sample.global, |id| {
                 economy.commodity_info(id).map_or(id, |(name, _, _)| name).to_owned()
             }),
@@ -720,8 +749,8 @@ impl Panel {
                     &[0.52, 0.23, 0.25], data.stops.len(), rows);
             }
             MarketSection::Goods => {
-                ui.label(("全球前 3 · 涨跌对比目录基价 · 缺口按有资金需求未成交占比",
-                    "Top 3 · Change vs base · Gap as % of funded demand"), note, MUTED);
+                ui.market_note(ui.word(("涨跌各前 3（对比目录基价） · 缺口前 10（未成交量 / 有资金需求）",
+                    "Top 3 up/down vs base · Top 10 gaps by % of funded demand unfilled")), note, MUTED);
                 let rows = data.goods.iter().map(|good| vec![
                     format!("{}  {}", skin.choose(good.group.0, good.group.1), good.name),
                     good.price.clone(), good.change.clone(), good.days.clone(), good.gap.clone(),
@@ -729,6 +758,19 @@ impl Panel {
                 let headers = [("商品", "Good"), ("现价/生丁", "Price (c)"), ("涨跌", "Change"),
                     ("库存天数", "Days left"), ("未成交", "Unfilled")];
                 self.table(ui, table, &headers, &[0.31, 0.19, 0.17, 0.17, 0.16], data.goods.len(), rows);
+            }
+            MarketSection::Credit => {
+                let credit = &data.credit;
+                let (symbol, color) = if credit.balanced { ("=", BALANCED) } else { ("≠", ALERT) };
+                let summary = format!("{} {}  ·  {} {symbol} {}", ui.word(("商业银行", "Banks")), credit.banks,
+                    ui.word(("实缴资本 - 放款 + 还本 + 利息", "Capital - loans + repayments + interest")),
+                    ui.word(("余额", "balance")));
+                ui.market_note(&summary, note, color);
+                let rows = credit.rows.iter().map(|(label, value)| vec![
+                    skin.choose(label.0, label.1).into(), value.clone(),
+                ]);
+                self.table(ui, table, &[("信贷核对", "Credit reconciliation"), ("金额（生丁）", "Centimes")],
+                    &[0.52, 0.48], credit.rows.len(), rows);
             }
         }
     }
@@ -1046,6 +1088,11 @@ impl Surface<'_> {
         self.text(self.word(label), area, color);
     }
 
+    fn market_note(&mut self, text: &str, [x, y, w, _]: [f32; 4], color: Color) {
+        let scale = ((w - 3.) / self.skin.width(text, 0).max(1.)).clamp(0., 1.);
+        self.skin.text_scaled(self.text, text, 0, [x + 2., y + 8. * (1. - scale), w - 2.], color, scale, false);
+    }
+
     fn right(&mut self, value: &str, [x, y, w, h]: [f32; 4], color: Color) {
         let offset = (w - self.skin.width(value, 0)).max(0.);
         self.text(value, [x + offset, y, w - offset + 2., h], color);
@@ -1181,13 +1228,16 @@ mod market_debug_tests {
     use super::*;
     use wwo_map_lab::formal_bootstrap::WorldBootstrap;
 
-    #[test]
-    fn movers_and_gaps_use_distinct_rankings() {
-        let quote = |change_bp: i64, traded: f64, open: f64| MarketDebugQuote {
+    fn quote(change_bp: i64, traded: f64, open: f64) -> MarketDebugQuote {
+        MarketDebugQuote {
             price_centimes: 100. + change_bp as f64 / 100., base_price_centimes: 100,
             change_bp, inventory: 0., stock_days: (traded + open > 0.).then_some(0.),
             funded_demand: traded + open, unfilled_funded: open, traded, produced: 0.,
-        };
+        }
+    }
+
+    #[test]
+    fn movers_and_gaps_use_distinct_rankings() {
         let goods = BTreeMap::from([
             ("coal".into(), quote(125, 90., 10.)),
             ("rice".into(), quote(-250, 1., 3.)),
@@ -1205,6 +1255,42 @@ mod market_debug_tests {
     }
 
     #[test]
+    fn top_ten_gaps_keep_three_movers_each_and_cotton_watch() {
+        // Larger unfilled quantities here have smaller shares of funded demand.
+        let mut goods: BTreeMap<_, _> = (1..=12).map(|i| {
+            (format!("good{i}"), quote(i - 6, (i * i) as f64, i as f64))
+        }).collect();
+        goods.insert("cotton_cloth".into(), quote(0, 0., 0.));
+        let rows = ranked_goods(&goods, str::to_owned);
+        let names = |group: &str| rows.iter().filter(|row| row.group.1 == group)
+            .map(|row| row.name.as_str()).collect::<Vec<_>>();
+        assert_eq!(names("Up"), ["good12", "good11", "good10"]);
+        assert_eq!(names("Down"), ["good1", "good2", "good3"]);
+        assert_eq!(names("Gap"), ["good1", "good2", "good3", "good4", "good5",
+            "good6", "good7", "good8", "good9", "good10"]);
+        assert_eq!(names("Watch"), ["cotton_cloth"]);
+    }
+
+    #[test]
+    fn credit_reconciliation_keeps_the_independent_net_balance() {
+        let credit = MarketDebugCredit {
+            banks: 12, capital_paid: 10_000, principal_issued: 4_000, principal_repaid: 750, interest_received: 30,
+        };
+        let pools = MarketCashPools { banks_and_credit: 6_780, ..Default::default() };
+        let report = CreditReport::new(&credit, &pools);
+        assert_eq!(report.banks, 12);
+        assert!(report.balanced);
+        assert_eq!(report.rows.each_ref().map(|(_, value)| value.as_str()),
+            ["10,000", "4,000", "750", "30", "6,780", "6,780", "0"]);
+
+        let other = MarketCashPools { banks_and_credit: 6_781, ..pools };
+        let mismatch = CreditReport::new(&credit, &other);
+        assert!(!mismatch.balanced);
+        assert_eq!(mismatch.rows[5].1, "6,781");
+        assert_eq!(mismatch.rows[6].1, "-1");
+    }
+
+    #[test]
     fn daily_monitor_is_read_only_and_resets_on_exit() {
         let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
         let mut panel = Panel::default();
@@ -1217,6 +1303,13 @@ mod market_debug_tests {
         assert_eq!(opening.cash.conservation_difference, 0);
         let baseline = opening.cash;
         assert!(!panel.market_due(&world));
+        let size = [1280, 720];
+        let [x, y, w, _] = panel.body(size);
+        panel.scroll = 3;
+        panel.click_control(size, [f64::from(x + w * 0.875), f64::from(y + 12.)]);
+        assert!(panel.market.section == MarketSection::Credit);
+        assert_eq!(panel.scroll, 0);
+        assert!(!panel.market_due(&world));
 
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert!(panel.market_due(&world));
@@ -1224,6 +1317,8 @@ mod market_debug_tests {
         panel.refresh_market(&world);
         assert!(!panel.market_due(&world));
         let report = panel.market.reading.as_ref().unwrap().as_ref().unwrap();
+        assert_eq!(report.credit.banks, world.private_credit().banks().count());
+        assert!(report.credit.balanced);
         assert_eq!(report.markets, world.macro_economy().markets().len());
         assert_eq!(report.cash.conservation_difference, 0);
         assert_eq!(report.cash.pools.total(), report.cash.authorized_budget);
