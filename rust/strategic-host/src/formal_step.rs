@@ -95,6 +95,7 @@ impl InitialWorld {
                 let mut daily_measure = day_measurement::start_extra();
                 self.advance_navy_day()?;
                 self.settle_market_orders()?;
+                self.settle_trade_arbitrage()?;
                 self.settle_customs()?;
                 self.advance_enterprise_construction_day()?;
                 #[cfg(feature = "baseline-profile")]
