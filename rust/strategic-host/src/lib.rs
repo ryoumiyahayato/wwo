@@ -28,4 +28,7 @@ mod legacy_variant;
 pub mod transport;
 pub mod resource_geography;
 
+#[cfg(test)]
+mod market_health_tests;
+
 pub use formal_bootstrap::thematic_overlays;
