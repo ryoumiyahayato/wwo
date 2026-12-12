@@ -21,13 +21,15 @@ pub struct MarketCashPools {
     /// Net of the issuing banks' derived-deposit liabilities.
     pub banks_and_credit: i128,
     pub treasury_and_public_business: i128,
+    /// Ledger counterpart of redeemed producer receipts (opening_source).
+    pub producer_clearing: i128,
     pub trade_and_carriers: i128,
 }
 
 impl MarketCashPools {
     pub fn total(&self) -> i128 {
         self.residents + self.private_business + self.banks_and_credit
-            + self.treasury_and_public_business + self.trade_and_carriers
+            + self.treasury_and_public_business + self.producer_clearing + self.trade_and_carriers
     }
 
     fn change_since(self, old: Self) -> Self {
@@ -36,6 +38,7 @@ impl MarketCashPools {
             private_business: self.private_business - old.private_business,
             banks_and_credit: self.banks_and_credit - old.banks_and_credit,
             treasury_and_public_business: self.treasury_and_public_business - old.treasury_and_public_business,
+            producer_clearing: self.producer_clearing - old.producer_clearing,
             trade_and_carriers: self.trade_and_carriers - old.trade_and_carriers,
         }
     }
@@ -139,7 +142,8 @@ impl InitialWorld {
                     derived_deposits += liability;
                     pools.banks_and_credit += cash - liability;
                 }
-                Some("public_treasury" | "opening_source") => pools.treasury_and_public_business += cash,
+                Some("opening_source") => pools.producer_clearing += cash,
+                Some("public_treasury") => pools.treasury_and_public_business += cash,
                 Some("r1_firm") if public_accounts.contains(id) => pools.treasury_and_public_business += cash,
                 Some("r1_firm" | "background_payer") => pools.private_business += cash,
                 Some("market_receipts" | "transport_receipts" | "r1_carrier") => pools.trade_and_carriers += cash,
@@ -147,6 +151,9 @@ impl InitialWorld {
             }
         }
         let (ledger_cash, authorized_budget) = self.ledger.cash_conservation();
+        if pools.total() != ledger_cash {
+            return Err(invalid("market cash pools do not reconcile with the ledger"));
+        }
         Ok(MarketDebugCash {
             minute: self.clock.snapshot().total_minutes,
             pools, derived_deposits, ledger_cash, authorized_budget,
@@ -559,24 +566,116 @@ fn carries_freight(traffic: Traffic) -> bool {
 #[cfg(test)]
 #[test]
 fn market_debug_snapshot_30_days() {
-    use super::WorldBootstrap;
+    use super::{organization_registration::OrganizationKind, WorldBootstrap};
     use crate::formal_clock::MINUTES_PER_DAY;
+    use crate::formal_ledger::MonetaryVoucherKind;
+
+    const SOURCE_OWNER: &str = "scenario:livelihood_r1";
+
+    // Total the pre-read account rows by role, independently of the monitor's buckets.
+    fn reconcile(world: &InitialWorld, ledger: &serde_json::Value, cash: &MarketDebugCash) -> io::Result<()> {
+        let accounts = field(map(ledger)?, "accounts")?;
+        let mut roles = BTreeMap::<&str, i128>::new();
+        let mut public_firms = 0;
+        let mut deposits = 0;
+        for account in tagged(accounts, "array")? {
+            let row = map(account)?;
+            if field(row, "denomination")? != crate::formal_ledger::CURRENCY { continue; }
+            let role = field(row, "role")?.as_str().unwrap();
+            let id = field(row, "account_id")?.as_str().unwrap();
+            let balance = i128::from(integer(field(row, "balance")?)?);
+            *roles.entry(role).or_default() += balance;
+            deposits += i128::from(world.ledger.derived_deposits(id));
+            if role == "r1_firm" && world.organizations().any(|org| {
+                org.account.as_deref() == Some(id) && (org.kind == OrganizationKind::Government
+                    || world.enterprises.construction.sponsor(&org.id).and_then(|s| world.organization(s))
+                        .is_some_and(|s| s.kind == OrganizationKind::Government))
+            }) {
+                public_firms += balance;
+            }
+        }
+        let sum = |role: &str| roles.get(role).copied().unwrap_or_default();
+        assert_eq!(cash.derived_deposits, deposits);
+        assert_eq!(cash.pools, MarketCashPools {
+            residents: sum("personal_cash") + sum("r1_cohort"),
+            private_business: sum("r1_firm") + sum("background_payer") - public_firms,
+            banks_and_credit: sum("commercial_bank") - deposits,
+            treasury_and_public_business: sum("public_treasury") + public_firms,
+            producer_clearing: roles["opening_source"],
+            trade_and_carriers: sum("market_receipts") + sum("transport_receipts") + sum("r1_carrier"),
+        });
+        // In a fresh opening the source starts at zero. A conversion posts
+        // both an issuance voucher and an outgoing transfer for the same sum.
+        let source = world.ledger.default_account(SOURCE_OWNER).unwrap();
+        let vouchers: i128 = world.ledger.monetary_vouchers().iter()
+            .filter(|v| v.account == source.account_id)
+            .map(|v| match v.kind {
+                MonetaryVoucherKind::CurrencyIssuance => i128::from(v.amount),
+                MonetaryVoucherKind::CurrencyRetirement => -i128::from(v.amount),
+                MonetaryVoucherKind::BankDepositCreation => panic!("deposit credited to clearing account"),
+            }).sum();
+        let mut receipts = BTreeMap::new();
+        for row in world.ledger.personal_receipts(SOURCE_OWNER) {
+            let signed = if row.incoming { row.amount } else { -row.amount };
+            *receipts.entry(row.kind).or_insert(0i128) += i128::from(signed);
+        }
+        assert_eq!(cash.pools.producer_clearing, vouchers + receipts.values().sum::<i128>());
+        let pending: i128 = world.macro_economy.local.values().map(|n| i128::from(n.receipts_due)).sum();
+        println!("minute={} treasury={} public_firms={public_firms} banks={} clearing_vouchers={vouchers} clearing_transfers={receipts:?} pending={pending}",
+            cash.minute, sum("public_treasury"), world.ledger.private_bank_owners().count());
+
+        // Follow postings in reverse: orders after the last redemption can
+        // share its timestamp. Keep them separate from earlier market inflows.
+        let mut before_cutoff = false;
+        let mut market_inflows = BTreeMap::new();
+        let mut redeemed = BTreeMap::new();
+        for tx in tagged(field(map(ledger)?, "transactions")?, "array")?.iter().rev() {
+            let row = map(tx)?;
+            if field(row, "denomination")? != crate::formal_ledger::CURRENCY { continue; }
+            let to = field(row, "to_account_id")?.as_str().unwrap();
+            let kind = field(row, "kind")?.as_str().unwrap();
+            if to == source.account_id && kind == "producer_receipts" {
+                let day = integer(field(row, "effective_minute")?)? / MINUTES_PER_DAY;
+                before_cutoff = true;
+                *redeemed.entry(day).or_insert(0i128) += i128::from(integer(field(row, "amount")?)?);
+            } else if let Some(market) = to.strip_prefix("account:market_receipts:") {
+                let id = field(row, "transaction_id")?.as_str().unwrap();
+                let order = id.strip_prefix("reserve_conversion:").and_then(|s| s.strip_prefix(market))
+                    .and_then(|s| s.strip_prefix(':')).unwrap_or(id);
+                let path = order.split(':').next().unwrap();
+                let period = if before_cutoff { "through_clearing" } else { "after_clearing" };
+                *market_inflows.entry((period, kind, path)).or_insert(0i128) += i128::from(integer(field(row, "amount")?)?);
+            }
+        }
+        assert_eq!(redeemed.values().sum::<i128>(), receipts.get("producer_receipts").copied().unwrap_or(0));
+        println!("daily_redemptions={redeemed:?} market_inflows={market_inflows:?}");
+        Ok(())
+    }
 
     let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
     let mut baseline = world.market_debug_cash().unwrap();
+    assert_eq!(baseline.pools.total(), baseline.authorized_budget);
     for day in 1..=30 {
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let (actual, authorized) = world.ledger.cash_conservation();
         assert_eq!(actual, authorized, "day {day}");
+        let clearing = i128::from(world.ledger.default_account(SOURCE_OWNER).unwrap().cash);
         if day != 1 && day != 30 {
-            assert_eq!(world.market_debug_cash().unwrap().pools.total(), actual, "day {day}");
+            let cash = world.market_debug_cash().unwrap();
+            assert_eq!(cash.pools.producer_clearing, clearing, "day {day}");
+            assert_eq!(cash.pools.total(), actual, "day {day}");
+            assert_eq!(cash.conservation_difference, 0, "day {day}");
             continue;
         }
         let before = world.snapshot();
         let sample = world.market_debug_snapshot(Some(&baseline)).unwrap();
         let encoded = serde_json::to_vec(&sample).unwrap();
-        assert!(before == world.snapshot(), "monitor changed the world on day {day}");
+        reconcile(&world, &before["ledger"], &sample.cash).unwrap();
+        // Compare every byte without retaining two full world object trees.
+        let saved = serde_json::to_vec(&before).unwrap();
         drop(before);
+        assert!(saved == serde_json::to_vec(&world.snapshot()).unwrap(), "monitor changed the world on day {day}");
+        drop(saved);
         assert_eq!(sample.day, day);
         assert_eq!(sample.last_settlement_hour, day * 24);
         assert_eq!(sample.cash.ledger_cash, actual);
@@ -584,6 +683,9 @@ fn market_debug_snapshot_30_days() {
         assert_eq!(sample.cash.conservation_difference, 0);
         assert_eq!(sample.cash.pools.total(), actual);
         let delta = sample.net_change.unwrap();
+        assert_eq!(delta.producer_clearing, clearing - baseline.pools.producer_clearing);
+        assert_eq!(delta.treasury_and_public_business,
+            sample.cash.pools.treasury_and_public_business - baseline.pools.treasury_and_public_business);
         assert_eq!(delta.total(), actual - baseline.ledger_cash);
         assert_eq!(sample.baseline_minute, Some(baseline.minute));
 
@@ -617,8 +719,9 @@ fn market_debug_snapshot_30_days() {
         }
         let mut movers: Vec<_> = sample.global.iter().collect();
         movers.sort_by_key(|(_, q)| q.change_bp);
-        println!("day={day} markets={} goods={} bytes={} cash={:?} since_minute={} delta={delta:?} industry={industry:?}",
-            sample.markets.len(), sample.global.len(), encoded.len(), sample.cash, baseline.minute);
+        println!("day={day} markets={} goods={} bytes={} cash={} since_minute={} delta={} industry={industry:?}",
+            sample.markets.len(), sample.global.len(), encoded.len(), serde_json::to_string(&sample.cash).unwrap(),
+            baseline.minute, serde_json::to_string(&delta).unwrap());
         for (label, (good, quote)) in [("high", movers[movers.len() - 1]), ("low", movers[0])] {
             let (name, _, unit) = world.macro_economy.commodity_info(good).unwrap();
             println!("day={day} {label} {good} {name} ({unit}) {quote:?}");
