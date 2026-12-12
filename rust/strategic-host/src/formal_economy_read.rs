@@ -748,6 +748,16 @@ fn market_debug_snapshot_30_days() {
         println!("day={day} markets={} goods={} bytes={} cash={} since_minute={} delta={} industry={industry:?}",
             sample.markets.len(), sample.global.len(), encoded.len(), serde_json::to_string(&sample.cash).unwrap(),
             baseline.minute, serde_json::to_string(&delta).unwrap());
+        // Keep freight and cloth visible even when cloth is no longer an extreme price mover.
+        let dispatched = || world.macro_economy.shipments().iter()
+            .filter(|s| s.dispatch_hour == sample.last_settlement_hour);
+        let centers = dispatched().filter(|s| s.carriage.as_ref().is_some_and(|c| c.centers.is_some())).count();
+        let cloth = dispatched().filter(|s| s.commodity == "cotton_cloth");
+        let received: f64 = world.macro_economy.local.values().map(|m| m.goods["cotton_cloth"].imports).sum();
+        let export_bids: f64 = world.macro_economy.local.values().filter_map(|m| m.export_bids.get("cotton_cloth")).sum();
+        println!("day={day} local_markets={} center_shipments={centers} aggregate_shipments={} cloth_batches={} cloth_dispatched={} cloth_received={received} cloth_export_bids={export_bids} cotton_cloth {:?}",
+            world.macro_economy.local.len(), dispatched().count() - centers, cloth.clone().count(),
+            cloth.map(|s| s.units).sum::<f64>(), sample.global["cotton_cloth"]);
         for (label, (good, quote)) in [("high", movers[movers.len() - 1]), ("low", movers[0])] {
             let (name, _, unit) = world.macro_economy.commodity_info(good).unwrap();
             println!("day={day} {label} {good} {name} ({unit}) {quote:?}");
