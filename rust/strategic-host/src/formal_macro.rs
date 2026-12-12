@@ -4,6 +4,7 @@ mod catalog;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
 mod local;
+pub use local::WholesaleReserveAudit;
 mod crises;
 pub(crate) mod resources;
 pub(crate) use catalog::CatalogMigration;
@@ -177,7 +178,8 @@ pub struct Market {
     pub trade_balance_centimes: i64,
     pub tariff_revenue_centimes: i64,
     daily_totals: Option<DailyTotals>,
-
+    /// Derived for the most recent local settlement only, never used to fund orders.
+    pub wholesale_reserve_audit: Option<WholesaleReserveAudit>,
 }
 
 #[derive(Default)]
@@ -281,7 +283,7 @@ impl MacroEconomy {
                 trade_balance_centimes: 0,
                 tariff_revenue_centimes: 0,
                 daily_totals: None,
-
+                wholesale_reserve_audit: None,
             });
         }
         Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
@@ -732,10 +734,11 @@ impl MacroEconomy {
         Ok(first_arrival)
     }
 
-    pub(crate) fn finish_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>) {
-        self.settle_local_markets(inputs);
+    pub(crate) fn finish_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
+        self.settle_local_markets(inputs)?;
         self.last_settlement_hour = clock.current_hour();
         self.stock_revision += 1;
+        Ok(())
     }
 
     fn deliver_legacy_shipments(&mut self, hour: i64) {
@@ -1212,6 +1215,7 @@ impl Market {
             }
         }
         self.gold_reserve_units = nonnegative(row, "gold_reserve_units")?;
+        self.wholesale_reserve_audit = None;
         self.trade_balance_centimes = integer(field(row, "trade_balance_centimes")?)?;
         self.tariff_revenue_centimes = integer(field(row, "tariff_revenue_centimes")?)?;
         let totals = map(field(row, "daily_totals")?)?;

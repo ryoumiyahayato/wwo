@@ -245,7 +245,7 @@ impl InitialWorld {
         )?;
         let mut local = self.local_economic_inputs(&managed);
         self.settle_industrial_plants(boundary,&mut local)?;
-        self.macro_economy.finish_settlement(boundary, &local);
+        self.macro_economy.finish_settlement(boundary, &local)?;
         self.assess_arrivals(first_arrival)?;
         if boundary.current_day() % 30 == 0 {
             self.settle_population_month(boundary, managed_population, &local)?;
@@ -359,4 +359,83 @@ pub(super) mod day_measurement {
     /// boundary actions/events. The original five-bucket test API stays unchanged.
     #[cfg(feature = "baseline-profile")]
     pub(in crate::formal_bootstrap) fn take_extra() -> [u128; 7] { EXTRA_TOTALS.take() }
+}
+
+#[cfg(test)]
+mod wholesale_reserve_tests {
+    use super::*;
+    use crate::formal_bootstrap::WorldBootstrap;
+    use crate::formal_macro::{WholesaleReserveAudit, PRICE_SCALE};
+
+    const UNIT: &str = "united_states_1900";
+
+    // The native snapshot/restore path is crate-private. Run the real headless
+    // day loop and reconcile both the local window and the entire day.
+    fn advance(world: &mut InitialWorld) -> (WholesaleReserveAudit, i64, f64, i64) {
+        let day = world.clock().current_day() + 1;
+        let market = &world.macro_economy().markets()[UNIT];
+        let opening = market.gold_reserve_units;
+        let mut cash = world.ledger().default_account(&market.id).map_or(0, |a| a.cash);
+        let last = world.ledger().personal_receipts(&market.id).next().map(|r| r.id.to_owned());
+
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert_eq!(world.clock().current_day(), day);
+        let market = &world.macro_economy().markets()[UNIT];
+        let audit = market.wholesale_reserve_audit.unwrap();
+        assert_eq!(audit.opening + audit.inflow - audit.rebate - audit.working_capital, audit.closing);
+        assert!(audit.inflow > 0);
+
+        let ledger = world.ledger();
+        let mut converted = 0;
+        let prefix = format!("reserve_conversion:{}:", market.id);
+        for row in ledger.personal_receipts(&market.id).take_while(|r| Some(r.id) != last.as_deref()) {
+            cash += if row.incoming { row.amount } else { -row.amount };
+            if row.incoming && row.kind == "reserve_conversion" {
+                // Goods and plant invoices convert producer cash, not gold.
+                let source = row.id.strip_prefix(&prefix).unwrap();
+                if !source.starts_with("goods:formal_shipment:") && !source.starts_with("plant:") {
+                    converted += row.amount;
+                }
+            }
+        }
+        assert_eq!(cash, ledger.default_account(&market.id).unwrap().cash);
+        let (total, budget) = ledger.cash_conservation();
+        assert_eq!(total, budget);
+        let closing = market.gold_reserve_units;
+        assert_eq!(WholesaleReserveAudit::ticks(opening) + audit.inflow - audit.rebate
+            - audit.working_capital - i128::from(converted) * i128::from(PRICE_SCALE),
+            WholesaleReserveAudit::ticks(closing), "{UNIT} day {day}");
+        println!("{UNIT} day={day} {audit:?} day_open={opening} converted={converted} day_close={closing} cash={cash}");
+        (audit, converted, closing, cash)
+    }
+
+    #[test]
+    fn wholesale_reserve_replays_daily_market_settlements() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("qing_empire").unwrap();
+        let first = advance(&mut world);
+        assert!(first.0.rebate > 0 && first.1 > 0);
+
+        // Opening inventories normally cover several days. Concentrate one
+        // catchment's till and stock in a peer to exercise a genuine shortfall
+        // on replay without changing market-wide stock, cash or reserves.
+        let local = &mut world.macro_economy.local;
+        let mut centers = local.values_mut().filter(|n| n.unit == UNIT && n.residents_served > 0.);
+        let peer = centers.next().unwrap();
+        let short = centers.max_by(|a, b| a.residents_served.total_cmp(&b.residents_served)).unwrap();
+        peer.producer_cash += std::mem::take(&mut short.producer_cash);
+        for (id, row) in &mut short.goods {
+            peer.goods.get_mut(id).unwrap().inventory += std::mem::take(&mut row.inventory);
+        }
+
+        let saved = world.snapshot();
+        let second = advance(&mut world);
+        assert!(second.0.working_capital > 0);
+        let third = advance(&mut world);
+        drop(world);
+        let mut restored = bootstrap.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
+        assert_eq!(restored.macro_economy().markets()[UNIT].gold_reserve_units, first.2);
+        assert_eq!(advance(&mut restored), second);
+        assert_eq!(advance(&mut restored), third);
+    }
 }
