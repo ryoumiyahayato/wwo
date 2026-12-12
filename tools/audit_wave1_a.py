@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HISTORICAL = "data/world_map/historical/"
 OFFICES = "rust/strategic-host/src/formal_organization_registration/historical_offices.rs"
 TERRITORY = "rust/strategic-host/src/formal_organization_registration/territory.rs"
+GOVERNMENT = "rust/strategic-host/src/formal_organization_registration/government.rs"
 # These six sites arrived independently on main in PR #363. They remain subject
 # to ID, schema and population checks; the Wave 1-A charts cover their original 66.
 UPSTREAM_SITES = frozenset({"zollverein_colliery", "bradford_oil_producers",
@@ -45,6 +46,7 @@ def registries(root=ROOT):
     countries = read_json(root, "data/world_map/countries.json")
     admin = read_json(root, HISTORICAL + "admin_id_registry.json")
     territory = (root / TERRITORY).read_text(encoding="utf-8")
+    government = (root / GOVERNMENT).read_text(encoding="utf-8")
     workforce = (root / WORKFORCE).read_text(encoding="utf-8")
     offices = (root / OFFICES).read_text(encoding="utf-8")
     player = (root / "rust/character-core/src/player.rs").read_text(encoding="utf-8")
@@ -55,8 +57,9 @@ def registries(root=ROOT):
     # Fail closed if the loader contracts change; never derive legality from
     # the very records being validated, arbitrary strings, or prototype aliases.
     contracts = [
-        ('matches!(row.relationship.as_str(), "independent_state" | "belligerent_state")', territory),
-        ('format!("organization:gov_{}", polity.id)', territory),
+        ('if !matches!(polity.relationship.as_str(), "independent_state" | "belligerent_state")', territory),
+        ('let id = office.organization.clone();', territory),
+        ('organization: format!("organization:gov_{}", unit.id)', government),
         ('gov.organization != format!("organization:gov_{}", gov.polity)', offices),
     ]
     for expected, source in contracts:

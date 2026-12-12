@@ -90,10 +90,12 @@ def registries(root=ROOT):
     districts = read(HIST / 'admin_id_registry.json', root)
     registration = root / 'rust/strategic-host/src/formal_organization_registration'
     territory = (registration / 'territory.rs').read_text(encoding='utf-8')
+    government = (registration / 'government.rs').read_text(encoding='utf-8')
     offices = (registration / 'historical_offices.rs').read_text(encoding='utf-8')
     for expected, source in [
-        ('matches!(row.relationship.as_str(), "independent_state" | "belligerent_state")', territory),
-        ('format!("organization:gov_{}", polity.id)', territory),
+        ('if !matches!(polity.relationship.as_str(), "independent_state" | "belligerent_state")', territory),
+        ('let id = office.organization.clone();', territory),
+        ('organization: format!("organization:gov_{}", unit.id)', government),
         ('gov.organization != format!("organization:gov_{}", gov.polity)', offices),
     ]:
         if expected not in source:
