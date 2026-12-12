@@ -3,6 +3,8 @@ use serde_json::{json, Value};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 use crate::formal_save::{field, integer, invalid, lookup, map, tagged, typed_int, typed_map};
 
+pub(crate) mod producer_clearing;
+
 pub(crate) const CURRENCY: &str = "denomination:formal_simulation_minor_v1";
 const SOURCE: &str = "account:scenario_livelihood_r1";
 const SOURCE_OWNER: &str = "scenario:livelihood_r1";
@@ -121,6 +123,8 @@ impl MonetaryJournal {
 
 pub struct Ledger {
     accounts: BTreeMap<String, Account>,
+    // Derived from the same postings on live settlement and native replay.
+    producer_clearing: producer_clearing::Positions,
     owner_accounts: OwnerAccounts,
     transaction_indexes: BTreeMap<String, usize>,
     last_minute: i64,
@@ -402,6 +406,7 @@ impl Ledger {
     pub(crate) fn initialize_people<'a>(endowments: impl IntoIterator<Item = (&'a str, i64)>) -> io::Result<Self> {
         let mut ledger = Self {
             accounts: BTreeMap::new(),
+            producer_clearing: Default::default(),
             owner_accounts: OwnerAccounts::new(),
             transaction_indexes: BTreeMap::new(),
             last_minute: 0,
@@ -731,14 +736,15 @@ impl Ledger {
         Ok(())
     }
 
-    fn index_receipt(&mut self, receipt: &Receipt<'_>, index: usize, kind: &str) {
+    fn index_receipt(&mut self, receipt: &Receipt<'_>, index: usize, kind: &str, reference: &str) {
         self.accounts.get_mut(receipt.from).unwrap().receipts.push(index);
         self.accounts.get_mut(receipt.to).unwrap().receipts.push(index);
         self.index_operating(receipt, kind);
+        self.producer_clearing.record(receipt, kind, reference);
     }
 
     fn append_receipt(&mut self, receipt: Receipt<'_>, kind: &str, reference: &str) {
-        self.index_receipt(&receipt, self.transactions.len(), kind);
+        self.index_receipt(&receipt, self.transactions.len(), kind, reference);
         self.transaction_indexes.insert(receipt.id.to_owned(), self.transactions.len());
         self.last_minute = receipt.minute;
         self.transactions.push(receipt.snapshot(kind, reference));
@@ -942,6 +948,7 @@ impl Ledger {
         }
         let mut ledger = Self {
             accounts,
+            producer_clearing: Default::default(),
             owner_accounts,
             transaction_indexes: BTreeMap::new(),
             last_minute: 0,
@@ -1032,7 +1039,10 @@ impl Ledger {
         if cash != base || base != i128::from(closing_base) {
             return Err(invalid("monetary vouchers do not reconcile"));
         }
-        for (i, (row, receipt)) in transactions.iter().zip(&receipts).enumerate() { ledger.index_receipt(receipt, i, string(map(row)?, "kind")?); }
+        for (i, (row, receipt)) in transactions.iter().zip(&receipts).enumerate() {
+            let fields = map(row)?;
+            ledger.index_receipt(receipt, i, string(fields, "kind")?, string(fields, "reference_id")?);
+        }
         ledger.transactions = transactions.to_vec();
         Ok(ledger)
     }
