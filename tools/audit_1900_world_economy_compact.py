@@ -95,11 +95,11 @@ def main() -> None:
 
     profile_ids = {row["entity_id"] for row in profiles["profiles"]}
     assert len(profile_ids) == len(profiles["profiles"]) == world["coverage_summary"]["formal_entity_count"]
-    transport_ids = audit_crosswalk(profile_ids, unit_ids, crosswalk)
+    profile_polities = audit_crosswalk(profile_ids, unit_ids, crosswalk)
     # These anchors document the earlier economic priors. Opening populations
     # now come from the same research accounts for all polities.
     supplemental = load(HISTORICAL / "wave1_a_audit_metadata.json")["population_prerequisites"]
-    assert len(supplemental) == 11 and transport_ids.isdisjoint(supplemental)
+    assert len(supplemental) == 11 and profile_polities.isdisjoint(supplemental)
     assert set(supplemental) <= {u["id"] for u in political_units["units"] if u["status"] == "sovereign"}
 
     templates = {str(value["template_id"]): value for value in budgets["templates"]}
@@ -135,20 +135,31 @@ def main() -> None:
     assert residual_population == int(summary["residual_population"])
     assert int(summary["formal_entity_population"]) + residual_population == int(summary["estimated_world_population"])
     assert 1_550_000_000 <= int(summary["estimated_world_population"]) <= 1_750_000_000
-    assert 1_550_000_000 <= population.total() <= 1_750_000_000
+    assert population.total() == 1_595_074_246
 
     domestic = rows_to_dicts(transport_table, "domestic")
     maritime = rows_to_dicts(transport_table, "maritime")
     rivers = rows_to_dicts(transport_table, "river")
-    assert len(domestic) == len(transport_ids)
-    assert {row["entity_id"] for row in domestic} == transport_ids
+    # Every opening polity has a market access row, including those without a
+    # detailed macro profile. Domestic and port capacity are shared at runtime.
+    gateways = {row["entity_id"]: row["gateway_ports"] for row in domestic}
+    assert len(domestic) == len(gateways) and gateways.keys() == unit_ids
+    for row, labels in zip(domestic, transport_table["domestic_gateway_names_zh"], strict=True):
+        assert 0 <= row["rail_lower_km"] <= row["rail_route_km"] <= row["rail_upper_km"]
+        assert 0 <= row["confidence_bp"] <= 10_000
+        assert len(labels) == len(row["gateway_ports"]) == len(set(row["gateway_ports"]))
+    assert len(transport_table["maritime_names_zh"]) == len(maritime)
+    assert len(transport_table["river_names_zh"]) == len(rivers)
     assert maritime and rivers
     for route in maritime:
-        assert route["origin_entity_id"] in transport_ids
-        assert route["destination_entity_id"] in transport_ids
-        assert int(route["duration_days"]) > 0
-    for river in rivers:
+        for side in ("origin", "destination"):
+            entity = route[f"{side}_entity_id"]
+            assert entity in gateways and route[f"{side}_port"] in gateways[entity]
+        assert route["mode"] == "steamship" and min(route["duration_days"], route["capacity_index"]) > 0
+    for river, labels in zip(rivers, transport_table["river_hub_names_zh"], strict=True):
         assert river["entity_ids"] and set(river["entity_ids"]) <= unit_ids
+        assert len(river["hubs"]) == len(labels) >= 2
+        assert river["capacity_index"] > 0 and 0 <= river["seasonality_bp"] <= 10_000
 
     source_ids = {str(value["source_id"]) for value in world["source_manifest"]}
     assert {"maddison_2023", "cow_nmc_v7", "cepii_tradhist", "bls_1901_family_budget"} <= source_ids
