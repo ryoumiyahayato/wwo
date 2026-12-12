@@ -174,8 +174,9 @@ impl WorldBootstrap {
         {
             return Err(invalid("legacy market catalogue conflicts with the population opening version"));
         }
+        let mut ledger = Ledger::restore(&saved.ledger, true)?;
         let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
-            saved.opening_appointment.is_some())?;
+            saved.opening_appointment.is_some(), Some(&ledger))?;
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
         if let Some(members) = &saved.organization_members {
             world.restore_organization_jobs(members)?;
@@ -219,7 +220,6 @@ impl WorldBootstrap {
         }
         world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), world.population.totals(), &saved.markets, clock)?;
         world.macro_economy.restore_arrivals(saved.last_arrivals, clock.snapshot().total_minutes)?;
-        let mut ledger = Ledger::restore(&saved.ledger, true)?;
         ledger.ensure_transport_account()?;
         catalog_migration.open_accounts(&self.enterprise_opening, &mut ledger)?;
         if saved.enterprises.as_ref().is_none_or(|enterprises| enterprises.industry_batches.is_none()) {
@@ -314,7 +314,7 @@ impl WorldBootstrap {
         // No candidate is returned to the session until this report and the
         // subsequent dependent restore steps have succeeded.
         let mut report = DiagnosticReport::new("save.restore.integrity");
-        report.extend(world.enterprises.diagnostics(&self.enterprise_opening, i64::from(day), &saved.finance.private_credit));
+        report.extend(world.enterprises.diagnostics(&world.enterprise_opening, i64::from(day), &saved.finance.private_credit));
         report.extend(world.livelihood_diagnostics(day, world.activities.meal_milli_for_recovery));
         report.extend(world.households.diagnostics(minute,
             |person| world.population.unit_for_person(person).is_some(), |place| world.can_reside_at(place)));

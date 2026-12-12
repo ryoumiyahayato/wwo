@@ -4,6 +4,7 @@ use crate::{
     diagnostics::Diagnostic,
     formal_bootstrap::{local_id, START_DATE},
     formal_ledger::Ledger,
+    formal_macro::{resources::Catchment, LocalInputs, MacroEconomy},
     formal_population::workforce::{production_recipe, RecipeOutput},
     formal_save::invalid,
 };
@@ -111,6 +112,176 @@ pub(super) fn recipe_amounts(rows: &[RecipeOutput]) -> io::Result<BTreeMap<Strin
 }
 
 impl EnterpriseOpening {
+    pub(crate) fn market_plants(
+        economy: &MacroEconomy, center: &str, inputs: &LocalInputs, slots: &Catchment,
+        pool: &str, district: AdminId, names: &BTreeMap<AdminId, &str>, label: &str,
+    ) -> io::Result<Vec<IndustrialPlant>> {
+        // Scenario estimates: cover a day's basket, preserving five of the six
+        // days in the local producer till for other orders, including restocking.
+        let local = &economy.local[center];
+        let mut workers = (inputs.hours / 8.).floor() as i64;
+        let mut budget = (local.producer_cash / 6.).floor() as i64;
+        let mut plants = Vec::new();
+        let mut demand = inputs.basket.clone();
+        // Size upstream supply for household goods even when the local mill
+        // would depend on imported fuel. Workshops also buy these inputs.
+        let mut line = None;
+        for (id, description) in [
+            ("cotton_mill", "棉纺厂"), ("wool_mill", "毛纺厂"),
+            ("flour_mill", "面粉厂"), ("oil_press", "榨油厂"),
+        ] {
+            let recipe = production_recipe(id).ok_or_else(|| invalid("missing opening mill recipe"))?;
+            let output = &recipe.outputs[0];
+            let lots = inputs.basket.get(output.commodity_id.as_str()).copied().unwrap_or_default() / output.units;
+            if lots <= 0. { continue; }
+            let mut supported = lots;
+            let mut local_inputs = 0;
+            for input in &recipe.inputs {
+                let good = input.commodity_id.as_str();
+                *demand.entry(good).or_default() += lots * input.units;
+                let index = economy.commodity_index(good).ok_or_else(|| invalid("missing processing input"))?;
+                if slots.produces(index) {
+                    local_inputs += 1;
+                } else {
+                    // Leave half the shelf to households and other workshops.
+                    let days = economy.freight_terms(good).map_or(1., |(_, days, _)| days.max(1.));
+                    let daily = local.goods[good].inventory / (2. * days);
+                    supported = supported.min(daily / input.units);
+                }
+            }
+            // Prefer replenishable inputs, then full industrial batches in
+            // catalogue order. For small workshops prioritize basic foods.
+            use crate::formal_household::demand::{tier, Tier};
+            let full = supported >= 1.;
+            let staple = tier(&output.commodity_id) == Some(Tier::Survival);
+            let score = (local_inputs, full, !full && staple, supported.min(1.));
+            if line.as_ref().is_none_or(|&(best, _, _, _)| score > best) {
+                line = Some((score, id, description, supported.max(0.01)));
+            }
+        }
+        for (id, description, processing) in line.into_iter().map(|(_, id, name, lots)| (id, name, lots)).chain([
+            ("coal_mine", "煤矿", 0.), ("iron_mine", "铁矿", 0.),
+            ("copper_mine", "铜矿", 0.), ("cotton_plantation", "棉场", 0.),
+        ]) {
+            let recipe = production_recipe(id).ok_or_else(|| invalid("missing opening industry recipe"))?;
+            let output = &recipe.outputs[0];
+            let good = output.commodity_id.as_str();
+            let mut need = demand.get(good).copied().unwrap_or_default();
+            let site = if recipe.inputs.is_empty() {
+                let index = economy.commodity_index(good).ok_or_else(|| invalid("missing primary good"))?;
+                let hours = 8. * recipe.workers_per_batch as f64 / output.units;
+                let best = slots.districts.iter().filter_map(|slot| {
+                    let capacity = inputs.resources.capacity(index, hours, Some(slot.id));
+                    let lots = (capacity / output.units).floor() as i64;
+                    (lots > 0).then_some((lots, slot.id))
+                }).max();
+                let Some((lots, site)) = best else { continue };
+                // A working deposit can supply other markets even without local retail demand.
+                need = need.max(output.units).min(lots as f64 * output.units);
+                site
+            } else {
+                need = processing * output.units;
+                district
+            };
+            let region = names.get(&site).ok_or_else(|| invalid("unregistered opening industrial district"))?;
+            let name = format!("{label}{description}（{}）", site.index());
+            let Some(mut plant) = IndustrialPlant::market_plant(center, &name, &local.unit, region,
+                site, pool, recipe, need, workers)? else { continue };
+            let cost = plant.shift_cost(economy, center);
+            plant.daily_capacity = plant.daily_capacity.min(budget / cost);
+            if plant.daily_capacity == 0 { continue; }
+            // The opening labor budget already discounts residents of unknown age.
+            // Settlement still checks residents, migration, service and available hours.
+            let crew = plant.workers_per_batch * plant.daily_capacity;
+            plant.crew_from_unclassified = u32::try_from(crew).map_err(|_| invalid("opening crew overflow"))?;
+            workers -= crew;
+            budget -= cost * plant.daily_capacity;
+            // Prepay nonlocal inputs from the same capital budget. A kit can
+            // only include whole shifts actually for sale in this catchment.
+            for (good, &qty) in &plant.inputs {
+                let index = economy.commodity_index(good).unwrap();
+                if slots.produces(index) { continue; }
+                let Some((_, days, _)) = economy.freight_terms(good) else { continue };
+                let stock = local.goods[good];
+                let affordable = budget * 1000 / stock.price_centimes;
+                let limit = (stock.inventory * 500.).floor() as i64;
+                let batches = (affordable.min(limit) / qty).min(plant.daily_capacity * days.ceil() as i64);
+                if batches <= 0 { continue; }
+                let milli = batches * qty;
+                let quote = economy.retail_quote(&local.unit, center, good, milli, stock.price_centimes)?;
+                if quote.amount_centimes <= 0 || quote.amount_centimes > budget { continue; }
+                budget -= quote.amount_centimes;
+                plant.opening_stock_milli.insert(good.clone(), milli);
+            }
+            plants.push(plant);
+        }
+        Ok(plants)
+    }
+
+    pub(crate) fn has_market_subscriptions(ledger: &Ledger) -> bool {
+        ledger.monetary_vouchers().iter().any(|v| v.minute == 0
+            && v.id.starts_with("issuance:reserve_conversion:") && v.id.contains(":market_subscription:firm:market_opening_"))
+    }
+
+    pub(crate) fn with_market_plants(
+        &self, plants: Vec<(&str, IndustrialPlant)>, economy: &mut MacroEconomy,
+        ledger: &mut Ledger, saved: Option<&Ledger>,
+    ) -> io::Result<Self> {
+        // Bootstrap metadata is shared across worlds. Keep the selected world's
+        // catchments and its saved roster out of the shared historical template.
+        let mut opening = if self.firms.is_empty() { Self::default() } else { Self::load()? };
+        opening.city_models.clone_from(&self.city_models);
+        opening.industry.clone_from(&self.industry);
+        for (center, plant) in plants {
+            let firm = plant.firm();
+            if opening.has_firm(&firm) { return Err(invalid("duplicate opening enterprise")); }
+            let mut amount = plant.daily_capacity * plant.shift_cost(economy, center);
+            let mut purchases = Vec::new();
+            for (good, &milli) in &plant.opening_stock_milli {
+                let price = economy.local[center].goods[good].price_centimes;
+                let quote = economy.retail_quote(&plant.polity, center, good, milli, price)?;
+                amount += quote.amount_centimes;
+                purchases.push((good, quote));
+            }
+            let id = format!("market_subscription:{firm}");
+            let market = economy.markets()[&plant.polity].id.clone();
+            let payer = format!("account:market_receipts:{market}");
+            let account = plant.account();
+            if let Some(saved) = saved {
+                if saved.default_account(&firm).is_none_or(|balance| balance.account_id != account)
+                    || !saved.has_payment(&id, &payer, &account, amount, "equity_issue", center) {
+                    return Err(invalid(format!("missing or invalid opening subscription for {firm}")));
+                }
+            } else {
+                ledger.open_firm(&firm, &account, 0)?;
+                if economy.local[center].producer_cash < amount as f64 {
+                    return Err(invalid("insufficient local producer capital"));
+                }
+                // As in industrial settlement, convert statistical cash to a posted
+                // payment exactly once, debiting its originating catchment on success.
+                ledger.pay_with_market_reserve(&market, amount, &id, 0, |ledger, _| {
+                    ledger.transfer(&id, &payer, &account, amount, 0, "equity_issue", center)
+                })?;
+                economy.local.get_mut(center).unwrap().producer_cash -= amount as f64;
+            }
+            for (good, quote) in purchases {
+                let purchase = format!("market_material:{firm}:{good}");
+                if let Some(saved) = saved {
+                    if !saved.has_payment(&purchase, &account, &payer, quote.amount_centimes, "goods", center) {
+                        return Err(invalid(format!("invalid opening material purchase for {firm}")));
+                    }
+                } else {
+                    let price = quote.unit_centimes;
+                    economy.sell_existing_stock(&plant.polity, &market, quote, price, |cost| {
+                        ledger.transfer(&purchase, &account, &payer, cost, 0, "goods", center)
+                    })?;
+                }
+            }
+            opening.industry.insert(firm, plant);
+        }
+        Ok(opening)
+    }
+
     pub(crate) fn load_industry(
         &mut self,
         districts: &BTreeMap<String, AdminId>,

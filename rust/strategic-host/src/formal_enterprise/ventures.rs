@@ -1,6 +1,6 @@
 //! Runtime workshop identities and capital rights; production uses the existing industrial settlement.
-use super::{IndustrialPlant};
-use crate::{administrative::AdminId, formal_save::invalid};
+use super::IndustrialPlant;
+use crate::{administrative::AdminId, formal_population::workforce::WorkforceRecipe, formal_save::invalid};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
@@ -21,6 +21,37 @@ pub struct EnterpriseEquity {
     pub manager: String,
 }
 impl IndustrialPlant {
+    pub(crate) fn is_market_opening(&self) -> bool {
+        self.key.starts_with("market_opening_")
+    }
+
+    pub(super) fn shift_cost(&self, economy: &crate::formal_macro::MacroEconomy, center: &str) -> i64 {
+        let wages = economy.industrial_wage_bill(self, center, self.workers_per_batch, 10_000);
+        let materials = self.inputs.iter().map(|(id, qty)|
+            economy.industrial_input_price(center, id) * *qty as f64 / 1000.).sum::<f64>();
+        (wages + materials).ceil().max(1.) as i64
+    }
+
+    // Opening sites and paid ventures use the same catalogue quantities. Extraction
+    // must keep whole batches because settlement debits a full district resource lot.
+    pub(super) fn market_plant(center: &str, name: &str, polity: &str, district: &str,
+        district_id: AdminId, pool: &str, recipe: &WorkforceRecipe,
+        demand: f64, available_workers: i64) -> io::Result<Option<Self>> {
+        let output = &recipe.outputs[0];
+        let small = !recipe.inputs.is_empty()
+            && (demand < output.units || available_workers < recipe.workers_per_batch as i64);
+        let key = format!("market_opening_{}_{}", center.replace(':', "_"), recipe.recipe_id);
+        if !crate::formal_bootstrap::local_id(&key) { return Err(invalid("invalid market plant identity")); }
+        let source = format!("opening_market_estimate; {center}; {} catalogue batch; market-funded",
+            if small { "1/100" } else { "whole" });
+        let mut plant = Self::catalogue_plant(key, name, polity, district, district_id, pool, recipe, small, source)?;
+        let units = plant.outputs[&output.commodity_id] as f64 / 1000.;
+        plant.daily_capacity = ((demand / units).ceil() as i64).min(1000)
+            .min(available_workers / plant.workers_per_batch);
+        if plant.daily_capacity == 0 { return Ok(None); }
+        Ok(Some(plant))
+    }
+
     pub(crate) fn construction_plant(key: &str, name: &str, polity: &str, district: &str,
         district_id: AdminId, labor_pool: &str, recipe_id: &str, footprint_m2: u32) -> io::Result<Self> {
         let mut plant = Self::workshop_plant(0, name, polity, district, district_id, labor_pool, recipe_id)?;
@@ -39,20 +70,28 @@ impl IndustrialPlant {
         if name.trim().is_empty() || name.len() > 120 || recipe.inputs.is_empty() {
             return Err(invalid("workshop requires a name and a processing recipe"));
         }
+        Self::catalogue_plant(format!("character_workshop_{action_id}"), name, polity, district,
+            district_id, labor_pool, recipe, true,
+            "runtime_character_action; gameplay capacity: 1/100 catalogue batch/day".into())
+    }
+
+    fn catalogue_plant(key: String, name: &str, polity: &str, district: &str, district_id: AdminId,
+        labor_pool: &str, recipe: &WorkforceRecipe, small: bool, source: String) -> io::Result<Self> {
         // A small workshop runs 1/100 of a catalogue industrial batch per day.
         // Round material inputs up and products down: scaling cannot create goods.
         // Capacity and crew scale are explicit gameplay assumptions.
+        let scale = if small { 100 } else { 1 };
         let inputs = super::industry::recipe_amounts(&recipe.inputs)?.into_iter()
-            .map(|(good, milli)| (good, (milli + 99) / 100)).collect();
+            .map(|(good, milli)| (good, (milli + scale - 1) / scale)).collect();
         let outputs: BTreeMap<_, _> = super::industry::recipe_amounts(&recipe.outputs)?.into_iter()
-            .map(|(good, milli)| (good, milli / 100)).collect();
+            .map(|(good, milli)| (good, milli / scale)).collect();
         if outputs.values().any(|&milli| milli == 0) { return Err(invalid("recipe output is below workshop precision")); }
         Ok(Self {
             settlement_account: None,
-            key: format!("character_workshop_{action_id}"), name: name.into(), site_name: name.into(),
+            key, name: name.into(), site_name: name.into(),
             polity: polity.into(), district: district.into(), district_id, labor_pool: labor_pool.into(),
-            recipe: recipe_id.into(), source: "runtime_character_action; gameplay capacity: 1/100 catalogue batch/day".into(),
-            daily_capacity: 1, workers_per_batch: (recipe.workers_per_batch as i64 + 99) / 100, crew_from_unclassified: 0,
+            recipe: recipe.recipe_id.clone(), source,
+            daily_capacity: 1, workers_per_batch: (recipe.workers_per_batch as i64 + scale - 1) / scale, crew_from_unclassified: 0,
             inputs, outputs,
             opening_stock_milli: BTreeMap::new(),
         })

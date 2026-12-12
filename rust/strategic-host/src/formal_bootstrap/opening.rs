@@ -216,7 +216,7 @@ impl WorldBootstrap {
 
     pub fn create_sovereign(&self, source: &str) -> io::Result<InitialWorld> {
         if !self.sovereign_opening(source) { return Err(invalid("请选择开局日已登记的主权政府")); }
-        let world = self.opening_with_controller(source, None, None, None, Some(self.historical_population.version()), true)?;
+        let world = self.opening_with_controller(source, None, None, None, Some(self.historical_population.version()), true, None)?;
         Self::finish_opening(world)
     }
 
@@ -311,11 +311,12 @@ impl WorldBootstrap {
 
     pub(super) fn base_opening_version_at(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>) -> io::Result<InitialWorld> {
-        self.opening_with_controller(source_id, place, prologue, health, version, false)
+        self.opening_with_controller(source_id, place, prologue, health, version, false, None)
     }
 
     pub(super) fn opening_with_controller(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
-        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool) -> io::Result<InitialWorld> {
+        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
+        saved_ledger: Option<&Ledger>) -> io::Result<InitialWorld> {
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
             &self.world
@@ -500,7 +501,66 @@ impl WorldBootstrap {
         };
         world.refresh_transport_technology();
         world.refresh_administrative_markets();
+        self.open_market_industry(&mut world, saved_ledger)?;
         Ok(world)
+    }
+
+    fn open_market_industry(&self, world: &mut InitialWorld, saved: Option<&Ledger>) -> io::Result<()> {
+        // Reconstruct the opening roster before restoring later population and stocks.
+        // Older slots without subscriptions retain their original firms and balances.
+        if saved.is_some_and(|ledger| !EnterpriseOpening::has_market_subscriptions(ledger)) {
+            return Ok(());
+        }
+        let inputs = world.local_economic_inputs(&BTreeMap::new());
+        let book = world.administrative_market_book.as_ref().expect("opening market book");
+        let occupied: BTreeSet<_> = self.enterprise_opening.industry.values().map(|plant| {
+            let domestic = &world.macro_economy.markets()[&plant.polity].id;
+            book.plant_market(plant, domestic).unwrap_or(domestic)
+        }).collect();
+        let mut pools = BTreeMap::new();
+        for (pool, residents) in world.population.resident_pools() {
+            if let Some(center) = book.pool_markets.get(pool).filter(|_| residents > 0) {
+                let best = pools.entry(center).or_insert((residents, pool));
+                if residents > best.0 { *best = (residents, pool); }
+            }
+        }
+        let districts: BTreeMap<String, crate::administrative::AdminId> = serde_json::from_slice(
+            include_bytes!("../../../../data/world_map/historical/admin_id_registry.json"))?;
+        let names: BTreeMap<_, _> = districts.iter().map(|(name, &id)| (id, name.as_str())).collect();
+        let mut plants = Vec::new();
+        for (center, node) in &book.nodes {
+            if node.population.residents == 0 || occupied.contains(center.as_str()) { continue; }
+            let Some(&(_, pool)) = pools.get(center) else { continue };
+            let domestic = &world.macro_economy.markets()[&node.unit].id;
+            let district = node.resources.districts.iter().map(|slot| slot.id)
+                .chain(book.districts.iter().filter(|(_, (id, _))| id == center).map(|(&id, _)| id))
+                // Unlocated households can have a domestic market while all
+                // physical deposits belong to nearby cities. Use the registered
+                // polity district for processing only, never for extraction.
+                .next().or_else(|| districts.get(&format!("political_unit_fallback:{}", node.unit)).copied());
+            let Some(district) = district else { continue };
+            // The economic roster includes units outside their political validity dates.
+            let label = world.sources.polities.get(&node.unit).map_or("地方", |p| p.name_zh.as_str());
+            for plant in EnterpriseOpening::market_plants(&world.macro_economy, center, &inputs[center],
+                &node.resources, pool, district, &names, label)? {
+                if book.plant_market(&plant, domestic) != Some(center.as_str()) {
+                    return Err(invalid(format!("industrial catchment differs for {}", plant.firm())));
+                }
+                plants.push((center.as_str(), plant));
+            }
+        }
+        if plants.is_empty() { return Ok(()); }
+        let opening = self.enterprise_opening.with_market_plants(
+            plants, &mut world.macro_economy, &mut world.ledger, saved)?;
+        // The AI calendar enumerates registered industrial firms and their investors.
+        let directory = OrganizationDirectory::load(&world.sources, &load_map()?.cities, &self.populations,
+            &self.markets, world.transport.network(), &districts, &world.administrative_opening, &opening)?;
+        world.ai_calendar = Arc::new(super::ai::Calendar::open(&directory, &world.sources,
+            &world.administrative_opening, &opening.city_models)?);
+        world.organization_directory = Arc::new(directory);
+        world.enterprise_opening = Arc::new(opening);
+        if saved.is_none() { world.refresh_administrative_markets(); }
+        Ok(())
     }
 }
 
@@ -517,6 +577,96 @@ impl InitialWorld {
         Ok(true)
     }
 }
+#[test]
+fn market_industry_opening_and_restore() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("united_states_1900").unwrap();
+    let book = world.administrative_market_book().unwrap();
+    let mut historical = BTreeSet::new();
+    let mut seeded = BTreeSet::new();
+    let mut capital = BTreeMap::<&str, i64>::new();
+    let mut original = MacroEconomy::initialize(Arc::clone(&bootstrap.markets), &bootstrap.market_opening_population);
+    original.open_local(book.nodes.iter().map(|(id,n)| (id.as_str(), n.unit.as_str(), n.population.residents)));
+    let mut recipes = BTreeMap::new();
+    let mut polities = BTreeSet::new();
+    for (plant, batches) in world.industrial_plants() {
+        assert_eq!(batches, 0);
+        let domestic = &world.macro_economy.markets()[&plant.polity].id;
+        let center = book.plant_market(plant, domestic).unwrap_or(domestic);
+        polities.insert(&plant.polity);
+        if !plant.is_market_opening() {
+            assert_eq!(Some(plant), bootstrap.enterprise_opening.industry.get(&plant.firm()));
+            historical.insert(center);
+            continue;
+        }
+        assert_eq!(world.organization(&plant.organization()).unwrap().firm, Some(plant.firm()));
+        let balance = world.ledger.default_account(&plant.firm()).unwrap();
+        assert!(balance.cash > 0);
+        let mut amount = balance.cash;
+        for good in plant.inputs.keys() {
+            let milli = plant.remaining_material_milli(good, 0);
+            let stock = original.local[center].goods[good];
+            let withdrawn = stock.inventory - world.macro_economy.local[center].goods[good].inventory;
+            assert!((withdrawn * 1000. - milli as f64).abs() < 1e-6);
+            if milli > 0 {
+                // Opening publication sets local asks after the initial stock split.
+                let ask = world.macro_economy.local[center].goods[good].price_centimes;
+                let quote = original.retail_quote(&plant.polity, center, good, milli, ask).unwrap();
+                assert!(world.ledger.has_payment(&format!("market_material:{}:{good}", plant.firm()),
+                    &plant.account(), &format!("account:market_receipts:{domestic}"), quote.amount_centimes, "goods", center));
+                amount += quote.amount_centimes;
+            }
+        }
+        assert!(world.ledger.has_payment(&format!("market_subscription:{}", plant.firm()),
+            &format!("account:market_receipts:{domestic}"), &plant.account(), amount, "equity_issue", center));
+        *capital.entry(center).or_default() += amount;
+        *recipes.entry(&plant.recipe).or_insert(0) += 1;
+        seeded.insert(center);
+    }
+    let active: BTreeSet<_> = book.nodes.iter().filter(|(_, n)| n.population.residents > 0)
+        .map(|(id, _)| id.as_str()).collect();
+    let covered: BTreeSet<_> = historical.union(&seeded).copied().collect();
+    println!("markets={} active={} historical={} seeded={} polities={} plants={} capital={} recipes={recipes:?}",
+        book.nodes.len(), active.len(), historical.len(), seeded.len(), polities.len(),
+        world.industrial_plants().count(), capital.values().sum::<i64>());
+    assert!(seeded.is_disjoint(&historical) && seeded.is_subset(&active));
+    assert!(active.is_subset(&covered), "uncovered: {:?}", active.difference(&covered).collect::<Vec<_>>());
+    for (center, amount) in capital {
+        let debit = original.local[center].producer_cash - world.macro_economy.local[center].producer_cash;
+        assert!((debit - amount as f64).abs() < 1e-6, "{center}: {debit} != {amount}");
+    }
+    let (actual, authorized) = world.ledger.cash_conservation();
+    assert_eq!(actual - authorized, 0);
+    world.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let producing: BTreeSet<_> = world.industrial_plants()
+        .filter(|(plant, batches)| plant.is_market_opening() && *batches > 0)
+        .map(|(plant, _)| plant.polity.as_str()).collect();
+    let continents: BTreeSet<_> = world.organizations().filter_map(|o| world.civic_organization(&o.id))
+        .filter(|o| producing.contains(o.polity.as_str())).map(|o| o.continent.as_str()).collect();
+    println!("day=1 producing_polities={} continents={continents:?}", producing.len());
+    assert!(continents.len() >= 4);
+    let saved = world.snapshot();
+    let restored = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+    assert_eq!(restored.enterprise_opening.industry, world.enterprise_opening.industry);
+    assert!(restored.snapshot() == saved);
+}
+
+// The standard 30-day report prints only the largest price movers.
+#[test]
+#[ignore = "explicit 30-day cotton market comparison"]
+fn opening_industry_cotton_30_days() {
+    let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+    for _ in 0..30 {
+        world.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    }
+    let sample = world.market_debug_snapshot(None).unwrap();
+    let cloth = &sample.global["cotton_cloth"];
+    assert_eq!(sample.cash.conservation_difference, 0);
+    assert!(cloth.funded_demand > 0.);
+    println!("day={} industry={:?} cotton_cloth={cloth:?} unfilled_pct={:.4}",
+        sample.day, sample.industry, 100. * cloth.unfilled_funded / cloth.funded_demand);
+}
+
 // Fictional names for generated residents. Historical officeholders use their registered identity.
 fn avatar_name(polity: &str) -> &'static str {
     match polity {
