@@ -74,6 +74,34 @@ impl RecordedPopulationDay {
 impl Population {
     pub fn journal_revision(&self) -> usize { self.history.journal.len() }
 
+    /// Count crossings in (previous close, close], including midnight arrivals.
+    /// Reservations, births, deaths and relocations within the catchment do not cross it.
+    pub(crate) fn settled_migration(
+        &self, close: i64, in_scope: impl Fn(&str) -> bool,
+    ) -> super::RegionalMigration {
+        let mut flow = super::RegionalMigration::default();
+        for (index, event) in self.history.journal.iter().enumerate().rev() {
+            if event.minute <= close - MINUTES_PER_DAY { break; }
+            if event.minute > close { continue; }
+            let (from, to, members) = match &event.change {
+                Change::Arrival { unit, .. } => (false, in_scope(unit), 1),
+                Change::Transfer { source, destination, members, .. } =>
+                    (in_scope(source), in_scope(destination), *members),
+                Change::Move { destination, .. } => (
+                    self.history.named_event_origins.get(&index).is_some_and(|p| in_scope(p)),
+                    in_scope(destination), 1,
+                ),
+                _ => continue,
+            };
+            match (from, to) {
+                (true, false) => flow.outgoing += members,
+                (false, true) => flow.incoming += members,
+                _ => {}
+            }
+        }
+        flow
+    }
+
     /// Reconstruct recent ledger totals from the active population and recorded changes.
     /// The counters cover only recorded events. Claims and internal moves preserve the scope total.
     pub fn recorded_population_days(

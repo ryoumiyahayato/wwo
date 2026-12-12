@@ -98,6 +98,23 @@ pub struct FirmMaterialOrder<'a> {
 }
 
 impl InitialWorld {
+    /// Last daily clearing of the catchment serving this resident pool.
+    /// Shared markets are reported once at their actual scope. No per-village
+    /// shares are imputed. Missing bindings or an unsettled opening return None.
+    pub fn regional_livelihood(&self, pool: &str) -> Option<crate::formal_population::RegionalLivelihood<'_>> {
+        let book = self.administrative_market_book()?;
+        let center = book.pool_markets.get(pool)?;
+        let close = self.macro_economy.last_settlement_hour() * MINUTES_PER_HOUR;
+        if close == 0 || self.pending_day_start.is_some() { return None; }
+        let migration = self.population.settled_migration(close, |p| {
+            book.pool_markets.get(p) == Some(center)
+        });
+        let (subsistence, cash) = self.macro_economy.household_flows(center)?;
+        Some(crate::formal_population::RegionalLivelihood {
+            market_id: center, settlement_minute: close, subsistence, cash, migration,
+        })
+    }
+
     pub fn administrative_price_index(&self, id: AdminId) -> Option<i64> {
         self.administrative_market_population(id)?;
         self.administration().get(id)?.price_index_bp
@@ -342,4 +359,105 @@ mod overlay_read_tests {
         }
         assert_eq!(before, world.snapshot(), "read-only overlay snapshots changed the world");
     }
+}
+
+// Same census pools and opening shortage. Only access to outside carriers differs.
+#[test]
+fn rural_market_population_audit() {
+    use super::WorldBootstrap;
+    use crate::{formal_clock::MINUTES_PER_DAY, transport::ModeSet};
+    use std::collections::BTreeMap;
+
+    const RURAL: &str = "mx_veracruz";
+    const CITY: &str = "mx_distrito_federal";
+    const UNIT: &str = "mexican_republic";
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let run = |connected: bool| {
+        let mut world = bootstrap.create("empire_of_japan").unwrap();
+        world.refresh_administrative_markets();
+        let population = |w: &InitialWorld| {
+            [RURAL, CITY, UNIT].map(|id| w.population.population_total(id).unwrap())
+        };
+        let [rural, city, region] = population(&world);
+        let [manual, smallholders, ..] = world.population.market_classes(RURAL, rural);
+        assert!(smallholders > manual);
+        let global = world.population.global_total();
+        let book = world.administrative_market_book().unwrap();
+        let [from, to] = [CITY, RURAL].map(|id| book.pool_markets[id].clone());
+        let [origin, destination] = [CITY, RURAL].map(|id| {
+            world.transport().routing_node(id).unwrap().to_owned()
+        });
+        assert_ne!(from, to);
+        assert!(world.regional_livelihood(RURAL).is_none());
+        // The city warehouse holds the two pools’ opening rye stock.
+        let stock = |id: &str| world.macro_economy.local[id].goods["rye"].inventory;
+        let combined = stock(&to) + stock(&from);
+        world.macro_economy.set_test_local_inventory(&to, "rye", 0.);
+        world.macro_economy.set_test_local_inventory(&from, "rye", combined);
+        let links: Vec<_> = world.transport().segments()
+            .filter(|s| s.from == destination || s.to == destination)
+            .map(|s| s.id.clone()).collect();
+        assert!(!links.is_empty());
+        if !connected {
+            for link in links {
+                world.close_transport_segment(&link, true).unwrap();
+            }
+        }
+
+        // Both worlds request the same shipment and passenger seats.
+        let cargo = world.transport.quote_service(&origin, &destination, ModeSet::ALL, 1, 0, Traffic::Trade);
+        assert_eq!(cargo.is_ok(), connected, "{:?}", cargo.as_ref().err());
+        if let Ok(plan) = cargo {
+            let tonnes = combined.min(1.);
+            let value = (tonnes * world.macro_economy.local[&from].goods["rye"].unit_price()).ceil() as i64;
+            world.macro_economy.book_trade(UNIT, UNIT, "rye", tonnes, value, plan,
+                Some([origin, destination]), Some([from, to.clone()]),
+                &mut world.transport, &mut world.ledger, 0).unwrap();
+        }
+        let cohort = world.population.cohorts_in(CITY).find(|(_, _, n)| *n >= 8)
+            .map(|(id, _, _)| id.clone());
+        let trip = match cohort {
+            Some(id) => world.dispatch_cohort_migration(CITY, RURAL, &id, 8, 0),
+            None => world.dispatch_background_migration(CITY, RURAL, 8, 0),
+        };
+        assert_eq!(trip.is_ok(), connected, "{trip:?}");
+        assert_eq!(population(&world), [rural, city, region]);
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let report = world.regional_livelihood(RURAL).unwrap();
+        let other = world.regional_livelihood(CITY).unwrap();
+        let market = &world.macro_economy.local[&to];
+        let paid = market.funded_household_orders("rye")[0];
+        let delivered: f64 = world.macro_economy.last_arrivals().iter()
+            .filter(|s| s.commodity == "rye" && world.macro_economy.receiving_market(s) == to)
+            .fold(0., |total, s| total + s.units);
+        let [r, c, total] = population(&world);
+        println!("mx_veracruz connected={connected} {report:?} rye_delivered_t={delivered} rye_paid_t={paid} net={} \
+            rural={rural}->{r} city={city}->{c} region={region}->{total} global={global}->{}",
+            report.migration.net(), world.population.global_total());
+        assert_eq!(delivered, if connected { combined.min(1.) } else { 0. });
+        assert!(paid <= delivered);
+        assert_eq!(report, world.regional_livelihood(RURAL).unwrap());
+        assert_eq!(report.settlement_minute, MINUTES_PER_DAY);
+        assert_eq!(report.market_id, to);
+        let moved = if connected { 8 } else { 0 };
+        assert_eq!((report.migration.incoming, report.migration.outgoing), (moved, 0));
+        assert_eq!(report.migration.net(), -other.migration.net());
+        assert_eq!([r, c, total], [rural + moved, city - moved, region]);
+        assert_eq!(world.population.global_total(), global);
+        assert_eq!(report.cash.spent_centimes,
+            market.class_accounts.unwrap().iter().map(|a| a.spending as u64).sum::<u64>());
+        assert!(report.subsistence.available_to_retain_kg <= report.subsistence.produced_kg);
+        (report.subsistence, report.cash, paid)
+    };
+    let (isolated, local_cash, local_rye) = run(false);
+    let (connected, market_cash, market_rye) = run(true);
+    assert_eq!(local_rye, 0.);
+    assert!(market_rye > 0.);
+    assert!(market_cash.food_grams > local_cash.food_grams);
+    assert!(market_cash.spent_centimes > local_cash.spent_centimes);
+    assert!(isolated.produced_kg > 0.);
+    assert!(connected.available_to_retain_kg > 0.);
+    // Delivered rye displaces locally grown substitutes in this opening basket.
+    assert!(connected.produced_kg < isolated.produced_kg);
+    assert!(connected.available_to_retain_kg < isolated.available_to_retain_kg);
 }

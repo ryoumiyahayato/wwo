@@ -32,6 +32,46 @@ use std::{collections::BTreeMap, io, sync::Arc};
 
 pub(crate) const MAX_POPULATION: u64 = 9_007_199_254_740_991;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub struct Subsistence {
+    /// Gross local staple harvest, before any use or sale.
+    pub produced_kg: f64,
+    /// New output still available locally after recorded uses. The market
+    /// pools vintages, so this charges withdrawals to new output first.
+    /// It is not evidence of food actually eaten at home.
+    pub available_to_retain_kg: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
+pub struct CashConsumption {
+    /// Settled household purchases of food, excluding relief and unfilled bids.
+    pub food_grams: u64,
+    /// Actual spending across all household goods, excluding migrant savings.
+    pub spent_centimes: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
+pub struct RegionalMigration {
+    pub incoming: u64,
+    pub outgoing: u64,
+}
+
+impl RegionalMigration {
+    pub fn net(self) -> i64 {
+        self.incoming as i64 - self.outgoing as i64
+    }
+}
+
+/// One market catchment, with the latest harvest, remaining stock and settled flows.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct RegionalLivelihood<'a> {
+    pub market_id: &'a str,
+    pub settlement_minute: i64,
+    pub subsistence: Subsistence,
+    pub cash: CashConsumption,
+    pub migration: RegionalMigration,
+}
+
 /// Statistical residence and named population claims. Map control and physical
 /// travel have separate owners and do not change these totals.
 #[derive(Clone)]

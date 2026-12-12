@@ -187,3 +187,19 @@ fn fixture_cohort_matures_and_keeps_its_identity_when_residence_changes() {
     assert_eq!(restored.cohort_members("b", &id), Some(3));
     assert_eq!(restored.totals(), population.totals());
 }
+
+#[test]
+fn rural_market_population_audit_counts_only_settled_crossings() {
+    use crate::formal_clock::MINUTES_PER_DAY as DAY;
+    let mut pop = opening();
+    pop.record_anonymous_births("a", 2, 1).unwrap();
+    pop.record_anonymous_deaths("b", 1, 2).unwrap();
+    pop.transfer_unmanaged("a", "b", 3, 0, DAY).unwrap();
+    pop.move_person(OPENING, "b", DAY + 1).unwrap();
+    let first = pop.settled_migration(DAY, |p| p == "a");
+    let second = pop.settled_migration(2 * DAY, |p| p == "a");
+    assert_eq!((first.incoming, first.outgoing, first.net()), (0, 3, -3));
+    assert_eq!(second.net(), -1);
+    assert_eq!(pop.settled_migration(DAY, |p| p == "b").net(), 3);
+    assert_eq!(pop.settled_migration(DAY, |_| true), RegionalMigration::default());
+}
