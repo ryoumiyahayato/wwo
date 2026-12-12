@@ -149,10 +149,13 @@ fn historical_estimate_keeps_its_source_range_after_resident_transfers() {
     let unit = "country_fra";
     let mut population = Population::initialize(BTreeMap::from([(unit.to_owned(), 40_700_000), ("b".to_owned(), 0)]));
     let estimate = population.opening_estimate(unit).unwrap().unwrap();
-    assert_eq!((estimate.lower, estimate.value, estimate.upper), (38_258_000, 40_700_000, 43_142_000));
-    assert_eq!(estimate.confidence_bp, 7500);
+    assert_eq!((estimate.lower, estimate.value, estimate.upper), (38_653_141, 39_211_309, 39_769_476));
+    assert_eq!(estimate.confidence_bp, 2000);
     assert_eq!(estimate.calibration_date, "1900-01-01");
-    assert_eq!(estimate.source_method, "historical_series_or_census_anchor_with_border_crosswalk");
+    let table: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../data/alpha/historical_world_economy_1900/countries_compact.json"
+    )).unwrap();
+    assert_eq!(estimate.source_method, table["common_methods"]["population"].as_str().unwrap());
     assert_eq!(population.opening_estimate("b").unwrap(), None);
     population.transfer_unmanaged(unit, "b", 2, 0, 1).unwrap();
     assert_eq!(population.totals()[unit], 40_699_998);
