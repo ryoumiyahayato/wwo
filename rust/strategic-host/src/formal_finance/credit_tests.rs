@@ -414,3 +414,168 @@ fn private_credit_liquidation_clears_sub_minor_unit_stock_without_minting_cash()
     assert!((world.macro_economy.local[&center].goods["pig_iron"].inventory - stock - 0.001).abs() < 1e-9);
     assert_eq!(world.ledger.cash_conservation(), before);
 }
+
+#[test]
+fn private_credit_failed_second_recovery_preserves_the_whole_waterfall() {
+    let (mut credit, mut ledger) = fixture();
+    for id in ["a", "b"] {
+        credit.issue(&mut ledger, terms(id, BORROWER, 2_000), 0).unwrap();
+    }
+    let customer = ledger.default_account("person:customer").unwrap().account_id.to_owned();
+    ledger.transfer("inputs", "account:carnegie_steel", &customer, 4_000, 0, "goods", BORROWER).unwrap();
+    for day in 1..=60 {
+        credit.service(&mut ledger, day).unwrap();
+        credit.open_insolvencies(&ledger, day);
+    }
+    let minute = 60 * MINUTES_PER_DAY;
+    ledger.transfer("sale", &customer, "account:carnegie_steel", 1_001, minute, "asset_trade", BORROWER).unwrap();
+    // Reject the second receipt in the ledger itself, after the first leg
+    // passed validation. Neither the bank nor the estate may advance.
+    let clean = ledger.snapshot();
+    ledger.transfer("private_credit:recovery:b:60:1", &customer, "account:carnegie_steel", 1,
+        minute, "goods", BORROWER).unwrap();
+    let before = ledger.snapshot();
+    let state = serde_json::to_value(&credit).unwrap();
+    assert!(credit.distribute_estate(&mut ledger, BORROWER, 60, true).is_err());
+    assert_eq!(ledger.snapshot(), before);
+    assert_eq!(serde_json::to_value(&credit).unwrap(), state);
+
+    let mut ledger = Ledger::restore(&clean, true).unwrap();
+    let supply = ledger.cash_conservation();
+    credit.distribute_estate(&mut ledger, BORROWER, 60, true).unwrap();
+    assert_eq!((credit.loans["a"].paid_principal, credit.loans["b"].paid_principal), (501, 500));
+    assert_eq!(credit.banks[BANK].principal_written_off, 2_999);
+    assert_eq!(credit.banks[BANK].interest_received, 0);
+    assert_eq!(ledger.cash_conservation(), supply);
+}
+
+#[test]
+fn private_credit_native_bad_debt_conserves_market_cash_and_replays_once() {
+    const FIRM: &str = "firm:carnegie_steel";
+    const LOAN: &str = "working_default";
+    let (bootstrap, mut world) = funded_world();
+    let plant = world.enterprise_opening.industry[FIRM].clone();
+    let center = world.credit_center(&plant).unwrap();
+    let market = world.macro_economy.markets()[&plant.polity].id.clone();
+    let bank_owner = world.private_credit().banks[BANK].owner();
+    let audit = |w: &InitialWorld, stage: &str| {
+        let (cash, budget) = w.ledger.cash_conservation();
+        assert_eq!(cash, budget, "{stage}");
+        let bank = &w.private_credit().banks[BANK];
+        let loan = w.private_credit().loans.get(LOAN);
+        let outstanding = loan.map_or(0, |l| l.remaining_principal);
+        let bank_cash = w.ledger.default_account(&bank_owner).unwrap().cash;
+        assert_eq!(bank_cash + outstanding, bank.capital() + bank.deposit_total());
+        println!("{stage}: cash={cash} budget={budget} gap={} bank={bank_cash} firm={} principal={outstanding} recovered={} loss={} capital={} market={} producer={}",
+            cash - budget, w.ledger.default_account(FIRM).unwrap().cash, loan.map_or(0, |l| l.paid_principal),
+            bank.principal_written_off, bank.capital(), w.ledger.market_cash(&market), w.macro_economy.local[&center].producer_cash);
+    };
+    let reload = |w: &InitialWorld| {
+        let restored = bootstrap.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+        assert_eq!(serde_json::to_value(restored.private_credit()).unwrap(), serde_json::to_value(w.private_credit()).unwrap());
+        assert_eq!(restored.ledger.snapshot(), w.ledger.snapshot());
+        assert_eq!(restored.macro_economy.local[&center].producer_cash, w.macro_economy.local[&center].producer_cash);
+        restored
+    };
+    audit(&world, "opening");
+    let supply = world.ledger.cash_conservation();
+    let receipts = world.ledger.market_cash(&market);
+    world.request_enterprise_loan(LoanOrder { period_days: 1, periods: 1, annual_rate_bp: 3_000,
+        purpose: LoanPurpose::WorkingCapital, ..terms(LOAN, BORROWER, 2_500) }).unwrap();
+    audit(&world, "issued");
+    assert_eq!(world.ledger.default_account(FIRM).unwrap().cash, 2_500);
+    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("pig_iron").unwrap().set_price(25_000.);
+    world.invest_enterprise_loan("iron_invoice", LOAN, "pig_iron", 100).unwrap();
+    assert_eq!(world.ledger.default_account(FIRM).unwrap().cash, 0);
+    assert_eq!(world.ledger.market_cash(&market), receipts + 2_500);
+    assert_eq!(world.ledger.cash_conservation(), supply);
+    audit(&world, "inputs");
+    for day in 1..=3 {
+        for good in plant.outputs.keys() {
+            world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(1.);
+        }
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert_eq!(world.clock.current_day(), day);
+        assert_eq!(world.private_credit().loans[LOAN].first_overdue_day, Some(1));
+        audit(&world, "arrears");
+    }
+    assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Administration);
+    assert_eq!(world.private_credit().banks[BANK].status, BankStatus::CreditRestricted);
+    assert_eq!(world.private_credit().loans[LOAN].accrued_interest, 6);
+    world = reload(&world);
+    world.begin_enterprise_liquidation(BORROWER).unwrap();
+    let local = world.macro_economy.local.get_mut(&center).unwrap();
+    let lots = [("pig_iron", 224_100), ("coke", 56_000), ("limestone", 28_000), ("machinery", 2_000)];
+    let stocks = lots.map(|(good, _)| {
+        let stock = local.goods.get_mut(good).unwrap();
+        stock.set_price(5.);
+        stock.inventory
+    });
+    // The funded buyer spends 784 + 196 + 98 + 7. Count its own cash
+    // alongside formal balances so a matching budget increase cannot hide minting.
+    let producer = local.producer_cash;
+    let cash = world.ledger.cash_conservation().0;
+    let receipts = world.ledger.market_cash(&market);
+    assert!(world.liquidate_enterprise_assets(BORROWER, BORROWER, 3).unwrap());
+    for ((good, milli), stock) in lots.into_iter().zip(stocks) {
+        assert!((world.macro_economy.local[&center].goods[good].inventory - stock - f64::from(milli) / 1_000.).abs() < 1e-8);
+    }
+    assert_eq!(world.ledger.market_cash(&market), receipts);
+    assert_eq!(world.ledger.cash_conservation().0 - cash, 1_085);
+    assert_eq!(producer - world.macro_economy.local[&center].producer_cash, 1_085.);
+    assert_eq!(world.ledger.default_account(FIRM).unwrap().cash, 1_085);
+    audit(&world, "sold");
+    world = reload(&world);
+    assert!(world.liquidate_enterprise_assets(BORROWER, BORROWER, 2).is_err());
+    let sold = world.ledger.snapshot();
+    assert!(world.liquidate_enterprise_assets(BORROWER, BORROWER, 3).unwrap());
+    assert_eq!(world.ledger.snapshot(), sold);
+    world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    audit(&world, "closed");
+    let credit = world.private_credit();
+    let loan = &credit.loans[LOAN];
+    let case = &credit.cases[BORROWER];
+    assert_eq!(case.resolved_day, Some(4));
+    assert_eq!(credit.sites[BORROWER].status, EnterpriseStatus::Closed);
+    assert_eq!((case.proceeds, case.principal_recovered, case.principal_written_off), (1_085, 1_085, 1_415));
+    assert!(loan.closed);
+    assert_eq!((loan.remaining_principal, loan.written_off, loan.paid_interest), (0, 1_415, 0));
+    assert_eq!(credit.banks[BANK].principal_written_off, 1_415);
+    assert_eq!(credit.banks[BANK].capital(), 12_585);
+    assert_eq!(world.ledger.default_account(FIRM).unwrap().cash, 0);
+    let mut corrupted = world.snapshot();
+    corrupted["finance"]["private_credit"]["loans"][LOAN]["closed"] = serde_json::json!(false);
+    assert!(bootstrap.restore_native(serde_json::from_value(corrupted).unwrap()).is_err());
+    world = reload(&world);
+    let closed = serde_json::to_value(world.private_credit()).unwrap();
+    let ledger = world.ledger.snapshot();
+    for _ in 0..32 {
+        world.service_private_credit().unwrap();
+        world.finance.private_credit.distribute_estate(&mut world.ledger, BORROWER, 4, true).unwrap();
+        assert!(world.liquidate_enterprise_assets(BORROWER, BORROWER, 4).unwrap());
+    }
+    assert_eq!(world.ledger.snapshot(), ledger);
+    assert_eq!(serde_json::to_value(world.private_credit()).unwrap(), closed);
+    audit(&world, "replay");
+    world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    audit(&world, "next_day");
+    assert_eq!(world.private_credit().cases[BORROWER].principal_written_off, 1_415);
+    assert_eq!(world.private_credit().banks[BANK].capital(), 12_585);
+    // Let the separate banking panic run its seven recovery days (4..=10).
+    // Once lending resumes, the 20% limit permits 2,517 instead of 2,800.
+    for _ in 6..=10 {
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let (cash, budget) = world.ledger.cash_conservation();
+        assert_eq!(cash, budget);
+    }
+    assert!(!world.crisis_bank_restricted(BANK));
+    let before = world.ledger.snapshot();
+    assert!(world.request_enterprise_loan(terms("over_limit", "organization:fried_krupp", 2_518)).is_err());
+    assert_eq!(world.ledger.snapshot(), before);
+    world.request_enterprise_loan(terms("at_limit", "organization:fried_krupp", 2_517)).unwrap();
+    assert_eq!(world.private_credit().loans["at_limit"].remaining_principal, 2_517);
+    assert_eq!(world.ledger.default_account(&bank_owner).unwrap().cash, 10_068);
+    let (cash, budget) = world.ledger.cash_conservation();
+    assert_eq!(cash, budget);
+    world.validate_private_credit().unwrap();
+}

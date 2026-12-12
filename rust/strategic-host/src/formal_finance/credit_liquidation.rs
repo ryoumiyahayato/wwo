@@ -35,7 +35,10 @@ impl InitialWorld {
             .ok_or_else(|| invalid("unknown liquidating asset"))?;
         let case = self.finance.private_credit.cases.get(estate)
             .ok_or_else(|| invalid("liquidation owner has no bankruptcy case"))?;
-        if !matches!(site.status, EnterpriseStatus::Liquidating | EnterpriseStatus::Closed)
+        // A backdated lot would post at the ledger's current minute under
+        // an older sale ID, bypassing the one-lot-per-day replay guard.
+        if day != self.clock.current_day() || day < case.opened_day
+            || !matches!(site.status, EnterpriseStatus::Liquidating | EnterpriseStatus::Closed)
             || asset != estate && (site.liquidation_estate.as_deref() != Some(estate)
                 || !case.controlled_sites.contains(asset))
             || asset == estate && site.liquidation_estate.is_some() {
@@ -51,7 +54,7 @@ impl InitialWorld {
         let disposed_book: i128 = site.equipment_disposals.values().map(|d| i128::from(d.book_value)).sum();
         if !(0..=i128::from(equipment_quantity)).contains(&disposed_quantity)
             || !(0..=i128::from(equipment_value)).contains(&disposed_book)
-            || !(0..=MAX_AMOUNT).contains(&equipment_value) || !(0..=self.clock.current_day()).contains(&day) {
+            || !(0..=MAX_AMOUNT).contains(&equipment_value) {
             return Err(invalid("invalid equipment disposal balance or date"));
         }
         let estate_site = self.finance.private_credit.sites.get(estate)
